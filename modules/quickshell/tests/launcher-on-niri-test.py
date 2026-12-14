@@ -4456,7 +4456,8 @@ def test_a_things_click_draws_now_from_what_was_kept_on_its_row(shell: Shell) ->
         assert opened[0].get("kept"), f"the click opened Now whole: {opened[0]}"
         first = opened[0].get("shown") or {"keys": [], "at": -1}
         landed = first["keys"][first["at"]] if 0 <= first["at"] < len(first["keys"]) else None
-        assert landed == "on:quiet", f"the first frame didn't land on the moon's row: {first}"
+        # Its row in Now is the launcher's own for Do Not Disturb (Now.qml's `same`).
+        assert landed == "session:quiet", f"the first frame didn't land on the moon's row: {first}"
 
         def filled_in(shown: Json) -> bool:
             return came(shown) and "filled" in opened[0]
