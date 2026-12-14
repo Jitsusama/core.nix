@@ -30,7 +30,7 @@ and `../README.md` says which file is its module:
   end no key proved, a worker, and a node that answers amiss are each
   refused or failed in this end's words. The asking end says no ask
   whose asker left before its loop took it.
-- `fed_runs.rs`: a fed run's input across a link its asker's node
+- `fed_runs/`: a fed run's input across a link its asker's node
   dialled. A piece crosses for each word that the other end takes
   one and none before, an end from before the word is asked nothing,
   as is any end of a run that says it is fed and comes with no
@@ -42,7 +42,7 @@ and `../README.md` says which file is its module:
   takes a piece as its node runs the command and another as each is
   written, stops a run a piece came out of turn for, hangs up on its
   node with no end said where the link drops, and refuses a fed run
-  a machine beside it asks. Its folder `fed_runs/` holds a run and the
+  a machine beside it asks. Past its `mod.rs` it holds a run and the
   input it comes with that disagree, what the log says of one,
   the input's end let go as its run ends or is let go, and a run
   stopped where its far end says no word that it takes a piece.
