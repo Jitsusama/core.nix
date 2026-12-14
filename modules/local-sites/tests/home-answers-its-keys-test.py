@@ -15,7 +15,8 @@ read, Tab reaches the look, where the arrows choose one and leave the cursor
 where it was, and the look chosen holds on the next visit. A document placed
 with a list of keys written by hand, a dialog, and no sheet of the kit's but
 its switch's, is shown the kit's card in its place, and in a browser from before
-popovers keeps its own keys. Its mark is drawn in each look's
+popovers keeps its own keys, and a look's switch it wrote outside that list. Its
+mark is drawn in each look's
 own tint from the kit. It passes the web-design skill's page checks at a
 phone's width and a desk's in both looks, which wait for a face still on its
 way before they measure, and anything it logs fails it. A
@@ -115,6 +116,12 @@ PLACED = """<!doctype html>
 </body>
 </html>
 """
+# That document with a look's switch of its own in its header, outside its list of keys.
+SWITCHED = PLACED.replace(
+    "</header>",
+    '<div class="switch"><label><input type="radio" name="own" value="dark">Dark</label></div>\n'
+    "</header>",
+)
 # How the list of keys is drawn, and what it holds: its tag, whether the browser
 # shows it as a popover, where it stands, its size of type, each key it names,
 # each look it says, and what takes focus in it or is ringed.
@@ -193,6 +200,8 @@ def home(tmp_path: Path) -> Iterator[str]:
         (documents / "heron" / "index.html").write_text(DOCUMENT)
         (documents / "egret").mkdir()
         (documents / "egret" / "index.html").write_text(PLACED)
+        (documents / "kite").mkdir()
+        (documents / "kite" / "index.html").write_text(SWITCHED)
         sources = Path(os.environ["HOME_SOURCES"])
         theme = Path(os.environ["WEB_KIT"]) / "theme.css"
         subprocess.run([sys.executable, sources / "home.py", sources, documents, theme], check=True)
@@ -320,6 +329,24 @@ def test_a_document_in_a_browser_from_before_popovers_keeps_its_keys(
         page.locator("button.help").click()
         page.keyboard.press("j")
         expect(page.locator(".part h2:focus"), "j didn't step with no popover").to_have_count(1)
+    finally:
+        opened.close()
+
+
+def before_popovers(page: Page) -> None:
+    """Readies a tab as a browser from before popovers, ahead of the page's own script."""
+    page.add_init_script(BEFORE_POPOVERS)
+
+
+def test_a_switch_outside_the_list_turns_the_look_in_a_browser_from_before_popovers(
+    browser: Browser, home: str
+) -> None:
+    """A list that can't be shown is left as written, and a switch elsewhere is still wired."""
+    opened = Opened(browser, f"{home}kite/", SIZES[-1], "light", before=before_popovers)
+    try:
+        opened.page.locator("header .switch label").click()
+        turned = expect(opened.page.locator("html"), "a switch outside the list turned nothing")
+        turned.to_have_attribute("data-theme", "dark")
     finally:
         opened.close()
 
