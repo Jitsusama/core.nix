@@ -2939,22 +2939,34 @@ or launchd, and [`home.nix`][2] the account's.
   a call holds for (`calls::LONGEST`), and past that holds nothing: a
   holder that died before taking its mark down left it for good, the one
   hold with no end. So a holder at work for longer touches its mark. Its
-  file's time is read against the clock once, as the guard finds the mark
-  or finds it touched, and its age runs on the guard's own time from
-  there, as a call's does: no setting of the clock moves it, and a mark
-  holds through a night asleep. A mark that is a link is as old as the
+  file's time is read once, as the guard finds the mark or finds it
+  touched, and it is as old as the machine was awake for since, by the
+  record of that the guard keeps in its memory (`clock::Awake`): a mark
+  laid as the lid closed is no older for the night, to the guard that
+  finds it on waking or to one started since. Its age runs on the
+  guard's own time from there, as a call's does, so no setting of the
+  clock moves it. A mark that is a link is as old as the
   link and never as what it names, which something else may keep fresh,
   so a holder that links lays its link again. The log says once, by the
   mark's file and its age, that one holds nothing more, and again only
-  after it was touched to a time that holds, or gone and back. A mark
+  after it was touched to a time that holds, was gone and back, or
+  another file was put in its place. A mark that won't read holds
+  nothing while it doesn't, and is as old as it was once it reads
+  again: only one that isn't there is forgotten. A mark
   whose time is ahead of the clock holds four hours from when the guard
-  first saw it. Four things are known and left: a guard started again
-  reads a mark's age off the clock afresh, sleep and all, and says a
-  mark too old again; a mark dated ahead of the clock holds four hours
-  again after each such start; a file moved or linked into place with an
-  old time holds nothing from its first second; and whoever can write a
+  first saw it. Five things are known and left: a guard started again
+  says a mark too old again; a mark dated ahead of the clock holds four
+  hours again after each such start; a file moved, copied or linked
+  into place with an old time holds nothing from its first second, and
+  one copied over a mark already said too old, keeping its time, isn't
+  said; a clock stepped forward between a touch and the look that finds
+  it adds the step to the mark's age, as does time before the guard's
+  record begins; and whoever can write a
   mark's file can hold the guard's tidying short of nearly full for as
-  long as it keeps touching it, which is what a mark is for. While any
+  long as it keeps touching it, which is what a mark is for. A mark's
+  age goes by its modification time and not its change time, which
+  only the kernel sets: no case could date a file by it, and a change
+  of mode or owner would renew a mark. While any
   of them holds, a daemon starts no pass, listing of Nix's garbage, delete
   batch or store dedupe short of nearly full, and runs no producer, whose
   news keeps for the hold's end, since each writes the disk for minutes.
@@ -3176,6 +3188,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon/deletes.rs`   | how a pass spaces Nix's deletes, and their rest after it |
 | `src/daemon/hearing.rs`   | marking builds for fanotify, and what says a path is in use |
 | `src/daemon/holds.rs`     | the writers' hold, by a mark or by a call an account hears |
+| `src/daemon/holds/tests.rs` | its cases of a mark's age and of what a pass finds     |
 | `src/daemon/keeps_now.rs` | the keeps judged again as a pass takes each thing        |
 | `src/daemon/measuring.rs` | the thread that measures who holds a disk, and its standing down |
 | `src/daemon/measuring/why.rs` | when a measure begins, in its hours or for a clear, and why |
