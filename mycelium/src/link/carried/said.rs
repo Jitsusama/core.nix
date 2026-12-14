@@ -52,7 +52,15 @@ pub enum Newer {
     Entries,
     /// A run's input, a piece a line.
     Feeds,
+    /// Which session asks a session's entries, a word of that ask.
+    EntriesAs,
 }
+
+/// What a link from before [`Newer::EntriesAs`] is said not to
+/// carry, what renews it, and the way its asker has meanwhile.
+const ENTRIES_AS_A_SESSION: &str = "entries asked as a session; it carries them once this \
+     machine's way in starts a newer build and that machine dials again; until then ask the \
+     quest of the session they are of";
 
 /// What a link said it carries as it connected. A link runs apart from
 /// its node and may be older than it, so one that doesn't say it
@@ -97,7 +105,7 @@ impl Carries {
             starts_of,
             entries,
             feeds,
-            entries_as: _,
+            entries_as,
         } = request
         else {
             return None;
@@ -121,6 +129,7 @@ impl Carries {
             (Newer::StartsOf, *starts_of),
             (Newer::Entries, *entries),
             (Newer::Feeds, *feeds),
+            (Newer::EntriesAs, *entries_as),
         ]);
         Some((machine, said))
     }
@@ -138,6 +147,17 @@ impl Carries {
         carried: (Carried, T),
         machine: &str,
     ) -> Result<(Carried, T), String> {
+        // A link from before the word reads the line passing over
+        // which session asks, and the ask would be answered as the
+        // person's own.
+        if let Carried::Entries(wanted) = &carried.0
+            && wanted.asker.is_some()
+            && !self.0.contains(&Newer::EntriesAs)
+        {
+            return Err(format!(
+                "{machine}'s link is too old to carry {ENTRIES_AS_A_SESSION}"
+            ));
+        }
         let (kind, unread) = match &carried.0 {
             // A node that declares itself a worker lets by a take
             // that names a machine beside it, and says so, for the

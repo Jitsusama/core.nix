@@ -117,6 +117,7 @@ async fn an_ask_of_an_end_too_old_for_it_says_that_no_ask_does_it_and_whom_its_a
     let older = Hello {
         starts: false,
         ends: false,
+        entries_as: false,
         ..realm("tern").hello()
     };
     let (_lines, _far_writing, asks) = skiff_asking_tern(dir.path(), older).await;
@@ -149,6 +150,21 @@ async fn an_ask_of_an_end_too_old_for_it_says_that_no_ask_does_it_and_whom_its_a
             "a cell told only that tern is too old to {cannot} is left to ask it again"
         );
     }
+    // Tern says a session's entries, and reads no session as their
+    // asker: it would answer a session's ask as the person's own.
+    let entries = serde_json::from_value(json!({"session": "s1"})).expect("entries asked");
+    let cannot = "say a session's entries to the session that asks";
+    assert_eq!(
+        (asks
+            .entries("tern", entries, Some("20ksi7".to_owned()))
+            .await)
+            .map(|_| ()),
+        Err(format!(
+            "{}: {tells}; until then ask the quest of the session they are of",
+            too_old_to(cannot)
+        )),
+        "a session's ask is put to no end that would pass over which session asks"
+    );
 }
 
 // Council 000179 (F1, F2, F9, F17, F24), 12 December 2026: the
@@ -257,7 +273,7 @@ async fn a_persons_ask_of_an_end_too_old_for_it_is_told_why_alone() {
     );
     let entries = serde_json::from_value(json!({"session": "s1"})).expect("entries asked");
     assert_eq!(
-        asks.entries("tern", entries).await.map(|_| ()),
+        asks.entries("tern", entries, None).await.map(|_| ()),
         Err(too_old_to("say a session's entries")),
         "entries, which don't say who asks them, are told why alone"
     );

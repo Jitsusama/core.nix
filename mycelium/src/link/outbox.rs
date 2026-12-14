@@ -952,13 +952,13 @@ mod tests {
             key: crate::lend::Key("a key".to_owned()),
             feeds: Vec::new(),
         };
-        let asked = serde_json::from_str(r#"{"session":"heron"}"#).expect("entries asked");
+        let asked = serde_json::json!({"Entries": {"ask": 10, "asked": {"session": "heron"}}});
         vec![
             run(1, None),
             Frame::Unrun { ask: 1 },
             Frame::Lend { ask: 2, lend },
             Frame::Unlend { ask: 2 },
-            Frame::Entries { ask: 10, asked },
+            serde_json::from_value(asked).expect("entries asked"),
             Frame::Unentries { ask: 10 },
             steer(3),
             update(4),
