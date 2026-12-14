@@ -9,17 +9,18 @@
 use std::fs;
 use std::path::Path;
 
-use pineapple::pause;
 use pineapple::pause::carry::{AGAIN_MS, Carried, Carrier, Gift, unreached};
+use pineapple::pause::{self, Plan};
 use serde_json::{Value, json};
 
-use super::super::carry::{gave_in, heard, keep};
-use super::super::{json as read, machine, scratch};
+use super::super::carry::{gave, gave_in, heard, keep};
+use super::super::{asked_with, json as read, machine, scratch};
 use super::all::UNSTARTED;
-use super::each_realm::{in_two_realms, runs_in};
+use super::each_realm::{acts_in, in_two_realms, runs_in};
 use super::every::ALL;
 use super::later::pressed_alone;
-use super::{NAME, look};
+use super::sent::{noted_at_first_put, peeking};
+use super::{LATER, NAME, look, naming};
 
 /// What mycelium says of an act no link carried to the builder's node.
 const NO_LINK: &str = "mycelium: unreached: no link reaches builder now (exit status: 69)";
@@ -86,6 +87,18 @@ fn a_name_two_realms_list_is_given_a_stop_in_each_and_again_only_where_it_failed
         (1, 2, Vec::<String>::new()),
         "each realm was asked as often as its own gives, and the row names the \
          machine no longer"
+    );
+    let temps = ["work", "personal"].map(|realm| {
+        let run = format!("run --realm {realm} --need machine=builder");
+        let own = format!("/{NAME}.new.{realm}.$$");
+        asked_with(&here, &run).iter().all(|run| run.contains(&own))
+    });
+    assert_eq!(
+        temps,
+        [true, true],
+        "and each run writes its copy under a name that holds its realm, so two \
+         at once share none, whatever their shells' numbers: {:?}",
+        here.asked
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -246,6 +259,245 @@ fn the_row_of_a_stop_on_everything_reads_the_note_for_the_realm_the_press_names(
          says so while the carrier's note names the machine in its other realm \
          alone; once the note names it in that realm, the note's word of it is \
          the row's"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_name_left_out_in_one_realm_is_asked_in_another_that_lists_it_within_the_hour() {
+    let state = scratch("node-twice-unasked");
+    // Pressed on another machine, so no press's road here asks it.
+    keep(&state, ALL, &pause::record(ALL, "mac", 1));
+    let mut here = machine();
+    let mut carrier = Carrier::default();
+    let personal = Plan {
+        realms: vec!["personal".to_owned()],
+        ..naming(&[])
+    };
+    look(&mut carrier, &personal, &state, 1_000, &mut here);
+    let first = (acts_in(&here, "work"), acts_in(&here, "personal"));
+
+    look(&mut carrier, &in_two_realms(), &state, 2_000, &mut here);
+
+    assert_eq!(
+        (first, (acts_in(&here, "work"), acts_in(&here, "personal"))),
+        ((0, 1), (1, 1)),
+        "a name whose node says the act isn't for it in one realm is asked \
+         nothing more there for the hour, and that says nothing of a realm \
+         that lists the name after: its node there is asked the stop"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_give_that_fails_in_a_realm_listed_later_is_noted_by_what_that_realm_held() {
+    let state = scratch("node-twice-later-realm");
+    keep(&state, NAME, &heard("slack:C1:1.000000"));
+    let in_work = Plan {
+        realms: vec!["work".to_owned()],
+        ..in_two_realms()
+    };
+    let mut here = machine();
+    let mut carrier = Carrier::default();
+    look(&mut carrier, &in_work, &state, 0, &mut here);
+    here.refusing = Some("run --realm personal --need machine=builder");
+
+    let gives = to_builder(look(
+        &mut carrier,
+        &in_two_realms(),
+        &state,
+        5_000,
+        &mut here,
+    ));
+
+    let noted = (noted_in(&state, "work"), noted_in(&state, "personal"));
+    assert!(
+        gives.len() == 1
+            && gives[0].realm.as_deref() == Some("personal")
+            && gives[0].failed.is_some()
+            && noted
+                .0
+                .as_ref()
+                .is_some_and(|held| held["words"].is_string())
+            && noted.1 == Some(Value::Null),
+        "a name that holds the stop in one realm and fails it in a realm that \
+         lists it after is noted there by what that realm held, nothing, and \
+         not as holding a copy for its other realm's: {gives:#?} {noted:?}"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_name_left_out_in_a_realm_listed_later_isnt_told_as_holding_its_other_realms_copy() {
+    let state = scratch("node-twice-left-out-later");
+    // Pressed on another machine, so no press's road here asks it.
+    keep(&state, ALL, &pause::record(ALL, "mac", 1));
+    let record = read(&state.join(format!("stops/{ALL}.json")));
+    fs::create_dir_all(state.join("carried")).expect("a folder for the note");
+    let held = json!({"machine": "builder", "realm": "work", "asked": false, "holds": record});
+    let note = json!({"machines": [held], "sent": 5});
+    fs::write(state.join(format!("carried/{ALL}.json")), note.to_string())
+        .expect("a note of the stop");
+    let mut here = machine();
+    let mut carrier = Carrier::default();
+
+    look(&mut carrier, &in_two_realms(), &state, 1_000, &mut here);
+
+    let left = carrier.take_left_out().into_iter();
+    let left: Vec<(Option<String>, bool)> = left
+        .filter(|one| one.machine == "builder")
+        .map(|one| (one.realm, one.held))
+        .collect();
+    assert_eq!(
+        (left, acts_in(&here, "work")),
+        (vec![(Some("personal".to_owned()), false)], 0),
+        "a name noted as holding the stop in one realm, whose node in a realm \
+         that lists it after says the act isn't for it, is left out there as \
+         holding no copy from here: the copy its other realm holds is that \
+         realm's, which is asked nothing more"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_note_kept_before_realms_were_named_reads_as_of_no_realm_beside_the_one_asked_now() {
+    let state = scratch("node-twice-before-realms");
+    let record = heard("slack:C1:1.000000");
+    keep(&state, NAME, &record);
+    let kept = read(&state.join(format!("stops/{NAME}.json")));
+    fs::create_dir_all(state.join("carried")).expect("a folder for the note");
+    // A note as it was kept before a machine was noted with its realm.
+    let before = json!({"machines": [{"machine": "builder", "holds": kept}], "sent": 5});
+    fs::write(
+        state.join(format!("carried/{NAME}.json")),
+        before.to_string(),
+    )
+    .expect("a note of the stop");
+    let in_work = Plan {
+        realms: vec!["work".to_owned()],
+        ..in_two_realms()
+    };
+    let mut here = machine();
+    let mut carrier = Carrier::default();
+
+    let first = to_builder(look(&mut carrier, &in_work, &state, 0, &mut here));
+    let next = to_builder(look(&mut carrier, &in_work, &state, 5_000, &mut here));
+    let mut lifted = record.clone();
+    lifted["resumed"] = json!({"at": 7, "by": "joel"});
+    keep(&state, NAME, &lifted);
+    let resumes = to_builder(look(&mut carrier, &in_work, &state, 10_000, &mut here));
+
+    assert_eq!(
+        (first, next, resumes),
+        (
+            vec![gave_in(NAME, "builder", "work", Gift::Stop)],
+            Vec::new(),
+            vec![
+                gave(NAME, "builder", Gift::Resume),
+                gave_in(NAME, "builder", "work", Gift::Resume)
+            ]
+        ),
+        "a machine noted before realms were named reads as one of no realm, so \
+         a stop that stands is given it once more in the realm it is listed in \
+         now, and its resume goes to both"
+    );
+    assert_eq!(
+        (
+            asked_with(&here, "mycelium run --need machine=builder --").len(),
+            runs_in(&here, "work")
+        ),
+        (1, 2),
+        "which costs the stop's run again in the realm, and the resume's in \
+         mycelium's own realm beside it"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+/// The realms `noted` names the builder in, each with whether it is
+/// noted there as asked, of which no more is known.
+fn asking_in(noted: &Value) -> Vec<(String, bool)> {
+    let machines = noted["machines"].as_array().cloned().unwrap_or_default();
+    let builder = machines.iter().filter(|one| one["machine"] == "builder");
+    builder
+        .map(|one| {
+            let realm = one["realm"].as_str().unwrap_or_default().to_owned();
+            (realm, one["holds"] == "asking")
+        })
+        .collect()
+}
+
+#[test]
+fn a_name_two_realms_list_is_noted_as_asked_in_each_before_anything_is_put() {
+    let state = scratch("node-twice-noted-first");
+    keep(&state, NAME, &heard("slack:C1:1.000000"));
+    let mut here = peeking(&state);
+
+    Carrier::default().carry(&in_two_realms(), &state, "here", 0, &mut here);
+
+    let first = noted_at_first_put(&here, 0);
+    assert_eq!(
+        asking_in(&first),
+        [("work".to_owned(), true), ("personal".to_owned(), true)],
+        "as the stop is first put anywhere, its note names the builder as asked \
+         in each realm that lists it, so a daemon cut off there finds it owed \
+         the stop in both: {first}"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn an_end_put_in_one_realm_leaves_the_name_noted_as_it_was_in_a_realm_that_waits() {
+    let state = scratch("node-twice-end-waits");
+    keep(&state, NAME, &heard("slack:C1:1.000000"));
+    let named = in_two_realms();
+    let mut here = peeking(&state);
+    let mut carrier = Carrier::default();
+    carrier.carry(&named, &state, "here", 0, &mut here);
+    // Another stop fails in one realm, which then waits a minute.
+    keep(&state, LATER, &heard("slack:C2:2.000000"));
+    here.machine.refusing = Some("run --realm personal --need machine=builder");
+    carrier.carry(&named, &state, "here", 1_000, &mut here);
+    here.machine.refusing = None;
+    fs::remove_file(state.join(format!("stops/{NAME}.json"))).expect("kept here no longer");
+    let asked = here.machine.asked.len();
+
+    carrier.carry(&named, &state, "here", 2_000, &mut here);
+
+    let ending = noted_at_first_put(&here, asked);
+    assert_eq!(
+        asking_in(&ending),
+        [("work".to_owned(), true), ("personal".to_owned(), false)],
+        "as the stop's end is first put, its note names the builder as asked in \
+         the realm the end goes to, and as it was in the realm that waits, which \
+         is put nothing yet: {ending}"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_realm_that_waits_is_noted_as_lacking_a_stop_its_name_holds_in_another() {
+    let state = scratch("node-twice-waits");
+    keep(&state, LATER, &heard("slack:C2:2.000000"));
+    let in_work = Plan {
+        realms: vec!["work".to_owned()],
+        ..in_two_realms()
+    };
+    let mut here = machine();
+    let mut carrier = Carrier::default();
+    look(&mut carrier, &in_work, &state, 0, &mut here);
+    // A stop heard since fails in the other realm, which then waits.
+    keep(&state, NAME, &heard("slack:C1:1.000000"));
+    here.refusing = Some("run --realm personal --need machine=builder");
+
+    look(&mut carrier, &in_two_realms(), &state, 1_000, &mut here);
+
+    assert_eq!(
+        (unreached(&state, LATER), runs_in(&here, "personal")),
+        (vec!["builder".to_owned()], 1),
+        "a stop the name holds in one realm is put nothing in another that \
+         waits after a stop that failed there, and its note names the name \
+         as lacking it in that realm, so Joel's row does: {:?}",
+        here.asked
     );
     let _ = fs::remove_dir_all(&state);
 }

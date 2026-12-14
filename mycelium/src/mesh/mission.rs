@@ -16,8 +16,8 @@
 //! none, and whatever reads a record's `mission` again reads it by
 //! [`kept`], which is the same judging. The judging says nothing in
 //! any log: [`read`] answers the way a mission failed, and the node
-//! that lists its session tells its own log of it, once
-//! (`node/missions.rs`).
+//! that lists its session tells its own log of it, once of a session
+//! and a way (`node/missions.rs`).
 
 use serde::Deserialize as _;
 use serde_json::Value;
@@ -57,10 +57,18 @@ struct Line {
     /// It holds a line or a paragraph separator, which ends a line as
     /// no control character does.
     parted: &'static str,
-    /// It holds a character that is neither and that a log line would
-    /// escape all the same ([`crate::declared::escaped`]): one that
-    /// turns the way its line reads, or that nothing draws.
-    hidden: &'static str,
+    /// It holds a mark that turns the direction its line is drawn in
+    /// ([`crate::forage::turns_direction`]).
+    turned: &'static str,
+    /// It holds a tag ([`tag`]), which draws as nothing and spells
+    /// words of its own.
+    tagged: &'static str,
+    /// It holds any other character that draws as nothing where it
+    /// stands, or a noncharacter, which no font draws ([`hides`]).
+    unseen: &'static str,
+    /// It holds a format character that is none of those, which a
+    /// log line would escape ([`crate::declared::escaped`]).
+    formed: &'static str,
 }
 
 /// How a `purpose` fails.
@@ -70,7 +78,10 @@ const PURPOSE: Line = Line {
     long: "mission.purpose is longer than 240 bytes",
     control: "mission.purpose holds a control character",
     parted: "mission.purpose holds a line separator",
-    hidden: "mission.purpose holds a character that hides or turns its line",
+    turned: "mission.purpose holds a direction-turning character",
+    tagged: "mission.purpose holds a tag character",
+    unseen: "mission.purpose holds an unseen character",
+    formed: "mission.purpose holds a format character",
 };
 
 /// How the `when` of an `end` fails.
@@ -80,7 +91,10 @@ const WHEN: Line = Line {
     long: "mission.end.when is longer than 240 bytes",
     control: "mission.end.when holds a control character",
     parted: "mission.end.when holds a line separator",
-    hidden: "mission.end.when holds a character that hides or turns its line",
+    turned: "mission.end.when holds a direction-turning character",
+    tagged: "mission.end.when holds a tag character",
+    unseen: "mission.end.when holds an unseen character",
+    formed: "mission.end.when holds a format character",
 };
 
 /// A time as `toISOString` writes one, a `d` standing where a digit
@@ -98,7 +112,8 @@ const AT_WRITTEN: &[u8; 24] = b"dddd-dd-ddTdd:dd:dd.dddZ";
 /// their order, whose own value fails. The words name the key and are
 /// this file's own, one sentence a way: they say nothing a mission
 /// held, which is its session's to write, so a line too long is told
-/// as past its bound and never by its length.
+/// as past its bound and never by its length, and a character a line
+/// may not hold by its kind and never as itself.
 pub fn read(said: &Value) -> Result<Mission, &'static str> {
     let said = said.as_object().ok_or("mission is not an object")?;
     if said
@@ -141,12 +156,24 @@ pub(crate) fn in_a_record<'de, D: serde::Deserializer<'de>>(
 /// string, not empty, of [`LINE_BYTES_MOST`] bytes at most, and plain,
 /// with no control character in it, no line or paragraph separator,
 /// and no other character that can make a line read as what it
-/// isn't. Which those are is asked of the one place that says so,
-/// what the node's log escapes ([`crate::declared::escaped`]): a
-/// format character, as a mark that turns a line's direction is, a
-/// joiner or a soft hyphen, which nothing draws, and a tag. A reader
-/// draws a mission's line as it is, where a log line is escaped, so
-/// here such a character is refused.
+/// isn't. Which those are is asked of the places that say so for the
+/// crate, and no list here says it again: a mark that turns a line's
+/// direction ([`crate::forage::turns_direction`]); a character that
+/// draws as nothing ([`crate::forage::unseen`]), as a joiner, a soft
+/// hyphen, a filler, a variation selector and every point of the
+/// tags' block and past it are; a noncharacter, which no font draws
+/// ([`crate::forage::noncharacter`]); and any other format character,
+/// which the node's log escapes ([`crate::declared::escaped`]). A
+/// reader draws a mission's line as it is, where a cleaning strips
+/// such a character and a log line escapes it, so here each is
+/// refused, wherever it stands, but one: a variation selector of
+/// U+FE00 to U+FE0F straight after a character it could draw picks
+/// that character's form and hides nothing, so an emoji drawn by one
+/// is kept ([`hides`]), where one past the tags (U+E0100 to U+E01EF)
+/// is refused wherever it stands. A joiner is refused wherever it
+/// stands, and an emoji joined by one with it, since one beside a
+/// letter carries what nobody sees. The fault names the character's
+/// kind, the first of those kinds the line holds, in this order.
 fn line(said: &Value, faults: &Line) -> Result<String, &'static str> {
     let said = said.as_str().ok_or(faults.unwritten)?;
     if said.is_empty() {
@@ -161,10 +188,67 @@ fn line(said: &Value, faults: &Line) -> Result<String, &'static str> {
     if said.contains(['\u{2028}', '\u{2029}']) {
         return Err(faults.parted);
     }
+    if said.chars().any(crate::forage::turns_direction) {
+        return Err(faults.turned);
+    }
+    if hides(said) {
+        let tagged = said.chars().any(tag);
+        return Err(if tagged { faults.tagged } else { faults.unseen });
+    }
     if said.chars().any(crate::declared::escaped) {
-        return Err(faults.hidden);
+        return Err(faults.formed);
     }
     Ok(said.to_owned())
+}
+
+/// Whether `said` holds a character that draws as nothing where it
+/// stands: any that [`crate::forage::unseen`] names, but a variation
+/// selector of U+FE00 to U+FE0F straight after a character it could
+/// draw ([`takes_a_selector`]), as the one that draws a heart as an
+/// emoji is. One at a line's start, after a character it could not
+/// draw or after another selector draws nothing, a byte nobody sees,
+/// and is unseen as any other, and so is a selector past the tags
+/// (U+E0100 to U+E01EF) wherever it stands.
+///
+/// So is a noncharacter ([`crate::forage::noncharacter`]), U+FDD0 to
+/// U+FDEF and the last two points of each plane, wherever it stands:
+/// no font draws one, so a run of them carries what nobody sees as a
+/// run of selectors does. Two of them are the marks the crate's own
+/// tables are lined up by (`swarm::COUNTS_AT`, `swarm::DOING_AT`),
+/// which every text drawn there is cleaned of; no table draws a
+/// mission's line, and none a table may come to draw holds a mark.
+fn hides(said: &str) -> bool {
+    let mut before = None;
+    said.chars().any(|each| {
+        let draws = matches!(each, '\u{FE00}'..='\u{FE0F}') && before.is_some_and(takes_a_selector);
+        before = Some(each);
+        (crate::forage::unseen(each) && !draws) || crate::forage::noncharacter(each)
+    })
+}
+
+/// Whether a variation selector straight after `before` could pick
+/// how it is drawn: a character past ASCII that is drawn itself, so
+/// none that draws as nothing, another selector among them, no
+/// space, no braille blank and no noncharacter. This follows
+/// `forage::one_line`, which keeps a selector after just such a
+/// character and leaves it out anywhere else. That function says so
+/// of a whole text and of no one place in it, so it is said again
+/// here, and a case runs both over the same lines
+/// (`mesh/tests/mission/plain.rs`), so neither moves alone.
+fn takes_a_selector(before: char) -> bool {
+    !before.is_ascii()
+        && !crate::forage::unseen(before)
+        && !before.is_whitespace()
+        && before != crate::forage::BRAILLE_BLANK
+        && !crate::forage::noncharacter(before)
+}
+
+/// Whether `each` is a tag, a character of Unicode's block of them.
+/// This refuses nothing by itself: every tag is one that draws as
+/// nothing ([`crate::forage::unseen`]), and this says only which
+/// words such a character is refused in.
+const fn tag(each: char) -> bool {
+    matches!(each, '\u{E0000}'..='\u{E007F}')
 }
 
 /// What `said`, a mission's `end`, says ends it: an object of exactly

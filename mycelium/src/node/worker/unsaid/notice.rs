@@ -281,9 +281,9 @@ impl Seat<'_> {
     /// a session, which may be
     /// its own, answered to its address. Nothing where there is
     /// none.
-    pub(super) fn itself(&self, seat: &Holding, cells: &BTreeSet<String>, of: &str) -> String {
-        let names: BTreeSet<String> = (seat.names.iter())
-            .chain(seat.first.iter())
+    pub(super) fn itself(&self, session: &Holding, cells: &BTreeSet<String>, of: &str) -> String {
+        let names: BTreeSet<String> = (session.names.iter())
+            .chain(session.first.iter())
             .filter_map(|name| address(name))
             .collect();
         let own: Vec<&str> = (cells.intersection(&names).map(String::as_str)).collect();
@@ -397,7 +397,7 @@ mod tests {
     // connection, more than a shared hold shows (F3, F13 and F19):
     // two cells one program runs share a hold.
     #[test]
-    fn a_reader_on_a_room_is_told_where_its_node_says_its_hold() {
+    fn a_reader_on_a_machine_is_told_where_its_node_says_its_hold() {
         let said = of_itself("5e551011");
 
         for part in [

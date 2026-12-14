@@ -113,15 +113,23 @@ let
   };
 
   # The home's builder run over a test's cases, by the Python a machine
-  # builds its home with, on the folder it builds it from.
+  # builds its home with, on the folder it builds it from, and then
+  # whatever else the cases are handed.
   homeBuilds =
-    { name, cases }:
+    {
+      name,
+      cases,
+      handed ? [ ],
+    }:
     pkgs.runCommandLocal name { } ''
       ${lib.getExe pkgs.bash} ${cases} ${
-        lib.escapeShellArgs [
-          (lib.getExe pkgs.python3)
-          ./home
-        ]
+        lib.escapeShellArgs (
+          [
+            (lib.getExe pkgs.python3)
+            ./home
+          ]
+          ++ handed
+        )
       }
       touch $out
     '';
@@ -141,6 +149,10 @@ import ./ask-checks.nix args
 # What a switch refuses of the declared rows is read off a machine evaluated
 # for it alone, so it sits apart, on this file's account in a realm.
 // import ./rows-checks.nix (args // { inherit inRealm; })
+# What the home's builder does with a fault and with its copies runs on a
+# stand-in for a disk, and the two share their cases' groundwork, so they
+# sit beside it.
+// import ./home-checks.nix { inherit homeBuilds; }
 // {
   # The kit typechecks and its tests pass as it builds (kit/tests).
   local-sites-kit-holds = sites.kit;
@@ -447,13 +459,14 @@ import ./ask-checks.nix args
   # The home's builder lists each site from its row, settled ones apart,
   # puts each row Nix declares in its recorded row's place, says each row in
   # rows.json as written, strips each page that asks, names documents with
-  # scripts of their own, draws its mark in each look's tint or the other's
-  # where one is missing, takes both from the theme it's handed rather than a
-  # kit/ among the documents, leaves out and says a tint or ground that isn't
-  # a colour, leaves out a recorded row whose path leads off the sites, said
-  # once and counted, and fails on a declared one, lists a proposal with
-  # what's to try, has a bed for every kind it has a word for, and changes
-  # nothing on a second run (tests/home-builds-from-its-rows.sh).
+  # scripts of their own, each address quoted, draws its mark in each look's
+  # tint or the other's where one is missing, takes both from the theme it's
+  # handed rather than a kit/ among the documents, leaves out and says a tint
+  # or ground that isn't a colour, leaves out a recorded row whose path leads
+  # off the sites, said once and counted, and fails on a declared one, lists
+  # a proposal with what's to try, has a bed for every kind it has a word
+  # for, and changes nothing on a second run
+  # (tests/home-builds-from-its-rows.sh).
   home-builds-from-its-rows = homeBuilds {
     name = "home-builds-from-its-rows";
     cases = ./tests/home-builds-from-its-rows.sh;
@@ -463,11 +476,16 @@ import ./ask-checks.nix args
   # standard error, by its path or its place and why, and counted in the
   # home's own line, while every other row is built; a page that can't take
   # its strip is said and passed over; a record whose rows are all bad, or
-  # that can't be opened, keeps the last build and fails, saying so in one
-  # line; a bad row a declared row stands in for goes unsaid, and a bad
-  # declared row fails the build; and a record that holds no list of sites,
-  # or nests past what Python parses, keeps the last build and ends 0
-  # (tests/home-builds-past-a-bad-row.sh).
+  # that can't be opened, keeps the last build where one stands and builds a
+  # first home without it where none does, saying which in one line and
+  # ending by the code a switch goes on past; a bad row a declared row stands
+  # in for goes unsaid, and a bad declared row fails the build, but for one
+  # only a link in the sites' folder makes so, which is listed and said; a
+  # record that holds no list of sites, or nests past what Python parses,
+  # keeps the last build and ends 0; and what stands in the sites' folder in
+  # the way of a file of the home's own is said in the home's words and
+  # passed over, the build ending by that code and saying last that it stays
+  # so, and what builds it again (tests/home-builds-past-a-bad-row.sh).
   home-builds-past-a-bad-row = homeBuilds {
     name = "home-builds-past-a-bad-row";
     cases = ./tests/home-builds-past-a-bad-row.sh;
@@ -658,7 +676,9 @@ import ./ask-checks.nix args
   # a reason that changes again inside ten seconds held back, and a daemon
   # that takes the connection in silence said broken once, no sooner than
   # its feed's time from that try, until it answers, where one that answered
-  # or hung up inside it never is.
+  # or hung up inside it never is, a socket that takes no connection said so
+  # as soon, a break soon after a moment live said since the outage's first,
+  # and a server given no thread for its clock ending in words.
   local-sites-serves-its-sites = pkgs.callPackage ./package.nix { };
   # mycelium-map-check says the last reading's answer, and when, then that
   # it's looking again, before a stand-in for its browser test opens; it

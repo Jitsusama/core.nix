@@ -6,10 +6,10 @@
 use super::*;
 use crate::guarded::Guards;
 
-/// `room`, its node started to guard `moorage` and `basin`.
-fn guarding(mut room: Shared<Memory>) -> Shared<Memory> {
-    room.guarded = Arc::new(Guards::of(&["moorage", "basin"]));
-    room
+/// `machine`, its node started to guard `moorage` and `basin`.
+fn guarding(mut machine: Shared<Memory>) -> Shared<Memory> {
+    machine.guarded = Arc::new(Guards::of(&["moorage", "basin"]));
+    machine
 }
 
 // A lead's ruling of 11 December 2026, its second term: the ask is
@@ -18,8 +18,8 @@ fn guarding(mut room: Shared<Memory>) -> Shared<Memory> {
 #[tokio::test]
 async fn a_fenced_hold_on_a_machine_reads_the_networks_its_node_guards() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = guarding(room(dir.path(), Some("\"fence\"")));
-    let mut reader = client_of(&room);
+    let machine = guarding(worker_machine(dir.path(), Some("\"fence\"")));
+    let mut reader = client_of(&machine);
     let read = tokio::task::spawn_blocking(move || {
         // As a command's one ask opens a connection, and again after
         // another read on the one connection, as any read is.
@@ -41,7 +41,7 @@ async fn a_fenced_hold_on_a_machine_reads_the_networks_its_node_guards() {
 #[tokio::test]
 async fn a_strict_hold_is_refused_the_networks_as_it_is_the_realm() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let strict = guarding(room(dir.path(), Some("\"strict\"")));
+    let strict = guarding(worker_machine(dir.path(), Some("\"strict\"")));
     let why = refused(&strict, json!({"Guarded": {}})).await;
     assert!(
         why.contains("runs in the strict fence"),

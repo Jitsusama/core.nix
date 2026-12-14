@@ -89,7 +89,11 @@ to an area, each a module of `tests.rs` that shares its helpers:
   refused as one. A file so named, or a link so named that leads
   nowhere, is meant before the word too and refused as a folder
   named. The log says who sprouts the lane and never its words, and
-  it is fenced and booked as any sprout of its hold.
+  it is fenced and booked as any sprout of its hold. Named as the
+  zone of a sprout on a machine beside, the word asks that machine
+  for a folder of the lane's own and no tree, its session told it
+  has no repository and the log saying so; a zone whose path only
+  ends in the word is a zone a tree is cut for.
 - `kept.rs`: what a node keeps of its sprouts beside the book of
   starts. A sprout ends with the hold it came from, where that hold's
   end was asked for what it sprouted too, though the book let its
@@ -142,10 +146,31 @@ to an area, each a module of `tests.rs` that shares its helpers:
   hosted here is untold, in the file too, the log saying so once.
   A join refused an agent leaves its conversation counted, and one
   that names no one conversation besides is told it is an agent's.
+- `refused_early.rs`: what the node's log says of a sprout refused
+  before its asker's hold is read. Each of the six kinds, no words,
+  words too long, a cell that is none, a quest that is no id, more
+  taints than one may name and a taint too long, says one line: that
+  a sprout is refused at a worker socket and why, in the refusal's
+  own words where those hold only counts and the realm, and in a
+  clause in their place where they say a typed word back; no line
+  says a typed word or a key, and nothing is started. Sixty-one
+  refused so in an hour are each answered, and the log says sixty
+  lines and one that at most one a minute is said until when.
 - `shown.rs`: which sessions such a lane shows as its own, by what
   each presence says of itself. One busy by its flag is counted as
   any that lives is, and one parked is passed over wherever it is
   listed and whatever its flag says.
+- `sprouted_own.rs`: the lanes a cell sprouted, told to it through
+  the worker socket: each its node's book names its cell the
+  starter of and the hold it runs in the one sprouted from, here or
+  on a machine beside, with the address of the one session listed
+  in the lane's hold and none where two are; no lane of another
+  cell's or from another hold, none that ended, of two held by one
+  id the one begun last alone, nothing written, a read that names
+  anything refused, and none told on a connection that holds a
+  presence. It holds the helper that asks one connection several
+  asks in turn, each answer waited for ten minutes, past the five
+  a sprout's asker is kept.
 - `started_again.rs`: what a hosted session's sprout keeps of its
   asking where its node can't count every join of its conversation.
   A node that owes a join told the node before it counts a join
@@ -165,7 +190,14 @@ to an area, each a module of `tests.rs` that shares its helpers:
   start whose work tolerates it; and a sprout that says every key no
   toleration lifts is refused in the words of one that says none.
   The log's line of each says the keys it said, each in quotes,
-  taken or refused, and no word of that for one that said none.
+  taken or refused, and no word of that for one that said none. A
+  sprout naming 33 taints, or one in 65 characters, is refused in
+  words that end on the call, the count judged first, asking no
+  machine and said by no line as sprouting nothing; one naming 32,
+  the first in 64 characters, is taken and its start tolerates each
+  whole. Sixty-one that started nothing in an hour are each answered,
+  and the log says sixty lines and one that at most one a minute is
+  said until when.
 - `typed.rs`: what a sprout's line keeps of its asking. How the
   asking hold stood, read from that hold's own record and kept only
   where it counts its terminals; what the asking session said the

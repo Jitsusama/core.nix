@@ -23,19 +23,24 @@ const BOTH: &str = "QEST-20261120-BOTH01";
 /// A link's two ends, as a test holds them.
 type Link = (Lines<BufReader<OwnedReadHalf>>, OwnedWriteHalf);
 
-/// What `room`'s session reads of `quest` where the machine at the
+/// What `machine`'s session reads of `quest` where the machine at the
 /// far end of `link` answers `record` for it.
-async fn read_from(room: &Shared<Memory>, link: &mut Link, quest: &str, record: &Value) -> Value {
-    let mut read = asking(room, json!({"Hyphae": {"quest": quest}}));
+async fn read_from(
+    machine: &Shared<Memory>,
+    link: &mut Link,
+    quest: &str,
+    record: &Value,
+) -> Value {
+    let mut read = asking(machine, json!({"Hyphae": {"quest": quest}}));
     let asked = handed(&mut link.0, &mut read).await;
     let answer = json!({"Ok": {"Hypha": {"record": record}}});
     said(&mut link.1, &json!({"ask": asked["ask"], "reply": answer})).await;
     read.await.expect("the reader's run")
 }
 
-/// The first page of `room`'s index, as its session reads it.
-async fn index_of(room: &Shared<Memory>) -> Value {
-    let index = asking(room, json!({"Hyphae": {}})).await;
+/// The first page of `machine`'s index, as its session reads it.
+async fn index_of(machine: &Shared<Memory>) -> Value {
+    let index = asking(machine, json!({"Hyphae": {}})).await;
     index.expect("the reader's run")["Ok"]["Hyphae"].take()
 }
 
@@ -64,23 +69,23 @@ fn nth(n: usize) -> String {
 #[tokio::test]
 async fn a_quest_read_from_another_machine_is_said_and_listed_with_that_machine() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let mut room = hanging(dir.path(), "\"fence\"");
+    let mut machine = hanging(dir.path(), "\"fence\"");
     let places = shares_in(dir.path());
     maker_said_given(&places, "tern", BOTH);
-    room.shares = Some(Arc::new(places));
-    let mut osprey = dialled(&room, &carry("osprey")).await;
-    let mut tern = dialled(&room, &carry("tern")).await;
+    machine.shares = Some(Arc::new(places));
+    let mut osprey = dialled(&machine, &carry("osprey")).await;
+    let mut tern = dialled(&machine, &carry("tern")).await;
 
     // What the record says of where it is from is the record's own.
     let mut ospreys = record_of(OSPREY);
     ospreys["from"] = json!("kestrel");
     assert_eq!(
-        read_from(&room, &mut osprey, OSPREY, &ospreys).await,
+        read_from(&machine, &mut osprey, OSPREY, &ospreys).await,
         json!({"Ok": {"Hypha": {"record": ospreys, "from": "osprey"}}}),
         "read from the machine the node hangs from, and said so"
     );
     // Osprey can't answer now, so tern, beside it, does.
-    let mut read = asking(&room, json!({"Hyphae": {"quest": BOTH}}));
+    let mut read = asking(&machine, json!({"Hyphae": {"quest": BOTH}}));
     let asked = handed(&mut osprey.0, &mut read).await;
     let cant = json!({"Err": "osprey's node gave no answer for the quest; ask again"});
     said(&mut osprey.1, &json!({"ask": asked["ask"], "reply": cant})).await;
@@ -93,12 +98,12 @@ async fn a_quest_read_from_another_machine_is_said_and_listed_with_that_machine(
         "read from the room beside, and said so"
     );
     // A quest the room's own index holds is from nowhere else.
-    let own = asking(&room, json!({"Hyphae": {"quest": SKIFF}})).await;
+    let own = asking(&machine, json!({"Hyphae": {"quest": SKIFF}})).await;
     let own = own.expect("the reader's run")["Ok"]["Hypha"].take();
     assert_eq!(own["record"]["id"], json!(SKIFF), "{own}");
     assert!(own.get("from").is_none(), "its own names no machine: {own}");
 
-    let index = index_of(&room).await;
+    let index = index_of(&machine).await;
     assert_eq!(ids(&index, "records"), [SKIFF], "what it holds: {index}");
     assert_eq!(
         index["elsewhere"],
@@ -109,7 +114,7 @@ async fn a_quest_read_from_another_machine_is_said_and_listed_with_that_machine(
         "and each quest it read elsewhere, by id, with the machine"
     );
     // Only the first page says them.
-    let rest = asking(&room, json!({"Hyphae": {"after": SKIFF}})).await;
+    let rest = asking(&machine, json!({"Hyphae": {"after": SKIFF}})).await;
     assert_eq!(
         rest.expect("the reader's run"),
         json!({"Ok": {"Hyphae": {"records": [], "more": 0}}}),
@@ -124,21 +129,21 @@ async fn a_quest_read_from_another_machine_is_said_and_listed_with_that_machine(
 #[tokio::test]
 async fn the_last_sixty_four_quests_read_are_listed_and_none_past_sixteen_kibibytes() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = hanging(dir.path(), "\"fence\"");
-    let mut osprey = dialled(&room, &carry("osprey")).await;
+    let machine = hanging(dir.path(), "\"fence\"");
+    let mut osprey = dialled(&machine, &carry("osprey")).await;
     for n in 0..65 {
         let quest = nth(n);
-        let read = read_from(&room, &mut osprey, &quest, &record_of(&quest)).await;
+        let read = read_from(&machine, &mut osprey, &quest, &record_of(&quest)).await;
         assert_eq!(read["Ok"]["Hypha"]["from"], json!("osprey"), "{read}");
     }
-    let listed = ids(&index_of(&room).await, "elsewhere");
+    let listed = ids(&index_of(&machine).await, "elsewhere");
     let last: Vec<String> = (1..65).map(nth).collect();
     assert_eq!(listed, last, "the last sixty-four, the first read gone");
 
     // One read again is the newest, so the next goes in its place.
-    read_from(&room, &mut osprey, &nth(1), &record_of(&nth(1))).await;
-    read_from(&room, &mut osprey, &nth(65), &record_of(&nth(65))).await;
-    let listed = ids(&index_of(&room).await, "elsewhere");
+    read_from(&machine, &mut osprey, &nth(1), &record_of(&nth(1))).await;
+    read_from(&machine, &mut osprey, &nth(65), &record_of(&nth(65))).await;
+    let listed = ids(&index_of(&machine).await, "elsewhere");
     let mut last: Vec<String> = (3..66).map(nth).collect();
     last.insert(0, nth(1));
     assert_eq!(listed, last, "the one read longest ago goes");
@@ -148,10 +153,10 @@ async fn the_last_sixty_four_quests_read_are_listed_and_none_past_sixteen_kibiby
     for quest in [nth(66), nth(1)] {
         let mut long = record_of(&quest);
         long["title"] = json!("x".repeat(16 * 1024));
-        let read = read_from(&room, &mut osprey, &quest, &long).await;
+        let read = read_from(&machine, &mut osprey, &quest, &long).await;
         assert_eq!(read["Ok"]["Hypha"]["record"], long, "read whole");
     }
-    let listed = ids(&index_of(&room).await, "elsewhere");
+    let listed = ids(&index_of(&machine).await, "elsewhere");
     let last: Vec<String> = (3..66).map(nth).collect();
     assert_eq!(listed, last, "the list says nothing of either");
 }
@@ -164,12 +169,12 @@ async fn the_last_sixty_four_quests_read_are_listed_and_none_past_sixteen_kibiby
 #[tokio::test]
 async fn a_quest_is_listed_as_last_read_up_to_sixteen_kibibytes_as_written() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let mut room = hanging(dir.path(), "\"fence\"");
+    let mut machine = hanging(dir.path(), "\"fence\"");
     let places = shares_in(dir.path());
     maker_said_given(&places, "tern", BOTH);
-    room.shares = Some(Arc::new(places));
-    let mut osprey = dialled(&room, &carry("osprey")).await;
-    let mut tern = dialled(&room, &carry("tern")).await;
+    machine.shares = Some(Arc::new(places));
+    let mut osprey = dialled(&machine, &carry("osprey")).await;
+    let mut tern = dialled(&machine, &carry("tern")).await;
     // A record as long as written as sixteen kibibytes and `over`.
     let as_long = |over: usize| {
         let mut record = record_of(BOTH);
@@ -179,9 +184,9 @@ async fn a_quest_is_listed_as_last_read_up_to_sixteen_kibibytes_as_written() {
     };
     let most = as_long(0);
     assert_eq!(most.to_string().len(), 16 * 1024, "exactly the most");
-    read_from(&room, &mut osprey, BOTH, &most).await;
+    read_from(&machine, &mut osprey, BOTH, &most).await;
     assert_eq!(
-        index_of(&room).await["elsewhere"],
+        index_of(&machine).await["elsewhere"],
         json!([{"from": "osprey", "record": most}]),
         "a record of exactly sixteen kibibytes is remembered"
     );
@@ -190,7 +195,7 @@ async fn a_quest_is_listed_as_last_read_up_to_sixteen_kibibytes_as_written() {
     // tern's copy and tern's name stand in place of osprey's.
     let mut terns = record_of(BOTH);
     terns["title"] = json!("Tern Keeps Its Own Copy");
-    let mut read = asking(&room, json!({"Hyphae": {"quest": BOTH}}));
+    let mut read = asking(&machine, json!({"Hyphae": {"quest": BOTH}}));
     let asked = handed(&mut osprey.0, &mut read).await;
     let cant = json!({"Err": "osprey's node gave no answer for the quest; ask again"});
     said(&mut osprey.1, &json!({"ask": asked["ask"], "reply": cant})).await;
@@ -200,13 +205,13 @@ async fn a_quest_is_listed_as_last_read_up_to_sixteen_kibibytes_as_written() {
     read.await.expect("the reader's run");
     let last = json!([{"from": "tern", "record": terns}]);
     assert_eq!(
-        index_of(&room).await["elsewhere"],
+        index_of(&machine).await["elsewhere"],
         last,
         "listed as it was last read, and from the machine that answered then"
     );
 
     // Osprey refuses the quest since: the list says it as last read.
-    let mut read = asking(&room, json!({"Hyphae": {"quest": BOTH}}));
+    let mut read = asking(&machine, json!({"Hyphae": {"quest": BOTH}}));
     let asked = handed(&mut osprey.0, &mut read).await;
     let refusal = json!({"Err": "osprey answers skiff no such quest"});
     said(
@@ -217,15 +222,15 @@ async fn a_quest_is_listed_as_last_read_up_to_sixteen_kibibytes_as_written() {
     let refused = read.await.expect("the reader's run");
     assert!(refused.get("Err").is_some(), "refused: {refused}");
     assert_eq!(
-        index_of(&room).await["elsewhere"],
+        index_of(&machine).await["elsewhere"],
         last,
         "a quest refused since is listed still, as it was last read"
     );
 
     // One byte more as written is read, and not remembered.
-    let read = read_from(&room, &mut osprey, BOTH, &as_long(1)).await;
+    let read = read_from(&machine, &mut osprey, BOTH, &as_long(1)).await;
     assert_eq!(read["Ok"]["Hypha"]["from"], json!("osprey"), "read whole");
-    let index = index_of(&room).await;
+    let index = index_of(&machine).await;
     assert!(
         index.get("elsewhere").is_none(),
         "and listed no more: {index}"
@@ -238,22 +243,22 @@ async fn a_quest_is_listed_as_last_read_up_to_sixteen_kibibytes_as_written() {
 #[tokio::test]
 async fn a_quest_the_machines_own_index_comes_to_hold_is_listed_as_its_own() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = hanging(dir.path(), "\"fence\"");
-    let mut osprey = dialled(&room, &carry("osprey")).await;
-    read_from(&room, &mut osprey, LATER, &record_of(LATER)).await;
-    let index = index_of(&room).await;
+    let machine = hanging(dir.path(), "\"fence\"");
+    let mut osprey = dialled(&machine, &carry("osprey")).await;
+    read_from(&machine, &mut osprey, LATER, &record_of(LATER)).await;
+    let index = index_of(&machine).await;
     assert_eq!(ids(&index, "elsewhere"), [LATER], "read of osprey: {index}");
 
     let folder = dir.path().join("quests").join(LATER);
     fs::create_dir_all(&folder).expect("the quest's folder");
     fs::write(folder.join("README.md"), "# Later, Here\n").expect("its README");
     let (looking, later) = (
-        Arc::clone(&room.hyphae),
+        Arc::clone(&machine.hyphae),
         Instant::now() + Duration::from_secs(60),
     );
     let look = tokio::task::spawn_blocking(move || looking.ready(later));
     look.await.expect("the look's run");
-    let index = index_of(&room).await;
+    let index = index_of(&machine).await;
     assert_eq!(
         (ids(&index, "records"), index.get("elsewhere")),
         (vec![LATER.to_owned(), SKIFF.to_owned()], None),

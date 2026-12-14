@@ -10,9 +10,17 @@
 # for the press whose door ended after its mark had come off, one for
 # the press whose door ended after its mark was said again, and none
 # for the press made while one was being asked or for those a walk from
-# outside made. The test's own cases read what the row and its drawer
-# say; a press whose door refused changes nothing else, so only its line
-# tells afterwards why the mark still stood.
+# outside made; and, in words of their own, a line for each time his
+# keys asked the door with no press, one that took it, two that refused,
+# the line of a press a signal ended after them,
+# one asked at the minute's tick, two whose program a signal ended and
+# the one that refused after them, one that found the door gone and the
+# one that took it a minute on, and one a machine that keeps no mark
+# answered, none for a key that asked nothing, and the press's own line
+# for a press a key came under. The
+# test's own cases read what the row and its drawer say; a press whose
+# door refused changes nothing else, so only its line tells afterwards
+# why the mark still stood.
 #
 # It then runs ./unsaid.qml, tests/marked-away-unsaid.qml, whose marks
 # are its own, and reads the lines that say why a mark's day couldn't be
@@ -245,11 +253,10 @@ fi
 ran shell.qml
 
 # The press's test names each wait as it takes one up, which the bound's
-# line is read from: its last is the last press the cases make.
+# line is read from: its last is the last ask his keys make.
 waited
 last=$(cat waited)
-meant="marked-away: waiting on the piece for a press to end over"
-meant="$meant this is a cloud machine: press it there 21"
+meant="marked-away: waiting on the piece for his keys' door to say the machine keeps no mark"
 if [ "$last" != "$meant" ]; then
   cat heard
   echo "FAIL the press's test last said it waited on \"$last\", meant \"$meant\"" >&2
@@ -257,9 +264,11 @@ if [ "$last" != "$meant" ]; then
 fi
 
 # grep exits 1 where it finds none, which is an answer here.
-press="launcher: (said back at the desk|the press to say he's back ended)"
+press="launcher: (said back at the desk|the press to say he's back ended"
+press="$press|said back by keys in use|saying he's back by his keys ended)"
 grep -a -o -E "${press}[^[:cntrl:]]*" heard > said || true
 end="launcher: the press to say he's back ended"
+keys="launcher: saying he's back by his keys ended"
 if ! diff said - > differs << LINES; then
 $end 20: nothing was marked: nobody is there
 launcher: said back at the desk: marked here at 2026-12-12T21:00:00.000Z
@@ -273,9 +282,22 @@ stdout: pi-here: on the other stream
 $end 69: this machine's pi has no door for a press yet: tell a session
 $end 69: this machine's pi has no door for a press yet: tell a session
 $end -1 by a fault: a signal ended it; it left nothing on stderr or stdout
+launcher: said back by keys in use ten minutes: marked here at 2026-12-13T19:29:00.000Z
+$keys 20: nothing was marked: nobody is there
+$keys 20: nothing was marked: nobody is there
+$end -1 by a fault: a signal ended it; it left nothing on stderr or stdout
+launcher: said back by keys in use ten minutes: marked here at 2026-12-13T22:59:00.000Z
+$keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout
+$keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout
+$keys 20: nothing was marked: nobody is there
+$keys 69: this machine's pi has no door for a press yet: tell a session
+launcher: said back by keys in use ten minutes: marked here at 2026-12-14T03:50:00.000Z
+$end 20: nothing was marked: asked by a press
 $end 21: this is a cloud machine: press it there
+$keys 21: this is a cloud machine: press it there
 LINES
-  differed "said the press's lines above marked <, meant those marked >, in that order"
+  differed "said the press's and his keys' lines above marked <, meant those marked >," \
+    "in that order"
 fi
 
 # A press that comes with no launcher to say whose Return it was is a

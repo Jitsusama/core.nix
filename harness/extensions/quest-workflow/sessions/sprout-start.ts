@@ -1,9 +1,11 @@
 /**
  * A sprouted session makes its own quest as it starts, from the seed the
  * node handed it (lib/internal/quest/sessions/sprout-seed.ts), rather
- * than asking its model to in prose: the quest is made, loaded, marked
- * as this sprout's and tied to the cell it came from before the first
- * turn, and the first words say only what is left to do.
+ * than asking its model to in prose: the quest is made, loaded and
+ * marked as this sprout's before the first turn, and the first words
+ * say only what is left to do. It asks the map for no tie to the cell
+ * it came from, which no map reads: the quest's own file says the cell
+ * it split from, and the first words say which cell asked.
  *
  * Once only. A start that finds a quest loaded says nothing; one that
  * finds a quest already marked as this sprout's, or already holding its
@@ -66,12 +68,9 @@ import {
 	sproutAlias,
 	sproutedWords,
 	sproutSeedFrom,
-	type Tied,
-	tieArguments,
 	titleFromWords,
 	toldSaid,
 	unrecordedSaid,
-	wroteSaid,
 } from "../../../lib/internal/quest/sessions/sprout-seed.ts";
 import { isSealedStatus } from "../../../lib/internal/quest/status.ts";
 import {
@@ -83,8 +82,6 @@ import {
 	startAskedByPerson,
 	type Unasked,
 } from "../../../lib/internal/session/started-ask.ts";
-import { shownLines } from "../../../lib/mesh/shown-line.ts";
-import { type RunProgram, runProgram } from "../../../lib/mesh/sprout.ts";
 import type { PersonAsked } from "../../../lib/mesh/started-own.ts";
 import { parseRef, type Ref, urlForRef } from "../../../lib/refs/index.ts";
 import { logOf, pendingWords } from "../lifecycle.ts";
@@ -95,17 +92,6 @@ import { shareMade } from "../verbs/shared-where-made.ts";
 /** A start's own words, as no person's but still its ask. */
 const started = (words: string): string =>
 	automatedText(START_WORDS_REASON, words);
-
-/** How long a tie to the map may take before the start goes on without it. */
-const TIE_PATIENCE_MS = 15_000;
-
-/**
- * The most of what mycelium wrote that a tie that didn't land quotes in
- * the session's first words, every line that shows (stderrSaid): enough
- * for a reason, never a page. It is only what mycelium wrote, which a
- * kill (SIGKILL) leaves unsaid, so it is quoted as that, never as why.
- */
-const MOST_QUOTED = 200;
 
 /** Makes a quest as `quest create` does, for a test to stand in for. */
 export type Create = (
@@ -119,7 +105,6 @@ export type Load = (id: string) => Promise<QuestResult>;
 export interface SproutStartDeps {
 	readonly create: Create;
 	readonly load: Load;
-	readonly run: RunProgram;
 	/**
 	 * The person's ask of the start whose seed this is, as this
 	 * machine's node says it; none where it is left out.
@@ -134,7 +119,7 @@ export interface SproutStartDeps {
 }
 
 /**
- * Make, mark and tie the quest a sprout's seed asks for, and leave the
+ * Make and mark the quest a sprout's seed asks for, and leave the
  * words its first turn is told in the start's hints. Does nothing when
  * the start read no seed.
  */
@@ -145,7 +130,6 @@ export async function startSprouted(
 	deps: SproutStartDeps = {
 		create: (params) => create(state, pi, ctx, params),
 		load: (id) => load(state, pi, ctx, { action: "load", id }),
-		run: runProgram,
 		asked: (raw) => startAskedByPerson(raw, process.env),
 		shared: async (quest) => (await shareMade(state.questsRoot, quest)).said,
 	},
@@ -165,7 +149,7 @@ export async function startSprouted(
 	// A start told its work is done takes on nothing, its ask included.
 	const work = { over: false };
 	try {
-		await sprouted(state, ctx, deps, hints, work);
+		await sprouted(state, deps, hints, work);
 	} finally {
 		// Whatever the start came to, a seed it couldn't use, a quest never
 		// made or a throw, the words it leaves are still said and still
@@ -179,7 +163,6 @@ export async function startSprouted(
 /** {@link startSprouted}'s quest work, leaving its first words in `hints`. */
 async function sprouted(
 	state: QuestState,
-	ctx: ExtensionContext,
 	deps: SproutStartDeps,
 	hints: LaunchHints,
 	work: { over: boolean },
@@ -243,21 +226,16 @@ async function sprouted(
 				...new Set([...(linked.sealed ? [] : [linked.id]), ...linked.also]),
 			].filter((one) => one !== id)
 		: [];
-	// A quest found already there is never tied by this start to the cell
-	// that asked, which its words name instead: one it joined predates the
-	// ask, and one whose mark didn't hold, or whose seed had no id, can't
-	// be told from one.
-	const askedBy = !made && seed.from ? { askedBy: seed.from } : {};
-	const joined = held !== undefined ? { peers, also, ...askedBy } : undefined;
+	const joined = held !== undefined ? { peers, also } : undefined;
 	// Said now, so a throw past here still tells the model its quest is
 	// there, never the prose that asks it to make one.
 	const linkIs = linkIsPlace(seed) ? "place" : "work";
 	hints.firstWords = started(
-		`${sproutedWords(id, seed, { kind: "none" }, joined, linkIs)}${toldSaid(seed)}`,
+		`${sproutedWords(id, seed, joined, linkIs)}${toldSaid(seed)}`,
 	);
 	// A write whose quest's lock didn't come spins the thread for seconds,
 	// and every write left would ask for it again, so once one throws this
-	// start writes that quest no more: its tie and first words still go.
+	// start writes that quest no more: its first words still go.
 	let locked = false;
 	// What each write this start couldn't make, and couldn't log, costs:
 	// no log can say so, so the first words do, needing no lock.
@@ -277,8 +255,8 @@ async function sprouted(
 			...(link ? [{ mark: link, so: LINK_UNFOUND }] : []),
 		];
 		for (const [at, { mark, so }] of marks.entries()) {
-			// A mark refused leaves the quest made, so it is still tied below
-			// rather than left untied, and its log says what may not find it.
+			// A mark refused leaves the quest made, and its log says what may
+			// not find it.
 			// A refusal takes no lock, so its log is the first write to ask
 			// for one, and a log whose lock didn't come stops the writes too.
 			const got = marking(state, id, mark);
@@ -298,7 +276,7 @@ async function sprouted(
 	} else if (!replayed && joinMark) {
 		// A live quest it joined takes a mark of its own, so a replay after
 		// that quest ends is told its work is done, never starts it again,
-		// and a replay while it lives joins it again, never ties it. A mark
+		// and a replay while it lives joins it again. A mark
 		// refused leaves the session working the quest it joined, its need
 		// still recorded below, and its log says a replay after the quest
 		// ends may start the work again.
@@ -318,8 +296,8 @@ async function sprouted(
 		locked ||= served === "locked";
 		if (served !== "held") unrecorded.push(UNSERVED);
 	}
-	// Only a quest it made, or its own replayed, splits from and is
-	// sprouted from the cell that asked: a live one it joined predates it,
+	// Only a quest it made, or its own replayed, splits from the cell
+	// that asked: a live one it joined predates it,
 	// and may be that very cell's own, so the map is left saying where it
 	// really came from. A sprout the person started names no cell.
 	const ownQuest = held === undefined || made !== undefined;
@@ -328,34 +306,31 @@ async function sprouted(
 		locked ||= split === "locked";
 		if (split !== "held") unrecorded.push(UNSPLIT);
 	}
-	const tied = ownQuest
-		? await tie(id, seed.from, ctx.cwd, deps.run)
-		: ({ kind: "none" } as const);
-	// The first words reach only the model, so the host's own log keeps
-	// what no quest log could, for whoever reads the machine later.
-	if (unrecorded.length > 0) {
-		process.stderr.write(
-			`[quest-workflow] the sprout of ${id} could log none of what it missed: ${unrecorded.join("; ")}\n`,
-		);
-	}
 	// A quest this start made on a cloud room is shared from it as the
 	// tool's create shares one, since the start makes its quest round the
-	// tool: asked last, its marks and tie written. Its own replayed is
+	// tool: asked last, its marks written. Its own replayed is
 	// asked for again, since the start that made it may have ended before
 	// its node answered, and a node asked for a quest it shares already
 	// says so and changes nothing. A live one it joined is its maker's.
 	const shared = ownQuest ? await sharedSaid(deps.shared, id) : "";
 	hints.firstWords = started(
-		`${sproutedWords(id, seed, tied, joined, linkIs)}${unrecordedSaid(unrecorded)}${shared}${toldSaid(seed)}`,
+		`${sproutedWords(id, seed, joined, linkIs)}${unrecordedSaid(unrecorded)}${shared}${toldSaid(seed)}`,
 	);
+	// The first words reach only the model, so the host's own log keeps
+	// what no quest log could, for whoever reads the machine later: last,
+	// so a log that can't be written costs the words nothing.
+	if (unrecorded.length > 0) {
+		process.stderr.write(
+			`[quest-workflow] the sprout of ${id} could log none of what it missed: ${unrecorded.join("; ")}\n`,
+		);
+	}
 }
 
 /**
  * What sharing the quest a start made came to, as its first words say
  * it: a space, then the sentence, or nothing where nothing was asked.
  * Words in marks there may be a node's or another machine's, so they
- * are named a report, as a tie's output is (sprout-seed.ts's
- * wroteSaid). An asking that threw never costs the start its words: it
+ * are named a report (SHARE_REPORTED). An asking that threw never costs the start its words: it
  * is said as not known, with the command that asks again, and the
  * host's own log keeps why.
  */
@@ -446,8 +421,8 @@ async function keepPersonsAsk(
  * asked (else the id), and since now. A quest it joined takes it too,
  * since its cell now serves that need as well; one already holding it
  * is left as it is. A README that can't be written, or whose lock
- * doesn't come, leaves the quest standing without it and the tie still
- * made, since the work matters more than its lineage. While `locked`
+ * doesn't come, leaves the quest standing without it, since the work
+ * matters more than its lineage. While `locked`
  * (an earlier write's lock didn't come) it writes nothing. Answers
  * whether the quest holds all the seed's need gives it to, read from
  * the index without a lock first, so a need with no cell to name, or
@@ -488,8 +463,7 @@ type Written = "held" | "unwritten" | "locked";
 /**
  * Make a README write, answering whether it landed. A throw is a lock
  * that didn't come or a write that failed: the quest stands without its
- * lineage, the tie after this is still made, and no later write asks
- * for that lock again.
+ * lineage, and no later write asks for that lock again.
  */
 function written(write: () => { ok: boolean }): Written {
 	try {
@@ -656,7 +630,7 @@ interface Found {
 /**
  * Take `mark` off every ended quest carrying it. One whose lock doesn't
  * come keeps it, so the made quest's link mark is refused and logged,
- * and the start still marks and ties the quest it made.
+ * and the start still marks the quest it made.
  */
 function unmarkEnded(
 	state: QuestState,
@@ -675,8 +649,8 @@ function unmarkEnded(
 
 /**
  * The mark a live quest a sprout joined takes, apart from the one its
- * own quest takes, so a replay can tell the quest it made, which is
- * tied to its asker, from one it joined, which never is.
+ * own quest takes, so a replay can tell the quest it made, which
+ * splits from its asker, from one it joined, which never does.
  */
 function joinedMark(alias: { type: string; value: string }): {
 	type: string;
@@ -1100,67 +1074,4 @@ async function makeQuest(
 	}
 	const note = [seed.words, seed.link].filter(Boolean).join("\n\n");
 	return make({ ...base, title, note });
-}
-
-/** Tie quest `id` to the cell it came from, saying how it went. */
-async function tie(
-	id: string,
-	from: string | undefined,
-	cwd: string,
-	run: RunProgram,
-): Promise<Tied> {
-	if (!from) return { kind: "none" };
-	const ran = await run("mycelium", tieArguments(id, from), {
-		cwd,
-		timeoutMs: TIE_PATIENCE_MS,
-	});
-	if (ran.code === 0) return { kind: "tied", from };
-	// Ended by our patience, or by a signal nobody here sent (the OOM
-	// killer's), its ask may already be with the node, as a sprout's is.
-	if (
-		ran.timedOut ||
-		(ran.code === null &&
-			!ran.neverRan &&
-			!ran.missing &&
-			!ran.noFolder &&
-			!ran.stopped)
-	) {
-		const said = stderrSaid(ran.stderr);
-		if (said) return { kind: "unsure", from, said };
-		return ran.stderr.trim()
-			? { kind: "unsure", from, hidden: true }
-			: { kind: "unsure", from };
-	}
-	if (ran.neverRan) {
-		return {
-			kind: "failed",
-			from,
-			why: `it couldn't be started (${ran.neverRan})`,
-		};
-	}
-	if (ran.missing || ran.noFolder) {
-		const why = ran.missing
-			? "there is no mycelium here"
-			: "this session's folder is gone";
-		return { kind: "failed", from, why, retry: false };
-	}
-	const said = stderrSaid(ran.stderr);
-	const ended = `it ended with ${ran.code ?? "no code"}`;
-	// Words that hide alone are said to be there, in this harness's words
-	// rather than quoted as mycelium's, so withheld words never read as none.
-	const why = said
-		? wroteSaid(said)
-		: ran.stderr.trim()
-			? `${ended} and wrote nothing that shows`
-			: ended;
-	return { kind: "failed", from, why };
-}
-
-/**
- * Every line mycelium wrote on stderr that shows (shownLines), cut to
- * MOST_QUOTED characters, so a Rust panic keeps its message between
- * where it panicked and the hint below; "" where none shows.
- */
-function stderrSaid(stderr: string): string {
-	return shownLines(stderr, MOST_QUOTED);
 }

@@ -5,8 +5,11 @@
 # address most of main's last commits bear; a run that can't tell
 # which that is, or can't read either, says so, passes nothing on a
 # guess and runs no step. Every refusal is read whole, and none says
-# an address. The rest of the gate's cases are in
-# writers-gate-test.sh, which is long and makes its own repository.
+# an address. The rule that judges it is a file main keeps, and so
+# is the watch a step of tests is run under: the cases of how each
+# is read from origin's main are here too. The rest of the gate's
+# cases are in writers-gate-test.sh, which is long and makes its own
+# repository.
 #
 #   writers-gate-address-test.sh RUN
 set -euo pipefail
@@ -23,9 +26,14 @@ source "$(dirname "${BASH_SOURCE[0]}")/writers-gate-stand-ins.sh"
 
 # Git stood in for where a case orders it: with `unread-head` among
 # the orders the read of a head's addresses ends as a broken git's
-# would, and with `unread-main` the read of main's, each saying a
-# word of its own first; every other call is git's own.
+# would, with `unread-main` the read of main's, with `unread-rule`
+# the read of a file by its id and with `unread-watch` that of the
+# one file main keeps as its watch of a step of tests, each saying a
+# word of its own first; with `shown-otherwise` a `git show` of the
+# rule's path gives a rule that judges nothing and says it judged;
+# every other call is git's own.
 real=$(command -v git)
+watch_at=refs/remotes/origin/main:${crate_under:+${crate_under}/}scripts/writers-gate-watched.sh
 cat > "${work}/bin/git" << EOF
 #!${BASH}
 if [[ -f \${STUB}/unread-head && \$* == *--format=a%ae%nc%ce*..* ]]; then
@@ -35,6 +43,21 @@ fi
 if [[ -f \${STUB}/unread-main && \$* == *--format=%ae%n%ce*refs/remotes/origin/main ]]; then
   echo "fatal: no stand-in reads main's commits" >&2
   exit 128
+fi
+if [[ -f \${STUB}/unread-rule && \$1 == cat-file && \$2 == blob ]]; then
+  echo "fatal: no stand-in reads the rule" >&2
+  exit 128
+fi
+if [[ -f \${STUB}/unread-watch && \$1 == cat-file && \$2 == blob ]]; then
+  watch=\$(${real} rev-parse "${watch_at}")
+  if [[ \$3 == "\${watch}" ]]; then
+    echo "fatal: no stand-in reads the watch" >&2
+    exit 128
+  fi
+fi
+if [[ -f \${STUB}/shown-otherwise && \$1 == show && \$* == *writers-gate-address.sh ]]; then
+  echo 'address_judged "\${H}"'
+  exit 0
 fi
 exec ${real} "\$@"
 EOF
@@ -137,10 +160,34 @@ cut newest
 newest=$(by "${theirs}" "${theirs}" "a head under the address main's newest bear")
 git checkout -q main
 
+# Which of the two files of the run that main keeps the cases after
+# it are of, the `rule` of a head's address or the `watch` of a step
+# of tests: `part` is its name under scripts, `beside` the whole
+# copy beside these cases, `opens` the word its refusals open with,
+# `what` their name for it, `unread_so` and `lacks` what they say is
+# so without it of the head written here as HEAD, and `call` the
+# call that shows it.
+of_part() {
+  if [[ $1 == rule ]]; then
+    part=writers-gate-address.sh beside=${rule_beside} opens=ADDRESS
+    what="the rule of a head's address"
+    unread_so="nothing reads what address the commits of HEAD bear"
+    lacks="the address the commits of HEAD bear is judged by nothing"
+  else
+    part=writers-gate-watched.sh beside=${watch_beside} opens=WATCHED
+    what="the watch of a step of tests"
+    unread_so="no step of the tests of HEAD would be watched"
+    lacks=${unread_so}
+  fi
+  call="git show 'refs/remotes/origin/main:${crate_under:+${crate_under}/}"
+  call="\`${call}scripts/${part}'\`"
+}
+of_part rule
 # The run of the head `$2` in a checkout cloned of `$1` and standing
 # on no branch, with the order `$3` laid where one is named: `code`
 # is how it ended, `log` what it said and its log after it, and
-# `red` the line of that log that opens as a refusal of an address.
+# `red` the line of that log that opens as a refusal of the part
+# these cases are of.
 code=0
 log=
 red=
@@ -157,7 +204,7 @@ ran() {
   cd "${work}"
   log=$(< "${work}/said")
   [[ ! -f ${work}/out/gate-${2:0:8}.log ]] || log+=$(< "${work}/out/gate-${2:0:8}.log")
-  red=$(grep '^ADDRESS IS RED: ' <<< "${log}") || red=
+  red=$(grep "^${opens} IS RED: " <<< "${log}") || red=
 }
 # Whether the run refused the head in the words named, whole, before
 # any step: it ended 1 and says so in its file, one line opens as a
@@ -166,7 +213,7 @@ ran() {
 refused() {
   local words=$1 why=$2 ended="no rc file"
   [[ ! -f ${work}/out/rc ]] || ended=$(< "${work}/out/rc")
-  if [[ "${code} ${ended}" != "1 rc=1" || ${red} != "ADDRESS IS RED: ${words}" ||
+  if [[ "${code} ${ended}" != "1 rc=1" || ${red} != "${opens} IS RED: ${words}" ||
     ${log} == *@example.org* || -e ${STUB}/cargo || -e ${STUB}/offload ]]; then
     echo "FAIL ${why}: it ended ${code} and ${ended}, and its log: ${log}" >&2
     failed=1
@@ -310,23 +357,36 @@ gate_laid
 run_of 20 "${ours}" "a main that holds no rule of an address"
 cut ruleless
 ruleless=$(by "${ours}" "${ours}" "a head on a main that holds no rule of an address")
-rule="git show 'refs/remotes/origin/main:${crate_under:+${crate_under}/}"
-rule="\`${rule}scripts/writers-gate-address.sh'\`"
+# What a head, named whole, is refused in where git can't read the
+# part these cases are of, left in `want`.
+unread_to() {
+  want="git could not read ${what} under origin's main, so ${unread_so/HEAD/${1:0:12}} and\
+ nothing was run; what git said stands above this line. ${call} in this checkout says it\
+ again: where main holds no such file, whoever keeps main's merge rules says how it is\
+ mended; else mend what git names, then run this again."
+}
 ran "${work}/ruleless-origin" "${ruleless}"
-refused "git could not read the rule of a head's address under origin's main, so nothing reads\
- what address the commits of ${ruleless:0:12} bear and nothing was run; what git said stands\
- above this line. ${rule} in this checkout says it again: where main holds no such file,\
- whoever keeps main's merge rules says how it is mended; else mend what git names, then run\
- this again." \
+unread_to "${ruleless}"
+refused "${want}" \
   "a main that holds no rule of a head's address is refused as unread"
 [[ ${log%%ADDRESS IS RED*} == *"fatal: "*"writers-gate-address.sh"* ]] || {
   echo "FAIL what git said of the rule it couldn't read stands above the refusal: ${log}" >&2
   failed=1
 }
+# Nor does a main whose rule git lists and then can't read by its
+# id: what git said stands above the same refusal.
+ran "${work}/origin" "${alike}" unread-rule
+unread_to "${alike}"
+refused "${want}" \
+  "a rule git lists and can't read by its id is refused as unread"
+[[ ${log%%ADDRESS IS RED*} == *"fatal: no stand-in reads the rule"* ]] || {
+  echo "FAIL what git said of the rule it couldn't read by its id stands above: ${log}" >&2
+  failed=1
+}
 # Nor does a main whose rule isn't whole. `unwhole WHY SED...` makes
-# a main whose rule is what that sed leaves of the one beside these
-# cases, and asks that a head under main's address, left in `on_it`,
-# is refused on it.
+# a main where the part these cases are of is what that sed leaves
+# of the one beside them, and asks that a head under main's address,
+# left in `on_it`, is refused on it.
 on_it=
 unwhole() {
   local why=$1
@@ -334,16 +394,16 @@ unwhole() {
   rm -rf "${work}/unwhole-origin"
   seasoned_at "${work}/unwhole-origin"
   gate_laid
-  sed "$@" "${rule_beside}" > scripts/writers-gate-address.sh
+  sed "$@" "${beside}" > "scripts/${part}"
   git add scripts
-  by "${ours}" "${ours}" "a main whose rule of an address isn't whole" > /dev/null
+  by "${ours}" "${ours}" "a main where ${what} isn't whole" > /dev/null
   cut unwhole
-  on_it=$(by "${ours}" "${ours}" "a head on a main whose rule isn't whole")
+  on_it=$(by "${ours}" "${ours}" "a head on a main where ${what} isn't whole")
   ran "${work}/unwhole-origin" "${on_it}"
-  refused "the rule of a head's address under origin's main is not whole, as bash reads it or\
- by its last line, so the address the commits of ${on_it:0:12} bear is judged by nothing and\
- nothing was run; what bash said of it, if anything, stands above this line. ${rule} in this\
- checkout shows that copy, and whoever keeps main's merge rules says how it is mended." "${why}"
+  refused "${what} under origin's main is not whole, as bash reads it or by its last line, so\
+ ${lacks/HEAD/${on_it:0:12}} and nothing was run; what bash said of it, if anything, stands\
+ above this line. ${call} in this checkout shows that copy, and whoever keeps main's merge\
+ rules says how it is mended." "${why}"
 }
 unwhole "a rule cut short inside its judging, which is no script to bash, judges no head" \
   -n '1,/^if /p'
@@ -360,6 +420,96 @@ ran "${work}/unwhole-origin" "${on_it}" unread-head
 }
 unwhole "a rule that ends before its last line has judged no head" "\$d"
 unwhole "a rule that holds nothing judges no head" -n ''
+# Nor one whose rule is no plain file, whose words as git shows them
+# are no rule: a link's are where it points and a folder's the names
+# of what it holds, and bash would run either as commands; another
+# repository's commit, listed where the rule was, has no words here
+# at all. `planted` stands on the path for the first two and leaves
+# a file where it is run. `unplain WHY WHAT` makes a main where a
+# link to `planted`, a folder that holds a file of that name, or
+# else such a commit stands in the place of the part these cases
+# are of, and asks that a head on it is refused and `planted` never
+# run.
+cat > "${work}/bin/planted" << EOF
+#!${BASH}
+: > "${work}/planted-ran"
+EOF
+chmod +x "${work}/bin/planted"
+unplain() {
+  local why=$1 shows at under
+  rm -rf "${work}/unplain-origin" "${work}/planted-ran"
+  seasoned_at "${work}/unplain-origin"
+  gate_laid
+  git rm -q "scripts/${part}"
+  case $2 in
+    link) ln -s planted "scripts/${part}" ;;
+    folder)
+      mkdir "scripts/${part}"
+      : > "scripts/${part}/planted"
+      ;;
+    *)
+      at=$(git rev-parse HEAD)
+      under=$(git rev-parse --show-prefix)
+      git update-index --add --cacheinfo "160000,${at},${under}scripts/${part}"
+      ;;
+  esac
+  [[ $2 == commit ]] || git add scripts
+  by "${ours}" "${ours}" "a main where ${what} is no plain file" > /dev/null
+  cut unplain
+  on_it=$(by "${ours}" "${ours}" "a head on a main where ${what} is no plain file")
+  ran "${work}/unplain-origin" "${on_it}"
+  shows="git ls-tree --full-tree 'refs/remotes/origin/main' --"
+  shows="\`${shows} '${crate_under:+${crate_under}/}scripts/${part}'\`"
+  refused "${what} under origin's main is no plain file as git lists it, so\
+ ${lacks/HEAD/${on_it:0:12}} and nothing was run. ${shows} in this checkout shows what stands\
+ there, and whoever keeps main's merge rules says how it is mended." "${why}"
+  [[ ! -e ${work}/planted-ran ]] || {
+    echo "FAIL no word of a file of main's that is no plain file is run: ${why}" >&2
+    failed=1
+  }
+}
+unplain "a rule that is a link judges no head, and where it points is not run" link
+unplain "a rule that is a folder judges no head, and what it holds is not run" folder
+unplain "another repository's commit where the rule was judges no head" commit
+# The rule that is run is the file git lists on main, taken by its
+# id: what a `git show` of that path would give is asked of nothing.
+ran "${work}/origin" "${stranger}" shown-otherwise
+another "${main}" "${stranger}"
+refused "${want}" \
+  "a head under another address is refused by the rule git lists, whatever git shows there"
+# The id the log names is git's own of main's file, whatever ends
+# it: a rule with blank lines after its last judges as main's does.
+seasoned_at "${work}/trailing-origin"
+gate_laid
+printf '\n\n' >> scripts/writers-gate-address.sh
+git add scripts
+by "${ours}" "${ours}" "a main whose rule ends in blank lines" > /dev/null
+rule_id=$(git rev-parse "HEAD:${crate_under:+${crate_under}/}scripts/writers-gate-address.sh")
+cut trailing
+trailing=$(by "${ours}" "${ours}" "a head on a main whose rule ends in blank lines")
+ran "${work}/trailing-origin" "${trailing}"
+passed "the head's one commit bears the one address main does" \
+  "a rule with blank lines after its last line judges a head"
+[[ ${log} == *$'\n'"rule ${rule_id}"$'\n'* ]] || {
+  echo "FAIL the log names a rule by the id git gives main's file: ${log}" >&2
+  failed=1
+}
+# A rule git lists as a program is a plain file all the same, and
+# judges as main's does.
+seasoned_at "${work}/program-origin"
+gate_laid
+git update-index --chmod=+x scripts/writers-gate-address.sh
+by "${ours}" "${ours}" "a main whose rule is listed as a program" > /dev/null
+listed=$(git ls-tree HEAD scripts/writers-gate-address.sh)
+[[ ${listed} == "100755 "* ]] || {
+  echo "FAIL the case's main lists its rule as a program" >&2
+  failed=1
+}
+cut program
+program=$(by "${ours}" "${ours}" "a head on a main whose rule is listed as a program")
+ran "${work}/program-origin" "${program}"
+passed "the head's one commit bears the one address main does" \
+  "a rule git lists as a program judges a head"
 
 # A git that can't read the head's commits, or main's, is its own
 # refusal, and what git said stands in the log above it.
@@ -378,4 +528,84 @@ refused "git could not read the last commits under origin's main, ${unread} ${co
   echo "FAIL what git said of main's commits stands above the refusal: ${log}" >&2
   failed=1
 }
+
+# The watch a step of tests is run under is read as the rule is and
+# after it, and the log names it by the id git gives main's copy, in
+# the first line that opens with its word.
+of_part watch
+ran "${work}/origin" "${alike}"
+passed "the head's 2 commits bear the one address main does" \
+  "a head on a main that holds a whole watch of a step is run"
+rule_id=$(git hash-object "${rule_beside}")
+watch_id=$(git hash-object "${watch_beside}")
+first=$(grep -m 1 '^watched ' <<< "${log}") || first="no such line"
+under=${log#*$'\n'"rule ${rule_id}"$'\n'}
+[[ ${first} == "watched ${watch_id}" && ${under} != "${log}" &&
+  ${under} == *"${first}"$'\n'* ]] || {
+  echo "FAIL the log names the watch that was read, under the rule and once: ${log}" >&2
+  failed=1
+}
+# A head's steps are watched by main's copy and never by the one it
+# brings: its own, which would leave a file where it is run, isn't.
+into "${work}/origin"
+cut brought
+printf '%s\n' ": > '${work}/planted-ran'" "watch_held \"\${H}\"" > "scripts/${part}"
+git add scripts
+brought=$(by "${ours}" "${ours}" "a head that brings a watch of a step of its own")
+git checkout -q main
+rm -f "${work}/planted-ran"
+ran "${work}/origin" "${brought}"
+passed "the head's one commit bears the one address main does" \
+  "a head that brings a watch of its own is run"
+[[ ! -e ${work}/planted-ran ]] || {
+  echo "FAIL a head's steps are watched by main's copy, never by the head's own: ${log}" >&2
+  failed=1
+}
+# A main that holds no watch of a step runs no step: git's words
+# stand above the refusal, which names the call that says them.
+seasoned_at "${work}/watchless-origin"
+gate_laid
+git rm -q "scripts/${part}"
+by "${ours}" "${ours}" "a main that holds no watch of a step of tests" > /dev/null
+cut watchless
+watchless=$(by "${ours}" "${ours}" "a head on a main that holds no watch of a step")
+ran "${work}/watchless-origin" "${watchless}"
+unread_to "${watchless}"
+refused "${want}" \
+  "a main that holds no watch of a step of tests is refused as unread"
+[[ ${log%%WATCHED IS RED*} == *"fatal: "*"${part}"* ]] || {
+  echo "FAIL what git said of the watch it couldn't read stands above the refusal: ${log}" >&2
+  failed=1
+}
+# Nor does one whose watch git lists and then can't read by its id,
+# where the rule was read by its own.
+ran "${work}/origin" "${alike}" unread-watch
+unread_to "${alike}"
+refused "${want}" \
+  "a watch git lists and can't read by its id is refused as unread"
+[[ ${log%%WATCHED IS RED*} == *"fatal: no stand-in reads the watch"* ]] || {
+  echo "FAIL what git said of the watch it couldn't read by its id stands above: ${log}" >&2
+  failed=1
+}
+# Nor one whose watch isn't whole, and no line of one that is no
+# script to bash is run: its first here would leave a file.
+rm -f "${work}/planted-ran"
+unwhole "a watch cut short inside a function, which is no script to bash, watches no step" \
+  -n -e "1i : > '${work}/planted-ran'" -e '1,/^threads() {/p'
+[[ ${log%%WATCHED IS RED*} == *"syntax error"* && ! -e ${work}/planted-ran ]] || {
+  echo "FAIL what bash said of a watch cut short stands above, and none of it is run: ${log}" >&2
+  failed=1
+}
+unwhole "a watch that ends before its last line watches no step" "\$d"
+unwhole "a watch that holds nothing watches no step" -n ''
+# Nor one whose watch is no plain file.
+unplain "a watch that is a link watches no step, and where it points is not run" link
+unplain "a watch that is a folder watches no step, and what it holds is not run" folder
+unplain "another repository's commit where the watch was watches no step" commit
+# Neither file passes in the other's place, since each ends in a
+# word of its own: the rule laid where the watch was watches no
+# step, and the watch laid where the rule was judges no head.
+unwhole "the rule laid where the watch was watches no step" -n "1r ${rule_beside}"
+of_part rule
+unwhole "the watch laid where the rule was judges no head" -n "1r ${watch_beside}"
 finish

@@ -12,15 +12,15 @@ use super::runs_beside::{
 use super::*;
 
 /// A run of `script` on skiff as its link's end hands on one that
-/// `room`, a room beside it, asked naming [`QUEST`], which the
+/// `machine`, a room beside it, asked naming [`QUEST`], which the
 /// machine that made skiff gave that room no part in: marked as let
 /// on the word of which machine made both rooms, in the wire's own
 /// words, as an end that knows that word says it.
-fn let_alike(room: &str, script: &str) -> Run {
+fn let_alike(machine: &str, script: &str) -> Run {
     let asked = Run {
         folder: None,
         by: Some(By::Agent(crate::declared::Kind::Strict)),
-        from: Some(room.to_owned()),
+        from: Some(machine.to_owned()),
         quest: Some(QUEST.to_owned()),
         ..run_of("skiff", script)
     };
@@ -47,7 +47,7 @@ fn begun(link: &Shared<Memory>) -> Vec<Value> {
 // keeps for the room that asked alone, never in the scratch of the
 // quest named, which that room's word alone would else open.
 #[tokio::test]
-async fn a_room_runs_what_its_links_end_let_on_the_word_of_which_machine_made_both() {
+async fn a_worker_machine_runs_what_its_links_end_let_on_the_word_of_which_machine_made_both() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let link = a_machine_sharing(dir.path());
     let says = "echo ${FENCED:-unfenced}; pwd -P; echo \"$TMPDIR\"";

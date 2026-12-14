@@ -17,6 +17,7 @@
 //! link keeps said once where it is declared, beside the rules that read
 //! more than one of them.
 
+mod dropped;
 mod ends;
 mod far;
 pub(crate) mod folder;
@@ -30,6 +31,7 @@ mod revived;
 mod tidy;
 mod waited;
 
+pub use dropped::{ended_unmarked, mark_dropped};
 pub use far::{FarEnds, NOTED_WITHIN};
 pub use left::{Ended, Leavings};
 pub use revived::{Revived, reached, taken_over, unsaid_still};
@@ -232,8 +234,8 @@ pub struct Reading {
     /// end may write. Whole all the same, such a reading says
     /// nothing of that file's session, so what asks whether any
     /// session names a thing can't take none read for none there.
-    /// Only the link's asking whether a session names a machine heeds
-    /// it yet.
+    /// It is for whoever would let go, end or leave out something for
+    /// want of a session to heed, beside `whole`.
     pub left_out: bool,
 }
 
@@ -781,7 +783,9 @@ pub trait Store: Clone + Send + Sync + 'static {
     fn left_to_watch(&self, machine: &str, holds: bool) -> Option<Leavings>;
 
     /// Records that a link with `machine` ended at `at`, in milliseconds
-    /// since the epoch, for counting how often it drops.
+    /// since the epoch, for counting how often it drops. A link's drop
+    /// is marked through [`mark_dropped`], which weighs `at` against when
+    /// the link was let in.
     fn mark_ended(&self, machine: &str, at: i64) -> io::Result<()>;
 
     /// How many links with `machine` ended at `since` or later, as
@@ -1545,32 +1549,6 @@ pub fn out_of_reach_unwritten(
         }
     }
     unwritten
-}
-
-/// Marks `machine`'s link ended and its sessions out of reach as of `at`,
-/// as this running node sees it, for a link the node ended before it
-/// could mark itself left, so long as no other link holds `machine`'s
-/// claim, whose link it is to mark, and `machine` still stands ready:
-/// one out of reach, as a link ended between its dials leaves it, had
-/// its ending marked as it dropped.
-pub fn ended_unmarked(store: &impl Store, machine: &str, at: i64) {
-    match store.claim(machine) {
-        Ok(Some(_claim)) => {
-            let stood = store
-                .machines()
-                .iter()
-                .any(|one| one.name == machine && one.state == Readiness::Ready);
-            if !stood {
-                return;
-            }
-            if let Err(error) = store.mark_ended(machine, at) {
-                said!("couldn't mark {machine}'s link ended: {error}");
-            }
-            out_of_reach(store, machine, at, Some(at), at);
-        }
-        Ok(None) => {}
-        Err(error) => said!("couldn't claim {machine} to mark it out of reach: {error}"),
-    }
 }
 
 /// When this store last stood linked with `machine`, if it ever did: the

@@ -25,6 +25,7 @@ pub struct Run {
     phases: Vec<(&'static str, Duration)>,
     recorded: Option<Value>,
     named: Option<usize>,
+    left: Vec<String>,
     built: Option<Value>,
     unbegun: Option<Value>,
     beside: Option<u64>,
@@ -100,6 +101,7 @@ impl Run {
             phases: Vec::new(),
             recorded: None,
             named: None,
+            left: Vec::new(),
             built: None,
             unbegun: None,
             beside: None,
@@ -215,6 +217,13 @@ impl Run {
         self.named = Some(checks);
     }
 
+    /// Note the checks the run left unbuilt to the change's writers'
+    /// gate (`left.rs`), so its line in the log says what its pass
+    /// doesn't speak for.
+    pub fn left(&mut self, checks: Vec<String>) {
+        self.left = checks;
+    }
+
     /// Note a build of this many checks, how long it took and how it ended.
     pub fn built(&mut self, checks: usize, took: Duration, passed: bool) {
         self.built = Some(json!({
@@ -257,6 +266,7 @@ impl Run {
                 .collect::<Vec<_>>(),
             "recorded": self.recorded,
             "named": self.named,
+            "left": self.left,
             "built": self.built,
             "unbegun": self.unbegun,
             "beside": self

@@ -130,7 +130,7 @@ async fn a_machine_whose_kept_link_ended_is_refused_though_a_carried_link_reache
     let _carried = carried_to(&skiff, "wren").await;
     let told = asks_as(&skiff, "wren", "changes", &[TERN], 0);
     assert!(
-        matches!(told, Ok(Response::RoomSensed { .. })),
+        matches!(told, Ok(Response::MachineSensed { .. })),
         "wren is answered while the node's own link stands, whoever carries the node's \
          asks of it meanwhile: {told:?}"
     );
@@ -174,7 +174,7 @@ async fn a_machine_stays_answered_though_a_client_took_its_links_asks_and_hung_u
 
     let told = asks_as(&skiff, "wren", "changes", &[TERN], 0);
     assert!(
-        matches!(told, Ok(Response::RoomSensed { .. })),
+        matches!(told, Ok(Response::MachineSensed { .. })),
         "the node's own link to wren stands, so wren is answered though a client of the \
          node's socket took the node's asks of wren and hung up: {told:?}"
     );
@@ -198,7 +198,7 @@ async fn a_machine_of_two_links_is_answered_as_the_newer_goes_and_refused_once_b
 
     let told = asks_as(&skiff, "wren", "changes", &[TERN], 0);
     assert!(
-        matches!(told, Ok(Response::RoomSensed { .. })),
+        matches!(told, Ok(Response::MachineSensed { .. })),
         "each link the node keeps to wren is counted, so wren is answered while the \
          older stands, though the newer went and nothing carries the node's asks of \
          wren: {told:?}"
@@ -239,7 +239,7 @@ async fn a_machine_of_two_links_is_answered_as_the_older_goes_and_refused_once_b
 
     let told = asks_as(&skiff, "wren", "changes", &[TERN], 0);
     assert!(
-        matches!(told, Ok(Response::RoomSensed { .. })),
+        matches!(told, Ok(Response::MachineSensed { .. })),
         "a link's count is its own and not the first's to hold, so wren is answered \
          while the newer stands, though the older went and nothing carries the node's \
          asks of wren: {told:?}"

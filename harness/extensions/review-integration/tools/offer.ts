@@ -52,7 +52,7 @@ import { actingFor } from "../posting.ts";
 import { GLYPH } from "../render.ts";
 import { councilFirst, OWN_REVIEW_FIRST } from "../reviewed-first.ts";
 import { toldOfLine } from "../typed.ts";
-import { hostedSize, sizeLine } from "./change-size.ts";
+import { hostedSize, type ReadySize, readySize } from "./change-size.ts";
 import {
 	proposalSize,
 	proposingElsewhere,
@@ -449,6 +449,13 @@ export async function runOffer(
 					);
 					if (waits) return refuse(await withOwnListUnread(waits));
 				}
+				// Read as it is put before people, which is when its size is
+				// theirs to read, and before it is marked: a change whose other
+				// lines outweigh its program says why first, on the change.
+				const sized = wanted ? undefined : await sizedForReady(bound, change);
+				if (sized?.asks !== undefined) {
+					return refuse(`${change.label} isn't marked ready: ${sized.asks}`);
+				}
 				const decision = await confirmWrite(
 					ctx,
 					`Move ${change.label} to ${wanted ? "Draft" : "Ready"}`,
@@ -464,12 +471,8 @@ export async function runOffer(
 					);
 				}
 				await authoring.setDraft(change, wanted);
-				// Said as it is put before people, which is when its size is theirs to read.
-				const size = wanted
-					? ""
-					: `\n   ${await sizeLine(() => here.diffModel())}`;
 				return say(
-					`${GLYPH.lands} ${change.label} is now ${wanted ? "a draft" : "ready for review"}.${size}`,
+					`${GLYPH.lands} ${change.label} is now ${wanted ? "a draft" : "ready for review"}.${sized === undefined ? "" : `\n   ${sized.line}`}`,
 				);
 			}
 			case "close": {
@@ -614,6 +617,26 @@ function peopleComplaint(
 	return complaint === undefined
 		? undefined
 		: `${complaint} Name them the way ${bound.provider.id} does.`;
+}
+
+/**
+ * The size of a change being marked ready, and what that asks of its
+ * writer: a why among the change's remarks, where its host keeps any.
+ */
+function sizedForReady(
+	bound: BoundTarget,
+	change: NonNullable<ReturnType<typeof hostedChange>>,
+): Promise<ReadySize> {
+	const remarks = bound.provider.conversation;
+	return readySize(
+		() => bound.diffModel(),
+		remarks && {
+			head: async () =>
+				(await bound.provider.changes?.fetch(change))?.headCommit,
+			remarks: async () =>
+				(await remarks.messages(change)).map((said) => said.body),
+		},
+	);
 }
 
 /**

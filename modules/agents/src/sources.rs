@@ -15,8 +15,8 @@ use std::sync::mpsc::Sender;
 use std::thread;
 use std::time::Instant;
 
-use daemon_serve::watch::Held;
-pub use daemon_serve::watch::{follow, follow_asking};
+use daemon_serve::watch::{Held, Stood as Stands};
+pub use daemon_serve::watch::{follow, follow_asking, follow_standing};
 use serde_json::Value;
 
 use crate::answered;
@@ -40,6 +40,9 @@ use crate::wants;
 pub enum Heard {
     /// An answer to the node's watch of its sessions.
     Sessions(Value),
+    /// How the node's watch of its sessions stands: away as the node
+    /// hangs up or can't be reached, answering as it next answers.
+    SessionsStand(Stands),
     /// An answer to the node's watch of the machine's queue's jobs.
     Jobs(Value),
     /// An answer to the node's watch of what the realm's sessions landed.
@@ -177,6 +180,7 @@ impl Heard {
     pub const fn whose(&self) -> Whose {
         match self {
             Self::Sessions(_)
+            | Self::SessionsStand(_)
             | Self::Jobs(_)
             | Self::Landings(_)
             | Self::Quests(_)
@@ -341,7 +345,12 @@ impl Inputs {
         let mut lift = Lift::None;
         for one in said {
             let (places, whose) = (one.moves_places(), one.whose());
-            let heard = self.hear(one, paths);
+            // A session's answer is stamped by the clock the rides are weighed by.
+            let heard = match one {
+                Heard::Sessions(answer) => self.hear_sessions(&answer, paths, ms),
+                Heard::SessionsStand(stood) => self.sessions_stand(&stood, ms),
+                other => self.hear(other, paths),
+            };
             lift = lift.max(whose.lifts(heard));
             // Only windows that moved are waited on to be still, or every
             // session said again would make the rows once they were.
@@ -361,6 +370,39 @@ impl Inputs {
         (moved, lift)
     }
 
+    /// Takes the node's answer of its sessions, heard at `ms`, the wall's
+    /// milliseconds, saying whether a row may have moved by it. The sessions
+    /// are taken first, so the words that join each and until when each was
+    /// in reach (ride.rs's `reached_still`) are kept of what it says now:
+    /// one it marks out of reach is stamped no later than it was last
+    /// heard in reach.
+    pub fn hear_sessions(&mut self, answer: &Value, paths: &Paths, ms: i64) -> bool {
+        let moved = self.sessions.took_moving(answer);
+        let heard = || self.sessions.records().map(|(_, one)| Session(one));
+        self.joined = crate::joels::joined_still(&self.joined, heard());
+        self.reached = crate::ride::reached_still(&self.reached, heard(), ms);
+        let placed = self.shut_placed(paths);
+        self.saw_landings(answer, paths) || moved || placed
+    }
+
+    /// Takes how the node's watch of its sessions stands at `ms`, the
+    /// wall's milliseconds, moving no row. As it goes away, each session
+    /// elsewhere the node last said in reach is stamped in reach until
+    /// now (ride.rs's `reached_still`), as the shell stamps as its node
+    /// falls silent (Sessions.qml's `reachedUntilNow`): the node's last
+    /// answer may be most of a minute old on a quiet evening, and a node
+    /// that stops puts away all the time since each link's last keep, so
+    /// stamped at that answer a session never out of reach read as gone
+    /// for the time between. Its answering again stamps nothing: the
+    /// answer behind it does.
+    pub fn sessions_stand(&mut self, stood: &Stands, ms: i64) -> bool {
+        if matches!(stood, Stands::Away(_)) {
+            let heard = self.sessions.records().map(|(_, one)| Session(one));
+            self.reached = crate::ride::reached_still(&self.reached, heard, ms);
+        }
+        false
+    }
+
     /// Takes what a source said into the part of the inputs it changes,
     /// saying whether anything the rows read may have moved: a watch's
     /// answer only once a record reads otherwise, and a session said again
@@ -369,11 +411,12 @@ impl Inputs {
         let watched = |held: &mut Held, answer: &Value| !held.took(answer).is_empty();
         match heard {
             Heard::Sessions(answer) => {
-                let moved = self.sessions.took_moving(&answer);
-                let heard = self.sessions.records().map(|(_, one)| Session(one));
-                self.joined = crate::joels::joined_still(&self.joined, heard);
-                let placed = self.shut_placed(paths);
-                return self.saw_landings(&answer, paths) || moved || placed;
+                let now = i64::try_from(crate::clock::now_ms()).unwrap_or(i64::MAX);
+                return self.hear_sessions(&answer, paths, now);
+            }
+            Heard::SessionsStand(stood) => {
+                let now = i64::try_from(crate::clock::now_ms()).unwrap_or(i64::MAX);
+                return self.sessions_stand(&stood, now);
             }
             Heard::Jobs(answer) => return watched(&mut self.jobs, &answer),
             Heard::Landings(answer) => return watched(&mut self.landings, &answer),
@@ -718,16 +761,86 @@ mod tests {
         assert_eq!(inputs.orchestrators, None, "a file not there holds nothing");
         assert!(inputs.sharing, "the shell's sharing held");
         let far = |state: &str, attach: Value| {
-            Heard::Sessions(json!({"records": [{"key": "session:far", "here": false,
-                "state": state, "attach": attach, "presence": {"addresses": ["FAR"]}}]}))
+            json!({"records": [{"key": "session:far", "here": false, "standing": "running",
+                "state": state, "attach": attach, "presence": {"addresses": ["FAR"]}}]})
         };
-        inputs.hear(far("running", json!(["mycelium", "attach", "s"])), &paths);
-        inputs.hear(far("unreachable", Value::Null), &paths);
+        let noon = 1_794_312_000_000;
+        let joins = json!(["mycelium", "attach", "s"]);
+        // Heard as the loop hears it, so the clock it weighs by is the stamp's.
+        let heard = vec![Heard::Sessions(far("running", joins))];
+        let at = (Instant::now(), noon);
+        let _ = inputs.heard_all(heard, &mut Still::default(), &paths, at);
+        inputs.hear_sessions(&far("unreachable", Value::Null), &paths, noon + 9_000);
+        inputs.hear_sessions(&far("unreachable", Value::Null), &paths, noon + 18_000);
         assert!(
             inputs.joined.contains("FAR"),
             "one joined in reach is held joined once its machine is out of it"
         );
+        assert_eq!(
+            inputs.reached.get("FAR"),
+            Some(&noon),
+            "and until when it was heard in reach is kept, by the clock given as it was, \
+             not as its mark was heard or heard again"
+        );
         let _ = fs::remove_dir_all(&folder);
+    }
+
+    // A node that stops puts away all the time since each link's last keep,
+    // and its last answer here may be most of a minute older than its stop:
+    // stamped at that answer, a session never out of reach read as gone
+    // for the time between and its want left Joel's rows as the node came
+    // back (the daemon's known wrong since core#10853, 2026-12-13).
+    #[test]
+    fn a_node_going_away_stamps_each_session_it_last_said_in_reach() {
+        let paths = paths_in(&std::env::temp_dir().join("agents-node-away-unwritten"));
+        let mut inputs = Inputs::default();
+        let noon = 1_794_312_000_000;
+        // One the node says out of reach all along, beside the one in reach.
+        let gone = json!({"addresses": ["GONE"], "unreachableSince": noon - 60_000});
+        let far = |state: &str, presence: Value| {
+            json!({"records": [{"key": "session:far", "here": false, "standing": "running",
+                "state": state, "presence": presence},
+                {"key": "session:gone", "here": false, "standing": "running",
+                "state": "unreachable", "presence": gone}]})
+        };
+        inputs.hear_sessions(&far("running", json!({"addresses": ["FAR"]})), &paths, noon);
+        let away = || Stands::Away("ended: the daemon hung up".to_owned());
+        assert!(
+            !inputs.sessions_stand(&away(), noon + 20_000),
+            "no row moves as the node goes away"
+        );
+        // Heard as the loop hears it, so the clock it weighs by is the stamp's.
+        let at = (Instant::now(), noon + 40_000);
+        let heard = vec![Heard::SessionsStand(away())];
+        let _ = inputs.heard_all(heard, &mut Still::default(), &paths, at);
+        assert_eq!(
+            inputs.reached.get("FAR"),
+            Some(&(noon + 40_000)),
+            "in reach until the node went away, not until its last answer"
+        );
+        assert_eq!(
+            inputs.reached.get("GONE"),
+            None,
+            "one the node said out of reach is stamped by no going away"
+        );
+        let at = (Instant::now(), noon + 90_000);
+        let heard = vec![Heard::SessionsStand(Stands::Answers)];
+        let _ = inputs.heard_all(heard, &mut Still::default(), &paths, at);
+        let marked = json!({"addresses": ["FAR"], "unreachableSince": noon - 10_000,
+            "unreachableSeenFor": 100_000});
+        inputs.hear_sessions(&far("unreachable", marked), &paths, noon + 91_000);
+        assert_eq!(
+            inputs.reached.get("FAR"),
+            Some(&(noon + 40_000)),
+            "answering again stamps nothing, and the stamp is kept through its mark"
+        );
+        // Told the loop's other way, with no clock given, it is stamped by the wall's.
+        inputs.hear_sessions(&far("running", json!({"addresses": ["FAR"]})), &paths, noon);
+        inputs.hear(Heard::SessionsStand(away()), &paths);
+        assert!(
+            inputs.reached.get("FAR").is_some_and(|at| *at > noon),
+            "stamped again as the node went away, by a clock past the case's noon"
+        );
     }
 
     // The node says every live session again each time its presence is

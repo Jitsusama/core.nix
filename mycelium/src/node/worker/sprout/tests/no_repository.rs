@@ -5,6 +5,8 @@
 //! with nothing made, where they run as another, as a room's do. A
 //! folder so named in the tree is meant before the word, and on a
 //! room beside the word is a folder still.
+//! As a zone there, the word asks that machine for a folder of the
+//! lane's own and no tree.
 //!
 //! The person, 10 December 2026: "it is possible that I will something
 //! need to sprout something with no repo associated with it".
@@ -16,9 +18,13 @@ use super::what_works::WITHIN_ITS_TREE;
 use super::*;
 
 /// What a lane asked for by `folder`, and nothing else beside its
-/// words, is answered on `room`.
-async fn sprouts_in(room: &Shared<Memory>, folder: &str) -> Result<Started, String> {
-    sprouts(room, json!({"words": ["plan the trip"], "folder": folder})).await
+/// words, is answered on `machine`.
+async fn sprouts_in(machine: &Shared<Memory>, folder: &str) -> Result<Started, String> {
+    sprouts(
+        machine,
+        json!({"words": ["plan the trip"], "folder": folder}),
+    )
+    .await
 }
 
 // A seat's session asked `mycelium sprout --in none` on 11 December
@@ -29,11 +35,11 @@ async fn sprouts_in(room: &Shared<Memory>, folder: &str) -> Result<Started, Stri
 #[tokio::test]
 async fn a_lane_sprouted_with_no_repository_begins_in_a_folder_of_its_own() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, given, _) = a_machine(dir.path(), "skiff");
+    let (machine, given, _) = a_machine(dir.path(), "skiff");
     let home = dir.path().join("worker");
     let mut began = Vec::new();
     for word in ["none", "None"] {
-        let started = match sprouts_in(&room, word).await {
+        let started = match sprouts_in(&machine, word).await {
             Ok(started) => started,
             Err(why) => panic!("asked for {word}, a lane begins with no repository: {why}"),
         };
@@ -77,11 +83,11 @@ async fn a_lane_sprouted_with_no_repository_begins_in_a_folder_of_its_own() {
 #[tokio::test]
 async fn where_sessions_run_as_another_account_it_begins_in_that_accounts_home() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut room, _, _) = a_machine(dir.path(), "skiff");
+    let (mut machine, _, _) = a_machine(dir.path(), "skiff");
     let own = rustix::process::geteuid().as_raw();
-    room.launches_as = Some(u32::MAX - 2 - own % 2);
+    machine.launches_as = Some(u32::MAX - 2 - own % 2);
     let home = dir.path().join("worker");
-    match sprouts_in(&room, "none").await {
+    match sprouts_in(&machine, "none").await {
         Ok(started) => assert_eq!(started.folder, home, "in its sessions' home"),
         Err(why) => panic!("on a room a lane with no repository begins at home: {why}"),
     }
@@ -98,11 +104,11 @@ async fn where_sessions_run_as_another_account_it_begins_in_that_accounts_home()
 #[tokio::test]
 async fn a_folder_named_none_in_its_holds_tree_is_meant_before_the_word() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _, _) = a_machine(dir.path(), "skiff");
+    let (machine, _, _) = a_machine(dir.path(), "skiff");
     let named = dir.path().join("none");
     fs::create_dir(&named).expect("a folder of that name");
     let named = fs::canonicalize(&named).expect("it is there");
-    match sprouts_in(&room, "none").await {
+    match sprouts_in(&machine, "none").await {
         Ok(started) => assert_eq!(started.folder, named, "in the folder so named"),
         Err(why) => panic!("a folder named none in its tree is begun in: {why}"),
     }
@@ -120,10 +126,10 @@ async fn a_folder_named_none_in_its_holds_tree_is_meant_before_the_word() {
 #[tokio::test]
 async fn a_file_or_a_link_to_nothing_named_none_is_refused_as_a_folder_named() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, given, _) = a_machine(dir.path(), "skiff");
+    let (machine, given, _) = a_machine(dir.path(), "skiff");
     let named = dir.path().join("none");
     fs::write(&named, "a file").expect("a file of that name");
-    match sprouts_in(&room, "none").await {
+    match sprouts_in(&machine, "none").await {
         Err(why) => assert!(
             why.contains("none isn't a folder"),
             "a file named none is no folder: {why}"
@@ -132,7 +138,7 @@ async fn a_file_or_a_link_to_nothing_named_none_is_refused_as_a_folder_named() {
     }
     fs::remove_file(&named).expect("the file is taken away");
     std::os::unix::fs::symlink(dir.path().join("gone"), &named).expect("a link to nothing");
-    match sprouts_in(&room, "none").await {
+    match sprouts_in(&machine, "none").await {
         Err(why) => assert!(
             why.contains("none isn't there"),
             "a link named none that leads nowhere isn't there: {why}"
@@ -156,8 +162,8 @@ async fn a_file_or_a_link_to_nothing_named_none_is_refused_as_a_folder_named() {
 #[tokio::test]
 async fn a_lane_with_no_repository_is_logged_fenced_and_booked_as_a_sprout_of_its_hold() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, given, _) = a_machine(dir.path(), "skiff");
-    let started = match sprouts_in(&room, "none").await {
+    let (machine, given, _) = a_machine(dir.path(), "skiff");
+    let started = match sprouts_in(&machine, "none").await {
         Ok(started) => started,
         Err(why) => panic!("a lane begins with no repository: {why}"),
     };
@@ -198,10 +204,10 @@ async fn a_lane_with_no_repository_is_logged_fenced_and_booked_as_a_sprout_of_it
 #[tokio::test]
 async fn a_path_ending_in_the_word_names_a_folder_still() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, given, _) = a_machine(dir.path(), "skiff");
+    let (machine, given, _) = a_machine(dir.path(), "skiff");
     fs::create_dir(dir.path().join("below")).expect("a folder in its tree");
     for folder in ["./none", "below/none"] {
-        match sprouts_in(&room, folder).await {
+        match sprouts_in(&machine, folder).await {
             Err(why) => {
                 assert!(
                     why.contains("none isn't there"),
@@ -225,10 +231,10 @@ async fn a_path_ending_in_the_word_names_a_folder_still() {
 #[tokio::test]
 async fn on_a_machine_beside_the_word_is_a_folder_and_refused_as_one() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _, _) = skiff_beside_machines(dir.path());
-    let tern = room.asks.starting_as("tern", "7e7e7e7e");
+    let (machine, _, _) = skiff_beside_machines(dir.path());
+    let tern = machine.asks.starting_as("tern", "7e7e7e7e");
     let asked = json!({"words": ["plan the trip"], "on": "tern", "folder": "none"});
-    match sprouts(&room, asked).await {
+    match sprouts(&machine, asked).await {
         Err(why) => assert!(
             why.contains("a sprout on tern names no folder"),
             "a folder named with a room is refused: {why}"
@@ -239,4 +245,97 @@ async fn on_a_machine_beside_the_word_is_a_folder_and_refused_as_one() {
         tern.lock().expect("what tern was asked").is_empty(),
         "and tern is asked nothing"
     );
+}
+
+// Only the bare word is no zone: a zone whose path ends in it is one
+// a tree is cut for on the machine named, its session told nothing of
+// having no repository.
+#[tokio::test]
+async fn beside_a_zone_whose_path_only_ends_in_the_word_is_a_zone_still() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _, _) = skiff_beside_machines(dir.path());
+    let tern = skiff.asks.starting_as("tern", "7e7e7e7e");
+    let asked = json!({"words": ["plan the trip"], "on": "tern", "zone": "areas/none"});
+    if let Err(why) = sprouts(&skiff, asked).await {
+        panic!("a zone whose path ends in the word is asked of tern: {why}");
+    }
+    let asked = tern.lock().expect("what tern was asked").clone();
+    let [start] = asked.as_slice() else {
+        panic!("tern is asked one start: {asked:?}");
+    };
+    assert_eq!(
+        (start.folder.as_deref(), start.zone.as_deref()),
+        (None, Some(Path::new("areas/none"))),
+        "in a tree tern cuts for the zone, and no folder: {start:?}"
+    );
+    let told = |word: &String| word.contains("asked for with no repository");
+    assert!(
+        !start.command.iter().any(told),
+        "its session told nothing of having no repository: {start:?}"
+    );
+}
+
+// The word named as a zone on a machine beside asks there what it
+// asks here: the start names a folder of the lane's own, by an id
+// made here, and no zone, as the person's own sprout with no
+// repository on a machine named does. A node that knows no such word
+// would look for it as a zone, so naming none is what has the machine
+// it lands on cut no tree whatever build its node is.
+#[tokio::test]
+async fn beside_the_word_as_a_zone_asks_a_folder_of_the_lanes_own_and_no_tree() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, given, _) = skiff_beside_machines(dir.path());
+    let tern = skiff.asks.starting_as("tern", "7e7e7e7e");
+    let wren = skiff.asks.starting_as("wren", "3e3e3e3e");
+    let mut named = Vec::new();
+    for (machine, word, asks) in [("tern", "none", &tern), ("wren", "None", &wren)] {
+        let asked = json!({"words": ["plan the trip"], "on": machine, "zone": word});
+        if let Err(why) = sprouts(&skiff, asked).await {
+            panic!("asked for {word} on {machine}, a lane begins with no repository: {why}");
+        }
+        let asked = asks.lock().expect("what it was asked").clone();
+        let [start] = asked.as_slice() else {
+            panic!("{machine} is asked one start: {asked:?}");
+        };
+        assert_eq!(
+            start.zone, None,
+            "{machine} is named no zone, so it cuts no tree: {start:?}"
+        );
+        let own = start.folder.as_deref().and_then(crate::sprout::own_id);
+        assert!(
+            own.is_some(),
+            "{machine} is named a folder of the lane's own, by a sprout's id: {start:?}"
+        );
+        let told = |word: &String| {
+            word.contains("plan the trip") && word.contains("asked for with no repository")
+        };
+        assert!(
+            start.command.iter().any(told),
+            "its session is told its words, and after them that it has no repository: {start:?}"
+        );
+        assert!(
+            crate::sprout::is_a_sprouts(&start.command) && start.strict,
+            "by a sprout's own command, begun only where it is named: {start:?}"
+        );
+        assert_eq!(
+            start.work.fence.as_ref().map(|fence| fence.kind),
+            Some(crate::placement::FenceKind::Fence),
+            "declaring the agent fence, as any lane beside does: {start:?}"
+        );
+        named.push(start.folder.clone());
+    }
+    assert_ne!(named[0], named[1], "each a folder no other lane has");
+    let log = crate::lines::said();
+    for machine in ["tern", "wren"] {
+        let line = format!("4UHC5Q in 5e551011 sprouts a lane on {machine}, with no repository");
+        assert!(
+            log.contains(&line),
+            "the log says the lane on {machine} has no repository: {log:?}"
+        );
+    }
+    assert!(
+        !log.iter().any(|said| said.contains("in a tree cut there")),
+        "and of no tree cut for it: {log:?}"
+    );
+    assert!(!given.exists(), "and nothing is started on skiff");
 }

@@ -123,7 +123,7 @@ export interface SaidLook {
 }
 
 /** Words on one line, their secrets out of sight, cut to `most`. */
-function held(text: unknown, most: number): string {
+export function held(text: unknown, most: number): string {
 	if (typeof text !== "string" || text.length > MOST_READ_CHARS) return "";
 	return cutWhole(oneLine(scrubSecrets(text).text), most);
 }
@@ -134,7 +134,7 @@ function held(text: unknown, most: number): string {
  * was said, or nothing where it runs past `most`, holds a character
  * a list wouldn't show, or holds a credential.
  */
-function exact(text: unknown, most: number): string {
+export function exact(text: unknown, most: number): string {
 	if (typeof text !== "string" || text.length > MOST_READ_CHARS) return "";
 	const name = text.trim();
 	if (name.length > most || UNSHOWN.test(name)) return "";
@@ -142,7 +142,7 @@ function exact(text: unknown, most: number): string {
 }
 
 /** `name: words` where the words say anything, held to `most`. */
-function worded<Name extends string>(
+export function worded<Name extends string>(
 	name: Name,
 	text: unknown,
 	most: number,

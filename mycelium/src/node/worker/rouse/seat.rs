@@ -449,18 +449,21 @@ mod tests {
     // 2026 it went by the first 64, so a line for the newest of one
     // that listed more was judged against no seat.
     #[test]
-    fn a_seat_that_lists_more_than_are_kept_goes_by_its_first_and_its_newest() {
+    fn a_session_that_lists_more_than_are_kept_goes_by_its_first_and_its_newest() {
         let mut said = presence("05f6", "3WRKR5");
         let older = (1..=70).map(|nth| format!("PAST{nth:02}"));
         let listed: Vec<String> = std::iter::once("3WRKR5".to_owned()).chain(older).collect();
         said["addresses"] = json!(listed);
 
-        let seat = seated(said);
+        let session = seated(said);
 
         for name in ["3wrkr5", "PAST08", "PAST70"] {
-            assert!(seat.goes_by(name), "it goes by {name}");
+            assert!(session.goes_by(name), "it goes by {name}");
         }
-        assert!(!seat.goes_by("PAST07"), "and not by its oldest past the 64");
+        assert!(
+            !session.goes_by("PAST07"),
+            "and not by its oldest past the 64"
+        );
     }
 
     // Our council on the change that put a seat's leader in its key

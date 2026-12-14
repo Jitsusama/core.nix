@@ -28,16 +28,29 @@ name in sites.json.
 
 A row of sites.json the home can't read is left out alone, and every other row
 is built: one that is no object, has no path, name or kind, says a kind the home
-has no word for, of its own or of a page, has pages that are no object or a
-page that is a file of the home's own, or holds what no strict reader of
+has no word for, of its own or of a page, has pages that are neither an object
+nor null, or a page that is a file of the home's own, or holds what no strict reader of
 rows.json takes. Each is said on standard error, on a line of its own naming the
-row, by its path or by its place in the file where it has none, and why. A page
+row, by its path or by its place in the file where it has none, and why, as
+faults.py, beside this, words what is wrong in a row as written. A page
 that can't take its strip is said there too, and keeps the one it had. The home's
 own line, on standard output, counts the rows left out and names none. A record
 that isn't JSON, or holds no list of sites, stops the build, which leaves the
 last one serving. So does a record that can't be opened, or one with rows of
 which none can be read, and the build then fails, saying why in one line on
-standard error: a home that lists nothing is worse than a stale one.
+standard error: a home that lists nothing is worse than a stale one. Where no
+home is built yet there is no last one to serve, so one is built all the same,
+of the rows Nix declares, the fault said, and the build fails once it is, but for a record that
+only can't be read. So does one whose folder holds a link that leads a declared row to a file of
+the home's own: the row is listed, no strip is written through the link, and the link is said. So
+does one that passes over a file of its own the folder won't take, or that would change one in
+a folder the account may not write (laying.py, beside this, says both). It fails by a code of
+its own, RECORD, since what is wrong is what sessions write and nothing of the machine's, which
+is how a switch tells the two apart (at-a-switch.py, beside this). Only a fault the machine is
+shown to have made, met writing under the folder, its disk's or its limits', ends the build as
+any other fault of its own does, after one line of the home's naming the file; any other met
+there, reading or writing, is said and passed over, since a session can make it (laying.py).
+A build a signal stops takes its copy away and ends as the signal ends a program.
 
 usage: home.py <sources> <root> <theme> [<declared>], where sources holds the
 home's page and its files, root is the sites' folder, theme is the web kit's
@@ -53,34 +66,27 @@ import html
 import json
 import re
 import sys
-import unicodedata
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
-# Each kind a row may say, of its site or of a page, and the word the home says it in.
-KINDS = {
-    "mock": "Mock",
-    "record": "Record",
-    "explainer": "Explainer",
-    "test": "Test",
-    "app": "App",
-    "proposal": "Proposal",
-}
-# How deep a row may nest. One written by hand goes four deep, into a home's
-# pattern; the strictest reader of rows.json stops at 128, and past some tens
-# of thousands Python can't say or write a row at all, so one past this is left
-# out before anything walks it.
-DEEPEST = 100
-# How much of a value a line quotes before it is cut, in characters as
-# sites.json writes them, an escape being one.
-QUOTED = 60
-# One such character: an escape, whole, or any other character alone.
-WRITTEN = re.compile(r"\\u[0-9a-f]{4}|\\.|.", re.DOTALL)
-# The categories of character a line quotes as their escapes: the controls,
-# the format characters, a bidi override among them, the line and paragraph
-# separators, and the surrogates, of which a row holds only lone ones.
-UNSEEN = frozenset({"Cc", "Cf", "Zl", "Zp", "Cs"})
+from faults import DEEPEST, KINDS, PLAIN, deep, ours, quoted, unlisted, unwritable
+from laying import (
+    CLOSE,
+    MOST_PAGE,
+    MOST_RECORD,
+    OPEN,
+    RECORD,
+    founded,
+    lay_all,
+    met,
+    read,
+    restrip,
+    served,
+    stay,
+    stoppable,
+)
+
 ROMAN = ("I", "II", "III", "IV", "V", "VI")
 # Where the shell's sites go, from this marker to the end of its main.
 BEDS = "  <!-- the sites: home.py writes these -->"
@@ -95,7 +101,6 @@ OWN = ("index.html", "index.md", "llms.txt", "rows.json", "sites.json", "favicon
 # What the home served of its own before its keys and switch were the kit's,
 # taken away so no page can go on loading a copy that won't learn.
 GONE = ("home.js", "theme.js")
-OPEN, CLOSE = "<!-- sites strip: home.py writes this -->", "<!-- /sites strip -->"
 GROUND = re.compile(r"--background:\s*([^;]+);")
 # What a site marks its emphasis in, unless it takes another hue: the
 # action's, which the home's own styles call --tint.
@@ -108,12 +113,6 @@ COLOUR = re.compile(r"(?!.*(?:var\(|/\*))[#\w(). ,%/-]+")
 SCRIPT_SRC = re.compile(r"<script\b[^>]*?\bsrc\s*=\s*([\"']?)([^\"'\s>]+)\1", re.IGNORECASE)
 # Where the kit's own scripts are served from, the only ones a document loads.
 KIT = "/local-sites/kit/"
-# A step of a site's path the home links to: nothing a browser reads as a
-# scheme, host, space or escape, and no dot first: the step system's homes keep,
-# which home.nix's astray spells again for the rows Nix declares.
-STEP = re.compile(r"[A-Za-z0-9_~-][A-Za-z0-9._~-]*")
-# That rule in words, for whoever wrote a path it refuses.
-PLAIN = "steps of letters, digits and -._~, none starting with a dot"
 LIGHT = "@media (prefers-color-scheme: light)"
 USAGE = "usage: home.py <sources> <root> <theme> [<declared>]"
 
@@ -127,6 +126,9 @@ class Left:
     path: str = ""
     # Its path as a failed build quotes it, where a declared row led off the sites.
     stray: str = ""
+    # The first link in the sites' folder on the way to a page of its that is a
+    # file of the home's own, or none: with one, the fault is the folder's.
+    link: str = ""
 
 
 @dataclass(frozen=True)
@@ -146,13 +148,14 @@ class Site:
     row: dict[str, Any] = field(compare=False, repr=False)
 
     @classmethod
-    def read(cls, row: object, where: str, root: Path) -> Site | Left:
+    def read(cls, row: object, where: str, root: Path | None) -> Site | Left:
         """Read a row as sites.json writes it, an absent field taken as empty.
 
         A row the home can't list is judged here, once, into why it is left
         out, so nothing that builds from a site meets a field it can't read.
         A row goes by where it is in its file until it has a path of ours,
-        and its pages are found under root, the sites' folder.
+        and its pages are found under root, the sites' folder; with no root
+        the folder isn't looked in, and the caller judges its pages there.
         """
         if deep(row):
             reader = "deeper than a strict reader of rows.json takes"
@@ -165,9 +168,9 @@ class Site:
         if not ours(row["path"]):
             astray = f"{where} has the path {quoted(row['path'])}, no path of ours ({PLAIN})"
             return Left(astray, path, repr(row["path"]))
-        if why := unlisted(row) or unwritable(row) or own_page(row, root):
+        if why := unlisted(row) or unwritable(row):
             return Left(f"the row {quoted(path)} {why}", path)
-        return cls(
+        site = cls(
             path=path,
             name=str(row["name"]),
             what=str(row.get("what") or ""),
@@ -176,9 +179,10 @@ class Site:
             kind=row["kind"],
             status=str(row.get("status") or "growing"),
             strip=bool(row.get("strip")),
-            pages=dict(row.get("pages", {})),
+            pages=dict(row.get("pages") or {}),
             row=row,
         )
+        return (own_page(site, root) if root else None) or site
 
     @property
     def kept(self) -> bool:
@@ -390,161 +394,81 @@ def strip(site: Site, page: str, kind: str) -> str:
     )
 
 
-def stripped(text: str, block: str) -> str | None:
-    """Put a page's strip in place, replacing the old one or putting a new one first.
+def lands(path: str, page: str | None = None) -> str:
+    """Say where under the sites' folder a row's strip goes: its own page's, or a page it names.
 
-    A page with no strip yet, no skip link and no <body> on a line of its own
-    has nowhere for one to go, and gets None.
+    The one place that says it, for the strips written, the page judged as the
+    home's own before one is, and the pages read for their scripts, so the
+    three can't part. A row's own page is its path, or the index.html of the
+    folder its path names; a page it names is its path and then that name,
+    as written, even where the name is nothing.
     """
-    if OPEN in text:
-        old = re.escape(OPEN) + ".*?" + re.escape(CLOSE)
-        return re.sub(old, lambda _: block, text, flags=re.DOTALL)
-    # After the skip link, so it stays the first thing a Tab reaches.
-    skip = re.search(r"<a class=\"skip\"[^\n]*\n", text)
-    body = text.find("<body>\n")
-    if not skip and body < 0:
-        return None
-    at = skip.end() if skip else body + len("<body>\n")
-    return text[:at] + "\n" + block + "\n" + text[at:]
+    if page is None:
+        return path + ("index.html" if path.endswith("/") else "")
+    return path + page
 
 
-def restrip(path: Path, block: str) -> str | None:
-    """Write a page's strip into its file where the page is there, or say why it can't be."""
-    try:
-        if not path.exists():
-            return None
-        fresh = stripped(path.read_text(encoding="utf-8"), block)
-        if fresh is None:
-            return "it has no skip link and no <body> on a line of its own for one to follow"
-        write(path, fresh)
-    except UnicodeDecodeError:
-        return "it isn't UTF-8"
-    except OSError as error:
-        return f"it can't be read or written ({error.strerror or error})"
-    return None
+def linked(root: Path, page: str) -> str:
+    """Name the first link on the way to a page under the sites' folder, or nothing."""
+    way = root
+    for step in Path(page).parts:
+        way /= step
+        if way.is_symlink():
+            return way.relative_to(root).as_posix()
+    return ""
 
 
-def ours(path: object) -> bool:
-    """Whether a row's path names a page among the sites' own, as a link from the home.
+def own_page(site: Site, root: Path) -> Left | None:
+    """Say a page of a site's that is a file of the home's own, as why its row is left out.
 
-    Only plain steps pass, after the ./ some sessions open with, so no
-    scheme, host, backslash, step up or escape can ride in, nor whitespace a
-    browser drops before reading the rest, nor a path that isn't a string.
-    The system's homes take one ./ as well. A reader of rows.json sees it as written.
-    """
-    if not isinstance(path, str):
-        return False
-    steps = path.removeprefix("./").removesuffix("/")
-    return bool(steps) and all(STEP.fullmatch(step) for step in steps.split("/"))
-
-
-def deep(value: object) -> bool:
-    """Whether a value nests past DEEPEST levels.
-
-    It is walked a level at a time, never by a function calling itself, since
-    the depth it looks for is the one that would exhaust that.
-    """
-    level = [value]
-    for _ in range(DEEPEST):
-        level = [
-            inner
-            for outer in level
-            if isinstance(outer, (dict, list))
-            for inner in (outer.values() if isinstance(outer, dict) else outer)
-        ]
-        if not level:
-            return False
-    return True
-
-
-def quoted(value: object) -> str:
-    """Write a value as sites.json would, for a line to quote.
-
-    A character that would move, break or turn the line it is printed on, each
-    of Unicode's categories Cc, Cf, Zl and Zp, is written as its escape, as a
-    lone surrogate is, so the line reads as one line anywhere. A long value is
-    cut between characters as written, never inside an escape.
-    """
-    units = WRITTEN.findall(json.dumps(value, ensure_ascii=False))
-    said = "".join(
-        json.dumps(unit)[1:-1] if unicodedata.category(unit[0]) in UNSEEN else unit
-        for unit in units[:QUOTED]
-    )
-    return said + ("..." if len(units) > QUOTED else "")
-
-
-def wordless(kind: object) -> str | None:
-    """Say a kind the home has no word for, or None for one it has."""
-    if isinstance(kind, str) and kind in KINDS:
-        return None
-    return f"the kind {quoted(kind)}, which is none of {', '.join(sorted(KINDS))}"
-
-
-def unpaged(pages: object) -> str | None:
-    """Say what in a row's pages no strip could be written by, or None."""
-    if not isinstance(pages, dict):
-        return f"has the pages {quoted(pages)}, not an object giving each page its kind"
-    for page, kind in pages.items():
-        if "\0" in page:
-            return f"has the page {quoted(page)}, a name no file can have"
-        if fault := wordless(kind):
-            return f"has the page {quoted(page)} of {fault}"
-    return None
-
-
-def unlisted(row: dict[str, Any]) -> str | None:
-    """Say what a row lacks, or says wrongly, that the home's lists are built from, or None."""
-    if row.get("name") in (None, ""):
-        return "has no name"
-    if row.get("kind") is None:
-        return "has no kind"
-    if fault := wordless(row["kind"]):
-        return f"has {fault}"
-    return unpaged(row["pages"]) if "pages" in row else None
-
-
-def own_page(row: dict[str, Any], root: Path) -> str | None:
-    """Say a page of a row's that is a file of the home's own, or None.
-
-    Its own page and each it names are found as their strips would be, links
-    followed, so no spelling of the way to one of the home's files gets by.
+    Its own page and each it names are judged as the very file their strips
+    would be written to (lands, then inside), links followed, so no spelling
+    of the way to one of the home's files gets by. A link in the sites' folder
+    on the way there is named too, for a declared row, which Nix wrote right.
     """
     own = {(root / name).resolve(): name for name in OWN}
-    path = str(row["path"])
-    for page in ("", *row.get("pages", {})):
-        opens = page or ("index.html" if path.endswith("/") else "")
-        if name := own.get((root / (path + opens)).resolve()):
-            return f"has the home's own {name} for its page" + (f" {quoted(page)}" if page else "")
+    for page in (None, *site.pages):
+        at = lands(site.path, page)
+        file = inside(root, at)
+        if file and (name := own.get(file)):
+            named = "" if page is None else f" {quoted(page)}"
+            why = f"the row {quoted(site.path)} has the home's own {name} for its page{named}"
+            # The home's file can be the link itself, leading to the site's page.
+            link = linked(root, at) or (name if (root / name).is_symlink() else "")
+            return Left(why, site.path, link=link)
     return None
 
 
-def unwritable(row: dict[str, Any]) -> str | None:
-    """Say what a row holds that no strict reader of rows.json takes, nor any page draws.
+# What is said where the record gives no row and no home stands to keep.
+NONE = "and no home is built yet, so this one is built with none of the record's rows"
 
-    Python reads NaN, an infinity and a number too large to be anything else,
-    and writes them back as no JSON; a lone surrogate it writes as no text.
+
+def without(why: str, root: Path) -> None:
+    """Say why the record gives the home no row, ending the build where a last one stands.
+
+    A home that lists nothing where the last one listed sites is worse than a
+    stale one, so where the home's page is there that build stays, and this
+    one ends by RECORD. With no home built yet there is none to keep, and the
+    live sites would have no home at all, so the build goes on without the
+    record, for whoever called to end it by RECORD once the home is written.
     """
-    try:
-        json.dumps(row, ensure_ascii=False, allow_nan=False).encode("utf-8")
-    except UnicodeEncodeError:
-        return "holds a lone surrogate, which isn't text"
-    except ValueError:
-        return "holds NaN or an infinity, which isn't JSON"
-    return None
+    if served(root):
+        print(f"home: {why}, so the last build stays", file=sys.stderr)
+        sys.exit(RECORD)
+    print(f"home: {why}, {NONE}", file=sys.stderr)
 
 
 def recorded(record: Path) -> list[Any]:
-    """Read the record's rows, refusing a record that isn't JSON or holds no list of them.
+    """Read the record's rows, refusing one that can't be opened, isn't JSON or holds no list.
 
-    No record yet is no rows. One that can't be opened is mended by no next
-    change to it, so it ends the build, failed, with the last one serving.
+    No record yet is no rows. It is read where it leads, out of the sites'
+    folder too, and only as a plain file, since a pipe nobody writes to
+    never ends: whatever a read meets there costs the build a line.
     """
     try:
-        text = record.read_text(encoding="utf-8") if record.exists() else '{"sites": []}'
-    except OSError as error:
-        reason = error.strerror or error
-        sys.exit(f"home: {record} can't be opened ({reason}), so the last build stays")
-    found = json.loads(text)
+        found = json.loads(read(record.resolve(), MOST_RECORD).decode("utf-8"))
+    except FileNotFoundError:
+        found = {"sites": []}
     rows = found.get("sites") if isinstance(found, dict) else None
     if isinstance(rows, list):
         return rows
@@ -561,56 +485,70 @@ def inside(root: Path, page: str) -> Path | None:
 def own_scripts(root: Path, sites: list[Site]) -> list[str]:
     """Name each document whose pages load a script file of their own, with the files.
 
-    A page that can't be read is passed over rather than failing the build,
-    since this only reports.
+    A page that can't be read is passed over whatever stops it, since this
+    only reports and the home is whole by now: one the sessions keep from
+    being read goes unsaid, and a fault the home doesn't know is said. An
+    address is the page's to write, so each is quoted as any value of a
+    row's is, for the line it is said on.
     """
     owning = []
     for site in (site for site in sites if site.kind != "app"):
-        own = site.path + ("index.html" if site.path.endswith("/") else "")
         scripts = []
-        for page in [own, *(site.path + page for page in site.pages)]:
+        for page in [lands(site.path), *(lands(site.path, page) for page in site.pages)]:
             path = inside(root, page)
+            if path is None:
+                continue
             try:
-                text = path.read_text(encoding="utf-8", errors="replace") if path else ""
-            except OSError:
+                text = read(path, MOST_PAGE).decode("utf-8", errors="replace")
+            except FileNotFoundError, NotADirectoryError:
+                continue
+            except OSError as error:
+                fault = met(path, error, "read")
+                if not fault.known:
+                    unread = f"home: {quoted(page)} wasn't read for its scripts ({fault.why})"
+                    print(unread, file=sys.stderr)
                 continue
             sources = (source for _, source in SCRIPT_SRC.findall(text))
             scripts += [s for s in sources if not s.startswith(KIT) or ".." in s]
         if scripts:
             # Each named once, though several of its pages load it.
-            owning.append(f"{site.path} ({', '.join(dict.fromkeys(scripts))})")
+            owning.append(f"{site.path} ({', '.join(map(quoted, dict.fromkeys(scripts)))})")
     return owning
 
 
-def write(path: Path, text: str) -> None:
-    """Write a file only when it changes, so a run with nothing new touches nothing.
+def live(declared: Path, root: Path) -> tuple[list[Site], bool]:
+    """Read the rows Nix declares, refusing one that leads off the sites or can't be listed.
 
-    It writes a copy beside the file and renames it over, so the server never
-    sends a page half written.
+    A row that only a link in the sites' folder leads to a file of the home's
+    own is no fault of Nix's, which declared it right, but of the folder,
+    which sessions write. It is listed all the same, since its site is served
+    from its mount whatever the folder holds, with no strip to write through
+    the link, and said, naming the link. The second value says whether no row
+    was such a one.
     """
-    if not path.exists() or path.read_text(encoding="utf-8") != text:
-        fresh = path.with_name(f".{path.name}.new")
-        fresh.write_text(text, encoding="utf-8")
-        fresh.replace(path)
-
-
-def live(declared: Path, root: Path) -> list[Site]:
-    """Read the rows Nix declares, refusing one that leads off the sites or can't be listed."""
     rows = json.loads(declared.read_text(encoding="utf-8"))["sites"]
-    read = [
-        Site.read(row, f"declared row {place}", root) for place, row in enumerate(rows, start=1)
+    # The folder isn't looked in as a row is read, since what it holds is judged below.
+    found = [
+        Site.read(row, f"declared row {place}", None) for place, row in enumerate(rows, start=1)
     ]
-    left = [row for row in read if isinstance(row, Left)]
+    left = [row for row in found if isinstance(row, Left)]
     if strays := [row.stray for row in left if row.stray]:
         message = f"declared rows {', '.join(strays)} lead off the sites"
         raise ValueError(message)
+    sites = [row for row in found if isinstance(row, Site)]
+    owned = {site.path: own for site in sites if (own := own_page(site, root))}
+    left += [own for own in owned.values() if not own.link]
     if left:
         message = f"the declared rows can't be listed: {'; '.join(row.why for row in left)}"
         raise ValueError(message)
-    return [row for row in read if isinstance(row, Site)]
+    listed = "listed all the same, as Nix declares it, with no strip written"
+    for own in owned.values():
+        by = f"by the link {quoted(own.link)} in the sites' folder"
+        print(f"home: {own.why}, {by}: {listed}", file=sys.stderr)
+    return [replace(site, strip=False) if site.path in owned else site for site in sites], not owned
 
 
-def declaring(read: list[Site | Left], declared: list[Site]) -> list[Site | Left]:
+def declaring(found: list[Site | Left], declared: list[Site]) -> list[Site | Left]:
     """Put each declared row in its recorded row's place, or first when none is recorded.
 
     Paths match however a session spelled them ("grove", "./grove/"), and a
@@ -620,12 +558,12 @@ def declaring(read: list[Site | Left], declared: list[Site]) -> list[Site | Left
     one read there.
     """
     by_path = {folder(site.path): site for site in declared}
-    recorded_paths = {folder(site.path) for site in read}
+    recorded_paths = {folder(site.path) for site in found}
     placed: list[Site | Left] = [
         site for site in declared if folder(site.path) not in recorded_paths
     ]
     taken: set[str] = set()
-    for site in read:
+    for site in found:
         key = folder(site.path)
         if key not in by_path:
             placed.append(site)
@@ -635,18 +573,11 @@ def declaring(read: list[Site | Left], declared: list[Site]) -> list[Site | Left
     return placed
 
 
-def set_aside(placed: list[Site | Left], read: list[Site | Left]) -> list[Left]:
-    """Say each row the home leaves out, on a line of its own, and give them.
-
-    With no row of the record read, the home would list nothing where the last
-    build listed sites, so that build stays and this one fails, for its
-    service to show.
-    """
+def set_aside(placed: list[Site | Left]) -> list[Left]:
+    """Say each row the home leaves out, on a line of its own, and give them."""
     unread = [each for each in placed if isinstance(each, Left)]
     for each in unread:
         print(f"home: {each.why}: left out", file=sys.stderr)
-    if unread and not any(isinstance(each, Site) for each in read):
-        sys.exit("home: no row of sites.json can be read, so the last build stays")
     return unread
 
 
@@ -701,78 +632,109 @@ def folder(path: str) -> str:
     return "/".join(part for part in path.split("/") if part not in {"", "."}) + "/"
 
 
-def build(sources: Path, root: Path, theme: Path, declared: Path | None = None) -> str:
+def strips(root: Path, sites: list[Site]) -> int:
+    """Write the strip of each page whose site asks for one, and count those pages.
+
+    A page that can't take its strip is said and passed over: the home is
+    written by now, and every page after it still wants its own.
+    """
+    pages: dict[str, tuple[Site, str]] = {}
+    for site in (site for site in sites if site.strip):
+        pages[lands(site.path)] = (site, site.kind)
+        pages.update({lands(site.path, page): (site, kind) for page, kind in site.pages.items()})
+    for page, (site, kind) in pages.items():
+        path = inside(root, page)
+        if path and (why := restrip(path, page, strip(site, page, kind))):
+            print(f"home: the strip of {quoted(page)} wasn't written: {why}", file=sys.stderr)
+    return len(pages)
+
+
+def build(sources: Path, root: Path, theme: Path, declared: Path | None = None) -> tuple[str, bool]:
     """Build the home in root from its sources, root's sites.json, the theme and declared rows.
 
-    It says what it did, or exits saying why the last build stays.
+    It says what it did, and whether what sessions write let it build the home
+    whole, or exits saying why the last build stays.
     """
     record = root / "sites.json"
     # With no record yet, the declared rows alone make the home, making the
     # sites' folder on a machine's first switch, before any document is there.
     if not record.exists():
         if not declared:
-            return "home: no sites.json yet, so nothing to build"
-        root.mkdir(parents=True, exist_ok=True)
-    # A record caught half written, or broken by a slip, leaves the last good
-    # build serving and says why, since the next change to it builds again.
-    # One nested past what Python's parser walks is such a slip too.
+            return "home: no sites.json yet, so nothing to build", True
+        founded(root)
+    # A record caught half written, or broken by a slip, leaves the last good build serving and
+    # says why, since the next change to it builds again, or builds a first home without it where
+    # none stands. One nested past what Python's parser walks is such a slip too. One that can't
+    # be opened is no slip the next write mends, so the build fails, by the code a switch goes on
+    # past whatever the read met: what is read is what sessions put there.
+    whole = True
     try:
         rows = recorded(record)
+    except OSError as error:
+        why = met(record, error, "read").why
+        without(f"{record} can't be opened ({why})", root)
+        rows, whole = [], False
     except (ValueError, RecursionError) as error:
-        return f"home: sites.json can't be read ({error}), so the last build stays"
-    read = [
+        fault = f"home: sites.json can't be read ({error})"
+        if served(root):
+            return f"{fault}, so the last build stays", True
+        print(f"{fault}, {NONE}", file=sys.stderr)
+        rows = []
+    found = [
         Site.read(row, f"row {place} of sites.json", root)
         for place, row in enumerate(rows, start=1)
     ]
-    # Nix wrote the declared rows, so a fault in them is the build's, and fails it.
-    rows_declared = live(declared, root) if declared else []
-    placed = declaring(read, rows_declared) if declared else read
+    # Nix wrote the declared rows, so a fault in them is the build's, and fails
+    # it, but for a link in the sites' folder that misleads one, which is said.
+    rows_declared, unlinked = live(declared, root) if declared else ([], True)
+    placed = declaring(found, rows_declared) if declared else found
     # A row the home can't read is left out, and said on a line of its own,
     # so the rest are built and whoever wrote it can find why it isn't there.
     # A row's path becomes the home's link to it, so one that would lead
     # anywhere but a page of the sites' own is among them. The home's own
     # line counts them, and names none a second time.
-    unread = set_aside(placed, read)
+    unread = set_aside(placed)
+    # With no row of the record read, the home would list nothing of it.
+    if unread and not any(isinstance(each, Site) for each in found):
+        without("no row of sites.json can be read", root)
+        whole = False
+    whole = whole and unlinked
     sites = [each for each in placed if isinstance(each, Site)]
     # Only then, so a claim is said taken from a row the readers would see.
     sites, taken = leaving(sites, rows_declared)
-    for name in FILES:
-        write(root / name, (sources / name).read_text(encoding="utf-8"))
+    # Each file of the home's own and what it is to hold, in the order they are laid; an old
+    # script is to hold nothing, and is taken away.
+    files: dict[str, str | None] = {
+        name: (sources / name).read_text(encoding="utf-8") for name in FILES
+    }
     mark = (sources / "favicon.svg").read_text(encoding="utf-8")
-    write(root / "favicon.svg", marked(mark, theme))
+    files["favicon.svg"] = marked(mark, theme)
     shell = (sources / "index.html").read_text(encoding="utf-8")
-    write(root / "index.html", grounds(home(shell, sites), theme))
-    # Only once the page that no longer loads them is in place.
-    for name in GONE:
-        (root / name).unlink(missing_ok=True)
-    write(root / "llms.txt", llms(root, sites))
-    write(root / "index.md", twin(sites))
+    files["index.html"] = grounds(home(shell, sites), theme)
+    files |= dict.fromkeys(GONE)
+    files["llms.txt"] = llms(root, sites)
+    files["index.md"] = twin(sites)
     # What the home took is said beside the rows, since they don't say which
     # are declared; the system's and Code's readers read only "sites", and
     # the web-design skill's reader names each claim in "taken".
     listed = {"sites": [site.row for site in sites], "taken": taken}
-    write(root / "rows.json", json.dumps(listed, indent=2) + "\n")
+    files["rows.json"] = json.dumps(listed, indent=2) + "\n"
+    passed = lay_all(root, files)
+    whole = whole and not passed
 
-    pages: dict[str, tuple[Site, str]] = {}
-    for site in (site for site in sites if site.strip):
-        pages[site.path + ("index.html" if site.path.endswith("/") else "")] = (site, site.kind)
-        pages.update({site.path + page: (site, kind) for page, kind in site.pages.items()})
-    # A page that can't take its strip is said and passed over: the home is
-    # written by now, and every page after it still wants its own.
-    for page, (site, kind) in pages.items():
-        path = inside(root, page)
-        if path and (why := restrip(path, strip(site, page, kind))):
-            print(f"home: the strip of {quoted(page)} wasn't written: {why}", file=sys.stderr)
+    pages = strips(root, sites)
+    stay(passed)
     kept = sum(site.kept for site in sites)
-    said = f"home: {len(sites) - kept} sites, {kept} kept; strips on {len(pages)} pages"
+    said = f"home: {len(sites) - kept} sites, {kept} kept; strips on {pages} pages"
     owning = own_scripts(root, sites)
     said += f"; scripts of their own in {', '.join(owning)}" if owning else ""
     said += f"; left out {len(unread)} row{'s' if len(unread) > 1 else ''}" if unread else ""
     left = ", ".join(f"{each['kind']!r} from {each['from']!r}" for each in taken)
-    return said + (f"; homes left to the declared sites: {left}" if taken else "")
+    return said + (f"; homes left to the declared sites: {left}" if taken else ""), whole
 
 
 if __name__ == "__main__":
+    stoppable()
     # The program, its two folders and the theme, then the declared rows when given.
     given, with_rows = 4, 5
     if len(sys.argv) not in {given, with_rows}:
@@ -785,4 +747,6 @@ if __name__ == "__main__":
         sys.exit(f"home: the theme {theme} isn't a stylesheet; {USAGE}")
     if not theme.exists():
         print(f"home: the theme {theme} isn't there, so no look is named", file=sys.stderr)
-    print(build(Path(sys.argv[1]), Path(sys.argv[2]), theme, rows))
+    said, whole = build(Path(sys.argv[1]), Path(sys.argv[2]), theme, rows)
+    print(said)
+    sys.exit(0 if whole else RECORD)

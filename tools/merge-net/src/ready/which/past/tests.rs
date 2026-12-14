@@ -10,14 +10,14 @@ use super::*;
 use crate::tests::{git_in, scratch};
 
 /// The file of Rust each case's head and main both move.
-const BOTH: &str = "mycelium/src/a.rs";
+pub(super) const BOTH: &str = "mycelium/src/a.rs";
 
 /// A file main alone moves.
 const MAINS: &str = "mycelium/src/b.rs";
 
 /// Forty lines of Rust, each of `lines` in place of the line it
 /// numbers.
-fn text(lines: &[(usize, &str)]) -> String {
+pub(super) fn text(lines: &[(usize, &str)]) -> String {
     (1..=40)
         .map(|number| {
             let written = lines.iter().find(|(at, _)| *at == number);
@@ -30,16 +30,16 @@ fn text(lines: &[(usize, &str)]) -> String {
 }
 
 /// A repository, the base a head was cut at and the head.
-struct Cut {
-    repo: PathBuf,
-    base: String,
-    head: String,
+pub(super) struct Cut {
+    pub(super) repo: PathBuf,
+    pub(super) base: String,
+    pub(super) head: String,
 }
 
 /// A repository named `name` whose base holds [`BOTH`] with `stood`
 /// and whose head lays `moved` in it, left at the base for a main to
 /// be laid on.
-fn cut(name: &str, stood: &[(usize, &str)], moved: &[(usize, &str)]) -> Cut {
+pub(super) fn cut(name: &str, stood: &[(usize, &str)], moved: &[(usize, &str)]) -> Cut {
     let repo = scratch(name);
     let base = laid(&repo, &[(BOTH, &text(stood)), (MAINS, "// b\n")]);
     let head = laid(&repo, &[(BOTH, &text(&[moved, stood].concat()))]);
@@ -48,22 +48,16 @@ fn cut(name: &str, stood: &[(usize, &str)], moved: &[(usize, &str)]) -> Cut {
 }
 
 /// A main on `from` that lays `files`.
-fn main_on(cut: &Cut, from: &str, files: &[(&str, &str)]) -> String {
+pub(super) fn main_on(cut: &Cut, from: &str, files: &[(&str, &str)]) -> String {
     git_in(&cut.repo, &["checkout", "-q", from]);
     laid(&cut.repo, files)
 }
 
-/// What `cut`'s head is told against `main`, `ran` named as the main
-/// its run was made with.
-fn told(cut: &Cut, main: &str, ran: Option<&str>) -> Option<String> {
-    let named = |word: &str| ran.filter(|_| word == RAN_WITH).map(OsString::from);
-    here(&cut.repo, (&cut.head, main), &[BOTH.to_owned()], &named)
-}
-
-#[test]
-fn a_run_main_moved_past_far_from_the_heads_lines_stands_by_each_term() {
+/// A head and two mains, each main moving the head's file far from
+/// the head's line: the one a run was made with, and the one read.
+pub(super) fn far(name: &str) -> (Cut, String, String) {
     let stood = [(30, "fn kept() {}")];
-    let cut = cut("past-far", &stood, &[(30, "fn kept() { more(); }")]);
+    let cut = cut(name, &stood, &[(30, "fn kept() { more(); }")]);
     let ran = main_on(
         &cut,
         &cut.base,
@@ -74,6 +68,28 @@ fn a_run_main_moved_past_far_from_the_heads_lines_stands_by_each_term() {
         &ran,
         &[(BOTH, &text(&[stood[0], (2, "// two"), (10, "// ten")]))],
     );
+    (cut, ran, main)
+}
+
+/// What `cut`'s head is told against `main`, `ran` named as the main
+/// its run was made with, a fourth term that is run passing in seven
+/// seconds.
+fn told(cut: &Cut, main: &str, ran: Option<&str>) -> Option<String> {
+    let named = |word: &str| ran.filter(|_| word == RAN_WITH).map(OsString::from);
+    let passes = |_: &Merge| Checked::Passed(7);
+    over(
+        &cut.repo,
+        (&cut.head, main),
+        &[BOTH.to_owned()],
+        &named,
+        &passes,
+    )
+    .expect("a fourth term that passes owes nothing")
+}
+
+#[test]
+fn a_run_main_moved_past_far_from_the_heads_lines_stands_by_each_term() {
+    let (cut, ran, main) = far("past-far");
     let said = told(&cut, &main, Some(&ran)).unwrap_or_default();
     fs::remove_dir_all(&cut.repo).unwrap();
     assert!(
@@ -88,15 +104,14 @@ fn a_run_main_moved_past_far_from_the_heads_lines_stands_by_each_term() {
             "; (2) passed: in the 1 file both moved since, no line main changed lies 10 lines \
              or fewer from one the head changed, in the merged file; (3) passed: none of the \
              0 names and 0 quoted strings the head takes out is in one of the 1 line main \
-             added since; (4) not run here: `cargo check --all-targets` in mycelium/ on that \
-             tree is its writer's to run and to say with its end; so a green run of the \
-             library whole made on that merge's tree stands where (4) ends 0, and the head \
-             may land on it: the library's tests are laid whole on the landed merge at \
-             once, their counts said with the landing, and a red there is its writer's \
-             revert inside ten minutes"
+             added since; (4) passed: `cargo check --all-targets --locked` ended 0 in 7 s in \
+             mycelium/ on that tree, in the tree's own shell; so a green run of the library \
+             whole made on that merge's tree stands, and the head may land on it: the \
+             library's tests are laid whole on the landed merge at once, their counts said \
+             with the landing, and a red there is its writer's revert inside ten minutes"
         ),
         "a head whose file main moved twenty lines from its own since its run wasn't told \
-         the run stands, each term said: {said}"
+         the run stands, each term said and the fourth as it ran: {said}"
     );
 }
 
@@ -281,7 +296,8 @@ fn a_main_named_by_a_name_that_moves_or_by_a_pulls_own_commit_is_no_main_a_tree_
         format!(
             "wasn't read here, so that is its writer's to read by mycelium/AGENTS.md: \
              MERGED_RUN_MAIN names {named}, which isn't a commit's whole id: a name can \
-             move, so the main a tree was run with is named by its id"
+             move and a short id can come to mean another commit, so the main a tree was \
+             run with is named by its whole id"
         )
     };
     assert!(
@@ -292,7 +308,8 @@ fn a_main_named_by_a_name_that_moves_or_by_a_pulls_own_commit_is_no_main_a_tree_
     assert!(
         pulls.ends_with(&format!(
             "MERGED_RUN_MAIN names {}, which main holds off its own line from {} to {}: a \
-             pull's own commit is no main a tree was run with",
+             pull's own commit is no main a tree was run with, so name the merge on main's \
+             line that the tree was run with",
             short(&pull),
             short(&cut.base),
             short(&main)

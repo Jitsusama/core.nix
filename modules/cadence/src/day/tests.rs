@@ -25,6 +25,8 @@ fn a_figure_is_said_by_what_it_is_of() {
             said("launcher.keys.late.on.DP-4@60Hz"),
             said("launcher.keys.late.on.DP-4@60Hz+eDP-1@120Hz"),
             said("launcher.keys.late.on.DP-4"),
+            said("launcher.keys.presented.on.DP-4@60Hz"),
+            said("launcher.changes.presented.on.eDP-1@120Hz"),
             said("health.disk./var.most-used-percent"),
             said("code.core.long-files"),
         ],
@@ -32,6 +34,12 @@ fn a_figure_is_said_by_what_it_is_of() {
             Some(format!("{keys} on DP-4 at 60 Hz")),
             Some(format!("{keys} on DP-4 at 60 Hz and eDP-1 at 120 Hz")),
             Some(format!("{keys} on DP-4")),
+            Some("a key's median time in the launcher, key to frame on DP-4 at 60 Hz".to_owned()),
+            Some(
+                "a daemon's change's median time in the launcher, line to frame on eDP-1 at \
+                 120 Hz"
+                    .to_owned(),
+            ),
             Some("the most in use of the disk at /var".to_owned()),
             Some("core's long files that don't say why".to_owned()),
         ],
@@ -49,7 +57,9 @@ fn the_launchers_figures_list_where_axes_reads_the_launcher() {
         "launcher.keys.presented",
         "launcher.keys.late",
         "launcher.keys.late.on.DP-4@60Hz",
+        "launcher.keys.presented.on.DP-4@60Hz",
         "launcher.changes.presented",
+        "launcher.changes.presented.on.eDP-1@120Hz",
         "launcher.drawers.presented",
     ] {
         assert_eq!(

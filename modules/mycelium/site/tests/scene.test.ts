@@ -273,13 +273,27 @@ it("asks, once closer, for the names of cells in view alone, more of them the cl
     two.every((each) => inView(each, at(2))),
     "none out of view is asked for",
   );
-  assert.ok(two.filter((each) => each.minor).length > 8, "more than the whole web's eight");
-  const four = askedOf(at(4), shownOf(at(4)));
-  const cells = [...shownOf(at(4)).values()].filter(
-    (each) => each.mark.cell !== null && inView({ id: each.mark.id }, at(4)),
+  const cellsIn = (view: Scene) =>
+    [...shownOf(view).values()].filter(
+      (each) => each.mark.cell !== null && inView({ id: each.mark.id }, view),
+    );
+  const three = askedOf(at(3), shownOf(at(3)));
+  assert.ok(three.every((each) => inView(each, at(3))));
+  assert.ok(
+    two.length / cellsIn(at(2)).length < three.length / cellsIn(at(3)).length,
+    "a larger share of those in view three times in than twice",
   );
-  assert.ok(four.every((each) => inView(each, at(4))));
-  assert.equal(four.length, cells.length, "four times in, every cell in view is asked for");
+  assert.ok(three.length < cellsIn(at(3)).length, "three times in, not yet every cell in view");
+  const six = askedOf(at(6), shownOf(at(6)));
+  assert.equal(six.length, cellsIn(at(6)).length, "at the closest, every cell in view");
+  // A quiet name that came closer with him is asked for still, though the share passes it.
+  const passed = cellsIn(at(3)).find((each) => !three.some((asked) => asked.id === each.mark.id));
+  assert.ok(passed);
+  const kept = askedOf(at(3), shownOf(at(3)), [passed.mark.id]);
+  assert.deepEqual(
+    kept.filter((each) => !three.some((asked) => asked.id === each.id)).map((each) => each.id),
+    [passed.mark.id],
+  );
   assert.deepEqual(askedOf(fleetScene(), shownOf(fleetScene())), askedOf(fleetScene()));
 });
 
@@ -344,6 +358,33 @@ it("names the cell the keys are on, with how many it talks with and what it says
   assert.deepEqual([walked?.words, walked?.note, walked?.sub], ["Salt The Stores", "", ""]);
   assert.equal(cursorAsked(scene({ cursor: "ENDED0" })), undefined, "a husk has no name");
   assert.equal(cursorAsked(scene({ cursor: null })), undefined);
+});
+
+// "talks with 3 cells · stuck, waiting" and "· parked, its": the line under the keys' own
+// name cut the page's own phrases as it cuts a cell's words.
+it("says how a cell stands under the keys' own name in the page's words whole, and a cell's own words cut at a word's end", () => {
+  const [keys] = drawn.asks;
+  assert.ok(keys !== undefined);
+  const under = (cell: Record<string, unknown>): string => {
+    const mark = web.marks.get(keys);
+    assert.ok(mark?.cell);
+    const marks = new Map(web.marks).set(keys, { ...mark, cell: { ...mark.cell, ...cell } });
+    const sub = cursorAsked(scene({ web: { ...web, marks }, cursor: keys }))?.sub ?? "";
+    return sub.split(" · ").at(-1) ?? "";
+  };
+  const stands = (standing: string, more: Record<string, unknown> = {}): string =>
+    under({ standing, wants: null, doing: null, ...more });
+  assert.deepEqual(
+    [stands("stuck"), stands("dormant"), stands("quiet"), stands("moving"), stands("asks")],
+    ["stuck", "parked", "waiting", "in a turn", "needs you"],
+    "each phrase of the page's own is whole, or the one word the page has for how it stands",
+  );
+  assert.equal(
+    stands("asks", { wants: "which thread should the sails be mended with" }),
+    "which thread",
+    "what a cell asks is its own words, cut at a word's end",
+  );
+  assert.equal(stands("moving", { doing: "Splice lines of old rope" }), "Splice lines");
 });
 
 it("says each mark to a screen reader: its name, how it stands, how many it talks with", () => {

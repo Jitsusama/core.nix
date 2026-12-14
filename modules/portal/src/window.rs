@@ -875,13 +875,7 @@ impl<Out: Write> Window<Out> {
                 self.cells_moved();
             }
             Told::Node(Heard::Said(answer)) => self.hears_said(&answer),
-            Told::Node(Heard::Silent) => {
-                // No count is known now, which the line says in a
-                // note's place once the note speaks of them.
-                if std::mem::take(&mut self.answering) {
-                    self.modes.counted();
-                }
-            }
+            Told::Node(Heard::Silent) => self.node_silent(),
         }
         Ok(None)
     }

@@ -344,6 +344,34 @@ give
 expect "" 65 "packing whose reading after a wait btrfs didn't give ends the night"
 expect_kept "" "a night that last read enough, and then couldn't read, removes the earlier word"
 
+# A reading after a step that btrfs didn't give ends the night the
+# same way, with nobody come: a room that can't be read is never
+# taken for enough to pack on with.
+disk 950 0 "0 0xmost"
+give
+KEPT=1 disk 950 60 "m10 1"
+metadata 48 22
+: >"$work/step-hides-room"
+give
+expect "m10 " 65 "packing whose reading after a step btrfs didn't give ends the night"
+expect_said "gave no Device unallocated in bytes, so nothing is balanced" \
+  "packing whose reading after a step btrfs didn't give says what it wasn't given"
+expect_kept "" "a night that read enough, and then couldn't read after a step, removes the word"
+
+# A reading after a step may be the night's first under the floor,
+# with nobody come: the night goes to the data chunks, and left
+# there by full chunks it keeps the word of the room that step left.
+disk 950 50 "m10 -21"
+metadata 48 22
+: >"$work/hands-back"
+give
+expect "m10 0 5 10 20 30 40 50 " 0 \
+  "a step that leaves under the floor sends the night to the data chunks, which end it"
+expect_said_once "8.0 $under 10.0 GiB that can't wait: the disk is short of room in no chunk" \
+  "a night a step left under the floor says the room and the floor"
+expect_kept '{"ended":864010800,"free":8589934592,"floor":10737418240}' \
+  "a night a step left under the floor keeps the room that step left"
+
 disk 950 9 "0 0xmost"
 give
 expect "0 5 10 20 30 40 50 " 0 "a night left under the floor by steps that gave no more ends well"

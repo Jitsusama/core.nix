@@ -6,9 +6,9 @@ use serde::Serialize;
 use super::MOST_BEGUN;
 
 /// How a quest stands once a seat of this room asked its node to
-/// share it ([`Places::offer_for_a_seat`]).
+/// share it ([`Places::offer_for_a_session`]).
 ///
-/// [`Places::offer_for_a_seat`]: super::Places::offer_for_a_seat
+/// [`Places::offer_for_a_session`]: super::Places::offer_for_a_session
 #[derive(Debug)]
 pub enum SeatShared {
     /// Shared by this ask, with what its share says it goes with.

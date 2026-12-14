@@ -115,7 +115,7 @@ impl<S: Store> Shared<S> {
     /// login, whose carry needs no reason, and refuses every other.
     /// One in an agents' unit is asked for only between two rooms
     /// made for agents, neither of them this machine
-    /// ([`Self::between_rooms`]); anything else is refused as an
+    /// ([`Self::between_machines`]); anything else is refused as an
     /// agent's carry always was, word for word, and the log says
     /// which of those failed, once for the same words. Its reason is
     /// held here to what the room holds it to ([`reason`]), so a
@@ -126,7 +126,7 @@ impl<S: Store> Shared<S> {
     /// A pair of rooms carries one seat at a time ([`Turns::take`]),
     /// and the turn is taken before anything is waited for. It goes
     /// at once where nothing may be under way
-    /// ([`Self::ask_its_room`]), and otherwise once this node sees
+    /// ([`Self::ask_its_machine`]), and otherwise once this node sees
     /// the seat where it went or again where it left
     /// ([`Self::turn_until_seen`]), [`TURN_HELD`] at most. The ask
     /// is made once and never again by this node.
@@ -141,7 +141,7 @@ impl<S: Store> Shared<S> {
             return self.carry_back(quest, to).await;
         };
         let sessions = self.lock().state.sessions();
-        let from = match self.between_rooms(&sessions, quest, to) {
+        let from = match self.between_machines(&sessions, quest, to) {
             Ok(from) => from,
             Err(unasked) => {
                 self.says_once(&format!(
@@ -156,10 +156,13 @@ impl<S: Store> Shared<S> {
         reason(&unit, &self.machine, why)?;
         let pair = Turns::pair(&from, to);
         let taking = self.turns.take(&pair, quest)?;
-        let seat = |one: &&Session| one.machine == from && one.quest.as_deref() == Some(quest);
-        let joined = sessions.iter().filter(seat).any(|one| one.window.is_some());
+        let session = |one: &&Session| one.machine == from && one.quest.as_deref() == Some(quest);
+        let joined = sessions
+            .iter()
+            .filter(session)
+            .any(|one| one.window.is_some());
         let (answered, under_way) = self
-            .ask_its_room((&unit, why), (quest, &from, to), joined)
+            .ask_its_machine((&unit, why), (quest, &from, to), joined)
             .await;
         if under_way {
             self.turn_until_seen(pair, taking, (quest, &from, to));
@@ -178,11 +181,16 @@ impl<S: Store> Shared<S> {
     ///
     /// Which of those doesn't hold, for the log alone: its asker is
     /// answered what an agent's carry always was.
-    fn between_rooms(&self, sessions: &[Session], quest: &str, to: &str) -> Result<String, String> {
+    fn between_machines(
+        &self,
+        sessions: &[Session],
+        quest: &str,
+        to: &str,
+    ) -> Result<String, String> {
         let from = crate::carry::runs_on(sessions, quest)?;
-        let rooms = self.book.agent_machines();
+        let machines = self.book.agent_machines();
         for one in [from.as_str(), to] {
-            if one == self.machine || !rooms.contains(one) {
+            if one == self.machine || !machines.contains(one) {
                 return Err(format!("{} is no room made for agents", one.escape_debug()));
             }
         }
@@ -215,7 +223,7 @@ impl<S: Store> Shared<S> {
     /// words ([`Self::says_once`]). Nothing is refused for a window
     /// joined to the seat, as `joined` says: the log and the answer
     /// say so ([`JOINED`]), and its asker chooses.
-    async fn ask_its_room(
+    async fn ask_its_machine(
         &self,
         (unit, why): (&str, &str),
         (quest, from, to): (&str, &str, &str),

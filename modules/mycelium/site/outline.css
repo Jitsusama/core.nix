@@ -5,7 +5,9 @@
    marks and the ages leave, a name has five parts in eleven and what the
    row says the rest: about 30 rem of 72 at a desk, and 25 where a window
    of 1024 px leaves the list 61. What doesn't fit its column is cut by
-   the layout at the end of its line, and is whole one step in. A row that
+   the layout at a word's end (rows.css's .w), and is whole one step in.
+   Between a name and what its row says stands a mark's column again, so
+   a name cut at its column's end never runs into what follows. A row that
    asks something of him says it to be read, on two lines where it takes
    them, so it is the taller for it; and an opened cell leads with its
    name, whole across the row, and says what it asks under it. What a cell
@@ -144,6 +146,12 @@
   font-weight: 400;
 }
 
+/* A name ends a mark's column short of what its row says, as it starts a
+   mark's column in: two runs of words a letter's room apart read as one. */
+.ol .line > .name {
+  margin-inline-end: 2rem;
+}
+
 .ol :is(.line, .kid) > .says {
   font-size: var(--step-small);
 }
@@ -165,9 +173,6 @@
    says its phrase in the soft ink, and a cell that asks inside an opened
    machine asks no more softly than one in the list. */
 .ol .says:is(.asks, .alert) {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
   font-size: var(--step-body);
   font-style: normal;
   white-space: normal;
@@ -362,5 +367,20 @@
     inset-block-start: calc(var(--tie) + 0.5lh);
     inset-inline-start: -1.25rem;
     inline-size: 1rem;
+  }
+}
+
+/* ---- A phone: an opened cell's name at the size it has hung from its
+   cell on the map (rows.css), and as there two lines at the most. ---- */
+
+@media (max-width: 40rem) {
+  .node.whole > :is(.line, .kid) {
+    font-size: calc((var(--step-body) + var(--step-large)) / 2);
+  }
+
+  .node.whole > :is(.line, .kid) > .name {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
   }
 }

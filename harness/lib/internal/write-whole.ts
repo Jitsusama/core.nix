@@ -283,6 +283,14 @@ export interface WholeWritesOptions {
 	readonly offThread?: () => boolean;
 	/** The write itself; a test says otherwise. */
 	readonly write?: (file: string, wanted: Wanted) => Promise<void>;
+	/**
+	 * Told a file once what was last asked of it is on disk, written on
+	 * the thread or off it: a reader that listed the folder while the
+	 * write waited read the file as it was, and is told here that it is
+	 * so no more. A write that lands with a later ask still waiting is
+	 * not told, since that ask's landing is.
+	 */
+	readonly onDisk?: (file: string, wanted: Wanted) => void;
 }
 
 /** The session log's entry for a write off the thread that couldn't land. */
@@ -328,12 +336,14 @@ interface FileWrites {
 	most: number;
 	write: (file: string, wanted: Wanted) => Promise<void>;
 	failed?: (file: string, error: unknown) => void;
+	onDisk?: (file: string, wanted: Wanted) => void;
 }
 
 // Every file's writes, for the whole process and every copy of this
 // module: a reload loads a fresh copy, and its runtime writes the same
 // session's files while the one it replaced may have a write out. The
-// key names the shape; a change to FileWrites takes a new one.
+// key names the shape; a change to FileWrites takes a new one, but for
+// a field a copy may lack, as `onDisk` is: an older copy tells nobody.
 const files = processGlobal(
 	"agentic-harness.internal/write-whole/files.v1",
 	() => new Map<string, FileWrites>(),
@@ -357,6 +367,15 @@ function sayFailed(file: string, one: FileWrites, error: unknown): void {
 	}
 }
 
+/** Tell a file's writer its latest landed; a telling that throws fails no write. */
+function sayOnDisk(file: string, one: FileWrites, wanted: Wanted): void {
+	try {
+		one.onDisk?.(file, wanted);
+	} catch {
+		// Its reader finds the file as it is at its next listing.
+	}
+}
+
 /** Write a failed file again after its spell, which doubles to its most. */
 function later(file: string, one: FileWrites): void {
 	if (one.out || one.retry !== undefined) return;
@@ -376,12 +395,14 @@ async function drain(file: string, one: FileWrites): Promise<void> {
 	try {
 		while (waits(one)) {
 			const asked = one.asked;
-			await one.write(file, one.wanted);
+			const wanted = one.wanted;
+			await one.write(file, wanted);
 			// What landed is this ask's: a write made on the thread since is
 			// written over, so it is written again as the latest.
 			one.landed = asked;
 			one.failing = false;
 			one.delay = one.first;
+			if (!waits(one)) sayOnDisk(file, one, wanted);
 		}
 	} catch (error) {
 		failure = { error };
@@ -409,6 +430,7 @@ function onThread(file: string, one: FileWrites): void {
 	one.delay = one.first;
 	clearTimeout(one.retry);
 	one.retry = undefined;
+	sayOnDisk(file, one, one.wanted);
 	letGo(file, one);
 }
 
@@ -434,7 +456,8 @@ export function wholeWrites(options: WholeWritesOptions = {}): WholeWrites {
 		one.wanted = wanted;
 		one.asked += 1;
 		// The writer that asked last writes it, and is told if it fails.
-		Object.assign(one, { first, most, write, failed: options.failed });
+		const { failed, onDisk } = options;
+		Object.assign(one, { first, most, write, failed, onDisk });
 		files.set(file, one);
 		mine.add(file);
 		return one;

@@ -42,23 +42,23 @@ impl<S: Store> Shared<S> {
         let lacked = lacks.join(" and ");
         if lacks_the_same(lacks, &kept) {
             said!(
-                "{machine} linked, its room saying a session there would lack {lacked} \
-                 still, as when it was given {given}s to be handed it, so the start it \
+                "{machine} linked, its own record saying a session there would lack {lacked} \
+                 still, as when it was given {given}s to be handed that, so the start it \
                  linked for waits for nothing"
             );
             return Some(format!(
-                "; its room was given {given}s before to be handed what it lacks, and \
+                "; {machine} was given {given}s before to be handed what it lacks, and \
                  lacks the same still"
             ));
         }
         let kept = kept.join(" and ");
         said!(
-            "{machine} linked, its room saying a session there would lack {lacked}, \
+            "{machine} linked, its own record saying a session there would lack {lacked}, \
              {kept} of it still as when it was given {given}s to be handed that, so the \
              start it linked for waits for nothing"
         );
         Some(format!(
-            "; its room was given {given}s before to be handed what it lacks, and lacks \
+            "; {machine} was given {given}s before to be handed what it lacks, and lacks \
              {kept} still"
         ))
     }
@@ -99,7 +99,7 @@ impl<S: Store> Shared<S> {
             return Ok(before);
         }
         said!(
-            "{machine} linked, its room saying a session there would lack {lacked}, so \
+            "{machine} linked, its own record saying a session there would lack {lacked}, so \
              the start it linked for waits {}s at most for it to be handed that",
             within.as_secs()
         );
@@ -117,16 +117,16 @@ impl<S: Store> Shared<S> {
             // takes the start as a room that says none of it does.
             Some(Waited::Fed) => {
                 said!(
-                    "{machine}'s room no longer says a session there would lack \
+                    "{machine}'s own record no longer says a session there would lack \
                      {lacked}, {after:.0}s on, so the start it linked for goes on"
                 );
                 Ok(String::new())
             }
             Some(Waited::Away(away)) => {
                 said!(
-                    "{machine} {} {after:.0}s into the wait for its room to be \
-                     handed {lacked}, where no feed reaches it, so the start it linked \
-                     for waits no longer",
+                    "{machine} {} {after:.0}s into the wait for it to be handed \
+                     {lacked}, where no feed reaches it, so the start it linked for \
+                     waits no longer",
                     away.said()
                 );
                 Err(away)
@@ -183,9 +183,9 @@ impl<S: Store> Shared<S> {
                 if one.is_none() && !unread {
                     unread = true;
                     said!(
-                        "{machine}'s record can't be read {:.0}s into the wait for its \
-                         room to be handed {lacked}, which says nothing of whether it \
-                         was, so {who} waits on",
+                        "{machine}'s record can't be read {:.0}s into the wait for \
+                         {machine} to be handed {lacked}, which says nothing of whether \
+                         it was, so {who} waits on",
                         began.elapsed().as_secs_f64()
                     );
                 }
@@ -339,9 +339,9 @@ impl<S: Store> Shared<S> {
             .escape_debug()
             .to_string();
         said!(
-            "a start of {program} is kept off {machine} by what its room says a session \
-             there would lack alone, {lacked}, with {:.0}s left of the {given}s the room \
-             was given to be handed that, so it waits beside the start it linked for",
+            "a start of {program} is kept off {machine} by what its own record says a session \
+             there would lack alone, {lacked}, with {:.0}s left of the {given}s the machine \
+             was given to be handed that, so it waits beside the start that machine linked for",
             left.as_secs_f64()
         );
         let began = tokio::time::Instant::now();
@@ -363,17 +363,18 @@ impl<S: Store> Shared<S> {
         let ended = match waited {
             Ok(Some(Waited::Fed)) => {
                 said!(
-                    "{machine}'s room no longer says a session there would lack \
+                    "{machine}'s own record no longer says a session there would lack \
                      {lacked}, {after:.0}s on, so the start of {program} that waited \
                      beside the one it linked for is placed"
                 );
-                let fed =
-                    format!("{machine}'s room no longer said a session there would lack {lacked}");
+                let fed = format!(
+                    "{machine}'s own record no longer said a session there would lack {lacked}"
+                );
                 WaitedBeside::Over(waited_until(&machine, &fed, after))
             }
             Ok(Some(Waited::Away(away))) => {
                 said!(
-                    "{machine} {} {after:.0}s into the wait for its room to be handed \
+                    "{machine} {} {after:.0}s into the wait for it to be handed \
                      {lacked}, where no feed reaches it, so the start of {program} that \
                      waited beside the one it linked for is placed as it stands",
                     away.said()
@@ -385,19 +386,19 @@ impl<S: Store> Shared<S> {
                 said!(
                     "{on} would take the start of {program} {after:.0}s into its wait \
                      beside the start {machine} linked for, so it waits no longer for \
-                     that room to be handed {lacked}"
+                     {machine} to be handed {lacked}"
                 );
                 let took = format!("{on} would take it");
                 WaitedBeside::Taken(taken, waited_until(&machine, &took, after))
             }
             Ok(None) => {
                 said!(
-                    "{machine}'s room wasn't seen to be handed {lacked} in what was left \
+                    "{machine} wasn't seen to be handed {lacked} in what was left \
                      of its {given}s, so the start of {program} that waited beside the \
                      one it linked for goes on as it stands"
                 );
                 WaitedBeside::Over(format!(
-                    "{WAITED_BESIDE}{machine} linked for, whose room was given {given}s \
+                    "{WAITED_BESIDE}{machine} linked for, and {machine} was given {given}s \
                      to be handed {lacked}{UNFED_BESIDE}"
                 ))
             }
@@ -427,12 +428,12 @@ impl<S: Store> Shared<S> {
         let given = within.as_secs();
         let Some(one) = (self.others().into_iter()).find(|one| one.name == machine) else {
             said!(
-                "{machine}'s record couldn't be read as the {given}s its room was given \
+                "{machine}'s record couldn't be read as the {given}s {machine} was given \
                  to be handed what it lacks ran out, so nothing is kept of whether it \
                  was, and the start it linked for is refused"
             );
             return format!(
-                "; its room was given {given}s to be handed what it lacks, and nothing \
+                "; {machine} was given {given}s to be handed what it lacks, and nothing \
                  says whether it was"
             );
         };
@@ -441,12 +442,12 @@ impl<S: Store> Shared<S> {
             .and_then(|one| one.room.and_then(|room| room.lacks));
         let Some(still) = still else {
             said!(
-                "{machine} was out of reach as the {given}s its room was given to be \
+                "{machine} was out of reach as the {given}s it was given to be \
                  handed what it lacks ran out, so nothing is kept of whether it was, \
                  and the start it linked for is judged on what it says now"
             );
             return format!(
-                "; its room was given {given}s to be handed what it lacks, and it was \
+                "; {machine} was given {given}s to be handed what it lacks, and it was \
                  out of reach as they ran out"
             );
         };
@@ -460,10 +461,10 @@ impl<S: Store> Shared<S> {
             self.watch_unfed(machine.to_owned());
         }
         said!(
-            "{machine} wasn't handed what its room lacks within {given}s, so the start \
+            "{machine} wasn't handed what it lacks within {given}s, so the start \
              it linked for is judged on what it says now"
         );
-        format!("; its room was given {given}s to be handed what it lacks")
+        format!("; {machine} was given {given}s to be handed what it lacks")
     }
 
     /// Watches `machine`, kept as unfed ([`Inner::unfed`]), until its
@@ -520,7 +521,7 @@ impl<S: Store> Shared<S> {
                         names => names,
                     };
                     said!(
-                        "{machine}'s room says a session there would lack {says}, where \
+                        "{machine}'s own record says a session there would lack {says}, where \
                          it lacked {} as the time it was given to be handed that ran \
                          out, so it was handed something since and the next start it \
                          links for waits for it again",

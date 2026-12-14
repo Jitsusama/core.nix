@@ -103,6 +103,12 @@ pub(super) fn no_links_end_because(
     Some(cause.to_owned())
 }
 
+/// What a refused word of how lines fare says, beside its cause, of
+/// a process the kernel's own folder shows no longer
+/// ([`Shared::says_for_none_because`]).
+const LEFT: &str = ", and the kernel's folder shows no such process now, as where one says its \
+                    word and leaves";
+
 /// The longest name of a machine that a refused `Carry` is told, and
 /// the log says: as long as a mesh name gets.
 const NAMED_MOST: usize = 64;
@@ -212,6 +218,15 @@ impl<S: Store> Shared<S> {
         if self.ends_link_with(machine, &[]).is_some() {
             return None;
         }
+        Some(self.unproved_because(&[]))
+    }
+
+    /// Why the process asking, which [`Self::ends_link_with`] found
+    /// no end of this node's link with a machine, `claims` counted
+    /// against it, isn't proved one: the first cause it may not
+    /// speak as a link's end at all ([`no_links_end_because`]), or
+    /// else that it holds no claim on that machine.
+    fn unproved_because(&self, claims: &[String]) -> String {
         let (client, began) = (self.client, self.client_started);
         let unheld = if self.keeps.is_err() {
             "this node couldn't say where it keeps its state, so no claim on that machine \
@@ -220,10 +235,40 @@ impl<S: Store> Shared<S> {
             "it holds no claim on that machine under this node's state folder, as the end \
              of its link does while it runs"
         };
-        Some(
-            no_links_end_because(client, began, &[], &self.processes)
-                .unwrap_or_else(|| unheld.to_owned()),
-        )
+        no_links_end_because(client, began, claims, &self.processes)
+            .unwrap_or_else(|| unheld.to_owned())
+    }
+
+    /// Why the process asking, which [`Self::ends_link_with`] found
+    /// no end of this node's link with a machine, `claims` counted
+    /// against it, may not say how lines fare there
+    /// ([`Self::says_as_end_of`]), in words that follow «the process
+    /// that said how lines fare with a machine»: its cause
+    /// ([`Self::unproved_because`]), as a refused `Carry` says its
+    /// own, where one line that said every cause at once said none.
+    /// Of one the kernel's folder shows no longer it says that too,
+    /// beside the cause and never in its place: an end that says a
+    /// word and leaves is gone by the time a node that answers late
+    /// judges it, one just begun among them, and so is a session's
+    /// own process that does the same. Where its start was read as
+    /// it connected, its claim is the cause said for as long as
+    /// its presence stands here, living or parked; where it
+    /// wasn't, the unread start is, which comes ahead of any
+    /// claim. Once the presence neither lives nor says it is
+    /// parked no claim is found for it, nor is one for a process
+    /// below a claimed one that left, the way up being read from
+    /// its own folder: each is refused as a link's end that left
+    /// is. It is what the folder shows this node as the refusal
+    /// is worded, after the judging, so it says nothing of when
+    /// the process went.
+    pub(super) fn says_for_none_because(&self, claims: &[String]) -> String {
+        let why = self.unproved_because(claims);
+        let left = match (self.client, self.processes.kernel()) {
+            (Some(pid), Processes::Folder(procs)) => matches!(asker::start(procs, pid), Ok(None)),
+            _ => false,
+        };
+        let left = if left { LEFT } else { "" };
+        format!("isn't proved the end of its link with it: {why}{left}")
     }
 
     /// Why the process asking carries nothing where the kernel's own

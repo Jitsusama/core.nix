@@ -251,10 +251,10 @@ fn mycelium(dir: &Path, socket: &Path) -> Command {
     command
 }
 
-/// What `room`, `mycelium ssh --from` as SSH runs it for a pinned key,
+/// What `machine`, `mycelium ssh --from` as SSH runs it for a pinned key,
 /// does asked `asked`, and what it said on its standard error.
-fn served(room: &mut Command, asked: &str) -> (Output, String) {
-    let ran = room
+fn served(machine: &mut Command, asked: &str) -> (Output, String) {
+    let ran = machine
         .env("SSH_ORIGINAL_COMMAND", asked)
         .output()
         .expect("mycelium runs");
@@ -427,9 +427,9 @@ fn a_room_asked_plainly_from_a_terminal_holds_it_raw_while_the_join_runs_and_lea
             found.local_modes.contains(cooked) && found.input_modes.contains(steered),
             "a terminal is found cooked"
         );
-        let mut room = mycelium(dir.path(), &socket);
-        room.args(["attach", "--on", "tern", id, "--through-here"]);
-        let ended = pty_process::blocking::Command::from(room)
+        let mut machine = mycelium(dir.path(), &socket);
+        machine.args(["attach", "--on", "tern", id, "--through-here"]);
+        let ended = pty_process::blocking::Command::from(machine)
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .spawn(pts)
@@ -500,9 +500,9 @@ fn a_machine_asked_plainly_and_signalled_ends_its_join_and_leaves_the_terminal_a
             .as_fd()
             .try_clone_to_owned()
             .expect("the terminal, kept open");
-        let mut room = mycelium(dir.path(), &socket);
-        room.args(["attach", "--on", "tern", "5e55aaaa", "--through-here"]);
-        let mut room = pty_process::blocking::Command::from(room)
+        let mut machine = mycelium(dir.path(), &socket);
+        machine.args(["attach", "--on", "tern", "5e55aaaa", "--through-here"]);
+        let mut machine = pty_process::blocking::Command::from(machine)
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .spawn(pts)
@@ -517,10 +517,10 @@ fn a_machine_asked_plainly_and_signalled_ends_its_join_and_leaves_the_terminal_a
             std::thread::sleep(Duration::from_millis(20));
         };
         assert!(
-            kill(signal, &room.id().to_string()),
+            kill(signal, &machine.id().to_string()),
             "the room is signalled"
         );
-        let ended = room.wait().expect("it ends");
+        let ended = machine.wait().expect("it ends");
         let left = tcgetattr(&kept).expect("its modes");
         // Read before anything is asserted, and the join ended here
         // where the room left it, so a failure leaves none behind.
@@ -603,7 +603,7 @@ fn a_machine_asked_plainly_with_no_hold_named_says_what_the_word_takes() {
 // reaches the join is tried again only where the program itself ends
 // as a dropped way does, 255, and any other code ends it.
 #[test]
-fn a_join_through_a_programs_room_is_tried_again_only_where_the_program_ends_as_a_drop() {
+fn a_join_through_a_programs_worker_machine_is_tried_again_only_where_the_program_ends_as_a_drop() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let by_a_program = Node {
         sessions: ON_KESTREL_BY_A_PROGRAM,
@@ -988,9 +988,9 @@ fn a_machine_whose_line_names_a_state_folder_reads_its_maker_where_its_node_keep
     fs::write(named.join("made-by"), "osprey\n").expect("another's");
     fs::write(dir.path().join("state").join("made-by"), "kestrel\n").expect("laid");
     let by = |from: &str| {
-        let mut room = mycelium(dir.path(), &socket);
-        room.args(["ssh", "--from", from, "--state"]).arg(&named);
-        served(&mut room, TERNS)
+        let mut machine = mycelium(dir.path(), &socket);
+        machine.args(["ssh", "--from", from, "--state"]).arg(&named);
+        served(&mut machine, TERNS)
     };
 
     let (ran, said) = by("kestrel");
@@ -1086,7 +1086,7 @@ const ASKED_OF_SKIFF: &str = "-o ConnectTimeout=15 -t -o ServerAliveInterval=5 -
                               attach --on tern 5e55aaaa";
 
 #[test]
-fn a_cell_no_link_reaches_is_asked_of_the_room_named_by_the_way_the_node_says_there() {
+fn a_cell_no_link_reaches_is_asked_of_the_worker_machine_named_by_the_way_the_node_says_there() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (socket, _) = stood(dir.path(), KESTREL);
 

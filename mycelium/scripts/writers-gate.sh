@@ -24,10 +24,11 @@
 # in the order the steps ended; each step's words in a file of its own;
 # and `rc`, with `rc.txt` saying the same. It ends 0 where every step
 # did, 1 where one didn't, where main couldn't be fetched, where the
-# head or its base couldn't be read, or where the head's address is red,
-# 2 where it was asked for nothing it could run, where it can't name its
-# own text, as a run read from stdin can't, or where git's list of its
-# own names is empty or holds a line that is no name of git's.
+# head or its base couldn't be read, where the head's address is red, or
+# where main holds no whole watch of a step of tests, 2 where it was
+# asked for nothing it could run, where it can't name its own text, as a
+# run read from stdin can't, or where git's list of its own names is
+# empty or holds a line that is no name of git's.
 #
 # THE STEPS. First what the head's `scripts/red-first.sh --pins` reads
 # ahead of any build, where its copy has the word: a no ends the run,
@@ -40,7 +41,10 @@
 # said a result against the ones cargo lists, so a program dropped is
 # a red. A step of tests whose words stop for ten minutes is ended,
 # its process group with it, and is red by a line that opens `SILENT
-# IS RED`; WRITERS_GATE_QUIET names a shorter bound, in seconds. A half
+# IS RED`; WRITERS_GATE_QUIET names a shorter bound, in seconds. What
+# runs and ends such a step is `scripts/writers-gate-watched.sh`, read
+# from origin's main as the rule of the address is, and a main with no
+# whole one ends the run in a line that opens `WATCHED IS RED`. A half
 # whose build ended well and said no line of the crate compiled built
 # nothing of this tree, and is red by a line that opens `STALE IS RED`.
 #
@@ -364,9 +368,29 @@ fi
 sieved
 echo "main is fetched from ${reads}, as git reads ${named} by this checkout's" \
   "and this account's settings" >> "${L}"
+# A value said here holds its one line: one with a newline in it, or
+# another character that writes no letter, would lay a line after it
+# that reads as this run's own, so it is said as bash writes one.
+one_line() {
+  said=${1:0:200}
+  [[ ${said} != *[[:cntrl:]]* ]] || printf -v said '%q' "${said}"
+}
 if [[ -n ${RED_FIRST_CARGO:-} ]]; then
-  echo "RED_FIRST_CARGO names ${RED_FIRST_CARGO:0:200}: red-first runs that as cargo" >> "${L}"
+  one_line "${RED_FIRST_CARGO}"
+  echo "RED_FIRST_CARGO names ${said}: red-first runs that as cargo" >> "${L}"
 fi
+# A program named to cargo as its compiler, or as what it runs one
+# through, compiles in rustc's place, and one that builds nothing
+# leaves cargo saying the crate compiled over an earlier build's test
+# programs. A machine may build truly through one, so each is left
+# set and said.
+for name in RUSTC RUSTC_WRAPPER RUSTC_WORKSPACE_WRAPPER CARGO_BUILD_RUSTC \
+  CARGO_BUILD_RUSTC_WRAPPER CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER; do
+  [[ -n ${!name:-} ]] || continue
+  one_line "${!name}"
+  echo "${name} is set where this was asked, to «${said}», and is left set: cargo" \
+    "compiles by it" >> "${L}"
+done
 if [[ -n ${git_named} ]]; then
   echo "set where this was asked, and unset here:${git_named}: git answers for the" \
     "checkout this is run in, by the settings its files hold" >> "${L}"
@@ -377,7 +401,8 @@ fi
 # would have had the head read against a line of its own naming,
 # with nothing in the log to show it.
 if [[ -n ${RED_FIRST_MAIN+set} ]]; then
-  echo "RED_FIRST_MAIN was set where this was asked, to «${RED_FIRST_MAIN:0:200}», and is" \
+  one_line "${RED_FIRST_MAIN}"
+  echo "RED_FIRST_MAIN was set where this was asked, to «${said}», and is" \
     "unset here: red-first reads main as fetched" >> "${L}"
   unset RED_FIRST_MAIN
 fi
@@ -460,99 +485,23 @@ step() {
   echo "${name}-rc=${code} seconds=$((SECONDS - began)) ended ${ended}" >> "${L}"
   return "${code}"
 }
-# Each thread of each program in the group named, as it stands: the
-# program's number, the thread's name, its state and what the kernel
-# says it waits in, `0` where it waits in nothing. A machine with no
-# /proc, as a Mac, has that said in their place.
-threads() {
-  local stat held task state
-  [[ -d /proc/self/task ]] || {
-    echo "this machine has no /proc, so no thread's state was read"
-    return 0
-  }
-  for stat in /proc/[0-9]*/stat; do
-    held=$(< "${stat}") || continue
-    read -r _ _ held _ <<< "${held##*) }"
-    [[ ${held} == "$1" ]] || continue
-    for task in "${stat%/stat}"/task/*; do
-      state=$(sed -n 's/^State:[[:space:]]*//p' "${task}/status") || continue
-      echo "${stat:6:-5} $(< "${task}/comm") ${state} $(< "${task}/wchan")"
-    done
-  done
-}
-# The watch of one step of tests: once the step's words have not
-# grown for the bound, it keeps what each thread of the step's group
-# waits in beside those words, and ends the group.
-watch() {
-  local name=$1 group=$2 size=-1 now since=${SECONDS}
-  while sleep "$((quiet < 60 ? 1 : 15))"; do
-    now=$(wc -c < "${out}/${name}.out")
-    if [[ ${now} != "${size}" ]]; then
-      size=${now} since=${SECONDS}
-      continue
-    fi
-    ((SECONDS - since >= quiet)) || continue
-    echo "$((SECONDS - since))" > "${out}/${name}.silent"
-    threads "${group}" > "${out}/${name}.threads" 2> /dev/null
-    kill -TERM -- "-${group}" 2> /dev/null
-    sleep 2
-    kill -KILL -- "-${group}" 2> /dev/null
-    return 0
-  done
-}
-# One step of tests, watched, in a group of its own. A test asleep
-# for good says nothing and would hold the machine until its log was
-# read, so a step whose words stop for the bound is ended with its
-# group and is red, its log naming each test cargo said ran long that
-# never ended. A process a test started in a group of its own stays.
-tests() {
-  local name=$1 target=$2 code=0 began=${SECONDS} ended run eye slow
-  shift 2
-  rm -f "${out}/${name}.silent" "${out}/${name}.threads"
-  set -m
-  CARGO_TARGET_DIR=${target} "$@" > "${out}/${name}.out" 2>&1 < /dev/null &
-  run=$!
-  watch "${name}" "${run}" > /dev/null 2>&1 &
-  eye=$!
-  set +m
-  wait "${run}" 2> /dev/null || code=$?
-  if [[ -e ${out}/${name}.silent ]]; then
-    wait "${eye}"
-    code=1
-    slow=$(awk '
-      /^test .* has been running for over 60 seconds$/ { slow[$2] = 1 }
-      /^test .* \.\.\. / { delete slow[$2] }
-      END { for (name in slow) print name }
-    ' "${out}/${name}.out" | sort | paste -sd ' ' -)
-    echo "SILENT IS RED: the step ${name} said nothing for $(< "${out}/${name}.silent") seconds," \
-      "so it and its process group were ended and the run is red. A process a test started in" \
-      "a group of its own was not ended and stays on ${here}. Tests cargo said had run for" \
-      "over 60 seconds and never said ended: ${slow:-none}. What each thread of the step" \
-      "waited in as it stood is kept in ${out}/${name}.threads. A test named here that hangs" \
-      "when it is run alone at main is main's fault and not this head's: say it, with that" \
-      "file, to whoever keeps main's merge rules, and ask this run again." >> "${L}"
-  else
-    kill -- "-${eye}" 2> /dev/null
-    wait "${eye}" 2> /dev/null
-  fi
-  ended=$(date -u +%T)
-  echo "${name}-rc=${code} seconds=$((SECONDS - began)) ended ${ended}" >> "${L}"
-  return "${code}"
-}
 # One half of the tests, built and then run. A build that ended well
-# and said no line of the crate compiled ran tests it never built.
+# and said no line of the crate compiled ran tests it never built. The
+# line is the crate's where it names this tree's folder, as cargo does
+# of what it compiles: a crate so named elsewhere is another tree's.
 half() {
   local name=$1 target=$2 code=0
   shift 2
   step "${name}-build" "${target}" "${dev[@]}" -c cargo test --locked --no-run "$@" || code=1
-  if ((!code)) && ! grep -q '^ *Compiling mycelium v' "${out}/${name}-build.out"; then
+  if ((!code)) && ! grep '^ *Compiling mycelium v[^ ]* (' "${out}/${name}-build.out" |
+    grep -F -- " (${crate_at})" > /dev/null; then
     echo "STALE IS RED: the step ${name}-build ended well and cargo said no line «Compiling" \
-      "mycelium v» in it, so this run built nothing of this tree: the test programs under" \
-      "${target} are from an earlier build, of this tree or of another, which cargo holds fresh" \
-      "while no file here is newer than they are, so what the tests of this half say may be" \
-      "another tree's, and the run is red. Lay the tree again in a fresh clone cut once the lock" \
-      "on that folder is held, or name by CARGO_TARGET_DIR a folder no other run builds in, and" \
-      "ask this run again." >> "${L}"
+      "mycelium v» that names this tree's folder, ${crate_at}, in it, so this run built" \
+      "nothing of this tree: the test programs under ${target} are from an earlier build, of" \
+      "this tree or of another, which cargo holds fresh while no file here is newer than they" \
+      "are, so what the tests of this half say may be another tree's, and the run is red. Lay" \
+      "the tree again in a fresh clone cut once the lock on that folder is held, or name by" \
+      "CARGO_TARGET_DIR a folder no other run builds in, and ask this run again." >> "${L}"
     code=1
   fi
   tests "${name}" "${target}" "${dev[@]}" -c cargo test --locked --no-fail-fast "$@" || code=1
@@ -603,42 +552,84 @@ if made=$(git log -1 --no-show-signature --format=%ct "${H}" 2>> "${L}") &&
     echo "the head's last commit is dated ${dated}, ${aged} seconds before this run began" >> "${L}"
   fi
 fi
-# The one address the head's commits bear is main's own, or nothing
-# is run. The rule is a file of its own, read here from origin's main
-# as this run was, so no head is held to its own copy of it. A main
-# that holds none, or one that isn't a whole script or ends before
-# its last line, judges nothing: nothing is run.
-address_red() {
-  echo "ADDRESS IS RED: $*" >> "${L}"
+# A part of this run that is a file of its own is read here from
+# origin's main as the run was, so no head is held to its own copy
+# of it. `part RED WORD FILE WHAT UNREAD LACK` leaves the file's
+# words in `part_words` and says its id in the log after WORD. A
+# main that holds none, one where no plain file stands in its place,
+# or one that isn't a whole script judges nothing: nothing is run,
+# and the run ends in a line that opens RED and `IS RED`.
+red() {
+  echo "$1 IS RED: ${*:2}" >> "${L}"
   end 1
   exit 1
 }
-rule_at=${crate:+${crate}/}scripts/writers-gate-address.sh
-rule_call="git show 'refs/remotes/origin/main:${rule_at}'"
-rule=$(git show "refs/remotes/origin/main:${rule_at}" 2>> "${L}") ||
-  address_red "git could not read the rule of a head's address under origin's main, so nothing" \
-    "reads what address the commits of ${H:0:12} bear and nothing was run; what git said stands" \
-    "above this line. \`${rule_call}\` in this checkout says it again: where main holds no such" \
-    "file, whoever keeps main's merge rules says how it is mended; else mend what git names," \
-    "then run this again."
-# The log names the rule as it names the program, by the id git gives
-# its text, for whoever holds a pass to main's copy.
-rule_id=$(printf '%s\n' "${rule}" | git hash-object --stdin 2>> "${L}") || rule_id="no id"
-echo "rule ${rule_id}" >> "${L}"
-cut_short() {
-  address_red "the rule of a head's address under origin's main is not whole, as bash reads it" \
-    "or by its last line, so the address the commits of ${H:0:12} bear is judged by nothing and" \
-    "nothing was run; what bash said of it, if anything, stands above this line." \
-    "\`${rule_call}\` in this checkout shows that copy, and whoever keeps main's merge rules" \
-    "says how it is mended."
+part_unread() {
+  red "${part_red}" "git could not read ${part_what} under origin's main, so $1 and nothing was" \
+    "run; what git said stands above this line. \`${part_call}\` in this checkout says it" \
+    "again: where main holds no such file, whoever keeps main's merge rules says how it is" \
+    "mended; else mend what git names, then run this again."
 }
-"${BASH}" -n -c "${rule}" 2>> "${L}" || cut_short
+# A part that ends before its last line has done nothing: whatever
+# reads one asks this once that line's word was not said.
+part_short() {
+  red "${part_red}" "${part_what} under origin's main is not whole, as bash reads it or by its" \
+    "last line, so ${part_lack} and nothing was run; what bash said of it, if anything, stands" \
+    "above this line. \`${part_call}\` in this checkout shows that copy, and whoever keeps" \
+    "main's merge rules says how it is mended."
+}
+# One listing of main says what stands at the part's path and the id
+# git gives it, and the part is read by that id, so what is run is
+# the file the log names, for whoever holds a pass to main's copy.
+# Where nothing stands there the listing is empty and says nothing,
+# so git is asked to show the path for its words alone. What git
+# shows of a link is where it points, and of a folder the names of
+# what it holds: words that are no script, and none is run.
+part() {
+  local at=${crate:+${crate}/}scripts/$3 is id
+  part_red=$1 part_what=$4 part_lack=$6
+  part_call="git show 'refs/remotes/origin/main:${at}'"
+  is=$(git ls-tree --full-tree refs/remotes/origin/main -- "${at}" 2>> "${L}")
+  if [[ -z ${is} ]]; then
+    git show "refs/remotes/origin/main:${at}" > /dev/null 2>> "${L}"
+    part_unread "$5"
+  fi
+  [[ ${is} =~ ^100(644|755)\ blob\ ([0-9a-f]+) ]] ||
+    red "$1" "$4 under origin's main is no plain file as git lists it, so $6 and nothing was" \
+      "run. \`git ls-tree --full-tree 'refs/remotes/origin/main' -- '${at}'\` in this checkout" \
+      "shows what stands there, and whoever keeps main's merge rules says how it is mended."
+  id=${BASH_REMATCH[2]}
+  part_words=$(git cat-file blob "${id}" 2>> "${L}") || part_unread "$5"
+  echo "$2 ${id}" >> "${L}"
+  "${BASH}" -n -c "${part_words}" 2>> "${L}" || part_short
+}
+# The one address the head's commits bear is main's own, or nothing
+# is run. The rule ends the run by `address_red` on a refusal, and
+# its last line tells the head to `address_judged`.
+address_red() {
+  red ADDRESS "$@"
+}
+part ADDRESS rule writers-gate-address.sh "the rule of a head's address" \
+  "nothing reads what address the commits of ${H:0:12} bear" \
+  "the address the commits of ${H:0:12} bear is judged by nothing"
 addressed=
 address_judged() {
   addressed=$1
 }
-eval "${rule}"
-[[ ${addressed} == "${H}" ]] || cut_short
+eval "${part_words}"
+[[ ${addressed} == "${H}" ]] || part_short
+# How a step of tests is run and ended where it falls silent,
+# `tests`, is main's own as well, so no step is run under a watch
+# the head brought. Its last line tells the head to `watch_held`.
+unwatched="no step of the tests of ${H:0:12} would be watched"
+part WATCHED watched writers-gate-watched.sh "the watch of a step of tests" \
+  "${unwatched}" "${unwatched}"
+watching=
+watch_held() {
+  watching=$1
+}
+eval "${part_words}"
+[[ ${watching} == "${H}" ]] || part_short
 # What an earlier run left in the checkout is there for this one.
 left_there=$(git status --short)
 left_count=$(grep -c . <<< "${left_there}")
@@ -653,6 +644,19 @@ if grep -q -e '--pins BASE HEAD' scripts/red-first.sh 2>> "${L}" &&
   grep -v '^warning\|^$' "${out}/pins.out" | cut -c1-900 | sed -n '1,40p' >> "${L}"
   echo "AHEAD IS RED: red-first, asked what it reads ahead of a build, ended in the words above," \
     "as its whole run would: no code was built. Mend what they say, then run this again." >> "${L}"
+  end 1
+  exit 1
+fi
+# Also ahead of any build: the head's Rust is laid out as rustfmt would.
+asks=scripts/rust-is-formatted.sh
+rust=$(git diff --name-only "${base}" "${H}" -- '*.rs' 2>> "${L}") || rust='?'
+if [[ -z ${rust} ]]; then
+  echo "format: not asked: the head moves no Rust in the crate" >> "${L}"
+elif [[ -f ${asks} ]] && ! step format "${K}/rf" "${dev[@]}" -c bash "${asks}"; then
+  grep '^Diff in \|^error\|^ *--> ' "${out}/format.out" | cut -c1-300 | sed -n '1,40p' >> "${L}"
+  echo "FORMAT IS RED: each place above is one rustfmt would lay out otherwise, or a file it" \
+    "couldn't read, so no code was built. Mend by hand a file it couldn't read, then in the" \
+    "crate's folder run \`${dev[*]} -c bash ${asks} --lay\`, commit, and run this again." >> "${L}"
   end 1
   exit 1
 fi

@@ -7,8 +7,30 @@ Tests of `../mod.rs` kept apart from its own, each a module of them:
   refused, says `told`, and the look before any is told does not,
   in a carry an orchestrator orders and in the person's own. The
   hands that ask a node write a look said `told` as it was made.
+- `failed_here.rs`: what whoever ordered a carry that failed is
+  told of a start that may have been asked where it went, held
+  whole. The node that starts nothing again is said by the name of
+  the machine the carry is handed as where it runs, alone and
+  behind the sessions that run again.
 - `framed.rs`: what a node asked to carry for the person answers
   once the carry failed, its hands asking a node on a socket. A
   last line that only quotes how a find's own line opens is
   answered whole. A find whose starts the node refused, or couldn't
   judge, is answered with its own line's opening left out.
+- `handed.rs`: what a carry says as it hands sessions on to its
+  node, held whole. The node is said by the name of the machine the
+  carry is handed as where it runs, in an ordered carry, a session's
+  own and the person's, which names the machine each is run again
+  on too, and on the line of a carry handed on in part.
+- `node_stopped.rs`: what a carry says where the node it carries
+  through stopped, as it waits for the other machine to hold the
+  done files or for the starts there to run. Each last line is
+  held whole, with the node said by the name of the machine the
+  carry is handed as where it runs, in each sentence, and with
+  what the other machine never came to hold said after it.
+- `refused_later.rs`: what a carry says once its node refused to
+  tell a later session. The node that carries on those told, or
+  couldn't judge their starts, is said by its machine's name: in
+  the last line, held whole, in each clause where both stand, and
+  in the line said ahead of it where the command carries the rest
+  on itself, held as one of those said.

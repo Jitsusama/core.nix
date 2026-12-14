@@ -524,22 +524,22 @@ impl<S: Store> Shared<S> {
     /// already, that agents' starts are stopped (`stands`) or let
     /// go, to each room a link here reaches, and from now to each as
     /// it links. It waits for none of them.
-    pub(super) fn rooms_reached(&self, stands: bool) {
-        self.rooms_kept(self.rooms.reach(stands));
-        self.rooms_watched();
-        self.rooms_each_asked();
+    pub(super) fn machines_reached(&self, stands: bool) {
+        self.machines_kept(self.rooms.reach(stands));
+        self.machines_watched();
+        self.machines_each_asked();
     }
 
     /// Begins, once, the asking of each room as a link takes its
     /// asks ([`crate::link::starts::Asks::taken_moved`]), and asks those
     /// reached as it begins: a node that starts with the stop
     /// standing asks each room as it links then too.
-    pub(super) fn rooms_watched(&self) {
+    pub(super) fn machines_watched(&self) {
         self.rooms.watching.get_or_init(|| {
             let (watcher, mut moved) = (self.clone(), self.asks.taken_moved());
             let watching = tokio::spawn(async move {
                 loop {
-                    watcher.rooms_each_asked();
+                    watcher.machines_each_asked();
                     if moved.changed().await.is_err() {
                         break;
                     }
@@ -568,7 +568,7 @@ impl<S: Store> Shared<S> {
     /// no link reaches, is let go before the answer is made
     /// ([`Rooms::forget`]), and the log says so once of each: the
     /// answer names it no more, under the stop or after the resume.
-    pub(super) async fn rooms_listed(&self) -> (Vec<Reached>, Option<Short>) {
+    pub(super) async fn machines_listed(&self) -> (Vec<Reached>, Option<Short>) {
         let (made, short, gone) = if self.rooms.reaching() {
             self.made_standing().await
         } else if self.rooms.keeps() {
@@ -587,14 +587,14 @@ impl<S: Store> Shared<S> {
                  since, and no link reaches it"
             );
         }
-        self.rooms_kept(written);
+        self.machines_kept(written);
         (self.rooms.listed(&reached, &made), short)
     }
 
     /// Asks each machine a link here reaches now what it is owed,
     /// each on a task of its own, so one that answers late holds
     /// back no other.
-    fn rooms_each_asked(&self) {
+    fn machines_each_asked(&self) {
         if let Some(why) = self.rooms.unread() {
             said!(
                 "the rooms {}'s stop of agents' starts reached couldn't be read, so its \
@@ -603,7 +603,7 @@ impl<S: Store> Shared<S> {
             );
         }
         for (machine, link) in self.asks.reached_by() {
-            tokio::spawn(self.clone().room_asked(machine, link));
+            tokio::spawn(self.clone().machine_asked(machine, link));
         }
     }
 
@@ -627,7 +627,7 @@ impl<S: Store> Shared<S> {
     /// found no link is asked again as it next links itself, or at
     /// the person's next word here: by nothing else, not by
     /// another machine's linking, and never by time.
-    async fn room_asked(self, machine: String, link: u64) {
+    async fn machine_asked(self, machine: String, link: u64) {
         let turn = self.rooms.turn(&machine);
         let _turn = turn.lock().await;
         let Some((owed, said)) = self.rooms.owed(&machine, link) else {
@@ -646,7 +646,7 @@ impl<S: Store> Shared<S> {
                     Fared::Left
                 }
                 Ended::Allowed { .. } => {
-                    self.rooms_kept(self.rooms.ours(&machine));
+                    self.machines_kept(self.rooms.ours(&machine));
                     match self.asked_of(&machine, StartsAct::Stop).await {
                         Ended::Stopped { .. } => {
                             said!(
@@ -656,24 +656,24 @@ impl<S: Store> Shared<S> {
                             Fared::Ours
                         }
                         unknown @ Ended::Unknown { .. } => {
-                            self.room_unstopped(&named, &unknown);
+                            self.machine_unstopped(&named, &unknown);
                             Fared::untold(&unknown)
                         }
                         refused => {
-                            self.rooms_kept(self.rooms.let_go(&machine));
-                            self.room_unstopped(&named, &refused);
+                            self.machines_kept(self.rooms.let_go(&machine));
+                            self.machine_unstopped(&named, &refused);
                             Fared::untold(&refused)
                         }
                     }
                 }
                 unlisted => {
-                    self.room_unstopped(&named, &unlisted);
+                    self.machine_unstopped(&named, &unlisted);
                     Fared::untold(&unlisted)
                 }
             },
             Owed::Resume => match self.asked_of(&machine, StartsAct::Resume).await {
                 Ended::Allowed { .. } => {
-                    self.rooms_kept(self.rooms.let_go(&machine));
+                    self.machines_kept(self.rooms.let_go(&machine));
                     said!("starts of {named} resumed with {here}'s, which stopped them");
                     Fared::LetGo
                 }
@@ -694,7 +694,7 @@ impl<S: Store> Shared<S> {
 
     /// Says that the room said as `named` isn't known stopped with
     /// this machine's starts, and how its ask `ended`.
-    fn room_unstopped(&self, named: &str, ended: &Ended) {
+    fn machine_unstopped(&self, named: &str, ended: &Ended) {
         said!(
             "starts of {named} aren't known stopped with {}'s, which the person stopped, so \
              agents there may start sessions still; it is asked again as it next links: {}{}",
@@ -709,7 +709,7 @@ impl<S: Store> Shared<S> {
     /// that `ended` past its being put to the link: from then the
     /// room is theirs by name while the stop said here stands, and
     /// otherwise owed no resume of it. A list changes nothing.
-    pub(super) fn room_said_by_name(&self, machine: &str, act: StartsAct, ended: &Ended) {
+    pub(super) fn machine_said_by_name(&self, machine: &str, act: StartsAct, ended: &Ended) {
         let put = matches!(
             ended,
             Ended::Stopped { .. } | Ended::Allowed { .. } | Ended::Unknown { .. }
@@ -730,14 +730,14 @@ impl<S: Store> Shared<S> {
             ),
             None => {}
         }
-        self.rooms_kept(written);
+        self.machines_kept(written);
     }
 
     /// Says where the record of the rooms reached couldn't be
     /// written down, or was and the file under its later name
     /// couldn't be taken away after. What this node does goes on
     /// from what it holds, so only a restart reads the older record.
-    fn rooms_kept(&self, written: Written) {
+    fn machines_kept(&self, written: Written) {
         match written {
             Ok(()) => {}
             Err(Unkept::Unwritten(error)) => said!(

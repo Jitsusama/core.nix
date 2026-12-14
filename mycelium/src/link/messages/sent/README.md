@@ -27,13 +27,15 @@ back from it, a file for each part of it.
   the sending of those the other end can use now, and the keeping
   of the rest for the next link. The count of those that wait on
   what a machine is known for, read again each minute, and their
-  keeping as a link ends. The rules a message is judged
+  keeping as a link ends. The lines held for a machine a reach
+  holds, by a count of their own and no hour, are in
+  `held_back/for_a_hold.rs`. The rules a message is judged
   usable by are in `usable.rs` in the folder above the one above
   until it moves in. Its cases are in `held_back/tests.rs`.
 - `owed.rs`: the lines sent ahead of their sayer's presence, which
-  are owed again once it is said. The remembering of one, what the
-  sessions here answer to, and the saying again, a keep's worth at
-  a time. What is kept of such lines is in `ahead.rs` in the folder
+  are owed again once it is said. The remembering of one, and the
+  saying again, a keep's worth at a time. What is kept of such
+  lines is in `ahead.rs` in the folder
   above the one above until it moves in.
 - `paths.rs`: the path this end names for a word its own machine's
   session said. The machines it goes on to, how many may be named,

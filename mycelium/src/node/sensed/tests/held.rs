@@ -116,3 +116,32 @@ async fn a_held_ask_nothing_moved_for_is_told_so_within_the_hour() {
         "told that nothing moved: {answer}"
     );
 }
+
+// A worker machine whose cells let go of the one unit of a source
+// they sensed stops asking of it. The ask its maker holds for it
+// would keep that unit for up to an hour, and the maker's reader
+// would read what nobody wants. The machine's later ask of the
+// source, of nothing, ends the held one.
+#[tokio::test(start_paused = true)]
+async fn a_machines_later_ask_of_nothing_ends_its_held_ask_and_what_it_kept() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let shared = asked_by_its_link(dir.path());
+    let tray = &shared.sensing.tray;
+    let (_held, _asking, _served) = held_ask(&shared, &[TERN], tray.seq()).await;
+    tokio::time::advance(Duration::from_secs(1)).await;
+
+    let (mut nothing, _left, _ended) = held_ask(&shared, &[], tray.seq()).await;
+    let answer = tokio::time::timeout(Duration::from_secs(1), nothing.next_line()).await;
+    assert!(
+        matches!(answer, Ok(Ok(Some(_)))),
+        "an ask of nothing waits on nothing, so it is answered at once: {answer:?}"
+    );
+    tokio::time::advance(Duration::from_secs(6 * 60)).await;
+
+    let late = found(tray, &[line(12, json!({"draft": "no"}))], 2);
+    assert_eq!(
+        (late.moved, late.unwanted),
+        (0, 1),
+        "the held ask that came before keeps nothing in place of the later one"
+    );
+}

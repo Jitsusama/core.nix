@@ -291,7 +291,7 @@ pub(super) fn minted(ago: jiff::SignedDuration, mark: u8) -> String {
 /// Skiff as a room's node, started in `dir`: what it starts runs as
 /// another account than its own, so every presence here was said on
 /// its worker socket, and it has looked once already.
-pub(super) fn room(dir: &Path, store: &Memory) -> Shared<Memory> {
+pub(super) fn worker_machine(dir: &Path, store: &Memory) -> Shared<Memory> {
     let mut skiff = started(dir, store);
     skiff.launches_as = Some(rustix::process::geteuid().as_raw());
     looks(&skiff);
@@ -372,7 +372,7 @@ async fn a_session_a_held_program_only_said_moves_nothing_on_a_machine() {
     let store = Memory::default();
     let held = dir.path().join("held");
     let mut let_go = LetGo::default();
-    let skiff = room(dir.path(), &store);
+    let skiff = worker_machine(dir.path(), &store);
     let holds = [("5e551081", &carried), ("5e551082", &unknown)];
     for (hold, session) in holds {
         let said = (session.as_str(), &json!({}));
@@ -417,7 +417,7 @@ async fn one_kept_as_left_stays_so_whatever_is_said_of_it_from_no_hold_of_its_ow
     let store = Memory::default();
     let held = dir.path().join("held");
     let mut let_go = LetGo::default();
-    let skiff = room(dir.path(), &store);
+    let skiff = worker_machine(dir.path(), &store);
     // One said by a process in no hold, and one a held program says
     // as a conversation of a host.
     let says = json!({"session": bare, "addresses": ["BARE"], "groups": [], "busy": false,
@@ -454,7 +454,7 @@ async fn a_park_a_held_program_says_of_another_session_is_no_end() {
     let store = Memory::default();
     let held = dir.path().join("held");
     let mut let_go = LetGo::default();
-    let skiff = room(dir.path(), &store);
+    let skiff = worker_machine(dir.path(), &store);
     let said = (named.as_str(), &json!({"state": "parked"}));
     said_in((&store, &held), ("5e551084", &["pi"]), said, &mut let_go);
     looks(&skiff);
@@ -515,7 +515,7 @@ async fn a_holds_end_is_the_end_of_the_session_it_is_for_on_a_machine() {
     let store = Memory::default();
     let held = dir.path().join("held");
     let mut let_go = LetGo::default();
-    let skiff = room(dir.path(), &store);
+    let skiff = worker_machine(dir.path(), &store);
     for (hold, command, session) in sessions {
         let said = (session.as_str(), &json!({}));
         said_in((&store, &held), (hold, command), said, &mut let_go);
@@ -549,7 +549,7 @@ async fn a_session_carried_from_a_machine_is_kept_as_left_until_a_start_brings_i
     let store = Memory::default();
     let held = dir.path().join("held");
     let mut let_go = LetGo::default();
-    let mut skiff = room(dir.path(), &store);
+    let mut skiff = worker_machine(dir.path(), &store);
     skiff.carries = dir.path().join("carries.jsonl");
     let scratch = dir.path().join("scratch");
     skiff.scratch = Some(scratch.clone());
@@ -628,7 +628,7 @@ async fn an_old_holds_end_ends_no_session_the_node_sees_in_a_living_hold() {
     let store = Memory::default();
     let held = dir.path().join("held");
     let mut let_go = LetGo::default();
-    let skiff = room(dir.path(), &store);
+    let skiff = worker_machine(dir.path(), &store);
     let said = (session.as_str(), &json!({}));
     said_in((&store, &held), ("5e55108b", &["pi"]), said, &mut let_go);
     looks(&skiff);
@@ -665,7 +665,7 @@ async fn one_kept_as_ended_that_runs_again_in_any_living_hold_is_forgotten() {
     let store = Memory::default();
     let held = dir.path().join("held");
     let mut let_go = LetGo::default();
-    let skiff = room(dir.path(), &store);
+    let skiff = worker_machine(dir.path(), &store);
     let said = (session.as_str(), &json!({}));
     said_in((&store, &held), ("5e55108d", &["pi"]), said, &mut let_go);
     looks(&skiff);
@@ -692,7 +692,7 @@ async fn a_hosts_holds_end_ends_no_conversation_it_ran() {
     let store = Memory::default();
     let held = dir.path().join("held");
     let mut let_go = LetGo::default();
-    let skiff = room(dir.path(), &store);
+    let skiff = worker_machine(dir.path(), &store);
     let host = json!({"hosted": {"host": "h1", "conversation": "c1"}});
     let said = (hosted.as_str(), &host);
     said_in((&store, &held), ("5e55108f", &["pi"]), said, &mut let_go);
@@ -724,7 +724,7 @@ async fn an_old_holds_end_ends_no_session_that_runs_here_in_no_hold() {
     let store = Memory::default();
     let held = dir.path().join("held");
     let mut let_go = LetGo::default();
-    let skiff = room(dir.path(), &store);
+    let skiff = worker_machine(dir.path(), &store);
     let said = (session.as_str(), &json!({}));
     said_in((&store, &held), ("5e551090", &["pi"]), said, &mut let_go);
     looks(&skiff);

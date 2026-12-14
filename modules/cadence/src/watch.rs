@@ -225,7 +225,7 @@ fn not_on(s: &Snapshot) -> Option<Breach> {
     let mut waiting: Vec<&Landing> = s
         .landings
         .iter()
-        .filter(|l| l.on.is_none() && !l.merge.tests_only())
+        .filter(|l| l.on.is_none() && l.merge.switched_on())
         .filter(|l| s.now - due(l) >= NOT_ON_MIN * 60 && s.now - l.merge.at < 6 * 3600)
         .collect();
     waiting.sort_by_key(|l| l.merge.at);
@@ -289,7 +289,7 @@ fn switch_failing(s: &Snapshot) -> Option<Breach> {
     let waiting = s
         .landings
         .iter()
-        .filter(|l| l.on.is_none() && !l.merge.tests_only())
+        .filter(|l| l.on.is_none() && l.merge.switched_on())
         .count();
     if waiting == 0 {
         return None;
@@ -634,6 +634,35 @@ pub mod tests {
             },
         ];
         assert_eq!(breaches(&s), [] as [crate::watch::Breach; 0]);
+    }
+
+    /// A switch brings a session none of the harness, so its switcher is
+    /// asked of no merge only the harness's install brings, late or with
+    /// updates failing.
+    #[test]
+    fn a_merge_the_harnesss_install_alone_brings_is_asked_of_no_switcher() {
+        let mut s = calm(100_000);
+        let mut harness = merge("abc", 100_000 - 3 * 3600);
+        harness.files = vec!["harness/extensions/a.ts".into()];
+        s.landings = vec![Landing {
+            merge: harness,
+            on: None,
+        }];
+        s.follower.failed = Some((100_000 - FAILING_MIN * 60, "the builders went away".into()));
+        assert_eq!(
+            breaches(&s),
+            Vec::<Breach>::new(),
+            "a merge to the harness alone was said late for a switch, or to wait on one \
+             that fails"
+        );
+        // What a system builds from the harness does wait on one.
+        s.landings[0].merge.files = vec!["harness/lib/a.ts".into()];
+        let keys: Vec<String> = breaches(&s).into_iter().map(|b| b.key).collect();
+        assert!(
+            keys.iter().any(|key| key.starts_with("noton:"))
+                && keys.iter().any(|key| key.starts_with("failing:")),
+            "a merge to what pi-fence is built from waited on no switch: {keys:?}"
+        );
     }
 
     #[test]

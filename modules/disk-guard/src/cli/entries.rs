@@ -1,6 +1,7 @@
 //! What each line of a guard's journal says as a row of the journal's
 //! text, after when, whose and in what band, which `reads` sets out.
 
+use crate::pace::Paced;
 use crate::units::shown as size;
 use crate::words::span;
 use serde_json::Value;
@@ -70,7 +71,37 @@ fn waited(entry: &Value) -> String {
         1 => format!(" and {} settling once", span(settled)),
         times => format!(" and {} settling {times} times", span(settled)),
     };
-    format!(", {} resting{settling}", span(rested))
+    // After the settling, which is short and was there first: a
+    // terminal cuts a row at its end, and the pacer's words are long.
+    let paced = match paced(entry, rested) {
+        paced if paced.is_empty() => paced,
+        paced => format!(", resting{paced}"),
+    };
+    format!(", {} resting{settling}{paced}", span(rested))
+}
+
+/// What the pacer of the pass `entry` did while it rested `rested`
+/// seconds, in the words its line says it in. A journal from before
+/// passes said so says nothing.
+fn paced(entry: &Value, rested: f64) -> String {
+    let counted = |key: &str| {
+        entry[key]
+            .as_u64()
+            .and_then(|count| usize::try_from(count).ok())
+    };
+    let (Some(rests), Some(unlinks)) = (counted("rests"), counted("unlinks")) else {
+        return String::new();
+    };
+    let paced = Paced {
+        rested,
+        strained: entry["strained"].as_f64().unwrap_or(0.0),
+        rests,
+        unlinks,
+        synced: entry["sync_middle"]
+            .as_f64()
+            .zip(entry["sync_worst"].as_f64()),
+    };
+    paced.said(span)
 }
 
 /// What the pass `entry` left only for a session that lives, where
@@ -110,6 +141,15 @@ fn undone(entry: &Value) -> String {
     }
 }
 
+/// What a pass that ended for something else gave way to, said after
+/// how it ended: a stopped pass otherwise reads as one the guard's own
+/// stop cut. A journal from before passes said so says nothing.
+fn gave_way(entry: &Value) -> String {
+    entry["gave_way"]
+        .as_str()
+        .map_or_else(String::new, |to| format!(", giving way to {to}"))
+}
+
 /// What a journal line says after when, whose and in what band: what
 /// was done, to what kind, how big, and what. A pass says its kind as
 /// what set it going, how big as what it freed, and what as how it ended
@@ -137,7 +177,7 @@ pub(super) fn said(entry: &Value) -> [String; 4] {
             entry["why"].as_str().unwrap_or_default().to_owned(),
             size(entry["freed"].as_u64().unwrap_or(0)),
             format!(
-                "{}{}{}{}{}{}",
+                "{}{}{}{}{}{}{}",
                 // What it freed is what it measured, so what it took and
                 // ended before measuring is said beside it: first, since
                 // a terminal cuts a row at its end, and a pass stopped
@@ -151,6 +191,7 @@ pub(super) fn said(entry: &Value) -> [String; 4] {
                         size(unmeasured)
                     )),
                 entry["end"].as_str().unwrap_or("?"),
+                gave_way(entry),
                 undone(entry),
                 // A journal from before passes were timed says nothing.
                 entry["seconds"]

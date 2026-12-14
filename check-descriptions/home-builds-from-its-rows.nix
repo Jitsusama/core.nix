@@ -4,7 +4,8 @@
   or going first, says every row it lists in rows.json as written, but for a recorded row's claim
   on a kind a declared row is home to, which it leaves out and says, in its log and in rows.json
   with the declared row that has the kind, strips each page that asks after its skip link, names
-  each document loading a script file of its own rather than the kit's, loads the kit's keys and
+  each document loading a script file of its own rather than the kit's, quoting each address
+  with what could colour or turn the line as its escape, loads the kit's keys and
   switch and the theme and its fonts from the sites' shared copy, takes away the scripts it used
   to copy, draws its mark in each look's tint or the other look's where one is missing, takes its
   grounds and tints from the theme it's handed rather than a kit/ among the documents, says a

@@ -54,16 +54,17 @@ pub(in crate::node) const MOST: usize = 3;
 pub(in crate::node) const WITHIN: SignedDuration = SignedDuration::from_hours(1);
 
 /// When each failed carry began that a return of a session is noted
-/// of, by the session's id and in the order they began: the
-/// [`MOST`] begun last of each, since no earlier one changes what
-/// [`Returns::again`] answers, and one before those, which counts
-/// again where one of them is taken back ([`Returns::forget`]). So what is held is at most four times
+/// of, by the session's id and in the order they began: four at
+/// most of each, the one begun first let go as a fifth is noted.
+/// [`Returns::again`] counts the [`MOST`] begun last of those, and
+/// the one before them is counted in the place of one of them
+/// taken back ([`Returns::forget`]); a note taken back brings none
+/// let go into the count again. So what is held is at most four times
 /// for each session a return was noted of since the node started,
 /// one whose every note was taken back among them with none, and
-/// nothing of any other. No
-/// most is set on those sessions: each is one that stood here, and a
-/// most that a round of more sessions than it could get past would
-/// pace none of them.
+/// nothing of any other. No most is set on those sessions: each is
+/// one that stood here, and a most that a round of more sessions
+/// than it could get past would pace none of them.
 #[derive(Debug, Default)]
 pub(in crate::node) struct Returns(Mutex<BTreeMap<String, Vec<Timestamp>>>);
 
@@ -94,8 +95,8 @@ impl Returns {
     /// done file that does, and where its own start of the session
     /// was refused: that carry is
     /// then counted for nothing, and the one its note put behind the
-    /// [`MOST`] counts as it did before. One noted by nothing is
-    /// left as it is.
+    /// [`MOST`] counts as it did before where the node still keeps
+    /// it. One noted by nothing is left as it is.
     pub(in crate::node) fn forget(&self, session: &str, began: Timestamp) {
         let mut returns = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let Some(carries) = returns.get_mut(session) else {
@@ -114,10 +115,21 @@ impl Returns {
     /// let. After a fourth such carry, as the node's own carry to
     /// ease its machine may bring one, it is the second that the wait
     /// is counted from. None where it came back from fewer, so the
-    /// carry goes ahead. A carry dated after `now`, as a clock set
-    /// back leaves one, counts until an hour past its date: kept as
-    /// begun last, it is put behind the count by no carry begun
-    /// before it, however many are noted after.
+    /// carry goes ahead. A carry noted as begun after `now`, as a
+    /// clock set back leaves one, counts until an hour past its
+    /// date, for as long as it is one of the last [`MOST`] kept of
+    /// the session: kept by when it began, it is put behind those
+    /// by no carry begun before it, however many are noted after.
+    /// No note is let go as it goes out of the hour, so after a
+    /// clock set back each is younger by as far as it went, and one
+    /// that had gone out counts again where it is one of the last
+    /// [`MOST`] and that puts it within the hour. Where the clock
+    /// goes back so far that the wait is over a day long, the
+    /// minute [`refusal`] says names no day and comes round before
+    /// it ends, so an asker at it is held and told the same minute.
+    /// It answers none too where the hour past the earliest, or the
+    /// whole minute at or after it, is past the last [`Timestamp`]
+    /// there is: the carry goes ahead.
     #[must_use]
     pub(in crate::node) fn again(&self, session: &str, now: Timestamp) -> Option<Timestamp> {
         let returns = self.0.lock().unwrap_or_else(PoisonError::into_inner);
@@ -162,7 +174,8 @@ pub(in crate::node) enum Asks {
 /// meets it ([`TELLS`]). The minute is said in UTC with its
 /// `Z`, since a session may be read on from a machine in another
 /// zone, and with no day, so a wait that ends past midnight reads
-/// as an earlier time than now.
+/// as an earlier time than now, and the minute of one over a day
+/// long, as a clock set back may leave, comes round before it ends.
 #[must_use]
 pub(in crate::node) fn refusal(asks: Asks, address: &str, again: Timestamp) -> String {
     let clock = again.strftime("%H:%MZ");

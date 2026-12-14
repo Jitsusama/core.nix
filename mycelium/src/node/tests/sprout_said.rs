@@ -18,6 +18,34 @@ fn logged_by(skiff: &mut Shared<Memory>) -> impl Fn() -> String + use<> {
     }
 }
 
+/// What `skiff` answers the sprout `asked`, waited on no longer than
+/// a case waits for any answer, so a node that never answers one
+/// fails its case in words and hangs none.
+async fn answered(skiff: &Shared<Memory>, asked: Sprout) -> Answer {
+    tokio::time::timeout(PATIENCE, skiff.sprout(asked))
+        .await
+        .expect("a sprout is answered within the case's patience")
+}
+
+/// A sprout on `skiff`, begun in `dir` by a holder that runs for
+/// real, of which no session is ever present: the hold it started
+/// as, its holder and its program, kept so that both are ended with
+/// the case if the node left them running, and what its asker is
+/// answered once the one second it is waited on is spent.
+pub(super) async fn never_present(skiff: &Shared<Memory>, dir: &Path) -> (String, LetGo, Answer) {
+    let sprouting = skiff.sprouted_within(sprout_on_skiff(dir), Duration::from_secs(1));
+    tokio::pin!(sprouting);
+    let given = holder_given(dir, &mut sprouting).await;
+    let held = given_after(&given, "--id").to_owned();
+    let mut let_go = LetGo::default();
+    let (holder, program) = holds_for_real(&dir.join("held"), &held);
+    let_go.0.extend([holder, program]);
+    let sprouted = tokio::time::timeout(PATIENCE, sprouting)
+        .await
+        .expect("it answers once its patience is spent");
+    (held, let_go, sprouted)
+}
+
 // A sprout that started says where, then what its seed left out, then
 // that a session of it is present: three lines, each beginning with
 // the first, which names the sprout, its machine and its hold.
@@ -77,7 +105,7 @@ async fn a_sprout_whose_start_is_refused_says_it_began_nowhere_and_why() {
         on: Some("tern".to_owned()),
         ..sprout_on_skiff(dir.path())
     };
-    let refused = skiff.sprout(sprout).await;
+    let refused = answered(&skiff, sprout).await;
     let Answer::Err(why) = refused else {
         panic!("no link reaches tern: {refused:?}");
     };
@@ -97,16 +125,7 @@ async fn a_sprout_never_present_says_so_under_its_id() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let mut skiff = forking_skiff(dir.path(), &[], By::Person);
     let logged = logged_by(&mut skiff);
-    let sprouting = skiff.sprouted_within(sprout_on_skiff(dir.path()), Duration::from_secs(1));
-    tokio::pin!(sprouting);
-    let given = holder_given(dir.path(), &mut sprouting).await;
-    let held = given_after(&given, "--id").to_owned();
-    let mut let_go = LetGo::default();
-    let (holder, program) = holds_for_real(&dir.path().join("held"), &held);
-    let_go.0.extend([holder, program]);
-    let sprouted = tokio::time::timeout(PATIENCE, sprouting)
-        .await
-        .expect("it answers once its patience is spent");
+    let (held, _started, sprouted) = never_present(&skiff, dir.path()).await;
     let Answer::Err(why) = sprouted else {
         panic!("no session of it was present: {sprouted:?}");
     };
@@ -151,7 +170,7 @@ async fn a_sprout_that_says_a_taint_it_tolerates_says_so_before_its_start_is_ask
         tolerates: vec!["stepping".to_owned(), "on\nbattery".to_owned()],
         ..sprout_on_skiff(dir.path())
     };
-    let refused = skiff.sprout(sprout).await;
+    let refused = answered(&skiff, sprout).await;
     let Answer::Err(why) = refused else {
         panic!("no link reaches tern: {refused:?}");
     };
@@ -184,7 +203,7 @@ async fn tolerating_said(keys: &[&str]) -> String {
         tolerates: keys.iter().map(|&key| key.to_owned()).collect(),
         ..sprout_on_skiff(dir.path())
     };
-    let refused = skiff.sprout(sprout).await;
+    let refused = answered(&skiff, sprout).await;
     assert!(
         matches!(refused, Answer::Err(_)),
         "no link reaches tern: {refused:?}"
@@ -209,8 +228,8 @@ async fn a_key_that_holds_a_comma_a_colon_or_a_quote_is_said_as_one_key() {
     );
 }
 
-// Nothing else says how many keys a sprout names, so the line says
-// the first eight and counts the rest.
+// A sprout may name more keys than a line says, so the line says the
+// first eight and counts the rest.
 #[tokio::test]
 async fn a_sprout_that_names_more_than_eight_keys_has_the_rest_counted() {
     let eight = tolerating_said(&["a", "b", "c", "d", "e", "f", "g", "h"]).await;
@@ -225,19 +244,295 @@ async fn a_sprout_that_names_more_than_eight_keys_has_the_rest_counted() {
     );
 }
 
-// Nothing else says how long a key is, so the line says the first 64
-// characters of a longer one and how long it was: characters, so one
-// of more bytes than one is never cut within.
+/// What skiff's node answers a sprout that says it tolerates `keys`
+/// and is refused, the call its refusal ends on, and what its log
+/// says of it.
+async fn refused_naming(keys: &[String]) -> (String, String, String) {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut skiff = forking_skiff(dir.path(), &[], By::Person);
+    let logged = logged_by(&mut skiff);
+    let sprout = Sprout {
+        on: Some("tern".to_owned()),
+        tolerates: keys.to_vec(),
+        ..sprout_on_skiff(dir.path())
+    };
+    let Answer::Err(why) = answered(&skiff, sprout).await else {
+        panic!("no link reaches tern, so no sprout naming it starts");
+    };
+    let names = format!(
+        "`mycelium --realm {} sprout --tolerate KEY -- WORDS`",
+        skiff.realm
+    );
+    (why, names, logged())
+}
+
+// Nothing bounded how many taints a sprout named: each went whole to
+// the start it handed on. A sprout names 32 at most, so 32 are asked
+// and said as any are, the first eight and a count; 33 are refused in
+// words that end on the call, before a line says a key of them, and
+// where one of the 33 is too long as well the count alone is said.
 #[tokio::test]
-async fn a_key_past_64_characters_is_cut_and_said_with_how_long_it_was() {
-    let whole = "e".repeat(64);
-    let said = tolerating_said(&[&whole, &format!("{whole}f"), &"\u{e9}".repeat(70)]).await;
+async fn a_sprout_naming_32_taints_is_asked_and_one_naming_33_is_refused_and_says_no_key() {
+    let keys: Vec<String> = (0..33).map(|n| format!("key-{n}")).collect();
+    let most: Vec<&str> = keys[..32].iter().map(String::as_str).collect();
+    let said = tolerating_said(&most).await;
+    let eight: Vec<String> = most[..8].iter().map(|key| format!("{key:?}")).collect();
     assert_eq!(
         said,
+        format!("{} and 24 more", eight.join(", ")),
+        "32 keys are asked, the first eight said and the other 24 counted"
+    );
+    let mut long = keys.clone();
+    long[0] = "e".repeat(65);
+    for keys in [keys, long] {
+        let (why, names, logged) = refused_naming(&keys).await;
+        assert_eq!(
+            why,
+            format!(
+                "a sprout names at most 32 taints its work tolerates, and this one names 33: \
+                 name only those the machine it is meant for declares, as {names}"
+            ),
+            "33 keys are refused for their count, in words that end on the call"
+        );
+        assert_eq!(
+            logged,
+            format!("a sprout is refused at the node's socket: {why}\n"),
+            "the log says one line of a sprout refused so, the socket and why, and no key"
+        );
+    }
+}
+
+// A sprout names a taint in 64 characters at most, so the line says
+// every key whole: one of 64 characters of two bytes each is said as
+// it was named, counted by characters and never bytes. One of 65 is
+// refused in words that end on the call, and no line says it.
+#[tokio::test]
+async fn a_key_of_64_characters_is_said_whole_and_one_of_65_is_refused_and_said_nowhere() {
+    let whole = "e".repeat(64);
+    let wide = "\u{e9}".repeat(64);
+    let said = tolerating_said(&[&whole, &wide]).await;
+    assert_eq!(
+        said,
+        format!("{whole:?}, {wide:?}"),
+        "a key of 64 characters is said whole, whatever bytes it takes"
+    );
+    let (why, names, logged) = refused_naming(&["stepping".to_owned(), format!("{wide}f")]).await;
+    assert_eq!(
+        why,
         format!(
-            "{whole:?}, {whole:?} cut from 65 characters, {:?} cut from 70 characters",
-            "\u{e9}".repeat(64)
+            "a taint a sprout tolerates is named in at most 64 characters, and one here takes \
+             65: name it as its machine declares it, as {names}"
         ),
-        "a key of 64 characters is said whole, and a longer one by its first 64"
+        "a key of 65 characters is refused, in words that end on the call"
+    );
+    assert_eq!(
+        logged,
+        format!("a sprout is refused at the node's socket: {why}\n"),
+        "the log says one line of a sprout refused so, the socket and why, and no key"
+    );
+}
+
+// Each code a refusal bears has one clause a line of the log says in
+// its place, held here word for word: a clause reworded rewords every
+// line said by it. The four codes of a crossing, which no sprout is
+// refused by, share one.
+#[test]
+fn each_code_a_refusal_bears_has_its_clause_word_for_word() {
+    let crossing = "its code is a crossing's, which no sprout is refused by";
+    let clauses = [
+        (flow::Code::NoWork, "it says no work"),
+        (
+            flow::Code::NotACell,
+            "the cell it says its work comes from isn't a cell",
+        ),
+        (
+            flow::Code::NeedsFolder,
+            "the folder it names is a home folder",
+        ),
+        (flow::Code::NotHere, "the folder it names isn't one here"),
+        (flow::Code::NoSuchPlace, "the place it names is none here"),
+        (
+            flow::Code::SeveralPlaces,
+            "the place it names is several here",
+        ),
+        (flow::Code::NoFlow, crossing),
+        (flow::Code::NotText, crossing),
+        (flow::Code::Unheard, crossing),
+        (flow::Code::Unreached, crossing),
+    ];
+    for (code, clause) in clauses {
+        assert_eq!(
+            sprout::RefusedAt::coded(code),
+            clause,
+            "the clause a line says in place of a refusal by {code:?}"
+        );
+    }
+}
+
+// A quest that is no id is refused before who asks is read, in words
+// that say the word back. The log says one line of it: the socket,
+// and a clause in the refusal's place, so no letter its asker typed
+// is kept.
+#[tokio::test]
+async fn a_sprout_refused_for_its_quest_says_one_line_and_no_letter_of_the_word() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut skiff = forking_skiff(dir.path(), &[], By::Person);
+    let logged = logged_by(&mut skiff);
+    let mut asked = serde_json::to_value(sprout_on_skiff(dir.path())).expect("a sprout said");
+    asked["quest"] = json!("Typed;By its asker");
+    let asked: Sprout = serde_json::from_value(asked).expect("a sprout may name its quest");
+
+    let refusal = answered(&skiff, asked).await;
+
+    let Answer::Refused(refused) = refusal else {
+        panic!("a quest that is no id is refused by a code: {refusal:?}");
+    };
+    assert!(
+        refused
+            .why
+            .starts_with("\"Typed;By its asker\" isn't a quest's id"),
+        "its asker is told the word back: {}",
+        refused.why
+    );
+    assert_eq!(
+        logged(),
+        "a sprout is refused at the node's socket: the quest it names isn't a quest's id\n",
+        "the log says one line, the socket and a clause, and no letter of the word"
+    );
+}
+
+/// What skiff's node, asked by `by`, answers the sprout `asked` makes
+/// of its folder, and what its log says of it.
+async fn answered_and_said(by: By, asked: impl FnOnce(&Path) -> Sprout) -> (Answer, String) {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut skiff = forking_skiff(dir.path(), &[], by);
+    let logged = logged_by(&mut skiff);
+    let refusal = answered(&skiff, asked(dir.path())).await;
+    (refusal, logged())
+}
+
+/// Holds that the person's sprout `asked` makes is refused by `code`
+/// once who asks is read, and that the log says one line of it, the
+/// socket and `clause`: its code's own words, and so no letter of the
+/// folder, the place or the cell its asker named.
+async fn says_its_codes_clause(
+    asked: impl FnOnce(&Path) -> Sprout,
+    code: flow::Code,
+    clause: &str,
+) {
+    let (answered, said) = answered_and_said(By::Person, asked).await;
+    let Answer::Refused(refused) = answered else {
+        panic!("it is refused by a code: {answered:?}");
+    };
+    assert_eq!(
+        refused.code, code,
+        "by the code a launcher knows: {}",
+        refused.why
+    );
+    assert_eq!(
+        said,
+        format!("a sprout is refused at the node's socket: {clause}\n"),
+        "the log says one line of it, the socket and its code's clause, where its asker \
+         heard: {}",
+        refused.why
+    );
+}
+
+// A sprout the node's own socket refuses once it has read who asks
+// says a line in the log, so whoever keeps the machine tells one
+// refused from one never asked. One that says no work says its code's.
+#[tokio::test]
+async fn a_sprout_that_says_no_work_says_one_line_of_its_refusal() {
+    let no_work = |dir: &Path| Sprout {
+        words: Vec::new(),
+        ..sprout_on_skiff(dir)
+    };
+    says_its_codes_clause(no_work, flow::Code::NoWork, "it says no work").await;
+}
+
+// The cell a sprout says its work comes from is said back to its
+// asker where it is none, so the line says a clause in its place.
+#[tokio::test]
+async fn a_sprout_from_what_is_no_cell_says_one_line_and_no_letter_of_the_word() {
+    let from_none = |dir: &Path| Sprout {
+        from: Some("Typed;By its asker".to_owned()),
+        ..sprout_on_skiff(dir)
+    };
+    says_its_codes_clause(
+        from_none,
+        flow::Code::NotACell,
+        "the cell it says its work comes from isn't a cell",
+    )
+    .await;
+}
+
+// A folder that isn't one here is said back by its whole path.
+#[tokio::test]
+async fn a_sprout_naming_a_folder_that_isnt_here_says_one_line_and_not_the_folder() {
+    let gone = |dir: &Path| Sprout {
+        folder: Some(dir.join("gone")),
+        ..sprout_on_skiff(dir)
+    };
+    says_its_codes_clause(
+        gone,
+        flow::Code::NotHere,
+        "the folder it names isn't one here",
+    )
+    .await;
+}
+
+// A home folder is refused for a session's work, whoever's it is. The
+// folder named is the runner's own home: where the runner has none the
+// node refuses for that and by no code, and the case fails saying so.
+#[tokio::test]
+async fn a_sprout_naming_a_home_folder_says_one_line_of_its_refusal() {
+    let home = |dir: &Path| Sprout {
+        folder: std::env::home_dir(),
+        ..sprout_on_skiff(dir)
+    };
+    says_its_codes_clause(
+        home,
+        flow::Code::NeedsFolder,
+        "the folder it names is a home folder",
+    )
+    .await;
+}
+
+// A repository spelled by a forge this node doesn't know is refused
+// naming the word, which is its asker's.
+#[tokio::test]
+async fn a_sprout_naming_a_forge_unknown_here_says_one_line_and_not_the_word() {
+    let spelled = |dir: &Path| Sprout {
+        folder: Some("gull:kestrel/tea".into()),
+        ..sprout_on_skiff(dir)
+    };
+    says_its_codes_clause(
+        spelled,
+        flow::Code::NoSuchPlace,
+        "the place it names is none here",
+    )
+    .await;
+}
+
+// An agent's sprout is judged on the disk as its asker sees it, and
+// refused where that can't be read, in words that say nothing typed:
+// the line says them whole.
+#[tokio::test]
+async fn an_agents_sprout_whose_folders_cant_be_read_says_one_line_in_the_refusals_words() {
+    let agent = By::Agent(crate::declared::Kind::Strict);
+    let (answered, said) = answered_and_said(agent, sprout_on_skiff).await;
+    let Answer::Err(why) = answered else {
+        panic!("an agent's sprout whose folders can't be read is refused: {answered:?}");
+    };
+    assert_eq!(
+        why,
+        "an agent's sprout is judged on the disk as it sees it, and the asker's folders \
+         can't be read here; the person can start it",
+        "its asker is told why, and who can start it"
+    );
+    assert_eq!(
+        said,
+        format!("a sprout is refused at the node's socket: {why}\n"),
+        "the log says one line of it, the socket and the refusal's own words"
     );
 }

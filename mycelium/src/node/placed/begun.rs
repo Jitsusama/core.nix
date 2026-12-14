@@ -6,8 +6,8 @@ use std::time::Duration;
 use super::super::{
     AND_HERE, LAUNCHER_REFUSED, MADE_ANSWERED_WITHIN, NO_AGENT_HELD, NO_AGENT_LAUNCHER,
     NO_HOME_TO_START, NO_LAUNCHER_APART, Reopenings, STARTS_NO_SESSIONS, Shared, TREES_ALONE,
-    UNFENCED_APART, before_its_wait, coming_back_here, cut, declaring_at_least, ended, fence_of,
-    held_already, held_or_run, held_within, hung_up, kept_fence, moved_on, needs_here,
+    UNFENCED_APART, at_home, before_its_wait, coming_back_here, cut, declaring_at_least, ended,
+    fence_of, held_already, held_or_run, held_within, hung_up, kept_fence, moved_on, needs_here,
     needs_its_folder, no_repository, none_joined_lands_here, relayed_within, says_it_fell_home,
     starts_in, starts_the_agent,
 };
@@ -321,10 +321,7 @@ impl<S: Store> Shared<S> {
         // that asks for no repository.
         let asked = no_repository::asked_as(asked);
         let declared = crate::declared::kept(&self.declared);
-        let agent = declared
-            .as_ref()
-            .and_then(|declared| declared.agents.get(&self.realm).cloned())
-            .unwrap_or_else(|| "pi".to_owned());
+        let agent = at_home::agent_by(declared.as_ref(), &self.realm);
         // A fence that holds no session of the agent's, as this machine
         // declares, starts none: its launcher would refuse it only in
         // the held window, which a start from another machine never

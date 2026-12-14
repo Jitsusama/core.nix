@@ -52,6 +52,16 @@ function bashEvent(command: string): BashEvent {
 	} as unknown as BashEvent;
 }
 
+/** A call that says something waits on the person, as mesh_wait is called. */
+function waitEvent(input: Record<string, unknown>): BashEvent {
+	return {
+		type: "tool_call",
+		toolCallId: "t2",
+		toolName: "mesh_wait",
+		input,
+	} as unknown as BashEvent;
+}
+
 function ctx(hasUI: boolean): Ctx {
 	return { hasUI };
 }
@@ -459,5 +469,116 @@ describe("registerGuardian pipeline", () => {
 
 		expect(result).toBeUndefined();
 		expect(event.input.command).toBe("git commit -m x");
+	});
+});
+
+// A check is a command run later for its session, with no tool call of
+// its own: a guard reads it where it is written or never.
+describe("registerGuardian over the checks a wait names", () => {
+	/** A guardian that finds something in a push, but for a dry one. */
+	const looking = (options?: Parameters<typeof registerGuardian>[2]) => {
+		const { pi, handler } = captureHandler();
+		const reviewed: string[] = [];
+		registerGuardian(
+			pi,
+			guardian({
+				detect: (c) => c.includes("push"),
+				parse: (c) => (c.includes("--dry-run") ? null : c),
+				review: async (parsed) => {
+					reviewed.push(parsed);
+					return { rewrite: "git push --force-with-lease" };
+				},
+			}),
+			options,
+		);
+		return { handler, reviewed };
+	};
+	const PUSH = { check: "git push --force" };
+	const LOOK = { check: "test -e there" };
+
+	// A check is kept and run later, again and again, by its session or
+	// by the desktop's daemon: a mend made for one run now, an approval
+	// or a line said of a run would each be of a command nobody runs
+	// here. So what a guardian would review is refused, in either place
+	// and with no screen, and nothing is asked, said or written.
+	it.each([
+		["doneWhen", { doneWhen: PUSH, readyWhen: LOOK }, true],
+		["readyWhen", { doneWhen: LOOK, readyWhen: PUSH }, true],
+		["doneWhen", { done: false, doneWhen: PUSH }, true],
+		["readyWhen", { readyWhen: PUSH }, false],
+	] as const)(
+		"refuses a wait whose %s check it finds something in, unasked and unchanged (%#)",
+		async (where, said, hasUI) => {
+			const { handler, reviewed } = looking();
+			const input = structuredClone({ id: "pushed", ...said });
+
+			const result = await handler()(waitEvent(input), ctx(hasUI));
+
+			expect(result?.block, "the call is refused").toBe(true);
+			expect(result?.reason).toContain(
+				`Its ${where} check is one a guard would review`,
+			);
+			expect(result?.reason).toContain(`${where}: { by: "person" }`);
+			expect(reviewed).toEqual([]);
+			expect(input).toEqual({ id: "pushed", ...said });
+		},
+	);
+
+	it("refuses one in a shape the gate can't read whole, under a mode that lets such a command run", async () => {
+		const { handler, reviewed } = looking({ declaration: declared });
+
+		const result = await handler()(
+			waitEvent({
+				doneWhen: { check: "pushed=$(git push --force)" },
+			}),
+			ctx(true),
+		);
+
+		expect(result?.reason).toContain(
+			"Its doneWhen check is one the t-reg guard can't read whole",
+		);
+		// What it holds may change nothing, so the way on is its form.
+		expect(result?.reason).toContain(
+			"with that check in a plain form, without command substitution",
+		);
+		expect(reviewed).toEqual([]);
+		expect(list()[0]?.lastOutcome?.kind).toBe("blocked");
+	});
+
+	it.each([
+		["a check it detects nothing in", { doneWhen: LOOK, readyWhen: LOOK }],
+		[
+			"a check it finds nothing in once parsed",
+			{ doneWhen: { check: "git push --dry-run" } },
+		],
+		["a wait being settled", { done: true, doneWhen: PUSH }],
+		["a wait known by a signal", { doneWhen: { signal: "boot" } }],
+		[
+			"a check that is no command",
+			{ doneWhen: { check: 7 }, readyWhen: "git push" },
+		],
+	])("lets through %s", async (_name, said) => {
+		const { handler, reviewed } = looking();
+
+		const result = await handler()(
+			waitEvent({ id: "there", ...said }),
+			ctx(true),
+		);
+
+		expect(result).toBeUndefined();
+		expect(reviewed).toEqual([]);
+	});
+
+	it("lets through another tool's words, and a check under a guard switched off", async () => {
+		const { handler, reviewed } = looking({ declaration: declared });
+		const other = { ...waitEvent({ doneWhen: PUSH }), toolName: "show_person" };
+
+		expect(await handler()(other, ctx(true))).toBeUndefined();
+		setSessionMode("t-reg", "off");
+		expect(
+			await handler()(waitEvent({ doneWhen: PUSH }), ctx(true)),
+		).toBeUndefined();
+
+		expect(reviewed).toEqual([]);
 	});
 });

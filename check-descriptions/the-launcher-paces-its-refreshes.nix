@@ -26,7 +26,8 @@
   own work went on slowest first, and weighs the foot's room for Return's verbs again only once
   the words file or the face has changed; and a daemon's changes are timed from the first line
   its draw shows, and said a place a line, with where their time went as a key's is, a refresh
-  held for a slice of its own said apart from the pace and held from when it was first due; and y's
+  held for a slice of its own said apart from the pace and held from when it was first due,
+  and the screens they were shown on said last, as a key's line says them; and y's
   flash starts its time a turn after the frame that draws it, and only for the newest yank;
   and a closing makes again only the details of things whose stamp moved, and a source's
   answer leaves the details owed only where a place of its own couldn't be made before and

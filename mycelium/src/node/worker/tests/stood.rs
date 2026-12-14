@@ -11,7 +11,7 @@ use serde_json::json;
 use super::super::Holdings;
 use super::asker::{asked, present};
 use super::leases::refuses;
-use super::reads::{client_with, room, room_below};
+use super::reads::{client_with, room_below, worker_machine};
 
 // A lead's ruling of 10 December 2026: a session whose tree's cut
 // failed began where it stood, and the words that cut a tree can't
@@ -22,13 +22,13 @@ use super::reads::{client_with, room, room_below};
 #[tokio::test]
 async fn a_machines_run_begun_with_no_tree_marks_its_hold_through_the_node() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), None);
+    let machine = worker_machine(dir.path(), None);
     let held = dir.path().join("held");
     let mark = held.join("5e551011.stood");
     let others = held.join("b0b0d1ce.stood");
     let asking = json!({"StoodOwn": {}});
 
-    let first = client_with(&room, &Holdings::default());
+    let first = client_with(&machine, &Holdings::default());
     let (_, stood) = asked(first, asking.clone()).await;
     assert_eq!(stood, json!({"Ok": "Stood"}), "its own hold is marked");
     let written = fs::read(&mark).expect("the mark its holder reads");
@@ -40,13 +40,13 @@ async fn a_machines_run_begun_with_no_tree_marks_its_hold_through_the_node() {
     // Asked again while the mark stands, it is answered the same, and
     // of its asker's own hold whatever the ask goes on to say.
     let naming = json!({"StoodOwn": {"held": "b0b0d1ce"}});
-    let (_, stood) = asked(client_with(&room, &Holdings::default()), naming).await;
+    let (_, stood) = asked(client_with(&machine, &Holdings::default()), naming).await;
     assert_eq!(stood, json!({"Ok": "Stood"}), "a mark that stands is left");
     assert!(mark.exists() && !others.exists(), "its own, and no other's");
 
     // Asked on the connection that holds a presence, which goes on.
     fs::remove_file(&mark).expect("the mark is taken away");
-    let session = present(&room, &Holdings::default(), "01c3").await;
+    let session = present(&machine, &Holdings::default(), "01c3").await;
     let (session, stood) = asked(session, asking.clone()).await;
     assert_eq!(stood, json!({"Ok": "Stood"}), "asked after a presence");
     assert!(mark.exists(), "it is marked again");
@@ -56,7 +56,7 @@ async fn a_machines_run_begun_with_no_tree_marks_its_hold_through_the_node() {
     // What can't be a mark is said, never taken as written.
     fs::remove_file(&mark).expect("the mark is taken away");
     fs::create_dir(&mark).expect("a folder stands in its place");
-    let (_, refused) = asked(client_with(&room, &Holdings::default()), asking).await;
+    let (_, refused) = asked(client_with(&machine, &Holdings::default()), asking).await;
     assert!(
         refuses(
             &refused,
@@ -71,10 +71,10 @@ async fn a_machines_run_begun_with_no_tree_marks_its_hold_through_the_node() {
 #[tokio::test]
 async fn a_process_in_no_hold_marks_none_as_begun_with_no_tree() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room_below(dir.path(), None, None);
+    let machine = room_below(dir.path(), None, None);
     let held = dir.path().join("held");
     let (_, refused) = asked(
-        client_with(&room, &Holdings::default()),
+        client_with(&machine, &Holdings::default()),
         json!({"StoodOwn": {}}),
     )
     .await;

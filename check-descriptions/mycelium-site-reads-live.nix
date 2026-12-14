@@ -41,8 +41,8 @@
   whole web from a closer view and from a cell opened there; a cell opened from a closer view
   stepping out to that view; a drag moving the web and opening nothing, none at the whole web,
   and a press that wanders a px still a press; a double press on open ground going closer
-  there; closer, names at rest no more than one for each four marks in view a step in, across
-  no line plain to see a step and two steps in, a larger share of the marks named three steps
+  there; closer, names at rest no more than one for each four marks in view a step and two
+  steps in, across no line plain to see there, a larger share of the marks named three steps
   in, each still clear, and the ground cleared under the
   head's words; a step closer at once where less motion is asked for; the foot's one word
   going closer, then showing the whole web, on the map only, and both keys tapped in the list
@@ -112,7 +112,8 @@
   nothing spaced out; and an opened
   cell's outline with no part through another, nothing past its sides, its name whole, what it asks
   whole, its ways out wrapped as whole ways with none alone under the rest, a plan's bars and
-  count whole beside a title cut at its end, two names said aside each cut to some of its words,
+  count whole beside a title cut at its end, two names said aside each said in its first words,
+  cut at a word's end and whole where it is rested on,
   its facts one line under its ways out at a desk, and from a phone's width to 1024 px
   broken between two facts with no line starting or ending on a dot, and it clear of the head, of
   the foot's line, two lines tall at 1024 px, of every name on the
@@ -123,5 +124,29 @@
   shown so a part left out leaves none behind, and which the browser's accessibility tree says
   between two facts and two parts of the foot, the foot two lines at the most down to 640 px
   with nothing pressed cut or covered; and a phone's foot cutting a
-  machine's name of 37 characters with an ellipsis, why still said, inside its room
+  machine's name of 37 characters with an ellipsis, why still said, inside its room; and on that fleet gone quiet, each pair last heard five hours before it
+  is told, as a real fleet stands most hours, a name at rest and the keys' own on a hair each
+  starting by no mark but its own and a line's room from every other name, at the whole web and
+  two steps in with the keys on five marks in turn, and no more than one mark in four named two
+  steps in; a name whose first word no cut holds said cut inside it; 0 from a cell opened in a
+  closer view, and stepping out of a cell that lay out of the view he had, each one glide with
+  none cut short and begun again, and a step out one glide though a reading lands in it; plus
+  with a cell open saying why the map goes no closer, and otherwise at a repeat; two names said
+  aside parted by the page's dot, each as wide as the words it shows, in the list and on the
+  map; a row's name, what it asks, a plan's title and what a cell is for each made of words a
+  line hides whole wherever one is cut, measured as laid out, the last word shown ending in no
+  stop; a receptor's cell that asks and one stuck each saying so in its ink, on two lines at
+  the most; a row's name ending a mark's column short of what the
+  row says; on a phone a place broken between its repository and its tree and nowhere else;
+  and on the fleet as told, walked closer by key about four of its cells at two desks, no
+  name going while its mark is in view and each step ending with the keys' mark in sight,
+  stepping out of a cell showing the names he left each where it stood, every cell that needs
+  him said in words but two at the most at 1024 by 700 and no two names reading alike, the
+  scale of the view's steps one slider that says its step, goes where a tick or an end is
+  pressed and by the arrows, Home and End with the keys left on it, stands over no mark and
+  no name whole and closer, and goes with a cell open, in the outline and on a phone, the foot
+  saying closer at the whole web and wider beside it once closer, its line quiet whole with
+  what wants tending a count in its own ink that leads to its row, what it said of an opened
+  cell gone as the cell is stepped out of, a window resized in a slowed glide leaving the
+  keys' mark in sight, and an opened cell's name on two lines of a phone at the most
 ''

@@ -1225,8 +1225,8 @@ async fn run_paced<S: Store>(
         .map_err(turned_away)?;
     let reach = reach_start(&store, &other.machine);
     // What the last link held back or let go is judged again, however long
-    // ago that link was: it kept what it held within the hour of its
-    // sending, and what it let go within the week ([`End::keep_held_back`]).
+    // ago that link was: it kept what it held within its hour, or its week
+    // if held for a hold, and what it let go within the week ([`End::keep_held_back`]).
     let held_back = HeldBack::of(
         store
             .held_back(&other.machine, now() - millis(REACH))
@@ -2586,29 +2586,37 @@ enum Known {
     Maybe(String),
 }
 
-/// Keeps that this store is linked with `machine`, as of now where it
-/// never was, and forgets why a link with it was last refused. A mark
-/// already kept stays where it is, since the link's first keep, or its
-/// end, keeps it where the link began until its catch-up has stood
-/// ([`Hearing::linked_until`]), and a node killed before either leaves
-/// it there too, so the next link still reaches back that far. When it
-/// was let in is kept apart, as when the machine was last linked
-/// ([`store::last_linked`]). Whether its machine is a `worker` is kept
-/// from now, either way, by this end's way in alone, so what it says of
-/// itself, or leaves unsaid, decides nothing, and no earlier link's
-/// mark outlives it. Answers the mark as it stood before, none for a
-/// machine never linked.
+/// Keeps that this store is linked with `machine`, as of the clock's
+/// time where it never was, and forgets why a link with it was last
+/// refused. A mark already kept stays where it is, since the link's
+/// first keep, or its end, keeps it where the link began until its
+/// catch-up has stood ([`Hearing::linked_until`]), and a node killed
+/// before either leaves it there too, so the next link still reaches
+/// back that far. When it was let in is kept apart, as when the
+/// machine was last linked ([`store::last_linked`]): the clock's
+/// time, or the millisecond past the machine's last drop where that
+/// millisecond is ahead of the clock's time by less than a keep
+/// ([`leaving::past_each_drop`]). A first link's own marks stay at
+/// the clock's time even so: a link after it reaches back to them,
+/// and laid ahead they would leave what was said inside the lead
+/// owed to none.
+/// Whether its machine is a `worker` is kept from now, either way, by
+/// this end's way in alone, so what it says of itself, or leaves
+/// unsaid, decides nothing, and no earlier link's mark outlives it.
+/// Answers the mark as it stood before, none for a machine never
+/// linked.
 fn admitted(store: &impl Store, machine: &str, worker: bool) -> io::Result<Option<i64>> {
     store.mark_worker(machine, worker);
     let before = store.linked_until(machine);
-    let at = now();
+    let from = now();
+    let at = leaving::past_each_drop(store, machine, from);
     if before.is_none() {
-        store.mark_linked(machine, at)?;
+        store.mark_linked(machine, from)?;
         // A first link reaches back to nothing, so no line this
         // machine's sessions said before it is owed that machine by
         // any link after: what one reads back starts here
         // ([`End::read_its_own_back`]).
-        if let Err(error) = store.mark_told_whole(machine, at) {
+        if let Err(error) = store.mark_told_whole(machine, from) {
             said!(
                 "couldn't keep that {machine} is owed no line from before its first link: {error}"
             );
@@ -2674,13 +2682,15 @@ fn let_in_by_word(store: &impl Store, machine: &str) -> bool {
 /// store's marks say: one was let in ([`admitted`]) and none has
 /// dropped since ([`End::leave`]). One a newer link took over, and
 /// took the claim of, marks none: the newer is let in, so it stands. A
-/// drop stamped at the millisecond the next link was let in reads as
-/// one since, as does any where the clock was set back between the
-/// two, and one stamped ahead of the clock
-/// ([`presence::heard::left::left_now`], where links left several
-/// to a millisecond) whose next link was let in
-/// before the clock reached it: nothing waits for that link then, as
-/// nothing did before there was a wait. Some ends mark no drop: a
+/// drop marked at the millisecond a link was let in reads as one
+/// since: a link's own drop is marked no earlier than that where it
+/// was let in less than a keep ahead ([`store::mark_dropped`]), and a
+/// link is let in at the millisecond past its machine's last drop
+/// where that millisecond is less than a keep ahead of the clock
+/// ([`leaving::past_each_drop`]). One let in behind a drop, the
+/// millisecond past it a keep or more ahead, reads as dropped while
+/// it stands: nothing waits for that link then, as nothing did
+/// before there was a wait. Some ends mark no drop: a
 /// link killed outright, one stopped with its node, one whose
 /// machine handed over, and one whose mark couldn't be written. Such
 /// a link reads as standing until the next is let in, so what waits
@@ -3386,9 +3396,8 @@ struct End<S: Store> {
     /// What this link's keeps set aside of the messages held back,
     /// since its log last said so ([`set_aside`]).
     aside: set_aside::Gathered,
-    /// The lines of this machine's own sessions this link sent while
-    /// no session answering to their sender lived here, each to go
-    /// again behind that sender's presence ([`ahead`]).
+    /// The lines of this machine's own sessions this link sent ahead
+    /// of their sender's presence, each to go again behind it ([`ahead`]).
     ahead: ahead::Ahead,
     /// How many presences this link held unkept as its log last said
     /// so, and when that was; none while it holds none.
@@ -4766,8 +4775,8 @@ impl<S: Store> End<S> {
     /// `from`, and whether one standing elsewhere does. A sender is named
     /// by an address its presence lists, as the mesh writes it, or by
     /// its id. A stub another node told of a session as living on the
-    /// worker's machine is neither ([`stub_naming`]): a worker's words
-    /// come ahead of its presences as a link opens, so one signed with
+    /// worker's machine is neither ([`stub_naming`]): a worker's word
+    /// may come ahead of its sayer's presence, so one signed with
     /// that session's name waits for the worker's own word of it, which
     /// takes the stub's place.
     fn speaks_as(&self, from: &str, presences: &[store::Presence]) -> (bool, bool) {
@@ -5271,11 +5280,9 @@ impl<S: Store> End<S> {
     /// there, and a room that links its siblings sent each of them
     /// every such line it held.
     ///
-    /// Not so a machine a reach holds, though this end tells it few
-    /// ([`Homed::few_by_a_hold`]): it may be one of the person's own,
-    /// and a line kept from it would have to outlast its hour, the
-    /// link and this end to cost that machine nothing once the hold
-    /// lifts. So it is sent each line as it was before its hold.
+    /// Not so a machine a reach holds, though this end tells it few:
+    /// it may be one of the person's own. Its lines alone are judged
+    /// as a worker's ([`Self::holds_lines_for_a_hold`]).
     const fn sends_to_a_worker(&self) -> bool {
         self.worker || (self.homed.tells_few() && !self.homed.few_by_a_hold())
     }
@@ -6923,7 +6930,9 @@ impl<S: Store> End<S> {
     /// say what its machine declares would otherwise lose the other
     /// end every word heard over an hour before, on this link and, the
     /// reach moved on, on each after it. One that says before the link
-    /// first caught up is judged by that catch-up.
+    /// first caught up is judged by that catch-up. And so is all held
+    /// back as a hold of the other machine lifts, by an end that
+    /// waited on no word ([`Self::hold_lifted`]).
     async fn retell(
         &mut self,
         few: (bool, usize, bool),
@@ -6960,14 +6969,14 @@ impl<S: Store> End<S> {
         }
         let settled = waited && !self.waits_on_a_word() && self.hearing.caught_up.is_some();
         // It was sent to as a worker by what it was taken for, and
-        // is no more: a machine now held by its reach with them,
-        // which is told few and sent each line.
+        // is no more: a machine now held by its reach with them.
         let as_a_worker = self.homed.tells_few() && !self.homed.few_by_a_hold();
         let whole_now = few && !held && !as_a_worker;
-        if settled || (whole_now && !self.worker) {
+        let all = self.hold_lifted(held) || settled;
+        if all || (whole_now && !self.worker) {
             self.held_back.judge_aged_again();
         }
-        if settled && !self.held_back.is_empty() {
+        if all && !self.held_back.is_empty() {
             self.held_back.judged = true;
             let held = self.held_back.ids().cloned().collect();
             return self.send_messages(held, writing, true).await;
@@ -7042,7 +7051,7 @@ impl<S: Store> End<S> {
             |session| self.sent.contains_key(session),
             (
                 |machine| self.store.admitted_at(machine),
-                |quest, machine| self.kept_from_rooms(quest, machine),
+                |quest, machine| self.kept_from_machines(quest, machine),
             ),
             now(),
             &mut chosen,
@@ -7116,7 +7125,7 @@ impl<S: Store> End<S> {
             // gift is to a machine by its name, which only a
             // worker's way in holds an end to.
             None if !stub && !all && self.reads(body, false) == home => {
-                self.say_told_as_a_room();
+                self.say_told_as_a_machine();
                 self.cuts.of(session, body, home)
             }
             None => Arc::clone(body),
@@ -7136,7 +7145,7 @@ impl<S: Store> End<S> {
     /// made as a link opens, before the other end could have said
     /// its machine, nor of an end that says it is a worker, which is
     /// told so as a matter of course.
-    fn say_told_as_a_room(&mut self) {
+    fn say_told_as_a_machine(&mut self) {
         let settled = matches!(
             self.homed.now(),
             Some(Carrying::AsWorker | Carrying::ForCarries)
@@ -7225,7 +7234,7 @@ impl<S: Store> End<S> {
     /// here, given that room or taken up from it is kept though
     /// nothing of it is here just now, as while the share moves its
     /// copy aside.
-    fn kept_from_rooms(&self, quest: &str, machine: &str) -> bool {
+    fn kept_from_machines(&self, quest: &str, machine: &str) -> bool {
         (self.places.as_ref()).is_some_and(|here| match mark_here(&here.quests, quest) {
             Mark::Home => true,
             Mark::Open => false,
@@ -7316,7 +7325,7 @@ impl<S: Store> End<S> {
         self.parks_ended = ended;
         let living = self.living_in(&reading, &held);
         // No end told few is told what a holder counts, a machine a
-        // reach holds among them, though it is sent each line.
+        // reach holds among them, whatever it is sent.
         self.joined = if self.worker || self.homed.tells_few() {
             HashMap::new()
         } else {
@@ -7651,7 +7660,7 @@ fn silent(heard: i64, now: i64) -> bool {
     now.saturating_sub(heard) >= millis(SILENT_AFTER)
 }
 
-fn millis(duration: Duration) -> i64 {
+pub(crate) fn millis(duration: Duration) -> i64 {
     i64::try_from(duration.as_millis()).unwrap_or(i64::MAX)
 }
 
@@ -8147,6 +8156,7 @@ fn refusal(reason: String) -> io::Error {
 #[cfg(test)]
 mod tests {
     // The tests past this file's, by area, a file or a folder each.
+    mod ahead_unsaid;
     mod catch_up_left;
     mod catch_up_week;
     mod dialled;
@@ -8162,6 +8172,7 @@ mod tests {
     mod keeps_copies;
     mod left_behind;
     pub(super) mod makers;
+    mod marks_ahead;
     mod nobody_attends;
     mod node_away;
     mod nodes_own;
@@ -12884,7 +12895,7 @@ mod tests {
     // the mark in its own copy, and told a sibling given nothing the
     // quest's name either way.
     #[tokio::test(start_paused = true)]
-    async fn a_room_tells_a_sibling_no_name_of_a_quest_kept_home() {
+    async fn a_machine_tells_a_sibling_no_name_of_a_quest_kept_home() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (store, most) = (Memory::default(), stubs::MOST_FROM);
         let _places = places_keeping_home(dir.path());
@@ -13226,7 +13237,7 @@ mod tests {
     // quest kept home whole all the same, and nothing in the log
     // said what it was told as.
     #[tokio::test(start_paused = true)]
-    async fn an_end_that_declares_nothing_reads_no_name_of_a_quest_a_room_keeps_home() {
+    async fn an_end_that_declares_nothing_reads_no_name_of_a_quest_a_machine_keeps_home() {
         let mut said = opening("tern").to_vec();
         said.push(tern_declaring_nothing());
         let before = crate::lines::said().len();
@@ -13297,7 +13308,7 @@ mod tests {
     // other end that says it did as a worker: such an end read a
     // session on a quest kept home whole by its hello's word.
     #[tokio::test(start_paused = true)]
-    async fn an_end_a_rooms_record_names_no_maker_of_it_reads_no_name_of_a_quest_kept_home() {
+    async fn an_end_a_machines_record_names_no_maker_of_it_reads_no_name_of_a_quest_kept_home() {
         let record = (Some("wren"), true);
         let said = a_room_saying_it_made_skiff();
         let heard = heard_by_an_end_let_in_as_no_worker(&declares(true), record, &said).await;
@@ -13362,7 +13373,7 @@ mod tests {
     // The same last word went whole to an end that is no worker by
     // its way in, a room beside this one among them.
     #[tokio::test(start_paused = true)]
-    async fn a_kept_home_sessions_last_word_tells_a_room_beside_it_no_name() {
+    async fn a_kept_home_sessions_last_word_tells_a_machine_beside_it_no_name() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let store = Memory::default();
         let _places = places_keeping_home(dir.path());
@@ -13462,7 +13473,7 @@ mod tests {
     // copy away since: its session's title went to every other room
     // as a quest the room alone names.
     #[tokio::test]
-    async fn a_worker_is_told_no_title_of_a_rooms_session_on_a_quest_taken_up_here() {
+    async fn a_worker_is_told_no_title_of_a_machines_session_on_a_quest_taken_up_here() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (skiff, kestrel, wren) = (Memory::default(), Memory::default(), Memory::default());
         (places_keeping_home(dir.path()).begun_beside("wren", "QEST-20261116-ABSENT"))
@@ -13562,7 +13573,7 @@ mod tests {
     // is no worker by its way in: a room that dialled the node among
     // them, which says itself that it is one.
     #[tokio::test]
-    async fn a_room_that_dialled_a_home_node_is_told_a_stub_as_a_worker_is() {
+    async fn a_machine_that_dialled_a_home_node_is_told_a_stub_as_a_worker_is() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (skiff, wren) = (Memory::default(), Memory::default());
         let mut row = row_on("wren01", KEPT_HOME, "A Title Kept Home");
@@ -13737,7 +13748,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_worker_is_told_the_title_of_a_rooms_session_on_a_quest_not_held_here() {
+    async fn a_worker_is_told_the_title_of_a_machines_session_on_a_quest_not_held_here() {
         // Pins that a home node's stub names a room's session on a
         // quest the node holds nothing of, as one the room began that
         // nobody took up here is: nothing here marks it, a room given
@@ -13763,7 +13774,7 @@ mod tests {
     // room was given is none the room began: its session's title is
     // the quest's, and went to every other room.
     #[tokio::test]
-    async fn a_worker_is_told_no_title_of_a_rooms_session_on_a_quest_given_it() {
+    async fn a_worker_is_told_no_title_of_a_machines_session_on_a_quest_given_it() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (skiff, kestrel, wren) = (Memory::default(), Memory::default(), Memory::default());
         (places_keeping_home(dir.path()).give("wren", "QEST-20261116-ABSENT")).expect("given");
@@ -13876,7 +13887,7 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
-    async fn a_room_made_by_a_worker_tells_it_a_session_on_a_quest_kept_home_whole() {
+    async fn a_machine_made_by_a_worker_tells_it_a_session_on_a_quest_kept_home_whole() {
         // Pins that a room tells the machine its record names as the
         // one that made it a session on a quest kept home whole where
         // that machine declares itself a worker too, as a room that
@@ -13941,7 +13952,7 @@ mod tests {
     // list a session may ask for. What a far machine acts on still
     // goes as it moves, with the latest of the rest.
     #[tokio::test(start_paused = true)]
-    async fn a_room_tells_a_sibling_a_session_again_only_as_what_it_acts_on_moves() {
+    async fn a_machine_tells_a_sibling_a_session_again_only_as_what_it_acts_on_moves() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let store = Memory::default();
         let first = ("look", "2026-12-07T12:46:00Z", 1);
@@ -13981,7 +13992,7 @@ mod tests {
     // pace. A second wait beside the first, with a step and a clock,
     // went to a sibling as soon, and a tick alone each minute.
     #[tokio::test(start_paused = true)]
-    async fn a_room_tells_a_sibling_that_a_session_waits_and_not_each_thing_it_waits_on() {
+    async fn a_machine_tells_a_sibling_that_a_session_waits_and_not_each_thing_it_waits_on() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let store = Memory::default();
         let first = ("look", "2026-12-07T12:46:00Z", 1);
@@ -14171,7 +14182,7 @@ mod tests {
     // room's idle judge needs of an idle one: so it went to a sibling
     // again at each call.
     #[tokio::test(start_paused = true)]
-    async fn a_room_tells_a_sibling_no_step_of_a_session_at_work_by_its_state_alone() {
+    async fn a_machine_tells_a_sibling_no_step_of_a_session_at_work_by_its_state_alone() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let store = Memory::default();
         let by_state = |step: &str, at: &str, turns: u64| {
@@ -14202,7 +14213,7 @@ mod tests {
     // that works with the session, and on the pace: a pause said
     // alone once waited ten minutes to reach it.
     #[tokio::test(start_paused = true)]
-    async fn a_room_tells_a_sibling_on_the_pace_that_a_session_is_paused() {
+    async fn a_machine_tells_a_sibling_on_the_pace_that_a_session_is_paused() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let store = Memory::default();
         let said = |paused: bool| {
@@ -14286,7 +14297,7 @@ mod tests {
     // room's, and rooms with no home between them should say no more
     // of each other.
     #[tokio::test(start_paused = true)]
-    async fn a_room_tells_a_sibling_whole_only_a_session_that_works_with_one_of_its_own() {
+    async fn a_machine_tells_a_sibling_whole_only_a_session_that_works_with_one_of_its_own() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let store = Memory::default();
         let shared: &[&str] = &["#quest/shared"];
@@ -14356,7 +14367,7 @@ mod tests {
     // has moved: a room that said its machine and no session held
     // every fence it was told as the link opened.
     #[tokio::test(start_paused = true)]
-    async fn a_room_tells_a_sibling_again_as_it_reads_once_it_says_it_is_a_worker() {
+    async fn a_machine_tells_a_sibling_again_as_it_reads_once_it_says_it_is_a_worker() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let store = Memory::default();
         let first = ("look", "2026-12-07T12:46:00Z", 1);
@@ -14405,7 +14416,7 @@ mod tests {
     // whole a lane that names the hub as what orchestrates it, though
     // they share no quest.
     #[tokio::test(start_paused = true)]
-    async fn a_hubs_room_reads_whole_the_lane_that_names_it_on_a_room_beside() {
+    async fn a_hubs_machine_reads_whole_the_lane_that_names_it_on_a_machine_beside() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let store = Memory::default();
         let mut lane = at_work("lane01", &[], ("look", "2026-12-07T12:46:00Z", 1), false);
@@ -14506,7 +14517,7 @@ mod tests {
     // something of its own, whether it is paused and when its last
     // turn ended.
     #[tokio::test(start_paused = true)]
-    async fn a_room_beside_reads_of_any_session_what_its_node_acts_on() {
+    async fn a_machine_beside_reads_of_any_session_what_its_node_acts_on() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let store = Memory::default();
         let mut lane = at_work("lane01", &[], ("look", "2026-12-07T12:46:00Z", 1), false);
@@ -15757,8 +15768,8 @@ mod tests {
     /// pass of presence within it.
     async fn tern_ticks(store: &Memory, nth: usize) {
         let at = format!("2026-12-08T05:00:0{nth}Z");
-        let seat = json!({"session": "tern01", "addresses": [], "groups": [], "at": at});
-        (store.put_presence("tern01", "tern", &seat)).expect("a session kept");
+        let session = json!({"session": "tern01", "addresses": [], "groups": [], "at": at});
+        (store.put_presence("tern01", "tern", &session)).expect("a session kept");
         time_passes(Duration::from_secs(1)).await;
     }
 
@@ -16029,7 +16040,7 @@ mod tests {
     // the link's first keep: a link made again meets its most a few
     // sessions a pass, as the links beside it come back.
     #[tokio::test(start_paused = true)]
-    async fn a_home_end_says_in_one_line_how_many_sessions_a_room_is_left_untold_of() {
+    async fn a_home_end_says_in_one_line_how_many_sessions_a_machine_is_left_untold_of() {
         let before = crate::lines::said().len();
         let dir = tempfile::tempdir().expect("a temporary folder");
         let skiff = home_of_workers(stubs::MOST_FROM + 3);
@@ -18984,7 +18995,7 @@ mod tests {
         );
     }
 
-    // A worker's words come ahead of its presences as a link opens. One
+    // A worker's word may come ahead of its sayer's presence. One
     // signed by a session home's stub names as the worker's was dropped
     // for good, as signed with a name a session living elsewhere
     // answers to, a moment before that session's own word took the
@@ -22276,7 +22287,7 @@ mod tests {
     // node as one ask, naming the machine its key proved: it runs no
     // step of the carry itself.
     #[tokio::test]
-    async fn a_carry_a_program_on_its_maker_asks_is_handed_to_the_rooms_node_as_one_ask() {
+    async fn a_carry_a_program_on_its_maker_asks_is_handed_to_the_machines_node_as_one_ask() {
         let (why, asked) = programs_carry_asked_of_skiff(Carrier::Maker, false).await;
         assert_eq!(
             asked,
@@ -22384,7 +22395,7 @@ mod tests {
     // carry it asked back, so the room's end hands that carry to its
     // node as any other.
     #[tokio::test]
-    async fn a_room_carries_back_to_a_maker_that_says_it_starts_what_it_asked_back() {
+    async fn a_machine_carries_back_to_a_maker_that_says_it_starts_what_it_asked_back() {
         let (why, asked) = carry_back_asked_of_skiff(Carrier::Homing).await;
         assert_eq!(
             why, "QEST-20261115-HARBOR wasn't carried to kestrel: its find failed: it answers none",
@@ -22468,7 +22479,7 @@ mod tests {
     // vouched by the hello's word, or for whoever a key proved where
     // the record names none or can't be read, passed them all.
     #[tokio::test]
-    async fn a_carry_a_room_beside_asks_saying_it_made_this_one_is_unproven_by_the_record() {
+    async fn a_carry_a_machine_beside_asks_saying_it_made_this_one_is_unproven_by_the_record() {
         the_makers_is_proven().await;
         // The record names kestrel, so tern's word that it made skiff
         // reads as unsaid ([`weighed`]) and tern is a room beside it.
@@ -22513,7 +22524,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_carry_a_sibling_room_asks_reaches_no_node_proven_or_not() {
+    async fn a_carry_a_sibling_machine_asks_reaches_no_node_proven_or_not() {
         the_makers_is_proven().await;
         let (why, marked) = carry_asked_of_skiff(Carrier::Sibling).await;
         assert!(marked.is_empty(), "skiff's node is asked nothing: {why}");
@@ -25195,17 +25206,17 @@ mod tests {
             i64::MAX,
         );
         let (_skiff_end, mut far_writing, mut lines) = skiff_linked_to_a_worker(&skiff).await;
-        let (seats, marker) = (recent(0, "16V6F4", 0), recent(0, "16V6F4", 1));
-        said(&skiff, &seats, "@SEAT01");
+        let (sessions, marker) = (recent(0, "16V6F4", 0), recent(0, "16V6F4", 1));
+        said(&skiff, &sessions, "@SEAT01");
         said(&skiff, &marker, "#nobody");
         let early = heard_until(&mut lines, |frame| message_of(frame, &marker)).await;
         assert!(
-            !early.iter().any(|frame| message_of(frame, &seats)),
+            !early.iter().any(|frame| message_of(frame, &sessions)),
             "it went to a worker no session of which had said the address: {early:?}"
         );
 
         says(&mut far_writing, &[reached_by("seat-new", &["SEAT01"])]).await;
-        heard_until(&mut lines, |frame| message_of(frame, &seats)).await;
+        heard_until(&mut lines, |frame| message_of(frame, &sessions)).await;
         let kept = skiff.presences();
         let successor = kept
             .iter()
@@ -34066,7 +34077,7 @@ mod tests {
     // that made it is told as ever, with no look between, so a talk
     // carries on across a dropped link.
     #[tokio::test(start_paused = true)]
-    async fn a_room_tells_its_maker_its_talks_as_their_link_opens_and_a_sibling_none() {
+    async fn a_machine_tells_its_maker_its_talks_as_their_link_opens_and_a_sibling_none() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let kept = dir.path().join("room");
         steer::open_talk(&kept.join("inboxes"), "TALK01", "t1").expect("its talk opened");
@@ -34111,7 +34122,7 @@ mod tests {
     // Each of two rooms that link told the other its talks, and each
     // dropped the other's word with a line in its log, at every link.
     #[tokio::test(start_paused = true)]
-    async fn two_rooms_that_link_say_no_talk_for_the_other_to_drop() {
+    async fn two_machines_that_link_say_no_talk_for_the_other_to_drop() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (here, there) = (dir.path().join("skiff"), dir.path().join("wren"));
         steer::open_talk(&here.join("inboxes"), "TALK01", "t1").expect("its talk opened");
@@ -34145,7 +34156,7 @@ mod tests {
     // it was told every talk as the link opened, by a bit of its own
     // hello (the round on this change, 000088 F11).
     #[tokio::test(start_paused = true)]
-    async fn an_end_that_takes_no_facts_is_told_no_talk_of_a_rooms() {
+    async fn an_end_that_takes_no_facts_is_told_no_talk_of_a_machines() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let kept = dir.path().join("room");
         steer::open_talk(&kept.join("inboxes"), "TALK01", "t1").expect("its talk opened");
@@ -34173,7 +34184,7 @@ mod tests {
     // a room's talks wait for its word rather than go on a guess: one
     // that says it is no worker is told each at the next look, once.
     #[tokio::test(start_paused = true)]
-    async fn an_end_that_says_it_is_no_worker_is_told_a_rooms_talks_then_and_once() {
+    async fn an_end_that_says_it_is_no_worker_is_told_a_machines_talks_then_and_once() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let kept = dir.path().join("room");
         for address in ["TALK01", "TALK02"] {
@@ -34259,8 +34270,8 @@ mod tests {
         // talks no reading judges: the home that made a room.
         let kept = dir.path().join("room");
         steer::open_talk(&kept.join("inboxes"), "GAPS02", "t1").expect("its talk opened");
-        let room = Memory::default();
-        let (_home, mut lines, mut writing) = skiff_linking(&room, (&kept, true), HOME).await;
+        let machine = Memory::default();
+        let (_home, mut lines, mut writing) = skiff_linking(&machine, (&kept, true), HOME).await;
         heard_until(&mut lines, again).await;
         says(&mut writing, &[replied("GAPS02", 8, "{\"b\":2}\n")]).await;
         let heard = heard_until(&mut lines, again).await;
@@ -34352,8 +34363,8 @@ mod tests {
             let talk = steer::replies(&inboxes, &named(n), "t1").expect("a talk");
             std::fs::set_permissions(&talk, unwritable.clone()).expect("its mode set");
         }
-        let room = Memory::default();
-        let (_home, mut lines, mut writing) = skiff_linking(&room, (&kept, true), HOME).await;
+        let machine = Memory::default();
+        let (_home, mut lines, mut writing) = skiff_linking(&machine, (&kept, true), HOME).await;
         let again = |frame: &Frame| matches!(frame, Frame::Follow { talks } if !talks.is_empty());
         heard_until(&mut lines, again).await;
 
@@ -36497,8 +36508,8 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_worker_shares_quests_only_with_an_end_that_declares_no_worker() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let (rooms, home) = (dir.path().join("rooms"), dir.path().join("home"));
-        let (mut lines, mut far) = skiff_declaring(&rooms, &declares(true), false);
+        let (machines, home) = (dir.path().join("rooms"), dir.path().join("home"));
+        let (mut lines, mut far) = skiff_declaring(&machines, &declares(true), false);
         let another = tern_opening(Some(declares(true)));
         let shared = shares_once_said(&mut lines, &mut far, another, 1).await;
         assert!(
@@ -36930,7 +36941,7 @@ mod tests {
     // quest with it and handed over to it. Where the record names
     // another machine, the hello's word is taken as unsaid.
     #[tokio::test(start_paused = true)]
-    async fn a_room_weighs_as_a_worker_a_sibling_that_says_it_made_it_against_its_record() {
+    async fn a_machine_weighs_as_a_worker_a_sibling_that_says_it_made_it_against_its_record() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (store, record) = (Memory::default(), (Some("kestrel"), true));
         let (mut lines, mut far, _ended) =
@@ -36975,7 +36986,7 @@ mod tests {
     // no more whole than a worker tells another, the rest as who each
     // is alone. As skiff's home it was told every one whole.
     #[tokio::test(start_paused = true)]
-    async fn a_room_tells_few_sessions_whole_to_a_sibling_that_says_it_made_it() {
+    async fn a_machine_tells_few_sessions_whole_to_a_sibling_that_says_it_made_it() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (store, most) = (Memory::default(), stubs::MOST_FROM);
         for n in 0..=most {
@@ -37008,7 +37019,7 @@ mod tests {
     }
 
     /// The one session wren has, as skiff keeps it.
-    fn wrens_seat() -> Value {
+    fn wrens_session() -> Value {
         json!({"session": "wren01", "addresses": [], "groups": []})
     }
 
@@ -37021,7 +37032,7 @@ mod tests {
             .mark_admitted("wren", now() - 1_000)
             .expect("wren's link let in");
         store
-            .put_presence("wren01", "wren", &wrens_seat())
+            .put_presence("wren01", "wren", &wrens_session())
             .expect("wren's session kept");
         let (mut lines, mut far, ended) = skiff_kept_by(store, dir, &declares(true), (None, false));
         says(&mut far, &opening("tern")).await;
@@ -37050,7 +37061,7 @@ mod tests {
     // standing, is said gone only once it has stayed out as long as an
     // end is held.
     #[tokio::test(start_paused = true)]
-    async fn a_room_says_it_links_a_sibling_still_whose_session_ends_and_comes_back() {
+    async fn a_machine_says_it_links_a_sibling_still_whose_session_ends_and_comes_back() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let store = Memory::default();
         let (mut lines, _far, _ended) = skiff_linking_wren(&store, dir.path()).await;
@@ -37060,7 +37071,7 @@ mod tests {
             .expect("wren's session ended");
         let mut heard = said_before(&store, &mut lines, "tide01").await;
         store
-            .put_presence("wren01", "wren", &wrens_seat())
+            .put_presence("wren01", "wren", &wrens_session())
             .expect("wren's session kept again");
         heard.extend(said_before(&store, &mut lines, "tide02").await);
 
@@ -37076,7 +37087,7 @@ mod tests {
     // whose last session truly ended is said gone at the first look
     // after, so its home tells the room of it as any other again.
     #[tokio::test(start_paused = true)]
-    async fn a_room_says_a_sibling_gone_once_it_stayed_out_as_long_as_an_end_is_held() {
+    async fn a_machine_says_a_sibling_gone_once_it_stayed_out_as_long_as_an_end_is_held() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let store = Memory::default();
         let (mut lines, _far, _ended) = skiff_linking_wren(&store, dir.path()).await;
@@ -37100,7 +37111,7 @@ mod tests {
     // room's own link with the sibling does: one that drops leaves the
     // room no word of those sessions but its home's, at once.
     #[tokio::test(start_paused = true)]
-    async fn a_room_says_a_sibling_gone_at_once_whose_link_dropped_holding_its_session() {
+    async fn a_machine_says_a_sibling_gone_at_once_whose_link_dropped_holding_its_session() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let store = Memory::default();
         let (mut lines, _far, _ended) = skiff_linking_wren(&store, dir.path()).await;
@@ -37125,7 +37136,7 @@ mod tests {
     // session of which is held out of reach, whatever the links' marks
     // say.
     #[tokio::test(start_paused = true)]
-    async fn a_room_says_a_sibling_gone_at_once_whose_session_went_out_of_reach_unmarked() {
+    async fn a_machine_says_a_sibling_gone_at_once_whose_session_went_out_of_reach_unmarked() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let store = Memory::default();
         let (mut lines, _far, _ended) = skiff_linking_wren(&store, dir.path()).await;
@@ -37196,8 +37207,8 @@ mod tests {
     async fn a_room_tells_the_machine_that_made_it_who_lives_on_a_room_it_links() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let skiff = skiff_beside_wren(&["wren01"]);
-        let room = dir.path().join("room");
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let machine = dir.path().join("room");
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
 
         let heard = heard_until(&mut lines, |frame| presence_of(frame, "wren01")).await;
 
@@ -37225,11 +37236,11 @@ mod tests {
     // none, ends what it told, and tells again once that machine says
     // it reaches the room beside no longer.
     #[tokio::test(start_paused = true)]
-    async fn a_room_tells_its_maker_of_no_room_the_makers_own_links_reach() {
+    async fn a_machine_tells_its_maker_of_no_machine_the_makers_own_links_reach() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let skiff = skiff_beside_wren(&["wren01"]);
-        let room = dir.path().join("room");
-        let (_end, mut lines, mut writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let machine = dir.path().join("room");
+        let (_end, mut lines, mut writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
         heard_until(&mut lines, |frame| presence_of(frame, "wren01")).await;
 
         says(&mut writing, &[tern_linking(&["wren"])]).await;
@@ -37251,15 +37262,15 @@ mod tests {
     // machine's (`stubs::MOST_FROM`). So a room tells no more, the
     // first by their ids.
     #[tokio::test(start_paused = true)]
-    async fn a_room_tells_its_maker_of_no_more_of_one_room_than_a_link_is_told() {
+    async fn a_machine_tells_its_maker_of_no_more_of_one_machine_than_a_link_is_told() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let ids: Vec<String> = (0..=stubs::MOST_FROM)
             .map(|nth| format!("wren{nth:03}"))
             .collect();
         let ids: Vec<&str> = ids.iter().map(|id| &id[..]).collect();
         let skiff = skiff_beside_wren(&ids);
-        let room = dir.path().join("room");
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let machine = dir.path().join("room");
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
 
         let mut heard = heard_until(&mut lines, |frame| presence_of(frame, "wren063")).await;
         heard.extend(said_before(&skiff, &mut lines, "tide01").await);
@@ -37316,8 +37327,8 @@ mod tests {
         let skiff = Memory::default();
         linked_since(&skiff, "wren", (1_000, 1_000));
         linked_since(&skiff, "gull", (90_000, 30_000));
-        let room = dir.path().join("room");
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let machine = dir.path().join("room");
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
 
         let both = Some(vec!["gull".to_owned(), "wren".to_owned()]);
         let heard = heard_until(&mut lines, |frame| stands_said(frame) == both).await;
@@ -37375,8 +37386,8 @@ mod tests {
         skiff
             .mark_ended("heron", now() - 1_000)
             .expect("heron's drop marked");
-        let room = dir.path().join("room");
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let machine = dir.path().join("room");
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
 
         let heard = heard_until(&mut lines, |frame| {
             stands_said(frame).is_some_and(|said| !said.is_empty())
@@ -37402,8 +37413,8 @@ mod tests {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let skiff = Memory::default();
         linked_since(&skiff, "wren", (1_000, 1_000));
-        let room = dir.path().join("room");
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let machine = dir.path().join("room");
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
         let wren = Some(vec!["wren".to_owned()]);
         heard_until(&mut lines, |frame| stands_said(frame) == wren).await;
 
@@ -37478,8 +37489,8 @@ mod tests {
             let skiff = Memory::default();
             let beside = dir.path().join("beside");
             let _wrens = skiff_linking(&skiff, (&beside, true), wren).await;
-            let room = dir.path().join("room");
-            let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+            let machine = dir.path().join("room");
+            let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
 
             let heard = heard_until(&mut lines, |frame| stands_said(frame).is_some()).await;
 
@@ -37492,12 +37503,11 @@ mod tests {
         }
     }
 
-    // Council 000024 (F6): nothing held how far a leaving's stamp
-    // leads the clock, and the test under this one, which met a lead
-    // once, waits any lead out now. A stamp is later than the one
-    // before it, and is the clock's own once the clock is past the
-    // last: the links of other tests leave meanwhile and may take
-    // that millisecond first, so it is looked for until one is,
+    // Nothing held how far a leaving's stamp leads the clock, which
+    // the test under this one met once. A stamp is later than the
+    // one before it, and is the clock's own once the clock is past
+    // the last: the links of other tests leave meanwhile and may
+    // take that millisecond first, so it is looked for until one is,
     // each look after the clock has passed the stamp before, which
     // pushes the leaving clock no further than the links do.
     #[test]
@@ -37538,41 +37548,24 @@ mod tests {
             ended.await.is_ok(),
             "the link wren's word let in ran and ended"
         );
-        // The wait below is of that drop, and is none where none was
-        // kept (council 000024: F3, F7).
         assert_eq!(skiff.endings("wren", 0), 1, "and its drop was kept");
-        // A drop stamped at the millisecond the next link is let in
-        // reads as one since it, so the clock moves past the drop:
-        // past the mark the store keeps of it, and not past a reading
-        // of the clock made here. A leaving is stamped by a clock
+        // That drop may be marked at the millisecond the next link is
+        // let in, or ahead of it, as a leaving is stamped by a clock
         // that says no millisecond twice in one process
-        // ([`left_now`]), which runs ahead of the machine's while
-        // the links of other tests leave several to a millisecond,
-        // so the mark can be later than any reading made after it:
-        // this test waited one millisecond past its own, and failed
-        // twice on 9 December 2026 under a whole run, the keyed link
-        // let in before its drop's mark and read as dropped since.
-        // The wait is as long as the mark is ahead, which the code
-        // under test says, so it is held to the machine's own clock
-        // and fails saying why (council 000024: F2, F5, F10, F13).
-        let passed = within_patience(async {
-            while skiff.endings("wren", now()) > 0 {
-                tokio::task::yield_now().await;
-            }
-        });
-        assert!(
-            passed.await.is_some(),
-            "the clock, at {}, never passed the mark of wren's drop",
-            now()
-        );
+        // ([`left_now`]), and a clock set back leaves one further
+        // ahead, as the one laid here is. The next link is let in
+        // just past the last of them, so this case waits for no
+        // clock to pass a mark.
+        let ahead = now() + 5_000;
+        skiff.mark_ended("wren", ahead).expect("a drop marked");
         let keyed = Far {
             proved: true,
             ..SIBLING
         };
         let again = dir.path().join("again");
         let _wrens = skiff_linking(&skiff, (&again, true), keyed).await;
-        let room = dir.path().join("room");
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let machine = dir.path().join("room");
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
 
         let wren = Some(vec!["wren".to_owned()]);
         heard_until(&mut lines, |frame| stands_said(frame) == wren).await;
@@ -37589,8 +37582,8 @@ mod tests {
         let skiff = Memory::default();
         linked_since(&skiff, "wren", (1_000, 1_000));
         linked_since(&skiff, "gull", (20 * 60_000, -60 * 60_000));
-        let room = dir.path().join("room");
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let machine = dir.path().join("room");
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
 
         let heard = heard_until(&mut lines, |frame| {
             stands_said(frame).is_some_and(|said| !said.is_empty())
@@ -37620,7 +37613,7 @@ mod tests {
     // under its name, so no machine's name is longer than a file's
     // may be.
     #[tokio::test(start_paused = true)]
-    async fn an_end_keeps_no_name_a_room_says_that_is_longer_than_a_files_may_be() {
+    async fn an_end_keeps_no_name_a_machine_says_that_is_longer_than_a_files_may_be() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let skiff = Memory::default();
         let (_skiff_end, _far_reading, mut far) = home_over(skiff.clone(), true, dir.path());
@@ -37704,20 +37697,20 @@ mod tests {
     // measured: the names are the last reading's, a dropped link's
     // among them, until the minute's word.
     #[tokio::test(start_paused = true)]
-    async fn a_room_whose_links_move_says_the_names_it_last_read_until_the_minutes_word() {
+    async fn a_machine_whose_links_move_says_the_names_it_last_read_until_the_minutes_word() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let skiff = Memory::default();
         linked_since(&skiff, "wren", (1_000, 1_000));
         linked_since(&skiff, "gull", (1_000, 1_000));
         skiff.mark_worker("wren", true);
-        let room = dir.path().join("room");
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let machine = dir.path().join("room");
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
         let both = Some(vec!["gull".to_owned(), "wren".to_owned()]);
         heard_until(&mut lines, |frame| stands_said(frame) == both).await;
 
         skiff.mark_ended("gull", now()).expect("gull's drop marked");
         skiff
-            .put_presence("wren01", "wren", &wrens_seat())
+            .put_presence("wren01", "wren", &wrens_session())
             .expect("wren's session kept");
         let wren = Some(vec!["wren".to_owned()]);
         let heard = heard_until(&mut lines, |frame| links_said(frame) == wren).await;
@@ -37739,8 +37732,8 @@ mod tests {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let skiff = Memory::default();
         linked_since(&skiff, "gull", (1_000, 6 * 60_000));
-        let room = dir.path().join("room");
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let machine = dir.path().join("room");
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
 
         let gull = Some(vec!["gull".to_owned()]);
         heard_until(&mut lines, |frame| stands_said(frame) == gull).await;
@@ -37759,8 +37752,8 @@ mod tests {
         for name in &names {
             linked_since(&skiff, name, (1_000, 1_000));
         }
-        let room = dir.path().join("room");
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let machine = dir.path().join("room");
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
 
         let heard = heard_until(&mut lines, |frame| {
             stands_said(frame).is_some_and(|said| !said.is_empty())
@@ -37779,7 +37772,7 @@ mod tests {
     // this room: a desk and a room beside it, each proved, are told
     // none either.
     #[tokio::test(start_paused = true)]
-    async fn a_room_names_them_to_no_end_a_key_proved_that_never_made_it() {
+    async fn a_machine_names_them_to_no_end_a_key_proved_that_never_made_it() {
         for far in [DESK, SIBLING] {
             let far = Far {
                 proved: true,
@@ -37836,7 +37829,7 @@ mod tests {
     // name: it is told of no session it hears of itself, and a room
     // learns no machine's name by it.
     #[tokio::test(start_paused = true)]
-    async fn a_home_end_says_back_which_of_a_rooms_links_its_own_links_reach() {
+    async fn a_home_end_says_back_which_of_a_machines_links_its_own_links_reach() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let skiff = Memory::default();
         let (_lines, _far, _ended) = skiff_saying_back(&skiff, dir.path()).await;
@@ -37849,7 +37842,7 @@ mod tests {
     // and taken back as the link returned: it says the room still for
     // as long as an end is held, and then no longer.
     #[tokio::test(start_paused = true)]
-    async fn a_home_end_says_a_room_still_whose_own_link_dropped_until_an_end_would_be_held() {
+    async fn a_home_end_says_a_machine_still_whose_own_link_dropped_until_an_end_would_be_held() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let skiff = Memory::default();
         let (mut lines, _far, _ended) = skiff_saying_back(&skiff, dir.path()).await;
@@ -37908,7 +37901,7 @@ mod tests {
     // state moves, so Joel's node, on an older build than its rooms,
     // would log a line for each such move.
     #[tokio::test(start_paused = true)]
-    async fn a_room_tells_who_lives_beside_it_to_no_end_but_a_maker_that_takes_the_word() {
+    async fn a_machine_tells_who_lives_beside_it_to_no_end_but_a_maker_that_takes_the_word() {
         for far in [DESK, BY_NO_KEY] {
             let dir = tempfile::tempdir().expect("a temporary folder");
             let skiff = skiff_beside_wren(&["wren01"]);
@@ -37942,8 +37935,8 @@ mod tests {
     async fn an_end_whose_node_keeps_no_word_of_who_lives_beside_a_worker_says_so() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let skiff = skiff_beside_wren(&["wren01"]);
-        let room = dir.path().join("room");
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let machine = dir.path().join("room");
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
 
         let heard = heard_until(&mut lines, |frame| matches!(frame, Frame::Hello(_))).await;
 
@@ -37964,12 +37957,12 @@ mod tests {
     // and where that machine's link with the room dropped, which holds
     // it out of reach.
     #[tokio::test(start_paused = true)]
-    async fn a_room_ends_to_its_maker_one_beside_it_that_ended_or_went_out_of_reach() {
+    async fn a_machine_ends_to_its_maker_one_beside_it_that_ended_or_went_out_of_reach() {
         for ended in [true, false] {
             let dir = tempfile::tempdir().expect("a temporary folder");
             let skiff = skiff_beside_wren(&["wren01"]);
-            let room = dir.path().join("room");
-            let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+            let machine = dir.path().join("room");
+            let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
             heard_until(&mut lines, |frame| presence_of(frame, "wren01")).await;
 
             if ended {
@@ -38125,7 +38118,7 @@ mod tests {
     // which lets it go. One that said so in its hello against the
     // record was told, a room beside it among them.
     #[tokio::test(start_paused = true)]
-    async fn a_leaving_room_hands_over_to_no_sibling_that_says_it_made_it_against_its_record() {
+    async fn a_leaving_machine_hands_over_to_no_sibling_that_says_it_made_it_against_its_record() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         assert!(
             !hands_over_against_its_record(dir.path(), declares(true)).await,
@@ -38149,7 +38142,7 @@ mod tests {
     // the hello's word stands as it did wherever no record names
     // another machine.
     #[tokio::test(start_paused = true)]
-    async fn an_end_that_says_it_made_a_room_is_its_home_where_no_record_names_another() {
+    async fn an_end_that_says_it_made_a_machine_is_its_home_where_no_record_names_another() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let asked = || vec![want_readme(CHILD)];
         let as_a_workers = |why: &str| why.contains("takes no steers from");
@@ -38456,8 +38449,8 @@ mod tests {
             starting_declaring(&cost, &declares(true)),
             top_and_child(&cost, Some("tern")),
         );
-        let room = tern_opening(Some(declares(true)));
-        let shared = shares_unasked(&mut lines, &mut far, room, 1).await;
+        let machine = tern_opening(Some(declares(true)));
+        let shared = shares_unasked(&mut lines, &mut far, machine, 1).await;
         assert!(
             shared.iter().any(|frame| names(frame, CHILD)),
             "skiff reached tern as a worker, so it says the child given to it at its \
@@ -38514,8 +38507,8 @@ mod tests {
         };
         let given = top_and_child(&silent, Some("tern"));
         let (mut lines, mut far, ended) = skiff_reaching_a_worker(unanswered, given);
-        let room = tern_opening(Some(declares(true)));
-        let shared = shares_unasked(&mut lines, &mut far, room, 1).await;
+        let machine = tern_opening(Some(declares(true)));
+        let shared = shares_unasked(&mut lines, &mut far, machine, 1).await;
         assert!(
             shared.iter().any(|frame| names(frame, CHILD)),
             "skiff's node has yet to say what it declares, and it waits no keep on it \
@@ -38802,9 +38795,9 @@ mod tests {
             sources: None,
             ..starting_declaring(kept, &declares(false))
         };
-        let rooms = dir.path().join("rooms");
-        let given = top_and_child(&rooms, Some("tern"));
-        let (mut lines, mut far) = skiff_starting(unanswered(&rooms), given);
+        let machines = dir.path().join("rooms");
+        let given = top_and_child(&machines, Some("tern"));
+        let (mut lines, mut far) = skiff_starting(unanswered(&machines), given);
         let another = tern_opening(Some(declares(true)));
         let shared = shares_unasked(&mut lines, &mut far, another, 1).await;
         assert!(
@@ -39291,7 +39284,7 @@ mod tests {
     // stands while the machine that made it sleeps, whole as its maker
     // last said it.
     #[test]
-    fn a_room_keeps_which_siblings_its_maker_says_were_given_a_quest() {
+    fn a_machine_keeps_which_siblings_its_maker_says_were_given_a_quest() {
         const OTHER: &str = "QEST-20261115-0THER1";
         let dir = tempfile::tempdir().expect("a temporary folder");
         let room = places_in(&dir.path().join("tern"));
@@ -39438,7 +39431,7 @@ mod tests {
     // exchange which end made the other: with that undone no end named
     // a sibling to any room, and every test passed.
     #[tokio::test(start_paused = true)]
-    async fn a_running_link_names_siblings_to_a_room_its_end_made_and_to_no_other() {
+    async fn a_running_link_names_siblings_to_a_machine_its_end_made_and_to_no_other() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         // Skiff gave the child to osprey as well, in each.
         let places = |name: &str| {
@@ -39583,7 +39576,7 @@ mod tests {
     // holds that quest knew of no machine that reaches it. The
     // machine that made them judges who reaches a quest, and says so.
     #[test]
-    fn the_end_that_made_rooms_tells_each_who_reaches_a_quest_and_who_holds_one_it_reaches() {
+    fn the_end_that_made_machines_tells_each_who_reaches_a_quest_and_who_holds_one_it_reaches() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         // Tern is given the quest above, and osprey the one under it.
         let home = top_and_child(&dir.path().join("skiff"), None);
@@ -39825,17 +39818,17 @@ mod tests {
 
     /// Gives `quest` in `home` to two rooms more than the most a
     /// quest are named, `room-00` on.
-    fn given_to_rooms(home: &Places, quest: &str) {
+    fn given_to_machines(home: &Places, quest: &str) {
         for room in 0..MOST_NAMED_GIVEN + 2 {
             (home.give(&format!("room-{room:02}"), quest)).expect("given to a room");
         }
     }
 
-    /// A link the node holding `asks` keeps to `room` in its own
+    /// A link the node holding `asks` keeps to `machine` in its own
     /// process, until what this answers is dropped.
-    fn kept_link(asks: &starts::Asks, room: &str) -> impl Sized + use<> {
+    fn kept_link(asks: &starts::Asks, machine: &str) -> impl Sized + use<> {
         let there: starts::There = Arc::new(|_: &str, words: &[String]| words.to_vec());
-        asks.keep(room, there)
+        asks.keep(machine, there)
     }
 
     /// A runtime with one thread to block on, kept however long a
@@ -39871,29 +39864,29 @@ mod tests {
     // and so is one that links after.
     #[test]
     fn an_end_names_first_the_machines_a_link_of_its_node_reaches_now() {
-        looking_on_one().block_on(linked_rooms_are_named_first());
+        looking_on_one().block_on(linked_machines_are_named_first());
     }
 
     /// What [`an_end_names_first_the_machines_a_link_of_its_node_reaches_now`]
     /// holds, on the runtime it makes.
-    async fn linked_rooms_are_named_first() {
+    async fn linked_machines_are_named_first() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         // Tern is served the child, which more rooms than the most
         // were given.
         let given = top_and_child(&dir.path().join("given"), Some("tern"));
-        given_to_rooms(&given, CHILD);
+        given_to_machines(&given, CHILD);
         // It is served the child, which as many reach by the quest
         // above and weren't given.
         let reached = top_and_child(&dir.path().join("reached"), None);
         reached.offer(TOP, &[]).expect("the quest above shared too");
         reached.give("tern", CHILD).expect("given to tern");
-        given_to_rooms(&reached, TOP);
+        given_to_machines(&reached, TOP);
         // And it reaches a quest as many were given, and isn't served it.
         let held = top_and_child(&dir.path().join("held"), None);
         held.offer(TOP, &[]).expect("the quest above shared too");
         held.give("tern", TOP).expect("given to tern");
         let under = under_top(&held, 0);
-        given_to_rooms(&held, &under);
+        given_to_machines(&held, &under);
         let (mut named, mut later, mut last) = (Vec::new(), Vec::new(), Vec::new());
         for (home, kept) in [(given, "given"), (reached, "reached"), (held, "held")] {
             // Skiff's node keeps a link to the last room by name and
@@ -39984,16 +39977,16 @@ mod tests {
     // carries to the node's socket is none the node keeps, and is
     // named no sooner.
     #[test]
-    fn a_room_that_links_later_is_named_on_the_next_look_and_the_same_set_is_not_said_again() {
-        looking_on_one().block_on(a_room_links_later());
+    fn a_machine_that_links_later_is_named_on_the_next_look_and_the_same_set_is_not_said_again() {
+        looking_on_one().block_on(a_machine_links_later());
     }
 
-    /// What [`a_room_that_links_later_is_named_on_the_next_look_and_the_same_set_is_not_said_again`]
+    /// What [`a_machine_that_links_later_is_named_on_the_next_look_and_the_same_set_is_not_said_again`]
     /// holds, on the runtime it makes.
-    async fn a_room_links_later() {
+    async fn a_machine_links_later() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let home = top_and_child(&dir.path().join("many"), Some("tern"));
-        given_to_rooms(&home, CHILD);
+        given_to_machines(&home, CHILD);
         let asks = starts::Asks::default();
         let (mut lines, mut far) = skiff_keeping_tern(&dir.path().join("many"), &asks, home);
         let opening = tern_opening(Some(declares(true)));
@@ -40042,8 +40035,8 @@ mod tests {
 
         // Fewer rooms than the most: a link that comes moves nothing.
         let few = top_and_child(&dir.path().join("few"), Some("tern"));
-        for room in ["room-00", "room-01", "room-02"] {
-            few.give(room, CHILD).expect("given to a room");
+        for machine in ["room-00", "room-01", "room-02"] {
+            few.give(machine, CHILD).expect("given to a room");
         }
         let asks = starts::Asks::default();
         let kept = dir.path().join("few");
@@ -40085,11 +40078,11 @@ mod tests {
         looking_on_one().block_on(async {
             let dir = tempfile::tempdir().expect("a temporary folder");
             let home = top_and_child(&dir.path().join("many"), Some("tern"));
-            given_to_rooms(&home, CHILD);
+            given_to_machines(&home, CHILD);
             // Skiff's node keeps a link to every room but the first.
             let asks = starts::Asks::default();
-            let rooms = (1..MOST_NAMED_GIVEN + 2).map(|room| format!("room-{room:02}"));
-            let _linked: Vec<_> = rooms.map(|room| kept_link(&asks, &room)).collect();
+            let machines = (1..MOST_NAMED_GIVEN + 2).map(|room| format!("room-{room:02}"));
+            let _linked: Vec<_> = machines.map(|room| kept_link(&asks, &room)).collect();
             let (mut lines, mut far) = skiff_keeping_tern(&dir.path().join("many"), &asks, home);
             let opening = tern_opening(Some(declares(true)));
             let (given, _) = beside_heard((&mut lines, &mut far), opening, &mut 0)
@@ -40114,12 +40107,12 @@ mod tests {
     /// skiff's node keeps a link to the last of them by name and
     /// tern has heard that room named: the link's far end, the looks
     /// counted so far, and the link kept to the room.
-    async fn tern_told_the_last_room(
+    async fn tern_told_the_last_machine(
         dir: &std::path::Path,
         asks: &starts::Asks,
     ) -> ((FarLines, WriteHalf<DuplexStream>), u64, impl Sized + use<>) {
         let home = top_and_child(dir, Some("tern"));
-        given_to_rooms(&home, CHILD);
+        given_to_machines(&home, CHILD);
         let (mut lines, mut far) = skiff_keeping_tern(dir, asks, home);
         let last = kept_link(asks, "room-33");
         let opening = tern_opening(Some(declares(true)));
@@ -40143,11 +40136,11 @@ mod tests {
     // past two of those dials, so one that links again within them
     // moves nothing, and gives its place back after.
     #[tokio::test(start_paused = true)]
-    async fn a_room_whose_link_went_keeps_its_place_past_two_dials_from_when_it_last_stood() {
+    async fn a_machine_whose_link_went_keeps_its_place_past_two_dials_from_when_it_last_stood() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let asks = starts::Asks::default();
         let ((mut lines, mut far), mut looks, last) =
-            tern_told_the_last_room(dir.path(), &asks).await;
+            tern_told_the_last_machine(dir.path(), &asks).await;
         drop(last);
         let soon = beside_heard_within((&mut lines, &mut far), Vec::new(), &mut looks, 20).await;
         assert_eq!(soon, None, "a room whose link went keeps its place");
@@ -40183,7 +40176,7 @@ mod tests {
     // went, so every link counts the room as linked from then, and
     // no longer; and the log says its count holds those gone lately.
     #[test]
-    fn a_link_made_while_a_rooms_link_is_gone_keeps_its_place_from_when_that_went() {
+    fn a_link_made_while_a_machines_link_is_gone_keeps_its_place_from_when_that_went() {
         looking_on_one().block_on(async {
             let dir = tempfile::tempdir().expect("a temporary folder");
             let asks = starts::Asks::default();
@@ -40199,7 +40192,7 @@ mod tests {
             drop(last);
             tokio::time::advance(Duration::from_secs(100)).await;
             let home = top_and_child(dir.path(), Some("tern"));
-            given_to_rooms(&home, CHILD);
+            given_to_machines(&home, CHILD);
             let (mut lines, mut far) = skiff_keeping_tern(dir.path(), &asks, home);
             let opening = tern_opening(Some(declares(true)));
             let mut looks = 0;
@@ -40248,7 +40241,7 @@ mod tests {
     // place for its own time, counted from when the last link the
     // node kept to it went, whichever went since.
     #[tokio::test(start_paused = true)]
-    async fn two_rooms_gone_keep_each_its_place_for_its_own_time_on_a_link_made_since() {
+    async fn two_machines_gone_keep_each_its_place_for_its_own_time_on_a_link_made_since() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let asks = starts::Asks::default();
         // The node keeps two links to one room and a link to the
@@ -40264,7 +40257,7 @@ mod tests {
         drop(held);
         tokio::time::advance(Duration::from_secs(60)).await;
         let home = top_and_child(dir.path(), Some("tern"));
-        given_to_rooms(&home, CHILD);
+        given_to_machines(&home, CHILD);
         let (mut lines, mut far) = skiff_keeping_tern(dir.path(), &asks, home);
         let opening = tern_opening(Some(declares(true)));
         let mut looks = 0;
@@ -40307,19 +40300,19 @@ mod tests {
     // link made since as on one that stood, and gives it to the
     // next linked only as its time ends.
     #[test]
-    fn a_room_gone_lately_keeps_its_place_among_the_linked_on_a_link_made_since() {
+    fn a_machine_gone_lately_keeps_its_place_among_the_linked_on_a_link_made_since() {
         looking_on_one().block_on(async {
             let dir = tempfile::tempdir().expect("a temporary folder");
             let home = top_and_child(dir.path(), Some("tern"));
-            given_to_rooms(&home, CHILD);
+            given_to_machines(&home, CHILD);
             // Skiff's node keeps a link to every room but the first,
             // one more than an end names, and its link to the first
             // of them by name went ten seconds before its link to
             // tern is made.
             let asks = starts::Asks::default();
             let first = kept_link(&asks, "room-01");
-            let rooms = (2..MOST_NAMED_GIVEN + 2).map(|room| format!("room-{room:02}"));
-            let _linked: Vec<_> = rooms.map(|room| kept_link(&asks, &room)).collect();
+            let machines = (2..MOST_NAMED_GIVEN + 2).map(|room| format!("room-{room:02}"));
+            let _linked: Vec<_> = machines.map(|room| kept_link(&asks, &room)).collect();
             drop(first);
             tokio::time::advance(Duration::from_secs(10)).await;
             let (mut lines, mut far) = skiff_keeping_tern(dir.path(), &asks, home);
@@ -40328,9 +40321,9 @@ mod tests {
             let (given, _) = beside_heard((&mut lines, &mut far), opening, &mut looks)
                 .await
                 .expect("skiff says what it shares");
-            let named = |rooms: std::ops::RangeInclusive<usize>| {
+            let named = |machines: std::ops::RangeInclusive<usize>| {
                 json!(
-                    rooms
+                    machines
                         .map(|room| format!("room-{room:02}"))
                         .collect::<Vec<_>>()
                 )
@@ -40377,7 +40370,7 @@ mod tests {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let asks = starts::Asks::default();
         let ((mut lines, mut far), mut looks, _last) =
-            tern_told_the_last_room(dir.path(), &asks).await;
+            tern_told_the_last_machine(dir.path(), &asks).await;
         let there: starts::There = Arc::new(|_: &str, words: &[String]| words.to_vec());
         drop(asks.reach("room-33", there));
         assert!(
@@ -40403,7 +40396,7 @@ mod tests {
             let dir = tempfile::tempdir().expect("a temporary folder");
             let home = top_and_child(dir.path(), Some("tern"));
             home.offer(TOP, &[]).expect("the quest above shared too");
-            given_to_rooms(&home, CHILD);
+            given_to_machines(&home, CHILD);
             // The quest above is given to as many, the last room by
             // name not among them.
             for room in (0..=MOST_NAMED_GIVEN).chain([40]) {
@@ -40474,7 +40467,7 @@ mod tests {
         let home = top_and_child(&dir.path().join("reached"), None);
         home.offer(TOP, &[]).expect("the quest above shared too");
         home.give("tern", CHILD).expect("given to tern");
-        given_to_rooms(&home, TOP);
+        given_to_machines(&home, TOP);
         let asks = starts::Asks::default();
         let kept = dir.path().join("reached");
         let (mut lines, mut far) = skiff_keeping_tern(&kept, &asks, home.clone());
@@ -40511,7 +40504,7 @@ mod tests {
     async fn a_look_that_a_link_brought_reads_no_mark_and_cuts_no_set_found_whole_since() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let home = top_and_child(dir.path(), Some("tern"));
-        given_to_rooms(&home, CHILD);
+        given_to_machines(&home, CHILD);
         let asks = starts::Asks::default();
         let _last = kept_link(&asks, "room-33");
         let (mut lines, mut far) = skiff_keeping_tern(dir.path(), &asks, home.clone());
@@ -40741,7 +40734,7 @@ mod tests {
     // maker's word alone: which machines reach a quest it is served,
     // and which were given a quest it reaches and isn't served.
     #[test]
-    fn a_room_keeps_who_reaches_a_quest_it_is_served_and_who_holds_one_it_reaches() {
+    fn a_machine_keeps_who_reaches_a_quest_it_is_served_and_who_holds_one_it_reaches() {
         const OTHER: &str = "QEST-20261115-0THER1";
         let dir = tempfile::tempdir().expect("a temporary folder");
         let room = places_in(&dir.path().join("tern"));
@@ -40820,22 +40813,22 @@ mod tests {
     // KP0L6A fe123a7c: "what a room does past 256 or 32 is said in
     // PROTOCOL.md and once in the log, never silently."
     #[test]
-    fn a_room_keeps_no_more_than_the_most_of_either_word_and_the_log_says_so_once() {
+    fn a_machine_keeps_no_more_than_the_most_of_either_word_and_the_log_says_so_once() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let room = places_in(&dir.path().join("tern"));
         let (tern, skiff) = (hello_of("tern", false), hello_of("skiff", true));
         let mut maker = exchange_with(room.clone(), &tern, &skiff, false, KEYED);
         let before = crate::lines::said().len();
-        let mut rooms: Vec<String> = (0..MOST_NAMED_GIVEN + 2)
+        let mut machines: Vec<String> = (0..MOST_NAMED_GIVEN + 2)
             .map(|room| format!("room-{room:02}"))
             .collect();
-        rooms.extend(["../wren", "tern", "skiff"].map(str::to_owned));
+        machines.extend(["../wren", "tern", "skiff"].map(str::to_owned));
         let nth = |n: usize| format!("QEST-20261201-R{n:05}");
         let reached: serde_json::Map<String, Value> = (0..MOST_REACHED + 2)
             .map(|n| (nth(n), json!(["wren"])))
             .collect();
         for _ in 0..2 {
-            let said = shares_saying(&Value::Object(reached.clone()), &json!({CHILD: rooms}));
+            let said = shares_saying(&Value::Object(reached.clone()), &json!({CHILD: machines}));
             maker.hear(said).expect("heard");
         }
         let siblings = room.state.join("siblings");
@@ -40884,7 +40877,7 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn two_workers_share_no_quest_and_a_worker_takes_what_its_home_gave_it() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let among_rooms =
+        let among_machines =
             skiff_linked_with_a_worker(&dir.path().join("rooms"), Some(&declares(true)), true);
         let ungiven =
             skiff_linked_with_a_worker(&dir.path().join("ungiven"), Some(&declares(false)), false);
@@ -40908,7 +40901,7 @@ mod tests {
         // that carry nothing have had every look the others took it in.
         tokio::time::sleep(2 * LOOK_EVERY).await;
         assert!(
-            !among_rooms.exists(),
+            !among_machines.exists(),
             "a worker skiff shared a quest with another worker"
         );
         assert!(
@@ -40929,7 +40922,7 @@ mod tests {
     /// its own that it gave no one. Kestrel holds no quest, and the
     /// mark to take the child from skiff for a carry when `marked`.
     /// Gives where kestrel keeps its quests.
-    fn two_rooms_linked(places: &std::path::Path, marked: bool) -> Places {
+    fn two_machines_linked(places: &std::path::Path, marked: bool) -> Places {
         let kept = places.join("skiff");
         let skiff = top_and_child(&kept, None);
         skiff.give("kestrel", CHILD).expect("given");
@@ -40999,10 +40992,10 @@ mod tests {
     // else of that quest and nothing of another, and a room that holds
     // no mark takes nothing.
     #[tokio::test(start_paused = true)]
-    async fn two_rooms_hand_a_carrys_handover_to_each_other_and_nothing_else() {
+    async fn two_machines_hand_a_carrys_handover_to_each_other_and_nothing_else() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let kestrel = two_rooms_linked(&dir.path().join("marked"), true);
-        let unmarked = two_rooms_linked(&dir.path().join("unmarked"), false);
+        let kestrel = two_machines_linked(&dir.path().join("marked"), true);
+        let unmarked = two_machines_linked(&dir.path().join("unmarked"), false);
         let note = kestrel.scratch.join(CHILD).join("handover/skiff/note.md");
         let waited = tokio::time::timeout(PATIENCE, async {
             while std::fs::read(&note).ok().as_deref() != Some(b"left for kestrel\n") {
@@ -41585,7 +41578,7 @@ mod tests {
     /// What skiff, a room, answers a start tern asks it marked as the
     /// person's carry, and what skiff's node was asked to start, if it
     /// was, as [`a_room_asked`] tells both.
-    async fn a_start_asked_of_a_room(
+    async fn a_start_asked_of_a_machine(
         membership: impl Membership + 'static,
         shaped: impl FnOnce(Connection) -> Connection + Send + 'static,
         declaring: (bool, bool),
@@ -41851,7 +41844,7 @@ mod tests {
     /// What skiff, a room, answers tern's end of h-1 for `by`, said
     /// after its start as [`a_room_asked`] tells, and the end skiff's
     /// node was asked, if it was asked one.
-    async fn an_end_asked_of_a_room(
+    async fn an_end_asked_of_a_machine(
         membership: impl Membership + 'static,
         shaped: impl FnOnce(Connection) -> Connection + Send + 'static,
         declaring: (bool, bool),
@@ -41881,7 +41874,7 @@ mod tests {
     // start for the cell that asked it, which that node ends only
     // where its book let the start go ahead as relayed from there.
     #[tokio::test]
-    async fn a_room_hands_its_node_a_starters_end_only_from_a_sibling_something_proved() {
+    async fn a_machine_hands_its_node_a_starters_end_only_from_a_sibling_something_proved() {
         let proven = || Proven {
             by: member("skiff"),
             far: "tern".to_owned(),
@@ -41896,7 +41889,7 @@ mod tests {
         let refused: Reply = Err("skiff ends nothing for a worker".to_owned());
 
         let (reply, ended) =
-            an_end_asked_of_a_room(proven(), |end| end, (true, false), starter()).await;
+            an_end_asked_of_a_machine(proven(), |end| end, (true, false), starter()).await;
         assert_eq!(reply, handed_on, "answered by skiff's node");
         assert_eq!(
             ended, to_the_node,
@@ -41906,7 +41899,7 @@ mod tests {
         // The other half of each pair: the sibling this node dialled
         // over a line of its SSH file, which no key came in by.
         let (reply, ended) =
-            an_end_asked_of_a_room(member("skiff"), dialled_by_a_line, (true, false), starter())
+            an_end_asked_of_a_machine(member("skiff"), dialled_by_a_line, (true, false), starter())
                 .await;
         assert_eq!(reply, handed_on, "answered by skiff's node");
         assert_eq!(ended, to_the_node, "as from the room that line reached");
@@ -41918,14 +41911,14 @@ mod tests {
             ..end
         };
         let (reply, ended) =
-            an_end_asked_of_a_room(member("skiff"), |end| end, (true, false), starter()).await;
+            an_end_asked_of_a_machine(member("skiff"), |end| end, (true, false), starter()).await;
         assert_eq!((reply, ended), (refused.clone(), None), "nothing proved it");
         let (reply, ended) =
-            an_end_asked_of_a_room(member("skiff"), dialled_by_a_line, (true, true), starter())
+            an_end_asked_of_a_machine(member("skiff"), dialled_by_a_line, (true, true), starter())
                 .await;
         assert_eq!((reply, ended), (refused.clone(), None), "it answers gates");
         let (reply, ended) =
-            an_end_asked_of_a_room(proven(), borrowed, (true, false), starter()).await;
+            an_end_asked_of_a_machine(proven(), borrowed, (true, false), starter()).await;
         assert_eq!(
             (reply, ended),
             (refused.clone(), None),
@@ -41943,7 +41936,7 @@ mod tests {
         for by in [hold::end::Asker::Person, orphaned] {
             let said = format!("{by}");
             let (reply, ended) =
-                an_end_asked_of_a_room(proven(), |end| end, (true, false), by).await;
+                an_end_asked_of_a_machine(proven(), |end| end, (true, false), by).await;
             assert_eq!((reply, ended), (refused.clone(), None), "for {said}");
         }
     }
@@ -42022,7 +42015,7 @@ mod tests {
     // key and floor, a build of mycelium, asked of that sibling's own
     // node.
     #[tokio::test]
-    async fn a_room_hands_its_node_a_build_of_mycelium_only_from_a_sibling_something_proved() {
+    async fn a_machine_hands_its_node_a_build_of_mycelium_only_from_a_sibling_something_proved() {
         use crate::take::Kind::{Harness, Mycelium};
         let proven = || Proven {
             by: member("skiff"),
@@ -42192,7 +42185,7 @@ mod tests {
     // before rooms were named would read as every room; and the end
     // that hears them hands its node the rooms as they were said.
     #[tokio::test]
-    async fn a_take_heard_to_name_its_rooms_is_handed_to_its_node_naming_them() {
+    async fn a_take_heard_to_name_its_machines_is_handed_to_its_node_naming_them() {
         let said = |word: Value| {
             let mut take = json!({"ask": 1, "from": "tern", "kind": "mycelium",
                 "path": a_build()});
@@ -42251,7 +42244,7 @@ mod tests {
     // the frame, and a room hands its node a sibling's take only
     // where it does.
     #[tokio::test]
-    async fn a_room_takes_a_siblings_build_only_where_its_node_says_it_passed_it_on() {
+    async fn a_machine_takes_a_siblings_build_only_where_its_node_says_it_passed_it_on() {
         let proven = || Proven {
             by: member("skiff"),
             far: "tern".to_owned(),
@@ -42340,7 +42333,7 @@ mod tests {
     // room's log, only the answer, so which build a room beside it
     // had asked it to take was read nowhere on the room.
     #[tokio::test]
-    async fn a_take_a_room_refuses_a_sibling_is_said_in_its_log() {
+    async fn a_take_a_machine_refuses_a_sibling_is_said_in_its_log() {
         use crate::take::Kind::{Harness, Mycelium};
         let proven = Proven {
             by: member("skiff"),
@@ -42521,7 +42514,7 @@ mod tests {
         runs: Vec<Run>,
     ) -> (Vec<String>, Vec<Run>) {
         let machines = makers.iter().map(|maker| tern_made_by(*maker)).collect();
-        runs_asked_by_a_room_whose_end_says(word, reached, machines, runs).await
+        runs_asked_by_a_machine_whose_end_says(word, reached, machines, runs).await
     }
 
     /// tern's machine as its node says it, declaring, and saying
@@ -42535,7 +42528,7 @@ mod tests {
 
     /// As [`runs_asked_of_skiff`], tern's end saying each of
     /// `machines` of its machine in turn before it asks.
-    async fn runs_asked_by_a_room_whose_end_says(
+    async fn runs_asked_by_a_machine_whose_end_says(
         word: Word,
         reached: Reached,
         machines: Vec<Machine>,
@@ -42627,7 +42620,7 @@ mod tests {
     // room every run, so work packed on one room had nowhere to send
     // a run but the machine that made both, and nowhere with it asleep.
     #[tokio::test]
-    async fn a_sibling_rooms_run_for_a_quest_its_maker_said_it_was_given_goes_to_the_node() {
+    async fn a_sibling_machines_run_for_a_quest_its_maker_said_it_was_given_goes_to_the_node() {
         let skiff = crate::placement::Need::Machine("skiff".to_owned());
         for reached in [Reached::ByKey, Reached::ByLine] {
             let before = crate::lines::said().len();
@@ -42686,7 +42679,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_sibling_rooms_run_that_misses_a_condition_is_refused_naming_it() {
+    async fn a_sibling_machines_run_that_misses_a_condition_is_refused_naming_it() {
         let needing = |need| {
             let mut run = packed(Some(GIVEN));
             run.work.needs.push(need);
@@ -42911,7 +42904,7 @@ mod tests {
     // one part of the let line a sibling room picks freely, and only
     // its four words were held.
     #[tokio::test]
-    async fn a_sibling_rooms_let_run_is_said_in_the_log_cut_short_and_escaped() {
+    async fn a_sibling_machines_let_run_is_said_in_the_log_cut_short_and_escaped() {
         let before = crate::lines::said().len();
         let long = Run {
             command: vec!["x".repeat(200), "--next".to_owned()],
@@ -43031,7 +43024,7 @@ mod tests {
     // nothing of which machine this one keeps; the log says which
     // failed.
     #[tokio::test]
-    async fn a_sibling_room_is_let_no_run_where_its_word_of_its_maker_or_the_record_fails() {
+    async fn a_sibling_machine_is_let_no_run_where_its_word_of_its_maker_or_the_record_fails() {
         let ungiven = format!(
             "skiff runs nothing for tern: skiff keeps no word of the machine that made it that \
              tern was given QEST-20261124-GIVEN1: {NO_ROOMS}skiff keeps no word that tern was \
@@ -43088,12 +43081,12 @@ mod tests {
     // back the maker it said: one that declares, or that says it
     // declares nothing, which is taken at its word at once.
     #[tokio::test]
-    async fn a_sibling_rooms_word_of_its_maker_stands_past_a_frame_its_node_never_answered() {
+    async fn a_sibling_machines_word_of_its_maker_stands_past_a_frame_its_node_never_answered() {
         let unanswered = tern_undeclared();
         let machines = vec![tern_made_by(Some("kestrel")), unanswered];
         let runs = vec![packed(Some(GIVEN))];
         let (failed, handed) =
-            runs_asked_by_a_room_whose_end_says(Word::Ungiven, Reached::ByKey, machines, runs)
+            runs_asked_by_a_machine_whose_end_says(Word::Ungiven, Reached::ByKey, machines, runs)
                 .await;
         assert_eq!(failed, [HANDED], "it goes to the node");
         let marks: Vec<(bool, bool)> = handed
@@ -43112,7 +43105,7 @@ mod tests {
         let machines = vec![tern_made_by(Some("kestrel")), nothing];
         let runs = vec![packed(Some(GIVEN))];
         let (failed, handed) =
-            runs_asked_by_a_room_whose_end_says(Word::Ungiven, Reached::ByKey, machines, runs)
+            runs_asked_by_a_machine_whose_end_says(Word::Ungiven, Reached::ByKey, machines, runs)
                 .await;
         assert_eq!(failed.len(), 1, "it is refused: {failed:?}");
         assert!(handed.is_empty(), "its node is asked nothing: {handed:?}");
@@ -43131,7 +43124,7 @@ mod tests {
     // the same rule and would refuse the run, and the end is never
     // looser than its node (VTE40Q f1a639de).
     #[tokio::test]
-    async fn a_sibling_room_is_let_no_run_on_a_record_of_its_maker_kept_on_a_first_word() {
+    async fn a_sibling_machine_is_let_no_run_on_a_record_of_its_maker_kept_on_a_first_word() {
         let before = crate::lines::said().len();
         let runs = vec![packed(Some(GIVEN))];
         let (failed, handed) =
@@ -43183,7 +43176,7 @@ mod tests {
     // room given the quest runs for it as before, whatever it says of
     // its maker, and one given no part is never said to have been.
     #[tokio::test]
-    async fn a_sibling_rooms_run_is_never_marked_both_as_given_and_as_made_alike() {
+    async fn a_sibling_machines_run_is_never_marked_both_as_given_and_as_made_alike() {
         for (word, alike) in [(Word::Shared, false), (Word::Ungiven, true)] {
             let runs = vec![packed(Some(GIVEN))];
             let (failed, handed) =
@@ -43274,7 +43267,7 @@ mod tests {
     /// skiff was handed. Its node answers a lend asked for a room
     /// beside it that tern has had enough, and all else that it starts
     /// nothing.
-    async fn a_lend_asked_of_a_room(
+    async fn a_lend_asked_of_a_machine(
         membership: impl Membership + 'static,
         shaped: impl FnOnce(Connection) -> Connection + Send + 'static,
         hand: Option<Arc<Lender>>,
@@ -43367,7 +43360,7 @@ mod tests {
     // room beside it that something proved what it was handed, by the
     // hand its end holds or by its node, and still nothing else.
     #[tokio::test]
-    async fn a_room_lends_a_proven_room_beside_it_of_its_hand_and_no_other_of_it() {
+    async fn a_machine_lends_a_proven_machine_beside_it_of_its_hand_and_no_other_of_it() {
         let proven = || Proven {
             by: member("skiff"),
             far: "tern".to_owned(),
@@ -43387,7 +43380,7 @@ mod tests {
 
         // An end the room beside dialled, which a key proved: SSH runs
         // it apart from the node, so it asks the node, naming the room.
-        let (lent, heard) = a_lend_asked_of_a_room(proven(), |end| end, None).await;
+        let (lent, heard) = a_lend_asked_of_a_machine(proven(), |end| end, None).await;
         assert_eq!(
             refusal(&lent),
             (429, "tern has had enough".to_owned()),
@@ -43403,7 +43396,7 @@ mod tests {
         // file's budgets are its workers', so it asks its node as well.
         let dir = tempfile::tempdir().expect("a temporary folder");
         let by_a_file = Some(Arc::new(handing_tern(dir.path())));
-        let (lent, heard) = a_lend_asked_of_a_room(proven(), |end| end, by_a_file).await;
+        let (lent, heard) = a_lend_asked_of_a_machine(proven(), |end| end, by_a_file).await;
         assert_eq!(
             refusal(&lent),
             (429, "tern has had enough".to_owned()),
@@ -43420,7 +43413,7 @@ mod tests {
         // and within skiff's limits, which here cap no spend.
         let hand = || Some(skiffs_hand(dir.path()));
         let (lent, heard) =
-            a_lend_asked_of_a_room(member("skiff"), dialled_by_a_line, hand()).await;
+            a_lend_asked_of_a_machine(member("skiff"), dialled_by_a_line, hand()).await;
         assert_eq!(
             refusal(&lent),
             (
@@ -43432,7 +43425,7 @@ mod tests {
         assert_eq!(lends_beside(&heard), none, "and no node is asked");
 
         // A room nothing proved is lent nothing, by neither.
-        let (lent, heard) = a_lend_asked_of_a_room(member("skiff"), |end| end, hand()).await;
+        let (lent, heard) = a_lend_asked_of_a_machine(member("skiff"), |end| end, hand()).await;
         let (status, why) = refusal(&lent);
         assert_eq!(status, 403, "a room no key or line proved: {why}");
         assert!(
@@ -43447,7 +43440,7 @@ mod tests {
             worker: true,
             ..end
         };
-        let (lent, heard) = a_lend_asked_of_a_room(proven(), borrowed, hand()).await;
+        let (lent, heard) = a_lend_asked_of_a_machine(proven(), borrowed, hand()).await;
         assert_eq!(
             refusal(&lent),
             (403, "skiff lends nothing".to_owned()),
@@ -43584,7 +43577,7 @@ mod tests {
     // a room), nor of a worker of its own machine: it refuses each
     // itself, as a lender refuses, so its node asks the next.
     #[tokio::test]
-    async fn an_end_asks_a_lend_of_a_room_beside_it_only_where_something_proved_it() {
+    async fn an_end_asks_a_lend_of_a_machine_beside_it_only_where_something_proved_it() {
         let proven = || Proven {
             by: member("skiff"),
             far: "tern".to_owned(),
@@ -43637,14 +43630,14 @@ mod tests {
     // seat on one room had no way to put work on another, since a room
     // refused every start a sibling asked, whatever proved the sibling.
     #[tokio::test]
-    async fn a_room_lets_in_a_start_from_a_sibling_the_key_its_link_came_in_by_proved() {
+    async fn a_machine_lets_in_a_start_from_a_sibling_the_key_its_link_came_in_by_proved() {
         let proven = || Proven {
             by: member("skiff"),
             far: "tern".to_owned(),
         };
         let handed_on: Reply = Err("it starts nothing".to_owned());
 
-        let (reply, relayed) = a_start_asked_of_a_room(proven(), |end| end, (true, false)).await;
+        let (reply, relayed) = a_start_asked_of_a_machine(proven(), |end| end, (true, false)).await;
         assert_eq!(reply, handed_on, "the start is answered by skiff's node");
         let (from, start, key_proved) = relayed.expect("skiff's node is asked to start it");
         assert_eq!(from, "tern", "as relayed from the room that asked");
@@ -43671,7 +43664,7 @@ mod tests {
             worker: true,
             ..end
         };
-        let (reply, relayed) = a_start_asked_of_a_room(proven(), borrowed, (true, false)).await;
+        let (reply, relayed) = a_start_asked_of_a_machine(proven(), borrowed, (true, false)).await;
         assert_eq!(
             reply,
             Err("skiff starts nothing for a worker".to_owned()),
@@ -43684,11 +43677,11 @@ mod tests {
     // larger name dials, so on that room the sibling's end is the node's
     // own dial of a line of its SSH file, which no key came in by.
     #[tokio::test]
-    async fn a_room_lets_in_a_start_from_a_sibling_it_dialled_over_a_line_of_its_ssh_file() {
+    async fn a_machine_lets_in_a_start_from_a_sibling_it_dialled_over_a_line_of_its_ssh_file() {
         let handed_on: Reply = Err("it starts nothing".to_owned());
 
         let (reply, relayed) =
-            a_start_asked_of_a_room(member("skiff"), dialled_by_a_line, (true, false)).await;
+            a_start_asked_of_a_machine(member("skiff"), dialled_by_a_line, (true, false)).await;
         assert_eq!(reply, handed_on, "the start is answered by skiff's node");
         let (from, start, key_proved) = relayed.expect("skiff's node is asked to start it");
         assert_eq!(from, "tern", "as relayed from the room that asked");
@@ -43718,7 +43711,7 @@ mod tests {
         // dialled does, answers a sibling by them, as it did: its whole
         // start stays refused.
         let (reply, relayed) =
-            a_start_asked_of_a_room(member("skiff"), dialled_by_a_line, (true, true)).await;
+            a_start_asked_of_a_machine(member("skiff"), dialled_by_a_line, (true, true)).await;
         assert_eq!(
             reply,
             Err(format!(
@@ -43733,7 +43726,7 @@ mod tests {
         // A room neither let in by its key nor dialled over such a line
         // is refused, and told why.
         let (reply, relayed) =
-            a_start_asked_of_a_room(member("skiff"), |end| end, (true, false)).await;
+            a_start_asked_of_a_machine(member("skiff"), |end| end, (true, false)).await;
         assert_eq!(
             reply,
             Err(unproven_sibling(KEYLESS)),
@@ -43744,7 +43737,7 @@ mod tests {
         // A lasting machine reached over such a line is no sibling: its
         // start goes on as a peer's does, on no key's word.
         let (reply, relayed) =
-            a_start_asked_of_a_room(member("skiff"), dialled_by_a_line, (false, false)).await;
+            a_start_asked_of_a_machine(member("skiff"), dialled_by_a_line, (false, false)).await;
         assert_eq!(
             reply, handed_on,
             "a lasting machine's start goes to the node"
@@ -43771,7 +43764,7 @@ mod tests {
                 ..dialled_by_a_line(end)
             };
             let (reply, relayed) =
-                a_start_asked_of_a_room(member("skiff"), made, (true, false)).await;
+                a_start_asked_of_a_machine(member("skiff"), made, (true, false)).await;
             assert_eq!(
                 reply,
                 Err(unproven_sibling(wants)),
@@ -43941,7 +43934,7 @@ mod tests {
 
     /// What skiff's node answers an ask of what a room senses.
     fn sensed() -> Response {
-        Response::RoomSensed {
+        Response::MachineSensed {
             lines: vec![json!({"unit": SENSED, "fields": {"replies": "3"}})],
             count: 9,
             shut: vec!["threads/harbour/channels/2".to_owned()],
@@ -43974,7 +43967,7 @@ mod tests {
                         return;
                     };
                     let source = match &asked {
-                        crate::wire::Request::RoomSenses { source, .. } => source.clone(),
+                        crate::wire::Request::MachineSenses { source, .. } => source.clone(),
                         _ => String::new(),
                     };
                     let _ = heard.send(asked);
@@ -44122,8 +44115,8 @@ mod tests {
             );
             // Each word is named, so one the request gains is weighed
             // here; when the link opened is held by the test after.
-            let crate::wire::Request::RoomSenses {
-                room: named,
+            let crate::wire::Request::MachineSenses {
+                machine: named,
                 source,
                 units,
                 after,
@@ -44159,7 +44152,7 @@ mod tests {
     // isn't its program's, and from a worker, it is dropped before
     // the node hears it.
     #[tokio::test]
-    async fn a_rooms_fences_reach_the_node_only_from_a_room_a_make_booked() {
+    async fn a_machines_fences_reach_the_node_only_from_a_machine_a_make_booked() {
         let fences = BTreeMap::from([
             (SENSED.to_owned(), Kind::None),
             ("threads/harbour/channels/2".to_owned(), Kind::Fence),
@@ -44177,7 +44170,7 @@ mod tests {
             says(&mut sensing.far, &[Frame::Senses(asked)]).await;
             let answers = started_for(&mut sensing.lines, &[1]).await;
             assert_eq!(answers.get(&1), Some(&Ok(sensed())), "{room:?}: answered");
-            let crate::wire::Request::RoomSenses { fences: heard, .. } =
+            let crate::wire::Request::MachineSenses { fences: heard, .. } =
                 told(&mut sensing.asks).await
             else {
                 panic!("{room:?}: skiff's node hears an ask of what a room senses");
@@ -44205,11 +44198,10 @@ mod tests {
         says(&mut sensing.far, &[Frame::Senses(asked)]).await;
         let answers = started_for(&mut sensing.lines, &[1]).await;
         assert_eq!(answers.get(&1), Some(&Ok(sensed())), "{room:?}: answered");
-        let crate::wire::Request::RoomSenses { fences: heard, .. } = told(&mut sensing.asks).await
-        else {
-            panic!("{room:?}: skiff's node hears an ask of what a room senses");
-        };
-        heard
+        match told(&mut sensing.asks).await {
+            crate::wire::Request::MachineSenses { fences, .. } => fences,
+            _ => panic!("{room:?}: skiff's node hears an ask of what a room senses"),
+        }
     }
 
     // A row of 11 December 2026: no room a provider made reached its
@@ -44250,14 +44242,14 @@ mod tests {
     // next's, where numbers start over, since the end said neither
     // the ask's number nor its link.
     #[tokio::test]
-    async fn a_rooms_ask_reaches_the_node_with_its_number_and_when_its_link_opened() {
+    async fn a_machines_ask_reaches_the_node_with_its_number_and_when_its_link_opened() {
         let began = now();
         let mut opened = Vec::new();
         for link in 1..=2 {
             let mut sensing = skiff_sensing_for(Room::Made, Some(Ok(sensed()))).await;
             for ask in [3, 9] {
                 says(&mut sensing.far, &[senses_asked(ask, "threads", &[SENSED])]).await;
-                let crate::wire::Request::RoomSenses {
+                let crate::wire::Request::MachineSenses {
                     ask: numbered,
                     opened: at,
                     ..
@@ -44361,7 +44353,8 @@ mod tests {
             assert_eq!(answers.get(&ask), Some(&refused), "ask {ask}");
         }
         assert_eq!(answers.get(&6), Some(&Ok(sensed())), "the most an ask may");
-        let crate::wire::Request::RoomSenses { units, .. } = told(&mut sensing.asks).await else {
+        let crate::wire::Request::MachineSenses { units, .. } = told(&mut sensing.asks).await
+        else {
             panic!("skiff's node hears an ask of what a room senses");
         };
         assert_eq!(units.len(), SENSES_MOST, "the one let, whole");
@@ -44455,7 +44448,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_node_holding_what_a_room_senses_is_waited_on_no_longer_than_it_is_given() {
+    async fn a_node_holding_what_a_machine_senses_is_waited_on_no_longer_than_it_is_given() {
         assert_eq!(
             SENSES_WITHIN,
             Duration::from_secs(61 * 60),
@@ -44466,8 +44459,8 @@ mod tests {
         let (mut asks, mut hung_up) = senses_node(&socket, None);
         let (back, mut answered) = mpsc::unbounded_channel();
         let (_stop, stopped) = oneshot::channel();
-        let asked = crate::wire::Request::RoomSenses {
-            room: "tern".to_owned(),
+        let asked = crate::wire::Request::MachineSenses {
+            machine: "tern".to_owned(),
             source: "threads".to_owned(),
             units: vec![SENSED.to_owned()],
             after: 0,
@@ -44491,15 +44484,15 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_nodes_answer_to_what_a_room_senses_is_passed_on_only_as_one_within_its_bounds() {
+    async fn a_nodes_answer_to_what_a_machine_senses_is_passed_on_only_as_one_within_its_bounds() {
         let line = json!({"unit": SENSED, "fields": {}});
-        let of = |lines: usize, shut: usize| Response::RoomSensed {
+        let of = |lines: usize, shut: usize| Response::MachineSensed {
             lines: vec![line.clone(); lines],
             count: 1,
             shut: vec![SENSED.to_owned(); shut],
         };
         let over = || Err("skiff's node answered more than an answer holds".to_owned());
-        let long = Response::RoomSensed {
+        let long = Response::MachineSensed {
             lines: vec![json!({"unit": SENSED, "fields": {"long": "x".repeat(SENSED_LONGEST)}})],
             count: 1,
             shut: Vec::new(),
@@ -44527,8 +44520,8 @@ mod tests {
             let _node = senses_node(&socket, Some(said));
             let (back, mut answered) = mpsc::unbounded_channel();
             let (_stop, stopped) = oneshot::channel();
-            let asked = crate::wire::Request::RoomSenses {
-                room: "tern".to_owned(),
+            let asked = crate::wire::Request::MachineSenses {
+                machine: "tern".to_owned(),
                 source: "threads".to_owned(),
                 units: vec![SENSED.to_owned()],
                 after: 0,
@@ -44973,9 +44966,9 @@ mod tests {
     /// shares \`quests\` with it and which other machines were \`given\`
     /// each, as that word crosses: the record is kept by the room's
     /// own keeping, and osprey as the machine that made it.
-    fn maker_says(room: &Places, quests: &[&str], given: &Value) {
+    fn maker_says(machine: &Places, quests: &[&str], given: &Value) {
         let (skiff, osprey) = (hello_of("skiff", false), hello_of("osprey", true));
-        let mut maker = exchange_with(room.clone(), &skiff, &osprey, false, KEYED);
+        let mut maker = exchange_with(machine.clone(), &skiff, &osprey, false, KEYED);
         let said = json!({"Shares": {"quests": quests, "given": given}});
         let said: Say = serde_json::from_value(said).expect("what an end shares");
         maker.hear(said).expect("heard");
@@ -45138,7 +45131,7 @@ mod tests {
     // that was given the same quest could read it from their maker
     // alone, and from nobody while that slept.
     #[tokio::test]
-    async fn a_room_answers_a_room_beside_it_for_a_quest_its_maker_said_both_were_given() {
+    async fn a_machine_answers_a_machine_beside_it_for_a_quest_its_maker_said_both_were_given() {
         const BOTH: &str = "QEST-20261124-SKIFF1";
         const ALONE: &str = "QEST-20261124-ALONE1";
         const THEIRS: &str = "QEST-20261124-THEIRS";
@@ -45259,13 +45252,13 @@ mod tests {
     // by a line of its SSH file, which the test under this one
     // holds: the row here that is refused as unproven is neither.
     #[tokio::test]
-    async fn only_a_room_asked_by_a_room_that_came_in_by_its_own_key_answers_as_one_beside() {
+    async fn only_a_machine_asked_by_a_machine_that_came_in_by_its_own_key_answers_as_one_beside() {
         const BOTH: &str = "QEST-20261124-SKIFF1";
         const NEITHER: &str = "skiff answers a quest only for its workers and the machines it \
                                made, and tern is neither";
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = tern_opening(Some(declares(true)));
-        let mut maker = room.clone();
+        let machine = tern_opening(Some(declares(true)));
+        let mut maker = machine.clone();
         if let Some(Frame::Hello(hello)) = maker.first_mut() {
             hello.releases = true;
         }
@@ -45285,9 +45278,9 @@ mod tests {
         // says it, the word is unsaid and tern a room beside
         // ([`weighed`]).
         for (name, stood, opening, refused, recorded) in [
-            ("beside", ROOM, &room, None, true),
-            ("unkeyed", unkeyed, &room, Some(UNKEYED), true),
-            ("lasting", lasting, &room, Some(NEITHER), true),
+            ("beside", ROOM, &machine, None, true),
+            ("unkeyed", unkeyed, &machine, Some(UNKEYED), true),
+            ("lasting", lasting, &machine, Some(NEITHER), true),
             ("first to say it", ROOM, &maker, Some(NEITHER), false),
             ("against", ROOM, &maker, None, true),
             ("peer", ROOM, &peer, Some(NEITHER), true),
@@ -45355,15 +45348,15 @@ mod tests {
     // room that says it is answered as it is without it, where it
     // was refused as a maker no record named (our council 000079).
     #[tokio::test]
-    async fn a_room_answers_a_room_beside_it_that_it_dialled_over_a_line_of_its_ssh_file() {
+    async fn a_machine_answers_a_machine_beside_it_that_it_dialled_over_a_line_of_its_ssh_file() {
         const BOTH: &str = "QEST-20261124-SKIFF1";
         const ALONE: &str = "QEST-20261124-ALONE1";
         const NEITHER: &str = "skiff answers a quest only for its workers and the machines it \
                                made, and tern is neither";
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = tern_opening(Some(declares(true)));
+        let machine = tern_opening(Some(declares(true)));
         let lasting = tern_opening(Some(declares(false)));
-        let mut maker = room.clone();
+        let mut maker = machine.clone();
         if let Some(Frame::Hello(hello)) = maker.first_mut() {
             hello.releases = true;
         }
@@ -45384,14 +45377,14 @@ mod tests {
         // Answered, refused in these words, or refused in whatever
         // words skiff's own marks give a machine it made.
         for (name, stood, opening, refused) in [
-            ("a line", dialled, &room, None),
+            ("a line", dialled, &machine, None),
             (
                 "a way a program keeps",
                 over_a_way,
-                &room,
+                &machine,
                 Some(Some(UNKEYED)),
             ),
-            ("a program's dial", a_programs, &room, Some(None)),
+            ("a program's dial", a_programs, &machine, Some(None)),
             ("a lasting machine", dialled, &lasting, Some(Some(NEITHER))),
             // A room that says it made skiff.
             ("a maker's word", dialled, &maker, None),
@@ -45436,14 +45429,14 @@ mod tests {
     // with a fault went on answering, though the log said it may name
     // a machine its maker no longer names.
     #[tokio::test]
-    async fn a_room_beside_is_answered_only_as_the_maker_last_said_and_the_room_kept_it() {
+    async fn a_machine_beside_is_answered_only_as_the_maker_last_said_and_the_machine_kept_it() {
         const BOTH: &str = "QEST-20261124-SKIFF1";
         const WRENS: &str = "QEST-20261124-WRENS1";
         let dir = tempfile::tempdir().expect("a temporary folder");
         let kept = dir.path().join("skiff");
         let here = room_holding(&kept, &[BOTH, WRENS]);
-        let room = here.clone();
-        let maker_names = |given: Value| maker_says(&room, &[BOTH, WRENS], &given);
+        let machine = here.clone();
+        let maker_names = |given: Value| maker_says(&machine, &[BOTH, WRENS], &given);
         maker_names(json!({BOTH: ["tern"], WRENS: ["wren"]}));
         let (_asks, mut lines, mut far_writing, _end) = skiff_beside_tern(&kept, here).await;
         let answered = |answer: &Option<Reply>| matches!(answer, Some(Ok(Response::Hypha(_))));
@@ -45462,7 +45455,7 @@ mod tests {
 
         // Wren's mark is no file now, so it can't be taken out, and
         // what stands is no longer what the maker said.
-        let stuck = sibling_mark(&room, "wren", WRENS);
+        let stuck = sibling_mark(&machine, "wren", WRENS);
         std::fs::remove_file(&stuck).expect("the mark taken away");
         std::fs::create_dir_all(stuck.join("stuck")).expect("a folder that holds one put there");
         maker_names(json!({BOTH: ["tern"]}));
@@ -45494,9 +45487,9 @@ mod tests {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let kept = dir.path().join("skiff");
         let here = room_holding(&kept, &[BOTH]);
-        let room = here.clone();
-        maker_says(&room, &[BOTH], &json!({BOTH: ["wren"]}));
-        let siblings = room.state.join("siblings");
+        let machine = here.clone();
+        maker_says(&machine, &[BOTH], &json!({BOTH: ["wren"]}));
+        let siblings = machine.state.join("siblings");
         let (_asks, mut lines, mut far_writing, _end) = skiff_beside_tern(&kept, here).await;
 
         // Wren was given it, and tern's folder is a link to wren's.
@@ -45516,13 +45509,13 @@ mod tests {
 
         // Named by the maker, tern is answered, until the name of the
         // machine whose word that is can't be read, or is none.
-        maker_says(&room, &[BOTH], &json!({BOTH: ["tern"]}));
+        maker_says(&machine, &[BOTH], &json!({BOTH: ["tern"]}));
         let answer = beside_asked((&mut lines, &mut far_writing), 3, BOTH).await;
         assert!(
             matches!(answer, Some(Ok(Response::Hypha(_)))),
             "named by the maker in folders of its own: {answer:?}"
         );
-        let made_by = room.state.join("made-by");
+        let made_by = machine.state.join("made-by");
         std::fs::write(&made_by, "no machine's name").expect("no name written there");
         let why = "a maker's name that is none";
         let logged = Some("made-by: names no machine");
@@ -45598,7 +45591,7 @@ mod tests {
     // nobody while that slept. "A machine named only by `reaches` is
     // answered nothing it could not read through home today."
     #[tokio::test]
-    async fn a_room_answers_a_room_beside_it_that_its_maker_says_reaches_the_quest() {
+    async fn a_machine_answers_a_machine_beside_it_that_its_maker_says_reaches_the_quest() {
         const REACHED: &str = "QEST-20261124-REACHD";
         const AT_HOME: &str = "QEST-20261124-ATHOME";
         const GIVEN: &str = "QEST-20261124-GIVEN1";
@@ -45820,13 +45813,13 @@ mod tests {
         kept: &std::path::Path,
         shaped: fn(Connection) -> Connection,
     ) -> (FarLines, WriteHalf<DuplexStream>, starts::Asks) {
-        skiff_a_room_let_in_asking_tern(kept, member("skiff"), shaped).await
+        skiff_a_machine_let_in_asking_tern(kept, member("skiff"), shaped).await
     }
 
     /// Skiff asking tern as [`skiff_a_room_asking_tern`] has it, its
     /// link let in as `membership` says: by the realm alone, which
     /// proves no name, or by a key that proves the far end is tern.
-    async fn skiff_a_room_let_in_asking_tern(
+    async fn skiff_a_machine_let_in_asking_tern(
         kept: &std::path::Path,
         membership: impl Membership + 'static,
         shaped: fn(Connection) -> Connection,
@@ -45884,7 +45877,7 @@ mod tests {
     // (src/node/worker/hyphae.rs, and PROTOCOL.md), so one reworded
     // is reworded there too.
     #[tokio::test]
-    async fn a_room_asks_a_quest_of_no_end_that_nothing_proves() {
+    async fn a_machine_asks_a_quest_of_no_end_that_nothing_proves() {
         const QUEST: &str = "QEST-20261124-SKIFF1";
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (mut lines, _far_writing, asks) =
@@ -46067,7 +46060,7 @@ mod tests {
             far: "tern".to_owned(),
         };
         let (mut lines, _far_writing, asks) =
-            skiff_a_room_let_in_asking_tern(dir.path(), keyed, |end| end).await;
+            skiff_a_machine_let_in_asking_tern(dir.path(), keyed, |end| end).await;
         let said = json!({"kind": "mycelium", "path": a_build()});
         let take = serde_json::from_value::<crate::take::Take>(said).expect("a take reads");
         let takes = |frame: &Frame| matches!(frame, Frame::Take { .. });
@@ -46105,7 +46098,7 @@ mod tests {
         };
         let every = (Some(json!(true)), Some(json!(true)), None);
         {
-            let mut asking = std::pin::pin!(asks.take("tern", a_take_worded(&every_room())));
+            let mut asking = std::pin::pin!(asks.take("tern", a_take_worded(&every_machine())));
             let heard = tokio::select! {
                 biased;
                 heard = heard_until(&mut lines, takes) => heard,
@@ -46118,7 +46111,7 @@ mod tests {
             );
         }
         {
-            let mut asking = std::pin::pin!(asks.pass("tern", a_take_worded(&every_room())));
+            let mut asking = std::pin::pin!(asks.pass("tern", a_take_worded(&every_machine())));
             let heard = tokio::select! {
                 biased;
                 heard = heard_until(&mut lines, takes) => heard,
@@ -46159,7 +46152,7 @@ mod tests {
 
     /// The word of a take that goes onward to every room, as it is
     /// written.
-    fn every_room() -> Value {
+    fn every_machine() -> Value {
         json!({"onward": true, "to_all": true})
     }
 
@@ -46287,7 +46280,7 @@ mod tests {
     // answers unasked is nobody's copy; one that came in by its own
     // key is asked.
     #[tokio::test]
-    async fn an_unkeyed_end_that_says_it_made_a_room_is_asked_no_quest() {
+    async fn an_unkeyed_end_that_says_it_made_a_machine_is_asked_no_quest() {
         const QUEST: &str = "QEST-20261124-SKIFF1";
         let dir = tempfile::tempdir().expect("a temporary folder");
         let crossed = |frame: &Frame| matches!(frame, Frame::Hypha { .. });
@@ -46456,7 +46449,7 @@ mod tests {
     // a room's home answers what the room asks to be told of a source,
     // and nothing let a room's node ask it.
     #[tokio::test]
-    async fn what_a_rooms_node_asks_to_be_told_of_a_source_crosses_its_link_and_is_answered() {
+    async fn what_a_machines_node_asks_to_be_told_of_a_source_crosses_its_link_and_is_answered() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (mut lines, mut far_writing, asks) =
             skiff_asking_tern(dir.path(), realm("tern").hello()).await;
@@ -48468,7 +48461,7 @@ mod tests {
     // the person's carry passes since the carry listed the session
     // (the test of that mark, below).
     #[tokio::test]
-    async fn a_room_starts_at_its_maker_a_session_of_the_carry_that_maker_asked_back() {
+    async fn a_machine_starts_at_its_maker_a_session_of_the_carry_that_maker_asked_back() {
         use crate::placement::{DeclaredFence, FenceFrom, FenceKind};
         let home = arrival("tern", "skiff", "01b2");
         let gated = Back {
@@ -48855,7 +48848,7 @@ mod tests {
     // and each arrival was weighed as a room beside's and refused: a
     // session ended there and started nowhere.
     #[tokio::test]
-    async fn a_maker_asks_no_carry_back_of_a_room_it_hears_a_worker_only_by_declaring() {
+    async fn a_maker_asks_no_carry_back_of_a_machine_it_hears_a_worker_only_by_declaring() {
         let declaring = Back {
             heard: Heard::Declared,
             carry: None,
@@ -48921,7 +48914,7 @@ mod tests {
     // another of the person's machines sends, and join or lead that
     // machine's start.
     #[tokio::test]
-    async fn a_room_asks_a_start_back_under_no_name_but_its_own() {
+    async fn a_machine_asks_a_start_back_under_no_name_but_its_own() {
         let refused = "skiff starts nothing for a worker";
         for name in [
             None,
@@ -49049,7 +49042,7 @@ mod tests {
     // Such a maker now asks that room no carry back, whatever the
     // room declares.
     #[tokio::test]
-    async fn a_maker_declaring_a_worker_asks_no_carry_back_of_a_room_made_for_the_person() {
+    async fn a_maker_declaring_a_worker_asks_no_carry_back_of_a_machine_made_for_the_person() {
         let apart = Back {
             heard: Heard::Apart,
             ..Back::ASKED
@@ -49145,7 +49138,7 @@ mod tests {
     // its marked arrival is refused as it was, and nothing is handed
     // on with a mark.
     #[tokio::test]
-    async fn a_room_besides_marked_arrival_over_an_unproven_dial_gains_no_mark() {
+    async fn a_machine_besides_marked_arrival_over_an_unproven_dial_gains_no_mark() {
         let beside = Back {
             heard: Heard::Declared,
             carry: None,
@@ -49214,12 +49207,12 @@ mod tests {
     /// then holds [`CARRIED`]'s handover marked as taken from tern for
     /// a carry.
     async fn arrivals_asked_as(
-        rooms: bool,
+        machines: bool,
         told: &[(&str, Value)],
         ends: (bool, bool),
         starts: Vec<Start>,
     ) -> (Vec<Reply>, Vec<crate::wire::Request>, bool) {
-        arrivals_asked_made(MadeBy::Kept("kestrel"), rooms, told, ends, starts).await
+        arrivals_asked_made(MadeBy::Kept("kestrel"), machines, told, ends, starts).await
     }
 
     /// What skiff keeps of the machine that made it, where a sibling
@@ -49241,13 +49234,13 @@ mod tests {
     /// of its lines.
     async fn arrivals_asked_made(
         made_by: MadeBy<'_>,
-        rooms: bool,
+        machines: bool,
         told: &[(&str, Value)],
         (proven, worker): (bool, bool),
         starts: Vec<Start>,
     ) -> (Vec<Reply>, Vec<crate::wire::Request>, bool) {
         let by = if proven { Proof::Key } else { Proof::None };
-        arrivals_asked_proven(made_by, rooms, told, (by, worker), starts).await
+        arrivals_asked_proven(made_by, machines, told, (by, worker), starts).await
     }
 
     /// What proves to skiff that the end asking it an arrival is tern.
@@ -49270,12 +49263,12 @@ mod tests {
     /// answered as it was before the word.
     async fn arrivals_asked_proven(
         made_by: MadeBy<'_>,
-        rooms: bool,
+        machines: bool,
         told: &[(&str, Value)],
         ends: (Proof, bool),
         starts: Vec<Start>,
     ) -> (Vec<Reply>, Vec<crate::wire::Request>, bool) {
-        arrivals_asked_seated(made_by, rooms, told, ends, (starts, Seats::UNSAID)).await
+        arrivals_asked_seated(made_by, machines, told, ends, (starts, Seats::UNSAID)).await
     }
 
     /// What skiff's own ledger holds of [`CARRIED`].
@@ -49346,7 +49339,7 @@ mod tests {
         /// As [`Self::Given`], the gift one to write.
         GivenToWrite,
         /// As [`Self::Given`], the gift a seat.
-        GivenASeat,
+        GivenASession,
         /// As [`Self::Given`], and a carry out of skiff then gave tern
         /// the quest to write, over the person's gift.
         GivenCarried,
@@ -49422,7 +49415,7 @@ mod tests {
                 carried();
                 kept();
             }
-            Took::GivenASeat => {
+            Took::GivenASession => {
                 back();
                 shares.give_a_seat("tern", CARRIED).expect("given a seat");
                 kept();
@@ -49503,7 +49496,7 @@ mod tests {
     /// Lays in `shares` what skiff keeps of the machine that made it,
     /// and that machine's word of what tern was given, as its own
     /// keeping lays each.
-    fn keeps_of_its_maker(shares: &Places, made_by: MadeBy<'_>, seats: Seats<'_>) {
+    fn keeps_of_its_maker(shares: &Places, made_by: MadeBy<'_>, sessions: Seats<'_>) {
         match made_by {
             MadeBy::Kept(maker) => {
                 std::fs::create_dir_all(&shares.state).expect("its state");
@@ -49515,25 +49508,25 @@ mod tests {
             MadeBy::Unkept | MadeBy::Unshared => {}
         }
         let terns = shares.state.join("siblings").join("tern");
-        if seats.unread {
+        if sessions.unread {
             std::fs::create_dir_all(shares.state.join("siblings")).expect("its record");
             std::os::unix::fs::symlink(&shares.state, &terns).expect("a link laid");
         }
-        for quest in seats.given {
+        for quest in sessions.given {
             std::fs::create_dir_all(terns.join(quest)).expect("the pair's folder");
             std::fs::write(terns.join(quest).join("given"), "").expect("its mark");
         }
-        if seats.unmarkable {
+        if sessions.unmarkable {
             std::fs::create_dir_all(terns.join(CARRIED).join("carry")).expect("a folder");
         }
         let ledgers = shares.state.join("shared");
-        if !matches!(seats.own, Own::Reaches | Own::Spoilt) {
+        if !matches!(sessions.own, Own::Reaches | Own::Spoilt) {
             std::fs::create_dir_all(&shares.state).expect("its state");
             let mut held = shares.ledgers().hold(CARRIED).expect("its ledger held");
-            held.ledger.above = matches!(seats.own, Own::Above);
+            held.ledger.above = matches!(sessions.own, Own::Above);
             held.keep().expect("the quest shared");
         }
-        match seats.own {
+        match sessions.own {
             Own::Stopped => (shares.ledgers().stop(CARRIED)).expect("stopped by a person"),
             Own::Marked => {
                 let mark = ledgers.join(format!("{CARRIED}.unshared"));
@@ -49546,7 +49539,7 @@ mod tests {
             }
             Own::Reaches | Own::Shares | Own::Above => {}
         }
-        takes_back(shares, seats.took);
+        takes_back(shares, sessions.took);
     }
 
     /// A node at `socket` that answers each start relayed to it that
@@ -49627,7 +49620,7 @@ mod tests {
     // marks are made at once, so 16 let here each had a turn given
     // back to it.
     #[tokio::test]
-    async fn an_end_keeps_16_arrivals_of_a_rooms_in_hand_and_refuses_the_next() {
+    async fn an_end_keeps_16_arrivals_of_a_machines_in_hand_and_refuses_the_next() {
         // The gifts are another's until skiff answers tern's 17th
         // ask, which it refuses while those before it wait.
         let held = Seats {
@@ -49711,7 +49704,7 @@ mod tests {
     /// and skiff of a seat's own arrival as `seats` says.
     async fn arrivals_asked_seated(
         made_by: MadeBy<'_>,
-        rooms: bool,
+        machines: bool,
         told: &[(&str, Value)],
         (by, worker): (Proof, bool),
         (starts, seats): (Vec<Start>, Seats<'_>),
@@ -49719,7 +49712,7 @@ mod tests {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let kept = dir.path().join("room");
         std::fs::create_dir_all(&kept).expect("its folder");
-        let declared = serde_json::to_vec(&declares(rooms)).expect("a declaration");
+        let declared = serde_json::to_vec(&declares(machines)).expect("a declaration");
         std::fs::write(kept.join("declared.json"), declared).expect("what it declares");
         let mut handed = match seats.node_fails {
             None => relays_node(&kept.join("node.sock")),
@@ -49771,7 +49764,7 @@ mod tests {
         });
         let (far_reading, mut far_writing) = tokio::io::split(far);
         let mut lines = BufReader::new(far_reading).lines();
-        let mut opening = tern_opening(Some(declares(rooms)));
+        let mut opening = tern_opening(Some(declares(machines)));
         if let Some(Frame::Hello(hello)) = opening.first_mut() {
             hello.seats = seats.said;
         }
@@ -49872,7 +49865,7 @@ mod tests {
     // back after its carry was told and before the room first asked
     // left no time, so the room's ask made the mark and started.
     #[tokio::test]
-    async fn a_quest_taken_back_before_its_rooms_first_ask_outranks_a_carry_told_before_it() {
+    async fn a_quest_taken_back_before_its_machines_first_ask_outranks_a_carry_told_before_it() {
         let unmarked = Seats {
             took: Took::Unmarked,
             ..Seats::UNSAID
@@ -49977,7 +49970,7 @@ mod tests {
     // its own dial of a line of its SSH file for proof, as it does for
     // any other start of a sibling's (#1140).
     #[tokio::test]
-    async fn a_sibling_rooms_arrival_is_let_over_a_line_this_room_dialled() {
+    async fn a_sibling_machines_arrival_is_let_over_a_line_this_machine_dialled() {
         let told = [("kestrel", told_to_skiff(jiff::SignedDuration::from_mins(5)))];
         let asked = || vec![arrival("tern", "skiff", "s1")];
         let made = MadeBy::Kept("kestrel");
@@ -50069,7 +50062,7 @@ mod tests {
     // nothing to start its arrival by but the machine that made both,
     // and none where that machine was asleep.
     #[tokio::test]
-    async fn a_sibling_rooms_arrival_of_a_carry_its_maker_told_is_started() {
+    async fn a_sibling_machines_arrival_of_a_carry_its_maker_told_is_started() {
         let told = [("kestrel", told_to_skiff(jiff::SignedDuration::from_mins(5)))];
         let mut fenced = arrival("tern", "skiff", "s1");
         fenced.strict = true;
@@ -50143,7 +50136,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_sibling_rooms_arrival_that_isnt_a_carrys_whole_is_refused_saying_how() {
+    async fn a_sibling_machines_arrival_that_isnt_a_carrys_whole_is_refused_saying_how() {
         // A carry told of what is no quest's id, whose handover skiff
         // can't mark as taken.
         let mut plain = told_to_skiff(jiff::SignedDuration::from_mins(5));
@@ -50224,7 +50217,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_sibling_rooms_arrival_no_maker_told_of_in_the_hour_is_refused_saying_so() {
+    async fn a_sibling_machines_arrival_no_maker_told_of_in_the_hour_is_refused_saying_so() {
         let mins = jiff::SignedDuration::from_mins;
         let untold = "nothing read here says the end that made skiff told of a carry of \
                       QEST-20261124-SKIFF1 from tern to it";
@@ -50306,7 +50299,7 @@ mod tests {
     // let an arrival only on a carry its maker told of, and a maker
     // tells only of the person's.
     #[tokio::test]
-    async fn a_seats_own_arrival_starts_where_its_maker_gave_the_asking_room_its_quest() {
+    async fn a_sessions_own_arrival_starts_where_its_maker_gave_the_asking_machine_its_quest() {
         let made = || MadeBy::Kept("kestrel");
         // It says it may cost, which no agent's start a room asks may.
         let asked = || {
@@ -50389,7 +50382,7 @@ mod tests {
     // the node of any other machine is refused in words, as is one
     // that says it left another room than the one that asks.
     #[tokio::test]
-    async fn an_arrival_a_rooms_node_carried_to_ease_it_starts_as_a_seats_own_does() {
+    async fn an_arrival_a_machines_node_carried_to_ease_it_starts_as_a_sessions_own_does() {
         let made = || MadeBy::Kept("kestrel");
         let asked = |by: &str| vec![seats_own("s1", by, "to spread load")];
         let seated = (asked("node@tern"), Seats::GIVEN);
@@ -50478,7 +50471,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_seats_own_arrival_that_says_too_little_is_refused_as_nothing_started() {
+    async fn a_sessions_own_arrival_that_says_too_little_is_refused_as_nothing_started() {
         let made = || MadeBy::Kept("kestrel");
         let keyed = (Proof::Key, false);
         let most = 1024;
@@ -50543,7 +50536,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_seats_own_arrival_skiff_keeps_no_word_for_is_refused_as_nothing_started() {
+    async fn a_sessions_own_arrival_skiff_keeps_no_word_for_is_refused_as_nothing_started() {
         let keyed = (Proof::Key, false);
         let said = Seats {
             given: &[],
@@ -50631,8 +50624,8 @@ mod tests {
             own: Own::Stopped,
             ..Seats::GIVEN
         };
-        for seats in [reaches, stopped] {
-            starts_no_seat_untold(seats, SHARES_NONE).await;
+        for sessions in [reaches, stopped] {
+            starts_no_session_untold(sessions, SHARES_NONE).await;
         }
     }
 
@@ -50646,7 +50639,7 @@ mod tests {
     /// and holds that none starts, that tern is told only that no
     /// carry was told for it, and that skiff's log keeps why besides,
     /// opening with `kept`.
-    async fn starts_no_seat_untold(seats: Seats<'_>, kept: &str) {
+    async fn starts_no_session_untold(seats: Seats<'_>, kept: &str) {
         let before = crate::lines::said().len();
         let asked = vec![seats_own("s1", "ORCH01", "its room is full")];
         let made = MadeBy::Kept("kestrel");
@@ -50683,10 +50676,10 @@ mod tests {
             own,
             ..Seats::GIVEN
         };
-        starts_no_seat_untold(own(Own::Marked), SHARES_NONE).await;
-        starts_no_seat_untold(own(Own::Above), SHARES_NONE).await;
+        starts_no_session_untold(own(Own::Marked), SHARES_NONE).await;
+        starts_no_session_untold(own(Own::Above), SHARES_NONE).await;
         let unread = "QEST-20261124-SKIFF1's ledger can't be read: ";
-        starts_no_seat_untold(own(Own::Spoilt), unread).await;
+        starts_no_session_untold(own(Own::Spoilt), unread).await;
     }
 
     // A council on this change, 6 December 2026: a carry its maker
@@ -50695,7 +50688,7 @@ mod tests {
     // quest, and no test said whether it then starts or what the log
     // keeps of what it missed.
     #[tokio::test]
-    async fn a_seats_own_arrival_goes_by_the_given_word_whatever_a_told_carry_missed() {
+    async fn a_sessions_own_arrival_goes_by_the_given_word_whatever_a_told_carry_missed() {
         let made = || MadeBy::Kept("kestrel");
         let keyed = (Proof::Key, false);
         let mut stale = told_to_skiff(jiff::SignedDuration::from_mins(61));
@@ -50753,7 +50746,7 @@ mod tests {
     // two rooms of this build do with the person's carry, which is
     // what runs, was held by a count alone.
     #[tokio::test]
-    async fn the_persons_carry_arrives_as_it_did_between_two_rooms_that_say_seats() {
+    async fn the_persons_carry_arrives_as_it_did_between_two_machines_that_say_sessions() {
         let made = || MadeBy::Kept("kestrel");
         let keyed = (Proof::Key, false);
         // Tern says the word and was given nothing, as a room is that
@@ -50828,7 +50821,7 @@ mod tests {
     // which a taking back on this machine never touches. So the room's
     // next ask started a seat of the quest and put the mark back.
     #[tokio::test]
-    async fn a_quest_taken_back_by_hand_starts_no_seats_own_arrival_until_given_again() {
+    async fn a_quest_taken_back_by_hand_starts_no_sessions_own_arrival_until_given_again() {
         let made = || MadeBy::Kept("kestrel");
         let keyed = (Proof::Key, false);
         let asked = || vec![seats_own("s1", "ORCH01", "its room is full")];
@@ -50910,7 +50903,7 @@ mod tests {
     // answered, so one that outlived its gift lifted the next under
     // a carry's, and an empty one kept before read as any.
     #[tokio::test]
-    async fn what_was_kept_of_an_older_taking_back_starts_no_seats_own_arrival() {
+    async fn what_was_kept_of_an_older_taking_back_starts_no_sessions_own_arrival() {
         let since = "no person has given tern that quest on skiff since";
         for how in [Took::Outlived, Took::GivenUntimed] {
             let took = Seats {
@@ -50951,7 +50944,7 @@ mod tests {
             let made = MadeBy::Kept("kestrel");
             arrivals_asked_seated(made, true, &[], (Proof::Key, false), (asked, took)).await
         };
-        for how in [Took::GivenToWrite, Took::GivenASeat, Took::GivenCarried] {
+        for how in [Took::GivenToWrite, Took::GivenASession, Took::GivenCarried] {
             let (answers, handed, marked) = arrives(how).await;
             assert!(
                 matches!(answers.as_slice(), [Ok(Response::Started(_))]) && handed.len() == 1,
@@ -50974,7 +50967,7 @@ mod tests {
     // since the rest is what this machine keeps. And a time that
     // can't be read refuses a seat's own as it does a told carry.
     #[tokio::test]
-    async fn a_taking_back_is_told_a_room_only_where_all_else_let_its_seat_arrive() {
+    async fn a_taking_back_is_told_a_machine_only_where_all_else_let_its_session_arrive() {
         let made = || MadeBy::Kept("kestrel");
         let keyed = (Proof::Key, false);
         let asked = || vec![seats_own("s1", "ORCH01", "its room is full")];
@@ -51011,7 +51004,7 @@ mod tests {
     // A council on this change, 6 December 2026: the mark's own
     // failure was never reached on the word that lets a seat's own.
     #[tokio::test]
-    async fn a_seats_own_arrival_whose_handover_cant_be_marked_is_refused_as_nothing_started() {
+    async fn a_sessions_own_arrival_whose_handover_cant_be_marked_is_refused_as_nothing_started() {
         let unmarkable = Seats {
             unmarkable: true,
             ..Seats::GIVEN
@@ -51070,7 +51063,7 @@ mod tests {
                 "it started already under that name",
             ),
         ] {
-            let seats = Seats {
+            let sessions = Seats {
                 node_fails: Some(node_fails),
                 ..Seats::GIVEN
             };
@@ -51079,7 +51072,7 @@ mod tests {
                 seats_own("s2", "ORCH01", "its room is full"),
             ];
             let (answers, handed, _) =
-                arrivals_asked_seated(made(), true, &told, keyed, (asked, seats)).await;
+                arrivals_asked_seated(made(), true, &told, keyed, (asked, sessions)).await;
             assert_eq!(
                 answers,
                 vec![Err(answered.to_owned()), Err(answered.to_owned())],
@@ -51090,7 +51083,7 @@ mod tests {
     }
 
     #[test]
-    fn an_end_says_in_its_hello_that_it_carries_a_seats_own_arrival() {
+    fn an_end_says_in_its_hello_that_it_carries_a_sessions_own_arrival() {
         let hello = realm("tern").hello();
         assert!(hello.seats, "this build's end says it");
         let mut said = serde_json::to_value(&hello).expect("a hello");
@@ -51264,7 +51257,7 @@ mod tests {
     // older build kept of another end, with every field it was told,
     // would have let one that no maker told of.
     #[tokio::test]
-    async fn a_sibling_rooms_arrival_is_let_only_on_what_the_end_kept_as_its_maker_told() {
+    async fn a_sibling_machines_arrival_is_let_only_on_what_the_end_kept_as_its_maker_told() {
         let mins = jiff::SignedDuration::from_mins;
         let untold = "nothing read here says the end that made skiff told of a carry of \
                       QEST-20261124-SKIFF1 from tern to it";
@@ -51796,7 +51789,7 @@ mod tests {
     /// A skiff among rooms, linked a minute ago with each machine it
     /// comes to link: its own session answers to TIDE01, and it holds
     /// a session of wren's, which answers to WREN09.
-    fn skiff_among_rooms() -> Memory {
+    fn skiff_among_machines() -> Memory {
         let skiff = skiff_never_linked();
         for machine in ["tern", "wren", "osprey"] {
             skiff
@@ -51907,7 +51900,7 @@ mod tests {
         (kept, costs): (&std::path::Path, bool),
         far: Far,
     ) -> (Memory, SkiffsLines, Vec<Frame>) {
-        let skiff = skiff_among_rooms();
+        let skiff = skiff_among_machines();
         let held = SkiffsLines::held((&skiff, &kept.join("home"), costs)).await;
         let (_end, mut lines, _writing) = skiff_linking(&skiff, (kept, costs), far).await;
         let heard = through_keeps(&mut lines, 2).await;
@@ -52021,7 +52014,7 @@ mod tests {
     /// heron's, under the name shared, as heron's in lower case, and
     /// under a name no presence answers to.
     fn skiff_holding_anothers() -> (Memory, [String; 5]) {
-        let skiff = skiff_among_rooms();
+        let skiff = skiff_among_machines();
         let lane =
             |session: &str, address: &str| json!({"session": session, "addresses": [address]});
         skiff.start_here("tide02", lane("tide02", "QUEST1"), true);
@@ -52171,7 +52164,7 @@ mod tests {
     // link no other, and a lasting machine that didn't make it. Each
     // is said every one, once, whoever answers to its sender.
     #[tokio::test(start_paused = true)]
-    async fn a_catch_up_says_an_end_that_takes_a_rooms_words_as_a_peers_each_line_it_keeps() {
+    async fn a_catch_up_says_an_end_that_takes_a_machines_words_as_a_peers_each_line_it_keeps() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let made = Far {
             reached_as_a_worker: true,
@@ -52378,7 +52371,7 @@ mod tests {
     /// address that session answered to, under that session's id,
     /// and under a name in lower case no presence answers to.
     fn skiff_holding_one_that_ended() -> (Memory, [String; 4]) {
-        let skiff = skiff_among_rooms();
+        let skiff = skiff_among_machines();
         let ended = json!({"session": "lane-e1", "addresses": ["EBB3D1"],
                            "ended": "2026-12-11T04:00:00Z"});
         skiff
@@ -52497,7 +52490,7 @@ mod tests {
     /// their sessions' ids, so an id below `lane-e1` has the one that
     /// stands read before the one that ended.
     fn skiff_holding_one_ended_beside(stands_as: &str, last: &str) -> (Memory, [String; 3]) {
-        let skiff = skiff_among_rooms();
+        let skiff = skiff_among_machines();
         let ended = json!({"session": "lane-e1", "addresses": ["EBB3D1"],
                            "ended": "2026-12-11T04:00:00Z"});
         let stands = json!({"session": stands_as, "addresses": ["EBB3D1"]});
@@ -52750,7 +52743,7 @@ mod tests {
     /// A skiff among rooms whose own session has said a line to wren's
     /// session alone, the `n`th, and that line's id.
     fn skiff_said_to_wrens(n: usize) -> (Memory, String) {
-        let skiff = skiff_among_rooms();
+        let skiff = skiff_among_machines();
         let own = recent(1_000, "TIDE01", n);
         said(&skiff, &own, "@WREN09");
         (skiff, own)
@@ -52770,7 +52763,7 @@ mod tests {
     // answers lay at no machine a person reads until the rooms' nodes
     // were started again.
     #[tokio::test(start_paused = true)]
-    async fn a_rooms_own_word_for_a_room_beside_it_goes_once_where_a_person_works() {
+    async fn a_machines_own_word_for_a_machine_beside_it_goes_once_where_a_person_works() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         for (n, far) in [HOME, DESK].into_iter().enumerate() {
             let room = dir.path().join(far.machine);
@@ -52810,9 +52803,9 @@ mod tests {
         };
         let ends = [("unattended", unattended), ("untold", untold)];
         for (n, (case, far)) in ends.into_iter().enumerate() {
-            let room = dir.path().join(case);
+            let machine = dir.path().join(case);
             let (skiff, own) = skiff_said_to_wrens(n);
-            let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), far).await;
+            let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), far).await;
             let heard = keeps_until_went(&mut lines, std::slice::from_ref(&own), 1).await;
             assert_eq!(
                 times(&heard, &own),
@@ -52839,9 +52832,9 @@ mod tests {
     // that went while no session answering to its sender lived here
     // goes again behind the presence of the first that does.
     #[tokio::test(start_paused = true)]
-    async fn a_rooms_line_that_went_ahead_of_its_sayer_goes_again_behind_its_presence() {
+    async fn a_machines_line_that_went_ahead_of_its_sayer_goes_again_behind_its_presence() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let skiff = skiff_among_rooms();
+        let skiff = skiff_among_machines();
         let (ahead, said) = line_to(0, "EBB002", "@WREN09");
         skiff.send_here(&ahead, said);
         let (_end, mut lines, _writing) = skiff_linking(&skiff, (dir.path(), true), HOME).await;
@@ -52865,8 +52858,8 @@ mod tests {
         assert_eq!(
             logged,
             "skiff says 1 of its own sessions' lines to tern again, behind the presence of a \
-             session that answers to their sender: each went while none lived here, and an \
-             end that waited its time out for a presence let it go",
+             session that answers to their sender: each went while this link stood by none, \
+             and a far end that held no presence for its sender may have let it go",
             "the log says how many went again, to whom and why, as one sentence"
         );
 
@@ -52927,9 +52920,9 @@ mod tests {
     // does, two hundred a keep and never as one burst at the node
     // every room's link ends at, and the log counts what went.
     #[tokio::test(start_paused = true)]
-    async fn a_rooms_lines_that_went_ahead_of_their_sayer_go_again_two_hundred_a_keep() {
+    async fn a_machines_lines_that_went_ahead_of_their_sayer_go_again_two_hundred_a_keep() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let skiff = skiff_among_rooms();
+        let skiff = skiff_among_machines();
         let ahead = lines_of_ebb(&skiff, 201);
         let (_end, mut lines, _writing) = skiff_linking(&skiff, (dir.path(), true), HOME).await;
         let heard = keeps_until_went(&mut lines, &ahead, 201).await;
@@ -52957,7 +52950,7 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_link_that_remembers_no_more_lines_sent_ahead_says_so_once() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let skiff = skiff_among_rooms();
+        let skiff = skiff_among_machines();
         let (_end, mut lines, _writing) = skiff_linking(&skiff, (dir.path(), true), HOME).await;
         // Said once the link stands and its far end reads, since
         // so many fill the pipe between the two.
@@ -52990,13 +52983,13 @@ mod tests {
         );
     }
 
-    // What the say-again must not move: a line whose sayer lives
-    // here as it goes is the far end's once, though the link sends
-    // its words ahead of its presences as it opens, and though that
-    // sayer's presence moves after; and a line whose sayer never
-    // comes goes once, whichever other session's presence is said.
+    // What the say-again must not move: a line whose sayer's
+    // presence the link said as it opened, ahead of its words, is
+    // the far end's once, though that sayer's presence moves
+    // after; and a line whose sayer never comes goes once,
+    // whichever other session's presence is said.
     #[tokio::test(start_paused = true)]
-    async fn a_rooms_line_goes_once_where_its_sayer_lives_or_never_comes() {
+    async fn a_machines_line_goes_once_where_its_sayer_lives_or_never_comes() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (skiff, own) = skiff_said_to_wrens(0);
         let (gone, said) = line_to(1, "G0NE01", "@WREN09");
@@ -53089,7 +53082,7 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_line_that_went_ahead_over_an_hour_before_its_sayer_came_isnt_said_again() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let skiff = skiff_among_rooms();
+        let skiff = skiff_among_machines();
         let (_end, mut lines, _writing) = skiff_linking(&skiff, (dir.path(), true), HOME).await;
         let (old, said) = line_to(0, "EBB002", "@WREN09");
         skiff.send_here(&old, said);
@@ -53131,7 +53124,7 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_line_owed_again_whose_sayer_ended_waits_for_its_presence_anew() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let skiff = skiff_among_rooms();
+        let skiff = skiff_among_machines();
         let (_end, mut lines, _writing) = skiff_linking(&skiff, (dir.path(), true), HOME).await;
         // Said once the link stands and its far end reads, since so
         // many fill the pipe between the two: said before, the link
@@ -53182,7 +53175,7 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_link_that_ends_says_how_many_lines_sent_ahead_it_forgets() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let skiff = skiff_among_rooms();
+        let skiff = skiff_among_machines();
         let (end, mut lines, writing) = skiff_linking(&skiff, (dir.path(), true), HOME).await;
         // Said once the link stands and its far end reads, since so
         // many fill the pipe between the two.
@@ -53232,7 +53225,7 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_link_whose_far_end_left_as_a_newer_link_asked_ends_as_taken_over() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let skiff = skiff_among_rooms();
+        let skiff = skiff_among_machines();
         let (end, lines, writing) = skiff_linking(&skiff, (dir.path(), true), HOME).await;
         // The link is at rest in its loop, its next look at the asks
         // most of a second off.
@@ -53259,7 +53252,7 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_link_that_dies_saying_lines_again_says_those_that_went_and_counts_the_rest() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let skiff = skiff_among_rooms();
+        let skiff = skiff_among_machines();
         let (end, mut lines, _writing) = skiff_linking(&skiff, (dir.path(), true), HOME).await;
         // Long enough that the far end's pipe fills before all go
         // again, and said once the link stands: nothing reads that
@@ -53310,7 +53303,7 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_line_owed_again_waits_for_its_nodes_word_and_the_log_says_so_once() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let skiff = skiff_among_rooms();
+        let skiff = skiff_among_machines();
         // To a group, which an end not known to be a worker sends
         // whoever lives at the far end.
         let ahead = [0, 1].map(|n| {
@@ -53350,14 +53343,14 @@ mod tests {
     }
 
     // Council 000143, what the say-again must not move, each held
-    // by no test as it landed. A line naming its sayer, which lives
-    // here as it goes, is the far end's once, though the link sends
-    // its words ahead of its presences as it opens and that sayer's
-    // presence moves after.
+    // by no test as it landed. A line naming its sayer, whose
+    // presence the link said as it opened, ahead of its words, is
+    // the far end's once, though that sayer's presence moves
+    // after.
     #[tokio::test(start_paused = true)]
     async fn a_line_naming_a_sayer_that_lives_here_goes_once() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let skiff = skiff_among_rooms();
+        let skiff = skiff_among_machines();
         let (own, said) = line_to(0, "TIDE01", "@WREN09");
         skiff.send_here(&own, said);
         let (_end, mut lines, _writing) = skiff_linking(&skiff, (dir.path(), true), HOME).await;
@@ -53382,7 +53375,7 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_line_signed_by_an_id_too_long_to_keep_goes_once_though_its_sayer_comes() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let skiff = skiff_among_rooms();
+        let skiff = skiff_among_machines();
         let long = "l0ng".repeat(17);
         let (lengthy, said) = line_to(0, &long, "@WREN09");
         skiff.send_here(&lengthy, said);
@@ -53390,8 +53383,8 @@ mod tests {
         let heard = keeps_until_went(&mut lines, std::slice::from_ref(&lengthy), 1).await;
         assert_eq!(times(&heard, &lengthy), 1, "it went once: {heard:?}");
 
-        let seat = json!({"session": long, "addresses": ["L0NG01"]});
-        skiff.start_here(&long, seat, true);
+        let session = json!({"session": long, "addresses": ["L0NG01"]});
+        skiff.start_here(&long, session, true);
         let heard = through_keeps(&mut lines, 2).await;
         assert!(
             heard.iter().any(|frame| presence_of(frame, &long)),
@@ -53417,7 +53410,7 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn no_more_lines_go_again_between_two_keeps_whatever_presence_is_said() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let skiff = skiff_among_rooms();
+        let skiff = skiff_among_machines();
         let ahead = lines_of_ebb(&skiff, 201);
         let (_end, mut lines, _writing) = skiff_linking(&skiff, (dir.path(), true), HOME).await;
         let heard = keeps_until_went(&mut lines, &ahead, 201).await;
@@ -53427,8 +53420,8 @@ mod tests {
         until_went(&mut lines, &ahead, 200).await;
         let mut between = Vec::new();
         for other in ["ebb003", "ebb004"] {
-            let seat = seat_of(other, &other.to_ascii_uppercase(), "listening");
-            skiff.start_here(other, seat, true);
+            let session = seat_of(other, &other.to_ascii_uppercase(), "listening");
+            skiff.start_here(other, session, true);
             between.extend(heard_until(&mut lines, |frame| presence_of(frame, other)).await);
         }
         let early = times_in_all(&between, &ahead);
@@ -53457,7 +53450,7 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_lasting_machine_says_no_line_again_behind_its_sayers_presence() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let skiff = skiff_among_rooms();
+        let skiff = skiff_among_machines();
         let (ahead, said) = line_to(0, "EBB002", "#nobody");
         skiff.send_here(&ahead, said);
         let (_end, mut lines, _writing) = skiff_linking(&skiff, (dir.path(), false), HOME).await;
@@ -53484,7 +53477,7 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_line_goes_again_as_it_went_by_any_address_its_sayer_lists() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let skiff = skiff_among_rooms();
+        let skiff = skiff_among_machines();
         let ahead = ["EBB002", "EBB0X2"].map(|from| {
             let (id, said) = line_to(0, from, "@WREN09");
             skiff.send_here(&id, said);
@@ -53492,8 +53485,8 @@ mod tests {
         });
         let (_end, mut lines, _writing) = skiff_linking(&skiff, (dir.path(), true), HOME).await;
         let before = keeps_until_went(&mut lines, &ahead, 2).await;
-        let seat = json!({"session": "lane-3", "addresses": ["EBB002", "EBB0X2"]});
-        skiff.start_here("lane-3", seat, true);
+        let session = json!({"session": "lane-3", "addresses": ["EBB002", "EBB0X2"]});
+        skiff.start_here("lane-3", session, true);
         let after = through_keeps(&mut lines, 2).await;
         for id in &ahead {
             let went = before.iter().find(|frame| message_of(frame, id));
@@ -53513,7 +53506,7 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_line_its_id_says_is_hours_old_goes_again_behind_its_sayers_presence() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let skiff = skiff_among_rooms();
+        let skiff = skiff_among_machines();
         let (_end, mut lines, _writing) = skiff_linking(&skiff, (dir.path(), true), HOME).await;
         let old = recent(5 * HOUR, "EBB002", 0);
         let said = json!({"id": old, "from": "EBB002", "to": ["@WREN09"], "text": "a line"});
@@ -53545,7 +53538,7 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_line_filed_since_it_went_ahead_isnt_said_again() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let skiff = skiff_among_rooms();
+        let skiff = skiff_among_machines();
         let (ahead, said) = line_to(0, "EBB002", "@WREN09");
         skiff.send_here(&ahead, said.clone());
         let (_end, mut lines, _writing) = skiff_linking(&skiff, (dir.path(), true), HOME).await;
@@ -53614,16 +53607,16 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_room_reads_its_own_lines_a_day_back_once_for_the_machine_that_made_it() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = dir.path().join("room");
-        made_by_tern(&room);
-        let skiff = skiff_among_rooms();
+        let machine = dir.path().join("room");
+        made_by_tern(&machine);
+        let skiff = skiff_among_machines();
         let old = own_said_ago(&skiff, HALF, 0);
         let older = own_said_ago(&skiff, 25 * HOUR, 1);
         let overheard = recent(HALF, "GU11ED", 2);
         let body = json!({"id": overheard, "from": "GU11ED", "to": ["@WREN09"], "text": "a line"});
         skiff.send_here(&overheard, said_on_worker(body, "gull"));
         let before = crate::lines::said().len();
-        let (end, mut lines, mut writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let (end, mut lines, mut writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
         // A machine is said apart from a keep too, so no count of
         // them says the keep that reads back has run: the log does.
         let read = |_: &[Frame]| !said_read_back(before).is_empty();
@@ -53676,7 +53669,7 @@ mod tests {
 
         end.abort();
         let _ = end.await;
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
         let heard = through_keeps(&mut lines, 4).await;
         assert_eq!(
             times(&heard, &old),
@@ -53701,15 +53694,15 @@ mod tests {
     // back an hour before its link's reach, as long as a link
     // holds a line back, and no further.
     #[tokio::test(start_paused = true)]
-    async fn a_room_that_kept_no_mark_reads_back_an_hour_before_its_links_reach_and_no_more() {
+    async fn a_machine_that_kept_no_mark_reads_back_an_hour_before_its_links_reach_and_no_more() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = dir.path().join("room");
-        made_by_tern(&room);
-        let skiff = skiff_among_rooms();
+        let machine = dir.path().join("room");
+        made_by_tern(&machine);
+        let skiff = skiff_among_machines();
         let within = own_said_ago(&skiff, HALF, 0);
         let older = own_said_ago(&skiff, 2 * HOUR, 1);
         let before = crate::lines::said().len();
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
         // The oldest goes first, so one older that went came before
         // the line waited on, and the log said the reading by then.
         let went = |heard: &[Frame]| times(heard, &within) > 0;
@@ -53734,18 +53727,18 @@ mod tests {
     // what was said since is owed however old, and a reading cut
     // short is read on from its last slice.
     #[tokio::test(start_paused = true)]
-    async fn a_room_that_kept_a_mark_reads_on_from_it_a_day_back_at_most() {
+    async fn a_machine_that_kept_a_mark_reads_on_from_it_a_day_back_at_most() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = dir.path().join("room");
-        made_by_tern(&room);
-        let skiff = skiff_among_rooms();
+        let machine = dir.path().join("room");
+        made_by_tern(&machine);
+        let skiff = skiff_among_machines();
         skiff
             .mark_told_whole("tern", now() - 26 * HOUR)
             .expect("a memory store marks");
         let old = own_said_ago(&skiff, 2 * HOUR, 0);
         let older = own_said_ago(&skiff, 25 * HOUR, 1);
         let before = crate::lines::said().len();
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
         // The oldest goes first, so one older that went came before
         // the line waited on, and the log said the reading by then.
         let went = |heard: &[Frame]| times(heard, &old) > 0;
@@ -53786,15 +53779,15 @@ mod tests {
         ];
         for (name, linked, inside, outside) in cases {
             let dir = tempfile::tempdir().expect("a temporary folder");
-            let room = dir.path().join("room");
-            made_by_tern(&room);
-            let skiff = skiff_among_rooms();
+            let machine = dir.path().join("room");
+            made_by_tern(&machine);
+            let skiff = skiff_among_machines();
             skiff
                 .mark_linked("tern", now() - linked)
                 .expect("a memory store marks");
             let within = own_said_ago(&skiff, inside, 0);
             let before = own_said_ago(&skiff, outside, 1);
-            let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+            let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
             let went = |heard: &[Frame]| times(heard, &within) > 0;
             let heard = keeps_until(&mut lines, went).await;
             assert_eq!(
@@ -53813,16 +53806,16 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_kept_mark_is_where_a_long_reading_starts_and_the_log_says_a_day() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = dir.path().join("room");
-        made_by_tern(&room);
-        let skiff = skiff_among_rooms();
+        let machine = dir.path().join("room");
+        made_by_tern(&machine);
+        let skiff = skiff_among_machines();
         skiff
             .mark_told_whole("tern", now() - 3 * HOUR)
             .expect("a memory store marks");
         let sent_before = own_said_ago(&skiff, 4 * HOUR, 300);
         let own = own_said_since(&skiff, 2 * HOUR, 250);
         let before = crate::lines::said().len();
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
         let read = |_: &[Frame]| !said_read_back(before).is_empty();
         let mut heard = keeps_until(&mut lines, read).await;
         let last = own.last().expect("lines were said");
@@ -53859,18 +53852,18 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_reading_its_link_stood_no_keep_past_is_read_again_by_the_next() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = dir.path().join("room");
-        made_by_tern(&room);
-        let skiff = skiff_among_rooms();
+        let machine = dir.path().join("room");
+        made_by_tern(&machine);
+        let skiff = skiff_among_machines();
         let old = own_said_ago(&skiff, HALF, 0);
-        let (end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let (end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
         let went = |heard: &[Frame]| times(heard, &old) > 0;
         let heard = keeps_until(&mut lines, went).await;
         assert_eq!(times(&heard, &old), 1, "it was read back: {heard:?}");
 
         end.abort();
         let _ = end.await;
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
         let heard = keeps_until(&mut lines, went).await;
         assert_eq!(
             times(&heard, &old),
@@ -53890,14 +53883,14 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_first_reading_cut_short_is_read_again_from_where_it_began() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = dir.path().join("room");
-        made_by_tern(&room);
-        let skiff = skiff_among_rooms();
+        let machine = dir.path().join("room");
+        made_by_tern(&machine);
+        let skiff = skiff_among_machines();
         skiff
             .mark_linked("tern", now() - 10 * MINUTE)
             .expect("a memory store marks");
         let old = own_said_ago(&skiff, 75 * MINUTE, 0);
-        let (end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let (end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
         let went = |heard: &[Frame]| times(heard, &old) > 0;
         let heard = keeps_until(&mut lines, went).await;
         assert_eq!(times(&heard, &old), 1, "it was read back: {heard:?}");
@@ -53907,7 +53900,7 @@ mod tests {
         skiff
             .mark_linked("tern", now())
             .expect("a memory store marks");
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
         let heard = keeps_until(&mut lines, went).await;
         assert_eq!(
             times(&heard, &old),
@@ -53952,12 +53945,12 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_days_reading_goes_two_hundred_lines_a_keep_the_oldest_first() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = dir.path().join("room");
-        made_by_tern(&room);
-        let skiff = skiff_among_rooms();
+        let machine = dir.path().join("room");
+        made_by_tern(&machine);
+        let skiff = skiff_among_machines();
         let own = own_said_since(&skiff, HALF, 450);
         let before = crate::lines::said().len();
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
         // The link's opening catches up as each keep after it does,
         // and a machine is said apart from a keep too: so a minute
         // of the link's clock sees a keep at most, and the opening
@@ -54014,9 +54007,9 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_days_reading_leaves_out_what_a_session_of_another_machine_said() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = dir.path().join("room");
-        made_by_tern(&room);
-        let skiff = skiff_among_rooms();
+        let machine = dir.path().join("room");
+        made_by_tern(&machine);
+        let skiff = skiff_among_machines();
         let lane = |session: &str| json!({"session": session, "addresses": ["QUEST1"]});
         skiff.start_here("tide02", lane("tide02"), true);
         skiff
@@ -54031,7 +54024,7 @@ mod tests {
             own_said_ago(&skiff, HALF - 5_000, 5),
         ];
         let before = crate::lines::said().len();
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
         // The oldest goes first, so each has gone that goes at all
         // once the newest has.
         let read = |heard: &[Frame]| times(heard, &said[5]) > 0;
@@ -54064,9 +54057,9 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_days_reading_leaves_out_what_a_session_let_go_as_the_link_opened_said() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = dir.path().join("room");
-        made_by_tern(&room);
-        let skiff = skiff_among_rooms();
+        let machine = dir.path().join("room");
+        made_by_tern(&machine);
+        let skiff = skiff_among_machines();
         let lane = |session: &str, name: &str| json!({"session": session, "addresses": [name]});
         skiff.start_here("tide02", lane("tide02", "QUEST1"), true);
         let mut stub = lane("lane-6", "GULL01");
@@ -54089,7 +54082,7 @@ mod tests {
             own_said_ago(&skiff, HALF - 5_000, 5),
         ];
         let before = crate::lines::said().len();
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
         let read = |heard: &[Frame]| times(heard, &said[5]) > 0;
         let heard = keeps_until(&mut lines, read).await;
         assert!(
@@ -54128,9 +54121,9 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_days_reading_holds_this_nodes_own_lines_and_no_other_nodes() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = dir.path().join("room");
-        made_by_tern(&room);
-        let skiff = skiff_among_rooms();
+        let machine = dir.path().join("room");
+        made_by_tern(&machine);
+        let skiff = skiff_among_machines();
         let nodes = |from: &str, n: usize| {
             let later = 1_000 * i64::try_from(n).expect("a small count");
             let id = recent(HALF - later, "MYCELIUM", n);
@@ -54146,7 +54139,7 @@ mod tests {
             own_said_ago(&skiff, HALF - 4_000, 4),
         ];
         let before = crate::lines::said().len();
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
         let read = |heard: &[Frame]| times(heard, &said[4]) > 0;
         let heard = keeps_until(&mut lines, read).await;
         assert_eq!(
@@ -54173,9 +54166,9 @@ mod tests {
     async fn a_days_reading_leaves_out_none_where_the_presences_held_were_not_all_read() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         for (which, refused) in [("refused", true), ("given-up", false)] {
-            let room = dir.path().join(which);
-            made_by_tern(&room);
-            let skiff = skiff_among_rooms();
+            let machine = dir.path().join(which);
+            made_by_tern(&machine);
+            let skiff = skiff_among_machines();
             let gull = json!({"session": "lane-7", "addresses": ["GU11ED"]});
             skiff
                 .put_presence("lane-7", "osprey", &gull)
@@ -54187,7 +54180,7 @@ mod tests {
                 skiff.give_up_presences(&["lane-7"]);
             }
             let before = crate::lines::said().len();
-            let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+            let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
             let read = |heard: &[Frame]| times(heard, &said[1]) > 0;
             let heard = keeps_until(&mut lines, read).await;
             assert_eq!(
@@ -54231,12 +54224,12 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_slice_of_a_days_reading_goes_at_a_keep_and_at_no_catch_up_between() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = dir.path().join("room");
-        made_by_tern(&room);
-        let skiff = skiff_among_rooms();
+        let machine = dir.path().join("room");
+        made_by_tern(&machine);
+        let skiff = skiff_among_machines();
         let own = own_said_since(&skiff, HALF, 450);
         let before = crate::lines::said().len();
-        let (_end, mut lines, mut writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let (_end, mut lines, mut writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
 
         // What skiff says through a catch-up `started` begins, to
         // the second of two lines said behind it.
@@ -54376,11 +54369,11 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_reading_cut_short_is_read_on_from_the_last_slice_its_home_was_heard_past() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = dir.path().join("room");
-        made_by_tern(&room);
-        let skiff = skiff_among_rooms();
+        let machine = dir.path().join("room");
+        made_by_tern(&machine);
+        let skiff = skiff_among_machines();
         let own = own_said_since(&skiff, HALF, 850);
-        let (end, mut lines, mut writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let (end, mut lines, mut writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
         heard_until(&mut lines, |frame| message_of(frame, &own[199])).await;
         // A first reading lays its mark where it starts, before its
         // oldest line, and no keep moves it until a slice is stood
@@ -54419,7 +54412,7 @@ mod tests {
         end.abort();
         let _ = end.await;
 
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
         let mut went = Vec::new();
         for _ in 0..60 {
             if went.len() >= own.len() - 199 {
@@ -54446,11 +54439,11 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_reading_its_home_was_unheard_past_is_marked_by_no_keep() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = dir.path().join("room");
-        made_by_tern(&room);
-        let skiff = skiff_among_rooms();
+        let machine = dir.path().join("room");
+        made_by_tern(&machine);
+        let skiff = skiff_among_machines();
         let old = own_said_ago(&skiff, HALF, 0);
-        let (end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let (end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
         let heard = through_keeps(&mut lines, 8).await;
         assert_eq!(times(&heard, &old), 1, "it was read back: {heard:?}");
         let marked = skiff.told_whole_until("tern");
@@ -54461,7 +54454,7 @@ mod tests {
 
         end.abort();
         let _ = end.await;
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
         let went = |heard: &[Frame]| times(heard, &old) > 0;
         let heard = keeps_until(&mut lines, went).await;
         assert_eq!(
@@ -54482,25 +54475,25 @@ mod tests {
     // nothing by it. And a machine a person works at that made
     // nobody here is sent what a link holds and no more.
     #[tokio::test(start_paused = true)]
-    async fn a_room_reads_nothing_back_for_one_never_linked_nor_read_as_its_maker() {
+    async fn a_machine_reads_nothing_back_for_one_never_linked_nor_read_as_its_maker() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         for (name, skiff, far, laid) in [
             ("never", skiff_never_linked(), HOME, true),
-            ("its word alone", skiff_among_rooms(), HOME, false),
-            ("no key proved it", skiff_among_rooms(), BY_NO_KEY, true),
-            ("a desk", skiff_among_rooms(), DESK, true),
+            ("its word alone", skiff_among_machines(), HOME, false),
+            ("no key proved it", skiff_among_machines(), BY_NO_KEY, true),
+            ("a desk", skiff_among_machines(), DESK, true),
         ] {
-            let room = dir.path().join(name);
+            let machine = dir.path().join(name);
             if laid {
-                made_by_tern(&room);
+                made_by_tern(&machine);
             }
             let old = own_said_ago(&skiff, HALF, 0);
             let before = crate::lines::said().len();
-            let (end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), far).await;
+            let (end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), far).await;
             let first = through_keeps(&mut lines, 1).await;
             end.abort();
             let _ = end.await;
-            let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), far).await;
+            let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), far).await;
             let second = through_keeps(&mut lines, 4).await;
             assert_eq!(
                 times(&first, &old) + times(&second, &old),
@@ -54523,13 +54516,13 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn the_log_counts_what_the_last_link_held_back_from_the_machine_that_made_it() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = dir.path().join("room");
+        let machine = dir.path().join("room");
         let (skiff, own) = skiff_said_to_wrens(0);
         skiff
             .keep_held_back("tern", &BTreeSet::from([own.clone()]), 0)
             .expect("a memory store keeps");
         let before = crate::lines::said().len();
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
         let said = said_of_its_own(&mut lines, "tern", before, 1).await;
         let wanted = "skiff sends tern each line its own sessions say, since tern made this \
                       machine, and judges again the 1 it held back";
@@ -54543,14 +54536,14 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn the_log_says_the_machine_that_made_a_room_is_sent_each_line_with_no_person_there() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = dir.path().join("room");
+        let machine = dir.path().join("room");
         let (skiff, _own) = skiff_said_to_wrens(0);
         let before = crate::lines::said().len();
         let unattended = Far {
             attended: Some(false),
             ..HOME
         };
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), unattended).await;
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), unattended).await;
         let said = said_of_its_own(&mut lines, "tern", before, 1).await;
         let wanted = "skiff sends tern each line its own sessions say, since tern made this \
                       machine, and judges again the ";
@@ -54568,17 +54561,17 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn the_log_says_why_a_room_stops_sending_the_machine_that_made_it_each_line() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = dir.path().join("room");
+        let machine = dir.path().join("room");
         let (skiff, _own) = skiff_said_to_wrens(0);
         let before = crate::lines::said().len();
         let unattended = Far {
             attended: Some(false),
             ..HOME
         };
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), unattended).await;
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), unattended).await;
         said_of_its_own(&mut lines, "tern", before, 1).await;
         let declared = serde_json::to_vec(&declares(false)).expect("a declaration");
-        std::fs::write(room.join("declared.json"), declared).expect("it is written");
+        std::fs::write(machine.join("declared.json"), declared).expect("it is written");
         let said = said_of_its_own(&mut lines, "tern", before, 2).await;
         assert_eq!(
             said.get(1).map(String::as_str),
@@ -54598,10 +54591,10 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn the_log_says_a_maker_is_sent_each_line_as_the_maker_whoever_works_there() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = dir.path().join("room");
+        let machine = dir.path().join("room");
         let (skiff, _own) = skiff_said_to_wrens(0);
         let before = crate::lines::said().len();
-        let (_end, mut lines, mut writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let (_end, mut lines, mut writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
         let said = said_of_its_own(&mut lines, "tern", before, 1).await;
         let wanted = "skiff sends tern each line its own sessions say, since tern made this \
                       machine, and judges again the ";
@@ -54631,10 +54624,10 @@ mod tests {
     // use and no more: a second end that says the word earns nothing
     // by it.
     #[tokio::test(start_paused = true)]
-    async fn an_end_whose_word_that_it_made_a_room_is_struck_is_sent_no_line_whole() {
+    async fn an_end_whose_word_that_it_made_a_machine_is_struck_is_sent_no_line_whole() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = dir.path().join("room");
-        let state = places_in(&room).state;
+        let machine = dir.path().join("room");
+        let state = places_in(&machine).state;
         std::fs::create_dir_all(&state).expect("its state");
         std::fs::write(state.join("made-by"), "kestrel").expect("its maker kept");
         let (skiff, own) = skiff_said_to_wrens(0);
@@ -54643,7 +54636,7 @@ mod tests {
             attended: Some(false),
             ..HOME
         };
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), claims).await;
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), claims).await;
         let heard = through_keeps(&mut lines, 2).await;
         assert!(
             !said_past(before, AGAINST_ITS_RECORD).is_empty(),
@@ -54665,9 +54658,9 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_word_said_while_no_link_stood_goes_at_the_first_link_after() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = (&*dir.path().join("room"), true);
-        let skiff = skiff_among_rooms();
-        let (end, mut lines, writing) = skiff_linking(&skiff, room, HOME).await;
+        let machine = (&*dir.path().join("room"), true);
+        let skiff = skiff_among_machines();
+        let (end, mut lines, writing) = skiff_linking(&skiff, machine, HOME).await;
         through_keeps(&mut lines, 2).await;
         drop((lines, writing));
         let ended = within_patience(end).await;
@@ -54682,7 +54675,7 @@ mod tests {
         skiff
             .keep_held_back("tern", &BTreeSet::from([left.clone()]), 0)
             .expect("a memory store keeps");
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, room, HOME).await;
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, machine, HOME).await;
         let heard = through_keeps(&mut lines, 2).await;
         for id in [&unlinked, &left] {
             assert_eq!(
@@ -54707,13 +54700,13 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_word_set_aside_past_the_hour_goes_as_a_person_is_first_said_to_work_there() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = dir.path().join("room");
-        let skiff = skiff_among_rooms();
+        let machine = dir.path().join("room");
+        let skiff = skiff_among_machines();
         let untold = Far {
             attended: None,
             ..DESK
         };
-        let (_end, mut lines, mut writing) = skiff_linking(&skiff, (&room, true), untold).await;
+        let (_end, mut lines, mut writing) = skiff_linking(&skiff, (&machine, true), untold).await;
         let (old, marker) = (recent(2 * 3_600_000, "TIDE01", 0), recent(0, "TIDE01", 1));
         said(&skiff, &old, "@WREN09");
         said(&skiff, &marker, "@N0B0DY");
@@ -54741,10 +54734,10 @@ mod tests {
     // That room keeps the one copy it has and says nothing of the
     // other, whichever came first.
     #[tokio::test(start_paused = true)]
-    async fn a_word_a_room_holds_is_kept_once_and_refused_in_no_line_when_it_comes_again() {
+    async fn a_word_a_machine_holds_is_kept_once_and_refused_in_no_line_when_it_comes_again() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let room = dir.path().join("room");
-        let skiff = skiff_among_rooms();
+        let skiff = skiff_among_machines();
         // Wren's session said both to skiff's own: one came by wren's
         // link, and its home says it after; one came by its home, and
         // wren says it after. The second alone can be refused as a
@@ -54808,14 +54801,14 @@ mod tests {
     // a person works at, which holds it from that machine or will: a
     // room that said each on again was refused 161,907 times in a day.
     #[tokio::test(start_paused = true)]
-    async fn a_word_a_room_heard_goes_where_a_person_works_from_its_sender_alone() {
+    async fn a_word_a_machine_heard_goes_where_a_person_works_from_its_sender_alone() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         // Kept as wren's word, for a session its home could well hold.
-        let skiff = skiff_among_rooms();
+        let skiff = skiff_among_machines();
         let (homes, body) = line_to(0, "WREN09", "@H0ME01");
         skiff.send_here(&homes, said_on_worker(body, "wren"));
-        let room = dir.path().join("home");
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let machine = dir.path().join("home");
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), HOME).await;
         let heard = through_keeps(&mut lines, 2).await;
         assert_eq!(
             times(&heard, &homes),
@@ -54828,11 +54821,11 @@ mod tests {
         // ever, and no more of what this room heard. This half alone
         // fails where a heard word is sent as the room's own: its
         // home, above, is passed no heard word by an older rule.
-        let skiff = skiff_among_rooms();
+        let skiff = skiff_among_machines();
         let (wrens, body) = line_to(1, "GU11ED", "@WREN09");
         skiff.send_here(&wrens, said_on_worker(body, "gull"));
-        let room = dir.path().join("desk");
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), DESK).await;
+        let machine = dir.path().join("desk");
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), DESK).await;
         let heard = until_kept_as_held(&skiff, &mut lines, ("osprey", &wrens)).await;
         assert_eq!(
             times(&heard, &wrens),
@@ -54849,7 +54842,7 @@ mod tests {
     // end that made no room here and says no person works at it or
     // has yet to say, and a lasting machine sends as ever.
     #[tokio::test(start_paused = true)]
-    async fn a_rooms_own_word_for_a_room_beside_it_is_held_back_from_every_other_end() {
+    async fn a_machines_own_word_for_a_machine_beside_it_is_held_back_from_every_other_end() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let beside = Far {
             machine: "osprey",
@@ -54984,9 +54977,9 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_far_word_that_comes_and_goes_has_what_is_held_read_again_at_a_keep_alone() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = dir.path().join("room");
-        let skiff = skiff_among_rooms();
-        let (_end, mut lines, mut writing) = skiff_linking(&skiff, (&room, true), DESK).await;
+        let machine = dir.path().join("room");
+        let skiff = skiff_among_machines();
+        let (_end, mut lines, mut writing) = skiff_linking(&skiff, (&machine, true), DESK).await;
         let unattended = Far {
             attended: Some(false),
             ..DESK
@@ -55020,12 +55013,12 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn the_log_says_as_an_end_comes_to_be_sent_each_line_and_as_it_stops() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = dir.path().join("room");
+        let machine = dir.path().join("room");
         let (skiff, _own) = skiff_said_to_wrens(0);
         let before = crate::lines::said().len();
         // A desk that made no room here: the machine that made one
         // is sent each line whatever it says of a person.
-        let (_end, mut lines, mut writing) = skiff_linking(&skiff, (&room, true), DESK).await;
+        let (_end, mut lines, mut writing) = skiff_linking(&skiff, (&machine, true), DESK).await;
         let unattended = Far {
             attended: Some(false),
             ..DESK
@@ -55052,7 +55045,7 @@ mod tests {
         let said = said_of_its_own(&mut lines, "osprey", before, 3).await;
         assert_eq!(said, wanted[..3]);
         let declared = serde_json::to_vec(&declares(false)).expect("a declaration");
-        std::fs::write(room.join("declared.json"), declared).expect("it is written");
+        std::fs::write(machine.join("declared.json"), declared).expect("it is written");
         let said = said_of_its_own(&mut lines, "osprey", before, 4).await;
         assert_eq!(said, wanted);
     }
@@ -55065,16 +55058,16 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_machine_that_comes_to_declare_a_worker_sends_what_it_held_at_its_next_keep() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = dir.path().join("room");
+        let machine = dir.path().join("room");
         let (skiff, own) = skiff_said_to_wrens(0);
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, false), HOME).await;
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, false), HOME).await;
         let early = until_kept_as_held(&skiff, &mut lines, ("tern", &own)).await;
         assert!(
             !went(&early, &[&own]),
             "a lasting machine sent its home a word for a room beside: {early:?}"
         );
         let declared = serde_json::to_vec(&declares(true)).expect("a declaration");
-        std::fs::write(room.join("declared.json"), declared).expect("it is written");
+        std::fs::write(machine.join("declared.json"), declared).expect("it is written");
         let heard = until_said(&mut lines, &own).await;
         assert_eq!(
             times(&heard, &own),
@@ -55089,9 +55082,9 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn the_far_ends_last_word_of_a_person_rules_and_one_untold_moves_nothing() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = dir.path().join("room");
-        let skiff = skiff_among_rooms();
-        let (_end, mut lines, mut writing) = skiff_linking(&skiff, (&room, true), DESK).await;
+        let machine = dir.path().join("room");
+        let skiff = skiff_among_machines();
+        let (_end, mut lines, mut writing) = skiff_linking(&skiff, (&machine, true), DESK).await;
         let untold = Far {
             attended: None,
             ..DESK
@@ -55116,11 +55109,11 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn what_stays_held_from_an_end_told_whole_is_read_at_no_later_keep() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = dir.path().join("room");
-        let skiff = skiff_among_rooms();
+        let machine = dir.path().join("room");
+        let skiff = skiff_among_machines();
         let (wrens, body) = line_to(0, "GU11ED", "@WREN09");
         skiff.send_here(&wrens, said_on_worker(body, "gull"));
-        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), DESK).await;
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&machine, true), DESK).await;
         until_kept_as_held(&skiff, &mut lines, ("osprey", &wrens)).await;
         let read = skiff.messages_read();
         // A machine said isn't always a keep ([`until_kept_as_held`]),
@@ -55143,7 +55136,7 @@ mod tests {
     async fn a_word_heard_waits_until_both_ends_say_what_they_declare() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let room = (&*dir.path().join("room"), true);
-        let skiff = skiff_among_rooms();
+        let skiff = skiff_among_machines();
         let held = SkiffsLines::held((&skiff, &room.0.join("home"), true)).await;
         // One it heard two hours ago, since osprey was last linked.
         let hours = |n: i64| n * 3_600_000;
@@ -55230,7 +55223,7 @@ mod tests {
         // let in as a peer is, whose word skiff's link kept as a
         // worker's all the same.
         let room = dir.path().join("room");
-        let skiff = skiff_among_rooms();
+        let skiff = skiff_among_machines();
         skiff.mark_worker("osprey", true);
         let held = SkiffsLines::held((&skiff, &room.join("home"), true)).await;
         let (siblings, said) = SkiffsLines::line(5, "GU11ED");
@@ -55300,7 +55293,7 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_rooms_own_word_names_the_machines_it_goes_on_to() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let skiff = skiff_among_rooms();
+        let skiff = skiff_among_machines();
         let held = |session: &str, machine: &str, body: Value| {
             (skiff.put_presence(session, machine, &body)).expect("a memory store puts");
         };
@@ -55385,9 +55378,9 @@ mod tests {
     // far end's own names nothing; and a machine that is no worker
     // names none.
     #[tokio::test(start_paused = true)]
-    async fn a_rooms_word_names_its_path_up_to_its_bounds_and_a_worker_alone() {
+    async fn a_machines_word_names_its_path_up_to_its_bounds_and_a_worker_alone() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let skiff = skiff_among_rooms();
+        let skiff = skiff_among_machines();
         for n in 0..17 {
             let (session, machine) = (format!("many-{n}"), format!("room-{n}"));
             let body = json!({"session": session, "addresses": ["MANY01"]});
@@ -55447,7 +55440,7 @@ mod tests {
         ];
         for (far, costs, aims) in none {
             let why = format!("to {aims:?} over a link to {}", far.machine);
-            let skiff = skiff_among_rooms();
+            let skiff = skiff_among_machines();
             let body = json!({"session": "desk-1", "addresses": ["DESK01"]});
             (skiff.put_presence("desk-1", "osprey", &body)).expect("a memory store puts");
             let own = own_to(&skiff, 0, aims);
@@ -57913,16 +57906,16 @@ mod tests {
     // another way, so it is there. Said the other way round, a sender
     // is told of a line that went, and never of one that didn't.
     #[tokio::test(start_paused = true)]
-    async fn a_room_apart_says_which_word_it_passes_on_stops_here_and_which_is_there() {
+    async fn a_machine_apart_says_which_word_it_passes_on_stops_here_and_which_is_there() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = dir.path().join("room");
-        std::fs::create_dir_all(&room).expect("its folder");
+        let machine = dir.path().join("room");
+        std::fs::create_dir_all(&machine).expect("its folder");
         let declared = serde_json::to_vec(&declares(true)).expect("a declaration");
-        std::fs::write(room.join("declared.json"), declared).expect("what it declares");
+        std::fs::write(machine.join("declared.json"), declared).expect("what it declares");
         let (_noting, noted) = watch::channel(Noting::Noted);
         let (hearing, mut heard) = mpsc::unbounded_channel();
-        noting_node(&room, noted, hearing);
-        let skiff = skiff_among_rooms();
+        noting_node(&machine, noted, hearing);
+        let skiff = skiff_among_machines();
         skiff.mark_worker("osprey", true);
         let (stops, said) = SkiffsLines::line(5, "0SPREY");
         skiff.send_here(&stops, said_on_worker(said, "osprey"));
@@ -57932,9 +57925,9 @@ mod tests {
         let (near, pipe) = tokio::io::duplex(1 << 16);
         let starting = Starting {
             asking: Some(Asking::Dialled),
-            ..steering(&room)
+            ..steering(&machine)
         };
-        let (store, shares) = (skiff.clone(), places_in(&room));
+        let (store, shares) = (skiff.clone(), places_in(&machine));
         let (reading, writing) = tokio::io::split(near);
         let _end = tokio::spawn(async move {
             let wren = connection(reading, writing);
@@ -59439,7 +59432,7 @@ mod tests {
     // names it as one a room beside it asks, whatever the asker has
     // said it is.
     #[tokio::test]
-    async fn a_room_takes_a_build_that_names_it_as_passed_on_whatever_its_asker_says_it_is() {
+    async fn a_machine_takes_a_build_that_names_it_as_passed_on_whatever_its_asker_says_it_is() {
         let keyed = Proven {
             by: member("skiff"),
             far: "tern".to_owned(),
@@ -59475,7 +59468,7 @@ mod tests {
     // most rooms. A room tells its node of every take said to be
     // passed on as one, whatever the passer has said it is.
     #[tokio::test]
-    async fn a_room_takes_a_build_said_to_be_passed_on_as_one_whatever_its_passer_says_it_is() {
+    async fn a_machine_takes_a_build_said_to_be_passed_on_as_one_whatever_its_passer_says_it_is() {
         let said_so = "take: tern asked it and said its node passes it on, and skiff doesn't \
                        hold tern as a room beside it: its node is told the take is one passed \
                        on, which a stay mark laid on skiff holds, as of every end but the \
@@ -59702,7 +59695,7 @@ mod tests {
     // count of rooms. An end says in its hello that it holds such a
     // take, and a room asks a build by name only of one that does.
     #[tokio::test]
-    async fn a_room_asks_a_build_by_name_only_of_an_end_that_says_it_holds_one() {
+    async fn a_machine_asks_a_build_by_name_only_of_an_end_that_says_it_holds_one() {
         let mut older = serde_json::to_value(realm("tern").hello()).expect("a hello writes");
         let said = older.as_object_mut().expect("a hello's words");
         assert_eq!(
@@ -59793,7 +59786,7 @@ mod tests {
     // mark, where one from after the hold and before the word
     // holds and can't say so. Here tern dialled skiff.
     #[tokio::test]
-    async fn an_end_another_room_dialled_says_that_rooms_node_is_what_renews_its_end() {
+    async fn an_end_another_machine_dialled_says_that_machines_node_is_what_renews_its_end() {
         let handed = "{\"ask\":7,\"asked\":{\"Take\":{\"kind\":\"mycelium\",\
             \"path\":\"/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-mycelium\",\
             \"to\":[\"tern\"],\"named\":true}}}";
@@ -59858,7 +59851,7 @@ mod tests {
     // heard that said by one it holds as no room, which a room heard
     // ahead of its facts is too (council 000190, F2, F19).
     #[tokio::test]
-    async fn a_room_tells_its_node_what_it_knows_of_who_vouched_for_a_take() {
+    async fn a_machine_tells_its_node_what_it_knows_of_who_vouched_for_a_take() {
         let by_name = json!({"to": ["skiff", "wren"]});
         let proved = json!({"passed": true});
         let proved_for_these = json!({"passed": true, "to": ["skiff", "wren"]});
@@ -60146,7 +60139,7 @@ mod tests {
     // which declares itself a worker as a room beside does, had its
     // harness told to the room's node as its maker's.
     #[tokio::test]
-    async fn a_harness_from_an_end_not_read_as_the_maker_is_refused_as_a_room_besides() {
+    async fn a_harness_from_an_end_not_read_as_the_maker_is_refused_as_a_machine_besides() {
         let harness = json!({"kind": "harness"});
         let refused = told_of_a_take_keeping((true, true, true), Kept::Nothing, &harness).await;
         assert_eq!(
@@ -60576,8 +60569,8 @@ mod tests {
     /// process at skiff's socket names them and as skiff's node, a
     /// worker's, hands it to the end of its link: `named`, the word
     /// that it let the take by only for naming the machine asked.
-    fn a_take_naming(rooms: &[&str]) -> crate::take::Take {
-        let take = json!({"kind": "mycelium", "path": a_build(), "to": rooms, "named": true});
+    fn a_take_naming(machines: &[&str]) -> crate::take::Take {
+        let take = json!({"kind": "mycelium", "path": a_build(), "to": machines, "named": true});
         serde_json::from_value(take).expect("a take reads")
     }
 
@@ -60586,10 +60579,10 @@ mod tests {
     /// an end says so of one that has yet to say what it is.
     async fn asked_by_name(
         asks: starts::Asks,
-        rooms: &'static [&'static str],
+        machines: &'static [&'static str],
     ) -> Result<Reply, starts::Unsent> {
         loop {
-            let heard = asks.take("tern", a_take_naming(rooms)).await;
+            let heard = asks.take("tern", a_take_naming(machines)).await;
             if !matches!(&heard, Ok(Err(why)) if why.ends_with("; ask again")) {
                 return heard;
             }
@@ -60607,7 +60600,7 @@ mod tests {
     // over its link, so a room is asked only where its end says it
     // hands that brake on, and only over a link that proved it.
     #[tokio::test]
-    async fn a_room_asks_a_room_beside_it_a_build_only_where_a_brake_can_hold_it() {
+    async fn a_machine_asks_a_machine_beside_it_a_build_only_where_a_brake_can_hold_it() {
         let says_all = serde_json::to_value(realm("tern").hello()).expect("a hello writes");
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (mut lines, mut far, asks) = skiff_asking_tern_that_says(
@@ -60749,7 +60742,7 @@ mod tests {
     // known: it is asked nothing yet, and the asker is told to ask
     // again, which crosses once the end says it is a worker.
     #[tokio::test]
-    async fn a_room_asks_no_build_by_name_of_an_end_yet_to_say_what_it_is() {
+    async fn a_machine_asks_no_build_by_name_of_an_end_yet_to_say_what_it_is() {
         let says_all = serde_json::to_value(realm("tern").hello()).expect("a hello writes");
         for machine in [None, Some(tern_declaring(None))] {
             let dir = tempfile::tempdir().expect("a temporary folder");
@@ -60962,7 +60955,7 @@ mod tests {
     // refusal of its that opens so is handed to its asker as that
     // end's words, which read as any other failure.
     #[tokio::test]
-    async fn a_refusal_that_nothing_started_is_handed_on_so_only_from_an_end_that_said_seats() {
+    async fn a_refusal_that_nothing_started_is_handed_on_so_only_from_an_end_that_said_sessions() {
         for seats in [true, false] {
             let dir = tempfile::tempdir().expect("a temporary folder");
             let hello = Hello {

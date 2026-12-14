@@ -54,16 +54,19 @@ before() {
 }
 
 kept="sessions: kept in what waits on Joel, its machine's link being made again: "
-# Twice each: from its mark, and from its node's sight of the machine gone once that came back.
-heard "a want kept in what waits on him as its machine's link is made again" 2 "${kept}OUTRCH"
-heard "a want kept so, that one and no other" 2 "${kept}"
-heard "the same kept so no longer, once each minute was over" 2 \
+# Three times each: from its mark, from its node's sight of the machine gone once that came
+# back, and from that sight where the shell heard it in reach until its node stopped.
+heard "a want kept in what waits on him as its machine's link is made again" 3 "${kept}OUTRCH"
+heard "a want kept so, that one and no other" 3 "${kept}"
+heard "the same kept so no longer, once each minute was over" 3 \
   "sessions: kept so no longer, in reach again or its minute over: OUTRCH"
 beside="sessions: what it asks beside its first rides "
-heard "a thing asked beside a first riding as its machine's link is made again" 1 \
+# Twice each: from its mark, and from its node's sight of the machine gone where the shell
+# knew it in reach until its node stopped.
+heard "a thing asked beside a first riding as its machine's link is made again" 2 \
   "${beside}its machine's link being made again: OUTSHW"
-heard "that thing riding no longer, once its minute was over" 1 "${beside}no longer: OUTSHW"
-heard "a thing beside a first riding or no longer, those two and no other" 2 "${beside}"
+heard "that thing riding no longer, once its minute was over" 2 "${beside}no longer: OUTSHW"
+heard "a thing beside a first riding or no longer, those four and no other" 4 "${beside}"
 before "a thing beside a first is said riding before it is said to ride no longer" \
   "${beside}its machine's link" "${beside}no longer"
 heard "one begun held by its hand-over's word" 1 \

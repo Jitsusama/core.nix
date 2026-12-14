@@ -25,10 +25,10 @@ impl<S: Store> Shared<S> {
         if kept.owed.is_empty() && kept.woken.is_empty() {
             return 0;
         }
-        // A folder of holds that can't be listed says nothing of
+        // A folder of holds that can't be read says nothing of
         // its holds: each would read as parked no more, and every
-        // seat being started would be forgotten.
-        if std::fs::read_dir(&self.held).is_err() {
+        // session being started would be forgotten.
+        if !crate::hold::can_be_read(&self.held) {
             return 0;
         }
         let (_, parked) = stands::wakes(&self.held);

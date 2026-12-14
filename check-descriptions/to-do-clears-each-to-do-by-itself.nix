@@ -18,5 +18,22 @@
   reviews receptor keeps is told apart from GitHub's of its name, never with an author, with
   where it opens only where the daemon was told a place, which it takes only as https and a
   host's name, in a word of its own, read as mycelium writes its file and never with a place
-  of the file's own; and a repository's owner and name are held as the node holds each
+  of the file's own; and a repository's owner and name are held as the node holds each;
+  and a to-do a session on another machine says in its presence is told beside the folder's,
+  laid and worded as one, only where it names the quest its session has loaded and among the
+  first sixteen its presence says, the journal told once a run of a session saying more, by
+  its address only where that has an address's shape, and of sixty-four sessions at most, 256
+  listed in all, each session's first before any session's second and a key two say by the
+  lower of its places, and the journal told once a run of more, each word of an item cut to
+  the bound its harness says it in and a character a terminal is kept from then held as a
+  control character is, one that says no title or one that draws nothing left out, and an id
+  or a quest that is no name naming nothing with the journal told once a run, a boot, a switch
+  or a sign-in it waits on judged as this machine gives it only where it says when it was
+  raised and names this machine, as the node names the machine it says is here or, until it
+  has, the machine of the first session here that names one, kept as they go, and a file, a
+  device or a switch to a commit never looked for here, its owner said with the machine its
+  session runs on, each of its names whole or not at all, its check worded as its session's
+  with no command read whatever the item says, a key the folder says left the folder's, what
+  is found of one in no file and never standing for the folder's to-do that takes its key, one
+  said twice heard from the session that still runs, and gone once unsaid
 ''

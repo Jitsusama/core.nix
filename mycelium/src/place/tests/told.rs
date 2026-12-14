@@ -3,7 +3,7 @@
 //! its own state home where it is told nothing; and what it says in
 //! its log of what it was told and can't read as told.
 
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 
 use crate::node::Trees;
 
@@ -69,19 +69,25 @@ fn told_by() -> String {
 }
 
 /// What the log says of `told`, a folder whose records of work trees
-/// fail to list as `error`.
-fn unlisted(told: &Path, error: &io::Error) -> String {
+/// a judging wouldn't read, for `reason`: the judging's own line.
+fn unread(told: &Path, reason: &str) -> String {
     let [root, records, _] = laid_under(told);
     format!(
-        "{MACHINE}'s node is told {} as where its sessions' harness keeps its state, and the \
-         records of its work trees, {}, can't be read: {error}. While they can't, a run \
-         another machine's agent asks in a tree the node can find under {} is refused, and \
-         any other is judged as in no work tree. {}",
-        told.display(),
+        "{MACHINE}'s node reads no record of a work tree under {}: {reason}. While that \
+         holds, a run another machine's agent asks in a tree the node can find under {} is \
+         refused, and any other is judged as in no work tree. That is for whoever keeps \
+         {MACHINE} to mend",
         records.display(),
-        root.display(),
-        told_by()
+        root.display()
     )
+}
+
+/// `folder`, made with all above it, each for its account alone to
+/// write whatever the test's own mask leaves a folder.
+fn made_close(folder: &Path) {
+    let mut close = fs::DirBuilder::new();
+    close.recursive(true).mode(0o755);
+    close.create(folder).expect("made");
 }
 
 /// What the log says of `told`, where no folder is, as listing it
@@ -125,7 +131,7 @@ fn a_folder_told_that_the_node_may_enter_and_not_list_is_no_fault() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let harness = dir.path().join("harness");
     let [_, records, _] = laid_under(&harness);
-    fs::create_dir_all(&records).expect("made");
+    made_close(&records);
     let _entered = closed(&harness, 0o100);
     let unlisted = fs::read_dir(&harness).err().map(|error| error.kind());
     let (trees, said) = found(Some(&harness), Path::new("/node/state"));
@@ -154,24 +160,29 @@ fn a_node_told_nothing_finds_the_trees_under_its_own_state_home_and_says_nothing
     assert!(said.is_empty(), "and it says nothing of them: {said:?}");
 }
 
-// The trees are found there all the same, and the log says once what
-// the node was told, what failed and what a run meets meanwhile, for
-// whoever keeps the machine. The records are closed to the account
-// and the trees' own folder stands, so what is said is of the folder
-// that was listed and no other, and of listing it, which a look at
-// what it is would pass.
+// The trees are found there all the same, and the log says once
+// what a run meets meanwhile, for whoever keeps the machine. The
+// records are closed to the account and the trees' own folder
+// stands, so what is said is of the folder that was opened and no
+// other, and of opening it to read, which a look at what it is
+// would pass.
 #[test]
-fn a_folder_told_whose_records_cant_be_listed_is_said_once_and_the_trees_found_there() {
+fn a_folder_told_whose_records_cant_be_opened_is_said_once_and_the_trees_found_there() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let harness = dir.path().join("harness");
     let [root, records, _] = laid_under(&harness);
     for folder in [&root, &records] {
-        fs::create_dir_all(folder).expect("made");
+        made_close(folder);
     }
     let _unlisted = closed(&records, 0o000);
     let error = fs::read_dir(&records).expect_err("the test's account may not list them");
     let (trees, said) = found(Some(&harness), Path::new("/node/state"));
-    assert_eq!(said, [unlisted(&harness, &error)], "said once");
+    let shut = format!("it can't be opened: {error}");
+    assert_eq!(
+        said,
+        [unread(&harness, &shut)],
+        "said once, as a judging says it"
+    );
     assert_eq!(
         folders(&trees),
         laid_under(&harness),
@@ -185,7 +196,48 @@ fn a_folder_told_whose_records_cant_be_listed_is_said_once_and_the_trees_found_t
     fs::write(&records, "").expect("a file at its name");
     let error = fs::read_dir(&records).expect_err("a file lists nothing");
     let (_, said) = found(Some(&other), Path::new("/node/state"));
-    assert_eq!(said, [unlisted(&other, &error)], "and so is a file there");
+    let no_folder = format!("it can't be opened with no link followed at its name: {error}");
+    assert_eq!(said, [unread(&other, &no_folder)], "and so is a file there");
+}
+
+// The line said as the node is made asked the records' folder by
+// its name and by listing alone, so it said the node judges by
+// records the first judging then believed nothing of.
+#[test]
+fn a_folder_told_whose_records_a_judging_wouldnt_believe_is_said_so_as_the_node_is_made() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let harness = dir.path().join("harness");
+    let [_, records, _] = laid_under(&harness);
+    fs::create_dir_all(&records).expect("made");
+    fs::set_permissions(&records, fs::Permissions::from_mode(0o775)).expect("opened to its group");
+    let (_, said) = found(Some(&harness), Path::new("/node/state"));
+    let written = "its group or anyone may write it, as its mode 0775 says, so what lies \
+                   there is no one account's word";
+    assert_eq!(
+        said,
+        [unread(&harness, written)],
+        "the judging's line, and none that the node judges by them"
+    );
+}
+
+// Opened and not listed as the node is made, a folder past a bound
+// was said as one the node judges by, and its first judging read
+// no record there.
+#[test]
+fn a_folder_told_whose_records_are_past_a_bound_is_said_so_as_the_node_is_made() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let harness = dir.path().join("harness");
+    let [_, records, _] = laid_under(&harness);
+    made_close(&records);
+    for one in 0..=16_384 {
+        fs::write(records.join(format!("note-{one:05}")), "").expect("written");
+    }
+    let (_, said) = found(Some(&harness), Path::new("/node/state"));
+    assert_eq!(
+        said,
+        [unread(&harness, "it lists more than 16384 names")],
+        "the judging's line, and none that the node judges by them"
+    );
 }
 
 // A name mistyped in a unit names no folder: read as one no tree was

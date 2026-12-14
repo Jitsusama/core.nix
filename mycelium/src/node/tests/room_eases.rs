@@ -11,9 +11,9 @@
 use super::super::worker::Holdings;
 use super::super::worker::tests::reads::client_with;
 use super::super::worker::tests::{Client, presence};
-use super::carries_itself::{listed, skiff_room, told_its_session};
+use super::carries_itself::{listed, skiff_worker_machine, told_its_session};
 use super::seated::QUEST;
-use super::weighed::skiff_seated;
+use super::weighed::skiff_given_a_session;
 use super::*;
 
 /// What a room's look says it told who orchestrates by.
@@ -24,7 +24,7 @@ const BY_CLAIMS: &str =
 const NO_FENCE: &str = "8WRKR2: \"the session doesn't say which fence it runs in, so where it \
                         lands can't be judged\"";
 
-/// Skiff as a room ([`skiff_room`]), over its processor, its one seat
+/// Skiff as a room ([`skiff_worker_machine`]), over its processor, its one seat
 /// present and saying of itself what a look may choose a session by:
 /// its window out of the person's focus for half an hour, nothing
 /// the person wrote in it, and each background run it keeps marked.
@@ -34,11 +34,11 @@ pub(super) async fn skiff_over_with_a_session_to_choose(
     dir: &Path,
     store: &Memory,
 ) -> (Shared<Memory>, Holdings, Client) {
-    let room = skiff_room(dir, store);
+    let machine = skiff_worker_machine(dir, store);
     shares_its_quest(dir);
     let holdings = Holdings::default();
     let left = jiff::Timestamp::now() - jiff::SignedDuration::from_mins(30);
-    let (sessions, kept) = (room.clone(), holdings.clone());
+    let (sessions, kept) = (machine.clone(), holdings.clone());
     let session = tokio::task::spawn_blocking(move || {
         let mut session = client_with(&sessions, &kept);
         let mut says = presence("01b2", "7WRKR1");
@@ -56,9 +56,9 @@ pub(super) async fn skiff_over_with_a_session_to_choose(
     })
     .await
     .expect("it presents");
-    room.read_sessions();
+    machine.read_sessions();
     over_its_processor(&dir.join("work.sock"));
-    (room, holdings, session)
+    (machine, holdings, session)
 }
 
 /// Has skiff, all it keeps in `dir`, share [`QUEST`] itself, as the
@@ -71,16 +71,16 @@ pub(super) fn shares_its_quest(dir: &Path) {
     held.keep().expect("its ledger is kept");
 }
 
-/// Skiff with its seat present ([`skiff_seated`]), sharing the
+/// Skiff with its seat present ([`skiff_given_a_session`]), sharing the
 /// seat's quest itself ([`shares_its_quest`]).
 async fn skiff_sharing(dir: &Path, store: &Memory) -> carries_itself::Seated {
-    let room = skiff_seated(dir, store).await;
+    let machine = skiff_given_a_session(dir, store).await;
     shares_its_quest(dir);
-    room
+    machine
 }
 
 /// Has a machine a look's helper says has room declare what a room
-/// beside skiff does, as [`skiff_room`] keeps tern: what skiff
+/// beside skiff does, as [`skiff_worker_machine`] keeps tern: what skiff
 /// itself declares in `dir`, that it takes carries and that a
 /// carried session starts there.
 pub(super) fn as_a_machine_beside(dir: &Path) -> impl Fn(&mut facts::Machine) {
@@ -96,8 +96,9 @@ pub(super) fn as_a_machine_beside(dir: &Path) -> impl Fn(&mut facts::Machine) {
 async fn a_machines_look_chooses_its_session_telling_who_orchestrates_by_its_claims() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (room, _holdings, _session) = skiff_over_with_a_session_to_choose(dir.path(), &store).await;
-    let line = last_look_beside(&room, &[], as_a_machine_beside(dir.path())).await;
+    let (machine, _holdings, _session) =
+        skiff_over_with_a_session_to_choose(dir.path(), &store).await;
+    let line = last_look_beside(&machine, &[], as_a_machine_beside(dir.path())).await;
     assert_eq!(
         (&line["choice"], &line["session"], &line["to"]),
         (&json!("carry"), &json!("01b2"), &json!("tern")),
@@ -117,9 +118,9 @@ async fn a_machines_look_chooses_its_session_telling_who_orchestrates_by_its_cla
 async fn a_machines_look_keeps_a_session_that_claimed_to_orchestrate_a_quest() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (mut room, _holdings, _session) =
+    let (mut machine, _holdings, _session) =
         skiff_over_with_a_session_to_choose(dir.path(), &store).await;
-    room.orchestrations = dir.path().join("orchestrations.json");
+    machine.orchestrations = dir.path().join("orchestrations.json");
     let record = chain::Orchestrations {
         sessions: [(
             "01b2".to_owned(),
@@ -133,9 +134,9 @@ async fn a_machines_look_keeps_a_session_that_claimed_to_orchestrate_a_quest() {
         .into(),
     };
     record
-        .keep(&room.orchestrations)
+        .keep(&machine.orchestrations)
         .expect("its claim is kept");
-    let line = last_look_beside(&room, &[], as_a_machine_beside(dir.path())).await;
+    let line = last_look_beside(&machine, &[], as_a_machine_beside(dir.path())).await;
     assert_eq!(
         (&line["choice"], &line["why"]),
         (
@@ -178,7 +179,8 @@ fn short_of_its_memory(socket: &Path) {
 async fn a_machines_look_short_of_memory_puts_no_session_to_sleep() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (room, _holdings, _session) = skiff_over_with_a_session_to_choose(dir.path(), &store).await;
+    let (machine, _holdings, _session) =
+        skiff_over_with_a_session_to_choose(dir.path(), &store).await;
     short_of_its_memory(&dir.path().join("work.sock"));
     let mut easing = Easing::after(&[], Vec::new(), 1);
     let began = jiff::Timestamp::now() - jiff::SignedDuration::from_mins(12);
@@ -186,7 +188,7 @@ async fn a_machines_look_short_of_memory_puts_no_session_to_sleep() {
     let mut lines = Vec::new();
     for minute in 0..13 {
         let at = began + jiff::SignedDuration::from_mins(minute);
-        let (line, _) = room
+        let (line, _) = machine
             .look_to_ease(&mut easing, (&onto, None), easing::Sampler::default(), at)
             .await;
         lines.extend(line);
@@ -218,7 +220,7 @@ async fn a_machines_look_short_of_memory_puts_no_session_to_sleep() {
 async fn a_machines_look_chooses_no_session_whose_hold_is_not_its_nodes_word() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_room(dir.path(), &store);
+    let machine = skiff_worker_machine(dir.path(), &store);
     shares_its_quest(dir.path());
     let now = jiff::Timestamp::now();
     let left = now - jiff::SignedDuration::from_mins(30);
@@ -229,9 +231,9 @@ async fn a_machines_look_chooses_no_session_whose_hold_is_not_its_nodes_word() {
         "leases": {"background": true}, "at": now.to_string(),
     });
     store.start_here("01b3", says, true);
-    room.read_sessions();
+    machine.read_sessions();
     over_its_processor(&dir.path().join("work.sock"));
-    let line = last_look_beside(&room, &[], as_a_machine_beside(dir.path())).await;
+    let line = last_look_beside(&machine, &[], as_a_machine_beside(dir.path())).await;
     assert_eq!(
         (&line["choice"], &line["why"], &line["orchestrators_by"]),
         (&json!("nothing"), &json!(NO_FENCE), &json!(BY_CLAIMS)),
@@ -243,13 +245,13 @@ async fn a_machines_look_chooses_no_session_whose_hold_is_not_its_nodes_word() {
 async fn a_machines_node_carries_its_session_by_the_quest_the_session_says_it_runs() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_sharing(dir.path(), &store).await;
+    let machine = skiff_sharing(dir.path(), &store).await;
     let chosen = easing::Chosen {
         session: "01b2".to_owned(),
         to: "tern".to_owned(),
         why: "skiff over at load 0.86 while tern has room".to_owned(),
     };
-    let eased = match room.carry_to_ease_or(&chosen, None).await {
+    let eased = match machine.carry_to_ease_or(&chosen, None).await {
         Ok(eased) => eased,
         Err(unmade) => panic!("a room's node carries its seat: {}", String::from(unmade)),
     };
@@ -303,10 +305,11 @@ async fn a_machines_node_carries_its_session_by_the_quest_the_session_says_it_ru
 async fn a_node_no_machine_made_that_serves_no_record_eases_nobody() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (room, _holdings, _session) = skiff_over_with_a_session_to_choose(dir.path(), &store).await;
+    let (machine, _holdings, _session) =
+        skiff_over_with_a_session_to_choose(dir.path(), &store).await;
     let made_by = dir.path().join("places").join("state").join("made-by");
     fs::remove_file(made_by).expect("the name of its maker is taken away");
-    let line = last_look_beside(&room, &[], as_a_machine_beside(dir.path())).await;
+    let line = last_look_beside(&machine, &[], as_a_machine_beside(dir.path())).await;
     assert_eq!(
         (
             &line["choice"],
@@ -326,7 +329,7 @@ async fn a_node_no_machine_made_that_serves_no_record_eases_nobody() {
         why: "skiff over at load 0.86 while tern has room".to_owned(),
     };
     assert_eq!(
-        room.carry_to_ease(&chosen, None).await,
+        machine.carry_to_ease(&chosen, None).await,
         Err("this node serves no quests' record, so 7WRKR1 isn't carried".to_owned()),
         "and its carry refuses before its seat is told"
     );
@@ -371,13 +374,14 @@ const SAID_FIRST: &str = "this node serves no quests' record, and its record of 
 // refuses, and each says which record. Until 10 December 2026 any
 // name kept made it one.
 #[tokio::test]
-async fn a_maker_kept_on_an_ends_first_word_makes_no_room() {
+async fn a_maker_kept_on_an_ends_first_word_makes_no_worker_machine() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (room, _holdings, _session) = skiff_over_with_a_session_to_choose(dir.path(), &store).await;
+    let (machine, _holdings, _session) =
+        skiff_over_with_a_session_to_choose(dir.path(), &store).await;
     let state = dir.path().join("places").join("state");
     fs::write(state.join("said-made-by"), "kestrel").expect("the mark of a word said first");
-    let line = last_look_beside(&room, &[], as_a_machine_beside(dir.path())).await;
+    let line = last_look_beside(&machine, &[], as_a_machine_beside(dir.path())).await;
     let unknown = line["orchestrators_unknown"].as_str().unwrap_or_default();
     assert!(
         line["choice"] == "nothing"
@@ -385,7 +389,7 @@ async fn a_maker_kept_on_an_ends_first_word_makes_no_room() {
             && line["orchestrators_by"].is_null(),
         "its look can't tell who orchestrates, and says which record: {line}"
     );
-    let refused = room.carry_to_ease(&its_session_to_tern(), None).await;
+    let refused = machine.carry_to_ease(&its_session_to_tern(), None).await;
     assert!(
         matches!(&refused, Err(why) if why.strip_prefix("7WRKR1 isn't carried: ")
             .is_some_and(|why| why.starts_with(SAID_FIRST) && why.ends_with("the node stopped"))),
@@ -404,16 +408,16 @@ async fn a_maker_kept_on_an_ends_first_word_makes_no_room() {
 // refuses in the same words. Until 10 December 2026 its look told
 // who orchestrates by its claims and gave every session no fence.
 #[tokio::test]
-async fn a_made_node_whose_sessions_run_as_its_own_account_is_no_room() {
+async fn a_made_node_whose_sessions_run_as_its_own_account_is_no_worker_machine() {
     const OWN_ACCOUNT: &str = "this node serves no quests' record, and skiff's sessions run as \
                                its node's own account, which may write what a seat says of \
                                itself";
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (mut room, _holdings, _session) =
+    let (mut machine, _holdings, _session) =
         skiff_over_with_a_session_to_choose(dir.path(), &store).await;
-    room.starts_apart = false;
-    let line = last_look_beside(&room, &[], as_a_machine_beside(dir.path())).await;
+    machine.starts_apart = false;
+    let line = last_look_beside(&machine, &[], as_a_machine_beside(dir.path())).await;
     assert_eq!(
         (
             &line["choice"],
@@ -424,7 +428,7 @@ async fn a_made_node_whose_sessions_run_as_its_own_account_is_no_room() {
         "its look can't tell who orchestrates, and says why: {line}"
     );
     assert_eq!(
-        room.carry_to_ease(&its_session_to_tern(), None).await,
+        machine.carry_to_ease(&its_session_to_tern(), None).await,
         Err(format!("7WRKR1 isn't carried: {OWN_ACCOUNT}")),
         "and its carry refuses before its seat is told"
     );
@@ -439,12 +443,13 @@ async fn a_made_node_whose_sessions_run_as_its_own_account_is_no_room() {
 // no room either, and its look and its carry say so. The carry's
 // words name the seat first, then why.
 #[tokio::test]
-async fn a_made_node_whose_machine_declares_no_workers_is_no_room() {
+async fn a_made_node_whose_machine_declares_no_workers_is_no_worker_machine() {
     const NO_WORKERS: &str = "this node serves no quests' record, and what this machine \
                               declares wasn't read as a worker's";
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (room, _holdings, _session) = skiff_over_with_a_session_to_choose(dir.path(), &store).await;
+    let (machine, _holdings, _session) =
+        skiff_over_with_a_session_to_choose(dir.path(), &store).await;
     // Tern beside it still declares what a room does.
     let beside = as_a_machine_beside(dir.path());
     let declared = dir.path().join("declared.json");
@@ -457,7 +462,7 @@ async fn a_made_node_whose_machine_declares_no_workers_is_no_room() {
             .is_some_and(|said| !said.held_as_worker(&Guarded::of(&[]))),
         "what it declares still reads, and as no worker's"
     );
-    let line = last_look_beside(&room, &[], beside).await;
+    let line = last_look_beside(&machine, &[], beside).await;
     assert_eq!(
         (
             &line["choice"],
@@ -468,7 +473,7 @@ async fn a_made_node_whose_machine_declares_no_workers_is_no_room() {
         "its look can't tell who orchestrates, and says why: {line}"
     );
     assert_eq!(
-        room.carry_to_ease(&its_session_to_tern(), None).await,
+        machine.carry_to_ease(&its_session_to_tern(), None).await,
         Err(format!("7WRKR1 isn't carried: {NO_WORKERS}")),
         "and its carry refuses before its seat is told"
     );
@@ -487,7 +492,7 @@ async fn a_made_node_whose_machine_declares_no_workers_is_no_room() {
 async fn a_machines_carry_refuses_a_session_whose_hold_is_not_its_nodes_word() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_room(dir.path(), &store);
+    let machine = skiff_worker_machine(dir.path(), &store);
     shares_its_quest(dir.path());
     let now = jiff::Timestamp::now();
     let says = json!({
@@ -495,13 +500,13 @@ async fn a_machines_carry_refuses_a_session_whose_hold_is_not_its_nodes_word() {
         "state": "listening", "quest": QUEST, "fence": "none", "at": now.to_string(),
     });
     store.start_here("01b3", says, true);
-    room.read_sessions();
+    machine.read_sessions();
     let chosen = easing::Chosen {
         session: "01b3".to_owned(),
         ..its_session_to_tern()
     };
     assert_eq!(
-        room.carry_to_ease(&chosen, None).await,
+        machine.carry_to_ease(&chosen, None).await,
         Err(
             "this node names no hold of its own that 8WRKR2 runs in, so the fence it runs \
              in can't be told and it isn't carried"
@@ -523,7 +528,8 @@ async fn a_machines_carry_refuses_a_session_whose_hold_is_not_its_nodes_word() {
 async fn a_machines_carry_refuses_a_session_that_says_no_plain_quest() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (room, _holdings, session) = skiff_over_with_a_session_to_choose(dir.path(), &store).await;
+    let (machine, _holdings, session) =
+        skiff_over_with_a_session_to_choose(dir.path(), &store).await;
     let _session = tokio::task::spawn_blocking(move || {
         let mut session = session;
         let mut says = presence("01b2", "7WRKR1");
@@ -538,14 +544,14 @@ async fn a_machines_carry_refuses_a_session_that_says_no_plain_quest() {
     })
     .await
     .expect("it presents again");
-    room.read_sessions();
+    machine.read_sessions();
     assert_eq!(
-        listed(&room, "01b2").quest.as_deref(),
+        listed(&machine, "01b2").quest.as_deref(),
         Some("QEST-20261120-DOCK/../QEST-20261007-QUAY"),
         "its node lists it under the quest it says"
     );
     assert_eq!(
-        room.carry_to_ease(&its_session_to_tern(), None).await,
+        machine.carry_to_ease(&its_session_to_tern(), None).await,
         Err(
             "this node serves no quests' record, and 7WRKR1 says no quest that is a plain \
              name, so it isn't carried"
@@ -566,19 +572,19 @@ async fn a_machines_carry_refuses_a_session_that_says_no_plain_quest() {
 async fn a_machines_carry_refuses_a_machine_beside_that_is_full() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_sharing(dir.path(), &store).await;
+    let machine = skiff_sharing(dir.path(), &store).await;
     let stays = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(24 * 40);
     let mut made = made_by("/usr/bin/lend", "tern", stays);
     made.asker = Some("7WRKR1".to_owned());
     made.sessions_at_most = Some(1);
-    room.book_for(&made);
+    machine.book_for(&made);
     let mut tern = (store.machines().into_iter())
         .find(|one| one.name == "tern")
         .expect("tern stands in its realm");
     tern.holds = Some(1);
     store.put_machine(&tern).expect("what it said is kept");
     assert_eq!(
-        room.carry_to_ease(&its_session_to_tern(), None).await,
+        machine.carry_to_ease(&its_session_to_tern(), None).await,
         Err("tern holds the 1 sessions it holds at most, so 7WRKR1 isn't carried there".to_owned()),
         "a room its node can tell is full is refused before the seat is told"
     );
@@ -597,13 +603,13 @@ async fn a_machines_carry_refuses_a_machine_beside_that_is_full() {
 async fn a_machines_carry_refuses_a_machine_its_maker_never_gave_the_sessions_quest() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_sharing(dir.path(), &store).await;
+    let machine = skiff_sharing(dir.path(), &store).await;
     let chosen = easing::Chosen {
         to: "heron".to_owned(),
         ..its_session_to_tern()
     };
     assert_eq!(
-        room.carry_to_ease(&chosen, None).await,
+        machine.carry_to_ease(&chosen, None).await,
         Err(format!(
             "the machine that made skiff never said heron was given {QUEST}, so skiff \
              carries none of it there to ease itself"
@@ -624,11 +630,11 @@ async fn a_machines_carry_refuses_a_machine_its_maker_never_gave_the_sessions_qu
 async fn a_machines_carry_refuses_where_what_its_maker_gave_cant_be_read() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_sharing(dir.path(), &store).await;
+    let machine = skiff_sharing(dir.path(), &store).await;
     let state = dir.path().join("places").join("state");
     fs::write(state.join("siblings-unkept"), "").expect("the record is marked unkept");
     assert_eq!(
-        room.carry_to_ease(&its_session_to_tern(), None).await,
+        machine.carry_to_ease(&its_session_to_tern(), None).await,
         Err(format!(
             "what the machine that made skiff said of the rooms beside it can't be read \
              now, as this node's log says why, so skiff carries none of {QUEST} there to ease \
@@ -651,14 +657,15 @@ async fn a_machines_carry_refuses_where_what_its_maker_gave_cant_be_read() {
 async fn a_machines_look_passes_over_a_machine_its_maker_never_gave_the_sessions_quest() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (room, _holdings, _session) = skiff_over_with_a_session_to_choose(dir.path(), &store).await;
+    let (machine, _holdings, _session) =
+        skiff_over_with_a_session_to_choose(dir.path(), &store).await;
     let never = |to: &str| {
         format!(
             "the machine that made skiff never said {to} was given {QUEST}, so skiff \
              carries none of it there to ease itself"
         )
     };
-    let line = last_look_beside(&room, &["heron"], as_a_machine_beside(dir.path())).await;
+    let line = last_look_beside(&machine, &["heron"], as_a_machine_beside(dir.path())).await;
     assert_eq!(
         (&line["choice"], &line["to"]),
         (&json!("carry"), &json!("tern")),
@@ -671,7 +678,7 @@ async fn a_machines_look_passes_over_a_machine_its_maker_never_gave_the_sessions
         .join(QUEST)
         .join("given");
     fs::remove_file(given).expect("tern's mark is taken away");
-    let none = last_look_beside(&room, &["heron"], as_a_machine_beside(dir.path())).await;
+    let none = last_look_beside(&machine, &["heron"], as_a_machine_beside(dir.path())).await;
     let why = none["why"].as_str().unwrap_or_default();
     assert!(
         none["choice"] == "nothing"

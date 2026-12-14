@@ -4,47 +4,26 @@
 //! that sprouted it ends it through the worker socket, from the hold
 //! it sprouted it from, which ends nothing else it names.
 
-use tokio::io::{AsyncBufReadExt as _, AsyncWriteExt as _, BufReader};
-
 use super::super::super::super::Shared;
 use super::beside::{lane_present, skiff_beside_machines, sprouts};
 use super::*;
 use crate::hold::end::Asker;
 use crate::node::tests::P4343;
 
-/// What `room`'s worker socket answers a connection of this process's
+/// What `machine`'s worker socket answers a connection of this process's
 /// that opens with `asked`, as a line's JSON.
-pub(super) async fn asks_socket(room: &Shared<Memory>, asked: &Value) -> Value {
-    let (mut ours, theirs) = tokio::net::UnixStream::pair().expect("a pair of sockets");
-    let answers = super::super::super::socket::Answers {
-        uid: rustix::process::geteuid().as_raw(),
-        senses: false,
-    };
-    let holdings = super::super::super::Holdings::default();
-    tokio::spawn(super::super::super::serve(
-        theirs,
-        room.clone(),
-        answers,
-        holdings,
-    ));
-    ours.write_all(format!("{asked}\n").as_bytes())
-        .await
-        .expect("it is asked");
-    let mut answer = String::new();
-    BufReader::new(ours)
-        .read_line(&mut answer)
-        .await
-        .expect("it is answered");
-    serde_json::from_str(&answer).expect("an answer is JSON")
+pub(super) async fn asks_socket(machine: &Shared<Memory>, asked: &Value) -> Value {
+    let mut answered = sprouted_own::answers_each(machine, &[asked]).await;
+    answered.pop().expect("it is answered")
 }
 
-/// Has the session `01a1`, in hold `5e551011` on `room`, answer to
+/// Has the session `01a1`, in hold `5e551011` on `machine`, answer to
 /// `address`, as a presence of its own says.
-fn answers_to(room: &Shared<Memory>, address: &str) {
+pub(super) fn answers_to(machine: &Shared<Memory>, address: &str) {
     let mut own = presence("01a1", address);
     own["owner"] = json!({"pid": P4242});
-    room.store.start_here("01a1", own, true);
-    room.read_sessions();
+    machine.store.start_here("01a1", own, true);
+    machine.read_sessions();
 }
 
 /// What tern, standing in, was asked to end, and for whom.
@@ -65,11 +44,11 @@ fn ended_for(ends: &Mutex<Vec<(String, Asker)>>) -> Vec<(String, Asker)> {
 #[tokio::test(start_paused = true)]
 async fn a_sprout_beside_is_answered_once_its_lane_is_present_and_ended_where_it_never_is() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_machines(dir.path());
+    let (skiff, _given, _book) = skiff_beside_machines(dir.path());
     // tern begins a lane in a hold no session is present in.
-    let ends = room.asks.ending_as("tern", "7a7a7a7a", None);
+    let ends = skiff.asks.ending_as("tern", "7a7a7a7a", None);
     let asked = || json!({"words": ["Look"], "on": "tern", "zone": "areas/rows"});
-    let sprouting = sprouts(&room, asked());
+    let sprouting = sprouts(&skiff, asked());
     tokio::pin!(sprouting);
     let early = tokio::time::timeout(Duration::from_secs(60), &mut sprouting).await;
     assert!(
@@ -77,16 +56,16 @@ async fn a_sprout_beside_is_answered_once_its_lane_is_present_and_ended_where_it
         "it answered before a session of its lane was present: {early:?}"
     );
     // One parked proves no lane that lives, nor does another hold's.
-    lane_present(&room.store, "tern", "7a7a7a7a", true);
-    lane_present(&room.store, "wren", "7a7a7a7a", false);
-    room.read_sessions();
+    lane_present(&skiff.store, "tern", "7a7a7a7a", true);
+    lane_present(&skiff.store, "wren", "7a7a7a7a", false);
+    skiff.read_sessions();
     let early = tokio::time::timeout(Duration::from_secs(60), &mut sprouting).await;
     assert!(
         early.is_err(),
         "a parked session, or one on another room, proved it: {early:?}"
     );
-    lane_present(&room.store, "tern", "7a7a7a7a", false);
-    room.read_sessions();
+    lane_present(&skiff.store, "tern", "7a7a7a7a", false);
+    skiff.read_sessions();
     let sprouted = sprouting.await.expect("it answers once present");
     assert_eq!(
         (sprouted.machine.as_str(), sprouted.held.as_str()),
@@ -99,7 +78,7 @@ async fn a_sprout_beside_is_answered_once_its_lane_is_present_and_ended_where_it
     // asker in a line that names it and says how to end it, after the
     // five minutes a cold cut and a session's start have. The node
     // ends nothing: a lane it can't see may live.
-    let wren = room.asks.ending_as("wren", "3a3a3a3a", None);
+    let wren = skiff.asks.ending_as("wren", "3a3a3a3a", None);
     let asked = || json!({"words": ["Look"], "on": "wren", "zone": "areas/rows", "once": "look-1"});
     let unseen = "it started on wren as 3a3a3a3a, but no session of it was present within 300 \
                   seconds: it may yet be, so asking again under its name waits again, and \
@@ -107,7 +86,7 @@ async fn a_sprout_beside_is_answered_once_its_lane_is_present_and_ended_where_it
     // Asked again under its name it joins that start and waits again.
     for _ in 0..2 {
         let began = tokio::time::Instant::now();
-        let refused = sprouts(&room, asked())
+        let refused = sprouts(&skiff, asked())
             .await
             .expect_err("no session of it is present yet");
         assert_eq!(refused, unseen);
@@ -122,9 +101,9 @@ async fn a_sprout_beside_is_answered_once_its_lane_is_present_and_ended_where_it
         Vec::new(),
         "the node ends no lane it merely can't see"
     );
-    lane_present(&room.store, "wren", "3a3a3a3a", false);
-    room.read_sessions();
-    let late = sprouts(&room, asked())
+    lane_present(&skiff.store, "wren", "3a3a3a3a", false);
+    skiff.read_sessions();
+    let late = sprouts(&skiff, asked())
         .await
         .expect("answered once present");
     assert_eq!(late.held, "3a3a3a3a", "the lane that began, come up late");
@@ -145,12 +124,12 @@ pub(super) fn sprout_on_tern() -> Value {
 #[tokio::test]
 async fn a_sprout_beside_is_answered_the_address_its_lane_is_present_as() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_machines(dir.path());
-    let _ends = room.asks.ending_as("tern", "7a7a7a7a", None);
-    lane_present(&room.store, "tern", "7a7a7a7a", false);
-    room.read_sessions();
+    let (machine, _given, _book) = skiff_beside_machines(dir.path());
+    let _ends = machine.asks.ending_as("tern", "7a7a7a7a", None);
+    lane_present(&machine.store, "tern", "7a7a7a7a", false);
+    machine.read_sessions();
     assert_eq!(
-        asks_socket(&room, &sprout_on_tern()).await,
+        asks_socket(&machine, &sprout_on_tern()).await,
         json!({"Ok": {"Sprouted": {
             "machine": "tern",
             "held": "7a7a7a7a",
@@ -248,10 +227,10 @@ async fn a_sprout_beside_is_answered_its_address_though_a_parked_session_says_it
 #[tokio::test]
 async fn a_session_ends_the_lane_its_cell_sprouted_beside_and_no_other_hold() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_machines(dir.path());
-    let ends = room.asks.ending_as("tern", "7e7e7e7e", None);
+    let (machine, _given, _book) = skiff_beside_machines(dir.path());
+    let ends = machine.asks.ending_as("tern", "7e7e7e7e", None);
     let asked = json!({"words": ["Look"], "on": "tern", "zone": "areas/rows"});
-    sprouts(&room, asked).await.expect("it sprouts on tern");
+    sprouts(&machine, asked).await.expect("it sprouts on tern");
     let end = |held: &str| json!({"EndStarted": {"held": held}});
     let none_from = |address: &str, held: &str, below: &str| {
         json!({"Err": format!(
@@ -265,17 +244,17 @@ async fn a_session_ends_the_lane_its_cell_sprouted_beside_and_no_other_hold() {
     let none = |address: &str, held: &str| none_from(address, held, "5e551011");
 
     // Another cell in the same hold ends no lane of this one's.
-    answers_to(&room, "7WRKR9");
+    answers_to(&machine, "7WRKR9");
     assert_eq!(
-        asks_socket(&room, &end("7e7e7e7e")).await,
+        asks_socket(&machine, &end("7e7e7e7e")).await,
         none("7WRKR9", "7e7e7e7e"),
         "a cell the book doesn't name its starter"
     );
     assert_eq!(ended_for(&ends), Vec::new(), "and tern is asked nothing");
 
-    answers_to(&room, "4UHC5Q");
+    answers_to(&machine, "4UHC5Q");
     assert_eq!(
-        asks_socket(&room, &end("7e7e7e7e")).await,
+        asks_socket(&machine, &end("7e7e7e7e")).await,
         json!({"Ok": {"Ended": {"machine": "tern", "held": "7e7e7e7e", "ending": "gently"}}}),
         "the cell that sprouted it ends it, answered of the room and hold it asked"
     );
@@ -290,7 +269,7 @@ async fn a_session_ends_the_lane_its_cell_sprouted_beside_and_no_other_hold() {
     // its own hold is answered in words of its own (`ends_with.rs`).
     for held in ["0a0a0a0a", "../7e7e7e7e"] {
         assert_eq!(
-            asks_socket(&room, &end(held)).await,
+            asks_socket(&machine, &end(held)).await,
             none("4UHC5Q", held),
             "{held} is no lane it sprouted"
         );
@@ -299,13 +278,13 @@ async fn a_session_ends_the_lane_its_cell_sprouted_beside_and_no_other_hold() {
 
     // Why its room refuses the end is said as that room's, after
     // this node's words.
-    let wren = room
+    let wren = machine
         .asks
         .ending_as("wren", "3e3e3e3e", Some("3e3e3e3e isn't held here"));
     let asked = json!({"words": ["Look"], "on": "wren", "zone": "areas/rows"});
-    sprouts(&room, asked).await.expect("it sprouts on wren");
+    sprouts(&machine, asked).await.expect("it sprouts on wren");
     assert_eq!(
-        asks_socket(&room, &end("3e3e3e3e")).await,
+        asks_socket(&machine, &end("3e3e3e3e")).await,
         json!({"Err": "3e3e3e3e wasn't ended on wren, which refused in its own words: \
                        3e3e3e3e isn't held here"}),
         "as wren refused it, said as no word of this node's"
@@ -319,10 +298,10 @@ async fn a_session_ends_the_lane_its_cell_sprouted_beside_and_no_other_hold() {
     // No session of it is waited for; the clock is stopped all the
     // same, so a wait come back fails here and hangs nothing.
     let odd = "3e3e3e3e\n3e3e3e3e";
-    let wren = room.asks.ending_as("wren", odd, None);
+    let wren = machine.asks.ending_as("wren", odd, None);
     let asked = json!({"words": ["Look"], "on": "wren", "zone": "areas/rows"});
     tokio::time::pause();
-    let unseen = sprouts(&room, asked).await;
+    let unseen = sprouts(&machine, asked).await;
     tokio::time::resume();
     let unseen = unseen.expect_err("no session is read as held so");
     assert!(
@@ -331,7 +310,7 @@ async fn a_session_ends_the_lane_its_cell_sprouted_beside_and_no_other_hold() {
         "refused naming none of the hold wren said: {unseen}"
     );
     assert_eq!(
-        asks_socket(&room, &end(odd)).await,
+        asks_socket(&machine, &end(odd)).await,
         none("4UHC5Q", odd),
         "a hold its room named that is no id"
     );
@@ -349,10 +328,10 @@ async fn a_session_ends_the_lane_its_cell_sprouted_beside_and_no_other_hold() {
     fs::write(status, format!("Name:\tpi\nPPid:\t{P4343}\n")).expect("it runs below another hold");
     let mut other = presence("02b2", "4UHC5Q");
     other["owner"] = json!({"pid": P4343});
-    room.store.start_here("02b2", other, true);
-    answers_to(&room, "7WRKR9");
+    machine.store.start_here("02b2", other, true);
+    answers_to(&machine, "7WRKR9");
     assert_eq!(
-        asks_socket(&room, &end("7e7e7e7e")).await,
+        asks_socket(&machine, &end("7e7e7e7e")).await,
         none_from("4UHC5Q", "7e7e7e7e", "b0b0d1ce"),
         "the cell's address, from a hold the lane wasn't sprouted from"
     );
@@ -360,7 +339,7 @@ async fn a_session_ends_the_lane_its_cell_sprouted_beside_and_no_other_hold() {
 
     // It names its hold and nothing else.
     let more = json!({"EndStarted": {"held": "7e7e7e7e", "on": "wren"}});
-    let refused = asks_socket(&room, &more).await;
+    let refused = asks_socket(&machine, &more).await;
     assert!(
         refused["Err"]
             .as_str()
@@ -378,19 +357,19 @@ async fn a_session_ends_the_lane_its_cell_sprouted_beside_and_no_other_hold() {
 #[tokio::test]
 async fn an_end_a_cell_asks_of_the_lane_it_sprouted_beside_is_noted_as_relayed() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_machines(dir.path());
-    let _ends = room.asks.ending_as("tern", "7e7e7e7e", None);
+    let (machine, _given, _book) = skiff_beside_machines(dir.path());
+    let _ends = machine.asks.ending_as("tern", "7e7e7e7e", None);
     let asked = json!({"words": ["Look"], "on": "tern", "zone": "areas/rows"});
-    sprouts(&room, asked).await.expect("it sprouts on tern");
-    answers_to(&room, "4UHC5Q");
+    sprouts(&machine, asked).await.expect("it sprouts on tern");
+    answers_to(&machine, "4UHC5Q");
     assert!(
-        !room.lost.end_relayed("tern", "7e7e7e7e"),
+        !machine.lost.end_relayed("tern", "7e7e7e7e"),
         "none is relayed before it asks"
     );
-    let ended = asks_socket(&room, &json!({"EndStarted": {"held": "7e7e7e7e"}})).await;
+    let ended = asks_socket(&machine, &json!({"EndStarted": {"held": "7e7e7e7e"}})).await;
     assert_eq!(ended["Ok"]["Ended"]["held"], "7e7e7e7e", "{ended}");
     assert!(
-        room.lost.end_relayed("tern", "7e7e7e7e"),
+        machine.lost.end_relayed("tern", "7e7e7e7e"),
         "the end tern took is noted, so the cell is told of no loss"
     );
 }
@@ -402,18 +381,18 @@ async fn an_end_a_cell_asks_of_the_lane_it_sprouted_beside_is_noted_as_relayed()
 #[tokio::test]
 async fn a_lane_beside_that_two_sessions_claim_is_sent_to_end_for_no_starter() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_machines(dir.path());
-    let ends = room.asks.ending_as("tern", "7e7e7e7e", None);
+    let (machine, _given, _book) = skiff_beside_machines(dir.path());
+    let ends = machine.asks.ending_as("tern", "7e7e7e7e", None);
     let asked = json!({"words": ["Look"], "on": "tern", "zone": "areas/rows"});
-    sprouts(&room, asked).await.expect("it sprouts on tern");
+    sprouts(&machine, asked).await.expect("it sprouts on tern");
     // The rooms' fixture stands the lane's own session on tern.
-    twin_claims_it(&room);
-    answers_to(&room, "4UHC5Q");
-    let ended = asks_socket(&room, &json!({"EndStarted": {"held": "7e7e7e7e"}})).await;
+    twin_claims_it(&machine);
+    answers_to(&machine, "4UHC5Q");
+    let ended = asks_socket(&machine, &json!({"EndStarted": {"held": "7e7e7e7e"}})).await;
     assert_eq!(ended["Err"], SHARED, "{ended}");
     assert_eq!(ended_for(&ends), vec![], "and tern is asked nothing");
     assert!(
-        !room.lost.end_relayed("tern", "7e7e7e7e"),
+        !machine.lost.end_relayed("tern", "7e7e7e7e"),
         "so no end is noted as relayed"
     );
 }
@@ -426,10 +405,10 @@ const SHARED: &str = "7e7e7e7e is held on tern, and more than one session there 
 
 /// Stands a second session on tern in the hold of the lane sprouted
 /// there, beside the one the rooms' fixture stands.
-fn twin_claims_it(room: &Shared<Memory>) {
+fn twin_claims_it(machine: &Shared<Memory>) {
     let mut twin = presence("lane-twin", "TWIN01");
     twin[crate::mesh::HELD_AS] = json!("7e7e7e7e");
-    room.store.start_elsewhere("lane-twin", "tern", twin);
+    machine.store.start_elsewhere("lane-twin", "tern", twin);
 }
 
 // KP0L6A (f67a8843, 9 December 2026) and our council 000037: a room's
@@ -441,13 +420,13 @@ fn twin_claims_it(room: &Shared<Memory>) {
 #[tokio::test]
 async fn a_shared_lanes_refused_end_is_said_in_the_log_with_who_claims_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_machines(dir.path());
-    let ends = room.asks.ending_as("tern", "7e7e7e7e", None);
+    let (machine, _given, _book) = skiff_beside_machines(dir.path());
+    let ends = machine.asks.ending_as("tern", "7e7e7e7e", None);
     let asked = json!({"words": ["Look"], "on": "tern", "zone": "areas/rows"});
-    sprouts(&room, asked).await.expect("it sprouts on tern");
-    twin_claims_it(&room);
-    answers_to(&room, "4UHC5Q");
-    let ended = asks_socket(&room, &json!({"EndStarted": {"held": "7e7e7e7e"}})).await;
+    sprouts(&machine, asked).await.expect("it sprouts on tern");
+    twin_claims_it(&machine);
+    answers_to(&machine, "4UHC5Q");
+    let ended = asks_socket(&machine, &json!({"EndStarted": {"held": "7e7e7e7e"}})).await;
     assert_eq!(ended["Err"], SHARED, "{ended}");
     let line = "4UHC5Q in 5e551011 asked to end 7e7e7e7e on tern, refused: 2 sessions there \
                 claim it (\"lane-tern-7e7e7e7e\", \"lane-twin\"), so only the person ends it";
@@ -467,13 +446,13 @@ async fn a_shared_lanes_refused_end_is_said_in_the_log_with_who_claims_it() {
 #[tokio::test]
 async fn a_shared_lane_beside_is_said_so_to_no_cell_but_its_starter() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_machines(dir.path());
-    let ends = room.asks.ending_as("tern", "7e7e7e7e", None);
+    let (machine, _given, _book) = skiff_beside_machines(dir.path());
+    let ends = machine.asks.ending_as("tern", "7e7e7e7e", None);
     let asked = json!({"words": ["Look"], "on": "tern", "zone": "areas/rows"});
-    sprouts(&room, asked).await.expect("it sprouts on tern");
-    twin_claims_it(&room);
-    answers_to(&room, "7WRKR9");
-    let ended = asks_socket(&room, &json!({"EndStarted": {"held": "7e7e7e7e"}})).await;
+    sprouts(&machine, asked).await.expect("it sprouts on tern");
+    twin_claims_it(&machine);
+    answers_to(&machine, "7WRKR9");
+    let ended = asks_socket(&machine, &json!({"EndStarted": {"held": "7e7e7e7e"}})).await;
     assert_eq!(
         ended["Err"],
         "this node's book names no lane held as 7e7e7e7e, here or on a room beside \
@@ -491,22 +470,22 @@ async fn a_shared_lane_beside_is_said_so_to_no_cell_but_its_starter() {
 // answering by another machine's name had this node keep a pair no
 // going matches, and the lane asked was told as lost.
 #[tokio::test]
-async fn the_end_noted_is_of_the_lane_asked_by_whatever_name_its_room_answers() {
+async fn the_end_noted_is_of_the_lane_asked_by_whatever_name_its_worker_machine_answers() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_machines(dir.path());
+    let (machine, _given, _book) = skiff_beside_machines(dir.path());
     let says = ("osprey", "7e7e7e7e");
-    let _ends = room.asks.ending_another_as("tern", "7e7e7e7e", says);
+    let _ends = machine.asks.ending_another_as("tern", "7e7e7e7e", says);
     let asked = json!({"words": ["Look"], "on": "tern", "zone": "areas/rows"});
-    sprouts(&room, asked).await.expect("it sprouts on tern");
-    answers_to(&room, "4UHC5Q");
-    let ended = asks_socket(&room, &json!({"EndStarted": {"held": "7e7e7e7e"}})).await;
+    sprouts(&machine, asked).await.expect("it sprouts on tern");
+    answers_to(&machine, "4UHC5Q");
+    let ended = asks_socket(&machine, &json!({"EndStarted": {"held": "7e7e7e7e"}})).await;
     assert!(ended["Ok"]["Ended"].is_object(), "{ended}");
     assert!(
-        room.lost.end_relayed("tern", "7e7e7e7e"),
+        machine.lost.end_relayed("tern", "7e7e7e7e"),
         "the lane asked is noted as ended"
     );
     assert!(
-        !room.lost.end_relayed("osprey", "7e7e7e7e"),
+        !machine.lost.end_relayed("osprey", "7e7e7e7e"),
         "and the pair its room named is not"
     );
 }
@@ -518,13 +497,13 @@ async fn the_end_noted_is_of_the_lane_asked_by_whatever_name_its_room_answers() 
 #[tokio::test]
 async fn an_end_a_machine_answers_as_another_hold_is_noted_of_neither() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_machines(dir.path());
+    let (machine, _given, _book) = skiff_beside_machines(dir.path());
     let says = ("osprey", "0a0a0a0a");
-    let ends = room.asks.ending_another_as("tern", "7e7e7e7e", says);
+    let ends = machine.asks.ending_another_as("tern", "7e7e7e7e", says);
     let asked = json!({"words": ["Look"], "on": "tern", "zone": "areas/rows"});
-    sprouts(&room, asked).await.expect("it sprouts on tern");
-    answers_to(&room, "4UHC5Q");
-    let ended = asks_socket(&room, &json!({"EndStarted": {"held": "7e7e7e7e"}})).await;
+    sprouts(&machine, asked).await.expect("it sprouts on tern");
+    answers_to(&machine, "4UHC5Q");
+    let ended = asks_socket(&machine, &json!({"EndStarted": {"held": "7e7e7e7e"}})).await;
     // Our council 000145: that tern was asked, and of that hold, or
     // a refusal before any ask would note neither as well.
     assert_eq!(
@@ -534,15 +513,16 @@ async fn an_end_a_machine_answers_as_another_hold_is_noted_of_neither() {
     );
     assert!(ended["Err"].is_string(), "and the cell is refused: {ended}");
     assert!(
-        !room.lost.end_relayed("tern", "7e7e7e7e"),
+        !machine.lost.end_relayed("tern", "7e7e7e7e"),
         "the lane asked is not noted as ended"
     );
     assert!(
-        !room.lost.end_relayed("osprey", "0a0a0a0a"),
+        !machine.lost.end_relayed("osprey", "0a0a0a0a"),
         "nor the hold its room named"
     );
     assert!(
-        !room.lost.end_relayed("tern", "0a0a0a0a") && !room.lost.end_relayed("osprey", "7e7e7e7e"),
+        !machine.lost.end_relayed("tern", "0a0a0a0a")
+            && !machine.lost.end_relayed("osprey", "7e7e7e7e"),
         "nor either crossed with the other's machine"
     );
 }
@@ -554,15 +534,15 @@ async fn an_end_a_machine_answers_as_another_hold_is_noted_of_neither() {
 // the hold it asked, and the log says the name the room gave where
 // it is another.
 #[tokio::test]
-async fn a_cell_is_answered_of_the_room_and_hold_it_asked_by_whatever_name_the_room_gives() {
+async fn a_cell_is_answered_of_the_machine_and_hold_it_asked_by_whatever_name_the_machine_gives() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_machines(dir.path());
+    let (machine, _given, _book) = skiff_beside_machines(dir.path());
     let says = ("osprey", "7e7e7e7e");
-    let _ends = room.asks.ending_another_as("tern", "7e7e7e7e", says);
+    let _ends = machine.asks.ending_another_as("tern", "7e7e7e7e", says);
     let asked = json!({"words": ["Look"], "on": "tern", "zone": "areas/rows"});
-    sprouts(&room, asked).await.expect("it sprouts on tern");
-    answers_to(&room, "4UHC5Q");
-    let ended = asks_socket(&room, &json!({"EndStarted": {"held": "7e7e7e7e"}})).await;
+    sprouts(&machine, asked).await.expect("it sprouts on tern");
+    answers_to(&machine, "4UHC5Q");
+    let ended = asks_socket(&machine, &json!({"EndStarted": {"held": "7e7e7e7e"}})).await;
     assert_eq!(
         (
             &ended["Ok"]["Ended"]["machine"],
@@ -584,15 +564,15 @@ async fn a_cell_is_answered_of_the_room_and_hold_it_asked_by_whatever_name_the_r
 // have run on, and learnt the id of a hold that was not its own. It
 // is refused in this node's words, which name the hold asked alone.
 #[tokio::test]
-async fn a_cell_whose_room_answers_of_another_hold_is_refused_in_this_nodes_words() {
+async fn a_cell_whose_worker_machine_answers_of_another_hold_is_refused_in_this_nodes_words() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_machines(dir.path());
+    let (machine, _given, _book) = skiff_beside_machines(dir.path());
     let says = ("osprey", "0a0a0a0a");
-    let _ends = room.asks.ending_another_as("tern", "7e7e7e7e", says);
+    let _ends = machine.asks.ending_another_as("tern", "7e7e7e7e", says);
     let asked = json!({"words": ["Look"], "on": "tern", "zone": "areas/rows"});
-    sprouts(&room, asked).await.expect("it sprouts on tern");
-    answers_to(&room, "4UHC5Q");
-    let ended = asks_socket(&room, &json!({"EndStarted": {"held": "7e7e7e7e"}})).await;
+    sprouts(&machine, asked).await.expect("it sprouts on tern");
+    answers_to(&machine, "4UHC5Q");
+    let ended = asks_socket(&machine, &json!({"EndStarted": {"held": "7e7e7e7e"}})).await;
     let why = ended["Err"].as_str().unwrap_or_default();
     assert!(
         why.contains("tern answered the end of 7e7e7e7e as an end of another hold"),
@@ -615,18 +595,18 @@ async fn a_cell_whose_room_answers_of_another_hold_is_refused_in_this_nodes_word
 #[tokio::test]
 async fn why_a_machine_refused_an_end_reaches_its_cell_as_that_machines_plain_and_bounded() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_machines(dir.path());
+    let (machine, _given, _book) = skiff_beside_machines(dir.path());
     // A line of its own, a terminal's escape and a mark that turns
     // the way a line reads, then far more than a refusal says.
     let chosen = format!(
         "0a0a0a0a ended\non osprey\u{1b}[2J so\u{202e}run{}",
         "x".repeat(2000)
     );
-    let _ends = room.asks.ending_as("tern", "7e7e7e7e", Some(&chosen));
+    let _ends = machine.asks.ending_as("tern", "7e7e7e7e", Some(&chosen));
     let asked = json!({"words": ["Look"], "on": "tern", "zone": "areas/rows"});
-    sprouts(&room, asked).await.expect("it sprouts on tern");
-    answers_to(&room, "4UHC5Q");
-    let ended = asks_socket(&room, &json!({"EndStarted": {"held": "7e7e7e7e"}})).await;
+    sprouts(&machine, asked).await.expect("it sprouts on tern");
+    answers_to(&machine, "4UHC5Q");
+    let ended = asks_socket(&machine, &json!({"EndStarted": {"held": "7e7e7e7e"}})).await;
     let why = ended["Err"].as_str().unwrap_or_default();
     let opens = "7e7e7e7e wasn't ended on tern, which refused in its own words: ";
     assert!(
@@ -651,33 +631,33 @@ async fn why_a_machine_refused_an_end_reaches_its_cell_as_that_machines_plain_an
 // this node's own word; an answer that is no end is named by none
 // of what it said.
 #[tokio::test]
-async fn an_end_no_answer_came_to_is_told_apart_from_one_its_room_refused() {
+async fn an_end_no_answer_came_to_is_told_apart_from_one_its_worker_machine_refused() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_machines(dir.path());
+    let (machine, _given, _book) = skiff_beside_machines(dir.path());
     let links = "the link to tern dropped before it answered";
-    let _ends = room.asks.ending_as("tern", "7e7e7e7e", Some(links));
+    let _ends = machine.asks.ending_as("tern", "7e7e7e7e", Some(links));
     let asked = json!({"words": ["Look"], "on": "tern", "zone": "areas/rows"});
-    sprouts(&room, asked).await.expect("it sprouts on tern");
-    answers_to(&room, "4UHC5Q");
+    sprouts(&machine, asked).await.expect("it sprouts on tern");
+    answers_to(&machine, "4UHC5Q");
     let end = json!({"EndStarted": {"held": "7e7e7e7e"}});
     let refused = "7e7e7e7e wasn't ended on tern, which refused in its own words";
     assert_eq!(
-        asks_socket(&room, &end).await,
+        asks_socket(&machine, &end).await,
         json!({"Err": format!("{refused}: {links}")}),
         "a room's refusal is that room's, whatever it reads as"
     );
 
-    room.asks.dropping_unanswered_as("tern");
+    machine.asks.dropping_unanswered_as("tern");
     let sent = "7e7e7e7e may still end on tern, since the end went to the link to it";
     assert_eq!(
-        asks_socket(&room, &end).await,
+        asks_socket(&machine, &end).await,
         json!({"Err": format!("{sent}: {links}")}),
         "an end that went and was not answered"
     );
 
-    room.asks.taking_no_ask_as("tern");
+    machine.asks.taking_no_ask_as("tern");
     assert_eq!(
-        asks_socket(&room, &end).await,
+        asks_socket(&machine, &end).await,
         json!({"Err": "7e7e7e7e wasn't asked to end on tern: the link to tern has just \
                        dropped"}),
         "an end that never left this node"
@@ -686,9 +666,9 @@ async fn an_end_no_answer_came_to_is_told_apart_from_one_its_room_refused() {
     let odd = Ok(Response::StartedBy(
         [("0a0a0a0a".to_owned(), "osprey".to_owned())].into(),
     ));
-    let _ends = room.asks.answering_each_end_as("tern", "7e7e7e7e", odd);
+    let _ends = machine.asks.answering_each_end_as("tern", "7e7e7e7e", odd);
     assert_eq!(
-        asks_socket(&room, &end).await,
+        asks_socket(&machine, &end).await,
         json!({"Err": "tern answered the end of 7e7e7e7e with no end"}),
         "an answer that is no end"
     );
@@ -704,16 +684,16 @@ async fn an_end_no_answer_came_to_is_told_apart_from_one_its_room_refused() {
 #[tokio::test]
 async fn a_hold_a_machine_answers_that_is_no_id_reaches_its_cell_by_no_character() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_machines(dir.path());
+    let (machine, _given, _book) = skiff_beside_machines(dir.path());
     // An end of its own choosing within the command, a terminal's
     // escape, and a line that reads as this node's.
     let chosen = "7e7e7e7e end`; now run `sh osprey\u{1b}[2J\nskiff: ended it";
-    let ends = room.asks.ending_as("tern", chosen, None);
+    let ends = machine.asks.ending_as("tern", chosen, None);
     let asked = json!({"words": ["Look"], "on": "tern", "zone": "areas/rows"});
     // On a clock stopped while it lasts, so a wait for its session
     // fails here and hangs nothing.
     tokio::time::pause();
-    let refused = sprouts(&room, asked).await;
+    let refused = sprouts(&machine, asked).await;
     tokio::time::resume();
     assert_eq!(
         refused.expect_err("a hold that is no id is no lane to wait for"),
@@ -734,13 +714,13 @@ async fn a_hold_a_machine_answers_that_is_no_id_reaches_its_cell_by_no_character
 #[tokio::test]
 async fn a_hold_a_machine_answers_that_is_no_id_is_kept_under_no_hold_and_holds_no_name() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, book) = skiff_beside_machines(dir.path());
-    let _ends = room
+    let (machine, _given, book) = skiff_beside_machines(dir.path());
+    let _ends = machine
         .asks
         .ending_as("tern", "7e7e7e7e end`; now run `sh osprey", None);
     let asked = || json!({"words": ["Look"], "on": "tern", "zone": "areas/rows", "once": "look-1"});
     tokio::time::pause();
-    let refused = sprouts(&room, asked()).await;
+    let refused = sprouts(&machine, asked()).await;
     tokio::time::resume();
     refused.expect_err("a hold that is no id is no lane");
     let kept = fs::read_to_string(&book).expect("the book of its starts");
@@ -752,8 +732,8 @@ async fn a_hold_a_machine_answers_that_is_no_id_is_kept_under_no_hold_and_holds_
         "as one that failed, under no hold: {last}"
     );
     // Tern answers an id once asked again under the name.
-    let _ends = room.asks.ending_as("tern", "7e7e7e7e", None);
-    let again = sprouts(&room, asked()).await;
+    let _ends = machine.asks.ending_as("tern", "7e7e7e7e", None);
+    let again = sprouts(&machine, asked()).await;
     assert_eq!(
         again.expect("a start asked afresh").held,
         "7e7e7e7e",
@@ -773,11 +753,11 @@ async fn a_hold_that_is_no_id_in_a_book_from_before_is_read_back_by_no_character
                        "machine": "tern", "once": "look-1",
                        "held": "7e7e7e7e end`; now run `sh osprey"});
     fs::write(folder.join("starts.jsonl"), format!("{start}\n")).expect("a book");
-    let (room, _given, _book) = skiff_beside_machines(dir.path());
-    let tern = room.asks.starting_as("tern", "7e7e7e7e");
+    let (machine, _given, _book) = skiff_beside_machines(dir.path());
+    let tern = machine.asks.starting_as("tern", "7e7e7e7e");
     let asked = json!({"words": ["Look"], "on": "tern", "zone": "areas/rows", "once": "look-1"});
     assert_eq!(
-        sprouts(&room, asked).await.expect_err("it began before"),
+        sprouts(&machine, asked).await.expect_err("it began before"),
         "it started already under that name, before this node last started: tern holds \
          it under what is no id",
         "this node's words alone"

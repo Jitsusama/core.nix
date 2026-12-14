@@ -20,8 +20,8 @@ use crate::node::worker::Holdings;
 // not from the one held back.
 #[tokio::test(start_paused = true)]
 async fn what_a_pace_held_back_is_told_as_the_pace_ends() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     hangs_up(&shared, &holdings, Some("LEAD01"));
     let second = presents(&shared, &holdings, ("06a7", "2WRKR6", "LEAD02"));
@@ -65,8 +65,8 @@ async fn what_a_pace_held_back_is_told_as_the_pace_ends() {
 // program makes as often as it connects (council 000050).
 #[tokio::test(start_paused = true)]
 async fn of_findings_held_back_the_last_is_told_and_the_rest_counted() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     hangs_up(&shared, &holdings, Some("LEAD01"));
     let second = presents(&shared, &holdings, ("06a7", "2WRKR6", "LEAD02"));
@@ -115,8 +115,8 @@ async fn of_findings_held_back_the_last_is_told_and_the_rest_counted() {
 // older, and the new one waits its turn.
 #[tokio::test(start_paused = true)]
 async fn a_finding_held_back_is_told_before_the_next_that_comes() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     hangs_up(&shared, &holdings, Some("LEAD01"));
     let second = presents(&shared, &holdings, ("06a7", "2WRKR6", "LEAD02"));
@@ -154,8 +154,8 @@ async fn a_finding_held_back_is_told_before_the_next_that_comes() {
 // let go as the park was seen.
 #[tokio::test(start_paused = true)]
 async fn a_park_a_pace_held_back_is_told_as_the_pace_ends() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     let hold = shared.held.join("5e551011.json");
     hangs_up(&shared, &holdings, Some("LEAD01"));
@@ -185,8 +185,8 @@ async fn a_park_a_pace_held_back_is_told_as_the_pace_ends() {
 // hold.
 #[tokio::test(start_paused = true)]
 async fn a_finding_owed_as_its_hold_ends_is_told_all_the_same() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     hangs_up(&shared, &holdings, Some("LEAD01"));
     let second = presents(&shared, &holdings, ("06a7", "2WRKR6", "LEAD02"));
@@ -212,8 +212,8 @@ async fn a_finding_owed_as_its_hold_ends_is_told_all_the_same() {
 // from it.
 #[tokio::test(start_paused = true)]
 async fn a_finding_told_at_the_look_counts_toward_its_holds_pace() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     hangs_up(&shared, &holdings, Some("LEAD01"));
     let second = presents(&shared, &holdings, ("06a7", "2WRKR6", "LEAD02"));
@@ -243,8 +243,8 @@ async fn a_finding_told_at_the_look_counts_toward_its_holds_pace() {
 // hold has then lived so.
 #[tokio::test(start_paused = true)]
 async fn a_five_minute_telling_waits_its_holds_pace_out() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     hangs_up(&shared, &holdings, Some("LEAD01"));
     later(1).await;
@@ -288,8 +288,8 @@ async fn a_five_minute_telling_waits_its_holds_pace_out() {
 // told to nobody, and the log counts them.
 #[tokio::test(start_paused = true)]
 async fn each_finding_held_back_before_the_last_is_counted_as_told_to_nobody() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     hangs_up(&shared, &holdings, Some("LEAD01"));
     let second = presents(&shared, &holdings, ("06a7", "2WRKR6", "LEAD02"));
@@ -329,8 +329,8 @@ async fn each_finding_held_back_before_the_last_is_counted_as_told_to_nobody() {
 // moves and the clock does not, an earlier one (council 000055).
 #[tokio::test(start_paused = true)]
 async fn a_finding_held_back_says_the_clock_as_it_was_held() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     hangs_up(&shared, &holdings, Some("LEAD01"));
     let second = presents(&shared, &holdings, ("06a7", "2WRKR6", "LEAD02"));

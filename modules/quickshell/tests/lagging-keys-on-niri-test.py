@@ -4,8 +4,8 @@ modules/quickshell/checks/core.nix runs this through pytest inside tests/lib/nes
 the shell's reports off. A key slower to its frame than launcher/Trials.js's FELT_MS is said in the
 journal by what it was (Presented.timedShown): words typed by how many letters, a step by its
 arrow and the key of the launcher's own place or program it took, else the letters of the row it
-named, and a key the launcher names itself, an arrow, whole, since nobody wrote it. Each of
-Launcher.qml's callers of keyTimed says which its key is, which no case in Qt's engine reaches,
+named, and a key the launcher names itself, an arrow or a jump, whole, since nobody wrote it. Each
+of Launcher.qml's callers of keyTimed says which its key is, which no case in Qt's engine reaches,
 so these press each kind and read its line. A key listed without a daemon's answer, and the
 answer that comes late, count its letters the same way, and a lagging program's drawer is said by
 its desktop entry's id (Presented.rowShown), never the name its window shows, so each program's
@@ -37,6 +37,9 @@ WRITTEN_WITHIN = 2.0
 TOOK = re.compile(r"launcher: (.+?) took \d+ ms to its frame")
 # An arrow as its line says it whole, quoted as Presented.typedShown quotes.
 ARROWS = {'"\u2193"', '"\u2191"'}
+# A jump back, a jump forward and the last place's key as their lines say them whole, by their
+# keys as the table writes them, a sequence's a space apart.
+WAYS = {'"Ctrl+o"', '"Ctrl+i"', '"Space Tab"'}
 # Programs' and Network's own keys, which a step into either says, so each place is timed apart.
 PROGRAMS = "collection:applications"
 NETWORK = "category:network"
@@ -172,6 +175,47 @@ def test_a_step_in_and_out_says_its_arrow_and_the_places_key(shell: Shell) -> No
     assert {key[:2] for key in steps} == STEPS, f"a step wasn't said: {said}"
     assert all(key[2:] == PROGRAMS for key in steps), f"a step said more than its key: {said}"
     assert not any("rograms" in key for key in said), f"a key said the row's name: {said}"
+
+
+def test_a_way_back_is_said_by_its_key_whichever_way_it_is_timed(shell: Shell) -> None:
+    """Ctrl+O, Ctrl+I and Space Tab are each said as themselves, never as letters typed.
+
+    A way back puts back the words typed where it lands, and the field's change was the only
+    key timed for it: Ctrl+O back to a home with eight letters typed was said as eight
+    letters, and one that left the words as they were by no line (Launcher.qml's wayKey).
+    Each of the launcher's two timings is pressed. Ctrl+O changes the field's words, so it is
+    timed as that change. With home's words erased, Ctrl+I into Programs and Space Tab back
+    leave them as they are, so each is timed where it lands. A way's name said more often than
+    it was pressed would be another key said under it, as a letter typed after one.
+    """
+    pressed = itertools.count(1)
+
+    def back_and_forward() -> None:
+        next(pressed)
+        shell.as_account(shell.ipc("toggle"))
+        shell.launcher_ready()
+        shell.type_in("programs", selecting="Programs")
+        shell.step_in()
+        shell.normal()
+        shell.send_key("ctrl-o")
+        shell.launcher_until(lambda shown: not shown["held"] and shown["typed"] == "programs")
+        shell.on_find()
+        for _ in "programs":
+            shell.send_key("backspace")
+        shell.launcher_until(lambda shown: shown["typed"] == "")
+        shell.normal()
+        shell.send_key("ctrl-i")
+        shell.launcher_until(lambda shown: bool(shown["held"]))
+        shell.send_key("spc")
+        shell.send_key("tab")
+        shell.launcher_until(lambda shown: not shown["held"])
+        shell.close_launcher()
+
+    said = said_by(shell, back_and_forward, lambda keys: set(keys) >= WAYS)
+    assert set(said) >= WAYS, f"a way back went unsaid as itself: {said}"
+    tries = next(pressed) - 1
+    often = {way: said.count(way) for way in sorted(WAYS)}
+    assert max(often.values()) <= tries, f"a way's name was said for another key: {often}"
 
 
 def test_a_word_and_a_space_says_the_step_it_took(shell: Shell) -> None:

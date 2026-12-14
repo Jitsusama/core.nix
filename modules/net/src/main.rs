@@ -18,6 +18,9 @@
 //! net devices [NAME]              every device, or one in full (views.rs)
 //! net devices NAME press KEY      press a key on a TV's remote (television/)
 //! net devices NAME wake           wake a TV from standby (television/)
+//! net devices NAME pair [CODE]    pair a HomeKit accessory by its code (homekit/)
+//! net devices NAME forget         unpair a HomeKit accessory, there and here (homekit/)
+//! net devices NAME thermostat     read a paired thermostat, or set it (homekit/)
 //! net daemon                      keep the home network's record
 //! net switch-reader ADDRESS       read the switch for the daemon (switch_reader.rs)
 //! net uplink                      who filled this machine's uplink just now (uplink/)
@@ -32,6 +35,7 @@ mod commands;
 mod daemon;
 mod figures;
 mod history;
+mod homekit;
 pub mod model;
 mod record;
 mod room;
@@ -92,9 +96,25 @@ fn run(context: &Context) -> Result<(), Failure> {
             let network = record()?;
             television::press(context, &network, views::find(&network, name)?, key)
         }
+        ["devices" | "device", name, "apps"] => {
+            let network = record()?;
+            television::apps::apps(context, &network, views::find(&network, name)?)
+        }
         ["devices" | "device", name, "wake"] => {
             let network = record()?;
             television::wake(context, &network, views::find(&network, name)?)
+        }
+        ["devices" | "device", name, "pair", code @ ..] if code.len() <= 1 => {
+            let network = record()?;
+            homekit::pair(context, views::find(&network, name)?, code.first().copied())
+        }
+        ["devices" | "device", name, "forget"] => {
+            let network = record()?;
+            homekit::forget(context, views::find(&network, name)?)
+        }
+        ["devices" | "device", name, "thermostat", asked @ ..] => {
+            let network = record()?;
+            homekit::thermostat(context, views::find(&network, name)?, asked)
         }
         _ => Err(Failure::new(Exit::Usage, "net doesn't know those words").try_this("net --help")),
     }

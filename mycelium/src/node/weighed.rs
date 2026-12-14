@@ -133,7 +133,7 @@ impl<S: Store> Shared<S> {
     /// is one it can't read, as the rooms' record reads it
     /// ([`crate::share::exchange::Places::sibling_named`]); an empty
     /// one is none kept.
-    pub(super) fn is_a_room_beside(&self, to: &str) -> Result<bool, String> {
+    pub(super) fn is_a_machine_beside(&self, to: &str) -> Result<bool, String> {
         let Some(shares) = &self.shares else {
             return Ok(false);
         };
@@ -151,7 +151,7 @@ impl<S: Store> Shared<S> {
     /// What refuses a carry of the session by `address` to `to`
     /// where whether `to` is a room beside this one can't be told,
     /// `unread` being what couldn't be read
-    /// ([`Self::is_a_room_beside`]), after `opening`, which says the
+    /// ([`Self::is_a_machine_beside`]), after `opening`, which says the
     /// carry isn't made. The log says it too, once in a while for a
     /// seat and this cause, as it says why a carry isn't carried on
     /// ([`Self::beside_left_said`]): whoever may ask a carry chooses
@@ -207,7 +207,7 @@ impl<S: Store> Shared<S> {
     /// Why a look carries no seat by `address` to `to`, by what its
     /// carry would be refused for before `to` is asked anything:
     /// whether `to` is a room beside this one couldn't be read
-    /// (`beside`, as [`Self::is_a_room_beside`] answered), or it is
+    /// (`beside`, as [`Self::is_a_machine_beside`] answered), or it is
     /// one that doesn't declare that its launcher makes an arrival a
     /// session (`arrives`, [`Self::arrives_beside`]). None where the
     /// carry would go on to its ask, or to no ask.
@@ -229,7 +229,7 @@ impl<S: Store> Shared<S> {
     }
 
     /// Refuses a carry of the session by `address` to `to`, a room
-    /// beside this one ([`Self::is_a_room_beside`]), where `to`
+    /// beside this one ([`Self::is_a_machine_beside`]), where `to`
     /// doesn't declare that its launcher makes an arrival a session:
     /// what it declares was never heard here, or says no such thing.
     ///
@@ -273,7 +273,7 @@ impl<S: Store> Shared<S> {
     /// which `first` says and [`Self::asks_first`] mends.
     pub(super) fn let_first(&self, ask: Ask, first: &mut Owing) -> Result<(), String> {
         let (address, to) = (ask.address.escape_debug(), ask.to.escape_debug());
-        let beside = self.is_a_room_beside(&ask.to).map_err(|unread| {
+        let beside = self.is_a_machine_beside(&ask.to).map_err(|unread| {
             let opening = format!("{address} isn't carried to {to}, and still runs here: ");
             self.beside_unread(&opening, (&ask.address, &ask.to), &unread)
         })?;
@@ -305,12 +305,12 @@ impl<S: Store> Shared<S> {
     ///
     /// Why the carry isn't made, in place of what its first judging
     /// answered: the room would not let the arrival, or didn't
-    /// answer ([`Self::asks_its_room`]).
+    /// answer ([`Self::asks_its_machine`]).
     pub(super) async fn asks_first(&self, first: &mut Owing) -> Result<bool, String> {
         let Some(ask) = first.owed.take() else {
             return Ok(false);
         };
-        self.asks_its_room(&ask).await?;
+        self.asks_its_machine(&ask).await?;
         first.let_by = Some(ask);
         Ok(true)
     }
@@ -352,7 +352,7 @@ impl<S: Store> Shared<S> {
     ///
     /// Why the carry isn't made: the room would not let the arrival,
     /// or didn't answer by then.
-    async fn asks_its_room(&self, ask: &Ask) -> Result<(), String> {
+    async fn asks_its_machine(&self, ask: &Ask) -> Result<(), String> {
         let one = Done {
             session: ask.session.clone(),
             started_before: None,

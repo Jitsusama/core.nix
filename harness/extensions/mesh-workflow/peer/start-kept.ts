@@ -17,7 +17,7 @@ import { usageFromLog } from "../../../lib/mesh/usage.ts";
 import { heldAgain, keptIn } from "../../../lib/mesh/worker-leases.ts";
 import { createActs } from "../acts.ts";
 import { type Entry, saidIn } from "../glances.ts";
-import { markOwnerRunning, settleFromVerdicts } from "../wait.ts";
+import { markOwnerRunning, sayToDos, settleFromVerdicts } from "../wait.ts";
 import { keepOwnChanges } from "./bus.ts";
 import { offerFooter } from "./footer-tones.ts";
 import type { Handing } from "./handing.ts";
@@ -71,6 +71,8 @@ export function pickUpKept(
 	if (m.waiting) {
 		settleFromVerdicts(m.waiting);
 		markOwnerRunning(m.waiting, true);
+		// A peer made anew holds none: what it took up is said now.
+		sayToDos(m.waiting, peer);
 		// The first look learns what waits; what settles after is told.
 		try {
 			m.settleWatch?.settled();
@@ -78,6 +80,7 @@ export function pickUpKept(
 			// A file being replaced: the next change this session makes looks again.
 		}
 		f.watchSettled();
+		void f.judgeOwn();
 	}
 	// Named to whatever this process starts, so a subagent knows whose
 	// hands it is.

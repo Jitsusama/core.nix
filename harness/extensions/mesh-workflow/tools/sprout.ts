@@ -265,7 +265,8 @@ function began(lane: Lane, name: string | undefined): Answer {
 
 /**
  * What a session the node `cell` started says: where, the cell at
- * `address` it asks to tie to when one was named, and how to reach it,
+ * `address` a quest it makes splits from when one was named, and how to
+ * reach it,
  * through the launcher only from a seat that has one.
  */
 function started(
@@ -274,14 +275,14 @@ function started(
 	seat: Seat,
 ): Answer {
 	const { machine, folder, attach } = cell;
-	const tied = address
-		? ` A quest it makes, it asks to tie to this cell, ${address}, on the map as it starts; one it joins, this start doesn't tie. Until the map shows the tie, it isn't there.`
+	const split = address
+		? ` A quest it makes records that it split from this cell, ${address}; one it joins doesn't.`
 		: "";
 	const reach = seat.worker
 		? "join it"
 		: "Go To on it in the launcher's Agents opens it, or join it";
 	return answer(
-		`Sprouted on ${machine} in ${folder}: a session of its own makes its quest, or joins a live one already holding the work, and starts on it.${tied} It runs in no window; ${reach} from a terminal with: ${attach.join(" ")}`,
+		`Sprouted on ${machine} in ${folder}: a session of its own makes its quest, or joins a live one already holding the work, and starts on it.${split} It runs in no window; ${reach} from a terminal with: ${attach.join(" ")}`,
 		{ started: cell },
 	);
 }

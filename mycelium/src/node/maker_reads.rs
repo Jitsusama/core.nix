@@ -16,15 +16,18 @@
 //! a source a minute after the last; an ask that fails is asked again
 //! after a wait of its own, drawn from half to the whole of a minute
 //! doubling to half an hour, so a maker that refuses or is away is
-//! asked ever more slowly. As what cells sense here moves, or a
-//! receptor here comes or goes, each source's ask is made again from
-//! the count 0, so a cell that comes to sense a unit is told what it
-//! holds; one made again while its source's asks fail waits what is
-//! left of the wait, so a cover that moves often asks no faster nor
-//! slower. Lines that couldn't be taken are asked of again, not
-//! passed, after the waits of an ask that failed. A unit that end
-//! says is shut at the fence it was asked at is asked of no more,
-//! and each cell here held as strictly is refused it, saying so
+//! asked ever more slowly. A source cells here sense nothing of any
+//! more is asked of once of none of its units, so that end lets go
+//! of what it kept for this machine then, not once its ask lapses. As
+//! what cells sense here moves, or a receptor here comes or goes,
+//! each source's ask is made again from the count 0, so a cell that
+//! comes to sense a unit is told what it holds; one made again while
+//! its source's asks fail waits what is left of the wait, so a cover
+//! that moves often asks no faster nor slower. Lines that couldn't be
+//! taken are asked of again, not passed, after the waits of an ask
+//! that failed. A unit that end says is shut at the fence it was
+//! asked at is asked of no more, and each cell here held as strictly
+//! is refused it, saying so
 //! ([`super::sensing::Sensing::shut_by_maker`]), and what was kept
 //! of it is let go, so a cell that comes to sense it is told nothing
 //! older than that end's word; the fence asked is
@@ -109,6 +112,12 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             } else {
                 BTreeSet::new()
             };
+            let asked = asking
+                .iter()
+                .map(|(source, held)| (held.maker.as_str(), source.as_str()));
+            for (maker, source) in let_go(asked, wanted.as_ref()) {
+                tokio::spawn(self.clone().let_maker_go(maker, source));
+            }
             asking.retain(|source, held| {
                 let stands = wanted.as_ref().is_some_and(|(maker, asked)| {
                     *maker == held.maker && asked.get(source) == Some(&held.to)
@@ -216,7 +225,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
                 .senses(&maker, &source, asked, after, fences.clone())
                 .await;
             let why = match answer {
-                Ok(Response::RoomSensed { lines, count, shut }) => {
+                Ok(Response::MachineSensed { lines, count, shut }) => {
                     if !shut.is_empty() {
                         let kept = self.sensing.shut_by_maker(&maker, &shut, &fences);
                         units.retain(|unit| !shut.contains(unit));
@@ -277,6 +286,16 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         }
     }
 
+    /// Asks `maker` of none of `source`'s units, which cells here
+    /// sense no more of, so it ends the ask it holds of them and keeps
+    /// nothing that ask kept for this machine, rather than hold it up to
+    /// an hour. One that fails is let be: that ask lapses within the
+    /// hour all the same.
+    async fn let_maker_go(self, maker: String, source: String) {
+        let none = (self.asks).senses(&maker, &source, Vec::new(), 0, BTreeMap::new());
+        let _ = none.await;
+    }
+
     /// Lets go of each unit `maker` said is shut, as it answers again
     /// after asks of it failed or a new link reaches it, which
     /// `again` says, waking the gathering so each is asked of once
@@ -318,6 +337,24 @@ async fn taken(links: &mut Option<tokio::sync::watch::Receiver<u64>>) -> bool {
         Some(links) => links.changed().await.is_err(),
         None => std::future::pending().await,
     }
+}
+
+/// The ask of each source in `asked`, by the machine it was asked of
+/// and the source, that stands for nothing in `wanted`: where cells
+/// here let go of every unit of it, another machine made this one,
+/// or none does. Each is what that machine is told to keep no more.
+fn let_go<'a>(
+    asked: impl IntoIterator<Item = (&'a str, &'a str)>,
+    wanted: Option<&(String, BTreeMap<String, ToMaker>)>,
+) -> Vec<(String, String)> {
+    let stands = |maker: &str, source: &str| {
+        wanted.is_some_and(|(asked_of, asked)| asked_of == maker && asked.contains_key(source))
+    };
+    let left = asked
+        .into_iter()
+        .filter(|(maker, source)| !stands(maker, source));
+    left.map(|(maker, source)| (maker.to_owned(), source.to_owned()))
+        .collect()
 }
 
 /// Waits till `at`, or for ever where it is none.
@@ -387,6 +424,31 @@ pub(super) fn mixed(seed: u32) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_ask_of_a_source_cells_here_let_go_or_another_maker_reads_is_let_go() {
+        let to = ToMaker {
+            units: vec!["changes/tern/1".to_owned()],
+            fences: BTreeMap::new(),
+        };
+        let wanted = (
+            "wren".to_owned(),
+            BTreeMap::from([("changes".to_owned(), to)]),
+        );
+        let asked = [("wren", "changes"), ("wren", "refs"), ("skiff", "changes")];
+        let left = |source: &str, maker: &str| (maker.to_owned(), source.to_owned());
+        assert_eq!(
+            let_go(asked, Some(&wanted)),
+            vec![left("refs", "wren"), left("changes", "skiff")],
+            "a source no cell here senses, or asked of a machine that made this one no \
+             more, is let go at the machine it was asked of"
+        );
+        assert_eq!(
+            let_go(asked, None).len(),
+            3,
+            "and every one is where no machine is read as this one's maker"
+        );
+    }
 
     #[test]
     fn an_ask_that_fails_waits_half_to_all_of_a_minute_doubling_to_half_an_hour() {

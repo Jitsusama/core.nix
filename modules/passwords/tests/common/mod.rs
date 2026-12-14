@@ -229,6 +229,12 @@ fi
 while :; do sleep 1; done
 "#;
 
+thread_local! {
+    /// Where the next daemon this thread starts has its standard
+    /// error, where a case laid one (`Running::logs_to`).
+    static LOGS_TO: RefCell<Option<Stdio>> = const { RefCell::new(None) };
+}
+
 /// The daemon, running with these managers, its one channel, and where
 /// its test keeps what each manager logged.
 pub struct Running {
@@ -440,6 +446,13 @@ impl Running {
         Running::started_in(Running::made(test), managers, set, words, also)
     }
 
+    /// Has the next daemon this thread starts log to `to`, where it
+    /// would to the file `logged` reads: for a case of a standard
+    /// error that takes no more.
+    pub fn logs_to(to: Stdio) {
+        LOGS_TO.set(Some(to));
+    }
+
     /// The daemon as `started_with` makes it, in a folder already made,
     /// so what the daemon reads as it starts can be laid there first.
     fn started_in(
@@ -497,8 +510,10 @@ impl Running {
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             // What it and its managers log, kept so a test can say no
-            // secret was logged.
-            .stderr(std::fs::File::create(folder.join("logged")).unwrap())
+            // secret was logged; or what the test laid for this one.
+            .stderr(LOGS_TO.take().unwrap_or_else(|| {
+                Stdio::from(std::fs::File::create(folder.join("logged")).unwrap())
+            }))
             .spawn()
             .unwrap();
         let writing = daemon.stdin.take();

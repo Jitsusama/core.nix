@@ -36,6 +36,9 @@ let
   # program runs fails nothing here, so nothing the two reach then may
   # lie in the harness's extensions, host, skills, docs, packs or verbs,
   # and a head that makes one do so widens the copy in that head.
+  # cadence reads a merge to those six alone as one no switch brings
+  # (../../cadence/src/records.rs), so that head takes the folder it
+  # widens into out of that list too.
   source = lib.fileset.toSource {
     root = ../../../harness;
     fileset = lib.fileset.unions [

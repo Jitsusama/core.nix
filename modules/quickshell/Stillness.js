@@ -3,8 +3,26 @@
 // of two words: "still" with `since`, his last key or pointer, said once
 // ten minutes have passed with none; or "here" with `since`, his first
 // key or pointer after such a stillness, and `stillFrom`, when that
-// stillness began. Each time is in milliseconds since 1970, and a shell
-// that has seen no stillness yet says "here" with both 0.
+// stillness began. Each time is in milliseconds since 1970. A shell that
+// found no line from one before says "here" from its own start, with no
+// stillness beside it: the first of a session starts as he logs in, and
+// said since no time at all, nothing that asks since when he's been back
+// could read it (`started`).
+//
+// A machine asleep hears no key and says no line, so the ten minutes
+// are never heard to pass: a lid closed inside them left him read as
+// here from before it, through the night and the next day's keys. The
+// line is said each minute, so ten or more since its last saying are
+// taken as a sleep, and his keys as still from then (`slept`). A clock
+// set on leaves the same gap with him at his keys, and reads the same
+// until a key that follows a second's rest: whether his keys are in
+// use is known only from before the gap, where a lid closed on his
+// last touch leaves them read as in use with nobody there, so it says
+// nothing of who is there after it: the shell forgets it at a gap, and
+// a lock let go as the first thing heard after one says nobody here
+// (`letGo`). A stillness is also what his keys must follow to take a
+// mark that he's away off (pieces/AwayKeys.js), so a clock set on
+// gives them one with nobody having left.
 //
 // A key at a locked screen is a password being typed, by him or not, so
 // it moves neither the word nor its times: a stillness lasts through it,
@@ -29,7 +47,7 @@
 const TEN_MINUTES = 600000;
 const HOUR = 3600000;
 
-// What a shell says before it has seen any stillness.
+// What a shell holds before it has read what the one before it kept.
 function unseen() {
     return { word: "here", since: 0, stillFrom: 0 };
 }
@@ -98,6 +116,17 @@ function came(state, now) {
 // (`asked`), and whether a key at this lock was said (`pressed`).
 function begun(state, owed) {
     return { state, owed: owed === true, asked: 0, pressed: false };
+}
+
+// What a shell starts from at `now`: the word the one before it kept
+// (`was`, `read`'s answer), owing a look where that was still; or, with
+// none kept, him here from this start, said for the journal.
+function started(was, now) {
+    if (was) {
+        return { all: begun(was, was.word === "still"), said: "" };
+    }
+    return { all: begun({ word: "here", since: now, stillFrom: 0 }, false),
+        said: "no line was kept by a shell before, so Joel is here from this start" };
 }
 
 // What is kept with one thing changed.
@@ -176,6 +205,58 @@ function lockedLong(all) {
     }
     return { all: given(all, { state: { word: "still", since: all.asked, stillFrom: 0 } }),
         said: "ten minutes under the lock, so his keys are still from when it was asked for" };
+}
+
+// Whether the line, last said at `last`, went unsaid ten minutes or
+// more by `now`: a shell that didn't run, as on a machine asleep. A
+// line never said and a clock that went back are none.
+function gapped(last, now) {
+    return last > 0 && now - last >= TEN_MINUTES;
+}
+
+// The line was last said at `last`, and something is heard at `now`. Ten
+// minutes or more between them are a shell that didn't run, as on a
+// machine asleep: his keys are still from that last saying, or from the
+// lock's asking where one stands, as ten minutes under it are. A line
+// never said, a clock that went back and a stillness already said give
+// nothing. A clock set ten minutes on reads as a sleep too, and his next
+// key says him here.
+function slept(all, last, now) {
+    if (!gapped(last, now) || all.state.word === "still") {
+        return { all, said: "" };
+    }
+    const locked = all.asked > 0;
+    const since = locked ? all.asked : last;
+    const from = locked ? "the lock was asked for" : "it was last said";
+    return { all: given(all, { state: { word: "still", since, stillFrom: 0 } }),
+        said: "the line went unsaid ten minutes or more, as a machine asleep leaves it, so his"
+            + ` keys are still from when ${from}` };
+}
+
+// Everything the shell hears, in the order it is taken: what the time
+// since the line's last saying, `last`, makes of what is kept (`slept`),
+// then what the thing heard gives of that (`what`, one of the functions
+// here, given what is kept, the time, and whether the line had gone
+// unsaid, `gapped`). It stands here, where a case reaches it: weighed in
+// the shell, the order was held for the minute's saying and the lock
+// alone, and a key weighed before the sleep found him here from before
+// the lid closed and changed nothing (a council, 2026-12-13). The
+// second is worked out from what the first gives before either is
+// taken, so the two hold only for a shell that hears nothing between
+// taking them, as one that takes both in a single turn does.
+function heard(all, last, now, what) {
+    const woke = slept(all, last, now);
+    return [woke, what(woke.all, now, gapped(last, now))];
+}
+
+// The lock let go, as `heard` is given it, with keys in use or not as
+// the shell last knew (`inUse`). Over a line gone unsaid that knowing is
+// from before the gap and says nothing: a lid closed on his last touch
+// left his keys read as in use, and a program letting the lock go as
+// the machine woke said him here with nobody there (a council,
+// 2026-12-14).
+function letGo(inUse) {
+    return (all, now, woken) => lettingGo(all, inUse && !woken, now);
 }
 
 // Ten minutes have passed with no key or pointer, as heard at `now`.

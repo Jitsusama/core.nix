@@ -1,20 +1,50 @@
 /**
  * mesh_sense's own words: what it says of itself before and after it
- * is loaded, and the line a refused Slack want ends on. Kept apart
+ * is loaded, and the line a refused want ends on. Kept apart
  * from the tool so the words a person asks in are read in one place.
  */
 
 /**
- * What a refused want ends on where it is Slack's: told "refused"
- * and no more, a session has nothing to say to whoever asked for the
- * watch and nothing to do in its place. It names no cause, which is
- * the node's to give and stands before it: a node that senses Slack
- * refuses a workspace it doesn't know. Nor does it ask for the node's
- * reason to be passed on, since that may be another machine's words.
+ * What a refusal ends on where the session has a steward: the way to
+ * have the unit watched all the same, a change's as well as Slack's.
+ * A machine's node senses what its own table opens, and another
+ * machine's may sense what this one refuses. The steward is named by
+ * its address, since a question to `person` is kept as an ask that
+ * waits on the person; it is asked once, though a read or a wait may
+ * say this again, and it may say no, so the session reads the unit
+ * itself meanwhile and tells the person only what the steward found.
  */
-export const slackUnsensed = (said: string) =>
-	said.startsWith("slack/")
-		? " The node senses nothing for this want, so tell whoever asked, in one line, that it isn't being watched, and read the thread with the Slack tools when its news is needed."
+const asksTheSteward = (steward: string) =>
+	`Where the unit is spelt as its source spells it, another machine's node may sense what this one's refused. Ask the person's steward, ${steward}, once, to hold this watch and pass each move on to you: mesh_send as a question to ${steward} that carries the want's line as you said it. Until it says it holds the watch, read what the unit names yourself when its news is needed, and tell the person it isn't watched only where ${steward} says no machine can sense it.`;
+
+/** And where it has none, as the steward's own session has none. */
+const ALONE =
+	"Nobody stands as the person's steward above this session to hold the watch in its place, so read what the unit names yourself when its news is needed, and tell whoever asked, in one line, that this machine's node doesn't sense it and that you read it yourself meanwhile.";
+
+/**
+ * The way on, set after what is said of `records` where the node
+ * refused any of them, and nothing where it refused none. `steward`
+ * is the address the session's peer knows its steward by.
+ */
+export const refusedWayOn = (
+	records: readonly { readonly state: string }[],
+	steward: string | undefined,
+	before = "\n\n",
+) =>
+	records.some((one) => one.state === "refused")
+		? `${before}${steward ? asksTheSteward(steward) : ALONE}`
+		: "";
+
+/**
+ * What a wait's word ends on where it holds a refusal. A wait runs
+ * with no peer to name the steward by, a carried one above all, so it
+ * says where the way on is said.
+ */
+export const refusedSaysRead = (
+	records: readonly { readonly state: string }[],
+) =>
+	records.some((one) => one.state === "refused")
+		? "\n\nA refused want may be watched all the same: action read says how."
 		: "";
 
 /**

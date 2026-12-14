@@ -20,13 +20,15 @@ reader.
   goes, as a session is where the node on its machine runs as
   another account: a read that socket takes, what the holds ask of
   it and what asks no node each asked as before and refused
-  nothing, and an act asked where the worker socket is the asker's
-  own asked of its node's socket; an act a node alone does refused
+  nothing, and an act, and `holds kept`, asked where the worker
+  socket is the asker's own, or its holder can't be told, each asked
+  of its node's socket; an act a node alone does refused
   whole, by each word of the command and whichever realm it is held
   in, saying whose the node is and who can ask it; a share, a carry
   and a run in a shape that socket doesn't take refused naming the
-  one call it takes; and `said` refused saying where the person's
-  words are read; each refusal ending 77 with nothing printed
+  one call it takes; `said` refused saying where the person's
+  words are read, and `holds kept` where a node's kept holds are;
+  each refusal ending 77 with nothing printed
 - `asked.rs`: the command line ending by core.nix's terminal kit's
   table, with a realm set and without: a wrong ask 64, said as the kit
   says a failure with what to try, each line marked where stderr is
@@ -103,7 +105,18 @@ reader.
   it says of itself in that variable, as given and in the order
   given; and a list out of shape, or naming one of the three, ending
   the attach 1 in one line that says the shape and the variable, its
-  host asked nothing
+  host asked nothing; and `mycelium attach <id>`, run the same way
+  against a stand-in holder that says the frames its join opens
+  with: its size first where its viewer names nothing; its size
+  first and no names where the record beside the socket has no
+  `viewers_say`, is nothing a holder wrote, holds names no holder
+  would write, is a link to a record or isn't there; its size first
+  and no names where a machine's key asks the attach, whatever its
+  login's variable says, a list out of shape included; the names as
+  given in a frame tagged 3 ahead of its size where that record has
+  the key, whatever names it holds; and a list out of shape ending
+  the attach 1 in that same line, its holder hearing no join,
+  whatever its record says
 - `fed.rs`: `mycelium run --input` asking its node once for a run
   that names its command beside the bytes to come, then feeding its
   own standard input in pieces and saying its end; input past what a
@@ -111,6 +124,11 @@ reader.
   option said as that, with none of the input sent; a seat's of a
   room beside its own refused with nothing asked; and a run a
   machine turned away asked once, ending turned away
+- `run_at_home.rs`: `mycelium run` naming no folder, refused by its
+  node as one that would begin at home in the strict fence, ending
+  255 with the node's words whole; and the call those words name, run
+  as they write it, asking a run in the folder it names and answered
+  as run
 - `flowed.rs`: a node given `--flow-to` or `--flow-from` a realm that
   opens with a dash ending 64 with the line that says why, before it
   serves, and serving where the dash is further in
@@ -227,7 +245,8 @@ reader.
   no mask at all, alone in its process since a mask is a process's
 - `named.rs`: a node given `--machine` recording the name, before its
   realm and only in a realm it joins, and a command with none going by
-  it rather than the system's
+  it rather than the system's; one given a name it refuses ending on
+  that, having said and made nothing of where its holds are kept
 - `names_refused.rs`: `mycelium cells` and `mycelium networks` asked
   for a name nothing goes by, or several do, and `mycelium attach`
   for a name no cell goes by, against a stand-in node by a worker
@@ -542,8 +561,13 @@ reader.
   the command ending on what would mend it and who is told, and
   printing the same as a failure with `-o json`; one from before a
   sprout was its own to judge asked the start judged here, whose
-  work tolerates the same keys; and any other refusal, the one that
-  names the flag among them, said as the node said it
+  work tolerates the same keys; any other refusal, the one that
+  names the flag among them, said as the node said it; and a sprout
+  naming more taints than one may, or a longer one, refused by the
+  command before either socket is asked, ending 64 in a node's words
+  whole, 32 keys of 64 characters asked whole, and the call the
+  refusal names run as written, sprouting a lane that tolerates its
+  key
 - `sprouted_waiting.rs`: what `mycelium sprout` from a worker's
   session says before it asks the worker socket, read off its error
   stream as the ask comes. Under a name, its asker's or one of its
@@ -682,8 +706,10 @@ reader.
   bounds, the most bytes of a line and the greatest count of
   changes, read against what a node keeps of a presence each side
   of each, and of the characters a line may not hold, each the page
-  names refused by a node, calling only what the crate makes
-  public. It is apart from `written.rs`, which is full, and runs
+  names refused by a node in the words of the kind the page names
+  it under and every other kept, and a variation selector kept or
+  refused in each place the page names, calling only what the crate
+  makes public. It is apart from `written.rs`, which is full, and runs
   where that file does: in the check a merge waits for
   (`mycelium-passes-clippy`), which names it beside it
 - `zone/`: the zone `piped.rs` and `unanswered.rs` draw their stamped

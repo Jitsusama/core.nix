@@ -128,7 +128,9 @@
   # vocabulary's where it gives one, its drawer's sentences among them, what
   # a press that says he is back became, by the door's exit and the one
   # line its kind and its words are both read from, what the journal says
-  # of it, and what the row's note says through one.
+  # of it, and what the row's note says through one. When his keys back
+  # in use say him back is pieces/AwayKeys.js's, held by the same cases,
+  # with which minute a tick counts and whether a coming back asks again.
   marked-away-says-a-mark-and-a-press =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -136,7 +138,10 @@
     pkgs.runCommandLocal "marked-away-says-a-mark-and-a-press" { } ''
       cp ${../tests/away-mark.qml} away-mark.qml
       cp ${../../../tests/lib/Expect.js} Expect.js
-      ${copied [ "pieces/AwayMark.js" ]}
+      ${copied [
+        "pieces/AwayKeys.js"
+        "pieces/AwayMark.js"
+      ]}
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
       export FONTCONFIG_FILE=${noFonts}
       ${shellFolderLint}
@@ -169,6 +174,17 @@
   # modules/quickshell/tests/marked-away-said.sh reads what the journal
   # holds of each. The door is looked for again as the piece's reading
   # moves, which the cases move as a tick does.
+  #
+  # His keys back in use say him back with no press, once a key has come
+  # in five of the last ten minutes, asked once for each coming back and
+  # again a minute on where the door failed or was gone. What the shell
+  # keeps of them (Still.qml)
+  # is stood in, and the time a key is heard at, so the cases say a key
+  # in each minute themselves and wait on no clock: that the
+  # compositor tells the shell of a key, and Still.qml's own word of one,
+  # are the stillness checks' (./still.nix), not run here. A tick that
+  # finds the machine slept has the shell weigh the gap before the piece
+  # trusts keys in use, and counts no key for it.
   #
   # What the piece does given less is modules/quickshell/tests/
   # marked-away-unsaid.qml's, run twice. Over the shipped vocabulary it is
@@ -215,6 +231,9 @@
         property real markedSince: 0
       '';
       source = singleton "PiSource.qml" "property var markKind: null";
+      # What the shell keeps of his keys, with a weighing a case can say
+      # finds the machine slept.
+      still = ../tests/stand-ins/marked-away-still.qml;
       options = singleton "Options.qml" ''
         property var sounds: ({ addressed: "knock.oga" })
         property var backDoor: ({ says: [], there: [] })
@@ -237,6 +256,7 @@
       cp ${../../../tests/lib/Expect.js} Expect.js
       cp ${sessions} Sessions.qml
       cp ${source} PiSource.qml
+      cp ${still} Still.qml
       cp ${options} Options.qml
       cp ${(account graphical).xdg.configFile."quickshell/Theme.qml".source} Theme.qml
       export HOME=$TMPDIR XDG_RUNTIME_DIR=$PWD/runtime LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen

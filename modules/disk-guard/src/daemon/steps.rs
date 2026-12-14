@@ -49,7 +49,6 @@ impl Guard {
         let listing_path = state.join("garbage.json");
         let listing = listing_kept(&listing_path);
         let answers_path = state.join("finished.json");
-        let answers = answers_read(&answers_path);
         let (uses, uses_kept) = uses_read(state);
         Ok(Guard {
             // Read before the config moves in.
@@ -63,7 +62,7 @@ impl Guard {
             memory_path,
             memory: kept.memory,
             journal: Journal::new(&state.join("journal.jsonl"), journal::LIMIT),
-            answers,
+            answers: answers_read(&answers_path),
             answers_path,
             watched: BTreeMap::new(),
             last: None,
@@ -121,6 +120,7 @@ impl Guard {
             listening: Arc::new(AtomicBool::new(false)),
             min_free: None,
             freeze: None,
+            measure: Arc::new(crate::sys::space),
             disks: None,
             stop: Box::new(|| false),
             writers: Writers::default(),
@@ -210,6 +210,22 @@ impl Guard {
         self.freeze = Some(freeze);
     }
 
+    /// Has `measure` read each filesystem's space in place of the
+    /// disks: what a case hands a guard to prove what it does as one
+    /// disk of two grows short, which no write to a real one can show
+    /// where both are held to the same bands. Handed before any beat
+    /// is taken, since a beat keeps the measure it was made with, and
+    /// to a guard with no cargo source under a budget, which reads the
+    /// machine's own count whatever is handed here.
+    pub fn measure_with(&mut self, measure: crate::filesystem::Measure) {
+        self.measure = measure;
+    }
+
+    /// The space of the filesystem `path` is on, as the guard measures.
+    pub(super) fn space(&self, path: &Path) -> io::Result<crate::band::Space> {
+        (self.measure)(path)
+    }
+
     /// Reads `disks` at every step and says how hard each is written, and
     /// how worn, in the status.
     pub fn watch_disks(&mut self, disks: Box<dyn crate::disks::Disks>) {
@@ -258,7 +274,7 @@ impl Guard {
         let spaced = self.surveys_spaced(tick.wall);
         let store = self.store().map(|(_, store)| store);
         for (&device, watched) in &mut self.watched {
-            let Ok(space) = crate::sys::space(&watched.path) else {
+            let Ok(space) = (self.measure)(&watched.path) else {
                 watched.space = None;
                 continue;
             };
@@ -311,6 +327,11 @@ impl Guard {
         due.sort_by_key(|&(device, ..)| {
             Reverse(self.watched.get(&device).map(|watched| watched.band))
         });
+        // On the bands just read, and before any survey or pass of this
+        // step: a writer frozen for a disk that has room again waits on
+        // none of them, which took 1252 seconds in one pass on 13
+        // December.
+        let was = self.thaws(tick);
         // Once the bands are read, and before a pass: on a restart every
         // band reads healthy until this step reads it, so the first measure
         // waited out a whole pass, and passes took 20 and 29 minutes on 26
@@ -341,12 +362,12 @@ impl Guard {
             }
             self.passes(tick, &due)?;
         }
-        let was = (self.memory.frozen.clone(), self.memory.unfrozen.clone());
         self.adopt_own_scopes(tick);
         self.runaways(tick);
-        // A freeze, a failed one or a thaw is saved at once, and at each step
-        // after until a save lands: a guard restarted before then would never
-        // look at its writer again, and a disk full enough to freeze on is
+        // A freeze, a failed one or a thaw, which is kept as it's made
+        // too, is saved as the step ends, and at each step after until a
+        // save lands: a guard restarted before then would never look at
+        // its writer again, and a disk full enough to freeze on is
         // one that refuses. The writers themselves are compared, since one
         // let go and another frozen in a step leave as many.
         if was.0 != self.memory.frozen || was.1 != self.memory.unfrozen {

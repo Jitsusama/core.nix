@@ -31,7 +31,10 @@ use super::{Plan, Took, file_of};
 /// press's to ask in each, and its road asks it in every realm it is
 /// listed in where its own entry doesn't say it holds the stop
 /// ([`HOLDS`]), so the name in another realm, the same machine or
-/// another, is asked by one road and never by none.
+/// another, is the road's to ask while the stop's records read as a
+/// stop's (`both.rs`), and is asked by neither road while they don't.
+/// A realm the carrier's note names already is the carrier's too, so
+/// a node there may be asked the stop by both, and keeps it once.
 pub(super) const HELD: &str = "held";
 
 /// Where a machine's own entry in a stop's record says whether it

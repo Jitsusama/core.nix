@@ -75,14 +75,14 @@ async fn a_lane_s_own_record_is_whole_by_its_hold_s_wake() {
     node.await.expect("the node's task").expect("the node ends");
 }
 
-/// Lays the reading lane's own presence in `room` as the worker keeps
+/// Lays the reading lane's own presence in `machine` as the worker keeps
 /// it: with the wake of its hold 5e551011, by which alone its record
 /// is known as its own.
-pub(super) fn woken(room: &Shared<Memory>) {
+pub(super) fn woken(machine: &Shared<Memory>) {
     let mut own = presence("01a1", "4UHC5Q");
-    own["wake"] = json!(crate::hold::wake(&room.held, "5e551011"));
-    room.store.start_here("01a1", own, true);
-    room.read_sessions();
+    own["wake"] = json!(crate::hold::wake(&machine.held, "5e551011"));
+    machine.store.start_here("01a1", own, true);
+    machine.read_sessions();
 }
 
 // A reviewers' row of 10 December 2026: a record of this machine

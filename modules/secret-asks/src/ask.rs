@@ -14,6 +14,8 @@
 
 use serde_json::{Value, json};
 
+use crate::told;
+
 /// The shape's version this reads.
 pub const VERSION: u64 = 1;
 /// How long an ask waits for an answer before it ends, in milliseconds.
@@ -131,7 +133,20 @@ impl Ask {
         }
         let given = text_of("given")?;
         if !may_be_given(&given) {
-            return Err(format!("{given} can't carry a value"));
+            // The name is its asker's to write at any length and in
+            // any words, and this is said back to it in its ask's
+            // answer, to the launcher at a yes, and on the journal's
+            // line for the refusal. In quotes, nothing of the
+            // asker's stands outside a pair on that line, so its
+            // words can't read there as the engine's own about
+            // another ask. A search of the journal for the words of
+            // a release still finds them inside the quotes: one
+            // that begins at an ask's id doesn't (two councils,
+            // 2026-12-13).
+            return Err(format!(
+                "{} can't carry a value",
+                told::quoted(&given, told::MOST_NAME)
+            ));
         }
         let minutes = said["minutes"].as_u64().ok_or("no minutes")?;
         if !(1..=LONGEST_MINUTES).contains(&minutes) {

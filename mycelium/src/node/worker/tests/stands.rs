@@ -5,6 +5,7 @@
 //! the hold ends.
 
 use std::fs;
+use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 
 use serde_json::json;
@@ -61,6 +62,12 @@ fn left(worker: &Path, session: &str) {
 /// Whether `store` keeps a presence of `session`.
 fn stands(store: &impl Store, session: &str) -> bool {
     store.presences().iter().any(|kept| kept.session == session)
+}
+
+/// Sets the mode of `folder`, as a case does that has this account
+/// refused a listing or a search of it, and again to set it back.
+fn moded(folder: &Path, mode: u32) {
+    fs::set_permissions(folder, fs::Permissions::from_mode(mode)).expect("its mode is set");
 }
 
 /// Has the stand-in for `/proc` under `dir` say this process runs
@@ -190,7 +197,7 @@ async fn a_session_that_hangs_up_in_a_living_hold_stands_until_the_hold_ends() {
     // that can't be read ends nothing, since every hold would read as
     // gone, and one read without the hold ends what stood for it.
     let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::reads::room(room.path(), None);
+    let shared = super::reads::worker_machine(room.path(), None);
     let holdings = Holdings::default();
     let present = connects(&shared, &holdings, Some(500));
     let answer = present.be(presence("05f6", "3WRKR5"));
@@ -303,8 +310,8 @@ async fn a_session_that_starts_again_in_its_hold_takes_its_leases_as_they_stand(
 // ended or parked is said each time, since a hold ends once.
 #[tokio::test(start_paused = true)]
 async fn what_stands_is_said_at_its_own_pace_and_no_let_go_is_hidden_by_it() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     let stood = "stands past its connection's close";
     let presented = "presents in the hold it ran in";
@@ -360,8 +367,8 @@ async fn what_stands_is_said_at_its_own_pace_and_no_let_go_is_hidden_by_it() {
 // left ends nothing there either.
 #[tokio::test]
 async fn a_hold_asked_to_end_lets_go_what_stands_for_it() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     let mark = shared.held.join("5e551011.ending");
     let closing = connects(&shared, &holdings, Some(500));
@@ -404,8 +411,8 @@ async fn a_hold_asked_to_end_lets_go_what_stands_for_it() {
 // one they can't tell from a process that took its number since.
 #[tokio::test]
 async fn a_connection_whose_process_cant_be_told_is_below_no_hold() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     let wake = |session: &str| {
         let kept = shared.store.presences();
@@ -421,7 +428,7 @@ async fn a_connection_whose_process_cant_be_told_is_below_no_hold() {
     for (session, address, started) in [("06a7", "2WRKR6", Some(500)), ("07b8", "1WRKR7", None)] {
         // Its number is another process's by the time it presents.
         let taken = connects(&shared, &holdings, started);
-        super::reads::started(room.path(), 501);
+        super::reads::started(dir.path(), 501);
         let answer = taken.be(presence(session, address));
         assert!(answer.is_ok(), "{session} is present: {answer:?}");
         assert!(

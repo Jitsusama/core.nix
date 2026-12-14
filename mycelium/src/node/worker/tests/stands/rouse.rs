@@ -70,8 +70,8 @@ pub(super) async fn parks_again(shared: &Shared<Memory>, holdings: &Holdings) {
 /// Skiff as a room whose session 05f6 parked in hold 5e551011 and is
 /// kept by its node, as the node's last judgement of its sessions
 /// read.
-pub(super) async fn parked_room(dir: &Path) -> (Shared<Memory>, Holdings) {
-    let shared = reads::room(dir, None);
+pub(super) async fn parked_worker_machine(dir: &Path) -> (Shared<Memory>, Holdings) {
+    let shared = reads::worker_machine(dir, None);
     let holdings = Holdings::default();
     parks_again(&shared, &holdings).await;
     shared.read_sessions();
@@ -178,8 +178,8 @@ pub(super) fn more_parked(shared: &Shared<Memory>, count: usize) -> Vec<PathBuf>
 // another's line and a line it sent itself wake nothing.
 #[tokio::test]
 async fn a_line_that_lands_wakes_the_parked_session_it_gives_a_turn_and_no_other() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let (shared, holdings) = parked_room(room.path()).await;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, holdings) = parked_worker_machine(dir.path()).await;
     let (_, wake, _) = hold_of(&shared);
     let beside = more_parked(&shared, 1);
     shared.read_sessions();
@@ -251,8 +251,8 @@ async fn a_line_that_lands_wakes_the_parked_session_it_gives_a_turn_and_no_other
 // finding keeps.
 #[tokio::test]
 async fn a_parked_seat_is_woken_for_news_a_session_it_leads_puts_to_it() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let (shared, holdings) = parked_room(room.path()).await;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, holdings) = parked_worker_machine(dir.path()).await;
     let (_, wake, _) = hold_of(&shared);
     // 7WRKR1, on tern, as its presence says who leads it.
     let led_by = |leader: Option<&str>| {
@@ -320,10 +320,10 @@ pub(super) fn starts_and_parks(shared: &Shared<Memory>) {
 // beside another hold and a path a line says each wake nothing.
 #[tokio::test]
 async fn a_session_is_woken_only_through_the_hold_its_nodes_own_mark_names_for_it() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let (shared, _holdings) = parked_room(room.path()).await;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, _holdings) = parked_worker_machine(dir.path()).await;
     let (_, wake, mark) = hold_of(&shared);
-    let planted = room.path().join("planted.wake");
+    let planted = dir.path().join("planted.wake");
     let beside = shared.held.join("b0b0d1ce.json");
     super::records(&beside, "pid", json!(0));
     super::records(&beside, "parked", json!(true));
@@ -413,8 +413,8 @@ async fn parks_after(
 // seconds, whatever turn it was read in between.
 #[tokio::test(start_paused = true)]
 async fn a_session_that_parks_with_a_line_it_may_not_have_taken_is_woken_at_once() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     let (_, wake, _) = hold_of(&shared);
 
@@ -442,8 +442,8 @@ async fn a_session_that_parks_with_a_line_it_may_not_have_taken_is_woken_at_once
 // having taken it.
 #[tokio::test(start_paused = true)]
 async fn a_line_that_lands_for_a_session_no_judgement_has_read_is_owed_it_once_one_does() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     let (hold, wake, _) = hold_of(&shared);
     shared.read_sessions();
@@ -472,8 +472,8 @@ async fn a_line_that_lands_for_a_session_no_judgement_has_read_is_owed_it_once_o
 // that landed since the last judgement began is kept for the next.
 #[tokio::test(start_paused = true)]
 async fn a_line_for_a_session_no_judgement_has_read_is_owed_it_long_after_its_node_started() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     let (hold, wake, _) = hold_of(&shared);
     shared.read_sessions();
@@ -505,8 +505,8 @@ async fn a_line_for_a_session_no_judgement_has_read_is_owed_it_long_after_its_no
 // after it was woken does.
 #[tokio::test(start_paused = true)]
 async fn a_session_woken_from_a_park_before_its_node_told_of_it_is_still_being_started() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let (shared, _holdings) = parked_room(room.path()).await;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, _holdings) = parked_worker_machine(dir.path()).await;
     let (_, wake, _) = hold_of(&shared);
     let marked = tokio::time::Instant::now();
     tokio::time::advance(Duration::from_millis(1)).await;
@@ -531,8 +531,8 @@ async fn a_session_woken_from_a_park_before_its_node_told_of_it_is_still_being_s
 // line landing for it and none woken twice.
 #[tokio::test(start_paused = true)]
 async fn a_node_wakes_six_sessions_a_minute_the_one_owed_longest_first() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = reads::worker_machine(dir.path(), None);
     let wakes = more_parked(&shared, 7);
     shared.read_sessions();
     let woken = || wakes.iter().filter(|wake| wake.exists()).count();
@@ -592,8 +592,8 @@ async fn a_node_wakes_six_sessions_a_minute_the_one_owed_longest_first() {
 // the node's own timer, set again for as long as one waits.
 #[tokio::test(start_paused = true)]
 async fn a_wake_counts_for_a_minute_from_when_it_was_made() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = reads::worker_machine(dir.path(), None);
     let wakes = more_parked(&shared, 13);
     shared.read_sessions();
     let woken = || wakes.iter().filter(|wake| wake.exists()).count();
@@ -623,8 +623,8 @@ async fn a_wake_counts_for_a_minute_from_when_it_was_made() {
 // one read as is, wakes for the next.
 #[tokio::test]
 async fn a_node_whose_sessions_run_as_its_own_account_wakes_none() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let mut shared = reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut shared = reads::worker_machine(dir.path(), None);
     shared.starts_apart = false;
     // Round council-20261206T222456442-000068 (F12): with nothing a
     // room's node read or wrote still in its memory, so what holds
@@ -656,8 +656,8 @@ async fn a_node_whose_sessions_run_as_its_own_account_wakes_none() {
 // folder is the node's alone again.
 #[tokio::test]
 async fn a_wake_that_cannot_be_written_is_said_once_and_made_once_it_can() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     let (_, wake, _) = hold_of(&shared);
     parks_again(&shared, &holdings).await;
@@ -704,8 +704,8 @@ async fn a_wake_that_cannot_be_written_is_said_once_and_made_once_it_can() {
 // the first.
 #[tokio::test(start_paused = true)]
 async fn a_session_woken_is_not_woken_again_while_its_holder_waits_to_start_it() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let (shared, _holdings) = parked_room(room.path()).await;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, _holdings) = parked_worker_machine(dir.path()).await;
     let (_, wake, _) = hold_of(&shared);
     let first = lands(&shared, &line(1, "@3WRKR5", "question")).await;
     assert_eq!(woken_for(&wake), Some(first));

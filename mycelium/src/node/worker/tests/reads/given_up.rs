@@ -5,7 +5,7 @@
 use serde_json::json;
 
 use super::stood::{asked, beside, handed_nothing, next, soon, unanswered, went};
-use super::{client_of, room};
+use super::{client_of, worker_machine};
 use crate::node::tests::carried::{carried, handed, said};
 
 // Council 202 (F13), 7 December 2026, the pin: the count of a
@@ -17,10 +17,10 @@ use crate::node::tests::carried::{carried, handed, said};
 #[tokio::test]
 async fn a_session_that_hangs_up_while_it_waits_leaves_its_place_to_the_next() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), Some("\"fence\""));
-    let (mut lines, mut writing) = carried(&room, &beside("wigeon")).await;
+    let machine = worker_machine(dir.path(), Some("\"fence\""));
+    let (mut lines, mut writing) = carried(&machine, &beside("wigeon")).await;
     let of_wigeon = json!({"Stood": {"machine": "wigeon"}});
-    let mut first = asked(&room, of_wigeon.clone());
+    let mut first = asked(&machine, of_wigeon.clone());
     assert_eq!(
         handed(&mut lines, &mut first).await,
         json!({"ask": 0, "asked": "Stood"}),
@@ -41,9 +41,9 @@ async fn a_session_that_hangs_up_while_it_waits_leaves_its_place_to_the_next() {
         drop(last.take());
         let waits = soon(async {
             loop {
-                let mut session = client_of(&room);
+                let mut session = client_of(&machine);
                 session.say(&of_wigeon);
-                let read = handed_nothing(&mut lines, asked(&room, json!("Builders")))
+                let read = handed_nothing(&mut lines, asked(&machine, json!("Builders")))
                     .await
                     .expect("the seat's run");
                 assert!(read["Ok"]["Builders"].is_array(), "a read between: {read}");

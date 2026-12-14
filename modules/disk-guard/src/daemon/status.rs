@@ -145,9 +145,8 @@ pub struct FilesystemStatus {
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub waiting: bool,
     /// Whether a writers' hold stands over this disk with no clear Joel
-    /// asked for at work on it, from which each measure works out
-    /// `waiting` again, since a heartbeat's measure can move the band
-    /// either way.
+    /// asked for at work on it, from which each measure works out `waiting`
+    /// again, since a heartbeat's measure can move the band either way.
     #[serde(skip)]
     pub held: bool,
 }
@@ -259,6 +258,8 @@ pub struct LastPass {
     pub band: Band,
     pub end: String,
     pub freed: u64,
+    /// What it took, as listed, and never measured.
+    pub unmeasured: u64,
     /// How it went wrong, if it's a pass that ought to be told.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub failing: Option<crate::pass::Failing>,
@@ -447,7 +448,7 @@ impl Guard {
         };
         let mut previews = Vec::new();
         for (&device, watched) in &self.watched {
-            let Ok(space) = crate::sys::space(&watched.path) else {
+            let Ok(space) = self.space(&watched.path) else {
                 continue;
             };
             let thresholds = Thresholds::new(&self.config.bands, space.total);
@@ -669,6 +670,7 @@ impl Guard {
         let home = self.home.clone();
         let state = self.state().to_owned();
         let stayed = Arc::clone(&self.remeasure.stayed);
+        let measure = Arc::clone(&self.measure);
         Box::new(move || {
             let now = wall_now();
             let mut beaten = beaten.lock().unwrap_or_else(PoisonError::into_inner);
@@ -685,7 +687,7 @@ impl Guard {
                             .forecast
                             .map(|left| left - beaten_for)
                             .filter(|left| *left > 0.0);
-                        if let Ok(space) = crate::sys::space(&filesystem.path) {
+                        if let Ok(space) = measure(&filesystem.path) {
                             filesystem.measured(&space, &bands, now, home.as_deref());
                         }
                     }

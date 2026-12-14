@@ -62,17 +62,17 @@ if ! grep -qF "echo \"${why}, since " "${beside_run}/red-first.sh"; then
   echo "FAIL red-first.sh beside the run opens its word of why as the run reads it: ${why}" >&2
   failed=1
 fi
-# So are the two lines the run keeps beside: the words a name the
-# plain reading alone has is said in, and those a file the reader
-# lost its place in is said in, are red-first's own.
+# The two lines the run keeps beside are tied so too, to words
+# red-first's reader of Rust holds: what it says of a name the plain
+# reading alone has, and of a file the reader lost its place in.
 alone_said=' is named by the plain reading alone"'
 lost_said='" is read here with no place kept in it: '
 # And the words a case that only changed file is said in, which the
 # run looks for where the tests ran.
 moved_said='echo "moved, the same words in another file: '
 for words in "${alone_said}" "${lost_said}" "${moved_said}"; do
-  if ! grep -qF "${words}" "${beside_run}/red-first.sh"; then
-    echo "FAIL red-first.sh beside the run says a line the run keeps as the run reads it: ${words}" >&2
+  if ! grep -qF "${words}" "${beside_run}"/red-first{,-reads-rust}.sh; then
+    echo "FAIL red-first beside the run says a line the run keeps as the run reads it: ${words}" >&2
     failed=1
   fi
 done

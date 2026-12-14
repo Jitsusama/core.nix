@@ -179,8 +179,8 @@ in order and says each step:
    carry to a machine a person works at, or, stopped, to resume starts
    there. A machine that keeps which one made it takes a made machine
    beside's relay as an agent's too, a person working on it or not,
-   and with it the person's carry of a seat from that made machine. Its
-   start is an agent's: strict, or in the agent fence it declares
+   and with it the person's carry of a session from that made machine.
+   Its start is an agent's: strict, or in the agent fence it declares
    only on a made machine's conditions (the link's key proved, the asker
    a link's end, the session told, an agent fence that opens no forge
    and no secret), booked as relayed from that made machine, and counted
@@ -188,7 +188,7 @@ in order and says each step:
    160 an hour for each such made machine on the arriving machine where
    the link's key proved the relay and its end asked, and 480 an hour
    for every start no cell is charged for there together, which
-   whoever empties a made machine meets. So a seat that ran
+   whoever empties a made machine meets. So a session that ran
    with a forge or a secret on the first machine lands without it, and
    one held strict isn't begun, as an arrival begins at home, where
    no strict start may. One that started has its arrival noted all
@@ -213,8 +213,8 @@ in order and says each step:
    such a wake as living, nor of one a cell is kept for here, as
    one carried away and back within the day has:
    each keeps what it stands as, with the ties it first came with,
-   the log saying so, since a seat on the made machine beside writes the
-   handover its node reads a carry's sessions from, and the cell
+   the log saying so, since a session on the made machine beside writes
+   the handover its node reads a carry's sessions from, and the cell
    file read for a note. A carry only waited on, nothing read for
    it yet, gives way to the one noted after, which renews its hour.
    Where a person works on a machine
@@ -862,7 +862,7 @@ session is still brought back, at home as before, and the node's
 log says so once, as `<machine> has no folder <folder>, which the
 carry's line of the session "<id>" keeps as where it ran, so it is
 brought back at home, where its agent may ask of nobody whether to
-fork it`: a seat standing dark there is found by that line.
+fork it`: a session standing dark there is found by that line.
 Where a hold here still names it, nothing is started and nothing
 tried again. A session
 back here is asked once, as a question from `mycelium@<machine>`,
@@ -1369,13 +1369,13 @@ session says of itself:
   gives it, as from its maker's marks or the taints file, as this
   node holds that machine's facts when the carry is asked. Asked once
   the session had ended here, that start would begin nowhere. So a
-  carry this node tells, an orchestrator's, a session's of itself, a
-  seat's own or one it makes to ease its machine, is refused before
-  the session is told, as `HARBOR isn't carried to tern, as the
-  start that brings it back there would be refused: tern refuses:
-  "not yet keyed"; HARBOR was told nothing and this node kept
-  nothing of its carry, so it can be asked again once tern carries
-  no taint that refuses it`. The taint's reason is another
+  carry this node tells, an orchestrator's, a session's of itself, one
+  a made machine's session asks of itself or one this node makes to ease
+  its machine, is refused before the session is told, as `HARBOR isn't
+  carried to tern, as the start that brings it back there would be
+  refused: tern refuses: "not yet keyed"; HARBOR was told nothing and
+  this node kept nothing of its carry, so it can be asked again once
+  tern carries no taint that refuses it`. The taint's reason is another
   machine's words or a file's, so it is said on one line and
   between quotes, 200 characters of it at most inside them, with
   three dots after the closing quote where it was cut; a reason
@@ -1502,11 +1502,11 @@ said where it is read: `fence`, `ran` and `folder`, and `held` and
 when the run of the node that kept it began, in milliseconds since
 the epoch, which says which run of the node told the carry (The
 Socket). The line kept as a carry of a session here is told says
-it, a person's carry and a seat's own among them. The lines kept
-beside it by the carry's id, of how it fared, say none, nor does
-the line kept by a start's name where a start went unanswered, nor
-a line a build from before the word kept, nor the line a node
-keeps of a carry it asked of another machine's sessions.
+it, a person's carry and one a made machine's session asked of itself
+among them. The lines kept beside it by the carry's id, of how it fared,
+say none, nor does the line kept by a start's name where a start went
+unanswered, nor a line a build from before the word kept, nor the line a
+node keeps of a carry it asked of another machine's sessions.
 
 The steer says too, as `takes`, what the machine it goes to takes:
 the line that machine declares as `carry_takes` (The Socket), copied
@@ -1528,7 +1528,7 @@ asked, eased or a session's of itself.
 every session of the quest that runs or is parked is on one other
 machine, runs no step: it asks this machine's node the daemon's
 `carry` with that `why` (The Daemon Interface), which a program on
-the machine that made two machines for agents does to have a seat
+the machine that made two machines for agents does to have a session
 carried between them. Typed so from the person's own login it is the
 person's carry, the reason unsaid; from an agent's, anywhere but between
 two machines made for agents, it is refused as an agent's carry.
@@ -2038,9 +2038,9 @@ while it still ran: who asked, the session its start counts toward, and
 whether it was shown unfenced. Its start is judged as a client's would
 be on every other count. A node sharing no quest refuses the carry.
 So does a node whose person stopped agents' starts, of a session
-that asks as an agent, a made machine's seat among them, while that stop
-stands or whether it stands can't be told: the stop would refuse the
-start that carries it on, so the session is told nothing and runs on
+that asks as an agent, a made machine's session among them, while that
+stop stands or whether it stands can't be told: the stop would refuse
+the start that carries it on, so the session is told nothing and runs on
 where it is. The stop is read each time the carry is judged, so one
 made while a made machine beside is asked is seen before the session is
 told. An orchestrator's order is refused the same way, in the same
@@ -2052,9 +2052,9 @@ A node refuses an agent's carry of a session that ran on it again
 after three failed carries of an agent's that began within the hour,
 on each of three roads: the session's own carry, where it asks as an
 agent; an orchestrator's order of it; and the carry a program on a
-made machine's maker asks of its seat. So inside that hour none of the
-three moves such a session, on a node that has run since those carries
-began; the node's own look is held by a count of its own, below.
+made machine's maker asks of its session. So inside that hour none of
+the three moves such a session, on a node that has run since those
+carries began; the node's own look is held by a count of its own, below.
 Each is refused before the session is told and with no carry kept,
 in words of its own. The count is read at each judging, and an ask
 is judged again once the made machine beside was asked what the first
@@ -2193,29 +2193,46 @@ dated ahead of the node's clock, as a clock set back leaves one, is
 counted until an hour past its date, for as long as it is one of
 the last three the node keeps noted of the session, by when each
 began: no carry begun before it puts it behind those three, however
-many are noted after, so for that long two more it keeps noted,
-begun within the hour, hold an agent's carry. The count is
+many are noted after, so for that long two more the node keeps
+noted, begun within the hour, hold an agent's carry. It keeps four
+at most of a session, letting the one begun first go as a fifth is
+noted, and a note taken back after brings none it let go into the
+count again: where five were noted and two of the four kept are
+then taken back, it has two left to count, though three of the five
+were never taken back. A clock set back makes every note the node
+keeps younger at once, by as far as it went back, so a session's
+last three then hold an agent's carry wherever the earliest of them
+is within the hour by the clock as it then reads, ones that had
+gone out of the hour among them, until an hour past that earliest.
+Where that is more than a day on, the minute said, naming no day,
+comes round before the wait ends, and an agent asking at it is held
+and told the same minute again. A note taken back aside, such a
+wait ends as the clock comes to it or as the node is started again.
+Where the hour past the earliest of the three, or the whole minute
+at or after it, is past the last time the node can hold, late in
+the year 9999, the count holds nothing and the carry goes ahead.
+The count is
 the session's own, by its id, kept in the node's memory alone, so a
 node started again has counted nothing, and one stopped between a
 note and its word left no note: where its record keeps the failure
 as told to nobody, the node started again does of the carry what its
 failing did, and notes the return as it does. The person's carry of
 such a session is asked nothing.
-A made machine's session has no node socket to steer through, so its
-seat asks the same of its node's worker socket (`"CarryOwn"`, [The
+A made machine's session has no node socket to steer through, so it
+asks the same of its node's worker socket (`"CarryOwn"`, [The
 Worker Socket](the-socket/the-worker-socket.md#the-worker-socket)).
 
-Before a made machine's node keeps or tells a carry of a seat to a made
-machine beside it (a seat's own, one a program on its maker asks, or one
-it makes to ease itself), it asks that made machine, with the seat still
-running. First what the made machine declares: one that doesn't say
-`arrives_fenced` is carried no seat, `ADDRESS isn't carried to ROOM:
-ROOM, a room beside this one, doesn't say that its launcher makes an
-arrival a session (`arrives_fenced` in what it declares), so a seat
-carried there would end here and start nowhere`. The person's own
-carry between two made machines is refused in the same words, whether
-the leaving made machine's node carries it on or leaves it to the steps
-that asked it, and is asked nothing more: the machine
+Before a made machine's node keeps or tells a carry of a session to a
+made machine beside it (the session's own, one a program on its maker
+asks, or one it makes to ease itself), it asks that made machine, with
+the session still running. First what the made machine declares: one
+that doesn't say `arrives_fenced` is carried no session, `ADDRESS isn't
+carried to ROOM: ROOM, a room beside this one, doesn't say that its
+launcher makes an arrival a session (`arrives_fenced` in what it
+declares), so a seat carried there would end here and start nowhere`.
+The person's own carry between two made machines is refused in the same
+words, whether the leaving made machine's node carries it on or leaves
+it to the steps that asked it, and is asked nothing more: the machine
 that made both tells the made machine it goes to of that carry over
 another link, and an ask could come before that word. Then the made
 machine's end of the link between them, once (`Weigh`, A Link): on
@@ -2237,28 +2254,28 @@ made was another than the one it was asked of, so its yes isn't
 taken for this one; a carry asked anew asks it anew`. A yes
 foresees no launcher that starts and dies, no start the made machine's
 node then refuses to place and no mark that can't be made: those
-leave the seat ended with its arrival failed, which the
+leave the session ended with its arrival failed, which the
 node of the made machine it left mends by asking after the arrival
 (`Unbegun`). A carry from the machine that made one, or from any
 machine that is no made machine, is asked neither. A made machine that
 can't read which machine made it, or which made machines that machine
 named beside it, can't tell a made machine beside from any other
-machine, so it carries no seat to a machine it can't tell of: `ADDRESS
-isn't carried to ROOM: whether ROOM is a room beside this one couldn't
-be read, so ROOM couldn't be asked first whether it would let its
-arrival: WHAT`, WHAT being what couldn't be read, and `, and still runs
-here` after ROOM as above where the node had the carry to keep. Where
-the made machines' record is what can't be read, the machine that made
-it is still told from them, and a carry to it goes as before. Where the
-record of its maker can't be read, or is there and names no machine,
+machine, so it carries no session to a machine it can't tell of:
+`ADDRESS isn't carried to ROOM: whether ROOM is a room beside this one
+couldn't be read, so ROOM couldn't be asked first whether it would let
+its arrival: WHAT`, WHAT being what couldn't be read, and `, and still
+runs here` after ROOM as above where the node had the carry to keep.
+Where the made machines' record is what can't be read, the machine that
+made it is still told from them, and a carry to it goes as before. Where
+the record of its maker can't be read, or is there and names no machine,
 no carry goes to any machine, the one that made it among them. Its
-look keeps a seat from such a machine in the same words. It reads
+look keeps a session from such a machine in the same words. It reads
 again at the next carry asked. The node's log says such a refusal
 too, in the same words and `; said once in ten minutes for a seat
 and a cause, N more unsaid since the last` after them: once in ten
-minutes for a seat, whichever carry of it was refused, so a reader
+minutes for a session, whichever carry of it was refused, so a reader
 of the log counts a made machine that can't read its records and no
-asker fills the log. A seat's own carry and a program's are refused
+asker fills the log. A session's own carry and a program's are refused
 before that where what the machine that made it said the made machine
 beside was given can't be read, in words that send their reader to
 the log; the log says why at the same pace, counted apart, with the
@@ -2366,7 +2383,7 @@ over a limit though it be, easing being there to load the cloud, and
 the reason then says how it stands. After that the reason says why
 each machine tried before the one that takes it refused, each quoted
 on one line and cut to 200 characters: eight of them at most, and no
-more than leave the reason one a made machine takes of a seat's own
+more than leave the reason one a made machine takes of a session's own
 arrival, 1024 bytes with no control or format character, the rest
 counted. A carry whose reason such a made machine would refuse whatever
 it names is not chosen, and the look says why. A worker takes no strict
@@ -2542,8 +2559,8 @@ made machine only once a hand that knows its maker checks the record's
 name and takes the mark away with the node stopped (A Shared
 Quest), the rest holding. A record a build older than the mark
 kept on a first word bears none, and reads as laid here too. Its
-node takes a seat by the quest the seat's presence says, a quest's
-id: only a seat whose hold is the node's own word, only of a quest
+node takes a session by the quest the session's presence says, a quest's
+id: only a session whose hold is the node's own word, only of a quest
 the made machine shares itself, only to a made machine its maker said
 was given that quest, as of a carry a program asks, only to one with
 room for it, and with none of that quest's own trees. Where whether it
@@ -2552,7 +2569,7 @@ can't be read, no made machine is taken, and the log alone says why,
 once each time the fault comes. The look leaves out a made machine never
 given the quest, and one that doesn't say `arrives_fenced`, in the words
 the carry refuses it by (A Session Carrying Itself), and tries the
-next, and carries nowhere a seat that says
+next, and carries nowhere a session that says
 no quest's id. This is the made machine's own word of what the made
 machine beside would refuse: that made machine judges the arrival by its
 own record, so a start may still be refused there. Any other node
@@ -2560,13 +2577,13 @@ serving no quests' record carries nobody. The
 look judges a session's fence as the carry does, so one claiming
 none, or looser than its process has shown, is never chosen to be
 carried. On a made machine that fence is
-the one its node started the seat's hold in, or a stricter one the
-seat says or has shown, so a seat in a hold its node says strict or
-says no fence of, or in no hold of its node's, is neither chosen to
+the one its node started the session's hold in, or a stricter one the
+session says or has shown, so a session in a hold its node says strict
+or says no fence of, or in no hold of its node's, is neither chosen to
 be carried nor carried. A sleep reads no fence, and a made machine's
-look puts no seat to sleep, as said below. Carries from here are judged
-and kept one at a time. A session carried by anyone within the day
-stays, whether this node kept the carry or another machine's node
+look puts no session to sleep, as said below. Carries from here are
+judged and kept one at a time. A session carried by anyone within the
+day stays, whether this node kept the carry or another machine's node
 told of it, and one whose carry was refused once it was kept
 isn't chosen again within the day, across the node's restarts too,
 and may be once the day is past. Its record
@@ -2889,15 +2906,15 @@ served therefore never eases, but a made machine: one that serves none,
 reads for itself the machine that made it and runs its sessions as
 another account tells who orchestrates by its own record of
 orchestrations and its lanes' words alone, and each of its lines
-says so as `orchestrators_by`. What that costs: a seat that only the
+says so as `orchestrators_by`. What that costs: a session that only the
 quests' record at home names as another quest's orchestrator is
-chosen on a made machine as any seat is, to be carried. Its look asks no
-seat to sleep there: a look that tells who orchestrates so chooses
-no session for a sleep, since that seat would sleep as any seat and
-a made machine's node wakes a parked seat for fewer lines than a
-person's machine wakes one. The harness still parks an idle seat by its
-own rule, and a seat an earlier node asked to park stays parked until
-something wakes it, since taking an ask back wakes nobody. Where
+chosen on a made machine as any session is, to be carried. Its look asks
+no session to sleep there: a look that tells who orchestrates so chooses
+no session for a sleep, since that session would sleep as any session
+and a made machine's node wakes a parked session for fewer lines than a
+person's machine wakes one. The harness still parks an idle session by
+its own rule, and a session an earlier node asked to park stays parked
+until something wakes it, since taking an ask back wakes nobody. Where
 memory held short leaves such a look doing nothing, its line says
 that it puts no session to sleep and why, whether or not a session
 waits that a sleep would have taken, after why no carry went where
@@ -2918,8 +2935,8 @@ within the day, but one a line says it refused with `kept` false,
 and each carry the record of carries keeps `by`
 `node@<machine>` and `from` here, a session in both counted once.
 A node run with `--eases-carry` writes such a carry, and so does a
-made machine's node that carries its seat at the asking of a program on
-the machine that made it (`CarryAsked`, The Socket), whose line
+made machine's node that carries its session at the asking of a program
+on the machine that made it (`CarryAsked`, The Socket), whose line
 says `askedBy` beside: that one counts here as the node's own
 does, and starts the five minutes and pins its session as one
 does below. Its own

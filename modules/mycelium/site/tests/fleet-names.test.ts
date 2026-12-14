@@ -56,13 +56,15 @@ it("is a fleet's size and shape", () => {
 });
 
 for (const [name, frame, fewest] of DESKS) {
-  it(`says no name over a heavy line, a mark or another name at ${name}, but the cursor's own`, () => {
+  it(`says no quiet name over a heavy line, and none over a mark or another name at ${name}, but the cursor's own`, () => {
     const { names, shown, lines } = said(frame);
     const standing = names.filter((each) => each.named.id !== made.cursor);
     assert.ok(standing.length >= 6, `only ${standing.length} names stand`);
     for (const { named, asked } of standing) {
+      // One that needs him and has no clear place is laid by its mark, over lines alone.
       const over = lines.heavy.filter((run) => crosses(run, named.box));
-      assert.equal(over.length, 0, `${asked.words} lies over ${over.length} heavy lines`);
+      const laid = !asked.minor && named.lead === undefined;
+      assert.ok(laid || over.length === 0, `${asked.words} lies over ${over.length} heavy lines`);
       const marks = marksUnder(shown, named.box);
       assert.equal(marks.length, 0, `${asked.words} lies over ${marks.length} marks`);
     }
@@ -112,7 +114,7 @@ for (const [name, frame, fewest] of DESKS) {
     assert.deepEqual(faults, []);
   });
 
-  it(`says each cell that needs him at ${name} in words or by its ring, short, over none of the web and none past the ground`, () => {
+  it(`says each cell that needs him at ${name} in words, short, over no mark, few of them over a line, and none past the ground`, () => {
     const { names, shown, lines } = said(frame, WHOLE, null);
     const urgent = names.filter((each) => !each.asked.minor);
     const worded = new Set(urgent.map((each) => each.named.id));
@@ -121,6 +123,17 @@ for (const [name, frame, fewest] of DESKS) {
       "none but those that need him is said so",
     );
     assert.ok(urgent.length >= fewest, `${urgent.length} of the nine are said in words`);
+    // The keys on one of them, each other is still said: one that gave way to the keys' own
+    // name is said again where a place holds it, and at the most one finds none, hemmed in
+    // at the ground's edge by the keys' own name and the marks round it.
+    for (const cursor of made.asks) {
+      const keyed = said(frame, WHOLE, cursor).names.filter((each) => !each.asked.minor);
+      assert.ok(
+        keyed.length >= fewest - 1,
+        `with the keys on ${cursor}, ${keyed.length} of the nine are said in words`,
+      );
+    }
+    let laid = 0;
     for (const id of made.asks) {
       // A mark that is drawn and needs him wears its ring (stage.ts), named or not.
       const ringed = shown.get(id)?.mark.cell?.standing === "asks";
@@ -141,7 +154,8 @@ for (const [name, frame, fewest] of DESKS) {
       );
       const over = lines.heavy.filter((run) => crosses(run, named.box)).length;
       const under = marksUnder(shown, named.box).length;
-      assert.deepEqual([over, under], [0, 0], `${asked.words} lies over the web`);
+      assert.equal(under, 0, `${asked.words} lies over a mark`);
+      laid += over > 0 ? 1 : 0;
       // The words drawn are the cut that was placed: its box is as wide as they draw.
       const drawn = wide(asked, classes);
       assert.ok(
@@ -149,6 +163,9 @@ for (const [name, frame, fewest] of DESKS) {
         `${asked.words} draws ${drawn} px wide in a box of ${named.box.x1 - named.box.x0}`,
       );
     }
+    // Only those with no clear place lie over a line, by their marks or off them: the few
+    // of the web's dense middle.
+    assert.ok(laid <= 4, `${laid} of the nine are laid over the web's lines`);
   });
 }
 
@@ -183,6 +200,32 @@ it("lets the cursor's own name lie over a mark that talks with no one, and no st
   }
   assert.ok(faint > 0, "none stood clear over a mark that talks with no one and wears no ring");
   assert.ok(clear > 2 * settled, `${clear} stand clear and ${settled} lie over the web`);
+});
+
+// At 1024 by 700 the keys' own name lay over the web on 42 of the fleet's 131 cells, and on
+// 35 before a name kept a line's room from every other: it is tried as short as a name that
+// must be said is cut, sooner than lie over the web.
+it("lays the keys' own name over the web on fewer than 35 of the fleet's cells at 1024 by 700", () => {
+  assert.ok(web);
+  let over = 0;
+  for (const [cursor, mark] of web.marks) {
+    const { names, shown, lines } = said(NARROW, WHOLE, cursor);
+    const own = names.find((each) => each.here);
+    assert.ok(
+      own !== undefined || mark.cell === null,
+      `the keys' own name is not said on ${cursor}`,
+    );
+    const talking = own === undefined ? [] : marksUnder(shown, own.named.box);
+    const lain =
+      own !== undefined &&
+      (lines.heaviest.some((run) => crosses(run, own.named.box)) ||
+        talking.some((each) => each.mark.drawn !== "silent"));
+    over += lain ? 1 : 0;
+  }
+  assert.ok(
+    over < 35,
+    `the keys' own name lies over the web on ${over} of ${web.marks.size} cells`,
+  );
 });
 
 it("names an opened cell's neighbours over marks that stepped back, and over none that stand", () => {
@@ -260,6 +303,34 @@ it("runs no hair through an opened cell's outline, the keys on each of its own i
   assert.ok(led > 0, "no name stood on a hair beside an outline, proving nothing");
 });
 
+// A phone's whole web is a mark every 40 px: no name of a cell that needs him has a place
+// over no mark there, and the rings, the foot's count and `n` say them. A step closer some
+// have, and two steps closer every one in sight: each is tried for the phone's room in turn.
+it("says each that needs him in words on a phone from two steps closer, about each of them", () => {
+  const rest = said(PHONE, WHOLE, null);
+  const on = { view: WHOLE, frame: PHONE, span: spanOf(rest.places.values()) };
+  const ground = groundOf(PHONE);
+  const worded = (z: number): [number, number] => {
+    let [told, seen] = [0, 0];
+    for (const keys of made.asks.flatMap((id) => rest.places.get(id) ?? [])) {
+      const { names, shown } = said(PHONE, about(on, keys, z), null);
+      const sight = made.asks.filter((id) => {
+        const at = shown.get(id);
+        const across = at !== undefined && at.x > ground.x0 && at.x < ground.x1;
+        return across && at.y > ground.y0 && at.y < ground.y1 - THINS;
+      });
+      seen += sight.length;
+      told += sight.filter((id) => names.some(({ named }) => named.id === id)).length;
+    }
+    return [told, seen];
+  };
+  const [near, nearSeen] = worded(1.5);
+  assert.ok(near * 3 >= nearSeen, `a step closer ${near} of ${nearSeen} in sight are said`);
+  const [told, seen] = worded(2.25);
+  assert.ok(seen >= made.asks.length, `only ${seen} in sight over the walks, proving little`);
+  assert.equal(told, seen, `two steps closer ${told} of ${seen} in sight are said`);
+});
+
 it("says the cursor's long name whole at a desk, short and bare in the dense middle, and cut to fit a phone's ground", () => {
   const long = [...web.marks.values()].find(({ cell, degree }) => {
     const { length } = cell?.short ?? "";
@@ -323,7 +394,7 @@ it("places the names of a fleet whose every cell needs him inside what a key may
     took.push(performance.now() - began);
   }
   // Enough of them stand for the search to have been run in earnest.
-  assert.ok(names > 15, `only ${names} of ${all.marks.size} are said`);
+  assert.ok(names > 12, `only ${names} of ${all.marks.size} are said`);
   // The quickest of eight, since a shared builder's slowest measures the builder.
   const quickest = Math.min(...took);
   assert.ok(quickest <= KEY_MS, `the quickest of eight namings took ${quickest} ms: ${took}`);

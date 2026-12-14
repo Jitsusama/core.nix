@@ -23,8 +23,8 @@ const AGAIN: &str = "This node tells this again: its store did not take it for t
 // second time.
 #[tokio::test(start_paused = true)]
 async fn what_the_store_refused_the_books_cells_is_told_them_as_the_pace_ends() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     booked(&shared);
     hangs_up(&shared, &holdings, Some("LEAD01"));
@@ -69,8 +69,8 @@ async fn what_the_store_refused_the_books_cells_is_told_them_as_the_pace_ends() 
 // all the same (council 000064). The owner is told as the pace ends.
 #[tokio::test(start_paused = true)]
 async fn an_owner_the_store_refused_is_told_though_the_starter_was() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     booked(&shared);
     hangs_up(&shared, &holdings, None);
@@ -102,8 +102,8 @@ async fn an_owner_the_store_refused_is_told_though_the_starter_was() {
 // told as the pace ends, as any the store refused.
 #[tokio::test(start_paused = true)]
 async fn a_telling_at_once_the_store_refused_is_told_as_the_pace_ends() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     booked(&shared);
     hangs_up(&shared, &holdings, None);
@@ -139,8 +139,8 @@ async fn a_telling_at_once_the_store_refused_is_told_as_the_pace_ends() {
 // owed to its cells instead.
 #[tokio::test(start_paused = true)]
 async fn a_five_minute_telling_the_store_refused_each_cell_is_tried_whole() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     booked(&shared);
     hangs_up(&shared, &holdings, None);
@@ -169,8 +169,8 @@ async fn a_five_minute_telling_the_store_refused_each_cell_is_tried_whole() {
 // what is left of a finding told again is owed again.
 #[tokio::test(start_paused = true)]
 async fn what_the_store_refuses_a_cell_twice_is_told_it_no_more() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     booked(&shared);
     hangs_up(&shared, &holdings, None);
@@ -195,8 +195,8 @@ async fn what_the_store_refuses_a_cell_twice_is_told_it_no_more() {
 // what is owed again takes the place of the one held back.
 #[tokio::test(start_paused = true)]
 async fn what_the_store_refused_takes_no_place_of_a_finding_held_back() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     booked(&shared);
     hangs_up(&shared, &holdings, Some("LEAD01"));
@@ -233,8 +233,8 @@ async fn what_the_store_refused_takes_no_place_of_a_finding_held_back() {
 // F10 and F15).
 #[tokio::test(start_paused = true)]
 async fn an_orchestrator_the_store_refused_alone_is_told_again_and_the_book_once() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     booked(&shared);
     hangs_up(&shared, &holdings, Some("LEAD01"));
@@ -272,8 +272,8 @@ async fn an_orchestrator_the_store_refused_alone_is_told_again_and_the_book_once
 // as the pace ends.
 #[tokio::test(start_paused = true)]
 async fn a_later_finding_of_the_hold_keeps_what_the_store_refused_owed() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     booked(&shared);
     hangs_up(&shared, &holdings, None);
@@ -314,8 +314,8 @@ async fn a_later_finding_of_the_hold_keeps_what_the_store_refused_owed() {
 // as any, and told again as the next pace ends, once.
 #[tokio::test(start_paused = true)]
 async fn what_the_store_refused_of_a_finding_told_late_is_told_again() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     booked(&shared);
     hangs_up(&shared, &holdings, Some("LEAD01"));
@@ -353,8 +353,8 @@ async fn what_the_store_refused_of_a_finding_told_late_is_told_again() {
 // clock as it stood then.
 #[tokio::test(start_paused = true)]
 async fn a_finding_told_again_says_when_it_was_written() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     booked(&shared);
     hangs_up(&shared, &holdings, None);
@@ -389,8 +389,8 @@ async fn a_finding_told_again_says_when_it_was_written() {
 // from one lost (council 000065, F24). It says which.
 #[tokio::test(start_paused = true)]
 async fn the_log_says_whether_what_the_store_refused_is_tried_again() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     booked(&shared);
     hangs_up(&shared, &holdings, None);
@@ -424,8 +424,8 @@ async fn the_log_says_whether_what_the_store_refused_is_tried_again() {
 // told again takes none of the pace.
 #[tokio::test(start_paused = true)]
 async fn a_finding_told_again_holds_back_no_later_finding_of_its_hold() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     booked(&shared);
     hangs_up(&shared, &holdings, None);
@@ -458,8 +458,8 @@ async fn a_finding_told_again_holds_back_no_later_finding_of_its_hold() {
 // because another finding of the hold is held back by then.
 #[tokio::test(start_paused = true)]
 async fn what_the_store_refused_of_one_told_late_as_another_comes_is_told_again() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     booked(&shared);
     hangs_up(&shared, &holdings, Some("LEAD01"));
@@ -501,8 +501,8 @@ async fn what_the_store_refused_of_one_told_late_as_another_comes_is_told_again(
 // 000067, F1). It is told as that finding comes, before it.
 #[tokio::test(start_paused = true)]
 async fn what_the_store_refused_is_told_as_the_next_finding_of_its_hold_comes() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     booked(&shared);
     hangs_up(&shared, &holdings, None);
@@ -546,8 +546,8 @@ async fn what_the_store_refused_is_told_as_the_next_finding_of_its_hold_comes() 
 // than one is ever owed.
 #[tokio::test(start_paused = true)]
 async fn a_hold_that_keeps_presenting_is_told_each_the_store_refused_in_its_turn() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     booked(&shared);
     hangs_up(&shared, &holdings, Some("LEAD01"));
@@ -598,8 +598,8 @@ async fn a_hold_that_keeps_presenting_is_told_each_the_store_refused_in_its_turn
 // log says which.
 #[tokio::test(start_paused = true)]
 async fn the_log_says_a_telling_refused_for_each_cell_waits_on_the_session() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     booked(&shared);
     hangs_up(&shared, &holdings, None);
@@ -647,8 +647,8 @@ fn owner_told(shared: &Shared<Memory>) -> Vec<String> {
 // held back in its place.
 #[tokio::test(start_paused = true)]
 async fn what_is_owed_is_told_before_the_one_held_back_as_the_next_finding_comes() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     booked(&shared);
     hangs_up(&shared, &holdings, None);
@@ -707,8 +707,8 @@ async fn what_is_owed_is_told_before_the_one_held_back_as_the_next_finding_comes
 // one kept whole for a seat that stands would be told to nobody.
 #[tokio::test(start_paused = true)]
 async fn a_finding_held_back_that_the_store_refuses_each_cell_is_owed_them_all() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     booked(&shared);
     hangs_up(&shared, &holdings, None);
@@ -758,8 +758,8 @@ async fn a_finding_held_back_that_the_store_refuses_each_cell_is_owed_them_all()
 // cell and they once came so. They come in the order of its cells.
 #[tokio::test(start_paused = true)]
 async fn the_log_says_of_each_cell_of_a_finding_in_their_order() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     booked(&shared);
     hangs_up(&shared, &holdings, Some("LEAD01"));

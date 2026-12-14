@@ -60,6 +60,9 @@ pub struct Held {
     pub tree: Tree,
     pub state: State,
     pub since_ms: i64,
+    /// Whether the answer owed it was let go, its file gone, so that
+    /// a file put up under its id since is another ask, not this one.
+    pub freed: bool,
 }
 
 /// The digest of everything the line shows of an ask, and the tree as it
@@ -407,6 +410,7 @@ mod tests {
             },
             state,
             since_ms: 1_794_458_400_000,
+            freed: false,
         }
     }
 

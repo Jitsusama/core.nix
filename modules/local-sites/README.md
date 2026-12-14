@@ -14,9 +14,10 @@ for each kind any page reads, and tells every page and tab from it. While
 the daemon gives no answer each is told the watch is broken, why and
 since when; a later try that ends for another reason tells them why
 again, since the same time, and one that ends for the same reason tells
-nobody. A daemon that takes the connection and is silent five seconds is
-said broken too, until it answers, and a reason that changes again within
-ten seconds of the last is held back. A page reads and never acts; it
+nobody. A daemon whose socket takes no connection for five seconds, or
+that takes it and is silent as long, is said broken too, until it
+answers, and a reason that changes again within ten seconds of the last
+is held back. A page reads and never acts; it
 sees only the kinds and fields its feed declares in
 `jitsusama.local-sites.feeds`. The server answers only its own names on
 loopback, and opens a feed only to its own pages.
@@ -48,14 +49,94 @@ longer reaches the home. A home rolled back
 to before `rows.json` leaves the last one in place, so remove it then, or
 its readers keep its rows. A row of `sites.json` the home can't read, one
 with no path, name or kind, of a kind it has no word for, with `pages`
-that are no object or a page that is one of the home's own files, is left
-out alone and named in its log with why, and every other row is built; the
-line the home says as it builds counts the rows left out. A record that
-isn't JSON, or holds no list of sites, keeps the last build. So does one
-that can't be opened, or with rows of which none can be read, and the
-build then fails, saying why in one line: the home's service fails with
-it, and a switch says it and goes on, so a record sessions write never
-keeps the steps after the home's from running. A generation older than
+that are neither an object nor null or a page that is one of the home's
+own files, is left out alone and named in its log with why, and every
+other row is built; the line the home says as it builds counts the rows
+left out. A record that isn't JSON, or holds no list of sites, keeps the
+last build, and the build passes; where no home is built yet it builds one
+with none of the record's rows, saying why, and passes too, so no machine
+is left without a home. Five faults of what sessions write
+fail it instead, each said in one line, by a code the builder keeps for
+them, so the home's service fails: a record that can't be opened, which
+keeps the last build where a home was built before and, where none was,
+leaves the home built all the same, of the rows declared; a record with
+rows of which none can be read, which does the same; and a link in the
+documents that leads a declared row to one of the home's own files, which
+is named, the row listed with no strip written through it; whatever
+in the documents stands in the way of a file of the home's own, a folder
+of its name among them, which is named and passed over, every other file
+written, the builder saying in its own words what stands there and, last,
+how many it passed over, that each stays so until what is in its way is
+moved, or, where a fault is nothing standing at a name, until what stops
+each is mended,
+and that `systemctl --user start local-sites-home` then builds it again;
+and documents this account may not write at all, which are said in one
+line, nothing written, where a file of the home's own would change: a home
+already as it would be written passes there, touching nothing. A file of
+the home's own that isn't UTF-8, or that
+is a pipe or a link, is written over, and each build makes its copies
+new, through no link, under a name of its own, so one the path unit
+starts beside a switch's takes nothing of the other's, and takes away a
+copy it can't finish. Nothing in the documents is read unless it is a
+plain file, so a record or a page that is a pipe, a device or a folder is
+said and never waited on, and no more of a record than 4 MB or of a page
+than 32 MB, so one that says it is vast is said as too large and never
+read. A build that TERM or HUP stops takes away the copy it was making
+and ends as that signal ends a program, which the home's unit names as a
+clean end, one started ignoring HUP going on past it, and
+one that writes a file takes away the copies of it that builds killed
+outright left, each by its build's number, never a running build's. A
+switch goes on past that code alone, saying
+in a line of its own that the home wasn't built and the last one still
+serves, or that no home is built yet, or that it was built past what the
+builder said, and that
+`systemctl --user start local-sites-home` builds it again once what the
+builder said is mended: the path unit builds only when `sites.json`
+changes, which moving what is in a file's way never does. Any other
+failure of the builder is the machine's own, and ends the switch at the
+home's step. Nothing a session puts in the documents ends one, and a
+session can make a fault nobody listed, so of the faults the builder
+meets under the documents only those the machine is shown to have made,
+met writing, are the machine's:
+the builder ends as on any fault of its own, and says last, after
+Python's own words, one line naming the file, what the system says and
+the command that builds the home again. Every other fault is passed
+over: the ones named as the sessions' in the table below in the
+builder's own words, and any other in the system's, as not a fault the
+home knows, so nobody is told that the documents are clean, nor that
+the fault is the sessions'. The record is read wherever a link at its
+name leads, out of the documents too, and is not held in as a page is:
+a read's fault costs a line whatever it is
+([`home/laying.py`][laying] tells the faults apart,
+`home-tells-whose-fault-it-is` holds each row, and
+`home-minds-its-copies` what a build does with its copies, one taken
+away among them).
+
+| What the builder meets under the documents              | Whose     | What it does             |
+| ------------------------------------------------------- | --------- | ------------------------ |
+| a folder where it writes a file or takes one away       | sessions' | says it, passes it over  |
+| a pipe or a device where a page or the record is read   | sessions' | says it, never waits     |
+| a pipe, a link or no UTF-8 where it writes a file       | sessions' | writes over it           |
+| a link, a folder or an unopened file at a copy's name   | sessions' | goes round it, or says   |
+| a page whose copy's name would be too long              | sessions' | says it, keeps the strip |
+| a link on a page's path that leads back to itself       | sessions' | says it, keeps the strip |
+| a record or a page larger than its most                | sessions' | says it, never reads it  |
+| a page under what is no folder                          | sessions' | reads it as no page      |
+| a page in a folder the account may not write or look in | sessions' | says it, keeps the strip |
+| a record the account may not read                       | sessions' | says it, keeps the home  |
+| a file the account may not write over or take away      | sessions' | says it, passes it over  |
+| a copy taken away before it is moved into place         | sessions' | says it, passes it over  |
+| a file where the documents' own folder is to be made    | sessions' | says it, writes nothing  |
+| documents the account may not write, a file to change   | sessions' | says it, writes nothing  |
+| the same documents, the home already as it would be     | nobody's  | ends well, touches none  |
+| refused where nothing stands at the name the act was on | machine's | ends, saying the file    |
+| no room, a read-only mount, a spent quota, an I/O error | machine's | ends, saying the file    |
+| no memory, too many open files, a file past its limit   | machine's | ends, saying the file    |
+| any other fault met reading the record or a page        | not known | says it, passes it over  |
+| any other fault, met making, moving or taking away      | not known | says it, passes it over  |
+
+A
+generation older than
 the sixth kind, the proposal, fails its activation while a proposal's row
 is recorded, since its builder has no word for the kind: roll forward to a
 generation that has one, or take the row out of `sites.json` before
@@ -135,14 +216,16 @@ builds, each document still loading a script file of its own.
 | [`src/`][src]                       | the server: config, door, files, gate, feeds, pages     |
 | [`tests/`][tests]                   | the server run beside a stand-in daemon, and scripts'   |
 | [`kit/`][kit]                       | what every live site shares: feeds, records, the switch |
-| [`home/`][home]                     | the home page's builder and its styles                  |
+| [`home/`][home]                     | the home's builder, its step at a switch and its styles |
+| [`home/laying.py`][laying]          | how the builder lays a file, and whose fault one is     |
 
 A live page's own test reads it in headless Chromium as Joel's browser
 would, through the real server beside a stand-in for its daemon. What
 every such test shares lives once in `tests/`: the stand-in
 (`stand_in_daemon.py`) and the server, the browser, a tab and the
 web-design skill's page checks (`live_page.py`, loaded as a pytest plugin
-for its `browser`). The system page's is `system-site-reads-live`, and the
+for its `browser`), and what a test of a redrawn page's list of keys reads
+the list by (`keys_sheet.py`). The system page's is `system-site-reads-live`, and the
 map's `mycelium-site-reads-live`. `live-page-test.py` holds the budget
 `live_page.py` keeps a page to, on a tab standing in for the browser's, as
 `live-page-says-its-budget`, and `live-page-rests-test.py` the hold on what
@@ -163,6 +246,7 @@ head that replaces it where the page is named redrawn.
 [kept]: ./kept-comments.sh
 [kit-build]: ./kit.sh
 [kit]: ./kit
+[laying]: ./home/laying.py
 [main]: ./src/main.rs
 [module]: ./home.nix
 [network]: ../net/site

@@ -4,7 +4,7 @@
 //! outside source. The machine that made it does, and the end of its
 //! link to the room asks this node, for the room, what moved of the
 //! units the room's cells sense
-//! ([`Request::RoomSenses`](crate::wire::Request::RoomSenses)). The
+//! ([`Request::MachineSenses`](crate::wire::Request::MachineSenses)). The
 //! ask proves nothing of who sends it, so it is answered only to the
 //! node's own process, where the end of a link this node dialled
 //! runs, as its link to a room it made does: any other client of
@@ -198,19 +198,19 @@ impl Refusals {
         self.lock().last.insert(refusal, Instant::now()).is_none()
     }
 
-    /// Which room said past its own share within the hour `room`
+    /// Which room said past its own share within the hour `machine`
     /// is, counted from one, where the log is to say so: each room
     /// once a [`SAID_AGAIN_AFTER`], whatever another asks, so no
     /// room's asks leave another's unsaid, and [`MOST_NAMED`] rooms
     /// in one at most.
-    fn share(&self, room: &str) -> Option<usize> {
+    fn share(&self, machine: &str) -> Option<usize> {
         let now = Instant::now();
         let mut said = self.lock();
         let shares = &mut said.shares;
         shares.retain(|_, last| now.duration_since(*last) < SAID_AGAIN_AFTER);
-        let new = shares.len() < MOST_NAMED && !shares.contains_key(room);
+        let new = shares.len() < MOST_NAMED && !shares.contains_key(machine);
         new.then(|| {
-            shares.insert(room.to_owned(), now);
+            shares.insert(machine.to_owned(), now);
             shares.len()
         })
     }
@@ -275,6 +275,8 @@ struct Asked {
     units: BTreeSet<Unit>,
     /// When it asked.
     at: Instant,
+    /// Which ask kept this run it was, counted from one.
+    ask: u64,
 }
 
 /// What each room last asked of each source, by the room and then
@@ -285,12 +287,15 @@ pub(super) struct Rooms {
     /// Told as a unit moves, which wakes each ask held
     /// ([`Shared::room_senses_held`]) to ask again.
     moved: watch::Sender<u64>,
+    /// How many asks were kept this run, which numbers each.
+    asks: u64,
 }
 
 impl Default for Rooms {
     fn default() -> Self {
         Self {
             asked: BTreeMap::new(),
+            asks: 0,
             moved: watch::Sender::new(0),
         }
     }
@@ -326,23 +331,23 @@ impl Rooms {
     /// and rooms of as many by name: the [`MOST_NAMED`] that ask of
     /// most, and how many more rooms there are.
     fn by_room(&self) -> String {
-        let mut rooms: BTreeMap<&str, usize> = BTreeMap::new();
+        let mut machines: BTreeMap<&str, usize> = BTreeMap::new();
         for ((room, _), asked) in &self.asked {
-            *rooms.entry(room.as_str()).or_default() += asked.units.len();
+            *machines.entry(room.as_str()).or_default() += asked.units.len();
         }
-        let mut rooms: Vec<(&str, usize)> = rooms.into_iter().collect();
-        rooms.sort_by(|one, other| other.1.cmp(&one.1).then(one.0.cmp(other.0)));
-        let named = rooms.iter().take(MOST_NAMED);
+        let mut machines: Vec<(&str, usize)> = machines.into_iter().collect();
+        machines.sort_by(|one, other| other.1.cmp(&one.1).then(one.0.cmp(other.0)));
+        let named = machines.iter().take(MOST_NAMED);
         let named: Vec<String> = named
             .map(|(room, units)| format!("{room} {units}"))
             .collect();
-        match rooms.len().saturating_sub(MOST_NAMED) {
+        match machines.len().saturating_sub(MOST_NAMED) {
             0 => named.join(", "),
             more => format!("{}, and {more} more", named.join(", ")),
         }
     }
 
-    /// Keeps `units` as what `room` asks of `source` from now, in
+    /// Keeps `units` as what `machine` asks of `source` from now, in
     /// place of what it asked of it last, having let go of what
     /// lapsed. The ask that comes last is the one kept, whichever
     /// was sent first: a node that holds no ask orders none.
@@ -353,9 +358,9 @@ impl Rooms {
     /// than [`MOST_OF_A_ROOM`], or every room's together more than
     /// [`MOST_KEPT`]. What the room asked of last then stands as it
     /// did, until it lapses: an ask refused renews nothing.
-    fn keep(&mut self, (room, source): (&str, &str), units: &[Unit]) -> Result<(), Past> {
+    fn keep(&mut self, (machine, source): (&str, &str), units: &[Unit]) -> Result<(), Past> {
         self.let_go();
-        let key = (room.to_owned(), source.to_owned());
+        let key = (machine.to_owned(), source.to_owned());
         // What stands beside this ask, which takes the place of the
         // room's last of the source: the room's own, and every room's.
         let stood = self.asked.get(&key).map_or(0, |asked| asked.units.len());
@@ -370,7 +375,7 @@ impl Rooms {
         let (mut own, mut all) = (units.len(), units.len());
         for ((asker, _), asked) in beside {
             all += asked.units.len();
-            if asker == room {
+            if asker == machine {
                 own += asked.units.len();
             }
         }
@@ -392,8 +397,9 @@ impl Rooms {
             self.asked.remove(&key);
         } else {
             let units = units.iter().cloned().collect();
-            let at = Instant::now();
-            self.asked.insert(key, Asked { units, at });
+            let (at, ask) = (Instant::now(), self.asks + 1);
+            self.asks = ask;
+            self.asked.insert(key, Asked { units, at, ask });
         }
         Ok(())
     }
@@ -489,7 +495,7 @@ fn answered(
 ) -> Response {
     // What the answer costs before any line, its count written as
     // long as one can be.
-    let bare = Response::RoomSensed {
+    let bare = Response::MachineSensed {
         lines: Vec::new(),
         count: u64::MAX,
         shut: shut.clone(),
@@ -516,7 +522,7 @@ fn answered(
     if lines.len() == all {
         count = seq;
     }
-    Response::RoomSensed { lines, count, shut }
+    Response::MachineSensed { lines, count, shut }
 }
 
 impl Tray {
@@ -546,7 +552,7 @@ impl Tray {
     /// keeps nothing, and the log says the lanes' mark once a run,
     /// the rooms' bound once an hour at most and a room's own once
     /// an hour a room, naming the room.
-    pub(super) fn told_a_room(
+    pub(super) fn told_a_machine(
         &self,
         (room, source): (&str, &str),
         units: &[String],
@@ -594,7 +600,7 @@ impl Tray {
     /// Each unit some room asks of, having let go of what lapsed:
     /// what this node's receptors are to read for its rooms, beside
     /// what its own cells sense, since a room reads no source itself.
-    pub(in crate::node) fn asked_by_rooms(&self) -> BTreeSet<Unit> {
+    pub(in crate::node) fn asked_by_machines(&self) -> BTreeSet<Unit> {
         let mut held = self.lock();
         held.rooms.let_go();
         held.rooms.units().cloned().collect()
@@ -674,8 +680,8 @@ impl Tray {
 }
 
 impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
-    /// What `room` asking of `units` of `source` after the count
-    /// `after` is told ([`Tray::told_a_room`]), asked over this node's
+    /// What `machine` asking of `units` of `source` after the count
+    /// `after` is told ([`Tray::told_a_machine`]), asked over this node's
     /// socket: only by this node's own process, as a link it keeps in
     /// that process asks, never by another client, which could name
     /// a room and read what the table opens. The first such ask of
@@ -691,7 +697,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// machine is told and kept nothing, with no name back.
     pub(in crate::node) fn room_senses(
         &self,
-        (room, source): (&str, &str),
+        (machine, source): (&str, &str),
         units: &[String],
         after: u64,
         fences: &BTreeMap<String, Kind>,
@@ -724,7 +730,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
                     .to_owned(),
             );
         }
-        if !self.asks.keeps(room) {
+        if !self.asks.keeps(machine) {
             return Err(
                 "this node keeps no link in its own process to the machine this ask names \
                  as its room, so it tells and keeps nothing for it"
@@ -734,7 +740,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         let told = self
             .sensing
             .tray
-            .told_a_room((room, source), units, after, fences);
+            .told_a_machine((machine, source), units, after, fences);
         if told.is_ok() {
             let now = jiff::Timestamp::now().as_millisecond();
             self.sensing.rooms_asked(now);
@@ -742,39 +748,49 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         told
     }
 
-    /// What `room` asking of `units` of `source` after the count
+    /// What `machine` asking of `units` of `source` after the count
     /// `after` is told ([`Self::room_senses`]), held until it is
     /// told something: a unit it asks of moved past `after`, one is
     /// shut to it, or `after` is past this node's count, which began
     /// again since. Each unit that moves wakes it to ask again, as
     /// does each half of [`KEPT_FOR`], which keeps what it asks of;
     /// a refusal, as when the link that asks ended, is told at once.
-    /// After [`HELD_AT_MOST`] it is told that nothing moved.
+    /// After [`HELD_AT_MOST`] it is told that nothing moved, and as
+    /// soon as that machine's later ask of `source` takes its place,
+    /// so it keeps nothing that one let go; an ask of nothing waits
+    /// on nothing, and is told at once.
     pub(in crate::node) async fn room_senses_held(
         &self,
-        (room, source): (&str, &str),
+        (machine, source): (&str, &str),
         units: &[String],
         after: u64,
         fences: &BTreeMap<String, Kind>,
     ) -> Reply {
-        let mut moved = self.sensing.tray.lock().rooms.moved.subscribe();
+        let tray = &self.sensing.tray;
+        let mut moved = tray.lock().rooms.moved.subscribe();
         let until = Instant::now() + HELD_AT_MOST;
+        let key = (machine.to_owned(), source.to_owned());
+        let kept = || tray.lock().rooms.asked.get(&key).map(|it| it.ask);
         loop {
-            let answer = self.room_senses((room, source), units, after, fences);
+            let answer = self.room_senses((machine, source), units, after, fences);
             let quiet = matches!(
                 &answer,
-                Ok(Response::RoomSensed { lines, count, shut })
+                Ok(Response::MachineSensed { lines, count, shut })
                     if lines.is_empty() && shut.is_empty() && *count >= after
             );
-            if !quiet {
+            if !quiet || units.is_empty() {
                 return answer;
             }
+            let ours = kept();
             tokio::select! {
                 gone = moved.changed() => if gone.is_err() {
                     return answer;
                 },
                 () = tokio::time::sleep(KEPT_FOR / 2) => {}
                 () = tokio::time::sleep_until(until) => return answer,
+            }
+            if kept() != ours {
+                return answer;
             }
         }
     }

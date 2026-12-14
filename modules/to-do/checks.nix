@@ -61,7 +61,20 @@ onLinux {
   # daemon was told a place, which it takes only as https and a host's
   # name, in a word of its own, read as mycelium writes its file and
   # never with a place of the file's own; and a repository's owner and
-  # name are held as the node holds each.
+  # name are held as the node holds each; and following a stand-in node,
+  # a to-do a session on another machine says in its presence is told
+  # beside the folder's, laid and worded as one, only of the quest its
+  # session has loaded and among its first sixteen, the journal told
+  # once of a session saying more, a boot, a switch or a sign-in it
+  # waits on judged as this machine gives it where it names this
+  # machine, by the name the node's watch of machines gives the one
+  # here, and a file, a device or a switch to a commit never looked
+  # for here, its owner said with its machine, what is found
+  # of one in no file and never standing for the folder's to-do that
+  # takes its key, its check worded as its session's with no
+  # command read whatever the item says, a key the folder says left the
+  # folder's, one said twice heard from the session that still runs,
+  # and gone once its session says it no more.
   to-do-clears-each-to-do-by-itself = pkgs.callPackage ./package.nix { };
   # clippy finds nothing in the to-do daemon, its tests included.
   to-do-passes-clippy = passesClippy "to-do-passes-clippy" (pkgs.callPackage ./package.nix { });

@@ -577,12 +577,50 @@ or launchd, and [`home.nix`][2] the account's.
   a measure is of whoever else writes, or as it ends, and a command
   alone: on 13 December an upkeep took 285 temp folders in 1,257 seconds,
   632 of them resting and 569 settling 21 batches of 6 MiB each, with
-  12,000 more folders due. Small batches measured together count no
+  12,000 more folders offered, 1,326 of them due by the next pass's
+  count. Small batches measured together count no
   stall and are taught as one batch is; a take that predicts a gigabyte
   by itself never joins them, so it stalls or teaches by its own
   measure, and a batch after them ends where they reach a gigabyte
   together, which it can pass by under a take, counted no stall. A
-  disk becoming nearly full ends the resting. Passes on a nearly or critically full disk never
+  disk becoming nearly full ends the resting. So does what a pass
+  gives way to, since a guard's passes run one after another and its
+  step does nothing else while one goes: another watched disk grown
+  shorter of room than it was as the pass began and than the pass's
+  own; for a pass short of nearly full, a writer frozen for a disk
+  that was nearly full as the pass began and has room again, which a
+  step thaws as it begins, before its surveys and passes; and, for a
+  pass a writers' hold keeps from starting, a hold begun since. A
+  pass looks for them at each look of a rest, before each thing it
+  takes and after each batch; once found it rests no more, finishes
+  the thing at hand as a stop would, and ends `stopped` before the
+  next thing or the batch's measure, its line and its row in the
+  journal (`gave_way`) naming the disk, the writer or the hold's
+  file. The step after thaws first and passes on the disk worst off
+  before the rest; what else it has due before its passes (a survey,
+  a collection, a clear asked for, a producer's news, an ended
+  tree's) still comes first, and a pass among them gives way in its
+  turn. A clear somebody asked for finishes, resting no more, since
+  its ask is spent by its pass however that ends, and heeds no hold;
+  a stop that cuts it is no giving way, and its row names none. A
+  pass is as short of room as the worse of its aim and its disk, so
+  the garbage's own pass on a nearly full disk, which aims as upkeep
+  does, gives way to no hold and no thaw. A thaw is kept as it is
+  made, since a step saves as it ends and a guard restarted in a
+  pass would take its own thaw for one made by hand.
+  An ended tree's pass that gave way leaves what it hadn't taken to
+  upkeep's next survey.
+  `src/giving_way.rs` holds it.
+  A guard measures its disks through one function it holds, the
+  kernel's count unless `Guard::measure_with` hands it another: every
+  band, each pass's own measure, what a pass asks of the other disks,
+  the heartbeat's least and the status. That is how a case shows one
+  disk of two growing short, which real writes can't, since two disks
+  share one set of bars. A cargo source's budget, which can make
+  upkeep due, and `disk-guard account` read the kernel's count
+  themselves, and a beat keeps the measure it was made with.
+  `src/daemon/steps.rs` holds it, and `src/filesystem.rs` its type.
+  Passes on a nearly or critically full disk never
   rest, and ask for their commits. Either keeps the status file's
   heartbeat, resting or not: a step that blocks, such as a commit waited
   for, a command, a Nix deletion or the system daemon's answer, runs on a
@@ -741,21 +779,36 @@ or launchd, and [`home.nix`][2] the account's.
   measuring and how many times (`settled`, `batches`), which for a pass
   that can wait is the filesystem's own commit, half a minute a time.
   On 11 December a healthy laptop's pass took one install in 568
-  seconds and nothing said which held them. What a pass freed is what
+  seconds and nothing said which held them. It says what its pacer
+  did, so a pace is judged from the rows: how many rests it took
+  (`rests`) over how many unlinks (`unlinks`), how long of its resting
+  it waited on a strained disk past each rest's own length
+  (`strained`), and the middle and the slowest of its probe's syncs
+  in seconds (`sync_middle`, `sync_worst`), all three null where no
+  sync answered, since only a sync feels strain: a guard probes only
+  the disk its state lies on, and never on a Mac. A rest a hurry or a
+  stop ended at its first look is no rest, and an even count's middle
+  is the slower of its two. On 13 December an upkeep rested 1,142 of
+  its 1,252 seconds,
+  and nothing said whether that was its 30 seconds 38 times or strain.
+  What a pass freed is what
   it measured, so the listed size of what it took since it last
   measured and ended before measuring, stopped or failing as it
   settled, is `unmeasured`:
   that pass was stopped as it settled and said it freed nothing. Only
   takes that finished count there: one a stop cut part way is kept, and
   no size is listed for what it had taken. Its line in the log and its
-  row in `disk-guard journal` say the same, the rest and the settling
-  once the two come to a second, and the row what went unmeasured
-  first, since a terminal cuts a row at its end. A pass says how many
-  of its offers its windows made due as it last planned (`due`), and
-  the row of one its length cut how many of those are left, so what
-  still waits reads off the rows: on 13 December an upkeep offered
-  12,832 dead folders judged 434, and nothing said how many were due.
-  A read is what a walk
+  row in `disk-guard journal` say the same, the rest, what its pacer
+  did and the settling once the two come to a second, and the row
+  what went unmeasured first and what its pacer did last, since a
+  terminal cuts a row at its end. A command lists no size, so one
+  stopped as its own measure settles still reads as having taken
+  nothing.
+  A pass says how many of its offers its windows made due as it last
+  planned (`due`), and the row of one its length cut how many of those
+  are left, so what still waits reads off the rows: on 13 December an
+  upkeep offered 12,832 dead folders judged 434, and nothing said how
+  many were due. A read is what a walk
   pulled from the disk past the cache, so walks running at once split
   one cost by which came first. The walks no pass takes, measuring what
   holds the disks, marking the builds, and a survey for a clear,
@@ -1220,7 +1273,8 @@ or launchd, and [`home.nix`][2] the account's.
   Any other writer in a scope of the guard's was frozen and thawed, and
   is left alone. Never the guard,
   nothing in a session, nothing of another account's. It thaws once the disk
-  is no longer nearly full, or by `disk-guard thaw`, after which it's never frozen
+  is no longer nearly full, as a step begins and before its surveys and
+  passes, or by `disk-guard thaw`, after which it's never frozen
   again.
 - **Nix.** The system daemon lists the dead paths every six hours in a spare
   moment, and on a filling disk also half a minute after a root leaves and
@@ -1503,9 +1557,19 @@ or launchd, and [`home.nix`][2] the account's.
   reach, ending in the kernel's number for one that isn't there, so a
   daemon that was reached and refused in words holding the same is one
   that isn't answering.
-  Where its socket stands and refuses, or its daemon hangs up, the page says its
+  Where its socket stands and refuses, or its daemon hangs up or takes
+  the connection and says nothing, the page says its
   daemon isn't answering, or, where it has drawn the account, keeps what it drew and
-  says since when that isn't live and why. No reason reaches the
+  says since when that isn't live and why. With no disk drawn, the
+  server's reason for a daemon that took the connection and hasn't
+  answered says what the foot's opening would, so the foot says it
+  once, as a sentence of its own, «Connected, and its daemon hasn't
+  answered»: fewer words than the server's, since the skill's probe takes
+  a line of eight words with no figure in it for one that explains, and
+  counts a contraction as two. Only the page's own sentences are kept
+  under that count: a reason of three words or more with no figure, as
+  of a daemon that hung up, is past it at the foot, and no case holds
+  such a line to the probe. No reason reaches the
   foot with the socket's whole path, which takes lines the foot keeps no
   room for: the page cuts the server's line for a socket it couldn't
   reach to why, with a disk drawn as with none. The foot stands last on
@@ -2748,6 +2812,9 @@ or launchd, and [`home.nix`][2] the account's.
   of them exists, a daemon starts no pass, listing of Nix's garbage, delete
   batch or store dedupe short of nearly full, and runs no producer, whose
   news keeps for the hold's end, since each writes the disk for minutes.
+  A pass a hold would have kept from starting gives way to one begun
+  since, at its next look (see Pacing); a clear somebody asked for goes
+  on.
   Nor does it begin a measure of what holds the disks or a walk for its
   hourly marks, which read it for as long: the marks still mark again
   what the last walks kept, which reads nothing, and come to walk as the
@@ -2842,11 +2909,14 @@ or launchd, and [`home.nix`][2] the account's.
 - **Notices.** The account's guard shows one desktop notice, and only once
   a disk is nearly full: a filling disk is the launcher's to show. The
   exception is the guard itself failing: a pass on a filling disk whose
-  tries failed and freed nothing, or where one timed out, is told once,
+  tries failed and that took nothing, measured or not, or where one
+  timed out, is told once,
   with the failure's error line, and written to the system journal as an
   error, since a guard that can't clear is otherwise silent. The status
-  keeps that pass as `failed` until a pass on that disk frees some, or
-  finds it no longer filling, whatever passed between; that pass takes
+  keeps that pass as `failed` until a pass on that disk frees some by
+  its own measure, or finds it no longer filling, whatever passed
+  between: what a pass took and never measured ends no failure, since
+  that is the survey's figure and not a measure; that pass takes
   the notice away, a frozen writer's or a nearly full disk's notice going
   back in its place, so it says how the guard stands now. A folder its owner wrote again
   while the guard emptied it is kept, not failed. A notice the
@@ -2872,6 +2942,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/band.rs`, `decide.rs` | bands, the forecast and the moment                      |
 | `src/plan.rs`, `pass.rs`  | the order, the windows, and a pass that measures as it goes |
 | `src/pace.rs`             | resting between batches, by the disk's own feel          |
+| `src/giving_way.rs`       | what a pass ends its rests and itself for                |
 | `src/survey.rs`           | each source's candidates                                 |
 | `src/survey/`             | what builds and every other kind of source offer, what a survey read, and one narrowed to some folders |
 | `src/store_roots.rs`      | the links a tool keeps its builds by, found through Nix  |
@@ -2947,6 +3018,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon/measuring/again.rs` | what the next measure goes by, and what starts its thread |
 | `src/daemon/nix_garbage.rs` | Nix's garbage, generations and linking as the guard runs them |
 | `src/daemon/passes.rs`    | which passes are due, how each runs, and a disk's rest after one |
+| `src/daemon/passes/last_pass.rs` | what the status keeps of a pass, and which ends a failure |
 | `src/daemon/quest_trees.rs` | the trees the workspaces sources say are spent, held or pinned |
 | `src/daemon/runaways.rs`  | freezing a runaway writer until there is room, and its owners |
 | `src/daemon/short.rs`     | which disks a survey walks as for one short of room, and which are calm |
@@ -2956,6 +3028,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon/survey_says.rs` | what a daemon's own survey says once it ends, in the journal and the log |
 | `src/daemon/surveying.rs` | walking a disk's sources for offers, and learning from a pass |
 | `src/daemon/swapping.rs`  | what the heartbeat's thread does besides: swap's most, disks' least |
+| `src/daemon/tests.rs`     | the cases of what a guard decides that need no guard     |
 | `src/daemon/wont_run.rs`  | what the status tells of the commands that won't run     |
 | `src/socket.rs`, `vouch.rs` | what the two daemons say to each other                 |
 | `src/garbage.rs`, `generations.rs`, `dedupe.rs` | Nix's garbage, generations and linking |

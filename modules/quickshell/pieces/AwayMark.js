@@ -31,14 +31,15 @@ const OWN = {
     asking: "saying you're back",
     told: "said back, waiting for this machine's node to say so",
     refused: "still on: the press didn't take it off",
-    outside: "the launcher says you're back only at your own Return on Say You're Back \u00b7 "
-        + "nothing asked from outside does: a session takes the mark off when you tell it "
-        + "you're back",
+    outside: "the launcher says you're back at your own Return on Say You're Back, or by ten "
+        + "minutes back at your keys \u00b7 nothing asked from outside does: a session takes "
+        + "the mark off when you tell it you're back",
     unheard: "This machine's node hasn't answered, so the mark is as it was last read and "
         + "may have come off since.",
     off: "The usual way to take the mark off is to tell a session on this machine you're "
         + "back.",
-    press: "Say You're Back takes the mark off for every session on this machine.",
+    press: "Say You're Back takes the mark off for every session on this machine. Ten "
+        + "minutes back at your keys, after ten or more away from them, takes it off too.",
     fault: "The press went wrong by the launcher's own fault, which its journal names."
 };
 
@@ -371,15 +372,19 @@ function pressed(code, out, err, signalled) {
 // but a press that marked him back is. A fault is written as one. No
 // line of it ends at the colon after its exit: a door that said no
 // line is said so, and one whose last lines say nothing is told apart
-// from it.
-function written(code, became) {
+// from it. What his keys asked with no press (`keys`) is written in
+// words of its own, so the journal tells which took a mark off, and a
+// door that refused his keys is never said as a press he didn't make.
+function written(code, became, keys) {
     const none = became.unsaid === true ? WORDLESS : LINELESS;
     const its = became.line === "" ? none : became.line;
     if (became.kind === "back") {
-        return { warns: false, text: `launcher: said back at the desk: ${its}` };
+        const how = keys === true ? "by keys in use ten minutes" : "at the desk";
+        return { warns: false, text: `launcher: said back ${how}: ${its}` };
     }
     const ended = became.kind === "fault" ? `${code} by a fault` : code;
-    return { warns: true, text: `launcher: the press to say he's back ended ${ended}: ${its}` };
+    const what = keys === true ? "saying he's back by his keys" : "the press to say he's back";
+    return { warns: true, text: `launcher: ${what} ended ${ended}: ${its}` };
 }
 
 // The row's note through a press (`press`, whether one is being asked

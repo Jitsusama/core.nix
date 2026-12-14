@@ -7,6 +7,16 @@ further, and has a file of its own, so two areas sharing one would
 hide one from a reader. An area of more than one file is a folder,
 and `../README.md` says which file is its module:
 
+- `ahead_unsaid.rs`: a line of a session that lives on its machine,
+  sent before its link had said that session's presence, as where
+  the store's watch told of the line and missed the session's start.
+  It goes again behind the presence, once, since the far end may
+  have let it go for want of one. So does a line signed with a name
+  that a session the link leaves the other end untold of and one it
+  comes to tell both answer to, behind that one's presence, also
+  where the reading of presence it was judged by said nothing of
+  some session.
+  And a line of a session left untold alone, which goes once.
 - `dialled.rs`: how an end starts on a link another machine dialled,
   apart from its node, a helper of the tests that start one so.
 - `entries.rs`: a session's entries asked over a link. An end says in
@@ -19,15 +29,19 @@ and `../README.md` says which file is its module:
   whose asker left before its loop took it.
 - `fed_runs.rs`: a fed run's input across a link its asker's node
   dialled. A piece crosses for each word that the other end takes
-  one and none before, an end from before the word is asked nothing
-  and a run the far end refuses was sent none, and input that stops
+  one and none before, an end from before the word is asked nothing,
+  as is any end of a run that says it is fed and comes with no
+  input, asked plainly or as a fed run with none, a run the far end
+  refuses was sent none, and input that stops
   short of its end has no end said for it; a word that a piece is
   taken, said again before its asker gave one or come with the
   piece awaited, sends no piece more; the end that runs it
   takes a piece as its node runs the command and another as each is
   written, stops a run a piece came out of turn for, hangs up on its
   node with no end said where the link drops, and refuses a fed run
-  a room beside it asks.
+  a machine beside it asks. Its folder `fed_runs/` holds a run and the
+  input it comes with that disagree, what the log says of one, and
+  the input's end let go as its run ends or is let go.
 - `guards_again.rs`: what a dialled end keeps of the networks its node
   guards. It asks as it is made and again each time a node answers
   its asking, one that refuses it among them, so a node that comes
@@ -121,6 +135,15 @@ and `../README.md` says which file is its module:
   start that says nothing, which a case writes over, in this file's
   tests and in those of the files beside `../mod.rs`, and the record
   that tern made the machine a case keeps.
+- `marks_ahead.rs`: a link let in while the millisecond past its
+  machine's last drop is less than a keep ahead of the clock, as a
+  clock set back leaves it. The link is let in at that millisecond,
+  so it stands while it does, and its own drop is marked no earlier,
+  so none stands once it has. A machine's first link is kept as
+  linked, and as owed lines, from the clock's time all the same, and
+  one let in on its word alone reads so still. The keep's edge is
+  held to the millisecond, for the letting in and for the drop: past
+  it neither mark moves.
 - `nobody_attends.rs`: a start that says nobody attends its session,
   asked over a link. It crosses, saying so, only to an end whose
   hello says its node keeps the word; the asker of any other is

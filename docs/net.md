@@ -77,10 +77,17 @@ at each commit.
 Asked of a head origin's main already holds, it says so and
 ends 1, nothing being left to merge, before it asks whether it is main's own.
 
-A yes is said, printed and kept only where origin's main, read again, still
-stands where the head was weighed against it: where it moved, the head is
-weighed again at the main that is, three times at most, and then told to ask
-again (`tools/merge-net/src/ready/stands.rs`).
+A yes is said, printed and kept where origin's main, read again, still
+stands where the head was weighed against it, or moved and left the head
+alone: it moved nothing that reaches the head's change, as a kept weighing
+is asked, and git merges the two with no conflict. A head that moves a file
+under `mycelium/` or `harness/`, a main that moved merge-net's own files, and
+a main that doesn't come after the one weighed are never read so. Such a yes
+is said with both mains and kept as a line of `through.jsonl`, and what the
+two make together is the net's to judge after the merge
+(`tools/merge-net/src/ready/weighed/apart.rs`). Where main moved otherwise,
+the head is weighed again at the main that is, three times at most, and then
+told to ask again (`tools/merge-net/src/ready/stands.rs`).
 
 A yes is also written on the head at GitHub, as the commit status
 `merge-net/ready`, given twenty seconds, and the yes stands where that write
@@ -112,8 +119,30 @@ since the gate's own default would be met only by a gate run beside a
 writer's seat. Where the
 log says which copy of the gate ran, that is held to the copies main's own
 line has held from the head's merge base on, so a pass run before main
-moved the script is still one; nothing signs the folder
+moved the script is still one. The gate judges a head's address by a rule
+it reads from main, `mycelium/scripts/writers-gate-address.sh`; where the
+log says which copy of that rule it read, that is held to main's copies of
+the rule by the same term, and a log that names none is told as holding
+none. The part of the gate that runs a step of tests and catches a silent
+one, `writers-gate-watched.sh` beside the gate's script, is read from main
+the same way and named in the log's line `watched`, held to main's copies
+of the part by the same term. Where main holds the part at the head's merge
+base and holds it still, a log with no such line is no pass; where that
+base is older than the part, or main has taken the part back, the log is
+told as owing no such line, so a run from before the part stands for a head
+cut before it, and no date ends that. Nothing signs the folder
 (`tools/merge-net/src/ready/writers.rs`).
+
+changed-checks leaves to that gate the checks
+`tools/merge-net/left-to-the-gate.txt` names at the head's merge base, which
+build the crate again to run the tests the gate runs (`docs/testing.md`). So
+where that base's list names a check, `ready` holds the pass to having built
+the library as well, by the head's own log: it says which copy of the gate
+ran, which is then main's, red where the build compiled nothing of the
+head's, and it holds a line opening `lib-build-rc=0`, which the gate writes
+as that build ends well. The log alone is still the pass. The checks left
+are built on what merged, by the set mycelium's keeper lays at each main,
+which is where what only an optimised or a static build shows is found.
 
 Such a head is held to mycelium's counts as well, which no pass carries:
 `ready` runs main's copy of `mycelium/scripts/merge-gate.sh --lists`, in the
@@ -175,11 +204,26 @@ moved is read with no lines around its change as well, wherever its own
 lines read the same, lines main took out among them: lowering a line
 takes it out and lays it again, and all a line holds of another is to
 stand after the one above it. The same both ways, the head keeps its
-road, and `cargo test --test sources`, which holds each line to its
-file and its place, is still to run on the merge's tree, before what
-the head's other files ask. That program judges the list by files the
-head may never move, so its run stands only on a tree made with the
-main read (`tools/merge-net/src/ready/which/list.rs`). A file of Rust whose id
+road. Wherever main moved the list, its id moved or not,
+`cargo test --test sources`, which holds each line to its file and its
+place, is still to run on the merge's tree: it is said before what the
+head's other files ask, and with nothing more where the list is the
+only file of the head's main moved that a test reads. That program
+judges the list by files the head may never move, so its run stands
+only on a tree made with the main read, whatever ran on an earlier
+merge's tree; where it is asked alone, or beside a note alone, the
+landing line is asked for its counts
+(`tools/merge-net/src/ready/which/list.rs`). The same program is asked
+where the head and main moved a line of the list and the file it counts
+between them, one each, though git reads no file as both's: a head that
+lowers a file's line while main moves the file, or moves a file whose
+line main changed. It is said first there too, with the files named,
+and is spared by a run on a merge's tree made since main last moved the
+list or one of those files; a head none of whose files main moved is
+then told the merge's tree and that program alone, where it would be
+told nothing is run again, or that it is remade where git merges the two
+only with a conflict (`tools/merge-net/src/ready/which/counted.rs`). A file of Rust
+whose id
 moved is read with no lines around
 its change too, and both ids said both ways: the same then, only a line
 beside the change moved, and the head is told its gate stands only where
@@ -207,18 +251,61 @@ the two with no conflict and each shared file's change reads the same
 over that merge as at the head, as the road reads it; (2) in each file
 both moved since, no line main changed lies ten lines or fewer from one
 the head changed, in the merged file, and where one does, the file and
-both lines; (3) no name a line the head takes out of a file of Rust
+both lines, the old-words list aside, which the first term holds;
+(3) no name a line the head takes out of a file of Rust
 defines, and no quoted string a line it takes out holds, is in a line
 main added since, and where one is, the name or the string, the file it
-left and main's first line with it; (4) `cargo check --all-targets` on
-the merge's tree, which `ready` doesn't run yet and tells the writer to.
-Each is plain reading of one line: a name is what stands after `fn`,
+left and main's first line with it; (4) `cargo check --all-targets
+--locked` in `mycelium/` of the merge's tree, which `ready` runs itself
+where a run is named, main moved a file of the head's since and the
+three before it passed.
+Each of the three is plain reading of one line: a name is what stands after `fn`,
 `struct`, `enum`, `trait`, `type`, `mod`, `union`, `const`, `static` or
 `macro_rules!` and the head defines nowhere again, counted as a whole
 word; a string is counted as it is written, its quote marks with it, and
-one that holds no letter is passed over. The line refuses nothing and
-reads no run: that the run named was green is its writer's to say
+one that holds no letter is passed over. Where main moved the
+old-words list under a head that moves it, a run that stands past a
+main that moved since is told with `cargo test --test sources` still
+its writer's to run on the merge with this main, as the road beside it
+says; so is a run made before main last moved the list or the file, of
+such a line and its file. Where git was asked for the merge and made it
+only with a conflict, the line says no run made before stands. The line
+reads no run: that the run named was green is its writer's to say, and
+its first three terms refuse nothing
 (`tools/merge-net/src/ready/which/past.rs`).
+
+The fourth term is run in the merge's own shell: the flake's `mycelium`
+shell at the commit the merge lands as, the one `ready` weighs, so a
+head that moves the toolchain is checked by the compiler it lands with.
+The merge's `mycelium/` is laid afresh each ask under the net's state,
+as `fourth/tree` (43 MiB), and cargo builds into `fourth/target` beside
+it, one folder kept from ask to ask (3.5 GiB after three checks, most of
+it the compiler's own record of the crate), so the crates the lock
+names are checked once and a tree like the last is checked in less: a
+first check took 241 seconds on a machine of 96 cores, the same tree
+again 43, and one with its `lib.rs` changed 195. A lock file beside
+them lets one ask at a time in. The shell, the fetch of the crates and
+the check have 900 seconds between them. A check that passed is said with its
+seconds, and a run that stands then lands on it. One that ran and
+failed, cargo ending 101 as a target that doesn't compile or a manifest
+cargo can't read does, withholds the yes: a merge that doesn't compile
+is a red at main the minute it lands. Cargo ends 101 for a machine's
+faults as well, so a failure is that end where cargo names a line of the
+tree an error lies at, or a lock the manifest has left behind, and says
+nothing of a compiler killed, a disk with no room or a compiler's own
+fault. It is said with the last 8 such lines, each cut to 200 bytes, and
+it ends as the head is remade on main and gated again. A writer who
+doubts a failure removes `fourth/target` under the net's state, and the
+next ask judges from nothing. One that couldn't run withholds nothing
+and stays the writer's, said with its why: no nix or no timeout program,
+a shell nix couldn't make, crates that couldn't be fetched, an end of
+101 that names no line of the tree, the 900 seconds passed, a folder
+another ask holds, or a gate before it that refused the head, which is
+asked again once that is mended. The check runs as its asker, outside
+any sandbox, with the head's own build scripts, and at once, in no turn
+among the machine's heavy work; its wrapper and compiler flags are the
+shell's and none of the asker's
+(`tools/merge-net/src/ready/which/past/check.rs`).
 
 A head that moves a path under `harness/` merges on the harness's gate the
 same way: main's copy of `harness/scripts/merge-gate.sh`, called from a tree
@@ -229,11 +316,38 @@ where a kept run's `out` folder was carried back. `ready`
 holds it to the same log, to the line of what it judged that the harness's
 gate alone writes there, and to the base the log names: where main's
 `harness` folder is no longer that base's, the pass is refused
-(`tools/merge-net/src/ready/harness.rs`). That gate runs the head's folder
+(`tools/merge-net/src/ready/harness.rs`). One such pass stands: a head cut
+on another and gated early, over the main of then, once main holds the head
+that lay under it. It stands where the base is a commit the head left main
+at or before, the log holds the line `held against the base: nothing` (its
+run never checked the base out, so excused no failure by it), and main has
+moved since that base none of the paths its gate judges by main's own copy.
+Main names those paths itself, a glob a line, in judged-by-main.txt among
+the harness's scripts, read from origin's main and never from the head; a
+main with no such list lets no early pass stand, nor does a list with a line
+that names no file main holds
+(`tools/merge-net/src/ready/harness/stacked.rs`). So the heads of a stack
+are gated side by side and land one after another with no second gate, once
+the harness's gate writes that line and main keeps that list; until both,
+each is refused as before. That
+gate runs the head's folder
 as it stands and merges nothing, so where main has moved `harness/` since
-the head left it, the head is refused before any folder is read and told to
-be made again on main. A head that owes both gates hears of both in one
-ask. Three changes that gate refuses before it judges anything have no pass
+the head left it, or git makes of the two a `harness/` that isn't the head's
+own (a file one side took across the folder's edge and the other changed
+where it lay), its pass alone lets it by no more. It merges where a kept
+run told `MERGED=1` (`harness/scripts/hgate-run.sh`) passed main's rules
+over the folder git makes of the two, its `out` named by
+`HARNESS_MERGED_OUT` beside the pass's folder: the two moved no path of
+`harness/` both, every path of the folder git makes is as one of them left
+it, and the run's `merged-HEAD8.log` names the head, a main whose `harness`
+is main's still, that folder, and main's copy of the rules
+(`tools/merge-net/src/ready/harness/merged.rs`). The pass beside it is then
+held to a base that main holds, since which main has moved none of the
+paths its list names. With no such run it is
+refused before any pass is read and told to be made again on main. What
+neither run weighs, the tests one side's change reaches through a file the
+other moved, the net runs after the merge. A head that owes both gates
+hears of both in one ask. Three changes that gate refuses before it judges anything have no pass
 to show, and `ready` refuses each outright: an entry
 at the top named as the folder is but for case and a `node_modules` at the
 top in any case never land, and a `.gitattributes` at the top in any case,

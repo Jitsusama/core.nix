@@ -1,7 +1,8 @@
 # Where a Run Goes, by What It Names
 
-The tests of `../runs_where.rs` that are of the machine a run names,
-where that file's own are of the folder, each a module of it:
+The tests kept as modules of `../runs_where.rs`: those of the machine
+a run names, where that file's own are of the folder, and those of
+the lines the node's log says of what it refuses:
 
 - `named.rs`: what a run that names its machine is told where no
   machine takes it. It is told that machine's reasons and no other
@@ -23,3 +24,21 @@ where that file's own are of the folder, each a module of it:
   would lack, end on who mends it; and a taint a machine declares
   under a key that opens as a lack's does is told as any taint is.
   A run that names two machines is told every machine's reasons.
+- `said_most.rs`: how many lines the log says of what the node
+  refuses, and how long one may be. The sixtieth of a kind in the
+  hour from its first is followed by a line that says at most one a
+  minute is said until when, the sixty-first, asked with it, is said
+  nowhere, and another kind's first is said still. Past sixty a line
+  is said once sixty seconds have passed since the last one said,
+  and one asked sooner goes unsaid. A refusal in that hour's last
+  second, a second after one said, goes unsaid; the first a second
+  later is said behind a line that says how many went unsaid and
+  between which minutes, and the count begins anew with it. One
+  unsaid is said as one, and an hour that left none unsaid says no
+  count. The line of a sprout refused at the node's socket is held
+  so where it is written, and a break in its why is escaped as the
+  log's lines are. Fifty-nine lines of each of the four kinds, said
+  by turns, are each said, as each kind is counted apart. And the
+  longest line of a sprout refused before any start of it is asked,
+  of one that names more taints than it may, is under 500 bytes at
+  either socket in a realm named in 200 bytes.

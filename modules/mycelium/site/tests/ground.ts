@@ -14,8 +14,8 @@ type Hair = readonly [readonly [number, number], readonly [number, number]];
 
 /** The longest a hair may run, in px, as hairs.ts names it. */
 const HAIR_MOST = 120;
-/** How near a name may come to a name, or to the hair of one, across and down, in px. */
-const NAME_ROOM = [6, 3] as const;
+/** How near a name may come to a name, or to the hair of one, across and down, in px: a line's room. */
+const NAME_ROOM = [19, 19] as const;
 /** How near two hairs may come, in px. */
 const HAIR_ROOM = 4;
 

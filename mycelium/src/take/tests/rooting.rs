@@ -189,9 +189,9 @@ async fn a_root_that_cant_be_put_back_leaves_the_build_running_held() {
         crate::lines::said()
     );
 
-    // The same council, F7: nothing showed the room whole again once
-    // what was in the way is gone. The next take is made, and nix
-    // holds its build and the build the node ran.
+    // And the machine is whole again once what was in the way is
+    // gone: the next take is made, and nix holds its build and the
+    // build the node ran.
     for stuck in [&tern.links().join(".mycelium.new"), &back] {
         std::fs::remove_dir_all(stuck).expect("what was in the way goes");
     }

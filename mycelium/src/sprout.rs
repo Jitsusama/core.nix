@@ -27,7 +27,7 @@ mod quest;
 
 use asks::placed_by_needs;
 pub use asks::start;
-pub use left_out::{LeftOut, keys_said};
+pub use left_out::{LeftOut, RefusedAt, keys_refused, keys_said};
 pub use quest::{QUEST_KEY, a_quests_id, came_from, quest_refused, works_in};
 use quest::{SEED_QUESTED, left_to_first_words, makes_first, told_first};
 
@@ -1008,8 +1008,8 @@ const IN_HOME: &str = "mycelium sprout: that machine has no such folder, so this
 const LINGER: u32 = 10;
 
 /// The variable a sprouted session reads its seed from as data, so its
-/// harness makes the quest and ties it itself rather than asking the
-/// model to, as the first words do.
+/// harness makes the quest itself rather than asking the model to, as
+/// the first words do.
 const SEED_VARIABLE: &str = "QUEST_WORKFLOW_SPROUT";
 
 /// The shape of a seed its session makes a quest from.
@@ -3009,15 +3009,8 @@ pub(crate) mod tests {
         Sprout {
             words: words.split_whitespace().map(str::to_owned).collect(),
             folder: folder.map(PathBuf::from),
-            from: None,
             on: on.map(str::to_owned),
-            needs: Vec::new(),
-            tolerates: Vec::new(),
-            cwd: None,
-            model: None,
-            typed: None,
-            quest: None,
-            unattended: crate::wire::Unattended::Unsaid,
+            ..Sprout::default()
         }
     }
 

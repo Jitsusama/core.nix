@@ -1,10 +1,10 @@
-//! Two builds of one revision aren't swapped between two rooms.
+//! Two builds of one revision aren't swapped between two machines.
 //!
 //! The floor takes a build of the revision the node runs, so that the
-//! machine that made a room can move it sideways. Once a take crosses
-//! from either end of a link, two rooms that each ran a build of one
+//! machine that made another can move it sideways. Once a take crosses
+//! from either end of a link, two machines that each ran a build of one
 //! revision would each take the other's, prove it and pass it back,
-//! without end. So a room passed another build of the revision it
+//! without end. So a machine passed another build of the revision it
 //! runs keeps its own, and says so as its answer.
 
 use super::*;
@@ -78,7 +78,7 @@ async fn a_machine_passed_another_build_of_the_revision_it_runs_keeps_its_own() 
 }
 
 #[tokio::test]
-async fn only_another_build_of_the_revision_it_runs_is_kept_from_the_room_that_passed_it() {
+async fn only_another_build_of_the_revision_it_runs_is_kept_from_the_machine_that_passed_it() {
     let (tern, _, same) = running_beside("2000\n");
     let said = passed_here(&tern.given, &mycelium_at(&same))
         .await
@@ -102,7 +102,7 @@ async fn only_another_build_of_the_revision_it_runs_is_kept_from_the_room_that_p
     assert_eq!(said["ended"], "restarting");
     assert_eq!(tern.linked(), Some(ran));
 
-    // What the machine that made a room asks it stays a take of that
+    // What the machine that made this one asks it stays a take of that
     // build: a sideways move is its to make.
     let (tern, _, same) = running_beside("2000\n");
     let said = here(&tern.given, &mycelium_at(&same))

@@ -4,7 +4,7 @@
 //! no machine, lifts no stop of a person's and changes nothing of
 //! one shared already.
 
-use super::carries_itself::{asks, skiff_seated_alone};
+use super::carries_itself::{asks, skiff_given_a_session_alone};
 use super::*;
 mod how;
 
@@ -63,7 +63,7 @@ fn said_of(answer: &Value) -> Result<&str, &str> {
 async fn a_machines_session_asks_its_own_node_to_share_a_quest_made_there() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated_alone(dir.path(), &store).await;
+    let room = skiff_given_a_session_alone(dir.path(), &store).await;
     made_here(dir.path(), MADE);
     let handover = places(dir.path())
         .join("scratch")
@@ -144,31 +144,31 @@ async fn a_machines_session_asks_its_own_node_to_share_a_quest_made_there() {
 async fn a_sessions_share_is_refused_where_it_would_do_more_than_share_a_quest_made_there() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated_alone(dir.path(), &store).await;
+    let node = skiff_given_a_session_alone(dir.path(), &store).await;
     made_here(dir.path(), MADE);
     let quests = places(dir.path()).join("quests");
 
     // The control: the quest made here is shared.
-    let shared = asks(&room, share_of(MADE)).await;
+    let shared = asks(&node, share_of(MADE)).await;
     assert!(
         said_of(&shared).is_ok(),
         "the one made here is shared: {shared}"
     );
 
-    let worded = asks(&room, share_of("../`state`")).await;
+    let worded = asks(&node, share_of("../`state`")).await;
     assert_eq!(
         said_of(&worded),
         Err("\"../\\u{60}state\\u{60}\" is no quest's id, so nothing is shared"),
         "a path is no quest, and is said back with no backtick"
     );
-    let fields = asks(&room, json!({"ShareOwn": {"quest": MADE, "to": "tern"}})).await;
+    let fields = asks(&node, json!({"ShareOwn": {"quest": MADE, "to": "tern"}})).await;
     let why = said_of(&fields).expect_err("a field beside the quest refuses the ask");
     assert!(why.contains("unknown field"), "{why}");
 
     // A link a seat plants among the quests leads its node nowhere.
     let linked = "QEST-20261210-LINK01";
     std::os::unix::fs::symlink(quests.join(MADE), quests.join(linked)).expect("a link laid");
-    let refused = asks(&room, share_of(linked)).await;
+    let refused = asks(&node, share_of(linked)).await;
     assert_eq!(
         said_of(&refused),
         Err(no_folder(linked).as_str()),
@@ -180,9 +180,9 @@ async fn a_sessions_share_is_refused_where_it_would_do_more_than_share_a_quest_m
     );
 
     // A person's stop of the quest's sharing stands against a seat.
-    let ledgers = room.shares.as_ref().expect("skiff shares").ledgers();
+    let ledgers = node.shares.as_ref().expect("skiff shares").ledgers();
     ledgers.stop(MADE).expect("its sharing stopped by a person");
-    let stopped = asks(&room, share_of(MADE)).await;
+    let stopped = asks(&node, share_of(MADE)).await;
     assert_eq!(
         said_of(&stopped),
         Err(
@@ -199,7 +199,7 @@ async fn a_sessions_share_is_refused_where_it_would_do_more_than_share_a_quest_m
     made_here(dir.path(), torn);
     fs::write(ledger_of(dir.path(), torn), "no ledger").expect("a ledger torn");
     let before = crate::lines::said().len();
-    let fault = asks(&room, share_of(torn)).await;
+    let fault = asks(&node, share_of(torn)).await;
     assert_eq!(
         said_of(&fault),
         Err(
@@ -221,7 +221,7 @@ async fn a_sessions_share_is_refused_where_it_would_do_more_than_share_a_quest_m
     fs::remove_file(&made_by).expect("the record of its maker taken away");
     fs::create_dir(&made_by).expect("and a folder laid in its place");
     let before = crate::lines::said().len();
-    let unread = asks(&room, share_of(other)).await;
+    let unread = asks(&node, share_of(other)).await;
     assert_eq!(
         said_of(&unread),
         Err(
@@ -239,7 +239,7 @@ async fn a_sessions_share_is_refused_where_it_would_do_more_than_share_a_quest_m
         "and nothing is shared"
     );
     fs::remove_dir(&made_by).expect("skiff keeps no maker");
-    let unmade = asks(&room, share_of(other)).await;
+    let unmade = asks(&node, share_of(other)).await;
     let told = "skiff keeps no machine as having made it, so its node takes it for no room, \
         and no ask through its worker socket shares a quest here: its node's own account \
         shares one by name. That isn't the person's to do by hand: tell your orchestrator, as \
@@ -250,7 +250,7 @@ async fn a_sessions_share_is_refused_where_it_would_do_more_than_share_a_quest_m
         !ledger_of(dir.path(), other).exists(),
         "and nothing is shared"
     );
-    room.stopped
+    node.stopped
         .store(true, std::sync::atomic::Ordering::Relaxed);
 }
 
@@ -262,7 +262,7 @@ async fn a_sessions_share_is_refused_where_it_would_do_more_than_share_a_quest_m
 async fn a_machine_that_shares_as_many_quests_as_a_link_names_shares_no_more_for_a_session() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated_alone(dir.path(), &store).await;
+    let node = skiff_given_a_session_alone(dir.path(), &store).await;
     made_here(dir.path(), MADE);
     let shared = places(dir.path()).join("state").join("shared");
     fs::create_dir_all(&shared).expect("the ledgers' folder");
@@ -270,7 +270,7 @@ async fn a_machine_that_shares_as_many_quests_as_a_link_names_shares_no_more_for
         let name = format!("QEST-20261210-A{one:05}.json");
         fs::write(shared.join(name), "{}").expect("a ledger laid");
     }
-    let last = asks(&room, share_of(MADE)).await;
+    let last = asks(&node, share_of(MADE)).await;
     assert!(
         said_of(&last).is_ok(),
         "one fewer are shared, so it is: {last}"
@@ -278,7 +278,7 @@ async fn a_machine_that_shares_as_many_quests_as_a_link_names_shares_no_more_for
 
     let other = "QEST-20261210-MADE02";
     made_here(dir.path(), other);
-    let refused = asks(&room, share_of(other)).await;
+    let refused = asks(&node, share_of(other)).await;
     assert_eq!(
         said_of(&refused),
         Err(
@@ -291,7 +291,7 @@ async fn a_machine_that_shares_as_many_quests_as_a_link_names_shares_no_more_for
         !ledger_of(dir.path(), other).exists(),
         "and no ledger is made"
     );
-    room.stopped
+    node.stopped
         .store(true, std::sync::atomic::Ordering::Relaxed);
 }
 
@@ -302,7 +302,7 @@ async fn a_machine_that_shares_as_many_quests_as_a_link_names_shares_no_more_for
 async fn a_quest_shared_only_as_one_above_another_is_left_so_by_a_sessions_ask() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated_alone(dir.path(), &store).await;
+    let node = skiff_given_a_session_alone(dir.path(), &store).await;
     let top = "QEST-20261210-TOP001";
     let child = "QEST-20261210-CHLD01";
     made_here(dir.path(), top);
@@ -311,7 +311,7 @@ async fn a_quest_shared_only_as_one_above_another_is_left_so_by_a_sessions_ask()
     let readme = format!("---\nparent: {top}\n---\n# Under it\n");
     fs::write(under.join("README.md"), readme).expect("its README");
 
-    let shares = room.shares.as_ref().expect("skiff shares");
+    let shares = node.shares.as_ref().expect("skiff shares");
     let said = shares
         .offer(child, &[])
         .expect("the one under it is shared");
@@ -320,7 +320,7 @@ async fn a_quest_shared_only_as_one_above_another_is_left_so_by_a_sessions_ask()
         "with the README of the one above it: {said}"
     );
     let ledger = fs::read(ledger_of(dir.path(), top)).expect("the ledger of the one above");
-    let above = asks(&room, share_of(top)).await;
+    let above = asks(&node, share_of(top)).await;
     assert_eq!(
         said_of(&above),
         Ok(
@@ -338,7 +338,7 @@ async fn a_quest_shared_only_as_one_above_another_is_left_so_by_a_sessions_ask()
         ledger,
         "no byte of its ledger changes"
     );
-    room.stopped
+    node.stopped
         .store(true, std::sync::atomic::Ordering::Relaxed);
 }
 
@@ -352,7 +352,7 @@ async fn a_quest_shared_only_as_one_above_another_is_left_so_by_a_sessions_ask()
 async fn a_sessions_share_shares_one_quest_and_keeps_nothing_where_it_is_refused() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated_alone(dir.path(), &store).await;
+    let node = skiff_given_a_session_alone(dir.path(), &store).await;
     let top = "QEST-20261210-TOP001";
     let child = "QEST-20261210-CHLD01";
     made_here(dir.path(), top);
@@ -361,7 +361,7 @@ async fn a_sessions_share_shares_one_quest_and_keeps_nothing_where_it_is_refused
     let readme = format!("---\nparent: {top}\n---\n# Under it\n");
     fs::write(under.join("README.md"), readme).expect("its README");
 
-    let early = asks(&room, share_of(child)).await;
+    let early = asks(&node, share_of(child)).await;
     assert_eq!(
         said_of(&early),
         Err(
@@ -380,9 +380,9 @@ async fn a_sessions_share_shares_one_quest_and_keeps_nothing_where_it_is_refused
     );
 
     // The control: the one above first, then the one under it.
-    let first = asks(&room, share_of(top)).await;
+    let first = asks(&node, share_of(top)).await;
     assert!(said_of(&first).is_ok(), "the one above is shared: {first}");
-    let then = asks(&room, share_of(child)).await;
+    let then = asks(&node, share_of(child)).await;
     let said = said_of(&then).expect("then the one under it is shared");
     assert!(
         said.contains("and the READMEs of QEST-20261210-TOP001"),
@@ -396,7 +396,7 @@ async fn a_sessions_share_shares_one_quest_and_keeps_nothing_where_it_is_refused
     fs::create_dir_all(&record).expect("its folder");
     std::os::unix::fs::symlink(under.join("README.md"), record.join("README.md"))
         .expect("a README laid as a link");
-    let unread = asks(&room, share_of(piped)).await;
+    let unread = asks(&node, share_of(piped)).await;
     assert_eq!(
         said_of(&unread),
         Err(
@@ -411,14 +411,14 @@ async fn a_sessions_share_shares_one_quest_and_keeps_nothing_where_it_is_refused
     );
 
     // A record that waits to move aside is no quest shared already.
-    let ledgers = room.shares.as_ref().expect("skiff shares").ledgers();
+    let ledgers = node.shares.as_ref().expect("skiff shares").ledgers();
     let mut held = ledgers.hold(child).expect("its ledger held");
     held.ledger.aside = true;
     held.ledger.waits_for = Some("kestrel".to_owned());
     held.keep().expect("kept as waiting for kestrel's copy");
     drop(held);
     let kept = fs::read(ledger_of(dir.path(), child)).expect("its ledger read");
-    let waiting = asks(&room, share_of(child)).await;
+    let waiting = asks(&node, share_of(child)).await;
     assert_eq!(
         said_of(&waiting),
         Err(
@@ -435,7 +435,7 @@ async fn a_sessions_share_shares_one_quest_and_keeps_nothing_where_it_is_refused
         kept,
         "and no byte of its ledger changes"
     );
-    room.stopped
+    node.stopped
         .store(true, std::sync::atomic::Ordering::Relaxed);
 }
 
@@ -446,7 +446,7 @@ async fn a_sessions_share_shares_one_quest_and_keeps_nothing_where_it_is_refused
 async fn a_handover_a_session_lays_is_judged_before_any_ledger_is_kept() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated_alone(dir.path(), &store).await;
+    let node = skiff_given_a_session_alone(dir.path(), &store).await;
     let top = "QEST-20261210-TOP001";
     made_here(dir.path(), top);
 
@@ -459,7 +459,7 @@ async fn a_handover_a_session_lays_is_judged_before_any_ledger_is_kept() {
     fs::create_dir_all(&elsewhere).expect("a folder elsewhere");
     fs::create_dir_all(handover.parent().expect("its scratch")).expect("its scratch made");
     std::os::unix::fs::symlink(&elsewhere, &handover).expect("a handover laid as a link");
-    let linked = asks(&room, share_of(top)).await;
+    let linked = asks(&node, share_of(top)).await;
     assert_eq!(
         said_of(&linked),
         Err(
@@ -477,7 +477,7 @@ async fn a_handover_a_session_lays_is_judged_before_any_ledger_is_kept() {
     // What is read whole of a clone there is read only as plain files.
     let config = handover.join(".git").join("config");
     fs::create_dir_all(&config).expect("a config that is no plain file");
-    let gitted = asks(&room, share_of(top)).await;
+    let gitted = asks(&node, share_of(top)).await;
     assert_eq!(
         said_of(&gitted),
         Err(
@@ -494,7 +494,7 @@ async fn a_handover_a_session_lays_is_judged_before_any_ledger_is_kept() {
 
     // A handover that can't cross: a clone no machine can make again.
     fs::create_dir_all(handover.join(".git")).expect("a handover that is a clone of nothing");
-    let heavy = asks(&room, share_of(top)).await;
+    let heavy = asks(&node, share_of(top)).await;
     assert_eq!(
         said_of(&heavy),
         Err(
@@ -512,10 +512,10 @@ async fn a_handover_a_session_lays_is_judged_before_any_ledger_is_kept() {
 
     // The control: with a plain handover the quest is shared.
     fs::write(handover.join("note.md"), "a note\n").expect("a note in it");
-    let shared = asks(&room, share_of(top)).await;
+    let shared = asks(&node, share_of(top)).await;
     let said = said_of(&shared).expect("with a plain handover it is shared");
     assert!(said.contains("with its scratch's handover"), "{said}");
-    room.stopped
+    node.stopped
         .store(true, std::sync::atomic::Ordering::Relaxed);
 }
 
@@ -526,7 +526,7 @@ async fn a_scratch_folder_a_session_lays_as_a_link_leads_to_no_handover() {
     use std::os::unix::fs::PermissionsExt as _;
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated_alone(dir.path(), &store).await;
+    let node = skiff_given_a_session_alone(dir.path(), &store).await;
     let top = "QEST-20261210-TOP001";
     made_here(dir.path(), top);
 
@@ -541,7 +541,7 @@ async fn a_scratch_folder_a_session_lays_as_a_link_leads_to_no_handover() {
     let scratch = places(dir.path()).join("scratch");
     fs::create_dir_all(&scratch).expect("the room's scratch");
     std::os::unix::fs::symlink(&elsewhere, scratch.join(top)).expect("its scratch laid as a link");
-    let bare = asks(&room, share_of(top)).await;
+    let bare = asks(&node, share_of(top)).await;
     assert_eq!(said_of(&bare), refused, "a link that leads to no handover");
     assert!(
         !ledger_of(dir.path(), top).exists(),
@@ -551,7 +551,7 @@ async fn a_scratch_folder_a_session_lays_as_a_link_leads_to_no_handover() {
     // Elsewhere holds a plain handover, as another quest's scratch may.
     fs::create_dir_all(elsewhere.join("handover")).expect("a handover elsewhere");
     fs::write(elsewhere.join("handover").join("note.md"), "a note\n").expect("a note in it");
-    let linked = asks(&room, share_of(top)).await;
+    let linked = asks(&node, share_of(top)).await;
     assert_eq!(said_of(&linked), refused, "a link that leads to a handover");
     assert!(
         !ledger_of(dir.path(), top).exists(),
@@ -561,7 +561,7 @@ async fn a_scratch_folder_a_session_lays_as_a_link_leads_to_no_handover() {
     // A scratch that can't be looked at is not taken for no link.
     let shut = fs::Permissions::from_mode(0o000);
     fs::set_permissions(&scratch, shut).expect("the room's scratch shut");
-    let unseen = asks(&room, share_of(top)).await;
+    let unseen = asks(&node, share_of(top)).await;
     let open = fs::Permissions::from_mode(0o755);
     fs::set_permissions(&scratch, open).expect("the room's scratch opened again");
     let why = said_of(&unseen).expect_err("a scratch folder that can't be looked at refuses");
@@ -581,10 +581,10 @@ async fn a_scratch_folder_a_session_lays_as_a_link_leads_to_no_handover() {
         scratch.join(top).join("handover"),
     )
     .expect("the handover moved in");
-    let shared = asks(&room, share_of(top)).await;
+    let shared = asks(&node, share_of(top)).await;
     let said = said_of(&shared).expect("in a scratch folder of its own it is shared");
     assert!(said.contains("with its scratch's handover"), "{said}");
-    room.stopped
+    node.stopped
         .store(true, std::sync::atomic::Ordering::Relaxed);
 }
 
@@ -594,7 +594,7 @@ async fn a_scratch_folder_a_session_lays_as_a_link_leads_to_no_handover() {
 async fn a_readme_a_session_lays_is_read_no_further_than_its_bound() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated_alone(dir.path(), &store).await;
+    let node = skiff_given_a_session_alone(dir.path(), &store).await;
     let long = "QEST-20261210-LONG01";
     made_here(dir.path(), long);
     let readme = places(dir.path())
@@ -603,7 +603,7 @@ async fn a_readme_a_session_lays_is_read_no_further_than_its_bound() {
         .join("README.md");
     let kept = fs::read(&readme).expect("its README as made");
     fs::write(&readme, "x".repeat((1 << 20) + 1)).expect("a README one byte past the bound");
-    let past = asks(&room, share_of(long)).await;
+    let past = asks(&node, share_of(long)).await;
     assert_eq!(
         said_of(&past),
         Err(
@@ -619,12 +619,12 @@ async fn a_readme_a_session_lays_is_read_no_further_than_its_bound() {
 
     // The control: the README as it was made is read, and the quest shared.
     fs::write(&readme, kept).expect("the README as it was made");
-    let shared = asks(&room, share_of(long)).await;
+    let shared = asks(&node, share_of(long)).await;
     assert!(
         said_of(&shared).is_ok(),
         "within the bound it is shared: {shared}"
     );
-    room.stopped
+    node.stopped
         .store(true, std::sync::atomic::Ordering::Relaxed);
 }
 
@@ -634,7 +634,7 @@ async fn a_readme_a_session_lays_is_read_no_further_than_its_bound() {
 async fn a_quest_above_laid_as_a_link_among_the_quests_is_read_by_no_sessions_ask() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated_alone(dir.path(), &store).await;
+    let node = skiff_given_a_session_alone(dir.path(), &store).await;
     let above = "QEST-20261210-LINK01";
     let child = "QEST-20261210-CHLD01";
     let quests = places(dir.path()).join("quests");
@@ -648,7 +648,7 @@ async fn a_quest_above_laid_as_a_link_among_the_quests_is_read_by_no_sessions_as
     let readme = format!("---\nparent: {above}\n---\n# Under it\n");
     fs::write(under.join("README.md"), readme).expect("its README");
 
-    let linked = asks(&room, share_of(child)).await;
+    let linked = asks(&node, share_of(child)).await;
     assert_eq!(
         said_of(&linked),
         Err(
@@ -665,11 +665,11 @@ async fn a_quest_above_laid_as_a_link_among_the_quests_is_read_by_no_sessions_as
     // The control: a quest above that is a folder of the room's quests.
     fs::remove_file(quests.join(above)).expect("the link taken away");
     made_here(dir.path(), above);
-    let first = asks(&room, share_of(above)).await;
+    let first = asks(&node, share_of(above)).await;
     assert!(said_of(&first).is_ok(), "the one above is shared: {first}");
-    let then = asks(&room, share_of(child)).await;
+    let then = asks(&node, share_of(child)).await;
     assert!(said_of(&then).is_ok(), "then the one under it: {then}");
-    room.stopped
+    node.stopped
         .store(true, std::sync::atomic::Ordering::Relaxed);
 }
 
@@ -682,7 +682,7 @@ async fn a_quest_above_laid_as_a_link_among_the_quests_is_read_by_no_sessions_as
 async fn a_readme_a_session_lays_as_a_pipe_is_read_by_nothing_and_holds_no_ask() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated_alone(dir.path(), &store).await;
+    let node = skiff_given_a_session_alone(dir.path(), &store).await;
     let piped = "QEST-20261210-PIPE01";
     made_here(dir.path(), piped);
     let readme = places(dir.path())
@@ -697,7 +697,7 @@ async fn a_readme_a_session_lays_as_a_pipe_is_read_by_nothing_and_holds_no_ask()
     assert!(made.success(), "a pipe laid as the README");
 
     let wait = Duration::from_secs(10);
-    let asked = tokio::time::timeout(wait, asks(&room, share_of(piped))).await;
+    let asked = tokio::time::timeout(wait, asks(&node, share_of(piped))).await;
     // A reader still waiting on the pipe is let go: both its ends
     // opened at once wait on nobody, and closed they end its read.
     // The pipe's name is taken away before they close, so a reader
@@ -723,9 +723,9 @@ async fn a_readme_a_session_lays_as_a_pipe_is_read_by_nothing_and_holds_no_ask()
 
     // The control: a plain README in its place, and the quest is shared.
     fs::write(&readme, "# Made on a room\n").expect("a plain README");
-    let shared = asks(&room, share_of(piped)).await;
+    let shared = asks(&node, share_of(piped)).await;
     assert!(said_of(&shared).is_ok(), "a plain README is read: {shared}");
-    room.stopped
+    node.stopped
         .store(true, std::sync::atomic::Ordering::Relaxed);
 }
 
@@ -737,7 +737,7 @@ async fn a_readme_a_session_lays_as_a_pipe_is_read_by_nothing_and_holds_no_ask()
 async fn a_readme_of_exactly_the_bound_is_read_and_one_not_there_refuses_nothing() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated_alone(dir.path(), &store).await;
+    let room = skiff_given_a_session_alone(dir.path(), &store).await;
     let quests = places(dir.path()).join("quests");
 
     let full = "QEST-20261210-FULL01";
@@ -769,7 +769,7 @@ async fn a_readme_of_exactly_the_bound_is_read_and_one_not_there_refuses_nothing
 async fn a_readme_that_is_no_text_refuses_the_ask_in_the_reads_own_words() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated_alone(dir.path(), &store).await;
+    let node = skiff_given_a_session_alone(dir.path(), &store).await;
     let bytes = "QEST-20261210-BYTE01";
     made_here(dir.path(), bytes);
     let readme = places(dir.path())
@@ -777,7 +777,7 @@ async fn a_readme_that_is_no_text_refuses_the_ask_in_the_reads_own_words() {
         .join(bytes)
         .join("README.md");
     fs::write(&readme, [b'#', b' ', 0xff, b'\n']).expect("a README that is no text");
-    let refused = asks(&room, share_of(bytes)).await;
+    let refused = asks(&node, share_of(bytes)).await;
     assert_eq!(
         said_of(&refused),
         Err(
@@ -793,8 +793,8 @@ async fn a_readme_that_is_no_text_refuses_the_ask_in_the_reads_own_words() {
 
     // The control: the same README as text, and the quest is shared.
     fs::write(&readme, "# Text\n").expect("a README that is text");
-    let shared = asks(&room, share_of(bytes)).await;
+    let shared = asks(&node, share_of(bytes)).await;
     assert!(said_of(&shared).is_ok(), "text is read: {shared}");
-    room.stopped
+    node.stopped
         .store(true, std::sync::atomic::Ordering::Relaxed);
 }

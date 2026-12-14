@@ -135,28 +135,29 @@ pub fn in_file(text: &str) -> Vec<ToDo> {
     let Some(items) = file.get("items").and_then(Value::as_array) else {
         return Vec::new();
     };
-    items
-        .iter()
-        .filter_map(|item| {
-            let id = identity(item)?;
-            let quest = item.get("quest").and_then(Value::as_str).unwrap_or(quest);
-            let mut whole = item.clone();
-            whole["quest"] = Value::String(quest.to_owned());
-            Some(ToDo {
-                key: format!("{quest}:{id}"),
-                file: quest.to_owned(),
-                raised: item
-                    .get("raisedAt")
-                    .and_then(Value::as_str)
-                    .and_then(seconds),
-                ready: item.get("ready").and_then(Value::as_bool) == Some(true),
-                done_when: item.get("doneWhen").and_then(knowing),
-                ready_when: item.get("readyWhen").and_then(knowing),
-                sandbox: Sandbox::of(item),
-                item: whole,
-            })
-        })
-        .collect()
+    items.iter().filter_map(|item| of(item, quest)).collect()
+}
+
+/// One item as a to-do, of `quest` unless it names another; none where
+/// it says neither an id nor a title to be known by.
+pub fn of(item: &Value, quest: &str) -> Option<ToDo> {
+    let id = identity(item)?;
+    let quest = item.get("quest").and_then(Value::as_str).unwrap_or(quest);
+    let mut whole = item.clone();
+    whole["quest"] = Value::String(quest.to_owned());
+    Some(ToDo {
+        key: format!("{quest}:{id}"),
+        file: quest.to_owned(),
+        raised: item
+            .get("raisedAt")
+            .and_then(Value::as_str)
+            .and_then(seconds),
+        ready: item.get("ready").and_then(Value::as_bool) == Some(true),
+        done_when: item.get("doneWhen").and_then(knowing),
+        ready_when: item.get("readyWhen").and_then(knowing),
+        sandbox: Sandbox::of(item),
+        item: whole,
+    })
 }
 
 /// Every to-do in `folder`'s files, in the order of their names; a file

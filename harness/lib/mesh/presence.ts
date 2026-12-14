@@ -29,7 +29,6 @@ import { hosted } from "../core/session/host.ts";
 import {
 	type Feed,
 	type FeedEvents,
-	type FolderMirror,
 	folderMirrors,
 	folderRead,
 	type Mirrored,
@@ -74,7 +73,7 @@ import {
 	wholeWrites,
 	writeWhole,
 } from "../internal/write-whole.ts";
-import { isJobWait, type JobWait } from "../jobs/waits.ts";
+import type { JobWait } from "../jobs/waits.ts";
 import type { QuestFrontMatter } from "../quest/types.ts";
 import type { TerminalSessionHandle } from "../terminal/index.ts";
 import {
@@ -98,10 +97,13 @@ import { type Footer, footerSaid } from "./presence-footer.ts";
 import { looksSaid, type SaidLook } from "./presence-looks.ts";
 import { missionKey } from "./presence-mission.ts";
 import { personSaid } from "./presence-person.ts";
+import { type Roles, rolesSaid } from "./presence-roles.ts";
 import { type QuestRead, refusesRoomsSaid } from "./presence-rooms.ts";
 import { type ScreenFocus, screenSaid } from "./presence-screen.ts";
 import { questShared, type Share, sharesSaid } from "./presence-shares.ts";
 import { type Strip, stripSaid } from "./presence-strip.ts";
+import { type SaidToDo, toDosSaid } from "./presence-to-dos.ts";
+import { waitsSaid } from "./presence-waits.ts";
 import {
 	checkoutOf,
 	type HeldTree,
@@ -139,8 +141,8 @@ function landingsFrom(value: unknown): Landing[] {
 	return Array.isArray(value) ? value.filter(isLanding) : [];
 }
 
-/** One peer, as it is seen on the mesh. */
-export interface Presence {
+/** One peer, as it is seen on the mesh, with the roles it says. */
+export interface Presence extends Roles {
 	/** The pi session id, which outlives the process. */
 	readonly session: string;
 	/** The addresses it answers to, the one it signs with first. */
@@ -288,26 +290,6 @@ export interface Presence {
 	 * driver knows, and from an older presence.
 	 */
 	readonly terminal?: TerminalSessionHandle;
-	/**
-	 * The address of the orchestrator its quest answers to, when one is
-	 * above it (see internal/quest/fields/orchestration.ts). The mesh resolves
-	 * "the orchestrator" from this alone.
-	 */
-	readonly orchestratedBy?: string;
-	/**
-	 * The address of the orchestration it heads, when its quest
-	 * orchestrates and it is the session playing the role: the one that
-	 * signs with the quest's address, which is the one that had it first.
-	 */
-	readonly orchestrates?: string;
-	/**
-	 * The address of the person's steward above its quest, while a live
-	 * session signs with it (see internal/quest/fields/orchestration.ts).
-	 * Said for others to see, and trusted by nobody: a peer writes its own
-	 * presence, so a send reads `person` from its own quest walk, kept
-	 * only while another live presence signs with the steward's address.
-	 */
-	readonly stewardedBy?: string;
 	/** Its window's niri workspace, by name (windowWorkspaceOf). */
 	readonly workspace?: string;
 	/**
@@ -379,6 +361,13 @@ export interface Presence {
 	 * none runs, never empty.
 	 */
 	readonly waits?: readonly JobWait[];
+	/**
+	 * What it has waiting on the person for its quest, as it raised
+	 * each, so a launcher on another machine lists them
+	 * (presence-to-dos.ts): its loaded quest's alone, and none once
+	 * it ended or of a quest kept home. Missing while none waits.
+	 */
+	readonly toDos?: readonly SaidToDo[];
 	/**
 	 * Its strip: what last landed, what it does now and what it waits
 	 * on, as it says them above its input, each with when it was said, so
@@ -851,18 +840,20 @@ export function createPresences(
 	options: Pick<WholeWritesOptions, "failed" | "write"> = {},
 ): Presences {
 	const file = (session: string) => join(dir, presenceFileName(session));
-	// Each file's parse, kept while the file is the one it was read from:
-	// a publish renames a new file in, so its inode says a change, and
-	// mtime and size say one written in place. Every pi lists every
-	// presence at least once a minute (the minute's look, which the peer
-	// refresh, the live count and the steer wakes share), and a hundred
-	// parses each time were most of what an idle pi allocated. A host
-	// holds every conversation on one thread, so there they all read the
-	// folder's one mirror instead, refreshed off the thread.
+	// Each file's parse, kept while the file is the one it was read from: a
+	// publish renames a new file in, so its inode says a change, and mtime and
+	// size say one written in place. Every pi lists every presence at least once
+	// a minute (the minute's look, which the peer refresh, the live count and the
+	// steer wakes share), and a hundred parses each time were most of what an
+	// idle pi allocated. A host holds every conversation on one thread, so there
+	// they all read the folder's one mirror instead, refreshed off the thread,
+	// told a write again as it lands: a listing read while it waited lost it.
 	const direct = folderRead(dir, PRESENCE_FILES);
-	const folder = (): FolderMirror<Presence> =>
-		hosted() === undefined ? direct : mirrored(dir);
-	const writes = wholeWrites({ ...options, offThread: () => !!hosted() });
+	const offThread = (): boolean => !!hosted();
+	const folder = () => (offThread() ? mirrored(dir) : direct);
+	const onDisk = (path: string, text: string | null): void =>
+		text === null ? folder().drop(path) : folder().put(path, parsed(text));
+	const writes = wholeWrites({ ...options, offThread, onDisk });
 	// A parked peer's refused wake, by the file it is kept in, read the
 	// same way, so a listing costs a stat for each parked peer.
 	const refusals = new Map<string, Stamped<RefusedWake>>();
@@ -907,14 +898,13 @@ export function createPresences(
 			try {
 				writes.now(path, null);
 			} catch {
-				// Left for the next sweep, as removeQuietly leaves it.
+				// Left for the next sweep; no landing lets the mirror's copy go.
+				folder().drop(path);
 			}
-			folder().drop(path);
 		},
-		// A presence is current while its peer is, so only what a publish
-		// staged and never renamed is old here, and a file no reader can
-		// read, which the census never lists and so never forgets; ended
-		// peers are forgotten.
+		// A presence is current while its peer is, so only what a publish staged
+		// and never renamed is old here, and a file no reader can read, which the
+		// census never lists and so never forgets; ended peers are forgotten.
 		expire(before) {
 			removeStaged(dir, before);
 			for (const { path, stamp } of unreadable(dir, before)) {
@@ -1305,8 +1295,6 @@ export function presenceFrom(value: unknown): Presence | undefined {
 	const hostUnread =
 		one.hosted !== undefined && one.hosted !== null && !hostedFrom(one.hosted);
 	if (hostUnread && !elsewhere) return undefined;
-	const shaped = (value: unknown): value is string =>
-		typeof value === "string" && isAddress(value);
 	const said = (value: unknown): string | undefined =>
 		typeof value === "string" ? oneLine(value) : undefined;
 	const title = said(one.title);
@@ -1350,11 +1338,7 @@ export function presenceFrom(value: unknown): Presence | undefined {
 		...(hostedFrom(one.hosted) ? { hosted: hostedFrom(one.hosted) } : {}),
 		...(title !== undefined ? { title } : {}),
 		...(isTerminalHandle(one.terminal) ? { terminal: one.terminal } : {}),
-		...(shaped(one.orchestratedBy)
-			? { orchestratedBy: one.orchestratedBy }
-			: {}),
-		...(shaped(one.orchestrates) ? { orchestrates: one.orchestrates } : {}),
-		...(shaped(one.stewardedBy) ? { stewardedBy: one.stewardedBy } : {}),
+		...rolesSaid(one),
 		...(typeof one.workspace === "string" && one.workspace !== ""
 			? { workspace: one.workspace }
 			: {}),
@@ -1390,6 +1374,7 @@ export function presenceFrom(value: unknown): Presence | undefined {
 		...footerSaid(one.footer),
 		...personSaid(one.person),
 		...looksSaid(one.looks),
+		...toDosSaid(one.toDos),
 		...codeSaid(one.code),
 		...(movingFrom(one.moving) ? { moving: movingFrom(one.moving) } : {}),
 		...(moveOffFrom(one.moveOff) ? { moveOff: moveOffFrom(one.moveOff) } : {}),
@@ -1410,27 +1395,6 @@ export function presenceFrom(value: unknown): Presence | undefined {
 		...sharesSaid(one.shares),
 		at: typeof one.at === "string" ? one.at : "",
 	};
-}
-
-/**
- * The jobs a presence says it waits on, each held to a wait's shape
- * with its label on one line and only the times that read as times, or
- * nothing when none is well formed.
- */
-function waitsSaid(value: unknown): { waits?: readonly JobWait[] } {
-	if (!Array.isArray(value)) return {};
-	const waits = value.filter(isJobWait).map(({ job, label, since, until }) => ({
-		job,
-		label: oneLine(label),
-		...(readsAsTime(since) ? { since } : {}),
-		...(readsAsTime(until) ? { until } : {}),
-	}));
-	return waits.length > 0 ? { waits } : {};
-}
-
-/** Whether a wait's time is one a reader can place. */
-function readsAsTime(time: string | undefined): time is string {
-	return time !== undefined && Number.isFinite(Date.parse(time));
 }
 
 /** Whether a value is one of the fence kinds a presence says. */

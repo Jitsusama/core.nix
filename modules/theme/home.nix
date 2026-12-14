@@ -238,8 +238,12 @@ in
       };
       gap = lib.mkOption {
         type = lib.types.ints.unsigned;
-        default = cfg.space.m;
-        defaultText = lib.literalMD "`space.m`";
+        # Twice the twelve it was until 14 December 2026, at Joel's word
+        # that day: "i am convinced that i will want larger margins and
+        # in-between window padding to give my kitty some more room to be
+        # expressive and for things to feel not so tight".
+        default = cfg.space.xl;
+        defaultText = lib.literalMD "`space.xl`";
         description = "The space, in pixels, between windows.";
       };
       inset = lib.mkOption {

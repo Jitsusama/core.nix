@@ -34,19 +34,27 @@ on it acts on the network.
   three. A name at rest is light and short, two words at the least, and
   says no more than the name: the ring says which cell needs him, and the
   foot counts them. Only the name of the cell the keys or the pointer are
-  on is strong and whole. A name stands only where it hides nothing of the
-  web: one of the busiest with no clear spot is not said, and one that
-  needs him stands a short way off its mark, on a hair back to it that
-  crosses no other name, or is left to its ring where no such place is
-  clear. Every other cell is a mark until the keys or the pointer are on
-  it, or the view goes closer.
+  on is strong and whole. A quiet name stands only where it hides nothing
+  of the web: one of the busiest with no clear spot is not said. A cell
+  that needs him is said in words wherever a place holds its name: by its
+  mark, a short way off it on a hair back to it that crosses no other
+  name, or, with no clear place, over the web's lines, and never over a
+  mark. Names cut to the same words each say what sets them apart, behind
+  three stops. Every other cell is a mark until the keys or the pointer
+  are on it, or the view goes closer.
 - **The map goes closer** as any map does: the wheel or a pinch where the
   pointer is, a drag to move the web, a double press on open ground, and
-  plus, minus and 0 by key. Closer, a mark is a little larger, lines and
+  plus, minus and 0 by key. A scale of the view's steps stands at the
+  map's right edge, a plus over six ticks and a minus under them, the one
+  he is at marked: a press on a tick goes to that view, and to a screen
+  reader it is one slider, "The view, step 2 of 6". At the foot "Closer"
+  says the way in, and "Wider" beside it the way back once he is closer.
+  Closer, a mark is a little larger, lines and
   names keep their size, and more cells in sight say their names: one in
-  four a step in, every one from three times in, each where it stands
+  four two steps in, every one only at the closest, each where it stands
   clear, which until twice in is open ground and never across the web's
-  lines. The view goes
+  lines. A name he was shown stays as he goes closer, while its mark is
+  in view. The view goes
   from the whole web to six times in; it is not kept in the address.
   Closer, the view follows the keys: where they land on a cell out of
   sight, by an arrow past the window's edge, a find or stepping out of
@@ -72,19 +80,20 @@ on it acts on the network.
 - **At the foot, one small line:** how many cells there are, how many
   pairs talk, how many need him, and when it was read; reaching, until
   the node has said who talks with whom, or that no map can be drawn,
-  where the node is too old to say. Only while it is so, it names a
-  machine or a builder in trouble, with why, or counts them once more
-  than two are, and says that the realm is out of balance. A machine
-  that isn't answering and holds no cell is no trouble. Machines and
-  builders are not drawn on the map.
+  where the node is too old to say. Only while it is so, it counts the
+  machines and builders that want tending, in the line's own quiet words,
+  which lead to the first of their rows, and says that the realm is out
+  of balance. A machine that isn't answering and holds no cell is no
+  trouble. Machines and builders are not drawn on the map.
 - **The same cells stand as an outline,** a key away: a row for each cell
   that needs him or is stuck, a row for a machine or builder in trouble,
   the rest folded by how they stand, and last two closed rows, the
   realm's balance and what the cells spent today, each opened in place.
-  A row is one line: a name or a phrase too long for it is cut at its
-  end, and whole once the row is open. What a row asks of him is set to
-  be read, on two lines where it takes them. A machine's row says how many
-  cells it holds and why it wants tending, and its figures once open.
+  A row is one line: a name or a phrase too long for it is cut at a
+  word's end, and whole once the row is open. What a row asks of him is
+  set to be read, on two lines where it takes them. A machine's row says
+  how many cells it holds and why it wants tending, whole, and its
+  figures once open.
 
 ## Keys
 
@@ -92,9 +101,9 @@ on it acts on the network.
 | ---------------- | ------------------------------------------------------------ |
 | Arrows, h j k l  | Walk to the nearest cell that way; closer, the view follows  |
 | Return           | Go in to the cell the keys are on, or back out of it         |
-| +                | Go closer to the web, about the cell the keys are on         |
+| +                | Go a step closer to the web, about the cell the keys are on  |
 | 0                | Show the whole web again                                     |
-| -                | Step back out of what is open, then out of a closer view     |
+| -                | Step back out of what is open, then a step out of the view   |
 | n                | Go in to the next cell that needs him                        |
 | /                | Find a cell by its name; Return goes to the first found      |
 | Esc              | Let go of the name being found                               |

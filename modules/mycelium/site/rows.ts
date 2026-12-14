@@ -28,11 +28,10 @@ function sketch(shapes: string): string {
   return `<svg class="mk" viewBox="0 0 16 16" aria-hidden="true">${shapes}</svg>`;
 }
 
-/** The mark of each kind of row inside a cell: a document, more of them, a cell. */
-const ROW_MARKS: Readonly<Record<Row["kind"], string>> = {
+/** The mark of each kind of row inside a cell but a cell's, which wears its own: a document, more of them. */
+const ROW_MARKS: Readonly<Record<Exclude<Row["kind"], "cell">, string>> = {
   document: sketch('<path d="M4 2h6l3 3v9H4zM6.5 7h4M6.5 10h4"/>'),
   more: sketch('<circle class="dot" cx="8" cy="8" r="4.2"/>'),
-  cell: sketch('<circle class="dot" cx="8" cy="8" r="4.2"/>'),
 };
 
 /** The mark of each line said aside: a making, talk, a place. */
@@ -103,17 +102,64 @@ function ask({ says, tone, since }: Opened): string {
   return `<p class="ask ${tone}">${escaped(says)}${from}</p>`;
 }
 
+/** What parts two words: a space, or the line's break a quest wrote between them. */
+const BETWEEN = /\s+/u;
+
 /**
- * A name as words the sheet can hide one at a time: each word a part of
- * its own, the space before it inside it, so a name too long for its line
- * is cut at a word's end and the ellipsis stands where the first word
- * hidden began. The words read, and are copied, as they were written.
+ * How many of its words a text is given a part each for: more than two
+ * lines of the widest thing the page cuts hold. A peer or a model writes
+ * these words and no field of theirs is capped, so the words past these
+ * are one part more, which no line a reader sees ever reaches.
+ */
+const WORDS_MOST = 48;
+
+/** A stop a word ends in, which leads into what follows it: never what a cut ends on. */
+const STOP = /[,;:]$/u;
+
+/**
+ * The words of `text`, each a part of its own the sheet can hide, the
+ * space before it inside it. Where a stop is `led` on, one that ends a
+ * word stands in the next word's part, before its space, so a line cut
+ * after that word ends on the word and not on a comma before the stops.
+ */
+function boxed(text: string, led: boolean): string {
+  const all = text.split(BETWEEN).filter(Boolean);
+  const words = [...all.slice(0, WORDS_MOST), ...[all.slice(WORDS_MOST).join(" ")].filter(Boolean)];
+  const held = words.map((word, at) =>
+    led && at < words.length - 1 ? word.replace(STOP, "") : word,
+  );
+  return held
+    .map((word, at) => {
+      const before = at === 0 ? "" : `${(words[at - 1] ?? "").slice(held[at - 1]?.length)} `;
+      return `<span class="w">${escaped(`${before}${word}`)}</span>`;
+    })
+    .join("");
+}
+
+/**
+ * Words the sheet can hide one at a time, on one line: each word a part
+ * of its own, so what is too long for its line is cut at a word's end and
+ * the ellipsis stands where the first word hidden began, a stop that
+ * ended the last one shown hidden with it. The one way the page cuts what
+ * it says at rest: a name said aside, a plan's title, what a cell is for,
+ * and a row's name and what it says. The words read, and are copied, as
+ * they were written, a line's break between two as the space a browser
+ * draws one as.
  */
 function worded(name: string): string {
-  return name
-    .split(" ")
-    .map((word, at) => `<span class="w">${at === 0 ? "" : " "}${escaped(word)}</span>`)
-    .join("");
+  return boxed(name, true);
+}
+
+/**
+ * Words kept to two lines and cut at a word's end: parts as `worded`
+ * makes, in a part of their own inside what says them, each stop with the
+ * word it ends, since a second line may start at any part. Where words so
+ * cut take a second line the box that starts it starts it a space in, so
+ * the sheet leads the first by a space's room too and sets the lines that
+ * far back, inside the thing that says them, which stays where it stood.
+ */
+function lined(words: string): string {
+  return words === "" ? "" : `<span class="wrap">${boxed(words, false)}</span>`;
 }
 
 /**
@@ -131,29 +177,37 @@ function folder(named: Aside["named"]): string {
     : `<span class="folder code" translate="no"><bdi>${escaped(title)}</bdi></span>`;
 }
 
+/** The dot between two names of a line said aside, said as a letter, as its note's is. */
+const DOT = '<span class="sep-said">· </span>';
+
 /**
  * A line said aside: its mark; the words that lead it and each thing it
- * names, a link, a comma between two; then, apart, how many more or how
- * long ago, and its note as a part after a dot. What it names and what
- * follows are two parts of the line, so a phone can set the second under
- * the first. A name's words are parts of their own inside its link
- * (`worded`), so the sheet can cut one too long for the line at a word's
- * end and leave the link its press; the comma after it is cut with it,
- * since an ellipsis says as well that another follows. A place is named
- * by identifiers, so it is set as code and left as written, its folder
- * the line under it.
+ * names, a link, the page's quiet dot between two, so they read as a list;
+ * then, apart, how many more or how long ago, and its note as a part after
+ * a dot. What it names and what follows are two parts of the line, so a
+ * phone can set the second under the first. A name is as wide as the words
+ * it shows (opened.ts cuts it), and its words are parts of their own
+ * inside its link (`worded`), so where a line is still too short the sheet
+ * cuts the last at a word's end and leaves the link its press. A place is
+ * named by identifiers, so it is set as code and left as written: its
+ * repository and its tree are two parts with the dot between them
+ * (`part`), each set apart from its line's direction so the sheet can cut
+ * one at its start, and its folder the line under it.
  */
 function aside({ kind, lead, named, rest, note }: Aside): string {
   const quiet = (words: string): string => (words === "" ? "" : `<i>${escaped(words)}</i>`);
-  const links = named.map(({ name, href, title }, at) => {
+  const place = kind === "place";
+  const links = named.map(({ name, href, title, tree }) => {
     const rested = title === undefined ? "" : ` title="${escaped(title)}"`;
-    const comma = at < named.length - 1 ? "," : "";
-    return `<a href="${escaped(href)}"${rested}><span class="cut">${worded(`${name}${comma}`)}</span></a>`;
+    const parts = [name, ...(tree === undefined ? [] : [tree])];
+    const words = place
+      ? parts.map((each, at) => part(`<bdi>${escaped(each)}</bdi>`, at > 0)).join("")
+      : worded(parts.join(" "));
+    return `<a href="${escaped(href)}"${rested}><span class="cut">${words}</span></a>`;
   });
-  const names = [quiet(lead), ...links].filter(Boolean).join(" ");
+  const names = [quiet(lead), links.join(` ${DOT}`)].filter(Boolean).join(" ");
   const after = `${quiet(rest)}${note === "" ? "" : part(`<i>${escaped(note)}</i>`, true)}`;
   const more = after === "" ? "" : ` <span class="rest">${after}</span>`;
-  const place = kind === "place";
   const open = place ? '<span class="said code" translate="no">' : '<span class="said">';
   return (
     `<p class="aside ${kind}"><span class="g">${ASIDE_MARKS[kind]}</span>` +
@@ -211,19 +265,29 @@ function strip({ ticked, steps }: NonNullable<Row["strip"]>): string {
   );
 }
 
-/** What a row says of what it names: a document's steps after their bars. */
+/**
+ * What a row says of what it names: a document's steps after their bars,
+ * and a cell's what it does, in the ink of who must act where it asks,
+ * and then held to two lines, as every row that asks is.
+ */
 function saysOf(row: Row): string {
   if (row.kind === "document") {
     const bars = row.strip === undefined ? "" : strip(row.strip);
     return `<span class="says steps">${bars}<span class="count">${escaped(row.says)}</span></span>`;
   }
-  return `<span class="says">${escaped(row.says)}</span>`;
+  const tone = row.tone ? ` ${row.tone}` : "";
+  return `<span class="says${tone}">${(row.tone ? lined : worded)(row.says)}</span>`;
 }
 
-/** One row inside an opened cell: a link where it leads somewhere, else words alone. */
+/**
+ * One row inside an opened cell: a link where it leads somewhere, else
+ * words alone. A cell's wears its own mark, as its row in the outline does.
+ */
 function kid(row: Row): string {
-  const what = `<span class="what"${row.quoted ? QUOTED : ""}>${escaped(row.what)}</span>`;
-  const cells = `<span class="g">${ROW_MARKS[row.kind]}</span>${what}${saysOf(row)}`;
+  const what = `<span class="what"${row.quoted ? QUOTED : ""}>${worded(row.what)}</span>`;
+  const mark =
+    row.kind === "cell" ? cellMark(row.drawn ?? "husk", row.tone ?? "") : ROW_MARKS[row.kind];
+  const cells = `<span class="g">${mark}</span>${what}${saysOf(row)}`;
   return row.href === null
     ? `<p class="kid ${row.kind}">${cells}</p>`
     : `<a class="kid ${row.kind}" href="${escaped(row.href)}">${cells}</a>`;
@@ -242,7 +306,7 @@ function inside(opened: Opened): string {
   const purpose =
     opened.purpose === ""
       ? ""
-      : `<blockquote class="for"${QUOTED}>${escaped(opened.purpose)}</blockquote>`;
+      : `<blockquote class="for"${QUOTED}>${lined(opened.purpose)}</blockquote>`;
   const held = `${purpose}${opened.rows.map(kid).join("")}`;
   const stands = fact([opened.stands], " stands");
   const quiet = `${opened.asides.map(aside).join("")}${stands}${fact(opened.facts)}`;
@@ -271,18 +335,26 @@ interface Drawing {
 function node(row: Line, level: number, drawing: Drawing): string {
   const mark = row.kind === "cell" ? cellMark(row.drawn ?? "idle", row.tone) : LINE_MARKS[row.kind];
   const tone = row.tone === "" ? "" : ` ${row.tone}`;
+  // A fold holds nothing: opened, the rows it stands for follow it at its own level.
+  const holds = row.open === true && row.kind !== "fold";
+  // A row at rest is cut by the sheet where it is too long, at a word's end, what it asks
+  // on two lines; one that is open, or holds nothing to open, wraps whole, as it was written.
+  const plain = holds || row.open === null;
+  const said = plain ? escaped : worded;
   const name = row.code
-    ? `<span class="name code" translate="no">${escaped(row.name)}</span>`
-    : `<span class="name">${escaped(row.name)}</span>`;
+    ? `<span class="name code" translate="no">${said(row.name)}</span>`
+    : `<span class="name">${said(row.name)}</span>`;
   const when = row.when === "" ? "" : `<span class="when">${escaped(row.when)}</span>`;
-  const says = `<span class="says${tone}">${escaped(row.says)}</span>`;
+  // What a cell asks is its own words, held to two lines; why a machine or a builder wants
+  // tending is the page's, which is never cut, so it wraps whole.
+  const toned = row.kind === "cell" ? lined : escaped;
+  const asked = plain || row.tone === "" ? said : toned;
+  const says = `<span class="says${tone}">${asked(row.says)}</span>`;
   // What holds nothing to open, as a machine's share of the work, only says: it is no row of
   // the tree, so the keys step past it and a press opens nothing, as on a row inside a cell.
   if (row.open === null && row.kind !== "fold") {
     return `<p class="kid ${row.kind}"><span class="g">${mark}</span>${name}${says}${when}</p>`;
   }
-  // A fold holds nothing: opened, the rows it stands for follow it at its own level.
-  const holds = row.open === true && row.kind !== "fold";
   const detail = row.cell === null || !holds ? undefined : drawing.opened(row.cell);
   // An opened cell says what it says under its name, whole (inside), so its own line is its
   // name, across the row, and its age.

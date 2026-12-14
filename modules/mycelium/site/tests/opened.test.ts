@@ -25,6 +25,14 @@ const AND_MORE = /^and \d+ more$/u;
 /** Words that would say a plan is over, or how far through it is as a share. */
 const OVER_OR_A_SHARE = /done|%|percent|finished|complete/iu;
 
+/** Whether what a cell that stands so says asks something of him, or tells of trouble. */
+function toneOf(standing: string): Opened["tone"] {
+  if (standing === "asks") {
+    return "asks";
+  }
+  return standing === "stuck" ? "alert" : "";
+}
+
 /** What `opened` says aside, held to say it so: its ties and its place were rows. */
 function asidesOf(opened: Opened | undefined): readonly Aside[] {
   assert.ok(
@@ -232,9 +240,10 @@ it("says aside who made it, the two it talks with most and how many more, and wh
     lead: "",
     named: [
       {
-        name: "harbour · sails",
+        name: "harbour",
         href: "mycelium:repository/github:skiff/harbour",
         title: "~/src/harbour",
+        tree: "sails",
       },
     ],
     rest: "",
@@ -254,29 +263,25 @@ it("names a tree cut at its stamp, and keeps the folder out of every line", () =
         trees: branch === null ? [] : [{ repo: "github:skiff/harbour", branch }],
       }),
     ).at(-1)?.named[0];
-  assert.equal(place("sprout-1796500007919-0a1b2c3d")?.name, "harbour · sprout-1796500007919");
-  assert.equal(place("joel/sprout-1796500007919-0a1b2c3d")?.name, "harbour · sprout-1796500007919");
-  assert.equal(place("tide-1796500007919")?.name, "harbour · tide-1796500007919", "a stamp alone");
+  assert.equal(place("sprout-1796500007919-0a1b2c3d")?.tree, "sprout-1796500007919");
+  assert.equal(place("joel/sprout-1796500007919-0a1b2c3d")?.tree, "sprout-1796500007919");
+  assert.equal(place("tide-1796500007919")?.tree, "tide-1796500007919", "a stamp alone");
   assert.equal(
-    place("tide-1796500007919-0a1b2c3d")?.name,
-    "harbour · tide-1796500007919-0a1b2c3d",
+    place("tide-1796500007919-0a1b2c3d")?.tree,
+    "tide-1796500007919-0a1b2c3d",
     "only a sprout's tail is cut: another tree's name is its own, whatever it ends in",
   );
   assert.equal(
-    place("resprout-1796500007919-0a1b2c3d")?.name,
-    "harbour · resprout-1796500007919-0a1b2c3d",
+    place("resprout-1796500007919-0a1b2c3d")?.tree,
+    "resprout-1796500007919-0a1b2c3d",
     "and a sprout's name starts with the word",
   );
   assert.equal(
-    place("a-heron-reads-the-tide-tables-as-a-gull-does-12")?.name,
-    "harbour · a-heron-reads-the-tide-tables-as-a-gull-does-12",
+    place("a-heron-reads-the-tide-tables-as-a-gull-does-12")?.tree,
+    "a-heron-reads-the-tide-tables-as-a-gull-does-12",
     "a tree named in words is whole",
   );
-  assert.equal(
-    place("sails-2026-0a1b2c3d")?.name,
-    "harbour · sails-2026-0a1b2c3d",
-    "a year is no stamp",
-  );
+  assert.equal(place("sails-2026-0a1b2c3d")?.tree, "sails-2026-0a1b2c3d", "a year is no stamp");
   assert.equal(place(null)?.name, "harbour");
   const folder = "/home/tester/trees/w-sprout-1796500007919-0a1b2c3d/src/harbour";
   const worked = lone({
@@ -390,18 +395,31 @@ it("opens a receptor to the cells that took what it heard, with no way to talk t
   const calls = [...web.marks.values()].find((mark) => mark.cell?.short === "calls");
   assert.ok(calls);
   const opened = openedOf(web, calls.id);
+  // Each is a cell's row as the outline has it at rest: its own mark, and what it does.
+  const fed = web.wants.filter((each) => each.receptor === calls.id).map((each) => each.cell);
+  assert.equal(fed.length, 3);
   assert.deepEqual(
-    opened?.rows.map((row) => [row.kind, row.says]),
-    [
-      ["cell", "took what it heard"],
-      ["cell", "took what it heard"],
-      ["cell", "took what it heard"],
-    ],
+    opened?.rows.map((row) => [row.kind, row.says, row.drawn, row.tone]),
+    fed.map((id) => {
+      const mark = web.marks.get(id);
+      assert.ok(mark?.cell);
+      return ["cell", saysOf(mark.cell), mark.drawn, toneOf(mark.cell.standing)];
+    }),
+  );
+  assert.ok(
+    opened?.rows.every((row) => row.says !== "took what it heard"),
+    "none says what ties it to the receptor: that is said once, under them",
   );
   assert.deepEqual([opened?.says, opened?.ways], ["heard 1 thing this hour, 4 today", []]);
   assert.deepEqual(
     [opened?.tone, opened?.since, opened?.asides, opened?.stands, opened?.facts],
-    ["", "", [], "heard 1 thing this hour, 4 today", []],
+    [
+      "",
+      "",
+      [],
+      "heard 1 thing this hour, 4 today",
+      ["3 cells took what it heard in the last ten minutes"],
+    ],
     "a receptor asks nothing, so what it heard is how it stands",
   );
   assert.equal(opened?.purpose, "", "a receptor works on no quest");
@@ -418,9 +436,13 @@ it("opens a husk to the cells it made, which is all the node holds of it", () =>
     ["A cell that has ended", "it made 1 cell still here", "", "", [], []],
   );
   assert.equal(opened?.stands, "it made 1 cell still here");
+  const [made] = web.makings.filter((each) => each.by === "ENDED0").map((each) => each.cell);
+  const mark = web.marks.get(made ?? "");
+  assert.ok(mark?.cell);
   assert.deepEqual(
-    opened?.rows.map((row) => [row.kind, row.says]),
-    [["cell", "it made this"]],
+    opened?.rows.map((row) => [row.kind, row.says, row.drawn, row.tone]),
+    [["cell", saysOf(mark.cell), mark.drawn, toneOf(mark.cell.standing)]],
+    "the cell it made is a cell's row: its own mark and what it does, not that it was made",
   );
   assert.equal(openedOf(web, "nobody"), undefined);
 });

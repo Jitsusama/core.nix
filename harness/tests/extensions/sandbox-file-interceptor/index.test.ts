@@ -67,9 +67,16 @@ beforeEach(() => {
 	writeFileSync(join(home, ".config/git/config"), "[user]\n");
 	mkdirSync(work);
 	writeFileSync(join(work, "notes.md"), "work\n");
+	// The interceptor judges by the account's home, where the places a
+	// machine hides of its own are read: the made-up one, so no case
+	// passes or fails by the config of whoever runs it.
+	vi.stubEnv("HOME", home);
 });
 
-afterEach(() => rmSync(base, { recursive: true, force: true }));
+afterEach(() => {
+	vi.unstubAllEnvs();
+	rmSync(base, { recursive: true, force: true });
+});
 
 const strict = { PI_SANDBOX: "strict" };
 

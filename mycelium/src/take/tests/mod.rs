@@ -34,12 +34,12 @@ mod went;
 /// How long a test waits for what should come.
 const PATIENCE: Duration = Duration::from_secs(10);
 
-/// Takes `take` on `given`'s machine as one a room beside it passed
+/// Takes `take` on `given`'s machine as one a machine beside it passed
 /// on.
 async fn passed_here(given: &Given, take: &Take) -> Result<Value, String> {
     // As the kind that claims least: nothing here may rest on a
-    // room having vouched. The node's tests hand each kind through
-    // its socket, and those of `stood` one a room vouched for.
+    // machine having vouched. The node's tests hand each kind through
+    // its socket, and those of `stood` one a machine vouched for.
     here_as_passed(given, take, Passed::Unknown).await
 }
 

@@ -1,6 +1,7 @@
 # shellcheck shell=bash # The check that reads it runs under bash.
-# What chunks-given-back-check.sh, chunks-given-back-floor-check.sh
-# and chunks-given-back-packing-check.sh run chunks-given-back.sh,
+# What chunks-given-back-check.sh, chunks-given-back-floor-check.sh,
+# chunks-given-back-packing-check.sh and
+# chunks-given-back-room-check.sh run chunks-given-back.sh,
 # the script named first, among: stand-ins for btrfs, date, timeout
 # and sleep, each answering only the calls the script may make, the
 # accounts' runtime folders in a folder of its own, where a mark says
@@ -62,8 +63,12 @@ if [ "\$*" = "filesystem usage -b \$at" ]; then
     printf 'Overall:\n    Device size:\t\t952.85GiB\n'
     exit 0
   fi
-  printf 'Overall:\n    Device size:\t\t%s\n    Device unallocated:\t\t%s\n' \
-    "\$(cat "$work/size")" "\$(cat "$work/free")"
+  # Where a step left it so, btrfs says the chunks and nothing of what
+  # is in no chunk.
+  printf 'Overall:\n    Device size:\t\t%s\n' "\$(cat "$work/size")"
+  if [ ! -e "$work/roomless" ]; then
+    printf '    Device unallocated:\t\t%s\n' "\$(cat "$work/free")"
+  fi
   if [ ! -e "$work/no-metadata" ]; then
     printf '\nData,single: Size:1, Used:1 (100.00%%)\n'
     printf '\nMetadata,DUP: Size:%s, Used:%s (50.00%%)\n' \
@@ -111,11 +116,24 @@ if [[ \$filter == -musage=* ]]; then
   fi
 fi
 echo "\$step" >>"$work/steps"
+# Where a case says so, whatever else wrote as the step it names ran
+# left the bytes it names in no chunk, however the step then ends, and
+# a step leaves btrfs saying nothing of what is in no chunk.
+if [ -s "$work/step-takes" ]; then
+  read -r of left <"$work/step-takes"
+  if [ "\$of" = "\$step" ]; then
+    echo "\$left" >"$work/free"
+  fi
+fi
+if [ -e "$work/step-hides-room" ]; then
+  : >"$work/roomless"
+fi
 # A step is written to the device the disk is mounted from, a data
 # step as a metadata one: a GiB and 100 MiB each, in the sectors the
 # kernel's file counts seventh, where the case's device has one. A
 # device that came again as the step ran counts from nothing, and one
-# that went as it ran has no count.
+# that went as it ran has no count: as any step ran, or as the one
+# the case names did.
 written="$work/blocks/dm-3/stat"
 if [ -s "\$written" ]; then
   awk '{ \$7 += 2301952; print }' "\$written" >"\$written.new"
@@ -124,7 +142,10 @@ if [ -s "\$written" ]; then
     echo "1 0 8 0 1 0 8 0 0 0 0" >"\$written"
   fi
   if [ -e "$work/goes-unread" ]; then
-    rm "\$written"
+    gone=\$(cat "$work/goes-unread")
+    if [ -z "\$gone" ] || [ "\$gone" = "\$step" ]; then
+      rm "\$written"
+    fi
   fi
 fi
 if [ -e "$work/step-garbles" ]; then
@@ -152,6 +173,19 @@ fi
 felled() {
   trap - TERM
   kill "-\$1" "\$\$"
+}
+# What a step gives, the bytes named: to what is in no chunk for a
+# data step, and off what the metadata chunks take for a metadata
+# one. Where a case says so, what a metadata step takes off its
+# chunks goes into no chunk, both copies of it, as chunks handed back
+# do, however the step ends. Only where a case says so: the cases
+# older than the script's reading after a step hold their bounds with
+# the room in no chunk left as the case set it.
+gave() {
+  echo \$((\$(cat "\$room") + sign * \$1)) >"\$room"
+  if [ "\$sign" -eq -1 ] && [ -e "$work/hands-back" ]; then
+    echo \$((\$(cat "$work/free") + 2 * \$1)) >"$work/free"
+  fi
 }
 said() {
   case "\${moves:-1}" in
@@ -202,7 +236,7 @@ lasts() {
     mv "\$written.new" "\$written"
   fi
   echo "\$step" >>"$work/ended"
-  echo \$((\$(cat "\$room") + sign * \$1)) >"\$room"
+  gave "\$1"
 }
 comes() {
   : >"$mark"
@@ -248,7 +282,7 @@ ends)
   exit 124
   ;;
 ends+*)
-  echo \$((\$(cat "\$room") + sign * \${gives#ends+})) >"\$room"
+  gave "\${gives#ends+}"
   echo 06:00:00 >"$work/clock"
   exit 124
   ;;
@@ -302,11 +336,11 @@ stays+*)
     echo "\$step" >>"$work/ended"
     felled TERM
   fi
-  echo \$((\$(cat "\$room") + sign * \${gives#stays+})) >"\$room"
+  gave "\${gives#stays+}"
   said
   ;;
 *)
-  echo \$((\$(cat "\$room") + sign * \${gives:-0})) >"\$room"
+  gave "\${gives:-0}"
   said
   ;;
 esac
@@ -470,6 +504,7 @@ disk() {
   rm -f "$work/real-timeout" "$work/begun" "$work/takes" "$work/goes" "$work/outlived"
   rm -f "$work/overrun" "$work/misplaced" "$work/garbles" "$work/took"
   rm -f "$work/step-garbles" "$work/frees" "$work/came-again" "$work/goes-unread"
+  rm -f "$work/hands-back" "$work/step-takes" "$work/step-hides-room" "$work/roomless"
   rm -f "$work/step-breaks" "$work/writes-on" "$work/dies-slowly" "$work/let-die" "$work/unreleased"
   rm -rf "$work/run" "$work/kept" "$work/tmp"
   mkdir -p "$work/run/1000" "$work/kept" "$work/tmp"
@@ -518,6 +553,14 @@ someone() {
 # seconds.
 goes() {
   : >"$work/goes"
+}
+
+# As the step named STEP runs, each run of it, whatever else writes
+# leaves GIB in no chunk, however the step ends: a step that fails or
+# is killed gives nothing itself, and one that packs its chunks hands
+# room back, so neither can take the room a reading after it finds.
+taken() {
+  echo "$1 $(($2 * gib))" >"$work/step-takes"
 }
 
 # The next step run is held: someone comes to the machine as it runs,

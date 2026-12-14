@@ -13,7 +13,7 @@
 use super::carried_beside::as_its_links_end;
 use super::carries_itself::{asks as session_asks, carry_to};
 use super::seated::QUEST;
-use super::weighed::{asks_tern, skiff_seated};
+use super::weighed::{asks_tern, skiff_given_a_session};
 use super::*;
 
 /// What the log says of tern's giving that couldn't be read, as it
@@ -50,11 +50,11 @@ fn said_unread() -> Vec<String> {
 async fn a_sessions_own_carry_refused_for_what_was_given_unread_is_said_once_in_a_while() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated(dir.path(), &store).await;
-    let _stops = Stops(room.stopped.clone());
+    let machine = skiff_given_a_session(dir.path(), &store).await;
+    let _stops = Stops(machine.stopped.clone());
     unkept(dir.path());
     for ask in 1..=3 {
-        let said = session_asks(&room, carry_to("tern")).await;
+        let said = session_asks(&machine, carry_to("tern")).await;
         let why = said["Err"].as_str().unwrap_or_default();
         assert!(why.ends_with(ASK_AGAIN), "ask {ask} is refused: {said}");
     }
@@ -72,10 +72,10 @@ async fn a_sessions_own_carry_refused_for_what_was_given_unread_is_said_once_in_
 async fn a_programs_carry_refused_for_what_was_given_unread_is_said_once_in_a_while() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated(dir.path(), &store).await;
-    let _stops = Stops(room.stopped.clone());
+    let machine = skiff_given_a_session(dir.path(), &store).await;
+    let _stops = Stops(machine.stopped.clone());
     unkept(dir.path());
-    let end = as_its_links_end(dir.path(), &room);
+    let end = as_its_links_end(dir.path(), &machine);
     for ask in 1..=3 {
         let told = answered(&end, Ok(asks_tern())).await;
         assert!(
@@ -103,8 +103,8 @@ async fn a_programs_carry_refused_for_what_was_given_unread_is_said_once_in_a_wh
 async fn a_sessions_carry_to_a_machine_given_nothing_says_who_to_tell_and_of_what() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated(dir.path(), &store).await;
-    let _stops = Stops(room.stopped.clone());
+    let machine = skiff_given_a_session(dir.path(), &store).await;
+    let _stops = Stops(machine.stopped.clone());
     let told = |to: &str| {
         format!(
             "skiff keeps no word of the machine that made it that {to} was given {QUEST}, and \
@@ -115,13 +115,13 @@ async fn a_sessions_carry_to_a_machine_given_nothing_says_who_to_tell_and_of_wha
              {to} was given {QUEST}"
         )
     };
-    let said = session_asks(&room, carry_to("heron")).await;
+    let said = session_asks(&machine, carry_to("heron")).await;
     assert_eq!(
         said["Err"].as_str(),
         Some(told("\"heron\"").as_str()),
         "heron was given nothing, and the seat is told who to tell: {said}"
     );
-    let said = session_asks(&room, carry_to("`mycelium holds self end`")).await;
+    let said = session_asks(&machine, carry_to("`mycelium holds self end`")).await;
     let odd = "\"\\u{60}mycelium holds self end\\u{60}\"";
     let no_name = format!(
         "skiff keeps no word of the machine that made it that {odd} was given {QUEST}, and a \

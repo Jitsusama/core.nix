@@ -36,7 +36,7 @@ mod words;
 /// laid ([`super::own::woken`]), in hold 5e551011, where this process runs
 /// below its program 4242, another lane's beside it, and one of tern's.
 /// Its node said it started 5e551011 in the fence `said` names, if any.
-pub(super) fn room(dir: &Path, said: Option<&str>) -> Shared<Memory> {
+pub(super) fn worker_machine(dir: &Path, said: Option<&str>) -> Shared<Memory> {
     room_below(dir, said, Some(P4242))
 }
 
@@ -50,7 +50,7 @@ pub(super) fn started(dir: &Path, ticks: u64) {
         .expect("when it started is written");
 }
 
-/// [`room`], with this process below `program`: 4242 is the program of
+/// [`worker_machine`], with this process below `program`: 4242 is the program of
 /// 5e551011, 4343 of b0b0d1ce, and none is in no hold.
 pub(super) fn room_below(dir: &Path, said: Option<&str>, program: Option<u32>) -> Shared<Memory> {
     let store = Memory::default();
@@ -91,22 +91,22 @@ pub(super) fn room_below(dir: &Path, said: Option<&str>, program: Option<u32>) -
     shared
 }
 
-/// A client of `room`'s worker socket, served as the node serves each:
+/// A client of `machine`'s worker socket, served as the node serves each:
 /// the kernel names this process at its other end.
-pub(in crate::node) fn client_of(room: &Shared<Memory>) -> Client {
-    client_with(room, &super::super::Holdings::default())
+pub(in crate::node) fn client_of(machine: &Shared<Memory>) -> Client {
+    client_with(machine, &super::super::Holdings::default())
 }
 
 /// [`client_of`], its connection kept among `holdings`, so two of them
 /// are one process's as the node's own are.
 pub(in crate::node) fn client_with(
-    room: &Shared<Memory>,
+    machine: &Shared<Memory>,
     holdings: &super::super::Holdings,
 ) -> Client {
     let (ours, theirs) = tokio::net::UnixStream::pair().expect("a pair of sockets");
     tokio::spawn(super::super::serve(
         theirs,
-        room.clone(),
+        machine.clone(),
         super::super::socket::Answers {
             uid: own_uid(),
             senses: false,
@@ -124,8 +124,8 @@ pub(in crate::node) fn client_with(
 }
 
 /// What the node's own socket answers `request`, as a line's JSON.
-fn answered(room: &Shared<Memory>, request: Request) -> Value {
-    serde_json::to_value(room.answer(request)).expect("an answer")
+fn answered(machine: &Shared<Memory>, request: Request) -> Value {
+    serde_json::to_value(machine.answer(request)).expect("an answer")
 }
 
 /// The ids of the sessions `answer` lists.
@@ -147,14 +147,14 @@ fn sessions_in(answer: &Value) -> Vec<&str> {
 #[tokio::test]
 async fn a_fenced_hold_on_a_machine_reads_the_realm_as_the_node_answers_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), Some("\"fence\""));
-    let sessions = answered(&room, Request::Sessions);
+    let node = worker_machine(dir.path(), Some("\"fence\""));
+    let sessions = answered(&node, Request::Sessions);
     assert_eq!(
         sessions_in(&sessions),
         ["01a1", "01b2", "02f9"],
         "the node knows the realm's: {sessions}"
     );
-    let (reader, cells) = (client_of(&room), client_of(&room));
+    let (reader, cells) = (client_of(&node), client_of(&node));
     tokio::task::spawn_blocking(move || {
         // One connection, as `mycelium balance` reads both on one.
         let mut reader = reader;
@@ -228,8 +228,8 @@ async fn a_fenced_hold_on_a_machine_reads_the_realm_as_the_node_answers_it() {
 
 /// That each read of the realm is refused `reader`'s kind of hold for a
 /// reason holding `why`, which still reads its own machine's cells.
-async fn reads_its_own_machine_alone(room: &Shared<Memory>, why: &'static str) {
-    super::own::woken(room);
+async fn reads_its_own_machine_alone(node: &Shared<Memory>, why: &'static str) {
+    super::own::woken(node);
     let asks = [
         json!("Sessions"),
         json!("Machines"),
@@ -241,10 +241,10 @@ async fn reads_its_own_machine_alone(room: &Shared<Memory>, why: &'static str) {
     // A machine of the realm's beside its own, which the node knows of
     // and a read of its own machine's cells never lists (#719's
     // fix-after).
-    room.store
+    node.store
         .put_machine(&crate::placement::tests::machine("tern", "linux", 32, &[]))
         .expect("tern's word is kept");
-    let known = answered(room, Request::Machines);
+    let known = answered(node, Request::Machines);
     assert!(
         known["Ok"]["Machines"]
             .as_array()
@@ -253,9 +253,9 @@ async fn reads_its_own_machine_alone(room: &Shared<Memory>, why: &'static str) {
     );
     // And has measured its own, as a node that runs has, so the read
     // keeps one machine and passes over one.
-    let _ = room.keep_measured(&room.measure());
-    let clients: Vec<Client> = asks.iter().map(|_| client_of(room)).collect();
-    let cells = client_of(room);
+    let _ = node.keep_measured(&node.measure());
+    let clients: Vec<Client> = asks.iter().map(|_| client_of(node)).collect();
+    let cells = client_of(node);
     tokio::task::spawn_blocking(move || {
         for (ask, mut client) in asks.iter().zip(clients) {
             let refused = client.ask(ask);
@@ -295,17 +295,17 @@ async fn reads_its_own_machine_alone(room: &Shared<Memory>, why: &'static str) {
 #[tokio::test]
 async fn a_strict_hold_reads_its_own_machines_cells_alone() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let strict = room(dir.path(), Some("\"strict\""));
+    let strict = worker_machine(dir.path(), Some("\"strict\""));
     reads_its_own_machine_alone(&strict, "runs in the strict fence").await;
 }
 
 #[tokio::test]
 async fn a_hold_whose_fence_the_node_never_said_reads_as_a_strict_one() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let unsaid = room(dir.path(), None);
+    let unsaid = worker_machine(dir.path(), None);
     reads_its_own_machine_alone(&unsaid, "said no fence").await;
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let misread = room(dir.path(), Some("\"loose\""));
+    let misread = worker_machine(dir.path(), Some("\"loose\""));
     reads_its_own_machine_alone(&misread, "said no fence").await;
 }
 
@@ -314,14 +314,14 @@ async fn a_hold_whose_fence_the_node_never_said_reads_as_a_strict_one() {
 #[tokio::test]
 async fn a_hold_beside_its_nodes_own_account_reads_as_a_strict_one() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let mut beside = room(dir.path(), Some("\"fence\""));
+    let mut beside = worker_machine(dir.path(), Some("\"fence\""));
     beside.starts_apart = false;
     reads_its_own_machine_alone(&beside, "run as its own account").await;
 }
 
-/// Why `room` refuses this process `ask`, a read of the realm.
-async fn refused(room: &Shared<Memory>, ask: Value) -> String {
-    let mut client = client_of(room);
+/// Why `machine` refuses this process `ask`, a read of the realm.
+async fn refused(machine: &Shared<Memory>, ask: Value) -> String {
+    let mut client = client_of(machine);
     let answer = tokio::task::spawn_blocking(move || client.ask(&ask))
         .await
         .expect("the reader's run");
@@ -339,21 +339,21 @@ async fn refused(room: &Shared<Memory>, ask: Value) -> String {
 #[tokio::test]
 async fn a_read_through_the_worker_socket_keeps_nothing_and_tells_no_more() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let mut room = room(dir.path(), Some("\"fence\""));
+    let mut machine = worker_machine(dir.path(), Some("\"fence\""));
     let kept = dir.path().join("placements");
-    room.placements = Some(Arc::new(crate::placements::Log::at(kept.clone())));
+    machine.placements = Some(Arc::new(crate::placements::Log::at(kept.clone())));
     // Every record the node holds of a kind this socket doesn't list,
     // each of which its own socket gets by its key.
     let listed =
         "builder cell forage formed hub machine receptor session team tie unanswered woven";
-    let mut keys: Vec<String> = crate::daemon::Holds::kinds(&room)
+    let mut keys: Vec<String> = crate::daemon::Holds::kinds(&machine)
         .into_keys()
         .filter(|kind| !listed.split(' ').any(|listed| listed == kind))
-        .filter_map(|kind| crate::daemon::Holds::records(&room, &kind))
+        .filter_map(|kind| crate::daemon::Holds::records(&machine, &kind))
         .flat_map(std::collections::BTreeMap::into_keys)
         .collect();
     assert!(!keys.is_empty(), "the node holds some");
-    let session = crate::daemon::Holds::records(&room, "session")
+    let session = crate::daemon::Holds::records(&machine, "session")
         .and_then(|sessions| sessions.into_keys().next())
         .expect("a session it holds");
     keys.push(session.clone());
@@ -371,9 +371,9 @@ async fn a_read_through_the_worker_socket_keeps_nothing_and_tells_no_more() {
         }}),
         json!({"Takes": {"starts": [], "proven": true}}),
     ];
-    let after: Vec<Client> = others.iter().map(|_| client_of(&room)).collect();
-    let first: Vec<Client> = others.iter().map(|_| client_of(&room)).collect();
-    let (reader, cells) = (client_of(&room), client_of(&room));
+    let after: Vec<Client> = others.iter().map(|_| client_of(&machine)).collect();
+    let first: Vec<Client> = others.iter().map(|_| client_of(&machine)).collect();
+    let (reader, cells) = (client_of(&machine), client_of(&machine));
     tokio::task::spawn_blocking(move || {
         let mut reader = reader;
         let placed = reader.ask(&json!({"Place": {"needs": [{"machine": "skiff"}]}}));
@@ -451,33 +451,33 @@ async fn a_read_through_the_worker_socket_keeps_nothing_and_tells_no_more() {
 async fn a_hold_whose_session_has_run_strict_since_reads_as_a_strict_one() {
     for word in ["strict", "tight"] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = room(dir.path(), Some("\"fence\""));
-        says_its_fence(&room, "01c3", Some(json!(word))).await;
-        reads_its_own_machine_alone(&room, "runs in the strict fence").await;
+        let machine = worker_machine(dir.path(), Some("\"fence\""));
+        says_its_fence(&machine, "01c3", Some(json!(word))).await;
+        reads_its_own_machine_alone(&machine, "runs in the strict fence").await;
         // Said again, a strict word already there is not written again,
         // so a fence left beside no record stays until one is (the
         // council on what bounds the sweep).
-        let left = room.held.join("gone1.fenced");
+        let left = machine.held.join("gone1.fenced");
         fs::write(&left, "fence").expect("a fence left beside no record");
-        says_its_fence(&room, "01c6", Some(json!(word))).await;
+        says_its_fence(&machine, "01c6", Some(json!(word))).await;
         assert!(left.exists(), "{word} said again wrote no fence");
         // Nor does its start's word, where that reaches the node after
         // (the owner's round on #778).
-        crate::hold::say_fenced(&room.held, "5e551011", crate::declared::Kind::Fence)
+        crate::hold::say_fenced(&machine.held, "5e551011", crate::declared::Kind::Fence)
             .expect("the fence it started in is said");
-        reads_its_own_machine_alone(&room, "runs in the strict fence").await;
+        reads_its_own_machine_alone(&machine, "runs in the strict fence").await;
         // Nothing it says later loosens it (third council on #778).
-        says_its_fence(&room, "01c4", Some(json!("fence"))).await;
-        says_its_fence(&room, "01c5", None).await;
-        reads_its_own_machine_alone(&room, "runs in the strict fence").await;
+        says_its_fence(&machine, "01c4", Some(json!("fence"))).await;
+        says_its_fence(&machine, "01c5", None).await;
+        reads_its_own_machine_alone(&machine, "runs in the strict fence").await;
     }
 }
 
-/// Has a session new to `room`, in this process's hold, say `fence` of
+/// Has a session new to `machine`, in this process's hold, say `fence` of
 /// itself in the presence it sends, or say none, on a connection of its
 /// own that goes once it is present, and its presence with it.
-async fn says_its_fence(room: &Shared<Memory>, session: &'static str, fence: Option<Value>) {
-    let mut present = client_of(room);
+async fn says_its_fence(machine: &Shared<Memory>, session: &'static str, fence: Option<Value>) {
+    let mut present = client_of(machine);
     let mut says = presence(session, &format!("NEW{session}"));
     if let Some(fence) = fence {
         says["fence"] = fence;
@@ -495,7 +495,7 @@ async fn says_its_fence(room: &Shared<Memory>, session: &'static str, fence: Opt
 #[tokio::test]
 async fn a_hold_whose_session_says_no_stricter_fence_still_reads_the_realm() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), Some("\"fence\""));
+    let machine = worker_machine(dir.path(), Some("\"fence\""));
     let said = [
         Some(json!("fence")),
         Some(json!("none")),
@@ -503,8 +503,8 @@ async fn a_hold_whose_session_says_no_stricter_fence_still_reads_the_realm() {
         None,
     ];
     for (fence, session) in said.into_iter().zip(["01c3", "01c4", "01c5", "01c6"]) {
-        says_its_fence(&room, session, fence.clone()).await;
-        let mut reader = client_of(&room);
+        says_its_fence(&machine, session, fence.clone()).await;
+        let mut reader = client_of(&machine);
         let read = tokio::task::spawn_blocking(move || reader.ask(&json!("Sessions")))
             .await
             .expect("the reader's run");
@@ -521,8 +521,8 @@ async fn a_hold_whose_session_says_no_stricter_fence_still_reads_the_realm() {
 #[tokio::test]
 async fn a_connection_that_reads_already_reads_no_more_once_its_hold_says_strict() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), Some("\"fence\""));
-    let (mut wire, mut listed) = (client_of(&room), client_of(&room));
+    let machine = worker_machine(dir.path(), Some("\"fence\""));
+    let (mut wire, mut listed) = (client_of(&machine), client_of(&machine));
     let (mut wire, mut listed) = tokio::task::spawn_blocking(move || {
         let read = wire.ask(&json!("Sessions"));
         assert!(read["Ok"]["Sessions"].is_array(), "it reads: {read}");
@@ -533,7 +533,7 @@ async fn a_connection_that_reads_already_reads_no_more_once_its_hold_says_strict
     })
     .await
     .expect("the readers' run");
-    says_its_fence(&room, "01c3", Some(json!("strict"))).await;
+    says_its_fence(&machine, "01c3", Some(json!("strict"))).await;
     tokio::task::spawn_blocking(move || {
         let refused = wire.ask(&json!("Sessions"));
         assert!(
@@ -558,8 +558,8 @@ async fn a_connection_that_reads_already_reads_no_more_once_its_hold_says_strict
 #[tokio::test]
 async fn a_watch_opened_already_is_sent_no_more_of_the_realm_once_its_hold_says_strict() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), Some("\"fence\""));
-    let mut watching = client_of(&room);
+    let node = worker_machine(dir.path(), Some("\"fence\""));
+    let mut watching = client_of(&node);
     let (mut watching, held) = tokio::task::spawn_blocking(move || {
         watching.ask(&json!({"id": 1, "ask": "hello"}));
         let first = watching.ask(&json!({"id": 2, "ask": "watch", "kind": "session"}));
@@ -569,11 +569,11 @@ async fn a_watch_opened_already_is_sent_no_more_of_the_realm_once_its_hold_says_
     })
     .await
     .expect("the watcher's run");
-    says_its_fence(&room, "01c3", Some(json!("strict"))).await;
+    says_its_fence(&node, "01c3", Some(json!("strict"))).await;
     // A session comes, which every watch of sessions is told.
-    room.store
+    node.store
         .start_here("01d9", presence("01d9", "NEW01d9"), true);
-    room.read_sessions();
+    node.read_sessions();
     tokio::task::spawn_blocking(move || {
         let mut next = String::new();
         watching
@@ -597,10 +597,10 @@ async fn a_watch_opened_already_is_sent_no_more_of_the_realm_once_its_hold_says_
 #[tokio::test]
 async fn the_nodes_word_is_written_as_its_own_alone_and_through_no_link() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), Some("\"fence\""));
+    let machine = worker_machine(dir.path(), Some("\"fence\""));
     let file = dir.path().join("held").join("5e551011.fenced");
     fs::set_permissions(&file, fs::Permissions::from_mode(0o666)).expect("it is opened");
-    says_its_fence(&room, "01c3", Some(json!("strict"))).await;
+    says_its_fence(&machine, "01c3", Some(json!("strict"))).await;
     let mode = fs::metadata(&file).expect("its fence is said").mode();
     assert_eq!(mode & 0o777, 0o600, "written as the node's alone");
     assert_eq!(fs::read_to_string(&file).expect("it reads"), "\"strict\"");
@@ -609,12 +609,12 @@ async fn the_nodes_word_is_written_as_its_own_alone_and_through_no_link() {
 #[tokio::test]
 async fn a_link_in_the_place_of_the_nodes_word_is_written_through_by_nothing() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), None);
+    let machine = worker_machine(dir.path(), None);
     let file = dir.path().join("held").join("5e551011.fenced");
     let elsewhere = dir.path().join("elsewhere");
     fs::write(&elsewhere, "\"fence\"").expect("a file elsewhere");
     std::os::unix::fs::symlink(&elsewhere, &file).expect("a link in the fence's place");
-    says_its_fence(&room, "01c3", Some(json!("strict"))).await;
+    says_its_fence(&machine, "01c3", Some(json!("strict"))).await;
     assert_eq!(
         fs::read_to_string(&elsewhere).expect("it reads"),
         "\"fence\"",
@@ -628,22 +628,22 @@ async fn a_link_in_the_place_of_the_nodes_word_is_written_through_by_nothing() {
 #[tokio::test]
 async fn a_presence_refused_still_marks_its_hold_strict() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), Some("\"fence\""));
-    let mut present = client_of(&room);
+    let machine = worker_machine(dir.path(), Some("\"fence\""));
+    let mut present = client_of(&machine);
     let said = tokio::task::spawn_blocking(move || {
         present.ask(&json!({"Presence": {"presence": {"fence": "strict"}}}))
     })
     .await
     .expect("the sender's run");
     assert!(said["Err"].is_string(), "it is refused: {said}");
-    reads_its_own_machine_alone(&room, "runs in the strict fence").await;
+    reads_its_own_machine_alone(&machine, "runs in the strict fence").await;
 }
 
 #[tokio::test]
 async fn a_process_that_took_a_senders_number_marks_no_hold_strict() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), Some("\"fence\""));
-    let mut present = client_of(&room);
+    let machine = worker_machine(dir.path(), Some("\"fence\""));
+    let mut present = client_of(&machine);
     // The node has read who connected once its task waits on a line.
     tokio::task::yield_now().await;
     started(dir.path(), 501);
@@ -660,7 +660,7 @@ async fn a_process_that_took_a_senders_number_marks_no_hold_strict() {
         "\"fence\"",
         "another process by then, so the hold it runs in isn't the sender's"
     );
-    let mut reader = client_of(&room);
+    let mut reader = client_of(&machine);
     let read = tokio::task::spawn_blocking(move || reader.ask(&json!("Sessions")))
         .await
         .expect("the reader's run");
@@ -699,8 +699,8 @@ async fn the_hold_that_reads_is_the_one_the_asking_process_runs_in() {
 #[tokio::test]
 async fn a_process_that_took_an_askers_number_reads_nothing_of_the_realm() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), Some("\"fence\""));
-    let mut client = client_of(&room);
+    let machine = worker_machine(dir.path(), Some("\"fence\""));
+    let mut client = client_of(&machine);
     // The node has read who connected once its task waits on a line.
     tokio::task::yield_now().await;
     started(dir.path(), 501);
@@ -720,7 +720,7 @@ async fn a_process_that_took_an_askers_number_reads_nothing_of_the_realm() {
         .join(std::process::id().to_string())
         .join("stat");
     fs::remove_file(stat).expect("its start is unsaid");
-    let why = refused(&room, json!("Sessions")).await;
+    let why = refused(&machine, json!("Sessions")).await;
     assert!(why.contains("took its number"), "no start read: {why}");
 }
 
@@ -730,14 +730,14 @@ async fn a_process_that_took_an_askers_number_reads_nothing_of_the_realm() {
 #[tokio::test]
 async fn a_folder_of_holds_others_may_change_says_no_holds_fence() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), Some("\"fence\""));
+    let machine = worker_machine(dir.path(), Some("\"fence\""));
     let unread = "can't be read as this node's word alone";
     let held = dir.path().join("held");
     let open = fs::Permissions::from_mode(0o777);
     fs::set_permissions(&held, open).expect("the folder is opened");
-    reads_its_own_machine_alone(&room, unread).await;
+    reads_its_own_machine_alone(&machine, unread).await;
     // Which folder and how is the node's to know (second council).
-    let why = refused(&room, json!("Sessions")).await;
+    let why = refused(&machine, json!("Sessions")).await;
     let folder = dir.path().to_string_lossy().into_owned();
     assert!(
         !why.contains(&folder),
@@ -749,15 +749,15 @@ async fn a_folder_of_holds_others_may_change_says_no_holds_fence() {
     fs::set_permissions(&held, fs::Permissions::from_mode(0o700)).expect("the folder is shut");
     let said = held.join("5e551011.fenced");
     fs::set_permissions(&said, fs::Permissions::from_mode(0o620)).expect("the file is opened");
-    reads_its_own_machine_alone(&room, unread).await;
+    reads_its_own_machine_alone(&machine, unread).await;
     let elsewhere = dir.path().join("elsewhere");
     fs::rename(&said, &elsewhere).expect("the file is moved");
     fs::set_permissions(&elsewhere, fs::Permissions::from_mode(0o600)).expect("the file is shut");
     std::os::unix::fs::symlink(&elsewhere, &said).expect("a link stands in its place");
-    reads_its_own_machine_alone(&room, unread).await;
+    reads_its_own_machine_alone(&machine, unread).await;
     // Put back as the node wrote it, it is the node's word again.
     fs::rename(&elsewhere, &said).expect("the file is put back");
-    let mut reader = client_of(&room);
+    let mut reader = client_of(&machine);
     let read = tokio::task::spawn_blocking(move || reader.ask(&json!("Sessions")))
         .await
         .expect("the reader's run");
@@ -773,9 +773,9 @@ async fn a_folder_of_holds_others_may_change_says_no_holds_fence() {
 #[tokio::test]
 async fn a_read_of_its_own_machines_cells_says_how_far_its_hold_reads() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let fenced = room(dir.path(), Some("\"fence\""));
+    let fenced = worker_machine(dir.path(), Some("\"fence\""));
     let strict_dir = tempfile::tempdir().expect("a temporary folder");
-    let strict = room(strict_dir.path(), Some("\"strict\""));
+    let strict = worker_machine(strict_dir.path(), Some("\"strict\""));
     let (whole, alone) = (client_of(&fenced), client_of(&strict));
     tokio::task::spawn_blocking(move || {
         let (mut whole, mut alone) = (whole, alone);

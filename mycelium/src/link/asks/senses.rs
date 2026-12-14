@@ -231,12 +231,12 @@ pub(in crate::link) async fn sensed_by_node(
             return Err(over());
         }
         match serde_json::from_slice::<Reply>(&said) {
-            Ok(Ok(Response::RoomSensed { lines, count, shut }))
+            Ok(Ok(Response::MachineSensed { lines, count, shut }))
                 if lines.len() <= SENSED_MOST && shut.len() <= SENSED_MOST =>
             {
-                Ok(Response::RoomSensed { lines, count, shut })
+                Ok(Response::MachineSensed { lines, count, shut })
             }
-            Ok(Ok(Response::RoomSensed { .. })) => Err(over()),
+            Ok(Ok(Response::MachineSensed { .. })) => Err(over()),
             Ok(Err(why)) => Err(format!("{here}'s node refused it: {why}")),
             _ => Err(format!("{here}'s node answered what is no answer to it")),
         }
@@ -316,8 +316,8 @@ impl<S: Store> End<S> {
                 BTreeMap::new()
             }
         };
-        let asked = crate::wire::Request::RoomSenses {
-            room: other,
+        let asked = crate::wire::Request::MachineSenses {
+            machine: other,
             source,
             units,
             after,

@@ -56,8 +56,8 @@ fn open_items(answer: &Value) -> Value {
 #[tokio::test]
 async fn a_session_in_a_hold_reads_a_quests_open_view_and_who_works_on_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = roomed(dir.path(), "\"fence\"", Some(P4242));
-    let view = answered(&room, view_of(KESTRL)).await;
+    let machine = roomed(dir.path(), "\"fence\"", Some(P4242));
+    let view = answered(&machine, view_of(KESTRL)).await;
     assert_eq!(
         open_items(&view),
         json!([{"line": 2, "heading": null, "text": "- [ ] hold", "cut": false}]),
@@ -70,7 +70,7 @@ async fn a_session_in_a_hold_reads_a_quests_open_view_and_who_works_on_it() {
         "no session the node knows works on it"
     );
     // The sessions the node knows work on a quest are named with it.
-    let held = answered(&room, view_of(HELD)).await;
+    let held = answered(&machine, view_of(HELD)).await;
     let holders = held["Ok"]["Hypha"]["document"]["Open"]["holders"].clone();
     let named: Vec<(&str, &str)> = (holders.as_array().into_iter().flatten())
         .filter_map(|holder| Some((holder["address"].as_str()?, holder["machine"].as_str()?)))
@@ -84,7 +84,7 @@ async fn a_session_in_a_hold_reads_a_quests_open_view_and_who_works_on_it() {
 
 /// Has `room`'s node hear of a session at `address` on `machine` that
 /// works on `quest` and says `more` of itself.
-fn working(room: &Shared<Memory>, (address, machine): (&str, &str), quest: &str, more: &Value) {
+fn working(shared: &Shared<Memory>, (address, machine): (&str, &str), quest: &str, more: &Value) {
     let session = address.to_ascii_lowercase();
     let mut presence = json!({
         "session": session,
@@ -95,7 +95,7 @@ fn working(room: &Shared<Memory>, (address, machine): (&str, &str), quest: &str,
     for (key, said) in more.as_object().into_iter().flatten() {
         presence[key] = said.clone();
     }
-    (room.store)
+    (shared.store)
         .put_presence(&session, machine, &presence)
         .expect("a session the node hears of");
 }
@@ -107,33 +107,33 @@ fn working(room: &Shared<Memory>, (address, machine): (&str, &str), quest: &str,
 #[tokio::test]
 async fn holders_are_said_as_they_stand_running_first_and_no_more_than_the_most() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = roomed(dir.path(), "\"fence\"", Some(P4242));
+    let machine = roomed(dir.path(), "\"fence\"", Some(P4242));
     let turns = json!({"turns": {"last": {"at": "2026-12-07T00:58:30Z"}}});
     // A time is said as this node reads it, never as it was written.
     let busy = json!({"busy": true, "since": "2026-12-07T00:59:00+00:00", "usage": turns});
-    working(&room, ("7WRKR1", "tern"), KESTRL, &busy);
+    working(&machine, ("7WRKR1", "tern"), KESTRL, &busy);
     working(
-        &room,
+        &machine,
         ("5IDLE1", "wren"),
         KESTRL,
         &json!({"since": "a while ago"}),
     );
     working(
-        &room,
+        &machine,
         ("0AAAA1", "wren"),
         KESTRL,
         &json!({"state": "parked"}),
     );
     let keyed = format!("kes_{}", "a1B2c3".repeat(6));
-    working(&room, (&keyed, "wren"), KESTRL, &json!({}));
+    working(&machine, (&keyed, "wren"), KESTRL, &json!({}));
     working(
-        &room,
+        &machine,
         ("7WRKR2 works too, it says", "wren"),
         KESTRL,
         &json!({}),
     );
-    room.read_sessions();
-    let view = answered(&room, view_of(KESTRL)).await;
+    machine.read_sessions();
+    let view = answered(&machine, view_of(KESTRL)).await;
     assert_eq!(
         view["Ok"]["Hypha"]["document"]["Open"]["holders"],
         json!([
@@ -152,10 +152,10 @@ async fn holders_are_said_as_they_stand_running_first_and_no_more_than_the_most(
     );
 
     for at in 0..62 {
-        working(&room, (&format!("A{at:05}"), "tern"), HELD, &json!({}));
+        working(&machine, (&format!("A{at:05}"), "tern"), HELD, &json!({}));
     }
-    room.read_sessions();
-    let held = answered(&room, view_of(HELD)).await;
+    machine.read_sessions();
+    let held = answered(&machine, view_of(HELD)).await;
     let open = &held["Ok"]["Hypha"]["document"]["Open"];
     assert_eq!(
         (open["holders"].as_array().map(Vec::len), &open["more"]),
@@ -171,17 +171,17 @@ async fn holders_are_said_as_they_stand_running_first_and_no_more_than_the_most(
 #[tokio::test]
 async fn a_view_is_taken_of_the_lender_alone_and_only_where_it_is_one() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let mut room = hanging(dir.path(), "\"fence\"");
+    let mut machine = hanging(dir.path(), "\"fence\"");
     let places = shares_in(dir.path());
     maker_said_given(&places, "tern", SKIFF);
-    room.shares = Some(Arc::new(places));
-    let mut osprey = dialled(&room, &carry("osprey")).await;
-    let mut tern = dialled(&room, &carry("tern")).await;
+    machine.shares = Some(Arc::new(places));
+    let mut osprey = dialled(&machine, &carry("osprey")).await;
+    let mut tern = dialled(&machine, &carry("tern")).await;
     let asked_of = "a quest's open view is asked of osprey, the machine this node hangs from, \
                     which holds the quest whole and knows who works on it";
 
     // Osprey can't answer now, and tern, beside it, is asked nothing.
-    let mut read = asking(&room, view_of(SKIFF));
+    let mut read = asking(&machine, view_of(SKIFF));
     let asked = handed(&mut osprey.0, &mut read).await;
     let cant = "osprey's node gave no answer for the quest; ask again";
     let reply = json!({"ask": asked["ask"], "reply": {"Err": cant}});
@@ -193,7 +193,7 @@ async fn a_view_is_taken_of_the_lender_alone_and_only_where_it_is_one() {
     assert_eq!(refused, json!({"Err": format!("{asked_of}: {cant}")}));
 
     // What osprey answers a view's word with is taken only as a view.
-    let mut read = asking(&room, view_of(SKIFF));
+    let mut read = asking(&machine, view_of(SKIFF));
     let asked = handed(&mut osprey.0, &mut read).await;
     let wordy = json!({"Ok": {"Hypha": {
         "record": record_of(SKIFF), "document": {"Said": "a document's own words"},
@@ -207,7 +207,7 @@ async fn a_view_is_taken_of_the_lender_alone_and_only_where_it_is_one() {
 
     // Nor is a record beside why a document is kept, which no view
     // comes to within its bounds (our council 000102).
-    let mut read = asking(&room, view_of(SKIFF));
+    let mut read = asking(&machine, view_of(SKIFF));
     let asked = handed(&mut osprey.0, &mut read).await;
     let long = json!({"Ok": {"Hypha": {"record": record_of(SKIFF), "document": {"Kept": "Long"}}}});
     said(&mut osprey.1, &json!({"ask": asked["ask"], "reply": long})).await;
@@ -228,9 +228,9 @@ fn the_log_says_which_hold_read_whose_open_view() {
         .expect("a runtime");
     one.block_on(async {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let room = roomed(dir.path(), "\"fence\"", Some(P4242));
+        let machine = roomed(dir.path(), "\"fence\"", Some(P4242));
         let (answers, mut answer) = tokio::sync::mpsc::unbounded_channel();
-        let mut client = client_of(&room);
+        let mut client = client_of(&machine);
         std::thread::spawn(move || {
             let _ = answers.send(client.ask(&view_of(KESTRL)));
         });
@@ -252,13 +252,13 @@ fn the_log_says_which_hold_read_whose_open_view() {
 // own sessions: the machine it hangs from holds the quest whole and
 // knows who works on it.
 #[tokio::test]
-async fn a_room_that_hangs_from_a_machine_asks_it_for_a_view_of_a_quest_it_holds_too() {
+async fn a_worker_machine_that_hangs_from_a_machine_asks_it_for_a_view_of_a_quest_it_holds_too() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = hanging(dir.path(), "\"fence\"");
+    let machine = hanging(dir.path(), "\"fence\"");
     let carry = json!({"Carry": {"machine": "osprey", "reopens": true, "hyphae": true}});
-    let (mut lines, mut writing) = dialled(&room, &carry).await;
+    let (mut lines, mut writing) = dialled(&machine, &carry).await;
 
-    let mut read = asking(&room, view_of(SKIFF));
+    let mut read = asking(&machine, view_of(SKIFF));
     let asked = handed(&mut lines, &mut read).await;
     assert_eq!(
         asked,
@@ -282,7 +282,7 @@ async fn a_room_that_hangs_from_a_machine_asks_it_for_a_view_of_a_quest_it_holds
     );
 
     // What osprey refuses is said as what came of asking it for a view.
-    let mut read = asking(&room, view_of(SKIFF));
+    let mut read = asking(&machine, view_of(SKIFF));
     let asked = handed(&mut lines, &mut read).await;
     let refusal = json!({"Err": "osprey is too old to answer a view"});
     said(
@@ -300,7 +300,7 @@ async fn a_room_that_hangs_from_a_machine_asks_it_for_a_view_of_a_quest_it_holds
     // A view is asked of every quest in turn by a reader that lists
     // what stands open, so none it reads is remembered as a quest read
     // elsewhere, which would turn out what a session read by name.
-    let mut read = asking(&room, view_of(OSPREY));
+    let mut read = asking(&machine, view_of(OSPREY));
     let asked = handed(&mut lines, &mut read).await;
     // As a node answers a view of a quest kept home: its id alone,
     // with the key this node knows its lender's answer by.
@@ -312,7 +312,7 @@ async fn a_room_that_hangs_from_a_machine_asks_it_for_a_view_of_a_quest_it_holds
     }}});
     said(&mut writing, &json!({"ask": asked["ask"], "reply": answer})).await;
     assert!(read.await.expect("the reader's run")["Ok"].is_object());
-    let index = answered(&room, json!({"Hyphae": {}})).await;
+    let index = answered(&machine, json!({"Hyphae": {}})).await;
     let page = &index["Ok"]["Hyphae"];
     assert!(
         page["records"].is_array() && page.get("elsewhere").is_none(),
@@ -328,26 +328,26 @@ async fn a_room_that_hangs_from_a_machine_asks_it_for_a_view_of_a_quest_it_holds
 #[tokio::test]
 async fn a_strict_hold_and_a_process_in_no_hold_are_refused_a_view() {
     let strict = tempfile::tempdir().expect("a temporary folder");
-    let room = roomed(strict.path(), "\"strict\"", Some(P4242));
-    let refused = answered(&room, view_of(KESTRL)).await;
+    let machine = roomed(strict.path(), "\"strict\"", Some(P4242));
+    let refused = answered(&machine, view_of(KESTRL)).await;
     assert!(
         (refused["Err"].as_str()).is_some_and(|why| why.contains("runs in the strict fence")),
         "a strict hold reads no view: {refused}"
     );
     assert!(
-        room.hyphae.records().is_empty(),
+        machine.hyphae.records().is_empty(),
         "nor is the store looked at for it"
     );
 
     let none = tempfile::tempdir().expect("a temporary folder");
-    let room = roomed(none.path(), "\"fence\"", None);
-    let refused = answered(&room, view_of(KESTRL)).await;
+    let machine = roomed(none.path(), "\"fence\"", None);
+    let refused = answered(&machine, view_of(KESTRL)).await;
     assert_eq!(
         refused,
         json!({"Err": "this process runs in no hold here"}),
         "a process in no hold reads no view"
     );
-    assert!(room.hyphae.records().is_empty(), "nor is the store read");
+    assert!(machine.hyphae.records().is_empty(), "nor is the store read");
 }
 
 /// What a link's end says as it asks to carry its node's asks of
@@ -395,10 +395,10 @@ const NOR_COPY: &str = "; nor did the machine a line here says keeps copies of t
 #[tokio::test]
 async fn a_view_falls_to_the_machine_that_keeps_copies_where_the_lender_is_asked_nothing() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = hanging(dir.path(), "\"fence\"");
-    let (mut lines, mut writing) = dialled(&room, &carry_keeping("tern")).await;
+    let machine = hanging(dir.path(), "\"fence\"");
+    let (mut lines, mut writing) = dialled(&machine, &carry_keeping("tern")).await;
 
-    let mut read = asking(&room, view_of(SKIFF));
+    let mut read = asking(&machine, view_of(SKIFF));
     let asked = handed(&mut lines, &mut read).await;
     assert_eq!(
         asked["asked"],
@@ -416,7 +416,7 @@ async fn a_view_falls_to_the_machine_that_keeps_copies_where_the_lender_is_asked
     );
 
     // A copy whose record says no time is said to be of a time unknown.
-    let mut read = asking(&room, view_of(SKIFF));
+    let mut read = asking(&machine, view_of(SKIFF));
     let asked = handed(&mut lines, &mut read).await;
     let mut timeless = view_said(SKIFF);
     timeless["Ok"]["Hypha"]["record"]["heard"] = json!(0);
@@ -434,7 +434,7 @@ async fn a_view_falls_to_the_machine_that_keeps_copies_where_the_lender_is_asked
 
     // Only a view is taken of it, and what it says otherwise is said
     // after why osprey said nothing.
-    let mut read = asking(&room, view_of(SKIFF));
+    let mut read = asking(&machine, view_of(SKIFF));
     let asked = handed(&mut lines, &mut read).await;
     let wordy = json!({"Ok": {"Hypha": {
         "record": record_of(SKIFF), "document": {"Said": "a document's own words"},
@@ -451,7 +451,7 @@ async fn a_view_falls_to_the_machine_that_keeps_copies_where_the_lender_is_asked
 
     // The word is for a view alone: a record is asked of tern no more
     // than it was before any line said tern keeps copies.
-    let mut read = asking(&room, json!({"Hyphae": {"quest": OSPREY}}));
+    let mut read = asking(&machine, json!({"Hyphae": {"quest": OSPREY}}));
     let refused = tokio::select! {
         refused = &mut read => refused.expect("the reader's run"),
         asked = heard(&mut lines) => panic!("tern is asked for no record by it: {asked}"),
@@ -470,11 +470,11 @@ async fn a_view_falls_to_the_machine_that_keeps_copies_where_the_lender_is_asked
 #[tokio::test]
 async fn a_view_falls_to_it_where_the_lenders_link_goes_under_the_ask() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = hanging(dir.path(), "\"fence\"");
-    let mut osprey = dialled(&room, &carry("osprey")).await;
-    let mut tern = dialled(&room, &carry_keeping("tern")).await;
+    let machine = hanging(dir.path(), "\"fence\"");
+    let mut osprey = dialled(&machine, &carry("osprey")).await;
+    let mut tern = dialled(&machine, &carry_keeping("tern")).await;
 
-    let mut read = asking(&room, view_of(SKIFF));
+    let mut read = asking(&machine, view_of(SKIFF));
     let _unanswered = handed(&mut osprey.0, &mut read).await;
     drop(osprey);
     let asked = handed(&mut tern.0, &mut read).await;
@@ -493,14 +493,14 @@ async fn a_view_falls_to_it_where_the_lenders_link_goes_under_the_ask() {
 #[tokio::test]
 async fn a_view_is_asked_of_it_too_once_the_lender_has_said_nothing_a_while() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = hanging(dir.path(), "\"fence\"");
-    let mut osprey = dialled(&room, &carry("osprey")).await;
-    let mut tern = dialled(&room, &carry_keeping("tern")).await;
+    let machine = hanging(dir.path(), "\"fence\"");
+    let mut osprey = dialled(&machine, &carry("osprey")).await;
+    let mut tern = dialled(&machine, &carry_keeping("tern")).await;
 
     // Short of the ten seconds tern is asked nothing: osprey answers
     // at nine, of another quest than is viewed below, so the first
     // thing tern is ever handed is seen to be no ask from here.
-    let mut read = asking(&room, view_of(OSPREY));
+    let mut read = asking(&machine, view_of(OSPREY));
     let ospreys = handed(&mut osprey.0, &mut read).await;
     // The reader's own thread holds the clock still, so the wait is
     // let run by hand and by no sleep.
@@ -519,7 +519,7 @@ async fn a_view_is_asked_of_it_too_once_the_lender_has_said_nothing_a_while() {
         "osprey's own word, inside the ten seconds"
     );
 
-    let mut read = asking(&room, view_of(SKIFF));
+    let mut read = asking(&machine, view_of(SKIFF));
     let ospreys = handed(&mut osprey.0, &mut read).await;
     tokio::time::pause();
     tokio::time::advance(std::time::Duration::from_secs(10)).await;
@@ -542,7 +542,7 @@ async fn a_view_is_asked_of_it_too_once_the_lender_has_said_nothing_a_while() {
     );
 
     // And tern's is taken where it answers and osprey says nothing yet.
-    let mut read = asking(&room, view_of(SKIFF));
+    let mut read = asking(&machine, view_of(SKIFF));
     let _unanswered = handed(&mut osprey.0, &mut read).await;
     tokio::time::pause();
     tokio::time::advance(std::time::Duration::from_secs(10)).await;
@@ -562,11 +562,11 @@ async fn a_view_is_asked_of_it_too_once_the_lender_has_said_nothing_a_while() {
 #[tokio::test]
 async fn two_machines_that_each_say_they_keep_copies_are_asked_no_view() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = hanging(dir.path(), "\"fence\"");
-    let mut tern = dialled(&room, &carry_keeping("tern")).await;
-    let mut wren = dialled(&room, &carry_keeping("wren")).await;
+    let machine = hanging(dir.path(), "\"fence\"");
+    let mut tern = dialled(&machine, &carry_keeping("tern")).await;
+    let mut wren = dialled(&machine, &carry_keeping("wren")).await;
 
-    let mut read = asking(&room, view_of(SKIFF));
+    let mut read = asking(&machine, view_of(SKIFF));
     let refused = tokio::select! {
         refused = &mut read => refused.expect("the reader's run"),
         asked = heard(&mut tern.0) => panic!("tern is asked for no view: {asked}"),
@@ -583,7 +583,7 @@ async fn two_machines_that_each_say_they_keep_copies_are_asked_no_view() {
 
     // One of them gone, the other is the one.
     drop(wren);
-    let mut read = asking(&room, view_of(SKIFF));
+    let mut read = asking(&machine, view_of(SKIFF));
     let mut refusals = 0;
     let asked = loop {
         tokio::select! {
@@ -596,7 +596,7 @@ async fn two_machines_that_each_say_they_keep_copies_are_asked_no_view() {
                 refusals += 1;
                 assert!(refusals < 10_000, "wren's word outlived its link");
                 tokio::task::yield_now().await;
-                read = asking(&room, view_of(SKIFF));
+                read = asking(&machine, view_of(SKIFF));
             }
         }
     };
@@ -616,15 +616,15 @@ async fn two_machines_that_each_say_they_keep_copies_are_asked_no_view() {
 #[tokio::test]
 async fn a_link_that_took_the_keepers_name_without_the_word_is_asked_no_view() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = hanging(dir.path(), "\"fence\"");
-    let mut osprey = dialled(&room, &carry("osprey")).await;
-    let mut kept = dialled(&room, &carry_keeping("tern")).await;
+    let machine = hanging(dir.path(), "\"fence\"");
+    let mut osprey = dialled(&machine, &carry("osprey")).await;
+    let mut kept = dialled(&machine, &carry_keeping("tern")).await;
 
-    let mut read = asking(&room, view_of(SKIFF));
+    let mut read = asking(&machine, view_of(SKIFF));
     let _unanswered = handed(&mut osprey.0, &mut read).await;
     // Another link takes tern's name inside the ten seconds, and
     // says no word.
-    let mut plain = dialled(&room, &carry("tern")).await;
+    let mut plain = dialled(&machine, &carry("tern")).await;
     let last = kept.0.next_line().await.expect("its connection holds");
     assert_eq!(
         last, None,
@@ -654,10 +654,10 @@ async fn a_link_that_took_the_keepers_name_without_the_word_is_asked_no_view() {
 #[tokio::test]
 async fn a_keepers_word_that_a_quest_is_kept_home_is_no_copy_of_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = hanging(dir.path(), "\"fence\"");
-    let (mut lines, mut writing) = dialled(&room, &carry_keeping("tern")).await;
+    let machine = hanging(dir.path(), "\"fence\"");
+    let (mut lines, mut writing) = dialled(&machine, &carry_keeping("tern")).await;
 
-    let mut read = asking(&room, view_of(SKIFF));
+    let mut read = asking(&machine, view_of(SKIFF));
     let asked = handed(&mut lines, &mut read).await;
     let home = json!({"Ok": {"Hypha": {
         "record": record_of(SKIFF), "document": {"Open": {"home": true}},
@@ -679,12 +679,12 @@ async fn a_keepers_word_that_a_quest_is_kept_home_is_no_copy_of_it() {
 #[tokio::test]
 async fn a_lenders_word_on_a_view_stands_though_a_machine_beside_says_it_keeps_copies() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = hanging(dir.path(), "\"fence\"");
-    let mut osprey = dialled(&room, &carry("osprey")).await;
+    let machine = hanging(dir.path(), "\"fence\"");
+    let mut osprey = dialled(&machine, &carry("osprey")).await;
     let keeping = json!({"Carry": {
         "machine": "tern", "reopens": true, "hyphae": true, "copies": true,
     }});
-    let mut tern = dialled(&room, &keeping).await;
+    let mut tern = dialled(&machine, &keeping).await;
     let asked_of = "a quest's open view is asked of osprey, the machine this node hangs from, \
                     which holds the quest whole and knows who works on it";
 
@@ -693,7 +693,7 @@ async fn a_lenders_word_on_a_view_stands_though_a_machine_beside_says_it_keeps_c
         "osprey answers skiff for a quest it was given",
         "osprey's node answers no quest over this link",
     ] {
-        let mut read = asking(&room, view_of(SKIFF));
+        let mut read = asking(&machine, view_of(SKIFF));
         let asked = handed(&mut osprey.0, &mut read).await;
         let reply = json!({"ask": asked["ask"], "reply": {"Err": cant}});
         said(&mut osprey.1, &reply).await;
@@ -704,7 +704,7 @@ async fn a_lenders_word_on_a_view_stands_though_a_machine_beside_says_it_keeps_c
         assert_eq!(refused, json!({"Err": format!("{asked_of}: {cant}")}));
     }
 
-    let mut read = asking(&room, view_of(SKIFF));
+    let mut read = asking(&machine, view_of(SKIFF));
     let asked = handed(&mut osprey.0, &mut read).await;
     let open = json!({
         "summary": null, "documents": [], "holders": [], "home": false, "more": false,

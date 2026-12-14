@@ -64,6 +64,14 @@ pub fn judge(day: &Day, before: &[Day]) -> Judged {
             judged.held += 1;
         }
         let said = |value: f64| format!("{}{}", round(value), measure.unit);
+        // A figure the day also holds by its screens moves with the screen
+        // he was at: each screen's is held to that screen's days, and the
+        // day's own to its bar alone.
+        let by_screen = day.figures.keys().any(|other| {
+            other
+                .strip_prefix(key)
+                .is_some_and(|rest| rest.starts_with(".on."))
+        });
         if let Some(bar) = measure.bar.filter(|bar| now > *bar) {
             let words = format!("{says} was {}, past its bar of {}", said(now), said(bar));
             judged.worse.push(Finding {
@@ -73,7 +81,7 @@ pub fn judge(day: &Day, before: &[Day]) -> Judged {
                 now,
                 words,
             });
-        } else if let Some(middle) = middle {
+        } else if let Some(middle) = middle.filter(|_| !by_screen) {
             if now > middle * worse && now - middle >= measure.floor {
                 let words = format!("{says} went from {} to {}", said(middle), said(now));
                 judged.worse.push(Finding {
@@ -283,6 +291,53 @@ mod tests {
                 .collect::<Vec<_>>(),
             ["the launcher's keys past 50 ms on DP-4 at 60 Hz went from 40% to 60%"],
             "a monitor day later than monitor days wasn't said so, by its screen"
+        );
+    }
+
+    #[test]
+    fn a_days_median_key_is_held_to_its_screens_days_and_its_bar() {
+        // Three days on the panel at 22 ms, then a day at the monitor at
+        // 35: on 13 December that read as the launcher slowing, though
+        // each screen's keys were as quick as that screen's ever were.
+        let day_s = "launcher.keys.presented";
+        let monitor = "launcher.keys.presented.on.DP-4@60Hz";
+        let panel = "launcher.keys.presented.on.eDP-1@120Hz";
+        let mut before: Vec<Day> = (0..3)
+            .map(|_| day(&[(day_s, 22.0), (panel, 22.0)], &[]))
+            .collect();
+        let docked = judge(&day(&[(day_s, 35.0), (monitor, 35.0)], &[]), &before);
+        assert!(
+            docked.worse.is_empty(),
+            "a day at the monitor was a regression against days at the panel: {docked:?}"
+        );
+        before.extend((0..3).map(|_| day(&[(day_s, 35.0), (monitor, 35.0)], &[])));
+        let slower = judge(&day(&[(day_s, 45.0), (monitor, 45.0)], &[]), &before);
+        assert_eq!(
+            slower
+                .worse
+                .iter()
+                .map(|f| f.words.as_str())
+                .collect::<Vec<_>>(),
+            [
+                "a key's median time in the launcher, key to frame on DP-4 at 60 Hz went from \
+              35 ms to 45 ms"
+            ],
+            "a monitor day slower than monitor days wasn't said once, by its screen"
+        );
+        let past = judge(&day(&[(day_s, 55.0), (panel, 30.0)], &[]), &before);
+        assert!(
+            past.worse
+                .iter()
+                .any(|f| f.key == day_s && f.bar == Some(50.0)),
+            "a day's median key past 50 ms wasn't found by its bar: {past:?}"
+        );
+        // A day whose lines name no screen is judged whole, as before.
+        let unnamed: Vec<Day> = (0..3).map(|_| day(&[(day_s, 22.0)], &[])).collect();
+        let whole = judge(&day(&[(day_s, 35.0)], &[]), &unnamed);
+        assert_eq!(
+            whole.worse.len(),
+            1,
+            "a day naming no screen wasn't judged against the days before: {whole:?}"
         );
     }
 

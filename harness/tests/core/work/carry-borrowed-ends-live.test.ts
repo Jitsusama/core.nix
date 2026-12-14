@@ -154,9 +154,9 @@ describe("bundling a tree that views no remote, at its ends", () => {
 	// With nothing to bundle its head is the need, and the store is the
 	// only word for it. A store that stood still would name the branch
 	// it had just said holds the head; one whose branch moved off that
-	// head between the two readings, set back or deleted, names none,
-	// and the tree would arrive needing a commit under no name. A branch
-	// that moved ahead still holds the head and is named.
+	// head between the two readings, set back, rewritten or deleted,
+	// names none, and the tree would arrive needing a commit under no
+	// name. A branch that moved ahead still holds the head and is named.
 	it("refuses one with nothing to bundle whose store named no branch holding its head", async () => {
 		const { store, tree, main } = await borrowing();
 		const into = folder("handover");

@@ -5,8 +5,8 @@
 //! build of mycelium it runs by its link already. A machine that takes
 //! any other build of mycelium answers only that it restarts, and may
 //! end its link before even that crosses, so how its take ended is read
-//! from its `taken` fact, as its link says it again; and a room that
-//! has the very build on trial, asked it by another room first,
+//! from its `taken` fact, as its link says it again; and a machine that
+//! has the very build on trial, asked it by another first,
 //! answers that ([`super::passed::ON_TRIAL`]), so that its trial's
 //! ending is read from that fact too. The asking node waits for
 //! that fact to move and to name the build, on the watch its machines'
@@ -338,10 +338,10 @@ mod tests {
         );
     }
 
-    // A room passed the build it has on trial takes nothing and says
+    // A machine passed the build it has on trial takes nothing and says
     // only that, so how the trial ends is its `taken` fact's to say,
-    // as it is of a machine that restarts: answered as the room said
-    // it, the room that passed the build on would ask the next while
+    // as it is of a machine that restarts: answered as the machine said
+    // it, the one that passed the build on would ask the next while
     // this one's trial still ran.
     #[tokio::test(start_paused = true)]
     async fn the_asker_of_a_machine_with_the_build_on_trial_is_answered_by_its_fact() {

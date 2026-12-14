@@ -287,8 +287,9 @@ type Ask = Arc<dyn Fn() -> Guarded + Send + Sync>;
 /// word. An ask that reads no answer leaves the last answer
 /// standing: a node too busy to answer still guards what it said,
 /// and the end can't tell it from one that won't answer. An ask
-/// whose connect never returns, as to a node that stands and takes
-/// no connection, holds every ask after it until it ends.
+/// holds every ask after it until it ends, which its maker bounds,
+/// its connect with it: one to a node that stands and takes no
+/// connection ends as one unanswered does.
 #[derive(Clone)]
 pub struct Kept {
     /// The last answer the node gave, told to whoever waits on it;

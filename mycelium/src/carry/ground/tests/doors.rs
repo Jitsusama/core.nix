@@ -420,18 +420,22 @@ fn a_carry_is_refused_where_its_fence_holds_no_agent() {
     let back = |declared: &Declared, kind| {
         brought_back("tern", Some(declared), Some("linux"), false, kind)
     };
-    let room = holding_none("strict");
+    let machine = holding_none("strict");
     assert!(
-        back(&room, Some(Kind::Strict))
+        back(&machine, Some(Kind::Strict))
             .is_some_and(|why| why.contains("tern") && why.contains("strictly fenced")),
         "a strict session isn't carried where the strict fence holds no agent"
     );
     assert_eq!(
-        back(&room, Some(Kind::Fence)),
+        back(&machine, Some(Kind::Fence)),
         None,
         "a fenced one is, since its fence there holds one"
     );
-    assert_eq!(back(&room, Some(Kind::None)), None, "as is an unfenced one");
+    assert_eq!(
+        back(&machine, Some(Kind::None)),
+        None,
+        "as is an unfenced one"
+    );
     let shut = holding_none("fence");
     assert!(
         back(&shut, Some(Kind::None)).is_some(),
@@ -494,9 +498,9 @@ fn an_arrival_turns_strict_only_as_its_node_says_what_it_keeps_and_who_works_the
         ((true, ByNone), strictly, false),
     ];
     for ((keeps, attended), kind, refused) in rows {
-        let room = there(keeps, attended, true);
+        let machine = there(keeps, attended, true);
         assert_eq!(
-            turns_strict("tern", Some(&room), kind).is_some(),
+            turns_strict("tern", Some(&machine), kind).is_some(),
             refused,
             "keeping {keeps}, {attended:?}, a session in {kind:?}"
         );

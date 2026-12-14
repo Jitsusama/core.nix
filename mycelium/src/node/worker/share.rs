@@ -14,9 +14,9 @@
 //! `mycelium share` does, with its handover alone of its scratch,
 //! gives it to no machine, lifts no stop of a person's, shares no
 //! quest above it, changes nothing of one shared already and tries
-//! nothing again ([`Places::offer_for_a_seat`]).
+//! nothing again ([`Places::offer_for_a_session`]).
 //!
-//! [`Places::offer_for_a_seat`]: crate::share::exchange::Places::offer_for_a_seat
+//! [`Places::offer_for_a_session`]: crate::share::exchange::Places::offer_for_a_session
 
 use std::sync::Arc;
 
@@ -73,7 +73,7 @@ pub(super) async fn answer<S: Store>(
 /// What a connection whose first ask is the share of `quest` is
 /// answered, for the process `client`: the node shares the quest
 /// where its record is a folder of its own quests
-/// ([`crate::share::exchange::Places::offer_for_a_seat`]), on a
+/// ([`crate::share::exchange::Places::offer_for_a_session`]), on a
 /// thread that may wait for a ledger, and says how it stands. The
 /// log says each quest so shared, once, since one shared already
 /// is only answered.
@@ -100,7 +100,7 @@ async fn judged<S: Store>(
     quest: String,
 ) -> Result<Said, String> {
     let hold = own::asker_hold(&shared.held, client, &shared.processes)?;
-    let no_room = || {
+    let no_worker_machine = || {
         format!(
             "{machine} keeps no machine as having made it, so its node takes it for no \
              room, and no ask through its worker socket shares a quest here: its node's own \
@@ -119,7 +119,7 @@ async fn judged<S: Store>(
         ));
     };
     let maker = match places.maker() {
-        Ok(maker) => maker.ok_or_else(no_room)?,
+        Ok(maker) => maker.ok_or_else(no_worker_machine)?,
         Err(error) => {
             said!(
                 "a share of a quest that a seat in {hold} asked of this node failed: which \
@@ -129,7 +129,7 @@ async fn judged<S: Store>(
         }
     };
     let (places, id, made) = (Arc::clone(places), quest.clone(), maker.clone());
-    let asked = tokio::task::spawn_blocking(move || places.offer_for_a_seat(&id, &made));
+    let asked = tokio::task::spawn_blocking(move || places.offer_for_a_session(&id, &made));
     let stands = match asked.await {
         Ok(Ok(stands)) => stands?,
         Ok(Err(error)) => {

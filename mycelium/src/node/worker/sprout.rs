@@ -26,7 +26,9 @@
 mod asked;
 mod below;
 mod beside;
+mod early;
 mod ends_with;
+mod lanes;
 mod within;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -38,22 +40,19 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use super::super::{Shared, Vouched};
 use super::own;
-use crate::forage;
 use crate::hold::is_an_id;
+use crate::lines::RefusalLine;
 use crate::placement::{DeclaredFence, FenceFrom, Need, Work};
-use crate::record::{Session, State};
+use crate::record::Session;
 use crate::store::Store;
 use crate::wire::{By, Maker, Response, Start, Started};
 pub(super) use asked::{Lane, Sprouting, Told, told};
-use asked::{a_quests_id, command, first_words, stood};
+use asked::{command, first_words, stood};
 pub(super) use beside::{Asks, EndStarted, Ended, ended, lacking, said_looser};
 use beside::{Begins, begins, fenced_as};
 pub(crate) use ends_with::end_with_its_sprouts;
+pub(super) use lanes::{Sprouted, tell_own};
 use within::{asks_none, folder_within};
-
-/// The most bytes of words a sprout takes: a page of what to do, not a
-/// file sent as one.
-const WORDS_MOST: usize = 8192;
 
 /// Starts the lane `asked` sprouts below the hold the process `client`
 /// runs in, while it is still the one that connected
@@ -83,33 +82,17 @@ pub(super) async fn sprout<S: Store>(
     asked: &Sprouting,
 ) -> Result<Started, String> {
     let taken_up = tokio::time::Instant::now();
-    let words = asked.words.join(" ");
-    let words = words.trim();
-    if words.is_empty() {
-        return Err("a sprout of no words starts nothing: say what the lane is for".to_owned());
-    }
-    if words.len() > WORDS_MOST {
-        return Err(format!(
-            "a sprout's words may be {WORDS_MOST} bytes at most and these are {}, so nothing \
-             was started: say what the lane is for in fewer, with `mycelium --realm {} sprout \
-             -- WORDS`",
-            words.len(),
-            shared.realm
-        ));
-    }
-    // Told to the lane in a command it runs, so held to a cell's name.
-    let from = asked.from.as_deref();
-    let from = from.map(crate::sprout::origin_cell).transpose()?;
-    let quest = asked.quest.as_deref();
-    let quest = quest.map(|quest| a_quests_id(quest, &shared.realm));
-    let quest = quest.transpose()?;
+    // Held to what a sprout may say before its asker's hold is read.
+    let (words, from, quest) = early::judged(asked, &shared.realm)?;
+    let words = words.as_str();
     // Read once: what finds the asker's hold is what says how it stood.
     let record = own::asker_record(&shared.held, client, &shared.processes)?;
     let hold = record.id.clone();
     let session = asking_in(shared, &hold)?;
     let begins = begins(shared, &hold, asked)?;
-    let fence = fenced_as(shared, &hold, matches!(begins, Begins::Beside { .. }))?;
-    let own = matches!(begins, Begins::Own);
+    let there = matches!(begins, Begins::Beside { .. } | Begins::OwnBeside(_));
+    let fence = fenced_as(shared, &hold, there)?;
+    let own = matches!(begins, Begins::Own | Begins::OwnBeside(_));
     let (on, folder, zone) = named(shared, &hold, &session.address, begins);
     let beside = on != shared.machine;
     let mut first = first_words(&session.address, from, quest, words);
@@ -200,7 +183,9 @@ fn said_of(address: &str, hold: &str, keys: &[String], came: Result<&Started, &s
             started.held,
             started.machine
         ),
-        Err(why) => said!("{address} in {hold} sprouted nothing{tolerating}: {why}"),
+        Err(why) => RefusalLine::SproutedNothing.say(&format!(
+            "{address} in {hold} sprouted nothing{tolerating}: {why}"
+        )),
     }
 }
 
@@ -223,17 +208,7 @@ pub(super) fn asking_in<S: Store>(shared: &Shared<S>, hold: &str) -> Result<Sess
 /// it lists none or more than one.
 pub(super) fn listed_in<S: Store>(shared: &Shared<S>, hold: &str) -> Result<Session, bool> {
     let sessions = shared.lock().state.sessions();
-    let mut asking = sessions.into_iter().filter(|one| {
-        one.machine == shared.machine
-            && one.held.as_deref() == Some(hold)
-            && one.state != State::Ended
-            && forage::is_address(&one.address)
-    });
-    match (asking.next(), asking.next()) {
-        (Some(one), None) => Ok(one),
-        (None, _) => Err(false),
-        (Some(_), Some(_)) => Err(true),
-    }
+    lanes::listed_on(&sessions, &shared.machine, hold).cloned()
 }
 
 /// Where the lane that `begins` so starts, as its start names it: the
@@ -242,7 +217,8 @@ pub(super) fn listed_in<S: Store>(shared: &Shared<S>, hold: &str) -> Result<Sess
 /// lane with no repository is named a folder of its own by an id made
 /// here, from home, as the person's own sprout names it: its start
 /// makes that folder, or begins in its sessions' home where another
-/// account runs them.
+/// account runs them. One asked for on a machine beside this one is
+/// named so too, and no zone, so that machine cuts no tree for it.
 fn named<S: Store>(
     shared: &Shared<S>,
     hold: &str,
@@ -265,6 +241,11 @@ fn named<S: Store>(
                 zone.display()
             );
             (room, None, Some(zone))
+        }
+        Begins::OwnBeside(machine) => {
+            said!("{address} in {hold} sprouts a lane on {machine}, with no repository");
+            let named = crate::sprout::own_folder(&crate::sprout::sprout_id());
+            (machine, Some(named), None)
         }
     }
 }

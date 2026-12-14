@@ -1,5 +1,5 @@
-//! A build of mycelium a room proved, passed on to the rooms beside it:
-//! to whom, when, and what holds it to the one room.
+//! A build of mycelium a machine proved, passed on to the machines
+//! beside it: to whom, when, and what holds it to the one machine.
 
 use std::sync::Mutex;
 
@@ -21,7 +21,7 @@ mod turns;
 /// older than a carried take.
 const UNCROSSED: &str = "osprey's link here is too old to carry a take";
 
-/// How often a room whose ask never left its node is asked for one
+/// How often a machine whose ask never left its node is asked for one
 /// proof.
 const ASKS_MOST: usize = 3;
 
@@ -35,7 +35,7 @@ const UNLINKED: &str = "no link reaches finch now";
 /// descriptors is told.
 const UNREAD: &str = "Too many open files (os error 24)";
 
-/// The rooms skiff passes `take` on to, declaring `declared` of itself
+/// The machines skiff passes `take` on to, declaring `declared` of itself
 /// and made by `maker`, of the `others` it knows and those it has
 /// `reached`; or why it passes it to none.
 fn whom(
@@ -73,12 +73,6 @@ fn whom_unread(
     passed::whom(take, &here, others, &reached).map_err(|unpassed| unpassed.why().to_owned())
 }
 
-/// Why the mark beside the link in `links` holds a proved build to its
-/// room, if one stands there.
-fn alone(links: &Path) -> Option<String> {
-    passed::alone(links)
-}
-
 /// The take `given`'s node was told its own health proved, if it was
 /// told one.
 async fn told(given: &Given) -> Option<Take> {
@@ -89,7 +83,7 @@ async fn told(given: &Given) -> Option<Take> {
 }
 
 /// Passes `take` on as a node does once it is told of its proof: to
-/// the rooms `whom` answers, looked at again each time `moved` moves,
+/// the machines `whom` answers, looked at again each time `moved` moves,
 /// each ask named to `asked` and answered as restarting, but osprey's,
 /// which is refused as a take is that the link reaching it is too old
 /// to carry ([`UNCROSSED`]), and finch's, which never leaves the node
@@ -100,11 +94,11 @@ async fn passes(
     mut whom: impl FnMut() -> Result<Vec<String>, String>,
     asked: mpsc::UnboundedSender<String>,
 ) {
-    let ask = move |room: String| {
+    let ask = move |machine: String| {
         let asked = asked.clone();
         async move {
-            let (uncrossed, unlinked) = (room == "osprey", room == "finch");
-            let _ = asked.send(room);
+            let (uncrossed, unlinked) = (machine == "osprey", machine == "finch");
+            let _ = asked.send(machine);
             if unlinked {
                 return Err(Unasked(UNLINKED.to_owned()));
             }
@@ -118,32 +112,32 @@ async fn passes(
     passed::on(&take, moved, whom, ask).await;
 }
 
-/// The line a node says as `room` answers `take`, passed on to it, with
+/// The line a node says as `machine` answers `take`, passed on to it, with
 /// `reply`.
-fn said_as_ended(room: &str, take: &Take, reply: &Reply) -> String {
-    passed::ended(room, take, reply)
+fn said_as_ended(machine: &str, take: &Take, reply: &Reply) -> String {
+    passed::ended(machine, take, reply)
 }
 
-/// The line a node says as it asks `room` to take `take`.
-fn said_as_asked(room: &str, take: &Take) -> String {
-    passed::passing(room, take)
+/// The line a node says as it asks `machine` to take `take`.
+fn said_as_asked(machine: &str, take: &Take) -> String {
+    passed::passing(machine, take)
 }
 
-/// The line a node says where its ask of `room` to take `take` never
+/// The line a node says where its ask of `machine` to take `take` never
 /// left this node, and `why`.
-fn said_as_never_left(room: &str, take: &Take, why: &str) -> String {
-    passed::never_left_for(room, take, why)
+fn said_as_never_left(machine: &str, take: &Take, why: &str) -> String {
+    passed::never_left_for(machine, take, why)
 }
 
-/// A machine named `name` that declares itself a worker, as a room does.
-fn room(name: &str) -> Machine {
+/// A machine named `name` that declares itself a worker.
+fn worker_machine(name: &str) -> Machine {
     Machine {
         declared: Some(a_workers()),
         ..facts::measure(name, &facts::Sources::nowhere())
     }
 }
 
-/// What a room declares of itself: that work there costs money.
+/// What a worker machine declares of itself: that work there costs money.
 fn a_workers() -> Declared {
     Declared {
         costs_money: true,
@@ -173,25 +167,25 @@ fn a_machine_passes_a_build_on_to_the_machines_beside_it_that_it_reaches_and_no_
     // A machine that declares nothing, and one that is no worker.
     let unsaid = Machine {
         declared: None,
-        ..room("crane")
+        ..worker_machine("crane")
     };
     let lasting = Machine {
         declared: Some(Declared::default()),
-        ..room("heron")
+        ..worker_machine("heron")
     };
     // One skiff reached as a worker of its own, which is no sibling.
     let borrowed = Machine {
         worker: true,
-        ..room("finch")
+        ..worker_machine("finch")
     };
     let others = [
-        room("tern"),
-        room("wren"),
-        room("kestrel"),
+        worker_machine("tern"),
+        worker_machine("wren"),
+        worker_machine("kestrel"),
         unsaid,
         lasting,
         borrowed,
-        room("osprey"),
+        worker_machine("osprey"),
     ];
     let reached = [
         "crane", "finch", "heron", "kestrel", "skiff", "tern", "wren",
@@ -207,7 +201,7 @@ fn a_machine_passes_a_build_on_to_the_machines_beside_it_that_it_reaches_and_no_
         "each room in reach: not the machine that made it, nor one out of reach, nor a \
          worker of its own, nor a machine that isn't known to be a room"
     );
-    // A room nothing is known to have made leaves no machine out for it.
+    // A machine nothing is known to have made leaves none out for it.
     assert_eq!(
         whom(
             &a_build(),
@@ -230,15 +224,15 @@ fn a_machine_that_says_it_was_asked_the_build_is_not_asked_it_again() {
     let others = [
         Machine {
             taken: ended(&take.path, LET_GO),
-            ..room("tern")
+            ..worker_machine("tern")
         },
         Machine {
             taken: ended(&take.path, "took"),
-            ..room("osprey")
+            ..worker_machine("osprey")
         },
         Machine {
             taken: ended(Path::new("/nix/store/another"), "took"),
-            ..room("wren")
+            ..worker_machine("wren")
         },
     ];
     assert_eq!(
@@ -256,7 +250,7 @@ fn a_machine_that_says_it_was_asked_the_build_is_not_asked_it_again() {
 
 #[test]
 fn only_a_machine_passes_a_build_on_and_only_one_of_mycelium() {
-    let (others, reached) = ([room("tern")], ["tern"]);
+    let (others, reached) = ([worker_machine("tern")], ["tern"]);
     let passed = |take: &Take, declared: Option<&Declared>, maker| {
         whom(take, declared, maker, (&others, &reached))
     };
@@ -272,9 +266,8 @@ fn only_a_machine_passes_a_build_on_and_only_one_of_mycelium() {
         Err(no_worker.to_owned()),
         "a machine that declares nothing"
     );
-    // Our council 000122: a room whose declaration failed to read was
-    // told it is no room, in the line under the one that named a room
-    // it had just asked.
+    // A machine whose declaration fails to read isn't told it is no
+    // worker: it is told what can't be read.
     assert_eq!(
         whom_unread(&a_build(), (&others, &["tern"])),
         Err(format!(
@@ -348,7 +341,7 @@ async fn a_build_that_stands_unproved_is_told_to_its_node_as_none() {
 }
 
 #[tokio::test]
-async fn a_mark_beside_the_link_holds_a_proved_build_to_its_room() {
+async fn a_mark_beside_the_link_holds_a_proved_build_to_its_worker_machine() {
     let (tern, _, path) = restarted_on("jjj-mycelium");
     let Started::Proving(was) = started::started(&tern.given) else {
         panic!("its first start proves it");
@@ -363,7 +356,7 @@ async fn a_mark_beside_the_link_holds_a_proved_build_to_its_room() {
         said_of_passing(),
         [format!(
             "take passed on no further: mycelium at {}, which this node proved: {} stands, \
-             and holds the build to this machine",
+             and holds the build to tern",
             path.display(),
             mark.display()
         )]
@@ -377,6 +370,7 @@ fn a_mark_that_cant_be_read_for_what_it_is_holds_too() {
     let links = dir.path().join("links");
     std::fs::create_dir(&links).expect("its links");
     let mark = links.join("mycelium.alone");
+    let alone = |links: &Path| passed::alone(links, "kite");
     assert_eq!(alone(&links), None, "no mark holds nothing");
 
     let unread = format!(
@@ -388,6 +382,10 @@ fn a_mark_that_cant_be_read_for_what_it_is_holds_too() {
     std::fs::remove_dir(&mark).expect("it is taken away");
     std::os::unix::fs::symlink("nowhere", &mark).expect("a link stands as the mark");
     assert_eq!(alone(&links), Some(unread), "a link, whatever it names");
+    std::fs::remove_file(&mark).expect("it is taken away");
+    std::fs::write(&mark, "").expect("a file stands as the mark");
+    let holds = format!("{} stands, and holds the build to kite", mark.display());
+    assert_eq!(alone(&links), Some(holds), "a file, by the name handed");
 
     // A folder of links that is no folder: the mark can't be looked at.
     let file = dir.path().join("file");
@@ -400,13 +398,11 @@ fn a_mark_that_cant_be_read_for_what_it_is_holds_too() {
     assert!(held.starts_with(&opens), "it says why: {held}");
 }
 
-// KP0L6A 026da270, 6 December 2026: one room's take of a build went
-// on to every room in its reach, a room a minute, whoever asked it
-// and whatever they meant by it, seats that had said no to a restart
-// among them. Nothing a take says asks for that, so a proof passes
-// its build to no room.
+// Nothing a take says of itself asks that its build go on to every
+// machine in reach, sessions that said no to a restart among them, so
+// a proof whose take asked for no passing passes its build to none.
 #[tokio::test]
-async fn a_build_proved_is_passed_to_no_room_where_its_take_asked_for_no_passing() {
+async fn a_build_proved_is_passed_to_no_worker_machine_where_its_take_asked_for_no_passing() {
     let (tern, _, path) = restarted_on("jjj-mycelium");
     let Started::Proving(was) = started::started(&tern.given) else {
         panic!("its first start proves it");
@@ -429,7 +425,7 @@ async fn a_build_proved_is_passed_to_no_room_where_its_take_asked_for_no_passing
     );
 }
 
-/// The next room asked, within [`PATIENCE`].
+/// The next machine asked, within [`PATIENCE`].
 async fn next(asked: &mut mpsc::UnboundedReceiver<String>) -> Option<String> {
     tokio::time::timeout(PATIENCE, asked.recv())
         .await
@@ -453,7 +449,7 @@ async fn a_build_is_passed_once_to_each_machine_that_comes_into_reach_within_fiv
 
     assert_eq!(next(&mut asked).await.as_deref(), Some("osprey"));
     assert_eq!(next(&mut asked).await.as_deref(), Some("tern"));
-    // A room that links later is asked as the machines move, and one
+    // A machine that links later is asked as the machines move, and one
     // asked already isn't asked again.
     comes("wren");
     machines.send_modify(|said| *said += 1);
@@ -463,7 +459,7 @@ async fn a_build_is_passed_once_to_each_machine_that_comes_into_reach_within_fiv
     machines.send_modify(|said| *said += 1);
     assert_eq!(next(&mut asked).await.as_deref(), Some("heron"));
 
-    // Five minutes after the proof nothing more is passed: a room
+    // Five minutes after the proof nothing more is passed: a machine
     // that comes as the window ends is past it, though the passing
     // hears of it and of the end at once.
     comes("crane");
@@ -480,7 +476,7 @@ async fn a_build_is_passed_once_to_each_machine_that_comes_into_reach_within_fiv
     let mut said = said_of_passing();
     said.sort();
     let mut each: Vec<String> = ["tern", "wren", "heron"].into_iter().flat_map(of).collect();
-    // A room the take can't cross to is asked, and refused, once too,
+    // A machine the take can't cross to is asked, and refused, once too,
     // however often the machines move after.
     each.extend([
         format!("take passed on to osprey: mycelium at {path}, which this node proved"),
@@ -495,11 +491,10 @@ async fn a_build_is_passed_once_to_each_machine_that_comes_into_reach_within_fiv
     assert_eq!(said, each, "each ask and its ending is said once");
 }
 
-// Our council 000118 (F3, F10): a proof that found no room to ask
-// left no line, so a log couldn't tell that from a node that never
-// heard of its proof.
+// A proof that finds no machine to ask says so, or a log couldn't tell
+// that from a node that never heard of its proof.
 #[tokio::test(start_paused = true)]
-async fn a_proof_that_finds_no_room_to_ask_says_so_as_its_five_minutes_end() {
+async fn a_proof_that_finds_no_worker_machine_to_ask_says_so_as_its_five_minutes_end() {
     let take = a_build();
     let path = take.path.display().to_string();
     let (_machines, moved) = watch::channel(0_u64);
@@ -526,12 +521,12 @@ async fn a_proof_that_finds_no_room_to_ask_says_so_as_its_five_minutes_end() {
     assert_eq!(said_of_passing().len(), 1, "a node that stops says no more");
 }
 
-// Our council 000118 (F1, F7): a room was counted as asked before its
-// ask was sent, so one whose link dropped between the look that found
-// it and the ask, as links do while they come back after a restart,
-// was never asked again, though it heard nothing.
+// A machine is counted as asked once its ask is sent and not before,
+// so one whose link drops between the look that found it and the ask,
+// as links do while they come back after a restart, is asked again:
+// it heard nothing.
 #[tokio::test(start_paused = true)]
-async fn a_room_whose_ask_never_left_is_asked_again_as_the_machines_move() {
+async fn a_worker_machine_whose_ask_never_left_is_asked_again_as_the_machines_move() {
     let take = a_build();
     let path = take.path.display().to_string();
     let (machines, moved) = watch::channel(0_u64);
@@ -579,10 +574,10 @@ async fn a_room_whose_ask_never_left_is_asked_again_as_the_machines_move() {
     );
 }
 
-// Our council 000121: a proof whose one room took no ask closed as
-// having found no room to ask, under three lines that named it.
+// A proof whose one machine took no ask doesn't close as having found
+// none to ask.
 #[tokio::test(start_paused = true)]
-async fn a_proof_whose_every_ask_never_left_says_so_and_not_that_it_found_no_room() {
+async fn a_proof_whose_every_ask_never_left_says_so_and_not_that_it_found_no_worker_machine() {
     let take = a_build();
     let path = take.path.display().to_string();
     let (machines, moved) = watch::channel(0_u64);
@@ -607,11 +602,10 @@ async fn a_proof_whose_every_ask_never_left_says_so_and_not_that_it_found_no_roo
     );
 }
 
-// A build is one kind of machine's, and a room of another kind would
-// fetch it whole only to refuse it, each time any room proved one
-// (our council 000118, F6).
+// A build is one kind of machine's, and a machine of another kind
+// would fetch it whole only to refuse it, each time any proved one.
 #[test]
-fn a_room_of_another_kind_of_machine_is_passed_nothing() {
+fn a_worker_machine_of_another_kind_of_machine_is_passed_nothing() {
     let another = if std::env::consts::ARCH == "aarch64" {
         "x86_64"
     } else {
@@ -620,18 +614,18 @@ fn a_room_of_another_kind_of_machine_is_passed_nothing() {
     let others = [
         Machine {
             arch: another.to_owned(),
-            ..room("tern")
+            ..worker_machine("tern")
         },
         Machine {
             system: Some("another".to_owned()),
-            ..room("wren")
+            ..worker_machine("wren")
         },
         // One too old to say its system may be any.
         Machine {
             system: None,
-            ..room("heron")
+            ..worker_machine("heron")
         },
-        room("osprey"),
+        worker_machine("osprey"),
     ];
     assert_eq!(
         whom(
@@ -664,7 +658,7 @@ async fn a_machine_that_passes_to_none_says_why_and_asks_nothing() {
 }
 
 #[test]
-fn how_a_take_passed_on_ended_is_said_as_its_room_answered() {
+fn how_a_take_passed_on_ended_is_said_as_its_worker_machine_answered() {
     let ending = |reply: Reply| {
         said_as_ended("tern", &a_build(), &reply)
             .rsplit_once("-mycelium: ")
@@ -697,9 +691,9 @@ fn how_a_take_passed_on_ended_is_said_as_its_room_answered() {
     );
 }
 
-// Our council 000118 (F5, F15, F21, F22): what a room answers is its
-// own word, and a node that passes builds on asks every room beside
-// it unprompted, so each may write into its log.
+// What a machine answers is its own word, and a node that passes
+// builds on asks every machine beside it unprompted, so each may write
+// into its log.
 #[test]
 fn what_a_machine_answers_a_take_passed_on_is_said_plain_and_no_longer_than_a_line_keeps() {
     let own = json!({"ended": "took\ntake passed on to wren ended: took"});
@@ -731,11 +725,9 @@ fn what_a_machine_answers_a_take_passed_on_is_said_plain_and_no_longer_than_a_li
     assert!(line.len() < 2_000, "nor a refusal of any length");
 }
 
-// Our council 000124 (F1, F7): every refusal a look gave in a test
-// was its first answer, so a passing that went on asking after a
-// later look said why none is asked passed them all. Such a look
-// ends the passing where it stands: it is said once, and no room
-// that comes after is looked for or asked.
+// A look after the first that says why none is asked ends the
+// passing where it stands: it is said once, and no machine that
+// comes after is looked for or asked.
 #[tokio::test(start_paused = true)]
 async fn a_look_that_passes_to_none_ends_a_passing_that_had_asked_machines() {
     let take = a_build();
@@ -775,8 +767,7 @@ async fn a_look_that_passes_to_none_ends_a_passing_that_had_asked_machines() {
     assert_eq!(said, each, "why is said once, and no window's end after it");
 }
 
-// Our council 000124 (F5, F10): the closing line's wording for one
-// room asked was run by no test.
+// The closing line's wording for one machine asked.
 #[tokio::test(start_paused = true)]
 async fn a_proof_that_asked_one_machine_says_one_as_its_five_minutes_end() {
     let take = a_build();

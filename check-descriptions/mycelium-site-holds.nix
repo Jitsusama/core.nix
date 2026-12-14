@@ -24,26 +24,34 @@
   as painted, the cursor's own last and in the
   tint, everything else receding once a cell is open; which names are said and where, each
   that needs him or is stuck and the eight busiest, a phone's three, and closer a share of
-  the marks in sight that grows with the view, one in four a step in and all from three times
-  in, none with a note; a long name cut at a word's end with three
-  full stops, and whole on the cell the keys are on; a quiet name said only where it lies on
+  the marks in sight that grows with the view, one in four two steps in and all only at the
+  closest, with each quiet name that came closer with him, placed first and not left out while
+  its mark is in view, let go as that leaves it and kept through a cell opened there, so that on
+  a fleet no name goes in walks of five steps at three desks, none with a note; names cut to
+  the same words each cut to what sets it apart, and one alone at its end; a long name cut
+  at a word's end with three full stops, one whose first word no cut holds cut inside it, and
+  whole on the cell the keys are on; a name a line's room from every other and its start and
+  its end by no mark but its own; a quiet name said only where it lies on
   no line plain to see and over no mark, the same lines wherever the keys are, every one of
   them to twice in and fewer past it, fewer from the first for the cursor's own,
   one that needs him tried by its mark as each of its cuts before any stands
-  a short way off it on a hair, and left to its ring, never laid over the web, where no such
-  place is clear, none down where the map thins out, a phone naming a cell by its mark and
-  standing none off it, the cursor's own clear of the web beside the names that stand or over
+  a short way off it on a hair, and with no such place clear laid by its mark over the fewest
+  of the web's lines, one placed before it making way, or stood off its mark, over no mark
+  and a line's room from every name, a phone naming as many that need him as its room holds
+  and never fewer the more there are, none down where the map thins out, a phone naming a
+  cell by its mark and standing none off it, the cursor's own clear of the web beside the names that stand or over
   them, and by its mark where nothing is clear; a hair no longer than 120 px, through no name
   already placed and under none placed after, across no other hair, over no mark but its own,
   through neither the head's corner nor an opened cell's outline, a place off the mark kept
-  only while no spot by the mark is clear and never by a quiet name, a name with one that is
+  only while no spot by the mark is clear and by a quiet name only where it is led, a name with one that is
   clear again come home, the cursor's own clear of a standing hair or the name it would cross
   giving way, and a few hundred places tried at the most with their orders let go; on a
   fleet's realm of 131 cells with names of 40 to 75 characters, at his desk's two windows and
   at 1024 by 700, no name but the cursor's over a heavy line, a mark, its ring or another name,
   every hair held so with the keys on each cell that needs him in turn, at the whole web and closer
-  clear of the head, each that needs him said in words or by its ring, seven of the nine in
-  words, none over the web, past the ground or down where it thins, each name's box as wide as
+  clear of the head, each that needs him said in words, nine of the nine at his desk's two
+  windows and eight at 1024 by 700, none over a mark, past the ground or down where it thins,
+  the keys' own over the web on fewer than 35 of its cells at 1024 by 700, each name's box as wide as
   the cut of its words drawn, each at rest without a note and in two words at the least, one
   at 1024 by 700 shorter sooner than unsaid, a step closer one mark in four asked for, those
   that need him first, in open ground to twice in and every cell in view at the closest,
@@ -68,8 +76,14 @@
   then how it stands where it asks nothing and its facts, each fact a part of its own, the dot
   between two a space that a line's break takes away and no screen reader is kept from; a
   narrow window's outline never hung over its own cell; the foot's words, reaching until the web is
-  drawn, or that a node too old to tell its ties gives no map, and its line for a machine or
-  builder in trouble, its name told apart from why, and the realm out of balance; the
+  drawn, or that a node too old to tell its ties gives no map, and its line for machines and
+  builders in trouble, counted in one phrase with each said by name and why apart, and the
+  realm out of balance; the stops of the view's steps, which one a view is at, and a step
+  by key to the next either way; a text's words made parts a line hides whole, the first 48
+  and one for the rest, a stop that ends a word in the next word's part on a line of one, a
+  cell's row inside a thing open held to two lines where it asks or is stuck, why a machine
+  wants tending whole, a maker that has ended said aside whole and the page's own words whole
+  under the keys' name; the
   outline's rows, folded by how the cells stand, a fold's row for the rest kept where it is once
   opened and marked apart from a fold that heads one, a machine drawn only in trouble or named
   by a link, its row saying how many cells it holds and why it wants tending or that it is

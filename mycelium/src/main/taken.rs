@@ -90,7 +90,7 @@ pub(super) fn of(action: &Action) -> Taken {
             (true, Some(_)) => Taken::Begun,
             (true, None) | (false, Some(_) | None) => Taken::Only(CARRY),
         },
-        Action::Run(asked) => match super::seats_room(asked) {
+        Action::Run(asked) => match super::sessions_machine(asked) {
             Some(_) => Taken::Begun,
             None => Taken::Only(RUN),
         },
@@ -237,8 +237,7 @@ pub(super) fn read_where_held(action: &Action) -> bool {
 ///
 /// When this machine's name can't be read.
 pub(super) fn refused(action: &Action, worker: &Path) -> io::Result<Option<String>> {
-    let me = rustix::process::geteuid().as_raw();
-    if holder_of(worker).is_none_or(|holder| holder == me) {
+    if !anothers(worker) {
         return Ok(None);
     }
     let taken = of(action);
@@ -253,6 +252,14 @@ pub(super) fn refused(action: &Action, worker: &Path) -> io::Result<Option<Strin
         .map(|typed| word(&typed))
         .unwrap_or_default();
     Ok(words(taken, &typed, &machine, worker))
+}
+
+/// Whether another account than the asker's holds the worker socket
+/// at `worker`. One whose holder can't be told is not said to be
+/// another's: nothing then says the node is.
+pub(super) fn anothers(worker: &Path) -> bool {
+    let me = rustix::process::geteuid().as_raw();
+    holder_of(worker).is_some_and(|holder| holder != me)
 }
 
 /// The command's words down to its last sub-command, each as clap
@@ -296,4 +303,22 @@ fn words(taken: Taken, word: &str, machine: &str, worker: &Path) -> Option<Strin
         )),
         Taken::Read | Taken::Begun | Taken::Held | Taken::Apart => None,
     }
+}
+
+/// What refuses `mycelium holds kept` to a session on `machine` that
+/// has only another account's worker socket to ask ([`anothers`]);
+/// where the socket is its own, so is the node, which is asked. Which
+/// holds a node keeps is read in a folder that may be its account's
+/// alone, so no worker socket answers it. Its words end as an act a
+/// node alone does ends ([`words`]), and its command as refused, as
+/// that one's does, so one thing is said one way. What it
+/// gives: the session is told where they are read and tries no other
+/// road, and is sent to tell nobody, since nothing there is wrong.
+pub(super) fn holds_kept(machine: &str) -> String {
+    format!(
+        "which holds a node keeps is the node's to say, and this session reaches only the \
+         worker socket its node named to it, which answers no such ask. No call of a \
+         session's on {machine} reads them; they are read where the node is the asker's \
+         own, as on the person's machine, or by whoever keeps {machine}'s node."
+    )
 }

@@ -175,6 +175,19 @@ let
           refused, so a feed shows no more than its module declared.
         '';
       };
+      silent = lib.mkOption {
+        type = lib.types.nullOr (lib.types.ints.between 500 120000);
+        default = null;
+        example = 15000;
+        description = ''
+          How long, in milliseconds, the daemon may keep a try of the
+          server's watch waiting, to connect and then again for its first
+          answer, before the feed's pages are told so; null leaves the
+          server's own five seconds. It is for a daemon timed past those
+          on a machine. The bounds are the server's own (src/config.rs),
+          which refuses a time outside them as it starts.
+        '';
+      };
     };
   };
   root = "%h/.local/share/jitsusama/sites";
@@ -252,12 +265,12 @@ let
       builtins.toJSON name;
   renamedActs = lib.filter (id: nameIn machineWords id != nameIn coreWords id) lookActs;
   # Rows whose path isn't plain steps, which the home's builder refuses
-  # (home/home.py's ours), named here so the switch never gets that far.
+  # (home/faults.py's ours), named here so the switch never gets that far.
   step = "[A-Za-z0-9_~-][A-Za-z0-9._~-]*";
   astray = lib.filter (path: builtins.match "${step}(/${step})*" path == null) (
     lib.attrNames cfg.rows
   );
-  # Rows with no name, which the builder refuses as well (home/home.py's
+  # Rows with no name, which the builder refuses as well (home/faults.py's
   # unlisted), named here for the same reason.
   nameless = lib.attrNames (lib.filterAttrs (_: row: row.name == "") cfg.rows);
   # Kinds two declared sites are home to, patterns the homes' readers would
@@ -270,14 +283,29 @@ let
   # machine serves, for a reader such as the hourly card to count with
   # --json (map-check.nix).
   mapCheck = import ./map-check.nix { inherit lib pkgs; };
-  build = lib.escapeShellArgs [
-    (lib.getExe pkgs.python3)
-    "${./home/home.py}"
-    "${import ./home-source.nix}"
+  # The home's folder whole, since its builder reads the page and styles
+  # there, and imports what is beside it.
+  homeSource = "${import ./home-source.nix}";
+  python = lib.getExe pkgs.python3;
+  # The builder and what it is handed: the home's folder, the documents, the
+  # theme and the rows declared.
+  builder = [
+    "${homeSource}/home.py"
+    homeSource
     "${config.xdg.dataHome}/jitsusama/sites"
     "${webKit}/theme.css"
     "${declared}"
   ];
+  build = lib.escapeShellArgs ([ python ] ++ builder);
+  # What runs the builder as the machine switches, and decides by how it
+  # ends whether the switch goes on.
+  atASwitch = lib.escapeShellArgs (
+    [
+      python
+      "${homeSource}/at-a-switch.py"
+    ]
+    ++ builder
+  );
 in
 {
   # Every live site wears the theme's web kit, and the disk's page is
@@ -659,12 +687,25 @@ in
   # A switch builds the home too, since a changed builder or page changes
   # no file the path unit watches. A run that changes nothing writes nothing.
   # One that keeps the last build for a record it can't open, or can read no
-  # row of, says so and fails. The service below fails with it; the switch
-  # says it and goes on, since home-manager ends at the first step that
-  # fails, and the steps after this one, its units' reload among them,
-  # shouldn't wait on a record sessions write.
+  # row of, says so and fails by a code of its own, the builder's RECORD.
+  # So does one that builds a first home without the record, there being
+  # no last build to keep, or that lists a declared row past a link in the
+  # documents leading to a file of the home's own, or that passes over a
+  # file of its own the documents won't take, or finds the documents barred
+  # to this account with a file to change. The service below fails with it.
+  # The switch goes on past that code alone, saying in a line of its own that
+  # the last home still serves, that none is built yet, or that one was built
+  # past what the builder said, and that `systemctl --user start
+  # local-sites-home` builds it again once what the builder said is mended,
+  # since home-manager ends at the first step that fails, and the steps after
+  # this one, its units' reload among them, shouldn't wait on what sessions
+  # write. The path unit builds only when the record changes, which moving
+  # what is in a file's way never does, so the command is the remedy said.
+  # Any other failure of the builder's is the machine's own, its disk's or
+  # its limits' among them (home/laying.py), and ends the switch here, the
+  # builder's own line for it the last said (home/at-a-switch.py).
   config.home.activation.localSitesHome = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    run ${build} || echo "local-sites: the home wasn't built, as said above; the switch goes on" >&2
+    run ${atASwitch}
   '';
 
   config.systemd.user.services = {
@@ -673,6 +714,11 @@ in
       Service = {
         Type = "oneshot";
         ExecStart = build;
+        # A build that TERM or HUP stops takes its copy away and ends by
+        # that signal (home/laying.py's stopped), which is the unit stopped
+        # and no failure of the build's. A oneshot counts no signal as a
+        # clean end unless the unit names it.
+        SuccessExitStatus = "SIGTERM SIGHUP";
         Slice = "background.slice";
       };
     };

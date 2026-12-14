@@ -8,8 +8,14 @@
 # beside it ends as it would; a line of another crate's, or one that
 # only holds the words, is no such line; a build that failed is red by
 # its own end and is said no such thing; and cargo is told to say its
-# words unhushed and plain, so the line is there to be read. The rest
-# of the gate's cases are in writers-gate-test.sh, which is long.
+# words unhushed and plain, so the line is there to be read. The line
+# is the crate's where it names the folder the run builds in: a crate
+# of the same name in another folder is another tree's. A program
+# named to cargo as its compiler, or as what runs one, can have cargo
+# say that line over an earlier build's programs, so each such name
+# is left set and said in the log, and a value said there holds its
+# one line. The rest of the gate's cases are in writers-gate-test.sh,
+# which is long.
 #
 #   writers-gate-stale-test.sh RUN
 set -euo pipefail
@@ -17,8 +23,11 @@ set -euo pipefail
 usage="writers-gate-stale-test.sh RUN"
 gate=$(realpath "${1:?Name the run: ${usage}}")
 # A shell that names a main or a cargo to red-first, a place to fetch
-# main from, or a bound, names none to these cases.
+# main from, or a bound, names none to these cases, nor a compiler
+# to cargo or what runs one.
 unset RED_FIRST_MAIN RED_FIRST_CARGO WRITERS_GATE_FROM WRITERS_GATE_QUIET
+unset RUSTC RUSTC_WRAPPER RUSTC_WORKSPACE_WRAPPER
+unset CARGO_BUILD_RUSTC CARGO_BUILD_RUSTC_WRAPPER CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER
 # shellcheck source=scripts/gate-test-kit.sh
 source "$(dirname "${BASH_SOURCE[0]}")/gate-test-kit.sh"
 # shellcheck source=scripts/writers-gate-stand-ins.sh
@@ -61,15 +70,19 @@ ran() {
   [[ ! -f ${work}/out/rc ]] || ended=$(< "${work}/out/rc")
   stale=$(grep '^STALE IS RED: ' <<< "${log}") || stale=
 }
+# The folder the run builds in, as git says the checkout's top and
+# cargo the crate's folder: with no link on the way to it.
+tree=$(realpath "${work}")/run${crate_under:+/${crate_under}}
 # The line the log holds of a half's build that built nothing, whole.
 line_of() {
   local said="STALE IS RED: the step $1-build ended well and cargo said no line «Compiling"
-  said+=" mycelium v» in it, so this run built nothing of this tree: the test programs under"
-  said+=" ${work}/target/gate/$1 are from an earlier build, of this tree or of another, which"
-  said+=" cargo holds fresh while no file here is newer than they are, so what the tests of"
-  said+=" this half say may be another tree's, and the run is red. Lay the tree again in a"
-  said+=" fresh clone cut once the lock on that folder is held, or name by CARGO_TARGET_DIR a"
-  said+=" folder no other run builds in, and ask this run again."
+  said+=" mycelium v» that names this tree's folder, ${tree}, in it, so this run built"
+  said+=" nothing of this tree: the test programs under ${work}/target/gate/$1 are from an"
+  said+=" earlier build, of this tree or of another, which cargo holds fresh while no file"
+  said+=" here is newer than they are, so what the tests of this half say may be another"
+  said+=" tree's, and the run is red. Lay the tree again in a fresh clone cut once the lock on"
+  said+=" that folder is held, or name by CARGO_TARGET_DIR a folder no other run builds in,"
+  said+=" and ask this run again."
   echo "${said}"
 }
 of_lib=$(line_of lib)
@@ -135,9 +148,23 @@ ran
 ends 1 "${every}" "a build that compiled other crates alone built nothing of the tree"
 says "${of_lib}" "and the log says so"
 
+# The crate's line of another folder, as a tree elsewhere would have
+# it said: no line of this tree's.
+orders
+echo "   Compiling mycelium v0.1.0 (/a/tree/mycelium)" > "${STUB}/lib-build"
+ran
+ends 1 "${every}" "a build that compiled the crate of another folder built nothing of the tree"
+says "${of_lib}" "and the log says so"
+# Nor is one of a folder whose name this tree's only ends, or opens.
+orders
+printf '   Compiling mycelium v0.1.0 (%s)\n' "/a${tree}" "${tree}/more" > "${STUB}/rest-build"
+ran
+ends 1 "${every}" "a build that compiled the crate of folders named alike built nothing of it"
+says "${of_rest}" "and the log says so"
+
 # The crate's own line among others, laid as cargo lays it.
 orders
-printf '%s\n' "   Compiling serde v1.0.0" "   Compiling mycelium v0.1.0 (/a/tree/mycelium)" \
+printf '%s\n' "   Compiling serde v1.0.0" "   Compiling mycelium v0.1.0 (${tree})" \
   "    Finished \`test\` profile [unoptimized + debuginfo] target(s) in 41.07s" \
   | tee "${STUB}/lib-build" > "${STUB}/rest-build"
 ran
@@ -153,4 +180,54 @@ ran
 ends 1 "doc-rc=0 lib-build-rc=101 lib-rc=0 red-first-rc=0 rest-build-rc=0 rest-rc=0 " \
   "a build that failed is red by its own end"
 says "" "and is not said to have built nothing"
+
+# A program named to cargo as its compiler, or as what it runs one
+# through, compiles in rustc's place. One that ends well and builds
+# nothing leaves cargo saying the crate compiled over the test
+# programs of an earlier build, so no line of a build tells such a
+# run from a true one. A machine may build truly through one: each
+# name set where the run was asked is left set, and said whole in
+# the log.
+named=(RUSTC=/a/rustc RUSTC_WRAPPER=/a/wrap RUSTC_WORKSPACE_WRAPPER=/a/own)
+named+=(CARGO_BUILD_RUSTC=/b/rustc CARGO_BUILD_RUSTC_WRAPPER=/b/wrap)
+named+=(CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER=/b/own)
+orders
+export "${named[@]}"
+ran
+unset "${named[@]%%=*}"
+ends 0 "${every}" "a run asked with programs named to cargo as its compiler passes as another"
+for each in "${named[@]}"; do
+  line="${each%%=*} is set where this was asked, to «${each#*=}», and is left set: cargo"
+  logged holds "${line} compiles by it" "what ${each%%=*} names to cargo is said in the log"
+done
+told=$(LC_ALL=C sort "${STUB}/cargo-by" | tr '\n' ' ')
+if [[ ${told} != "lib ${named[*]#*=} rest ${named[*]#*=} " ]]; then
+  echo "FAIL each build is asked of a cargo that holds each name as the run was asked: ${told}" >&2
+  failed=1
+fi
+# A name set to nothing names no program, and nothing is said of it.
+orders
+RUSTC_WRAPPER='' ran
+ends 0 "${every}" "a run asked with a wrapper named as nothing passes"
+if [[ ${log} == *"and is left set: cargo compiles by it"* ]]; then
+  echo "FAIL a run asked with no program named to cargo says no line of one: ${log}" >&2
+  failed=1
+fi
+
+# A value said in the log is said on its one line. One that holds a
+# newline would lay a line after it that reads as the gate's own, a
+# step's end among them, and one that holds a carriage return shows
+# what follows it at the line's start, so such a value is said as
+# bash writes one, each such character two.
+orders
+RED_FIRST_MAIN=$'theirs\nmain-rc=7' RED_FIRST_CARGO=$'cargo\rcargo-rc=7' \
+  RUSTC_WRAPPER=$'/a/wrap\nwrap-rc=7' ran
+ends 0 "${every}" "a run asked with values that hold a line of their own says no step of theirs"
+shown="RED_FIRST_MAIN was set where this was asked, to «\$'theirs\\nmain-rc=7'», and is"
+logged holds "${shown} unset here: red-first reads main as fetched" \
+  "a main named over two lines is said on one"
+logged holds "RED_FIRST_CARGO names \$'cargo\\rcargo-rc=7': red-first runs that as cargo" \
+  "a cargo named with a carriage return in it is said with none"
+shown="RUSTC_WRAPPER is set where this was asked, to «\$'/a/wrap\\nwrap-rc=7'», and is left"
+logged holds "${shown} set: cargo compiles by it" "a wrapper named over two lines is said on one"
 finish

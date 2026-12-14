@@ -108,7 +108,7 @@ fn the_fake_lets_go_of_a_presence_put_under_no_record_as_the_folders_do() {
 /// control of the two the store reads as none.
 #[test]
 fn a_stray_presence_the_account_alone_may_write_in_a_shared_folder_is_let_go_the_same() {
-    let (_dir, store, messages, _own) = room();
+    let (_dir, store, messages, _own) = worker_store();
     let presence = messages.parent().expect("the mesh").join("presence");
     lay(&presence, "stray", &stray(), false);
 
@@ -129,7 +129,7 @@ fn a_stray_presence_the_account_alone_may_write_in_a_shared_folder_is_let_go_the
 #[test]
 fn a_stray_presence_a_shared_folder_reads_as_none_is_left_as_it_was_laid() {
     for (anothers, mode) in [(true, 0o645), (false, 0o664)] {
-        let (_dir, store, messages, _own) = room();
+        let (_dir, store, messages, _own) = worker_store();
         let presence = messages.parent().expect("the mesh").join("presence");
         if anothers {
             lay(&presence, "stray", &stray(), true);

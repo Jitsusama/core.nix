@@ -120,16 +120,25 @@ pub enum Unopened {
 /// never allowed this account, and why where its file won't open.
 pub fn open(mac: &str) -> Result<Option<Kept>, Unopened> {
     let file = file_in(&folder().map_err(Unopened::Unseen)?, mac);
+    match open_text(&file, &sealed_as(mac))? {
+        None => Ok(None),
+        Some(text) => Kept::read(text.trim()).map(Some).ok_or(Unopened::Unread),
+    }
+}
+
+/// The text sealed in `file` under `name`: none where there's no file.
+/// A `HomeKit` pairing is kept this way too (homekit/kept.rs).
+pub fn open_text(file: &Path, name: &str) -> Result<Option<String>, Unopened> {
     // Only a file that isn't there is a TV never allowed: one that can't
     // be looked at fails, so its pin is never silently dropped.
-    match fs::symlink_metadata(&file) {
+    match fs::symlink_metadata(file) {
         Ok(_) => {}
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(Unopened::Unseen(error)),
     }
     let output = Command::new("systemd-creds")
-        .args(["--user", "decrypt", &format!("--name={}", sealed_as(mac))])
-        .arg(&file)
+        .args(["--user", "decrypt", &format!("--name={name}")])
+        .arg(file)
         .arg("-")
         .stderr(Stdio::inherit())
         .output()
@@ -141,8 +150,9 @@ pub fn open(mac: &str) -> Result<Option<Kept>, Unopened> {
             Unopened::Unserved
         });
     }
-    let text = String::from_utf8_lossy(&output.stdout);
-    Kept::read(text.trim()).map(Some).ok_or(Unopened::Unread)
+    String::from_utf8(output.stdout)
+        .map(Some)
+        .map_err(|_| Unopened::Unread)
 }
 
 /// Whether systemd-creds seals for this account now, asked by sealing
@@ -165,20 +175,41 @@ fn serves() -> bool {
 /// time its TV is kept.
 pub fn keep(mac: &str, kept: &Kept) -> io::Result<()> {
     let folder = folder()?;
-    own_folder(&folder)?;
-    let file = file_in(&folder, mac);
-    sweep(&folder, &plain_mac(mac));
+    keep_text(&folder, &plain_mac(mac), &sealed_as(mac), &kept.text())
+}
+
+/// Seals `text` under `name` into `<stem>.cred` in `folder`, as `keep`
+/// does a TV's, replacing what was there only once it's whole.
+pub fn keep_text(folder: &Path, stem: &str, name: &str, text: &str) -> io::Result<()> {
+    own_folder(folder)?;
+    let file = folder.join(format!("{stem}.cred"));
+    sweep(folder, stem);
     let fresh = file.with_extension(format!("cred.{}.new", std::process::id()));
     let _ = fs::remove_file(&fresh);
-    let sealed = seal(mac, kept, &fresh).and_then(|()| fs::rename(&fresh, &file));
+    let sealed = seal(name, text, &fresh).and_then(|()| fs::rename(&fresh, &file));
     if sealed.is_err() {
         let _ = fs::remove_file(&fresh);
     }
     sealed
 }
 
-/// Seals `kept` into `fresh`, whole on the disk when it answers.
-fn seal(mac: &str, kept: &Kept, fresh: &Path) -> io::Result<()> {
+/// Whether `keep_text` could seal under `name` in `folder` now, found by
+/// sealing a probe where its fresh file would go and removing it. A
+/// pairing an accessory has taken is undone only on its own screen, so
+/// one that couldn't be kept is found before it's made. A probe a crash
+/// leaves is named as a half-made file, for the next keep to sweep.
+pub fn can_keep(folder: &Path, stem: &str, name: &str) -> io::Result<()> {
+    own_folder(folder)?;
+    let fresh = folder.join(format!("{stem}.cred.{}.new", std::process::id()));
+    let _ = fs::remove_file(&fresh);
+    let sealed = seal(name, "net can keep this", &fresh);
+    let _ = fs::remove_file(&fresh);
+    sealed
+}
+
+/// Seals `text` under `name` into `fresh`, whole on the disk when it
+/// answers.
+fn seal(name: &str, text: &str, fresh: &Path) -> io::Result<()> {
     let sealed = fs::OpenOptions::new()
         .write(true)
         .create_new(true)
@@ -186,13 +217,7 @@ fn seal(mac: &str, kept: &Kept, fresh: &Path) -> io::Result<()> {
         .open(fresh)?;
     let whole = sealed.try_clone()?;
     let mut seal = Command::new("systemd-creds")
-        .args([
-            "--user",
-            "encrypt",
-            &format!("--name={}", sealed_as(mac)),
-            "-",
-            "-",
-        ])
+        .args(["--user", "encrypt", &format!("--name={name}"), "-", "-"])
         .stdin(Stdio::piped())
         .stdout(sealed)
         .stderr(Stdio::inherit())
@@ -201,14 +226,14 @@ fn seal(mac: &str, kept: &Kept, fresh: &Path) -> io::Result<()> {
         .stdin
         .take()
         .ok_or_else(|| io::Error::other("no stdin"))
-        .and_then(|mut stdin| stdin.write_all(kept.text().as_bytes()));
+        .and_then(|mut stdin| stdin.write_all(text.as_bytes()));
     // The child is waited on even when writing to it failed, so none is
     // left behind; its stdin closed above, so it ends.
     let ended = seal.wait();
     written?;
     if !ended?.success() {
         return Err(io::Error::other(
-            "systemd-creds couldn't seal the TV's token",
+            "systemd-creds couldn't seal what was allowed",
         ));
     }
     whole.sync_all()

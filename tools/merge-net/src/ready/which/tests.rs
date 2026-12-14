@@ -44,6 +44,7 @@ pub(super) fn said(moves: usize, shared: &[Shared], tree: Option<&str>) -> Strin
         base: BASE,
         moves,
         shared,
+        counted: None,
         tree,
     })
 }

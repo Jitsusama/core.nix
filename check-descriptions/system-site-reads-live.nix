@@ -36,5 +36,25 @@
   asked for, the cursor's sprig coming in only where a key moved it, a long name inside its
   row, the web-design skill's page checks passing at both widths in both looks, a first visit
   within its budget of files, bytes and elements, both visits reaching only the sites' server
-  and the second answered unchanged, and nothing logged
+  and the second answered unchanged, and nothing logged; and its list of keys is the sheet the
+  kit draws for every redrawn page: the page's own ground under one hairline, over the page
+  dimmed by its ground's colour, each key and its meaning on one line in two columns at a desk
+  and a phone, on the page's own column at a phone's width and scrolling nowhere sideways, its
+  name small and soft and no heading touching another, its way out the Esc key in its top end
+  corner, a button named Close and a whole target that closes it at a press, its rows scrolling
+  inside it under its name and way out in a window too short while the page behind stays, and
+  a press outside the sheet closing it where one on it doesn't; opened by "?", by a press on
+  the head's Keys or by Return on it, the list itself holds focus and rings nothing, its
+  sheet drawing no ring of its own, Tab from it reaching its first control, which is ringed,
+  focus going back to what held it however the list closes, and the list opening at its top
+  in a window too short, by "?" and by a press on the head's Keys; a row going under the band
+  its name stands on fades into the ground over half a rem, by an edge on bare ground while
+  nothing has scrolled, reaching no higher than under the list's name, drawn under the Esc
+  key, taking no press and gone under forced colours; and in use, a press closes the list
+  only where it began and ended off the sheet, one begun beside it and let go on a row or on
+  the sheet's edge leaving it open, under a finger a tap beside the sheet alone closing it,
+  the list is rested once as "?" opens it, focus moved before the browser says it opened
+  being kept, a row scrolled under the band is painted out above its cut edge and fades back
+  under it in the keys' column as in the meanings', read off the browser's own paint, and a
+  key Tab brings into sight stands below the band
 ''

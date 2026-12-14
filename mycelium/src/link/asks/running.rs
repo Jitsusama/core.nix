@@ -318,9 +318,11 @@ impl<S: Store> End<S> {
     /// beside this one feeds a run here yet.
     pub(in crate::link) fn run_for_a_sibling(&mut self, ask: u64, run: Run) {
         let run = arrived(run, &self.other);
-        let (room, here) = (self.other.clone(), self.here.clone());
+        let (machine, here) = (self.other.clone(), self.here.clone());
         if run.fed.is_some() {
-            said!("run: refused a run {room}, a sibling room, asked: it is fed its asker's input");
+            said!(
+                "run: refused a run {machine}, a sibling room, asked: it is fed its asker's input"
+            );
             let refused = Ran::Failed(crate::run::fed::not_for_a_worker_beside(&here));
             // The link outlives this call, so its loop is there to send it.
             let _ = self.runs.saying.send(RunSaid::Ran(ask, refused));
@@ -330,7 +332,7 @@ impl<S: Store> End<S> {
             let node = self.node.clone().ok_or_else(|| {
                 Unrun::told(
                     format!("this link reaches no node of {here}'s"),
-                    &format!("that {room}'s link to {here} reaches no node there"),
+                    &format!("that {machine}'s link to {here} reaches no node there"),
                 )
             })?;
             Ok((by, node))
@@ -340,11 +342,11 @@ impl<S: Store> End<S> {
                 let began = begins(&run.command);
                 match &by {
                     LetBy::Given(quest) => said!(
-                        "run: let {room}, a sibling room, run for {quest}, which the machine \
+                        "run: let {machine}, a sibling room, run for {quest}, which the machine \
                          that made {here} said it was given: {began}"
                     ),
                     LetBy::MadeAlike => said!(
-                        "run: let {room}, a sibling room, run for no quest of {here}'s, on its \
+                        "run: let {machine}, a sibling room, run for no quest of {here}'s, on its \
                          word that the machine that made {here} made it too: {began}"
                     ),
                 }
@@ -367,10 +369,10 @@ impl<S: Store> End<S> {
             }
             Err(unrun) => {
                 said!(
-                    "run: refused a run {room}, a sibling room, asked: {}",
+                    "run: refused a run {machine}, a sibling room, asked: {}",
                     unrun.why
                 );
-                let refused = Ran::Failed(unrun.said(&here, &room));
+                let refused = Ran::Failed(unrun.said(&here, &machine));
                 // The link outlives this call, so its loop is there to send it.
                 let _ = self.runs.saying.send(RunSaid::Ran(ask, refused));
             }
@@ -403,7 +405,7 @@ impl<S: Store> End<S> {
     /// ([`Self::given_or_made_alike`]).
     fn lets_a_run(&self, run: &Run) -> Result<LetBy, Unrun> {
         use crate::placement::Need;
-        let (room, here) = (&self.other, &self.here);
+        let (machine, here) = (&self.other, &self.here);
         // A run that says who asked it is the person's own, which
         // the node they typed it at sent as an agent's: the person
         // reads this, and takes the road of one that says it is
@@ -416,14 +418,14 @@ impl<S: Store> End<S> {
             format!("ask it from the machine that made {here}, if one did, whose runs it takes");
         if !self.hears_a_proven_sibling() {
             let unproved = self.unproved_beside(format!(
-                "nothing proved it is {room}, neither the key this link came in by nor this \
+                "nothing proved it is {machine}, neither the key this link came in by nor this \
                  node's dial of a line of its SSH file"
             ));
-            let holds = format!("that {here} holds nothing that proves {room}");
+            let holds = format!("that {here} holds nothing that proves {machine}");
             // Proof is weighed first, so the person's run reads
             // both roads here, theirs ahead of a session's.
             return Err(if persons {
-                Unrun::unproved_persons(unproved, &from, room, &holds)
+                Unrun::unproved_persons(unproved, &from, machine, &holds)
             } else {
                 Unrun::told(unproved, &holds)
             });
@@ -453,48 +455,48 @@ impl<S: Store> End<S> {
             ));
         }
         let Some(quest) = run.quest.as_deref() else {
-            let unnamed = format!("that {room} asked {here} a run under no quest");
+            let unnamed = format!("that {machine} asked {here} a run under no quest");
             return Err(Unrun::told("it names no quest", &unnamed));
         };
         if !crate::share::ledger::is_quest(quest) {
-            let unnamed = format!("that {room} asked {here} a run under what is no quest's id");
+            let unnamed = format!("that {machine} asked {here} a run under what is no quest's id");
             return Err(Unrun::told("the quest it names is no quest's id", &unnamed));
         }
         let shares = self.exchange.as_ref().map(Exchange::places);
         let places = shares.ok_or_else(|| {
             Unrun::told(
                 format!(
-                    "this link shares no quests, so {here} keeps no word of what {room} was \
+                    "this link shares no quests, so {here} keeps no word of what {machine} was \
                      given"
                 ),
-                &format!("that {here} shares no quests over its link with {room}"),
+                &format!("that {here} shares no quests over its link with {machine}"),
             )
         })?;
-        match places.sibling_given(room, quest) {
+        match places.sibling_given(machine, quest) {
             Ok(true) => Ok(self.given_or_made_alike(places, quest)),
             Ok(false) => self.made_alike(places).map_err(|why| {
                 said!(
-                    "run: {room}, given no part in {quest}, isn't let on which machine made \
+                    "run: {machine}, given no part in {quest}, isn't let on which machine made \
                      it: {why}"
                 );
                 Unrun::told(
                     format!(
-                        "{here} keeps no word of the machine that made it that {room} was \
+                        "{here} keeps no word of the machine that made it that {machine} was \
                          given {quest}"
                     ),
-                    &format!("that {here} keeps no word that {room} was given {quest}"),
+                    &format!("that {here} keeps no word that {machine} was given {quest}"),
                 )
             }),
             Err(error) => {
                 said!(
-                    "run: what the machine that made {here} said {room} was given can't be \
+                    "run: what the machine that made {here} said {machine} was given can't be \
                      read: {error}"
                 );
                 Err(Unrun::told(
                     format!(
-                        "{here} can't read what the machine that made it said {room} was given"
+                        "{here} can't read what the machine that made it said {machine} was given"
                     ),
-                    &format!("that {here} can't read what {room} was given"),
+                    &format!("that {here} can't read what {machine} was given"),
                 ))
             }
         }
@@ -512,7 +514,7 @@ impl<S: Store> End<S> {
     /// quest; where it doesn't, it goes on as given, as it did before
     /// there was a second word, and the node says what it said then.
     fn given_or_made_alike(&self, places: &Places, quest: &str) -> LetBy {
-        let (room, here) = (&self.other, &self.here);
+        let (machine, here) = (&self.other, &self.here);
         let unshared = match crate::node::shared_here(places, quest) {
             Ok(Some(_)) => return LetBy::Given(quest.to_owned()),
             Ok(None) => format!("{here} doesn't share {quest} itself"),
@@ -520,7 +522,7 @@ impl<S: Store> End<S> {
         };
         self.made_alike(places).unwrap_or_else(|why| {
             said!(
-                "run: {room} was given {quest} and {unshared}, and it isn't let on which \
+                "run: {machine} was given {quest} and {unshared}, and it isn't let on which \
                  machine made it: {why}"
             );
             LetBy::Given(quest.to_owned())
@@ -546,7 +548,7 @@ impl<S: Store> End<S> {
     /// what the node bounds for a run so marked
     /// ([`Run::made_alike`]).
     fn made_alike(&self, places: &Places) -> Result<LetBy, String> {
-        let (room, here) = (&self.other, &self.here);
+        let (machine, here) = (&self.other, &self.here);
         let maker = match places.maker() {
             Ok(Some(maker)) => maker,
             Ok(None) => return Err(format!("{here} keeps no record of which machine made it")),
@@ -574,17 +576,17 @@ impl<S: Store> End<S> {
                 ));
             }
         }
-        if maker == *room {
+        if maker == *machine {
             return Err(format!(
-                "{room} is kept as the machine that made {here}, which is no room beside it"
+                "{machine} is kept as the machine that made {here}, which is no room beside it"
             ));
         }
         match self.said_maker.as_deref() {
             Some(said) if said == maker => Ok(LetBy::MadeAlike),
             Some(_) => Err(format!(
-                "{room} says another machine made it than the one {here} keeps as its own"
+                "{machine} says another machine made it than the one {here} keeps as its own"
             )),
-            None => Err(format!("{room} has said no machine made it")),
+            None => Err(format!("{machine} has said no machine made it")),
         }
     }
 

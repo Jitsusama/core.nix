@@ -35,6 +35,34 @@
 //! log of a copy from before the gate wrote that line doesn't, that
 //! is told and holds nothing.
 //!
+//! The gate judges a head's address by a rule it reads from main,
+//! and says which copy it read in a line `rule BLOB`. That blob is
+//! held to main's copies of the rule by the same term, and a log
+//! with no such line, as a copy of the gate from before the rule was
+//! a file of its own leaves, is told as holding none.
+//!
+//! How a step of tests is run and a silent one caught is a part of
+//! the gate kept in a file of its own, which the gate reads from
+//! main as it reads the rule and names in a line `watched BLOB`.
+//! That blob is held to main's copies of the part by the same term.
+//! Where main at the head's merge base holds the part and holds it
+//! still, a log with no such line is no pass, since a gate that read
+//! none of main's ran it. Where that base is older than the part, or
+//! main has taken the part back, a log without the line is told as
+//! owing none, so a run from before the part stands for a head cut
+//! before it.
+//!
+//! changed-checks leaves to this gate the checks that build the
+//! crate again to run its tests (`left-to-the-gate.txt`, read at the
+//! head's merge base, as changed-checks reads it), so its pass at
+//! such a head says nothing of them. Where that base's list names a
+//! check, the pass is held to having built the library, by the
+//! head's own log: it says which copy of the gate ran, which is then
+//! main's, red where the build compiled nothing of the head's, and
+//! it holds the line the gate writes as that build ends well. The
+//! folder's `lib-build.out` is its last run's, whichever head's, as
+//! `rc.txt` is, and isn't read.
+//!
 //! Nothing signs the folder, as nothing signs nix-offload's record of
 //! what passed. It keeps a writer from forgetting the gate, not from
 //! writing the log by hand.
@@ -53,6 +81,25 @@ const JUDGED: &str = "mycelium/";
 
 /// The gate's own text, as the tree keeps it.
 const PROGRAM: &str = "mycelium/scripts/writers-gate.sh";
+
+/// The rule the gate judges a head's address by, as the tree keeps
+/// it.
+const RULE: &str = "mycelium/scripts/writers-gate-address.sh";
+
+/// The part of the gate that runs a step of tests and catches a
+/// silent one, as the tree keeps it.
+const WATCHED: &str = "mycelium/scripts/writers-gate-watched.sh";
+
+/// The checks changed-checks leaves to this gate, as the tree lists
+/// them.
+const LEFT: &str = "tools/merge-net/left-to-the-gate.txt";
+
+/// What opens the line a gate's log names the copy that ran by.
+const RAN: &str = "program ";
+
+/// What opens the line a gate writes into its log as the library's
+/// build ends well.
+const BUILT: &str = "lib-build-rc=0 ";
 
 /// Whether `files`, a head's change, moves what the writers' gate
 /// judges.
@@ -188,17 +235,44 @@ pub fn passed(commit: &str, left: &Left, copies: &[String]) -> Result<bool, Stri
              so it is that gate's run and not the writers'"
         ));
     }
-    let Some(program) = log.lines().find_map(|line| line.strip_prefix("program ")) else {
+    named(log, RAN, copies).map_err(|program| {
+        format!(
+            "its log says the gate ran as {}, which is no copy of {PROGRAM} that main \
+             has held from the head's merge base on",
+            super::plainly(short(program))
+        )
+    })
+}
+
+/// Whether the first line of `log` opening `word` names one of
+/// `copies`: not, where no line opens so, and what it names where
+/// that is none of them.
+fn named<'a>(log: &'a str, word: &str, copies: &[String]) -> Result<bool, &'a str> {
+    let Some(name) = log.lines().find_map(|line| line.strip_prefix(word)) else {
         return Ok(false);
     };
-    if copies.iter().any(|copy| copy == program.trim()) {
-        return Ok(true);
+    let name = name.trim();
+    if copies.iter().any(|copy| copy == name) {
+        Ok(true)
+    } else {
+        Err(name)
     }
-    Err(format!(
-        "its log says the gate ran as {}, which is no copy of {PROGRAM} that main has \
-         held from the head's merge base on",
-        super::plainly(short(program.trim()))
-    ))
+}
+
+/// Whether the log of `left`, a pass, says its run judged the head's
+/// address by one of `copies`, main's of the rule: not, where it
+/// names no rule, and what is wrong where the one it names is none
+/// of them.
+fn ruled(left: &Left, copies: &[String]) -> Result<bool, String> {
+    // A pass has a log; no log names no rule.
+    let log = left.log.as_deref().unwrap_or_default();
+    named(log, "rule ", copies).map_err(|rule| {
+        format!(
+            "its log says the head's address was judged by the rule {}, which is no \
+             copy of {RULE} that main has held from the head's merge base on",
+            super::plainly(short(rule))
+        )
+    })
 }
 
 /// What a head with no pass is told: `why`, then how one is made and
@@ -214,14 +288,14 @@ fn refusal(commit: &str, why: &str) -> String {
 }
 
 /// Whether the writers' gate lets `commit`, whose change is `files`,
-/// merge, by the folder `named` and main's `copies` of the gate: what
-/// is told of a pass that stands, nothing where none is asked, and
-/// the refusal where one is owed.
+/// merge, by the folder `named` and main's `copies` of a file of the
+/// gate's it is asked for: what is told of a pass that stands, nothing
+/// where none is asked, and the refusal where one is owed.
 pub fn judged(
     commit: &str,
     files: &[String],
     named: Option<&Path>,
-    copies: &dyn Fn() -> Vec<String>,
+    copies: &dyn Fn(&str) -> Vec<String>,
 ) -> Result<Option<String>, String> {
     if !asked_of(files) {
         return Ok(None);
@@ -234,16 +308,32 @@ pub fn judged(
     };
     let shown = super::plainly(&folder.display().to_string());
     let left = left_in(folder, commit);
-    match passed(commit, &left, &copies()) {
-        Ok(true) => Ok(Some(format!(
-            "the writers' gate passed at {}, run as main's copy ({shown})",
-            short(commit)
-        ))),
-        Ok(false) => Ok(Some(format!(
-            "the writers' gate passed at {} ({shown}); its log doesn't say which copy \
-             of the gate ran, so that it was main's is its writer's word",
-            short(commit)
-        ))),
+    let held = passed(commit, &left, &copies(PROGRAM))
+        .and_then(|program| Ok((program, ruled(&left, &copies(RULE))?)));
+    match held {
+        Ok((program, rule)) => {
+            let ran = if program { ", run as main's copy" } else { "" };
+            let by = if rule {
+                ", the head's address judged by main's copy of the rule"
+            } else {
+                ""
+            };
+            let unsaid = match (program, rule) {
+                (true, true) => "",
+                (true, false) => {
+                    "; its log names no copy of the rule the head's address is judged \
+                     by, so none is held to main's"
+                }
+                (false, _) => {
+                    "; its log doesn't say which copy of the gate ran, so that it was \
+                     main's is its writer's word"
+                }
+            };
+            Ok(Some(format!(
+                "the writers' gate passed at {}{ran}{by} ({shown}){unsaid}",
+                short(commit)
+            )))
+        }
         Err(wrong) => Err(refusal(
             commit,
             &format!(
@@ -254,50 +344,187 @@ pub fn judged(
     }
 }
 
-/// Main's copies of the gate a pass of `commit` may have run as, in
-/// the repository at `repo`: each that `main`'s own line, its first
-/// parents, held from the head's merge base with it on. A gate is
-/// laid as main's copy of its day, so a head gated before main moved
-/// the script and asked of after ran a copy that is neither end's;
-/// until 12 December 2026 only the two ends were taken, and such a
-/// pass was refused and its gate run again.
-fn copies(repo: &Path, commit: &str, main: &str) -> Vec<String> {
+/// Main's copies of `file`, the gate or one it reads, that a pass of
+/// `commit` may have run as, in the repository at `repo`: each that
+/// `main`'s own line, its first parents, held from the head's merge
+/// base with it on. A gate is laid as main's copy of its day, so a
+/// head gated before main moved the file and asked of after ran a
+/// copy that is neither end's, and its pass stands.
+fn copies(repo: &Path, commit: &str, main: &str, file: &str) -> Vec<String> {
     let git = |arguments: &[&str]| crate::git_at(repo, arguments);
     // No merge base, or a log git couldn't give, leaves main's own
     // copy alone to hold the pass to, which refuses another.
     let base = git(&["merge-base", main, commit]).ok();
     let between = base.as_deref().map_or_else(String::new, |base| {
         let range = format!("{base}..{main}");
-        git(&[
-            "log",
-            "--first-parent",
-            "--format=%H",
-            &range,
-            "--",
-            PROGRAM,
-        ])
-        .unwrap_or_default()
+        git(&["log", "--first-parent", "--format=%H", &range, "--", file]).unwrap_or_default()
     });
     base.iter()
         .map(String::as_str)
         .chain(between.lines())
         .chain([main])
-        .filter_map(|at| git(&["rev-parse", &format!("{at}:{PROGRAM}")]).ok())
+        .filter_map(|at| git(&["rev-parse", &format!("{at}:{file}")]).ok())
         .collect()
 }
 
-/// [`judged`], of the folder `named` in this ask's environment and the
-/// copies git reads here.
+/// Why a pass of `commit` owes no line naming `file`, a part of the
+/// gate, in the repository at `repo`, and nothing where it owes one:
+/// main held none at the head's merge base with `main`, or holds none
+/// now, as a gate laid as main's copy of its day then names none. The
+/// base is main as it is where the two share no commit, as a pass is
+/// then held to main's copy alone.
+fn unowed(repo: &Path, commit: &str, main: &str, file: &str) -> Option<String> {
+    let git = |arguments: &[&str]| crate::git_at(repo, arguments);
+    let holds = |at: &str| git(&["rev-parse", &format!("{at}:{file}")]).is_ok();
+    let base = git(&["merge-base", main, commit]).unwrap_or_else(|_| main.to_owned());
+    if !holds(&base) {
+        return Some(format!("main held no {file} at the head's merge base"));
+    }
+    (!holds(main)).then(|| format!("main holds no {file} now"))
+}
+
+/// `told`, a pass that stands in `folder`, held to the part of the
+/// gate that watched its steps: one of `copies`, main's, and named
+/// unless `unowed` says why its log owes no line of one.
+fn watched_whole(
+    commit: &str,
+    told: &str,
+    folder: &Path,
+    copies: &[String],
+    unowed: Option<&str>,
+) -> Result<String, String> {
+    let left = left_in(folder, commit);
+    // A pass has a log; no log names no part.
+    let log = left.log.as_deref().unwrap_or_default();
+    let wrong = match (named(log, "watched ", copies), unowed) {
+        (Ok(true), _) => {
+            return Ok(format!(
+                "{told}; its steps watched by main's copy of {WATCHED}"
+            ));
+        }
+        (Ok(false), Some(why)) => {
+            return Ok(format!("{told}; {why}, so its log owes no line of one"));
+        }
+        (Ok(false), None) => format!(
+            "its log names no copy of {WATCHED}, which main holds at the head's merge \
+             base, so the gate that ran read none of main's"
+        ),
+        (Err(part), _) => format!(
+            "its log says its steps were watched by {}, which is no copy of {WATCHED} \
+             that main has held from the head's merge base on",
+            super::plainly(short(part))
+        ),
+    };
+    Err(refusal(
+        commit,
+        &format!(
+            "the folder {FOLDER} names, {}, is no pass of it: {wrong}",
+            super::plainly(&folder.display().to_string())
+        ),
+    ))
+}
+
+/// Whether a list of `text` names a check left to this gate: a line
+/// that is neither blank nor a comment.
+fn names_one(text: &str) -> bool {
+    text.lines()
+        .map(str::trim)
+        .any(|line| !line.is_empty() && !line.starts_with('#'))
+}
+
+/// Whether changed-checks leaves checks to this gate for `commit`, in
+/// the repository at `repo`: the list at its merge base with `main`
+/// names one. A base with no list, or one git can't read, leaves
+/// none, as changed-checks takes it.
+fn leaves(repo: &Path, commit: &str, main: &str) -> bool {
+    let git = |arguments: &[&str]| crate::git_at(repo, arguments);
+    git(&["merge-base", main, commit])
+        .and_then(|base| git(&["cat-file", "blob", &format!("{base}:{LEFT}")]))
+        .is_ok_and(|list| names_one(&list))
+}
+
+/// What `log`, a pass's own, says of the library's build: what is
+/// told where main's copy of the gate ran and built it, and what is
+/// wrong where nothing says so. A pass that names its copy names one
+/// of main's (`passed`).
+fn library(log: &str) -> Result<&'static str, String> {
+    let says = |opens: &str| log.lines().any(|line| line.starts_with(opens));
+    if !says(RAN) {
+        return Err(format!(
+            "its log doesn't say which copy of the gate ran, and only main's is red where \
+             the library's build compiled nothing of the head's, so nothing says that run \
+             built the library, and changed-checks leaves to it the checks {LEFT} names"
+        ));
+    }
+    if says(BUILT) {
+        Ok("; that run built the library, which the checks changed-checks left to it stand on")
+    } else {
+        Err(format!(
+            "its log holds no line opening «{}», so that run didn't build the library, \
+             and changed-checks leaves to it the checks {LEFT} names",
+            BUILT.trim_end()
+        ))
+    }
+}
+
+/// `told`, a pass that stands in `folder`, held to having built the
+/// library where `leaves` says changed-checks left checks to it.
+fn built_whole(
+    commit: &str,
+    told: String,
+    folder: &Path,
+    leaves: bool,
+) -> Result<Option<String>, String> {
+    if !leaves {
+        return Ok(Some(told));
+    }
+    let left = left_in(folder, commit);
+    match library(left.log.as_deref().unwrap_or_default()) {
+        Ok(built) => Ok(Some(format!("{told}{built}"))),
+        Err(wrong) => Err(refusal(
+            commit,
+            &format!(
+                "the folder {FOLDER} names, {}, is a pass that says too little: {wrong}",
+                super::plainly(&folder.display().to_string())
+            ),
+        )),
+    }
+}
+
+/// [`at`], in the repository this ask stands in.
 pub fn here(
     commit: &str,
     main: &str,
     files: &[String],
     named: Option<&OsStr>,
 ) -> Result<Option<String>, String> {
+    at(Path::new("."), commit, main, files, named)
+}
+
+/// [`judged`], of the folder `named` in this ask's environment and the
+/// copies git reads in the repository at `repo`, a pass held besides
+/// to main's copies of the part that watched its steps, and to having
+/// built the library where checks are left to it.
+fn at(
+    repo: &Path,
+    commit: &str,
+    main: &str,
+    files: &[String],
+    named: Option<&OsStr>,
+) -> Result<Option<String>, String> {
     let named = named.filter(|folder| !folder.is_empty()).map(Path::new);
-    judged(commit, files, named, &|| {
-        copies(Path::new("."), commit, main)
-    })
+    let told = judged(commit, files, named, &|file| {
+        copies(repo, commit, main, file)
+    })?;
+    match (told, named) {
+        (Some(told), Some(folder)) => {
+            let parts = copies(repo, commit, main, WATCHED);
+            let unowed = unowed(repo, commit, main, WATCHED);
+            let told = watched_whole(commit, &told, folder, &parts, unowed.as_deref())?;
+            built_whole(commit, told, folder, leaves(repo, commit, main))
+        }
+        (told, _) => Ok(told),
+    }
 }
 
 #[cfg(test)]

@@ -28,9 +28,18 @@
 //! the mycelium's receptors caught and still keep, as a review asked
 //! of him (caught.rs).
 //!
+//! A session on another machine writes no file here, so what it has
+//! waiting on him it says in its presence, which the mycelium node
+//! hands on: given the node's socket (NODE), the daemon follows its
+//! sessions and holds each such to-do beside the folder's, judging a
+//! boot, a switch or a sign-in one waits on as this machine gives it
+//! where the item names this machine, running no check of one, and
+//! keeping what it finds of one in memory alone, apart from the
+//! folder's (far.rs).
+//!
 //! Usage: `to-do WAITING VERDICTS SIGNINS CORE [--own OWN] [--root DIR]
 //! [--follower UNIT] [--git GIT] [--journalctl JOURNALCTL] [--systemctl
-//! SYSTEMCTL] [--socket SOCKET [--looks LOOKS] [--settled SETTLED]
+//! SYSTEMCTL] [--node NODE] [--socket SOCKET [--looks LOOKS] [--settled SETTLED]
 //! [--words WORDS] [--caught CAUGHT [--reviews-at PLACE]]]`. CAUGHT is
 //! the folder the mycelium's receptors keep their items in, read and
 //! never written; PLACE is where a change of the reviews receptor's
@@ -51,11 +60,15 @@
 //! environment at each check, so a check has the PATH a session's shell
 //! has now, rather than the daemon's from before the desktop set it.
 //! A check runs only where its owner is said to be outside every sandbox.
+//! NODE is the mycelium node's socket, whose sessions it follows, none
+//! followed without it.
 //!
 //! It wakes only for a change: a to-do file, a sign-in, the system
 //! profile, a file a to-do waits on, a journal line, a check falling
 //! due, a check's run ending, or a look waiting going to History by the
-//! clock. A device has no event here, so while a to-do waits on one the
+//! clock. With a node followed it wakes at each session the node says
+//! too, and judges only where a to-do one on another machine says reads
+//! otherwise. A device has no event here, so while a to-do waits on one the
 //! devices are read each ten seconds. A folder kept for the shell, the
 //! looks' or the one Joel's word is in, tells the shell of its own
 //! files and wakes a judging for a name only while a to-do waits on
@@ -72,6 +85,7 @@
 mod acts;
 mod bounded;
 mod caught;
+mod far;
 mod history;
 mod interface;
 mod judge;
@@ -86,7 +100,7 @@ mod verdicts;
 mod worded;
 mod words;
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::ffi::OsString;
 use std::fs;
 use std::io::{self, BufRead, BufReader};
@@ -99,6 +113,7 @@ use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use daemon_serve::serve::{self, Shared};
+use daemon_serve::watch;
 use inotify::{Inotify, WatchDescriptor, WatchMask, Watches};
 use serde_json::json;
 use terminal_kit::{Exit, Failure, Help};
@@ -132,6 +147,11 @@ enum Woken {
     /// What the receptors keep changed, or their folder came or went:
     /// told the shell, judging nothing.
     Caught,
+    /// What a watch of the node's said, of its sessions or of the
+    /// realm's machines: judged only where it changes a to-do a session
+    /// on another machine says, since a session's presence is written
+    /// every few seconds.
+    Far(far::Heard),
     Signal,
     Journal(String),
     Ran {
@@ -221,6 +241,12 @@ struct Daemon {
     systemctl: Option<PathBuf>,
     /// Where each check's run is told as it ends.
     tell: Sender<Woken>,
+    /// The to-dos sessions on other machines say, as the node's watch
+    /// of its sessions last said them (far.rs).
+    far: far::Said,
+    /// The keys of what was last found that were to-dos of sessions on
+    /// other machines, whose verdicts are kept apart from the folder's.
+    afar: BTreeSet<String>,
     /// The to-dos as last read, for the shell.
     todos: Vec<ToDo>,
     /// The looks and Joel's word as last read, for the shell.
@@ -611,6 +637,42 @@ impl Daemon {
         }
     }
 
+    /// Writes what was found, where it isn't what was last written, but
+    /// for what was found of the to-dos in `afar`, those sessions on
+    /// other machines say.
+    fn write(&mut self, found: &BTreeMap<String, Verdict>, afar: &BTreeSet<String>) {
+        // Only what is found of the folder's goes in a file: the harness
+        // here reads it for its own to-dos, and a done read back from it
+        // as the daemon starts is taken as the folder's.
+        let mut written = found.clone();
+        written.retain(|key, _| !afar.contains(key));
+        let text = verdicts::file(&written);
+        self.hush();
+        // Its own folder first, then the file every reader reads,
+        // whatever came of the first. One that couldn't be written is
+        // tried again at the next tick, whatever that finds.
+        if let Some(own) = self.paths.own.as_deref()
+            && self.kept.as_deref() != Some(text.as_str())
+        {
+            self.kept = match verdicts::write_own(own, &text) {
+                Ok(()) => Some(text.clone()),
+                Err(error) => {
+                    eprintln!("<3>the verdicts couldn't be written: {error}");
+                    None
+                }
+            };
+        }
+        if self.written.as_deref() != Some(text.as_str()) {
+            self.written = match verdicts::write_beside(&self.paths.verdicts, &text) {
+                Ok(()) => Some(text),
+                Err(error) => {
+                    eprintln!("<3>the verdicts couldn't be written: {error}");
+                    None
+                }
+            };
+        }
+    }
+
     /// Judges every to-do, and writes the verdicts if they changed.
     /// Answers when it next must wake, while a check or a device waits.
     fn tick(&mut self) -> Option<i64> {
@@ -618,13 +680,25 @@ impl Daemon {
         // after the read is heard; and before any watch toward a waited
         // file, which adds to these.
         self.watch_its_own();
-        let todos = todo::in_folder(&self.paths.waiting);
+        let mut todos = todo::in_folder(&self.paths.waiting);
+        let far = far::beside(self.far.todos(), &todos);
+        let afar: BTreeSet<String> = far.iter().map(|todo| todo.key.clone()).collect();
+        todos.extend(far);
         self.read_facts(&todos);
         let at = now();
         self.run_due(&todos, at);
         let mut found = BTreeMap::new();
         for todo in todos.iter().filter(|t| t.judged()) {
-            if let Some(kept) = self.found.get(&todo.key).filter(|v| v.state == State::Done) {
+            // What was found of a key is its sayer's: a done found of one a
+            // session elsewhere said never stands for the folder's to-do
+            // that takes its key, which that session could name at will,
+            // nor the folder's for one said elsewhere once it leaves.
+            let same = afar.contains(&todo.key) == self.afar.contains(&todo.key);
+            if !same {
+                self.since.remove(&todo.key);
+            }
+            let kept = self.found.get(&todo.key).filter(|_| same);
+            if let Some(kept) = kept.filter(|v| v.state == State::Done) {
                 found.insert(todo.key.clone(), kept.clone());
                 continue;
             }
@@ -667,32 +741,9 @@ impl Daemon {
             key.rsplit_once(':')
                 .is_some_and(|(key, _)| todos.iter().any(|t| t.key == key))
         });
-        let text = verdicts::file(&found);
-        self.hush();
-        // Its own folder first, then the file every reader reads,
-        // whatever came of the first. One that couldn't be written is
-        // tried again at the next tick, whatever that finds.
-        if let Some(own) = self.paths.own.as_deref()
-            && self.kept.as_deref() != Some(text.as_str())
-        {
-            self.kept = match verdicts::write_own(own, &text) {
-                Ok(()) => Some(text.clone()),
-                Err(error) => {
-                    eprintln!("<3>the verdicts couldn't be written: {error}");
-                    None
-                }
-            };
-        }
-        if self.written.as_deref() != Some(text.as_str()) {
-            self.written = match verdicts::write_beside(&self.paths.verdicts, &text) {
-                Ok(()) => Some(text),
-                Err(error) => {
-                    eprintln!("<3>the verdicts couldn't be written: {error}");
-                    None
-                }
-            };
-        }
+        self.write(&found, &afar);
         self.found = found;
+        self.afar = afar;
         self.todos = todos;
         self.tell_shell();
         let todos = &self.todos;
@@ -955,12 +1006,19 @@ struct Tools {
     systemctl: Option<PathBuf>,
 }
 
+/// The sockets it's given: its own, where it answers the shell, and the
+/// mycelium node's, whose sessions it follows.
+struct Sockets {
+    socket: Option<PathBuf>,
+    node: Option<PathBuf>,
+}
+
 fn run(
     paths: Paths,
     core: PathBuf,
     follower: Option<String>,
     tools: Tools,
-    socket: Option<PathBuf>,
+    sockets: Sockets,
 ) -> io::Result<()> {
     fs::create_dir_all(&paths.waiting)?;
     fs::create_dir_all(&paths.signins)?;
@@ -983,7 +1041,7 @@ fn run(
         .iter()
         .filter_map(|t| Some((inode(&t.folder)?, t.watch.clone())));
     let shells = shells.collect();
-    let shared = match socket {
+    let shared = match sockets.socket {
         Some(socket) => {
             let acts = Acts::new(paths.settled.clone(), paths.looks.clone());
             let shared = Shared::new(DOMAIN, acts.own());
@@ -999,6 +1057,17 @@ fn run(
     hear(inotify, heard, told, Arc::clone(&quiet), tell.clone());
     if let Some(unit) = follower {
         follow_journal(tools.journalctl, unit, tell.clone());
+    }
+    if let Some(node) = sockets.node {
+        let sessions = |answer| Woken::Far(far::Heard::Sessions(answer));
+        watch::follow(node.clone(), "session", sessions, tell.clone());
+        // Its machines are said whole once and then only as one comes,
+        // goes or is named otherwise, which is all that says which of
+        // them this one is: a machine's measures move each few seconds,
+        // and none of them is read here.
+        let machines = |answer| Woken::Far(far::Heard::Machines(answer));
+        let named = json!({"kind": "machine", "when": ["name"]});
+        watch::follow_asking(node, named, machines, tell.clone());
     }
     let heard = caught::Caught::default().opening_reviews_at(paths.reviews_at.clone());
     if let Some(folder) = &paths.caught {
@@ -1048,6 +1117,8 @@ fn run(
         kept: None,
         systemctl: tools.systemctl,
         tell,
+        far: far::Said::default(),
+        afar: BTreeSet::new(),
         todos: Vec::new(),
         beside: stream::Beside::default(),
         history: history::History::default(),
@@ -1124,6 +1195,16 @@ fn wake(daemon: &mut Daemon, woken: &Receiver<Woken>) -> io::Result<()> {
         let mut said = false;
         let mut caught = false;
         for woke in first.into_iter().chain(woken.try_iter()) {
+            let woke = match woke {
+                Woken::Far(heard) => {
+                    judge |= daemon.far.took(&heard);
+                    for line in daemon.far.told() {
+                        eprintln!("<4>{line}");
+                    }
+                    continue;
+                }
+                other => other,
+            };
             judge |= match &woke {
                 Woken::Said | Woken::Caught => false,
                 Woken::Beside(folder) => daemon.waited.contains(folder),
@@ -1134,7 +1215,9 @@ fn wake(daemon: &mut Daemon, woken: &Receiver<Woken>) -> io::Result<()> {
             signalled |= match woke {
                 Woken::Journal(line) => daemon.follower.read(&line),
                 Woken::Signal => true,
-                Woken::Changed | Woken::Said | Woken::Beside(_) | Woken::Caught => false,
+                Woken::Changed | Woken::Said | Woken::Beside(_) | Woken::Caught | Woken::Far(_) => {
+                    false
+                }
                 Woken::Ran { key, check, run } => {
                     daemon.took(&key, &check, run);
                     false
@@ -1193,6 +1276,10 @@ fn help() -> Help {
             "--systemctl SYSTEMCTL",
             "the systemctl it asks, none to ask nothing",
         )
+        .option(
+            "--node NODE",
+            "the mycelium node's socket, for to-dos said on other machines",
+        )
         .option("--socket SOCKET", "where it answers the shell")
         .option("--looks LOOKS", "the harness's looks, with --socket")
         .option(
@@ -1228,6 +1315,7 @@ fn serve(args: &[String]) -> Result<(), Failure> {
     let mut positional = Vec::new();
     let mut root = PathBuf::from("/");
     let mut socket = None;
+    let mut node = None;
     let mut own = None;
     let mut looks = None;
     let mut settled = None;
@@ -1255,6 +1343,7 @@ fn serve(args: &[String]) -> Result<(), Failure> {
                 follower = rest.next().filter(|u| *u != "none").cloned();
             }
             "--socket" => socket = rest.next().map(PathBuf::from),
+            "--node" => node = rest.next().map(PathBuf::from),
             "--own" => own = rest.next().map(PathBuf::from),
             "--looks" => looks = rest.next().map(PathBuf::from),
             "--settled" => settled = rest.next().map(PathBuf::from),
@@ -1297,6 +1386,12 @@ fn serve(args: &[String]) -> Result<(), Failure> {
         caught: caught.filter(|_| socket.is_some()),
         reviews_at: reviews_at.filter(|_| socket.is_some()),
     };
-    run(paths, core.clone(), follower, tools, socket)
-        .map_err(|error| Failure::new(Exit::Failed, "to-do stopped").because(error.to_string()))
+    run(
+        paths,
+        core.clone(),
+        follower,
+        tools,
+        Sockets { socket, node },
+    )
+    .map_err(|error| Failure::new(Exit::Failed, "to-do stopped").because(error.to_string()))
 }

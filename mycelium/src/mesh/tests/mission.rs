@@ -6,8 +6,9 @@
 //! Each case reads through `session`, the road every record takes,
 //! and reads the record as a client does, as it is said. The judging
 //! says nothing in any log: a node tells its own of a mission that is
-//! not kept, in the judging's words, and the cases of that are the
-//! node's (`node/tests/missions_told.rs`).
+//! not kept, once of a session and a way, in the judging's words, and
+//! the cases of that are the node's (`node/tests/missions_told.rs`).
+//! The cases of the characters a line may not hold are `plain`'s.
 
 use std::sync::Arc;
 
@@ -16,6 +17,8 @@ use serde_json::{Value, json};
 use crate::mesh::mission::read as judged;
 use crate::mesh::session;
 use crate::store::Presence;
+
+mod plain;
 
 /// A mission in its shape, each key as a harness writes it.
 fn whole() -> Value {
@@ -235,19 +238,17 @@ fn a_line_is_held(key: &str, of: &dyn Fn(Value) -> Value) {
         ),
         // A joiner and a mark that turns a run are no control
         // characters, but nothing draws the one and the other has
-        // the rest of its line read backwards.
-        (
-            json!("wren\u{200d}tern"),
-            "holds a character that hides or turns its line",
-        ),
+        // the rest of its line read backwards: each is refused by
+        // its kind.
+        (json!("wren\u{200d}tern"), "holds an unseen character"),
         (
             json!("tern \u{202e}heron"),
-            "holds a character that hides or turns its line",
+            "holds a direction-turning character",
         ),
         // So an emoji joined of two by a joiner is refused with them.
         (
             json!("Fly the kite, \u{1f469}\u{200d}\u{1f680}"),
-            "holds a character that hides or turns its line",
+            "holds an unseen character",
         ),
         // Of two faults a line holds, the one said is a control's,
         // then a separator's.
@@ -333,117 +334,6 @@ fn an_end_is_one_key_a_line_under_when_or_one_of_three_words_under_standing() {
             &with("end", said.clone()),
             fault,
         );
-    }
-}
-
-// A line a person reads says what it shows: a mark that turns a run
-// has the rest of it read backwards, and a tag or a character
-// nothing draws carries words nobody sees. The node's log escapes
-// each such character it is handed; a mission's line, which a
-// reader draws as it is, holds none.
-#[test]
-fn a_line_holds_no_character_that_hides_or_turns_it() {
-    let turns = ['\u{61c}', '\u{200e}', '\u{200f}']
-        .into_iter()
-        .chain('\u{202a}'..='\u{202e}')
-        .chain('\u{2066}'..='\u{2069}');
-    let tags = '\u{e0000}'..='\u{e007f}';
-    let undrawn = ['\u{ad}', '\u{180e}', '\u{feff}']
-        .into_iter()
-        .chain('\u{200b}'..='\u{200d}')
-        .chain('\u{2060}'..='\u{2064}');
-    // The rest of what the log escapes: Unicode's other format
-    // characters, by the ends of each of their runs.
-    let formats = [
-        '\u{600}',
-        '\u{605}',
-        '\u{6dd}',
-        '\u{70f}',
-        '\u{890}',
-        '\u{891}',
-        '\u{8e2}',
-        '\u{206a}',
-        '\u{206f}',
-        '\u{fff9}',
-        '\u{fffb}',
-        '\u{110bd}',
-        '\u{110cd}',
-        '\u{13430}',
-        '\u{1343f}',
-        '\u{1bca0}',
-        '\u{1bca3}',
-        '\u{1d173}',
-        '\u{1d17a}',
-    ];
-    let refused: Vec<char> = turns.chain(tags).chain(undrawn).chain(formats).collect();
-    assert_eq!(
-        refused.len(),
-        170,
-        "12 marks that turn a line, 128 tags, 11 characters nothing draws and 19 others"
-    );
-    // Characters drawn as themselves that stand beside those refused,
-    // and a selector, which picks how the one before it is drawn.
-    let kept = [
-        '\u{ac}', '\u{ae}', '\u{61b}', '\u{61d}', '\u{606}', '\u{6de}', '\u{200a}', '\u{2010}',
-        '\u{202f}', '\u{2070}', '\u{fe0f}', '\u{fefc}', '\u{ff01}',
-    ];
-    let keys: [(&str, &dyn Fn(Value) -> Value); 2] = [
-        ("purpose", &|said| with("purpose", said)),
-        ("end.when", &|said| with("end", json!({"when": said}))),
-    ];
-    for (key, of) in keys {
-        let fault = format!("mission.{key} holds a character that hides or turns its line");
-        for held in &refused {
-            for said in [
-                format!("Carry{held}the oars"),
-                format!("{held}Carry the oars"),
-                format!("Carry the oars{held}"),
-            ] {
-                let id = format!("{key}-hides-{:x}", u32::from(*held));
-                is_refused(&id, &of(json!(said)), &fault);
-            }
-            assert!(
-                crate::declared::escaped(*held),
-                "U+{:04X} is one the node's log escapes",
-                u32::from(*held)
-            );
-        }
-        for held in kept {
-            let id = format!("{key}-shows-{:x}", u32::from(held));
-            is_kept(&id, &of(json!(format!("Carry{held}the oars"))));
-        }
-    }
-    // One meaning: a line is refused for a character it holds just
-    // where the log would escape that character, whatever it is.
-    // Each the log escapes is judged in a line of its own, and the
-    // rest, a million of them, as lines of as many as a line holds.
-    let mut mission = whole();
-    let (mut shown, mut first) = (String::new(), '\0');
-    for held in '\0'..=char::MAX {
-        if crate::declared::escaped(held) {
-            mission["purpose"] = json!(format!("a{held}b"));
-            assert!(
-                judged(&mission).is_err(),
-                "U+{:04X}, which the log escapes, is refused in a line",
-                u32::from(held)
-            );
-            continue;
-        }
-        if shown.is_empty() {
-            first = held;
-        }
-        shown.push(held);
-        if shown.len() > 236 || held == char::MAX {
-            mission["purpose"] = json!(shown);
-            assert_eq!(
-                judged(&mission).err(),
-                None,
-                "a line of U+{:04X} to U+{:04X}, none of which the log escapes, is kept",
-                u32::from(first),
-                u32::from(held)
-            );
-            shown.clear();
-        }
     }
 }
 
@@ -730,4 +620,67 @@ fn of_two_keys_whose_values_fail_the_first_of_the_five_is_the_one_said() {
             is_refused(&format!("order-{first}-{later}"), &mission, fault);
         }
     }
+}
+
+// The judging says no line on the thread that calls it: of a mission
+// kept, of one refused and of none, by each road that judges one,
+// the lines said on this thread gain none, which is as far as a
+// case can hear. The one line of a mission that is not kept is its
+// node's to say (`node/tests/missions_told.rs`).
+#[test]
+fn the_judging_of_a_mission_kept_refused_or_unsaid_says_no_line_on_its_thread() {
+    let before = crate::lines::said().len();
+    let refused = with("by", json!("person"));
+    let hidden = with("purpose", json!("Carry\u{fe0f}the oars"));
+    for (id, mission) in [
+        ("s-kept", Some(whole())),
+        ("s-refused", Some(refused)),
+        ("s-hidden", Some(hidden)),
+        ("s-null", Some(json!(null))),
+        ("s-unsaid", None),
+    ] {
+        let read = record(&presence(id, mission.as_ref()));
+        assert_eq!(
+            read.get("mission").is_some(),
+            id == "s-kept",
+            "{id} is listed with a mission only where it says one that is kept"
+        );
+        // Whatever holds a record reads its mission again by the
+        // same judging, and a node tells its log by the judging's
+        // words: neither says a line here. A record another build
+        // wrote may hold a mission this one refuses, so each mission
+        // is laid in its record as it was said before that is read
+        // again: the record reads, without the mission alone.
+        let mut written = read.clone();
+        if let Some(mission) = &mission {
+            written["mission"] = mission.clone();
+        }
+        let again: crate::record::Session =
+            serde_json::from_value(written).expect("a record reads again from what it says");
+        assert_eq!(
+            again.mission.is_some(),
+            id == "s-kept",
+            "{id} read again from a record that holds its mission as said is listed the same"
+        );
+        assert_eq!(
+            serde_json::to_value(&again).ok(),
+            Some(read),
+            "and every other word of the record of {id} stands"
+        );
+        if let Some(mission) = &mission {
+            assert_eq!(
+                (
+                    judged(mission).is_ok(),
+                    crate::mesh::mission::kept(mission).is_some()
+                ),
+                (id == "s-kept", id == "s-kept"),
+                "the judging says of {id} whether its mission is kept"
+            );
+        }
+    }
+    assert_eq!(
+        crate::lines::said().split_off(before),
+        [""; 0],
+        "the judging of a mission kept, of one refused and of none says no line"
+    );
 }

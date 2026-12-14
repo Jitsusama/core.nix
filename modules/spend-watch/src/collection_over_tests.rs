@@ -1,0 +1,107 @@
+//! What each session spent over the spans the launcher's Agents says of
+//! it, the last hour, today, this week and this month, as the collection
+//! serves them: on 14 December the place had a session's today alone, so
+//! its week, its month and what it was spending now were said nowhere.
+
+use super::collection;
+use super::tests::{NOW, config};
+use crate::history::History;
+use crate::logs::{Cost, Event, Kind, Tokens, Turn};
+use crate::picture::Picture;
+use crate::time::{DAY, HOUR};
+
+/// One turn of `session` that cost `total` dollars at `at`, on no quest
+/// and rebuilding nothing.
+pub(super) fn turn_of(session: &str, at: f64, total: f64) -> Turn {
+    Turn {
+        session: session.into(),
+        at,
+        model: "m".into(),
+        provider: "p".into(),
+        kind: Kind::Agent,
+        tokens: Tokens::default(),
+        cost: Cost {
+            total,
+            ..Cost::default()
+        },
+        quest: None,
+        budget: None,
+        gap: None,
+        rebuilt: 0.0,
+        rebuilt_cost: 0.0,
+        cause: None,
+    }
+}
+
+/// Such a turn, kept in `history`.
+pub(super) fn turn(history: &History, session: &str, at: f64, total: f64) {
+    history
+        .add_event(&Event::Turn(turn_of(session, at, total)))
+        .expect("the turn is kept");
+}
+
+// NOW is 14:30 on Wednesday 14 October: its week began on Monday the
+// 12th and its month on the 1st.
+#[test]
+fn each_session_says_what_it_spent_over_each_span() {
+    let history = History::memory();
+    for (session, at, total) in [
+        // This clock hour, whole, and half of the one before it: the
+        // last sixty minutes reach back to 13:30.
+        ("01a1271f-aaaa", NOW - 600.0, 2.0),
+        ("01a1271f-aaaa", NOW - 2400.0, 4.0),
+        ("01a1271f-aaaa", NOW - 5.0 * HOUR, 6.0),
+        ("01a1271f-aaaa", NOW - 2.0 * DAY, 10.0),
+        ("01a1271f-aaaa", NOW - 10.0 * DAY, 20.0),
+        ("01a1271f-aaaa", NOW - 20.0 * DAY, 40.0),
+        // Friday the 9th: in the last seven days, before this week.
+        ("01a1271f-bbbb", NOW - 5.0 * DAY, 3.0),
+        // The 4th alone: this month, and not in the last seven days.
+        ("01a1271f-cccc", NOW - 10.0 * DAY, 5.0),
+    ] {
+        turn(&history, session, at, total);
+    }
+    let config = config();
+    let picture = Picture::read(&history, &config, NOW).expect("the picture reads");
+    let collected = collection(&picture, &[], &config);
+    let figure = |dollars: f64, said: &str| {
+        serde_json::json!({
+            "dollars": dollars, "estimated": said.starts_with("about"), "said": said,
+        })
+    };
+    assert_eq!(
+        serde_json::to_value(&collected).expect("the collection is JSON")["sessionsOver"],
+        serde_json::json!({
+            // The hour before gave half of its four dollars as though it
+            // were spent evenly, so the last hour is said as about.
+            "01a1271f-aaaa": {
+                "hour": figure(4.0, "about $4.00"), "today": figure(12.0, "$12"),
+                "week": figure(22.0, "$22"), "month": figure(42.0, "$42"),
+            },
+            "01a1271f-bbbb": {
+                "hour": figure(0.0, ""), "today": figure(0.0, ""),
+                "week": figure(0.0, ""), "month": figure(3.0, "$3.00"),
+            },
+        }),
+        "a session's spans weren't each said, or one that spent nothing in seven days was"
+    );
+}
+
+// A day no session has spent on says nothing, rather than "$0.00".
+#[test]
+fn no_session_spending_says_nothing() {
+    let config = config();
+    let picture = Picture::read(&History::memory(), &config, NOW).unwrap();
+    let collected = collection(&picture, &[], &config);
+    assert_eq!(collected.agents_today, "");
+    assert!(
+        collected.sessions_today.is_empty(),
+        "a day with no spending named sessions: {:?}",
+        collected.sessions_today
+    );
+    assert!(
+        collected.sessions_over.is_empty(),
+        "a history with no spending named sessions over its spans: {:?}",
+        collected.sessions_over
+    );
+}

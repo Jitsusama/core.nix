@@ -26,8 +26,8 @@ use crate::node::worker::Holdings;
 // one no session answers to, and the book is told alone.
 #[tokio::test(start_paused = true)]
 async fn a_lead_only_a_presence_that_names_this_machine_lists_is_told_by_the_book() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     booked(&shared);
     lists(&shared, &holdings, &[], Some("LONE01"));
@@ -59,8 +59,8 @@ async fn a_lead_only_a_presence_that_names_this_machine_lists_is_told_by_the_boo
 // session answers to.
 #[tokio::test(start_paused = true)]
 async fn a_lead_named_by_the_id_of_a_presence_that_names_this_machine_is_told_by_the_book() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     booked(&shared);
     lists(&shared, &holdings, &[], Some("1eadlone01"));
@@ -79,8 +79,8 @@ async fn a_lead_named_by_the_id_of_a_presence_that_names_this_machine_is_told_by
 // the log says what the seat named and why that cell is not told.
 #[tokio::test(start_paused = true)]
 async fn a_lead_only_such_a_presence_lists_with_no_book_is_said_in_the_log_alone() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     lists(&shared, &holdings, &[], Some("LONE01"));
     let said = presence("1eadlone01", "LONE01");
@@ -104,8 +104,8 @@ async fn a_lead_only_such_a_presence_lists_with_no_book_is_said_in_the_log_alone
 // to, so the lead is told beside the book.
 #[tokio::test(start_paused = true)]
 async fn a_lead_a_presence_that_names_another_machine_lists_is_told_beside_the_book() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     booked(&shared);
     lists(&shared, &holdings, &[], Some("LONE01"));
@@ -126,8 +126,8 @@ async fn a_lead_a_presence_that_names_another_machine_lists_is_told_beside_the_b
 // every presence naming a machine would otherwise pass.
 #[tokio::test(start_paused = true)]
 async fn a_lead_named_by_the_id_of_a_presence_naming_another_machine_is_told_too() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     booked(&shared);
     lists(&shared, &holdings, &[], Some("1eadlone01"));
@@ -147,8 +147,8 @@ async fn a_lead_named_by_the_id_of_a_presence_naming_another_machine_is_told_too
 // above.
 #[tokio::test(start_paused = true)]
 async fn a_lead_a_presence_that_names_another_machine_lists_with_no_book_is_told_alone() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     lists(&shared, &holdings, &[], Some("LONE01"));
     let said = presence("1eadlone01", "LONE01");
@@ -167,8 +167,8 @@ async fn a_lead_a_presence_that_names_another_machine_lists_with_no_book_is_told
 #[tokio::test(start_paused = true)]
 async fn a_lead_a_session_here_lists_is_told_whatever_such_a_presence_lists() {
     for here in ["0eadlone00", "2eadlone02"] {
-        let room = tempfile::tempdir().expect("a temporary folder");
-        let shared = super::super::reads::room(room.path(), None);
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = super::super::reads::worker_machine(dir.path(), None);
         let holdings = Holdings::default();
         booked(&shared);
         lists(&shared, &holdings, &[], Some("LONE01"));

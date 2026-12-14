@@ -105,12 +105,37 @@ fn named(said: &str) -> Vec<(u32, u32)> {
     runs
 }
 
+/// The words that name each kind of character a line may not hold,
+/// as the page says them and as a node's refusal ends, in the order a
+/// node says them.
+const KINDS: [&str; 4] = [
+    "a direction-turning character",
+    "a tag character",
+    "an unseen character",
+    "a format character",
+];
+
+/// The way a node says a mission fails whose purpose is `purpose` and
+/// which ends when `when` says, and none where it keeps it.
+fn fault(purpose: &str, when: &str) -> Option<&'static str> {
+    let mission = serde_json::json!({
+        "purpose": purpose,
+        "end": {"when": when},
+        "by": "cell",
+        "at": "2026-12-12T15:56:00.000Z",
+        "changes": 0,
+    });
+    mycelium::mesh::mission::read(&mission).err()
+}
+
 // The page names the characters a mission's line may not hold by
-// their numbers, laid by hand beside the judging, for whoever writes
-// a harness: one the page names that a node kept would be a line its
-// reader draws turned or with words unseen, and the page's word that
-// an emoji joined by a joiner is refused is the one a writer most
-// needs true.
+// their numbers, each under its kind, laid by hand beside the
+// judging, for whoever writes a harness: one the page names that a
+// node kept would be a line its reader draws turned or with words
+// unseen, one a node refuses that the page doesn't name costs a
+// writer a mission the page said was fine, and the kind a refusal
+// names is what its writer looks for. So the page's list is held to
+// the node both ways, over every character there is.
 #[test]
 fn what_is_written_of_the_characters_a_missions_line_refuses_is_what_the_node_refuses() {
     let page = page();
@@ -122,39 +147,129 @@ fn what_is_written_of_the_characters_a_missions_line_refuses_is_what_the_node_re
     let (said, _) = said
         .split_once(closes)
         .unwrap_or_else(|| panic!("{PAGE} says, after that: {closes}"));
-    let runs = named(said);
+    let mut rest = said;
+    let mut refused = std::collections::BTreeSet::new();
+    for kind in KINDS {
+        // The kind's name, then its characters between brackets.
+        let listed = (rest.split_once(kind))
+            .and_then(|(_, after)| after.split_once('('))
+            .and_then(|(_, after)| after.split_once(')'));
+        let (runs, after) =
+            listed.unwrap_or_else(|| panic!("{PAGE} names, in the node's order: {kind} (...)"));
+        rest = after;
+        let runs = named(runs);
+        assert!(!runs.is_empty(), "{PAGE} names the characters of {kind}");
+        for point in runs.iter().flat_map(|(first, last)| *first..=*last) {
+            let held = char::from_u32(point).expect("a character");
+            assert!(refused.insert(held), "{PAGE} names U+{point:04X} once");
+            let purpose = format!("Carry{held}the oars");
+            assert_eq!(
+                fault(&purpose, "the oars are stowed"),
+                Some(format!("mission.purpose holds {kind}").as_str()),
+                "U+{point:04X}, which {PAGE} names as {kind}, is refused so in a purpose"
+            );
+            assert_eq!(
+                fault("Carry the oars", &format!("the oars{held}are stowed")),
+                Some(format!("mission.end.when holds {kind}").as_str()),
+                "and in the `when` of an end"
+            );
+            assert!(
+                !keeps(&purpose, "the oars are stowed", 0),
+                "so the record of a session saying U+{point:04X} in a purpose holds no mission"
+            );
+        }
+    }
     assert_eq!(
-        runs,
+        named(rest),
         [
-            (0x061c, 0x061c),
-            (0x200e, 0x200e),
-            (0x200f, 0x200f),
-            (0x202a, 0x202e),
-            (0x2066, 0x2069),
-            (0xe0000, 0xe007f),
-            (0x00ad, 0x00ad),
-            (0x180e, 0x180e),
-            (0x200b, 0x200d),
-            (0x2060, 0x2064),
-            (0xfeff, 0xfeff),
-            (0x200d, 0x200d),
+            (0xfe00, 0xfe0f),
+            (0x2800, 0x2800),
+            (0xfe0f, 0xfe0f),
+            (0x200d, 0x200d)
         ],
-        "{PAGE} names each character and each run of them, the joiner again for an emoji"
+        "{PAGE} names the selectors again, a braille blank, and a selector and the joiner \
+         for an emoji"
     );
-    for point in runs.iter().flat_map(|(first, last)| *first..=*last) {
-        let held = char::from_u32(point).expect("a character");
-        assert!(
-            !keeps(&format!("Carry{held}the oars"), "the oars are stowed", 0),
-            "U+{point:04X}, which {PAGE} names, is refused in a purpose"
+    // And no other: every character the page names under no kind,
+    // but a control and the two separators, which it says in words,
+    // is kept, judged as lines of as many as a line holds.
+    let mut shown = String::new();
+    for held in '\0'..=char::MAX {
+        if held.is_control() || matches!(held, '\u{2028}' | '\u{2029}') || refused.contains(&held) {
+            continue;
+        }
+        shown.push(held);
+        if shown.len() > 236 || held == char::MAX {
+            assert!(
+                keeps(&shown, "dusk", 0),
+                "a line of characters {PAGE} names under no kind, U+{:04X} its last, is kept",
+                u32::from(held)
+            );
+            shown.clear();
+        }
+    }
+}
+
+// The page says where a variation selector, which it names among
+// the unseen, is kept all the same: after a character it could
+// draw, as an emoji's is. A purpose written by a person or a
+// harness holds such an emoji, and a line refused over one costs
+// its session the purpose a person's map shows. So the page's
+// sentence is held to the node in each place it names, and its
+// word of an emoji drawn by a selector, of a keycap and of one
+// joined by a joiner.
+#[test]
+fn what_is_written_of_where_a_line_keeps_a_variation_selector_is_where_the_node_keeps_one() {
+    let selected = "A variation selector of U+FE00 to U+FE0F is refused only where it follows \
+                    no character it could draw: at a line's start, after an ASCII character, a \
+                    space or a braille blank (U+2800), or after another selector. So an emoji \
+                    drawn by U+FE0F is kept, unless it is a keycap, whose digit is ASCII, and \
+                    an emoji joined by U+200D is refused with them.";
+    assert_eq!(
+        page().matches(selected).count(),
+        1,
+        "{PAGE} says once: {selected}"
+    );
+    let unseen = Some("mission.purpose holds an unseen character");
+    for held in '\u{fe00}'..='\u{fe0f}' {
+        let point = u32::from(held);
+        // A line's start, each character of ASCII a line may hold, two
+        // spaces, a braille blank, three noncharacters, which a line
+        // refuses themselves, and a selector.
+        let undrawn = (' '..='~').map(String::from).chain(
+            [
+                "",
+                "\u{a0}",
+                "\u{3000}",
+                "\u{2800}",
+                "\u{fdd0}",
+                "\u{ffff}",
+                "\u{10fffe}",
+                "\u{2764}\u{fe0f}",
+            ]
+            .map(String::from),
         );
-        assert!(
-            !keeps("Carry the oars", &format!("the oars{held}are stowed"), 0),
-            "and in the `when` of an end"
-        );
+        for before in undrawn {
+            assert_eq!(
+                fault(&format!("{before}{held} by dusk"), "dusk"),
+                unseen,
+                "U+{point:04X} after {before:?}, where {PAGE} says it draws nothing, is refused"
+            );
+        }
+        for before in ["\u{2764}", "caf\u{e9}", "\u{1f6f6}", "潮"] {
+            assert!(
+                keeps(&format!("Mend the sail {before}{held} by dusk"), "dusk", 0),
+                "U+{point:04X} after {before:?}, which it could draw, is kept"
+            );
+        }
     }
     assert!(
         !keeps("Fly the kite, \u{1f469}\u{200d}\u{1f680}", "dusk", 0),
         "an emoji joined of two by U+200D is refused"
+    );
+    assert!(
+        !keeps("Stow oar 1\u{fe0f}\u{20e3} first", "dusk", 0),
+        "and so is a keycap, its selector after a digit of ASCII"
     );
     assert!(
         keeps("Mend the sail \u{2764}\u{fe0f} and \u{1f6f6}", "dusk", 0),

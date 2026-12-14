@@ -408,6 +408,34 @@ function zoneOf(path: string): string {
 	return folders.length === 0 ? "(top)" : folders.slice(0, 2).join("/");
 }
 
+/** How many times its program a change's other lines may be, unasked. */
+const SEVERAL = 5;
+
+/** The fewest other lines worth asking about at that. */
+const WORTH_ASKING = 100;
+
+/** The most other lines a change adds unasked, whatever its program. */
+const BUDGET = 800;
+
+/**
+ * Whether a change's tests, comments and documents outweigh its
+ * program so far that its writer is asked why: several times its
+ * program and enough lines to matter, or past a budget. A change of
+ * no program is tests or documents by intent, so only the budget
+ * asks of it.
+ *
+ * The measure is chosen from four changes of 13 December 2026: 21 of
+ * program under 231 and 285 under 837 are asked; 72 under 357 and 166
+ * under 312 are not.
+ */
+export function outweighs(size: Size): boolean {
+	const rest = size.tests + size.comments + size.documents;
+	if (rest > BUDGET) return true;
+	return (
+		size.program > 0 && rest >= WORTH_ASKING && rest >= SEVERAL * size.program
+	);
+}
+
 /** `size` in one line, with how its other lines stand to its program. */
 export function sizeSaid(size: Size): string {
 	if (size.files === 0) return "no file changed";

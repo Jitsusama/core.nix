@@ -12,7 +12,7 @@
 //! in a hold the judgement before didn't find it in, or a hold
 //! lying here that lay here at none before, keeps the lines of the
 //! holds sessions stand in then ([`Shared::keep_seated`]), by the
-//! seating the look itself keeps them by ([`Shared::seat_holds`]):
+//! seating the look itself keeps them by ([`Shared::session_holds`]):
 //! one session in a hold, or the one session a hold's command
 //! resumes that no hold seats ([`Shared::resumed_alone`]). It rides
 //! the judgement the store's own change brought and waits on no
@@ -164,12 +164,12 @@ impl<S: Store> Shared<S> {
             .map(|one| (one.id.clone(), one.held.clone()))
             .collect();
         let holds = lying.iter().map(|hold| hold.id.clone()).collect();
-        if !self.kept_seats.anew(Found { seats, holds }) {
+        if !self.kept_sessions.anew(Found { seats, holds }) {
             return;
         }
         let sessions = inner.state.sessions();
         drop(inner);
-        let _keeping = self.kept_seats.keeping();
+        let _keeping = self.kept_sessions.keeping();
         let Some((folder, boot, kept)) = self.lines_read() else {
             return;
         };
@@ -186,7 +186,7 @@ impl<S: Store> Shared<S> {
                 .filter(|(session, _)| session == easing::id(seat));
             named.into_iter().all(|(_, id)| *id == hold.id)
         };
-        self.seat_where(&folder, &boot, &sessions, &mut kept, unnamed);
+        self.session_where(&folder, &boot, &sessions, &mut kept, unnamed);
     }
 
     /// The hold here that resumes the session of `line` already,
@@ -232,7 +232,7 @@ impl<S: Store> Shared<S> {
         let Some(held) = held.flatten() else {
             return Ok(None);
         };
-        let _keeping = self.kept_seats.keeping();
+        let _keeping = self.kept_sessions.keeping();
         let Ok(lines) = kept.lines() else {
             return Err(Unkept);
         };
@@ -329,20 +329,20 @@ impl<S: Store> Shared<S> {
     /// where it differs from the one in `kept`; the holds so seated.
     /// A hold two sessions stand in is no one's seat, and keeps what
     /// it had, and a session a host runs seats none.
-    pub(super) fn seat_holds(
+    pub(super) fn session_holds(
         &self,
         lines: &Kept,
         boot: &str,
         sessions: &[Session],
         kept: &mut HashMap<String, Line>,
     ) -> HashSet<String> {
-        self.seat_where(lines, boot, sessions, kept, |_, _| true)
+        self.session_where(lines, boot, sessions, kept, |_, _| true)
     }
 
-    /// Seats the holds as [`Self::seat_holds`] does and answers the
+    /// Seats the holds as [`Self::session_holds`] does and answers the
     /// same, keeping the line of a hold only where `keeps` says so
     /// of it and the session seated in it.
-    fn seat_where(
+    fn session_where(
         &self,
         lines: &Kept,
         boot: &str,
@@ -361,16 +361,16 @@ impl<S: Store> Shared<S> {
         let starters = self.starts.starters().but_shared(claims(sessions));
         let mut seated = HashSet::new();
         for hold in &lying {
-            let seat = here(hold).or_else(|| self.resumed_alone(hold, &lying, sessions));
-            let Some(seat) = seat else {
+            let session = here(hold).or_else(|| self.resumed_alone(hold, &lying, sessions));
+            let Some(session) = session else {
                 continue;
             };
             seated.insert(hold.id.clone());
-            if !keeps(hold, seat) {
+            if !keeps(hold, session) {
                 continue;
             }
             let starter = starters.of(&self.machine, &hold.id);
-            let line = self.line_of(boot, hold, seat, kept.get(&hold.id), starter);
+            let line = self.line_of(boot, hold, session, kept.get(&hold.id), starter);
             if kept.get(&hold.id) == Some(&line) {
                 continue;
             }

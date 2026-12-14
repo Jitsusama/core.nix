@@ -77,6 +77,17 @@
       }
     },
     {
+      // A redrawn page's list of keys is opened to be read, so its dialog
+      // bears autofocus itself, which is how the HTML standard has a dialog
+      // say that it takes focus and not its first control. The rule allows
+      // the attribute only on what a dialog or a popover holds, so it is
+      // off for the pages' markup, and heads-are-the-kits refuses it there
+      // on anything else (modules/local-sites/tests/lists-of-keys-test.py),
+      // reading this pattern from here and every page it matches.
+      "includes": ["modules/*/site/index.html"],
+      "linter": { "rules": { "a11y": { "noAutofocus": "off" } } }
+    },
+    {
       // JSON, at core's line width.
       "includes": ["**/*.json", "**/*.jsonc"],
       "formatter": { "enabled": true, "indentStyle": "space", "lineWidth": 100 }

@@ -253,8 +253,9 @@ impl Own for At<'_> {
 /// `named`, this ask's environment, then mycelium's counts, asked of
 /// main's copy of their script (`lists.rs`), then the rows of the
 /// lists that only shrink, held to main's (`lists/rows.rs`), then which road a head
-/// of mycelium's is on where main moved under it and whether a run made before
-/// it moved stands, each told and owing nothing (`which/`, `which/past.rs`).
+/// of mycelium's is on where main moved under it, told and owing nothing (`which/`),
+/// and whether a run made before it moved stands, which owes a merge's tree that
+/// compiles where that is checked, as it is only once none before it refused (`which/past.rs`).
 /// The last five read main in the repository at `repo`.
 fn gates(
     repo: &std::path::Path,
@@ -263,16 +264,17 @@ fn gates(
     named: &dyn Fn(&str) -> Option<std::ffi::OsString>,
 ) -> [Result<Option<String>, String>; 6] {
     let writers = named(super::writers::FOLDER);
-    let harness = named(super::harness::FOLDER);
-    let past = super::which::past::here(repo, (commit, main), files, named);
-    [
+    let mut gates = [
         super::writers::here(commit, main, files, writers.as_deref()),
-        super::harness::here(repo, commit, main, files, harness.as_deref()),
+        super::harness::here(repo, commit, main, files, named),
         super::lists::here(repo, commit, main, files),
         super::lists::rows::here(repo, commit, main),
         Ok(super::which::here(repo, commit, main, files)),
-        Ok(past),
-    ]
+        Ok(None),
+    ];
+    let stands = gates.iter().all(Result::is_ok);
+    gates[5] = super::which::past::here(repo, (commit, main), files, named, stands);
+    gates
 }
 
 /// What a head's `gates` come to together: each pass that stands is

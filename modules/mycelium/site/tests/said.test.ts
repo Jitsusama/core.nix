@@ -1,11 +1,13 @@
 // Which names the map says, and where each stands: beside the cell the keys
 // are on, each cell that needs him or is stuck and the eight busiest others,
 // a phone's three, and closer a share of the marks in view that grows with
-// the view, one in four at the first step; each at
-// the nearest clear of 24 spots; a quiet one with no clear spot unsaid until
+// the view, one in four two steps in and every one only at the closest, with
+// each that came closer with him; each at the nearest clear of 24 spots, a
+// line's room from every other name and its start by no mark but its own;
+// a quiet one with no clear spot unsaid until
 // the keys are on its cell, and one that needs him stood a short way off its
-// mark on a hair of a leader, or left to its ring where no such place is
-// clear. What a hair may cross is hairs.test.ts's.
+// mark on a hair of a leader. What a hair may cross is hairs.test.ts's, and
+// where a name that must be said stands with no place clear needs.test.ts's.
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
@@ -69,12 +71,15 @@ it("names each cell that needs him, each stuck, and the eight busiest others", (
 
 it("names two on a phone beside the cursor's own, so three in all", () => {
   const asks = inOrder(drawn.asks);
-  assert.deepEqual(chosen(web, true), { urgent: asks.slice(0, 2), minor: [] });
+  const { urgent, minor, room } = chosen(web, true);
+  assert.deepEqual([urgent.slice(0, 2), minor, room], [asks.slice(0, 2), [], 2]);
+  assert.ok(urgent.length > room, "each is tried in turn for that room");
   assert.deepEqual(
-    chosen(web, true, drawn.cursor).urgent,
-    asks.filter((id) => id !== drawn.cursor),
+    chosen(web, true, drawn.cursor).urgent.slice(0, 2),
+    asks.filter((id) => id !== drawn.cursor).slice(0, 2),
     "the cursor's own is never one of the two",
   );
+  assert.equal(chosen(web, true, drawn.cursor).urgent.includes(drawn.cursor), false);
 });
 
 it("names an opened cell's busiest neighbours, twelve at a desk and three on a phone", () => {
@@ -202,10 +207,10 @@ it("sets the cursor's name over the standing ones, which give way and never move
   const kept = standing.filter((each) => !hidden.has(each.id));
   for (const each of kept) {
     const clear =
-      each.box.x1 + 6 <= named.box.x0 ||
-      named.box.x1 + 6 <= each.box.x0 ||
-      each.box.y1 + 3 <= named.box.y0 ||
-      named.box.y1 + 3 <= each.box.y0;
+      each.box.x1 + 19 <= named.box.x0 ||
+      named.box.x1 + 19 <= each.box.x0 ||
+      each.box.y1 + 19 <= named.box.y0 ||
+      named.box.y1 + 19 <= each.box.y0;
     assert.ok(clear, `${each.id} is left standing under the cursor's name`);
   }
 });
@@ -242,10 +247,11 @@ it("stands a name that needs him a short way off its mark, on a hair of a leader
   assert.ok(named?.lead, "it is said, off its mark");
   assert.ok(clearOf(named.box, knot), `its box, ${JSON.stringify(named.box)}, is off the web`);
   assert.ok(longOf(named.lead) <= HAIR_MOST, `its hair runs ${longOf(named.lead)} px`);
-  assert.equal(
-    place(naming("A", [700, 500], { ringed: true }), among({ lines: middle }), []),
-    undefined,
-    "in a middle 200 px to either side it has no place a hair reaches, and its ring says it",
+  const laid = place(naming("A", [700, 500], { ringed: true }), among({ lines: middle }), []);
+  assert.deepEqual(
+    [laid?.lead, (laid?.spot ?? 24) < 24],
+    [undefined, true],
+    "in a middle 200 px to either side it has no place a hair reaches, and stands by its mark",
   );
   const [from, to] = named.lead;
   const off = Math.hypot(from[0] - 700, from[1] - 500);
@@ -263,30 +269,18 @@ it("stands a name that needs him a short way off its mark, on a hair of a leader
   assert.ok(inside.box.x1 < 620, `it stands past the ground: ${JSON.stringify(inside.box)}`);
 });
 
-// A name that needs him with no clear place was laid by its mark over the least of the web:
-// on a fleet at 1024 by 700 that was a name across marks and heavy lines.
-it("leaves a name that needs him to its ring where nothing near is clear, at a desk as on a phone, and still says the cursor's own", () => {
-  const urgent = naming("A", [700, 500], { ringed: true });
-  assert.equal(place(urgent, among({ lines: everywhere }), []), undefined, "never over the web");
-  const mine = place({ ...urgent, here: true }, among({ lines: everywhere }), []);
-  assert.ok(mine, "the keys' own name is said wherever it fits the ground");
-  assert.deepEqual([mine.lead, mine.spot < 24], [undefined, true], "by its mark");
-  const small = naming("A", [195, 500], { ringed: true });
-  assert.equal(place(small, among({ lines: everywhere, frame: PHONE }), []), undefined);
-  const own = place({ ...small, here: true }, among({ lines: everywhere, frame: PHONE }), []);
-  assert.ok(own, "and a phone says the keys' own there all the same");
-});
-
-it("tries eight quiet names at the whole web, and every one in view from three times in", () => {
+it("tries eight quiet names at the whole web, and every one in view only at the closest", () => {
   assert.equal(tried(1, false), 8);
-  assert.equal(tried(3, false), Number.POSITIVE_INFINITY);
+  assert.equal(tried(3, false, 100), 40, "three times in, two in five of a hundred in view");
+  assert.equal(tried(5.9, false, 100), 98, "a hair short of the closest, not yet every one");
   assert.equal(tried(6, false), Number.POSITIVE_INFINITY);
   assert.deepEqual(
-    [1, 1.5, 2].map((z) => tried(z, true)),
-    [0, 2, 6],
-    "a phone names two more for each it named a step out",
+    [1, 1.5, 2.25, 3.5].map((z) => tried(z, true, 40)),
+    [0, 4, 10, 20],
+    "a phone names none quietly at the whole web, and closer the share a desk does",
   );
-  assert.equal(tried(3, true), Number.POSITIVE_INFINITY);
+  assert.equal(tried(3, true, 40, 15), 1, "less those that need him, which are named first");
+  assert.equal(tried(6, true), Number.POSITIVE_INFINITY);
 });
 
 it("names, once closer, only cells in view: each that needs him or is stuck there, then the busiest there", () => {
@@ -301,27 +295,36 @@ it("names, once closer, only cells in view: each that needs him or is stuck ther
     [...degrees].sort((one, other) => other - one),
     "the busiest in view first",
   );
-  const all = chosen(web, false, null, { z: 3, within });
   const cells = [...within].filter((id) => web.marks.get(id)?.cell !== null);
-  assert.equal(all.urgent.length + all.minor.length, cells.length, "three times in, every cell");
+  const near = chosen(web, false, null, { z: 3, within });
+  assert.ok(
+    near.urgent.length + near.minor.length < cells.length / 2,
+    "three times in, under half of them",
+  );
+  const all = chosen(web, false, null, { z: 6, within });
+  assert.equal(all.urgent.length + all.minor.length, cells.length, "at the closest, every cell");
+  // Twice in is a fifth of the way to the closest: a phone names that share, as a desk does.
+  const quiet = Math.max(0, Math.round(within.size / 5) - wanted.length);
   const phone = chosen(web, true, null, { z: 2, within });
-  assert.deepEqual(phone.urgent, wanted.slice(0, 8));
-  assert.equal(phone.minor.length, 6);
+  assert.deepEqual(phone.urgent, wanted.slice(0, quiet + 2));
+  assert.equal(phone.minor.length, quiet);
+  assert.ok(quiet > 0, "which here is more than none");
 });
 
 // One step closer a fleet's window named sixteen of the busiest beside each that needs him,
 // and forty a step on, laid through the web's middle: the words overtook the marks.
-it("names one mark in four of those in view a step closer, a share that grows evenly to every one at three times in, and never fewer than the whole web's eight", () => {
+it("names one mark in four of those in view two steps closer, a share that grows evenly to every one at the closest, and never fewer than the whole web's eight", () => {
   /** How many a desk names `z` times in with the first `count` marks in view, and how many quietly. */
   const named = (z: number, count: number): [number, number] => {
     const within = new Set([...web.marks.keys()].slice(0, count));
     const { urgent, minor } = chosen(web, false, null, { z, within });
     return [urgent.length + minor.length, minor.length];
   };
-  assert.equal(named(1.5, 96)[0], 24, "one and a half times in, one mark in four");
-  assert.equal(named(2, 96)[0], 48, "twice in, one in two");
-  assert.equal(named(2.25, 96)[0], 60, "a step on, five in eight");
-  assert.equal(named(1.5, 20)[1], 8, "of twenty in view, the eight busiest as at the whole web");
+  assert.equal(named(1.5, 96)[1], 8, "a step in, the eight busiest as at the whole web");
+  assert.equal(named(2.25, 96)[0], 24, "two steps in, one mark in four");
+  assert.equal(named(3.5, 96)[0], 48, "three and a half times in, one in two");
+  assert.equal(named(5, 96)[0], 77, "five times in, four in five");
+  assert.equal(named(2.25, 20)[1], 8, "of twenty in view, the eight busiest as at the whole web");
 });
 
 it("keeps a name out of each corner the head is said to keep, where it is said", () => {
@@ -417,10 +420,17 @@ it("stands a name as the longest of its cuts that is clear, and leaves it out wh
   assert.ok(clearOf(named.box, wall), "which stands clear of the web");
   const [whole] = placedCuts([[short, { ...short, width: 100 }]], narrow);
   assert.equal(whole?.cut, undefined, "a first cut that is clear is the one said");
+  const [laid] = placedCuts([[long, { ...long, width: 590 }]], narrow);
   assert.deepEqual(
-    placedCuts([[long, { ...long, width: 590 }]], narrow),
+    [laid?.cut, laid?.lead, (laid?.spot ?? 24) < 24],
+    [undefined, undefined, true],
+    "with no cut clear it is laid by its mark, the longer of two that lie over as much of the web",
+  );
+  const quiet = { ...long, ringed: false };
+  assert.deepEqual(
+    placedCuts([[quiet, { ...quiet, width: 590 }]], narrow),
     [],
-    "with no cut clear it is left to its ring, never laid over the web",
+    "and a quiet name with no cut clear is left out",
   );
   assert.deepEqual(placedCuts([[]], narrow), [], "a name of no cuts is none");
 });

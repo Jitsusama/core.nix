@@ -1,6 +1,7 @@
 //! A terminal joining a holder: what it types and each size it takes go to
 //! the holder, framed, and the program's output comes back as it came.
 
+use std::ffi::{OsStr, OsString};
 use std::io;
 use std::path::Path;
 
@@ -10,16 +11,45 @@ use tokio::net::UnixStream;
 use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::mpsc;
 
-use super::{Said, Size};
+use super::{Said, Size, viewers};
+use crate::hosted_attach::viewer;
 use crate::record::Window;
 
 /// The size a terminal that won't say its own is taken to have.
 pub(crate) const SIZE_UNSAID: Size = Size { rows: 24, cols: 80 };
 
+/// What a terminal says to its holder first on joining.
+struct Opening {
+    /// The names of what its viewer draws, said only where it names
+    /// some and its holder reads them.
+    viewers: Vec<String>,
+    /// Its size.
+    size: Size,
+    /// The window it is, if it can say.
+    window: Option<Window>,
+}
+
+/// The list a join from this process names its viewer by
+/// ([`join_here`]): what its variable has ([`viewer::VARIABLE`]) where
+/// the join is its login's `own`, and none where a machine's key asked
+/// it, since the variable there is the login's on the machine that
+/// holds the session and no word of the viewer that asked.
+#[must_use]
+pub fn viewer_here(own: bool) -> Option<OsString> {
+    own.then(|| std::env::var_os(viewer::VARIABLE)).flatten()
+}
+
 /// Joins the holder serving `socket` from this process's own terminal,
-/// raw while joined, telling the holder the window it is and each size it
-/// takes, until the program ends.
-pub async fn join_here(socket: &Path) -> io::Result<()> {
+/// raw while joined, telling the holder what its viewer draws, the
+/// window it is and each size it takes, until the program ends. Its
+/// viewer's list is `named` ([`viewer_here`]), or none.
+///
+/// # Errors
+///
+/// When its viewer's list breaks its shape ([`viewer::REFUSED`]), before
+/// the terminal is made raw or the holder dialled; or as the join fails.
+pub async fn join_here(socket: &Path, named: Option<&OsStr>) -> io::Result<()> {
+    let viewers = said_to(socket, viewer::named(named)?);
     let window = window_of(|name| std::env::var(name).ok());
     let _raw = Raw::enter()?;
     let (tell, sizes) = mpsc::unbounded_channel();
@@ -33,10 +63,29 @@ pub async fn join_here(socket: &Path) -> io::Result<()> {
             }
         }
     };
-    let size = size_here().unwrap_or(SIZE_UNSAID);
+    let opening = Opening {
+        viewers,
+        size: size_here().unwrap_or(SIZE_UNSAID),
+        window,
+    };
     tokio::select! {
-        joined = join(socket, size, window, tokio::io::stdin(), tokio::io::stdout(), sizes) => joined,
+        joined = join_as(socket, opening, tokio::io::stdin(), tokio::io::stdout(), sizes) => joined,
         () = watching => Ok(()),
+    }
+}
+
+/// The names of `named` a terminal says to the holder serving `socket`:
+/// all of them where the record beside it says its holder reads such
+/// names ([`viewers::kept`]), and none where it says no such thing or
+/// can't be read, since a holder that doesn't know their frame stops
+/// reading the terminal that sent it.
+fn said_to(socket: &Path, named: Vec<String>) -> Vec<String> {
+    if named.is_empty() {
+        return named;
+    }
+    match viewers::kept(&socket.with_extension("json")) {
+        Some(viewers::Kept::Names(_)) => named,
+        Some(viewers::Kept::Unsaid) | None => Vec::new(),
     }
 }
 
@@ -93,17 +142,37 @@ impl Drop for Raw {
 }
 
 /// Joins the holder serving `socket` at `size`, as `window` if it is one
-/// that says: what `input` gives is typed into the program, each size from
-/// `sizes` is the terminal's new one, and the program's output goes to
-/// `output`. It answers once the holder lets
-/// it go, which it does when the program ends. Once `input` ends, nothing
-/// more is typed, but the program's output still comes. A holder from
-/// before holders counted the terminals joined to them has this join
-/// marked beside its record for as long as it lasts ([`super::joins`]).
+/// that says, and as a terminal whose viewer names nothing: what `input`
+/// gives is typed into the program, each size from `sizes` is the
+/// terminal's new one, and the program's output goes to `output`. It
+/// answers once the holder lets it go, which it does when the program
+/// ends. Once `input` ends, nothing more is typed, but the program's
+/// output still comes. A holder from before holders counted the
+/// terminals joined to them has this join marked beside its record
+/// for as long as it lasts ([`super::joins`]).
 pub async fn join(
     socket: &Path,
     size: Size,
     window: Option<Window>,
+    input: impl AsyncRead + Unpin,
+    output: impl AsyncWrite + Unpin,
+    sizes: mpsc::UnboundedReceiver<Size>,
+) -> io::Result<()> {
+    let opening = Opening {
+        viewers: Vec::new(),
+        size,
+        window,
+    };
+    join_as(socket, opening, input, output, sizes).await
+}
+
+/// Joins the holder serving `socket` as [`join`] does, saying `opening`
+/// first: the names its viewer draws ahead of its size, where it says
+/// any, since its holder counts a terminal at its first size by the
+/// names said until then and passes over any said after.
+async fn join_as(
+    socket: &Path,
+    opening: Opening,
     input: impl AsyncRead + Unpin,
     mut output: impl AsyncWrite + Unpin,
     sizes: mpsc::UnboundedReceiver<Size>,
@@ -113,8 +182,12 @@ pub async fn join(
     // the moment it doesn't, where its holder counts no joins itself.
     let _mark = super::joins::mark(socket);
     let (mut from, mut to) = stream.into_split();
-    to.write_all(&Said::Size(size).encode()).await?;
-    if let Some(window) = window {
+    if !opening.viewers.is_empty() {
+        to.write_all(&Said::Viewers(opening.viewers).encode())
+            .await?;
+    }
+    to.write_all(&Said::Size(opening.size).encode()).await?;
+    if let Some(window) = opening.window {
         to.write_all(&Said::Window(window).encode()).await?;
     }
     let showing = async {
@@ -138,7 +211,9 @@ pub async fn join(
 }
 
 /// Says what `input` gives and each size from `sizes` to the holder, for
-/// as long as the connection lasts.
+/// as long as the connection lasts. A new size known as keys wait is
+/// said first, so a program that reads its size at a key typed after
+/// the terminal changed reads the new one.
 async fn type_into(
     to: &mut (impl AsyncWrite + Unpin),
     mut input: impl AsyncRead + Unpin,
@@ -149,13 +224,16 @@ async fn type_into(
     let mut resized = true;
     loop {
         tokio::select! {
-            read = input.read(&mut buffer), if typed => match read {
-                Ok(0) | Err(_) => typed = false,
-                Ok(read) => to.write_all(&Said::Typed(buffer[..read].to_vec()).encode()).await?,
-            },
+            // In this order, not one left to chance: sizes are few, so
+            // keys never wait long behind them.
+            biased;
             size = sizes.recv(), if resized => match size {
                 Some(size) => to.write_all(&Said::Size(size).encode()).await?,
                 None => resized = false,
+            },
+            read = input.read(&mut buffer), if typed => match read {
+                Ok(0) | Err(_) => typed = false,
+                Ok(read) => to.write_all(&Said::Typed(buffer[..read].to_vec()).encode()).await?,
             },
             // Nothing more will be said, and the holder would take a
             // closed connection as leaving, so the connection stays.
@@ -252,5 +330,50 @@ mod tests {
             "a holder gone is one that let go, not a failure: {joined:?}"
         );
         assert_eq!(shown, b"bye", "what it showed before it went");
+    }
+
+    #[tokio::test]
+    async fn a_new_size_known_as_a_key_waits_is_said_before_the_key() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let socket = dir.path().join("held");
+        let listener = tokio::net::UnixListener::bind(&socket).expect("listening");
+        let wider = Size {
+            rows: 40,
+            cols: 120,
+        };
+        // Each join begins with a new size and a key both waiting. An
+        // order left to chance says the key first in about half of
+        // them, and a program that reads its size at that key reads
+        // the one it had.
+        for join_number in 1..=32 {
+            let (tell, sizes) = mpsc::unbounded_channel();
+            tell.send(wider).expect("a new size is told");
+            let key = &b"k"[..];
+            let joining = join(&socket, SIZE_UNSAID, None, key, tokio::io::sink(), sizes);
+            let holding = async {
+                let (mut stream, _) = listener.accept().await.expect("joined");
+                let mut said = Vec::new();
+                while said.len() < 3 {
+                    let frame = Said::read(&mut stream).await.expect("a frame is read");
+                    said.push(frame.expect("three frames are said"));
+                }
+                said
+            };
+            let both = async { tokio::join!(joining, holding) };
+            let (joined, said) = tokio::time::timeout(std::time::Duration::from_secs(60), both)
+                .await
+                .expect("the join says its three frames and is let go");
+
+            assert!(joined.is_ok(), "the holder let it go: {joined:?}");
+            assert_eq!(
+                said,
+                [
+                    Said::Size(SIZE_UNSAID),
+                    Said::Size(wider),
+                    Said::Typed(b"k".to_vec())
+                ],
+                "join {join_number} said its new size before the key typed"
+            );
+        }
     }
 }

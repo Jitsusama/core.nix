@@ -20,12 +20,11 @@
 //! ask changed; one that finds it the same takes what it read as how
 //! the ask stands now, and goes on only where that is the ask held
 //! and the line its digest is of (two councils, 2026-12-13). Where
-//! grants are made
-//! ([`Engine::with_grants`]), a yes also lets the same ask from any tree
-//! of its repository run for a week (grant.rs), each released at once,
-//! without a row. A yes taken leaves a mark
-//! beside the ask until it's answered, so an ask a restart cut off while
-//! it ran is ended rather than released twice.
+//! grants are made ([`Engine::with_grants`]), a yes also lets the same
+//! ask from any tree of its repository run for a week (grant.rs),
+//! each released at once, without a row. A yes taken leaves a mark
+//! beside the ask until it's answered, so an ask a restart cut off
+//! while it ran is ended rather than released twice.
 //!
 //! An answer says one of four states, which an asker reads by name:
 //! `ran`, with what came of the command; `failed`, after a yes and with
@@ -39,7 +38,16 @@
 //! Where its file was written over with what no line showed, it is
 //! answered `refused`, as a look answers such a file (three councils,
 //! 2026-12-13). A file that can't be read at a yes shows neither,
-//! so that yes answers nothing.
+//! so that yes answers nothing. All that ends or runs an ask goes
+//! by a yes's two readings of its file where they are alike. Unlike,
+//! the yes touches nothing: where both read the file it is told the
+//! ask changed, and where either couldn't, that its file can't be
+//! read, the journal told which reading that was and why, with a
+//! locked screen said before either. So the ask's ten minutes
+//! outrank readings that are alike, and those alone: a yes past
+//! them ends the ask held and takes its file away, read or not, as
+//! the tidy does, and where they are unlike it is the tidy that
+//! ends it (three councils, 2026-12-13).
 //!
 //! An asker writes the asks' folder, so each path the engine opens
 //! there may hold what its asker left: a pipe, a link, a folder, a
@@ -83,6 +91,7 @@ use crate::reading::{self, Outcome};
 // still so each daemon reaches it where it always has.
 pub use crate::releaser::{Releaser, Secret, Unread};
 use crate::row::{self, Held, STAYS_MS, State};
+use crate::shut::Shut;
 use crate::told;
 use crate::tree::{self, Checkout, Tree};
 use crate::words::Words;
@@ -92,6 +101,16 @@ const MOST_ASK_BYTES: u64 = 64 * 1024;
 /// How often a running command is looked at for having ended, since a
 /// child's end can't be waited on with a time limit in std.
 const LOOKS_EVERY: Duration = Duration::from_millis(20);
+/// How long the daemon leaves before it looks again while the asks'
+/// folder can't be listed or an answer is owed, and the least it
+/// leaves between two tries of an answer owed. Nothing in the folder
+/// moves as such a fault clears (descriptors freed, a folder moved
+/// back where it stood), so no watch wakes a look for it. Five
+/// seconds is soon beside an ask's ten minutes, and a listing that
+/// seldom costs nothing a machine notices for as long as a fault
+/// stands. A folder taken away and made anew is another matter: the
+/// watch was on the one that went, and nothing here lays it again.
+pub const LOOKS_AGAIN_MS: i64 = 5_000;
 /// The least time a line must have been on screen for a yes to it to be
 /// a yes to what it said.
 pub const LEAST_SHOWN_MS: i64 = 500;
@@ -209,10 +228,7 @@ pub fn write_whole(path: &Path, said: &Value) -> std::io::Result<()> {
     let folder = path.parent().unwrap_or(Path::new("."));
     std::fs::create_dir_all(folder)?;
     std::fs::set_permissions(folder, std::fs::Permissions::from_mode(0o700))?;
-    let name = path
-        .file_name()
-        .map(|name| name.to_string_lossy().into_owned());
-    let writing = folder.join(format!(".{}.writing", name.unwrap_or_default()));
+    let writing = writing_of(path);
     // Nothing stands there but what a writer cut off, or another,
     // left. A folder isn't taken away as a file is, so an empty one
     // is taken away as a folder; one that holds something stays,
@@ -236,6 +252,43 @@ pub fn write_whole(path: &Path, said: &Value) -> std::io::Result<()> {
         let _ = std::fs::remove_file(&writing);
     }
     written
+}
+
+/// Where the file at `path` is written before it is put in place.
+fn writing_of(path: &Path) -> PathBuf {
+    let name = path
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned());
+    path.with_file_name(format!(".{}.writing", name.unwrap_or_default()))
+}
+
+/// The folder that stands where the file at `path` is put, or
+/// where it is written from, which fails the writing of it whole
+/// (`write_whole`), where one does. Read from what stands rather
+/// than from why the writing failed: a file where the file's own
+/// folder should be fails in the same words as a folder where the
+/// file should be.
+fn folder_in_the_way(path: &Path) -> Option<PathBuf> {
+    let is_folder = |at: &PathBuf| std::fs::symlink_metadata(at).is_ok_and(|it| it.is_dir());
+    [path.to_path_buf(), writing_of(path)]
+        .into_iter()
+        .find(is_folder)
+}
+
+/// What the journal is told of an answer something stands in the
+/// way of, which is the end of it. Said as an end: in the words of
+/// a try that failed, the last try read as one more (a council,
+/// 2026-12-13). It names the folder found, `at`, by its name in
+/// the asks' folder, and says the ask's file went with the answer:
+/// the system's words name no place, the folder stays for whoever
+/// reads this to take away, and the asker waits out its own limit
+/// from here.
+fn in_the_way_said(id: &str, why: &str, at: &Path) -> String {
+    let name = at.file_name().unwrap_or_default().to_string_lossy();
+    format!(
+        "can't answer {id}: {why}; a folder stands in its way at {name}, so the answer is let \
+         go and the ask's file taken away"
+    )
 }
 
 /// Whether the session in front, the account's display, is locked, as
@@ -303,8 +356,19 @@ enum Seen {
     /// What stands there is no plain file: a pipe, a link, a folder
     /// or a socket, which its asker put there.
     Other,
-    /// A file that couldn't be read, in the system's words.
-    Unread(String),
+    /// A file that couldn't be read.
+    Unread(Shut),
+}
+
+/// How a yes's two readings of its ask's file, the second made with
+/// the asks held, are unlike.
+enum Unlike {
+    /// Both read what stood there: a file, none, or what is no
+    /// plain file.
+    Otherwise,
+    /// One or both couldn't read it: why the first couldn't, and
+    /// why the second.
+    Shut(Option<Shut>, Option<Shut>),
 }
 
 /// Why a yes finds its ask can't be released, read as it stands now.
@@ -315,9 +379,13 @@ enum Unserved {
     /// in the session's words; with the ask its file reads as, where
     /// it reads as one.
     Withheld(Option<Box<Ask>>, String),
-    /// Its file couldn't be read, and why, in the system's words.
-    Unread(String),
+    /// Its file couldn't be read, and why.
+    Unread(Shut),
 }
+
+/// How an ask stands at a yes: the ask its file reads as and its
+/// tree, or why it can't be released.
+type Stands = Result<(Ask, Tree), Unserved>;
 
 /// Who an ask is by, for what, to run what, and where, as a line to
 /// the journal says them. Each is its asker's to write and of any
@@ -330,21 +398,41 @@ enum Unserved {
 /// was asked on.
 fn who_what_where(ask: &Ask) -> String {
     let place = match &ask.from {
-        Some(machine) => format!("apart, for {}", told::quoted(machine, told::MOST_PLACE)),
-        None => format!("in {}", told::quoted(&ask.tree, told::MOST_PLACE)),
+        Some(machine) => format!("{APART_FOR}{}", told::quoted(machine, told::MOST_PLACE)),
+        None => format!("{IN}{}", told::quoted(&ask.tree, told::MOST_PLACE)),
     };
     format!(
-        "{} for {} to run {} {place}",
+        "{}{FOR}{}{TO_RUN}{}{place}",
         told::quoted(&ask.session, told::MOST_SESSION),
         told::quoted(&ask.item, told::MOST_ITEM),
         told::command(&ask.argv, told::MOST_COMMAND)
     )
 }
 
+/// The engine's own words on a line that names an ask's four
+/// fields: what was done, after the ask's id, and what stands
+/// between the four.
+const ASKED_BY: &str = " asked by ";
+const BY_GRANT: &str = " released by grant to ";
+const FOR: &str = " for ";
+const TO_RUN: &str = " to run ";
+const IN: &str = " in ";
+const APART_FOR: &str = " apart, for ";
+
+// The longest of them, after an id of 32 bytes, come to no more
+// than the fields' shares leave a line, so a line of four fields
+// each at its share is cut nowhere.
+const _: () = assert!(
+    ASKED_BY.len() <= BY_GRANT.len()
+        && IN.len() <= APART_FOR.len()
+        && 32 + BY_GRANT.len() + FOR.len() + TO_RUN.len() + APART_FOR.len() <= told::MOST_WORDS,
+    "the engine's words on a line naming an ask's four fields pass what their shares leave it"
+);
+
 /// What the journal is told of an ask as it's taken in, in words: who
 /// asked, for what, to run what, and where.
 fn asked(ask: &Ask) -> String {
-    format!("{} asked by {}", ask.id, who_what_where(ask))
+    format!("{}{ASKED_BY}{}", ask.id, who_what_where(ask))
 }
 
 /// What takes a line of the engine's own, with its level.
@@ -373,6 +461,29 @@ pub struct Engine {
     /// asks: nothing, unless a test lays something there
     /// ([`Engine::with_once_read`]).
     once_read: Box<dyn Fn() + Send + Sync>,
+    /// What happens as a look has listed the asks' folder, before
+    /// it tries what is owed: nothing, unless a test lays something
+    /// there ([`Engine::with_once_listed`]).
+    once_listed: Box<dyn Fn() + Send + Sync>,
+    /// Why the asks' folder couldn't be listed at the last look,
+    /// where it couldn't: told once for as long as it stands.
+    unlisted: Mutex<Option<String>>,
+    /// Each answer the asks' folder didn't take, by its ask's id,
+    /// owed until a look finds the folder takes it, something put
+    /// in its way or the ask's file gone. Its lock is taken after
+    /// the asks', never before.
+    owed: Mutex<BTreeMap<String, Owed>>,
+}
+
+/// An answer the asks' folder didn't take.
+struct Owed {
+    /// What it says.
+    said: Value,
+    /// Why it wasn't taken at its last try, in the system's words:
+    /// the journal is told again only as they change.
+    why: String,
+    /// When it was last tried, on the engine's clock.
+    tried_ms: i64,
 }
 
 impl Engine {
@@ -395,6 +506,9 @@ impl Engine {
             clock: Box::new(now_ms),
             told: Box::new(move |level, said| told::say(&journal, level, said)),
             once_read: Box::new(|| ()),
+            once_listed: Box::new(|| ()),
+            unlisted: Mutex::new(None),
+            owed: Mutex::new(BTreeMap::new()),
         }
     }
 
@@ -405,6 +519,17 @@ impl Engine {
     #[must_use]
     pub fn with_once_read(mut self, then: impl Fn() + Send + Sync + 'static) -> Engine {
         self.once_read = Box::new(then);
+        self
+    }
+
+    /// The engine having `then` happen as each look has listed the
+    /// asks' folder, before it tries what is owed, so a test can lay
+    /// there what moves in the folder between a listing and what the
+    /// look does by it: a folder that fails once listed, or an ask
+    /// put up again in that moment.
+    #[must_use]
+    pub fn with_once_listed(mut self, then: impl Fn() + Send + Sync + 'static) -> Engine {
+        self.once_listed = Box::new(then);
         self
     }
 
@@ -476,13 +601,13 @@ impl Engine {
     /// its file held at that one reading, which alone says whether it
     /// was gone: asked of the folder again, a file written there since
     /// read as one that was there and no ask (a council, 2026-12-13).
-    fn stands(&self, id: &str) -> (Seen, Result<(Ask, Tree), Unserved>) {
+    fn stands(&self, id: &str) -> (Seen, Stands) {
         let seen = self.seen(id);
-        let stands = match Self::ask_of(id, &seen) {
-            Err(_) if matches!(seen, Seen::Gone(_)) => Err(Unserved::Gone),
-            Err(why) if matches!(seen, Seen::Unread(_)) => Err(Unserved::Unread(why)),
-            Err(why) => Err(Unserved::Withheld(None, format!("not an ask: {why}"))),
-            Ok(ask) => {
+        let stands = match (Self::ask_of(id, &seen), &seen) {
+            (Err(_), Seen::Gone(_)) => Err(Unserved::Gone),
+            (Err(_), Seen::Unread(shut)) => Err(Unserved::Unread(shut.clone())),
+            (Err(why), _) => Err(Unserved::Withheld(None, format!("not an ask: {why}"))),
+            (Ok(ask), _) => {
                 if let Some(why) = self.refused(&ask) {
                     Err(Unserved::Withheld(Some(Box::new(ask)), why))
                 } else {
@@ -621,12 +746,128 @@ impl Engine {
         let _ = std::fs::remove_file(self.mark_path(id));
     }
 
+    fn owed(&self) -> MutexGuard<'_, BTreeMap<String, Owed>> {
+        self.owed.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
     /// Writes an ask's answer and takes its file and mark away.
+    ///
+    /// An answer the folder doesn't take is owed, and the ask's file
+    /// and mark stay as the sign of it: forgotten there, an ask ended
+    /// while its folder failed left its asker with nothing, and its
+    /// file, still standing once the folder was back, was taken in
+    /// as a new ask (a council, 2026-12-13). A daemon that ends with
+    /// an answer owed forgets it, and the one started after it reads
+    /// the file as it finds it. What is owed goes to the file that
+    /// bears its ask's id, whichever was written there since.
+    ///
+    /// Not owed: an answer something stands in the way of, a folder
+    /// that holds something where it is written from or put. Only
+    /// who writes the asks' folder leaves one, and it costs that
+    /// answer alone: owed, it had the daemon look again for as long
+    /// as its asker left it there.
     fn answer(&self, id: &str, said: &Value) {
-        if let Err(why) = write_whole(&self.answer_path(id), said) {
-            self.tell(3, &format!("can't answer {id}: {why}"));
+        let path = self.answer_path(id);
+        match write_whole(&path, said) {
+            Ok(()) => self.forget(id),
+            Err(why) => {
+                if let Some(at) = folder_in_the_way(&path) {
+                    self.tell(3, &in_the_way_said(id, &why.to_string(), &at));
+                    self.forget(id);
+                } else {
+                    self.tell(3, &format!("can't answer {id}: {why}"));
+                    let owed = Owed {
+                        said: said.clone(),
+                        why: why.to_string(),
+                        tried_ms: self.now(),
+                    };
+                    self.owed().insert(id.to_owned(), owed);
+                }
+            }
         }
-        self.forget(id);
+    }
+
+    /// Tries each answer owed whose ask's file is among `ids`, the
+    /// asks' folder as it lists now, and forgets each whose file is
+    /// gone, since its asker took it away and waits on nothing; the
+    /// mark of an ask that ran goes with it, which left standing
+    /// had the next daemon to start say a restart ended an ask that
+    /// had run to its end. Only the mark goes: the listing is a
+    /// moment old by then, and what stands at the ask's path since
+    /// is an ask put up again under the id, which taken away with
+    /// the mark was never read. The journal is told the answer is
+    /// let go, its last word on the ask being that it couldn't be
+    /// answered (a council, 2026-12-13). A mark that can't be taken
+    /// away is said, for any reason but there being none: the line
+    /// above read as a clean end, while the mark left has the next
+    /// daemon to start answer the gone ask as ended by a restart.
+    ///
+    /// Answers the id of each that was owed, written since or not,
+    /// since none is a new ask to the look that called, and of
+    /// those the id of each let go for an ask gone, which is one
+    /// to the looks after.
+    ///
+    /// An answer is tried no sooner than [`LOOKS_AGAIN_MS`] after
+    /// its last try. A try that fails once its file is made closes
+    /// that file and takes it away, in the folder the daemon
+    /// watches: tried at every look, each failure woke the look
+    /// that tried again, with no pause and no line, for as long as
+    /// the folder took no answer (a council, 2026-12-13).
+    ///
+    /// A try that fails says why where the words have changed, and
+    /// ends what is owed where something now stands in the answer's
+    /// way, as [`Engine::answer`] weighs it at the first: put there
+    /// once the answer was owed, it kept it owed for good. That end
+    /// is said whatever its words, being the last of the answer.
+    fn answer_owed(&self, ids: &[String], now: i64) -> (Vec<String>, Vec<String>) {
+        let mut owed = self.owed();
+        let were: Vec<String> = owed.keys().cloned().collect();
+        let mut gone = Vec::new();
+        owed.retain(|id, one| {
+            if !ids.contains(id) {
+                if let Err(why) = std::fs::remove_file(self.mark_path(id))
+                    && why.kind() != std::io::ErrorKind::NotFound
+                {
+                    self.tell(
+                        4,
+                        &format!(
+                            "can't take {id}'s mark away: {why}; the next daemon to start \
+                             will say a restart ended that ask"
+                        ),
+                    );
+                }
+                self.tell(
+                    6,
+                    &format!("{id}'s ask is gone, so the answer owed it is let go"),
+                );
+                gone.push(id.clone());
+                return false;
+            }
+            if (0..LOOKS_AGAIN_MS).contains(&(now - one.tried_ms)) {
+                return true;
+            }
+            let path = self.answer_path(id);
+            let why = match write_whole(&path, &one.said) {
+                Ok(()) => {
+                    self.forget(id);
+                    self.tell(6, &format!("{id} is answered now"));
+                    return false;
+                }
+                Err(why) => why.to_string(),
+            };
+            if let Some(at) = folder_in_the_way(&path) {
+                self.tell(3, &in_the_way_said(id, &why, &at));
+                self.forget(id);
+                return false;
+            }
+            if why != one.why {
+                self.tell(3, &format!("can't answer {id}: {why}"));
+            }
+            one.why = why;
+            one.tried_ms = now;
+            true
+        });
+        (were, gone)
     }
 
     /// Tells the journal how an ask ended, for the machine's health.
@@ -658,10 +899,11 @@ impl Engine {
     /// plain file from holding the opening until the lease breaks.
     fn seen(&self, id: &str) -> Seen {
         let mut bytes = Vec::new();
+        let path = self.ask_path(id);
         let read = std::fs::OpenOptions::new()
             .read(true)
             .custom_flags(libc::O_NONBLOCK | libc::O_NOFOLLOW)
-            .open(self.ask_path(id))
+            .open(&path)
             .and_then(|file| {
                 if file.metadata()?.is_file() {
                     file.take(MOST_ASK_BYTES + 1).read_to_end(&mut bytes)
@@ -677,14 +919,14 @@ impl Engine {
             Err(why) if matches!(why.raw_os_error(), Some(libc::ELOOP | libc::ENXIO)) => {
                 Seen::Other
             }
-            Err(why) => Seen::Unread(why.to_string()),
+            Err(why) => Seen::Unread(Shut::of(&why, &path)),
         }
     }
 
     /// The ask what was `seen` of a file reads as, or why it's none.
     fn ask_of(id: &str, seen: &Seen) -> Result<Ask, String> {
         match seen {
-            Seen::Gone(why) | Seen::Unread(why) => Err(why.clone()),
+            Seen::Gone(why) | Seen::Unread(Shut { why, .. }) => Err(why.clone()),
             Seen::Other => Err("its file is no plain file".to_owned()),
             Seen::Bytes(bytes) if bytes.len() as u64 > MOST_ASK_BYTES => {
                 Err("its file is too big".to_owned())
@@ -701,32 +943,91 @@ impl Engine {
         Self::ask_of(id, &self.seen(id))
     }
 
+    /// The id of each ask's file in the asks' folder, or why the
+    /// folder can't be listed.
+    ///
+    /// One entry that can't be read fails the listing: passed over,
+    /// a listing cut short read as whole, and each waiting ask it
+    /// didn't reach was let go as one whose file was taken away.
+    fn listed(&self) -> std::io::Result<Vec<String>> {
+        let entries =
+            std::fs::read_dir(&self.setting.asks)?.collect::<std::io::Result<Vec<_>>>()?;
+        Ok(entries
+            .into_iter()
+            // A folder is no ask's file and isn't taken away as
+            // one, so its refusal's answer, written beside it,
+            // woke the next look to refuse it again, without
+            // end. It is passed over (a council, 2026-12-13).
+            .filter(|entry| !entry.file_type().is_ok_and(|kind| kind.is_dir()))
+            .filter_map(|entry| ask::id_of(&entry.file_name().to_string_lossy()).map(str::to_owned))
+            .collect())
+    }
+
+    /// Keeps whether the asks' folder lists, `why` saying why not,
+    /// and tells the journal where that turned: once as a fault
+    /// begins or changes its words, and once as it clears, not at
+    /// each look it stands through.
+    fn lists(&self, why: Option<String>) {
+        let mut unlisted = self.unlisted.lock().unwrap_or_else(PoisonError::into_inner);
+        if *unlisted == why {
+            return;
+        }
+        match &why {
+            Some(why) => self.tell(
+                4,
+                &format!("the asks' folder can't be listed, so each ask held waits on: {why}"),
+            ),
+            None => self.tell(6, "the asks' folder lists again"),
+        }
+        *unlisted = why;
+    }
+
     /// Takes in every ask file not yet held, releasing at once each a
     /// grant covers, and lets go of each waiting ask whose file was taken
     /// away. Each new ask is read, and its forge asked, before the asks
     /// are held, so a slow forge holds no yes or no up meanwhile
     /// (ISXEG8, 15 November).
+    ///
+    /// A folder that can't be listed shows no file taken away, so
+    /// nothing held is let go and nothing is taken in until it lists
+    /// again: read as empty, every waiting ask was let go unanswered
+    /// with no line, and with nothing held the daemon had no time to
+    /// look again by (a council, 2026-12-13). Each ask held still
+    /// ends at its ten minutes, by the tidy, its answer owed where
+    /// the folder takes none; the tidy names a time soon to look
+    /// again by, and a look that lists tries each answer owed whose
+    /// turn has come.
+    ///
+    /// A row whose answer owed was let go, its ask's file gone, no
+    /// longer holds its id: the row stays its five minutes to be
+    /// read, and a file listed under the id since is an ask put up
+    /// again, taken in as any new one. Held to the row, it was
+    /// passed over by every look until the row went and by the look
+    /// at that moment, after which nothing woke another, so its
+    /// asker waited out its own limit (a council, 2026-12-13).
     pub fn look(self: &Arc<Self>) {
-        let ids: Vec<String> = std::fs::read_dir(&self.setting.asks)
-            .map(|entries| {
-                entries
-                    .filter_map(Result::ok)
-                    // A folder is no ask's file and isn't taken away as
-                    // one, so its refusal's answer, written beside it,
-                    // woke the next look to refuse it again, without
-                    // end. It is passed over (a council, 2026-12-13).
-                    .filter(|entry| !entry.file_type().is_ok_and(|kind| kind.is_dir()))
-                    .filter_map(|entry| {
-                        ask::id_of(&entry.file_name().to_string_lossy()).map(str::to_owned)
-                    })
-                    .collect()
-            })
-            .unwrap_or_default();
+        let ids = match self.listed() {
+            Ok(ids) => ids,
+            Err(why) => return self.lists(Some(why.to_string())),
+        };
+        self.lists(None);
+        (self.once_listed)();
         let now = self.now();
+        let (owed, gone) = self.answer_owed(&ids, now);
         let known: Vec<String> = {
             let mut held = self.held();
             held.retain(|id, one| one.state != State::Waiting || ids.contains(id));
-            held.keys().cloned().collect()
+            // Each such row is one that ended: an answer is owed to a
+            // row said ended before it, or one said so under this
+            // lock as its answer was tried, and a row that waits on
+            // a file gone went in the line above.
+            for id in &gone {
+                if let Some(one) = held.get_mut(id) {
+                    one.freed = true;
+                }
+            }
+            let holds = held.iter().filter(|(_, one)| !one.freed);
+            holds.map(|(id, _)| id.clone()).chain(owed).collect()
         };
         let mut fresh = Vec::new();
         for id in ids.into_iter().filter(|id| !known.contains(id)) {
@@ -753,6 +1054,7 @@ impl Engine {
                 tree,
                 state: State::Waiting,
                 since_ms: now,
+                freed: false,
             };
             if one.tree.landed == Some(true) && self.mark(&id) {
                 self.release_by_grant(&mut one, now);
@@ -768,10 +1070,7 @@ impl Engine {
     /// the lock's say, since Joel's yes that made it was given unlocked.
     fn release_by_grant(self: &Arc<Self>, one: &mut Held, now: i64) {
         let ask = &one.ask;
-        self.tell(
-            6,
-            &format!("{} released by grant to {}", ask.id, who_what_where(ask)),
-        );
+        self.tell(6, &format!("{}{BY_GRANT}{}", ask.id, who_what_where(ask)));
         self.reading(ask, Outcome::Granted, &Value::Null);
         one.state = State::Releasing;
         one.since_ms = now;
@@ -814,7 +1113,9 @@ impl Engine {
     }
 
     /// Ends each ask past its ten minutes, and lets go of each row
-    /// answered long enough ago; answers when next to look again.
+    /// answered long enough ago; answers when next to look again,
+    /// which is soon while the asks' folder can't be listed or an
+    /// answer is owed, whatever is held.
     pub fn tidy(&self) -> Option<i64> {
         let now = self.now();
         let mut held = self.held();
@@ -835,6 +1136,34 @@ impl Engine {
             matches!(one.state, State::Waiting | State::Releasing) || now < one.since_ms + STAYS_MS
         });
         let grant_ends = self.grants().and_then(|mut grants| grants.tidy(now));
+        let unlisted = self
+            .unlisted
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .is_some();
+        // The earliest turn among what is owed, each five seconds
+        // past its own last try: named five seconds from this tidy,
+        // any wake inside an answer's pause, a yes or another ask,
+        // put the look after up to five seconds past the turn, and
+        // the tidy that owed an answer named a time inside its
+        // pause, stamped as it is by a later reading than the
+        // tidy's first (a council, 2026-12-13). A try the clock has
+        // gone back behind is one a look makes at once, so its turn
+        // is now. A folder that can't be listed has nothing tried,
+        // so five seconds from now is soon enough.
+        let read = self.now();
+        let turn = |one: &Owed| {
+            if one.tried_ms > read {
+                read
+            } else {
+                one.tried_ms + LOOKS_AGAIN_MS
+            }
+        };
+        let again = if unlisted {
+            Some(read + LOOKS_AGAIN_MS)
+        } else {
+            self.owed().values().map(turn).min()
+        };
         held.values()
             .filter_map(|one| match one.state {
                 State::Waiting => Some(one.ask.ends_ms()),
@@ -842,6 +1171,7 @@ impl Engine {
                 _ => Some(one.since_ms + STAYS_MS),
             })
             .chain(grant_ends)
+            .chain(again)
             .min()
     }
 
@@ -876,17 +1206,130 @@ impl Engine {
         refused
     }
 
-    /// What a yes is told where its ask's file can't be read, for
-    /// `why` in the system's words, which the journal is warned of.
+    /// How an ask stands by a second reading of its file, made with
+    /// the asks held, where `stands` is how it stood by the first,
+    /// `seen`: as it stood, where the two are alike, and else how
+    /// they are unlike.
+    fn stands_held(&self, id: &str, seen: &Seen, stands: Stands) -> Result<Stands, Unlike> {
+        let again = self.seen(id);
+        if again == *seen {
+            return Ok(stands);
+        }
+        let shut = |one: &Seen| match one {
+            Seen::Unread(shut) => Some(shut.clone()),
+            _ => None,
+        };
+        Err(match (shut(seen), shut(&again)) {
+            (None, None) => Unlike::Otherwise,
+            (began, held) => Unlike::Shut(began, held),
+        })
+    }
+
+    /// What a yes past the ten minutes of `ask` is told, the ask held
+    /// already marked ended: the journal, its asker and the watchers
+    /// are told it ran out.
+    fn ran_out(&self, ask: &Ask, said: &Value) -> Value {
+        self.reading(ask, Outcome::Expired, said);
+        self.answered(&ask.id, "ended", "ended unanswered");
+        self.changed();
+        self.refusal("refused", "it ended unanswered", "ended")
+    }
+
+    /// What a yes to `ask` is told where its two readings of the
+    /// file are `unlike`: nothing read is then of the ask as it
+    /// stands, so nothing is ended or run, its ten minutes past or
+    /// not. Where both read what stood there, the ask changed.
+    /// Where either couldn't, the file may hold anything: ended
+    /// there, a newer ask written over it and shut was taken away
+    /// unread by a yes that had read another. A file shut alike at
+    /// both readings isn't unlike, though it may have been written
+    /// over between them all the same, and past the wait a yes ends
+    /// that ask as the tidy does, its file taken unread.
+    ///
+    /// No yes is weighed at a locked screen, so the lock is said
+    /// before anything of the file is, written over or shut: said
+    /// after, a key nobody at the desk pressed wrote the journal a
+    /// line and the day's readings a change (two councils,
+    /// 2026-12-13).
+    ///
+    /// `late` says the ask is past its wait. Nothing here ends it,
+    /// so it is left to the tidy, and the daemon is woken to that:
+    /// its own wait to tidy runs on a clock that stands still while
+    /// the lid is shut, and until it ran his row drew a stale ask
+    /// as waiting, each yes to it failing (a council, 2026-12-13).
+    /// The tidy ends the ask held by its own ten minutes and opens
+    /// no file, so what was written over it goes with its answer,
+    /// unread, as at any ask's end: an id is one ask's, and its
+    /// clock is that ask's. What the yes keeps is its own word: it
+    /// says nothing of an ask it couldn't vouch for.
+    ///
+    /// The daemon is woken last, as by every other door that wakes
+    /// it: woken first, its tidy could tell the journal the ask
+    /// ended ahead of the yes that had it end (a council,
+    /// 2026-12-13).
+    fn unlike(&self, ask: &Ask, unlike: &Unlike, locked: bool, late: bool, said: &Value) -> Value {
+        let told = if locked {
+            self.reading(ask, Outcome::Locked, said);
+            self.refusal("refused", "the screen is locked", "locked")
+        } else {
+            match unlike {
+                Unlike::Otherwise => {
+                    // The reading says only that the ask changed, as a
+                    // yes for a line drawn before its tree moved does.
+                    // It wakes the daemon itself, late or not.
+                    self.tell(5, &format!("{}'s file changed as a yes read it", ask.id));
+                    return self.moved(ask, said);
+                }
+                Unlike::Shut(began, held) => self.unread(&ask.id, began.as_ref(), held.as_ref()),
+            }
+        };
+        if late {
+            self.changed();
+        }
+        told
+    }
+
+    /// What a yes is told where its ask's file couldn't be read: as
+    /// the yes began, for `began`; with the asks held, for `held`;
+    /// or both. Their words are the system's, and the journal is
+    /// told each at its own level, and of the first only that it
+    /// was: said to have cleared, a file gone by the second reading
+    /// was written down as one that could be read (a council,
+    /// 2026-12-13). One fault alike at both is told once. A file
+    /// shut at the second alone is told in words of its own: in the
+    /// words of one shut at both, the journal didn't hold which
+    /// reading failed, in the order an asker would pick (a council,
+    /// 2026-12-13). They say only that it wasn't shut as the yes
+    /// began, where it may have been read, gone or no plain file.
+    ///
     /// Such a file, shut for want of a right or a descriptor, shows
     /// neither the ask held nor another. Its asker chooses whether
     /// its file opens: answered as failed, it was told the yes was to
     /// an ask it had written over unseen, and answered at all, a
     /// fault of the machine's ended the ask for good. So nothing is
     /// ended, and the ask waits on for a yes that can read it or for
-    /// its ten minutes (a council, 2026-12-13).
-    fn unread(&self, id: &str, why: &str) -> Value {
-        self.tell(4, &format!("{id}'s file can't be read at a yes: {why}"));
+    /// its ten minutes (a council, 2026-12-13). A file that opens
+    /// between the two readings is answered so too: told the ask
+    /// had changed, he looked for a difference nobody wrote, and the
+    /// day's readings counted one.
+    fn unread(&self, id: &str, began: Option<&Shut>, held: Option<&Shut>) -> Value {
+        if let Some(shut) = began.filter(|shut| Some(*shut) != held) {
+            self.tell(
+                shut.level(),
+                &format!("{id}'s file couldn't be read as a yes began: {}", shut.why),
+            );
+        }
+        if let Some(shut) = held {
+            let alone = if began.is_some() {
+                ""
+            } else {
+                ", and wasn't shut as the yes began"
+            };
+            self.tell(
+                shut.level(),
+                &format!("{id}'s file can't be read at a yes{alone}: {}", shut.why),
+            );
+        }
         // His row and the yes's answer say fixed words: the system's
         // are the journal's alone.
         let said = "its file can't be read";
@@ -955,14 +1398,15 @@ impl Engine {
         // stood, and an ask written over ran on a yes while its
         // answer took the newer's file away (two councils,
         // 2026-12-13).
-        if self.seen(&id) != seen {
-            let ask = one.ask.clone();
-            drop(held);
-            // The reading says only that the ask changed, as a yes
-            // for a line drawn before its tree moved does.
-            self.tell(5, &format!("{id}'s file changed as a yes read it"));
-            return self.moved(&ask, said);
-        }
+        let stands = match self.stands_held(&id, &seen, stands) {
+            Ok(stands) => stands,
+            Err(unlike) => {
+                let ask = one.ask.clone();
+                drop(held);
+                let late = !ask.waits_at(now_ms);
+                return self.unlike(&ask, &unlike, locked, late, said);
+            }
+        };
         // An ask past its ten minutes is ended here, though tidy may not
         // have marked it yet: it runs when the daemon next wakes, on a
         // clock that stands still while the lid is shut.
@@ -971,10 +1415,7 @@ impl Engine {
             one.since_ms = now_ms;
             let ask = one.ask.clone();
             drop(held);
-            self.reading(&ask, Outcome::Expired, said);
-            self.answered(&ask.id, "ended", "ended unanswered");
-            self.changed();
-            return self.refusal("refused", "it ended unanswered", "ended");
+            return self.ran_out(&ask, said);
         }
         if locked {
             self.reading(&one.ask, Outcome::Locked, said);
@@ -987,9 +1428,9 @@ impl Engine {
         let (now, tree) = match stands {
             Ok(read) => read,
             Err(Unserved::Gone) => return self.refusal("refused", "the ask is gone", "gone"),
-            Err(Unserved::Unread(why)) => {
+            Err(Unserved::Unread(shut)) => {
                 drop(held);
-                return self.unread(&id, &why);
+                return self.unread(&id, Some(&shut), Some(&shut));
             }
             // Left waiting, it was told gone or changed at each yes and
             // its asker nothing until its ten minutes ended: so too an
@@ -1120,11 +1561,20 @@ impl Engine {
         said["started"] = json!(started);
         said["ended"] = json!(self.now());
         self.tell(6, &format!("{} {} {}", ask.id, state.name(), said["exit"]));
+        // The answer is tried and the row said ended under the rows'
+        // one lock, the answer first: a row that no longer says
+        // releasing has its answer written, which whoever watches
+        // the row reads next; and an answer the folder doesn't take
+        // is owed from its try, so tried with the lock free, a look
+        // that let it go for an ask gone found the row still
+        // releasing and the row kept its id for its five minutes.
+        let mut held = self.held();
         self.answer(&ask.id, &said);
-        if let Some(one) = self.held().get_mut(&ask.id) {
+        if let Some(one) = held.get_mut(&ask.id) {
             one.state = state;
             one.since_ms = self.now();
         }
+        drop(held);
         self.changed();
     }
 

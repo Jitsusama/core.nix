@@ -104,7 +104,7 @@ import { SENSE_SAYS } from "./tools/sense-words.ts";
 import { raisedShared } from "./tools/shared-look.ts";
 import { type SproutParams, seatOf, sproutFrom } from "./tools/sprout.ts";
 import { stop } from "./tools/stop.ts";
-import { waitOnPerson } from "./wait.ts";
+import { sayToDos, waitOnPerson } from "./wait.ts";
 
 export type { Local } from "./tools/local.ts";
 
@@ -371,7 +371,7 @@ export function registerTools(
 		exposure: "deferred",
 		label: "Mesh",
 		description:
-			"Say that this session's quest has something waiting on the person that only they can do (a login, a look, a decision, a yes), or that it no longer waits. It shows in the launcher's Needs You and outlives this session. Every item says how it will be known done (doneWhen), so it can clear itself: a check the desktop's daemon runs, a signal it hears, or the person saying so where nothing else can tell. An item is ready at once unless readyWhen says what it waits for; ready raises a notice. The answer says when no daemon judges checks and signals yet, and then the item moves on only when you say it again. A switch signal with a commit means a switch to that commit or past it. Say it again with the same id to change it, and with done: true to settle it sooner. Not for a push of a branch to the remote its checkout fetches from, which needs nobody's word unless it replaces what the remote holds or goes to trunk: push it. Not for a message saved as a draft for them to send (a Slack draft, a mail draft or any other tool's; not a review's draft): carry on, and say once, in the reply that ends the run, where it is and that nothing was sent.",
+			"Say that this session's quest has something waiting on the person that only they can do (a login, a look, a decision, a yes), or that it no longer waits. It shows in the launcher's Needs You and outlives this session. Every item says how it will be known done (doneWhen), so it can clear itself: a check the desktop's daemon runs, or this session itself in its own fence where no daemon does or the session is fenced, a signal the daemon hears, or the person saying so where nothing else can tell. An item is ready at once unless readyWhen says what it waits for; ready raises a notice. The answer says when nothing hears signals yet, and then an item waiting on one moves on only when you say it again. A switch signal with a commit means a switch to that commit or past it. Say it again with the same id to change it, and with done: true to settle it sooner. Not for a push of a branch to the remote its checkout fetches from, which needs nobody's word unless it replaces what the remote holds or goes to trunk: push it. Not for a message saved as a draft for them to send (a Slack draft, a mail draft or any other tool's; not a review's draft): carry on, and say once, in the reply that ends the run, where it is and that nothing was sent.",
 		parameters: Type.Object({
 			id: Type.String({
 				description:
@@ -451,7 +451,8 @@ export function registerTools(
 					"Nothing was kept: this pi keeps no folder for what waits on the person.",
 				);
 			}
-			const outcome = waitOnPerson(at.waiting, params);
+			const outcome = waitOnPerson(at.waiting, params, at.onARoom === true);
+			if (outcome.written) sayToDos(at.waiting, at.peer);
 			const told = await waitTold(at, outcome);
 			// No launcher reads such a machine: only the steward's line reaches.
 			const far = at.onARoom === true ? outcome.far : undefined;
@@ -617,7 +618,7 @@ export function registerTools(
 		exposure: "deferred",
 		label: "Mesh",
 		description:
-			"Start new work as a cell of its own, in one step: words or a link (a PR, an issue, a Slack thread) go to the node, which starts a new pi session in the work's repository, on the machine named or, naming none, on a cloud machine the node chooses (this machine or another where none takes it, which the answer says). That session makes its own top-level quest and asks the map to tie it to this one, there only once the map shows it; or it joins a live quest already holding the work beside whoever works there, which this start doesn't tie. It takes no quest to work on: for a session on a quest that already exists, use quest spawn with that quest's id and a machine or needs, which shares the quest with that machine before the session starts. From a cloud room, where quest spawn starts nothing, sprout all the same and name the quest in the words. Use it when the person says to start, branch out or hand off a piece of work rather than do it here. Nothing opens on their screen: the answer says how to reach it.",
+			"Start new work as a cell of its own, in one step: words or a link (a PR, an issue, a Slack thread) go to the node, which starts a new pi session in the work's repository, on the machine named or, naming none, on a cloud machine the node chooses (this machine or another where none takes it, which the answer says). That session makes its own top-level quest, which records that it split from this cell; or it joins a live quest already holding the work beside whoever works there, which doesn't. It takes no quest to work on: for a session on a quest that already exists, use quest spawn with that quest's id and a machine or needs, which shares the quest with that machine before the session starts. From a cloud room, where quest spawn starts nothing, sprout all the same and name the quest in the words. Use it when the person says to start, branch out or hand off a piece of work rather than do it here. Nothing opens on their screen: the answer says how to reach it.",
 		parameters: Type.Object({
 			words: Type.String({
 				description:

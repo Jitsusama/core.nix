@@ -356,9 +356,9 @@ impl Unanswered {
 /// What the machine `lender`, which this node hangs from, answers
 /// for the quest, the document and the asker `asked` names in that
 /// order; and where it was asked nothing ([`heard`]) and this node
-/// is a `room` that may ask them, what the machines beside it answer
+/// is a `worker` that may ask them, what the machines beside it answer
 /// ([`unnamed`]), all within the one wait a quest's ask has, which
-/// begins here as `lender` is asked. `room` is found only where
+/// begins here as `lender` is asked. `worker` is found only where
 /// `lender` was asked nothing.
 ///
 /// # Errors
@@ -369,13 +369,13 @@ pub(in super::super) async fn hung_then_beside(
     asks: &Asks,
     lender: &str,
     asked: (&str, Option<&str>, &str),
-    room: impl Future<Output = bool>,
+    worker: impl Future<Output = bool>,
 ) -> Result<(String, Hypha), (String, Unanswered)> {
     let began = tokio::time::Instant::now();
     let said = asks.hypha_within(lender, asked, QUEST_ANSWERED_WITHIN);
     match heard(said.await) {
         Ok(said) => answered(lender, asked.0, said).map_err(|why| (why, Unanswered::NONE)),
-        Err(why) if !room.await => Err((why, Unanswered::NONE)),
+        Err(why) if !worker.await => Err((why, Unanswered::NONE)),
         // That machine was asked nothing, and no record names
         // another a link here reaches.
         Err(why) => unnamed(asks, (Some(lender), &[]), asked, began)

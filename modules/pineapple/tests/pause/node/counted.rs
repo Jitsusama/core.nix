@@ -10,10 +10,11 @@ use std::path::PathBuf;
 
 use pineapple::pause::carry::{AGAIN_MS, Carried, Carrier, Gift, PassedOver};
 use pineapple::pause::{self, Plan};
-use serde_json::json;
+use serde_json::{Value, json};
 
-use super::super::carry::gave_in;
+use super::super::carry::{gave_in, keep};
 use super::super::{FORKS, Machine, asked_with, json, machine, scratch};
+use super::each_realm::in_two_realms;
 use super::every::ALL;
 use super::later::pressed_alone;
 use super::meanwhile::lock_of;
@@ -233,4 +234,79 @@ fn a_resume_each_machine_holds_in_its_realm_is_left_alone_untold_under_a_held_lo
     );
     drop(lock);
     let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_name_owed_in_one_of_its_realms_alone_is_told_as_left_alone_under_a_held_lock() {
+    for (gift, folder, pressed) in [
+        (Gift::Resume, "node-counted-owed-resume", true),
+        (Gift::Stop, "node-counted-owed-stop", true),
+        (Gift::Stop, "node-counted-owed-elsewhere", false),
+    ] {
+        let state = scratch(folder);
+        let mut here = machine();
+        if pressed {
+            here.says.insert("sessions", vec![ONLY_HERE.to_owned()]);
+            pause::stop(&naming(&[]), &state, ALL, "here", 1, &mut here).expect("stops");
+            here.says.remove("sessions");
+        } else {
+            // Pressed on another machine, so no press's road here
+            // asks it, and the note alone says whom it is owed.
+            keep(&state, ALL, &pause::record(ALL, "mac", 1));
+            fs::create_dir_all(state.join("paused")).expect("a pause folder");
+            File::create(state.join("paused/.lock")).expect("the folder's lock");
+        }
+        let said = state.join(format!("stops/{ALL}.json"));
+        let mut record = json(&said);
+        if gift == Gift::Resume {
+            record["resumed"] = json!({"at": 1_500, "by": "joel"});
+            fs::write(&said, record.to_string()).expect("the stop kept as resumed");
+        }
+        // The builder holds the record in one realm, and the Mac
+        // beside it; in its other realm the builder is noted as
+        // holding nothing of a resume, and not at all of a stop.
+        let holds = |machine: &str, realm: &str, holds: &Value| {
+            let asked = false;
+            json!({"machine": machine, "realm": realm, "asked": asked, "holds": holds})
+        };
+        let mut machines = vec![
+            holds("builder", "work", &record),
+            holds("mac", "work", &record),
+        ];
+        if gift == Gift::Resume {
+            machines.push(holds("builder", "personal", &Value::Null));
+        }
+        fs::create_dir_all(state.join("carried")).expect("a folder for the note");
+        let note = json!({"machines": machines, "sent": 5});
+        fs::write(state.join(format!("carried/{ALL}.json")), note.to_string())
+            .expect("a note of the stop");
+        let mut carrier = Carrier::default();
+        let lock = lock_of(&state);
+        lock.lock().expect("held as by a holder that hangs");
+
+        let minute = 3_000 + AGAIN_MS;
+        let told: Vec<Vec<PassedOver>> = [3_000, 33_000, minute]
+            .iter()
+            .map(|at| {
+                look(&mut carrier, &in_two_realms(), &state, *at, &mut here);
+                carrier.take_passed_over()
+            })
+            .collect();
+
+        let passed = PassedOver {
+            name: ALL.to_owned(),
+            gift,
+        };
+        assert_eq!(
+            told,
+            vec![vec![], vec![], vec![passed]],
+            "a name noted as holding the record in one realm is owed it all the \
+             same in its other, which the note reads apart, so three looks on \
+             end under a held lock, a minute through, tell of it passed over: \
+             by the looks that leave it alone, or, of a stop pressed here, by \
+             its press's road, which meets the lock ({folder})"
+        );
+        drop(lock);
+        let _ = fs::remove_dir_all(&state);
+    }
 }

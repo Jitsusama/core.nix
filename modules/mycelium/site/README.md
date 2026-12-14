@@ -30,8 +30,12 @@ that day, in the look he took for Code (the web-design skill's
 | `presses.ts`   | a press, a drag, a pinch and a double press told apart      |
 | `follow.ts`    | the view that follows the keys, and their steps past it     |
 | `glide.ts`     | the view going in to a cell, closer and back out            |
+| `scale.ts`     | the scale of the view's steps, at the map's edge            |
 | `scene.ts`     | what is drawn of the web as it stands, lines and names      |
 | `said.ts`      | which names are said, and where each stands clear           |
+| `clear.ts`     | whether a place is clear for a name, and what it keeps off  |
+| `own.ts`       | where the name the keys are on stands, the one always said  |
+| `alike.ts`     | names cut to the same words, each cut to what sets it apart |
 | `spots.ts`     | the spots a name is tried at, by its mark and off it        |
 | `hairs.ts`     | the hair to a name stood off its mark, and what it crosses  |
 | `lines.ts`     | a line knocked out round a name, and the lines as said      |
@@ -58,6 +62,7 @@ that day, in the look he took for Code (the web-design skill's
 | `words.ts`     | a cell, a machine and a builder, and the counts' words      |
 | `map-check.sh` | `mycelium-map-check`, asking the page this machine serves   |
 | `index.html`   | the page, its styles `site.css`, `rows.css`, `outline.css`  |
+| `scale.css`    | the scale of the view's steps as it is drawn, loaded last   |
 | `index.md`     | its Markdown twin, with `llms.txt` for a model              |
 | `favicon.svg`  | its icon, tinted by the theme as the page is built          |
 | `tests/`       | each reading tried in Node, and the page tried live         |
@@ -114,14 +119,35 @@ thing that has stopped.
   the softer where it doesn't, and says no note, since the mark's ring
   says which needs him and the foot counts them beside the key that
   walks them. Only the name the keys or the pointer are on is set
-  heavier, in the page's colour, with its note and its line of facts. A
+  heavier, in the page's colour, with its note and its line of facts:
+  how many it talks with and, in a few words, what it says, a cell's own
+  words cut at a word's end and the page's never cut, so a phrase of the
+  page's longer than the room is the one word for how the cell stands. A
   name at rest is cut at a word's end to 28 characters, three full stops
   after it, and says two words or nothing: a cut that leaves one word
-  and its stops is not said. The one the keys or the pointer are on is
-  whole, to 64. Each is tried at
+  and its stops is not said, but where a name's first word is longer
+  than the cut holds, which has no word's end to be cut at and is cut
+  inside that word sooner than never said. The one the keys or the
+  pointer are on is whole, to 64. Where two or more of the names asked
+  for in a view are cut to the same words, in any room one may be said
+  in, each says what sets it apart (`alike.ts`): the opening they share
+  goes, behind three stops, and what differs stands, so the cells of one
+  piece of work never read alike; one that stands with none it was cut
+  alike to is cut at its end, as any name alone is. Each is tried at
   24 spots round its mark and takes the nearest where nothing lies: no
   mark, nor the ring one wears, no other name and no line plain to see,
-  which is one whose width times its brightness is half a px or more. One of the busiest with no
+  which is one whose width times its brightness is half a px or more. A
+  name keeps a line's room, 19 px, from every other, across and down, so
+  two never read as the two lines of one name stacked under a mark, nor
+  as one line where they stand in a row. And it starts by no mark but
+  its own, no other within 16 px of its first letters, since a name is
+  read as the mark's it starts beside; the sprig before the keys' own
+  is where that one starts, and by a mark that talks with no one it may
+  start, as it may lie over one. Nor does it end by one, no other
+  within 24 px past its last letters, which is as far as a mark's own
+  name ever stands from it: a name that ends beside a mark reads as that
+  mark's. The keys' own, whole and long, may end by any. One of the
+  busiest with no
   such spot is not said until the keys are on its cell, so the web's dense
   middle keeps its lines. One that needs him is said in its 28
   characters, then cut to 20, each tried by its mark before either is
@@ -131,22 +157,40 @@ thing that has stopped.
   about what the eye follows home without tracing, and crosses nothing
   that is said: no other name, no other hair and no mark but its own; it
   does cross the web's lines, which being short keeps few, and lies on a
-  wider line of the ground's colour so it is told from them. A name that
-  needs him and finds no such place is not said in words: its ring says
-  it, the foot counts it and `n` walks to it, as on a phone, which stands
-  no name off its mark. It is never laid over the web. The cursor's own
+  wider line of the ground's colour so it is told from them. A cell that
+  needs him is the one word he most needs, so its name is said though no
+  such place is clear (`said.ts`'s `laidBy`): by its mark, over the
+  fewest of the web's lines, at a spot that is over no mark, by no mark
+  but its own and a line's room from every name; else one placed before
+  it makes way, where both then stand (`madeWay`); else it stands off
+  its mark on a hair, at the nearest such place (`laidOff`); and last,
+  by its mark where it ends beside a mark not its own, starting by none.
+  Only where there is none is it left to its ring, the foot's count and
+  `n`: no name is laid over a mark, which is what the map is read by, and
+  two laid over each other say neither. A phone stands no name off its
+  mark, and tries each that needs him in turn till as many stand as it
+  has room for; its whole web, a mark every 40 px, holds few. The
+  cursor's own
   is whole where the whole of it stands clear, by its mark or on a hair,
   and else the longest cut of it that does, down to a name at rest's 28
-  characters, since less says too little of the cell he is on, with its
-  line of facts under it where the two stand clear together and without
-  it sooner than lie over the web; it may lie over a mark that talks with
-  no one, and a name that stands gives way where it would meet it or its
-  hair. Only where no cut of it stands clear, as on a cell of the dense
+  characters with its line of facts under it, where the two stand clear
+  together, and without that line down to the 20 a name that must be
+  said is cut to, sooner than lie over the web (`own.ts`); it may lie
+  over a mark that talks with no one. The keys' own wins its place: it stands beside the names at
+  rest where a place by its mark does, and where the only place beside
+  them is off on a hair it takes the nearest clear of the web instead,
+  and each name at rest within a line's room of it or its hair gives
+  way, and is said again where another place holds it, keeping the spot
+  it had for when the keys have gone. It takes no place from the name of
+  a cell that needs him while any cut of it has one clear of those too:
+  that name may have no other. Only where no cut of it stands
+  clear, as on a cell of the dense
   middle, is it said by its mark over the least of the web, cut as a name
   at rest is so it hides little: the one name that is always said. A place off the mark
   is kept from one drawing to the next only while no spot by the mark is
-  clear, so a hair outlives no reason for it and a quiet name never
-  stands on one. No name stands down where the ground thins out under
+  clear, so a hair outlives no reason for it, and a quiet name stands
+  on one only where it came closer with him, or at the closest view. No
+  name stands down where the ground thins out under
   the foot's line. Every line is knocked out round a name.
 
 ## Going Closer
@@ -160,11 +204,23 @@ times closer about the mark the keys are on, or the ground's middle where
 that mark is out of sight; 0 shows the whole web; and minus, once nothing
 is open and no name is being found, steps back out a step at a press,
 going up to the sites' home only by a press of its own from the whole web.
+A step by key is to the next of the view's stops (`scale.ts`): one and a
+half times closer at each from the whole web, the last cut short by the
+closest view, so the steps out retrace the steps in, wherever a wheel
+left the view.
 A step by key glides as going in to a cell does, and is there at once
 where less motion is asked for; the wheel and a drag are drawn in the
-frame they are heard in. Plus at the closest view moves nothing, and the
-foot says so, "The map goes no closer.", anew at each press as it says
-an arrow with nothing its way.
+frame they are heard in. One step is one glide: asked again for the view
+it is going to, a glide goes on as it was (`glide.ts`), since one begun
+again from where it stands slows and starts anew; a step by key ends
+where the keys' mark is still in sight, so nothing has the view to aim
+again; and 0 from an opened cell glides once, out to the whole web. Plus
+at the closest view moves nothing, and the foot says so, "The map goes
+no closer.", anew at each press as it says an arrow with nothing its
+way; plus with a cell open moves nothing either, the view being in on
+that cell until it is stepped out of, and the foot says that, "The map
+goes no closer while a cell is open." What the foot said of a view goes
+as a cell is opened or stepped out of, with the reason for it.
 
 A press stays the page's and a drag is the map's (`presses.ts`). A
 pointer held down becomes a drag once it has wandered 4 px and the web has
@@ -208,7 +264,10 @@ the view with it. The view follows wherever else the keys land on a mark
 out of sight: a find and Return; stepping out of a cell that `n`, a press
 or an address opened; a reading or a resized window that moves the mark
 they are on. It glides as a step by key does, is there at once where less
-motion is asked for, and never moves under a pointer held down. It
+motion is asked for, and never moves under a pointer held down, nor
+while it glides: a reading that lands in a glide moves no view, and
+the follow it or a resized window would have had is taken up as the
+glide comes to rest, so the keys' mark is never left out of sight. It
 follows the keys alone: a drag or the wheel that takes their mark out of
 sight leaves it there until a key next lands, and while no hand has put
 the keys anywhere, a reading that rests them on another cell moves no
@@ -216,10 +275,25 @@ view.
 
 Closer, the web's middle stays the web's, and more is named only as the
 marks part. Of the marks in sight a desk names a share that grows evenly
-with the view, from the whole web's few to every one at three times in
-(`said.ts`'s `ALL_FROM`), so the first step by key, one and a half times
-in, names one mark in four: those that need him first, then those that
-talk with most, and never fewer than the whole web's eight. Each still
+with the view, from the whole web's few to every one only at the closest
+(`said.ts`'s `tried`), so two steps by key, two and a quarter times in,
+name one mark in four: those that need him first, then those that talk
+with most, and never fewer than the whole web's eight, which in a view
+of few marks is all of them. A name that stood as he came closer stays
+while its mark is in sight, on the ground the names stand in
+(`scene.ts`'s `Came`): a view's share is of fewer marks the closer it
+is, and a word he was given is not taken back as he goes closer for it.
+It is placed before the view's own share, so it keeps its place where
+that is clear still, and where it is not it is moved: to a hair in open
+ground, or laid over the web's lines as a name that needs him is, and
+never over a mark. A mark that leaves the view takes its name with it,
+a step back out lets them all go, and a cell opened or a name being
+found keeps them, with the spot each had, so stepping back out to the
+view he had shows the names he left, each where it stood. At the closest
+view every mark in sight is asked for, and a quiet one with no clear
+spot by its mark may stand on a hair in open ground; one with none a
+hair reaches, or within a line's room of the keys' own name, is still a
+mark alone. A name the view newly shares still
 stands only where its name is clear, and until the view is twice in
 (`scene.ts`'s `OPEN_TO`) that is open ground alone: a name at rest keeps
 off every line plain to see, as at the whole web, so none lies on a plate
@@ -227,13 +301,25 @@ across the middle's lines. Past twice in a line must be plainer by each
 further time in for a name at rest to keep off it, since a name hides the
 same few px of a line that runs as many times longer; the name the keys
 are on, the one that must be said, is let lie so from the first. A phone
-names two more for each it named a step out, and every cell in sight from
-three times in. The view he has is kept while a cell is open,
+names none quietly at the whole web, and closer the share a desk does.
+The view he has is kept while a cell is open,
 and stepping out of the cell comes back to it; it is not in the address
-and a reload shows the whole web. At the foot's right one quiet word says
-it can be done, "Closer" with its key, and once the view is in on
-anything, a cell or the web, "Whole" with its key in its place: a second
-word beside it would wrap a desk's foot to two lines.
+and a reload shows the whole web.
+
+How to go closer and back is said twice, and by no button. At the map's
+right edge stands a scale of the view's steps (`scale.ts`, `scale.css`):
+a plus, a tick for each stop with the one he is at marked, and a minus,
+each a hair in the quiet ink, in the edge the ground keeps clear of
+marks; closer, the ground clears under it (`zoom.ts`), so no tick ever
+lies over a mark or a name. A press on a tick goes to that view, and on
+an end a step that way, as its key does. Tab reaches it after the map,
+where it is one slider to a screen reader, "The view, step 2 of 6",
+moved by the arrows, Home and End, the keys staying on it; it goes while
+a cell is open, and a phone, whose two fingers pinch, draws none. And at
+the foot's right "Closer" with its key says the way in, until the view
+is the closest, and "Wider" with its key beside it the way back, once
+the view is closer than the whole web; with a cell open the one word is
+"Whole" with its key, the way back out to the whole web.
 
 Opening a cell goes in to it and the cells it talks with, 1.9 times at a
 desk and 1.5 on a phone; the rest recedes, the ground clears under its
@@ -249,8 +335,10 @@ So:
 - **Its name leads, whole**, across its outline, or across its row to a
   title's measure of 40 em, and is never cut there, since this is where a
   name cut in a row is read. It is a step larger than a row's and heavier,
-  one size on the map and in the outline. Its age stands at that line's
-  end, as on every row.
+  one size on the map and in the outline. On a phone it is set between
+  a row's size and that one and takes two lines at the most, which hold
+  a fleet's long names whole; one longer still ends there. Its age
+  stands at that line's end, as on every row.
 - **What it asks of him is the line under its name**, where it needs him
   or is stuck: at the reading size, upright, in the ink of who must act,
   whole in as many lines as it takes, and after it, small and soft, since
@@ -267,7 +355,11 @@ So:
   small step in the soft ink, the serif. Who made it, by name, and how
   long ago. Who it talks with: the two it talks with most by name, then
   how many more, then what all its talk came to this hour; who made it
-  is named on the line above and only counted here. Where it works: its
+  is named on the line above and only counted here. A cell is said
+  aside in its first words, twenty characters cut at a word's end as
+  the map cuts a name, and whole where it is rested on, with the page's
+  dot between two: each name is as wide as the words it shows, so the
+  line reads as a list. Where it works: its
   repository, then its tree, a tree sprouted for new work said to its
   stamp; these are identifiers, so this line is in the mono, and in the
   soft ink, being plumbing and no one's name. Under it, tied to it, the
@@ -283,22 +375,34 @@ So:
 
 A receptor opens to the cells that took what it heard and a husk to the
 cells it made, each a cell's row, set as one is at rest in the outline:
-its name in the names' weight at the reading size, what is said of it
-small and aside.
+its own mark, its name in the names' weight at the reading size, and
+small and aside what that cell does, in the ink of who must act where it
+asks, and then held to two lines in the outline, as every row that asks
+is. That they took what the receptor heard is said once, in the fact
+under them.
 
 The outline is as wide as its window gives it and never as wide as its
 words: 40 rem where there is room beside the cell, the room there is where
 that is less, never under 33 rem at a desk, and the page sets it so
 (`view.ts`'s `wideOf`). A plan's row and a line said aside are each one
-line. A plan's bars and count are never cut; its title is cut at its end
-where it doesn't fit. A name said aside too long for its line is cut by
-the layout, each alike, so what follows the names is always said, and at
-a word's end: each word is a box of its own (`rows.ts`'s `worded`), which
-the line shows whole or not at all, the ellipsis where the first one
-hidden began; only a word wider than the line by itself is cut inside. No
-script counts characters. On a phone the names keep one line and what
-follows them, how many more and what their talk came to, is set under
-them; a place, which is identifiers, wraps as written. The line of facts
+line. A plan's bars and count are never cut; its title is cut where it
+doesn't fit. Whatever the page cuts at rest it cuts at a word's end, one
+way: each word is a box of its own (`rows.ts`'s `worded`), which the line
+shows whole or not at all, the ellipsis where the first one hidden began;
+only a word wider than the line by itself is cut inside. On a line of
+one, a stop that ends a word, a comma or a colon, stands in the next
+word's box, so no cut ends on it; and a text is given a box for each of
+its first 48 words and one for the rest, since a peer writes these words
+and no line shows more. So are a plan's
+title, what a cell is for on its two lines (`lined`), and in the outline
+a row's name and what it says. Two names said aside, cut to their first
+words already, stand whole on a desk's line; where a line is still too
+short the last gives way first, by the layout, so the room a cut leaves
+is at the names' end and never between two. On a phone the names keep
+one line and what follows them, how many more and what their talk came
+to, is set under them; a place breaks between its repository and its
+tree and nowhere else, and a part too long for its line even so is cut
+at its start, as the folder under it is. The line of facts
 breaks between two facts and inside none, and no line of it starts or ends
 on the dot between two: the dot is a space that draws it, and a space at a
 line's break is gone. A screen reader is given the space and the dot as
@@ -343,10 +447,15 @@ the outline or the head's words where the ground is cleared, is passed by,
 though a find or its address still goes to it and the arrows walk on from
 there.
 
-Machines and builders are not drawn. One of them in trouble is said in
-the foot's line, which opens the outline at its row; more than two are
-counted in one phrase that opens it at the first, so the foot stays one
-line. A machine that isn't answering and holds no cell is no trouble: a
+Machines and builders are not drawn. Those in trouble are counted in
+the foot's line, in one quiet phrase, "1 machine wants tending", which
+opens the outline at the first of their rows and says each by name with
+why where it is rested on, so the foot stays one line. The line is quiet
+whole: how many need him and how many want tending are counts in its own
+ink, since each cell says how it stands by its mark's ring and each
+machine by its row; a lent machine's name of 37 characters and why, in
+the ink of trouble, was most of the foot and the loudest words on the
+page. A machine that isn't answering and holds no cell is no trouble: a
 lent machine whose time ran out stays in the node's record. The realm out of
 balance is one word beside it. The realm's balance and what was spent
 today are the last two rows of the outline, closed, each opening in place.
@@ -359,14 +468,13 @@ space of its own (`rows.ts`'s `part`, `rows.css`'s `.sep`), the one place
 a line may break between them; a space at a line's break takes no room,
 so the dot goes with it, and no line starts or ends on a dot, whatever the
 width, with no script measuring a line. A part that is pressed is kept
-whole, and where a phone's line is too short for a lent machine's name
-that name ends in an ellipsis and why is still said. The words at the
+whole. The words at the
 foot's right stand on the line's first line and are a line tall, their
 press still a target's, so a second line runs on under them and a part too
 long for the room beside them lies under no word. A window under 1024 px
 leaves out the pairs and when it was read, as a phone's does, each with
-the dot before it, so a fleet's line with a machine in trouble named in 37
-characters stands in two lines beside the three words, down to 640 px.
+the dot before it, so a fleet's line stands beside the words at its
+right in two lines at the most, down to 640 px.
 
 ## The Outline
 
@@ -392,8 +500,10 @@ set from the page's edge as the title is: its mark, its name, what it
 says, and how long ago, the ages ending on one edge. Of what the marks
 and the ages leave, a name has five parts in eleven and what the row says
 the rest: about 30 rem of 72 at 1728 and 1280 px, and 25 of 61 at 1024. A
-name or a phrase longer than its column is cut at its end by the layout,
-so the page holds every word, and is whole one step in. A row that asks
+name or a phrase longer than its column is cut at a word's end by the
+layout, so the page holds every word, and is whole one step in; a name
+ends a mark's column, 2 rem, short of what its row says, as it starts one
+in, so a name cut at its column's end never runs into the phrase. A row that asks
 something of him, or tells of trouble, says it to be read and not aside:
 at the reading size, upright, in the ink of who must act, on two lines
 where one can't hold it and only then cut, so such a row is taller by
@@ -407,7 +517,8 @@ a row holds once open stands a column in, in the same columns. A fold is
 set as the theme's label, a group's name, with room above the first; the
 row that counts the rest of a long list is one more row of that list. A
 machine's row says its name whole, how many cells it holds and why it
-wants tending, or that it is well; its figures are its facts, shown once
+wants tending, or that it is well, why being the page's own words, which
+wrap whole and are never cut; its figures are its facts, shown once
 it is open. Under 1024 px a row is its name, then what it says under it,
 each still one line, but for what it asks, on two at the most.
 
@@ -431,8 +542,10 @@ each still one line, but for what it asks, on two at the most.
 - Each name is a `text[data-name]`, and the hair to one stood off its
   mark a `line.hair`, which takes no pointer; a part of the foot's line
   or of the facts' is a `.part`, and the dot drawn between two a `.sep`,
-  no wider than nothing where a line breaks there; the foot's word for
-  the view is `#near-way`; the
+  no wider than nothing where a line breaks there; the foot's words for
+  the view are `#near-way` and `#far-way`; the scale of the view's steps
+  is `#scale`, a slider, each tick an `i[data-step]`, the one he is at
+  of the class `at`, and its ends `span[data-by]`; the
   opened cell's outline is
   `#opened`, what it asks its `.ask`, of the class `asks` or `alert`,
   holding since when as its `.since`, what it is for its `.for`, and a
@@ -440,9 +553,12 @@ each still one line, but for what it asks, on two at the most.
   `.ticked` path of one closed shape a ticked bar and a second path of
   the rest, and whose `.count` is the words; a line said aside is an
   `.aside` of the class `made`, `talk` or `place`, the words that lead it
-  and what it names its `.named`, each thing it names an `a` and each
-  word of a name a `.w`, what follows them its `.rest`, a place's `title`
-  its folder and its `.folder` that folder said under it; how a cell that
+  and what it names its `.named`, each thing it names an `a`, the dot
+  between two of them a `.sep-said`, what follows them its `.rest`, a
+  place's repository and its tree each a `.part`, its `title` its folder
+  and its `.folder` that folder said under it; each word of anything the
+  page may cut is a `.w`, and words kept to two lines are a `.wrap`
+  inside what says them; how a cell that
   asks nothing stands
   is the `.fact.stands`, and each fact a `.part` of the `.fact` after it;
   an opened cell's row in the outline is of the class `whole`; the

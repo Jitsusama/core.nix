@@ -420,7 +420,7 @@ fn a_machine_keeps_each_session_a_sibling_tells_past_the_first() {
 // them with its machine, at once as they move, to every end (the
 // slice with no hub, 5 December 2026).
 #[test]
-fn a_room_says_which_machines_tell_it_their_sessions_themselves() {
+fn a_worker_machine_says_which_machines_tell_it_their_sessions_themselves() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
     let kept = presences(home);

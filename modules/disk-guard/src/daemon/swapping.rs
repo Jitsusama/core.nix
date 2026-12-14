@@ -38,9 +38,9 @@ fn disks(beaten: &Mutex<Option<Status>>) -> Vec<crate::disks::DiskStatus> {
 
 /// The disk the place `path` is on and what it has in use, read of one
 /// disk (`least::of_one_disk`). None where either won't say.
-fn read(path: &Path) -> Option<(u64, u64)> {
+fn read(measure: &crate::filesystem::Measure, path: &Path) -> Option<(u64, u64)> {
     let disk = || crate::pool::pool(path).ok();
-    let space = || crate::sys::space(path).ok();
+    let space = || measure(path).ok();
     crate::least::of_one_disk(disk, || space().map(|space| (space.total, space.free)))
 }
 
@@ -48,7 +48,7 @@ impl Guard {
     /// The beat `beat_always`'s thread makes every `HEARTBEAT_EVERY`.
     pub fn beats(&self) -> Box<dyn FnMut() + Send> {
         let mut beat = self.beating();
-        let beaten = Arc::clone(&self.beaten);
+        let (beaten, measure) = (Arc::clone(&self.beaten), Arc::clone(&self.measure));
         // The machine's is for every account to read; an account's
         // guard keeps its own to its account, as it does swap's most.
         let shared = self.config.scope == Scope::System;
@@ -73,7 +73,7 @@ impl Guard {
             // disk's number: its reading is kept as that disk's, beside
             // the days of its own.
             let places = watched(&beaten).into_iter().map(|path| {
-                let read = read(&path);
+                let read = read(&measure, &path);
                 (path, read)
             });
             least.beat(now, places);

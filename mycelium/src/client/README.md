@@ -1,5 +1,6 @@
-# The Client: Its Tests
+# The Client: What Is Kept Apart
 
-`tests/` holds tests of `../client.rs` kept apart from its `tests`
-module, so the file that asks a node over its socket stays under eight
-hundred lines.
+`connected.rs` makes the connection of an asker whose connect itself
+is bounded. `tests/` holds tests of `../client.rs` kept apart from its
+`tests` module. Both keep the file that asks a node over its socket
+under eight hundred lines.

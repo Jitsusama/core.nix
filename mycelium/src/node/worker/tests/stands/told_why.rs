@@ -20,8 +20,8 @@ use crate::store::memory::Memory;
 // asked (council 000057). Such a presence answers no lead.
 #[tokio::test(start_paused = true)]
 async fn a_presence_that_reads_as_no_sessions_answers_no_lead() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     booked(&shared);
     let mut other = presence("0b17", "LONE01");
@@ -40,8 +40,8 @@ async fn a_presence_that_reads_as_no_sessions_answers_no_lead() {
 // names the orchestrator and says why the book's cells are told.
 #[tokio::test(start_paused = true)]
 async fn one_told_in_place_of_a_lead_nobody_answers_to_is_told_which_and_why() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     booked(&shared);
     lists(&shared, &holdings, &[], Some("LONE01"));
@@ -77,8 +77,8 @@ fn short(shared: &Shared<Memory>, holdings: &Holdings) {
 // told, and that the node did not check a session answers to it.
 #[tokio::test(start_paused = true)]
 async fn a_lead_told_alone_on_a_short_reading_is_told_that_it_is_alone() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     short(&shared, &holdings);
     later(5).await;
@@ -102,8 +102,8 @@ async fn a_lead_told_alone_on_a_short_reading_is_told_that_it_is_alone() {
 // store have their say after.
 #[tokio::test(start_paused = true)]
 async fn a_telling_to_the_lead_alone_on_a_short_reading_is_said_so_in_the_log() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     short(&shared, &holdings);
     later(5).await;
@@ -130,8 +130,8 @@ async fn a_telling_to_the_lead_alone_on_a_short_reading_is_said_so_in_the_log() 
 // (council 000057). The log says it at each such telling.
 #[tokio::test(start_paused = true)]
 async fn a_telling_to_both_on_a_short_reading_is_said_in_the_log() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     booked(&shared);
     short(&shared, &holdings);
@@ -157,8 +157,8 @@ async fn a_telling_to_both_on_a_short_reading_is_said_in_the_log() {
 // cells are told, as a whole reading's does.
 #[tokio::test(start_paused = true)]
 async fn a_short_reading_tells_the_books_cells_the_orchestrator_went_unchecked() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     booked(&shared);
     short(&shared, &holdings);
@@ -189,8 +189,8 @@ async fn a_short_reading_tells_the_books_cells_the_orchestrator_went_unchecked()
 // two apart by what the seat can't shape: the hold it ran in.
 #[tokio::test(start_paused = true)]
 async fn a_starter_whose_address_a_session_took_can_tell_by_its_hold_it_reads_of_another() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     started_alone(&shared, "OAR001");
     let session = connects(&shared, &holdings, Some(500));
@@ -220,8 +220,8 @@ async fn a_starter_whose_address_a_session_took_can_tell_by_its_hold_it_reads_of
 // every telling (council 000059).
 #[tokio::test(start_paused = true)]
 async fn a_telling_on_a_whole_reading_says_nothing_of_a_short_one_in_the_log() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     booked(&shared);
     shared
@@ -248,8 +248,8 @@ async fn a_telling_on_a_whole_reading_says_nothing_of_a_short_one_in_the_log() {
 // node read the session that answers to it (council 000070, F22).
 #[tokio::test(start_paused = true)]
 async fn a_lead_a_read_session_answers_to_on_a_short_reading_is_told_alone_as_answered() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     shared
         .store
@@ -272,8 +272,8 @@ async fn a_lead_a_read_session_answers_to_on_a_short_reading_is_told_alone_as_an
 // the seat never answered to says nothing of it, nor does the log.
 #[tokio::test(start_paused = true)]
 async fn a_notice_to_cells_the_session_never_answered_to_says_nothing_of_its_connection() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     booked(&shared);
     lists(&shared, &holdings, &[], None);
@@ -301,8 +301,8 @@ async fn a_notice_to_cells_the_session_never_answered_to_says_nothing_of_its_con
 // beside the lead, and the log says both are.
 #[tokio::test(start_paused = true)]
 async fn a_short_reading_where_the_book_names_the_session_tells_the_lead_and_that_cell() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     started_alone(&shared, "3WRKR5");
     short(&shared, &holdings);
@@ -328,8 +328,8 @@ async fn a_short_reading_where_the_book_names_the_session_tells_the_lead_and_tha
 // seat's own connection answered to the address it is read at.
 #[tokio::test(start_paused = true)]
 async fn a_session_the_book_names_alone_that_names_a_lead_nobody_answers_to_is_told_there() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     started_alone(&shared, "3WRKR5");
     lists(&shared, &holdings, &[], Some("LONE01"));
@@ -361,8 +361,8 @@ async fn a_session_the_book_names_alone_that_names_a_lead_nobody_answers_to_is_t
 // listed second read nothing of it.
 #[tokio::test(start_paused = true)]
 async fn a_notice_names_a_cell_told_that_the_session_listed_after_its_first_address() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     booked(&shared);
     let session = connects(&shared, &holdings, Some(500));
@@ -390,8 +390,8 @@ async fn a_notice_names_a_cell_told_that_the_session_listed_after_its_first_addr
 // starter told of nothing.
 #[tokio::test(start_paused = true)]
 async fn a_notice_names_a_cell_told_that_was_the_first_address_the_session_took() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     started_alone(&shared, "OAR001");
     let session = connects(&shared, &holdings, Some(500));
@@ -421,8 +421,8 @@ async fn a_notice_names_a_cell_told_that_was_the_first_address_the_session_took(
 // 000063).
 #[tokio::test(start_paused = true)]
 async fn a_notice_says_nothing_of_a_name_the_stored_presence_alone_lists() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     booked(&shared);
     lists(&shared, &holdings, &["OAR001"], None);
@@ -448,8 +448,8 @@ async fn a_notice_says_nothing_of_a_name_the_stored_presence_alone_lists() {
 // that read it whole went with the rule it held (council 000063).
 #[tokio::test(start_paused = true)]
 async fn a_session_that_names_itself_where_the_book_names_nobody_is_said_so_whole() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     lists(&shared, &holdings, &[], Some("3WRKR5"));
     later(5).await;
@@ -475,8 +475,8 @@ async fn a_session_that_names_itself_where_the_book_names_nobody_is_said_so_whol
 // one.
 #[tokio::test(start_paused = true)]
 async fn a_notice_says_on_whose_word_a_session_answered_to_the_cells_it_is_told() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     booked(&shared);
     let session = connects(&shared, &holdings, Some(500));
@@ -520,8 +520,8 @@ async fn a_notice_says_on_whose_word_a_session_answered_to_the_cells_it_is_told(
 // its address, and the log says whose word that is.
 #[tokio::test(start_paused = true)]
 async fn a_lead_a_seat_listed_reads_of_a_session_that_answered_to_its_address() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     let session = connects(&shared, &holdings, Some(500));
     let mut listed = presence("05f6", "3WRKR5");
@@ -560,8 +560,8 @@ async fn a_lead_a_seat_listed_reads_of_a_session_that_answered_to_its_address() 
 // and each reads the starter named as the orchestrator.
 #[tokio::test(start_paused = true)]
 async fn a_lead_that_is_the_books_own_starter_is_told_once_and_the_owner_beside_it() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     booked(&shared);
     hangs_up(&shared, &holdings, Some("OAR001"));
@@ -594,8 +594,8 @@ async fn a_lead_that_is_the_books_own_starter_is_told_once_and_the_owner_beside_
 // them, and the notice says who is told and why.
 #[tokio::test(start_paused = true)]
 async fn a_lead_a_session_answers_to_is_told_beside_the_books_starter_and_owner() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     booked(&shared);
     hangs_up(&shared, &holdings, Some("LEAD01"));
@@ -626,8 +626,8 @@ async fn a_lead_a_session_answers_to_is_told_beside_the_books_starter_and_owner(
 // 000063).
 #[tokio::test(start_paused = true)]
 async fn a_finding_held_back_still_says_what_its_sessions_connection_answered_to() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     started_alone(&shared, "OAR001");
     hangs_up(&shared, &holdings, Some("LEAD01"));
@@ -671,8 +671,8 @@ async fn a_finding_held_back_still_says_what_its_sessions_connection_answered_to
 // cell to tell, which both now say.
 #[tokio::test(start_paused = true)]
 async fn a_lead_that_is_the_books_only_cell_is_told_alone_on_a_short_reading() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     started_alone(&shared, "LEAD01");
     short(&shared, &holdings);
@@ -706,8 +706,8 @@ async fn a_lead_that_is_the_books_only_cell_is_told_alone_on_a_short_reading() {
 // else went unread.
 #[tokio::test(start_paused = true)]
 async fn a_lead_a_session_read_answers_to_is_checked_though_the_reading_is_short() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     booked(&shared);
     hangs_up(&shared, &holdings, Some("LEAD01"));
@@ -734,8 +734,8 @@ async fn a_lead_a_session_read_answers_to_is_checked_though_the_reading_is_short
 // once, and the notice says the book names it too.
 #[tokio::test(start_paused = true)]
 async fn a_lead_that_is_the_books_only_cell_is_told_the_book_names_it_too() {
-    let room = tempfile::tempdir().expect("a temporary folder");
-    let shared = super::super::reads::room(room.path(), None);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     started_alone(&shared, "LEAD01");
     hangs_up(&shared, &holdings, Some("LEAD01"));
@@ -765,8 +765,8 @@ async fn a_lead_that_is_the_books_only_cell_is_told_the_book_names_it_too() {
 #[tokio::test(start_paused = true)]
 async fn a_notice_names_the_orchestrator_the_book_names_and_what_the_book_rests_on() {
     for cut in [false, true] {
-        let room = tempfile::tempdir().expect("a temporary folder");
-        let shared = super::super::reads::room(room.path(), None);
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = super::super::reads::worker_machine(dir.path(), None);
         let holdings = Holdings::default();
         started_alone(&shared, "LEAD01");
         if cut {

@@ -233,8 +233,9 @@ Each of those needs no browser and no daemon.
   disk came in a record it couldn't read; the daemon and the server
   going, and the server back
   while the daemon is gone said with why and no socket's path; a daemon
-  never reached, said as its socket not being there where it isn't
-  and as not answering where its socket refuses, each at
+  never heard, said as its socket not being there where it isn't
+  and as not answering where its socket refuses or takes the
+  connection and says nothing, each at
   both widths under the skill's probes, then live once a daemon answers
   there; a page open where the socket isn't there following it as it
   comes to refuse and goes again; a record it can't read with the disk shown named beside it; a

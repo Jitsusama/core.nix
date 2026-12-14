@@ -10,10 +10,12 @@
 //! session from here that hasn't landed, failed or stood stuck.
 
 use super::carried_beside::as_its_links_end;
-use super::carries_itself::{asks as session_asks, carry_to, skiff_seated_alone, told_its_session};
+use super::carries_itself::{
+    asks as session_asks, carry_to, skiff_given_a_session_alone, told_its_session,
+};
 use super::seated::QUEST;
 use super::weighed::{
-    WEIGHED, asks_heron, handed, heron_given, refused, skiff_seated, weighs_beside,
+    WEIGHED, asks_heron, handed, heron_given, refused, skiff_given_a_session, weighs_beside,
     weighs_when_told,
 };
 use super::*;
@@ -76,11 +78,11 @@ fn its_session_refuses(dir: &Path) {
 async fn a_carry_of_another_session_on_its_way_holds_no_seat_back() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated(dir.path(), &store).await;
-    let _stops = Stops(room.stopped.clone());
+    let machine = skiff_given_a_session(dir.path(), &store).await;
+    let _stops = Stops(machine.stopped.clone());
     heron_given(dir.path());
     let session = said_of_itself(dir.path());
-    let end = as_its_links_end(dir.path(), &room);
+    let end = as_its_links_end(dir.path(), &machine);
     let told = answered(&end, Ok(asks_heron())).await;
     assert!(
         matches!(&told, Answer::Ok(Response::Carried(_))),
@@ -91,7 +93,7 @@ async fn a_carry_of_another_session_on_its_way_holds_no_seat_back() {
     let kept = fs::read_to_string(&carries).expect("the carry kept");
     assert!(kept.contains("\"01b2\""), "kept as the seat's: {kept}");
     fs::write(&carries, kept.replace("\"01b2\"", "\"01c3\"")).expect("kept as another's");
-    let said = session_asks(&room, carry_to("tern")).await;
+    let said = session_asks(&machine, carry_to("tern")).await;
     assert_eq!(
         said,
         json!({"Ok": {"Carrying": {"quest": QUEST, "to": "tern"}}}),
@@ -107,13 +109,13 @@ async fn a_carry_of_another_session_on_its_way_holds_no_seat_back() {
 async fn a_seats_own_carry_its_session_refused_holds_no_programs_back() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated(dir.path(), &store).await;
-    let _stops = Stops(room.stopped.clone());
+    let machine = skiff_given_a_session(dir.path(), &store).await;
+    let _stops = Stops(machine.stopped.clone());
     heron_given(dir.path());
-    let said = session_asks(&room, carry_to("tern")).await;
+    let said = session_asks(&machine, carry_to("tern")).await;
     assert!(said.get("Ok").is_some(), "its own carry is made: {said}");
     its_session_refuses(dir.path());
-    let end = as_its_links_end(dir.path(), &room);
+    let end = as_its_links_end(dir.path(), &machine);
     let told = answered(&end, Ok(asks_heron())).await;
     assert!(
         matches!(&told, Answer::Ok(Response::Carried(_))),
@@ -131,18 +133,18 @@ async fn a_seats_own_carry_its_session_refused_holds_no_programs_back() {
 async fn a_seats_own_carry_its_session_refused_reads_on_its_way_no_more() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated(dir.path(), &store).await;
-    let _stops = Stops(room.stopped.clone());
+    let machine = skiff_given_a_session(dir.path(), &store).await;
+    let _stops = Stops(machine.stopped.clone());
     heron_given(dir.path());
-    let said = session_asks(&room, carry_to("tern")).await;
+    let said = session_asks(&machine, carry_to("tern")).await;
     assert!(said.get("Ok").is_some(), "its own carry is made: {said}");
     assert!(
-        matches!(room.none_on_way("01b2", "7WRKR1"), Err(OnWay::Told(_))),
+        matches!(machine.none_on_way("01b2", "7WRKR1"), Err(OnWay::Told(_))),
         "told and neither gone nor refused, it is on its way"
     );
     its_session_refuses(dir.path());
     assert!(
-        room.none_on_way("01b2", "7WRKR1").is_ok(),
+        machine.none_on_way("01b2", "7WRKR1").is_ok(),
         "refused by its session, it is on its way no more"
     );
 }
@@ -210,13 +212,13 @@ fn timed_before_its_node(dir: &Path) {
 async fn a_carry_told_before_this_node_began_and_never_left_holds_no_asking_back() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated(dir.path(), &store).await;
-    let _stops = Stops(room.stopped.clone());
+    let machine = skiff_given_a_session(dir.path(), &store).await;
+    let _stops = Stops(machine.stopped.clone());
     heron_given(dir.path());
-    let said = session_asks(&room, carry_to("tern")).await;
+    let said = session_asks(&machine, carry_to("tern")).await;
     assert!(said.get("Ok").is_some(), "its own carry is made: {said}");
     kept_by_a_node_before(dir.path());
-    let end = as_its_links_end(dir.path(), &room);
+    let end = as_its_links_end(dir.path(), &machine);
     let told = answered(&end, Ok(asks_heron())).await;
     assert!(
         matches!(&told, Answer::Ok(Response::Carried(_))),
@@ -232,13 +234,13 @@ async fn a_carry_told_before_this_node_began_and_never_left_holds_no_asking_back
 async fn a_carry_whose_line_says_no_run_is_read_by_when_it_was_ordered() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated(dir.path(), &store).await;
-    let _stops = Stops(room.stopped.clone());
+    let machine = skiff_given_a_session(dir.path(), &store).await;
+    let _stops = Stops(machine.stopped.clone());
     heron_given(dir.path());
-    let said = session_asks(&room, carry_to("tern")).await;
+    let said = session_asks(&machine, carry_to("tern")).await;
     assert!(said.get("Ok").is_some(), "its own carry is made: {said}");
     kept_by_a_build_before(dir.path());
-    let end = as_its_links_end(dir.path(), &room);
+    let end = as_its_links_end(dir.path(), &machine);
     let told = answered(&end, Ok(asks_heron())).await;
     assert!(
         matches!(&told, Answer::Ok(Response::Carried(_))),
@@ -258,13 +260,13 @@ async fn a_carry_whose_line_says_no_run_is_read_by_when_it_was_ordered() {
 async fn a_carry_this_node_told_holds_its_session_though_timed_before_the_node_began() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated(dir.path(), &store).await;
-    let _stops = Stops(room.stopped.clone());
+    let machine = skiff_given_a_session(dir.path(), &store).await;
+    let _stops = Stops(machine.stopped.clone());
     heron_given(dir.path());
-    let said = session_asks(&room, carry_to("tern")).await;
+    let said = session_asks(&machine, carry_to("tern")).await;
     assert!(said.get("Ok").is_some(), "its own carry is made: {said}");
     timed_before_its_node(dir.path());
-    let end = as_its_links_end(dir.path(), &room);
+    let end = as_its_links_end(dir.path(), &machine);
     let told = answered(&end, Ok(asks_heron())).await;
     let why = refused(&told);
     assert!(
@@ -282,14 +284,14 @@ async fn a_carry_this_node_told_holds_its_session_though_timed_before_the_node_b
 async fn asked_once_kept_as(as_kept: impl Fn(&mut Value, i64)) -> (Answer, usize) {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated(dir.path(), &store).await;
-    let _stops = Stops(room.stopped.clone());
+    let machine = skiff_given_a_session(dir.path(), &store).await;
+    let _stops = Stops(machine.stopped.clone());
     heron_given(dir.path());
-    let said = session_asks(&room, carry_to("tern")).await;
+    let said = session_asks(&machine, carry_to("tern")).await;
     assert!(said.get("Ok").is_some(), "its own carry is made: {said}");
-    let began = room.run.began;
+    let began = machine.run.began;
     kept_as(dir.path(), |line| as_kept(line, began));
-    let end = as_its_links_end(dir.path(), &room);
+    let end = as_its_links_end(dir.path(), &machine);
     let told = answered(&end, Ok(asks_heron())).await;
     (told, carries_kept(dir.path()))
 }
@@ -382,9 +384,9 @@ async fn a_carry_this_node_tells_is_kept_saying_when_its_run_began() {
     let before = jiff::Timestamp::now().as_millisecond();
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated(dir.path(), &store).await;
-    let _stops = Stops(room.stopped.clone());
-    let said = session_asks(&room, carry_to("tern")).await;
+    let machine = skiff_given_a_session(dir.path(), &store).await;
+    let _stops = Stops(machine.stopped.clone());
+    let said = session_asks(&machine, carry_to("tern")).await;
     assert!(said.get("Ok").is_some(), "its own carry is made: {said}");
     let kept = fs::read_to_string(dir.path().join("carries.jsonl")).expect("the carries kept");
     let runs: Vec<Value> = (kept.lines())
@@ -394,14 +396,14 @@ async fn a_carry_this_node_tells_is_kept_saying_when_its_run_began() {
         .collect();
     assert_eq!(
         runs,
-        [json!(room.run.began)],
+        [json!(machine.run.began)],
         "the one line of the carry says this node's run"
     );
     let now = jiff::Timestamp::now().as_millisecond();
     assert!(
-        (before..=now).contains(&room.run.began),
+        (before..=now).contains(&machine.run.began),
         "which is when it began, in milliseconds: {} in {before}..={now}",
-        room.run.began
+        machine.run.began
     );
 }
 
@@ -413,10 +415,10 @@ async fn a_carry_this_node_tells_is_kept_saying_when_its_run_began() {
 async fn a_session_is_told_no_carry_where_those_kept_cant_be_read_nor_where_they_are() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated(dir.path(), &store).await;
-    let _stops = Stops(room.stopped.clone());
+    let machine = skiff_given_a_session(dir.path(), &store).await;
+    let _stops = Stops(machine.stopped.clone());
     fs::create_dir_all(dir.path().join("carries.jsonl")).expect("a folder where they are kept");
-    let said = session_asks(&room, carry_to("tern")).await;
+    let said = session_asks(&machine, carry_to("tern")).await;
     assert_eq!(
         said,
         json!({"Err": "which carries of 7WRKR1 are on their way can't be read now, as this \
@@ -436,18 +438,18 @@ async fn a_session_is_told_no_carry_where_those_kept_cant_be_read_nor_where_they
 async fn a_session_told_a_programs_carry_is_told_none_of_its_own_meanwhile() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated(dir.path(), &store).await;
-    let _stops = Stops(room.stopped.clone());
+    let machine = skiff_given_a_session(dir.path(), &store).await;
+    let _stops = Stops(machine.stopped.clone());
     heron_given(dir.path());
     let session = said_of_itself(dir.path());
-    let end = as_its_links_end(dir.path(), &room);
+    let end = as_its_links_end(dir.path(), &machine);
     let told = answered(&end, Ok(asks_heron())).await;
     assert!(
         matches!(&told, Answer::Ok(Response::Carried(_))),
         "the program's carry to heron is made: {told:?}"
     );
     put_back(&session);
-    let said = session_asks(&room, carry_to("tern")).await;
+    let said = session_asks(&machine, carry_to("tern")).await;
     let why = said["Err"].as_str().unwrap_or_default();
     assert!(
         why.contains("7WRKR1 was told a carry to heron") && why.ends_with(NO_OTHER),
@@ -469,16 +471,16 @@ async fn a_session_told_a_programs_carry_is_told_none_of_its_own_meanwhile() {
 async fn a_session_told_its_own_carry_is_told_no_programs_meanwhile() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated(dir.path(), &store).await;
-    let _stops = Stops(room.stopped.clone());
+    let machine = skiff_given_a_session(dir.path(), &store).await;
+    let _stops = Stops(machine.stopped.clone());
     heron_given(dir.path());
-    let said = session_asks(&room, carry_to("tern")).await;
+    let said = session_asks(&machine, carry_to("tern")).await;
     assert_eq!(
         said,
         json!({"Ok": {"Carrying": {"quest": QUEST, "to": "tern"}}}),
         "its own carry to tern is made"
     );
-    let end = as_its_links_end(dir.path(), &room);
+    let end = as_its_links_end(dir.path(), &machine);
     let told = answered(&end, Ok(asks_heron())).await;
     let why = refused(&told);
     assert!(
@@ -501,12 +503,12 @@ async fn a_session_told_its_own_carry_is_told_no_programs_meanwhile() {
 async fn a_yes_to_a_sessions_own_carry_lets_none_once_a_programs_was_told() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated_alone(dir.path(), &store).await;
-    let _stops = Stops(room.stopped.clone());
+    let machine = skiff_given_a_session_alone(dir.path(), &store).await;
+    let _stops = Stops(machine.stopped.clone());
     heron_given(dir.path());
-    let (mut asks, says) = weighs_when_told(&room, "tern").await;
-    drop(weighs_beside(&room, "heron", Some(WEIGHED)).await);
-    let first = session_asks(&room, carry_to("tern"));
+    let (mut asks, says) = weighs_when_told(&machine, "tern").await;
+    drop(weighs_beside(&machine, "heron", Some(WEIGHED)).await);
+    let first = session_asks(&machine, carry_to("tern"));
     tokio::pin!(first);
     let asked = tokio::select! {
         asked = handed(&mut asks) => asked,
@@ -514,7 +516,7 @@ async fn a_yes_to_a_sessions_own_carry_lets_none_once_a_programs_was_told() {
     };
     assert!(asked.is_some(), "tern is asked, and holds its answer");
     let session = said_of_itself(dir.path());
-    let end = as_its_links_end(dir.path(), &room);
+    let end = as_its_links_end(dir.path(), &machine);
     let told = tokio::select! {
         told = answered(&end, Ok(asks_heron())) => told,
         early = &mut first => panic!("its own asking still waits on tern: {early}"),

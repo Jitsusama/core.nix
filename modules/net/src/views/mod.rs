@@ -10,6 +10,7 @@
 mod carried;
 mod device;
 mod said;
+mod thermostat;
 // The uplink is read only on Linux (../uplink).
 #[cfg(target_os = "linux")]
 mod uplink;
@@ -40,6 +41,7 @@ fn role_words(role: Role) -> &'static str {
         Role::Receiver => "receiver",
         Role::Printer => "printer",
         Role::Television => "television",
+        Role::Thermostat => "thermostat",
         Role::Client => "client",
     }
 }
@@ -114,7 +116,16 @@ fn source_row(source: &Source, now: u64) -> Vec<String> {
         then.map(|then| time::span(now.saturating_sub(then)))
             .unwrap_or_default()
     };
-    let reason = || source.reason.clone().unwrap_or_default();
+    // A silent source whose cables hold says so after why it's silent,
+    // so the note reads as a quiet aside rather than an outage.
+    let reason = || {
+        let why = source.reason.clone().unwrap_or_default();
+        match (source.carrying, why.is_empty()) {
+            (false, _) => why,
+            (true, true) => "its cables hold at full speed".to_owned(),
+            (true, false) => format!("{why}; its cables hold at full speed"),
+        }
+    };
     let (state, age, note) = match source.state {
         SourceState::Answering => ("answering", age(source.read_at), source.what.clone()),
         SourceState::Unreachable => ("unreachable", age(source.since), reason()),
@@ -476,7 +487,7 @@ mod tests {
             assert!(
                 words.contains(
                     "24 devices: a modem, a router, 3 access points, a switch, a receiver, a \
-                     printer, a television and 16 clients"
+                     printer, a television, a thermostat and 15 clients"
                 ),
                 "{text}"
             );

@@ -49,7 +49,9 @@ function nearestClear(at: Place, room: Box, cleared: readonly Box[]): Place {
   };
   for (const box of cleared) {
     const [right, below] = [box.x1 + OVER, box.y1 + OVER];
-    if (to.x < right && to.y < below) {
+    // Only the head's words reach into the room a mark is brought to: the scale of the
+    // view's steps stands at the window's edge, which that room keeps well clear of.
+    if (to.x < right && to.y < below && to.x > box.x0 - OVER && to.y > box.y0 - OVER) {
       // Out from under the head's words the shorter way: beside them where the room
       // reaches that far and it is nearer, else below them.
       const beside = Math.hypot(right - at.x, to.y - at.y);
@@ -113,9 +115,14 @@ function stayed(way: Way, name: string, said: string): string {
   return `${nothing} ${wayWords(way)} ${name}; the keys stay on it.`;
 }
 
-/** What the page says where plus finds the view as close as it goes, and otherwise at a repeat. */
-function atClosest(said: string): string {
-  return said.startsWith("The map goes") ? "Still no closer." : "The map goes no closer.";
+/**
+ * What the page says where plus moves nothing: the view is as close as it goes, or a cell
+ * is `open`, which the view is in on until it is stepped out of. Said otherwise at a
+ * repeat, as an arrow with nothing its way is.
+ */
+function atClosest(said: string, open = false): string {
+  const why = open ? " while a cell is open" : "";
+  return `${said.startsWith("The map goes") ? "Still no closer" : "The map goes no closer"}${why}.`;
 }
 
 export { atClosest, holding, stayed, walkedOn };

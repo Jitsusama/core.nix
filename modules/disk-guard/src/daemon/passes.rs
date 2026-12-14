@@ -28,6 +28,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Instant;
 use std::{fs, io};
 
+mod last_pass;
+
 /// How long a filesystem rests after a pass that fell short, at first and
 /// at most: what was kept is in use or can't be judged, and looking again
 /// at once would only find the same and spend a scan saying so. The worse
@@ -488,8 +490,8 @@ impl Guard {
             if let Some(watched) = self.watched.get_mut(&device) {
                 let unvouched = unheard && !watched.rest.is_some_and(|rest| rest.unvouched);
                 // A pass that gave way to a disk shorter of room, to a
-                // stop or to its own length fell short of nothing; its disk
-                // is due again.
+                // thaw, to a stop or to its own length fell short of
+                // nothing; its disk is due again.
                 let fell_short = !matches!(end, End::Reached | End::Stopped | End::Unfinished);
                 // One that couldn't ask the system daemon found nothing
                 // left only for want of its word, which comes back in a
@@ -631,17 +633,22 @@ impl Guard {
         let gentle = band < Band::NearlyFull;
         let pacer = Rc::new(RefCell::new(self.pacer(&path, band, thresholds)));
         let images = self.images(device, here);
+        let giving = Rc::new(self.gives_way(tick.monotonic, device, band, why));
         let reclaimer = Reclaim::new(here, scan)
             .during(band)
             .spacing_deletes(spaced, resting, little)
             .paced(Rc::clone(&pacer))
-            .giving_way(self.elsewhere(device))
+            .giving_way(Rc::clone(&giving))
             .hearing(Arc::clone(&self.uses));
         let reclaimer = if gentle {
             reclaimer.gently()
         } else {
             reclaimer
         };
+        // A pass that can wait waits for the filesystem's own commits; one
+        // that can't asks for them. Either beats while it waits.
+        let disk = self.filesystem(&path, images).paced(Rc::clone(&pacer));
+        let mut disk = if gentle { disk.patient() } else { disk };
         let mut reclaim = Journaled {
             inner: KeptNow::new(reclaimer, self, here),
             journal: &mut self.journal,
@@ -653,12 +660,6 @@ impl Guard {
             since,
             band,
         };
-        // A pass that can wait waits for the filesystem's own commits; one
-        // that can't asks for them. Either beats while it waits.
-        let disk = Filesystem::new(&path)
-            .after(images)
-            .paced(Rc::clone(&pacer));
-        let mut disk = if gentle { disk.patient() } else { disk };
         let report = pass(
             &mut disk,
             &mut reclaim,
@@ -682,7 +683,7 @@ impl Guard {
         let end = self.ended(device, why, &report.end, scan);
         let spent = crate::pass::Spent {
             seconds: started.elapsed().as_secs_f64(),
-            rested: pacer.borrow().rested(),
+            paced: pacer.borrow().so_far(),
         };
         let told = (&report, candidates.as_slice());
         let (failing, left_for_sessions) =
@@ -700,19 +701,16 @@ impl Guard {
             survey_read: surveyed.and_then(|walked| walked.read),
             whole_read: read_between(read_before, whole_so_far()),
             left_for_sessions,
+            // Of a pass that ended for it: one that finishes only
+            // rested no more, whatever stop cut it.
+            gave_way: (giving.ends_for().filter(|_| report.end == End::Stopped))
+                .map(|way| way.to()),
         };
         let line = Line::Pass(Passed::of(&report, &spent, beside));
         if let Err(error) = self.journal.write(&line) {
             say!("disk-guard: journalling a pass: {error}");
         }
-        self.remember(LastPass {
-            at: tick.wall,
-            path,
-            band: report.band,
-            end,
-            freed: report.freed,
-            failing,
-        });
+        self.remember(LastPass::of(&report, tick.wall, path, end, failing));
         // After the pass's own line, and told of rather than returned when
         // refused, as a full disk's journal does: the pass has done its
         // work, so they cost it neither its record nor the rest of the step.
@@ -722,17 +720,19 @@ impl Guard {
 
     /// Keeps `last` as the last pass, at work no longer, and as the one
     /// that failed where it did; a later pass on that disk that freed
-    /// something, or found it better than filling, ends what failed.
+    /// some, or found it better than filling, ends what failed.
     fn remember(&mut self, last: LastPass) {
         self.started.remove(&last.path);
-        if last.failing.is_some() {
-            self.failed = Some(last.clone());
-        } else if self.failed.as_ref().is_some_and(|failed| {
-            failed.path == last.path && (last.freed > 0 || last.band < Band::Filling)
-        }) {
-            self.failed = None;
-        }
+        self.failed = last.leaves(self.failed.take());
         self.last = Some(last);
+    }
+
+    /// The filesystem at `path` for a pass, measured as the guard
+    /// measures and settled after the `images` on it.
+    fn filesystem(&self, path: &Path, images: Vec<PathBuf>) -> Filesystem {
+        Filesystem::new(path)
+            .measured_by(Arc::clone(&self.measure))
+            .after(images)
     }
 
     /// The pacer for a pass in `band` on the filesystem at `path`. Until
@@ -745,10 +745,9 @@ impl Guard {
         if band >= Band::NearlyFull {
             return Pacer::hurried(clock, self.beating());
         }
-        let watched = path.to_owned();
+        let (watched, measure) = (path.to_owned(), Arc::clone(&self.measure));
         let pressed = move || {
-            crate::sys::space(&watched)
-                .is_ok_and(|space| thresholds.band(&space, band) >= Band::NearlyFull)
+            measure(&watched).is_ok_and(|space| thresholds.band(&space, band) >= Band::NearlyFull)
         };
         Pacer::paced(
             self.config.pacing,

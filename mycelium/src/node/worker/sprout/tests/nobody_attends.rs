@@ -24,11 +24,11 @@ fn sprout_saying(mut named: Value, said_so: bool) -> Value {
 async fn a_sprout_beside_says_nobody_attends_its_lane_on_the_start_it_asks_and_only_then() {
     for (said_so, kept) in [(true, Some(json!(true))), (false, None)] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let (room, _given, _book) = skiff_beside_machines(dir.path());
-        let tern = room.asks.starting_as("tern", "7e7e7e7e");
+        let (machine, _given, _book) = skiff_beside_machines(dir.path());
+        let tern = machine.asks.starting_as("tern", "7e7e7e7e");
         let asked = sprout_saying(json!({"on": "tern", "zone": "areas/rows"}), said_so);
 
-        let began = sprouts(&room, asked.clone()).await;
+        let began = sprouts(&machine, asked.clone()).await;
 
         assert!(
             began.is_ok(),
@@ -53,11 +53,11 @@ async fn a_sprout_beside_says_nobody_attends_its_lane_on_the_start_it_asks_and_o
 async fn a_sprout_below_its_hold_is_booked_as_one_nobody_attends_only_where_it_said_so() {
     for (said_so, kept) in [(true, Some(json!(true))), (false, None)] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let (room, _given, _) = a_machine(dir.path(), "skiff");
+        let (machine, _given, _) = a_machine(dir.path(), "skiff");
         let book = dir.path().join("mycelium").join("starts.jsonl");
         let asked = sprout_saying(json!({}), said_so);
 
-        let began = sprouts(&room, asked.clone()).await;
+        let began = sprouts(&machine, asked.clone()).await;
 
         assert!(began.is_ok(), "the sprout {asked} begins here: {began:?}");
         let kept_here = fs::read_to_string(&book).expect("a book");

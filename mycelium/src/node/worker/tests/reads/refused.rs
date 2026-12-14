@@ -7,26 +7,26 @@ use std::os::unix::fs::PermissionsExt as _;
 use serde_json::json;
 
 use super::stood::{asked, beside, refused, refused_by, went};
-use super::{client_of, room, room_below};
+use super::{client_of, room_below, worker_machine};
 use crate::node::Shared;
 use crate::node::tests::P4343;
 use crate::node::tests::carried::{carried, handed, said};
 use crate::store::memory::Memory;
 use crate::wire::{Answer, NO_SUCH_ASK};
 
-/// Skiff as [`room`] makes it, with this process in the other
+/// Skiff as [`worker_machine`] makes it, with this process in the other
 /// lane's hold, b0b0d1ce, which its node started in the fence
 /// `fence`. The node remembers each line its reads say for a minute
 /// across the whole binary, and every test beside asks as 5e551011:
 /// a test of a line that names no room asks as this hold, so the
 /// line is its own to say.
 fn the_other_lanes(dir: &std::path::Path) -> Shared<Memory> {
-    let room = room_below(dir, None, Some(P4343));
+    let machine = room_below(dir, None, Some(P4343));
     let fenced = dir.join("held").join("b0b0d1ce.fenced");
     std::fs::write(&fenced, "\"fence\"").expect("its fence is said");
     std::fs::set_permissions(&fenced, std::fs::Permissions::from_mode(0o600))
         .expect("its fence is the node's alone to write");
-    room
+    machine
 }
 
 // Council 20261207T213244523-000002 (F8), 7 December 2026, the pin:
@@ -88,14 +88,14 @@ async fn a_refusal_that_begins_as_this_sockets_own_once_plain_is_said_under_its_
 #[tokio::test]
 async fn a_machine_no_link_reaches_is_refused_plain_and_cut_as_at_the_nodes_own_socket() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), Some("\"fence\""));
+    let machine = worker_machine(dir.path(), Some("\"fence\""));
     let odd = format!("he\u{1b}r\u{202e}on\n{}", "x".repeat(2000));
     let begins = "no link reaches he r on ";
     let plain = format!("{begins}{} (cut short)", "x".repeat(600 - begins.len()));
-    let own = serde_json::to_value(Answer::from(room.stood(&odd).await)).expect("an answer");
+    let own = serde_json::to_value(Answer::from(machine.stood(&odd).await)).expect("an answer");
     assert_eq!(own, json!({"Err": plain}), "the node's own socket's words");
     assert_eq!(
-        refused(&room, &json!({"Stood": {"machine": odd}})).await,
+        refused(&machine, &json!({"Stood": {"machine": odd}})).await,
         plain,
         "each such character a space, and 600 of it, as the node's own socket says it"
     );
@@ -107,11 +107,11 @@ async fn a_machine_no_link_reaches_is_refused_plain_and_cut_as_at_the_nodes_own_
 // which named no room, and the one that names it. An ask of a take
 // is said by the line that names its room alone.
 #[tokio::test]
-async fn a_connection_that_opens_with_an_ask_of_a_take_is_said_by_the_line_naming_its_room() {
+async fn a_connection_that_opens_with_an_ask_of_a_take_is_said_by_the_line_naming_its_machine() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = the_other_lanes(dir.path());
-    let (mut lines, mut writing) = carried(&room, &beside("oystercatcher")).await;
-    let mut session = asked(&room, json!({"Stood": {"machine": "oystercatcher"}}));
+    let machine = the_other_lanes(dir.path());
+    let (mut lines, mut writing) = carried(&machine, &beside("oystercatcher")).await;
+    let mut session = asked(&machine, json!({"Stood": {"machine": "oystercatcher"}}));
     assert_eq!(
         handed(&mut lines, &mut session).await,
         json!({"ask": 0, "asked": "Stood"}),
@@ -139,8 +139,8 @@ async fn a_connection_that_opens_with_an_ask_of_a_take_is_said_by_the_line_namin
 #[tokio::test]
 async fn an_ask_of_a_machine_no_link_reaches_is_said_on_the_log_by_its_hold_and_never_its_name() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = the_other_lanes(dir.path());
-    let mut session = client_of(&room);
+    let machine = the_other_lanes(dir.path());
+    let mut session = client_of(&machine);
     let answers = tokio::task::spawn_blocking(move || {
         let read = session.ask(&json!("Builders"));
         (

@@ -43,18 +43,37 @@
   that ran no step, or whose first had nowhere to keep its words, saying nothing; each
   step of packing's whose chunks were read after it says the same of itself, in whole
   MiB, a part of a GiB too, one that failed, one ended for someone and the one run after
-  them too, each its own writes and none of the wait's, a count that can't be read said
-  so with no figure, and a step that never started, or whose chunks couldn't be read
+  them too, each its own writes and none of the wait's, said as the step's and whatever
+  else wrote, a count that can't be read said so with no figure, at a later step as at
+  the first, and a step that never started, or whose chunks couldn't be read
   after it, saying no line of its own; where its
   unit names the GiB in no chunk under which the chunks over 40% full are packed too,
   a night with as many or more in no chunk as a step up to 40% full is about to start
   stops at chunks 40% full, saying the room and that it stops there and how far it went
   as it ends, ending well and failing by that step as another night does by the one at
   70%, and waiting for nobody before it ends, one with fewer packs to 70% and says so,
-  the room judged as a wait for someone left it, before the first step or between two,
-  said again where it differs, and not once a fuller step has begun, one whose unit
-  names none packs to 70% whatever is in no chunk and says nothing of it, none at all
-  named never packs the fuller chunks, and a name that isn't one whole number of six
+  the room judged as a wait for someone left it, before the first step, between two,
+  before the step at 25% or 40% or before the step at 40% is run again, and as the
+  steps before left it with what they handed back, one alone or two between them, said
+  again where it differs, and not judged once a fuller step has begun, a reading after
+  a step under what packing wants, before a step at 55% or 70% as before one at 25%
+  and before a step is run again, judged by no step and
+  sending the night to the data chunks as one after a wait does, the night saying both
+  to a tenth of a GiB and that packing gives way, which one a wait sent there
+  doesn't say, a reading over the room named before a fuller step stopping no night,
+  a night sent there after a step that failed for want of room ending by the data
+  chunks, one after a step that failed otherwise or was killed ending failed once they
+  are done and saying which step, after a wait and under the fifth with someone there
+  too, and one after a step that finished ending by them whatever failed before it, a
+  reading btrfs doesn't give after a step ending the night, and one under the fifth
+  kept as the night's word, a room no larger than packing
+  wants, on a disk whose tenth is under 50 GiB too, said as one that never packs them
+  with what packing wants to a tenth of a GiB, gone under by no reading after a step
+  and left out of the night's last line,
+  one whose unit names none held to what packing wants after a step as any, packing on
+  at just that much and to 70% with more, saying nothing of a room, and no night reading
+  after its last step, at 40% as at 70%, none at all named never packs the fuller chunks and
+  says nothing of what packing wants, and a name that isn't one whole number of six
   digits at the most with no zero before it, nothing, a line break after it and
   another alphabet's digits in a locale of wider letters too, is refused by day as by
   night, before anything is read, with what it was read as and a command to try, the

@@ -1,0 +1,341 @@
+//! A line of a session that lives on its machine, sent before its
+//! link had said that session's presence: it goes again behind the
+//! presence, as one whose sayer lived nowhere there does.
+//!
+//! A machine that hears another as a worker takes a line only from
+//! a sender holding a presence through the link, waits two minutes
+//! for one and, where 64 more wait, lets the oldest go. A link says
+//! a line as the store's watch tells of it, and a presence the watch
+//! told nothing of only at its next keep, so a session's first line
+//! can cross up to a minute ahead of its presence. Such a line was
+//! counted as sent and left out of what is said again, since its
+//! sayer lived: one the far end let go meanwhile reached it by no
+//! frame of that link.
+//!
+//! A worker's link leaves a session past the most it tells another
+//! worker untold. A line signed with a name that such a session and
+//! one the link comes to tell both answer to is the other's as much,
+//! and goes again behind that one's presence; and a reading of
+//! presence that says nothing of some session judges no name, so
+//! a line that went by one goes again as well.
+//!
+//! And a line of a session a worker's link leaves the other end
+//! untold of, past the most it tells another worker: it goes once,
+//! since no presence of that session is said while it is left so.
+
+use super::*;
+
+/// Lets skiff's link do all its opening left it owing. A change
+/// of presence is held no longer than a beat
+/// ([`store::PRESENCE_BEAT`]), so three of them, let pass as
+/// [`time_passes`] lets time pass, end behind each pass over
+/// presence a held change makes and behind the look due
+/// meanwhile, and in the millisecond of no look, which fall due
+/// a second apart. A look due after it is not waited for: none
+/// passes over presence in these cases, where no machine is
+/// leaving, no stub is told and no park ended.
+async fn at_rest() {
+    time_passes(store::PRESENCE_BEAT * 3).await;
+}
+
+/// The id of the `n`th of skiff's sessions that fill what an
+/// older worker is told.
+fn ebb(n: usize) -> String {
+    format!("ebb{n:03}")
+}
+
+/// What the `n`th of them says of itself: no address but its id.
+fn lane(n: usize) -> Value {
+    json!({"session": ebb(n), "addresses": [], "groups": []})
+}
+
+// The watch tells of the line and misses the start of the session
+// that said it, so the link says the line, at once or first in its
+// next keep, and the presence behind it in that keep. The line is
+// owed again behind that presence,
+// once: the far end may have let it go, and answers one it kept
+// unsaid. The link is at rest before the session starts
+// ([`at_rest`]), so no pass over presence that its opening left it
+// owing reads the session ahead of its line; and it is read until
+// both have gone, since no count of rounds says a keep has run.
+#[tokio::test(start_paused = true)]
+async fn a_line_that_went_ahead_of_its_living_sayers_presence_goes_again_behind_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = skiff_among_machines();
+    let (_end, mut lines, _writing) = skiff_linking(&skiff, (dir.path(), true), HOME).await;
+    at_rest().await;
+    let sayer = |state: &str| json!({"session": "ebb002", "addresses": ["EBB002"], "state": state});
+    skiff.miss_start("ebb002", sayer("listening"), true);
+    let (ahead, said) = line_to(0, "EBB002", "@WREN09");
+    skiff.send_here(&ahead, said);
+
+    let heard = keeps_until(&mut lines, |heard| {
+        heard.iter().any(|frame| presence_of(frame, "ebb002")) && times(heard, &ahead) >= 2
+    })
+    .await;
+    let came = heard.iter().position(|frame| presence_of(frame, "ebb002"));
+    let went: Vec<usize> = (heard.iter().enumerate())
+        .filter(|(_, frame)| message_of(frame, &ahead))
+        .map(|(nth, _)| nth)
+        .collect();
+    let Some(came) = came else {
+        panic!("the presence of the line's sayer was said in none of sixty rounds: {heard:?}");
+    };
+    assert_eq!(
+        went.len(),
+        2,
+        "the line went {} times, where it is owed once ahead of its sayer's presence and \
+         once behind it: {heard:?}",
+        went.len()
+    );
+    assert!(
+        went[0] < came && came < went[1],
+        "the line went as frames {went:?} and its sayer's presence as frame {came}, where \
+         the presence is owed between the two: {heard:?}"
+    );
+
+    // Its sayer's presence moves after: the line is the far end's
+    // by now, and goes no more.
+    skiff.start_here("ebb002", sayer("busy"), true);
+    let moved = |heard: &[Frame]| heard.iter().any(|frame| presence_of(frame, "ebb002"));
+    let mut heard = keeps_until(&mut lines, moved).await;
+    assert!(
+        moved(&heard),
+        "its presence, moved, was said in none of sixty rounds: {heard:?}"
+    );
+    heard.extend(through_keeps(&mut lines, 2).await);
+    assert_eq!(
+        times(&heard, &ahead),
+        0,
+        "a line said again went a third time as its sayer's presence moved: {heard:?}"
+    );
+}
+
+/// Skiff's end with wren, a worker beside it that neither made, as
+/// [`skiff_linking`] links the two, but that wren's hello is one
+/// from before the word `many`: a worker tells such an end no more
+/// than [`stubs::MOST_FROM`] of its sessions.
+async fn skiff_linking_an_older_wren(skiff: &Memory, kept: &std::path::Path) -> SkiffsLink {
+    let (near, pipe) = tokio::io::duplex(1 << 16);
+    let shaped = |connection: Connection| Connection {
+        worker: false,
+        ..connection
+    };
+    let shares = (places_in(kept), shaped);
+    let end = end_shaped((skiff, "skiff"), near, (kept, true), shares);
+    let (reading, mut writing) = tokio::io::split(pipe);
+    let lines = BufReader::new(reading).lines();
+    let mut opening = SIBLING.opening(&["lane-9"], "link-older");
+    let Frame::Hello(hello) = &mut opening[0] else {
+        panic!("an opening begins with a hello");
+    };
+    hello.many = false;
+    says(&mut writing, &opening).await;
+    until(skiff, |store| {
+        (store.presences().iter()).any(|one| one.session == "link-older")
+    })
+    .await;
+    (end, lines, writing)
+}
+
+/// Skiff linked to an older wren and at rest, with 65 sessions of
+/// which wren is told 64: tide01, the last by its id, is left
+/// untold and answers to SHOAL too. Then ebb999, which answers to
+/// SHOAL as well, starts unseen: the link has passed over it at
+/// no time, so it is neither told nor left untold. The store
+/// here reads presence afresh at each asking, so its next reading
+/// holds ebb999. The folders' keeps a reading for a minute at
+/// most, or until its watch tells of a change of presence, and
+/// holds a session whose start the watch missed from the first of
+/// those: what these cases hold of a shared name is held there
+/// from then.
+async fn skiff_leaving_tide01_untold(skiff: &Memory, kept: &std::path::Path) -> SkiffsLink {
+    for n in 0..stubs::MOST_FROM {
+        skiff.start_here(&ebb(n), lane(n), true);
+    }
+    let tide = json!({"session": "tide01", "addresses": ["TIDE01", "SHOAL"]});
+    skiff.start_here("tide01", tide, true);
+    let link = skiff_linking_an_older_wren(skiff, kept).await;
+    at_rest().await;
+    let unseen = json!({"session": "ebb999", "addresses": ["SHOAL"]});
+    skiff.miss_start("ebb999", unseen, true);
+    link
+}
+
+// A name may be answered to by two of a machine's sessions, as an
+// address one took up from another. Where the link leaves one of
+// them untold and comes to tell the other, a line signed with the
+// name is the other's as much, so it is remembered and goes again
+// behind that one's presence; and a line whose sayer lives nowhere
+// is remembered as ever, whoever is left untold. A line goes as
+// SHOAL and one as EBB998 while ebb999 has started unseen
+// ([`skiff_leaving_tide01_untold`]) and ebb998 has not started.
+// Once both lines have gone ebb998 starts and two of the 64 end,
+// in that order, so that tide01 is past the 64 at each step, and
+// both are told in their places, tide01 still behind them.
+#[tokio::test(start_paused = true)]
+async fn a_line_goes_again_behind_a_told_sayer_though_one_left_untold_answers_to_its_name() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = skiff_among_machines();
+    let (_end, mut lines, _writing) = skiff_leaving_tide01_untold(&skiff, dir.path()).await;
+    let (shared, said) = line_to(0, "SHOAL", "@WREN09");
+    skiff.send_here(&shared, said);
+    let (unborn, said) = line_to(1, "EBB998", "@WREN09");
+    skiff.send_here(&unborn, said);
+    let mut heard = keeps_until(&mut lines, |heard| {
+        times(heard, &shared) >= 1 && times(heard, &unborn) >= 1
+    })
+    .await;
+    let born = json!({"session": "ebb998", "addresses": ["EBB998"]});
+    skiff.start_here("ebb998", born, true);
+    for n in 0..2 {
+        skiff.start_here(&ebb(n), lane(n), false);
+    }
+    let again = keeps_until(&mut lines, |heard| {
+        times(heard, &shared) >= 1 && times(heard, &unborn) >= 1
+    })
+    .await;
+    heard.extend(again);
+
+    let came = heard.iter().position(|frame| presence_of(frame, "ebb999"));
+    let went: Vec<usize> = (heard.iter().enumerate())
+        .filter(|(_, frame)| message_of(frame, &shared))
+        .map(|(nth, _)| nth)
+        .collect();
+    let Some(came) = came else {
+        panic!("ebb999 was told in none of sixty rounds, two of the 64 ahead ended: {heard:?}");
+    };
+    assert_eq!(
+        went.len(),
+        2,
+        "the line said as SHOAL went {} times, where it is owed once ahead of the \
+         presence of ebb999, which the link comes to tell and which answers to SHOAL, and once \
+         behind it, though tide01, left untold, answers to SHOAL too: {heard:?}",
+        went.len()
+    );
+    assert!(
+        went[0] < came && came < went[1],
+        "the line said as SHOAL went as frames {went:?} and the presence of ebb999 as \
+         frame {came}, where the presence is owed between the two: {heard:?}"
+    );
+    assert_eq!(
+        times(&heard, &unborn),
+        2,
+        "the line said as EBB998 went {} times, where one whose sayer lived nowhere is \
+         owed again behind that sayer's presence, whoever else is left untold: {heard:?}",
+        times(&heard, &unborn)
+    );
+    assert!(
+        !heard.iter().any(|frame| presence_of(frame, "tide01")),
+        "wren was told of tide01, which is still the last of 65 by its id: {heard:?}"
+    );
+}
+
+// A reading of presence that says nothing of some session may
+// lack the very one that shares a name with one left untold, so
+// it judges no name: a line that goes while such a reading is all
+// there is to read is remembered, and goes again behind the
+// presence of the session the reading left out, once that is read
+// and told. The presence of ebb999 is `unread` as the line goes as
+// SHOAL, `how` saying in which way; it reads again once the line
+// has gone, and one of the 64 ends.
+async fn goes_again_once_ebb999_is_read(unread: fn(&Memory, &[&str]), how: &str) {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = skiff_among_machines();
+    let (_end, mut lines, _writing) = skiff_leaving_tide01_untold(&skiff, dir.path()).await;
+    unread(&skiff, &["ebb999"]);
+    let (shared, said) = line_to(0, "SHOAL", "@WREN09");
+    skiff.send_here(&shared, said);
+    let mut heard = keeps_until(&mut lines, |heard| times(heard, &shared) >= 1).await;
+    unread(&skiff, &[]);
+    skiff.start_here(&ebb(0), lane(0), false);
+    let again = keeps_until(&mut lines, |heard| times(heard, &shared) >= 1).await;
+    heard.extend(again);
+
+    assert!(
+        heard.iter().any(|frame| presence_of(frame, "ebb999")),
+        "ebb999 was told in none of sixty rounds, its presence read again and one of the \
+         64 ahead of it ended: {heard:?}"
+    );
+    assert_eq!(
+        times(&heard, &shared),
+        2,
+        "the line said as SHOAL went {} times, where it is owed once as the reading of \
+         presence {how}, ebb999 unread, and once behind the presence of ebb999, which \
+         answers to SHOAL: such a reading says of no name that only sessions left untold \
+         answer to it: {heard:?}",
+        times(&heard, &shared)
+    );
+}
+
+// A reading comes up short where a file wasn't read for a cause
+// that may pass.
+#[tokio::test(start_paused = true)]
+async fn a_line_judged_by_a_reading_that_came_up_short_goes_again_behind_its_sayer() {
+    goes_again_once_ebb999_is_read(Memory::refuse_presences, "came up short").await;
+}
+
+// A reading is whole and leaves a session out where its file,
+// still there, was read as none, as one given up unread is.
+#[tokio::test(start_paused = true)]
+async fn a_line_judged_by_a_reading_that_left_one_out_goes_again_behind_its_sayer() {
+    goes_again_once_ebb999_is_read(Memory::give_up_presences, "left one out").await;
+}
+
+// A worker tells another worker no more of its sessions than that
+// one keeps, and leaves each past them untold. No presence of such
+// a session is said while it is left so, and each line remembered
+// of it would hold, an hour long, a place of those kept for the
+// lines that are owed. So its line goes once, also where the
+// session comes to be told as the others end, and though a session
+// of another machine answers to its name, as a lane of the same
+// quest there does, and one of its own machine that has ended:
+// only this machine's living sessions are told over its link.
+// Skiff has 65 sessions and tide01 is the last by its id; a lane
+// on tern answers to TIDE01 too, and so does tide00, which ended.
+#[tokio::test(start_paused = true)]
+async fn a_line_of_a_session_left_untold_goes_once_though_it_is_told_after() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = skiff_among_machines();
+    for n in 0..stubs::MOST_FROM {
+        skiff.start_here(&ebb(n), lane(n), true);
+    }
+    let beside = json!({"session": "lane-7", "addresses": ["TIDE01"]});
+    skiff
+        .put_presence("lane-7", "tern", &beside)
+        .expect("a memory store puts");
+    let ended = json!({"session": "tide00", "addresses": ["TIDE01"]});
+    skiff.start_here("tide00", ended, false);
+    let (_end, mut lines, _writing) = skiff_linking_an_older_wren(&skiff, dir.path()).await;
+    let (own, said) = line_to(0, "TIDE01", "@WREN09");
+    skiff.send_here(&own, said);
+    let heard = keeps_until(&mut lines, |heard| times(heard, &own) >= 1).await;
+    assert!(
+        !heard.iter().any(|frame| presence_of(frame, "tide01")),
+        "wren is told 64 of skiff's 65 sessions, so nothing of the last by its id: {heard:?}"
+    );
+    assert_eq!(
+        times(&heard, &own),
+        1,
+        "the line of a session left untold went {} times, where it is owed once, being for \
+         a session of wren's: {heard:?}",
+        times(&heard, &own)
+    );
+
+    for n in 0..stubs::MOST_FROM {
+        skiff.start_here(&ebb(n), lane(n), false);
+    }
+    let told = |heard: &[Frame]| heard.iter().any(|frame| presence_of(frame, "tide01"));
+    let mut after = keeps_until(&mut lines, told).await;
+    assert!(
+        told(&after),
+        "tide01 was told in none of sixty rounds, the 64 ahead of it ended: {after:?}"
+    );
+    after.extend(through_keeps(&mut lines, 2).await);
+    assert_eq!(
+        times(&after, &own),
+        0,
+        "a line that went while its sayer was left untold was said again behind that \
+         sayer's presence, told after: {after:?}"
+    );
+}

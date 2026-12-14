@@ -97,12 +97,12 @@ async fn gone(kept: &Path) {
 }
 
 /// A run of `script` on skiff as its link's end hands on one that
-/// `room`, a room beside it, asked for [`QUEST`].
-pub(super) fn handed_on(room: &str, script: &str) -> Run {
+/// `machine`, a room beside it, asked for [`QUEST`].
+pub(super) fn handed_on(machine: &str, script: &str) -> Run {
     Run {
         folder: None,
         by: Some(By::Agent(crate::declared::Kind::Strict)),
-        from: Some(room.to_owned()),
+        from: Some(machine.to_owned()),
         quest: Some(QUEST.to_owned()),
         proven: true,
         ..run_of("skiff", script)
@@ -292,7 +292,7 @@ async fn a_run_marked_a_machine_besides_is_believed_only_of_a_links_end() {
 // counts on the word of the link's end: no room is written into a
 // room beside's ledger, so a node that asked for it there ran none.
 #[tokio::test]
-async fn a_room_besides_run_begins_only_where_this_machine_puts_it() {
+async fn a_worker_machine_besides_run_begins_only_where_this_machine_puts_it() {
     /// What a case changes of a run its link's end would hand on.
     type Changed = fn(&mut Run);
     let cases: [(&str, Changed, &str); 13] = [

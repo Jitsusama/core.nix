@@ -59,27 +59,27 @@ machine it reads at each look:
   the presence was last written;
 - whether something waits on its person: the presence's `wants`;
 - whether it is at work on a command of its own: a lease for a command
-  in the background, the note of its jobs out, and the presence's
+  in the background, and the presence's
   `waits`;
 - whether a holder keeps it, from the record of each hold;
 - who started it and who owns it, from the book of starts.
 
 The presences and the holds are read as the node holds them, the book
 as the node holds it since it read the file at its start, and the
-leases and the notes afresh. Of a session elsewhere it reads the
+leases afresh. Of a session elsewhere it reads the
 presence the same way, taking it as living while a link carries it
 and as not known while its machine is out of reach, and takes the
 hold it stands in and, where the node's own book names no starter,
-its starter from what its machine's node told the link. The notes are
-the node's own machine's alone. The look takes a lease for a command
+its starter from what its machine's node told the link.
+The look takes a lease for a command
 in the background from the leases its node's store holds of any
 session, and a node says over a link only the leases that say what a
 session is changing, so another node of this build sends it none. It
-matches a lease and a note to a session by the session's id alone,
+matches a lease to a session by the session's id alone,
 whichever machine the session runs on, and a session carried runs
 elsewhere under the id it had here. So whether a session elsewhere is
 at work on a command is read from its presence's `waits`, and from
-any such lease or note this machine keeps under its id; what its own
+any such lease this machine keeps under its id; what its own
 machine keeps of its commands is not read.
 Whether a terminal is joined to a session's holder, which a node
 holds of each session too, the look doesn't read. `busy`, `state`,
@@ -99,10 +99,9 @@ node opens its store, as its session at work, and as none from then.
 A folder of holds that can't be read holds no session, a hold's
 record that can't be read is passed over, and a book of starts that
 couldn't be opened as the node started is held as empty: in each, a
-session of the node's own machine is told to nobody. A note that
-can't be read counts its session as at work, and where the notes'
-folder can't be listed no session is told for as long as it stays so,
-which the log says once.
+session of the node's own machine is told to nobody. The note a
+harness keeps of a session's jobs is not read: a job out is the
+presence's `waits` to say.
 A rule that writes nothing after a short reading, or writes a cell at
 work as idle, needs each of these to say it was short.
 

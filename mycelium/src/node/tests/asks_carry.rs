@@ -132,7 +132,7 @@ async fn a_programs_carry_is_asked_only_between_machines_made_for_agents() {
 #[tokio::test]
 async fn a_programs_carry_is_asked_only_to_a_machine_given_the_quest_to_write() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (shares, store) = harbour_shared_with_a_room(dir.path(), "wren");
+    let (shares, store) = harbour_shared_with_a_machine(dir.path(), "wren");
     let socket = dir.path().join("skiff").join("work.sock");
     let mut tern = PlayedTern::sharing(&store, &socket, Some(shares.clone())).await;
     asks_as_a_unit(&socket);
@@ -170,7 +170,7 @@ async fn a_programs_carry_is_asked_only_to_a_machine_given_the_quest_to_write() 
 // A reason is owed, and held here to what the room would hold it to,
 // so a program learns at once, of its own node, that it said none.
 #[tokio::test]
-async fn a_programs_carry_with_no_reason_that_holds_is_asked_of_no_room() {
+async fn a_programs_carry_with_no_reason_that_holds_is_asked_of_no_worker_machine() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (_socket, mut tern) = skiff_asked_by_a_unit(dir.path(), "tern\nwren\n").await;
     let long = "x".repeat(1100);
@@ -232,7 +232,7 @@ async fn a_pair_of_machines_carries_one_session_at_a_time_and_a_refusal_lets_the
 #[tokio::test]
 async fn a_programs_carry_of_a_word_that_is_no_quests_id_is_refused_with_no_call() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (shares, store) = harbour_shared_with_a_room(dir.path(), "wren");
+    let (shares, store) = harbour_shared_with_a_machine(dir.path(), "wren");
     let socket = dir.path().join("skiff").join("work.sock");
     let mut tern = PlayedTern::sharing(&store, &socket, Some(shares)).await;
     let odd = "$(mycelium `holds` self end)";
@@ -276,7 +276,7 @@ async fn a_programs_carry_of_a_word_that_is_no_quests_id_is_refused_with_no_call
 #[tokio::test]
 async fn a_programs_carry_to_a_machine_no_quest_is_given_by_is_refused_with_no_call() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (shares, store) = harbour_shared_with_a_room(dir.path(), "wren");
+    let (shares, store) = harbour_shared_with_a_machine(dir.path(), "wren");
     let socket = dir.path().join("skiff").join("work.sock");
     let mut tern = PlayedTern::sharing(&store, &socket, Some(shares)).await;
     asks_as_a_unit(&socket);

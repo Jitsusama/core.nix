@@ -1,0 +1,158 @@
+//! The minute's ask of each paired accessory: which are asked, and what a
+//! silent one keeps.
+
+use super::*;
+use crate::homekit::thermostat::Writes;
+use serde_json::json;
+
+/// The made-up thermostat's hardware address, and a phone's.
+const THERMOSTAT: &str = "02:00:00:00:a0:30";
+const PHONE: &str = "02:00:00:00:a0:31";
+
+fn reading(temperature_c: f64, read_at: u64) -> Reading {
+    Reading {
+        thermostat: Thermostat {
+            name: None,
+            temperature_c: Some(temperature_c),
+            humidity: None,
+            running: None,
+            mode: None,
+            target_c: None,
+            heat_below_c: None,
+            cool_above_c: None,
+            fahrenheit: None,
+            sensors: Vec::new(),
+            writes: Writes::default(),
+        },
+        read_at,
+    }
+}
+
+/// eero's record listing the devices with hardware addresses `macs` on.
+fn listing(macs: &[&str]) -> Value {
+    let devices: Vec<Value> = macs
+        .iter()
+        .enumerate()
+        .map(|(at, mac)| json!({"mac": mac, "address": format!("192.0.2.{}", at + 10)}))
+        .collect();
+    json!({ "devices": devices })
+}
+
+fn thermostat_paired(mac: &str) -> bool {
+    mac == THERMOSTAT
+}
+
+/// A minute the thermostat answers with `temperature_c`.
+fn answers(heard: &mut Heard, eero: &Value, temperature_c: f64) -> Vec<Asked> {
+    ask(heard, Some(eero), thermostat_paired, |_, _, _| {
+        Ok(reading(temperature_c, 100))
+    })
+}
+
+#[test]
+fn only_a_paired_accessory_is_asked_at_its_address() {
+    let mut heard = Heard::default();
+    let mut asked_at = Vec::new();
+    let asked = ask(
+        &mut heard,
+        Some(&listing(&[PHONE, THERMOSTAT])),
+        thermostat_paired,
+        |_, mac, address| {
+            asked_at.push((mac.to_owned(), address.to_owned()));
+            Ok(reading(21.5, 100))
+        },
+    );
+    assert_eq!(
+        asked_at,
+        [(THERMOSTAT.to_owned(), "192.0.2.11".to_owned())],
+        "the phone was asked, or the thermostat wasn't asked at its address"
+    );
+    assert_eq!(asked.len(), 1, "an unpaired device was said: {asked:?}");
+    assert_eq!(
+        asked[0].now,
+        Ok(reading(21.5, 100)),
+        "its reading wasn't said"
+    );
+}
+
+#[test]
+fn a_silent_minute_keeps_the_last_reading() {
+    let mut heard = Heard::default();
+    let listed = listing(&[THERMOSTAT]);
+    answers(&mut heard, &listed, 21.5);
+    let asked = ask(&mut heard, Some(&listed), thermostat_paired, |_, _, _| {
+        Err("it broke off".to_owned())
+    });
+    assert_eq!(
+        asked[0].now,
+        Err("it broke off".to_owned()),
+        "why it was silent was lost"
+    );
+    assert_eq!(
+        asked[0].earlier,
+        Some(reading(21.5, 100)),
+        "its last reading wasn't kept"
+    );
+}
+
+#[test]
+fn one_eero_stops_listing_is_said_silent_with_its_last_reading() {
+    let mut heard = Heard::default();
+    answers(&mut heard, &listing(&[THERMOSTAT]), 21.5);
+    let asked = ask(
+        &mut heard,
+        Some(&listing(&[PHONE])),
+        thermostat_paired,
+        |_, _, _| panic!("a thermostat eero doesn't list on was asked"),
+    );
+    assert_eq!(asked.len(), 1, "the thermostat was dropped: {asked:?}");
+    assert!(asked[0].now.is_err(), "it was said answering: {asked:?}");
+    assert_eq!(
+        asked[0].earlier,
+        Some(reading(21.5, 100)),
+        "its last reading wasn't kept"
+    );
+}
+
+#[test]
+fn a_pairing_gone_forgets_its_reading() {
+    let mut heard = Heard::default();
+    let listed = listing(&[THERMOSTAT]);
+    answers(&mut heard, &listed, 21.5);
+    let asked = ask(
+        &mut heard,
+        Some(&listed),
+        |_| false,
+        |_, _, _| panic!("an unpaired thermostat was asked"),
+    );
+    assert!(asked.is_empty(), "a forgotten pairing was said: {asked:?}");
+}
+
+#[test]
+fn a_minute_eero_cant_be_read_asks_none_and_forgets_none() {
+    let mut heard = Heard::default();
+    let listed = listing(&[THERMOSTAT]);
+    answers(&mut heard, &listed, 21.5);
+    let asked = ask(&mut heard, None, thermostat_paired, |_, _, _| {
+        panic!("a thermostat was asked without eero's record")
+    });
+    assert!(asked.is_empty(), "a minute without eero said: {asked:?}");
+    let asked = ask(
+        &mut heard,
+        Some(&json!({})),
+        thermostat_paired,
+        |_, _, _| panic!("a thermostat was asked of a record listing no devices"),
+    );
+    assert!(
+        asked.is_empty(),
+        "a record listing no devices said who isn't on: {asked:?}"
+    );
+    let asked = ask(&mut heard, Some(&listed), thermostat_paired, |_, _, _| {
+        Err("it broke off".to_owned())
+    });
+    assert_eq!(
+        asked[0].earlier,
+        Some(reading(21.5, 100)),
+        "its last reading was forgotten"
+    );
+}

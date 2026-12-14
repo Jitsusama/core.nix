@@ -60,12 +60,30 @@ describe("oneLine", () => {
 		["a combining grapheme joiner", "a\u034Fb", "a b"],
 		["a Khmer inherent vowel", "a\u17B4\u17B5b", "a b"],
 		["a Mongolian free variation selector", "a\u180Bb\u180Fc", "a b c"],
+		["a point set aside among the invisible operators", "a\u2065b", "a b"],
+		[
+			"points set aside before the specials",
+			"a\uFFF0b\uFFF4c\uFFF8d",
+			"a b c d",
+		],
+		[
+			"points past the tags that no tag or selector is given",
+			"a\u{E0000}b\u{E0002}c\u{E0080}d\u{E01F0}e\u{E0FFF}f",
+			"a b c d e f",
+		],
+		["half a surrogate pair standing alone", "a\uD83Cb\uDF44c", "a b c"],
 	])("says text broken by %s on one line", (_, text, said) => {
 		expect(oneLine(text)).toBe(said);
 	});
 
 	it("folds each run of breaks to one space and trims the ends", () => {
 		expect(oneLine("\n a \u0085\n\tb \u202e")).toBe("a b");
+	});
+
+	it("leaves what draws beside what it folds, and a whole pair", () => {
+		const drawn = "a\uFFFCb\uFFFDc\u{E1000}d\u{1F344}e";
+
+		expect(oneLine(drawn)).toBe(drawn);
 	});
 
 	it("leaves a line that was one as it was", () => {

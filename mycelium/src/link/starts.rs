@@ -1297,12 +1297,12 @@ impl Asks {
             .await;
         let unleft = matches!(&sent, Err(unsent) if !unsent.sent);
         let reply = match sent {
-            Ok(Ok(Response::RoomSensed { lines, count, shut }))
+            Ok(Ok(Response::MachineSensed { lines, count, shut }))
                 if lines.len() <= most && shut.len() <= most =>
             {
-                Ok(Response::RoomSensed { lines, count, shut })
+                Ok(Response::MachineSensed { lines, count, shut })
             }
-            Ok(Ok(Response::RoomSensed { .. })) => Err(format!(
+            Ok(Ok(Response::MachineSensed { .. })) => Err(format!(
                 "{machine} answered more of what a room senses than an answer holds"
             )),
             Ok(Ok(_)) => Err(format!(
@@ -1313,7 +1313,7 @@ impl Asks {
         };
         let moved = matches!(
             &reply,
-            Ok(Response::RoomSensed { count, shut, .. })
+            Ok(Response::MachineSensed { count, shut, .. })
                 if *count > after || shut.iter().any(|unit| units.contains(unit))
         );
         if moved || unleft {
@@ -2872,7 +2872,7 @@ mod tests {
 
     /// What kestrel answers a room of what it senses, in `lines` lines.
     fn sensed(lines: usize) -> Response {
-        Response::RoomSensed {
+        Response::MachineSensed {
             lines: vec![serde_json::json!({"unit": "threads/harbour/channels/1"}); lines],
             count: 9,
             shut: Vec::new(),
@@ -2882,7 +2882,7 @@ mod tests {
     /// What kestrel answers a room that moves nothing on but that
     /// `unit` is shut.
     fn shutting(unit: &str) -> Response {
-        Response::RoomSensed {
+        Response::MachineSensed {
             lines: Vec::new(),
             count: 9,
             shut: vec![unit.to_owned()],
@@ -2921,7 +2921,7 @@ mod tests {
     // let a room's node ask it, and the half minute any other ask is
     // waited on would give up on every one.
     #[tokio::test(start_paused = true)]
-    async fn what_a_room_senses_is_waited_on_past_the_hour_its_home_may_hold_it_and_no_longer() {
+    async fn what_a_machine_senses_is_waited_on_past_the_hour_its_home_may_hold_it_and_no_longer() {
         let asks = Asks::default();
         let there: There = Arc::new(|_: &str, words: &[String]| words.to_vec());
         let (mut asked, _reaching) = asks.reach("kestrel", there);
@@ -2983,18 +2983,18 @@ mod tests {
     // The same rulings: home's end chooses what it answers, and the
     // node's asker reads it as what its room senses.
     #[tokio::test]
-    async fn only_an_answer_of_what_a_room_senses_within_its_bounds_is_taken() {
+    async fn only_an_answer_of_what_a_machine_senses_within_its_bounds_is_taken() {
         let asks = Asks::default();
         let there: There = Arc::new(|_: &str, words: &[String]| words.to_vec());
         let (mut asked, _reaching) = asks.reach("kestrel", there);
         let refused: Reply =
             Err("kestrel senses nothing for skiff: its node refused it".to_owned());
-        let shut_over = Response::RoomSensed {
+        let shut_over = Response::MachineSensed {
             lines: Vec::new(),
             count: 9,
             shut: vec!["threads/harbour/channels/2".to_owned(); 1025],
         };
-        let shut_most = Response::RoomSensed {
+        let shut_most = Response::MachineSensed {
             lines: Vec::new(),
             count: 9,
             shut: vec!["threads/harbour/channels/2".to_owned(); 1024],

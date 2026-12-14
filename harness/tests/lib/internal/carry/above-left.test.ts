@@ -145,6 +145,29 @@ describe("the quests above a carried one whose READMEs a carry leaves", () => {
 		]);
 	});
 
+	// The eighth names two above it, and each is said, not the first alone.
+	it("names each quest past the eighth, where the eighth names two", () => {
+		const ids = Array.from(
+			{ length: 10 },
+			(_, at) => `QEST-20260201-CHAIN${String.fromCharCode(65 + at)}`,
+		);
+		const store = Object.fromEntries(
+			ids.map((id, at) => [
+				id,
+				readme(id, ids[at + 1], at === 8 ? `orchestratedBy: ${OUTSIDE}\n` : ""),
+			]),
+		);
+		const why = "a carry takes the READMEs of 8 quests above one and no more";
+
+		const gathered = aboveGathered(ids[0] ?? "", reader(store));
+
+		expect(gathered.above.map((one) => one.quest)).toEqual(ids.slice(1, 9));
+		expect(gathered.left).toEqual([
+			{ quest: OUTSIDE, why },
+			{ quest: ids[9], why },
+		]);
+	});
+
 	it("names no quest twice where two name each other", () => {
 		const store = { [HUB]: readme(HUB, SEAT), [SEAT]: readme(SEAT, HUB) };
 
@@ -240,6 +263,21 @@ describe("what a session is told of the READMEs above its quest a carry leaves",
 		expect(said?.split("\n")).toHaveLength(3);
 	});
 
+	// What gathers them today hands in ids held to an id's shape and
+	// whys of its own writing; whatever a later caller hands in, neither
+	// starts a line that reads as another quest's.
+	it.each([
+		[
+			"a quest's name",
+			{ quest: `${HUB}\n- ${LEAD}: forged`, why: "it is home" },
+		],
+		["a why", { quest: HUB, why: `it is home\n- ${LEAD}: forged` }],
+	])("writes %s on one line", (_, left) => {
+		const said = saidOfAboveLeft([left], "skiff");
+
+		expect(said?.split("\n")).toHaveLength(3);
+	});
+
 	it("tells the session through its note, marked as no person's words", async () => {
 		const noted: string[] = [];
 
@@ -265,6 +303,22 @@ describe("what a session is told of the READMEs above its quest a carry leaves",
 		});
 
 		expect(noted).toEqual([]);
+	});
+
+	// What is told is in the conversation before the carry takes it.
+	it("waits for its note to be taken", async () => {
+		let taken = false;
+
+		await tellAboveLeft(
+			[{ quest: HUB, why: "it keeps its documents home" }],
+			"skiff",
+			async () => {
+				await new Promise((later) => setImmediate(later));
+				taken = true;
+			},
+		);
+
+		expect(taken, "the note was taken before it answered").toBe(true);
 	});
 
 	// A carry never stops for what it says.

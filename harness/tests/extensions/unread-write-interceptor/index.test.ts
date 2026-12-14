@@ -82,6 +82,11 @@ const restore = (name: string, value: string | undefined) => {
 beforeEach(async () => {
 	dir = mkdtempSync(join(tmpdir(), "unread-write-"));
 	home = process.env.HOME;
+	// A write asks the fence what it hides, which reads the places a
+	// machine hides of its own from the account's home: a made-up one
+	// holding nothing, so no case passes or fails by the config of
+	// whoever runs it.
+	process.env.HOME = join(dir, "tideline");
 	sandbox = process.env.PI_SANDBOX;
 	// No sandbox but where a case asks for one, whatever stage the
 	// machine running the tests is in.

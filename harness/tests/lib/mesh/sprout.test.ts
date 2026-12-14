@@ -478,6 +478,71 @@ describe("sprouting", () => {
 		});
 	});
 
+	// The line mycelium says before it asks runs past 300 characters, so
+	// quoted first it cost a failed run's quote its cause.
+	describe("a failed run asked under a name", () => {
+		const asking = (name: string) =>
+			`mycelium sprout: asking the node under the name ${name}. It answers once a session of the lane is present, which may be minutes where a machine cuts a tree first, and this command waits that long. If this command is ended first the lane may begin all the same: asking again with --once ${name} answers with that lane, or begins it where it never began, and begins no second`;
+		const cause = `mycelium sprout: the node's answer couldn't be read: ${"x".repeat(120)}`;
+		const named = (once: string) => ({
+			words: "tea",
+			on: "skiff",
+			once,
+			worker: true,
+		});
+		const failedSaying = async (once: string, stderr: string) => {
+			const { run } = answering({ code: 1, stdout: "", stderr });
+			return await sprout(named(once), "/", run);
+		};
+
+		it.each(["tea-1a2b", "tea.v2"])(
+			"says its cause without the line said before the node is asked, under %s",
+			async (once) => {
+				const stderr = `${asking(once)}\n${cause}\nthe socket closed\nask again later\n`;
+				expect(await failedSaying(once, stderr)).toEqual({
+					ok: false,
+					reason: `${cause} / the socket closed / ask again later`,
+					under: once,
+				});
+			},
+		);
+
+		it("says it said nothing where that line is all it said", async () => {
+			expect(await failedSaying("tea-1a2b", `${asking("tea-1a2b")}\n`)).toEqual(
+				{
+					ok: false,
+					reason: "mycelium sprout ended with 1 and said nothing",
+					under: "tea-1a2b",
+				},
+			);
+		});
+
+		it("keeps that line where a line only relays it, or names another start", async () => {
+			const relayed = `a peer said\u2028${asking("tea-1a2b")}\nno room\n`;
+			const other = `${asking("tea-1a2b.old")}\nno room\n`;
+			const kept = [
+				await failedSaying("tea-1a2b", relayed),
+				await failedSaying("tea-1a2b", other),
+			].map(
+				(answer) => !answer.ok && answer.reason.includes("asking the node"),
+			);
+			expect(kept).toEqual([true, true]);
+		});
+
+		it("keeps that line whole where the run was cut off", async () => {
+			const cutOff = answering({
+				code: null,
+				stdout: "",
+				stderr: `${asking("tea-1a2b")}\n`,
+				timedOut: true,
+			});
+			const unanswered = await sprout(named("tea-1a2b"), "/", cutOff.run);
+			expect(!unanswered.ok && unanswered.reason).toContain(
+				`(${asking("tea-1a2b")})`,
+			);
+		});
+	});
+
 	it("says a sprout stopped with its turn may still start", async () => {
 		const { run } = answering({
 			code: null,

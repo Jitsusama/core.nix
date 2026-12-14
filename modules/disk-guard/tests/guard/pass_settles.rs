@@ -138,7 +138,7 @@ fn a_routine_pass_settles_once_for_batches_too_small_to_measure() {
             "a pass for {goal:?} didn't run its course"
         );
         assert_eq!(
-            (ran.settles, ran.report.batches, ran.report.settled),
+            (ran.settles, ran.report.settles, ran.report.settled),
             (1, 1, 30.0),
             "a pass for {goal:?} of eight batches of 80 MiB settled other than once, as it ended"
         );
@@ -366,7 +366,7 @@ fn a_routine_pass_whose_last_settle_fails_says_all_it_took_unmeasured() {
         "a settle that failed as the pass ended didn't end it as failed"
     );
     assert_eq!(
-        (ran.report.freed, ran.report.unmeasured, ran.report.batches),
+        (ran.report.freed, ran.report.unmeasured, ran.report.settles),
         (0, 160 * MIB, 1),
         "a pass cut as it settled at its end didn't say both its batches as unmeasured"
     );

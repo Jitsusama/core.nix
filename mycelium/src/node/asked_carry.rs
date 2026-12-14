@@ -62,7 +62,7 @@ impl<S: Store> Shared<S> {
         self.hands_on_its_makers_word(&from).await?;
         let why = reason(&unit, &from, &why)?;
         let told = self
-            .carry_seat_asked((&quest, &to), (&from, &unit), &why)
+            .carry_session_asked((&quest, &to), (&from, &unit), &why)
             .await;
         let asks = format!(
             "the carry of {} to {} that {} on {} asks",
@@ -137,7 +137,7 @@ impl<S: Store> Shared<S> {
     /// is told to end for a start that check shows would be refused,
     /// a program's word gives nothing again that a person took back,
     /// and no program closes one seat without end.
-    async fn carry_seat_asked(
+    async fn carry_session_asked(
         &self,
         quest_to: (&str, &str),
         from_unit: (&str, &str),
@@ -145,18 +145,18 @@ impl<S: Store> Shared<S> {
     ) -> Result<String, String> {
         let mut first = Owing::default();
         let asked = (quest_to, from_unit, why);
-        let came = self.carry_seat_judged(asked, &mut first).await;
+        let came = self.carry_session_judged(asked, &mut first).await;
         if !self.asks_first(&mut first).await? {
             return came;
         }
-        self.carry_seat_judged(asked, &mut first).await
+        self.carry_session_judged(asked, &mut first).await
     }
 
-    /// [`Self::carry_seat_asked`], judged once from its beginning
+    /// [`Self::carry_session_asked`], judged once from its beginning
     /// under the lock carries are made under, and made where nothing
     /// is owed the room it goes to: `first` says what is, and what
     /// that room said yes to ([`Self::let_first`]).
-    async fn carry_seat_judged(
+    async fn carry_session_judged(
         &self,
         ((quest, to), (from, unit), why): ((&str, &str), (&str, &str), &str),
         first: &mut Owing,
@@ -173,8 +173,8 @@ impl<S: Store> Shared<S> {
         // carry since is seen.
         let _carrying = self.carrying.lock().await;
         let sessions = self.lock().state.sessions();
-        let seat = self.one_seat_of(&sessions, quest)?;
-        let address = seat.address.to_ascii_uppercase();
+        let session = self.one_session_of(&sessions, quest)?;
+        let address = session.address.to_ascii_uppercase();
         let target = self.alone_here(&sessions, &address)?;
         let (shares, held_in, recorded) = self.own_carrys_quest(target, &address)?;
         if held_in != quest {
@@ -229,7 +229,11 @@ impl<S: Store> Shared<S> {
 
     /// The one of `sessions` that stands on this machine saying it
     /// runs `quest`, as its presence says it: the quest's seat here.
-    fn one_seat_of<'a>(&self, sessions: &'a [Session], quest: &str) -> Result<&'a Session, String> {
+    fn one_session_of<'a>(
+        &self,
+        sessions: &'a [Session],
+        quest: &str,
+    ) -> Result<&'a Session, String> {
         let mut seats = sessions.iter().filter(|one| {
             one.machine == self.machine && stands(one) && one.quest.as_deref() == Some(quest)
         });
@@ -382,14 +386,14 @@ impl<S: Store> Shared<S> {
 /// The reason a carry that `unit` on `from` asks for `why` is told
 /// and kept by: who asked, then its own words. The unit's name is
 /// held to [`UNIT_MOST`] bytes and the whole to what a room beside
-/// takes of a seat's own arrival ([`crate::carry::seats_why_holds`]),
+/// takes of a seat's own arrival ([`crate::carry::sessions_why_holds`]),
 /// so a reason that room would refuse is refused here, before the
 /// seat is told; a blank reason or unit says nothing, and is
 /// refused too.
 pub(super) fn reason(unit: &str, from: &str, why: &str) -> Result<String, String> {
     let named = !unit.trim().is_empty() && unit.len() <= UNIT_MOST;
     let whole = format!("asked by {unit} on {from}: {why}");
-    if named && !why.trim().is_empty() && crate::carry::seats_why_holds(&whole) {
+    if named && !why.trim().is_empty() && crate::carry::sessions_why_holds(&whole) {
         return Ok(whole);
     }
     Err(format!(
