@@ -402,6 +402,15 @@ its ornament.
   <div><dt>Retires</dt><dd>Nine timers that carry lines by hand.</dd></div>
   <div><dt>Known when</dt><dd>A line crosses and the laptop never holds it.</dd></div>
 </dl>
+
+<!-- One drawing in two forms: for a wide line, and for a narrow one. -->
+<div class="twice">
+  <figure>
+    <svg class="wide" viewBox="0 0 880 360"><!-- Laid out across. --></svg>
+    <svg class="narrow" viewBox="0 0 360 520"><!-- Laid out down. --></svg>
+    <figcaption>What the drawing shows, said once for both.</figcaption>
+  </figure>
+</div>
 ```
 
 A site names properties, never a value. Where it needs one the kit lacks,
