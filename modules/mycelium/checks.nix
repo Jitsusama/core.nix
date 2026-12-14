@@ -4443,8 +4443,8 @@ onLinux {
         })
       );
 
-  # A machine names the program whose starts its node may read as the
-  # person's own apart from what it declares, so a module may name its own
+  # A machine names the program its node takes for a surface of the
+  # person's apart from what it declares, so a module may name its own
   # program and make no machine declare by it. The node holds both words
   # whole against what the kernel says of whoever asks and reads no other
   # shape as a program named, so a unit opening with a slash or a program

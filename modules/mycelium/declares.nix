@@ -1,9 +1,10 @@
 # The shapes of what a machine says of itself to mycelium (home.nix): what
 # its node can't measure (`declares`), with the taints it refuses work by,
 # the fences its agents run in and the doors each opens, the machine it runs
-# within or that run within it, and the one-way flows text crosses between
-# realms by. They change only when what a machine can declare does, apart
-# from how the node is run.
+# within or that run within it, the program that proves a surface of the
+# person's, and the one-way flows text crosses between realms by. They
+# change only when what a machine can declare does, apart from how the
+# node is run.
 {
   lib,
   isLinux,
@@ -481,6 +482,53 @@ rec {
         description = "The ${door} a carried session may gain there.";
       }
     );
+  };
+  # It stands beside `declares`, not within it, so a module may name its
+  # own program and make no machine declare by it: `declares` is null or
+  # whole. The node compares both words whole and resolves only where the
+  # program leads, so a shape it would pass over is refused here instead.
+  provesSurfaces = lib.mkOption {
+    type = lib.types.nullOr (
+      lib.types.submodule {
+        options = {
+          unit = lib.mkOption {
+            type = lib.types.strMatching "[^/].*";
+            example = "background.slice/agents.service";
+            description = ''
+              The unit the program runs in, as the kernel's control group of
+              its process ends after the person's service manager
+              (`user@UID.service/`): its slice, where it has one, then the
+              unit, opening with no slash.
+            '';
+          };
+          program = lib.mkOption {
+            type = lib.types.strMatching "/.+";
+            example = "/etc/profiles/per-user/someone/bin/agents";
+            description = ''
+              The whole path of the program that unit runs, or of a link to
+              it that only root writes, such as the per-user profile's,
+              which a switch moves with the program. The node reads where
+              it leads at each proof and holds that against the program
+              the kernel names, so name no link an account could repoint:
+              any program of the account's would then be read as the
+              person's.
+            '';
+          };
+        };
+      }
+    );
+    default = null;
+    description = ''
+      The program this machine's node takes for a surface of the
+      person's, such as the launcher: a start it asks, saying which
+      surface asked, the node reads as the person's own. Null names none,
+      and then no start is proved so. The node holds whoever asks to both
+      words whole: the unit the kernel says its process runs in and the
+      program the kernel says it runs. It is written with what the
+      machine declares, so a machine declaring nothing says none. A Mac's
+      node proves no surface by it, and a mycelium from before it passes
+      it over.
+    '';
   };
   # One machine within another, as either names it.
   another = lib.types.submodule {
