@@ -442,15 +442,16 @@ act that doesn't stand as asked fails instead) and `net.woken/1` (`device`, `hea
   each ask to say of one of an app's ids leaves a close of it by name
   at `TryAgain` while it's idle by another, since net can't tell whether
   it runs by the one refused. A word not found exits `TryAgain` only
-  while an id it may be went unheard, as on a TV just woken: its ask
-  timed out, failed or was put off by a 5xx, a 408, a 425 or a 429, or
-  was left unasked; not where the TV refused to say by another 4xx or
-  gave a page no app's, as it may answer so at each ask. An id net
-  knows, or a name `apps.txt` lists, may be only its own ids, and any
-  other word may be the TV's own name for any id unheard, as the TV
-  names its apps itself. An id the TV hangs on or puts off at each ask,
-  or a TV too slow for the whole list, may leave one unheard at each
-  try. One already on screen,
+  while an id it may be went unsaid, as on a TV just woken. An id net
+  knows, or a name `apps.txt` lists, may be only its own ids, and waits
+  on any the TV didn't say of, for any reason. Any other word may be the
+  TV's own name for any id, as the TV names its apps itself, so it
+  waits only on one unheard: its ask timed out, failed or was put off
+  by a 5xx, a 408, a 425 or a 429, or was left unasked; not where the
+  TV refused to say by another 4xx or gave a page no app's, as it may
+  answer so at each ask, and a typo's wait would never end. An id the
+  TV hangs on or puts off at each ask, or a TV too slow for the whole
+  list, may leave one unheard at each try. One already on screen,
   or neither running nor on screen, is said so with nothing sent. The
   act is reached within a second and given five to answer, as a TV may
   answer once an app begins to start. Its page is then read every half

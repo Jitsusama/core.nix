@@ -147,7 +147,7 @@ enum Unacted {
     /// The TV doesn't say it's on: its page gives no power, or another.
     Unpowered,
     /// No app the TV says it has goes by the name, with how many of the
-    /// ids the name may be went unheard.
+    /// ids the name may be the TV didn't say of (`unsure_of`).
     Unnamed(usize),
     /// The app of this name the TV said is neither running nor on screen,
     /// and the TV didn't say of this many more of the ids `apps.txt` lists
@@ -216,12 +216,10 @@ fn one_app(several: &[&App]) -> Result<App, Vec<String>> {
     }
 }
 
-/// The ids `sweep` didn't hear of, for a word not found: those left
-/// unasked, and those whose ask failed or was put off. One the TV refused
-/// to say of by a 4xx, bar one meaning later, or answered with a page no
-/// app's, may be answered so at each ask, so a word not found isn't
-/// waited on for it; a 5xx, a 408, a 425 or a 429 is a TV busy, as one
-/// just woken may be, and is.
+/// The ids `sweep` didn't hear of, for a word net doesn't list: those
+/// left unasked, failed or put off by a 5xx, a 408, a 425 or a 429, as a
+/// TV just woken may be busy; not one refused by another 4xx or answered
+/// with a page no app's, which the TV may give at each ask.
 fn ids_unheard(sweep: &Sweep) -> impl Iterator<Item = &str> {
     sweep
         .unsure
@@ -248,18 +246,20 @@ fn said_for_good(why: &str) -> bool {
 
 /// How many of the ids `sweep` didn't hear of `word` may name. A word
 /// that is an id net knows, or a name `apps.txt` lists, names only those
-/// ids, so a TV that said it hasn't them is said not to have the app.
-/// Any other word may be the TV's own name for any id unheard, since
-/// the TV says its own names and said none for those.
+/// ids: one the TV said it hasn't isn't the app, and one it didn't say of,
+/// for any reason, may be. Any other word may be the TV's own name for any
+/// id unheard, as the TV names its apps; one it may refuse at each ask
+/// isn't counted, so a typo's wait ends.
 fn unsure_of(sweep: &Sweep, word: &str) -> usize {
     let word = spaced_out(word);
     let lower = word.to_lowercase();
     let theirs: Vec<&str> = known()
         .filter(|id| *id == word || listed_as(id).is_some_and(|name| name.to_lowercase() == lower))
         .collect();
-    ids_unheard(sweep)
-        .filter(|id| theirs.is_empty() || theirs.contains(id))
-        .count()
+    if theirs.is_empty() {
+        return ids_unheard(sweep).count();
+    }
+    sweep.unsaid().filter(|id| theirs.contains(id)).count()
 }
 
 /// How many ids `apps.txt` lists under the name it lists `id` under the
@@ -304,8 +304,8 @@ fn proven(mac: &str, ask: &mut impl FnMut() -> Paged) -> Result<(), Unacted> {
 /// again, as the sweep may take seconds in which the address can move,
 /// and `send` of the act; then `settle`, asking after the app until it
 /// stands as asked. Away, or with no app named, nothing is asked. An app
-/// named by its name and found idle isn't said closed while another of
-/// its ids went unheard, since that one may be the app running; it's
+/// named by its name and found idle isn't said closed while the TV didn't
+/// say of another of its ids, since that one may be the app running; it's
 /// opened by the id found, and one named by its id is that id alone.
 fn acted(
     asking: &Asking,
@@ -743,8 +743,8 @@ fn unacted_as(device: &Device, act: Act, word: &str, unacted: Unacted) -> Failur
 }
 
 /// Why nothing was sent when no app the TV says it has goes by `word`,
-/// with how many ids the word may be went unheard: with any, the app may
-/// be among them, as on a TV just woken, so it's worth trying again.
+/// with how many ids it may be the TV didn't say of: with any, the app
+/// may be among them, as on a TV just woken, so it's worth trying again.
 fn unnamed(device: &Device, word: &str, unsure: usize) -> Failure {
     let looked = "net looks among the apps the TV says it has, by name or id";
     let (exit, why) = if unsure > 0 {

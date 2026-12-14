@@ -337,16 +337,16 @@ fn an_app_the_tv_doesnt_say_it_has_is_sent_nothing_and_worth_trying_again_only_i
             Unacted::Unnamed(1),
         ),
         (
-            "a name net doesn't list beside one refused, as at each ask",
-            "Tubi",
-            unsure_by("it refused to say: 401"),
-            Unacted::Unnamed(0),
-        ),
-        (
-            "an app answered with no app's page",
+            "an app's id answered with no app's page, as a TV just woken may",
             DISNEY,
             unsure_by("it answered otherwise than a TV does"),
-            Unacted::Unnamed(0),
+            Unacted::Unnamed(1),
+        ),
+        (
+            "an app net lists refused, saying nothing of whether it has it",
+            "disney+",
+            unsure_by("it refused to say: 403"),
+            Unacted::Unnamed(1),
         ),
         (
             "an app's id left unasked",
@@ -377,18 +377,21 @@ fn an_app_the_tv_doesnt_say_it_has_is_sent_nothing_and_worth_trying_again_only_i
 }
 
 #[test]
-fn a_word_not_found_waits_on_an_id_put_off_alone() {
-    for (status, unheard) in [
-        (400, 0),
-        (408, 1),
-        (425, 1),
-        (429, 1),
-        (499, 0),
-        (500, 1),
-        (503, 1),
+fn a_word_net_doesnt_list_waits_on_an_id_put_off_alone() {
+    let refused = |status: u16| format!("it refused to say: {status}");
+    for (why, unheard) in [
+        (refused(400), 0),
+        (refused(401), 0),
+        (refused(408), 1),
+        (refused(425), 1),
+        (refused(429), 1),
+        (refused(499), 0),
+        (refused(500), 1),
+        (refused(503), 1),
+        ("it answered otherwise than a TV does".to_owned(), 0),
     ] {
         let sweep = Sweep {
-            unsure: vec![(DISNEY.to_owned(), format!("it refused to say: {status}"))],
+            unsure: vec![(DISNEY.to_owned(), why.clone())],
             missing: 1,
             ..sweep_of(apps())
         };
@@ -402,7 +405,7 @@ fn a_word_not_found_waits_on_an_id_put_off_alone() {
         assert_eq!(
             acted.ended,
             Err(Unacted::Unnamed(unheard)),
-            "a {status} was waited on otherwise than as a put-off"
+            "an id answered {why:?} was waited on otherwise than as a put-off"
         );
     }
 }
