@@ -196,6 +196,7 @@ mod tests {
     use super::*;
     use crate::networks::Mycelium;
     use crate::networks::kept::{RECORD, pruned};
+    use crate::swarm::{Look, Shapes};
 
     /// A mark a store lays on a presence whose machine no link reaches,
     /// in milliseconds since the epoch, and the time it says.
@@ -282,6 +283,119 @@ mod tests {
             doubles,
             Some(false),
             "the one in reach is a cell, and is told of no double"
+        );
+    }
+
+    // A machine no link reaches says nothing of its sessions, and one
+    // that fell out of the cells was one its person could no longer
+    // find. So its cell is kept and says what is known: that it is out
+    // of reach, and since when.
+    #[test]
+    fn a_session_out_of_reach_is_a_cell_that_says_so_and_since_when() {
+        let mark = json!({"unreachableSince": MARKED});
+        let cell = said(&on_tern("FAR001", 1, "unreachable", &mark));
+        assert_eq!(
+            (&cell["name"], &cell["machine"], &cell["standing"]),
+            (&json!("FAR001"), &json!("tern"), &json!("unreachable")),
+            "its cell is kept under its name and machine, standing out of reach"
+        );
+        assert_eq!(
+            cell["unreachable_since"],
+            json!(SAID),
+            "and says since when, the store's mark as a time"
+        );
+        assert_eq!(
+            (cell.get("parked"), cell.get("doing")),
+            (None, None),
+            "one that hadn't parked says nothing of parking, nor of what it does: {cell}"
+        );
+    }
+
+    #[test]
+    fn a_parked_session_out_of_reach_stands_out_of_reach_and_says_it_parked() {
+        let presence = json!({"state": "parked", "unreachableSince": MARKED});
+        let cell = said(&on_tern("NAPS01", 1, "unreachable", &presence));
+        assert_eq!(
+            cell["standing"],
+            json!("unreachable"),
+            "out of reach is said before parked, since no wake reaches it"
+        );
+        assert_eq!(
+            (&cell["parked"], &cell["unreachable_since"]),
+            (&json!(true), &json!(SAID)),
+            "and its cell still says it parked, and since when it is out of reach"
+        );
+    }
+
+    // A list drawn of the cells is where a person looks for a session,
+    // so one out of reach stays on it, on a line that says so.
+    #[test]
+    fn a_drawn_list_keeps_a_session_out_of_reach_on_a_line_that_says_so() {
+        let mark = json!({"unreachableSince": MARKED});
+        let mycelium = with_tern(&[on_tern("FAR001", 1, "unreachable", &mark)]);
+        let look = Look {
+            width: 80,
+            colour: false,
+            now: jiff::Timestamp::UNIX_EPOCH.to_zoned(jiff::tz::TimeZone::UTC),
+            shapes: Shapes::default(),
+        };
+        let drawn = crate::networks::cells(&mycelium, &look, true, &[]);
+        let line = drawn.lines().find(|line| line.contains("FAR001"));
+        assert_eq!(
+            line.map(|line| line.contains("out of reach")),
+            Some(true),
+            "its line is drawn and says it is out of reach: {drawn}"
+        );
+    }
+
+    // A record from a node that lays no mark in what it hands on, or a
+    // mark that is no number, still says its machine is out of reach.
+    #[test]
+    fn a_session_out_of_reach_whose_record_bears_no_mark_says_no_time() {
+        for presence in [json!({}), json!({"unreachableSince": "lately"})] {
+            let cell = said(&on_tern("FAR001", 1, "unreachable", &presence));
+            assert_eq!(
+                cell["standing"],
+                json!("unreachable"),
+                "it stands out of reach by its record's state: {presence}"
+            );
+            assert_eq!(
+                cell.get("unreachable_since"),
+                None,
+                "and says no time where its presence gives none to read: {presence}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_network_counts_its_cells_out_of_reach_and_a_machine_its_own() {
+        let mark = json!({"unreachableSince": MARKED});
+        let busy = on_tern("BUSY01", 2, "busy", &json!({}));
+        let sessions = [on_tern("FAR001", 1, "unreachable", &mark), busy.clone()];
+        let counts = |mycelium: &Mycelium, word: &str| {
+            let machines = mycelium.networks.iter().find(|one| one.name == "machines");
+            machines.and_then(|machines| machines.counts.get(word).copied())
+        };
+        let mycelium = with_tern(&sessions);
+        assert_eq!(
+            (
+                counts(&mycelium, "unreachable"),
+                counts(&mycelium, "moving")
+            ),
+            (Some(1), Some(1)),
+            "a network counts its cells out of reach beside those that run"
+        );
+        let tern = mycelium.cell("tern").map(serde_json::to_value);
+        let tern = tern.and_then(Result::ok).unwrap_or_default();
+        assert_eq!(
+            (&tern["runs"], &tern["unreachable"]),
+            (&json!(1), &json!(1)),
+            "a machine counts the sessions it runs apart from those out of reach: {tern}"
+        );
+        assert_eq!(
+            counts(&with_tern(&[busy]), "unreachable"),
+            Some(0),
+            "and a network with none out of reach says so"
         );
     }
 }
