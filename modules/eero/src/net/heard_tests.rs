@@ -310,7 +310,7 @@ fn holds_sensors<'a>(mac: &str, written: &Value, drawn: &[Sensor]) -> Vec<&'a st
 }
 
 #[test]
-#[should_panic(expected = "humidity")]
+#[should_panic(expected = "humidity otherwise than net")]
 fn a_figure_net_writes_and_eero_draws_blank_is_caught() {
     // The fault the figures are held for: net says the humidity and eero
     // reads it under another name, so draws it blank.
@@ -386,9 +386,13 @@ fn nets_own_golden_record_is_heard_as_nets() {
             .as_str()
             .expect("a device read has an address");
         let said = net.devices.of(mac);
+        // Held to a name net writes, so a key renamed on either side
+        // isn't read as both saying none.
+        let name = device["name"].as_str();
+        assert!(name.is_some(), "net's golden {mac} writes no name");
         assert_eq!(
             said.and_then(|said| said.name.as_deref()),
-            device["name"].as_str(),
+            name,
             "eero names net's {mac} otherwise than net"
         );
         assert_eq!(

@@ -644,18 +644,24 @@ there are none or eero's record can't be read, so a reader checks
 eero's source before taking it as none: it has no address, link or
 radio to draw, so the page draws no device for it. A device off that
 only joins, as a phone gone out, isn't kept. One that's on is kept on
-alone, by its address; and a console docked on a wire joins by the
+alone, by its address; but a console docked on a wire joins by the
 dock's address while eero keeps its Wi-Fi one off, or the other way
-about, so one off is the console on of its roles and name by the other
-of a wire and Wi-Fi, which takes its address, and two off so are one,
-last on first. Two of one name both on Wi-Fi are two consoles, and a
-console takes one address of the other, as it has one dock and one
-Wi-Fi radio, so a second off of its name stays listed. What name and
-medium can't tell apart is a second console off, of a docked one's
-name and last on Wi-Fi, while eero keeps no Wi-Fi address off for
-the docked one: it's taken for the docked one's. The fold also needs
-both rows named alike in eero's app: a nickname on one alone keeps a
-docked console listed off too, until both carry it. eero
+about, and one put away from both leaves both off. A console has one
+Wi-Fi radio but may sit in more than one dock, or on an adapter, each
+with an address of its own, so a console of a name, on or off, takes
+every wired address off of that name and one Wi-Fi address besides
+its own radio. One on Wi-Fi takes none, so two of one name on Wi-Fi
+are two consoles; one docked takes the Wi-Fi address last on longest
+ago, as it left Wi-Fi when it docked; and one off is said by its
+address last on latest, with that time. What name and medium can't
+tell apart is a second console of a name put away from a dock, beside
+one of its name: it's taken for another dock of that one's. And once a
+console has sat docked a week, eero has dropped its own Wi-Fi address,
+so a second of its name put away from Wi-Fi is taken for it until the
+first leaves its dock: eero's record says nothing of when a device on
+joined, which could tell them apart. The fold also needs both rows
+named alike in eero's app: a nickname on one alone keeps a docked
+console listed off too, until both carry it. eero
 listed only devices seen in the last seven days when asked on 14
 December 2026 (the oldest of 24 a week back), so a visitor's console
 leaves within the week; that is eero's doing as seen, not net's. A
@@ -677,11 +683,11 @@ the role, which says so (69) until its daemon writes the record anew.
   the roles giving way. `--json` lists them as `offline`.
 - A game console off the network asked for by name, hardware address
   or id is refused (69) as off, saying how long ago eero last saw it
-  on, and, where eero isn't answering, when it last did, or else from
-  a record over five minutes old when that was read, since it has
+  on, and, where eero isn't answering, when it last did, and from a
+  record over five minutes old when that was read, since it has
   nothing more to show. A device on is found by its id first, then an
-  address or hardware address, bare or as `mac:` and it, then by name,
-  an off console's id and hardware address coming before any name, so
+  address or hardware address, bare or as `mac:` and it in any case,
+  then by name, an off console's id and hardware address coming before any name, so
   a device named for one isn't taken for it; the same word finds a
   console once it's back, by either address where it was docked. Only
   a game console is refused as off: another device eero no longer
