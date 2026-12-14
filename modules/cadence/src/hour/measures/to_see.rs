@@ -561,12 +561,12 @@ pub fn unread_alone(m: &Measure) -> bool {
 }
 
 /// Whether `m` is his rule's line in an hour that sends and was handed
-/// no named work: made by a hand's hour alone, so it is no line gone
-/// unread since the timer's hour a week back, which the red lines' fall
-/// would otherwise take it for.
+/// no named work, by the reason the hour wrote at its end: made by a
+/// hand's hour alone, whose fall the red lines' measure leaves unjudged
+/// and doesn't keep (`falling::judged`).
 #[must_use]
 pub fn untold(m: &Measure) -> bool {
-    m.key == KEY && m.says.contains(named::UNTOLD)
+    m.key == KEY && named::ends_unread(&m.says, named::UNTOLD)
 }
 
 /// The three measures as the hour reads them from the mesh at `now`: his
@@ -584,6 +584,9 @@ pub fn untold(m: &Measure) -> bool {
 /// One that `sends` leaves his rule's line unjudged too: it would ask
 /// the orchestrator to steer a session the timer's hour passes over,
 /// and the next timed hour would close that ask as back in.
+///
+/// With them comes the line saying whether the file was read, in an
+/// hour told of one ([`named::file_read`]).
 #[must_use]
 pub fn measures(
     mesh: &Mesh,
@@ -591,9 +594,11 @@ pub fn measures(
     owner: &str,
     sends: bool,
     lookup: impl Fn(&str) -> Option<String>,
-) -> [Measure; 3] {
-    let (why, more) = match lookup(named::FILE).map(|path| Named::read(&path)) {
-        Some(Ok(named)) => return measured(mesh, now, owner, &named),
+) -> ([Measure; 3], Option<Measure>) {
+    let handed = lookup(named::FILE).map(|path| Named::read(&path));
+    let file = handed.as_ref().map(|read| named::file_read(read.is_err()));
+    let (why, more) = match handed {
+        Some(Ok(named)) => return (measured(mesh, now, owner, &named), file),
         Some(Err(unread)) => (named::UNREAD, unread),
         None => (
             named::UNTOLD,
@@ -608,7 +613,7 @@ pub fn measures(
     eprintln!("cadence: {why}, so it names none and {judged}: {more}");
     let [ruled, passed, on_named] = measured(mesh, now, owner, &Named::default());
     let ruled = if sends { unnamed(ruled, why) } else { ruled };
-    [ruled, passed, unnamed(on_named, why)]
+    ([ruled, passed, unnamed(on_named, why)], file)
 }
 
 /// `m`, unjudged and saying `why` the hour read no named work, unless
