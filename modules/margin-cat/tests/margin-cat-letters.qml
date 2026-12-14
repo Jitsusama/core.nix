@@ -90,12 +90,13 @@ QtObject {
         expect("each whole, never overlapped: a pixel of air between two", apart, [2, 2, 2]);
         expect("on her ground line, drawn as high as she is and standing where she stands",
             [row(3).y, row(3).edge], [0, 26]);
-        // Her cells are whole pixels of the screen at 1.5 and at 2, and
-        // she sits on one, so each letter begins on one too.
+        // Each letter begins a whole number of her pixels from her seat.
+        // Her pixels are whole ones of the screen at 1.5 and at 2 and she
+        // sits on one (margin-cat.qml), so each letter begins on one too.
         const whole = ratio => Letters.laid(sat({ seat: { x: 388 / ratio, y: 4 / ratio },
             wide: 24 / ratio, tall: 24 / ratio, pixel: 1 / ratio, air: 2 / ratio, count: 4 }))
             .letters.map(x => x * ratio);
-        expect("each on a whole pixel of the screen at 1.5 and at 2",
+        expect("each a whole number of her pixels from her seat, at 1.5 and at 2",
             [whole(1.5), whole(2)].map(all => all.every(x => Math.abs(x - Math.round(x)) < 1e-9)),
             [true, true]);
         expect("with no seat, in fullscreen, the overview or a shared screen, nothing lies",

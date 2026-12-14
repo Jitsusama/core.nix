@@ -673,7 +673,8 @@ own. Super+O is not the cat's.
 - Held by `margin-cat-letters.qml`: "the first begins 14 pixels past her middle, each next 19
   past the last"
 - Held by `margin-cat-letters.qml`: "each whole, never overlapped: a pixel of air between two"
-- Held by `margin-cat-letters.qml`: "each on a whole pixel of the screen at 1.5 and at 2"
+- Held by `margin-cat-letters.qml`: "each a whole number of her pixels from her seat, at 1.5
+  and at 2"
 - Held by `margin-cat-letters.qml`: "on her left where only that side has the room, as far
   from her"
 - Held by `margin-cat-letters.qml`: "short of the corner's things, the row lies on her other

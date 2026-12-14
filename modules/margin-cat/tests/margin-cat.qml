@@ -189,6 +189,8 @@ QtObject {
             [wanders({ keeps: [{ from: 306, to: 340 }] }),
                 wanders({ seat: { x: 460, y: 3 }, keeps: [{ from: 485, to: 1000 }] })],
             [{ x: 276, y: 3 }, { x: 440, y: 3 }]);
+        expect("and the other way where it would stop past them, since it would walk across",
+            wanders({ cells: 50, keeps: [{ from: 306, to: 340 }] }), { x: 246, y: 3 });
         expect("a long wander on a narrow window is its shortest rather than none",
             wanders({ cells: 90, column: column(250, 12, 100) }), { x: 312, y: 3 });
         expect("nowhere where neither way fits",

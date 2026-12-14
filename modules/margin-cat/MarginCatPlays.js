@@ -298,7 +298,8 @@ function ipcLock(reports, said, read) {
 // was drawn, or the other where that one's off its window's `column`,
 // off the screen or on what it `keeps` off (Games.room), the corner's
 // things and the letters beside it, since there it would cover what's
-// true or be nowhere; and where neither fits, as far as the
+// true or be nowhere, nor past any of that, since the walk there would
+// cross it; and where neither fits, as far as the
 // shortest wander (WANDERS) each way, so a long one drawn on a narrow
 // window is a short one rather than none; null where that fits neither. Kept over its own
 // window, a wander needs no tile but the one under it, so the shut shell
@@ -310,8 +311,11 @@ function wander(at) {
     }
     const over = left => !at.column
         || (left >= at.column.left && left + at.wide <= at.column.left + at.column.width);
-    const fits = left => over(left) && left >= 0 && left + at.wide <= at.across
-        && (at.keeps ?? []).every(kept => left + at.wide <= kept.from || left >= kept.to);
+    // Its walk there and back covers every place between, so none of what
+    // it keeps off may lie from where it sits to where it would stop.
+    const clear = left => (at.keeps ?? []).every(kept =>
+        Math.max(seat.x, left) + at.wide <= kept.from || Math.min(seat.x, left) >= kept.to);
+    const fits = left => over(left) && left >= 0 && left + at.wide <= at.across && clear(left);
     // Qt's engine has no flatMap.
     const spots = [];
     for (const cells of [at.cells, Math.min(at.cells, WANDERS[0])]) {
