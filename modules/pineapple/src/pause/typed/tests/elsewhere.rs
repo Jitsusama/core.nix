@@ -149,7 +149,8 @@ fn a_machine_owed_is_named_with_the_realm_it_is_noted_in_and_in_order() {
                 "the resume of a stop resumed here"
             ),
             owed(
-                "attic (in work), room, room (in home) and room (in 'wo rk')",
+                "attic (in work), room, room (in home) and room (in (not to the letter) \
+                 'wo rk')",
                 "the end of a stop kept here no longer"
             ),
         ],
@@ -205,22 +206,19 @@ fn a_machine_owed_is_named_once_as_it_is_said_and_past_eight_the_rest_are_counte
     let most = elsewhere(&state);
     let owed = "still owed the end of a stop kept here no longer, which the daemon gives, \
                 trying until each takes it";
+    let (not, far) = ("(not to the letter)", "'far took its end, so no machine'");
     assert_eq!(
         (one, few, most),
         (
+            vec![format!("room and {not} 'room' are {owed}{}", under(&state))],
             vec![format!(
-                "room is still owed the end of a stop kept here no longer, which the \
-                 daemon gives, trying until it takes it{}",
+                "a machine with no name to go by, {not} {cut}, {fits}, {not} {far}, {far}, \
+                 room and {not} 'room' are {owed}{}",
                 under(&state)
             )],
             vec![format!(
-                "a machine with no name to go by, {cut}, {fits}, \
-                 'far took its end, so no machine' and room are {owed}{}",
-                under(&state)
-            )],
-            vec![format!(
-                "a machine with no name to go by, {cut}, {fits}, \
-                 'far took its end, so no machine', m0, m1, m2, m3 and 7 more are {owed}{}",
+                "a machine with no name to go by, {not} {cut}, {fits}, {not} {far}, {far}, \
+                 m0, m1, m2 and 9 more are {owed}{}",
                 under(&state)
             )]
         ),
@@ -230,9 +228,11 @@ fn a_machine_owed_is_named_once_as_it_is_said_and_past_eight_the_rest_are_counte
          padded past what is kept is said by its word; one of more characters than \
          are kept is cut to its start and its end, and one of as many is said whole; \
          one of more than a word, as one cut is, is said in quotes, so \
-         it can't pass for the line's own words, and two said alike, a run of \
-         blanks apart or a character never drawn, are named once, as one machine \
-         where they are all that is named; past eight names the rest are counted"
+         it can't pass for the line's own words, and one shown other than as it \
+         is, cut, closed or without what is never drawn, is marked, so it reads as \
+         no machine whose name is what is shown; two marked and shown alike, a run \
+         of blanks apart or a character never drawn, are named once; past eight \
+         names the rest are counted"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -268,8 +268,8 @@ fn the_list_says_what_a_stop_on_everything_that_stands_no_longer_holds_still() {
     fs::remove_file(&torn).expect("the torn pause goes");
     let undone = unfinished(&state);
     let line = "a stop on everything that doesn't read as standing here isn't all undone, \
-                as what is kept of it reads: still jobs 1.service frozen, 'mac 1' not yet \
-                resumed";
+                as what is kept of it reads: still jobs 1.service frozen, (not to the \
+                letter) 'mac 1' not yet resumed";
     let line = vec![line.to_owned()];
     assert_eq!(
         (none, lost, stands, resumed, undone),
@@ -283,7 +283,7 @@ fn the_list_says_what_a_stop_on_everything_that_stands_no_longer_holds_still() {
         "what a stop on everything paused that isn't undone yet is said where its \
          record is gone or resumed, as what is kept of it reads, with each machine \
          its press asked that isn't resumed, as its record keeps them, \
-         in quotes where its name is more than a word, and what it froze \
+         in quotes and marked where its name isn't shown as it is, and what it froze \
          by a name closed as a path unread is; nothing is said of \
          one that stands, which the list names, of one all undone, or where none \
          paused anything"

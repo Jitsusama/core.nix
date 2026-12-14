@@ -38,14 +38,17 @@ fn may_stand(unread: &Path) -> String {
 
 /// Notes under `state` that `machine` may hold a stop kept here no
 /// longer, and answers what the list says of it, each run of blanks
-/// in its name closed to one.
+/// in its name closed to one and the name then marked as shown
+/// other than it is.
 fn end_owed(state: &Path, machine: &str) -> String {
     let carried = state.join("pineapple/carried");
     fs::create_dir_all(&carried).expect("a folder for the notes");
     let note = json!({"machines": [{"machine": machine, "realm": null, "holds": null}]});
     fs::write(carried.join("gone.json"), note.to_string()).expect("a note of a stop given");
     let named = machine.split_whitespace().collect::<Vec<_>>().join(" ");
-    let named = if named.contains(' ') {
+    let named = if named != machine {
+        format!("(not to the letter) '{named}'")
+    } else if named.contains(' ') {
         format!("'{named}'")
     } else {
         named

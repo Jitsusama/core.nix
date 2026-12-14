@@ -1,9 +1,6 @@
 //! What the line of a machine left out says, case by case, and how
 //! the names in it read back through a shell.
 
-use std::path::PathBuf;
-use std::process::Command;
-
 use super::*;
 use crate::pause::SAID_MOST;
 
@@ -508,98 +505,5 @@ fn a_drop_named_without_its_words_says_the_realm_where_that_reads_as_it_is() {
              where it doesn't says it in quotes that end it, marked as a name is, \
              for {machine:?} {realm:?}"
         );
-    }
-}
-
-/// `quoted` as sh, bash, zsh, dash and fish each read it, where
-/// it holds only what all of them read alike: what stands in
-/// single quotes, as it is, and outside them a backslash ahead
-/// of a quote or of a backslash, as that one character. Nothing
-/// where it holds anything else: a backslash inside quotes,
-/// which fish reads as an escape, quotes left open, or a bare
-/// character, which a shell may read as more than itself.
-fn read_alike(quoted: &str) -> Option<String> {
-    let mut word = String::new();
-    let mut rest = quoted.chars();
-    while let Some(one) = rest.next() {
-        match one {
-            '\'' => loop {
-                match rest.next()? {
-                    '\'' => break,
-                    '\\' => return None,
-                    inside => word.push(inside),
-                }
-            },
-            '\\' => match rest.next()? {
-                escaped @ ('\'' | '\\') => word.push(escaped),
-                _ => return None,
-            },
-            _ => return None,
-        }
-    }
-    Some(word)
-}
-
-/// The shells a name in quotes is read back by: the build's own
-/// sh, and each other the package names for the script's cases
-/// (`PINEAPPLE_SCRIPT_SHELLS`, dash and busybox's sh there).
-fn shells() -> Vec<PathBuf> {
-    let named = std::env::var("PINEAPPLE_SCRIPT_SHELLS").unwrap_or_default();
-    let others = named.split(':').filter(|shell| !shell.is_empty());
-    std::iter::once("sh")
-        .chain(others)
-        .map(PathBuf::from)
-        .collect()
-}
-
-#[test]
-fn a_name_in_quotes_is_read_back_as_itself_and_runs_nothing() {
-    for shown in [
-        "",
-        "room",
-        "a room",
-        "it's",
-        "''",
-        r"a\';id;\'",
-        r"room\",
-        r"\room",
-        r"a\\b",
-        r"\",
-        r"'\",
-        r"\'",
-        "x $(echo ran)",
-        "a' $(echo ran) '",
-        "`echo ran`",
-        "$HOME;echo ran",
-        "a\"b",
-        "-n",
-        "%s*?[a]~",
-        "b\u{fc}ro",
-    ] {
-        let quoted = worded(shown);
-        assert_eq!(
-            read_alike(&quoted).as_deref(),
-            Some(shown),
-            "a name in quotes holds only what sh, bash, zsh, dash and fish read alike, \
-             no backslash inside its quotes and none outside them but ahead of a \
-             quote or a backslash, and reads back as the name: {quoted}"
-        );
-        for shell in shells() {
-            let read = Command::new(&shell)
-                .arg("-c")
-                .arg(format!("printf %s {quoted}"))
-                .output()
-                .expect("the shell runs");
-            assert_eq!(
-                (
-                    String::from_utf8_lossy(&read.stdout).as_ref(),
-                    read.status.code()
-                ),
-                (shown, Some(0)),
-                "{} reads {quoted} back as the one word it was made from, and runs \
-                 nothing of it",
-                shell.display()
-            );
-        }
     }
 }

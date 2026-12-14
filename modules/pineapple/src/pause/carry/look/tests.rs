@@ -44,12 +44,12 @@ fn a_far_machines_words_and_name_are_journalled_on_one_short_line() {
                \u{200b}(exit status: 255)";
     assert_eq!(
         carried_line(&failed("mac\u{2066}\nfake", why), AGAIN_MS),
-        "<4>couldn't give 'mac fake' the stop joel-1, tried again in a minute, told \
-         again hourly while it fails the same way: mycelium: nowhere; <3>forged; \
-         [2Kwiped; (exit status: 255)",
+        "<4>couldn't give (not to the letter) 'mac fake' the stop joel-1, tried again \
+         in a minute, told again hourly while it fails the same way: mycelium: \
+         nowhere; <3>forged; [2Kwiped; (exit status: 255)",
         "every control character a far machine says is a break, never a line, and so \
          is each that turns the line around or hides as it's read, and a name such \
-         a break leaves as more than a word is said in quotes"
+         a break changes is said in quotes and marked as not to the letter"
     );
 
     let wide = "\u{e9}";
@@ -85,9 +85,9 @@ fn a_far_machines_words_and_name_are_journalled_on_one_short_line() {
     };
     assert_eq!(
         carried_line(&given, 0),
-        "gave 'x <3>forged' the stop joel-1",
-        "a machine's name is one line though it took what it was given, and in \
-         quotes, so none of it reads as the line's own words"
+        "gave (not to the letter) 'x <3>forged' the stop joel-1",
+        "a machine's name is one line though it took what it was given, in quotes \
+         and marked, so none of it reads as the line's own words"
     );
 
     let in_realm = Carried {
@@ -96,7 +96,8 @@ fn a_far_machines_words_and_name_are_journalled_on_one_short_line() {
     };
     assert_eq!(
         carried_line(&in_realm, 0),
-        "gave 'x <3>forged' (in 'work <3>forged') the stop joel-1",
+        "gave (not to the letter) 'x <3>forged' (in (not to the letter) 'work <3>forged') \
+         the stop joel-1",
         "and the realm it was asked in is said after its name, on the same line, \
          as a name is"
     );
@@ -108,10 +109,11 @@ fn a_far_machines_words_and_name_are_journalled_on_one_short_line() {
     };
     assert_eq!(
         carried_line(&passing, 0),
-        "gave 'room (in work)' (in personal) the stop joel-1",
+        "gave (not to the letter) 'room (in work)' (in personal) the stop joel-1",
         "a machine that calls itself by a realm's brackets is said in quotes, each \
-         run of its blanks closed to one and none at its ends, so it can't pass \
-         for a machine asked in that realm, ahead of the one it was asked in"
+         run of its blanks closed to one and none at its ends, and marked as shown \
+         other than it is, so it can't pass for a machine asked in that realm, \
+         ahead of the one it was asked in"
     );
 }
 
@@ -709,5 +711,40 @@ fn a_give_unnoted_is_rationed_apart_from_a_machine_of_no_name() {
     assert!(
         told.tells(&nameless(Some("down 4")), 8),
         "though it starts the machine's own, whose line held back is told now"
+    );
+}
+
+#[test]
+fn a_give_marks_a_name_an_eye_may_misread_whether_or_not_it_names_words_to_type() {
+    let said = "(perhaps not to the letter) 'room'\\'' (in work) '\\''x' \
+                (in (perhaps not to the letter) 'wo'\\''rk')";
+    let given = Carried {
+        name: "joel-1".to_owned(),
+        machine: "room' (in work) 'x".to_owned(),
+        realm: Some("wo'rk".to_owned()),
+        gift: Gift::Stop,
+        failed: None,
+        by_hand: None,
+        unnoted: false,
+    };
+    assert_eq!(
+        carried_line(&given, 0),
+        format!("gave {said} the stop joel-1"),
+        "a machine or a realm whose name holds a quote of its own is marked ahead \
+         of its quotes on a line that names no words to type, so what follows the \
+         quote isn't read as the line's realm"
+    );
+    let refused = Carried {
+        gift: Gift::Resume,
+        failed: Some("no".to_owned()),
+        by_hand: Some("a person ends it by hand".to_owned()),
+        ..given
+    };
+    assert!(
+        carried_line(&refused, AGAIN_MS)
+            .starts_with(&format!("<4>couldn't give {said} the resume of joel-1,")),
+        "and a line that names words to type says each the same, so one machine \
+         reads one way down a journal: {}",
+        carried_line(&refused, AGAIN_MS)
     );
 }

@@ -41,15 +41,16 @@ impl Reached {
         self.in_realm(one_line(&self.machine, " "), |realm| one_line(realm, " "))
     }
 
-    /// As [`Reached::named`], its machine said as a line names one
-    /// beside words of its own (`words::machine`), and its realm
-    /// too (`words::realm`): each closed, in quotes where it is
-    /// more than a word, and the machine as nameless where nothing
-    /// of it is drawn, so neither a name nor a realm of more than a
-    /// word passes for any of the line's words, unless it holds a
-    /// single quote.
+    /// As [`Reached::named`], its machine said as a line says a
+    /// name beside words of its own (`words::machine`), and its
+    /// realm too (`words::near`): each closed and kept short, in
+    /// quotes where it is more than a word, marked ahead of them
+    /// where it isn't shown as it is or an eye may misread it, and
+    /// the machine as nameless where nothing of it is drawn, so
+    /// neither a name nor a realm passes for any of the line's
+    /// words or for another's.
     pub fn said(&self) -> String {
-        self.in_realm(words::machine(&self.machine), words::realm)
+        self.in_realm(words::machine(&self.machine), words::near)
     }
 
     /// Its name beside its realm, which together tell it from every

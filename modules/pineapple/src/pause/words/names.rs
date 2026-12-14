@@ -1,0 +1,115 @@
+//! A name as a line says it beside words of its own: one rule for a
+//! machine's, a realm's and a stop's, on a line that names words to
+//! type and on one that names none, so a name reads one way down a
+//! journal and in each list.
+
+use super::{SAID_MOST, closed, cut, one_line, typed};
+
+/// A machine's `name` as a line that names no words to type says
+/// it: as [`near`] says a name, and in words, as one of no name,
+/// where nothing of it is drawn, and not as empty quotes or as
+/// nothing between two blanks.
+pub(in crate::pause) fn machine(name: &str) -> String {
+    if shown(name).is_empty() {
+        NAMELESS.to_owned()
+    } else {
+        near(name)
+    }
+}
+
+/// What a machine of whose name nothing is drawn is said as.
+const NAMELESS: &str = "a machine with no name to go by";
+
+/// What marks a name the line shows other than as it is.
+const NOT: &str = "(not to the letter)";
+
+/// What marks a name the line shows as it is, and can't tell whether
+/// a terminal draws, each shell reads or an eye takes as it is: one
+/// holding a single quote, which only an eye misreads ([`whole`]),
+/// is marked so too.
+const PERHAPS: &str = "(perhaps not to the letter)";
+
+/// What a name of ASCII can't hold and be typed from a line: a
+/// backslash and a single quote ([`whole`]).
+const UNTYPED: &str = "\\'";
+
+/// `word` as a line shows a name: plain and on one line, each run of
+/// blanks and of what is never drawn closed ([`closed`]) before it
+/// is kept short, so a run counts as one blank toward what is kept,
+/// and as nothing at either end, and a name of them alone isn't
+/// shown as the mark of a cut; and closed once more, so a cut that
+/// lands after a blank leaves no two together.
+fn shown(word: &str) -> String {
+    closed(&cut(closed(word), SAID_MOST))
+}
+
+/// Whether a line can tell `word` to the letter, as a word to type:
+/// it holds something, only the letters, digits and marks of ASCII
+/// that are drawn, but for a backslash and a single quote
+/// ([`UNTYPED`]), with single blanks between, and the line shows it
+/// [`unchanged`]. So one cut short, one holding a character
+/// no terminal draws, two blanks together or a blank at either end,
+/// which no eye counts in a journal, isn't whole; nor is one holding
+/// a letter from outside ASCII, which may be drawn as another's is,
+/// or not at all, for all this can tell; nor one of nothing, which a
+/// person types only knowing it is so; nor one holding a backslash,
+/// which fish reads inside quotes as an escape, so that the quotes
+/// a drop's words are typed in would name another there, or run
+/// what follows; nor one holding a single quote, which each shell
+/// reads rightly, closed and opened again, and an eye reads as the
+/// name's end, so that what follows it would pass for words of the
+/// line's own, a realm in its brackets among them. Such a name is
+/// marked where a line says it, and loses the drop spelled out for
+/// it.
+pub(in crate::pause) fn whole(word: &str) -> bool {
+    let drawn = |one: char| one == ' ' || (one.is_ascii_graphic() && !UNTYPED.contains(one));
+    !word.is_empty() && word.chars().all(drawn) && unchanged(word)
+}
+
+/// Whether making `word` plain for a line and closing it change
+/// nothing of it, so the line shows each character it holds.
+fn unchanged(word: &str) -> bool {
+    one_line(word, " ") == word && closed(word) == word
+}
+
+/// `word` as a line says a name: as a shell takes it where it is
+/// [`whole`], bare where it is one word and in quotes where it is
+/// more, so a name of more than a word can't pass for the line's
+/// own words. Any other is said cut where it is long, with a blank
+/// where what isn't drawn stood and its blanks closed ([`shown`]),
+/// always in quotes ([`worded`]), so what it holds is typed as a
+/// word and never as a command and one of nothing drawn stands as
+/// empty quotes. Its mark stands ahead of it, so nothing the name
+/// holds, a quote from outside ASCII and words like the line's own
+/// among them, is read before the mark, and it reads as no other
+/// machine's, realm's or stop's: one shown other than as it is
+/// isn't to the letter, and one shown as it is may not be drawn or
+/// read so, by a terminal, a shell or an eye. Two names that aren't
+/// whole and are shown alike are said alike.
+pub(in crate::pause) fn near(word: &str) -> String {
+    if whole(word) {
+        return typed(word);
+    }
+    let shown = shown(word);
+    let mark = if shown == word { PERHAPS } else { NOT };
+    format!("{mark} {}", worded(&shown))
+}
+
+/// `shown` as one word in single quotes for sh, bash, zsh, dash and
+/// fish alike: each quote and each backslash of its own stands
+/// outside the quotes, where all of them read `\'` as a quote and
+/// `\\` as one backslash. Inside them fish alone reads a backslash
+/// as an escape, so a name holding `\'` would end the quotes there
+/// and run what follows. An empty run of quotes stands where a
+/// backslash opens or ends it or two stand together, and reads as
+/// nothing.
+fn worded(shown: &str) -> String {
+    let parts: Vec<String> = shown
+        .split('\\')
+        .map(|part| part.replace('\'', r"'\''"))
+        .collect();
+    format!("'{}'", parts.join(r"'\\'"))
+}
+
+#[cfg(test)]
+mod tests;
