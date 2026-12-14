@@ -865,6 +865,7 @@ pub fn open_talks(inboxes: &Path) -> Vec<Talk> {
 
 #[cfg(test)]
 mod tests {
+    mod asleep;
     mod unread;
     use super::*;
     use serde_json::json;
@@ -938,7 +939,7 @@ mod tests {
         let inboxes = tempfile::tempdir().expect("a temporary folder");
         let unread = |address: &str| unread(inboxes.path(), address).expect("read");
         assert_eq!(unread("AB12CD"), 0, "no inbox holds none");
-        let steer = Steer::new("AB12CD", &json!({"act": "pause"})).expect("a steer");
+        let steer = Steer::new("AB12CD", &json!({"text": "hi"})).expect("a steer");
         let read = steer.deliver(inboxes.path()).expect("delivered");
         steer.deliver(inboxes.path()).expect("delivered");
         let folder = inboxes.path().join("AB12CD");
