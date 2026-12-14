@@ -6,7 +6,8 @@
 //! that session names, and the book keeps the session on the newest
 //! start of that hold, newest first, [`SESSIONS_MOST`] at the most;
 //! past that, a session takes the place of the one named longest
-//! ago that the node holds no presence of any more.
+//! ago that the node holds no presence of any more, but on a start
+//! that began strict, which lets go of none.
 //! A session carried on to a hold the book never started is then
 //! found by the start that began it ([`Starts::strictest`]).
 //!
@@ -31,6 +32,7 @@ use std::io::Write;
 use serde::{Deserialize, Serialize};
 
 use super::{Hold, hold_of, landed, landed_as};
+use crate::declared::Kind;
 use crate::node::starts::{Book, Kept, Starts};
 
 /// The most sessions a start keeps as naming its hold: a program
@@ -107,7 +109,7 @@ enum Told {
 /// of the one named longest ago that is not among `present`, the
 /// sessions the node holds a presence of, and keeps `session` in
 /// its place; where each it keeps is present, or none is told to
-/// be, it keeps what it has.
+/// be, or it lets go of none ([`lets_go`]), it keeps what it has.
 fn tells(start: &mut Kept, session: &str, present: Option<&BTreeSet<&str>>) -> Told {
     if start.session.iter().any(|kept| kept == session) {
         return Told::Kept;
@@ -116,6 +118,7 @@ fn tells(start: &mut Kept, session: &str, present: Option<&BTreeSet<&str>>) -> T
         start.session.insert(0, session.to_owned());
         return Told::Added;
     }
+    let present = present.filter(|_| lets_go(start));
     let gone = |kept: &String| present.is_some_and(|here| !here.contains(kept.as_str()));
     let Some(at) = start.session.iter().rposition(gone) else {
         return Told::Over;
@@ -125,15 +128,24 @@ fn tells(start: &mut Kept, session: &str, present: Option<&BTreeSet<&str>>) -> T
     Told::Took(let_go)
 }
 
+/// Whether `start` lets go of a session it keeps for a later one
+/// of its hold. One that began strict lets go of none: a session
+/// it keeps reads as strict by it, and one let go would read by a
+/// looser start of whichever hold it ran in next.
+fn lets_go(start: &Kept) -> bool {
+    start.began_in() < Kind::Strict
+}
+
 /// Reads a naming back onto `start`: `session` kept as the newest,
-/// in the place of `old` where the line says one and `start` keeps
-/// it, and as a plain naming where it doesn't.
+/// in the place of `old` where the line says one, `start` keeps
+/// it and lets go of any ([`lets_go`]), and as a plain naming
+/// where not.
 fn tells_back(start: &mut Kept, session: &str, old: Option<&str>) {
     let place = |one: &str| start.session.iter().position(|kept| kept == one);
     if place(session).is_some() {
         return;
     }
-    if let Some(at) = old.and_then(place) {
+    if let Some(at) = old.filter(|_| lets_go(start)).and_then(place) {
         start.session.remove(at);
     }
     tells(start, session, None);
