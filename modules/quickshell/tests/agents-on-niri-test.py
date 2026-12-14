@@ -97,8 +97,11 @@ def lost_on_the_last_boot() -> None:
     RESTORE.write_text(json.dumps({"v": 1, "boot": "an-earlier-boot", "sessions": sessions}))
 
 
-# What spend-watch writes for the launcher, here only the day's whole spend.
+# What spend-watch writes for the launcher, here the day's spend, whole and of agents alone.
 SPEND = Path(os.environ["XDG_RUNTIME_DIR"]) / "spend-watch" / "collection.json"
+# The day's whole spend and the agents' part of it, at two amounts, so a case that reads the
+# agents' says it read that one: Agents says the agents' and never the day's whole.
+SPENT = {"v": 2, "today": "$290", "agentsToday": "$214"}
 WORKFLOW = STATE / "pi/agentic-harness.pi/quest-workflow"
 # Two orchestrators closed, by address, short name, quest's title and when each was last live:
 # Lamplight the later, though the harness lists it second.
@@ -357,7 +360,7 @@ def shell() -> Iterator[Shell]:
     lost_on_the_last_boot()
     orchestrators_listed()
     SPEND.parent.mkdir(parents=True, exist_ok=True)
-    SPEND.write_text(json.dumps({"v": 2, "agentsToday": "$214"}))
+    SPEND.write_text(json.dumps(SPENT))
     logs = Path(os.environ["LOGS"])
     logs.mkdir(parents=True, exist_ok=True)
     # It serves the harness's quests, as the account's node does (modules/mycelium/home.nix),
@@ -2783,9 +2786,7 @@ def test_a_closed_orchestrator_stands_dimmed_among_the_orchestrations_at_rest(
     talk.write_text("".join(json.dumps(line) + "\n" for line in lines))
     # Lamplight's orchestration spent today; Beacon's spent nothing.
     family = {"all": "$14.20", "own": "$3.10", "under": "$11.10"}
-    SPEND.write_text(
-        json.dumps({"v": 2, "agentsToday": "$214", "families": {"QEST-20261107-LAMPLT": family}})
-    )
+    SPEND.write_text(json.dumps({**SPENT, "families": {"QEST-20261107-LAMPLT": family}}))
     into_rest(shell, "orchestration", "BOSSES")
     assert shell.showing()["rows"] == ["BOSSES", "Lamplight", "Beacon"], shell.showing()
     shell.down_to("Lamplight")
@@ -2931,6 +2932,10 @@ def test_start_afresh_pressed_on_a_closed_orchestrator_whose_folder_is_gone_star
     try:
         row = found_reading(shell, "lamplight", "Lamplight", "start afresh")
         assert row["told"][:1] == ["\u21b5 start afresh"], row
+        # Its row says first which folder is gone and where the new session starts, ahead
+        # of closed and what it spent, so he reads why Return starts afresh before pressing.
+        gone = "~/lamp-room is gone \u00b7 starts in ~/harbour"
+        assert row["side"].startswith(gone), f"the row never said its folder gone: {row}"
         since = shell.mark()
         pressed_in_normal(shell)
         started_on(shell, "QEST-20261107-LAMPLT", since)
