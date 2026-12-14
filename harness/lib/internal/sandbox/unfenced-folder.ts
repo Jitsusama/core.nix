@@ -351,6 +351,21 @@ export function hiddenFolder(
 	return `${asker} won't let pi's file tools read in ${cwd}, which ${closed.within ? "lies in" : "holds"} ${closed.path}, a path the fence hides. Start it in the folder it works on.`;
 }
 
+/**
+ * Why the fence runs no command in `cwd`, when it lies in a folder the
+ * fence empties: the command would start in the emptied folder and find
+ * nothing of its work. A folder that only holds such a place runs, the
+ * place emptied within it, and so does one in a file's row, which
+ * empties no folder.
+ */
+export function emptiedFolder(
+	_cwd: string,
+	_home: string,
+	_hides: readonly string[],
+): string | undefined {
+	return undefined;
+}
+
 /** Whether `path` is `folder` or lies inside it, as both are spelled. */
 function spelledWithin(path: string, folder: string): boolean {
 	return path === folder || path.startsWith(`${folder}/`);

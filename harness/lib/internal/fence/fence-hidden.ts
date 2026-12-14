@@ -153,6 +153,7 @@ import {
 	settledHidden,
 	whyUnhidden,
 } from "../workplace/hidden.ts";
+import type { OwnPlace } from "./fence-hidden-broad.ts";
 import {
 	type FollowedReader,
 	followedOnDisk,
@@ -259,6 +260,8 @@ export interface MachineAsk {
 	readonly links?: LinkReader;
 	/** The settings a config home is named in, unless the process's. */
 	readonly env?: NodeJS.ProcessEnv;
+	/** What the fence lays under a home itself, unless its own list. */
+	readonly own?: (home: string) => readonly OwnPlace[];
 }
 
 /** What ends every refusal: who mends `what`, and who it doesn't stop. */

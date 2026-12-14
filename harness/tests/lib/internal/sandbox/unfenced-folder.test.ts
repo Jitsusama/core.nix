@@ -23,6 +23,7 @@ import {
 } from "../../../../lib/internal/sandbox/sandbox.ts";
 import {
 	ASKED,
+	emptiedFolder,
 	hiddenFolder,
 	unfencedFolder,
 } from "../../../../lib/internal/sandbox/unfenced-folder.ts";
@@ -209,6 +210,39 @@ describe("a working folder the sandbox won't let commands write", () => {
 		expect(
 			hiddenFolder(inside, home, ASKED, { mac: false }),
 			"a machine that names no such row hides nothing there",
+		).toBeUndefined();
+		// The fence empties the place, so a command of its own started
+		// in it would find nothing; one started in a folder that holds
+		// the place finds the rest of it.
+		expect(
+			emptiedFolder(inside, home, hides),
+			"the fence runs no command of its own there",
+		).toBe(
+			`The fence runs no command in ${inside}, which lies in ${join(home, ".local/state/tideline")}, a place it hides: the command would find that folder empty. Start the session in the folder it works on.`,
+		);
+		const led = join(home, "osprey");
+		symlinkSync(inside, led);
+		expect(
+			emptiedFolder(led, home, hides),
+			"a folder a link leads into the place",
+		).toContain(
+			`in ${led}, which lies in ${join(home, ".local/state/tideline")}, a place it hides`,
+		);
+		expect(
+			emptiedFolder(join(home, ".local/state"), home, hides),
+			"a folder that holds the place",
+		).toBeUndefined();
+		expect(
+			emptiedFolder(join(home, ".local/state/tideliner"), home, hides),
+			"a folder whose name only opens as the place's does",
+		).toBeUndefined();
+		expect(
+			emptiedFolder(inside, home, [".local/state/tideline"]),
+			"a file row, which empties no folder",
+		).toBeUndefined();
+		expect(
+			emptiedFolder(inside, home, []),
+			"a machine that names no such row",
 		).toBeUndefined();
 		expect(
 			unfencedFolder(beside, home, ASKED, { mac: false, hides }),
