@@ -12,6 +12,7 @@
 .pragma library
 .import "MarginCat.js" as MarginCat
 .import "MarginCatGames.js" as Games
+.import "MarginCatPosed.js" as Posed
 .import "MarginCatWays.js" as Ways
 
 // How long each beat it holds lasts, in ms at the theme's pace: the cat's
@@ -111,7 +112,7 @@ function frame(playing, t) {
     }
     const c = playing.cell;
     const p = (t - beat.begins) / (beat.ends - beat.begins);
-    const x = Ways.onCells(track.from + (track.to - track.from) * p, track.from, track.to, c);
+    const x = Posed.onCells(track.from + (track.to - track.from) * p, track.from, track.to, c);
     const near = playing.puppy.near;
     const coming = track.to === near && track.from !== near;
     const strides = cells => Math.floor(Math.max(cells, 0) / playing.puppy.stride + 1e-6);

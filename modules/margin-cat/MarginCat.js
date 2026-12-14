@@ -2,7 +2,8 @@
 // column Joel is in, in the gap the windows leave above them, so it covers nothing of his and moves
 // only where he already looks; the beats and paces of its walk, which MarginCatPaths.js lays its
 // ways with; how niri's motion moves the windows it holds through or rides; and how it's drawn
-// turned. How its walks reached the screen is MarginCatShown.js's.
+// turned. How its walks reached the screen is MarginCatShown.js's, and which drawing a moment of
+// a walk or a leap is, MarginCatPosed.js's.
 .pragma library
 
 // The share of the gap the cat stands in as she sits, so a little of it is left over her ears:
@@ -121,7 +122,7 @@ const DRAWS_BACK = 1;
 // the edge of his eye pulls focus, and a walk blocks nothing of his; Joel, 2026-12-14: "i
 // don't want her running at an insane pace unless she is chasing somethiyng"). Each stride
 // covers `STRIDE_SECONDS` at its pace and is STEPS drawings, the stride's and the one between
-// it and the next (stepsOn): never under four cells, so its walk's eight drawings cover its
+// it and the next (Posed.stepsOn): never under four cells, so its walk's eight drawings cover its
 // own length, nor over six at a trot, three a drawing, so its paws are always seen moving
 // (Joel, 2026-11-14 17:19: "i always want to see its paws moving when it is walking or
 // running"; VKCF3Z d1d1ead2). Three cells a drawing at a trot shows each over 50 ms, three
@@ -135,19 +136,6 @@ const LONGEST_STRIDE = 6;
 // How many drawings a stride of hers is shown in. An animal drawn once a stride, as the
 // puppy is, strides as far a drawing as she does: a stride of its own is one of her steps.
 const STEPS = 2;
-// What the drawing between a stride and the next is named, by the theme's names: the
-// stride's own with this after it (walkingA's is walkingAOn).
-const ON = "On";
-
-// What a walk's frame is drawn as: the `stride` its code steps by, or, once it's half a
-// stride `into` it, the drawing between that stride and the next, so each leg is seen
-// planted, drawn under it, pushed behind and carried through, and no part of it holds
-// still as it goes (Joel, 2026-12-14: "i don't want any part of her to look stiff when she
-// is moving"). Held past its ground, as it eases to a stop, it stays a step on rather than
-// step back.
-function stepsOn(stride, into) {
-    return into >= 0.5 ? stride + ON : stride;
-}
 const MS = 1000;
 
 // The theme's one ease-out curve (docs/design.md's Motion), for the crouch
@@ -335,73 +323,6 @@ function quartered(drawing, turn) {
     return turn === 0 ? drawing : cells[0].map((_column, c) => cells.map((_row, r) => turn > 0
         ? cells[n - 1 - r][c]
         : cells[r][cells[0].length - 1 - c]).join(""));
-}
-
-// How far `beat` has walked at `spot`, by the ground drawn, from the start of the beats it
-// strides on through, up a side as along a top (Joel, 2026-11-14 22:40: "the kitten when
-// crawling up or across window edges still often does not look like its paws are moving").
-function went(beat, spot) {
-    return (beat.walked ?? 0) + Math.abs(spot.x - beat.from.x) + Math.abs(spot.y - beat.from.y);
-}
-
-// How many strides of `beat` it's taken at `spot`, a whole one counted
-// where floating point leaves it a hair short.
-function strode(beat, spot) {
-    return Math.floor(went(beat, spot) / beat.stride + 1e-6);
-}
-
-// Set off in `drawnIn`, one of `strides`, into holds on the spot, as a turn then a think, it
-// holds that stride through the first of `beats`, then steps on to each next stand a pair of
-// feet at a time, the stride between drawn `shown` ms, or all of a hold too short for both,
-// rather than both pairs jumping to it. Each notes as `kept` the stride it holds, not a stand.
-function standsFrom(beats, drawnIn, strides, shown) {
-    const many = strides.length;
-    for (const [i, beat] of beats.entries()) {
-        const [drawn, pose] = [i === 0 ? drawnIn : beats[i - 1].pose, beat.pose];
-        if (beat.kind !== "holds" || !strides.includes(drawn) || !strides.includes(pose)) {
-            return;
-        }
-        const apart = (strides.indexOf(pose) - strides.indexOf(drawn) + many) % many === many / 2;
-        const between = strides[(strides.indexOf(drawn) + 1) % many];
-        if (i === 0) {
-            Object.assign(beat, { pose: drawn, kept: drawn === pose ? null : drawn });
-        } else if (apart && beat.ends - beat.begins < 2 * shown) {
-            Object.assign(beat, { pose: between, kept: between });
-        } else if (apart) {
-            Object.assign(beat, { kept: between, posed: ms => (ms < shown ? between : pose) });
-        }
-    }
-}
-
-// Which of `strides` a walk is drawn in `t` ms in, each step from the last moving one pair of
-// feet (Joel, 2026-11-14 17:19: "i never want the kitty to skid into place"). `walk.count`
-// says how many strides it's taken by a time from `walk.since`, held from `walk.last` on;
-// `walk.stand` is the one it stood in then, so it starts a pair on from that, and `walk.stops`
-// the one it stops into, its stand unless said. One about to stop in the stride both pairs
-// away from that steps on to the one between for its last `walk.shown` ms, or, when it shows
-// that stride for less and wasn't set off in it, steps into it that much early, when the one
-// before has been seen as long by then, or else, too short to show all three, stops in the one
-// before (WCJQSG b1034f36); an odd number has none both pairs away. One that `joins` strides on.
-function striding(strides, walk, t) {
-    const many = strides.length;
-    const stand = strides.indexOf(walk.stand);
-    const rest = strides.indexOf(walk.stops ?? walk.stand);
-    const at = time => (walk.count(Math.min(time, walk.last)) + stand + 1) % many;
-    // Every way of stopping draws its count until its last `walk.shown` ms, so none is read.
-    const end = t < walk.last - walk.shown || walk.joins ? null : at(walk.last);
-    if (end === null || (end - rest + many) % many !== many / 2) {
-        return strides[at(t)];
-    }
-    const seen = Math.max(walk.since, walk.last - walk.shown);
-    if (at(seen) === end && (walk.last - walk.shown >= walk.since || end === stand)) {
-        return strides[t < walk.last ? at(t) : (end + 1) % many];
-    }
-    const [before, early] = [(end - 1 + many) % many, walk.last - 2 * walk.shown];
-    if (early >= walk.since && at(early) === before) {
-        return strides[t < walk.last ? end : (end + 1) % many];
-    }
-    const stopping = t >= walk.last - walk.shown && at(t) === end;
-    return strides[stopping ? before : at(t)];
 }
 
 // How far along a walk it is at `p` of its time, from 0 to 1: speeding up evenly over its first

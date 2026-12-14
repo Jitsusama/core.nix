@@ -21,6 +21,7 @@ seconds:
 | `MarginCatStacked.js` | a move down a workspace walked as one screen             |
 | `MarginCatCarried.js` | riding its window as niri moves it, or walking on        |
 | `MarginCatWays.js`   | a way's legs as beats in time, and where it is at a time |
+| `MarginCatPosed.js`  | a moment of a way as drawn: its stride, its leap's pose  |
 | `MarginCatRuns.js`   | a run: a gallop's leg, and which ways after the keys run |
 | `MarginCatFalls.js`  | what it does as the window under it moves or goes        |
 | `MarginCatFloats.js` | floating windows' tops as stops                          |
@@ -664,8 +665,9 @@ her lengths; a gallop is only for what she chases, her string and her dash,
 at 120, and its four drawings are held to the same rule as her walk's
 (`every-drawing-of-the-cats-gallop-moves-her`): gathered with her back
 arched, launched with her chest rising and her tail streaming, stretched flat
-in flight, and landed head low with her rump and tail thrown up. While he types, one of her scenes in three is a stroll: off along her
-window's top at an amble, one to four of her lengths, a sit of about four
+in flight, and landed head low with her rump and tail thrown up. While he
+types, one of her scenes in three is a stroll: off along her window's top at
+an amble, one to four of her lengths, a sit of about four
 seconds there, and back, about every minute and a half; his keys don't end it,
 nor does his stopping, where every other play still ends at a key. Whether
 she's cute, and whether a run looks nice, his eye says on his own screen and

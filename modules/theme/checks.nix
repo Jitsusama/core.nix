@@ -112,7 +112,7 @@ let
   };
   # Her walk as it's drawn, eight drawings: each stride her code steps by
   # and, after it, the drawing between it and the next, named for it
-  # (modules/margin-cat/MarginCat.js's ON and stepsOn).
+  # (modules/margin-cat/MarginCatPosed.js's ON and stepsOn).
   catWalkDrawn = lib.concatMap (stride: [
     stride
     "${stride}On"

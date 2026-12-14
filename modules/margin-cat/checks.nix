@@ -40,6 +40,7 @@ onLinux {
           ./MarginCatLetters.js
           ./MarginCatPaths.js
           ./MarginCatPlays.js
+          ./MarginCatPosed.js
           ./MarginCatPuppy.js
           ./MarginCatRoutes.js
           ./MarginCatRuns.js

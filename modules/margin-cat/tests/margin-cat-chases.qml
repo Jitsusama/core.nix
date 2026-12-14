@@ -24,6 +24,7 @@ import "MarginCatDrawings.js" as Drawings
 import "MarginCatGames.js" as Games
 import "MarginCatPaths.js" as Paths
 import "MarginCatPlays.js" as Plays
+import "MarginCatPosed.js" as Posed
 import "MarginCatRuns.js" as Runs
 import "Seated.js" as Seated
 
@@ -137,7 +138,7 @@ QtObject {
         // Each stride is drawn twice, its own drawing and the one between
         // it and the next, so her walk is eight drawings in order.
         expect("a stride is its own drawing, and from half its ground the one a step on",
-            [0, 0.49, 0.5, 0.99, 1.2].map(into => MarginCat.stepsOn("walkingA", into)),
+            [0, 0.49, 0.5, 0.99, 1.2].map(into => Posed.stepsOn("walkingA", into)),
             ["walkingA", "walkingA", "walkingAOn", "walkingAOn", "walkingAOn"]);
         const eight = ["walkingA", "walkingAOn", "walkingC", "walkingCOn", "walkingB",
             "walkingBOn", "walkingD", "walkingDOn"];

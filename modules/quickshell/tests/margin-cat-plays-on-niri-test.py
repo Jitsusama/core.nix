@@ -7,8 +7,8 @@ Which play comes at each level, how long each pose holds and where a wander goes
 Qt's engine (modules/margin-cat/tests/margin-cat.qml); here, only that niri's idle timers and
 real columns reach it (its strolls while he types turned off, so a cat that keeps its seat
 as keys come can be counted on): a single pose held a moment while the keys come, which
-moves it none and draws a frame each way (a quiet play may come between, in poses no glance is), plays in
-place once they stop, and once they've been gone a while
+moves it none and draws a frame each way (a quiet play may come between, in poses no glance
+is), plays in place once they stop, and once they've been gone a while
 a hop that rises and lands where it sat, a wander along the margin that a key doesn't
 end, the cat walking back by itself, and a ball of yarn batted off and a pounce on
 nothing, each gone through whole and each walking it back after, and the puppy's visit, the cat

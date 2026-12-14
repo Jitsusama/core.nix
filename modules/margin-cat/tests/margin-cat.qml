@@ -11,6 +11,7 @@ import "MarginCat.js" as MarginCat
 import "MarginCatDrawings.js" as Drawings
 import "MarginCatPaths.js" as Paths
 import "MarginCatPlays.js" as Plays
+import "MarginCatPosed.js" as Posed
 import "MarginCatWays.js" as Ways
 
 QtObject {
@@ -426,7 +427,7 @@ QtObject {
         // if D's been seen as long by then, or else stops on D, though not
         // on the lap before; it counts none of A's time from before its
         // strides began.
-        const strideAt = (t, more) => MarginCat.striding(walk, Object.assign({
+        const strideAt = (t, more) => Posed.striding(walk, Object.assign({
             stand: "walkingB", shown: 33, since: 0, joins: false,
             count: time => Math.floor(time / 40) }, more), t);
         expect("a walk starts a pair on from its stand, and stops at most a pair off it",
