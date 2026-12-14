@@ -16,7 +16,11 @@
 //! the hold may outlast the hour. The mesh's own week does, past
 //! which no store keeps its file and no record names it. It is read
 //! again with the minute alone, at no move of a presence there, and
-//! judged again at once as the hold lifts ([`End::retell`]). Its
+//! judged again at once as the hold lifts ([`End::retell`]). The
+//! link after is handed it before the machine says its reach
+//! there, and its first catch-up leaves it in hand for that word
+//! ([`End::opens_unheard`]), with no more than a hold may hold
+//! ([`HeldBack::leave_in_hand`]). Its
 //! count is its own ([`MOST_FOR_A_HOLD`]), drawn from no other, so
 //! the words that wait on what a machine is known for take none of
 //! its places and it takes none of theirs. At an end that passes
@@ -28,7 +32,7 @@
 //! [`End::retell`]: crate::link::End::retell
 
 use super::{HeldBack, HeldBy};
-use crate::link::{End, set_aside, usable};
+use crate::link::{End, There, set_aside, usable};
 use crate::store::Store;
 use tokio::time::Instant;
 
@@ -57,6 +61,11 @@ pub(super) struct Counts {
     /// Whether a hold began since what is held was last judged at
     /// a move ([`End::hold_began`]).
     unkept: bool,
+    /// How many times this link's opening left a line in hand
+    /// ([`HeldBack::leave_in_hand`]): never over
+    /// [`MOST_FOR_A_HOLD`], and none once the other machine has
+    /// said itself ([`End::hold_lifted`]).
+    in_hand: usize,
 }
 
 impl Counts {
@@ -129,6 +138,26 @@ impl HeldBack {
         let beside = |by: &&HeldBy| matches!(by, HeldBy::Aim(_) | HeldBy::Whole | HeldBy::Unread);
         Some((held, self.held.values().filter(beside).count()))
     }
+
+    /// Whether the last link's record named the message `id` and it
+    /// is in hand still ([`HeldBy::Handed`]).
+    fn handed(&self, id: &str) -> bool {
+        matches!(self.held.get(id), Some(HeldBy::Handed))
+    }
+
+    /// Leaves the message `id` in hand as a link opens, where it is
+    /// one handed on ([`Self::handed`]), and answers whether it did:
+    /// no more than [`MOST_FOR_A_HOLD`] times a link, as many as a
+    /// hold may hold, so links that keep ending as they open leave
+    /// no more than that under no hour. One past them is judged as
+    /// any is.
+    pub(in crate::link::messages::sent) fn leave_in_hand(&mut self, id: &str) -> bool {
+        let left = self.handed(id) && self.for_a_hold.in_hand < MOST_FOR_A_HOLD;
+        if left {
+            self.for_a_hold.in_hand += 1;
+        }
+        left
+    }
 }
 
 /// What the log is told at a keep of the lines `here`'s end holds
@@ -186,8 +215,43 @@ impl<S: Store> End<S> {
         !self.worker && self.homed.few_by_a_hold()
     }
 
+    /// Whether the other machine may yet say a reach that holds it,
+    /// while this link catches up for the first time: it has yet to
+    /// say its machine, as while a link opens, to an end that tells
+    /// it few meanwhile and is no worker's by its way in. The last
+    /// link may have held a line for a hold that stands yet, and
+    /// its record doesn't say which, so that catch-up leaves in hand
+    /// each line it was handed that it would hold by its hour or
+    /// send to a machine untold of its sayer
+    /// ([`Self::leaves_in_hand`]), as does a presence that moves
+    /// ahead of it: the machine's own word of itself, a moment on
+    /// as a rule, has each judged as what it is
+    /// ([`Self::hold_lifted`]). The first catch-up is whichever
+    /// comes first, the one the other end's `Have` starts as a rule;
+    /// no judging after it shelters any, so an end that never says
+    /// its machine has each line left in hand read once more then.
+    pub(in crate::link::messages::sent) const fn opens_unheard(&self) -> bool {
+        !self.worker
+            && self.homed.tells_few()
+            && matches!(self.homed.there, There::Unheard)
+            && self.hearing.caught_up.is_none()
+    }
+
+    /// Leaves the message `id` in hand, and answers whether it
+    /// did: one the last link's record names, in hand still, at a
+    /// link that opens on a machine yet to say itself
+    /// ([`Self::opens_unheard`]), where fewer are left so than a
+    /// hold may hold ([`HeldBack::leave_in_hand`]).
+    pub(in crate::link::messages::sent) fn leaves_in_hand(&mut self, id: &str) -> bool {
+        self.opens_unheard() && self.held_back.leave_in_hand(id)
+    }
+
     /// Whether a hold of the other machine lifted since it was
-    /// `held` or not, by an end that is no worker's by its way in.
+    /// `held` or not, by an end that is no worker's by its way in;
+    /// or this link's opening left lines in hand and the machine
+    /// has said itself since, held by no reach: each is owed its
+    /// judging then, at an end that waited on that word and at one
+    /// that passes each word on alike.
     /// Where one began instead, the record may be owed a writing
     /// ([`Self::hold_began`]) and the log is told, of the first to
     /// begin on this link, what that machine is told and sent
@@ -206,7 +270,9 @@ impl<S: Store> End<S> {
             let most = self.most_between_workers();
             said!("{}", began_said(&self.here, &self.other, most));
         }
-        turned && held
+        let said = !matches!(self.homed.there, There::Unheard);
+        let in_hand = said && std::mem::take(&mut self.held_back.for_a_hold.in_hand) > 0;
+        (turned && held) || (in_hand && !self.homed.few_by_a_hold())
     }
 
     /// Whether a hold began since this was last

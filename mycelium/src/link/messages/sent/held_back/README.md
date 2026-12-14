@@ -10,5 +10,6 @@ on is kept again or counted, never dropped unjudged.
 
 `for_a_hold.rs` holds the lines an end holds for a machine a reach
 holds: their count, apart from every other, the holding of one by
-no hour, the record written as a hold begins, and what the log is
-told of them as a hold begins and at a keep.
+no hour, the record written as a hold begins, what a link's first
+catch-up leaves in hand of what it was handed and how many, and what
+the log is told of them as a hold begins and at a keep.
