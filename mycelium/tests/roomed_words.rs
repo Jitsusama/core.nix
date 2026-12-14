@@ -22,7 +22,10 @@ const FORAGE: &str = r#"{"key":"forage:OTHER1","cell":"OTHER1","session":"01b2",
 
 /// Why the stand-in's node refuses a strict hold, as a node says it.
 const WHY: &str = "5e551011 runs in the strict fence, so it reads its own machine's cells alone: \
-                   what a strict session reads, a stranger's text may ask it to say";
+                   what a strict session reads, a stranger's text may ask it to say. The \
+                   strict fence refuses this read: say what the work needs to the cell that \
+                   started this session, or to the person where none did; what comes back is \
+                   theirs to decide";
 
 /// What the stand-in's node answers `line` where its hold reads the
 /// realm: the latest messages, or by the daemon interface its hello

@@ -167,9 +167,10 @@ async fn a_quest_a_worker_machines_node_doesnt_hold_is_asked_of_the_machine_it_h
     assert_eq!(
         asked,
         json!({"ask": 0, "asked": {"Hypha": {
-            "quest": OSPREY, "by": "the worker's session in 5e551011",
+            "quest": OSPREY, "by": "the worker's session in 5e551011", "held": "5e551011",
         }}}),
-        "the quest alone, and which hold of the room asked"
+        "the quest alone, and which hold of the machine asked: no session, where this node \
+         lists none in that hold"
     );
     let answer = json!({"Ok": {"Hypha": {"record": record()}}});
     said(&mut writing, &json!({"ask": 0, "reply": answer})).await;
@@ -257,6 +258,73 @@ async fn a_quest_a_worker_machines_node_doesnt_hold_is_asked_of_the_machine_it_h
     said(&mut writing, &json!({"ask": 4, "reply": answer})).await;
     let read = read.await.expect("the reader's run");
     assert_eq!(read, read_of("osprey", &answer));
+}
+
+// The machine above a worker machine reads a session a quest its
+// machine wasn't given only by its own book of starts, so it must
+// hear who asks. The node says which hold the asker runs in, its own
+// reading, and the one session it lists there, by the id that session
+// said, for the machine above to judge by that book.
+#[tokio::test]
+async fn a_quest_asked_of_the_machine_above_says_the_askers_hold_and_the_session_listed_in_it() {
+    let by = "the worker's session in 5e551011";
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let machine = hanging(dir.path(), "\"fence\"");
+    super::own::woken(&machine);
+    let carry = json!({"Carry": {"machine": "osprey", "reopens": true, "hyphae": true}});
+    let (mut lines, mut writing) = dialled(&machine, &carry).await;
+    let answer = json!({"Ok": {"Hypha": {"record": record()}}});
+
+    let mut read = asking(&machine, json!({"Hyphae": {"quest": OSPREY}}));
+    let asked = handed(&mut lines, &mut read).await;
+    assert_eq!(
+        asked["asked"],
+        json!({"Hypha": {"quest": OSPREY, "by": by, "held": "5e551011", "session": "01a1"}}),
+        "the hold the asker runs in, and the one session this node lists there"
+    );
+    said(&mut writing, &json!({"ask": asked["ask"], "reply": answer})).await;
+    assert_eq!(
+        read.await.expect("the reader's run"),
+        read_of("osprey", &answer)
+    );
+
+    // A second session listed in the hold: nothing says which of
+    // them asked, so neither is named.
+    let mut twin = super::presence("01a2", "TWIN01");
+    twin["wake"] = json!(crate::hold::wake(&machine.held, "5e551011"));
+    machine.store.start_here("01a2", twin, true);
+    machine.read_sessions();
+    let mut read = asking(&machine, json!({"Hyphae": {"quest": OSPREY}}));
+    let asked = handed(&mut lines, &mut read).await;
+    assert_eq!(
+        asked["asked"],
+        json!({"Hypha": {"quest": OSPREY, "by": by, "held": "5e551011"}}),
+        "of two sessions listed in the hold, none is named"
+    );
+    said(&mut writing, &json!({"ask": asked["ask"], "reply": answer})).await;
+    assert_eq!(
+        read.await.expect("the reader's run"),
+        read_of("osprey", &answer)
+    );
+}
+
+// A strict session refused a quest can do nothing with the reason
+// alone. The refusal ends on what it can do: say what its work needs
+// to the cell that started it, or to the person, whose answer it is.
+#[tokio::test]
+async fn a_strict_hold_refused_a_quest_is_told_whom_to_say_what_its_work_needs() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let machine = hanging(dir.path(), "\"strict\"");
+    let refused = asking(&machine, json!({"Hyphae": {"quest": OSPREY}})).await;
+    assert_eq!(
+        refused.expect("the reader's run"),
+        json!({"Err": "5e551011 runs in the strict fence, so it reads its own machine's cells \
+                       alone: what a strict session reads, a stranger's text may ask it to \
+                       say. The strict fence refuses this read: say what the work needs to \
+                       the cell that started this session, or to the person where none did; \
+                       what comes back is theirs to decide"}),
+        "the refusal whole, ending on whom to say it to"
+    );
 }
 
 /// Answers the ask `number` as osprey would, with `answer`, which is
