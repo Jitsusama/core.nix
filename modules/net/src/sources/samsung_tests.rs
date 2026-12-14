@@ -191,7 +191,8 @@ fn a_tv_heard_once_keeps_its_name_while_silent() {
         tv.television,
         Television {
             power: None,
-            answering: false
+            answering: false,
+            app: None,
         },
         "its power is said from an old answer"
     );
@@ -377,6 +378,7 @@ fn a_tv_eero_still_knows_keeps_its_name_while_it_cant_be_asked() {
             Television {
                 power: None,
                 answering: false,
+                app: None,
             },
         );
         if case == "listed as off" {
@@ -422,6 +424,40 @@ fn a_record_listing_no_devices_forgets_no_tv_and_asks_none() {
             "a record listing no devices forgot the TV: {empty}"
         );
     }
+}
+
+#[test]
+fn a_tv_is_said_with_the_address_it_was_asked_at_and_the_app_on_its_screen() {
+    let mut heard = Heard::new();
+    let eero = Ok::<Value, String>(json!({"devices": [listing()]}));
+    let mut asked = ask(&mut heard, &eero, |_| Reply::Page(answer()));
+    assert_eq!(
+        asked
+            .iter()
+            .map(|one| one.address.as_deref())
+            .collect::<Vec<_>>(),
+        [Some(ADDRESS)],
+        "the daemon isn't told where to ask the TV which app it shows"
+    );
+    let netflix = ScreenApp {
+        id: "3201907018807".into(),
+        name: "Netflix".into(),
+    };
+    asked[0].app = Some(netflix.clone());
+    let (_, found) = read(asked, NOW);
+    assert_eq!(
+        found.first().and_then(|tv| tv.television.app.clone()),
+        Some(netflix.clone()),
+        "the app on an answering TV's screen isn't carried to its record"
+    );
+    let mut quiet = ask(&mut heard, &eero, |_| silent());
+    quiet[0].app = Some(netflix);
+    let (_, found) = read(quiet, NOW);
+    assert_eq!(
+        found.first().map(|tv| &tv.television.app),
+        Some(&None),
+        "a silent TV is said to show an app"
+    );
 }
 
 #[test]
@@ -482,7 +518,8 @@ fn a_tv_answering_without_its_power_says_none() {
             Some("Living Room"),
             &Television {
                 power: None,
-                answering: true
+                answering: true,
+                app: None,
             }
         )),
         "a TV that doesn't say its power is given one, or isn't heard as answering"

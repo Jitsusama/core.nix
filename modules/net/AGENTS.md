@@ -201,7 +201,13 @@ the service to look at, and eero's devices stay as last read.
   answering or not. `src/sources/samsung.rs` makes eero's device for it
   a television, with its model, whether it's on or in standby, and the
   name it was given on its own screen, which stands for eero's unless
-  Joel nicknamed it there. A TV heard once is remembered while the
+  Joel nicknamed it there. A TV that answers on is asked which app is
+  on its screen, by the same pages `apps` reads (below): those on screen
+  or running at the last look first, so a minute showing the same app
+  costs an ask or two, and every app net knows only when none of them
+  is on it. Its block then carries `app`, the app's id and name; none
+  while it shows an input or its home screen, while it's silent or in
+  standby, or while the last record took this machine as away. A TV heard once is remembered while the
   daemon runs: a minute it's silent, or answers as something else, keeps
   its name, role and model and says it isn't answering as a TV. A TV
   asleep stays on eero's list but goes silent, so silence leaves the
@@ -438,8 +444,8 @@ words is `said.rs`, and what the line carried over the last day is
   device can say, its ports and radios, the links it's on, a modem's
   channels and log, a receiver's volume and what it's doing, a
   printer's ink, what it's doing and the pages it has printed, a
-  television's power, that the TV didn't say it, or that it isn't
-  answering as a TV, a thermostat's figures, its room sensors and,
+  television's power and the app on its screen, that the TV didn't say
+  its power, or that it isn't answering as a TV, a thermostat's figures, its room sensors and,
   while it's silent, when it last read, then what each source says that those didn't, in
   the source's words. A list of records or a series of readings is left
   to `--json`, which keeps every source's detail whole, but for a
