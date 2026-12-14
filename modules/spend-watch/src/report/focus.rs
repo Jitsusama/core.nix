@@ -1,7 +1,8 @@
 //! The focused reports: the week at a glance, a cap's line, waste, quests,
 //! outliers, caps and the forecast.
 
-use super::cuts::{short_session, source_line, spend_cells, spend_columns};
+use super::cuts::{source_line, spend_cells, spend_columns};
+use super::row_of::short_session;
 use super::{Period, Report, Row};
 use crate::findings::Finding;
 use crate::money::{dollars, percent, whole};

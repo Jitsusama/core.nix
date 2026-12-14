@@ -1,12 +1,13 @@
 //! A period's spend cut one way: the periods and cuts a report is asked
 //! by, its rows, and the cut that names and sums them.
 
+use super::row_of::{RowOf, machine_name, row_of, short_session};
 use crate::money::{dollars, percent};
 use crate::picture::Picture;
 use crate::series::{self, Piece, Source};
 use crate::time::Zone;
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use terminal_kit::Align;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -324,30 +325,6 @@ fn key(picture: &Picture, cut: Cut, piece: &Piece) -> String {
     }
 }
 
-/// A session's id as its rows name it: its first eight characters, cut at
-/// a whole character since a brought log can set an id of any text.
-pub(super) fn short_session(session: &str) -> &str {
-    session
-        .char_indices()
-        .nth(8)
-        .map_or(session, |(at, _)| &session[..at])
-}
-
-/// The machine a piece's work was done on: another machine by its name,
-/// pi's spend no log here knows as elsewhere, another tool's as no
-/// machine, since its bill doesn't say, and the rest this machine's.
-fn machine_name(picture: &Picture, piece: &Piece) -> String {
-    if !piece.machine.is_empty() {
-        piece.machine.to_string()
-    } else if piece.session == crate::config::ELSEWHERE {
-        crate::config::ELSEWHERE.into()
-    } else if piece.tool != "pi" {
-        format!("{}{}", piece.tool, crate::config::NO_MACHINE)
-    } else {
-        picture.machine.clone()
-    }
-}
-
 pub(super) fn source_line(pieces: &[Piece]) -> String {
     match series::weakest(pieces) {
         Some(Source::Warehouse) => "billed".into(),
@@ -393,6 +370,12 @@ pub fn cut(picture: &Picture, period: Period, cut: Cut, top: usize) -> Report {
 
 /// A period's spend, cut one way, summed by name.
 pub fn tally(picture: &Picture, period: Period, cut: Cut) -> Tally {
+    tally_of(picture, period, cut).0
+}
+
+/// A period's spend, cut one way, summed by name, and the one session,
+/// machine or repository each name is a row of, where it's one.
+pub fn tally_of(picture: &Picture, period: Period, cut: Cut) -> (Tally, BTreeMap<String, RowOf>) {
     let (from, to) = period.days(&picture.zone, picture.now);
     let pieces = picture.between(from, to);
     // Each name's dollars, whether any are estimated, and its first hour,
@@ -417,8 +400,16 @@ pub fn tally(picture: &Picture, period: Period, cut: Cut) -> Tally {
     // come out the same every pass.
     let mut places: HashMap<String, usize> = HashMap::new();
     let mut names: Vec<(String, f64, bool, i64)> = Vec::new();
+    let mut of: BTreeMap<String, Option<RowOf>> = BTreeMap::new();
     for (spent, estimated, first, piece) in groups {
         let name = key(picture, cut, piece);
+        if let Some(one) = row_of(picture, cut, piece) {
+            // A name two stand under is a row of neither.
+            let held = of.entry(name.clone()).or_insert_with(|| Some(one.clone()));
+            if held.as_ref() != Some(&one) {
+                *held = None;
+            }
+        }
         let at = *places.entry(name.clone()).or_insert_with(|| {
             names.push((name, 0.0, false, first));
             names.len() - 1
@@ -428,7 +419,7 @@ pub fn tally(picture: &Picture, period: Period, cut: Cut) -> Tally {
         entry.2 |= estimated;
         entry.3 = entry.3.min(first);
     }
-    Tally {
+    let tally = Tally {
         at: picture.now,
         from,
         to,
@@ -436,7 +427,9 @@ pub fn tally(picture: &Picture, period: Period, cut: Cut) -> Tally {
         estimated: series::estimated(pieces),
         source: source_line(pieces),
         names,
-    }
+    };
+    let of = of.into_iter().filter_map(|(name, one)| Some((name, one?)));
+    (tally, of.collect())
 }
 
 impl Tally {
