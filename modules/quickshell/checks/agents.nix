@@ -3,7 +3,7 @@
 # gathers with every other place's; its opening comment says why each place
 # keeps its own.
 #
-# Long because Agents is the launcher's largest place: its 26 checks are
+# Long because Agents is the launcher's largest place: its 27 checks are
 # declared here, each beside the stand-ins and inputs it runs on.
 {
   account,
