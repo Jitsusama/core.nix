@@ -160,6 +160,12 @@ OWN_FACE = "() => document.querySelector('h1').style.removeProperty('font-family
 # How each face named Late stands.
 LATE_STANDS = """() => [...document.fonts]
   .filter((face) => face.family === "Late").map((face) => face.status)"""
+# A stand-in as the kit names one, whose only source is a face no machine has: how it ended.
+LOST_STAND_IN = """() => {
+  const face = new FontFace("Late Stand-in", 'local("No Face Of This Name")');
+  document.fonts.add(face);
+  return face.load().then(() => face.status, () => face.status);
+}"""
 # Long enough for the checks to have measured, and well short of the page's own cap.
 SOON_MS = 500
 # The page's body as its `waits` holds it until it draws.
@@ -484,6 +490,19 @@ def test_a_face_that_failed_holds_the_checks_by_its_name(
         lost = rf"the page was short the face Late \(error\) past its cap, {SOON_MS} ms"
         with pytest.raises(AssertionError, match=lost):
             opened.probed("layout.js")
+    finally:
+        opened.close()
+
+
+def test_a_stand_in_the_machine_lacks_holds_no_check(browser: Browser, home: str) -> None:
+    """A stand-in names a face of the machine's own, so one a builder lacks is no face lost."""
+    opened = Opened(browser, home, SIZES[-1], "light")
+    try:
+        expect(opened.page.locator(CURSOR), "the home drew no sites").to_have_text(NAMES[0])
+        assert opened.page.evaluate(LOST_STAND_IN) == "error", "the stand-in was found here"
+        assert opened.page.evaluate(f"() => ({HELD_BY})(true)") == "", (
+            "a stand-in this machine has no face for held a check, as a builder with none would"
+        )
     finally:
         opened.close()
 
