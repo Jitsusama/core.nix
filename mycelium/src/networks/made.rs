@@ -21,12 +21,22 @@ use crate::receptor::{self, Counts, Source};
 use crate::swarm::{self, Standing};
 
 mod begun;
+mod led;
 mod read;
+mod said;
 mod session;
+mod titled;
 
 pub(crate) use begun::begun;
 pub use read::{Reach, read, read_here, read_roomed};
 use session::session_cell;
+
+pub use led::LeadBy;
+pub use said::LIVE;
+pub use titled::TitleBy;
+
+use led::led;
+use titled::{reckoned, shared_title, titled_by_quests, titled_by_repos, titled_by_teams};
 
 impl Mycelium {
     /// The mycelium of `realm` that the node's `teams`, `sessions` and
@@ -217,15 +227,16 @@ impl Mycelium {
                     .filter_map(|name| sessions.get(&name.to_ascii_uppercase()))
                     .map(|cell| cell.name.as_str())
                     .collect();
-                Some(Network {
-                    title: shared_title(&self.networks, &placed, cells),
+                let mut tied = Network {
                     bridges: cells
                         .iter()
                         .filter(|cell| bridging.contains(cell.name.as_str()))
                         .map(|cell| cell.name.clone())
                         .collect(),
                     ..network_of(name, Shape::Ties, cells)
-                })
+                };
+                tied.give(shared_title(&self.networks, &placed, cells).as_deref());
+                Some(tied)
             })
             .collect();
         // Where in `woven` each cell is named, by its place among the
@@ -348,7 +359,7 @@ impl Mycelium {
         }
         let outside = sensing.into_iter().map(|(name, cells)| {
             let mut network = network_of(name, Shape::Outside, &cells);
-            network.title = cells.first().and_then(|cell| cell.title.clone());
+            network.give(cells.first().and_then(|cell| cell.title.as_deref()));
             network
         });
         let mut networks = std::mem::take(&mut self.networks);
@@ -368,6 +379,7 @@ fn bare(name: String, is: Is) -> Cell {
         name,
         is,
         title: None,
+        quested: false,
         id: None,
         window: super::Window::default(),
         standing: None,
@@ -665,19 +677,6 @@ fn events_of<'a>(session: &'a Value, cell: &'a Cell) -> impl Iterator<Item = Eve
         })
 }
 
-/// The networks each session leads, by its id, as each team names its
-/// lead.
-fn led(teams: &[Value]) -> BTreeMap<String, Vec<String>> {
-    let mut leads: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    for team in teams {
-        if let Some(lead) = team["lead"].as_str() {
-            let network = format!("orchestration.{}", swarm::address(team).to_lowercase());
-            leads.entry(lead.to_owned()).or_default().push(network);
-        }
-    }
-    leads
-}
-
 /// A machine record as a cell, with how many sessions it holds by name.
 fn machine_cell(machine: &Value, held: &HashMap<&str, Held>) -> Cell {
     let name = machine["name"].as_str().unwrap_or_default().to_owned();
@@ -705,7 +704,8 @@ fn counted<'a>(cells: impl Iterator<Item = &'a Cell>) -> BTreeMap<&'static str, 
     counts
 }
 
-/// A network named `name`, of `shape`, holding `cells`.
+/// A network named `name`, of `shape`, holding `cells`, titled and led
+/// as is reckoned of them until something gives it a title or a lead.
 fn network_of(name: &str, shape: Shape, cells: &[&Cell]) -> Network {
     let machines: BTreeSet<&str> = cells
         .iter()
@@ -718,12 +718,14 @@ fn network_of(name: &str, shape: Shape, cells: &[&Cell]) -> Network {
         Shape::Ties => name.to_owned(),
         _ => name.rsplit('.').next().unwrap_or(name).to_owned(),
     };
-    Network {
-        kind: "network",
+    let network = Network {
         name: name.to_owned(),
         shape,
         short,
         title: None,
+        title_by: TitleBy::default(),
+        lead_by: None,
+        lead: 0,
         glyph: None,
         within: None,
         cells: cells.iter().map(|cell| cell.name.clone()).collect(),
@@ -731,7 +733,8 @@ fn network_of(name: &str, shape: Shape, cells: &[&Cell]) -> Network {
         builders: Vec::new(),
         bridges: Vec::new(),
         counts: counted(cells.iter().copied()),
-    }
+    };
+    reckoned(network, cells)
 }
 
 /// What a weaving's networks tie of a mycelium.
@@ -745,58 +748,6 @@ struct Tied {
     /// Where among the woven each session is named, by its place among
     /// the cells: none for a cell that is no session.
     woven_of: Vec<Option<usize>>,
-}
-
-/// What most of `cells` share, as the title, else the short name, of the
-/// project among `networks` holding most of them, or where none holds
-/// half, the repository holding most; or where neither does, the project
-/// holding most of them while it holds two. None where nothing is shared.
-/// `placed` says where each of `networks` is by its name, so only the
-/// networks these cells name are counted, however many there are.
-fn shared_title(
-    networks: &[Network],
-    placed: &HashMap<&str, usize>,
-    cells: &[&Cell],
-) -> Option<String> {
-    // How many of `cells` each network holds, by its place, in the order
-    // networks are made in.
-    let mut held: BTreeMap<usize, usize> = BTreeMap::new();
-    for cell in cells {
-        // A cell names each of its networks once, as they were made.
-        for name in &cell.networks {
-            if let Some(place) = placed.get(name.as_str()) {
-                *held.entry(*place).or_default() += 1;
-            }
-        }
-    }
-    let holding = |shape: Shape| {
-        held.iter()
-            .map(|(place, held)| (*held, &networks[*place]))
-            .filter(|(_, network)| network.shape == shape)
-            // The first of those holding as many, so the order networks
-            // are made in decides, never the order of a map.
-            .fold(None, |most: Option<(usize, &Network)>, each| match most {
-                Some(most) if most.0 >= each.0 => Some(most),
-                _ => Some(each),
-            })
-    };
-    let said = |network: &Network| {
-        network
-            .title
-            .clone()
-            .unwrap_or_else(|| network.short.clone())
-    };
-    let project = holding(Shape::Project);
-    let half = |held: usize| held * 2 >= cells.len();
-    if let Some((_, network)) = project.filter(|(held, _)| half(*held)) {
-        return Some(said(network));
-    }
-    if let Some((_, network)) = holding(Shape::Repository).filter(|(held, _)| half(*held)) {
-        return Some(said(network));
-    }
-    project
-        .filter(|(held, _)| *held >= 2)
-        .map(|(_, network)| said(network))
 }
 
 /// The networks `sessions` joined, each team of the swarm's one among
@@ -833,6 +784,7 @@ fn joined(
     titled_by_teams(&mut networks, teams, sessions, quests);
     titled_by_quests(&mut networks, quests);
     titled_by_repos(&mut networks, sessions);
+    led::by_teams(&mut networks, teams, &holding);
     networks.extend(shared_trees(sessions, formed));
     networks.extend(shared_files(sessions, formed));
     networks
@@ -858,15 +810,17 @@ fn shared_files(sessions: &[Cell], formed: &BTreeSet<String>) -> Vec<Network> {
             let (_, first) = shared.first()?;
             let name = first.network();
             let cells: Vec<&Cell> = shared.iter().map(|(cell, _)| *cell).collect();
-            (cells.len() > 1 || formed.contains(&name)).then(|| Network {
+            (cells.len() > 1 || formed.contains(&name)).then(|| {
+                let mut network = network_of(&name, Shape::Files, &cells);
                 // A cell saying nothing it is for has no say in its title.
-                title: most_said(
+                let said = most_said(
                     shared
                         .iter()
                         .map(|(_, share)| share.about.as_str())
                         .filter(|about| !about.is_empty()),
-                ),
-                ..network_of(&name, Shape::Files, &cells)
+                );
+                network.give(said.as_deref());
+                network
             })
         })
         .collect()
@@ -938,6 +892,9 @@ fn shared_trees(sessions: &[Cell], formed: &BTreeSet<String>) -> Vec<Network> {
         .into_iter()
         .map(|(mut each, said, depth)| {
             each.short.clone_from(&said[depth]);
+            // Named anew where its name titles it, as its short name is
+            // only now what a person says.
+            each.give(None);
             each
         })
         .collect()
@@ -976,133 +933,6 @@ fn owned_network(name: &str, renamed: &BTreeMap<String, String>) -> Option<Strin
         .map(|own| format!("orchestration.{own}"))
 }
 
-/// Each orchestration's network titled, short-named and nested as the
-/// swarm's team of its address is. One no team leads, as when its cells
-/// hear its group while none answers to it, is still a network: titled
-/// as its quest is among `quests`, and short-named as a team of that
-/// title would be where that takes no real team's short name. A team's
-/// own short name is the swarm's, kept beside the living `sessions` as
-/// its pages keep it, which a network with no leader never changes, so
-/// the name typed to steer it is the one shown and reaches it.
-fn titled_by_teams(
-    networks: &mut [Network],
-    teams: &[Value],
-    sessions: &[Cell],
-    quests: &BTreeMap<String, String>,
-) {
-    let living = || {
-        sessions
-            .iter()
-            .filter(|cell| matches!(cell.is, Is::Session))
-            .map(|cell| (cell.name.as_str(), cell.id.as_deref()))
-    };
-    let leaderless: Vec<Value> = networks
-        .iter()
-        .filter(|each| each.shape == Shape::Orchestration)
-        .filter(|each| {
-            !teams
-                .iter()
-                .any(|team| swarm::address(team).eq_ignore_ascii_case(&each.short))
-        })
-        .filter_map(|each| {
-            let title = quests.get(&each.short)?;
-            Some(json!({
-                "key": format!("team:{}", each.short.to_ascii_uppercase()),
-                "title": title,
-            }))
-        })
-        .collect();
-    let mut shorts = swarm::shorts_beside(teams, living());
-    let taken: BTreeSet<String> = shorts.values().cloned().collect();
-    let all: Vec<Value> = teams.iter().chain(&leaderless).cloned().collect();
-    let mut beside = swarm::shorts_beside(&all, living());
-    for stand_in in &leaderless {
-        let address = swarm::address(stand_in);
-        if let Some(short) = beside
-            .remove(address)
-            .filter(|short| !taken.contains(short))
-        {
-            shorts.insert(address.to_owned(), short);
-        }
-    }
-    let by_name: BTreeMap<String, &Value> = all
-        .iter()
-        .map(|team| (swarm::address(team).to_ascii_lowercase(), team))
-        .collect();
-    for each in networks
-        .iter_mut()
-        .filter(|each| each.shape == Shape::Orchestration)
-    {
-        let Some(team) = by_name.get(&each.short.to_ascii_lowercase()) else {
-            continue;
-        };
-        each.title = Some(swarm::title(team).to_owned());
-        each.glyph = team["glyph"].as_str().map(str::to_owned);
-        if let Some(short) = shorts.get(swarm::address(team)) {
-            each.short.clone_from(short);
-        }
-        each.within = team["within"]
-            .as_str()
-            .map(str::to_ascii_lowercase)
-            .filter(|above| by_name.contains_key(above))
-            .map(|above| format!("orchestration.{above}"));
-    }
-}
-
-/// Each project's network titled as its quest is, among `quests`, and
-/// nested in the nearest network of a quest it is within.
-fn titled_by_quests(networks: &mut [Network], quests: &BTreeMap<String, String>) {
-    let projects: BTreeSet<String> = networks
-        .iter()
-        .filter(|each| each.shape == Shape::Project)
-        .map(|each| each.name.clone())
-        .collect();
-    for each in networks
-        .iter_mut()
-        .filter(|each| each.shape == Shape::Project)
-    {
-        each.title = quests.get(&each.short).cloned();
-        let mut above = each.name.as_str();
-        each.within = loop {
-            match above.rsplit_once('.') {
-                Some((up, _)) if projects.contains(up) => break Some(up.to_owned()),
-                Some((up, _)) => above = up,
-                None => break None,
-            }
-        };
-    }
-}
-
-/// Each repository's network titled by the repository's own name, as its
-/// cells say it, where that name is the one its group was made from:
-/// `core.nix` for `repo.core-nix`. A name that reads as its short one
-/// does, `skiff` for `repo.skiff`, would only say it twice, so titles
-/// nothing.
-///
-/// A network's cells are in the order of `sessions`, so the first of them
-/// naming it is the first session that does; each is looked up by name
-/// rather than every session searched for each network, which at
-/// thousands of cells took most of a second.
-fn titled_by_repos(networks: &mut [Network], sessions: &[Cell]) {
-    let mut repos: HashMap<&str, &str> = HashMap::new();
-    for cell in sessions {
-        if let Some(repo) = cell.repo.as_deref() {
-            repos.entry(cell.name.as_str()).or_insert(repo);
-        }
-    }
-    for each in networks
-        .iter_mut()
-        .filter(|each| each.shape == Shape::Repository)
-    {
-        each.title = each
-            .cells
-            .iter()
-            .filter_map(|name| repos.get(name.as_str()).copied())
-            .find(|repo| *repo != each.short && slug(repo) == each.short)
-            .map(str::to_owned);
-    }
-}
-
 /// The name a group gives `text`, as the mesh makes a repository's: in
 /// lower case, each run of what isn't a letter or a digit one hyphen.
 pub(crate) fn slug(text: &str) -> String {
@@ -1124,11 +954,13 @@ fn machines_network(machines: &[Value], sessions: &[Cell]) -> Network {
         .filter_map(|machine| machine["name"].as_str().map(str::to_owned))
         .collect();
     Network {
-        kind: "network",
         name: MACHINES.to_owned(),
         shape: Shape::Machines,
         short: MACHINES.to_owned(),
         title: Some("the realm's machines".to_owned()),
+        title_by: TitleBy::default(),
+        lead_by: None,
+        lead: 0,
         glyph: None,
         within: None,
         cells: names.clone(),

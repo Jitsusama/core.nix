@@ -4,8 +4,8 @@
 //! says what became of each: the ones its node carries on, and the
 //! ones carried from the command, which end started nowhere where
 //! the node can't say whether they would start. A link's end answers
-//! that line to whoever asked on another machine, where «this
-//! machine» is their own, so each clause names the node by its
+//! that line to whoever asked on another machine, where "this
+//! machine" is their own, so each clause names the node by its
 //! machine's name, the one the carry is handed as where it runs.
 //! Each clause is read alone as often as beside the other, so where
 //! both stand each says the name.

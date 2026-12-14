@@ -54,10 +54,10 @@
   never tells it, the row saying it is asked and then
   that he is said back, and asks nothing while they are still, in use from before the mark,
   where a key came in only four minutes of twenty, in six minutes each nine after the last,
-  in five and then one six minutes on or nine, in four of the last ten with a fifth one
-  minute before them, in three and then two touches five and seven minutes on, in five
-  that follow one another before the tenth minute back, in nine and one more after a
-  clock set back as a tick found it, or in nine of ten at a locked screen, inside
+  in five and then one six minutes on or nine, in three and then two touches five and
+  seven minutes on, in five that follow one another before the tenth minute back, in nine
+  and one more after a clock set back, which a tick finds or the touch itself with no
+  tick between, or in nine of ten at a locked screen, inside
   those ten minutes, at a locked screen,
   with no key come, over a mark with no time, over a time no mark stands by, while the
   node that says the mark is unheard or while a
@@ -83,6 +83,12 @@
   reads keys in use with no key newly come and counts the minute a second before it stood
   in, once, and none at a locked screen or with no key come, nor at a tick that finds the
   machine slept, where the piece has the shell weigh the gap first and keys in use from
-  before it are forgotten, each such ask written in the journal in words of its own; that
+  before it are forgotten, each such ask written in the journal in words of its own, and
+  the minutes kept and dropped for a clock read behind written there once for a coming
+  back, under the name of the case that set the clock back, where a tick finds it and
+  where a key does, ending on the press that takes the mark off, and not written with no
+  mark standing, again for the same coming back, for keys in use from before the mark,
+  with no door found, on a machine that keeps no mark, after the door said him back or
+  for a coming back the door refused; that
   the shell hears a key is not run here
 ''

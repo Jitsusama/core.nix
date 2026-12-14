@@ -105,8 +105,11 @@ bright_white = "cream"
 string = "mint"
 type = "seafoam"
 
-# Omarchy's own paintings for Osaka Jade, chosen by Joel: the glowing city
-# behind the desktop, and the green woods and mountains on the lock screen.
+# Behind the desktop, woods under a low moon, drawn in these pigments for
+# Joel's "a bit more foresty" (2026-12-14) and dark enough for a terminal
+# to let through; Omarchy's glowing city, which it replaced, is
+# landscapes/glowing-city-green.png. On the lock screen, Omarchy's green
+# woods and mountains, chosen by Joel.
 [wallpaper]
-desktop = "landscapes/glowing-city-green.png"
+desktop = "landscapes/moonlit-woods-green.png"
 lock = "landscapes/mountain-woods-green.png"

@@ -9,7 +9,9 @@ use crate::daemon::fields::{MOST_FIELDS, projected};
 use crate::forage::one_line;
 use crate::swarm::{ASKS_FIT, Look, Shapes, WHOLE, together};
 
+mod led;
 mod ties;
+mod titled;
 mod twins;
 
 /// A look 80 columns wide, without colour, at 17:00 on Thursday
@@ -823,14 +825,15 @@ fn scratch(folder: &str) -> Value {
 const HARBOUR: &str = "files.quest:qest-20261112-harbor";
 
 /// Each shared files network of `mycelium`: its name, short name,
-/// title and cells.
+/// title, where its cells gave it one, and cells.
 fn files(mycelium: &Mycelium) -> Vec<(&str, &str, Option<&str>, Vec<String>)> {
     mycelium
         .networks
         .iter()
         .filter(|each| each.shape == Shape::Files)
         .map(|each| {
-            let title = each.title.as_deref();
+            let given = json!(each)["title_by"] == "given";
+            let title = each.title.as_deref().filter(|_| given);
             (
                 each.name.as_str(),
                 each.short.as_str(),
@@ -1898,7 +1901,8 @@ fn json_lines_say_each_network_then_each_cell() {
         lines[0],
         json!({"kind": "network", "name": "orchestration.kelp01",
                "shape": "orchestration", "short": "kelp", "title": "Kelp: Tides",
-               "glyph": "triangle", "within": "orchestration.harbor", "cells": ["ASKS01"],
+               "title_by": "given", "lead": "ASKS01", "lead_by": "standing", "glyph": "triangle",
+               "within": "orchestration.harbor", "cells": ["ASKS01"],
                "machines": ["skiff"],
                "counts": {"needs-you": 1, "stuck": 0, "moving": 0, "quiet": 0, "dormant": 0,
                           "unreachable": 0}}),
@@ -2007,39 +2011,6 @@ fn a_networks_ask_reads_what_a_cell_says_it_does_and_did() {
             "{field} is asked of the node: {asked:?}"
         );
     }
-}
-
-#[test]
-fn a_repository_is_titled_by_the_name_its_group_was_made_from() {
-    let in_repo = |address: &str, n: u8, repo: Option<&str>| {
-        let mut cell = session(address, n, address, "idle", &["repo.skiff-rs", "repo.oars"]);
-        cell["presence"] = json!({"repo": repo});
-        cell
-    };
-    let mycelium = Mycelium::of(
-        "work",
-        &[],
-        &[
-            in_repo("REEF01", 1, None),
-            in_repo("REEF02", 2, Some("Skiff.rs")),
-            in_repo("REEF03", 3, Some("skiff.rs")),
-        ],
-        &[],
-    );
-    let titled = |name: &str| {
-        let network = mycelium.network(name).expect("the repository");
-        network.title.clone()
-    };
-    assert_eq!(
-        (titled("repo.skiff-rs"), titled("repo.oars")),
-        (Some("Skiff.rs".to_owned()), None),
-        "the first cell's name its group's spells, and none where no cell's does"
-    );
-    let tree = overview(&mycelium, &look(), false, false);
-    assert!(
-        tree.contains("Skiff.rs") && !tree.contains("skiff-rs"),
-        "drawn by its name, without the group's spelling of it again:\n{tree}"
-    );
 }
 
 #[test]
@@ -2336,8 +2307,8 @@ fn a_network_with_no_leader_never_changes_a_teams_short_name() {
     assert_ne!(Some(&short), swarm.get("KELP01"), "never the team's name");
     assert_eq!(
         network("orchestration.ternss"),
-        Some(("ternss".to_owned(), None)),
-        "with no quest known, it goes by its address"
+        Some(("ternss".to_owned(), Some("ternss".to_owned()))),
+        "with no quest known, it goes by its address, which titles it too"
     );
 }
 

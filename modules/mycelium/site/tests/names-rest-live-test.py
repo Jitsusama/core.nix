@@ -604,10 +604,10 @@ CUTS_READ = """(found) => [...document.querySelectorAll(found)].map((each) => {
 STOP = (",", ";", ":")
 
 # Of those, what is kept to one line, and so is cut at every size.
-ONE_LINE = ("a row's name", "a plan's title")
+ONE_LINE = ("a plan's title",)
 # What an opened cell and the list cut where it is too long, each by what finds it.
 CUT_AT_REST = {
-    "a row's name": "#outline .node:not(.open) > .line > .name",
+    "a row's name": "#outline .node:not(.open) > .line > .name:not(.code)",
     "what a row asks": "#outline .node:not(.open) > .line > .says.asks",
     "a plan's title": "#outline .node.open .kid.document > .what",
     "what a cell is for": "#outline .node.open .for",
@@ -647,39 +647,17 @@ def test_what_a_row_and_an_opened_cell_cut_is_cut_at_a_words_end(
 ) -> None:
     with watching(browser, fleet_served, size) as page:
         opens(page, ASKS_AND_PLANS, on_the_map=False)
+        # A group's rows name a machine beside each name, so a phone's are cut.
+        page.locator('#outline [data-id="f:quiet"] > .line > .name').click()
         faults: list[str] = []
         for what, found in CUT_AT_REST.items():
             cut, split = cut_faults(page, what, found)
-            # What a row asks and what a cell is for have two lines, which a desk's hold
-            # whole: a phone's are held to cut them.
+            # A row's name, what it asks and what a cell is for have two lines, which a
+            # desk's hold whole: a phone's are held to cut them.
             held = cut > 0 or (size != PHONE_SIZE and what not in ONE_LINE)
             assert held, f"{what} is cut nowhere at {size}, proving nothing"
             faults += split
         assert faults == [], f"{faults}"
-
-
-# A name cut at its column's end stood a letter's room from what its row asks: two runs of
-# words read as one. Between them stands a mark's column, as before the name.
-@pytest.mark.parametrize("size", DESKS)
-def test_a_rows_name_ends_a_marks_column_short_of_what_the_row_says(
-    browser: Browser, fleet_served: Served, size: tuple[int, int]
-) -> None:
-    with watching(browser, fleet_served, size) as page:
-        page.keyboard.press(".")
-        expect(page.locator("#outline"), "the list never took the map's place").to_be_focused()
-        names: list[Reading] = page.evaluate(CUTS_READ, CUT_AT_REST["a row's name"])
-        says: list[Reading] = page.evaluate(CUTS_READ, CUT_AT_REST["what a row asks"])
-        rem: float = page.evaluate(
-            "() => Number.parseFloat(getComputedStyle(document.documentElement).fontSize)"
-        )
-        assert says, "no row asks, proving nothing"
-        gaps = [
-            float(str(asked["left"])) - float(str(name["right"]))
-            for name, asked in zip(names, says, strict=False)
-        ]
-        assert min(gaps) >= 2 * rem - NEAR, (
-            f"a name's column ends {min(gaps)} px short of what its row says, not {2 * rem}"
-        )
 
 
 # Where a cell works, as a phone sets it: each run of its words, the lines it takes and
@@ -742,13 +720,16 @@ KIDS_READ = """(found) => [...document.querySelectorAll(`${found} .kid.cell`)].m
     lines: Math.round(says.getBoundingClientRect().height
       / Number.parseFloat(getComputedStyle(says).lineHeight)),
     cut: lines !== null && lines.scrollHeight > lines.clientHeight + 1,
-    ink: getComputedStyle(says).color, asks: probe("--asks-words"), alert: probe("--alert-words"),
+    ink: getComputedStyle(says).color, words: probe("--text"),
+    under: says.getBoundingClientRect().top >= kid.querySelector(".what").getBoundingClientRect()
+      .bottom - 1,
   };
 })"""
 
 
 # No case held a receptor's row with a cell that asks or one stuck: in the list such a row
-# said what it asked on as many lines as it took, where every other row that asks has two.
+# said what it asked on as many lines as it took, where every other row that asks has two,
+# under its name and in the words' ink, its mark's ring wearing the colour.
 def test_a_receptors_cell_that_asks_and_one_stuck_say_so_on_two_lines_in_the_list(
     page: Page, node: StandIn
 ) -> None:
@@ -775,5 +756,6 @@ def test_a_receptors_cell_that_asks_and_one_stuck_say_so_on_two_lines_in_the_lis
     asks, stuck = by_tone["asks"], by_tone["alert"]
     assert (asks["lines"], asks["cut"]) == (2, True), f"what it asks takes {asks}"
     assert [asks["lined"], stuck["lined"]] == [True, True], f"not held to two lines: {kids}"
-    assert asks["ink"] == asks["asks"], f"what it asks is said in {asks['ink']}"
-    assert (stuck["lines"], stuck["ink"]) == (1, stuck["alert"]), f"that it is stuck: {stuck}"
+    assert [asks["under"], stuck["under"]] == [True, True], f"not under its name: {kids}"
+    assert asks["ink"] == asks["words"], f"what it asks is said in {asks['ink']}"
+    assert (stuck["lines"], stuck["ink"]) == (1, stuck["words"]), f"that it is stuck: {stuck}"

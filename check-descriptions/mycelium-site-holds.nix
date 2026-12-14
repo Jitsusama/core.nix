@@ -90,7 +90,14 @@
   cell's row inside a thing open held to two lines where it asks or is stuck, why a machine
   wants tending whole, a maker that has ended said aside whole and the page's own words whole
   under the keys' name; the
-  outline's rows, folded by how the cells stand, a fold's row for the rest kept where it is once
+  outline's rows, folded by how the cells stand, each fold holding a mark for every cell it
+  stands for, in the order it lists them and said as its mark on the map is, the one cell a mark
+  was pressed for listed alone under a fold that is shut, a cell that asks nothing saying its
+  machine and one that asks only what it asks; those rows as markup, a cell that needs him its
+  ringed mark, its name and what it asks each kept to two lines and its age, a quiet cell's
+  phrase kept for a screen reader and its machine whole where it is said and rested on, a
+  group's count a figure and its cells a link each after its line, with no chevron; a
+  fold's row for the rest kept where it is once
   opened and marked apart from a fold that heads one, a machine drawn only in trouble or named
   by a link, its row saying how many cells it holds and why it wants tending or that it is
   well, its figures its facts, no figure parted from its unit, and its two last rows, the

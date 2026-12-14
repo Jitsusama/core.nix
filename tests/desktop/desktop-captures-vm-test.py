@@ -194,7 +194,14 @@ def test_ctrl_print_over_the_launcher_records_it_in(desktop: Desktop) -> None:
         frame = f"/run/user/1000/{name}"
         machine.succeed(f"{ffmpeg} {where} -i {video} -frames:v 1 -update 1 -y {frame}")
         taken = kept(desktop, frame)
-        box = the_card_in(taken, seen, bare)
+        # Twice nearer the screen meant is asked of a frame, where four times is of a
+        # picture. A picture is the screen's own pixels, 0.4 of 255 from it at most. A frame
+        # is its screen encoded, and stood 13.2 from it over one picture behind the desktop
+        # and 13.4 over another, with the other screen 55.6 and 44.9 away: what lies beneath
+        # the card moves how far the other screen is, not how near the one meant. A frame of
+        # the wrong screen stands the other way round, so twice tells the two apart with room
+        # on both sides, where four times held over the first picture by a twentieth.
+        box = the_card_in(taken, seen, bare, 2)
         the_mark_in(taken, marked.crop(box), seen.crop(box))
     # It carries the sound, the microphone's tone mixed with what the speakers play, which
     # no recording did (Joel, 2026-11-20: "why does a screen recording not record audio?").
@@ -380,13 +387,13 @@ def the_mark_in(frame: Image.Image, marked: Image.Image, unmarked: Image.Image) 
     assert near * 4 < far, f"on the mark: {near:.1f} from marked, {far:.1f} from before"
 
 
-def the_card_in(taken: Image.Image, like: Image.Image, unlike: Image.Image) -> Box:
+def the_card_in(taken: Image.Image, like: Image.Image, unlike: Image.Image, by: int = 4) -> Box:
     """Fail unless, where the launcher's card is drawn, what was taken is the one screen's.
 
     The card is where the screen with the launcher and without it differ, so it's found
-    from the pixels alone. What was taken must be at least four times nearer the one than
-    the other there; the rest of the screen is the same in both, and says nothing. Gives
-    the box of the screens what was taken fills.
+    from the pixels alone. What was taken must be nearer the one than the other there by
+    as many times as asked, four unless said; the rest of the screen is the same in both,
+    and says nothing. Gives the box of the screens what was taken fills.
     """
     card = card_between(like, unlike)
     shown = covered(like, unlike)
@@ -395,7 +402,7 @@ def the_card_in(taken: Image.Image, like: Image.Image, unlike: Image.Image) -> B
     like, unlike, card = like.crop(box), unlike.crop(box), card.crop(box)
     near, far = apart(taken, like, card), apart(taken, unlike, card)
     print(f"on the card, at {box[:2]}: {near:.1f} from the one meant, {far:.1f} from the other")
-    assert near * 4 < far, f"on the card: {near:.1f} from the one meant, {far:.1f} from the other"
+    assert near * by < far, f"on the card: {near:.1f} from the one meant, {far:.1f} from the other"
     return box
 
 

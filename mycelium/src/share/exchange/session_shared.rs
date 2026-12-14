@@ -10,7 +10,7 @@ use super::MOST_BEGUN;
 ///
 /// [`Places::offer_for_a_session`]: super::Places::offer_for_a_session
 #[derive(Debug)]
-pub enum SeatShared {
+pub enum SessionShared {
     /// Shared by this ask, with what its share says it goes with.
     Now(String),
     /// Shared here before the ask, and so left as it was: whether
@@ -47,7 +47,7 @@ pub enum How {
     Above,
 }
 
-impl SeatShared {
+impl SessionShared {
     /// How the quest stood, in the word a program reads.
     #[must_use]
     pub const fn how(&self) -> How {

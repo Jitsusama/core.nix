@@ -21,6 +21,11 @@ a module of `tests.rs` that shares its helpers:
   is passed over and keeps none after it from resting. What the
   node's log says of how they went, and a wait open across the
   start, are tested in `../../sensing.rs`.
+- `asked.rs`: what a place that is no cell senses of the cells and
+  machines the node lists, asked at its socket: how they stand, then
+  each move of what it senses and nothing else, from the count it
+  read up to; an ask no line could answer refused naming its sense;
+  and sixteen places at once, one more taken once one hangs up.
 - `behind.rs`: what a count covers past a node's start, on the
   helpers of `again.rs`. Two records taken up in one gathering,
   each at the count it rested at, count the node on by two, which

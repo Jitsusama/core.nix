@@ -3,7 +3,9 @@
 //! don't list their apps, but each answers
 //! `:8001/api/v2/applications/<id>` to anyone on the home network, with
 //! `{"id", "name", "running", "visible", "version"}` for an app it has and
-//! a 404 for one it hasn't, so net asks after each app it knows.
+//! a 404 for one it hasn't, so net asks after each app it knows. The
+//! command lists them all; the daemon looks each minute for the one on
+//! screen (`look`), asking first after those it saw last.
 
 use std::net::IpAddr;
 use std::thread;
@@ -44,6 +46,14 @@ pub struct App {
     pub running: bool,
     /// Whether it's the one on screen.
     pub on_screen: bool,
+}
+
+/// What a TV's screen showed at a look: the app on it, and the ids of the
+/// apps running, which are the likeliest to come to it next.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Screen {
+    pub on_screen: Option<App>,
+    pub running: Vec<String>,
 }
 
 /// The ids in `apps.txt`, in its order: each line's first word, past the
@@ -151,6 +161,63 @@ pub fn found<'a>(
     Ok(apps)
 }
 
+/// The screen now, asked through `ask` after `ids`. The apps on screen or
+/// running at the `last` look are asked first, and while one of them is
+/// still on screen nothing more is, so most minutes' looks are a few asks
+/// rather than one for every app net knows; otherwise every one is asked.
+pub fn looked<'a>(
+    ids: &[&'a str],
+    last: &Screen,
+    ask: impl Fn(&'a str) -> Result<Option<App>, String> + Sync,
+) -> Result<Screen, String> {
+    let seen = |id: &&str| {
+        last.on_screen.as_ref().is_some_and(|app| app.id == *id)
+            || last.running.iter().any(|running| running == id)
+    };
+    let likeliest: Vec<&'a str> = ids.iter().copied().filter(seen).collect();
+    if !likeliest.is_empty() {
+        let screen = screen_of(found(&likeliest, &ask)?);
+        if screen.on_screen.is_some() {
+            return Ok(screen);
+        }
+    }
+    Ok(screen_of(found(ids, &ask)?))
+}
+
+/// The screen `apps` say: the one on it, and those running.
+fn screen_of(apps: Vec<App>) -> Screen {
+    let running = apps
+        .iter()
+        .filter(|app| app.running)
+        .map(|app| app.id.clone())
+        .collect();
+    Screen {
+        on_screen: apps.into_iter().find(|app| app.on_screen),
+        running,
+    }
+}
+
+/// The screen of the TV at `address` now, asked through `agent` after
+/// `last`: about a second while it's on and showing an app net hadn't
+/// seen, an ask or two while it shows the same one.
+pub fn look(agent: &ureq::Agent, address: IpAddr, last: &Screen) -> Result<Screen, String> {
+    let ids: Vec<&str> = known().filter(|id| plain_id(id)).collect();
+    looked(&ids, last, |id| asked(agent, address, id))
+}
+
+/// The agent a TV's apps are asked through. The TV closes a connection
+/// once it has answered on it, so one kept for the next ask would be found
+/// closed: each ask opens its own.
+pub fn agent() -> ureq::Agent {
+    ureq::Agent::config_builder()
+        .timeout_global(Some(ASKED))
+        .max_redirects(0)
+        .max_idle_connections(0)
+        .max_idle_connections_per_host(0)
+        .build()
+        .into()
+}
+
 /// `apps` in the order Joel looks for them: the one on screen, then the
 /// others running, then the rest, each part by name in any case.
 pub fn order(apps: &mut [App]) {
@@ -167,15 +234,7 @@ pub fn apps(context: &Context, network: &Network, device: &Device) -> Result<(),
     if off_home_now(network) {
         return Err(away(format!("{} can't be asked", device.name)));
     }
-    // The TV closes a connection once it has answered on it, so one kept
-    // for the next ask would be found closed: each ask opens its own.
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .timeout_global(Some(ASKED))
-        .max_redirects(0)
-        .max_idle_connections(0)
-        .max_idle_connections_per_host(0)
-        .build()
-        .into();
+    let agent = agent();
     let ids: Vec<&str> = known().filter(|id| plain_id(id)).collect();
     // About a second on the home network, so no wait is shown for it.
     let mut apps =

@@ -33,6 +33,7 @@ What proves the map, each in the cheapest tier that can show it.
 | `opened.test.ts`           | an opened cell: what it asks, ways out, plans, asides      | `mycelium-site-holds`      |
 | `rows.test.ts`             | an opened cell and the outline's rows as safe markup       | `mycelium-site-holds`      |
 | `worded.test.ts`           | words the page may cut: capped, a stop off the ellipsis    | `mycelium-site-holds`      |
+| `stacked.test.ts`          | the outline's rows: an entry stacked, a group's marks      | `mycelium-site-holds`      |
 | `asides.test.ts`           | what is said aside: its maker, its talk, words, a folder   | `mycelium-site-holds`      |
 | `foot.test.ts`             | the foot's words: trouble, and a node too old for a map    | `mycelium-site-holds`      |
 | `outline.test.ts`          | the outline's rows, and its two last: balance and spend    | `mycelium-site-holds`      |
@@ -47,9 +48,11 @@ What proves the map, each in the cheapest tier that can show it.
 | `sprout.test.ts`           | the link new work hands the launcher, and what it offers   | `mycelium-site-holds`      |
 | `fleet.test.ts`            | the made-up fleet the size it says, read as an outline     | `mycelium-site-holds`      |
 | `map-reads-live-test.py`   | the built page live in Chromium, beside a stand-in node    | `mycelium-site-reads-live` |
-| `fleet-reads-live-test.py` | the list and an opened cell laid out right on a fleet      | `mycelium-site-reads-live` |
+| `fleet-reads-live-test.py` | an opened cell and the foot laid out right on a fleet      | `mycelium-site-reads-live` |
+| `list-reads-live-test.py`  | the outline read as the map is: a grid, marks, one voice   | `mycelium-site-reads-live` |
 | `map_live.py`              | what stands the page up for those: realms, server, tab     | `mycelium-site-reads-live` |
 | `fleet_live.py`            | what the fleet's cases read of the layout, and its faults  | `mycelium-site-reads-live` |
+| `list_live.py`             | what the outline's cases read of the list, and its faults  | `mycelium-site-reads-live` |
 | `led_live.py`              | what an opened cell leads with and says aside, its presses | `mycelium-site-reads-live` |
 | `names-rest-live-test.py`  | names where a reader looks, a step one glide, words cut    | `mycelium-site-reads-live` |
 | `view-steps-live-test.py`  | names kept closer, the scale of the view's steps, the foot | `mycelium-site-reads-live` |
@@ -69,7 +72,7 @@ What proves the map, each in the cheapest tier that can show it.
 
 Many entries because a module of the map that is tried alone has a test
 file of its own name, which the site's build finds as `tests/*.test.ts`;
-what only hears the page or writes it is held by the live tests. The six
+what only hears the page or writes it is held by the live tests. The seven
 live tests, what they stand on and the realms both tiers read are beside them,
 so a module's test is found by its name with no folder to guess.
 
@@ -109,11 +112,22 @@ both tiers: the node tests read it through the page's own model
 closer, and `marks-first.test.ts` how few and how light they are, both
 through `fleet-said.ts`), and the live check has Node run `tell-fleet.ts` once and hands
 the JSON to both live tests (`FLEET`), which serve it as it is told.
-`fleet-reads-live-test.py` measures the list and an opened cell as they
-are laid out, at 1728, 1280 and 1024 px wide and a phone's 390, presses
-each name said aside as a finger and as a pointer would, and reads a line
-of facts as a screen reader is given it; `fleet_live.py`, and `led_live.py`
-for an opened cell, say each fault they find in words;
+`fleet-reads-live-test.py` measures an opened cell as it is laid out,
+in the list and on the map, at 1728, 1280 and 1024 px wide and a phone's
+390, presses each name said aside as a finger and as a pointer would, and
+reads a line of facts as a screen reader is given it; `fleet_live.py`,
+and `led_live.py` for an opened cell, say each fault they find in words.
+`list-reads-live-test.py` measures the list itself, at those windows
+and his own 1260 px: every mark, first letter and age on one line, to a
+pixel, on a measure of 46 rem; a cell that needs him one entry read
+down, its ask smaller, lighter and in no colour; no name cut while it
+could wrap, and none inside a word; one face for every name and
+sentence, the mono for figures and a machine's name; a group's name in
+sentence case and a mark for each of its cells, the rest counted; a mark
+named only while the pointer or the keys are on it, and opening its cell
+at a press and at Return; a machine's name short and cut at its start;
+and no chevron, box or band. `list_live.py` says each fault of those
+in words, as `fleet_live.py` does;
 `map-reads-live-test.py` holds the names, their hairs and going closer
 on it; `names-rest-live-test.py` reads it gone quiet, each pair last
 heard five hours before it is told, as a real fleet stands most hours,
@@ -122,7 +136,8 @@ middle: there it holds that a name starts by no mark but its own and
 keeps a line's room from every other, and how few stand two steps in;
 and on the fleet as told, that a step by key is one glide, that names
 said aside read as a list, and that what a row and an opened cell cut is
-cut at a word's end, measured as it is laid out. Where a case must do
+cut at a word's end, measured as it is laid out, a phone's rows of a
+group opened among them. Where a case must do
 something inside a glide, a reading or a window resized, it slows the
 page's own clock for that glide (`map_live.py`'s `PACED`), so the thing
 lands in it for certain and the glide ends as it would.

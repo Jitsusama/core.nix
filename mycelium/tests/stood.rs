@@ -172,15 +172,15 @@ fn stood_on_a_machine_asks_the_worker_socket_its_session_was_told() {
         }
     });
     // With no node socket under its home, as a session on a room.
-    let stood = |room: &str| {
-        let ended = mycelium(home.path(), &["stood", room])
+    let stood = |machine: &str| {
+        let ended = mycelium(home.path(), &["stood", machine])
             .env("MYCELIUM_WORKER_SOCKET", &worker)
             .env("MYCELIUM_REALM", "work")
             .output()
             .expect("the command runs");
         assert_eq!(
             asked.recv_timeout(PATIENCE),
-            Ok(format!("{{\"Stood\":{{\"machine\":\"{room}\"}}}}\n")),
+            Ok(format!("{{\"Stood\":{{\"machine\":\"{machine}\"}}}}\n")),
             "the worker socket is asked the line a node's own socket takes"
         );
         let failed = String::from_utf8_lossy(&ended.stderr).into_owned();
@@ -194,7 +194,7 @@ fn stood_on_a_machine_asks_the_worker_socket_its_session_was_told() {
         "the room's word is printed as the worker socket answered it, alone on one line"
     );
     let hint = "a hand restarts it on this build";
-    for (room, says, hinted) in [
+    for (machine, says, hinted) in [
         ("wren", UNREACHED, false),
         ("gull", CHOSEN, false),
         // Council 000199 (F7): the words for another ask it doesn't
@@ -202,10 +202,10 @@ fn stood_on_a_machine_asks_the_worker_socket_its_session_was_told() {
         ("grebe", "unknown variant `Take`", false),
         ("heron", "unknown variant `Stood`", true),
     ] {
-        let (went, printed, failed) = stood(room);
+        let (went, printed, failed) = stood(machine);
         assert!(
             !went && printed.is_empty() && failed.contains(says),
-            "asked of {room} it fails, prints no line and says why: {failed}"
+            "asked of {machine} it fails, prints no line and says why: {failed}"
         );
         assert_eq!(
             failed.contains(hint),

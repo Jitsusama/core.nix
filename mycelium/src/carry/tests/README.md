@@ -14,7 +14,9 @@ Tests of `../mod.rs` kept apart from its own, each a module of them:
   told of a start that may have been asked where it went, held
   whole. The node that starts nothing again is said by the name of
   the machine the carry is handed as where it runs, alone and
-  behind the sessions that run again.
+  behind the sessions that run again. One session that runs again
+  is said in the singular, two and three in the plural, each
+  joined by "and".
 - `framed.rs`: what a node asked to carry for the person answers
   once the carry failed, its hands asking a node on a socket. A
   last line that only quotes how a find's own line opens is

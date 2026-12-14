@@ -1,5 +1,5 @@
 //! What this machine's node lists of the session a join joins: the
-//! session a waiting join follows ([`Seat`]), where it went
+//! session a waiting join follows ([`SessionListed`]), where it went
 //! ([`Moved`]), the watch of the node that says so ([`watched`]),
 //! and the words the node says reach it now ([`reached_now`],
 //! [`led_on`]).
@@ -20,7 +20,7 @@ use crate::wire::{Event, Reply, Request, Response};
 /// joins: what it follows, should this machine's node come to list
 /// that id on another machine.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Seat {
+pub(super) struct SessionListed {
     /// Its id, which a carry keeps.
     pub(super) id: String,
     /// Its title, or else the id of the hold it was seen in.
@@ -54,7 +54,7 @@ pub(super) enum Leaves {
 
 /// What became of the session `target` on `on`, once this machine's
 /// node, watched at `node`, says it has left or lists it on another
-/// machine: its `seat` is kept as it is seen, for the watches after
+/// machine: its `session` is kept as it is seen, for the watches after
 /// this one, and `sees` is told each session seen there that is
 /// another than the one in hand ([`watched`]). It has left once it
 /// is listed as ended, or listed and
@@ -76,12 +76,12 @@ pub(super) async fn leaves(
     node: &Path,
     on: &str,
     target: &Target,
-    seat: &mut Option<Seat>,
+    session: &mut Option<SessionListed>,
     (again, returns): (Duration, Duration),
-    mut sees: impl FnMut(&Seat),
+    mut sees: impl FnMut(&SessionListed),
 ) -> Leaves {
     loop {
-        match watched(node, on, target, seat, returns, &mut sees).await {
+        match watched(node, on, target, session, returns, &mut sees).await {
             Watched::Left(said) => return Leaves::Left(said),
             Watched::Moved(moved, by) => return Leaves::Moved(moved, by),
             Watched::Unserved => return std::future::pending().await,
@@ -179,20 +179,20 @@ pub(super) async fn watch_of(node: &Path) -> Result<Watching, Watched> {
 /// Watches the node at `node` until it says the session `target` on
 /// `on` has left, listed as ended or listed no more for `returns`
 /// with no carry taking it, or lists the session last seen there,
-/// `seat`, on another machine; or until the watch ends. A node keeps
+/// `session`, on another machine; or until the watch ends. A node keeps
 /// one record of a session's id, so one it lists elsewhere it lists
 /// on `on` no more. Every session listed in the hold is kept, since
 /// a hold may come to run another: the hold is left only once none
-/// is listed there. Each time what the node says leaves `seat` a
+/// is listed there. Each time what the node says leaves `session` a
 /// session of another id than it was, `sees` is told that session:
 /// the one a join goes by from then on.
 async fn watched(
     node: &Path,
     on: &str,
     target: &Target,
-    seat: &mut Option<Seat>,
+    session: &mut Option<SessionListed>,
     returns: Duration,
-    sees: &mut impl FnMut(&Seat),
+    sees: &mut impl FnMut(&SessionListed),
 ) -> Watched {
     // The half written to is kept: letting it go would end the watch.
     let (mut lines, _asks, by) = match watch_of(node).await {
@@ -214,7 +214,7 @@ async fn watched(
             },
         };
         let Some(line) = line else {
-            match listed.comes_due(node, on, seat, returns).await {
+            match listed.comes_due(node, on, session, returns).await {
                 Some(ended) => return ended,
                 None => continue,
             }
@@ -226,9 +226,12 @@ async fn watched(
         let Ok(event) = serde_json::from_str::<Event>(&line) else {
             continue;
         };
-        let was = seat.as_ref().map(|seat| seat.id.clone());
-        let ended = listed.hears(event, on, target, seat, returns);
-        if let Some(seen) = seat.as_ref().filter(|seen| was.as_ref() != Some(&seen.id)) {
+        let was = session.as_ref().map(|session| session.id.clone());
+        let ended = listed.hears(event, on, target, session, returns);
+        if let Some(seen) = session
+            .as_ref()
+            .filter(|seen| was.as_ref() != Some(&seen.id))
+        {
             sees(seen);
         }
         if let Some(ended) = ended {
@@ -240,7 +243,7 @@ async fn watched(
 /// Told a session a watch came to see, by a join that waits for a
 /// window: it keeps nothing as it is heard ([`watched`]), and
 /// what it saw as a window opens.
-pub(super) fn keeps_none_yet(_: &Seat) {}
+pub(super) fn keeps_none_yet(_: &SessionListed) {}
 
 /// How long a session this machine's node lists no more has to be
 /// listed again before a join that waits for a window takes it to
@@ -301,14 +304,14 @@ impl Listed {
     }
 
     /// Takes what the node said of the sessions it lists, the hold
-    /// being `target` on `on` and `seat` the session last seen there:
+    /// being `target` on `on` and `seen` the session last seen there:
     /// how the watch ends by it, where it does.
     fn hears(
         &mut self,
         event: Event,
         on: &str,
         target: &Target,
-        seat: &mut Option<Seat>,
+        seen: &mut Option<SessionListed>,
         returns: Duration,
     ) -> Option<Watched> {
         let now = tokio::time::Instant::now();
@@ -323,13 +326,13 @@ impl Listed {
                     match still(std::slice::from_ref(session), on, target) {
                         Still::Runs(name) => {
                             self.here.push(session.id.clone());
-                            *seat = Some(Seat::of(&session.id, name));
+                            *seen = Some(SessionListed::of(&session.id, name));
                         }
                         Still::Ended(name) => ended = Some(name),
                         Still::Unknown => {}
                     }
                 }
-                let moved = seat.as_ref().and_then(|seat| seat.moved(&sessions, on));
+                let moved = seen.as_ref().and_then(|seen| seen.moved(&sessions, on));
                 self.stands(moved, follows_at);
             }
             Event::SessionChanged { session } => {
@@ -337,7 +340,7 @@ impl Listed {
                     Still::Runs(name) => {
                         self.here.retain(|id| *id != session.id);
                         self.here.push(session.id.clone());
-                        *seat = Some(Seat::of(&session.id, name));
+                        *seen = Some(SessionListed::of(&session.id, name));
                     }
                     Still::Ended(name) => {
                         self.here.retain(|id| *id != session.id);
@@ -345,8 +348,8 @@ impl Listed {
                     }
                     Still::Unknown if session.machine != on => {
                         self.here.retain(|id| *id != session.id);
-                        if let Some(seat) = seat.as_ref().filter(|seat| seat.id == session.id) {
-                            let moved = seat.moved(std::slice::from_ref(&*session), on);
+                        if let Some(seen) = seen.as_ref().filter(|seen| seen.id == session.id) {
+                            let moved = seen.moved(std::slice::from_ref(&*session), on);
                             self.stands(moved, follows_at);
                         }
                     }
@@ -358,7 +361,7 @@ impl Listed {
             }
             Event::SessionForgotten { id } => {
                 self.here.retain(|its| *its != id);
-                if seat.as_ref().is_some_and(|seat| seat.id == id) {
+                if seen.as_ref().is_some_and(|seen| seen.id == id) {
                     self.moves = None;
                 }
             }
@@ -387,20 +390,20 @@ impl Listed {
         &mut self,
         node: &Path,
         on: &str,
-        seat: &mut Option<Seat>,
+        session: &mut Option<SessionListed>,
         returns: Duration,
     ) -> Option<Watched> {
         let now = tokio::time::Instant::now();
         if let Some((moved, _)) = self.moves.take_if(|(_, at)| *at <= now) {
-            if let (None, Some(seat)) = (&moved.words, seat.as_mut()) {
-                seat.unreached = Some(moved.to.clone());
+            if let (None, Some(session)) = (&moved.words, session.as_mut()) {
+                session.unreached = Some(moved.to.clone());
             }
             return Some(Watched::Moved(moved, self.by));
         }
         if self.leaves_at.is_none_or(|at| at > now) {
             return None;
         }
-        let Some(left) = seat.as_ref() else {
+        let Some(left) = session.as_ref() else {
             self.leaves_at = None;
             return None;
         };
@@ -420,7 +423,7 @@ fn listed_no_more(name: &str, on: &str) -> String {
     format!("{name} is listed on {on} no more, so it is taken to have ended.")
 }
 
-impl Seat {
+impl SessionListed {
     /// The session `id`, going by `name`.
     pub(super) fn of(id: &str, name: String) -> Self {
         Self {
@@ -472,7 +475,7 @@ impl Seat {
 /// holder joins among them: it says a session's own text, which may
 /// spell anything at all, only of one in a pi host on its own
 /// machine that it lists in no hold, so words are taken only of a
-/// listing that says a hold ([`Seat::moved`]). The words after the
+/// listing that says a hold ([`SessionListed::moved`]). The words after the
 /// `--` are then the node's own, by which it reaches that machine.
 /// The program the words name first is not taken: a hold that
 /// follows goes on running its own ([`Over::follows`](super::Over::follows)).

@@ -73,3 +73,22 @@ async fn hello_names_a_mission_among_what_changes_while_a_record_lives() {
         );
     }
 }
+
+// A network is given a title or loses it, its lead is named anew or
+// leaves it, and builders come to its machines and go, while it
+// stays the network it was. A reader that keeps a network's record
+// by its lasting words kept the lead it first read.
+#[tokio::test]
+async fn hello_names_who_leads_a_network_among_what_changes_while_a_record_lives() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let hello = greeted(&dir.path().join("skiff").join("work.sock")).await;
+    let live = hello["kinds"]["network"]["live"].as_array();
+    let live = live.expect("its live fields");
+    for field in ["title_by", "lead", "lead_by", "builders"] {
+        assert!(
+            live.contains(&json!(field)),
+            "a network's record changes as its `{field}` does, and hello names none \
+             among what changes in one: {hello}"
+        );
+    }
+}

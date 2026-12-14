@@ -28,9 +28,11 @@ fn of_two_sources(dir: &Path) -> Shared<Memory> {
 
 /// `count` rooms a link in `shared`'s process reaches, by name.
 fn reached(shared: &Shared<Memory>, count: u32) -> Vec<String> {
-    let machines: Vec<String> = (1..=count).map(|room| format!("room{room:02}")).collect();
-    for room in &machines {
-        drop(shared.asks.taking_a_run(room));
+    let machines: Vec<String> = (1..=count)
+        .map(|number| format!("room{number:02}"))
+        .collect();
+    for machine in &machines {
+        drop(shared.asks.taking_a_run(machine));
     }
     machines
 }
@@ -41,14 +43,15 @@ async fn each_machine_past_its_share_is_said_once_an_hour_whatever_another_asks(
     let shared = of_two_sources(dir.path());
     let many = terns(1024);
     let many: Vec<&str> = many.iter().map(String::as_str).collect();
-    // `room` asks of 1,024 changes, then of a thread, past its share.
-    let refused = |room: &str| {
-        told_to(&shared, room, &many, 0);
-        let why = asks_as(&shared, room, "threads", &[THREAD], 0);
+    // `machine` asks of 1,024 changes, then of a thread, past its share.
+    let refused = |machine: &str| {
+        told_to(&shared, machine, &many, 0);
+        let why = asks_as(&shared, machine, "threads", &[THREAD], 0);
         assert_eq!(why.expect_err("one too many"), SHARE);
     };
     let before = crate::lines::said().len();
-    let said = |room: &str| said_of(before, &format!("{room} asked what a room senses")).len();
+    let said =
+        |machine: &str| said_of(before, &format!("{machine} asked what a room senses")).len();
 
     refused("wren");
     refused("wren");
@@ -66,8 +69,8 @@ async fn each_machine_past_its_share_is_said_once_an_hour_whatever_another_asks(
         "and another past its own within that hour is said too, so one room's asks \
          leave no other's unsaid"
     );
-    for room in ["wren", "dipper", "plover"] {
-        told_to(&shared, room, &many, 0);
+    for machine in ["wren", "dipper", "plover"] {
+        told_to(&shared, machine, &many, 0);
     }
     asks_as(&shared, "siskin", "changes", &many[..1], 0).expect_err("one too many");
     assert_eq!(
@@ -174,8 +177,8 @@ async fn the_machines_bound_names_the_sixteen_machines_that_ask_of_most_and_coun
     let many: Vec<&str> = many.iter().map(String::as_str).collect();
     // Sixteen rooms ask of 240 each and the seventeenth of 241:
     // 4,081 between them.
-    for room in &machines[..16] {
-        told_to(&shared, room, &many[..240], 0);
+    for machine in &machines[..16] {
+        told_to(&shared, machine, &many[..240], 0);
     }
     told_to(&shared, &machines[16], &many, 0);
     let before = crate::lines::said().len();
@@ -183,7 +186,9 @@ async fn the_machines_bound_names_the_sixteen_machines_that_ask_of_most_and_coun
     asks_as(&shared, &machines[17], "changes", &many[..16], 0).expect_err("one too many");
 
     let said = said_of(before, "room18 asked");
-    let most = machines[..15].iter().map(|room| format!("{room} 240"));
+    let most = machines[..15]
+        .iter()
+        .map(|machine| format!("{machine} 240"));
     let named: Vec<String> = std::iter::once("room17 241".to_owned())
         .chain(most)
         .collect();

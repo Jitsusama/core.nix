@@ -142,7 +142,7 @@ const UNHEARD: u64 = 60;
 /// costs only a first press while the modem is out too. A stale record
 /// says nothing, so nothing is said of being away. A TV that didn't answer
 /// while none was heard may be fine, and isn't blamed.
-fn off_home(network: &Network, now: u64) -> bool {
+pub fn off_home(network: &Network, now: u64) -> bool {
     if now.saturating_sub(network.collected_at) > FRESH {
         return false;
     }

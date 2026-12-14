@@ -8,7 +8,7 @@
 //! `mission/verdicts.json` says it; `joel`, his word from the shell's
 //! `mission/settled.json`, done or not now, or of a to-do a session on
 //! another machine said, his word as the daemon alone keeps it, with
-//! `of`, who says that to-do (acts.rs); `state`, For You's list
+//! `far` and `of`, who says that to-do (acts.rs); `state`, For You's list
 //! for it, worked out as Waiting.js does: `done` once found done or Joel
 //! says so, `now` once ready and not put off, `later` otherwise; and
 //! `order`, its place in that list, as Waiting.js's `before` puts it. An
@@ -44,7 +44,7 @@ use crate::words::Words;
 /// written as JavaScript writes them (`as_javascript`); an object among
 /// them would have its keys sorted, where `JSON.stringify` keeps them as
 /// written, but `mesh_wait` writes none there.
-const SAID: [&str; 10] = [
+pub(crate) const SAID: [&str; 10] = [
     "title", "why", "detail", "when", "ready", "minutes", "window", "steps", "at", "deadline",
 ];
 

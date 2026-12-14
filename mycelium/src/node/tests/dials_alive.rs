@@ -73,7 +73,7 @@ async fn out_after(keeps: bool, on: Duration) -> usize {
     }
     tokio::time::sleep(on).await;
     let out: BTreeSet<usize> = (node.dialled(began).iter())
-        .map(|(room, _)| *room)
+        .map(|(machine, _)| *machine)
         .collect();
     out.len()
 }
@@ -92,7 +92,7 @@ async fn no_more_dials_are_out_unheard_at_once_than_the_node_may_have_alive() {
     let mut node = keeping(40, hangs, Bringing::default());
     tokio::time::sleep(Duration::from_secs(60)).await;
     let mut out: BTreeSet<usize> = BTreeSet::new();
-    out.extend(node.dialled(began).iter().map(|(room, _)| *room));
+    out.extend(node.dialled(began).iter().map(|(machine, _)| *machine));
     assert_eq!(
         out.len(),
         32,
@@ -109,7 +109,7 @@ async fn no_more_dials_are_out_unheard_at_once_than_the_node_may_have_alive() {
     // ended, since turns are given in the order they were asked
     // and that way asks again only two seconds on.
     tokio::time::sleep(Duration::from_secs(40)).await;
-    out.extend(node.dialled(began).iter().map(|(room, _)| *room));
+    out.extend(node.dialled(began).iter().map(|(machine, _)| *machine));
     assert_eq!(
         out.len(),
         40,
@@ -171,7 +171,7 @@ async fn a_named_dial_that_hangs_is_counted_five_minutes_and_no_longer() {
     let mut node = keeping(40, hangs, Bringing::default());
     tokio::time::sleep(Duration::from_secs(295)).await;
     let mut out: BTreeSet<usize> = BTreeSet::new();
-    out.extend(node.dialled(began).iter().map(|(room, _)| *room));
+    out.extend(node.dialled(began).iter().map(|(machine, _)| *machine));
     assert_eq!(
         out.len(),
         32,
@@ -179,7 +179,7 @@ async fn a_named_dial_that_hangs_is_counted_five_minutes_and_no_longer() {
          of five minutes in: {out:?}"
     );
     tokio::time::sleep(Duration::from_secs(25)).await;
-    out.extend(node.dialled(began).iter().map(|(room, _)| *room));
+    out.extend(node.dialled(began).iter().map(|(machine, _)| *machine));
     assert_eq!(
         out.len(),
         40,
