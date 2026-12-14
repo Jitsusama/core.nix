@@ -220,7 +220,7 @@ fn a_kept_lend_that_fails_a_check_is_removed_unread_and_the_log_says_which() {
         }),
         ("it is no lend", |runtime| {
             rewritten(runtime, |said| {
-                said["lend"]["budgets"]["room"]["upstream"] = json!("/elsewhere/relay.sock");
+                said["lend"]["budgets"]["agents"]["upstream"] = json!("/elsewhere/relay.sock");
             });
         }),
     ];
@@ -293,7 +293,7 @@ fn a_kept_lend_found_where_nothing_is_kept_in_memory_is_removed_unread() {
         .expect("a folder of this account alone");
     fs::copy(kept(memory.path()), kept(disk.path())).expect("it is put on disk");
     rewritten(disk.path(), |said| {
-        said["lend"]["budgets"]["room"]["upstream"] = json!(disk.path().join("relay.sock"));
+        said["lend"]["budgets"]["agents"]["upstream"] = json!(disk.path().join("relay.sock"));
     });
 
     let again = started(disk.path());
