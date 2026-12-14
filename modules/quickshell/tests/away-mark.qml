@@ -594,12 +594,18 @@ QtObject {
                 AwayKeys.clocked(kept, null, hour)],
             [kept, kept, kept, null, null, null, null, null, null, null]);
         // A tally dropped so was told to nobody, so a mark that stood
-        // five minutes longer had no line saying why, where every other
-        // place his keys are held back writes one (a council,
-        // 2026-12-14). Only a tally that holds minutes is told of.
+        // longer had no line saying why, where every other place his
+        // keys are held back writes one (a council, 2026-12-14). Only
+        // a tally that holds minutes is told of. The line promises no
+        // count of minutes: it said five more were waited for, where a
+        // clock set back an hour holds his keys off about an hour, the
+        // coming back's own time staying under the old reading (a
+        // council, 2026-12-14). A last reading that is words is held
+        // apart: the two that are no number compare as behind nothing
+        // whatever guards them, so no case told the guard from none.
         const behind = "launcher: the clock reads behind where it was last read, so the "
-            + "minutes his keys were heard in count for nothing and five more are waited "
-            + "for: Say You're Back takes the mark off";
+            + "minutes his keys were heard in count for nothing and are asked for anew, "
+            + "the longer the further it was set back: Say You're Back takes the mark off";
         Expect.same("the journal is told where a tally that holds minutes is dropped for a "
             + "clock read behind, ending on what takes the mark off, and nothing where "
             + "the clock reads on, where either time is none and so reads behind "
@@ -608,8 +614,35 @@ QtObject {
                 AwayKeys.behind(kept, hour, Number.NaN), AwayKeys.behind(kept, hour, null),
                 AwayKeys.behind(kept, undefined, hour), AwayKeys.behind(null, hour, hour - 1),
                 AwayKeys.behind({ since: came, keyed: [] }, hour, hour - 1),
-                AwayKeys.behind({ since: came }, hour, hour - 1)],
-            [behind, "", "", "", "", "", "", ""]);
+                AwayKeys.behind({ since: came }, hour, hour - 1),
+                AwayKeys.behind(kept, String(hour), hour - 1)],
+            [behind, "", "", "", "", "", "", "", ""]);
+        // The line is for a tally that could have said him back: of the
+        // coming back that stands, which came after the mark. Told of
+        // any tally that held a minute, it said minutes were asked for
+        // anew where keys in use from before the mark, or those of an
+        // older coming back, were never going to count (a council,
+        // 2026-12-14).
+        const counting = (tally, still, marked) => AwayKeys.counting(tally, still, marked);
+        Expect.same("a tally counts for the coming back that stands, where it is of that "
+            + "one and that one came after the mark, and for none where it is of "
+            + "another, where his keys came back before the mark or as it was said, "
+            + "where they are still, where the mark bears no time or one that is none, "
+            + "or where no tally or no word of his keys stands",
+            [counting(kept, here, said), counting(keyedAgo(came - minute, hour), here, said),
+                counting(kept, here, came + 1), counting(kept, here, came),
+                counting(kept, { word: "still", since: came }, said), counting(kept, here, 0),
+                counting(kept, here, Number.NaN), counting(null, here, said),
+                counting(kept, null, said)],
+            [came, 0, 0, 0, 0, 0, 0, 0, 0]);
+        // And only while his keys may yet ask the door for it: one the
+        // door answered waits on no minutes of theirs.
+        Expect.same("his keys may yet ask the door for a coming back not asked for, or "
+            + "for one left to ask again, and no more for one the door answered, or for "
+            + "none",
+            [AwayKeys.yet(came, 0, 0), AwayKeys.yet(came, came, hour),
+                AwayKeys.yet(came, came, 0), AwayKeys.yet(0, came, hour)],
+            [true, true, false, false]);
         const heard = (before, still, now) => AwayKeys.heard(before, still, now);
         const first = heard(null, here, came + minute);
         const second = heard(first, here, came + 2 * minute);
