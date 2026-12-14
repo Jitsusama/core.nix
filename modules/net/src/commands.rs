@@ -283,7 +283,7 @@ fn apps() -> Help {
     )
     .exit(
         Exit::TryAgain,
-        "the app didn't stand as asked within 10 s, or the TV didn't say of an id it may be",
+        "the app didn't stand as asked within 10 s, or net waits to hear of an id it may be",
     )
     .exit(Exit::Failed, "net couldn't write its answer")
     .exit(Exit::Config, "XDG_RUNTIME_DIR isn't set")
