@@ -38,6 +38,7 @@ use crate::wire::By;
 
 pub mod one;
 mod persons;
+pub(super) mod surface;
 mod unit;
 
 pub use persons::{agents_own, persons_own, persons_own_or_agents, unnamed};

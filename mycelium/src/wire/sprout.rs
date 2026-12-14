@@ -110,6 +110,17 @@ pub struct Sprout {
     /// named the first.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub once: Option<String>,
+    /// Which of the person's surfaces asks it, as its asker says: one
+    /// word of lowercase letters, such as `launcher`. The node keeps
+    /// the word only of an asker it proves to be the program its
+    /// machine declares as proving its surfaces
+    /// ([`crate::declared::ProvesSurfaces`]); any other's is dropped,
+    /// its log saying why, and the sprout goes on as one that named
+    /// none. Left out where it names none. A node from before it
+    /// refuses a sprout that says it, as any field it doesn't know,
+    /// naming the field, so its asker asks again without it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub surface: Option<String>,
 }
 
 #[cfg(test)]

@@ -30,6 +30,7 @@ mod keeper;
 mod kept_sealed;
 mod raw;
 mod seal;
+mod surfaces;
 mod trees;
 
 use basin::basin_or_none;
@@ -38,6 +39,8 @@ pub use keeper::{NotKnown, kept, known};
 use kept_sealed::kept_sealed;
 pub(crate) use kept_sealed::{UNANSWERED, text_sealed};
 pub(crate) use seal::{sealed, trusted};
+pub use surfaces::ProvesSurfaces;
+use surfaces::proves_or_none;
 pub use trees::Trees;
 use trees::trees_or_none;
 
@@ -343,6 +346,16 @@ pub struct Declared {
         deserialize_with = "carry_takes_or_none"
     )]
     pub carry_takes: Option<String>,
+    /// What a node here proves a surface by, as a sprout says which
+    /// of the person's surfaces asks it ([`ProvesSurfaces`]); none
+    /// where it declares none, and where it says so in a shape this
+    /// build doesn't read.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "proves_or_none"
+    )]
+    pub proves_surfaces: Option<ProvesSurfaces>,
 }
 
 /// The name of the file beside a machine's configuration that says
