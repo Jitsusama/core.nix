@@ -25,11 +25,16 @@
 //! The node's reader says one log. A long session's log holds
 //! only what its model still saw when the harness rolled it over,
 //! so the talk before such a log's first entry is said to be
-//! lacking, where a log here goes on into the one before. A node
-//! or a reader from before the words that ask for a record's
-//! newest says a whole log from its first entry, tens of megabytes
-//! of it: one that says more than a block so is refused, in words
-//! that say why.
+//! lacking, where a log here goes on into the one before.
+//!
+//! A node or a reader from before the words that ask for a
+//! record's newest says a whole log from its first entry, tens of
+//! megabytes of it, which the node cuts at a bound of its own.
+//! One of his sessions is still behind such a reader, so a log
+//! said whole is the talk all the same, however long: it is asked
+//! on after each cut until an answer ends, and is given as one
+//! stretch with nothing before it. He waits on all of it for the
+//! first word, where the newest come in a moment, and reads it.
 
 use std::borrow::Cow;
 use std::io;
@@ -37,8 +42,8 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use super::follows::Follows;
-use super::newest::{BLOCK, Wants};
-use super::wire::{FIRST, QUIET, Told, Wire};
+use super::newest::{NEWEST, Wants};
+use super::wire::{FIRST, QUIET, Wire};
 use crate::record::talk::{Before, Branch, Entry, Gained, Stretch};
 use crate::wrote;
 
@@ -70,7 +75,7 @@ pub struct Afar {
     /// Whether an entry came that doesn't carry on from the last:
     /// he went back in the talk, and it is to be read anew.
     stale: bool,
-    follows: Follows,
+    pub(super) follows: Follows,
     /// How often the node is asked what the record gained, when it
     /// is next asked, and how many asks running it gave no answer
     /// to.
@@ -85,16 +90,15 @@ impl Afar {
     ///
     /// # Errors
     ///
-    /// The node refused, in its words; it couldn't be asked; it
-    /// stopped answering; or it said a whole log where its newest
-    /// was asked for.
+    /// The node refused, in its words; it couldn't be asked; or it
+    /// stopped answering before the end of what was asked for.
     pub fn of(socket: &Path, session: &str) -> io::Result<(Self, Stretch)> {
         Self::within(socket, session, (FIRST, QUIET), EVERY)
     }
 
     /// As `of`, waiting on the node for as long as `waits` says,
     /// and asking one that follows nothing each `every`.
-    fn within(
+    pub(super) fn within(
         socket: &Path,
         session: &str,
         waits: (Duration, Duration),
@@ -109,20 +113,25 @@ impl Afar {
         };
         let mut answer = wire.asks(Wants::Newest)?;
         let mut lines = Vec::new();
-        while let Some(told) = wire.hears(&mut answer)? {
-            if let Told::Entry(entry) = told {
+        let asked = loop {
+            let had = lines.len();
+            while let Some(entry) = wire.hears(&mut answer)? {
                 lines.push(entry);
             }
-            if lines.len() > BLOCK {
-                let whole = "the node said a whole log where the session's newest entries \
-                    were asked for: it or its reader is from before the words that ask";
-                return Err(io::Error::other(whole));
+            let asked = answer.asked;
+            if let Some(failed) = asked.failed {
+                return Err(io::Error::other(failed));
             }
-        }
-        let asked = answer.asked;
-        if let Some(failed) = asked.failed {
-            return Err(io::Error::other(failed));
-        }
+            // More than was asked for is a whole log, said by a
+            // reader that knows no word for less: one cut short is
+            // asked on after the last entry read whole, for as long
+            // as each answer brings any.
+            let on = !asked.whole && lines.len() > NEWEST.max(had);
+            if !on {
+                break asked;
+            }
+            answer = wire.asks(Wants::Gained)?;
+        };
         if !asked.whole {
             let cut = "the node stopped before the end of the session's newest entries";
             return Err(io::Error::other(cut));
@@ -217,6 +226,18 @@ impl Afar {
         Ok(Some(Gained::Anew(stretch)))
     }
 
+    /// Whether the node says what the talk gains as it is written,
+    /// or is asked for it: none while an ask to follow is yet to
+    /// be answered and gone on with, which a node that follows
+    /// nothing answers too.
+    pub fn followed(&self) -> Option<bool> {
+        match (self.follows.stands(), self.follows.asked()) {
+            (true, _) => Some(true),
+            (false, false) => Some(false),
+            (false, true) => None,
+        }
+    }
+
     /// Asks the node once what the record gained, and gives the
     /// entries it said. An answer that stopped partway gives what
     /// came whole, and the next ask says why where it stops too:
@@ -227,8 +248,7 @@ impl Afar {
         let mut lines = Vec::new();
         let ended = loop {
             match self.wire.hears(&mut answer) {
-                Ok(Some(Told::Entry(entry))) => lines.push(entry),
-                Ok(Some(_)) => {}
+                Ok(Some(entry)) => lines.push(entry),
                 Ok(None) => break answer.asked.failed.map(io::Error::other),
                 Err(why) => break Some(why),
             }
@@ -293,27 +313,11 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::*;
-    use crate::record::far::newest::NEWEST;
+    use crate::record::far::newest::BLOCK;
     use crate::record::far::newest::tests::{answer, caught};
-    use crate::record::far::tests::{ENDED, Node, entering, entry, out};
+    use crate::record::far::tests::{ENDED, Node, WAITS, entering, entry, ids, out, read};
     use crate::record::talk::{Said, Talk, Why};
     use crate::wrote::{replied, rolled, typed};
-
-    /// A wait on the node no case's machine runs out, however
-    /// loaded.
-    const WAITS: (Duration, Duration) = (Duration::from_secs(20), Duration::from_secs(20));
-
-    /// The talk of `s1` as the node at `socket` says it, one that
-    /// follows nothing asked as often as a case reads.
-    fn read(node: &Node) -> io::Result<(Afar, Stretch)> {
-        Afar::within(&node.socket(), "s1", WAITS, Duration::ZERO)
-    }
-
-    /// The ids of `entries`, in their order.
-    fn ids(entries: &[Entry]) -> String {
-        let ids: Vec<&str> = entries.iter().map(|entry| &*entry.id).collect();
-        ids.join(" ")
-    }
 
     /// A stretch as the ids it holds and what is before it.
     fn held(stretch: &Stretch) -> (String, Before) {
@@ -507,22 +511,12 @@ mod tests {
     fn a_far_talk_that_cannot_be_read_says_why_in_the_node_s_words() {
         let refused = json!({"Err": "no session s1 in the realm"}).to_string();
         let failed = json!({"Failed": "the reader knows no word `last`"}).to_string();
-        // A node from before the words says the log from its first.
-        let log = |ids: std::ops::Range<usize>| {
-            let lines = ids.map(|id| entry(&typed(&format!("e{id}"), "Typed")));
-            vec![
-                entering(),
-                out(&lines.collect::<String>()),
-                ENDED.to_owned(),
-            ]
-        };
         let cut = json!({"Cut": {"after": "e1", "why": "32 MiB an answer"}}).to_string();
         let answers = vec![
             vec![refused],
             vec![entering(), failed],
-            log(0..BLOCK + 1),
             vec![entering(), out(&entry(&typed("e1", "One"))), cut],
-            log(0..2),
+            vec![entering(), said(0..2), ENDED.to_owned()],
             unfollowed(),
             answer(&[]),
         ];
@@ -531,11 +525,10 @@ mod tests {
         assert_eq!(why().as_deref(), Some("no session s1 in the realm"));
         let reader = why();
         assert_eq!(reader.as_deref(), Some("the reader knows no word `last`"));
-        let whole = why().unwrap_or_default();
-        assert!(whole.contains("a whole log"), "a log said whole: {whole}");
         let cut = why().unwrap_or_default();
         assert!(cut.contains("stopped before the end"), "cut short: {cut}");
-        // A short log said whole is the talk all the same.
+        // A node from before the words says the log from its first,
+        // which is the talk all the same.
         let (mut afar, short) = read(&node).expect("a log of two entries");
         assert_eq!(held(&short), ("e0 e1".to_owned(), Before::Nothing), "whole");
         // Such a node is asked in no word it doesn't know.
@@ -546,7 +539,42 @@ mod tests {
             json!({"after": "e1", "follow": true}),
             json!({"after": "e1"}),
         ];
-        assert_eq!(node.asked()[5..], asked, "no word for lean entries");
+        assert_eq!(node.asked()[4..], asked, "no word for lean entries");
+    }
+
+    /// The entries of these numbers, typed, as a reader says them
+    /// in one piece.
+    fn said(ids: std::ops::Range<usize>) -> String {
+        let lines = ids.map(|id| entry(&typed(&format!("e{id}"), "Typed")));
+        out(&lines.collect::<String>())
+    }
+
+    #[test]
+    fn a_log_said_whole_by_a_reader_from_before_the_words_is_the_talk_however_long() {
+        // The node cuts so long an answer at a bound of its own.
+        let last = NEWEST + 1;
+        let cut = |after: usize| {
+            let after = format!("e{after}");
+            json!({"Cut": {"after": after, "why": "32 MiB an answer"}}).to_string()
+        };
+        let answers = vec![
+            vec![entering(), said(0..last + 1), cut(last)],
+            vec![entering(), said(last + 1..last + 3), ENDED.to_owned()],
+            vec![entering(), said(0..last + 1), cut(last)],
+            vec![entering(), cut(last)],
+        ];
+        let node = Node::of("talk-afar-whole", answers);
+        let (_, whole) = read(&node).expect("a log said whole");
+        assert_eq!(whole.entries.len(), last + 3, "every entry of it");
+        assert_eq!(whole.before, Before::Nothing, "from its first");
+        let on = json!({"after": format!("e{last}")});
+        let asked = [json!({"lean": true, "last": NEWEST}), on];
+        assert_eq!(node.asked(), asked, "asked on after the cut");
+        // An answer that brings none is asked on no more.
+        let stopped = read(&node).err().map(|why| why.to_string());
+        let stopped = stopped.unwrap_or_default();
+        assert!(stopped.contains("stopped before the end"), "{stopped}");
+        assert_eq!(node.asked().len(), 2, "asked on the once");
     }
 
     #[test]

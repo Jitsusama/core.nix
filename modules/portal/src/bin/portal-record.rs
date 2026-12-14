@@ -15,31 +15,37 @@
 //! though typed in a terminal it writes the same page there, until
 //! it's interrupted.
 //!
-//! A session whose log is on this machine is read from it: for a
-//! terminal the end of a long log first, which is the page at once,
-//! and then all of it, written in that page's place. One with
-//! none here is asked of the node at the socket named, which says
-//! the entries of a session on any machine it can read them from
-//! (`portal::record::Far`). While the node hasn't said a word of it
-//! the terminal reads that the node is asked. The record's newest
-//! entries are asked for first and are the page at once; the talk
-//! before them is read behind it, and the page is written again
-//! from all of it the once, when its first word is read. A node
-//! from before that says the whole record from its first entry,
-//! and the page is written as it comes. Where the node gives
-//! none, the terminal reads that the record can't be read and
-//! why, the node's words whole, and that stands until the
-//! terminal goes: a page that ended took its reason off his
-//! screen with it, and the window had one row to say it in
-//! (Joel, 2026-12-11: "My screen flashed and other than that
-//! nothing changed"). The node is asked again under it, after
-//! a second and then each time twice as long, up to a minute:
-//! a link that was down as he opened the record, or a node that
-//! was restarting, gives it a little later, and a page that
-//! stayed refused would have him close and open it to find out.
-//! Into a pipe what the node said is written
-//! as it said it, on a line by itself, and the program ends as
-//! not found.
+//! A session's talk is read as the window's own buffer of a
+//! session reads it (`portal::record::talk::Talk`): from its log
+//! on this machine, or, where it has none here, from the node at
+//! the socket named, which says the entries of a session on any
+//! machine it can read them from. Either way a terminal is
+//! written the talk's newest stretch first, which is the page at
+//! once, and then all of it in that page's place the once, when
+//! the talk's first word is read (Joel, 2026-12-11: "more recent
+//! first is what I would want"). A pipe is written the whole
+//! alone: nothing there is taken back.
+//!
+//! While the node hasn't said a word of a talk the terminal reads
+//! that the node is asked. Where the node gives none, the
+//! terminal reads that the record can't be read and why, the
+//! node's words whole, and that stands until the terminal goes:
+//! a page that ended took its reason off his screen with it, and
+//! the window had one row to say it in (Joel, 2026-12-11: "My
+//! screen flashed and other than that nothing changed"). The
+//! node is asked again under it, after a second and then each
+//! time twice as long, up to a minute: a link that was down as
+//! he opened the record, or a node that was restarting, gives it
+//! a little later, and a page that stayed refused would have him
+//! close and open it to find out. Into a pipe what the node said
+//! is written as it said it, on a line by itself, and the program
+//! ends as not found.
+//!
+//! Once a page stands, a node that stops answering never ends it:
+//! what was read stays, and the node is asked on. Where it goes
+//! on giving none of the talk before the page's first entry, the
+//! page's first line says so and the page is written as it is,
+//! with what it gains, until the node gives the rest.
 //!
 //! A screen keeps only so many rows once they've scrolled off it.
 //! Told how many its own keeps, it writes a record longer than
@@ -67,7 +73,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{self, Receiver};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -75,7 +81,7 @@ use crossterm::terminal::{BeginSynchronizedUpdate, EndSynchronizedUpdate};
 use crossterm::{execute, queue};
 use portal::journal::{self, Journal, Recorded};
 use portal::record::talk::{Before, Said, Talk, Why};
-use portal::record::{Far, Inks, Notes, Page, Shown};
+use portal::record::{Inks, Notes, Page, Shown};
 use portal::theme::Theme;
 use signal_hook::consts::SIGWINCH;
 use terminal_kit::layout::{Room, cut, one_line};
@@ -85,12 +91,6 @@ use terminal_kit::{Context, Exit, Failure, Help, flags, ink, local};
 /// eye tells one moment from the next, and a read that finds nothing
 /// added is one look at the file's length.
 const EVERY: Duration = Duration::from_millis(250);
-
-/// How often a node that doesn't follow a record is asked what it
-/// gained. Each ask runs a reader on the machine that holds the
-/// log, which a look at a file's length isn't, so it's asked every
-/// other second.
-const ASKED_EVERY: Duration = Duration::from_secs(2);
 
 /// The most squares of why a node gave no record that are written
 /// into a pipe: more than any refusal of a node's own, and a line
@@ -105,14 +105,15 @@ const UNREAD: &str = "this session's record can't be read from here";
 const AGAIN: &str = "The node is asked again by and by, and the record is written here \
     once it says it.";
 
-/// How long a node that gave no record is left before it is asked
-/// again, the first time, and the longest it is ever left. Each
-/// wait is twice the one before: a link coming up or a node
-/// restarting answers within seconds, and a machine with no
-/// reader to give a record is asked once a minute for as long as
-/// the page stands, where an ask a second would be sixty.
-const AGAIN_FIRST: Duration = Duration::from_secs(1);
-const AGAIN_MOST: Duration = Duration::from_secs(60);
+/// How many asks running a node may give none of the talk before
+/// a page's first entry until the page says so and is written as
+/// it is, and how long the node is left between them: a page that
+/// waited on all of its talk would be none while a link is down.
+/// From there on it is left twice as long each time, up to about
+/// a minute, since each ask of another machine's session holds a
+/// link while the node waits on it.
+const STALLED: u32 = 3;
+const ASKED_AGAIN: Duration = Duration::from_secs(2);
 
 /// What the terminal reads while the node is asked for a record and
 /// has said none of it: a session on another machine may be half a
@@ -176,8 +177,6 @@ struct Screen<'context> {
     blank: bool,
     /// Set once the terminal's size has changed.
     resized: Arc<AtomicBool>,
-    /// Whether it took no more, which is the window letting it go.
-    gone: bool,
     /// Why the node gave no record and how wide the terminal was,
     /// where that is what the terminal reads now.
     refused: Option<(String, usize)>,
@@ -218,9 +217,7 @@ impl Screen<'_> {
         self.turned();
         self.refused = None;
         let at_once = std::mem::take(&mut self.blank) && self.wide().is_some();
-        let written = self.written(page, at_once);
-        self.gone |= written.is_err();
-        written
+        self.written(page, at_once)
     }
 
     /// Writes what `page` gained, as one update where `at_once`.
@@ -238,48 +235,40 @@ impl Screen<'_> {
     /// Says that the node is asked, until the page takes its place.
     fn asking(&mut self) -> io::Result<()> {
         self.blank = false;
-        let written = self.shown.waits(&[ASKING], &self.inks, &mut self.out);
-        self.gone |= written.is_err();
-        written
+        self.shown.waits(&[ASKING], &self.inks, &mut self.out)
     }
 
     /// Says in the page's place that there is no record and `why`,
-    /// whole, and again at each width its terminal comes to have,
-    /// for as long as `left` says. Says whether the terminal is
+    /// whole, and again at each width its terminal comes to have
+    /// by the time it is next said. Says whether the terminal is
     /// one still. What it reads already is not written again: a
     /// node that refuses each ask in the same words would else
     /// have the screen cleared under him at every one.
-    fn unread(&mut self, why: &str, left: Duration) -> bool {
-        let by = Instant::now() + left;
-        let said = [UNREAD, "", why, "", AGAIN];
-        while let Some(wide) = self.wide() {
-            let reads = self.refused.as_ref();
-            if reads.is_none_or(|(was, across)| was != why || *across != wide) {
-                self.shown.to(Some(wide));
-                if self.shown.waits(&said, &self.inks, &mut self.out).is_err() {
-                    return false;
-                }
-                self.refused = Some((why.to_owned(), wide));
-            }
-            if !self.stands(Some(wide), Some(by)) {
+    fn unread(&mut self, why: &str) -> bool {
+        let Some(wide) = self.wide().filter(|_| self.out.is_terminal()) else {
+            return false;
+        };
+        let reads = self.refused.as_ref();
+        if reads.is_none_or(|(was, across)| was != why || *across != wide) {
+            self.shown.to(Some(wide));
+            let said = [UNREAD, "", why, "", AGAIN];
+            if self.shown.waits(&said, &self.inks, &mut self.out).is_err() {
                 return false;
             }
-            if Instant::now() >= by {
-                return true;
-            }
+            self.refused = Some((why.to_owned(), wide));
         }
-        false
+        true
     }
 
-    /// Waits while the terminal is `wide` across, no longer than
-    /// until `by` where a moment is named, and says whether it is
-    /// one still. Both are asked for rather than a signal waited
-    /// on: a program may be started deaf to its holder's hang-up,
-    /// and a terminal that is gone is read as eighty wide, or as
-    /// wide as `COLUMNS` says, which its page may have been.
-    fn stands(&self, wide: Option<usize>, by: Option<Instant>) -> bool {
+    /// Waits while the terminal is `wide` across, and says whether
+    /// it is one still. Both are asked for rather than a signal
+    /// waited on: a program may be started deaf to its holder's
+    /// hang-up, and a terminal that is gone is read as eighty
+    /// wide, or as wide as `COLUMNS` says, which its page may have
+    /// been.
+    fn stands(&self, wide: Option<usize>) -> bool {
         while self.out.is_terminal() {
-            if self.wide() != wide || by.is_some_and(|by| Instant::now() >= by) {
+            if self.wide() != wide {
                 return true;
             }
             thread::sleep(EVERY);
@@ -288,62 +277,80 @@ impl Screen<'_> {
     }
 }
 
-/// A session's talk on this machine as its page, read from its
-/// newest by the read every reader of a talk shares
-/// (`portal::record::talk::Talk`).
+/// A session's talk as its page, read from its newest by the read
+/// every reader of a talk shares (`portal::record::talk::Talk`).
 struct Read {
     talk: Talk,
     heard: Receiver<Said>,
     page: Page,
+    /// Whether the node says it, and no log on this machine.
+    afar: bool,
     /// Whether the talk before the page's first entry is read
     /// still: each stretch of it is asked for as the one after it
     /// comes, and the page is written whole once none is.
     owed: bool,
     /// Whether the page's lines changed since it last said so.
     changed: bool,
+    /// How many asks running the node gave none of the talk
+    /// before, and when it is asked for again.
+    failed: u32,
+    again: Option<Instant>,
 }
 
 impl Read {
-    /// The talk of `session` under `folder` from its newest, the
-    /// talk before that asked for.
-    ///
-    /// # Errors
-    ///
-    /// The session has no log here, or it couldn't be read.
-    fn of(folder: &Path, session: &str) -> Result<Self, Why> {
+    /// Starts reading the talk of `session`: as the node at
+    /// `socket` says it where one is named, and else from its log
+    /// under `folder`.
+    fn of(socket: Option<&Path>, folder: &Path, session: &str) -> Self {
         let (says, heard) = mpsc::channel();
-        let talk = Talk::here(folder.to_owned(), session.to_owned(), move |said| {
+        let says = move |said| {
             // A page that has gone hears no more of its talk.
             let _ = says.send(said);
-        });
-        let (page, owed, changed) = (Page::default(), false, false);
-        let mut read = Self {
+        };
+        let session = session.to_owned();
+        let talk = match socket {
+            Some(socket) => Talk::afar(socket.to_owned(), session, says),
+            None => Talk::here(folder.to_owned(), session, says),
+        };
+        Self {
             talk,
             heard,
-            page,
-            owed,
-            changed,
-        };
-        // A read says first its talk's newest, or why it has none.
-        let first = read.heard.recv().map_err(|_| Why::Absent)?;
-        read.takes(first)?;
-        Ok(read)
+            page: Page::default(),
+            afar: socket.is_some(),
+            owed: false,
+            changed: false,
+            failed: 0,
+            again: None,
+        }
     }
 
     /// Takes one thing the talk's read said, and asks for the
-    /// stretch before one that has more before it.
+    /// stretch before one that has more before it. A node that
+    /// gives none of a talk already begun ends no page: why is
+    /// said to the journal by `says`, as is whether it follows
+    /// the talk, and the talk before is asked for again.
     ///
     /// # Errors
     ///
-    /// The talk can't be read on, which is said as why.
-    fn takes(&mut self, said: Said) -> Result<(), Why> {
+    /// A log here can't be read on, which is said as why.
+    fn takes(&mut self, said: Said, says: &mut Recorded) -> Result<(), Why> {
         let before = match &said {
             Said::Newest(stretch) | Said::Earlier(stretch) => Some(stretch.before),
             Said::Gained(_) => None,
+            Said::Followed(follows) => {
+                says.follows(*follows);
+                None
+            }
+            Said::Failed(Why::Unread(why)) if self.afar => {
+                says.refused(why);
+                self.lacks();
+                return Ok(());
+            }
             Said::Failed(why) => return Err(why.clone()),
         };
         self.changed |= self.page.says(said);
         if let Some(before) = before {
+            (self.failed, self.again) = (0, None);
             self.owed = before == Before::More;
             if self.owed {
                 self.talk.earlier();
@@ -352,12 +359,32 @@ impl Read {
         Ok(())
     }
 
+    /// Counts an ask the node gave none of the talk before to,
+    /// while that is owed: it is asked for again in a while, and
+    /// after enough of them the page says it couldn't be read.
+    /// What the node gave none of while that waits to be asked
+    /// again is what the talk gained, which is no ask of the
+    /// page's.
+    fn lacks(&mut self) {
+        if !self.owed || self.again.is_some() {
+            return;
+        }
+        self.failed += 1;
+        let twice = 1 << self.failed.saturating_sub(STALLED - 1).min(5);
+        self.again = Some(Instant::now() + ASKED_AGAIN * twice);
+        if self.failed >= STALLED {
+            self.changed |= self.page.stalled(true);
+        }
+    }
+
     /// Whether the page is to be written now: once it changed, and
-    /// not while the talk before it is read still. A page written
-    /// at each stretch would take whoever reads it from his lines
-    /// at each, and into a pipe nothing written is taken back.
+    /// not while the talk before it is read still, unless a node
+    /// goes on giving none of that. A page written at each stretch
+    /// would take whoever reads it from his lines at each, and
+    /// into a pipe nothing written is taken back.
     fn settled(&mut self) -> bool {
-        !self.owed && std::mem::take(&mut self.changed)
+        let written = !self.owed || self.failed >= STALLED;
+        written && std::mem::take(&mut self.changed)
     }
 
     /// Waits a moment on what the talk's read says next, takes
@@ -365,167 +392,96 @@ impl Read {
     ///
     /// # Errors
     ///
-    /// The talk can't be read on, which is said as why.
-    fn more(&mut self) -> Result<bool, Why> {
+    /// A log here can't be read on, which is said as why.
+    fn more(&mut self, says: &mut Recorded) -> Result<bool, Why> {
         if let Ok(said) = self.heard.recv_timeout(EVERY) {
-            self.takes(said)?;
+            self.takes(said, says)?;
+        }
+        let due = |at: &mut Instant| Instant::now() >= *at;
+        if self.again.take_if(due).is_some() {
+            self.talk.earlier();
         }
         Ok(self.settled())
     }
+
+    /// Says to the journal what stands of the record now its page
+    /// is written: of what the page is, that a node gave its
+    /// newest first, and that it is read whole, once it is.
+    fn said(&self, says: &mut Recorded) {
+        let of = match (self.afar, self.owed) {
+            (true, _) => "what the node says of it",
+            (false, true) => "the end of its log here",
+            (false, false) => "its whole log here",
+        };
+        says.page(of);
+        if !self.owed {
+            says.whole();
+        } else if self.afar {
+            says.newest();
+        }
+    }
 }
 
-/// Where a session's record is read from.
-enum Source {
-    /// Its log on this machine.
-    Here(Read),
-    /// The node, which says its entries from where its log is.
-    Afar(Far),
-}
-
-impl Source {
-    /// The record of `session`: from its log under `folder`, else
-    /// from the node at `socket`, where one is named, written to
-    /// `screen` as the node says it. None where the terminal took
-    /// no more before the node had said it all.
-    ///
-    /// A terminal is written the newest stretch of a log here
-    /// before the talk before it is read, as it is a record the
-    /// node says: the page made of all of it takes its place the
-    /// once, and he reads where the talk is meanwhile (Joel,
-    /// 2026-12-11: "more recent first is what I would want"). A
-    /// pipe is written the whole alone: nothing there is taken
-    /// back.
-    ///
-    /// A node that gives none has said why, or why it couldn't be
-    /// asked is said for it, in one sentence. A terminal is written
-    /// it whole as the page, which stays while the node is asked
-    /// again, and none is given once the terminal goes. Into a
-    /// pipe it is written as it is, with nothing of the kit's
-    /// around it, and the program ends.
-    ///
-    /// What came of it is said to the journal by `says`: its first
-    /// page and of what, a node's refusal, and how a node gave it.
-    fn of(
-        folder: &Path,
-        session: &str,
-        socket: Option<&Path>,
-        screen: &mut Screen,
-        says: &mut Recorded,
-    ) -> Result<Option<Self>, Failure> {
-        let unread = match (Read::of(folder, session), socket) {
-            (Ok(read), _) => {
-                if read.owed && screen.wide().is_some() {
-                    if screen.write(&read.page).is_err() {
-                        return Ok(None);
-                    }
-                    says.page("the end of its log here");
-                }
-                return Ok(Some(Self::Here(read)));
-            }
-            (Err(Why::Absent), Some(socket)) => {
+/// The read of `session` once its talk's newest stretch is said:
+/// from its log under `folder`, and else as the node at `socket`
+/// says it, where one is named. None where the terminal went
+/// before that.
+///
+/// A node that gives none has said why, or why it couldn't be
+/// asked is said for it, in one sentence. A terminal is written
+/// it whole as the page, which stays while the node is asked
+/// again, and none is given once the terminal goes. Into a pipe
+/// it is written as it is, with nothing of the kit's around it,
+/// and the program ends. Each refusal is said to the journal by
+/// `says`.
+fn begun(
+    folder: &Path,
+    session: &str,
+    socket: Option<&Path>,
+    screen: &mut Screen,
+    says: &mut Recorded,
+) -> Result<Option<Read>, Failure> {
+    let mut read = Read::of(None, folder, session);
+    let terminal = screen.wide().is_some();
+    let mut refused: Option<String> = None;
+    loop {
+        match (read.heard.recv_timeout(EVERY), socket) {
+            (Ok(Said::Failed(Why::Absent)), Some(socket)) if !read.afar => {
+                read = Read::of(Some(socket), folder, session);
                 if screen.asking().is_err() {
                     return Ok(None);
                 }
-                let mut left = AGAIN_FIRST;
-                loop {
-                    let far = Far::of(socket, session, &mut |page: &Page| {
-                        screen.write(page)?;
-                        says.page("what the node says of it");
-                        Ok(())
-                    });
-                    let why = match far {
-                        Ok(far) => {
-                            if !far.newest_first() {
-                                says.whole(", from its first entry: the node gave no newest first");
-                            } else if !far.whole() {
-                                says.newest();
-                            }
-                            return Ok(Some(Self::Afar(far)));
-                        }
-                        Err(_) if screen.gone => return Ok(None),
-                        Err(why) => why.to_string(),
-                    };
-                    says.refused(&why);
-                    if screen.wide().is_none() {
-                        let why = cut(&why, REFUSED);
-                        eprintln!("{why}");
-                        return Err(Failure::new(Exit::NotFound, why).said_already());
-                    }
-                    // The node may be passing on another machine's
-                    // words: they are written as a line of a page
-                    // is, printable and of one line.
-                    if !screen.unread(&one_line(&why), left) {
-                        return Ok(None);
-                    }
-                    left = (left * 2).min(AGAIN_MOST);
-                }
             }
-            (Err(why), _) => why,
+            (Ok(Said::Failed(Why::Unread(why))), _) if read.afar => {
+                says.refused(&why);
+                if !terminal {
+                    let why = cut(&why, REFUSED);
+                    eprintln!("{why}");
+                    return Err(Failure::new(Exit::NotFound, why).said_already());
+                }
+                // The node may be passing on another machine's
+                // words: they are written as a line of a page
+                // is, printable and of one line.
+                refused = Some(one_line(&why).into_owned());
+            }
+            (Ok(Said::Failed(why)), _) => return Err(unread_here(folder, session, &why)),
+            (Ok(said), _) => {
+                let took = read.takes(said, says);
+                took.map_err(|why| unread_here(folder, session, &why))?;
+                return Ok(Some(read));
+            }
+            (Err(RecvTimeoutError::Timeout), _) => {}
+            // A read ends before its page only where it broke.
+            (Err(RecvTimeoutError::Disconnected), _) => {
+                return Err(unread_here(folder, session, &Why::Absent));
+            }
+        }
+        let stands = match &refused {
+            Some(why) => screen.unread(why),
+            None => !terminal || screen.out.is_terminal(),
         };
-        Err(unread_here(folder, session, &unread))
-    }
-
-    fn page(&self) -> &Page {
-        match self {
-            Self::Here(read) => &read.page,
-            Self::Afar(far) => far.page(),
-        }
-    }
-
-    /// Whether the page it has now is to be written: a log's here
-    /// only once the talk before its newest is read.
-    fn begun(&mut self) -> bool {
-        match self {
-            Self::Here(read) => read.settled(),
-            Self::Afar(_) => true,
-        }
-    }
-
-    /// How long to leave it before it's read for what it gained:
-    /// no time at all for a log here, whose read is waited on as
-    /// it is heard, nor while the node still owes the talk before
-    /// the entries read, or says what it gains as it is written.
-    fn every(&self) -> Duration {
-        match self {
-            Self::Here(_) => Duration::ZERO,
-            Self::Afar(far) if far.owed() || far.followed() => Duration::ZERO,
-            Self::Afar(_) => ASKED_EVERY,
-        }
-    }
-
-    /// Says to the journal what stands of the record now its page
-    /// is written: that it is read whole, once it is, and whether
-    /// a node follows it.
-    fn said(&self, says: &mut Recorded) {
-        match self {
-            Self::Here(read) if read.owed => {}
-            Self::Here(_) => {
-                says.page("its whole log here");
-                says.whole("");
-            }
-            Self::Afar(far) => {
-                if far.whole() {
-                    says.whole("");
-                }
-                says.follows(far.stands(), far.followed());
-            }
-        }
-    }
-
-    /// Reads what the record gained, and says whether the page is
-    /// to be written again.
-    fn more(&mut self, folder: &Path, session: &str) -> Result<bool, Failure> {
-        match self {
-            // A log cut short under it is said anew by its read; one
-            // that is gone, or can't be read, ends the page.
-            Self::Here(read) => {
-                let gained = read.more();
-                gained.map_err(|why| unread_here(folder, session, &why))
-            }
-            // A node that doesn't answer now is asked again, and the
-            // page keeps all it read: what the node said before it
-            // stopped is written, so the page is written either way.
-            Self::Afar(far) => Ok(far.more().unwrap_or(true)),
+        if !stands {
+            return Ok(None);
         }
     }
 }
@@ -620,7 +576,7 @@ fn tells(told: &Notes, screen: &mut Screen) {
     loop {
         let wide = screen.wide();
         let written = told.write(wide, anew, &local::at, &screen.inks, &mut screen.out);
-        if written.is_err() || wide.is_none() || !screen.stands(wide, None) {
+        if written.is_err() || wide.is_none() || !screen.stands(wide) {
             return;
         }
         anew = true;
@@ -642,7 +598,6 @@ fn shows(context: &Context) -> Result<(), Failure> {
         context,
         blank: true,
         resized,
-        gone: false,
         refused: None,
     };
     screen.shown.keeping(keeps);
@@ -664,19 +619,25 @@ fn shows(context: &Context) -> Result<(), Failure> {
     };
     let journal = Journal::login(std::env::var_os(journal::ELSEWHERE));
     let mut says = Recorded::asked(journal, session);
-    let source = Source::of(&folder, session, socket.as_deref(), &mut screen, &mut says)?;
-    let Some(mut source) = source else {
+    let read = begun(&folder, session, socket.as_deref(), &mut screen, &mut says)?;
+    let Some(mut read) = read else {
         return Ok(());
     };
-    let mut gained = source.begun();
+    // A terminal is written the newest stretch before the talk
+    // before it is read, and he reads where the talk is meanwhile.
+    let mut gained = read.settled() || screen.wide().is_some();
     loop {
         gained |= screen.turned();
-        if gained && screen.write(source.page()).is_err() {
+        if gained && screen.write(&read.page).is_err() {
             return Ok(());
         }
-        source.said(&mut says);
-        thread::sleep(source.every());
-        gained = source.more(&folder, session)?;
+        if gained || !read.owed {
+            read.said(&mut says);
+        }
+        // A log cut short under it is said anew by its read; one
+        // that is gone, or can't be read, ends the page.
+        let more = read.more(&mut says);
+        gained = more.map_err(|why| unread_here(&folder, session, &why))?;
     }
 }
 
