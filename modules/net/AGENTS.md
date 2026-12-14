@@ -208,20 +208,25 @@ the service to look at, and eero's devices stay as last read.
   network, or one given its address since, is asked nothing; a cabled
   TV that says only its Wi-Fi address isn't looked at. Those on screen
   or running at the last look go first, so a minute showing the same
-  app costs an ask or two. The first look after it wakes, the sixtieth
-  look since, and any look while it says it has no app, asks after
-  every app net knows, which says the apps it has; each look between
-  asks after only those not asked already, so a minute on an input
-  costs one ask an app it has, and an app installed while it stays on
-  is found within the hour. A look asks four at a time and starts no
-  ask past five seconds, its two rounds of asks sharing them; once
-  every one of the four has failed with nothing answered, as a TV in
-  standby answers nothing, it asks no more. A 404 says it hasn't the
-  app, as does a page naming another app or a name net won't say,
-  which the TV gives again at every ask: an ask refused by another
-  status, cut short, unread, answered with what isn't an app's page
-  or not reached in time leaves the app among those it has, asked
-  again, so a sweep cut short carries on at the next look. The look
+  app costs an ask or two. The first look after it wakes and the
+  sixtieth look since ask after every app net knows, which says the
+  apps it has, as do the 1st, 2nd, 4th, 8th, 16th and 32nd looks while
+  it says it has none, so a TV that owns to its apps only once awake
+  is found within minutes and one that never does costs six sweeps an
+  hour. Each look between asks after only those not answered already,
+  so a minute on an input costs one ask an app it has, and an app
+  installed while it stays on is found within the hour. A look asks
+  four at a time and starts no ask past five seconds, its two rounds
+  of asks sharing them; once every one of a round's four has failed
+  with nothing answered, as a TV in standby answers nothing, that
+  round asks no more, so a silent TV costs a round's wait each, about
+  two seconds. A 404 says it hasn't the app, as does a whole app's
+  page (its id, name and how it stands) naming another app or a name
+  net won't say, which the TV gives again at every ask: an ask refused
+  by another status, cut short, unread, answered with what isn't a
+  whole app's page or not reached in time leaves the app among those
+  it has, asked again in the same look's second round and at the
+  next, so a sweep cut short carries on. The look
   fails, rather than reading as an input, only where the TV said
   nothing of any app asked after in either round. Its block then
   carries `app`, the app's id and name; none while it shows an input or
@@ -229,8 +234,10 @@ the service to look at, and eero's devices stay as last read.
   record took this machine as away, or in a minute its look failed,
   which keeps the last look for the next and is said once a cause. A TV
   heard once is remembered, in `$XDG_STATE_HOME/net/televisions.json`
-  across restarts, written only when a TV says something new or the
-  file holds what isn't a TV's answer, never while no TV is heard, and only
+  across restarts, written when a TV says something new or the file
+  holds an entry that isn't a TV's answer, which is said once; no file
+  is made while none is heard, one that won't read or that a later net
+  kept in another shape is left until a TV is heard, and only
   where its answer gives eero's hardware address for it, so a stranger
   at its address is never kept in its place (a cabled TV saying only
   its Wi-Fi address is then not remembered while it's silent): a minute

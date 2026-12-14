@@ -41,12 +41,61 @@ fn a_file_holding_what_isnt_a_tv_is_written_anew_at_the_first_keep() {
 }
 
 #[test]
+fn a_good_entry_beside_a_refused_one_is_all_the_first_keep_leaves() {
+    let folder = folder("beside");
+    let file = folder.join("televisions.json");
+    let mut both = samsung::Heard::new();
+    both.insert(MAC.to_owned(), answer());
+    both.insert(
+        "02:00:00:00:00:91".to_owned(),
+        "not a TV's answer".to_owned(),
+    );
+    fs::write(&file, serde_json::to_string(&both).expect("the entries")).expect("the file");
+    let (mut kept, tvs) = KeptTvs::recalled(&folder);
+    kept.keep(&tvs);
+    let (_, recalled): (KeptTvs, samsung::Heard) = KeptTvs::recalled(&folder);
+    assert_eq!(
+        recalled.keys().map(String::as_str).collect::<Vec<_>>(),
+        vec![MAC],
+        "the first keep didn't leave the good entry alone"
+    );
+    let _ = fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn a_file_in_another_shape_is_left_until_a_tv_is_heard() {
+    // A later net may keep its TVs otherwise; a step back to this one
+    // mustn't empty its file while no TV says anything.
+    let folder = folder("shape");
+    let file = folder.join("televisions.json");
+    let later = r#"{"x":{"a":1}}"#;
+    fs::write(&file, later).expect("the file");
+    let (mut kept, tvs) = KeptTvs::recalled(&folder);
+    kept.keep(&tvs);
+    assert_eq!(
+        fs::read_to_string(&file).expect("the file"),
+        later,
+        "a file in another shape was written over with no TV heard"
+    );
+    let _ = fs::remove_dir_all(&folder);
+}
+
+#[test]
 fn a_tv_kept_is_recalled_at_the_next_start() {
     let folder = folder("kept");
     let (mut kept, mut tvs) = KeptTvs::recalled(&folder);
     tvs.insert(MAC.to_owned(), answer());
     kept.keep(&tvs);
-    let (_, recalled): (KeptTvs, samsung::Heard) = KeptTvs::recalled(&folder);
+    let (mut again, recalled): (KeptTvs, samsung::Heard) = KeptTvs::recalled(&folder);
     assert_eq!(recalled, tvs, "the TV kept wasn't recalled");
+    // What's recalled is what the file holds, so keeping it again,
+    // with nothing new said, writes nothing.
+    let file = folder.join("televisions.json");
+    fs::remove_file(&file).expect("the file");
+    again.keep(&recalled);
+    assert!(
+        !file.exists(),
+        "the TVs recalled were written again unchanged"
+    );
     let _ = fs::remove_dir_all(&folder);
 }

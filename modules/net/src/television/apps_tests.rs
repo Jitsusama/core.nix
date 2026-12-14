@@ -80,7 +80,7 @@ fn an_answer_not_about_the_app_asked_after_is_no_app() {
 }
 
 #[test]
-fn only_a_404_says_a_tv_hasnt_an_app_and_anything_else_fails_the_ask() {
+fn only_a_404_or_another_apps_page_says_a_tv_hasnt_an_app_and_the_rest_fail_the_ask() {
     let page = r#"{"id":"1","name":"Netflix","running":true,"visible":true}"#;
     assert_eq!(
         app_answered("1", Ok(page.to_owned())),
@@ -92,8 +92,20 @@ fn only_a_404_says_a_tv_hasnt_an_app_and_anything_else_fails_the_ask() {
         Ok(None),
         "a TV without the app fails the ask"
     );
-    // A redirect, which the agent doesn't follow, comes as its page.
-    for page in ["<html>", ""] {
+    // A redirect, which the agent doesn't follow, comes as its page; the
+    // rest are JSON but no whole app's page, the TV's own description
+    // and its 404 body among them.
+    for page in [
+        "<html>",
+        "",
+        "{}",
+        "[]",
+        r#"{"id":1,"name":"Netflix","running":true,"visible":true}"#,
+        r#"{"code":404,"message":"Not found error.","status":404}"#,
+        r#"{"id":"1","name":"No State"}"#,
+        r#"{"id":"1","name":"Netflix","running":"yes","visible":true}"#,
+        r#"{"id":"uuid:0f","name":"Den TV","type":"Samsung SmartTV"}"#,
+    ] {
         assert_eq!(
             app_answered("1", Ok(page.to_owned())),
             Err("it answered otherwise than a TV does".to_owned()),
