@@ -1355,6 +1355,20 @@
       "open": 7,
       "off": 1,
       "unread": false
+    },
+    "read": {
+      "spec": {
+        "key": "read:spec",
+        "place": "spec",
+        "made": 1797249480,
+        "until": 1797249850
+      },
+      "asked": {
+        "key": "read:asked",
+        "place": "asked",
+        "made": 1797249570,
+        "until": 1797249700
+      }
     }
   },
   "open_work": {
