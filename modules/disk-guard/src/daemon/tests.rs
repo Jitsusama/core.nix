@@ -460,17 +460,71 @@ fn a_pass_leaves_its_last_measure_beside_the_steps_on_its_own_disk_alone() {
         (
             eased,
             (None, true),
-            [Band::NearlyFull, Band::CriticallyFull],
-            Some((40, Band::CriticallyFull))
+            [Band::NearlyFull, Band::NearlyFull],
+            Some((40, Band::NearlyFull))
         ),
         "the status isn't told the disk as its pass left it, or a disk no step can \
-         measure is told with a room or loses what its pass left, or the next step's \
-         measure doesn't move from that band once and from the step's after"
+         measure is told with a room or loses what its pass left, or doesn't take the \
+         band that pass left for the step's own, which the next measure moves from"
     );
     first.space = None;
     assert_eq!(
         told(first),
         None,
         "a disk nothing measured is told with a room"
+    );
+}
+
+// A writer found frozen with no record is held for the fullest disk
+// it writes on. A disk nothing has measured starts as healthy, which
+// stands for no measure: ranked by that it lost to any disk measured
+// short of full beside it, and the writer was thawed once that one
+// had room, onto a disk that may be full.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_writer_taken_as_frozen_is_held_for_a_disk_nothing_has_measured_over_one_measured() {
+    use std::path::Path;
+    // This process holds a file open on each of two filesystems.
+    let mine = std::process::id();
+    let here = std::env::temp_dir().join(format!("disk-guard-taken-as-frozen-{mine}"));
+    let open = (
+        std::fs::File::create(&here).unwrap(),
+        std::fs::File::open("/proc/self/stat").unwrap(),
+    );
+    let device = |path: &Path| crate::pool::pool(path).unwrap();
+    let (measured, unmeasured) = (device(&here), device(Path::new("/proc/self/stat")));
+    std::fs::remove_file(&here).unwrap();
+    let room = Space {
+        total: 1000,
+        free: 200,
+        btrfs: None,
+    };
+    let sample = crate::writers::Sample {
+        pid: mine,
+        start: 0,
+        parent: 0,
+        uid: 0,
+        name: "dd".to_owned(),
+        written: 0,
+        cgroup: None,
+    };
+    let held_for = |known: Band, other: Option<Space>| {
+        let watched = BTreeMap::from([
+            (measured, watched_at("/measured", known, Some(room))),
+            (unmeasured, watched_at("/other", Band::Healthy, other)),
+        ]);
+        let unit = "disk-guard-freeze-1.scope".to_owned();
+        super::runaways::taken_as_frozen(Path::new("/proc"), &watched, unit, &sample, 0.0).path
+    };
+    let held = (
+        held_for(Band::Filling, None),
+        held_for(Band::Filling, Some(room)),
+    );
+    drop(open);
+    assert_eq!(
+        held,
+        (PathBuf::from("/other"), PathBuf::from("/measured")),
+        "a writer with files open on two disks isn't held for the one nothing has \
+         measured, or isn't held for the fuller of two that were measured"
     );
 }
