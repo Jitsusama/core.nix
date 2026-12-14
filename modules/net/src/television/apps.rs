@@ -161,9 +161,11 @@ pub fn plain_id(id: &str) -> bool {
 }
 
 /// Whether `c` is drawn as nothing, or turns or hides the text around it:
-/// a control, or one of Unicode's format characters, such as the marks
-/// that reverse a line's direction, the spaces of no width and the tags,
-/// or a Hangul filler, a letter drawn blank.
+/// a control, or one of the characters Unicode marks `Default_Ignorable`
+/// that a name could carry, such as the marks that reverse a line's
+/// direction, the spaces of no width and the tags, or a Hangul filler, a
+/// letter drawn blank. The variation selectors, which only choose how
+/// the letter before them is drawn, are left to the name.
 fn hidden(c: char) -> bool {
     c.is_control()
         || matches!(
@@ -450,8 +452,10 @@ fn looked_by<'a>(
         .map(str::to_owned)
         .collect();
     // A doubling sweep that finds apps was as whole as the hourly one,
-    // and a list first coming back empty starts the doubling over.
-    let swept = asking.len() == ids.len() && !installed.is_empty();
+    // and a list first coming back empty starts the doubling over. One
+    // that heard of none, only asks to make again, found nothing to
+    // start the hour from.
+    let swept = asking.len() == ids.len() && !sweep.apps.is_empty();
     let emptied =
         installed.is_empty() && last.installed.as_ref().is_some_and(|had| !had.is_empty());
     let mut screen = screen_of(&sweep.apps, Some(installed));
@@ -502,10 +506,12 @@ impl Screens {
     /// another's hardware address is asked nothing and forgotten, so the
     /// look once it's back starts afresh. One whose look fails says no app
     /// this minute, since an old look's app isn't on its screen now, and
-    /// keeps its last look, so the next asks after the same apps first,
-    /// but counts the look toward the hourly sweep, so a TV that says
-    /// nothing of the few apps kept as its own is asked after every one
-    /// within the hour.
+    /// keeps its last look, so the next asks after the same apps first.
+    /// Where it keeps apps as its own, the look counts toward the hourly
+    /// sweep, so a TV that says nothing of those few is asked after every
+    /// one within the hour; where it owned to none, a failed look isn't
+    /// counted, since that count is when it's next swept, and a look
+    /// failing at a doubling would spend the sweep until the next.
     pub fn look(
         &mut self,
         televisions: &mut [samsung::Asked],
@@ -543,7 +549,10 @@ impl Screens {
                     }
                 }
                 Err(why) => {
-                    if let Some(last) = self.shown.get_mut(&tv.mac) {
+                    let owning = |last: &&mut Screen| {
+                        last.installed.as_ref().is_some_and(|own| !own.is_empty())
+                    };
+                    if let Some(last) = self.shown.get_mut(&tv.mac).filter(owning) {
                         last.since_swept = last.since_swept.saturating_add(1);
                     }
                     if self.failing.get(&tv.mac) != Some(&why) {
