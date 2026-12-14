@@ -422,3 +422,73 @@ async fn a_sprout_that_names_no_surface_or_has_it_dropped_keeps_nothing_more_of_
         );
     }
 }
+
+// A process in the declared unit names the path its program runs
+// from, and a path may hold a line break. Said as it is, what
+// follows the break would be a line of that process's own in the
+// node's log, one reading as a surface proved, so the break is said
+// as its escape and the line stays one.
+#[tokio::test]
+async fn a_program_found_at_a_path_holding_a_line_break_is_said_on_one_line() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_proving(&dir, By::Person);
+    running(&dir, "another\na sprout is asked by the surface launcher");
+    let said = said_of(&skiff, &dir, Some("launcher")).await;
+    let why = dropped_for(&said);
+    assert!(
+        !why.contains('\n'),
+        "wanted the program found said on one line: {why:?}"
+    );
+    assert!(
+        why.contains("another\\na sprout is asked by the surface launcher, not "),
+        "wanted its line break said as an escape: {why:?}"
+    );
+}
+
+// The same of where the declared link leads, which the line says
+// beside the program found.
+#[tokio::test]
+async fn where_the_declared_link_leads_is_said_on_one_line_though_its_path_holds_a_break() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_proving(&dir, By::Person);
+    let led = dir.join("agents\nin-the-store");
+    fs::write(&led, "").expect("the program is laid");
+    let link = dir.join("another-link");
+    symlink(&led, &link).expect("a link to it is laid");
+    declaring(&dir, Some(json!({"unit": UNIT, "program": link})));
+    let said = said_of(&skiff, &dir, Some("launcher")).await;
+    let why = dropped_for(&said);
+    assert!(
+        !why.contains('\n'),
+        "wanted where the link leads said on one line: {why:?}"
+    );
+    assert!(
+        why.contains("agents\\nin-the-store, where "),
+        "wanted its line break said as an escape: {why:?}"
+    );
+}
+
+// A unit's name is its maker's to choose too, and may hold a letter
+// that draws nothing, as one that clears a terminal's line does. The
+// log says the unit found with that letter as its escape.
+#[tokio::test]
+async fn a_unit_found_whose_name_holds_a_letter_that_draws_nothing_is_said_with_it_escaped() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its whole path");
+    let skiff = skiff_proving(&dir, By::Person);
+    grouped(
+        &dir,
+        "/user.slice/user-1000.slice/user@1000.service/app.slice/shell\u{1b}[2K.scope",
+    );
+    let said = said_of(&skiff, &dir, Some("launcher")).await;
+    assert_eq!(
+        dropped_for(&said),
+        format!(
+            "its asker runs in the unit app.slice/shell\\u{{1b}}[2K.scope, not in {UNIT}, \
+             which this machine declares as proving its surfaces"
+        ),
+        "wanted the letter that draws nothing said as its escape"
+    );
+}
