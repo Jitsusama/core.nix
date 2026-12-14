@@ -132,12 +132,15 @@ export function onRuns(
 		if (!m.peer || typeof carry?.carried !== "object" || !carry.carried) {
 			return;
 		}
-		// That the person wrote in it goes too: the fresh log holds none
-		// of their words, and this presence may be gone by its start.
+		// That the person wrote in it goes too, and when: the fresh log
+		// holds none of their words, and this presence may be gone by its
+		// start.
+		const spoken = m.presences.of(m.peer.session)?.spoken_at;
 		(carry.carried as Record<string, unknown>)[CARRY_NAME] = {
 			session: m.peer.session,
 			...startedSoFar(m),
 			...(m.peer.driven ? { driven: true } : {}),
+			...(spoken ? { spoken_at: spoken } : {}),
 		};
 	});
 

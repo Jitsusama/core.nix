@@ -18,9 +18,11 @@
  * what the sessions of another machine are told to do.
  *
  * Beside the word it holds when the person last wrote in the session,
- * as a time and never what they wrote, so a list of sessions on
- * another machine can say which they were in last. It moves only as
- * they write: a reload, a park or a roll of the log leaves it.
+ * as a time to the second and never what they wrote, so a list of
+ * sessions on another machine can say which they were in last. It
+ * moves only as they write: a reload, a park or a roll of the log
+ * leaves it. It says a line that reads as theirs reached the session,
+ * as `driven` does, and not that their hands were at this machine.
  */
 
 import type { SeatWord } from "../internal/away/from-seats.ts";
@@ -48,8 +50,12 @@ export interface Spoke {
 export type Spoken = Spoke & { readonly driven: boolean };
 
 /** What a session carries on with of it, from the presence `before` it. */
-export function spokeKept(before: Spoke | undefined): Spoken {
-	return { driven: before?.driven === true, ...spokenSaid(before?.spoken_at) };
+export function spokeKept(
+	before: Spoke | undefined,
+	now: number = Date.now(),
+): Spoken {
+	const kept = Date.parse(spokenSaid(before?.spoken_at).spoken_at ?? "");
+	return { driven: before?.driven === true, ...spokenSaid(saidAt(kept, now)) };
 }
 
 /**
@@ -58,17 +64,28 @@ export function spokeKept(before: Spoke | undefined): Spoken {
  * and `spoke` itself comes back where nothing moved, so its caller
  * need say nothing anew.
  */
-export function spokeNow(spoke: Spoken, at?: number): Spoken {
-	const said = spokenSaid(
-		at !== undefined && Math.abs(at) <= 8.64e15
-			? new Date(at).toISOString()
-			: undefined,
-	).spoken_at;
+export function spokeNow(
+	spoke: Spoken,
+	at?: number,
+	now: number = Date.now(),
+): Spoken {
+	const said = spokenSaid(saidAt(at, now)).spoken_at;
 	const later =
 		said !== undefined &&
 		(spoke.spoken_at === undefined || said > spoke.spoken_at);
 	if (spoke.driven && !later) return spoke;
 	return { ...spoke, driven: true, ...(later ? { spoken_at: said } : {}) };
+}
+
+/**
+ * The instant `at` as a presence says it, or nothing where it is none:
+ * to the whole second, which orders a list and tells no more, and
+ * never ahead of `now`. A time moves later alone, so one a fast clock
+ * gave would else stand until the clock passed it.
+ */
+function saidAt(at: number | undefined, now: number): string | undefined {
+	const whole = Math.floor(Math.min(at ?? Number.NaN, now) / 1000) * 1000;
+	return Math.abs(whole) <= 8.64e15 ? new Date(whole).toISOString() : undefined;
 }
 
 /** The time a presence says its person last wrote, held to its shape. */
