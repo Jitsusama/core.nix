@@ -137,3 +137,42 @@ async fn a_sprout_at_the_nodes_own_socket_says_which_session_asked_it() {
     let _ = stop.send(());
     node.await.expect("the node's task").expect("the node ends");
 }
+
+// The cell a start counts toward is read of the sessions' claims, and
+// which session asks of the kernel and pi's records. A line that put
+// one cell beside another cell's session would say two askers, so a
+// session that answers to another cell than the start counts toward
+// is left out, and the rest of who asked stands.
+#[test]
+fn a_start_says_no_session_that_answers_to_another_cell_than_it_counts_toward() {
+    use crate::node::asking_hold::{Asking, said_asking};
+    let agent = By::Agent(crate::declared::Kind::Fence);
+    let command = [r#"QUEST_WORKFLOW_SPROUT={"v":1,"words":"read the change"}"#.to_owned()];
+    let said = |cell: &str| {
+        let read = Asking {
+            stood: None,
+            surface: None,
+            session: Some(("01b2".to_owned(), cell.to_owned())),
+        };
+        said_asking((agent, Some("7WRKR1")), 7, &command, None, Some(&read))
+            .expect("a cell's seeded start says who asked it")
+    };
+
+    let its_own = said("7WRKR1");
+    let anothers = said("4UHC5Q");
+
+    assert_eq!(
+        its_own.asking_session.as_deref(),
+        Some("01b2"),
+        "the session that answers to the cell the start counts toward: {its_own:?}"
+    );
+    assert_eq!(
+        anothers.asking_session, None,
+        "no session that answers to another cell: {anothers:?}"
+    );
+    assert_eq!(
+        anothers.by,
+        Maker::Cell("7WRKR1".to_owned()),
+        "and who asked stands without it: {anothers:?}"
+    );
+}
