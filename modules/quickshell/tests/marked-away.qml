@@ -633,7 +633,11 @@ ShellRoot {
     // last second was two of the five minutes, and so was one in a
     // minute's first second with the tick a little late (a council,
     // 2026-12-13). A tick at a locked screen, or with no key come,
-    // counts nothing.
+    // counts nothing. Neither does one that finds the machine slept:
+    // the tick may be the first thing heard on waking, with keys in use
+    // left standing from before the lid closed, so the piece has the
+    // shell weigh the gap first, which forgets them. Unweighed, the
+    // tick counted a key nobody pressed (a council, 2026-12-14).
     function keysAtTheEdge() {
         const ticked = at => {
             piece.keyedAt = () => at;
@@ -654,13 +658,21 @@ ShellRoot {
         Still.locked = false;
         Still.inUse = false;
         const unused = ticked(other + 9 * root.minute);
+        keysAt("here", other, other + 10 * root.minute + 100);
+        key();
+        const awake = JSON.stringify(piece.keysTally);
+        Still.asleep = true;
+        ticked(other + 500 * root.minute);
+        const slept = [JSON.stringify(piece.keysTally) === awake, Still.inUse];
         piece.stoodAt = Number.NaN;
         Expect.same("the minutes a key is counted in: one for a touch in a minute's last "
             + "second and the tick half a second on, one for a touch in a minute's first "
             + "second and a tick after it, then one more at each tick that finds his keys "
             + "in use since the minute before, and none more at a tick at a locked screen "
-            + "or with no key come", [late, early, through, locked, unused],
-            [1, 1, [1, 2], 2, 2]);
+            + "or with no key come; and whether a tick that finds the machine slept "
+            + "leaves the count as it was, and his keys still said in use after it",
+            [late, early, through, locked, unused, slept],
+            [1, 1, [1, 2], 2, 2, [true, false]]);
         keysFaulted();
     }
 

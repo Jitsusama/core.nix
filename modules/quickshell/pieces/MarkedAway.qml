@@ -177,8 +177,12 @@ Piece {
     // heard): in how many minutes one has been heard. It is kept
     // here alone, so a shell started again has heard none and counts
     // from its start. A key at a locked screen isn't counted, being no
-    // one known to be him, and neither is the first after a stillness,
-    // which the shell hears before it says his keys are back.
+    // one known to be him. The first after a stillness is: the shell
+    // says his keys in use once that key is weighed (Still.qml), so it
+    // is read here under the coming back it began. Read before, it
+    // went uncounted, and the key that ended a sleep was counted
+    // under the coming back from before the lid closed, a fifth
+    // minute for one touch on waking (a council, 2026-12-14).
     property var keysTally: null
     // Whether the row offers the press: while the mark stands, the door
     // is there, none is being asked and none has said him back, the mark
@@ -254,8 +258,13 @@ Piece {
     // or his keys are being asked or have said him back, nor while the
     // node that says the mark is unheard: the time the mark was said at
     // is then the last one read, and a mark said again since would be
-    // taken off by keys that came back before it.
+    // taken off by keys that came back before it. A tick first has the
+    // shell weigh a line gone unsaid (Still.qml's `weigh`): after a
+    // sleep the tick may be the first thing either hears, and keys in
+    // use from before the lid closed were counted with nobody there.
     function keyed(ticked) {
+        if (ticked === true)
+            Still.weigh();
         if (Still.inUse !== true || Still.locked === true)
             return;
         const now = keyedAt();

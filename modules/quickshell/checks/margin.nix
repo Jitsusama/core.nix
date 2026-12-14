@@ -181,7 +181,9 @@
   # is stood in, and the time a key is heard at, so the cases say a key
   # in each minute themselves and wait on no clock: that the
   # compositor tells the shell of a key, and Still.qml's own word of one,
-  # are the stillness checks' (./still.nix), not run here.
+  # are the stillness checks' (./still.nix), not run here. A tick that
+  # finds the machine slept has the shell weigh the gap before the piece
+  # trusts keys in use, and counts no key for it.
   #
   # What the piece does given less is modules/quickshell/tests/
   # marked-away-unsaid.qml's, run twice. Over the shipped vocabulary it is
@@ -228,13 +230,9 @@
         property real markedSince: 0
       '';
       source = singleton "PiSource.qml" "property var markKind: null";
-      # No key since the shell started, as a shell that has seen no
-      # stillness says it, until a case says otherwise.
-      still = singleton "Still.qml" ''
-        property var all: ({ state: { word: "here", since: 0, stillFrom: 0 } })
-        property bool inUse: false
-        property bool locked: false
-      '';
+      # What the shell keeps of his keys, with a weighing a case can say
+      # finds the machine slept.
+      still = ../tests/stand-ins/marked-away-still.qml;
       options = singleton "Options.qml" ''
         property var sounds: ({ addressed: "knock.oga" })
         property var backDoor: ({ says: [], there: [] })
