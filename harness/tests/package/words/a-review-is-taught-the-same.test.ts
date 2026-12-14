@@ -17,7 +17,9 @@
  * Each place is held to its own sentence, as many times as it
  * teaches the rule: a file read whole would pass on one copy while
  * another drifted, and a phrase asked to be absent passes on any
- * other wrong one (council 000037).
+ * other wrong one (council 000037). A sentence is held to its end,
+ * so no clause after it takes it back, and a count that is wrong
+ * fails naming the sentence (council 000038).
  */
 
 import { readFileSync } from "node:fs";
@@ -45,6 +47,7 @@ const SAY = "extensions/review-integration/tools/say.ts";
 const PUBLISH = "extensions/review-integration/tools/draft-publish.ts";
 const TOOLS = "extensions/mesh-workflow/tools.ts";
 const LOOK_NOTE = "extensions/mesh-workflow/notes/show-person.md";
+const WAIT_NOTE = "extensions/mesh-workflow/notes/mesh-wait.md";
 const README = "extensions/review-integration/README.md";
 const GUIDE = "skills/review-guide/SKILL.md";
 
@@ -70,7 +73,7 @@ describe("a review the person asked for", () => {
 	])(
 		"is published once its session is confident, in %s, %i times",
 		(path, count, words) => {
-			expect(times(said(path), words)).toBe(count);
+			expect(times(said(path), words), words).toBe(count);
 		},
 	);
 
@@ -108,19 +111,25 @@ describe("a review the person asked for", () => {
 	])(
 		"waits on their own line alone, said or passed on with its time, in %s, %i times",
 		(path, count, words) => {
-			expect(times(said(path), words)).toBe(count);
+			expect(times(said(path), words), words).toBe(count);
 		},
 	);
 
 	it.each([
-		[DRAFT, "a peer's wish"],
-		[GUIDE, "a peer's wish"],
-		[LOOK_NOTE, "a peer's wish"],
+		[
+			DRAFT,
+			"Never hold one back behind a look, a waiting row or a question by your own caution or a peer's wish.",
+		],
+		[
+			GUIDE,
+			"Never hold a review back behind a look, a waiting row or a question by your own caution or a peer's wish.",
+		],
+		[
+			LOOK_NOTE,
+			"a look laid by a session's own caution or a peer's wish would be a thing waiting on him for what he already asked.",
+		],
 	])("is held back by no peer's wish, in %s", (path, words) => {
-		const read = said(path);
-
-		expect(read).toContain(words);
-		expect(read).not.toContain("a peer's word");
+		expect(times(said(path), words), words).toBe(1);
 	});
 
 	it("is held back by no look and no waiting row, in the two tools' words", () => {
@@ -134,14 +143,18 @@ describe("a review the person asked for", () => {
 		);
 	});
 
-	it("is the only draft of a review the wait tool leaves out, so one nobody asked for can be said by a row", () => {
-		expect(said(TOOLS)).not.toContain("Not for a review's draft either");
+	it("is what the wait tool's words end on, in its note", () => {
+		const words =
+			"Its words end by saying a row is not laid to hold back a review they asked for.";
+
+		expect(times(said(WAIT_NOTE), words), words).toBe(1);
 	});
 
-	it("waits where a passed-on line lacks their words or its time, in the guide", () => {
-		expect(said(GUIDE)).toContain(
-			"A line passed on without their words or its time still makes it wait: ask the session that passed it on for both before you publish.",
-		);
+	it("waits on a line passed on without their words or its time only until its passer is asked for both, in the guide", () => {
+		const words =
+			"A line passed on without their words or its time is not yet a line of theirs: ask the session that passed it on for both before you publish; where it answers that it has neither, or is gone, the line was a peer's wish and holds nothing.";
+
+		expect(times(said(GUIDE), words), words).toBe(1);
 	});
 });
 
@@ -149,21 +162,21 @@ describe("a review the person did not ask for", () => {
 	it.each([
 		[
 			AWAY,
-			"a review the user did not ask for is said to them before it is posted",
+			"a review the user did not ask for is said to them before it is posted.",
 		],
 		[
 			DRAFT,
-			"A review the person did not ask for is said to them before it is posted",
+			"A review the person did not ask for is said to them before it is posted.",
 		],
 		[
 			GUIDE,
-			"A review the person did not ask for is said to them before it is posted",
+			"A review the person did not ask for is said to them before it is posted.",
 		],
-		[AWAY_README, "one you did not ask for is said to you first"],
+		[AWAY_README, "one you did not ask for is said to you first."],
 	])(
 		"is said to them first, whoever wrote the change, in %s",
 		(path, words) => {
-			expect(times(said(path), words)).toBe(1);
+			expect(times(said(path), words), words).toBe(1);
 		},
 	);
 });
@@ -179,20 +192,23 @@ describe("what holds a write on another's change", () => {
 		},
 	);
 
-	it.each([README, GUIDE])(
-		"is, where a guard asks, a refusal with no person or with them away, and with no screen a refusal of a remark or a review alone, in %s",
-		(path) => {
-			const words = said(path);
-
-			expect(times(words, "the call is held and refused with its reason")).toBe(
-				1,
-			);
-			expect(times(words, "a remark or a review is refused, never sent")).toBe(
-				1,
-			);
-			expect(words).not.toMatch(/there is no screen to ask on, a remark/);
+	it.each([
+		"Where a guard asks and the session has no person, the call is refused with its reason; where the person is away it is kept for their return and refused until then",
+		"Otherwise, where the session has no screen to ask on, as inside a subagent, a remark or a review is refused, never sent",
+	])(
+		"is, where a guard asks, said in the README and the guide as the gate runs it: %s",
+		(words) => {
+			expect(times(said(README), words), README).toBe(1);
+			expect(times(said(GUIDE), words), GUIDE).toBe(1);
 		},
 	);
+
+	it("is not a warning of an unread queue the session is handed, where no gate opens, in the guide", () => {
+		const words =
+			"By default no gate opens: it is written to the transcript for the person before the act is tried, and the tool's answer does not carry it, so you are not told.";
+
+		expect(times(said(GUIDE), words), words).toBe(1);
+	});
 
 	it("is a typed line for an act, and the posting rule for a remark, in the read tool's words", () => {
 		expect(said(READ)).toContain(
@@ -200,13 +216,11 @@ describe("what holds a write on another's change", () => {
 		);
 	});
 
-	it("is a typed line or their yes for the merge's command, in the refusal of a review that would queue one", () => {
-		const refusal = said(PUBLISH);
+	it("is a typed line or their yes for the merge's command on a change not their own, in the refusal of a review that would queue one", () => {
+		const words =
+			"say the command alone with review_say, which on a change not their own goes on a line they typed asking for that merge, or their yes.";
 
-		expect(refusal).toContain(
-			"say the command alone with review_say, which goes on a line they typed asking for that merge, or their yes.",
-		);
-		expect(refusal).not.toContain("whose gate asks");
+		expect(times(said(PUBLISH), words), words).toBe(1);
 	});
 
 	it("names a review, in the refusal of a loose comment", () => {
