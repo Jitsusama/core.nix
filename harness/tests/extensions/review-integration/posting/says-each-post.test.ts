@@ -19,6 +19,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { postedFile } from "../../../../lib/core/review/posting/posted.ts";
 import { packageConfigPath } from "../../../../lib/internal/paths.ts";
 import { isRecord } from "../../../../lib/internal/record.ts";
+import { SESSION_LANDED } from "../../../../lib/internal/session/landings.ts";
 import {
 	drivenOver,
 	link,
@@ -26,8 +27,6 @@ import {
 	useNodeThePersonAsked,
 	windowHolding,
 } from "../../support/asked-review.ts";
-
-const LANDED = "session:landed:v1";
 
 /** A session over morgan's change `pull`, driven from the window `ctx`. */
 const over = (
@@ -39,7 +38,7 @@ const over = (
 	/** Each post the session said on pi's bus, oldest first. */
 	const said = () =>
 		made.stub.emitted
-			.filter((one) => one.event === LANDED)
+			.filter((one) => one.event === SESSION_LANDED)
 			.map((one) => one.data)
 			.filter((one) => isRecord(one) && one.posted !== undefined);
 	/** What the session wrote of its posts for its own log, oldest first. */
@@ -187,7 +186,7 @@ describe("a post a session makes in the person's name", () => {
 		]);
 		expect(
 			stub.emitted
-				.filter((one) => one.event === LANDED)
+				.filter((one) => one.event === SESSION_LANDED)
 				.map((one) => (isRecord(one.data) ? Object.keys(one.data) : [])),
 			"the approval keeps a landing of its own",
 		).toContainEqual(expect.arrayContaining(["approval"]));
