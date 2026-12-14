@@ -218,7 +218,9 @@ impl Guard {
     /// Whether a mark holds as this is asked, by a look that says
     /// nothing: a mark it finds too old is still the next step's to say.
     /// It goes by what the steps had seen, so a mark too old for the
-    /// step is too old for it.
+    /// step is too old for it. Asked by the night's count alone, which
+    /// only Linux has.
+    #[cfg(target_os = "linux")]
     pub(super) fn a_mark_holds(&self) -> bool {
         let marked = &self.config.writer_holds;
         // The guard's own time as it started, before every look: an
