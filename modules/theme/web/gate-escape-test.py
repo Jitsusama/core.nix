@@ -133,6 +133,10 @@ IN_A_SHADOW = (
     ' kept.innerHTML = "{}"; kept.firstChild.{}();'
 )
 HOST = 'at("host")'
+# One a component makes with the list and never shows: no layer, though it is one's markup.
+NEVER_SHOWN = (
+    'at("host").attachShadow({ mode: "open" }).innerHTML = "<div popover><p>A tip</p></div>";'
+)
 # A component within a component: the host of that layer, itself in a shadow root.
 DEEPER = (
     ' const outer = at("host").attachShadow({ mode: "open" }); outer.innerHTML = "<div></div>";'
@@ -340,7 +344,13 @@ LEFT = {
     ),
     "a popover beside a popover never shown in a shadow root": (
         CARD.format("") + '<div id="host"></div>',
-        AS_A_CARD,
+        f"{NEVER_SHOWN} {AS_A_CARD}",
+        "",
+        "",
+    ),
+    "a popover slotted in a component in a dialog closed by none": (
+        WITHIN.format(' closedby="none"', f'<div id="host">{CARD.format("")}</div>'),
+        f'at("host").attachShadow({{ mode: "open" }}).innerHTML = "<slot></slot>"; {IN_A_SHEET}',
         "",
         "",
     ),
@@ -386,6 +396,7 @@ SHEET_STAYS = {
     "a modal dialog in a dialog that isn't modal",
     "a dialog closed by any in a dialog closed by none",
     "a popover slotted into a sheet in a shadow root",
+    "a popover slotted in a component in a dialog closed by none",
 }
 # What a row's page does as it loads, before any key: a layer up at rest was shown before
 # the list, so a real Escape asks the list first.
@@ -393,9 +404,6 @@ AT_REST = {
     "a modal dialog with a dialog shown at rest beside it": 'at("tip").show();',
     "a popover with a dialog shown at rest in a shadow root": IN_A_SHADOW.format(
         HOST, "<dialog><p>A note</p></dialog>", "show"
-    ),
-    "a popover beside a popover never shown in a shadow root": (
-        'at("host").attachShadow({ mode: "open" }).innerHTML = "<div popover><p>A tip</p></div>";'
     ),
 }
 # Whether the page's Keys list is up: its heading drawn, within whatever holds it.
