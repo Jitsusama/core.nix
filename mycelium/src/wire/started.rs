@@ -115,4 +115,30 @@ mod tests {
             "one saying it has a starter is written with the key left out"
         );
     }
+
+    // An agent no session is proved to stand behind asks a start, and
+    // the book names it no starter: no cell ends it after. The node
+    // says so in the start's answer, where its asker reads it.
+    #[test]
+    fn a_start_answered_as_having_no_starter_is_read_and_written_so() {
+        let said = answered(&json!({"no_starter": true}));
+        assert_eq!(
+            passed_on(&said),
+            said,
+            "an answer saying its start has no starter keeps the word as it is passed on"
+        );
+    }
+
+    // The word is a yes or nothing. An answer that says it as
+    // anything else is no answer, as one whose `launched` is none.
+    #[test]
+    fn a_start_answered_with_a_starter_word_that_is_no_yes_does_not_read() {
+        for other in [json!("yes"), json!(1), json!(null), json!({})] {
+            let said = answered(&json!({"no_starter": other}));
+            assert!(
+                serde_json::from_value::<Started>(said).is_err(),
+                "an answer whose `no_starter` is {other} is read as no answer"
+            );
+        }
+    }
 }

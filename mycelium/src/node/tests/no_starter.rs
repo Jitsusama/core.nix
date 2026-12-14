@@ -1,5 +1,7 @@
-//! The tests of what a start's answer says of its starter: no word
-//! of one where a proved session or the person asked, where a
+//! The tests of what a start's answer says of a start the book names
+//! no starter of: an agent's that no session is proved to have asked,
+//! told so as the start begins, since no cell ends it after; and no
+//! word of it where a proved session or the person asked, where a
 //! machine answers a start relayed to it, whose starter its maker's
 //! book names, or where the start brings a session its carry's line
 //! kept a starter of.
@@ -57,6 +59,27 @@ fn named_last(dir: &Path, key: &str) -> Option<Value> {
     let line: Value = serde_json::from_str(last).expect("a line of the book");
     let named = line.get(key).filter(|cell| !cell.is_null());
     named.cloned()
+}
+
+// A road that sprouts each hour from a program no session's claim
+// proves: its starts begin, the book names no starter of them, and a
+// cell that asks the node to end one after is refused, with nothing
+// said at the start. The answer says it then, to whoever asked, so
+// the asker knows who ends what it began. An agent proved as a
+// session this node doesn't hold is no cell's either.
+#[tokio::test]
+async fn a_start_no_proved_session_asked_is_answered_as_having_no_starter() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let skiff = skiff_asking_tern(dir.path(), &store, &["5e55aa01", "5e55aa02"]).await;
+    for charged in [None, Some("s-unheld")] {
+        let answer = begun(&skiff, false, charged).await;
+        assert_eq!(
+            (started_by_last(dir.path()), answer.get("no_starter")),
+            (None, Some(&json!(true))),
+            "an agent's start proved as {charged:?} is booked with no starter and answered so"
+        );
+    }
 }
 
 // The word is said of a start with no starter alone: one a session

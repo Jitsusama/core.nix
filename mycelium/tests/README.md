@@ -508,7 +508,11 @@ reader.
   its name and its zone, or the folder that launcher was asked
   for, with no word of a folder not asked, and both as the node
   said them with `-o json`; and a tree said of a start on another
-  machine than the one asked on, said as asked for and not as cut
+  machine than the one asked on, said as asked for and not as cut;
+  and, of a start its node answers as having no starter, who ends
+  it and the words the person ends it by, said after where it
+  began and ahead of the words that join it, and the node's own
+  key with `-o json`
 - `sprouted_behind.rs`: `mycelium sprout --behind`, which says the
   person is behind the session that asks. Said to the node's own
   socket and to a worker socket, below its hold and on a machine
