@@ -153,13 +153,8 @@ pub fn run() -> Result<(), String> {
         let receivers = each(&heard, sony::listed, |at| read_receiver(&at_home, at));
         let printers = each(&heard, hp::listed, |at| read_printer(&at_home, at));
         let apple_tvs = each(&heard, airplay::listed, |at| read_apple_tv(&at_home, at));
-        let mut televisions = samsung::ask(&mut tvs, &heard, |address| {
-            read_television(&at_home, address)
-        });
+        let mut televisions = ask_televisions(&mut tvs, &heard, &at_home, away);
         tv_file.keep(&tvs);
-        if away {
-            samsung::while_away(&mut televisions);
-        }
         let looks = screens.look(&mut televisions, away, |address, last| {
             apps::look(&screen_agent, address, last)
         });
@@ -420,6 +415,22 @@ fn read_apple_tv(agent: &Agent, address: &str) -> Result<airplay::Answer, String
 /// no longer than a TV's answer could be. An error status, a redirect or
 /// a page past that is the box answering with something else, so a TV
 /// that starts refusing isn't taken for one asleep.
+/// This minute's ask of each Samsung TV eero lists, remembering each in
+/// `tvs`; while the last record took this machine as `away`, a page not
+/// giving eero's hardware address for its box is refused as a stranger's.
+fn ask_televisions(
+    tvs: &mut samsung::Heard,
+    heard: &Result<Value, String>,
+    at_home: &Agent,
+    away: bool,
+) -> Vec<samsung::Asked> {
+    let mut asked = samsung::ask(tvs, heard, |address| read_television(at_home, address));
+    if away {
+        samsung::while_away(&mut asked);
+    }
+    asked
+}
+
 fn read_television(agent: &Agent, address: &str) -> samsung::Reply {
     let read = agent
         .get(&samsung::url(address))

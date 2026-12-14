@@ -626,9 +626,9 @@ fn a_failing_look_says_no_app_keeps_the_last_and_is_said_once() {
         // The failed look counts toward the hourly sweep, and is all
         // that changes of the last.
         let mut counted = kept.clone();
-        counted
-            .values_mut()
-            .for_each(|last| last.since_swept += failed);
+        for last in counted.values_mut() {
+            last.since_swept += failed;
+        }
         assert_eq!(
             (tvs[0].app.clone(), &screens.shown),
             (None, &counted),
