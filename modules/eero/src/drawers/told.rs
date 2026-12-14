@@ -1,17 +1,16 @@
-//! What a device's drawer says of what net tells (net.rs), ahead of how
+//! What a device's drawer says of what net tells (net/mod.rs), ahead of how
 //! it's on the network: a thermostat's temperature, humidity, what it's
 //! doing and what it's set to, each room sensor by its own name, and
 //! when it was read where it didn't answer net's last ask; a TV's power.
-//! Each is worded as its row words it (told.rs), so the two never differ.
+//! Each is worded as its row words it (net/told.rs), so the two never differ.
 
 use ready_rows::numbers::Numbers;
 use ready_rows::time::{self as said_at, Form};
 use serde_json::{Value, json};
 
 use super::node::{fact, heading};
-use crate::net;
+use crate::net::{self, told};
 use crate::rows::{Words, fill};
-use crate::told;
 
 /// The facts net tells of a device, under a heading saying what it is;
 /// none for a device net reads nothing of.

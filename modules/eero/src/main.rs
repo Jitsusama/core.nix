@@ -69,7 +69,6 @@ mod served;
 mod session;
 mod status;
 mod time;
-mod told;
 mod views;
 mod waiting;
 mod watch;

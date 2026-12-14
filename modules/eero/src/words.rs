@@ -177,7 +177,7 @@ const SAID: &[(&str, &[&str])] = &[
             "paused",
             "blocked",
             "to",
-            // What net tells of a thermostat and a TV (told.rs).
+            // What net tells of a thermostat and a TV (net/told.rs).
             "degrees",
             "humidity",
             "heating",

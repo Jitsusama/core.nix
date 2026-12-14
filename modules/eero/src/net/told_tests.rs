@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 
 use crate::drawers;
 use crate::net::Said;
-use crate::rows::tests::{model, told, words};
+use crate::rows::tests::{joined, model, told, words};
 use crate::rows::{self, DOT};
 
 /// The thermostat the contract's network lists.
@@ -15,20 +15,6 @@ const THERMOSTAT: &str = "02:00:00:00:00:0d";
 
 /// The Samsung device it lists, which net tells is a TV.
 const TV: &str = "02:00:00:00:00:15";
-
-/// Items as the shell joins them, a time said by its form in brackets.
-fn joined(items: &Value) -> String {
-    items
-        .as_array()
-        .expect("items are a list")
-        .iter()
-        .map(|item| match item["as"].as_str() {
-            Some(form) => format!("<{form}>"),
-            None => item["said"].as_str().unwrap_or("").to_owned(),
-        })
-        .collect::<Vec<_>>()
-        .join(DOT)
-}
 
 /// The row of the device at `mac`, made with what net tells.
 fn row(net: &Said, mac: &str) -> Value {

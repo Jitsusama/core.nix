@@ -1,4 +1,4 @@
-//! What net tells of a device (net.rs), in the launcher's words, said one
+//! What net tells of a device (mod.rs), in the launcher's words, said one
 //! way by its row and its drawer: a thermostat's temperature to a tenth,
 //! as net's own command says it, what it's doing and what it's set to,
 //! and a TV's power.

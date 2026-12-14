@@ -19,8 +19,8 @@ use crate::called;
 use crate::drawers;
 use crate::model::{BackhaulKind, CloudState, Device, HomeNetwork, Node, Profile};
 use crate::net;
+use crate::net::told;
 use crate::time::to_unix;
-use crate::told;
 pub use crate::words::Words;
 pub(crate) use crate::words::fill;
 

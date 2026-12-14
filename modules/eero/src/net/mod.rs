@@ -17,6 +17,8 @@ use serde_json::Value;
 
 use crate::model::HomeNetwork;
 
+pub mod told;
+
 /// What net says, each device by every hardware address net knows it by,
 /// in lower case, as eero lists them.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -188,8 +190,8 @@ mod tests {
 
     #[test]
     fn only_a_device_net_names_otherwise_is_renamed() {
-        let network: HomeNetwork =
-            serde_json::from_str(include_str!("../home-network.json")).expect("the model parses");
+        let network: HomeNetwork = serde_json::from_str(include_str!("../../home-network.json"))
+            .expect("the model parses");
         assert!(
             matches!(Said::NOTHING.named(&network), Cow::Borrowed(_)),
             "with net saying nothing, the network was copied"

@@ -49,7 +49,7 @@ pub(crate) fn told() -> net::Said {
 const PAGE: &str = "http://sites.localhost:8484/network/";
 
 /// Items as the shell joins them, a time said by its form in brackets.
-fn joined(items: &Value) -> String {
+pub(crate) fn joined(items: &Value) -> String {
     items
         .as_array()
         .expect("items are a list")
