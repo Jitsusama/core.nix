@@ -522,7 +522,7 @@ rec {
               any program of the account's would then be read as the
               person's. Name no path in the store either: each switch
               changes it, and a node that still runs would go on holding
-              the launcher to the path from before.
+              that program to the path from before.
             '';
           };
         };
