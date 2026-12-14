@@ -188,8 +188,8 @@ ShellRoot {
     readonly property string reopens: "verb:agents:to-reopen:one"
 
     function own(key, one, row) {
-        if (!["verb:agent:switch", "verb:agent:talk", "verb:agent:answer", root.reopens]
-            .includes(one.key))
+        if (!["verb:agent:switch", "verb:agent:talk", "verb:agent:answer", root.reopens,
+            "agents:pause-all", "verb:machines:start", "verb:machines:update"].includes(one.key))
             return null;
         root.made.push(`${one.key} ${one.ask?.address ?? row?.held?.address ?? ""}`);
         return theAgents.thing({ key: one.key, name: one.key, stays: true, run: () => {} });
@@ -245,6 +245,10 @@ ShellRoot {
             search();
         else if (waiting === "the ended's rows")
             ended();
+        else if (waiting === "Health's rows")
+            health();
+        else if (waiting === "the machine's page")
+            machine();
         else if (waiting === "the shut watch")
             shut();
     }
@@ -458,6 +462,51 @@ ShellRoot {
             [root.reopens, "cell/OLDC01", [root.reopens, "verb:details", "verb:more"]]);
         Expect.expect("Agents makes Reopen of the row that holds it",
             made.includes(`${root.reopens} MOOR01`) && made.includes(`${root.reopens} OLDC01`),
+            made.join(", "));
+        root.healthRow = named(places.rows(), "Health");
+        root.waiting = "Health's rows";
+        theLauncher.held = [{ row: { key: "collection:agents" } }];
+        theLauncher.enter(root.healthRow);
+    }
+
+    // Health: each check steps where its trouble is, to a place of the
+    // daemon's or of the launcher's own, and its one act is Agents' to do.
+    property var healthRow: null
+    function health() {
+        const rows = root.healthRow.verbs();
+        if (rows.length < 11)
+            return;
+        Expect.same("Health's checks in the daemon's order, then its act", names(rows), ["Cells",
+            "Machines", "Links", "Queue", "Receptors", "Starts", "Carried", "Budgets", "Spec",
+            "Asked For", "Pause All Agents"]);
+        Expect.same("a check steps to the lens or the part its trouble is in",
+            [rows[0].watches, rows[0].list, rows[1].watches, rows[2].watches],
+            ["lens/standing/stuck", true, "machines", "health/links"]);
+        Expect.expect("one of the launcher's own places is asked of Agents",
+            ["jobs", "receptors", "spend", "asked"].every(name =>
+                lends.includes(`{"collection":"${name}"}`))
+            && lends.includes("{\"own\":\"carried\"}") && lends.includes("{\"own\":\"spec\"}"),
+            lends.join(" "));
+        Expect.same("Pause All Agents is Agents' own to do, never sent as served",
+            [named(rows, "Pause All Agents").returns?.key, made.includes("agents:pause-all ")],
+            ["agents:pause-all", true]);
+        root.waiting = "the machine's page";
+        theLauncher.held = [{ row: { key: "collection:agents" } },
+            { row: places.stepping("machine/heron") }];
+    }
+
+    // A machine's page: starting a session there and updating it are
+    // Agents' to do, and copying its name is done as served.
+    function machine() {
+        const rows = places.rowsOf("machine/heron");
+        if (!rows.some(row => row.name === "Copy the Name"))
+            return;
+        Expect.same("a machine's acts end its page, the first two made by Agents",
+            rows.slice(-3).map(row => [row.name, row.returns?.key]),
+            [["Start a Session Here", "verb:machines:start"], ["Update It", "verb:machines:update"],
+                ["Copy the Name", undefined]]);
+        Expect.expect("each made from the machine its ask names",
+            made.includes("verb:machines:start ") && made.includes("verb:machines:update "),
             made.join(", "));
         root.waiting = "the shut watch";
         theLauncher.open = false;
