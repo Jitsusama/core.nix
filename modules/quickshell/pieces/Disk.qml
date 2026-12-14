@@ -27,6 +27,7 @@
 import qs
 import QtQuick
 import "../FileFacts.js" as FileFacts
+import "AwayMark.js" as AwayMark
 import "Drawers.js" as Drawers
 import "../launcher/ReadyRows.js" as Ready
 
@@ -107,7 +108,7 @@ Piece {
     // Only critically full or frozen wants Joel, and then at once.
     wants: criticallyFull || frozen.length > 0
     now: wants
-    value: frozen.length > 0 ? "froze " + frozen.map(writer => plain(writer.name)).join(", ")
+    value: frozen.length > 0 ? "froze " + frozen.map(writer => named(writer.name)).join(", ")
         : short || !silent ? valueItems.map(item => item.said).join(" \u00b7 ")
         : "guard stopped"
     // How the worst disk stands, then its room, "nearly full \u00b7 8.59 GB
@@ -121,7 +122,11 @@ Piece {
         }])
 
     title: "Disks"
-    hint: frozen.length > 0 ? `${plain(frozen[0].name)} was frozen for filling ${frozen[0].path}`
+    // The piece's own words lead: a line takes its direction from its
+    // first letter, and a name that opened it in a script read from the
+    // right would lay the whole hint out from the right.
+    hint: frozen.length > 0
+        ? `A writer was frozen for filling ${frozen[0].path}: ${named(frozen[0].name)}`
         : short ? `${worst.path} is short of room: ${shown(worst.free)} free`
         : accountStopped ? "The disk guard stopped, so nothing keeps the disks from filling"
         : machineStopped ? "The machine's disk guard stopped, so nothing keeps the disks"
@@ -154,12 +159,14 @@ Piece {
     // A name another process chose, as the piece says it. A writer names
     // itself, and the bar joins its pieces' words with line breaks: a line
     // break, a control or a mark that turns a run of text about would draw
-    // a line of the name's own or reverse the piece's words, so each is
-    // said as a question mark.
-    function plain(name) {
-        return String(name).replace(
-            /[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g,
-            "?");
+    // a line of the name's own or reverse the piece's words, and one that
+    // draws nothing would read as no name. Each is said as a space, by the
+    // one list the shell keeps of them (AwayMark.js), which a list kept
+    // here would fall short of; a name that is no text, or has nothing left
+    // to draw, is said as having none.
+    function named(name) {
+        const said = AwayMark.plain(typeof name === "string" ? name : "");
+        return said === "" ? "a writer with no name" : said;
     }
     // What a pass that reached nothing says of how it ended. One that only
     // gave way is no stop of the guard's own, and says what it gave way to

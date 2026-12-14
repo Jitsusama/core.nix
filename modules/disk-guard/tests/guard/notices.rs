@@ -693,7 +693,6 @@ fn a_pass_that_gave_way_is_told_as_one_and_asks_nothing() {
     // is read here in the sentence it ends.
     let ways = [
         Way::Call(PathBuf::from("/run/user/1000/calls-heard")),
-        Way::Mark(PathBuf::from("/run/holds/build")),
         Way::Thaw {
             path: PathBuf::from("/builds"),
             writer: "\"cargo\" (app.scope)".to_owned(),

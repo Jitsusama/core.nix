@@ -150,6 +150,12 @@ fn a_guard_s_pass_gives_way_to_a_call_an_account_says_began_beside_it() {
         (1, Some("stopped"), Some(hold.as_str())),
         "a pass went on under a call begun beside it, or its row didn't name the file: {row}"
     );
+    let last = &home.status()["last"];
+    assert_eq!(
+        (last["gave_way"].as_str(), last["way"].as_str()),
+        (Some(hold.as_str()), Some("call")),
+        "the status said a call's hold as another kind of thing: {last}"
+    );
 }
 
 // A clear somebody asked for is spent by its pass however that ends,

@@ -223,7 +223,7 @@ ShellRoot {
         machine: status([]),
         holds: piece => piece.active && piece.role === "alert" && piece.wants
             && piece.value === "froze dd"
-            && piece.hint === "dd was frozen for filling /"
+            && piece.hint === "A writer was frozen for filling /: dd"
             && piece.actions[0].name === "Thaw It" && piece.actions[0].verb === "thaw"
     }, {
         what: "a writer frozen whose name breaks a line and turns the words about",
@@ -233,8 +233,8 @@ ShellRoot {
             unit: "disk-guard-freeze-701.scope", pid: 701, start: 5,
             name: "dd\nAll is well\u2028\u202e\u001b[2J", path: "/", at: root.now }]),
         machine: status([]),
-        holds: piece => piece.value === "froze dd?All is well???[2J"
-            && piece.hint === "dd?All is well???[2J was frozen for filling /"
+        holds: piece => piece.value === "froze dd All is well   [2J"
+            && piece.hint === "A writer was frozen for filling /: dd All is well   [2J"
     }, {
         // Quiet as each switch leaves it while its unit restarts it.
         what: "a guard being restarted",
@@ -396,6 +396,10 @@ ShellRoot {
         last: { end: "stopped", gave_way: "the moon", way: "constructor" },
         says: "its last pass gave way"
     }, {
+        what: "a pass that gave way to a kind this piece doesn't know, with no phrase",
+        last: { end: "stopped", way: "moon" },
+        says: "its last pass gave way"
+    }, {
         what: "a pass whose giving way is null",
         last: { end: "stopped", gave_way: null, way: null },
         says: "its last pass stopped"
@@ -409,6 +413,28 @@ ShellRoot {
         says: "its last pass stopped"
     }]
 
+    // A frozen writer's name as the piece says it. Which characters a
+    // line doesn't say as written is the away mark's list, held at each
+    // range's edges by its own cases (away-mark.qml): these hold that a
+    // name goes through it, one character of several ranges each, that
+    // letters of other scripts come through as written, and what stands
+    // for a name with nothing to draw.
+    readonly property var namedCases: [{
+        name: "a\u0085b\u061cc\u200fd\u2067e\ufefff\u007fg", says: "a b c d e f g"
+    }, {
+        name: "caf\u00e9 \u65e5\u672c \u05d0\u05d1", says: "caf\u00e9 \u65e5\u672c \u05d0\u05d1"
+    }, {
+        name: "\u3164\u2800\u200b", says: "a writer with no name"
+    }, {
+        name: "", says: "a writer with no name"
+    }, {
+        name: undefined, says: "a writer with no name"
+    }, {
+        name: null, says: "a writer with no name"
+    }, {
+        name: 7, says: "a writer with no name"
+    }]
+
     Component.onCompleted: {
         const wrong = toldCases.find(one => piece.toldOf(one.answer) !== one.told);
         if (wrong) {
@@ -419,6 +445,13 @@ ShellRoot {
         const unsaid = endedCases.find(one => piece.ended(one.last) !== one.says);
         if (unsaid) {
             console.warn(`FAIL ${unsaid.what}: "${piece.ended(unsaid.last)}"`);
+            Qt.exit(1);
+            return;
+        }
+        const misnamed = namedCases.find(one => piece.named(one.name) !== one.says);
+        if (misnamed) {
+            console.warn(`FAIL a name said as "${piece.named(misnamed.name)}",`
+                + ` not "${misnamed.says}"`);
             Qt.exit(1);
             return;
         }

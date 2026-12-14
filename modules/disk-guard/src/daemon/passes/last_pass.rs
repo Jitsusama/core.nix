@@ -29,6 +29,8 @@ pub struct LastPass {
     pub gave_way: Option<String>,
     /// Which kind of thing that was, in a word, for a reader that
     /// words it itself: the bar says it in a few words of its own.
+    /// The two are set together, by `gave_way` alone: a status with
+    /// the words and no kind reads as an earlier guard's.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub way: Option<Kind>,
 }

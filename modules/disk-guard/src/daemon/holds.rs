@@ -162,6 +162,30 @@ mod tests {
         );
     }
 
+    // A mark is somebody's word that writers work, and a call is only
+    // what an account's file says: where both stand, the pass names
+    // the mark, and its reader says a writers' hold and not a call.
+    #[test]
+    fn a_pass_under_a_mark_and_a_call_names_the_mark() {
+        let dir = tempfile::tempdir().unwrap();
+        let account = dir.path().join("1000");
+        fs::create_dir(&account).unwrap();
+        let marks = [dir.path().join("mark")];
+        let looks = Looks::new(&marks, Some(dir.path()), Call::default(), 0.0);
+        fs::write(account.join("calls-heard"), "on\n").unwrap();
+        assert_eq!(
+            looks.held(),
+            Some(Way::Call(account.join("calls-heard"))),
+            "a pass under a call alone didn't name it"
+        );
+        fs::write(&marks[0], "").unwrap();
+        assert_eq!(
+            looks.held(),
+            Some(Way::Mark(marks[0].clone())),
+            "a pass under a mark and a call named the call"
+        );
+    }
+
     // A call gone on past the longest one holds anything keeps no pass
     // from starting, so a pass under way gives it no way either, though
     // its account's file still says it is on.
