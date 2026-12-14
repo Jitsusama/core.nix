@@ -247,7 +247,7 @@ fn asked(line: &str) -> Result<String, String> {
 
 /// The process at the other end of `caller`, as the kernel says it.
 #[cfg(target_os = "linux")]
-fn peer(caller: &UnixStream) -> Option<u32> {
+pub(crate) fn peer(caller: &UnixStream) -> Option<u32> {
     use std::os::fd::AsRawFd;
     let mut said = libc::ucred {
         pid: 0,
@@ -274,7 +274,7 @@ fn peer(caller: &UnixStream) -> Option<u32> {
 /// The process at the other end of `caller`, which nothing here
 /// asks of this kernel.
 #[cfg(not(target_os = "linux"))]
-fn peer(_: &UnixStream) -> Option<u32> {
+pub(crate) fn peer(_: &UnixStream) -> Option<u32> {
     None
 }
 
