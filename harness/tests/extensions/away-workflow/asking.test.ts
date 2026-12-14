@@ -25,7 +25,8 @@ describe("a reply whose last line says nothing is needed", () => {
 		"Needs you: nothing \u2014 answered through a peer",
 		"Needs you: nothing (a peer answered it)",
 		"Needs you: none; it was overtaken",
-		"Needs you: nothing since a peer answered it",
+		"Needs you: nothing because a peer answered it",
+		"Needs you: nothing, while you were out a peer answered it",
 	]) {
 		it(`reads "${last}" as its word that nothing waits on them`, () => {
 			const reply = `It was answered elsewhere.\n\n${last}`;
@@ -51,6 +52,8 @@ describe("a reply whose last line says nothing is needed", () => {
 		"Needs you: nothing until the verdict is in",
 		"Needs you: nothing, until the gate ends",
 		"Needs you: nothing pending the gate",
+		"Needs you: nothing since my question above",
+		"Needs you: nothing now that the gate passed",
 	]) {
 		it(`reads "${last}" as no word that an earlier ask is over`, () => {
 			const reply = `Read the peer's line.\n\n${last}`;
@@ -169,6 +172,11 @@ describe("a reply marked as needing its person", () => {
 		"nothing, until the gate ends",
 		"none while the council reads",
 		"nothing since a peer answered it",
+		"nothing until the verdict is in, by 8:40 pm at the latest.",
+		"nothing till the gate ends",
+		"nothing pending the gate",
+		"nothing before the gate ends",
+		"nothing because a peer answered it",
 		"nothing yet. Your go comes once the gate ends.",
 		"nothing for now, the gate is still running",
 		"none yet (the council is out)",
@@ -195,6 +203,14 @@ describe("a reply marked as needing its person", () => {
 		"nothing more. Or shall I take the first?",
 		"no decision can be made until you log in",
 		"nothing until you say which of the two?",
+		"nothing until you say go",
+		"nothing, until you pick one of the two",
+		"nothing pending your approval",
+		"nothing until the gate ends, but confirm the window",
+		"nothing while the gate runs; say go when it is green",
+		"nothing until the verdict is in. Meanwhile pick one.",
+		"nothing because the peer is out. Pick one.",
+		"nothing now that the gate passed",
 		"nothing to decide, but confirm the window",
 		"none of these, so say which you want",
 	]) {
