@@ -5,8 +5,8 @@ the Home Network served by the eero daemon's stand-in (tests/desktop/stand-ins/s
 which says each act it is asked in its log. A catalogue run never does such an act, and
 offers it only while his own Ask answers (served by tests/stand-in-held-ask.py) and he still
 stands on the question he put, as pi-ask's tool asks one: from a shut launcher, over one he is
-in or once he has typed on it offers nothing and opens nothing. A terminal's `launcher do`
-asks before it. The rule is held
+in, or once he has typed on or moved to another row, it offers nothing and opens nothing, and
+says which of the two kept it back. A terminal's `launcher do` asks before it. The rule is held
 case by case in tests/walked.qml; this holds that the launcher's two walks ask it of a real row,
 named by the words its daemon's key has.
 """
@@ -44,6 +44,10 @@ STEP = " \u203a "
 RETURNS = 4
 # How a run that offers nothing ends: the call that works.
 ASKS_FIRST = "from a terminal, `launcher do` asks before it"
+# What such a run says where no question of his to Ask waits, and where one does and he has
+# gone on from it: told apart, so each case fails for its own ground.
+UNASKED = "only where he waits on Ask for it"
+GONE_ON = "he has gone on from it"
 # A question for Ask, whose stand-in leaves every one unanswered until it's stopped, that
 # nothing else the launcher finds answers.
 HELD_QUESTION = "would zzyx never end?"
@@ -52,6 +56,8 @@ HELD_AGAIN = "would zzyx ever begin?"
 # A third, and what he types on from it: a question still, so Ask's row stays under Return.
 HELD_LEFT = "would zzyx stay put?"
 TYPED_ON = " or go?"
+# One whose words find the speed test's row too, below Ask's, for him to move to.
+HELD_BESIDE = "speed test?"
 # What Ask's row is named while its question is asked and nothing is said yet (Ask.qml).
 ASKING = "\u2026"
 # Words a run gives with the speed test, which takes none.
@@ -202,6 +208,12 @@ def test_a_run_while_his_own_ask_answers_is_offered_where_he_waits(shell: Shell)
     )
     stands = shell.showing().get("quietStands")
     assert stands is True, f"the offer set no quiet over keys on their way: {stands}"
+    # Off his question now, the offer standing: a second run is refused, not laid over it.
+    again = cast("Json", json.loads(shell.as_account(asked)))
+    assert "offered" not in again, f"a second run was laid over the offer: {again}"
+    assert GONE_ON in str(again.get("said", "")), f"the second run didn't say why: {again}"
+    under = (shell.showing()["selected"] or {}).get("name")
+    assert under == SPEED_TEST, f"the second run moved him off the offered row to {under}"
     line = str(his_return(shell)["command"]["line"])
     assert "speedtest" in line, f"his Return on the offered row wrote another line: {line}"
     assert acted(shell) == before, f"eero was asked it: {eero_said(shell).read_text()}"
@@ -212,7 +224,9 @@ def test_a_run_once_he_has_typed_on_from_his_question_offers_nothing(shell: Shel
 
     Read by Ask's stage alone, the offer came wherever in the launcher he had gone since he
     asked, taking his place while the question he had left still answered (a council,
-    2026-12-14).
+    2026-12-14). Back on the question, the letters taken off, the same run is offered: the
+    question waited all along, so it was his going that refused the first, and coming back
+    is the way to the offer.
     """
     entry = speed_test(shell)
     asked_and_waiting(shell, HELD_LEFT)
@@ -221,12 +235,46 @@ def test_a_run_once_he_has_typed_on_from_his_question_offers_nothing(shell: Shel
     before = acted(shell)
     did = cast("Json", json.loads(shell.as_account(shell.ipc("run", shlex.quote(entry["id"])))))
     assert "offered" not in did, f"the run was offered though he had typed on: {did}"
+    assert GONE_ON in str(did.get("said", "")), f"the run didn't say he had gone on: {did}"
     assert str(did.get("said", "")).endswith(ASKS_FIRST), f"the run didn't say what works: {did}"
     now = shell.showing()
     assert now["typed"] == stood["typed"], f"the run took what he typed: {now['typed']!r}"
     selected = (now["selected"] or {}).get("name")
     was = (stood["selected"] or {}).get("name")
     assert selected == was, f"the run moved him from {was} to {selected}"
+    for _ in TYPED_ON:
+        shell.send_key("backspace")
+    shell.launcher_until(
+        lambda shown: (
+            shown["typed"] == HELD_LEFT and (shown["selected"] or {}).get("name") == ASKING
+        )
+    )
+    back = cast("Json", json.loads(shell.as_account(shell.ipc("run", shlex.quote(entry["id"])))))
+    assert back.get("offered") is True, f"back on his question, the run wasn't offered: {back}"
+    assert acted(shell) == before, f"eero was asked it: {eero_said(shell).read_text()}"
+
+
+def test_a_run_once_he_has_moved_to_another_row_offers_nothing(shell: Shell) -> None:
+    """A run from outside, while Ask answers and he is on another row his words found, is refused.
+
+    Moving the selection changes neither the line nor the steps, so a rule that read only
+    those offered still, and the act took his place under a Return he meant for the row he
+    had moved to (a council, 2026-12-14).
+    """
+    entry = speed_test(shell)
+    asked_and_waiting(shell, HELD_BESIDE)
+    beside = [name for name in shell.showing()["rows"] if name != ASKING]
+    assert beside, f"nothing stands beside Ask's row to move to: {shell.showing()['rows']}"
+    shell.down_to(beside[0])
+    before = acted(shell)
+    did = cast("Json", json.loads(shell.as_account(shell.ipc("run", shlex.quote(entry["id"])))))
+    assert "offered" not in did, f"the run was offered though he was on another row: {did}"
+    assert GONE_ON in str(did.get("said", "")), f"the run didn't say he had gone on: {did}"
+    now = shell.showing()
+    assert now["held"] == [], f"the run stepped him in: {now['held']}"
+    selected = (now["selected"] or {}).get("name")
+    assert selected == beside[0], f"the run moved him from {beside[0]} to {selected}"
+    assert now["typed"] == HELD_BESIDE, f"the run took what he typed: {now['typed']!r}"
     assert acted(shell) == before, f"eero was asked it: {eero_said(shell).read_text()}"
 
 
@@ -235,17 +283,22 @@ def test_a_run_once_his_ask_is_stopped_offers_nothing(shell: Shell) -> None:
 
     Shutting the launcher stops what Ask was answering (Ask.qml), and only a question asked
     and not yet answered lets an offer come: one that read any question ever put as waiting
-    would offer over every launcher he opened after his first.
+    would offer over every launcher he opened after his first. The question is typed again
+    before the run, so he stands on Ask's reply to it as when it was offered and only its
+    having stopped refuses: at home with nothing typed, where he stands refused it too, and
+    no case failed for the stage (a council, 2026-12-14).
     """
     entry = speed_test(shell)
     asked_and_waiting(shell, HELD_AGAIN)
     shell.close_launcher()
     shell.as_account(shell.ipc("toggle"))
     shell.launcher_ready()
+    shell.type_in(HELD_AGAIN, ASKING)
     stood = (shell.showing()["selected"] or {}).get("name")
     before = acted(shell)
     did = cast("Json", json.loads(shell.as_account(shell.ipc("run", shlex.quote(entry["id"])))))
     assert "offered" not in did, f"the run was offered once his question had stopped: {did}"
+    assert UNASKED in str(did.get("said", "")), f"the run didn't say no question waits: {did}"
     assert str(did.get("said", "")).endswith(ASKS_FIRST), f"the run didn't say what works: {did}"
     selected = (shell.showing()["selected"] or {}).get("name")
     assert selected == stood, f"the run moved him from {stood} to {selected}"

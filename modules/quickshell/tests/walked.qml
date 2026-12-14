@@ -265,6 +265,15 @@ QtObject {
         expect("and ends, after a middle dot, by the call that works",
             unasked.split(" \u00b7 ").slice(1),
             ["from a terminal, `launcher do` asks before it"]);
+        // Where his Ask does wait and he has gone on from the question,
+        // the walk is told that instead: told he doesn't wait on Ask,
+        // Ask's own tool passed on a cause untrue of the one caller that
+        // meets this ground (a council, 2026-12-14).
+        expect("an act asked for and gone on from says he has gone on",
+            Reached.offeredUnasked("Home \u203a Speed Test", true),
+            "Home \u203a Speed Test: a run offers it only on the question he put to Ask, and he"
+            + " has gone on from it, so it wasn't offered"
+            + " \u00b7 from a terminal, `launcher do` asks before it");
         // While his own Ask answers, an offer comes over the launcher he
         // asked in and waits in, Ask's tool making the walk for him; at
         // any other stage of Ask's nothing is offered.
@@ -273,20 +282,22 @@ QtObject {
                 .map(stage => Reached.awaited(stage)),
             [false, true, true, false, false, false]);
         // And only where he still stands on what he asked: at home, the
-        // line holding the question as he put it. Gone from it, by a
-        // letter more or a step into anything, an offer took his place
-        // while the question he had left still answered (a council,
-        // 2026-12-14).
+        // line holding the question as he put it, Ask's reply to it the
+        // row under his Return. Gone from it, by a letter more, a step
+        // into anything or a move to another row his words found, an
+        // offer took his place while the question he had left still
+        // answered (two councils, 2026-12-14).
         expect("an offer comes only where he stands on the question he put",
-            [["why so?", "why so?", 0], ["why so?", " why so? ", 0], ["why so?", "why so? x", 0],
-                ["why so?", "", 0], ["why so?", "why so?", 1], ["", "", 0]]
-                .map(one => Reached.stoodOnAsked(one[0], one[1], one[2])),
-            [true, true, false, false, false, false]);
+            [["why so?", "why so?", 0, true], ["why so?", " why so? ", 0, true],
+                ["why so?", "why so? x", 0, true], ["why so?", "", 0, true],
+                ["why so?", "why so?", 1, true], ["", "", 0, true],
+                ["why so?", "why so?", 0, false]]
+                .map(one => Reached.stoodOnAsked(one[0], one[1], one[2], one[3])),
+            [true, true, false, false, false, false, false]);
         // Said offered only where the walk got and the act's row is the
         // one under his Return: a place reached whose rows lack it leaves
         // another selected, or none, which the answer would have him
-        // press Return on. None selected is said "", never read of a row
-        // that isn't there, which threw (a council, 2026-12-14).
+        // press Return on. No row there is said "".
         expect("an offer stands where the walk got with its row under his Return",
             [[["home", "net"], ["home", "net"], "speed", "speed"],
                 [["home", "net"], ["home", "net"], "other", "speed"],
@@ -294,15 +305,6 @@ QtObject {
                 [["home"], ["home", "net"], "speed", "speed"]]
                 .map(one => Reached.offeredAt(one[0], one[1], one[2], one[3])),
             [true, false, false, false]);
-        // The row under his Return, by where the selection is among the
-        // rows: none selected, which is -1, and a place past the rows are
-        // no row. Bounded only above, none selected read a row that
-        // isn't there (a council, 2026-12-14). Null is named here, since
-        // what the cases are compared as writes a row that isn't there
-        // as null too.
-        expect("none selected is no row under his Return",
-            [-1, 0, 1, 2].map(at => Reached.selected(["a", "b"], at))
-                .map(row => row === null ? "none" : row), ["none", "a", "b", "none"]);
         // Who hears that an act did nothing: a walk before what is up, a
         // launcher up or opening before his talk line, and shut last.
         const standing = flags => Reached.heard(Object.assign({ walking: false, late: false,
