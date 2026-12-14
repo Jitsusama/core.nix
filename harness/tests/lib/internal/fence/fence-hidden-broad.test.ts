@@ -198,6 +198,18 @@ describe("a machine's rows held against what the fence itself lays", () => {
 			),
 			read: rows,
 		});
+		expect(
+			hiddenBy(rows, {
+				own: () => [{ at: "/led/skiff", what: "where skiff lies" }],
+				followed: (path) => path.replace("/led", `${HOME}/.cache`),
+			}),
+			"a folder of the fence's that a link leads under the row",
+		).toEqual({
+			refused: expect.stringContaining(
+				"lies above /led/skiff, where skiff lies",
+			),
+			read: rows,
+		});
 	});
 
 	it("say nothing of rows that are none", () => {

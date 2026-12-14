@@ -359,10 +359,24 @@ export function hiddenFolder(
  * empties no folder.
  */
 export function emptiedFolder(
-	_cwd: string,
-	_home: string,
-	_hides: readonly string[],
+	cwd: string,
+	home: string,
+	hides: readonly string[],
 ): string | undefined {
+	const at = resolve(cwd);
+	const really = real(at);
+	const folders = hides
+		.filter((entry) => entry.endsWith("/"))
+		.map((entry) => entry.slice(0, -1));
+	for (const from of unique([home, real(home)])) {
+		for (const folder of folders) {
+			const place = join(from, folder);
+			// As the folder is named, then as both really lie, past links.
+			if (spelledWithin(at, place) || spelledWithin(really, landsAt(place))) {
+				return `The fence runs no command in ${cwd}, which lies in ${place}, a place it hides: the command would find that folder empty. Start the session in the folder it works on.`;
+			}
+		}
+	}
 	return undefined;
 }
 

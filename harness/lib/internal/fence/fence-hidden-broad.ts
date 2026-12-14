@@ -17,8 +17,15 @@
  * this reads nothing that reads it.
  */
 
+import { join, sep } from "node:path";
+import { workDir } from "../paths.ts";
+import {
+	questSharesRoot,
+	questWorkspacesRoot,
+} from "../quest/workspace/workspace-root.ts";
 import type { HiddenPlace } from "../workplace/hidden.ts";
 import type { FollowedReader } from "./fence-hidden-rows.ts";
+import { FENCE_FOLDER, READ_ONLY } from "./fence-read-only.ts";
 
 /** A place the fence lays itself, and what it is, as a refusal says it. */
 export interface OwnPlace {
@@ -38,17 +45,81 @@ export interface BroadRow {
 	readonly above: boolean;
 }
 
-/** What the fence lays under `home` itself. */
-export function fencesOwn(_home: string): readonly OwnPlace[] {
-	return [];
+/**
+ * What the fence lays under `home` itself: each entry it keeps
+ * read-only, its commands' own folder, and the folders a session works
+ * in, which it binds back writable. The last three are where this
+ * process's settings put them, as the fence that lays them reads them,
+ * so one a setting names outside the home is no row's to reach. The
+ * trees' folder is named as `cutTreeDir` in `work-records.ts` names
+ * it, which this can't read: that file reads the fence, by way of the
+ * broker, so the two would read each other. A case holds the two to
+ * one folder.
+ */
+export function fencesOwn(home: string): readonly OwnPlace[] {
+	return [
+		...READ_ONLY.map((entry) => ({
+			at: join(home, entry),
+			what: "an entry the fence keeps read-only and lays itself",
+		})),
+		{
+			at: join(home, FENCE_FOLDER),
+			what: "where the fence keeps its commands' own state",
+		},
+		{
+			at: questWorkspacesRoot(),
+			what: "where the quests' scratch folders lie",
+		},
+		{
+			at: questSharesRoot(),
+			what: "where the quests' shared folders lie",
+		},
+		{
+			at: join(workDir(), "trees"),
+			what: "where the work broker cuts its trees",
+		},
+	];
 }
 
-/** The first of `places` that is, or lies above, one of `own`. */
+/** Whether `path` lies inside `folder`, and isn't it. */
+const below = (path: string, folder: string): boolean =>
+	path.startsWith(folder.endsWith(sep) ? folder : `${folder}${sep}`);
+
+/**
+ * The first of `places` that is, or lies above, one of `own`, with the
+ * first such place in `own`'s order. A file's row empties no folder, so
+ * it is held only against the place it names. Each is held as it is
+ * named and as `followed` says it really lies, the row from the home as
+ * named and as followed too, since a row's place needn't be there yet
+ * for its links to be followed. Names are held as written: a row that
+ * differs from the disk by its spelling is `partedFromDisk`'s to
+ * refuse.
+ */
 export function broadRow(
-	_places: readonly HiddenPlace[],
-	_home: string,
-	_own: readonly OwnPlace[],
-	_followed: FollowedReader,
+	places: readonly HiddenPlace[],
+	home: string,
+	own: readonly OwnPlace[],
+	followed: FollowedReader,
 ): BroadRow | undefined {
+	const lies = own.map((place) => ({
+		place,
+		at: [...new Set([place.at, followed(place.at)])],
+	}));
+	for (const [index, { home: row }] of places.entries()) {
+		const folder = row.endsWith("/");
+		const name = folder ? row.slice(0, -1) : row;
+		const named = join(home, name);
+		const rows = [
+			...new Set([named, followed(named), join(followed(home), name)]),
+		];
+		for (const { place, at } of lies) {
+			if (at.some((one) => rows.includes(one))) {
+				return { row: index + 1, place, above: false };
+			}
+			const above =
+				folder && at.some((one) => rows.some((over) => below(one, over)));
+			if (above) return { row: index + 1, place, above: true };
+		}
+	}
 	return undefined;
 }

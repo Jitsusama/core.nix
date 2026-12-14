@@ -117,7 +117,10 @@
  * nothing and no probe would say so: it refuses too, judged against
  * the disk at each reading, by its closing stroke, a link at its
  * place and its spelling (`fence-hidden-rows.ts`, which says what
- * that costs).
+ * that costs). A row that is, or lies above, a place the fence lays
+ * itself refuses before that: the fence would empty what it bound
+ * there, a session's tree or its scratch among them
+ * (`fence-hidden-broad.ts`).
  * A history kept under another name
  * (a moved `HISTFILE`, `ZDOTDIR`, other consoles) is not hidden.
  * On both systems a history file missing as the command starts is not
@@ -153,7 +156,7 @@ import {
 	settledHidden,
 	whyUnhidden,
 } from "../workplace/hidden.ts";
-import type { OwnPlace } from "./fence-hidden-broad.ts";
+import { broadRow, fencesOwn, type OwnPlace } from "./fence-hidden-broad.ts";
 import {
 	type FollowedReader,
 	followedOnDisk,
@@ -492,7 +495,8 @@ function standsAt(path: string): boolean {
  * reached through a link that leads nowhere or can't be followed, or,
  * to a config that is there, out of the home's settings, on through a
  * second link or back out of a folder its target names, the link
- * named; a row and
+ * named; a row is, or lies above, a place the fence lays itself
+ * (`fence-hidden-broad.ts`), which it would empty; a row and
  * the disk part, by its closing stroke, a link at its place or its
  * spelling, since the fence would hide nothing sure there; or the
  * config home this pi was started with
@@ -559,10 +563,27 @@ export function machineHidden(
 			};
 		}
 	}
+	const followed = ask.followed ?? followedOnDisk;
+	// Before the disk is held against the rows: what lies at such a
+	// row's place is the fence's own, and the disk's refusal may name a
+	// command that takes a place away. The place said is the fence's own
+	// list's, never the row's text.
+	const broad = broadRow(
+		settled.places,
+		home,
+		(ask.own ?? fencesOwn)(home),
+		followed,
+	);
+	if (broad !== undefined) {
+		return {
+			refused: `row ${broad.row} of the places this machine hides of its own ${broad.above ? "lies above" : "names"} ${broad.place.at}, ${broad.place.what} (${loaded.path}), so the fence would empty what it lays there itself and nothing fenced runs. Take the row out, and where something below it is to be hidden, name that place in a row of its own. ${mendedOutside("row")}`,
+			read: settled.places,
+		};
+	}
 	const parted = partedFromDisk(settled.places, home, {
 		kind: ask.kind ?? kindOnDisk,
 		spelt: ask.spelt ?? speltOnDisk,
-		followed: ask.followed ?? followedOnDisk,
+		followed,
 	});
 	if (parted !== undefined) {
 		return {

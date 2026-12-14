@@ -81,7 +81,11 @@ would miss what another binds over it.
   file or a file as a folder, which would hide nothing, where a
   row's place is a link, which a command may have laid, or is spelt
   otherwise than the disk spells it, as a Mac's volume lets it be
-  (`fence-hidden-rows.ts` holds a row against the disk), or where the
+  (`fence-hidden-rows.ts` holds a row against the disk), where a row
+  is, or lies above, a place the fence lays itself (an entry it keeps
+  read-only, its commands' own folder, the quests' scratch and shared
+  folders or the work broker's trees), which the fence would empty
+  after laying it (`fence-hidden-broad.ts`), or where the
   config home pi was started with names rows nothing reads: a
   command's wrap, `pi-fence`'s run, a file tool's call and the
   census each refuse in the reader's words, naming the file or the
@@ -233,6 +237,12 @@ would miss what another binds over it.
 - **`fence-preflight-git.ts`**: the checks of git in a fenced
   worktree: its everyday work still goes, and git outside never sees a
   name planted in the shared git folder.
+- **`fence-hidden-broad.ts`**: a machine's rows held against what the
+  fence lays under the home folder itself, so a row that would empty
+  one of those places is refused in words as the rows are read. A row
+  lying in one of the fence's own folders isn't held against it, and
+  the folders a session works in are read from this process's
+  settings.
 - **`fence-read-only.ts`**: the home folder's entries the fence keeps
   read-only, and the folder it keeps its commands' own state in, in a
   file that reads no other of the fence's, so the machine's own
