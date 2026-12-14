@@ -21,9 +21,13 @@
 //! writes under, so the lines themselves are paced, whatever sessions
 //! they are of: [`WHYS_MOST`] in any [`ANEW_AFTER`], the rest held
 //! back, counted in a line of their own and said as that pace lets
-//! them be, the one held back longest first, so no id picked to sort
-//! before another's keeps its line from it. Each of these bounds is
-//! said in RETRIES.md too.
+//! them be, the one held back longest first, so among the sessions
+//! that hold a place no id picked to sort before another's keeps its
+//! line from it. A session that went unsaid for want of a place has
+//! no such turn: a place that frees goes to whichever unsaid session
+//! the reading holds first, so ids picked to sort first can keep that
+//! session's line from it still, through the [`TOLD_MOST`] places.
+//! Each of these bounds is said in RETRIES.md too.
 
 use std::collections::{BTreeMap, HashSet, VecDeque};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -295,7 +299,7 @@ impl Table {
     /// and of two owed it as long the one whose session's id sorts
     /// first; and each that is owed none at one turn, after them.
     ///
-    /// A reading holds its presences by their sessions' ids, which
+    /// A reading holds its presences by ids or by files' names, which
     /// their writers pick, and the pace's lines go to those told of
     /// first. In the reading's order alone, a writer of more ids than
     /// the pace has lines, each sorting before a session that stands,
@@ -304,6 +308,15 @@ impl Table {
     /// for the whys held back before it, which are no more than the
     /// sessions kept hold: [`TOLD_MOST`] held and as many that left,
     /// each owed as many ways as a mission has words for.
+    ///
+    /// That wait is bounded and may be long. A way stays owed from
+    /// when it was held back for as long as its session is kept,
+    /// whether or not its mission fails that way still, and a mission
+    /// fails in 37 ways. So a writer that turns each of the 1,023
+    /// other sessions held through every way while the pace is spent
+    /// has 37,851 whys held back before a session's that fails after
+    /// them, 74 times the [`WHYS_MOST`] of an [`ANEW_AFTER`]: some
+    /// twelve hours.
     fn turn<'read>(&self, presence: &'read Presence) -> (bool, Option<(Instant, &'read str)>) {
         let session = presence.session.as_str();
         let said = (self.of.get(session)).or_else(|| self.gone.get(session));
