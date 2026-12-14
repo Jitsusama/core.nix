@@ -13,8 +13,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// What every way out of removing the kept file says first, before the
 /// way out: what removing it does away from home.
-const AWAY: &str = "; removed away from home, the file keeping its hardware address sends its \
-                    password to whatever answers at its address, so ";
+const AWAY: &str = "; removing the file that keeps its hardware address anywhere but at home \
+                    sends its password to whatever answers there, so ";
 
 #[test]
 fn a_box_at_the_address_that_isnt_the_switch_is_never_sent_the_password() {
@@ -25,8 +25,8 @@ fn a_box_at_the_address_that_isnt_the_switch_is_never_sent_the_password() {
          it there"
     );
     let lost = format!(
-        "the hardware address kept for it is empty, so its password wasn't sent{AWAY}it's \
-         removed only at home"
+        "the hardware address kept for it is empty, so its password wasn't sent{AWAY}remove it \
+         only at home, which learns the switch anew"
     );
     for (known, there, why) in [
         (
@@ -211,7 +211,7 @@ fn a_status_is_read_only_from_the_box_kept_or_any_listed_before_one_is() {
                     read as the switch's";
     let lost = format!(
         "the hardware address kept for it is empty, so what it serves isn't read as the \
-         switch's{AWAY}it's removed only at home"
+         switch's{AWAY}remove it only at home, which learns the switch anew"
     );
     for (known, there, state, why) in [
         (

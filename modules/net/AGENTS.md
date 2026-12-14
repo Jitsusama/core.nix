@@ -374,8 +374,8 @@ address in the record. They answer `net.pressed/1` (`device`, `key`,
 `running` and `on_screen`, and `unsaid`, how many of the apps net
 knows the TV didn't say either way of), `net.opened/1` and
 `net.closed/1` (`device`, `app`, its id, `name`, `already`, whether it
-stood as asked so nothing was sent, and `settled`, whether it stands so
-now) and `net.woken/1` (`device`, `heard`) under `--json`.
+stood as asked so nothing was sent, and `settled`, always true, since an
+act that doesn't stand as asked fails instead) and `net.woken/1` (`device`, `heard`) under `--json`.
 
 - Keys go over `wss://` on 8002 to `samsung.remote.control`, the only way
   a TV saying `TokenAuthSupport` takes them. Only the fourteen words in
@@ -419,25 +419,33 @@ now) and `net.woken/1` (`device`, `heard`) under `--json`.
 - `apps open APP` and `apps close APP` (`television/open.rs`) take no
   channel and no Allow either: the same page opens its app on a POST and
   closes it on a DELETE. Away from home, by the record, nothing is
-  asked. Otherwise the TV's own page is read first, and nothing more is
-  asked unless it gives the hardware address eero lists the TV by and
-  says it's on, so a box given its address on another network before
-  the record says so, or at home since, is sent nothing; a cabled TV,
-  saying only its Wi-Fi address, is refused, as the daemon doesn't look
-  at one. The app is named by its name, in any case, or its id, and
-  looked for among those the TV says it has, listed as above, so only
-  an id it owns to is sent; two of one name are refused, naming each
-  id. A name not found while some apps went unanswered, as on a TV just
-  woken, exits `TryAgain`. One already on screen, or neither running
-  nor on screen, is said so with nothing sent. The act is reached
-  within a second and given five to answer, as a TV may answer once an
-  app begins to start. Its page is then read every half second until
-  it's on screen, or neither running nor on screen, or ten seconds
-  pass, which exits `TryAgain`, saying whether the TV took it and
-  whether it answered after; one that didn't answer the act in time is
-  read the same way, since it may have taken it. Only a 2xx is taken;
-  a 404 is the app gone since the list, and any other status, a
-  redirect included, is the TV refusing.
+  asked. Otherwise the TV's own page is read first, given two seconds
+  as the daemon gives it and asked once more if unanswered, and nothing
+  more is asked unless it gives the hardware address eero lists the TV
+  by and says it's on, so a box given its address on another network
+  before the record says so, or at home since, is sent nothing. It's
+  read again just before the act goes, as the sweep may take seconds.
+  A box answering it with a status isn't the TV; a page saying no power
+  is refused as not saying it's on, apart from one saying standby; a
+  cabled TV, saying only its Wi-Fi address, is refused, as the daemon
+  doesn't look at one. The app is named by its name, in any case, or
+  its id, and looked for among those the TV says it has, listed as
+  above, so only an id it owns to is sent. Ids `apps.txt` lists under
+  one name are one app's, so the one on screen, else running, else the
+  first is taken; two apps of one name otherwise are refused, naming
+  each id. A word not found exits `TryAgain` only while an id it may be
+  (itself, or one listed under the name) went unanswered, as on a TV
+  just woken, so a typo never asks for a retry. One already on screen,
+  or neither running nor on screen, is said so with nothing sent. The
+  act is reached within a second and given five to answer, as a TV may
+  answer once an app begins to start. Its page is then read every half
+  second until it's on screen, or neither running nor on screen, or ten
+  seconds pass, which exits `TryAgain`, saying whether the TV took it
+  and whether it answered after. Only a connection never made leaves
+  the act unsent; any other failure, a wait run out or a connection
+  dropped once the act went, is read the same way, since it may have
+  been taken. Only a 2xx is taken; a 404 is the app gone since the list,
+  and any other status, a redirect included, is the TV refusing.
 - The TV's certificate is self-signed, so it's pinned on first use by
   its SHA-256 and any other is refused (`NotTheTv`), rather than any
   certificate being trusted each time. A reset TV shows a new one; the
@@ -649,13 +657,14 @@ file away from home would send where, and last how a switch replaced at
 home is learned anew, so a terminal cutting the reason short cuts the
 way out before the warning. A neighbour table that can't be read lists
 none, and the journal says so at the start.
-Before the switch has ever served a status, every box at its address is
-sent the password, each round, until one serves a status; so the reader
+Before the switch has ever served a status, every box the table lists
+at its address is sent the password, each round, until one serves a status; so the reader
 must first run at home, as a machine is set up, and its kept file must
 be removed only there. Removed on another network, the password goes to
 whatever holds the switch's address there, which the report's way out
-and the journal's start line both say. The journal says at each start
-which box is kept and where. This keeps the password from boxes not
+and the journal's start line both say, the warning before the way out
+and the file's name last, so a line cut short drops the name first. The
+journal says at each start which box is kept and where. This keeps the password from boxes not
 claiming the kept address, not from one on the home network that does:
 the hardware address is no secret there, so a box claiming it is still
 sent the password, in the clear, for as long as the switch signs in by
@@ -713,15 +722,17 @@ on Wi-Fi takes a dock's address off whenever, since a Steam Deck's
 Wi-Fi may stay joined while it's docked, so a second's dock unplugged
 while it was on is taken for its; one on a wire takes it by the same
 time as a Wi-Fi address, as a console isn't on two wires at once, so a
-second of its name on a wire stays off. A dock's address off goes with the console
-off whose Wi-Fi was last on latest before it, or, last on before any,
-nearest after it. One off is said by its address last on latest, with
-that time. A session begins again when a node restarts or a wire
-drops, so after either a console docked takes the latest Wi-Fi address
-of its name again, as with no time. What the times can't tell apart is
-a second console of a name put away before one of its name joined:
-it's taken for that one's. So once a console has sat docked a week,
-eero has dropped its own Wi-Fi
+second of its name on a wire stays off. That gives up one case: a
+console carried from one dock to another inside a session eero never
+ended is listed as a second off until the session begins again. A
+dock's address off goes with the console off whose Wi-Fi was last on
+latest before it, or, last on before any, nearest after it. One off is
+said by its address last on latest, with that time. A session begins
+again when a node restarts or a wire drops, so after either a console
+docked takes the latest Wi-Fi address of its name again, as with no
+time. What the times can't tell apart is a second console of a name
+put away before one of its name joined: it's taken for that one's. So
+once a console has sat docked a week, eero has dropped its own Wi-Fi
 address, and a second of its name put away from Wi-Fi before it docked
 is taken for it until the first leaves its dock. A row eero gives no
 time can't be placed, so it's taken last, by any console of its name;

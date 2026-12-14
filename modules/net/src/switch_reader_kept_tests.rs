@@ -9,6 +9,12 @@ use super::*;
 /// Where a test's switch is said to be, in what's journalled.
 const ADDRESS: &str = "10.0.0.2";
 
+/// What the journal says of removing the kept file, before naming it:
+/// the warning first, so a line cut short drops the name before it.
+const REMOVING_SAID: &str = "removing the file that keeps it anywhere but at home sends its \
+                             password to whatever answers there, and removing it at home \
+                             learns the switch anew";
+
 fn folder(name: &str) -> PathBuf {
     let folder =
         std::env::temp_dir().join(format!("net-switch-kept-{name}-{}", std::process::id()));
@@ -49,15 +55,13 @@ fn a_kept_file_removed_learns_the_switch_anew_without_a_restart() {
     fs::write(&file, format!("{MAC}\n")).expect("the kept file");
     let mut keeping = kept_at(&file);
     let start = keeping.told(ADDRESS);
-    let path = file.display().to_string();
-    assert!(
-        start.as_deref().is_some_and(|said| {
-            said.contains(MAC)
-                && said.contains(&path)
-                && said.contains("removing that file at home learns it anew")
-                && said.contains("removing it elsewhere sends its password")
-        }),
-        "the start doesn't say which box is kept, where, and the way out: {start:?}"
+    let path = file.display();
+    assert_eq!(
+        start,
+        Some(format!(
+            "the switch is kept as the box answering from {MAC}; {REMOVING_SAID}: {path}"
+        )),
+        "the start doesn't say which box is kept, the warning, the way out, then where"
     );
     assert_eq!(
         keeping.reread(ADDRESS),
@@ -66,12 +70,14 @@ fn a_kept_file_removed_learns_the_switch_anew_without_a_restart() {
     );
     fs::remove_file(&file).expect("the file removed");
     let removed = keeping.reread(ADDRESS);
-    assert!(
-        removed.as_deref().is_some_and(|said| {
-            said.starts_with("no hardware address is kept")
-                && said.contains("every box there is sent its password")
-        }),
-        "a file removed wasn't said, or not that any box is sent the password: {removed:?}"
+    assert_eq!(
+        removed.as_deref(),
+        Some(
+            "no hardware address is kept for the switch yet: the first box the neighbour table \
+             lists at 10.0.0.2 to serve its status is kept as it, and until one does every box \
+             listed there is sent its password"
+        ),
+        "a file removed wasn't said, or not which boxes are sent the password"
     );
     let journal = keeping.after(&answering(), Some(ANOTHER.to_owned()));
     assert_eq!(
@@ -117,12 +123,14 @@ fn a_kept_file_changed_or_emptied_is_taken_at_the_next_round() {
     );
     fs::write(&file, "").expect("the file emptied");
     let emptied = keeping.reread(ADDRESS);
-    assert!(
-        emptied.as_deref().is_some_and(|said| {
-            said.contains("is empty: no box is sent its password")
-                && said.contains("done only at home, since removing it elsewhere sends")
-        }),
-        "a file emptied wasn't said, or not where it may be removed: {emptied:?}"
+    assert_eq!(
+        emptied,
+        Some(format!(
+            "the switch's kept hardware address is empty, so no box is sent its password; \
+             {REMOVING_SAID}: {}",
+            file.display()
+        )),
+        "a file emptied wasn't said, or not the warning before the way out and the file"
     );
     assert_eq!(
         keeping.after(&answering(), Some(MAC.to_owned())),
@@ -182,6 +190,26 @@ fn a_keep_that_failed_is_made_again_and_the_file_isnt_read_meanwhile() {
         "the file kept was taken for a change"
     );
     let _ = fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn a_neighbour_table_that_cant_be_read_is_said_once_and_one_read_is_not() {
+    assert_eq!(
+        (
+            unread(Ok(String::new())),
+            unread(Err(io::ErrorKind::PermissionDenied.into()))
+        ),
+        (
+            None,
+            Some(
+                "the neighbour table can't be read (permission denied), so no box is sent the \
+                 switch's password and no status is read as its, and the report says only that \
+                 none is listed"
+                    .to_owned()
+            )
+        ),
+        "a table read was said, or one unread was said otherwise"
+    );
 }
 
 #[test]

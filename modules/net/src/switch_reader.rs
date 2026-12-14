@@ -96,15 +96,21 @@ const KNOWN: &str = "hardware-address";
 /// after why the password wasn't sent or its status read and before the
 /// way out itself, so a terminal cutting the reason short cuts the way
 /// out before the warning.
-const AWAY: &str = "; removed away from home, the file keeping its hardware address sends its \
-     password to whatever answers at its address, so ";
+const AWAY: &str = "; removing the file that keeps its hardware address anywhere but at home \
+     sends its password to whatever answers there, so ";
 
 /// The way out where the box at the address isn't the one kept: the box
 /// there is most often another network's, not a new switch.
 const RELEARN: &str = "a switch replaced at home is learned anew by removing it there";
 
 /// The way out where what's kept is lost.
-const LOST: &str = "it's removed only at home";
+const LOST: &str = "remove it only at home, which learns the switch anew";
+
+/// What the journal says of the kept file, before naming it: removing
+/// it costs and does what `AWAY` and the way out say, warning first, so
+/// a line cut short drops the file's name before the warning.
+const REMOVING: &str = "removing the file that keeps it anywhere but at home sends its password \
+     to whatever answers there, and removing it at home learns the switch anew";
 
 /// Why no box at the address is known to be the switch: an address off
 /// this network, which a gateway may answer, is never listed, and at home
@@ -117,8 +123,8 @@ const UNLISTED: &str = "no hardware address is listed for its address";
 /// serve a page; the sign-in, plain HTTP, would hand it the password, for
 /// anyone on that network to read. So a round signs in only where the
 /// neighbour table lists, for the address, the hardware address the switch
-/// first served its status from. Before it ever has, every box at the
-/// address is sent it each round until one serves a status, so the reader
+/// first served its status from. Before it ever has, every box the table
+/// lists at the address is sent it each round until one serves a status, so the reader
 /// must first run at home, as a machine is set up, and its kept file be
 /// removed only there; and where the kept address is lost, no box is. A
 /// status is read only from the box kept, as the table lists it now, or
@@ -289,19 +295,16 @@ impl Keeping {
         let file = self.file.as_ref().map(|file| file.file().display());
         match (&self.known, file) {
             (Kept::Unlearned, _) => Some(format!(
-                "no hardware address is kept for the switch yet: the first box at {address} to \
-                 serve its status is kept as it, and until one does every box there is sent its \
-                 password"
+                "no hardware address is kept for the switch yet: the first box the neighbour \
+                 table lists at {address} to serve its status is kept as it, and until one does \
+                 every box listed there is sent its password"
             )),
             (Kept::Is(known), Some(file)) => Some(format!(
-                "the switch is kept as the box answering from {known}, at {file}: removing that \
-                 file at home learns it anew, and removing it elsewhere sends its password to \
-                 whatever answers there"
+                "the switch is kept as the box answering from {known}; {REMOVING}: {file}"
             )),
             (Kept::Lost(why), Some(file)) => Some(format!(
-                "the switch's hardware address at {file} {why}: no box is sent its password until \
-                 that file is removed, which is done only at home, since removing it elsewhere \
-                 sends its password to whatever answers there"
+                "the switch's kept hardware address {why}, so no box is sent its password; \
+                 {REMOVING}: {file}"
             )),
             (_, None) => None,
         }
@@ -369,15 +372,8 @@ pub fn run(address: &str) -> Result<(), String> {
     if let Some(said) = keeping.told(address) {
         eprintln!("{said}");
     }
-    // A table that can't be read lists nothing, so the report says none is
-    // listed; the journal says why once, since the sandbox is the likelier
-    // cause than the network.
-    if let Err(error) = fs::read_to_string(NEIGHBOURS) {
-        eprintln!(
-            "the neighbour table can't be read ({}), so no box is sent the switch's password \
-             and no status is read as its",
-            error.kind()
-        );
+    if let Some(said) = unread(fs::read_to_string(NEIGHBOURS)) {
+        eprintln!("{said}");
     }
     loop {
         if let Some(said) = keeping.reread(address) {
@@ -414,6 +410,20 @@ pub fn run(address: &str) -> Result<(), String> {
         }
         thread::sleep(EVERY);
     }
+}
+
+/// What the journal says of the neighbour `table` as it's read at the
+/// start, where it can't be: a table that can't be read lists nothing, so
+/// the report says only that none is listed, and the journal says why
+/// once, since the sandbox is the likelier cause than the network.
+fn unread(table: io::Result<String>) -> Option<String> {
+    table.err().map(|error| {
+        format!(
+            "the neighbour table can't be read ({}), so no box is sent the switch's password \
+             and no status is read as its, and the report says only that none is listed",
+            error.kind()
+        )
+    })
 }
 
 /// The journal's line for what a round read: its state, and why.
