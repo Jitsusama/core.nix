@@ -44,6 +44,9 @@ Singleton {
     id: root
 
     readonly property bool now: idle.isIdle || before
+    // How long with neither says him away, in seconds: ten minutes. A
+    // check's shell asks for less, so it waits on no ten minutes.
+    property int after: 600
     // Away since before this shell started, by the shell before it (above).
     property bool before: false
     // The shell before said him away, and this one's first second hasn't yet said whether
@@ -99,7 +102,7 @@ Singleton {
 
     IdleMonitor {
         id: idle
-        timeout: 600
+        timeout: root.after
         respectInhibitors: true
     }
 
