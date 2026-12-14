@@ -33,7 +33,9 @@ use crate::row::Words;
 use crate::session::{self, Session};
 use crate::standing::Standing;
 use crate::tally::Tally;
-use crate::{cell_row, cells_place, clock, drawer, figures, mission, page, ready, surveyed};
+use crate::{
+    answered, cell_row, cells_place, clock, drawer, figures, mission, page, ready, surveyed,
+};
 
 /// The first part of the place's name, ahead of the cell's address.
 pub const PLACE: &str = "cell";
@@ -251,7 +253,7 @@ impl<'a> Page<'_, 'a> {
         ]
     }
 
-    /// Work: its quest, what it's for, its plan and the next of it, what
+    /// Work: its quest, what it's for, its plan, the item it's on, what
     /// it works on and where, and its runs in the machine's queue.
     fn work(&self) -> Vec<Value> {
         const PART: &str = "work";
@@ -263,6 +265,11 @@ impl<'a> Page<'_, 'a> {
         let about = drawer::about(on, &[&*title]);
         let plan = presence.pointer("/doing/plan").and_then(Value::as_str);
         let next = presence.pointer("/doing/next").and_then(Value::as_str);
+        // The item it is on, as its record numbers it: no record says
+        // how many a plan has or how many are done, which its quest's
+        // own place reads from the plan.
+        let item = presence.pointer("/doing/item").and_then(Value::as_u64);
+        let item = item.map(|item| item.to_string()).unwrap_or_default();
         let tree = presence["trees"].get(0);
         let repository = tree.and_then(|tree| tree["repo"].as_str()).unwrap_or("");
         // A tree names its repository as Code keys it (`github:owner/name`,
@@ -332,6 +339,7 @@ impl<'a> Page<'_, 'a> {
             quest,
             figure("mission", "mission", Says::words(mission::purpose(session))),
             planned,
+            figure("item", "item", Says::words(item)),
             figure("working-on", "works", Says::words(about)),
             lives,
             figure("tree", "tree", Says::words(checked)),
@@ -851,7 +859,17 @@ pub fn drawer(realm: &Realm, address: &str) -> Option<Value> {
         sharing: inputs.sharing,
         today: &today,
     };
-    let mut drawn = drawer::drawer(cell.session, false, words, &known)["drawer"].take();
+    let mut whole = drawer::drawer(cell.session, false, words, &known);
+    // What he asked and its answer lead, as today's rows have them,
+    // and one he hasn't read is named for a stay to read (`reads`).
+    if let Some(answer) = realm.answer(address) {
+        let sessions: Vec<Session> = realm.cells().iter().map(|cell| cell.session).collect();
+        let called = |name: &str| session::called(&sessions, name);
+        let facts = answered::facts(answer, &words.names, &called);
+        let unread = (!answer.read).then_some(answer.talk.as_str());
+        drawer::talked(&mut whole, facts, unread);
+    }
+    let mut drawn = whole["drawer"].take();
     for part in ["facts", "nerd"] {
         if let Some(facts) = drawn[part].as_array_mut() {
             *facts = std::mem::take(facts).into_iter().map(fact).collect();

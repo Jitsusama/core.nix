@@ -1,7 +1,7 @@
 //! The cases of `cell_page.rs`, in a file of their own so the two stay
 //! short enough to read: a page as the contract writes it, what it lists
-//! at the most, those it started, what holds a stuck cell, and a quest
-//! held to an id's shape.
+//! at the most, those it started, what holds a stuck cell, a quest held
+//! to an id's shape, and an answer leading its drawer.
 
 use super::*;
 use crate::contract;
@@ -301,6 +301,61 @@ fn a_quest_of_no_ids_shape_is_no_quest_on_the_page_or_its_row() {
             .and_then(|acts| acts.last()),
         Some(&json!({"key": "verb:copy", "copy": "QEST-20261203-TIDE01"})),
         "an id of an id's shape is copied whole"
+    );
+}
+
+/// The contract's realm with the answer KELP01 gave read by him.
+fn answer_read() -> crate::inputs::Inputs {
+    contract::inputs_but(|realm| {
+        let lines = &mut realm["talk"]["KELP01/talk-1797249000000"]["lines"];
+        lines
+            .as_array_mut()
+            .expect("the fixture's talk has lines")
+            .push(json!({"stage": "read", "by": "joel", "at": "2026-12-14T11:55:00.000Z"}));
+    })
+}
+
+#[test]
+fn a_drawer_leads_with_what_he_asked_and_its_answer_and_names_one_unread() {
+    const DRAWN: &str = "drawer:cell:KELP01";
+    let drawn = |inputs: &crate::inputs::Inputs| {
+        contract::made_of(inputs, "cell/KELP01", &[DRAWN])[DRAWN]["drawer"].clone()
+    };
+    let led = |drawer: &Value| -> Vec<(Value, Value)> {
+        let facts = drawer["facts"].as_array().into_iter().flatten();
+        facts
+            .take(2)
+            .map(|fact| (fact["name"].clone(), fact["said"].clone()))
+            .collect()
+    };
+    let talk = [
+        (json!("You Asked"), json!("is the kelp bed charted?")),
+        (json!("Its Answer"), json!("Yes, to the north mark.")),
+    ];
+    let unread = drawn(&contract::inputs());
+    assert_eq!(
+        led(&unread),
+        talk,
+        "what he asked and its answer lead its facts"
+    );
+    assert_eq!(
+        unread["reads"], "talk-1797249000000",
+        "and the drawer names the talk a stay on it reads"
+    );
+    let read = drawn(&answer_read());
+    assert_eq!(led(&read), talk, "an answer he read still leads");
+    assert!(
+        read.get("reads").is_none(),
+        "and names nothing left to read: {read}"
+    );
+    let row = |inputs: &crate::inputs::Inputs| {
+        contract::made_of(inputs, "cells", &[])["row:cells:cell:KELP01"]["row"]["side"][0]["said"]
+            .clone()
+    };
+    assert_eq!(
+        (row(&contract::inputs()), row(&answer_read())),
+        (json!("answered"), json!("quiet")),
+        "its row says first that it answered, until he has read it"
     );
 }
 
