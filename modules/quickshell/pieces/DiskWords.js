@@ -193,18 +193,36 @@ function unmeasuredLead(disks, now, leads) {
         .reduce((first, disk) => first === null || leads(disk, first) ? disk : first, null);
 }
 
+// The one of `dark`, the disks no guard measures as the row says
+// them, that the row says unmeasured at `now`, or null: of those some
+// guard's own word among `words` says so of, with one such word gone
+// `SETTLED` or with no time given, the one that `leads`. Each is its
+// own entry where that says so, so its room and its age are one
+// guard's, and else the word of the guard that does: a guard gone
+// quiet left figures with no word.
+function unmeasuredUnseen(dark, words, now, leads) {
+    const said = disk => {
+        const own = words.filter(word => word.path === disk.path);
+        const settled = unmeasuredLead(own, now, () => false) !== null;
+        return settled ? (unmeasured(disk) ? disk : own[0]) : null;
+    };
+    return dark.map(said).filter(disk => disk !== null)
+        .reduce((first, disk) => first === null || leads(disk, first) ? disk : first, null);
+}
+
 // A disk's `path` as a line says it. It is a status's own text, so it
-// is said in plain characters, and one that is no text as nothing.
+// is said in plain characters, and one that is no text, or none a
+// line shows, as a disk with no name.
 function pathSaid(path) {
-    return AwayMark.plain(typeof path === "string" ? path : "");
+    const at = typeof path === "string" ? AwayMark.plain(path) : "";
+    return at === "" ? "a disk" : at;
 }
 
 // What the row says of the unmeasured disk at `path`: which disk,
 // unless it is the one the row speaks for (`leads`), and that one
 // guard of two can't, unless none measures it (`alone`).
 function unmeasuredSaid(path, leads, alone) {
-    const at = pathSaid(path);
-    const where = leads || at === "" ? "" : `${at} `;
+    const where = leads ? "" : `${pathSaid(path)} `;
     return `${where}unmeasured${alone ? "" : " by one guard"}`;
 }
 

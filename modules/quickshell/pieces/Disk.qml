@@ -42,7 +42,9 @@ Piece {
 
     readonly property var bands: ["healthy", "filling", "nearly-full", "critically-full"]
     readonly property var said: [account.said, machine.said].filter(status => status !== null)
-    readonly property var disks: {
+    // Each disk as the guards say it, one entry a path: { disk, measured },
+    // the entry that speaks for it and whether its guard measures it.
+    readonly property var merged: {
         const byPath = {};
         for (const status of [account, machine])
             for (const disk of status.said?.filesystems ?? []) {
@@ -53,8 +55,9 @@ Piece {
                 if (!(disk.path in byPath) || tells(told, byPath[disk.path]))
                     byPath[disk.path] = told;
             }
-        return Object.values(byPath).map(told => told.disk);
+        return Object.values(byPath);
     }
+    readonly property var disks: merged.map(told => told.disk)
     // The disk that speaks for the rest: the worst band's, and in one band
     // the system disk's, so a small build disk with room never reads as a
     // nearly full machine (VKCF3Z, 2026-11-12: 20 GB free on the build
@@ -86,21 +89,23 @@ Piece {
     // Each guard's own word of each disk it says no step of its can
     // measure.
     readonly property var unmeasured: DiskWords.unmeasuredAmong(said)
-    // Whether a status says so as other than the object a guard writes:
-    // the row then says the disk unmeasured with no time, and the
-    // journal says why.
-    readonly property bool unmeasuredUnread: unmeasured
-        .some(disk => typeof disk.unmeasured !== "object")
+    // The disks a status says so of as other than the object a guard
+    // writes, each by its path: the row then says the disk unmeasured
+    // with no time, and the journal says which and why.
+    readonly property string unmeasuredUnread: unmeasured
+        .filter(disk => typeof disk.unmeasured !== "object" || Array.isArray(disk.unmeasured))
+        .map(disk => DiskWords.pathSaid(disk.path)).join(", ")
     onUnmeasuredUnreadChanged: {
-        if (unmeasuredUnread)
-            console.warn("disk: a guard's status says a disk unmeasured as no object;"
-                + " the row says it unmeasured, with no time");
+        if (unmeasuredUnread !== "")
+            console.warn(`disk: a guard's status says ${unmeasuredUnread} unmeasured as no`
+                + " object; the row says it unmeasured, with no time");
     }
-    // The disk no guard measures that the row says, or null: of those
-    // `disks` says by figures held from before, gone their minute, the
-    // one that leads. Its room and its age are then one guard's.
-    readonly property var unseen: DiskWords.unmeasuredLead(
-        disks.filter(disk => DiskWords.unmeasured(disk)), wall,
+    // The disks no guard measures, as `disks` says them: by figures a
+    // guard holds from before, or a guard gone quiet left.
+    readonly property var dark: merged.filter(told => !told.measured).map(told => told.disk)
+    // The one of them the row says unmeasured, or null: of those a
+    // guard says so of, gone their minute, the one that leads.
+    readonly property var unseen: DiskWords.unmeasuredUnseen(dark, unmeasured, wall,
         (one, other) => leads(one, other))
     // The unmeasured disk the row says, or null: one no guard measures
     // first, since its figures are the old ones, and else one that a
@@ -115,8 +120,7 @@ Piece {
     readonly property bool blindLeads: unseen !== null && unseen.path === worst?.path
     // Its path as the piece's lines say it: a status's own text, so in
     // plain characters.
-    readonly property string blindAt: blind === null ? ""
-        : DiskWords.pathSaid(blind.path) || "a disk"
+    readonly property string blindAt: blind === null ? "" : DiskWords.pathSaid(blind.path)
     // Each guard writes its status at least every 30 seconds while it runs,
     // so a quiet one's unit is asked about, and it counts only once its unit
     // says it stopped.
