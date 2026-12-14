@@ -235,22 +235,28 @@ fn who_started_a_cell_is_the_cell_its_record_names_else_him_else_its_orchestrato
     );
 }
 
+/// What Tide Tables' page says started it, its record first changed.
+fn tide_started_by(change: &dyn Fn(&mut Value)) -> Value {
+    let inputs = contract::inputs_but(|realm| change(&mut realm["session"]["s-tide01"]));
+    let page = contract::made_of(&inputs, "cell/TIDE01", &[]);
+    page["row:cell/TIDE01:started-by"]["row"]["side"][0]["said"].clone()
+}
+
+/// The same with the node reading `asker` as who asked and its presence
+/// claiming Keep the Lamp Lit as its orchestrator, so what an asker or
+/// a starter falls to shows.
+fn tide_asked_by(asker: &Value, more: &dyn Fn(&mut Value)) -> Value {
+    tide_started_by(&|one| {
+        one["asked_by"] = asker.clone();
+        one["presence"]["orchestratedBy"] = json!("LAMP01");
+        more(one);
+    })
+}
+
 #[test]
 fn a_cell_the_node_read_asking_is_named_and_one_that_cant_be_names_nobody() {
-    let tide = |change: &dyn Fn(&mut Value)| {
-        let inputs = contract::inputs_but(|realm| change(&mut realm["session"]["s-tide01"]));
-        let page = contract::made_of(&inputs, "cell/TIDE01", &[]);
-        page["row:cell/TIDE01:started-by"]["row"]["side"][0]["said"].clone()
-    };
-    // Each asked of Tide Tables with its presence claiming Keep the
-    // Lamp Lit as its orchestrator, so what an asker falls to shows.
-    let asked = |asker: Value, more: &dyn Fn(&mut Value)| {
-        tide(&|one| {
-            one["asked_by"] = asker.clone();
-            one["presence"]["orchestratedBy"] = json!("LAMP01");
-            more(one);
-        })
-    };
+    let tide = tide_started_by;
+    let asked = |asker: Value, more: &dyn Fn(&mut Value)| tide_asked_by(&asker, more);
     let as_is = |_: &mut Value| {};
     assert_eq!(
         (
@@ -270,26 +276,6 @@ fn a_cell_the_node_read_asking_is_named_and_one_that_cant_be_names_nobody() {
          asking; and the cell the node read asking is said over the orchestrator the \
          presence claims, in whatever case the node wrote its address"
     );
-    let unbooked = [
-        json!("ABCDEFGHIJKLM"),
-        json!({"cell": "REEF02"}),
-        json!({"address": 7}),
-        json!(7),
-    ];
-    for book in unbooked {
-        let booked = |asker: Value| asked(asker, &|one| one["started_by"] = book.clone());
-        assert_eq!(
-            (
-                booked(Value::Null),
-                booked(json!({"cell": "KELP01"})),
-                booked(json!("person"))
-            ),
-            (json!("\u{2026}"), json!("Kelp Count"), json!("you")),
-            "a starter the book holds that the page can name nobody from ({book}) names \
-             nobody, the presence's orchestrator not standing in for it; what the node read \
-             of who asked, a cell or him, is the node's word and is still said"
-        );
-    }
     let unnamed = [
         json!({"cell": "ABCDEFGHIJKLM"}),
         json!({"cell": "REEF02", "machine": "kestrel"}),
@@ -315,6 +301,64 @@ fn a_cell_the_node_read_asking_is_named_and_one_that_cant_be_names_nobody() {
         "the cell itself asking is none, as sessions of one quest share an address; that \
          and no asker at all, as of a cell brought back, fall to the orchestrator the \
          presence names"
+    );
+}
+
+#[test]
+fn a_starter_the_book_says_names_its_cell_or_nobody_and_one_unsaid_is_none() {
+    let booked =
+        |book: &Value, asker: Value| tide_asked_by(&asker, &|one| one["started_by"] = book.clone());
+    let unbooked = [
+        json!("ABCDEFGHIJKLM"),
+        json!({"address": "ABCDEFGHIJKLM"}),
+        json!({"cell": "REEF02"}),
+        json!({"address": 7}),
+        json!({"address": null}),
+        json!({}),
+        json!(7),
+    ];
+    for book in unbooked {
+        assert_eq!(
+            (
+                booked(&book, Value::Null),
+                booked(&book, json!({"cell": "tide01"})),
+                booked(&book, json!({"cell": "KELP01"})),
+                booked(&book, json!("person"))
+            ),
+            (
+                json!("\u{2026}"),
+                json!("\u{2026}"),
+                json!("Kelp Count"),
+                json!("you")
+            ),
+            "a starter the book holds that the page can name nobody from ({book}) names \
+             nobody, the presence's orchestrator not standing in for it, whether the node \
+             read nobody asking or the cell itself; what the node read of who asked, a cell \
+             or him, is the node's word and is still said"
+        );
+    }
+    let unsaid = [
+        Value::Null,
+        json!(""),
+        json!({"address": ""}),
+        json!("tide01"),
+    ];
+    for book in unsaid {
+        assert_eq!(
+            booked(&book, Value::Null),
+            json!("Keep the Lamp Lit"),
+            "a starter the book leaves out, says as empty or says as the cell itself ({book}) \
+             is none said, so the orchestrator the presence names is said"
+        );
+    }
+    assert_eq!(
+        (
+            booked(&json!({"address": "REEF02"}), Value::Null),
+            booked(&json!({"address": "reef02"}), json!("person")),
+        ),
+        (json!("Reef Survey"), json!("Reef Survey")),
+        "a starter the book writes as a record holding its address names its cell as a bare \
+         address does, in whatever case, and over him"
     );
 }
 

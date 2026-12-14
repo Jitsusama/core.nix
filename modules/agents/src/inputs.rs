@@ -3047,7 +3047,7 @@ mod tests {
         let mut served = served::Served::default();
         let moved = served.take(inputs.made_as(1_797_249_600_000));
         let closed: Vec<&Value> = (moved.changed.iter())
-            .filter(|one| one["kind"] == "closed" || one.get("closed").is_some())
+            .filter(|one| one.get("closed").is_some())
             .collect();
         assert_eq!(
             closed,

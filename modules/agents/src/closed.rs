@@ -20,7 +20,6 @@ use serde_json::{Value, json};
 
 use crate::address::shaped;
 use crate::clock;
-use crate::served::{PLACE, SPACING};
 use crate::session::{Lives, Session};
 
 /// What a quest says of reopening it, from the node's `quest` record.
@@ -118,9 +117,8 @@ pub fn closed<S: BuildHasher, T: BuildHasher>(
         })
         .collect();
     shut.sort_by(|a, b| b.2.at.cmp(&a.2.at).then(a.0.cmp(&b.0)));
-    (1..)
-        .zip(shut)
-        .map(|(place, (_, one, resume))| record(place * SPACING, one, &resume, known))
+    (shut.iter())
+        .map(|(_, one, resume)| record(one, resume, known))
         .collect()
 }
 
@@ -129,7 +127,7 @@ pub fn closed<S: BuildHasher, T: BuildHasher>(
 /// session ran in is there, or none is known; otherwise it names that
 /// folder, and `start` is "" where a new session would have nowhere to
 /// start either.
-fn record(order: i64, one: &Value, resume: &Resume, known: &Known) -> Value {
+fn record(one: &Value, resume: &Resume, known: &Known) -> Value {
     let text = |field: &str| one[field].as_str().unwrap_or("").to_owned();
     let address = text("address");
     let quest = text("quest");
@@ -149,11 +147,7 @@ fn record(order: i64, one: &Value, resume: &Resume, known: &Known) -> Value {
         let starts = !resume.start.is_empty() && (known.there)(resume.start);
         json!({"cwd": resume.cwd, "start": if starts { resume.start } else { "" }})
     });
-    let key = format!("closed:{PLACE}:{address}");
     json!({
-        "key": key,
-        "kind": "closed",
-        "order": order,
         "closed": {
             "address": address,
             "quest": quest,
@@ -229,19 +223,6 @@ mod tests {
             ["Lamplight", "Beacon", "Never resumed"],
             "the closed, the one last live first, though the harness lists Beacon first, and \
              none listed at a name that's no address"
-        );
-        let orders: Vec<i64> = records
-            .iter()
-            .map(|one| one["order"].as_i64().unwrap_or(0))
-            .collect();
-        assert_eq!(
-            orders,
-            [SPACING, 2 * SPACING, 3 * SPACING],
-            "spaced in that order"
-        );
-        assert_eq!(
-            records[0]["key"], "closed:agents:LAMPLT",
-            "keyed in Agents' place by its address"
         );
         assert_eq!(
             names(&made(&HashSet::from(["BOSSES", "LAMPLT"]))),
