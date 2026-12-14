@@ -34,7 +34,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
-from live_page import LOOKS, SIZES, Opened, serving
+from live_page import HELD_BY, LOOKS, SIZES, Opened, serving
 from playwright.sync_api import Browser, Page, expect
 
 if TYPE_CHECKING:
@@ -162,6 +162,8 @@ LATE_STANDS = """() => [...document.fonts]
   .filter((face) => face.family === "Late").map((face) => face.status)"""
 # Long enough for the checks to have measured, and well short of the page's own cap.
 SOON_MS = 500
+# The page's body as its `waits` holds it until it draws.
+UNSEEN = "() => { document.body.style.opacity = '0'; }"
 
 
 @pytest.fixture
@@ -431,12 +433,52 @@ def test_the_skills_checks_wait_for_a_face_on_its_way(
             sooner.setattr("live_page.CAPPED_MS", SOON_MS)
             with pytest.raises(AssertionError, match=short):
                 opened.passes_the_skills_checks()
+            # Each check waits by itself, and not only the one at rest that leads them.
+            with pytest.raises(AssertionError, match=short):
+                opened.probed("layout.js")
         assert opened.page.evaluate(LATE_STANDS) == ["loading"], "the late face wasn't held"
         assert len(held) == 1, f"the page asked for its late face {len(held)} times"
         held[0].fulfill(path=Path(os.environ["WEB_KIT"]) / "fonts" / "fraunces.woff2")
         # The title goes back to its own face, so what passes is the home as it's built.
         opened.page.evaluate(OWN_FACE)
         opened.passes_the_skills_checks()
+    finally:
+        opened.close()
+
+
+def test_a_face_is_asked_for_by_the_wait_itself(browser: Browser, home: str) -> None:
+    """What holds a page lays it out first, so a face named a moment before is seen on its way."""
+    held: list[Route] = []
+
+    def hold(route: Route) -> None:
+        held.append(route)
+
+    opened = Opened(browser, home, SIZES[-1], "light")
+    try:
+        expect(opened.page.locator(CURSOR), "the home drew no sites").to_have_text(NAMES[0])
+        opened.page.route("**/late.woff2", hold)
+        # In the one task, so no frame of the browser's own lays the page out between them.
+        at_once = f"() => {{ ({LATE_FACE})(); return ({HELD_BY})(true); }}"
+        assert opened.page.evaluate(at_once) == "short the face Late", (
+            "a face named and not yet laid out held nothing, so a check would measure without it"
+        )
+    finally:
+        opened.close()
+
+
+def test_only_the_check_at_rest_waits_for_a_page_to_be_seen(
+    browser: Browser, home: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A page held unseen is measured by any check but the one at rest, which waits it out."""
+    opened = Opened(browser, home, SIZES[-1], "light")
+    try:
+        expect(opened.page.locator(CURSOR), "the home drew no sites").to_have_text(NAMES[0])
+        opened.page.evaluate(UNSEEN)
+        monkeypatch.setattr("live_page.CAPPED_MS", SOON_MS)
+        assert opened.probed("layout.js") == [], "a check that may measure a page unseen waited"
+        unseen = rf"the page was unseen past its cap, {SOON_MS} ms"
+        with pytest.raises(AssertionError, match=unseen):
+            opened.probed("rest.js", unseen=False)
     finally:
         opened.close()
 
