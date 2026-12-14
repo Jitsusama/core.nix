@@ -229,6 +229,29 @@ mod tests {
     }
 
     #[test]
+    fn a_folder_that_went_is_said_so_and_then_made_and_watched_anew() {
+        let folder = place("went").join("windows");
+        let (to, heard) = mpsc::channel();
+        watch(folder.clone(), to);
+        heard
+            .recv_timeout(WAITS)
+            .expect("the watch says how it stands");
+
+        std::fs::remove_dir(&folder).expect("the folder is taken away");
+
+        let went = heard.recv_timeout(WAITS).expect("the watch says it went");
+        assert!(matches!(went, Heard::Unwatched(_)), "{went:?}");
+        let anew = heard
+            .recv_timeout(WAITS)
+            .expect("the watch is set up again");
+        assert!(
+            matches!(&anew, Heard::Open(open) if open.is_empty()),
+            "{anew:?}"
+        );
+        assert!(folder.is_dir(), "the folder wasn't made again");
+    }
+
+    #[test]
     fn a_socket_is_named_for_its_process() {
         assert_eq!(process_of("4312"), Some(4312));
     }

@@ -235,6 +235,22 @@ mod tests {
     }
 
     #[test]
+    fn a_record_that_names_another_process_is_not_held() {
+        let mut windows = Windows::default();
+        let turn = windows.found(7).expect("it is found");
+        let mut posing = window(7, 1000, true, 10);
+        posing["process"] = json!(8);
+
+        windows.said(7, turn, &json!({"id": 2, "records": [posing]}));
+
+        assert_eq!(
+            windows.records(),
+            Vec::<Value>::new(),
+            "a record under the socket's own key was held, though it names another's process"
+        );
+    }
+
+    #[test]
     fn a_record_that_is_no_window_is_not_held() {
         let mut windows = Windows::default();
         let turn = windows.found(7).expect("it is found");

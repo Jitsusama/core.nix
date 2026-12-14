@@ -181,6 +181,12 @@ impl Window {
             socket,
         };
         until("the window's socket never came", || window.socket.exists());
+        // Its socket is on the disk a moment before it answers there, and
+        // the daemon waits a second on a window's first answer, so a case
+        // has a window only once it answers: what is left to chance is a
+        // window that runs and then stalls a whole second.
+        let hello = Client::connect(&window.socket).ask(&json!({"id": 1, "ask": "hello"}));
+        assert_eq!(hello["domain"], WINDOW.name, "what it answers: {hello}");
         window
     }
 
@@ -431,14 +437,16 @@ fn the_window_touched_last_is_listed_first() {
 
 #[test]
 fn a_record_under_another_windows_key_is_no_windows() {
-    let running = Running::start("anothers-key");
     let mut says = on("K7QF2M", 9000);
     says["key"] = json!("window:1");
-    let _posing = Window::open(&running.windows(), &says);
+    // Open as the daemon starts, so its first answer comes once this
+    // socket has said its record, and would hold it were it any window's.
+    let (running, _posing) =
+        Running::through("anothers-key", &[], |windows| Window::open(windows, &says));
+    assert_eq!(running.listed(), Vec::<String>::new(), "its first answer");
+
     let window = Window::open(&running.windows(), &on("B3QV1X", 5000));
 
-    // The window posing opened first and was touched last, so it would be
-    // listed by now, and ahead, were it listed at all.
     until("the window under its own key was never listed", || {
         running.listed().contains(&window.key())
     });
@@ -447,13 +455,16 @@ fn a_record_under_another_windows_key_is_no_windows() {
 
 #[test]
 fn a_socket_named_for_another_process_is_no_windows() {
-    let running = Running::start("anothers-name");
-    // This test's own process lives, and is no window.
-    let _posing = Window::posing_as(&running.windows(), std::process::id(), &on("K7QF2M", 9000));
+    // This test's own process lives, and is no window. The socket under
+    // its number is there as the daemon starts, so its first answer comes
+    // once that socket was tried, and would hold it were it a window's.
+    let (running, _posing) = Running::through("anothers-name", &[], |windows| {
+        Window::posing_as(windows, std::process::id(), &on("K7QF2M", 9000))
+    });
+    assert_eq!(running.listed(), Vec::<String>::new(), "its first answer");
+
     let window = Window::open(&running.windows(), &on("B3QV1X", 5000));
 
-    // The one posing opened first and was touched last, so it would be
-    // listed by now, and ahead, were it listed at all.
     until(
         "the window that listens at its own name was never listed",
         || running.listed().contains(&window.key()),
@@ -590,6 +601,8 @@ struct Exampled {
 impl Exampled {
     /// Opens a window in `windows` for each of `records`, an example's,
     /// which says what its record does under its own key and process.
+    /// The last is opened first, so the order they are listed in is none
+    /// they were opened in, nor their processes' numbers'.
     fn open(windows: &Path, records: &[Value]) -> Exampled {
         let opened = |record: &Value| {
             let mut says = record.clone();
@@ -602,7 +615,7 @@ impl Exampled {
             (window, record["key"].clone(), record["process"].clone())
         };
         Exampled {
-            windows: records.iter().map(opened).collect(),
+            windows: records.iter().rev().map(opened).collect(),
         }
     }
 
@@ -641,10 +654,10 @@ fn the_pages_examples_of_the_one_address_are_answered_as_they_read() {
             of => panic!("an example is of {of:?}, which no side known here answers: {example}"),
         }
         let (asked, reads) = (&example["ask"], &example["answer"]);
-        let running = Running::start(&format!("example-{line}"));
+        let running = || Running::start(&format!("example-{line}"));
         match asked["ask"].as_str() {
             Some("hello") => {
-                let mut said = running.daemon.client().ask(asked);
+                let mut said = running().daemon.client().ask(asked);
                 let mut reads = reads.clone();
                 // When it started is its own, and no example's to give.
                 assert!(said["since"].is_u64(), "when it started: {said}");
@@ -653,6 +666,7 @@ fn the_pages_examples_of_the_one_address_are_answered_as_they_read() {
                 assert_eq!(said, reads, "{}", example["case"]);
             }
             Some("list") => {
+                let running = running();
                 let records = reads["records"].as_array().expect("a list reads records");
                 let exampled = Exampled::open(&running.windows(), records);
                 until("the example's windows were never all listed", || {

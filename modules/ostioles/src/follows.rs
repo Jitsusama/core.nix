@@ -382,6 +382,59 @@ mod tests {
         });
     }
 
+    /// A program standing in at the socket named for `named` in
+    /// `sockets`, which answers each watch's hello and then says a line
+    /// with no end, a letter at a time and a tenth of a second apart,
+    /// for as long as it's listened to.
+    fn dripping(sockets: &Path, named: u32) {
+        let listener =
+            UnixListener::bind(sockets.join(named.to_string())).expect("its socket is made");
+        thread::spawn(move || {
+            for stream in listener.incoming() {
+                let mut stream = stream.expect("a connection is taken");
+                thread::spawn(move || {
+                    // A following that hung up is written no more.
+                    let mut said = writeln!(stream, "{}", hello());
+                    while said.is_ok() {
+                        // The pace of the drip, which is the case's own.
+                        thread::sleep(Duration::from_millis(100));
+                        said = stream.write_all(b"x");
+                    }
+                });
+            }
+        });
+    }
+
+    /// A socket named for `named` in `sockets` that takes no connection:
+    /// its queue holds one, and the one answered with is in it.
+    fn full(sockets: &Path, named: u32) -> (UnixListener, UnixStream) {
+        use std::os::fd::AsRawFd;
+
+        let socket = sockets.join(named.to_string());
+        let listener = UnixListener::bind(&socket).expect("its socket is made");
+        // SAFETY: listen takes a socket that is open, which the listener
+        // holds, and a count; it keeps neither.
+        let shrunk = unsafe { libc::listen(listener.as_raw_fd(), 0) };
+        assert_eq!(shrunk, 0, "its queue is cut to one connection");
+        let waiting = UnixStream::connect(&socket).expect("the one place in its queue is taken");
+        (listener, waiting)
+    }
+
+    /// The first answer of a watch that `heard` is handed within a
+    /// case's patience, passing over a watch that ended first: a window
+    /// standing in that the host kept from answering for the second a
+    /// following waits is tried again, and answers then.
+    fn said(heard: &Receiver<Heard>) -> Option<Heard> {
+        let by = Instant::now() + WAITS;
+        loop {
+            match heard.recv_timeout(by.saturating_duration_since(Instant::now())) {
+                Ok(said @ Heard::Said { .. }) => return Some(said),
+                Ok(_) => {}
+                Err(_) => return None,
+            }
+        }
+    }
+
     /// What a window answers a hello.
     fn hello() -> String {
         json!({"id": 1, "version": 1, "domain": "ostiole-window"}).to_string()
@@ -447,11 +500,60 @@ mod tests {
 
         let (heard, _journal) = following(at(&sockets, own));
 
-        let first = heard.recv_timeout(WAITS).expect("its watch answers");
+        let first = said(&heard).expect("its watch answers");
         assert_eq!(
             key_of(&first),
             Some(&json!(format!("window:{own}"))),
             "what was handed on first: {first:?}"
+        );
+    }
+
+    #[test]
+    fn a_window_that_answered_is_waited_on_past_the_second_its_first_answer_had() {
+        let own = std::process::id();
+        let sockets = sockets("waited-on");
+        window(&sockets, own, &[hello(), records(own, 1)]);
+        let (heard, _journal) = following(at(&sockets, own));
+        said(&heard).expect("its watch answers");
+
+        // Half as long again as a first answer is waited on: a watch cut
+        // off at the second would have said so by then, and a busy host
+        // only has it said later.
+        let next = heard.recv_timeout(ANSWERS + ANSWERS / 2);
+
+        assert!(
+            matches!(next, Err(RecvTimeoutError::Timeout)),
+            "a window that answered and had no more to say was not waited on: {next:?}"
+        );
+    }
+
+    #[test]
+    fn a_first_answer_said_a_letter_at_a_time_is_waited_on_no_longer_than_any() {
+        let own = std::process::id();
+        let sockets = sockets("dripping");
+        dripping(&sockets, own);
+
+        let (heard, _journal) = following(at(&sockets, own));
+
+        let first = heard.recv_timeout(WAITS);
+        assert!(
+            matches!(first, Ok(Heard::Ended { .. })),
+            "a watch whose answer never ends was waited on past its second: {first:?}"
+        );
+    }
+
+    #[test]
+    fn a_socket_that_takes_no_connection_ends_the_watch() {
+        let own = std::process::id();
+        let sockets = sockets("full");
+        let _full = full(&sockets, own);
+
+        let (heard, _journal) = following(at(&sockets, own));
+
+        let first = heard.recv_timeout(WAITS);
+        assert!(
+            matches!(first, Ok(Heard::Ended { .. })),
+            "a socket whose queue is full was waited on to take the watch: {first:?}"
         );
     }
 
@@ -522,7 +624,7 @@ mod tests {
         let window = at(&sockets, own);
         let stop = Arc::clone(&window.stop);
         let (heard, _journal) = following(window);
-        heard.recv_timeout(WAITS).expect("its watch answers");
+        said(&heard).expect("its watch answers");
 
         stop.now();
 
