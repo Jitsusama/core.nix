@@ -95,7 +95,12 @@ pub struct State {
 }
 
 impl State {
+    /// Those kept from before are held to the levels given now, so one
+    /// still open from when the machine drew cards is on no screen where
+    /// it draws none.
     pub fn new(holding: Holding, judge: Judge, quiet: PathBuf, pictures: PathBuf) -> State {
+        let mut holding = holding;
+        holding.kept_to(|notice| judge.keeps(notice));
         State {
             holding,
             judge,

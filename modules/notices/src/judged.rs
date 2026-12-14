@@ -28,6 +28,10 @@ const LEVELS: [&str; 4] = ["history", "count", "card", "urgent"];
 /// any notice reaches, whoever sent it.
 const EVERY: &str = "*";
 
+/// How a notice's category ends where it says something failed, as the
+/// notification specification's `device.error` and `transfer.error` do.
+const FAILED: &str = ".error";
+
 /// The category the safe word's daemon (modules/pineapple) sends its
 /// stops, alerts and asks to resume in.
 const SAFE_WORD: &str = "pineapple.stop";
@@ -130,7 +134,9 @@ impl Judge {
     /// sounds it. One the safe word sends, critical, `alarms`, so the shell
     /// sounds it even while notices are held or a call is on. Where the
     /// machine keeps every sender to a level, the notice is held and
-    /// counted by that level, and sounds as it would have without it.
+    /// counted by that level, and sounds as it would have without it. One
+    /// saying it failed (a category ending `.error`) waits to be seen even
+    /// from a sender that only answers, since that's no answer he expects.
     pub fn judge(&self, notice: &mut Notice, quiet: bool) {
         let name = notice.app.to_lowercase();
         let to = self
@@ -144,6 +150,23 @@ impl Judge {
     /// post, as a reply in a thread Joel follows: to him.
     pub fn to_him(&self, notice: &mut Notice, quiet: bool) {
         self.judge_as(notice, quiet, Some(To::Him));
+    }
+
+    /// Keeps one judged before, as those open when the daemon starts were,
+    /// to the most any reaches now, so a card from before the machine was
+    /// set to draw none isn't one it still shows. One the machine lets
+    /// reach as far stays as it was judged.
+    pub fn keeps(&self, notice: &mut Notice) {
+        let Some(most) = &self.most else {
+            return;
+        };
+        let level = at_most(Some(&notice.level), most);
+        if level != notice.level {
+            let reach = reach(level);
+            level.clone_into(&mut notice.level);
+            notice.urgent = reach.urgent;
+            notice.held = notice.held || !reach.shown;
+        }
     }
 
     /// What to ask its sender's daemon of a notice just judged, where it's
@@ -181,10 +204,19 @@ impl Judge {
         // screen stays as quiet as he set it.
         notice.alarms =
             notice.category == SAFE_WORD && notice.urgency == Urgency::Critical && shown;
+        let answers = self.senders.answering.contains(&name) && !notice.category.ends_with(FAILED);
         notice.missed = reach.counted
             && notice.urgency != Urgency::Low
-            && !self.senders.answering.contains(&name)
+            && !answers
             && !notice.hints.contains_key("x-answers");
+        // One asked to pass unkept that only the machine keeps from the
+        // screen has no card to pass on. Where it needs him now or
+        // sounds, it's kept after all, so it's counted and has a row;
+        // any other passes unseen, as under Quiet.
+        let pressing = notice.urgency == Urgency::Critical || notice.chimes || notice.alarms;
+        if shown && notice.held && pressing {
+            notice.transient = false;
+        }
     }
 }
 
@@ -422,11 +454,67 @@ mod tests {
         assert_eq!(sounds(&direct), [(true, false), (false, false)]);
         assert_eq!(sounds(&busy), [(false, false), (false, false)]);
         assert_eq!(sounds(&stop), [(false, true), (false, true)]);
+        // And as a judge that keeps no sender back sounds it, each way.
+        for notice in [&direct as &dyn Fn() -> Notice, &busy, &stop] {
+            for quiet in [false, true] {
+                let (mut capped, mut free) = (notice(), notice());
+                cardless().judge(&mut capped, quiet);
+                addressing().judge(&mut free, quiet);
+                assert_eq!(
+                    (capped.chimes, capped.alarms),
+                    (free.chimes, free.alarms),
+                    "{} sounds another way with no card, quiet {quiet}",
+                    capped.app
+                );
+            }
+        }
         let mut kept = stop();
         let mut levels = cardless();
         levels.levels.insert("pineapple".into(), "history".into());
         levels.judge(&mut kept, false);
         assert!(!kept.alarms, "a stop its sender's level keeps back sounded");
+    }
+
+    #[test]
+    fn kept_to_a_count_one_asked_to_pass_is_kept_where_it_presses_or_sounds() {
+        let passing = |urgency| Notice {
+            transient: true,
+            ..from("mail", urgency)
+        };
+        let judged = |judge: &Judge, mut notice: Notice, quiet| {
+            judge.judge(&mut notice, quiet);
+            notice.transient
+        };
+        assert!(judged(&cardless(), passing(Urgency::Normal), false));
+        assert!(!judged(&cardless(), passing(Urgency::Critical), false));
+        let direct = Notice {
+            transient: true,
+            ..said("[work] from Grace", "lunch?")
+        };
+        assert!(!judged(&cardless(), direct, false));
+        // With cards, and under a sender's own level, it passes as asked.
+        assert!(judged(&addressing(), passing(Urgency::Critical), false));
+        let mut own = cardless();
+        own.levels.insert("mail".into(), "count".into());
+        assert!(judged(&own, passing(Urgency::Critical), false));
+    }
+
+    #[test]
+    fn one_judged_before_is_kept_to_the_most_any_reaches_now() {
+        let mut shown = from("mail", Urgency::Critical);
+        judge().judge(&mut shown, false);
+        assert_eq!((shown.level.as_str(), shown.held), ("urgent", false));
+        judge().keeps(&mut shown);
+        assert_eq!(shown.level, "urgent", "a judge with no most moved it");
+        cardless().keeps(&mut shown);
+        assert_eq!(
+            (shown.level.as_str(), shown.held, shown.urgent),
+            ("count", true, false)
+        );
+        let mut history = from("chatty", Urgency::Normal);
+        judge().judge(&mut history, false);
+        cardless().keeps(&mut history);
+        assert_eq!(history.level, "history");
     }
 
     #[test]
@@ -478,6 +566,12 @@ mod tests {
             judge().judge(notice, false);
             assert!(!notice.missed, "{} was missed", notice.app);
         }
+        let mut failed = Notice {
+            category: "device.error".into(),
+            ..from("Recorder", Urgency::Normal)
+        };
+        judge().judge(&mut failed, false);
+        assert!(failed.missed, "one saying it failed wasn't missed");
     }
 
     #[test]

@@ -71,6 +71,17 @@ impl Holding {
         }
     }
 
+    /// Judges again, by `how`, each one still open, as the daemon does as
+    /// it starts with the levels it's given now: one whose level then
+    /// shows no card rests, so a card from before the machine was set to
+    /// draw none is on no screen after.
+    pub fn kept_to(&mut self, how: impl Fn(&mut Notice)) {
+        for notice in self.notices.iter_mut().filter(|notice| notice.live) {
+            how(notice);
+            notice.resting = notice.resting || cardless(notice);
+        }
+    }
+
     /// Every notice held, newest first.
     pub fn notices(&self) -> &[Notice] {
         &self.notices
@@ -570,6 +581,12 @@ mod tests {
         assert!(holding.raise(1, 9), "one open is raised");
         let raised = holding.get(1).expect("held");
         assert_eq!((raised.read, raised.resting), (false, true));
+        assert!(
+            holding.judged_again(1, 11, |_| ()),
+            "one unread is judged again"
+        );
+        let same = holding.get(1).expect("held");
+        assert!(same.resting, "one judged to no card came to the screen");
         let again = |notice: &mut Notice| notice.level = "card".into();
         assert!(
             holding.judged_again(1, 12, again),
@@ -577,6 +594,22 @@ mod tests {
         );
         let judged = holding.get(1).expect("held");
         assert!(!judged.resting, "one judged to a card stayed resting");
+    }
+
+    #[test]
+    fn one_open_as_the_daemon_starts_rests_where_its_level_now_shows_no_card() {
+        let mut holding = Holding::default();
+        for (id, level) in [(1, "urgent"), (2, "card")] {
+            holding.arrive(Notice {
+                level: level.into(),
+                ..notice(id, "shown")
+            });
+        }
+        holding.close(2, Closed::Dismissed, 3);
+        holding.kept_to(|notice| notice.level = "count".into());
+        let (open, gone) = (holding.get(1).expect("held"), holding.get(2).expect("held"));
+        assert!(open.resting, "one open stayed on the screen");
+        assert_eq!(gone.level, "card", "one gone was judged again");
     }
 
     #[test]
