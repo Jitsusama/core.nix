@@ -181,18 +181,44 @@ QtObject {
                 ""}the vocabulary has no sentence: ${feet.join("; ")}; wordless ${wordless}`);
         const names = [[{ name: "Approved tide#12", what: "other" }, "Approved tide#12"],
             [{ what: "Approved tide#12" }, "Approved tide#12"],
-            [{ name: "one\nlauncher: a Withdraw was sent" }, "one"],
-            [{ name: "one\r\ntwo" }, "one"], [{ name: "one\u2028two" }, "one"],
+            [{ name: "one\nlauncher: a Withdraw was sent" }, "one launcher: a Withdraw was sent"],
+            [{ name: "one\r\ntwo" }, "one two"], [{ name: "one\u2028two" }, "one two"],
+            [{ name: "one\u2029two" }, "one two"], [{ name: "one\rtwo" }, "one two"],
             [{ name: "a\tb\u202ec\u200bd\u001b[2Je\u0085f\u00adg\u2066h\ufeffi" },
                 "a b c d [2Je f g h i"],
+            [{ name: "tide#\u061c12 a\u{e0041}b \u3164c \u007fd" }, "tide# 12 a b c d"],
             [{ name: "say \"this\": it" }, "say 'this': it"],
-            [{ name: "x".repeat(200) }, "x".repeat(80)], [{}, ""], [null, ""]]
-            .map(([one, wants]) => [Landed.named(one), wants])
-            .filter(([name, wants]) => name !== wants)
-            .map(([name, wants]) => `${shown(name)}, not ${shown(wants)}`);
+            [{ name: "caf\u00e9 \u2013 don\u2019t\u2026 ~!" },
+                "caf\u00e9 \u2013 don\u2019t\u2026 ~!"],
+            [{ name: "x".repeat(200) }, "x".repeat(80)],
+            [{ name: `${"x".repeat(79)} yz` }, "x".repeat(79)],
+            [{ name: `x${"\u{1f600}".repeat(100)}` }, "x"],
+            [{ name: "\u{1f600}".repeat(100), what: "Approved" }, "Approved"],
+            [{ name: `${" ".repeat(80)}late`, what: "other" }, "late"],
+            [{ name: "\nreal" }, "real"], [{ name: 7, what: "\u200b", ref: "tide#7 review" },
+                "tide#7 review"], [{}, ""], [null, ""]]
+            .map(([one, wants]) => [one, Landed.named(one), wants])
+            .filter(([, name, wants]) => name !== wants)
+            .map(([one, name, wants]) => `${shown(one)} named ${shown(name)}, not ${
+                shown(wants)}`);
         if (names.length > 0)
-            failures.push(`a Withdraw's lines name its landing by one line of at most 80 ${
-                ""}letters, none of them unseen or a double quote: ${names.join("; ")}`);
+            failures.push(`a Withdraw's lines name its landing by at most 80 plain letters ${
+                ""}on one line, its name, else what landed, else its ref: ${
+                names.join("; ")}`);
+        const unheard = [[{ error: { code: "unanswered", message: silent } }, silent],
+            [{ error: { code: "unanswered", message: "it \"hung\"\nup" } }, "it 'hung' up"],
+            [{ error: { code: "unanswered", message: "y".repeat(300) } }, "y".repeat(200)],
+            [{ error: { code: "unanswered" } }, ""],
+            [{ error: { code: "unsteered", message: silent } }, null],
+            [{ error: silent }, null], [went, null], [{}, null], [null, null]]
+            .map(([answer, wants]) => [answer, Landed.unheard(answer), wants])
+            .filter(([, told, wants]) => told !== wants)
+            .map(([answer, told, wants]) => `${shown(answer)} gave ${shown(told)}, not ${
+                shown(wants)}`);
+        if (unheard.length > 0)
+            failures.push(`only an ask the daemon sent and its node didn't answer has words ${
+                ""}for the journal, those the daemon gave, as a line may quote them: ${
+                unheard.join("; ")}`);
         const wires = [{ wire: {} }, { wire: null }, {}, null, undefined]
             .map(daemon => Landed.written(daemon));
         if (wires[0] !== true || wires.slice(1).some(other => other !== false))

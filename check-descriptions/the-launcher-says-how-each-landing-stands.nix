@@ -13,7 +13,8 @@
   its error's, and one that got no answer, one the daemon sent that its node didn't answer
   in time, or one saying none of these, as not known; the foot says in the vocabulary's
   words that one never written wasn't sent and that one not known got no answer; a
-  Withdraw's lines name its landing by one line of at most 80 letters, none unseen or a
-  double quote; an ask is written only to a daemon that holds a wire; and the landing he's
+  Withdraw's lines name its landing by at most 80 plain letters on one line, its name,
+  else what landed, else its ref, and quote so the daemon's words of a node that didn't
+  answer; an ask is written only to a daemon that holds a wire; and the landing he's
   on is the one whose drawer is out or else the one whose step he stands in
 ''

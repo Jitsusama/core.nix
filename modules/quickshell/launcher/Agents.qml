@@ -3699,7 +3699,14 @@ Provider {
             return;
         }
         rowsKind.ask(doing.ask, answer => {
-            if (Landed.unsentOf(answer, said) === null)
+            const unheard = Landed.unheard(answer);
+            if (unheard !== null)
+                console.info(`launcher: a Withdraw on "${name}" was sent to its node, which ${
+                    ""}gave the agents daemon no answer ("${unheard}"), so whether the ${
+                    ""}review was taken back isn't known: its row in Landed says how it ${
+                    ""}stands once its session answers, and Withdraw there sends it again ${
+                    ""}while it reads approved`);
+            else if (Landed.unsentOf(answer, said) === null)
                 console.info(`launcher: a Withdraw on "${name}" got no answer from the agents ${
                     ""}daemon that says it was sent or why not, so whether the review was ${
                     ""}taken back isn't known: its row in Landed says how it stands once ${

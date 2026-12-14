@@ -151,30 +151,60 @@ function footOf(wrote, answer, said) {
     return unsent === null ? String(said.unanswered ?? "") : unsent;
 }
 
-// Where a landing's words are cut for a line that names it.
+// Where a landing's words are cut for a line that names it, and the daemon's for one
+// that quotes them.
 const NAMED = 80;
-// What ends a line.
-const BROKEN = /[\n\r\u2028\u2029]/u;
-// The mark the journal's line holds a name between.
-const QUOTE = /"/gu;
+const QUOTED = 200;
+// A run of blanks.
+const BLANKS = / +/gu;
+// The double quote, which a line holds others' words between.
+const QUOTE = 0x22;
 
-// Whether `code` is a character that draws nothing or turns how text runs.
-function hidden(code) {
-    return code < 0x20 || (code >= 0x7f && code <= 0x9f) || code === 0xad
-        || (code >= 0x200b && code <= 0x200f) || (code >= 0x202a && code <= 0x202e)
-        || (code >= 0x2060 && code <= 0x206f) || code === 0xfeff;
+// Whether a line of the launcher's may hold the UTF-16 unit `code` as it is: a
+// printable ASCII character, a Latin letter or mark past it, or a dash, a curled quote
+// or a row of dots. Every other is left out, a control, a line's end, a mark that
+// turns or hides text, half of a pair and every letter this list doesn't name, so that
+// nothing unseen passes for want of a name in a list of what to keep out.
+function plain(code) {
+    return (code >= 0x20 && code <= 0x7e) || (code >= 0xa1 && code <= 0x24f && code !== 0xad)
+        || (code >= 0x2010 && code <= 0x2027);
+}
+
+// The unit `code` of `letter` as such a line says it: a double quote a single one,
+// any other that isn't plain a space.
+function plainly(code, letter) {
+    if (code === QUOTE) {
+        return "'";
+    }
+    return plain(code) ? letter : " ";
+}
+
+// `words` that aren't the launcher's own, as a line of its may say them between double
+// quotes: on one line, each run of blanks one and none at its ends, `most` letters at
+// the most. Only the first of the words are read, four times as many.
+function quoted(words, most) {
+    const given = typeof words === "string" ? words.slice(0, most * 4) : "";
+    let line = "";
+    for (let at = 0; at < given.length; at += 1) {
+        line += plainly(given.charCodeAt(at), given[at]);
+    }
+    return line.replace(BLANKS, " ").trim().slice(0, most).trim();
 }
 
 // The name a Withdraw's lines say the landing `one` by, in the journal and on the
-// foot: its name, else what landed, to its first line break and 80 letters, each
-// character that draws nothing a space and each double quote a single one. The words
-// are its session's own, a far machine's among them, and the journal's line holds the
-// name in quotes: a line break in it would begin a line that reads as the shell's own.
+// foot: its name, else what landed, else its ref, the first that says anything as
+// [quoted] gives it. The words are its session's own, a far machine's among them, and
+// the journal's line holds the name in quotes: a line break in it would begin a line
+// that reads as the shell's own.
 function named(one) {
-    const first = String(one?.name ?? one?.what ?? "").split(BROKEN)[0];
-    return Array.from(first).slice(0, NAMED)
-        .map(letter => hidden(letter.codePointAt(0)) ? " " : letter)
-        .join("").replace(QUOTE, "'").trim();
+    return quoted(one?.name, NAMED) || quoted(one?.what, NAMED) || quoted(one?.ref, NAMED);
+}
+
+// The daemon's words of why the node gave no answer to a Withdraw it was sent (code
+// `unanswered`), as the journal may quote them, and null of any other answer.
+function unheard(answer) {
+    const refused = answer?.error ?? null;
+    return refused?.code === UNANSWERED ? quoted(refused.message, QUOTED) : null;
 }
 
 // The landing he's on, by the key its rows name it with (`readsLanding`),
