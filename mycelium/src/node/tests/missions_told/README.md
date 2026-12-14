@@ -12,10 +12,16 @@ a module of it, with its helpers.
   when it comes back, and a table that filled has places again.
 - `paced.rs`: the pace of the lines, 512 in any ten minutes whatever
   sessions they are of, each line's ten minutes its own and held to
-  the second. One past them is held back and counted once, though its
-  session leaves and returns, the count said once in ten minutes and
-  at times after a why it counts; and it is said once it may be
-  where its session stands still, the one held back longest first.
+  the second. One past them is held back and that holding counted
+  once, though its session leaves and returns inside its ten minutes,
+  the count said once in ten minutes and at times after a why it
+  counts; a session the node forgot that is back is held anew and
+  counted again. A line held back is said once it may be where its
+  session stands still, the one held back longest first: by when the
+  way its mission fails now was held back, one that left and is back
+  among them, and of two held back at once the one whose id sorts
+  first, over readings laid by hand in another order than by id. A
+  node started again counts anew what the node before it counted.
 - `short.rs`: a reading that came up short. It lets no session go,
   however long ago its line was said or readings have lacked it, and
   a full table has no place again while readings come up short.
