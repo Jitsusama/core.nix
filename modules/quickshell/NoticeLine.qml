@@ -26,12 +26,12 @@
 // is pressed, as a notice's row: the cover beside the track and who plays it, and the player
 // and where in the track. It's no message, so it isn't kept; a click lets it go.
 //
-// Where the machine draws no card (`jitsusama.quickshell.notices.reach` under a card, as it is
-// unless set: Joel, 2026-12-14, "i really don't like large popups with notices taking up my
-// screen so much, they are really distracting, especially ones that linger for a long time, or
-// others that blink and go away"), the line shows nothing: the notices daemon holds every
-// notice from it, so each waits as a letter beside the margin's cat, and what's playing isn't
-// shown here either.
+// Where the machine draws no card (`jitsusama.quickshell.notices.reach` under a card, as the
+// margin's cat sets it where she is: Joel, 2026-12-14, "i really don't like large popups with
+// notices taking up my screen so much, they are really distracting, especially ones that
+// linger for a long time, or others that blink and go away"), the line shows nothing: the
+// notices daemon holds every notice from it, so each waits as a letter beside the margin's
+// cat, and what's playing isn't shown here either.
 pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Services.Notifications

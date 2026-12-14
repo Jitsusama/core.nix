@@ -90,8 +90,9 @@ QtObject {
             { id: 3, at: 30, critical: true, read: true }, { id: 4, at: 50 }, { id: 5, at: 40 }
         ];
         Expect.same("past the most resting the oldest closes, but for one unread and critical",
-            [Line.spared(resting, 2), Line.spared(resting, 3), Line.spared([], 2)],
-            [[3], [], []]);
+            [Line.spared(resting, 2), Line.spared(resting, 3), Line.spared([], 2),
+                Line.spared(resting, 1)],
+            [[3], [], [], [3, 5]]);
         Expect.same("an artist's name reads as written", Line.escaped("Simon & <Garfunkel>"),
             "Simon &amp; &lt;Garfunkel&gt;");
 

@@ -1497,6 +1497,19 @@ in
   };
 
   config = {
+    # A count draws no card and lays its letters on the cat's ledge, so a
+    # home set to one without her would be told of nothing until the
+    # launcher opened; said as it's built, since nothing else would say it.
+    warnings =
+      lib.optional
+        (
+          config.jitsusama.quickshell.notices.reach == "count"
+          && !(config.jitsusama.quickshell.surfaces ? MarginCat)
+        )
+        (
+          "jitsusama.quickshell.notices.reach is a count on a home without the margin's cat:"
+          + " no card is drawn and no letter can lie, so a notice is seen only in the launcher."
+        );
     # What was taken lately (Taken.qml): the folders screenshots and
     # recordings land in, which the programs daemon reads itself as Taken
     # watches them, under listed:shared:taken, so the shell runs no find.
