@@ -623,7 +623,14 @@ alone, by its address; and a console docked on a wire joins by the
 dock's address while eero keeps its Wi-Fi one off, or the other way
 about, so one off is the console on of its roles and name by the other
 of a wire and Wi-Fi, which takes its address, and two off so are one,
-last on first. Two of one name both on Wi-Fi are two consoles. eero
+last on first. Two of one name both on Wi-Fi are two consoles, and a
+console takes one address of the other, as it has one dock and one
+Wi-Fi radio, so a second off of its name stays listed. What name and
+medium can't tell apart is a second console off, of a docked one's
+name and last on Wi-Fi, while eero keeps no Wi-Fi address off for
+the docked one: it's taken for the docked one's. The fold also needs
+both rows named alike in eero's app: a nickname on one alone keeps a
+docked console listed off too, until both carry it. eero
 listed only devices seen in the last seven days when asked on 14
 December 2026 (the oldest of 24 a week back), so a visitor's console
 leaves within the week; that is eero's doing as seen, not net's. A
@@ -645,12 +652,15 @@ the role, which says so (69) until its daemon writes the record anew.
   the roles giving way. `--json` lists them as `offline`.
 - A game console off the network asked for by name, hardware address
   or id is refused (69) as off, saying how long ago eero last saw it
-  on, and from a record over five minutes old when that was read,
-  since it has nothing more to show. A device on is found by its id
-  first, then an address or hardware address, then by name, an off
-  console's id and hardware address coming before any name, so a
-  device named for one isn't taken for it; the same word finds a
-  console once it's back, by either address where it was docked.
+  on, and, where eero isn't answering, when it last did, or else from
+  a record over five minutes old when that was read, since it has
+  nothing more to show. A device on is found by its id first, then an
+  address or hardware address, bare or as `mac:` and it, then by name,
+  an off console's id and hardware address coming before any name, so
+  a device named for one isn't taken for it; the same word finds a
+  console once it's back, by either address where it was docked. Only
+  a game console is refused as off: another device eero no longer
+  lists is no device of net's, so it isn't found (66).
 - `net devices NAME` (`device` too): one device in layers. What any
   device can say, its ports and radios, the links it's on, a modem's
   channels and log, a receiver's volume and what it's doing, a

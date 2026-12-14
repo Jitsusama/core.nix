@@ -498,3 +498,97 @@ fn a_console_put_away_from_its_dock_is_one_off_by_both_addresses_last_on_first()
         "one console off by its dock's and its Wi-Fi address was listed twice"
     );
 }
+
+/// The hardware address `02:00:00:00:00:<last>`.
+fn switch_mac(last: &str) -> String {
+    format!("02:00:00:00:00:{last}")
+}
+
+/// What eero's record reads as with a console of the maker's name on by
+/// `on` (a wire where true, none on where `None`) and each of `off` a
+/// console of that name off by its address's last part and a wire.
+fn switches(on: Option<bool>, off: &[(&str, bool)]) -> (Vec<Vec<String>>, Option<Vec<String>>) {
+    let mut record = match on {
+        Some(wired) => beside_a_switch_off("Switch", "game_console", wired),
+        None => laptop_record(),
+    };
+    let rows: Vec<Value> = off
+        .iter()
+        .map(|(last, wired)| {
+            json!({
+                "mac": switch_mac(last), "name": "switch", "kind": "game_console",
+                "ethernet": wired
+            })
+        })
+        .collect();
+    record["devices_off"] = json!(rows);
+    let heard = read(Ok(record), 1_794_092_100, Some(0));
+    let on = heard
+        .devices
+        .iter()
+        .find(|device| device.name == "Switch")
+        .map(|device| device.macs.clone());
+    (heard.offline.into_iter().map(|off| off.macs).collect(), on)
+}
+
+#[test]
+fn a_console_takes_one_address_of_the_other_of_a_wire_and_wifi_so_a_second_stays_off() {
+    let macs = |lasts: &[&str]| -> Vec<String> { lasts.iter().copied().map(switch_mac).collect() };
+    for (case, on, off, listed, docked) in [
+        (
+            "two off on Wi-Fi beside one docked",
+            Some(true),
+            vec![("1b", false), ("1c", false)],
+            vec![macs(&["1c"])],
+            Some(macs(&["01", "1b"])),
+        ),
+        (
+            "the dock's address off beside one on Wi-Fi",
+            Some(false),
+            vec![("1b", true)],
+            vec![],
+            Some(macs(&["01", "1b"])),
+        ),
+        (
+            "two docks' addresses off beside one on Wi-Fi",
+            Some(false),
+            vec![("1b", true), ("1c", true)],
+            vec![macs(&["1c"])],
+            Some(macs(&["01", "1b"])),
+        ),
+        (
+            "a dock's address off beside one docked",
+            Some(true),
+            vec![("1b", true)],
+            vec![macs(&["1b"])],
+            Some(macs(&["01"])),
+        ),
+        (
+            "a dock's, then two Wi-Fi, all off",
+            None,
+            vec![("1d", true), ("1e", false), ("1f", false)],
+            vec![macs(&["1d", "1e"]), macs(&["1f"])],
+            None,
+        ),
+        (
+            "Wi-Fi last on first, then a dock's, all off",
+            None,
+            vec![("1e", false), ("1d", true)],
+            vec![macs(&["1e", "1d"])],
+            None,
+        ),
+        (
+            "two off both on Wi-Fi",
+            None,
+            vec![("1e", false), ("1f", false)],
+            vec![macs(&["1e"]), macs(&["1f"])],
+            None,
+        ),
+    ] {
+        assert_eq!(
+            switches(on, &off),
+            (listed, docked),
+            "{case} was listed or folded otherwise"
+        );
+    }
+}
