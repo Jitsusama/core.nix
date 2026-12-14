@@ -316,11 +316,38 @@ where a kept run's `out` folder was carried back. `ready`
 holds it to the same log, to the line of what it judged that the harness's
 gate alone writes there, and to the base the log names: where main's
 `harness` folder is no longer that base's, the pass is refused
-(`tools/merge-net/src/ready/harness.rs`). That gate runs the head's folder
+(`tools/merge-net/src/ready/harness.rs`). One such pass stands: a head cut
+on another and gated early, over the main of then, once main holds the head
+that lay under it. It stands where the base is a commit the head left main
+at or before, the log holds the line `held against the base: nothing` (its
+run never checked the base out, so excused no failure by it), and main has
+moved since that base none of the paths its gate judges by main's own copy.
+Main names those paths itself, a glob a line, in judged-by-main.txt among
+the harness's scripts, read from origin's main and never from the head; a
+main with no such list lets no early pass stand, nor does a list with a line
+that names no file main holds
+(`tools/merge-net/src/ready/harness/stacked.rs`). So the heads of a stack
+are gated side by side and land one after another with no second gate, once
+the harness's gate writes that line and main keeps that list; until both,
+each is refused as before. That
+gate runs the head's folder
 as it stands and merges nothing, so where main has moved `harness/` since
-the head left it, the head is refused before any folder is read and told to
-be made again on main. A head that owes both gates hears of both in one
-ask. Three changes that gate refuses before it judges anything have no pass
+the head left it, or git makes of the two a `harness/` that isn't the head's
+own (a file one side took across the folder's edge and the other changed
+where it lay), its pass alone lets it by no more. It merges where a kept
+run told `MERGED=1` (`harness/scripts/hgate-run.sh`) passed main's rules
+over the folder git makes of the two, its `out` named by
+`HARNESS_MERGED_OUT` beside the pass's folder: the two moved no path of
+`harness/` both, every path of the folder git makes is as one of them left
+it, and the run's `merged-HEAD8.log` names the head, a main whose `harness`
+is main's still, that folder, and main's copy of the rules
+(`tools/merge-net/src/ready/harness/merged.rs`). The pass beside it is then
+held to a base that main holds, since which main has moved none of the
+paths its list names. With no such run it is
+refused before any pass is read and told to be made again on main. What
+neither run weighs, the tests one side's change reaches through a file the
+other moved, the net runs after the merge. A head that owes both gates
+hears of both in one ask. Three changes that gate refuses before it judges anything have no pass
 to show, and `ready` refuses each outright: an entry
 at the top named as the folder is but for case and a `node_modules` at the
 top in any case never land, and a `.gitattributes` at the top in any case,

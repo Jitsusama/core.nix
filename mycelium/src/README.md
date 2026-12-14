@@ -64,7 +64,7 @@ reader finds the file before reading any.
 - `fork.rs`, `wake.rs`: a session forked, and a parked one woken.
 - `steer.rs`, `steer/`, `words.rs`: what the person says to a session.
 - `starts_of.rs`, `stop_kept.rs`: agents' starts and the person's
-  stops on a room.
+  stops on a worker machine.
 - `claims.rs`: which trees cut for sessions are still claimed.
 
 ## Between Machines

@@ -603,7 +603,7 @@ fn a_machine_asked_plainly_with_no_hold_named_says_what_the_word_takes() {
 // reaches the join is tried again only where the program itself ends
 // as a dropped way does, 255, and any other code ends it.
 #[test]
-fn a_join_through_a_programs_room_is_tried_again_only_where_the_program_ends_as_a_drop() {
+fn a_join_through_a_programs_worker_machine_is_tried_again_only_where_the_program_ends_as_a_drop() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let by_a_program = Node {
         sessions: ON_KESTREL_BY_A_PROGRAM,
@@ -1086,7 +1086,7 @@ const ASKED_OF_SKIFF: &str = "-o ConnectTimeout=15 -t -o ServerAliveInterval=5 -
                               attach --on tern 5e55aaaa";
 
 #[test]
-fn a_cell_no_link_reaches_is_asked_of_the_room_named_by_the_way_the_node_says_there() {
+fn a_cell_no_link_reaches_is_asked_of_the_worker_machine_named_by_the_way_the_node_says_there() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (socket, _) = stood(dir.path(), KESTREL);
 

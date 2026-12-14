@@ -45,6 +45,7 @@
 //! - [`stood`]: the mark that a hold's run began with no tree
 //! - [`turn`]: a resuming program's wait for its node to give it a turn
 //! - [`unheld`]: whether the hold a wake file wakes has lost its holder
+//! - [`viewers`]: what a hold's record says its viewers draw
 //! - `went`: what the node's log says of a hold's starting line going
 //!
 //! What a joined terminal sends its holder is framed, as [`Said`]; what
@@ -70,6 +71,7 @@ pub mod stood;
 pub mod title;
 pub mod turn;
 pub mod unheld;
+pub mod viewers;
 mod went;
 
 pub use fence::{fenced_by, fenced_in, say_fenced};
@@ -390,6 +392,14 @@ pub(crate) fn recorded(path: &Path) -> Option<Held> {
 /// What [`recorded`] reads at `path`, and beside it what tells the
 /// boot its holder wrote it in, from the same open file.
 fn stamped(path: &Path) -> Option<(Held, passed::Stamp)> {
+    let (said, looked) = read_whole(path)?;
+    let held = serde_json::from_slice(&said).ok()?;
+    Some((held, passed::Stamp::of(&said, &looked)))
+}
+
+/// The bytes of the record at `path` and what its open file says of
+/// itself, read as [`recorded`] reads; none where it reads none.
+fn read_whole(path: &Path) -> Option<(Vec<u8>, fs::Metadata)> {
     use std::io::Read as _;
     let file = open_small(path).ok()?;
     let looked = file.metadata().ok()?;
@@ -408,8 +418,7 @@ fn stamped(path: &Path) -> Option<(Held, passed::Stamp)> {
         passed::longer(path);
         return None;
     }
-    let held = serde_json::from_slice(&said).ok()?;
-    Some((held, passed::Stamp::of(&said, &looked)))
+    Some((said, looked))
 }
 
 /// Every session held in `dir` whose holder still runs, oldest first.

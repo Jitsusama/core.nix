@@ -23,15 +23,30 @@ says how it will be known done (`doneWhen`: a check, a signal
 such as `boot` or `switch`, or `by: person`), and may say
 what it waits for first (`readyWhen`). The daemon stops a check
 after 90 seconds, and runs none for an owner whose `sandbox` is
-`strict`, since it runs checks as the person. A sign-in signal is
-refused until something writes
+`strict`, since it runs checks as the person. A session runs that
+check itself, and every check of its own where no daemon keeps the
+folder below: as one of its own commands, in its own fence, as it
+starts, as each run ends, and between those on its settle clock,
+after a minute and doubling to ten while the check fails. It runs
+only a check it wrote itself, in the fence it wrote it in, and only
+while it runs: a check under way ends with its session, and an item
+another session takes up is judged once that session says it again.
+A check starts in the session's shell and environment, without what
+pi's bash tool adds (pi's own programs on `PATH`, the settings'
+shell and command prefix). A check
+written inside a fence is run only by a session fenced itself, and
+sees what its fence shows and no more, so one that waits for a
+thing to go away can pass at once; taken up by a session that is
+not fenced, it waits until it is said again or the person says it
+is done. No hook a command of the agent's meets reads a check. A
+sign-in signal is refused until something writes
 `~/.local/state/mission/signins/<service>`. The desktop's daemon
 writes what it found in `~/.local/state/mission/verdicts.json`,
 and in `verdicts.json` in a folder it alone writes,
 `~/.local/state/mission/verdicts`, which the fence keeps
 read-only. A session reads the folder's file alone, and never the
 file beside it, since a fenced command can write that one; under a
-daemon that keeps no such folder nothing clears by itself. It
+daemon that keeps no such folder no signal clears an item. It
 applies what it read as it starts and as each run ends, so an item
 clears itself. Sealing a quest removes its file. An item
 needs its why and its steps, since it opens in a drawer of its
@@ -39,7 +54,26 @@ own rather than in the session (Joel, 8 November: "I have no
 clue what to act on or even how"). It carries `said`, the
 number of its saying, and its session's presence says
 it with its other items (`toDos` in [presence.md](presence.md)),
-so a launcher on another machine can list it. It carries
+so a launcher on another machine can list it. An answer
+from away that names it (`to-do:QUEST:ID`, with the number of
+its saying) settles it on `done` or marks it ready on `ready`:
+the person's, from a launcher there, or that machine's own
+finding, said by its `to-do` program. It goes to the inbox of
+the address of the session that raised the item, not its
+quest's. One that names an earlier saying, another quest or
+another session's item changes nothing: its window says so,
+the person's list is told the answer was lost, and what waits
+is said again as it now reads. One that can't be written down
+is told the same way, as still waiting. A machine's finding is
+taken only for what the item says a machine can know (a check
+or a signal); what waits on the person's word is his to settle.
+On a worker machine a signal no machine would hear for the item
+keeps nothing: a file, a device, a sign-in or a switch to a
+commit, which only a daemon there could hear, and a boot or
+switch that names no machine, since the person's own machine
+judges one only for an item that names it. The name is not
+checked: one that names no machine with a launcher, or the
+worker machine itself, is kept and never judged. It carries
 `checkedAt`, when
 it was last found still true (said again, or found ready by the
 daemon), and its `owner.state` is `ended` once the session that

@@ -9,9 +9,9 @@
 use super::super::worker::Holdings;
 use super::super::worker::tests::reads::client_with;
 use super::super::worker::tests::{Client, presence};
-use super::carries_itself::{listed, skiff_room, told_its_session};
+use super::carries_itself::{listed, skiff_worker_machine, told_its_session};
 use super::seated::QUEST;
-use super::weighed::skiff_seated;
+use super::weighed::skiff_given_a_session;
 use super::*;
 
 /// The person's carry of a session to the machine `to`, as a carry's
@@ -58,7 +58,7 @@ pub(super) async fn tells_its_session(asked: &Shared<Memory>, to: &str) -> Answe
     answered(asked, Ok(steer)).await
 }
 
-/// Skiff as a room's node ([`skiff_room`]), all it keeps in `dir`,
+/// Skiff as a room's node ([`skiff_worker_machine`]), all it keeps in `dir`,
 /// with its seat 01b2 present through its worker socket as a seat's
 /// pi presents it, but saying a pi host holds it, and the connection
 /// that keeps it present.
@@ -66,7 +66,7 @@ pub(super) async fn skiff_seated_saying_a_host(
     dir: &Path,
     store: &Memory,
 ) -> (Shared<Memory>, Client) {
-    let machine = skiff_room(dir, store);
+    let machine = skiff_worker_machine(dir, store);
     let door = machine.clone();
     let (session, said) = tokio::task::spawn_blocking(move || {
         let mut session = client_with(&door, &Holdings::default());
@@ -107,10 +107,10 @@ fn told_carrying(told: &Answer, carries_on: bool) -> bool {
 // was. So the leaving room's node carries it on, which runs its seat
 // again where nothing started.
 #[tokio::test]
-async fn a_machine_carries_on_the_persons_carry_of_its_session_to_the_room_beside() {
+async fn a_machine_carries_on_the_persons_carry_of_its_session_to_the_worker_machine_beside() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let machine = skiff_seated(dir.path(), &store).await;
+    let machine = skiff_given_a_session(dir.path(), &store).await;
     let asked = as_its_links_end(dir.path(), &machine);
     let told = tells_its_session(&asked, "tern").await;
     // Whatever follows, the carry it may have begun ends with the test.
@@ -167,7 +167,7 @@ async fn a_machine_carries_on_the_persons_carry_of_its_session_to_the_room_besid
 async fn a_session_told_the_persons_carry_again_is_carried_on_again() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let machine = skiff_seated(dir.path(), &store).await;
+    let machine = skiff_given_a_session(dir.path(), &store).await;
     let asked = as_its_links_end(dir.path(), &machine);
     let first = tells_its_session(&asked, "tern").await;
     let again = tells_its_session(&asked, "tern").await;
@@ -206,7 +206,7 @@ async fn a_session_told_the_persons_carry_again_is_carried_on_again() {
 async fn the_carry_a_machine_says_it_carries_on_runs_here_to_its_end() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let machine = skiff_seated(dir.path(), &store).await;
+    let machine = skiff_given_a_session(dir.path(), &store).await;
     let asked = as_its_links_end(dir.path(), &machine);
     let told = tells_its_session(&asked, "tern").await;
     if !told_carrying(&told, true) {
@@ -267,7 +267,7 @@ async fn the_carry_a_machine_says_it_carries_on_runs_here_to_its_end() {
 async fn a_carry_home_or_past_the_machines_beside_or_of_one_session_of_several_goes_as_it_did() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let machine = skiff_seated(dir.path(), &store).await;
+    let machine = skiff_given_a_session(dir.path(), &store).await;
     let asked = as_its_links_end(dir.path(), &machine);
     let home = tells_its_session(&asked, "kestrel").await;
     let past = tells_its_session(&asked, "wren").await;
@@ -313,10 +313,10 @@ async fn a_carry_home_or_past_the_machines_beside_or_of_one_session_of_several_g
 // there the person's carry to a room beside is refused before its
 // seat is told, as it was: nothing is carried on, and nothing ends.
 #[tokio::test]
-async fn a_machine_where_no_person_works_refuses_the_persons_carry_to_the_room_beside() {
+async fn a_machine_where_no_person_works_refuses_the_persons_carry_to_the_worker_machine_beside() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let machine = skiff_seated(dir.path(), &store).await;
+    let machine = skiff_given_a_session(dir.path(), &store).await;
     let mut asked = as_its_links_end(dir.path(), &machine);
     asked.processes = Arc::new((*asked.processes).clone().unattended());
     let told = tells_its_session(&asked, "tern").await;
@@ -343,7 +343,7 @@ async fn a_machine_where_no_person_works_refuses_the_persons_carry_to_the_room_b
 async fn an_unmarked_tell_of_the_persons_carry_is_carried_on_as_a_marked_one_is() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let machine = skiff_seated(dir.path(), &store).await;
+    let machine = skiff_given_a_session(dir.path(), &store).await;
     let asked = as_its_links_end(dir.path(), &machine);
     let steer = Request::Steer {
         address: "7wrkr1".to_owned(),
@@ -375,7 +375,7 @@ async fn an_unmarked_tell_of_the_persons_carry_is_carried_on_as_a_marked_one_is(
 async fn why_a_carry_isnt_carried_on_is_said_once_for_a_session_and_a_cause() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let machine = skiff_seated(dir.path(), &store).await;
+    let machine = skiff_given_a_session(dir.path(), &store).await;
     let asked = as_its_links_end(dir.path(), &machine);
     // Heron too is a room beside by its maker's word, and the person's
     // carry of this seat is bound there in no other test, so the
@@ -435,7 +435,7 @@ fn left_said(address: &str) -> Vec<String> {
 async fn why_a_carry_isnt_carried_on_is_said_again_ten_minutes_on_and_at_once_of_another() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let machine = skiff_seated(dir.path(), &store).await;
+    let machine = skiff_given_a_session(dir.path(), &store).await;
     let asked = as_its_links_end(dir.path(), &machine);
     // Gull too is a room beside by its maker's word, and the person's
     // carry is bound there in no other test, so the lines read below
@@ -521,7 +521,7 @@ async fn why_a_carry_isnt_carried_on_is_said_again_ten_minutes_on_and_at_once_of
 async fn a_node_remembers_why_it_left_64_carries_and_paces_the_rest_by_their_cause() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let machine = skiff_seated(dir.path(), &store).await;
+    let machine = skiff_given_a_session(dir.path(), &store).await;
     for seat in 0..64 {
         assert_eq!(
             machine.beside_left_said(&format!("SEAT{seat:02}"), "several"),
@@ -584,10 +584,10 @@ fn refused(told: &Answer) -> &str {
 // was. It is asked of what that room declares, whoever carries it
 // on, and refused with its seat told nothing.
 #[tokio::test]
-async fn the_persons_carry_its_node_leaves_to_its_steps_is_held_to_what_its_room_declares() {
+async fn the_persons_carry_its_node_leaves_to_its_steps_is_held_to_what_its_machine_declares() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let machine = skiff_seated(dir.path(), &store).await;
+    let machine = skiff_given_a_session(dir.path(), &store).await;
     let asked = as_its_links_end(dir.path(), &machine);
     let other = json!({"session": "01b3", "addresses": ["8WRKR2"], "groups": [],
                        "busy": false, "state": "listening", "quest": QUEST,
@@ -634,7 +634,7 @@ async fn the_persons_carry_its_node_leaves_to_its_steps_is_held_to_what_its_room
 async fn a_carry_refused_for_a_record_it_cant_read_is_said_once_for_a_session_and_a_cause() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let machine = skiff_seated(dir.path(), &store).await;
+    let machine = skiff_given_a_session(dir.path(), &store).await;
     let state = dir.path().join("places").join("state");
     fs::write(state.join("siblings-unkept"), "").expect("the fault's mark");
     let asked = as_its_links_end(dir.path(), &machine);

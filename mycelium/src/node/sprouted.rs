@@ -4,10 +4,13 @@
 //! the proof of its session ended.
 
 use std::io;
+use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use super::{SPROUT_PRESENT_WITHIN, Shared, asking_hold, cut, sprouted};
+use super::{Processes, SPROUT_PRESENT_WITHIN, Shared, asking_hold, cut, sprouted};
+use crate::declared::{Declared, NotKnown};
+use crate::guarded::Guarded;
 use crate::placement::{DeclaredFence, FenceFrom, FenceKind, Need};
 use crate::sprout;
 use crate::store::Store;
@@ -30,6 +33,23 @@ pub(super) fn fenced_for_the_cloud(by: By, mut start: Start) -> Start {
         });
     }
     start
+}
+
+/// The start a sprout makes on `here`, judged as [`sprouted`] judges
+/// it, by what this machine declares where that is `known`. One
+/// judged while it isn't known, its file having given no answer, is
+/// judged as on a machine that declares nothing.
+pub(super) fn sprouted_known(
+    asked: &Sprout,
+    by: By,
+    connected: Option<(i32, u64)>,
+    processes: &Processes,
+    home: &Path,
+    here: &str,
+    (known, guarded): (&Result<Option<Declared>, NotKnown>, &Guarded),
+) -> Result<(sprout::Sprouted, Option<String>), Answer> {
+    let declared = (known.as_ref().ok().and_then(Option::as_ref), guarded);
+    sprouted(asked, by, connected, processes, home, here, declared)
 }
 
 /// What follows why no session of a named sprout's start was present.
@@ -98,10 +118,10 @@ impl<S: Store> Shared<S> {
         // sessions standing here claim it for one alone.
         let judged = tokio::task::spawn_blocking(move || {
             // Read as it starts, so a switch's new word counts from then.
-            let declared = crate::declared::kept(&declared_at);
+            let known = crate::declared::known(&declared_at);
             let connected = client.zip(started);
-            let declared = (declared.as_ref(), &guarded);
-            let judged = sprouted(&asked, by, connected, &processes, &home, &here, declared);
+            let known = (&known, &guarded);
+            let judged = sprouted_known(&asked, by, connected, &processes, &home, &here, known);
             let asking = client.map(|client| (client, started));
             (
                 judged,
@@ -191,5 +211,49 @@ impl<S: Store> Shared<S> {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         let _ = write(&mut *log);
+    }
+
+    /// The fence a start `from` relayed here, taken as the person's as
+    /// `taken` says, begins in: the one it declares
+    /// ([`Self::persons_relay_fence`]), but the agent fence for a
+    /// sprout the machine that made this one sent declaring strict,
+    /// where the strict fence here holds no session of the agent's
+    /// ([`crate::declared::Declared::holds_no_agent`]) and the agent
+    /// fence opens nothing of the person's ([`Self::opens_nothing`]).
+    /// That machine's node declares strict of an asker no session
+    /// there claims, as one a timer or a job runs, and strict begins
+    /// no session here, so held to it the sprout begins nowhere. The
+    /// agent fence here opens no forge and no secret for it to reach,
+    /// and a lane sprouted below a session here begins in it just so.
+    /// Only a sprout's own command is begun so, since it opens a new
+    /// session, where any other may reopen one that ran strict. The
+    /// log says each.
+    pub(super) fn relayed_begins_in(
+        &self,
+        from: &str,
+        taken: super::Taken,
+        asked: &Start,
+    ) -> Option<crate::declared::Kind> {
+        use crate::declared::Kind;
+        let declared = Self::persons_relay_fence(asked);
+        let holds_none = || {
+            crate::declared::kept(&self.declared)
+                .is_some_and(|said| said.holds_no_agent(Kind::Strict))
+        };
+        let fenced = taken == super::Taken::ItsMakers
+            && declared == Some(Kind::Strict)
+            && sprout::is_a_sprouts(&asked.command)
+            && holds_none()
+            && self.opens_nothing();
+        if !fenced {
+            return declared;
+        }
+        // Quoted, since its asker names it.
+        said!(
+            "a sprout relayed from {from:?} declaring strict begins in the agent fence: this \
+             machine declares that no agent's session starts strictly fenced here, and its \
+             agent fence opens no forge and no secret"
+        );
+        Some(Kind::Fence)
     }
 }

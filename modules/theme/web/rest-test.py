@@ -7,7 +7,7 @@ a desk's window (1440 by 900) or a phone's (390 by 844), every part's height
 set in its style so no case leans on how a face draws, runs the probe on it
 as a page's gate does, and reads what it answers. The cases pin each rule
 from both sides: a legend standing free on the working surface or a fact, a
-row's words, a drawer's and an empty place's; the same words drawn twice
+row's words, a drawer's, an empty place's and a foot's status; the same words drawn twice
 within a window or in two of a kind, a window apart or for ears only; the
 first row or map starting inside the first quarter of the window or past it;
 the first row's ink on the title's edge or off it; the cursor's row painting
@@ -175,6 +175,18 @@ def test_words_off_the_working_surface_are_no_legend(desk: Page, placed: str) ->
     """A row's own words, a drawer's, an empty place's and the close aren't beside the work."""
     words = "Whole is a purpose written, hollow is none yet, and nothing here counts."
     assert probed(desk, worked(placed.format(words=words))) == []
+
+
+def test_a_foot_that_only_wraps_its_status_is_no_legend(desk: Page) -> None:
+    """A redrawn page's foot is a paragraph round its one status, which may say why at length."""
+    why = "Its daemon isn't answering: the daemon hung up."
+    dot = '<span class="dot" aria-hidden="true"></span>'
+    foot = f'<p class="foot">{dot}<span id="asof" role="status">{why}</span></p>'
+    assert probed(desk, worked(beside=foot)) == []
+    # Words of its own beside the status are a paragraph's again, whatever the status says.
+    own = f'<p class="foot">{why} <span id="asof" role="status">Stale.</span></p>'
+    found = probed(desk, worked(beside=own))
+    assert [line[: len(EXPLAINS)] for line in found] == [EXPLAINS], found
 
 
 def test_a_short_line_is_no_legend(desk: Page) -> None:

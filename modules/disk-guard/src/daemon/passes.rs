@@ -490,8 +490,8 @@ impl Guard {
             if let Some(watched) = self.watched.get_mut(&device) {
                 let unvouched = unheard && !watched.rest.is_some_and(|rest| rest.unvouched);
                 // A pass that gave way to a disk shorter of room, to a
-                // stop or to its own length fell short of nothing; its disk
-                // is due again.
+                // thaw, to a stop or to its own length fell short of
+                // nothing; its disk is due again.
                 let fell_short = !matches!(end, End::Reached | End::Stopped | End::Unfinished);
                 // One that couldn't ask the system daemon found nothing
                 // left only for want of its word, which comes back in a
@@ -633,17 +633,22 @@ impl Guard {
         let gentle = band < Band::NearlyFull;
         let pacer = Rc::new(RefCell::new(self.pacer(&path, band, thresholds)));
         let images = self.images(device, here);
+        let giving = Rc::new(self.gives_way(tick.monotonic, device, band, why));
         let reclaimer = Reclaim::new(here, scan)
             .during(band)
             .spacing_deletes(spaced, resting, little)
             .paced(Rc::clone(&pacer))
-            .giving_way(self.elsewhere(device))
+            .giving_way(Rc::clone(&giving))
             .hearing(Arc::clone(&self.uses));
         let reclaimer = if gentle {
             reclaimer.gently()
         } else {
             reclaimer
         };
+        // A pass that can wait waits for the filesystem's own commits; one
+        // that can't asks for them. Either beats while it waits.
+        let disk = self.filesystem(&path, images).paced(Rc::clone(&pacer));
+        let mut disk = if gentle { disk.patient() } else { disk };
         let mut reclaim = Journaled {
             inner: KeptNow::new(reclaimer, self, here),
             journal: &mut self.journal,
@@ -655,12 +660,6 @@ impl Guard {
             since,
             band,
         };
-        // A pass that can wait waits for the filesystem's own commits; one
-        // that can't asks for them. Either beats while it waits.
-        let disk = Filesystem::new(&path)
-            .after(images)
-            .paced(Rc::clone(&pacer));
-        let mut disk = if gentle { disk.patient() } else { disk };
         let report = pass(
             &mut disk,
             &mut reclaim,
@@ -702,6 +701,10 @@ impl Guard {
             survey_read: surveyed.and_then(|walked| walked.read),
             whole_read: read_between(read_before, whole_so_far()),
             left_for_sessions,
+            // Of a pass that ended for it: one that finishes only
+            // rested no more, whatever stop cut it.
+            gave_way: (giving.ends_for().filter(|_| report.end == End::Stopped))
+                .map(|way| way.to()),
         };
         let line = Line::Pass(Passed::of(&report, &spent, beside));
         if let Err(error) = self.journal.write(&line) {
@@ -724,6 +727,14 @@ impl Guard {
         self.last = Some(last);
     }
 
+    /// The filesystem at `path` for a pass, measured as the guard
+    /// measures and settled after the `images` on it.
+    fn filesystem(&self, path: &Path, images: Vec<PathBuf>) -> Filesystem {
+        Filesystem::new(path)
+            .measured_by(Arc::clone(&self.measure))
+            .after(images)
+    }
+
     /// The pacer for a pass in `band` on the filesystem at `path`. Until
     /// the disk is nearly full it rests between batches, feeling the disk through a probe
     /// beside the guard's state when that lies on the same filesystem, and
@@ -734,10 +745,9 @@ impl Guard {
         if band >= Band::NearlyFull {
             return Pacer::hurried(clock, self.beating());
         }
-        let watched = path.to_owned();
+        let (watched, measure) = (path.to_owned(), Arc::clone(&self.measure));
         let pressed = move || {
-            crate::sys::space(&watched)
-                .is_ok_and(|space| thresholds.band(&space, band) >= Band::NearlyFull)
+            measure(&watched).is_ok_and(|space| thresholds.band(&space, band) >= Band::NearlyFull)
         };
         Pacer::paced(
             self.config.pacing,

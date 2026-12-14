@@ -24,24 +24,44 @@ mod watching;
 use started::{begun, command, written};
 use watching::{take, told};
 
-/// A stand-in node at `socket`: whatever is sent it, the sessions whole,
-/// it says to the one watch opened on it, as a node answers a watch of
-/// its sessions; a watch of any other kind it refuses, as a node does one
-/// it keeps no records of. It ends with its sender.
+/// A stand-in node at `socket`, taking the two watches the daemon opens
+/// on it, whichever comes first. To the watch of the realm's machines,
+/// asked when a name moves, it says two whole, the one here named
+/// laptop; whatever is sent it, the sessions whole, it says to the watch
+/// of its sessions; a watch of any other kind it refuses, as a node does
+/// one it keeps no records of. It ends with its sender, and both watches
+/// with it.
 fn node(socket: &Path) -> Sender<Value> {
     let listener = UnixListener::bind(socket).expect("the stand-in node's socket is bound");
     let (says, said) = mpsc::channel::<Value>();
     thread::spawn(move || {
-        let (mut watch, _) = listener.accept().expect("the daemon opens its watch");
-        let asked = BufReader::new(watch.try_clone().expect("the watch is read too"));
-        let asks = asked.lines().map_while(Result::ok);
-        let mut asks = asks.filter_map(|line| serde_json::from_str::<Value>(&line).ok());
-        let wanted = asks.find(|ask| ask["ask"] == "watch");
-        if wanted.is_none_or(|watch| watch["kind"] != "session") {
-            let refused = json!({"id": 2, "error": {"code": "unknown-kind", "message": ""}});
-            writeln!(watch, "{refused}").expect("the watch is told it's refused");
-            return;
+        let mut sessions = None;
+        let mut machines = None;
+        while sessions.is_none() || machines.is_none() {
+            let (mut watch, _) = listener.accept().expect("the daemon opens its watches");
+            let asked = BufReader::new(watch.try_clone().expect("the watch is read too"));
+            let asks = asked.lines().map_while(Result::ok);
+            let mut asks = asks.filter_map(|line| serde_json::from_str::<Value>(&line).ok());
+            let wanted = asks.find(|ask| ask["ask"] == "watch").unwrap_or_default();
+            if wanted["kind"] == "session" {
+                sessions = Some(watch);
+            } else if wanted["kind"] == "machine" && wanted["when"] == json!(["name"]) {
+                let named = json!({"id": 2, "records": [
+                    {"key": "machine:harbour", "kind": "machine", "name": "harbour",
+                        "here": false},
+                    {"key": "machine:laptop", "kind": "machine", "name": "laptop",
+                        "here": true, "first_look_over": true},
+                ]});
+                writeln!(watch, "{named}").expect("the watch is told the machines");
+                machines = Some(watch);
+            } else {
+                let refused = json!({"id": 2, "error": {"code": "unknown-kind", "message": ""}});
+                writeln!(watch, "{refused}").expect("the watch is told it's refused");
+            }
         }
+        let (Some(mut watch), Some(_machines)) = (sessions, machines) else {
+            return;
+        };
         for sessions in said {
             let answer = json!({"id": 2, "records": sessions});
             if writeln!(watch, "{answer}").is_err() {
@@ -53,7 +73,8 @@ fn node(socket: &Path) -> Sender<Value> {
 }
 
 /// A session on another machine, with QEST-F loaded, whose presence says
-/// `items`, beside one on this machine, which the node names laptop.
+/// `items`, beside one on this machine, which says no machine of its own:
+/// this machine's name is the node's to say, in its watch of machines.
 fn elsewhere(items: &Value) -> Value {
     json!([{
         "key": "session:s-skiff", "kind": "session", "address": "SKIFF1", "here": false,
@@ -61,7 +82,7 @@ fn elsewhere(items: &Value) -> Value {
         "presence": {"session": "s-skiff", "quest": "QEST-F", "toDos": items},
     }, {
         "key": "session:s-home", "kind": "session", "address": "HOME01", "here": true,
-        "machine": "laptop", "state": "running", "presence": {"session": "s-home"},
+        "machine": "", "state": "running", "presence": {"session": "s-home"},
     }])
 }
 

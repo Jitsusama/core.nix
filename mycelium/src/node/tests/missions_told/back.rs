@@ -55,6 +55,12 @@ async fn a_sessions_ten_minutes_are_counted_from_the_last_line_said_of_it() {
 // For 1,024 to have left inside ten minutes, 512 fail and leave
 // first and 1,024 a minute on, and those are back nine minutes
 // later, ten from the first lines.
+//
+// The node hands its table only a session listed with no mission,
+// so this case holds with that table taking a session up before or
+// after it reads the mission: it would fail only were a session
+// with its mission kept handed to the table too, which no case
+// here can lay without that fault in the node.
 #[tokio::test(start_paused = true)]
 async fn sessions_back_with_their_missions_kept_take_no_place_among_those_told_of() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -63,20 +69,24 @@ async fn sessions_back_with_their_missions_kept_take_no_place_among_those_told_o
     for n in 0..512 {
         stands(&store, &format!("wave{n:04}"), &two_keys());
     }
-    skiff.read_sessions();
+    assert_eq!(judged(&skiff).len(), 512, "512 that fail are told of");
     for n in 0..512 {
         leaves(&store, &format!("wave{n:04}"));
     }
-    skiff.read_sessions();
+    assert_eq!(judged(&skiff), [""; 0], "each goes and says nothing");
     tokio::time::advance(TEN_MINUTES / 10).await;
     for n in 0..1024 {
         stands(&store, &flood(n), &two_keys());
     }
-    skiff.read_sessions();
+    assert_eq!(
+        judged(&skiff),
+        [held_back(1024)],
+        "1,024 more fail a minute on, each held back"
+    );
     for n in 0..1024 {
         leaves(&store, &flood(n));
     }
-    assert_eq!(judged(&skiff), [""; 0], "each goes and says nothing");
+    assert_eq!(judged(&skiff), [""; 0], "and each goes, saying nothing");
     tokio::time::advance(TEN_MINUTES / 10 * 9).await;
     for n in 0..1024 {
         stands(&store, &flood(n), &whole());

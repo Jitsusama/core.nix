@@ -718,7 +718,7 @@ mod tests {
     // those it read elsewhere (our council 000065), and their rows
     // stand in columns of their own, a machine's name the first.
     #[test]
-    fn a_room_that_holds_no_quest_lists_those_it_read_elsewhere() {
+    fn a_worker_machine_that_holds_no_quest_lists_those_it_read_elsewhere() {
         let of = |id: &str, status: &str| json!({"id": id, "status": status, "title": "Dives"});
         let read = json!([
             {"from": "tern", "record": of("QEST-A", "active")},
@@ -956,7 +956,7 @@ mod tests {
     // from holds gave up while its node still asked, and an answer
     // that took longer was never read (KP0L6A d3065311).
     #[test]
-    fn a_rooms_read_of_one_quest_waits_out_what_its_node_waits_on_the_machine_it_hangs_from() {
+    fn a_workers_read_of_one_quest_waits_out_what_its_node_waits_on_the_machine_it_hangs_from() {
         let socket = Path::new("worker.sock");
         // A look at its own store, a turn to ask, and the answer.
         let node = Duration::from_secs(5 + 10 + 90);

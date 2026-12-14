@@ -124,6 +124,17 @@ draws them as one outline.
   with nothing in it ringed until Tab goes in and focus back where it
   was once it closes, and a row fading into the ground as it goes under
   the list's name. `system-site-reads-live` runs it too.
+- `keys-in-use-live-test.py` reads that list in use, in the same
+  browser: a press closing it only where it began and ended off the
+  sheet, so one begun beside the sheet and let go on it leaves it open,
+  under a pointer and under a finger, whose tap beside the sheet alone
+  closes it; the list rested once as "?" opens it, so focus moved before
+  the browser says it opened is kept; a row scrolled under the list's
+  name painted out and fading back across the sheet's width, read off
+  the browser's own paint; and a key Tab brings into sight standing
+  below that band, the keys made pressed by the kit's own script, since
+  this page presses none. `system-site-reads-live` runs it too. Both
+  read the list by `modules/local-sites/tests/keys_sheet.py`.
 - `system.json` is that stand-in's records, under test names.
 
 That the page and the daemon find each other on a real account is the VM

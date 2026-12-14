@@ -9,12 +9,19 @@ use std::cell::RefCell;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::Arc;
 use std::time::Instant;
+
+/// What measures the space of the filesystem a path is on: the
+/// machine's own call, or what a case hands a guard in its place. A
+/// guard's heartbeat measures on a thread of its own.
+pub type Measure = Arc<dyn Fn(&Path) -> io::Result<Space> + Send + Sync>;
 
 /// One filesystem, measured and settled through a path on it. It settles
 /// hurried, asking for a commit, unless it's patient.
 pub struct Filesystem {
     path: PathBuf,
+    measure: Measure,
     started: Instant,
     settling: Settling,
     pacer: Option<Rc<RefCell<Pacer>>>,
@@ -25,6 +32,7 @@ impl Filesystem {
     pub fn new(path: &Path) -> Self {
         Filesystem {
             path: path.to_owned(),
+            measure: Arc::new(crate::sys::space),
             started: Instant::now(),
             settling: Settling::Hurried,
             pacer: None,
@@ -49,6 +57,13 @@ impl Filesystem {
         self
     }
 
+    /// Has `measure` read its space in place of the disk.
+    #[must_use]
+    pub fn measured_by(mut self, measure: Measure) -> Self {
+        self.measure = measure;
+        self
+    }
+
     /// Settles by waiting for the filesystem's own commit, for a pass that
     /// can wait.
     #[must_use]
@@ -60,7 +75,7 @@ impl Filesystem {
 
 impl Disk for Filesystem {
     fn space(&mut self) -> io::Result<Space> {
-        crate::sys::space(&self.path).map_err(|error| doing("measuring its space", &error))
+        (self.measure)(&self.path).map_err(|error| doing("measuring its space", &error))
     }
 
     fn settle(&mut self) -> io::Result<()> {

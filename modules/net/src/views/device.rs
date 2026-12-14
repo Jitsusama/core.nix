@@ -1,7 +1,7 @@
 //! `net devices NAME`: one device in layers. What every device can say,
 //! its ports, radios and links, a role's own figures (a modem's channels
 //! and log, a receiver's volume and what it's doing, a printer's ink, a
-//! television's power),
+//! television's power, a thermostat's figures in thermostat.rs),
 //! then what each source says that none of those held, in the source's own words.
 
 use terminal_kit::layout::{self, Align, ITEMS, Room};
@@ -104,13 +104,16 @@ pub fn device(network: &Network, device: &Device, now: u64, pen: &Pen, room: Roo
         block.extend(known_facts(&facts, pen, room));
         blocks.push(block);
     }
+    if let Some(thermostat) = &device.thermostat {
+        blocks.push(super::thermostat::block(thermostat, now, pen, room));
+    }
     blocks.extend(said::sections(device, pen, room));
     layout::joined(blocks)
 }
 
 /// Facts with a value, each beside its label; a figure a source doesn't
 /// give is left out rather than said as unknown down a whole page.
-fn known_facts(facts: &[(&str, Option<&str>)], pen: &Pen, room: Room) -> Vec<String> {
+pub(super) fn known_facts(facts: &[(&str, Option<&str>)], pen: &Pen, room: Room) -> Vec<String> {
     let known: Vec<(&str, Option<&str>)> = facts
         .iter()
         .filter(|(_, value)| value.is_some())

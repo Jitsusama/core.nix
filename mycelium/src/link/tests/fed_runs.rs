@@ -15,6 +15,7 @@ use crate::acts::TELLS;
 use crate::link::asks::feeding::feeding;
 use crate::run::fed::{self, Feed};
 
+mod let_go;
 mod unfed;
 
 /// A run of `cat` fed `bytes` bytes, as a node says one across a
@@ -547,7 +548,7 @@ async fn a_link_that_drops_while_a_run_is_fed_hangs_up_on_its_node_with_no_end_s
 // refused before anything is weighed of it, its node handed nothing,
 // and the log says which room asked.
 #[tokio::test]
-async fn a_sibling_rooms_fed_run_is_refused_and_this_machines_node_is_handed_nothing() {
+async fn a_sibling_worker_machines_fed_run_is_refused_and_this_machines_node_is_handed_nothing() {
     let before = crate::lines::said().len();
     let fed = Run {
         command: Vec::new(),

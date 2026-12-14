@@ -188,10 +188,11 @@ describe("a message that names no group", () => {
 		expect(kept?.content[0]?.text).toContain(
 			"clears itself once `eero-signed-in` succeeds",
 		);
-		// No daemon has judged anything yet, so the owner settles it itself.
+		// No daemon judges here, so the session runs its check itself.
 		expect(kept?.content[0]?.text).toContain(
-			"Nothing judges checks or signals yet, since the desktop's daemon hasn't written its verdicts, so settle it with done: true once it is done.",
+			"No desktop's daemon judges checks here, so this session runs its own while it runs: as it starts, as each run of it ends and on its clock between. Once it has ended nothing judges them: say the item again from the session that takes it up, or settle it with done: true.",
 		);
+		expect(kept?.content[0]?.text).not.toContain("so settle it with done");
 		// Joel, 8 November: "I have no clue what to act on or even how."
 		const stepless = await wait({
 			id: "router-look",
@@ -211,7 +212,7 @@ describe("a message that names no group", () => {
 			steps: ["Look at its light"],
 		});
 		expect(later?.content[0]?.text).toContain(
-			"so say it again with ready: true once it is.",
+			"Nothing hears signals yet, since the desktop's daemon hasn't written its verdicts, so say it again with ready: true once it is.",
 		);
 		await wait({ id: "router-look", done: true });
 		mkdirSync(join(fixture.root, "verdicts"), { recursive: true });
@@ -228,7 +229,7 @@ describe("a message that names no group", () => {
 			doneWhen: { by: "person" },
 			steps: ["Look at its light"],
 		});
-		expect(judged?.content[0]?.text).not.toContain("Nothing judges");
+		expect(judged?.content[0]?.text).not.toContain("Nothing hears");
 		await wait({ id: "router-look", done: true });
 		expect(JSON.parse(readFileSync(file, "utf8"))).toMatchObject({
 			v: 2,

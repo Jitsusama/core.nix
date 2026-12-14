@@ -20,7 +20,7 @@ fn unknown(asker: &str, tree: &Path, quests: &str, unread: &str) -> String {
 
 /// Lays a folder where `machine` keeps the ledger of `quest`, in
 /// place of the ledger there: its read fails, and not as absent.
-fn lay_unread(machine: &Machine, quest: &str) {
+pub(super) fn lay_unread(machine: &Machine, quest: &str) {
     let ledgers = machine.places.state.join("shared");
     let ledger = ledgers.join(format!("{quest}.json"));
     fs::remove_file(&ledger).expect("the ledger there taken away");

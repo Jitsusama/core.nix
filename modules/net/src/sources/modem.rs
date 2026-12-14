@@ -129,6 +129,7 @@ fn device(pages: &Pages, now: u64) -> Device {
         receiver: None,
         printer: None,
         television: None,
+        thermostat: None,
         speed: None,
         path: None,
         detail: detail(pages),

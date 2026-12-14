@@ -107,7 +107,7 @@ async fn a_machine_no_link_reaches_is_refused_plain_and_cut_as_at_the_nodes_own_
 // which named no room, and the one that names it. An ask of a take
 // is said by the line that names its room alone.
 #[tokio::test]
-async fn a_connection_that_opens_with_an_ask_of_a_take_is_said_by_the_line_naming_its_room() {
+async fn a_connection_that_opens_with_an_ask_of_a_take_is_said_by_the_line_naming_its_machine() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let machine = the_other_lanes(dir.path());
     let (mut lines, mut writing) = carried(&machine, &beside("oystercatcher")).await;

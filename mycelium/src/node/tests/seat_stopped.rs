@@ -8,7 +8,9 @@
 //! the seat's own carry to the stop at each of its judgings, with
 //! the room beside a stand-in that answers when the test says.
 
-use super::carries_itself::{asks as session_asks, carry_to, skiff_seated_alone, told_its_session};
+use super::carries_itself::{
+    asks as session_asks, carry_to, skiff_given_a_session_alone, told_its_session,
+};
 use super::weighed::{WEIGHED, handed, untold, weighs_when_told};
 use super::*;
 
@@ -27,7 +29,7 @@ fn stop_refused(said: &Value) -> bool {
 async fn a_sessions_own_carry_is_refused_while_the_person_holds_agents_starts() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let machine = skiff_seated_alone(dir.path(), &store).await;
+    let machine = skiff_given_a_session_alone(dir.path(), &store).await;
     let _stops = Stops(machine.stopped.clone());
     let (mut asks, says) = weighs_when_told(&machine, "tern").await;
     machine
@@ -59,10 +61,10 @@ async fn a_sessions_own_carry_is_refused_while_the_person_holds_agents_starts() 
 // room beside is being asked is seen once that room has said yes,
 // before the seat is told.
 #[tokio::test]
-async fn a_sessions_own_carry_sees_the_persons_stop_made_while_its_room_was_asked() {
+async fn a_sessions_own_carry_sees_the_persons_stop_made_while_its_worker_machine_was_asked() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let machine = skiff_seated_alone(dir.path(), &store).await;
+    let machine = skiff_given_a_session_alone(dir.path(), &store).await;
     let _stops = Stops(machine.stopped.clone());
     let (mut asks, says) = weighs_when_told(&machine, "tern").await;
     let first = session_asks(&machine, carry_to("tern"));

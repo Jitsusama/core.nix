@@ -138,7 +138,7 @@ fn entering() -> Value {
 // its maker, judged as a recall asked over a link is, whether a
 // person works there or none does, and its own reader says them.
 #[tokio::test]
-async fn a_room_says_the_machine_that_made_it_a_sessions_entries() {
+async fn a_worker_machine_says_the_machine_that_made_it_a_sessions_entries() {
     for attended in [false, true] {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (mut link, _) = a_machine(dir.path(), Keeps::AsAWorker, attended);

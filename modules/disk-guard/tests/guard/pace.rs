@@ -10,7 +10,7 @@ use std::time::Duration;
 pub struct FakeClock(Rc<Cell<f64>>);
 
 impl FakeClock {
-    fn at(&self) -> f64 {
+    pub(crate) fn at(&self) -> f64 {
         self.0.get()
     }
 

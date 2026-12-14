@@ -55,13 +55,15 @@ pub fn trees(told: Option<&Path>, machine: &str) -> crate::node::Trees {
 /// told are said in the log, each for whoever keeps the machine: a
 /// name not whole from the root, which would be read from wherever
 /// the node was started, so the node reads its own state home; a
-/// folder that isn't there, or is no folder; and records that can't
-/// be listed, other than as ones no tree was cut for yet. For the
-/// last two the trees are sought under the folder told all the same.
-/// A folder told with none of them amiss is said once too, so the log
-/// holds which records the node judges a run by. Nothing is said of a
-/// node told nothing, whatever its own records are, nor of a folder
-/// told once the node is made.
+/// folder that isn't there, or is no folder; and what a judging
+/// wouldn't read under it, the three folders opened and the records
+/// listed here as a judging does and said as a judging says it
+/// ([`crate::node::records_believed`]). For the last two the trees
+/// are sought under the folder told all the same. A folder told
+/// whose records are read, or was cut no tree yet, is said once
+/// too, so the log holds which records the node judges a run by.
+/// Nothing is said of a node told nothing, whatever its own records
+/// are.
 pub(crate) fn trees_as(told: Option<&Path>, own: &Path, machine: &str) -> crate::node::Trees {
     let told = told.filter(|told| whole(told, machine));
     let harness = told.map_or_else(|| own.join("pi").join("agentic-harness.pi"), Path::to_owned);
@@ -72,8 +74,10 @@ pub(crate) fn trees_as(told: Option<&Path>, own: &Path, machine: &str) -> crate:
         sessions: harness.join("quest-workflow").join("sessions"),
         told: told.map(Path::to_owned),
     };
-    if let Some(told) = told {
-        said!("{}", found(told, &trees, machine));
+    if let Some(told) = told
+        && let Some(found) = found(told, &trees, machine)
+    {
+        said!("{found}");
     }
     trees
 }
@@ -94,41 +98,32 @@ fn whole(told: &Path, machine: &str) -> bool {
 }
 
 /// What the log is told of `told`, the folder `machine`'s node was
-/// told: that it isn't there or is no folder, or else that the
-/// records of `trees`, sought under it, can't be listed other than as
-/// ones no tree was cut for yet, or else that the node judges by
-/// them.
-fn found(told: &Path, trees: &crate::node::Trees, machine: &str) -> String {
+/// told: that it isn't there or is no folder; or else, where the
+/// records of `trees` are read as a judging reads them, that the
+/// node judges by them; or else no more than the judging's own
+/// line of why they aren't, said as they are listed here.
+fn found(told: &Path, trees: &crate::node::Trees, machine: &str) -> Option<String> {
     let opens = format!(
         "{machine}'s node is told {} as where its sessions' harness keeps its state",
         told.display()
-    );
-    let ends = format!(
-        "It is told so by --harness-state, or by {HARNESS_STATE} in its unit, which is for \
-         whoever keeps {machine} to mend"
     );
     let none_there = |kind| matches!(kind, io::ErrorKind::NotFound | io::ErrorKind::NotADirectory);
     if let Err(error) = fs::read_dir(told)
         && none_there(error.kind())
     {
-        return format!(
+        return Some(format!(
             "{opens}, and no folder is there: {error}. Until one is, a run another machine's \
-             agent asks of {machine} is judged as in no work tree. {ends}"
-        );
+             agent asks of {machine} is judged as in no work tree. It is told so by \
+             --harness-state, or by {HARNESS_STATE} in its unit, which is for whoever keeps \
+             {machine} to mend"
+        ));
     }
-    match fs::read_dir(&trees.records) {
-        Err(error) if error.kind() != io::ErrorKind::NotFound => format!(
-            "{opens}, and the records of its work trees, {}, can't be read: {error}. While \
-             they can't, a run another machine's agent asks in a tree the node can find \
-             under {} is refused, and any other is judged as in no work tree. {ends}",
-            trees.records.display(),
-            trees.root.display()
-        ),
-        _ => format!(
+    crate::node::records_believed(trees, machine).then(|| {
+        format!(
             "{opens}, and judges a run another machine's agent asks by the work trees \
              recorded there"
-        ),
-    }
+        )
+    })
 }
 
 /// Where pi's hosts on this machine each keep their record of the

@@ -58,7 +58,7 @@ impl Controller {
         })
     }
 
-    fn pair(&self) -> Result<Ed25519KeyPair, Missed> {
+    pub(crate) fn pair(&self) -> Result<Ed25519KeyPair, Missed> {
         Ed25519KeyPair::from_pkcs8(&self.key).map_err(|_| Missed::Unkept)
     }
 }
@@ -95,6 +95,10 @@ pub enum Missed {
     Unrandom,
     /// The controller's kept key doesn't open as one.
     Unkept,
+    /// A key couldn't be drawn, or a message sealed: ring refuses either
+    /// only far past any size HAP sends, so it's said rather than sent
+    /// as zeros or in the clear.
+    Unsealed,
 }
 
 impl Missed {
@@ -135,7 +139,7 @@ fn step(
 }
 
 /// A 32-byte key drawn from `secret` by HKDF-SHA512 with `salt` and `info`.
-pub fn derived(secret: &[u8], salt: &[u8], info: &[u8]) -> [u8; 32] {
+pub fn derived(secret: &[u8], salt: &[u8], info: &[u8]) -> Result<[u8; 32], Missed> {
     struct Bytes32;
     impl KeyType for Bytes32 {
         fn len(&self) -> usize {
@@ -143,15 +147,12 @@ pub fn derived(secret: &[u8], salt: &[u8], info: &[u8]) -> [u8; 32] {
         }
     }
     let mut out = [0; 32];
-    // Expanding to 32 bytes is far inside what SHA-512 can give (255 of
-    // its 64-byte blocks), so neither step can fail.
-    if let Ok(okm) = hkdf::Salt::new(HKDF_SHA512, salt)
+    hkdf::Salt::new(HKDF_SHA512, salt)
         .extract(secret)
         .expand(&[info], Bytes32)
-    {
-        let _ = okm.fill(&mut out);
-    }
-    out
+        .and_then(|okm| okm.fill(&mut out))
+        .map_err(|_| Missed::Unsealed)?;
+    Ok(out)
 }
 
 /// The 12-byte nonce HAP builds from an 8-byte label: four zeros first.
@@ -167,15 +168,21 @@ fn cipher(key: &[u8; 32]) -> LessSafeKey {
 }
 
 /// `plain` sealed under `key` with `nonce`, its tag after it.
-pub fn sealed(key: &[u8; 32], nonce: [u8; 12], aad: &[u8], plain: &[u8]) -> Vec<u8> {
+pub fn sealed(
+    key: &[u8; 32],
+    nonce: [u8; 12],
+    aad: &[u8],
+    plain: &[u8],
+) -> Result<Vec<u8>, Missed> {
     let mut out = plain.to_vec();
-    // Sealing fails only past ChaCha20's 256 GB, far beyond any message.
-    let _ = cipher(key).seal_in_place_append_tag(
-        Nonce::assume_unique_for_key(nonce),
-        Aad::from(aad),
-        &mut out,
-    );
-    out
+    cipher(key)
+        .seal_in_place_append_tag(
+            Nonce::assume_unique_for_key(nonce),
+            Aad::from(aad),
+            &mut out,
+        )
+        .map_err(|_| Missed::Unsealed)?;
+    Ok(out)
 }
 
 /// What `cipher` holds under `key` and `nonce`, none where its tag fails.
@@ -235,13 +242,13 @@ pub fn setup(
         &proven.key,
         b"Pair-Setup-Encrypt-Salt",
         b"Pair-Setup-Encrypt-Info",
-    );
+    )?;
     let pair = controller.pair()?;
     let ours = derived(
         &proven.key,
         b"Pair-Setup-Controller-Sign-Salt",
         b"Pair-Setup-Controller-Sign-Info",
-    );
+    )?;
     let public = pair.public_key().as_ref();
     let signature = pair.sign(&[&ours[..], controller.id.as_bytes(), public].concat());
     let inner = Items::new()
@@ -250,7 +257,7 @@ pub fn setup(
         .with(kind::SIGNATURE, signature.as_ref());
     let exchanging = Items::new().with(kind::STATE, &[5]).with(
         kind::ENCRYPTED,
-        &sealed(&key, labelled(*b"PS-Msg05"), &[], &inner.bytes()),
+        &sealed(&key, labelled(*b"PS-Msg05"), &[], &inner.bytes())?,
     );
     let answer = step(exchange, PATH, &exchanging, 6)?;
     let inner = answer
@@ -269,7 +276,7 @@ pub fn setup(
         &proven.key,
         b"Pair-Setup-Accessory-Sign-Salt",
         b"Pair-Setup-Accessory-Sign-Info",
-    );
+    )?;
     if !signed(theirs, &[&x[..], id, theirs].concat(), signature) {
         return Err(Missed::Forged);
     }
@@ -314,7 +321,7 @@ pub fn verify(
         &shared,
         b"Pair-Verify-Encrypt-Salt",
         b"Pair-Verify-Encrypt-Info",
-    );
+    )?;
     let inner = answer
         .get(kind::ENCRYPTED)
         .and_then(|sealed| opened(&key, labelled(*b"PV-Msg02"), &[], sealed))
@@ -340,13 +347,23 @@ pub fn verify(
         .with(kind::SIGNATURE, signature.as_ref());
     let proving = Items::new().with(kind::STATE, &[3]).with(
         kind::ENCRYPTED,
-        &sealed(&key, labelled(*b"PV-Msg03"), &[], &inner.bytes()),
+        &sealed(&key, labelled(*b"PV-Msg03"), &[], &inner.bytes())?,
     );
     step(exchange, PATH, &proving, 4)?;
     Ok(Keys {
-        write: derived(&shared, b"Control-Salt", b"Control-Write-Encryption-Key"),
-        read: derived(&shared, b"Control-Salt", b"Control-Read-Encryption-Key"),
+        write: derived(&shared, b"Control-Salt", b"Control-Write-Encryption-Key")?,
+        read: derived(&shared, b"Control-Salt", b"Control-Read-Encryption-Key")?,
     })
+}
+
+/// Asks the accessory behind `exchange`, a verified session, to forget
+/// `controller`: HAP's remove-pairing, after which it takes a new one.
+pub fn remove(exchange: &mut dyn Exchange, controller: &Controller) -> Result<(), Missed> {
+    let removing = Items::new()
+        .with(kind::STATE, &[1])
+        .with(kind::METHOD, &[4])
+        .with(kind::IDENTIFIER, controller.id.as_bytes());
+    step(exchange, "/pairings", &removing, 2).map(drop)
 }
 
 #[cfg(test)]

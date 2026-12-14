@@ -248,6 +248,24 @@ fn wired(gateway_in: Option<u64>, node_up: Option<u64>) -> Value {
 }
 
 #[test]
+fn only_the_gateway_is_cabled_to_the_modem() {
+    let mut record = wired(Some(1000), Some(1000));
+    record["cloud"] = json!({"state": "answering"});
+    let read = read(Ok(record), 1_794_092_100, Some(0));
+    let cabled: Vec<&str> = read
+        .links
+        .iter()
+        .filter(|link| link.a.device == crate::sources::modem::ID)
+        .map(|link| link.b.device.as_str())
+        .collect();
+    assert_eq!(
+        cabled,
+        ["eero:1"],
+        "a node wired back through a switch was cabled to the modem"
+    );
+}
+
+#[test]
 fn cables_at_their_best_hold() {
     assert!(
         wired_holds(&wired(Some(1000), Some(1000))),

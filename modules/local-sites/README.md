@@ -81,7 +81,9 @@ copy it can't finish. Nothing in the documents is read unless it is a
 plain file, so a record or a page that is a pipe, a device or a folder is
 said and never waited on, and no more of a record than 4 MB or of a page
 than 32 MB, so one that says it is vast is said as too large and never
-read. A build stopped by a signal takes away the copy it was making, and
+read. A build that TERM or HUP stops takes away the copy it was making
+and ends as that signal ends a program, which the home's unit names as a
+clean end, one started ignoring HUP going on past it, and
 one that writes a file takes away the copies of it that builds killed
 outright left, each by its build's number, never a running build's. A
 switch goes on past that code alone, saying
@@ -92,12 +94,23 @@ builder said, and that
 builder said is mended: the path unit builds only when `sites.json`
 changes, which moving what is in a file's way never does. Any other
 failure of the builder is the machine's own, and ends the switch at the
-home's step. So is every fault it meets under the documents, reading as
-much as writing, but the ones named as the sessions' in the table below:
+home's step. Nothing a session puts in the documents ends one, and a
+session can make a fault nobody listed, so of the faults the builder
+meets under the documents only those the machine is shown to have made,
+met writing, are the machine's:
 the builder ends as on any fault of its own, and says last, after
-Python's own words, one line naming the file and what the system says
-([`home/laying.py`][laying] tells the two apart, and
-`home-tells-whose-fault-it-is` holds each row).
+Python's own words, one line naming the file, what the system says and
+the command that builds the home again. Every other fault is passed
+over: the ones named as the sessions' in the table below in the
+builder's own words, and any other in the system's, as not a fault the
+home knows, so nobody is told that the documents are clean, nor that
+the fault is the sessions'. The record is read wherever a link at its
+name leads, out of the documents too, and is not held in as a page is:
+a read's fault costs a line whatever it is
+([`home/laying.py`][laying] tells the faults apart,
+`home-tells-whose-fault-it-is` holds each row, and
+`home-minds-its-copies` what a build does with its copies, one taken
+away among them).
 
 | What the builder meets under the documents              | Whose     | What it does             |
 | ------------------------------------------------------- | --------- | ------------------------ |
@@ -109,16 +122,18 @@ Python's own words, one line naming the file and what the system says
 | a link on a page's path that leads back to itself       | sessions' | says it, keeps the strip |
 | a record or a page larger than its most                | sessions' | says it, never reads it  |
 | a page under what is no folder                          | sessions' | reads it as no page      |
-| a page in a folder the account may not write            | sessions' | says it, keeps the strip |
+| a page in a folder the account may not write or look in | sessions' | says it, keeps the strip |
 | a record the account may not read                       | sessions' | says it, keeps the home  |
 | a file the account may not write over or take away      | sessions' | says it, passes it over  |
+| a copy taken away before it is moved into place         | sessions' | says it, passes it over  |
+| a file where the documents' own folder is to be made    | sessions' | says it, writes nothing  |
 | documents the account may not write, a file to change   | sessions' | says it, writes nothing  |
 | the same documents, the home already as it would be     | nobody's  | ends well, touches none  |
-| refused where nothing stands, the folder the account's  | machine's | ends, saying the file    |
+| refused where nothing stands at the name the act was on | machine's | ends, saying the file    |
 | no room, a read-only mount, a spent quota, an I/O error | machine's | ends, saying the file    |
-| no memory, too many open files, a stale handle, a limit | machine's | ends, saying the file    |
-| any of those met reading: the record, a page, a list    | machine's | ends, saying the file    |
-| any other fault, met making, moving or taking away      | machine's | ends, saying the file    |
+| no memory, too many open files, a file past its limit   | machine's | ends, saying the file    |
+| any other fault met reading the record or a page        | not known | says it, passes it over  |
+| any other fault, met making, moving or taking away      | not known | says it, passes it over  |
 
 A
 generation older than
@@ -209,7 +224,8 @@ would, through the real server beside a stand-in for its daemon. What
 every such test shares lives once in `tests/`: the stand-in
 (`stand_in_daemon.py`) and the server, the browser, a tab and the
 web-design skill's page checks (`live_page.py`, loaded as a pytest plugin
-for its `browser`). The system page's is `system-site-reads-live`, and the
+for its `browser`), and what a test of a redrawn page's list of keys reads
+the list by (`keys_sheet.py`). The system page's is `system-site-reads-live`, and the
 map's `mycelium-site-reads-live`. `live-page-test.py` holds the budget
 `live_page.py` keeps a page to, on a tab standing in for the browser's, as
 `live-page-says-its-budget`, and `live-page-rests-test.py` the hold on what

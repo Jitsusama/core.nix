@@ -4,7 +4,7 @@
 //! no machine, lifts no stop of a person's and changes nothing of
 //! one shared already.
 
-use super::carries_itself::{asks, skiff_seated_alone};
+use super::carries_itself::{asks, skiff_given_a_session_alone};
 use super::*;
 mod how;
 
@@ -63,7 +63,7 @@ fn said_of(answer: &Value) -> Result<&str, &str> {
 async fn a_machines_session_asks_its_own_node_to_share_a_quest_made_there() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated_alone(dir.path(), &store).await;
+    let room = skiff_given_a_session_alone(dir.path(), &store).await;
     made_here(dir.path(), MADE);
     let handover = places(dir.path())
         .join("scratch")
@@ -144,7 +144,7 @@ async fn a_machines_session_asks_its_own_node_to_share_a_quest_made_there() {
 async fn a_sessions_share_is_refused_where_it_would_do_more_than_share_a_quest_made_there() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let node = skiff_seated_alone(dir.path(), &store).await;
+    let node = skiff_given_a_session_alone(dir.path(), &store).await;
     made_here(dir.path(), MADE);
     let quests = places(dir.path()).join("quests");
 
@@ -262,7 +262,7 @@ async fn a_sessions_share_is_refused_where_it_would_do_more_than_share_a_quest_m
 async fn a_machine_that_shares_as_many_quests_as_a_link_names_shares_no_more_for_a_session() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let node = skiff_seated_alone(dir.path(), &store).await;
+    let node = skiff_given_a_session_alone(dir.path(), &store).await;
     made_here(dir.path(), MADE);
     let shared = places(dir.path()).join("state").join("shared");
     fs::create_dir_all(&shared).expect("the ledgers' folder");
@@ -302,7 +302,7 @@ async fn a_machine_that_shares_as_many_quests_as_a_link_names_shares_no_more_for
 async fn a_quest_shared_only_as_one_above_another_is_left_so_by_a_sessions_ask() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let node = skiff_seated_alone(dir.path(), &store).await;
+    let node = skiff_given_a_session_alone(dir.path(), &store).await;
     let top = "QEST-20261210-TOP001";
     let child = "QEST-20261210-CHLD01";
     made_here(dir.path(), top);
@@ -352,7 +352,7 @@ async fn a_quest_shared_only_as_one_above_another_is_left_so_by_a_sessions_ask()
 async fn a_sessions_share_shares_one_quest_and_keeps_nothing_where_it_is_refused() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let node = skiff_seated_alone(dir.path(), &store).await;
+    let node = skiff_given_a_session_alone(dir.path(), &store).await;
     let top = "QEST-20261210-TOP001";
     let child = "QEST-20261210-CHLD01";
     made_here(dir.path(), top);
@@ -446,7 +446,7 @@ async fn a_sessions_share_shares_one_quest_and_keeps_nothing_where_it_is_refused
 async fn a_handover_a_session_lays_is_judged_before_any_ledger_is_kept() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let node = skiff_seated_alone(dir.path(), &store).await;
+    let node = skiff_given_a_session_alone(dir.path(), &store).await;
     let top = "QEST-20261210-TOP001";
     made_here(dir.path(), top);
 
@@ -526,7 +526,7 @@ async fn a_scratch_folder_a_session_lays_as_a_link_leads_to_no_handover() {
     use std::os::unix::fs::PermissionsExt as _;
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let node = skiff_seated_alone(dir.path(), &store).await;
+    let node = skiff_given_a_session_alone(dir.path(), &store).await;
     let top = "QEST-20261210-TOP001";
     made_here(dir.path(), top);
 
@@ -594,7 +594,7 @@ async fn a_scratch_folder_a_session_lays_as_a_link_leads_to_no_handover() {
 async fn a_readme_a_session_lays_is_read_no_further_than_its_bound() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let node = skiff_seated_alone(dir.path(), &store).await;
+    let node = skiff_given_a_session_alone(dir.path(), &store).await;
     let long = "QEST-20261210-LONG01";
     made_here(dir.path(), long);
     let readme = places(dir.path())
@@ -634,7 +634,7 @@ async fn a_readme_a_session_lays_is_read_no_further_than_its_bound() {
 async fn a_quest_above_laid_as_a_link_among_the_quests_is_read_by_no_sessions_ask() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let node = skiff_seated_alone(dir.path(), &store).await;
+    let node = skiff_given_a_session_alone(dir.path(), &store).await;
     let above = "QEST-20261210-LINK01";
     let child = "QEST-20261210-CHLD01";
     let quests = places(dir.path()).join("quests");
@@ -682,7 +682,7 @@ async fn a_quest_above_laid_as_a_link_among_the_quests_is_read_by_no_sessions_as
 async fn a_readme_a_session_lays_as_a_pipe_is_read_by_nothing_and_holds_no_ask() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let node = skiff_seated_alone(dir.path(), &store).await;
+    let node = skiff_given_a_session_alone(dir.path(), &store).await;
     let piped = "QEST-20261210-PIPE01";
     made_here(dir.path(), piped);
     let readme = places(dir.path())
@@ -737,7 +737,7 @@ async fn a_readme_a_session_lays_as_a_pipe_is_read_by_nothing_and_holds_no_ask()
 async fn a_readme_of_exactly_the_bound_is_read_and_one_not_there_refuses_nothing() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let room = skiff_seated_alone(dir.path(), &store).await;
+    let room = skiff_given_a_session_alone(dir.path(), &store).await;
     let quests = places(dir.path()).join("quests");
 
     let full = "QEST-20261210-FULL01";
@@ -769,7 +769,7 @@ async fn a_readme_of_exactly_the_bound_is_read_and_one_not_there_refuses_nothing
 async fn a_readme_that_is_no_text_refuses_the_ask_in_the_reads_own_words() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let node = skiff_seated_alone(dir.path(), &store).await;
+    let node = skiff_given_a_session_alone(dir.path(), &store).await;
     let bytes = "QEST-20261210-BYTE01";
     made_here(dir.path(), bytes);
     let readme = places(dir.path())

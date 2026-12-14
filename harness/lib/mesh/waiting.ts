@@ -142,6 +142,12 @@ export interface WaitingItem {
 	/** What he does, step by step, in a few words each. */
 	readonly steps?: readonly string[];
 	readonly owner?: Owner;
+	/**
+	 * The session that wrote its checks and the fence its commands ran
+	 * in then, by name, or "" for none. It stays as the owner moves, so
+	 * a session that takes an item up runs no check another wrote.
+	 */
+	readonly wrote?: { readonly session: string; readonly fence: string };
 	/** When it was first raised. */
 	readonly raisedAt?: string;
 	/**

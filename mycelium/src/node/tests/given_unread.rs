@@ -13,7 +13,7 @@
 use super::carried_beside::as_its_links_end;
 use super::carries_itself::{asks as session_asks, carry_to};
 use super::seated::QUEST;
-use super::weighed::{asks_tern, skiff_seated};
+use super::weighed::{asks_tern, skiff_given_a_session};
 use super::*;
 
 /// What the log says of tern's giving that couldn't be read, as it
@@ -50,7 +50,7 @@ fn said_unread() -> Vec<String> {
 async fn a_sessions_own_carry_refused_for_what_was_given_unread_is_said_once_in_a_while() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let machine = skiff_seated(dir.path(), &store).await;
+    let machine = skiff_given_a_session(dir.path(), &store).await;
     let _stops = Stops(machine.stopped.clone());
     unkept(dir.path());
     for ask in 1..=3 {
@@ -72,7 +72,7 @@ async fn a_sessions_own_carry_refused_for_what_was_given_unread_is_said_once_in_
 async fn a_programs_carry_refused_for_what_was_given_unread_is_said_once_in_a_while() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let machine = skiff_seated(dir.path(), &store).await;
+    let machine = skiff_given_a_session(dir.path(), &store).await;
     let _stops = Stops(machine.stopped.clone());
     unkept(dir.path());
     let end = as_its_links_end(dir.path(), &machine);
@@ -103,7 +103,7 @@ async fn a_programs_carry_refused_for_what_was_given_unread_is_said_once_in_a_wh
 async fn a_sessions_carry_to_a_machine_given_nothing_says_who_to_tell_and_of_what() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let machine = skiff_seated(dir.path(), &store).await;
+    let machine = skiff_given_a_session(dir.path(), &store).await;
     let _stops = Stops(machine.stopped.clone());
     let told = |to: &str| {
         format!(

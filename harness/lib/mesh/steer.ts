@@ -38,11 +38,13 @@
  * extensions/mesh-workflow/ordered-carry.ts). A carry mycelium's node
  * chose itself, to ease a machine whose kernel says it is stalling, comes
  * the same way with `node@<machine>` as `by` and `from`, kept as written,
- * so it reads as that node's, never an orchestrator's. One act is taken
- * from the machine: an `answer` in words to a want that is a secret ask
- * sent home (`secret-ask@…`), since how such an ask ended is the home
- * node's to say; an answer to one naming the person or nobody is not
- * taken. A cell may sign a `pause` or a `resume`, to hold a session or
+ * so it reads as that node's, never an orchestrator's. Two acts are
+ * taken from the machine: an `answer` in words to a want that is a
+ * secret ask sent home (`secret-ask@…`), since how such an ask ended
+ * is the home node's to say (one naming the person or nobody is not
+ * taken); and, with `to-do` as `by`, an `answer` to a want that is a
+ * to-do (`to-do:QUEST:ID`), its finding that the item is done or
+ * ready. A cell may sign a `pause` or a `resume`, to hold a session or
  * wake it, and no other act (`cellMay`). Anything running
  * as the person that reaches the inbox can write either, so the name says
  * whom the steer claims, not who wrote it. The
@@ -193,20 +195,48 @@ export function isPersonsTalk(
 /** How the id of a want that is a secret ask sent home opens. */
 const SECRET_ASK_WANT = `${HOME_ASK_WANT}@`;
 
-/** Whether a steer answers a want that is a secret ask sent home. */
-function answersSecretAsk(parsed: object): boolean {
+/** Whether a steer answers a want whose id opens with `opening`. */
+function answersA(parsed: object, opening: string): boolean {
 	return (
 		"act" in parsed &&
 		parsed.act === "answer" &&
 		"want" in parsed &&
 		typeof parsed.want === "string" &&
-		parsed.want.startsWith(SECRET_ASK_WANT)
+		parsed.want.startsWith(opening)
+	);
+}
+
+/** Whether a steer answers a want that is a secret ask sent home. */
+function answersSecretAsk(parsed: object): boolean {
+	return answersA(parsed, SECRET_ASK_WANT);
+}
+
+/**
+ * How the id of a want that is a to-do opens: what a session has
+ * waiting on its person, as its presence says it to other machines,
+ * named `to-do:QUEST:ID`.
+ */
+export const TO_DO_WANT = "to-do:";
+
+/** The machine's program that judges what waits on the person. */
+const TO_DO_PROGRAM = "to-do";
+
+/**
+ * Whether a steer is the machine's own finding of a to-do, that it is
+ * done or ready: the other act a machine may give.
+ */
+function findsToDo(parsed: object, from: string): boolean {
+	return (
+		from === FROM_MACHINE &&
+		answersA(parsed, TO_DO_WANT) &&
+		"by" in parsed &&
+		parsed.by === TO_DO_PROGRAM
 	);
 }
 
 /**
  * Whether a steer is the machine's answer, in words, to a want that is
- * a secret ask sent home: the one act taken from other than the person.
+ * a secret ask sent home: one of the two acts a machine may give.
  */
 function endsSecretAsk(parsed: object, from: string): boolean {
 	return (
@@ -341,13 +371,15 @@ export function steerFrom(
 	}
 	// Only the person may stop, park, close, carry or move a session; a
 	// cell may hold or wake one, and only the machine may say how a secret
-	// ask sent home ended.
+	// ask sent home ended or what it found of a to-do.
 	const asked =
 		"act" in parsed &&
 		isSteerAct(parsed.act) &&
 		(answersSecretAsk(parsed)
 			? endsSecretAsk(parsed, from)
-			: isFromPerson(from) || cellMay(parsed.act, from))
+			: isFromPerson(from) ||
+				cellMay(parsed.act, from) ||
+				findsToDo(parsed, from))
 			? parsed.act
 			: undefined;
 	const goes = "to" in parsed ? parsed.to : undefined;

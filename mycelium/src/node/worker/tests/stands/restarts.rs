@@ -473,7 +473,7 @@ async fn an_end_said_where_no_hold_starts_its_session_again_is_written_as_it_is_
 
 /// A room in `dir` that shares a scratch, where its sessions hand
 /// over what a carry takes.
-fn carrying_room(dir: &Path) -> Shared<Memory> {
+fn carrying_worker_machine(dir: &Path) -> Shared<Memory> {
     let mut shared = machine(dir);
     shared.scratch = Some(dir.join("scratch"));
     shared
@@ -507,7 +507,7 @@ fn left_for_a_carry(shared: &Shared<Memory>, session: &str, minutes: i64) {
 #[tokio::test]
 async fn an_end_said_by_a_session_that_left_for_a_carry_is_written_as_it_is_said() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let shared = carrying_room(dir.path());
+    let shared = carrying_worker_machine(dir.path());
     names(&shared.held.join("5e551011.json"), "09f1");
     let holdings = Holdings::default();
     let present = connects(&shared, &holdings, Some(500));
@@ -542,7 +542,7 @@ async fn a_done_file_vouches_for_an_end_said_while_its_carry_waits() {
         ))
     };
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let shared = carrying_room(dir.path());
+    let shared = carrying_worker_machine(dir.path());
     names(&shared.held.join("5e551011.json"), "09g1");
     let holdings = Holdings::default();
     let present = connects(&shared, &holdings, Some(500));
@@ -564,7 +564,7 @@ async fn a_done_file_vouches_for_an_end_said_while_its_carry_waits() {
     // An end that names no quest is its session's all the same: the
     // presence kept before it names the quest its done file is in.
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let shared = carrying_room(dir.path());
+    let shared = carrying_worker_machine(dir.path());
     names(&shared.held.join("5e551011.json"), "09g5");
     let holdings = Holdings::default();
     let present = connects(&shared, &holdings, Some(500));
@@ -598,7 +598,7 @@ async fn a_done_file_vouches_for_an_end_said_while_its_carry_waits() {
     ];
     for (session, minutes, scratch, by_way_of) in ways {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let mut shared = carrying_room(dir.path());
+        let mut shared = carrying_worker_machine(dir.path());
         left_for_a_carry(&shared, session, minutes);
         fs::create_dir_all(dir.path().join("scratch").join("aside")).expect("a folder aside");
         if !scratch {

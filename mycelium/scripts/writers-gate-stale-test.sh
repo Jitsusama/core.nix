@@ -10,8 +10,12 @@
 # its own end and is said no such thing; and cargo is told to say its
 # words unhushed and plain, so the line is there to be read. The line
 # is the crate's where it names the folder the run builds in: a crate
-# of the same name in another folder is another tree's. The rest
-# of the gate's cases are in writers-gate-test.sh, which is long.
+# of the same name in another folder is another tree's. A program
+# named to cargo as its compiler, or as what runs one, can have cargo
+# say that line over an earlier build's programs, so each such name
+# is left set and said in the log, and a value said there holds its
+# one line. The rest of the gate's cases are in writers-gate-test.sh,
+# which is long.
 #
 #   writers-gate-stale-test.sh RUN
 set -euo pipefail
@@ -19,8 +23,11 @@ set -euo pipefail
 usage="writers-gate-stale-test.sh RUN"
 gate=$(realpath "${1:?Name the run: ${usage}}")
 # A shell that names a main or a cargo to red-first, a place to fetch
-# main from, or a bound, names none to these cases.
+# main from, or a bound, names none to these cases, nor a compiler
+# to cargo or what runs one.
 unset RED_FIRST_MAIN RED_FIRST_CARGO WRITERS_GATE_FROM WRITERS_GATE_QUIET
+unset RUSTC RUSTC_WRAPPER RUSTC_WORKSPACE_WRAPPER
+unset CARGO_BUILD_RUSTC CARGO_BUILD_RUSTC_WRAPPER CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER
 # shellcheck source=scripts/gate-test-kit.sh
 source "$(dirname "${BASH_SOURCE[0]}")/gate-test-kit.sh"
 # shellcheck source=scripts/writers-gate-stand-ins.sh
@@ -173,4 +180,54 @@ ran
 ends 1 "doc-rc=0 lib-build-rc=101 lib-rc=0 red-first-rc=0 rest-build-rc=0 rest-rc=0 " \
   "a build that failed is red by its own end"
 says "" "and is not said to have built nothing"
+
+# A program named to cargo as its compiler, or as what it runs one
+# through, compiles in rustc's place. One that ends well and builds
+# nothing leaves cargo saying the crate compiled over the test
+# programs of an earlier build, so no line of a build tells such a
+# run from a true one. A machine may build truly through one: each
+# name set where the run was asked is left set, and said whole in
+# the log.
+named=(RUSTC=/a/rustc RUSTC_WRAPPER=/a/wrap RUSTC_WORKSPACE_WRAPPER=/a/own)
+named+=(CARGO_BUILD_RUSTC=/b/rustc CARGO_BUILD_RUSTC_WRAPPER=/b/wrap)
+named+=(CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER=/b/own)
+orders
+export "${named[@]}"
+ran
+unset "${named[@]%%=*}"
+ends 0 "${every}" "a run asked with programs named to cargo as its compiler passes as another"
+for each in "${named[@]}"; do
+  line="${each%%=*} is set where this was asked, to «${each#*=}», and is left set: cargo"
+  logged holds "${line} compiles by it" "what ${each%%=*} names to cargo is said in the log"
+done
+told=$(LC_ALL=C sort "${STUB}/cargo-by" | tr '\n' ' ')
+if [[ ${told} != "lib ${named[*]#*=} rest ${named[*]#*=} " ]]; then
+  echo "FAIL each build is asked of a cargo that holds each name as the run was asked: ${told}" >&2
+  failed=1
+fi
+# A name set to nothing names no program, and nothing is said of it.
+orders
+RUSTC_WRAPPER='' ran
+ends 0 "${every}" "a run asked with a wrapper named as nothing passes"
+if [[ ${log} == *"and is left set: cargo compiles by it"* ]]; then
+  echo "FAIL a run asked with no program named to cargo says no line of one: ${log}" >&2
+  failed=1
+fi
+
+# A value said in the log is said on its one line. One that holds a
+# newline would lay a line after it that reads as the gate's own, a
+# step's end among them, and one that holds a carriage return shows
+# what follows it at the line's start, so such a value is said as
+# bash writes one, each such character two.
+orders
+RED_FIRST_MAIN=$'theirs\nmain-rc=7' RED_FIRST_CARGO=$'cargo\rcargo-rc=7' \
+  RUSTC_WRAPPER=$'/a/wrap\nwrap-rc=7' ran
+ends 0 "${every}" "a run asked with values that hold a line of their own says no step of theirs"
+shown="RED_FIRST_MAIN was set where this was asked, to «\$'theirs\\nmain-rc=7'», and is"
+logged holds "${shown} unset here: red-first reads main as fetched" \
+  "a main named over two lines is said on one"
+logged holds "RED_FIRST_CARGO names \$'cargo\\rcargo-rc=7': red-first runs that as cargo" \
+  "a cargo named with a carriage return in it is said with none"
+shown="RUSTC_WRAPPER is set where this was asked, to «\$'/a/wrap\\nwrap-rc=7'», and is left"
+logged holds "${shown} set: cargo compiles by it" "a wrapper named over two lines is said on one"
 finish

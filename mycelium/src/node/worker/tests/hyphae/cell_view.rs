@@ -327,7 +327,7 @@ async fn a_process_is_said_only_of_a_holds_program_the_kernel_calls_its_holders_
 // A room hears of most of the realm's sessions only as stubs, which
 // are no rows: the machine it hangs from holds each one's own word.
 #[tokio::test]
-async fn a_room_asks_the_machine_it_hangs_from_alone_for_any_cell_but_its_own() {
+async fn a_worker_machine_asks_the_machine_it_hangs_from_alone_for_any_cell_but_its_own() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let machine = hanging(dir.path(), "\"fence\"");
     let carry = json!({"Carry": {"machine": "osprey", "reopens": true, "hyphae": true}});

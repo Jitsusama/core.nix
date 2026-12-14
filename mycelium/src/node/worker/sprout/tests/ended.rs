@@ -470,7 +470,7 @@ async fn a_shared_lane_beside_is_said_so_to_no_cell_but_its_starter() {
 // answering by another machine's name had this node keep a pair no
 // going matches, and the lane asked was told as lost.
 #[tokio::test]
-async fn the_end_noted_is_of_the_lane_asked_by_whatever_name_its_room_answers() {
+async fn the_end_noted_is_of_the_lane_asked_by_whatever_name_its_worker_machine_answers() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (machine, _given, _book) = skiff_beside_machines(dir.path());
     let says = ("osprey", "7e7e7e7e");
@@ -534,7 +534,7 @@ async fn an_end_a_machine_answers_as_another_hold_is_noted_of_neither() {
 // the hold it asked, and the log says the name the room gave where
 // it is another.
 #[tokio::test]
-async fn a_cell_is_answered_of_the_room_and_hold_it_asked_by_whatever_name_the_room_gives() {
+async fn a_cell_is_answered_of_the_machine_and_hold_it_asked_by_whatever_name_the_machine_gives() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (machine, _given, _book) = skiff_beside_machines(dir.path());
     let says = ("osprey", "7e7e7e7e");
@@ -564,7 +564,7 @@ async fn a_cell_is_answered_of_the_room_and_hold_it_asked_by_whatever_name_the_r
 // have run on, and learnt the id of a hold that was not its own. It
 // is refused in this node's words, which name the hold asked alone.
 #[tokio::test]
-async fn a_cell_whose_room_answers_of_another_hold_is_refused_in_this_nodes_words() {
+async fn a_cell_whose_worker_machine_answers_of_another_hold_is_refused_in_this_nodes_words() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (machine, _given, _book) = skiff_beside_machines(dir.path());
     let says = ("osprey", "0a0a0a0a");
@@ -631,7 +631,7 @@ async fn why_a_machine_refused_an_end_reaches_its_cell_as_that_machines_plain_an
 // this node's own word; an answer that is no end is named by none
 // of what it said.
 #[tokio::test]
-async fn an_end_no_answer_came_to_is_told_apart_from_one_its_room_refused() {
+async fn an_end_no_answer_came_to_is_told_apart_from_one_its_worker_machine_refused() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (machine, _given, _book) = skiff_beside_machines(dir.path());
     let links = "the link to tern dropped before it answered";

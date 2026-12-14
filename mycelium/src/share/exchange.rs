@@ -49,11 +49,13 @@ use crate::wire::Draft;
 
 mod ended_here;
 mod kept_word;
+mod made_here;
 mod passed_by;
 mod quest_looked;
 mod seat_shared;
 mod spent;
 
+use quest_looked::shares_said;
 pub use seat_shared::{How, SeatShared};
 
 /// Where this machine keeps quests, and mycelium's own folder.
@@ -2782,11 +2784,13 @@ impl Places {
     /// the README that names one is the seat's to write, and a
     /// link there, or a person's stop of that one, is judged by no
     /// ask of the quest under it. Its handover is judged before
-    /// anything is kept ([`Self::seat_handover`]), and seats' asks
-    /// are answered one at a time, so no other seat's ask changes
-    /// what one judged before it has shared. What it answers is
-    /// how the quest stands, or why it isn't shared, in words a
-    /// seat may hear.
+    /// anything is kept ([`Self::seat_handover`]), and the asks one
+    /// process answers wait their turn, so in it no other ask
+    /// changes what one judged before it has shared; a link's walk
+    /// of the quests made here waits in that turn only where the
+    /// same process carries the link. What it answers is how the
+    /// quest stands, or why it isn't shared, in words a session may
+    /// hear.
     ///
     /// The record is judged a folder as the ask is, not followed;
     /// what a share reads of a record from then on is as of any
@@ -2797,7 +2801,7 @@ impl Places {
     /// When a ledger can't be read or kept, or the quests shared
     /// can't be listed: a fault of this machine's own files, which
     /// may name them. The quest's ledger may stand kept by then.
-    pub fn offer_for_a_seat(
+    pub fn offer_for_a_session(
         &self,
         id: &str,
         maker: &str,
@@ -2854,7 +2858,7 @@ impl Places {
                  them to the machine that made it, so {id} isn't shared"
             )));
         }
-        let (above, unread) = self.above_named(id, |at| self.seat_named_above(at));
+        let (above, unread) = self.above_named(id, |at| self.session_named_above(at));
         if let Some((at, error)) = unread {
             return Ok(Err(format!(
                 "{id} isn't shared, since the README of {at} can't be read: {error}"
@@ -2875,10 +2879,12 @@ impl Places {
     }
 
     /// The quest the README of quest `at` names above it, read for a
-    /// seat's ask ([`Self::offer_for_a_seat`]) as
-    /// [`Self::named_above`] reads it for any other. Each README,
-    /// and the record that holds it, is a seat's to lay, and the
-    /// turn seats' asks wait in is held as it is read. So the record
+    /// seat's ask ([`Self::offer_for_a_session`]) as
+    /// [`Self::named_above`] reads it for any other, and for a
+    /// link's walk of the quests made here. Each README, and the
+    /// record that holds it, is a session's to lay, and may change
+    /// as it is read: an ask holds the turn asks wait in, and a
+    /// walk holds none. So the record
     /// is opened as itself, never through a link, and the README in
     /// it by one open that follows no link and waits on no pipe,
     /// judged by what was opened and read no further than
@@ -2889,7 +2895,7 @@ impl Places {
     /// When the record is no folder as it is opened, or the README
     /// is there and is no plain file, runs past that bound or can't
     /// be read.
-    fn seat_named_above(&self, at: &str) -> io::Result<Option<String>> {
+    fn session_named_above(&self, at: &str) -> io::Result<Option<String>> {
         let record = plain::folder(&self.record(at))
             .map_err(|error| io::Error::other(format!("its record can't be opened: {error}")))?;
         let readme = plain::text_in(&record, "README.md", README_MOST)?;
@@ -2897,7 +2903,7 @@ impl Places {
     }
 
     /// Whether quest `id`'s handover may go with it at a seat's ask
-    /// ([`Self::offer_for_a_seat`]), and else why not: none is
+    /// ([`Self::offer_for_a_session`]), and else why not: none is
     /// there, or it is a folder of the quest's scratch and no link
     /// to one, which may be named ([`Self::scratch_fits`]). A seat
     /// lays what it likes there: a link would lead this node to a
@@ -3380,7 +3386,7 @@ const TAKEN_UP: &[u8] = b"taken\n";
 /// The most that is read of a README, in bytes: a session writes
 /// it, and the turn every seat's ask waits in, or its quest's
 /// ledger, is held while it is read. A seat's ask refuses one that
-/// holds more ([`Places::seat_named_above`]); a look reads one that
+/// holds more ([`Places::session_named_above`]); a look reads one that
 /// holds more by these first bytes ([`readme_at`]), as the node's
 /// other readers of a README's front matter do.
 const README_MOST: u64 = 1 << 20;
@@ -4307,6 +4313,9 @@ pub struct Exchange {
     whole: BTreeSet<String>,
     /// The quests the last look withheld from the other end.
     passed_over: BTreeSet<String>,
+    /// What this link keeps of its walks of the quests made here
+    /// that nothing shared ([`Self::shares_made_here`]).
+    made_here: made_here::Walks,
     /// What the looks passed over of each quest, since this machine may
     /// not read it ([`Self::passes_over`]).
     unread: BTreeMap<String, Unread>,
@@ -5090,53 +5099,6 @@ fn told_of(ledger: &Ledger, (readme_alone, reads): (bool, bool), ended: bool) ->
     }
 }
 
-/// What a look says of the quests `shares` holds, as told, and of
-/// the quests in `reached`, which the other end reaches and isn't
-/// served: the machines given each.
-fn shares_said(
-    shares: &BTreeMap<String, Told>,
-    reached: &BTreeMap<String, BTreeSet<String>>,
-) -> Say {
-    Say::Shares {
-        quests: shares.keys().cloned().collect(),
-        scratch: shares
-            .iter()
-            .filter(|(_, told)| !told.folders.is_empty())
-            .map(|(id, told)| (id.clone(), told.folders.clone()))
-            .collect(),
-        clones: shares
-            .iter()
-            .filter(|(_, told)| !told.clones.is_empty())
-            .map(|(id, told)| (id.clone(), told.clones.clone()))
-            .collect(),
-        ended: shares
-            .iter()
-            .filter(|(_, told)| told.ended)
-            .map(|(id, _)| id.clone())
-            .collect(),
-        above: shares
-            .iter()
-            .filter(|(_, told)| told.above)
-            .map(|(id, _)| id.clone())
-            .collect(),
-        given: shares
-            .iter()
-            .filter(|(_, told)| !told.given.is_empty())
-            .map(|(id, told)| (id.clone(), told.given.clone()))
-            .chain(
-                reached
-                    .iter()
-                    .map(|(id, names)| (id.clone(), names.clone())),
-            )
-            .collect(),
-        reaches: shares
-            .iter()
-            .filter(|(_, told)| !told.reaches.is_empty())
-            .map(|(id, told)| (id.clone(), told.reaches.clone()))
-            .collect(),
-    }
-}
-
 /// Those of `names`, said of one quest, that a machine keeps: mesh
 /// names ([`sibling_name`]) that are neither `machine`, which keeps
 /// them, nor `other`, which said them, the first [`MOST_SIBLINGS`];
@@ -5233,6 +5195,7 @@ impl Exchange {
             ungiven_holds: BTreeMap::new(),
             whole: BTreeSet::new(),
             passed_over: BTreeSet::new(),
+            made_here: made_here::Walks::default(),
             unread: BTreeMap::new(),
             look_failed: None,
             unlooked: BTreeSet::new(),
@@ -7992,6 +7955,9 @@ impl Exchange {
         self.says_let_go();
         turns.extend(self.hear_marked_since());
         self.tells_anew();
+        // A quest made here that nothing shared is shared before
+        // the look, which then says it with the rest.
+        self.shares_made_here();
         // Turns are taken after the look, so a quest it stops sharing has
         // none of its files asked.
         let looked = self.look_quests();
@@ -16313,6 +16279,8 @@ mod tests {
     use rustix::io::Errno;
 
     mod ended_unread;
+    mod made_here;
+    mod made_here_aside;
     mod passed_by;
     mod passed_by_no_longer;
     mod readme_refused;
@@ -30065,7 +30033,7 @@ mod tests {
     // that finds the mark, and the first, though it was said them,
     // is sent them no longer.
     #[test]
-    fn a_carry_made_again_to_another_room_is_sent_that_room_from_the_look_after() {
+    fn a_carry_made_again_to_another_machine_is_sent_that_machine_from_the_look_after() {
         let (skiff, tern, handover) = skiff_with_carries(&[("soon", "gull")]);
         let gull = Machine::new("gull");
         skiff.places.give_to_write("gull", QUEST).expect("given");
@@ -41512,7 +41480,7 @@ mod tests {
     // writes its own, the log says one line of it at most and what
     // is heard of it leaves the entry as the look left it.
     #[test]
-    fn a_rooms_own_harness_log_is_weighed_once_however_often_it_is_written() {
+    fn a_worker_machines_own_harness_log_is_weighed_once_however_often_it_is_written() {
         let skiff = Machine::new("skiff");
         let tern = Machine::new("tern");
         let terns = tern.places.home.display();
@@ -45778,7 +45746,7 @@ mod tests {
     // machine it was carried to. The session's arrival there waited
     // for a done file that never came, its pi ended on the room.
     #[test]
-    fn a_rooms_handover_of_a_carry_asked_back_is_taken_by_the_end_that_made_it() {
+    fn a_worker_machines_handover_of_a_carry_asked_back_is_taken_by_the_end_that_made_it() {
         for carried in [true, false] {
             let (skiff, tern, mut near, mut far) = given_to_a_room(carried);
             // Longer than one piece, as a session's talk is.
@@ -45835,7 +45803,7 @@ mod tests {
     // folder of that quest's handover, of a quest it writes, to what
     // this end asks for, and nothing beside it.
     #[test]
-    fn a_made_room_is_asked_no_scratch_but_its_own_folder_of_a_handover_marked() {
+    fn a_made_machine_is_asked_no_scratch_but_its_own_folder_of_a_handover_marked() {
         let stray = [
             "scratch/handover/skiff/s-harbour.jsonl",
             "scratch/handover/kestrel/s-harbour.done.json",
@@ -45917,7 +45885,7 @@ mod tests {
     // The deletion a room can reach: a file this end asked for, which
     // the room then answers as gone.
     #[test]
-    fn a_file_asked_of_a_room_and_answered_as_gone_takes_nothing_away_here() {
+    fn a_file_asked_of_a_worker_machine_and_answered_as_gone_takes_nothing_away_here() {
         let (skiff, tern, mut near, mut far) = given_to_a_room(true);
         handed_back(&tern, b"its talk\n");
         asked_back(&skiff, "tern");
@@ -46093,7 +46061,7 @@ mod tests {
     // that this end's older copy stands, and the done file of the
     // session's next carry back never landed.
     #[test]
-    fn a_file_the_room_hands_back_again_is_taken_whatever_version_it_says() {
+    fn a_file_the_worker_machine_hands_back_again_is_taken_whatever_version_it_says() {
         let (skiff, tern, mut near, mut far) = given_to_a_room(true);
         handed_back(&tern, b"its talk\n");
         asked_back(&skiff, "tern");
@@ -46882,7 +46850,7 @@ mod tests {
     // nothing, wherever any end's word had laid that record. So the
     // ask's mark is one of its own, whatever made this machine.
     #[test]
-    fn a_carry_asked_back_makes_no_mark_a_room_besides_end_takes_by() {
+    fn a_carry_asked_back_makes_no_mark_a_worker_machine_besides_end_takes_by() {
         let skiff = Machine::new("skiff");
         shared(&skiff, QUEST, "# Beside\n");
         for made in [false, true] {

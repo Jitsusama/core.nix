@@ -11,9 +11,9 @@
 use super::super::worker::Holdings;
 use super::super::worker::tests::reads::client_with;
 use super::super::worker::tests::{Client, presence};
-use super::carries_itself::{listed, skiff_room, told_its_session};
+use super::carries_itself::{listed, skiff_worker_machine, told_its_session};
 use super::seated::QUEST;
-use super::weighed::skiff_seated;
+use super::weighed::skiff_given_a_session;
 use super::*;
 
 /// What a room's look says it told who orchestrates by.
@@ -24,7 +24,7 @@ const BY_CLAIMS: &str =
 const NO_FENCE: &str = "8WRKR2: \"the session doesn't say which fence it runs in, so where it \
                         lands can't be judged\"";
 
-/// Skiff as a room ([`skiff_room`]), over its processor, its one seat
+/// Skiff as a room ([`skiff_worker_machine`]), over its processor, its one seat
 /// present and saying of itself what a look may choose a session by:
 /// its window out of the person's focus for half an hour, nothing
 /// the person wrote in it, and each background run it keeps marked.
@@ -34,7 +34,7 @@ pub(super) async fn skiff_over_with_a_session_to_choose(
     dir: &Path,
     store: &Memory,
 ) -> (Shared<Memory>, Holdings, Client) {
-    let machine = skiff_room(dir, store);
+    let machine = skiff_worker_machine(dir, store);
     shares_its_quest(dir);
     let holdings = Holdings::default();
     let left = jiff::Timestamp::now() - jiff::SignedDuration::from_mins(30);
@@ -71,16 +71,16 @@ pub(super) fn shares_its_quest(dir: &Path) {
     held.keep().expect("its ledger is kept");
 }
 
-/// Skiff with its seat present ([`skiff_seated`]), sharing the
+/// Skiff with its seat present ([`skiff_given_a_session`]), sharing the
 /// seat's quest itself ([`shares_its_quest`]).
 async fn skiff_sharing(dir: &Path, store: &Memory) -> carries_itself::Seated {
-    let machine = skiff_seated(dir, store).await;
+    let machine = skiff_given_a_session(dir, store).await;
     shares_its_quest(dir);
     machine
 }
 
 /// Has a machine a look's helper says has room declare what a room
-/// beside skiff does, as [`skiff_room`] keeps tern: what skiff
+/// beside skiff does, as [`skiff_worker_machine`] keeps tern: what skiff
 /// itself declares in `dir`, that it takes carries and that a
 /// carried session starts there.
 pub(super) fn as_a_machine_beside(dir: &Path) -> impl Fn(&mut facts::Machine) {
@@ -220,7 +220,7 @@ async fn a_machines_look_short_of_memory_puts_no_session_to_sleep() {
 async fn a_machines_look_chooses_no_session_whose_hold_is_not_its_nodes_word() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let machine = skiff_room(dir.path(), &store);
+    let machine = skiff_worker_machine(dir.path(), &store);
     shares_its_quest(dir.path());
     let now = jiff::Timestamp::now();
     let left = now - jiff::SignedDuration::from_mins(30);
@@ -374,7 +374,7 @@ const SAID_FIRST: &str = "this node serves no quests' record, and its record of 
 // refuses, and each says which record. Until 10 December 2026 any
 // name kept made it one.
 #[tokio::test]
-async fn a_maker_kept_on_an_ends_first_word_makes_no_room() {
+async fn a_maker_kept_on_an_ends_first_word_makes_no_worker_machine() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let (machine, _holdings, _session) =
@@ -408,7 +408,7 @@ async fn a_maker_kept_on_an_ends_first_word_makes_no_room() {
 // refuses in the same words. Until 10 December 2026 its look told
 // who orchestrates by its claims and gave every session no fence.
 #[tokio::test]
-async fn a_made_node_whose_sessions_run_as_its_own_account_is_no_room() {
+async fn a_made_node_whose_sessions_run_as_its_own_account_is_no_worker_machine() {
     const OWN_ACCOUNT: &str = "this node serves no quests' record, and skiff's sessions run as \
                                its node's own account, which may write what a seat says of \
                                itself";
@@ -443,7 +443,7 @@ async fn a_made_node_whose_sessions_run_as_its_own_account_is_no_room() {
 // no room either, and its look and its carry say so. The carry's
 // words name the seat first, then why.
 #[tokio::test]
-async fn a_made_node_whose_machine_declares_no_workers_is_no_room() {
+async fn a_made_node_whose_machine_declares_no_workers_is_no_worker_machine() {
     const NO_WORKERS: &str = "this node serves no quests' record, and what this machine \
                               declares wasn't read as a worker's";
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -492,7 +492,7 @@ async fn a_made_node_whose_machine_declares_no_workers_is_no_room() {
 async fn a_machines_carry_refuses_a_session_whose_hold_is_not_its_nodes_word() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let machine = skiff_room(dir.path(), &store);
+    let machine = skiff_worker_machine(dir.path(), &store);
     shares_its_quest(dir.path());
     let now = jiff::Timestamp::now();
     let says = json!({

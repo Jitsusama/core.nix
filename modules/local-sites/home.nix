@@ -714,6 +714,11 @@ in
       Service = {
         Type = "oneshot";
         ExecStart = build;
+        # A build that TERM or HUP stops takes its copy away and ends by
+        # that signal (home/laying.py's stopped), which is the unit stopped
+        # and no failure of the build's. A oneshot counts no signal as a
+        # clean end unless the unit names it.
+        SuccessExitStatus = "SIGTERM SIGHUP";
         Slice = "background.slice";
       };
     };

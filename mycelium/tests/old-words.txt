@@ -229,7 +229,7 @@ src/node/worker/rouse/wakes.rs 2
 src/node/worker/run.rs 3
 src/node/worker/run/tests.rs 82
 src/node/worker/sensed.rs 1
-src/node/worker/share.rs 5
+src/node/worker/share.rs 4
 src/node/worker/sprout.rs 2
 src/node/worker/sprout/beside.rs 37
 src/node/worker/sprout/tests/answered.rs 15
@@ -284,7 +284,7 @@ src/room.rs 2
 src/sense/mod.rs 1
 src/sense/sources/tests.rs 12
 src/sense/wanted.rs 1
-src/share/exchange.rs 191
+src/share/exchange.rs 188
 src/share/exchange/seat_shared.rs 3
 src/share/reached.rs 6
 src/sprout.rs 4
