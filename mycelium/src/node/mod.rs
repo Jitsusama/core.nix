@@ -16686,11 +16686,11 @@ impl<S: Store> Shared<S> {
     /// Steers as [`Self::steer_where`] does what isn't a carry of the
     /// node's own routing, once who asks is judged: `checked` where the
     /// node saw the person's own login ask, or took a link's end's word
-    /// that the person did ([`Self::told_by_its_link`]). Where the
-    /// node proved which surface `asked` it, the line it writes into
-    /// an inbox here bears who asked ([`Steer::asked_by`]) and the
-    /// answer names the surface; a steer a link takes to another
-    /// machine bears none, since no link carries the word.
+    /// that the person did ([`Self::told_by_its_link`]). Where the node
+    /// proved which surface `asked` it, the line it writes into an inbox
+    /// here bears who asked ([`Steer::asked_by`]) and the answer names
+    /// the surface. A steer a link takes to another machine bears none,
+    /// since no link carries the word; a park written nowhere names none.
     async fn steer_seen(
         &self,
         address: &str,
@@ -16709,10 +16709,11 @@ impl<S: Store> Shared<S> {
             steer.body.insert("id".to_owned(), words::talk_id().into());
         }
         let address = steer.address.clone();
-        // The markers and the holders' folders are read only where a
-        // session here neither runs nor is parked by its presence, and
-        // then once, to say where it runs; the wake reads its own look,
-        // after the inbox and the carry are written ([`Self::steer_here`]).
+        // To say where a session runs, the markers and the holders'
+        // folders are read only where one here neither runs nor is parked
+        // by its presence, and then once. Once the carry is written, a
+        // park that may be written nowhere is judged from reads of its
+        // own, and the wake, after the inbox, from a look of its own.
         let looked = std::cell::OnceCell::new();
         let all = self.lock().state.sessions();
         let sessions: Vec<Session> = sessions_going_by(&all, &address)
@@ -16783,9 +16784,7 @@ impl<S: Store> Shared<S> {
         let beside = self.carries_beside(&steer, &sessions).await?;
         let claimed = beside.as_ref().map(CarriedBeside::claimed);
         self.keep_persons_carry(&steer, &sessions, claimed).await?;
-        let at = jiff::Timestamp::now().as_millisecond();
-        let surface = asked.filter(|surface| steer.asked_by(surface, at));
-        self.steer_here(&steer, &sessions)?;
+        let surface = self.steer_here_or_nowhere(&mut steer, &sessions, asked)?;
         self.keep_told(&steer, &machine, None, person);
         let carries_on = beside.is_some();
         if let Some(beside) = beside {
