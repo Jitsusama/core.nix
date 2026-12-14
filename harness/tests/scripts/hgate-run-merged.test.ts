@@ -222,6 +222,35 @@ describe(
 			);
 		});
 
+		it("ends 1 where the tree's own code laid a folder at the line's name, saying no line was written and the folder lies there still", async () => {
+			const on = await ruled({
+				"scripts/merged-rules.sh":
+					'#!/bin/sh\nmkdir "../out/merged-$(git rev-parse HEAD^2 | cut -c1-8).log"\necho "merged-rules: passed: the stand-in\'s"\nexit 0\n',
+			});
+			const { head } = await parted(on);
+			const named = join(on.run, "out", `merged-${head.slice(0, 8)}.log`);
+
+			const { code, result, lines } = await weighed(on, head);
+
+			expect(code).toBe(1);
+			expect(result).toContain(
+				"merged: the line couldn't be written in out/, so the run ends 1 though the rules passed\n",
+			);
+			expect(result).toContain(
+				"merged: a file under the line's name lies in out/ still, which the run didn't write and couldn't take out, though the run ends 1\n",
+			);
+			expect(readdirSync(named), "what the folder at the name holds").toEqual(
+				[],
+			);
+			expect(
+				readdirSync(join(on.run, "out")).filter((name) =>
+					name.startsWith("merged."),
+				),
+				"lines left under a name of the run's own",
+			).toEqual([]);
+			expect(lines.at(-1)).toMatch(endedAs(1));
+		});
+
 		it("ends as the rules did where they fail, and leaves no line", async () => {
 			const on = await ruled();
 			const { head } = await parted(on, { ends: "3\n" });
@@ -250,7 +279,7 @@ describe(
 		it("ends 97 with no line where the rules wrote to main's gate as they ran", async () => {
 			const on = await ruled({
 				"scripts/merged-rules.sh":
-					'#!/bin/sh\necho "# a line more" >> "$0"\nexit 0\n',
+					'#!/bin/sh\necho "# a line more" >> "$0"\necho "merged-rules: passed: the stand-in\'s"\nexit 0\n',
 			});
 			const { head } = await parted(on);
 
@@ -528,6 +557,33 @@ describe(
 				`stopped: what git makes of origin's main ${main} and the head holds 1 path(s) of the package as neither left them, such as ${PACKAGE}/long.txt, as where one moved a file over the package's edge and the other wrote to it: the head is made again on main and run whole\n`,
 			);
 			expect(line(on, head)).toBe("");
+		});
+
+		// The path is the tree's own to name, and the result is read a line
+		// at a time: a name holding a newline would otherwise open a line
+		// of its choosing there, as a merged line's or a part's.
+		it("says a path that holds a newline on the one line, so no name opens a line of the result", async () => {
+			const named = `${PACKAGE}/long\nmerged-00000000.log: a line of its own\tmaking`;
+			const on = await holding({ "tools/long.txt": LONG });
+			const { head, main } = await parted(
+				on,
+				{
+					"tools/long.txt": LONG.replace("line 3", "the head's line"),
+					[`${PACKAGE}/change.txt`]: "a change\n",
+				},
+				(checkout) => git(checkout, "mv", "tools/long.txt", named).then(),
+			);
+
+			const { code, result } = await weighed(on, head, IN);
+
+			expect(code).toBe(96);
+			expect(
+				result.split("\n").filter((said) => said.startsWith("merged-")),
+				"lines of the result the name opened",
+			).toEqual([]);
+			expect(result).toContain(
+				`stopped: what git makes of origin's main ${main} and the head holds 1 path(s) of the package as neither left them, such as ${PACKAGE}/long merged-00000000.log: a line of its own making, as where`,
+			);
 		});
 
 		it("ends 96 where main moved only what lies beside the folder", async () => {
