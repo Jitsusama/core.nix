@@ -21,14 +21,17 @@ use serde::{Deserialize, Serialize};
 
 use crate::guarded::Guarded;
 use crate::hold::start::Kit;
+use crate::offer::Costs;
 use crate::placement::Need;
 
+pub mod for_a_person;
 mod keeper;
 mod kept_sealed;
 mod raw;
 mod seal;
 mod trees;
 
+use for_a_person::{called_or_none, costs_or_none};
 pub use keeper::{NotKnown, kept, known};
 use kept_sealed::kept_sealed;
 pub(crate) use kept_sealed::{UNANSWERED, text_sealed};
@@ -179,6 +182,25 @@ pub struct Declared {
     pub outlives: Vec<Outlives>,
     /// Whether work there costs money.
     pub costs_money: bool,
+    /// What an hour of work there costs, in an offer's own words, for
+    /// whoever shows the machine: nothing weighs it, as placement
+    /// weighs `costs_money`. None where it says none, or says it in
+    /// a shape this build doesn't read ([`for_a_person`]).
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "costs_or_none"
+    )]
+    pub costs: Option<Costs>,
+    /// A name a person can say for it, one line of at most 64
+    /// characters, only ever shown. None where it says none, or says
+    /// it in a shape this build doesn't read ([`for_a_person`]).
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "called_or_none"
+    )]
+    pub called: Option<String>,
     /// What it refuses, or would rather not take.
     pub taints: Vec<Taint>,
     /// How many processors work there may use, where the machine shows more

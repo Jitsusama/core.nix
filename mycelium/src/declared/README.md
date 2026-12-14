@@ -2,6 +2,9 @@
 
 What `../declared.rs` keeps apart from itself for its length:
 
+- `for_a_person.rs`: what a machine says for a person to read, what
+  an hour there costs and what it is called, each read by itself
+  and left out alone where its shape isn't read.
 - `keeper.rs`: one kept reading of a file, for a thread that must not
   wait on a disk, and its cases.
 - `kept_sealed.rs`: what the file declares to a reader that takes its

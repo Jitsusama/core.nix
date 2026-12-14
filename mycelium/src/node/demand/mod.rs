@@ -27,6 +27,7 @@ mod marked;
 mod name;
 mod taints;
 
+use marked::Shown;
 pub use marked::marked;
 pub use name::{MOST_NAME_BYTES, names_a_machine};
 use taints::Taints;
@@ -83,6 +84,9 @@ pub struct Demand {
 #[derive(Default)]
 struct Kept {
     marks: BTreeMap<String, (String, Marks)>,
+    /// What each machine made costs an hour and is called, as its
+    /// make keeps them, held and let go with its marks.
+    shown: BTreeMap<String, Shown>,
     world_tainted: BTreeSet<String>,
     /// How many runs this node handed on to each machine still run, so a
     /// room running one isn't let go: the room's node holds no run.
@@ -176,12 +180,15 @@ impl Demand {
     }
 
     /// Keeps `made`'s marks, as its make's line says them, while it is
-    /// booked, which is how this node knows it made it.
+    /// booked, which is how this node knows it made it, and with them
+    /// what it costs an hour and is called ([`Shown`]).
     pub fn booked(&self, made: &Made) {
-        self.lock().marks.insert(
+        let mut kept = self.lock();
+        kept.marks.insert(
             made.machine.clone(),
             (made.place.clone(), made.marks.clone().unwrap_or_default()),
         );
+        kept.shown.insert(made.machine.clone(), Shown::of(made));
     }
 
     /// Forgets `made`'s marks, and that it carried the world taint, as it
@@ -194,6 +201,7 @@ impl Demand {
             .is_some_and(|(place, _)| *place == made.place)
         {
             kept.marks.remove(&made.machine);
+            kept.shown.remove(&made.machine);
         }
         kept.world_tainted.remove(&made.machine);
     }
@@ -201,14 +209,18 @@ impl Demand {
     /// `machine` as its maker marked it: as [`marked`] reads it, with the
     /// marks of its make where this node made it and hasn't let it go,
     /// those of its `--via-marks` where it came in by `--via`, and none
-    /// otherwise, as `doubt` leaves the book's word.
+    /// otherwise, as `doubt` leaves the book's word; and saying what an
+    /// hour of it costs and what it is called as that maker says them
+    /// ([`marked::shown`]).
     pub fn mark(&self, machine: &mut facts::Machine, doubt: &Doubt) {
         let via = self
             .via
             .iter()
-            .find(|(named, _)| named.get() == Some(&machine.name))
-            .map(|(_, via)| via.marks.clone());
+            .find(|(named, _)| named.get() == Some(&machine.name));
+        let via_shown = via.map(|(_, via)| Shown::of_via(via));
+        let via = via.map(|(_, via)| via.marks.clone());
         let mut kept = self.lock();
+        let shown = kept.shown.get(&machine.name).cloned().or(via_shown);
         let made_here = kept
             .marks
             .get(&machine.name)
@@ -225,6 +237,7 @@ impl Demand {
         };
         let Kept { world_tainted, .. } = &mut *kept;
         marked(machine, marks.as_ref(), doubted, world_tainted);
+        marked::shown(machine, shown.as_ref(), doubted);
     }
 
     /// Counts a run this node handed on to `machine` as running there

@@ -68,6 +68,11 @@ pub struct Made {
     pub until: jiff::Timestamp,
     /// What it costs while it lives, as offered.
     pub costs: Costs,
+    /// A name a person can say for it, where its make's line said one
+    /// that reads as a name ([`crate::declared::for_a_person`]), shown
+    /// as its maker's word over the machine's own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub called: Option<String>,
     /// Who its make was told asked ([`ASKER`]), for whom alone, and the
     /// person, it is booked. A machine kept before makes said so has none,
     /// and is read as an agent's whose asker is unknown, as [`UNKNOWN`]
@@ -956,6 +961,7 @@ mod tests {
                 until: "2026-10-31T20:00:00Z".parse().expect("a time"),
                 costs: offer_of(String::new()).costs,
                 asker: Some("person".to_owned()),
+                called: None,
                 sessions_at_most: None,
                 marks: None,
             },
@@ -1175,6 +1181,7 @@ mod tests {
             until: jiff::Timestamp::UNIX_EPOCH,
             costs: offer_of(String::new()).costs,
             asker: None,
+            called: None,
             sessions_at_most: None,
             marks: None,
         };
@@ -1204,6 +1211,7 @@ mod tests {
             until,
             costs: offer_of(String::new()).costs,
             asker: None,
+            called: None,
             sessions_at_most: None,
             marks: None,
         }

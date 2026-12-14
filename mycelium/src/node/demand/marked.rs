@@ -1,12 +1,14 @@
 //! A machine held to its maker's word: what it reaches and refuses
-//! as its maker marked it, whatever it says of itself.
+//! as its maker marked it, whatever it says of itself, and what an
+//! hour of it costs and what it is called as its maker says them.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::WORLD;
 use crate::declared::{Declared, Effect, Taint};
 use crate::facts;
-use crate::made::Marks;
+use crate::made::{Made, Marks, Via};
+use crate::offer::Costs;
 
 /// Holds `machine` to its maker's word: it reaches [`WORLD`] only where
 /// `marks` say so, whatever it says of itself, and carries the taints of
@@ -85,6 +87,8 @@ pub(super) fn said_nothing() -> Declared {
         probes: BTreeMap::new(),
         outlives: Vec::new(),
         costs_money: false,
+        costs: None,
+        called: None,
         taints: Vec::new(),
         cores: None,
         sessions_at_most: None,
@@ -104,5 +108,59 @@ pub(super) fn said_nothing() -> Declared {
         prefers_in: Vec::new(),
         trees: None,
         carry_takes: None,
+    }
+}
+
+/// What a machine's maker says of it for a person to read: what an
+/// hour of it costs, as its offer said or its `--via-marks` do, and
+/// what it is called, where its make said.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(super) struct Shown {
+    costs: Option<Costs>,
+    called: Option<String>,
+}
+
+impl Shown {
+    /// What `made`'s make keeps of it.
+    pub(super) fn of(made: &Made) -> Self {
+        Self {
+            costs: Some(made.costs.clone()),
+            called: made.called.clone(),
+        }
+    }
+
+    /// What `via`, a machine's `--via-marks`, says of it.
+    pub(super) fn of_via(via: &Via) -> Self {
+        Self {
+            costs: via.costs.clone(),
+            called: None,
+        }
+    }
+}
+
+/// Has `machine` say what an hour of it costs and what it is called
+/// as its `maker` does, each over the machine's own word where the
+/// maker says it, and the machine's own left where the maker says
+/// none. Where its make is `doubted` it says neither, since whose
+/// word would show isn't known. A machine that declares nothing is
+/// left so: what it declares stays unknown, never made up to carry
+/// a cost.
+pub(super) fn shown(machine: &mut facts::Machine, maker: Option<&Shown>, doubted: bool) {
+    let Some(declared) = &mut machine.declared else {
+        return;
+    };
+    if doubted {
+        declared.costs = None;
+        declared.called = None;
+        return;
+    }
+    let Some(maker) = maker else {
+        return;
+    };
+    if let Some(costs) = &maker.costs {
+        declared.costs = Some(costs.clone());
+    }
+    if let Some(called) = &maker.called {
+        declared.called = Some(called.clone());
     }
 }
