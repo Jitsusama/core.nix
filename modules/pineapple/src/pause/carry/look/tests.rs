@@ -44,11 +44,12 @@ fn a_far_machines_words_and_name_are_journalled_on_one_short_line() {
                \u{200b}(exit status: 255)";
     assert_eq!(
         carried_line(&failed("mac\u{2066}\nfake", why), AGAIN_MS),
-        "<4>couldn't give mac fake the stop joel-1, tried again in a minute, told \
+        "<4>couldn't give 'mac fake' the stop joel-1, tried again in a minute, told \
          again hourly while it fails the same way: mycelium: nowhere; <3>forged; \
          [2Kwiped; (exit status: 255)",
         "every control character a far machine says is a break, never a line, and so \
-         is each that turns the line around or hides as it's read"
+         is each that turns the line around or hides as it's read, and a name such \
+         a break leaves as more than a word is said in quotes"
     );
 
     let wide = "\u{e9}";
@@ -84,8 +85,9 @@ fn a_far_machines_words_and_name_are_journalled_on_one_short_line() {
     };
     assert_eq!(
         carried_line(&given, 0),
-        "gave x <3>forged the stop joel-1",
-        "a machine's name is one line though it took what it was given"
+        "gave 'x <3>forged' the stop joel-1",
+        "a machine's name is one line though it took what it was given, and in \
+         quotes, so none of it reads as the line's own words"
     );
 
     let in_realm = Carried {
@@ -94,8 +96,22 @@ fn a_far_machines_words_and_name_are_journalled_on_one_short_line() {
     };
     assert_eq!(
         carried_line(&in_realm, 0),
-        "gave x <3>forged (in work <3>forged) the stop joel-1",
-        "and the realm it was asked in is said after its name, on the same line"
+        "gave 'x <3>forged' (in 'work <3>forged') the stop joel-1",
+        "and the realm it was asked in is said after its name, on the same line, \
+         as a name is"
+    );
+
+    let passing = Carried {
+        machine: "  room   (in work) ".to_owned(),
+        realm: Some("personal".to_owned()),
+        ..in_realm
+    };
+    assert_eq!(
+        carried_line(&passing, 0),
+        "gave 'room (in work)' (in personal) the stop joel-1",
+        "a machine that calls itself by a realm's brackets is said in quotes, each \
+         run of its blanks closed to one and none at its ends, so it can't pass \
+         for a machine asked in that realm, ahead of the one it was asked in"
     );
 }
 
@@ -150,6 +166,16 @@ fn a_refused_resume_marks_a_name_that_isnt_whole_ahead_of_its_drop() {
         "and so is a name holding a quote of its own, which would end its quotes to \
          the eye and pass what follows for the line's realm: {}",
         carried_line(&quoting, AGAIN_MS)
+    );
+    let spaced = Carried {
+        name: "joel 1".to_owned(),
+        ..quoting
+    };
+    assert!(
+        carried_line(&spaced, AGAIN_MS).contains(" the resume of 'joel 1', tried again "),
+        "and a stop's name is said there as a shell takes it too, in quotes where \
+         it holds a blank: {}",
+        carried_line(&spaced, AGAIN_MS)
     );
 }
 
@@ -592,10 +618,7 @@ fn a_machine_of_no_name_is_said_as_one_that_failed_and_never_as_a_give_unnoted()
             ..nameless.clone()
         };
         assert_eq!(
-            (
-                carried_line(&unseen, AGAIN_MS),
-                crate::pause::words::machine(name)
-            ),
+            (carried_line(&unseen, AGAIN_MS), bare(name, None)),
             (format!("<4>couldn't give {who} {tail}"), who.to_owned()),
             "a name of blanks, or of what is never drawn, is no name either, and \
              the list of machines a resume owes says it in the same words: {name:?}"

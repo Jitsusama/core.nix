@@ -231,7 +231,7 @@ fn a_resume_refused_in_a_realm_is_journalled_with_that_realm_at_its_head_and_in_
         .collect();
     let of_resume = "mycelium stops keep --realm personal -- room ";
     assert!(
-        acts.len() == 1 && acts[0].starts_with(of_resume) && acts[0].contains("\"resumed\""),
+        acts.len() == 1 && acts[0].starts_with(of_resume) && acts[0].contains("\"resumed\":{"),
         "and that realm is the one the room's node was asked the resume in, and \
          no other or none, so the line names where the refusal came from: {acts:?}"
     );
