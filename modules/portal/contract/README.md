@@ -6,7 +6,10 @@ a cell in one he already has open, as his launcher does on his own Return.
 This page is what both sides hold to. The examples beside it
 (`asks.jsonl`) are each an ask and what it is answered, its values made
 up; a window's cases answer them and a client's stand-in answers from
-them, so neither side tests against its own reading of the other.
+them, so neither side tests against its own reading of the other. A line
+that stands on windows says which are open in `given`, by key, each as
+the one record of that key in the file reads; `given` empty is no window
+open.
 
 A window speaks the house's daemon interface, version 1
 ([`docs/daemons.md`][daemons]), through [daemon-serve][serve], so the
@@ -42,7 +45,7 @@ is made, and the socket goes as the window ends by itself.
 | `shows`    | the cell it shows: `address`, `session`, `name`, and `machine`, null where the window wasn't told one; the whole null while it shows none |
 | `opening`  | the address of a cell it is opening and doesn't show yet, else null |
 | `typing`   | `window` while his keys are the window's, `cell` while they go to the cell |
-| `focused`  | whether its terminal has the focus, as the terminal last said |
+| `focused`  | whether its terminal has the focus, as the terminal last said; a window begun in a terminal that never had it says true until it is focused and left once |
 | `touched`  | when a key, press or paste of his last came there, in milliseconds since 1970, floored to the second; when it began, until one does |
 | `buffers`  | the addresses in its buffer list, in the list's order      |
 | `since`    | when the window began, in milliseconds since 1970          |
@@ -100,8 +103,12 @@ that folder nor the daemons'.
 `show` is his own press and nothing else's, since which cell a window of
 his shows is his to choose. The window reads who asked from the socket,
 never from the ask, and refuses `not-the-persons` where the asking
-process, or a process it descends from, carries `PI_BASH_CALL`,
-`SUBAGENT_SUPERVISOR` or `SUBAGENT_RUN_ID`, and where it can't read that.
+process carries `PI_BASH_CALL`, `SUBAGENT_SUPERVISOR` or
+`SUBAGENT_RUN_ID`, where what it carries can't be read, and where a
+process it descends from carries one, for as far up as they are his
+account's and can be read. A show that comes by the one address is judged
+there and nowhere else: the window then sees the daemon ask, which
+carries none.
 Nothing proves a caller that carries none is his launcher. The marks keep
 out a session's own ask and no more: a program of his account that
 descends from no session can still move which cell a window shows, which
@@ -128,7 +135,8 @@ shows the address or is opening it, else the one of greatest `touched`;
 where two tie, the one `focused`, then the one that began later. It asks
 the window `show` and the address on a connection of its own and says
 back what the window answered, whole, under the asker's `id`. A window
-it can't connect to is passed over for the next. One that takes the ask
+it can't connect to, or that hangs up with no answer, is passed over for
+the next. One that takes the ask
 and says nothing for six seconds is `too-slow`, and no other is tried,
 since the cell may yet come up in that one.
 
@@ -172,15 +180,35 @@ terminal and on which cell, and `portal/shows/NAME` which cell he is
 looking at, only while its terminal has the focus; `src/stands.rs` and
 `src/shows.rs` say each whole.
 
+## Who May Signal In
+
+Three kinds of thing come to a window from outside, and each has one
+rule.
+
+- A read: `hello`, `get`, `list`, `watch` and `health`, for any program
+  of his account. It learns where a window is, never what is in it.
+- His press, made somewhere else: `show` today. A key of his launcher,
+  of his desktop or of any other thing he presses is his hand reaching
+  the window, which does for it what a key of its own does and nothing
+  more. Only a process that runs for no session may ask one, each is
+  journalled with who asked, and none types to a cell or answers what one
+  asks. Every act a key of the window does is to be asked this way, by
+  the name the key language gives it; `show` is the first.
+- A program's word to him: never by this interface. What a session wants
+  him to see it says to its node, as a look or an ask, and the window
+  draws what its node holds; any other program says it to the desktop's
+  notices. So a thing said has one home and he reads it in one place. No
+  ask puts a note on a window's line or a page in a window, and none is
+  to be added.
+
 ## Left Out, and Why
 
 - Nothing here types to a cell, answers what one asks or steers one:
   those are the node's, asked of the node.
 - Nothing here opens a window. A caller that finds none runs `ostiole`
   with the address.
-- No ask puts a note on a window's line or a page in a window yet. Either
-  would be a second way for a program to draw where he reads, and waits
-  on a rule for who may.
+- Nothing here opens what a look points at where he is, yet. It is his
+  press, and comes as an ask of the second kind.
 
 [daemons]: ../../../docs/daemons.md
 [serve]: ../../daemon-serve/src/lib.rs
