@@ -629,11 +629,15 @@ range, and a box there holding the address would otherwise be handed the
 password, for anyone on that network to read. The table is asked again
 at each sign-in once its connection is made, so it names the box that
 connection reached, as a round may span a lid shut and opened elsewhere.
-Once one is kept, a status is read as the switch's only where the table
-names the kept box, at the first read and after a sign-in alike: a box
-off the network, answered for by a gateway, is never listed. Elsewhere
-the report says the switch is unreachable, why, and how a switch
-replaced at home is learned anew.
+A status is read as the switch's only where the table names the kept
+box, or any box before one is kept, at the first read and after a
+sign-in alike: a box off the network, answered for by a gateway, is
+never listed, and at home the switch just answered. Elsewhere the report
+says the switch is unreachable and why, then what removing its kept
+file away from home would send where, and last how a switch replaced at
+home is learned anew, so a terminal cutting the reason short cuts the
+way out before the warning. A neighbour table that can't be read lists
+none, and the journal says so at the start.
 Before the switch has ever served a status, every box at its address is
 sent the password, each round, until one serves a status; so the reader
 must first run at home, as a machine is set up, and its kept file must
@@ -648,7 +652,8 @@ HTTP. Where another box answers, the report, which any account may
 read, names the kept address as well as that box's.
 The kept address is never replaced by a status, which takes no secret
 to serve, so a box elsewhere serving one gets no sign-in; a kept file
-that's empty or can't be read trusts no box. The file is read again each
+that's empty or can't be read trusts no box until it's removed, which,
+as for a kept address, is done only at home. The file is read again each
 round, so a new switch is learned once it's removed, without a restart,
 except while a keep is failing, when the file is left unread until the
 keep is written over it.

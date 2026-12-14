@@ -67,10 +67,11 @@ fn a_kept_file_removed_learns_the_switch_anew_without_a_restart() {
     fs::remove_file(&file).expect("the file removed");
     let removed = keeping.reread(ADDRESS);
     assert!(
-        removed
-            .as_deref()
-            .is_some_and(|said| said.starts_with("no hardware address is kept")),
-        "a file removed wasn't said: {removed:?}"
+        removed.as_deref().is_some_and(|said| {
+            said.starts_with("no hardware address is kept")
+                && said.contains("every box there is sent its password")
+        }),
+        "a file removed wasn't said, or not that any box is sent the password: {removed:?}"
     );
     let journal = keeping.after(&answering(), Some(ANOTHER.to_owned()));
     assert_eq!(
@@ -117,10 +118,11 @@ fn a_kept_file_changed_or_emptied_is_taken_at_the_next_round() {
     fs::write(&file, "").expect("the file emptied");
     let emptied = keeping.reread(ADDRESS);
     assert!(
-        emptied
-            .as_deref()
-            .is_some_and(|said| said.contains("is empty: no box is sent its password")),
-        "a file emptied wasn't said: {emptied:?}"
+        emptied.as_deref().is_some_and(|said| {
+            said.contains("is empty: no box is sent its password")
+                && said.contains("done only at home, since removing it elsewhere sends")
+        }),
+        "a file emptied wasn't said, or not where it may be removed: {emptied:?}"
     );
     assert_eq!(
         keeping.after(&answering(), Some(MAC.to_owned())),

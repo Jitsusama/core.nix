@@ -384,7 +384,10 @@
 # address removed, learned anew without a restart, needs a booted
 # service's state folder and the minute it reads it in, which no case
 # without a machine has: VM tests' lines rose by 18, to the 48984
-# counted with it.
+# counted with it. Its read of a status, with an address kept, from the
+# box a real neighbour table lists only once the pages are read, as after
+# a boot at home, rests on the kernel's table, which no case without a
+# machine has: VM tests' lines rose by 4, to the 48988 counted with it.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -401,7 +404,7 @@
   held = {
     duplicated-lines = 37748;
     suppressions = 671;
-    vm-test-lines = 48984;
+    vm-test-lines = 48988;
   };
   setOn = {
     duplicated-lines = "2026-12-14";
