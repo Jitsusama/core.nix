@@ -4,7 +4,9 @@
   first answer, one opened after is told to a watch, what a window says of itself anew is told,
   one whose socket went or that was killed is told gone, the window touched last is listed first,
   a record said under another window's key is no window's and neither is a socket that a process
-  other than the one it's named for listens on, a window that never answers holds up no answer, a
-  folder that can't be watched is said so, it answers on the socket systemd hands it, and it
-  answers the examples the page of what an ostiole answers keeps of it as they read
+  other than the one it's named for listens on, a window that never answers holds up no answer,
+  names it follows no longer keep no window out however many there are, a name laid over and over
+  is said to the journal once, a folder that can't be watched is said so, it answers on the socket
+  systemd hands it, and it answers the examples the page of what an ostiole answers keeps of it as
+  they read
 ''

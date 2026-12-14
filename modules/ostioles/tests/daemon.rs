@@ -7,9 +7,10 @@
 //! the window touched last is listed first; a record said at one window's
 //! socket under another's key is no window's, and neither is a socket
 //! named for a process other than the one that listens on it; a window
-//! that never answers holds up no answer; a folder that can't be watched
-//! is said so; and, started as systemd starts it, it answers on the
-//! socket handed to it.
+//! that never answers holds up no answer; names it follows no longer
+//! keep no window out, however many; a name laid over and over is the
+//! journal's once; a folder that can't be watched is said so; and,
+//! started as systemd starts it, it answers on the socket handed to it.
 //!
 //! The page of what an ostiole answers keeps examples beside it, each an
 //! ask and its answer (modules/portal/contract/asks.jsonl). Those of the
@@ -25,6 +26,7 @@
 //! socket of its own number in the folder it's told, and takes one ask no
 //! ostiole does, `says`, by which a case moves what it says of itself.
 
+use std::fs::File;
 use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -130,6 +132,13 @@ fn on(address: &str, touched: u64) -> Value {
         "since": 1000,
     })
 }
+
+/// The file in the daemon's folder that holds what it told the journal.
+const JOURNAL: &str = "journal";
+
+/// The first of the numbers a case names for no process: past the most
+/// the kernel gives one.
+const NO_PROCESS: u32 = 4_000_000_000;
 
 /// A window standing in, killed once it's dropped.
 struct Window {
@@ -248,7 +257,9 @@ impl Running {
             None => Command::new(program),
         };
         command.arg(&socket).arg("--windows").arg(&windows);
-        command.stderr(Stdio::null());
+        // What it tells the journal, kept for a case to read.
+        let journal = File::create(folder.join(JOURNAL)).expect("its journal is made");
+        command.stderr(journal);
         let daemon = Daemon::start(&mut command, socket, folder);
         (Running { daemon }, before)
     }
@@ -261,6 +272,13 @@ impl Running {
     /// Where each window's socket is.
     fn windows(&self) -> PathBuf {
         self.daemon.folder().join("portal/windows")
+    }
+
+    /// How many lines of what it told the journal so far hold `words`.
+    fn told(&self, words: &str) -> usize {
+        let journal = std::fs::read_to_string(self.daemon.folder().join(JOURNAL))
+            .expect("its journal is read");
+        journal.lines().filter(|line| line.contains(words)).count()
     }
 
     /// A client watching the windows, and those it was answered with.
@@ -441,6 +459,60 @@ fn a_socket_named_for_another_process_is_no_windows() {
         || running.listed().contains(&window.key()),
     );
     assert_eq!(running.listed(), [window.key()]);
+}
+
+#[test]
+fn names_it_follows_no_longer_keep_no_window_out() {
+    // As many names as it follows windows at once, each a file that is
+    // no socket, named for a number past any the kernel gives a process.
+    let (running, ()) = Running::through("crowded", &[], |windows| {
+        std::fs::create_dir_all(windows).expect("the windows' folder is made");
+        for name in 0..256 {
+            let named = windows.join((NO_PROCESS + name).to_string());
+            std::fs::write(named, "").expect("a name is laid there");
+        }
+    });
+
+    let window = Window::open(&running.windows(), &on("K7QF2M", 9000));
+
+    until(
+        "a window opened after as many names were given up was never listed",
+        || running.listed().contains(&window.key()),
+    );
+    assert_eq!(running.listed(), [window.key()]);
+}
+
+#[test]
+fn a_name_laid_over_and_over_is_the_journals_once() {
+    let running = Running::start("laid-again");
+    // The first process lives, is no window, and isn't this test, which
+    // listens on a socket under its number.
+    let named = running.windows().join("1");
+    let lay = || {
+        let socket = UnixListener::bind(&named).expect("a socket is made under the name");
+        socket
+            .set_nonblocking(true)
+            .expect("it's asked without waiting");
+        // The daemon having reached it, it has read who listens.
+        until("the daemon never tried the name laid", || {
+            socket.accept().is_ok()
+        });
+        std::fs::remove_file(&named).expect("the name is taken away");
+    };
+
+    for _ in 0..5 {
+        lay();
+    }
+
+    let anothers = "is listened on by";
+    until("the journal was never told whose the socket is", || {
+        running.told(anothers) > 0
+    });
+    assert_eq!(
+        running.told(anothers),
+        1,
+        "one line says it, and the next of its kind waits a minute"
+    );
 }
 
 #[test]
