@@ -317,8 +317,9 @@ fn tables(history: &History) -> Result<(), String> {
 /// A pass let take no byte takes nothing and keeps nothing of where a
 /// reading stopped.
 /// A file read before that the history no longer knows is read again
-/// from its start, and the journal is told so once, with whether a
-/// last sample stands to pass over what was counted (`place.rs`).
+/// from its start, and `say` is told so once, as it is of one emptied
+/// or gone, with what of the last sample stands to pass over what was
+/// counted (`place.rs`).
 /// Only a plain file is read: the path is opened without waiting and
 /// what was opened is asked what it is, so a pipe there, which would
 /// wait for its writer and with it the whole watch, is never waited on;
@@ -336,7 +337,13 @@ fn tables(history: &History) -> Result<(), String> {
 ///
 /// When the file is there and is no plain file or can't be read, or the
 /// history can't be written.
-pub fn take(history: &History, renting: &Renting, now: f64, most: u64) -> Result<usize, String> {
+fn took(
+    history: &History,
+    renting: &Renting,
+    now: f64,
+    most: u64,
+    say: &mut dyn FnMut(String),
+) -> Result<usize, String> {
     let fail = |error: std::io::Error| format!("{}: {error}", renting.samples.display());
     tables(history)?;
     let unwaiting = OFlags::RDONLY | OFlags::NONBLOCK | OFlags::NOCTTY | OFlags::CLOEXEC;
@@ -344,7 +351,7 @@ pub fn take(history: &History, renting: &Renting, now: f64, most: u64) -> Result
     let mut file = match opened {
         Ok(opened) => std::fs::File::from(opened),
         Err(Errno::NOENT) => {
-            place::anew(history)?;
+            place::forget(history, place::Left::Gone, &renting.samples, say)?;
             return Ok(0);
         }
         Err(error) => return Err(fail(error.into())),
@@ -362,13 +369,7 @@ pub fn take(history: &History, renting: &Renting, now: f64, most: u64) -> Result
     let mut last: Option<Sample> = history
         .meta(LAST)
         .and_then(|line| serde_json::from_str::<Sample>(&line).ok());
-    // What keeps a file begun again from counting twice: a last sample
-    // whose stamp reads, which every sample no later than is passed over.
-    let marked = last.as_ref().is_some_and(|last| parse(&last.at).is_some());
-    let (read, begun) = place::resumed(history, &mut file, length, marked, &renting.samples)?;
-    if let Some(begun) = begun {
-        eprintln!("taking in the machines' samples: {begun}");
-    }
+    let read = place::resumed(history, &mut file, length, &renting.samples, say)?;
     if kept(ANEW).is_some_and(|until| length < until) {
         history.set_meta(ANEW, &length.to_string())?;
     }
@@ -444,6 +445,19 @@ pub fn take(history: &History, renting: &Renting, now: f64, most: u64) -> Result
         }
         Ok(counted)
     })
+}
+
+/// Takes in what the samples file has gained ([`took`]), telling the
+/// journal what a pass that forgets where its reading stopped says.
+/// The line opens otherwise than a pass that failed does, so a search
+/// of the journal for failures finds none in a file begun again.
+///
+/// # Errors
+///
+/// As [`took`].
+pub fn take(history: &History, renting: &Renting, now: f64, most: u64) -> Result<usize, String> {
+    let mut journal = |said: String| eprintln!("the machines' samples: {said}");
+    took(history, renting, now, most, &mut journal)
 }
 
 /// Adds the span between two samples to the hours it lies in, by the
