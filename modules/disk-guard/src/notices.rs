@@ -274,6 +274,12 @@ fn passed(last: &LastPass, after: &Status) -> Notice {
             "{cleared}. The guard ran as long as one pass may and takes up the rest at its \
              next look; nothing is needed from you yet."
         ),
+        // Stopped as it is meant to, and due again once that is over.
+        "stopped" if last.gave_way.is_some() => format!(
+            "{cleared}. The guard's pass gave way to {}, and takes this disk up again \
+             after it; nothing is needed from you yet.",
+            last.gave_way.as_deref().unwrap_or_default()
+        ),
         failed => format!("{cleared}. The guard {failed}. disk-guard journal says more."),
     };
     // Left short, whoever is filling it is worth knowing.

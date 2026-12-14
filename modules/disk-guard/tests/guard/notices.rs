@@ -43,6 +43,7 @@ fn pass(at: f64, band: Band, end: &str, freed: u64) -> LastPass {
         freed: freed * GIB,
         unmeasured: 0,
         failing: None,
+        gave_way: None,
     }
 }
 
@@ -674,5 +675,32 @@ fn the_notice_goes_once_no_disk_is_nearly_full() {
         change(&pressed, &calm),
         None,
         "nothing was shown for filling"
+    );
+}
+
+// A pass that gave way stopped as it is meant to, and its disk is due
+// again once what it gave way to is over: told as the guard's own stop,
+// with the journal to read, it stood for as long as a call kept the
+// next pass off.
+#[test]
+fn a_pass_that_gave_way_is_told_as_one_and_asks_nothing() {
+    let filling = |last| status(&[("/", Band::Filling, 250)], Some(last));
+    let hold = "the writers' hold /run/user/1000/calls-heard keeps";
+    let gave = LastPass {
+        gave_way: Some(hold.to_owned()),
+        ..pass(3.0, Band::Filling, "stopped", 0)
+    };
+    let told = standing(&filling(gave)).expect("a pass that gave way on a filling disk");
+    assert_eq!(
+        told.body,
+        format!(
+            "Nothing cleared, and only 250.0 GiB is free. The guard's pass gave way to {hold}, \
+             and takes this disk up again after it; nothing is needed from you yet."
+        )
+    );
+    let cut = standing(&filling(pass(3.0, Band::Filling, "stopped", 0)));
+    assert!(
+        cut.is_some_and(|cut| cut.body.contains("The guard stopped.")),
+        "the guard's own stop was told as a pass that gave way"
     );
 }

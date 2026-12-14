@@ -72,6 +72,12 @@ fn a_guard_s_pass_gives_way_to_a_hold_begun_beside_it_and_its_row_names_the_mark
         (1, Some("stopped"), Some(hold.as_str())),
         "a pass went on under a hold begun beside it, or its row didn't name the mark: {row}"
     );
+    let last = &home.status()["last"];
+    assert_eq!(
+        (last["end"].as_str(), last["gave_way"].as_str()),
+        (Some("stopped"), Some(hold.as_str())),
+        "the status kept a pass that gave way as one the guard's own stop cut"
+    );
 }
 
 // A clear somebody asked for is spent by its pass however that ends,

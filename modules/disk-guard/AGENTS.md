@@ -596,7 +596,12 @@ or launchd, and [`home.nix`][2] the account's.
   the thing at hand as a stop would, and ends `stopped` before the
   next thing or the batch's measure, its line and its row in the
   journal (`gave_way`) naming the disk, the writer or the hold's
-  file. The step after thaws first and passes on the disk worst off
+  file. The status keeps the same words with its last pass, so
+  `disk-guard status` says them after how it ended, and the notice
+  of a disk still short tells a pass that gave way as one, due
+  again after it and asking nothing, where «The guard stopped»
+  sent its reader to the journal for as long as a hold kept the
+  next pass off. The step after thaws first and passes on the disk worst off
   before the rest; what else it has due before its passes (a survey,
   a collection, a clear asked for, a producer's news, an ended
   tree's) still comes first, and a pass among them gives way in its

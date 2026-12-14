@@ -5,7 +5,7 @@ use super::deletes::Spacing;
 use super::keeps_now::KeptNow;
 use super::relist::row_after;
 use super::spacing::{in_a_row, spacing_ended};
-use super::status::{LastPass, Passing, Status};
+use super::status::{Passing, Status};
 use super::{Aim, Guard, Rest, Watched, aim};
 use crate::band::{Band, Thresholds};
 use crate::clock::Tick;
@@ -29,6 +29,7 @@ use std::time::Instant;
 use std::{fs, io};
 
 mod last_pass;
+pub use last_pass::LastPass;
 
 /// How long a filesystem rests after a pass that fell short, at first and
 /// at most: what was kept is in use or can't be judged, and looking again
@@ -628,9 +629,8 @@ impl Guard {
         // status again as it was, and a pass can judge for hours.
         self.tell_passing(tick, &path, band, why);
         let candidates: Vec<_> = here.iter().map(|offer| offer.candidate.clone()).collect();
-        let (started, walk) = (Instant::now(), Walk::start());
+        let (started, walk, gentle) = (Instant::now(), Walk::start(), band < Band::NearlyFull);
         let (read_before, since) = (whole_so_far(), self.stepped);
-        let gentle = band < Band::NearlyFull;
         let pacer = Rc::new(RefCell::new(self.pacer(&path, band, thresholds)));
         let images = self.images(device, here);
         let giving = Rc::new(self.gives_way(tick.monotonic, device, band, why));
@@ -691,6 +691,10 @@ impl Guard {
         // A journal on a full disk is told of and the step goes on, as each
         // action's line already does, so the other disks still get their
         // passes and this one's rest is still noted.
+        // Of a pass that ended for it: one that finishes only rested no
+        // more, whatever stop cut it.
+        let gave_way =
+            (giving.ends_for().filter(|_| report.end == End::Stopped)).map(|way| way.to());
         let beside = Beside {
             at: tick.wall,
             end: end.clone(),
@@ -701,16 +705,13 @@ impl Guard {
             survey_read: surveyed.and_then(|walked| walked.read),
             whole_read: read_between(read_before, whole_so_far()),
             left_for_sessions,
-            // Of a pass that ended for it: one that finishes only
-            // rested no more, whatever stop cut it.
-            gave_way: (giving.ends_for().filter(|_| report.end == End::Stopped))
-                .map(|way| way.to()),
+            gave_way: gave_way.clone(),
         };
         let line = Line::Pass(Passed::of(&report, &spent, beside));
         if let Err(error) = self.journal.write(&line) {
             say!("disk-guard: journalling a pass: {error}");
         }
-        self.remember(LastPass::of(&report, tick.wall, path, end, failing));
+        self.remember(LastPass::of(&report, tick.wall, path, end, failing).gave_way(gave_way));
         // After the pass's own line, and told of rather than returned when
         // refused, as a full disk's journal does: the pass has done its
         // work, so they cost it neither its record nor the rest of the step.
