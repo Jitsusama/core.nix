@@ -129,7 +129,8 @@ pub fn name(realm: &Realm, cell: &Cell) -> String {
 /// Who carried `carry`, named as a cell's row names them; none where
 /// the realm holds no such cell.
 pub fn carrier(realm: &Realm, carry: &Value) -> Option<String> {
-    let by = carry["by"].as_str().and_then(|by| realm.cell(by))?;
+    let by = carry["by"].as_str().filter(|by| !by.is_empty());
+    let by = by.and_then(|by| realm.cell(by))?;
     Some(name(realm, by))
 }
 
@@ -286,15 +287,11 @@ fn acts(cell: &Cell, old: &Row, starred: bool) -> Vec<Value> {
         (_, "favourite") => cell.session.at_top().is_none(),
         // Offered only where it would park now and nothing in sight
         // refuses it: one busy parks only once its turn ends, one
-        // paused or parked has no turn to end, and one with an ask
-        // open for him is held awake by it (park-workflow's rule), so
-        // its Park would only be refused in its own window.
-        (_, "park") => {
-            let asks = (cell.session.presence())
-                .and_then(|presence| presence.get("wants"))
-                .is_some_and(Value::is_object);
-            cell.stands == Standing::Quiet && !asks
-        }
+        // paused or parked has no turn to end, and one with a want
+        // open, whoever it is put to, may be held awake by it
+        // (park-workflow's rule of an open prompt), so its Park could
+        // only be refused in its own window.
+        (_, "park") => cell.stands == Standing::Quiet && cell.session.wants().is_none(),
         (Standing::Needs, "answer") | (_, "switch" | "details" | "more") => true,
         _ => old.acts.contains(&id),
     };

@@ -393,9 +393,9 @@ fn a_star_and_a_search_asked_on_the_socket_are_answered_from_the_loops_realm() {
     );
     let unnamed = asked(json!({"id": "none", "ask": "named", "network": "no.such"}));
     assert_eq!(
-        unnamed["network"],
-        Value::Null,
-        "a name no network goes by is answered as none: {unnamed}"
+        (unnamed.get("network"), unnamed.get("error")),
+        (Some(&Value::Null), None),
+        "a name no network goes by is answered as none, and as no error: {unnamed}"
     );
     let _ = std::fs::remove_dir_all(&folder);
 }

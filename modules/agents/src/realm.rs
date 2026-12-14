@@ -135,11 +135,12 @@ impl<'a> Realm<'a> {
 
     /// The answers he hasn't read, the newest first, one with no time
     /// last: what Home counts and Lately leads with. A time is the
-    /// answering session's own word, so one ahead of now counts as now
-    /// and a fast clock leads nothing for long.
+    /// answering session's own word, so one stamped ahead of now leads
+    /// the others until he reads it, and no longer: nothing here could
+    /// tell a fast clock from an answer just given.
     pub fn unread_all(&self) -> Vec<&Answer> {
         let mut unread: Vec<&Answer> = self.answers().iter().filter(|one| !one.read).collect();
-        unread.sort_by_key(|one| std::cmp::Reverse(one.at.map(|at| at.min(self.now_ms))));
+        unread.sort_by_key(|one| std::cmp::Reverse(one.at));
         unread
     }
 
