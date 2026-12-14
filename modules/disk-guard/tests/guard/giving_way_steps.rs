@@ -9,7 +9,7 @@ use crate::surveying::{after, mount, two_disks};
 use disk_guard::band::Space;
 use disk_guard::clock::Tick;
 use disk_guard::config::{Config, Source};
-use disk_guard::daemon::Guard;
+use disk_guard::daemon::{Guard, Senses};
 use disk_guard::pool::pool;
 use disk_guard::units::{Size, Span};
 use disk_guard::writers::Frozen;
@@ -18,6 +18,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 /// A guard's configuration with two commands on `folder`, each due
@@ -77,6 +78,50 @@ fn a_guard_s_pass_gives_way_to_a_hold_begun_beside_it_and_its_row_names_the_mark
         (last["end"].as_str(), last["gave_way"].as_str()),
         (Some("stopped"), Some(hold.as_str())),
         "the status kept a pass that gave way as one the guard's own stop cut"
+    );
+}
+
+// A hold that stands keeps a reach off a filling disk whatever band a
+// forecast aims it at, since a step judges it by the disk as measured;
+// so a reach aimed at nearly full there gives way to a hold begun
+// since, as any pass a hold would have kept from starting does. Judged
+// by the worse of its aim and its disk, it ran both commands.
+#[test]
+fn a_guard_s_forecast_reach_on_a_filling_disk_gives_way_to_a_hold_begun_beside_it() {
+    let home = Home::new();
+    let (ran, mark) = (home.root.join("ran"), home.root.join("holds/build"));
+    let mut config = marking(&home, &home.root, (&ran, 0), &mark);
+    config.bands = resting(&home).bands;
+    let mut guard = home.guard(config);
+    let free = Arc::new(AtomicU64::new(35));
+    let read = Arc::clone(&free);
+    guard.measure_with(Arc::new(move |_| Ok(room(read.load(Ordering::Relaxed)))));
+    let start = wall();
+    // No moment to spare, so the healthy disk's upkeep runs neither.
+    let saving = Senses {
+        saver: true,
+        ..CALM
+    };
+    guard.step(&after(start, 0.0), &saving).unwrap();
+    assert_eq!(
+        runs(&ran),
+        0,
+        "a step with no moment to spare ran a command"
+    );
+    // Ten gigabytes gone in five seconds: nearly full within the pass.
+    free.store(25, Ordering::Relaxed);
+    guard.step(&after(start, 5.0), &CALM).unwrap();
+    let row = last_pass(&home, "reach");
+    let hold = format!("the writers' hold {} keeps", mark.display());
+    assert_eq!(
+        (row["band"].as_str(), runs(&ran)),
+        (Some("nearly-full"), 1),
+        "the reach wasn't a forecast's, or it went on under a hold begun beside it: {row}"
+    );
+    assert_eq!(
+        (row["end"].as_str(), row["gave_way"].as_str()),
+        (Some("stopped"), Some(hold.as_str())),
+        "a forecast's reach on a filling disk didn't end for the hold, or didn't name it: {row}"
     );
 }
 

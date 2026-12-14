@@ -3,7 +3,7 @@
 
 use super::quest_trees::{held_trees, mark_lived, pinned_trees, spent_trees};
 use super::revived::{GaveUp, judged};
-use super::{Guard, Why};
+use super::{Guard, Why, held_off};
 use crate::band::{Band, Thresholds};
 use crate::clock::Tick;
 use crate::config::{Config, Source};
@@ -202,6 +202,23 @@ pub(super) fn teaches_pass_length(goal: Goal, why: Why, report: &Report) -> bool
 /// Whether a delete failed for garbage that came alive since the listing.
 pub(super) fn stale(outcome: &Outcome) -> bool {
     matches!(outcome, Outcome::Failed(why) if garbage::stale(why))
+}
+
+/// Whether a pass run for `why`, aimed at `aimed` on a disk measured
+/// in `measured`, gives way to a writers' hold begun since it started:
+/// where a hold that stood would have kept it from starting, so each
+/// is judged as its own gate judges it. A step keeps a reach, an
+/// upkeep and the garbage's own off by the disk as measured, whatever
+/// band a forecast aims the reach at; an account's collect is kept off
+/// by the band it asked in; producers with news and an ended tree's
+/// wait for any hold; and a clear somebody asked for heeds none.
+pub(super) fn heeds(why: Why, aimed: Band, measured: Band) -> bool {
+    match why {
+        Why::Clear => false,
+        Why::Producers | Why::Ended => true,
+        Why::Collect => held_off(true, aimed),
+        Why::Reach | Why::Upkeep | Why::Garbage => held_off(true, measured),
+    }
 }
 
 /// When upkeep was last done, and whether it went unheard, once one more
@@ -498,22 +515,19 @@ impl Guard {
     /// room, a thaw, and a writers' hold where one would have kept the
     /// pass from starting. A clear somebody asked for finishes, resting
     /// no more: its ask is spent whatever its pass did, and no hold
-    /// keeps it off. A pass is as short of room as the worse of its
-    /// aim and its disk: the garbage's own aims as upkeep does on a
-    /// disk of any band, and one a hold didn't keep from starting on a
-    /// nearly full disk gives way to none, nor to a thaw.
+    /// keeps it off. Beside another disk and a thaw a pass is as short
+    /// of room as the worse of its aim and its disk: the garbage's own
+    /// aims as upkeep does on a disk of any band, and gives way to
+    /// neither on a nearly full one. A hold it heeds as [`heeds`] says.
     pub(super) fn gives_way(&self, now: f64, device: u64, band: Band, why: Why) -> GivingWay {
-        let measured = self.watched.get(&device).map(|watched| watched.band);
-        let band = measured.map_or(band, |measured| band.max(measured));
+        let measured = (self.watched.get(&device)).map_or(band, |watched| watched.band);
         let measure = std::sync::Arc::clone(&self.measure);
-        let giving = GivingWay::new(band, self.elsewhere(device))
+        let giving = GivingWay::new(band.max(measured), self.elsewhere(device))
             .measured_by(Box::new(move |path| measure(path)));
-        let heeds = match why {
-            Why::Clear => return giving.finishing(),
-            Why::Producers | Why::Ended => true,
-            Why::Reach | Why::Upkeep | Why::Garbage | Why::Collect => band < Band::NearlyFull,
-        };
-        if !heeds {
+        if why == Why::Clear {
+            return giving.finishing();
+        }
+        if !heeds(why, band, measured) {
             return giving;
         }
         let looks = self.looks_for_holds(now);

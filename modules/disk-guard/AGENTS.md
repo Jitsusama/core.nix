@@ -607,10 +607,16 @@ or launchd, and [`home.nix`][2] the account's.
   tree's) still comes first, and a pass among them gives way in its
   turn. A clear somebody asked for finishes, resting no more, since
   its ask is spent by its pass however that ends, and heeds no hold;
-  a stop that cuts it is no giving way, and its row names none. A
-  pass is as short of room as the worse of its aim and its disk, so
-  the garbage's own pass on a nearly full disk, which aims as upkeep
-  does, gives way to no hold and no thaw. A thaw is kept as it is
+  a stop that cuts it is no giving way, and its row names none.
+  Beside another disk and a thaw a pass is as short of room as the
+  worse of its aim and its disk, so the garbage's own pass on a
+  nearly full disk, which aims as upkeep does, gives way to neither.
+  A hold it heeds as the gate that would have kept it from starting
+  judges: a reach, an upkeep and the garbage's own by the disk as
+  measured, so a reach a forecast aims at nearly full on a disk
+  still filling gives way to a hold begun since; an account's
+  collect by the band it asked in; a producer's and an ended tree's
+  whatever the band. A thaw is kept as it is
   made, since a step saves as it ends and a guard restarted in a
   pass would take its own thaw for one made by hand.
   An ended tree's pass that gave way leaves what it hadn't taken to

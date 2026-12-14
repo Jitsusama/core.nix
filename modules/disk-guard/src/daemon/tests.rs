@@ -7,7 +7,7 @@ use super::deletes::ends_waiting;
 use super::nix_garbage::min_free_again;
 use super::passes::pressed;
 use super::revived::{GaveUp, held_at, judged, revived_hold};
-use super::surveying::upkept_after;
+use super::surveying::{heeds, upkept_after};
 use super::{Band, Decision, Goal, Walked, Why, aim};
 use crate::collected::Deletes;
 use crate::pass::End;
@@ -218,4 +218,42 @@ fn each_decision_aims_its_pass_with_its_why_and_the_survey_it_was_given() {
         (upkeep.why, upkeep.surveyed),
         (Why::Upkeep, Some(walked(3.0)))
     );
+}
+
+// A pass a hold would have kept from starting gives way to one begun
+// since, so each is judged as its own gate judges it. Judged by the
+// worse of its aim and its disk, a reach a forecast aimed at nearly
+// full on a filling disk went on under a hold begun since, where one
+// that stood kept it from starting.
+#[test]
+fn a_pass_heeds_a_hold_begun_since_where_one_that_stood_kept_it_from_starting() {
+    use Band::{CriticallyFull, Filling, Healthy, NearlyFull};
+    let every = [
+        Why::Reach,
+        Why::Upkeep,
+        Why::Garbage,
+        Why::Producers,
+        Why::Ended,
+        Why::Collect,
+        Why::Clear,
+    ];
+    let bands = [Healthy, Filling, NearlyFull, CriticallyFull];
+    for (aimed, measured) in bands
+        .into_iter()
+        .flat_map(|aimed| bands.map(|on| (aimed, on)))
+    {
+        let heeding: Vec<Why> = (every.into_iter())
+            .filter(|&why| heeds(why, aimed, measured))
+            .collect();
+        let by_the_disk = [Why::Reach, Why::Upkeep, Why::Garbage];
+        let mut gated: Vec<Why> = Vec::new();
+        gated.extend(by_the_disk.iter().filter(|_| measured < NearlyFull));
+        gated.extend([Why::Producers, Why::Ended]);
+        gated.extend((aimed < NearlyFull).then_some(Why::Collect));
+        assert_eq!(
+            heeding, gated,
+            "the passes that heed a hold begun since, aimed at {aimed:?} on a disk measured \
+             {measured:?}, aren't the ones a hold that stood keeps from starting"
+        );
+    }
 }
