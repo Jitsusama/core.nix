@@ -1,0 +1,122 @@
+/* The balance, drawn (loads.ts): under its row in the outline, a line a
+   machine on the words' edge. Each line is the machine's name in the mono,
+   as a machine's row sets it; a thin bar of its load against its room, the
+   room a hairline every line draws as long and the load a heavier rule on
+   it, so one scale runs down the figure; its figures in the mono, each in
+   a column, ending on one edge; and one word where it is over. The alert
+   ink marks what is wrong and nothing else: the bar of a machine that is
+   over and that one word. What is held of a machine is a quiet sentence
+   under its line, and what stands at the figure's foot is quieter still.
+   Loaded after outline.css, whose grid it stands in. */
+
+.loads {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: max-content minmax(4rem, 16rem) repeat(4, max-content);
+  gap: 0 var(--items);
+  justify-content: start;
+  margin: 0;
+  padding: 0 0 0 var(--mark-column);
+  list-style: none;
+  font-size: var(--step-small);
+  line-height: 1.5;
+}
+
+/* A line, and what is drawn of it, take the figure's columns, so every bar
+   starts and ends with the next; a line is a row said aside tall, its
+   words in the middle. */
+.load,
+.load > .seen {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: inherit;
+  align-items: baseline;
+}
+
+@supports (grid-template-columns: subgrid) {
+  .load,
+  .load > .seen {
+    grid-template-columns: subgrid;
+  }
+}
+
+.load {
+  padding-block: calc((var(--aside-row) - 1lh) / 2);
+}
+
+.ol .load .name {
+  margin-inline-end: 0;
+  font-size: 1em;
+}
+
+.bar {
+  align-self: center;
+  inline-size: 100%;
+  block-size: 0.5rem;
+}
+
+.bar path {
+  fill: none;
+  stroke: color-mix(in oklab, var(--muted) 40%, transparent);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+
+.bar .held {
+  stroke: var(--muted);
+  stroke-width: 3px;
+}
+
+.load.over .held {
+  stroke: var(--alert);
+}
+
+/* A figure is the mono's, upright, its unit the quiet ink beside it. */
+.load .n {
+  font-family: var(--mono);
+  font-feature-settings: var(--mono-features);
+  text-align: end;
+  white-space: nowrap;
+  color: var(--text);
+}
+
+.load .n i {
+  font-style: normal;
+  color: var(--muted);
+}
+
+.load .word {
+  font-style: italic;
+  color: var(--alert-words);
+}
+
+/* What is held of a machine, and what stands at the figure's foot: whole,
+   wrapped by the page's measure, in the quiet ink. */
+.load .why,
+.loads .note {
+  grid-column: 1 / -1;
+  max-inline-size: var(--row-measure);
+  font-style: italic;
+  color: var(--muted);
+}
+
+.loads .note {
+  padding-block: calc((var(--aside-row) - 1lh) / 2);
+}
+
+/* ---- A phone: a machine's name takes a line of its own, whole, and its
+   bar and figures the line under it. ---- */
+
+@media (max-width: 40rem) {
+  .loads {
+    grid-template-columns: minmax(2rem, 1fr) repeat(4, max-content);
+    justify-content: stretch;
+  }
+
+  .ol .load .name {
+    grid-column: 1 / -1;
+    overflow: visible;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}

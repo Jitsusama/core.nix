@@ -1,11 +1,11 @@
 // How things stand, as the page says it: how full a cell's context is, a
 // verdict of well, watch or tend for a machine with the words that say why,
-// and the realm's balance in the words `mycelium balance` says it in.
-// Decided from the reading alone, apart from the drawing, which only sets
-// each in its row.
+// and what the realm's balance holds of each machine and holds wrong, which
+// loads.ts draws. Decided from the reading alone, apart from the drawing,
+// which only sets each in its row.
 
 import { JOINED, leftWords } from "./when.ts";
-import { type Cell, type Machine, NUMBER, plural } from "./words.ts";
+import { type Cell, type Machine, NUMBER } from "./words.ts";
 
 // Percent of a machine's cpu or memory worth a look.
 const PRESSURE_WATCH = 85;
@@ -213,6 +213,8 @@ export interface Share {
   readonly busy?: number | null | undefined;
   readonly idle?: number | null | undefined;
   readonly busy_per_core?: number | null | undefined;
+  /** Whether it takes work: said false of one that is stopped or out of reach. */
+  readonly ready?: boolean | null | undefined;
 }
 
 /** What the balance holds wrong over most of the last ten minutes. */
@@ -224,74 +226,9 @@ export interface Flag {
   readonly spent?: string | null | undefined;
 }
 
-/** How loaded a machine is, as a percentage, or nothing where it doesn't say. */
-export const loadWords = (load: unknown): string =>
-  typeof load === "number" ? `${Math.round(load * PERCENT)}%` : "";
-
-const STANDS_WORDS = {
-  over: "over its limits",
-  room: "with room for more",
-  full: "with no room for more",
-} as const;
-
-const standsOf = (share: Share): string => {
-  if (share.over) {
-    return STANDS_WORDS.over;
-  }
-  return share.room ? STANDS_WORDS.room : STANDS_WORDS.full;
-};
-
-/** A machine's share of the realm's work, in the words `mycelium balance` says it in. */
-export const shareWords = (share: Share): string => {
-  const load = loadWords(share.load);
-  const each =
-    typeof share.busy_per_core === "number"
-      ? `, ${Number(share.busy_per_core.toFixed(2))} busy a core`
-      : "";
-  const sessions =
-    typeof share.busy === "number"
-      ? `; ${plural(share.busy, "cell")} busy and ${NUMBER.format(share.idle || 0)} idle${each}`
-      : "";
-  return `${load ? `${load} loaded, ` : ""}${standsOf(share)}${sessions}`;
-};
-
 /** The flags the balance holds, those that say what they are. */
 export const heldFlags = (balance: unknown): readonly Flag[] => {
   const held =
     typeof balance === "object" && balance !== null && "held" in balance ? balance.held : null;
   return Array.isArray(held) ? held.filter((f): f is Flag => typeof f?.flag === "string") : [];
-};
-
-/** The machines a flag names. */
-export const flagNames = (f: Flag): readonly string[] =>
-  [f.hot, f.cool, f.machine].filter((name): name is string => Boolean(name));
-
-/**
- * What a flag says, as `mycelium balance` says it. In a machine's own
- * drawer, `self` is that machine, said as "it". A held flag is worth
- * watching, never a fault: placing is the realm's, not the machine's.
- */
-export const flagWords = (f: Flag, self: string | null = null): string => {
-  const its = (name: string | null | undefined): string => (name === self ? "its" : `${name}'s`);
-  if (f.flag === "hot_while_cool") {
-    if (f.hot === self) {
-      return `it is over while ${f.cool} has room, so new work should go to ${f.cool}`;
-    }
-    if (f.cool === self) {
-      return `${f.hot} is over while this has room, so new work should come here`;
-    }
-    return `${f.hot} is over while ${f.cool} has room, so new work should go to ${f.cool}`;
-  }
-  if (f.flag === "stranded") {
-    return f.spent === "memory"
-      ? `${its(f.machine)} memory is nearly all used while its processors idle`
-      : `${its(f.machine)} processors are spent while half its memory or more is free`;
-  }
-  if (f.flag === "stale") {
-    return `${its(f.machine)} facts are too old to place by`;
-  }
-  if (f.flag === "imbalanced") {
-    return "the machines' loads are uneven, so new work leans to the least loaded";
-  }
-  return f.flag.replace(/_/gu, " ");
 };

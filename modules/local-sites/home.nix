@@ -525,9 +525,11 @@ in
       # sends its builds to, the map reads how it stands and what it
       # builds, never its host: its `said` is the node's reason, which
       # names the way it's reached (a jump host, a proxy) but never an
-      # address. The map draws its cells by their talk alone, so no page
-      # reads a message, a question waiting, a hold or a network any more,
-      # and none of those is passed.
+      # address. The map draws its cells by their talk, and a receptor's
+      # line to each cell that listens by the `networks` each cell's own
+      # record lists, which is all it reads of a network: no page reads a
+      # message, a question waiting, a hold or a network's own record any
+      # more, and none of those is passed.
       node = {
         socket = "mycelium/${realm}.sock";
         kinds = {

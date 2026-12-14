@@ -99,6 +99,15 @@ it("says what the watches couldn't read, and what the page last had to say", () 
   assert.ok(footWords(foot).endsWith(" · Nothing above it."));
 });
 
+// With a machine that wants tending and a realm out of balance said, "Names hidden." after
+// them ran a fleet's line to a second at a desk.
+it("says what the page last had to say in the place of how many pairs talk", () => {
+  const foot = footOf(told({ note: "Names hidden." }));
+  assert.equal(foot.pairs, "", "a note stands beside how many pairs talk");
+  assert.equal(footWords(foot), `243 cells · 3 need you · ${READ} · Names hidden.`);
+  assert.equal(footOf(told()).pairs, `${web.pairs.length} pairs talking`, "and comes back after");
+});
+
 it("counts how many need him in the words its link says", () => {
   assert.deepEqual([needsWords(1), needsWords(3)], ["1 needs you", "3 need you"]);
   const none = footOf(told({ web: webOf({ ...drawn.now, cells: [], ties: [] }) }));

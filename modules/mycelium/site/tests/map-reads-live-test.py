@@ -76,6 +76,7 @@ from map_live import (
     now_ms,
     own_of,
     placed,
+    rested_on,
     stands,
     visiting,
     visiting_the_fleet,
@@ -127,11 +128,11 @@ PHONE_FOOT = "7 cells · 1 needs you n · 1 wants tending"
 REACHING = "Reaching this machine's node."
 
 
-# Where each name stands, by its cell, with the cell the keys rest on.
+# Where each name stands, by its cell, with the cell the keys hold, or none.
 NAMES_PLACED = """() => ({
   names: Object.fromEntries([...document.querySelectorAll("#names [data-name]")].map((each) =>
     [each.dataset.name, [each.getAttribute("x"), each.getAttribute("y")]])),
-  here: document.querySelector("#cells [data-here]").dataset.key,
+  here: document.querySelector("#cells [data-here]")?.dataset.key ?? null,
 })"""
 
 
@@ -204,9 +205,7 @@ def test_the_map_is_a_list_of_named_marks_with_the_keys_on_the_one_that_needs_hi
     expect(web, "the map is no list").to_have_attribute("role", "listbox")
     expect(web, "the map has no name").to_have_attribute("aria-label", re.compile("Your cells"))
     expect(page.get_by_role("option"), "a mark is no option").to_have_count(MARKS)
-    expect(mark(page, NEEDS), "the keys didn't rest on the cell that needs him").to_have_attribute(
-        "data-here", ""
-    )
+    assert rested_on(page) == NEEDS, "the keys didn't take the cell that needs him"
     resting = mark(page, NEEDS).get_attribute("id") or ""
     expect(web, "the map didn't say where the keys are").to_have_attribute(
         "aria-activedescendant", resting
@@ -215,7 +214,7 @@ def test_the_map_is_a_list_of_named_marks_with_the_keys_on_the_one_that_needs_hi
         "aria-label", "Mend The Sails, needs you, talks with 1 cell"
     )
     expect(mark(page, RECEPTOR), "the receptor didn't say what it is").to_have_attribute(
-        "aria-label", "Calls, a receptor, talks with no one"
+        "aria-label", "Calls, a receptor, no cell listens"
     )
 
 
@@ -355,8 +354,8 @@ def test_a_days_names_lie_over_no_other_name_and_no_line(
 ) -> None:
     with visiting(browser, home(day_served), size) as tab:
         tab.first(lambda page: drawn_whole(page, DAY_MARKS))
+        cursor = rested_on(tab.page)
         found = tab.page.evaluate(NAMES_AND_LINES)
-        cursor = here(tab.page)
         assert cursor in found["said"], f"the cell the keys are on, {cursor}, wasn't named"
         names = [each for each in found["said"] if each.startswith("C")]
         fewest, most = FEWEST_NAMES[size[0]], MOST_NAMES[size[0]]
@@ -597,9 +596,9 @@ def test_a_fleets_names_are_short_and_lie_over_no_heavy_line_no_mark_and_no_othe
     browser: Browser, fleet_served: Served, size: tuple[int, int]
 ) -> None:
     with visiting_the_fleet(browser, fleet_served, size) as tab:
+        cursor = rested_on(tab.page)
         found, astray = names_astray(tab.page)
         assert astray == [], f"at {size} names lie where none may: {astray}"
-        cursor = here(tab.page)
         own = [each for each in found.names if each.here]
         assert [each.cell for each in own] == [cursor], f"the keys' own name: {own}"
         rest = [each for each in found.names if not each.here]
@@ -726,6 +725,7 @@ def test_a_fleets_names_at_rest_are_light_and_say_no_note_and_only_the_keys_own_
 ) -> None:
     with visiting_the_fleet(browser, fleet_served, size) as tab:
         page = tab.page
+        rested_on(page)
         names, faults = names_set_faults(page)
         assert faults == [], f"at the whole web: {faults} ({fleet_picture(page)})"
         needing = fleet_needs()
@@ -990,7 +990,7 @@ def test_a_cell_that_goes_while_it_is_open_shuts_and_frees_the_address(
             "data-within", re.compile(".")
         )
         expect(page, "the address still named the gone cell").to_have_url(re.compile("/mycelium/$"))
-        assert here(page) == NEEDS, "the keys didn't go back to the cell that needs him"
+        expect(page.locator("#cells [data-here]"), "the keys held a gone cell").to_have_count(0)
 
 
 # A window a desk's is narrowed to, still wider than a phone's.
@@ -1165,7 +1165,7 @@ def stays(page: Page, key: str, name: str) -> None:
 def test_an_arrow_walks_to_the_nearest_mark_its_way_and_the_opposite_comes_back(
     page: Page, key: str, back: str
 ) -> None:
-    trail = [here(page), *walks(page, key)]
+    trail = [rested_on(page), *walks(page, key)]
     assert len(trail) > 1, f"{key} had nowhere to go from {trail[0]}, so no walk was proved"
     stays(page, key, NAMED[trail[-1]])
     page.keyboard.press(back)
@@ -1178,6 +1178,7 @@ def test_an_arrow_walks_to_the_nearest_mark_its_way_and_the_opposite_comes_back(
 
 def test_the_names_that_stand_never_move_as_the_keys_walk(page: Page) -> None:
     page.evaluate("() => document.fonts.ready.then(() => true)")
+    rested_on(page)
     stood: dict[str, list[str]] = page.evaluate(NAMES_PLACED)["names"]
     # Up the web and across it, two ways that are no opposites, so no step is one coming back.
     for key in ("ArrowUp", "ArrowLeft"):
@@ -1324,8 +1325,8 @@ def test_n_says_so_when_no_cell_needs_him(page: Page, node: StandIn) -> None:
     expect(foot(page).locator(".needs"), "the need outlived its cell's").to_have_count(
         0, timeout=SOON_MS
     )
-    # With none in need the keys, which no hand has put anywhere, rest on the cell that is stuck.
-    assert here(page) == STUCK, f"the keys rested on {here(page)}"
+    # With none in need the page rests on the cell that is stuck, where a key first takes one.
+    assert rested_on(page) == STUCK, f"the keys took {here(page)}"
     page.keyboard.press("n")
     expect(foot(page), "n with no cell in need said nothing").to_contain_text(
         "No cell needs you now."
@@ -1508,20 +1509,6 @@ def test_a_key_tapped_in_the_list_of_keys_does_what_pressing_it_does(page: Page)
     expect(page.locator("#outline"), "a tap on . didn't show the outline").to_be_focused()
 
 
-def test_a_pointer_moved_onto_a_mark_gives_it_the_cursor_and_moves_nothing(page: Page) -> None:
-    marks = placed(page)
-    mark(page, BUSIEST).hover()
-    expect(mark(page, BUSIEST), "the pointer didn't take the cursor").to_have_attribute(
-        "data-here", ""
-    )
-    expect(
-        page.locator(f'#names [data-name="{BUSIEST}"]'), "its name didn't take the page's ink"
-    ).to_have_class(re.compile(r"\bhere\b"))
-    expect(page.locator("#cells [data-here]"), "two marks held the cursor").to_have_count(1)
-    assert moved(marks, placed(page)) == {}, "a pointer over a mark moved the map"
-    is_shut(page)
-
-
 def test_minus_steps_out_of_a_cell_then_a_name_and_then_goes_up_to_your_sites(page: Page) -> None:
     """Minus shuts new work's line, comes out of the cell, lets go of a name, then goes up."""
     page.locator("#web").focus()
@@ -1553,9 +1540,10 @@ UNDER_PX = 0.75
 
 
 def fleet_at_rest(browser: Browser, served: Served) -> Iterator[Page]:
-    """Open the map on the fleet's realm at a desk, drawn whole, the keys on the map."""
+    """Open the map on the fleet's realm at a desk, drawn whole, the keys on its resting cell."""
     with visiting_the_fleet(browser, served) as tab:
         tab.page.locator("#web").focus()
+        rested_on(tab.page)
         yield tab.page
 
 
@@ -1738,6 +1726,19 @@ def test_plus_goes_closer_about_the_keys_mark_and_as_many_minus_show_the_whole_w
     page.reload()
     at_rest(page, FLEET_MARKS)
     closer(page, None)
+
+
+def test_plus_with_no_cell_held_goes_closer_about_the_resting_cell_and_holds_none(
+    browser: Browser, fleet_served: Served
+) -> None:
+    with visiting_the_fleet(browser, fleet_served) as tab:
+        before = placed(tab.page)
+        tab.page.keyboard.press("+")
+        closer(tab.page, STEPS[0])
+        near = placed(tab.page)
+        expect(tab.page.locator("#cells [data-here]"), "plus took a cell").to_have_count(0)
+        _, off = about(before, near, before[rested_on(tab.page)])
+        assert off == {}, f"plus moved marks off the view about the resting cell: {off}"
 
 
 def test_minus_steps_out_of_a_closer_view_and_goes_up_only_by_a_press_of_its_own(
@@ -2380,8 +2381,11 @@ def test_a_window_made_shorter_under_a_closer_view_keeps_the_keys_mark_in_sight(
     # the ground, lifts it out of the top of a view left where it was.
     plain = [cell for cell in near if in_plain_sight(near[cell], found)]
     top = min(plain, key=lambda cell: near[cell][1])
-    mark(page, top).hover()
-    expect(mark(page, top), "the pointer didn't put the keys on the mark").to_have_attribute(
+    # A press takes the mark and minus steps back out of it, to the view he had: it was in sight.
+    mark(page, top).click()
+    page.keyboard.press("-")
+    closer(page, STEPS[-1])
+    expect(mark(page, top), "a press didn't put the keys on the mark").to_have_attribute(
         "data-here", ""
     )
     was = mark(page, top).get_attribute("transform")
@@ -3149,9 +3153,10 @@ def test_the_lit_ties_stay_the_opened_cells_own_while_the_keys_walk_its_neighbou
     with visiting(browser, home(day_served)) as tab:
         tab.first(lambda page: drawn_whole(page, DAY_MARKS))
         page = tab.page
-        # At rest the lit ties are the cursor's, so none is lit once it is on a cell with none,
-        # which a find takes it to.
-        assert page.evaluate(TINTED) > 0, "the ties of the cell the keys rest on weren't lit"
+        # The lit ties are the cursor's, so none is lit once it is on a cell with none, which a
+        # find takes it to.
+        rested_on(page)
+        assert page.evaluate(TINTED) > 0, "the ties of the cell the keys took weren't lit"
         page.keyboard.press("/")
         page.keyboard.type(f"Hand {DAY_CELLS - 1} Of The Crew")
         page.keyboard.press("Enter")
@@ -3549,34 +3554,13 @@ def test_a_fold_of_many_lists_twelve_and_one_row_for_the_rest(
         expect(cells, "a second press didn't fold the rest away").to_have_count(LISTED)
 
 
-def test_balance_opens_in_place_to_each_machines_share(page: Page) -> None:
-    outlined(page)
-    balance_read(page)
-    row(page, "balance").locator(".line").click()
-    held = row(page, "balance").locator(":scope > [role=group]")
-    shares = [
-        " ".join(each.locator(":scope > span:not(.g)").all_inner_texts())
-        for each in held.locator(":scope > .kid.share").all()
-    ]
-    assert shares == [
-        "kestrel 40% loaded, with room for more; 3 cells busy and 1 idle",
-        "osprey 80% loaded, with no room for more; 2 cells busy and 1 idle",
-    ], f"the shares read {shares}"
-    # A share only says, so it is no row: the keys step past it, and a press opens nothing.
-    expect(held.get_by_role("treeitem"), "a share was drawn as a row").to_have_count(0)
-    page.keyboard.press("j")
-    assert on_row(page) == "spend", f"j from Balance, open, went to {on_row(page)}"
-    fact = row(page, "balance").locator(".fact").inner_text()
-    assert re.fullmatch(
-        r"loads kestrel 40%, osprey 80% · as the balance service read it at \d\d:\d\d", fact
-    ), f"the balance's facts read {fact}"
-
-
 def test_a_realm_the_balance_service_doesnt_read_says_so(page: Page, node: StandIn) -> None:
     outlined(page)
     balance_read(page)
     node.tell("balance", gone=["balance:kestrel"])
     balance_read(page, "not read")
+    row(page, "balance").locator(".line").click()
+    expect(row(page, "balance").locator(".loads"), "it draws a figure unread").to_have_count(0)
 
 
 # What node.json's cells spent today, most first, as Spent today lists them.
@@ -3795,7 +3779,7 @@ def test_an_address_naming_a_network_lands_nowhere(browser: Browser, served: Ser
             "data-within", re.compile(".")
         )
         expect(page.locator("#outline"), "the outline was shown").to_be_hidden()
-        assert here(page) == NEEDS, "the keys were moved off where they rest"
+        expect(page.locator("#cells [data-here]"), "the keys were put on a cell").to_have_count(0)
 
 
 def test_the_foots_count_of_who_needs_him_goes_in_to_the_next_at_a_press(page: Page) -> None:
@@ -3854,7 +3838,7 @@ def test_the_foot_says_unbalanced_only_while_the_realm_is_out_of_balance(
     )
     word.click()
     expect(row(page, "balance"), "the word didn't open the outline at Balance").to_have_class(OPEN)
-    balance_read(page, "the machines' loads are uneven, so new work leans to the least loaded")
+    balance_read(page, "loads uneven")
     node.tell("balance", changed=[balance()])
     balance_read(page)
     expect(word, "a realm back in balance was still said out of it").to_have_count(0)
@@ -4405,46 +4389,46 @@ def test_the_heads_sentence_breaks_at_its_colon_and_its_key_to_the_lines_is_one_
             assert any(words in line for line in lines), f"{words} is parted: {lines}"
 
 
-# What a first visit to the map may cost, drawn from node.json's realm at rest: its measured
-# cost when this line was last set, 69 files, 617.1 KB (631,926 bytes) and 254 elements, and
-# over it the room local-sites/AGENTS.md (The map holds room) gives the map, four files,
-# 8 KB and 16 elements. The files are the page, its four sheets, its icon and its 47
-# modules, the three faces, the theme's two sheets, and the kit's two sheets and nine
-# modules, two of them the rows and the walk every outline shares, which cost this page
-# 8.3 KB over what its own walk of its rows weighed. The kilobytes are those files' bodies,
-# 332 of them the faces. The elements are 90 in the list of keys and its switch, 26 in the
-# document's head, 21 in the page's head, 56 in the map's eight marks and their names, 9 in
-# the view's scale, 30 in the foot and 22 round them. The list's own sheet cost a file,
-# 4.4 KB and an element (outline.css). Going closer and the names that keep off the web cost
-# 3 files, 23.2 KB and 12 elements: the view's arithmetic (zoom.ts, 2.6 KB), the hands that move it
-# (gestures.ts), the spots a name is tried at off its mark (spots.ts, 3.8 KB), 11.8 KB more
-# in the names' and the lines' own modules and the page itself, and two keys and a word.
-# The view that follows the keys cost 2 files and 4.3 KB: where it is moved to, where the
-# arrows then step and what a key with nowhere to go says (follow.ts, 2.1 KB), what the
-# pointers held down come to, told apart from the listeners that hear them (presses.ts,
-# 2.1 KB, which gestures.ts is 0.7 KB the lighter for), and 0.8 KB in the modules that cut
-# a name between characters, say the keys and set the foot. Keeping a hair short and across
-# nothing said cost a file, 3.9 KB and 4 elements: what a hair may cross (hairs.ts), the
-# placing that tries near before long, the ground's colour under a hair, and in the foot a
-# part for its first words and a troubled machine's name set apart from why. Marks first,
-# words few and light, cost 0.6 KB and gave an element back, the note a name at rest no
-# longer says. An opened cell that leads with its name, what it asks and its ways out, the
-# rest said aside, cost 4.0 KB and no file: 2.0 KB in the two sheets that set them and
-# 2.0 KB in the two modules that say them, the lines said aside, each name a link cut by
-# the layout, being more markup than the rows they were. Its mends cost 1.4 KB and no file:
-# 1.0 KB in the two sheets, for a name cut at a word's end, a press a target tall under a
-# finger, the folder's line and the ways out wrapped as whole ways, and 0.5 KB in the
-# module that writes them, each word of a name a box of its own, less 0.1 KB that a tree's
-# name read by one pattern gave back. Names that rest where a reader looks cost 3.6 KB and
-# no file: 1.3 KB in the modules that choose and place them, for a share that grows to the
-# closest view, the rooms a name keeps and a name with no word's end; 0.9 KB in those that
-# move the view, so a step is one glide; and 1.4 KB in the module and the sheet that write
-# an opened cell and a row, each cut at a word's end. The list of keys as a sheet cost the
-# kit 3.2 KB; the names a closer view keeps, its scale and the foot's count 5 files, 17.4 KB
-# and 10 elements (clear.ts, own.ts, alike.ts, scale.ts, scale.css). A change that grows the
-# map says in its commit what it cost and why; one past the line sets it again to its
-# measured cost plus the room, writing that cost here. Every run's summary says the cost.
-BUDGET = Budget(files=73, kilobytes=625, elements=270)
+# What a first visit to the map may cost, drawn from node.json's realm at rest: its measured cost
+# when this line was last set, 73 files, 627.5 KB (642,543 bytes) and 255 elements, and over it the
+# room local-sites/AGENTS.md (The map holds room) gives the map, four files, 8 KB and 16 elements.
+# The files are the page, its five sheets, its icon and its 50 modules, the three faces, the theme's
+# two sheets, and the kit's two sheets and nine modules, two of them the rows and the walk every
+# outline shares, which cost this page 8.3 KB over what its own walk of its rows weighed. The
+# kilobytes are those files' bodies, 332 of them the faces. The elements are 98 in the list of keys
+# and its switch, 27 in the document's head, 21 in the page's head, 48 in the map's eight marks and
+# their names, 9 in the view's scale, 30 in the foot and 22 round them. The list's own sheet cost a
+# file, 4.4 KB and an element (outline.css). Going closer and the names that keep off the web cost 3
+# files, 23.2 KB and 12 elements: the view's arithmetic (zoom.ts, 2.6 KB), the hands that move it
+# (gestures.ts), the spots a name is tried at off its mark (spots.ts, 3.8 KB), 11.8 KB more in the
+# names' and the lines' own modules and the page itself, and two keys and a word. The view that
+# follows the keys cost 2 files and 4.3 KB: where it is moved to, where the arrows then step and
+# what a key with nowhere to go says (follow.ts, 2.1 KB), what the pointers held down come to, told
+# apart from the listeners that hear them (presses.ts, 2.1 KB, which gestures.ts is 0.7 KB the
+# lighter for), and 0.8 KB in the modules that cut a name between characters, say the keys and set
+# the foot. Keeping a hair short and across nothing said cost a file, 3.9 KB and 4 elements: what a
+# hair may cross (hairs.ts), the placing that tries near before long, the ground's colour under a
+# hair, and in the foot a part for its first words and a troubled machine's name set apart from why.
+# Marks first, words few and light, cost 0.6 KB and gave an element back, the note a name at rest no
+# longer says. An opened cell that leads with its name, what it asks and its ways out, the rest said
+# aside, cost 4.0 KB and no file: 2.0 KB in the two sheets that set them and 2.0 KB in the two
+# modules that say them, the lines said aside, each name a link cut by the layout, being more markup
+# than the rows they were. Its mends cost 1.4 KB and no file: 1.0 KB in the two sheets, for a name
+# cut at a word's end, a press a target tall under a finger, the folder's line and the ways out
+# wrapped as whole ways, and 0.5 KB in the module that writes them, each word of a name a box of its
+# own, less 0.1 KB that a tree's name read by one pattern gave back. Names that rest where a reader
+# looks cost 3.6 KB and no file: 1.3 KB in the modules that choose and place them, for a share that
+# grows to the closest view, the rooms a name keeps and a name with no word's end; 0.9 KB in those
+# that move the view, so a step is one glide; and 1.4 KB in the module and the sheet that write an
+# opened cell and a row, each cut at a word's end. The list of keys as a sheet cost the kit 3.2 KB;
+# the names a closer view keeps, its scale and the foot's count 5 files, 17.4 KB and 10 elements
+# (clear.ts, own.ts, alike.ts, scale.ts, scale.css). A cell let go, the names hidden at a key, the
+# balance drawn and a receptor's lines and words cost 4 files, 9.8 KB and an element (held.ts,
+# bare.ts, loads.ts, loads.css): two lines in the list of keys and a sheet's link, less the eight
+# elements of the keys' own name and ring, which a page at rest no longer draws. A change that grows
+# the map says in its commit what it cost and why; one past the line sets it again to its measured
+# cost plus the room, writing that cost here. Every run's summary says the cost.
+BUDGET = Budget(files=77, kilobytes=635, elements=271)
 
 
 def test_the_map_keeps_to_its_budget(opened: Opened) -> None:
@@ -4526,4 +4510,19 @@ def test_the_outline_passes_the_skills_page_checks(
         tab.first(lambda page: drawn_whole(page, MARKS))
         outlined(tab.page)
         balance_read(tab.page)
+        passes_the_skills_checks(tab, walked=False)
+
+
+@pytest.mark.parametrize("look", LOOKS)
+@pytest.mark.parametrize("size", SIZES)
+def test_the_balances_figure_passes_the_skills_page_checks(
+    browser: Browser, served: Served, node: StandIn, size: tuple[int, int], look: str
+) -> None:
+    hot: Record = {"flag": "hot_while_cool", "hot": "osprey", "cool": "kestrel"}
+    node.tell("balance", changed=[balance(hot, {"flag": "imbalanced"})])
+    with visiting(browser, home(served, "#balance"), size, look) as tab:
+        tab.first(lambda page: balance_read(page, "1 machine over its share, loads uneven"))
+        figure = row(tab.page, "balance").locator(".loads")
+        expect(figure.locator(".load"), "the balance drew no line a machine").to_have_count(2)
+        expect(figure.locator(".why, .note"), "what it holds isn't said").to_have_count(2)
         passes_the_skills_checks(tab, walked=False)

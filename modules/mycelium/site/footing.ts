@@ -78,11 +78,15 @@ function writeFoot(line: HTMLElement, foot: Foot): void {
   document.title = foot.needs > 0 ? `Your Mycelium: ${needs}` : "Your Mycelium, Now";
 }
 
-/** How the map is seen, as the foot's words for it say: a cell open, closer than the whole web, as close as it goes. */
+/**
+ * How the map is seen, as the foot's words for it say: a cell open, closer than the whole
+ * web, as close as it goes; or not at all, the outline standing in its place.
+ */
 interface Nearness {
   readonly open: boolean;
   readonly closer: boolean;
   readonly last: boolean;
+  readonly outline: boolean;
 }
 
 /**
@@ -91,7 +95,9 @@ interface Nearness {
  * as close as it goes; `far`, beside it, says the step back out with its
  * key once the view is `closer` than the whole web. With a cell `open`
  * the view is in on that cell, and the one word is the way back to the
- * whole web, with its key.
+ * whole web, with its key. The `outline` has no view, so there neither is
+ * shown. Nothing else shows or hides the two: a frame of a glide drawn
+ * after the outline came would else bring them back over it.
  */
 function writeNear([near, far]: readonly [HTMLElement, HTMLElement], view: Nearness): void {
   const [says, key] = view.open ? ["Whole ", "0"] : ["Closer ", "+"];
@@ -100,8 +106,8 @@ function writeNear([near, far]: readonly [HTMLElement, HTMLElement], view: Nearn
     cap.textContent = key;
     near.replaceChildren(says, cap);
   }
-  near.hidden = view.last && !view.open;
-  far.hidden = view.open || !view.closer;
+  near.hidden = view.outline || (view.last && !view.open);
+  far.hidden = view.outline || view.open || !view.closer;
 }
 
 export { writeFoot, writeNear };

@@ -51,6 +51,7 @@ function sharesOf(reading: Fields | undefined): Map<unknown, Fields> {
         load: load["load"],
         over: load["over"],
         room: load["room"],
+        ready: load["ready"],
       });
     }
   }

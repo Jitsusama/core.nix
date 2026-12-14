@@ -3,7 +3,8 @@
 // view a step by key comes to, from the whole web at its foot to the
 // closest at its head, the one he is at marked; a plus over them and a
 // minus under, as the keys say them. A press on a tick goes to that view,
-// and on an end a step that way. To a screen reader it is one slider, "The
+// and on an end a step that way, and leaves the keys with the map, where
+// the arrows walk its marks. To a screen reader it is one slider, "The
 // view, step 2 of 6", which Tab reaches after the map and the arrows move,
 // Home and End going to its ends. It draws no box and no button: ticks as
 // thin as a hair, in the quiet ink. What a step is, is zoom.ts's; this
@@ -79,14 +80,18 @@ class Scale {
 
   /**
    * Writes the scale into `scale`; `go` goes `by` times closer about the keys' mark, under
-   * 1 back out, as plus and minus do, and says at the foot where it can't.
+   * 1 back out, as plus and minus do, and says at the foot where it can't. A press on it,
+   * wherever it lands, gives the keys `back` to the map: only Tab leaves them on the scale.
    */
-  constructor(scale: HTMLElement, go: (by: number) => void) {
+  constructor(scale: HTMLElement, go: (by: number) => void, back: () => void) {
     this.#scale = scale;
     this.#go = go;
     const ticks = STOPS.map((_, at) => `<i data-step="${STOPS.length - at}"></i>`).join("");
     scale.innerHTML = `<span data-by="closer">+</span>${ticks}<span data-by="wider">-</span>`;
-    scale.addEventListener("click", (event) => this.#press(event));
+    scale.addEventListener("click", (event) => {
+      this.#press(event);
+      back();
+    });
     scale.addEventListener("keydown", (event) => this.#key(event));
   }
 
