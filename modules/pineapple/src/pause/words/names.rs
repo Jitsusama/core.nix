@@ -61,7 +61,10 @@ const UNTYPED: &str = "\\'`";
 /// stand, or between two names: those that stand for a thing or a
 /// person, or for none, without naming it, that ask which, that
 /// count things, that point, and that join or deny. A line says
-/// such a name in quotes ([`unnamed`]).
+/// such a name in quotes ([`unnamed`]). It holds none for a place,
+/// no article, none that joins a line's own verb, as `up` does
+/// `gave`, and none of another language: a machine so called is
+/// said bare.
 const UNNAMING: &[&str] = &[
     "nothing",
     "none",
@@ -167,13 +170,16 @@ const UNNAMING: &[&str] = &[
     "but",
 ];
 
-/// Whether `word`, a whole name of one word, reads on a line as
-/// no name: as one of English's words for a thing unnamed
+/// Whether `word`, a whole name, reads on a line as no name,
+/// which matters of one bare word alone, any other being in
+/// quotes already: as one of English's words for a thing unnamed
 /// ([`UNNAMING`]), in any case, so that `gave nothing the stop`
 /// would say no machine was given it; or, holding no letter, as
-/// a count or a mark, so that `left 3 out` would say three were
-/// and `on room and ...` that the line was cut there. A word of
-/// no character, which no caller asks of, holds no letter either.
+/// something other than a name, a count or a mark, so that
+/// `left 3 out` would say three were and `on room and ...` that
+/// the line was cut there, and an address or a date of digits
+/// is quoted with them. A word of no character, which no caller
+/// asks of, holds no letter either.
 fn unnamed(word: &str) -> bool {
     !word.chars().any(|one| one.is_ascii_alphabetic())
         || UNNAMING.iter().any(|one| one.eq_ignore_ascii_case(word))

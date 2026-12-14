@@ -66,9 +66,9 @@ fn a_name_that_isnt_whole_is_marked_ahead_of_its_quotes_and_a_whole_one_is_not()
 fn a_whole_one_word_name_that_reads_as_no_name_is_said_in_quotes() {
     assert_eq!(
         [
-            "nothing", "All", "THEM", "and", "or", "several", "this", "two", "we", "no-one", "3",
-            "007", "1.5", "2-3", "...", "-", "nothings", "allen", "thor", "ever", "r2", "3rd",
-            "v1.5",
+            "nothing", "All", "THEM", "and", "or", "not", "who", "several", "this", "two", "we",
+            "no-one", "3", "007", "1.5", "2-3", "...", "-", "nothings", "allen", "thor", "ever",
+            "r2", "3rd", "v1.5",
         ]
         .map(near),
         [
@@ -77,6 +77,8 @@ fn a_whole_one_word_name_that_reads_as_no_name_is_said_in_quotes() {
             "'THEM'",
             "'and'",
             "'or'",
+            "'not'",
+            "'who'",
             "'several'",
             "'this'",
             "'two'",
@@ -100,7 +102,8 @@ fn a_whole_one_word_name_that_reads_as_no_name_is_said_in_quotes() {
          stand, so `gave nothing the stop` would say no machine was given it \
          and `on room and more` that others were: such a word stands in \
          quotes, in any case, as a name some machine chose, whether it \
-         stands for none, joins, counts, points or is said of a person; and \
+         stands for none, joins, denies, asks which, counts, points or is \
+         said of a person; and \
          so does one holding no letter, which reads as a count, a range or \
          the line's own mark of a cut; a name that only starts or ends as \
          such a word, or is the start of one, or holds a letter among its \
@@ -113,14 +116,16 @@ fn each_word_listed_as_no_name_is_one_word_a_machine_may_be_called_by() {
     let mut seen = std::collections::BTreeSet::new();
     for word in UNNAMING {
         let plain = |one: char| one.is_ascii_lowercase() || one == '-';
+        assert!(seen.insert(word), "{word} is listed once");
         assert!(
-            seen.insert(word) && word.chars().all(plain),
-            "{word} is listed once, as one word of letters a whole name may be: \
-             one holding anything more is never asked of the list"
+            word.chars().all(plain),
+            "{word} is of lower-case letters and dashes alone, as the list is \
+             kept by choice: a word holding a blank or another mark is said in \
+             quotes whether it is listed or not"
         );
         assert_eq!(
-            near(&word.to_uppercase()),
-            format!("'{}'", word.to_uppercase()),
+            [near(word), near(&word.to_uppercase())],
+            [format!("'{word}'"), format!("'{}'", word.to_uppercase())],
             "{word} is told in either case"
         );
     }

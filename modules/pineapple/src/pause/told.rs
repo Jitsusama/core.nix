@@ -713,7 +713,8 @@ mod tests {
             "a machine whose sessions park, one ahead of the steps it couldn't take \
              and one owed a record are each said as a give's line that names no words \
              to type says a machine, and a realm beside one as it says a realm: in \
-             quotes where it is more than a bare word, so a name holding the line's \
+             quotes where it is more than a bare word or reads as no name, so a \
+             name holding the line's \
              own brackets or its `and` reads as one name, marked where it isn't shown \
              to the letter or an eye may misread it, and in words where nothing of it \
              is drawn; a realm stands in brackets after its machine, so a machine of \

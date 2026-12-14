@@ -48,7 +48,8 @@ impl Reached {
     /// name, marked ahead of them
     /// where it isn't shown as it is or an eye may misread it, and
     /// the machine as nameless where nothing of it is drawn, so
-    /// neither a name nor a realm passes for
+    /// neither a name nor a realm of more than one bare word, nor
+    /// one the rule holds to read as none, passes for
     /// any of the line's words, and a marked one reads as no whole
     /// name's, though two marked and shown alike are said alike. A
     /// marked name is spelled for a shell as the rule spells it
