@@ -5,7 +5,7 @@
 // read it, which wait in For You to try and each one's drawer are the
 // agents daemon's (modules/agents/src/landed.rs), which serves them
 // ready; what is left here is saying their times. Said apart from
-// Agents.qml so tests/session-row.qml holds it in Qt's own engine.
+// Agents.qml so tests/landed.qml holds it in Qt's own engine.
 
 // How Landed stands, said at its row's right: how many landed today, "5
 // today", or "none today". What's still to read is For You's alone to

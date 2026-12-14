@@ -525,10 +525,10 @@
   # worded, and the sessions beside the one drawn are found to watch their
   # drawers ahead, as modules/quickshell/tests/session-row.qml holds
   # launcher/SessionRow.js and SessionDrawer.js to them in Qt's own engine, and
-  # Landed what they landed, kept past their end (Landed.js), and how Agents
-  # says what a Reopen Them All walk found gone (ReopenTally.js), which Sessions
-  # counts (Reopening.js), and what a row to reopen says at its side. How Agents lays sessions out, and what its drawer
-  # says, is the agents daemon's, proven in its crate.
+  # how Agents says what a Reopen Them All walk found gone (ReopenTally.js),
+  # which Sessions counts (Reopening.js), and what a row to reopen says at its
+  # side. How Agents lays sessions out, and what its drawer says, is the agents
+  # daemon's, proven in its crate.
   the-launcher-says-how-each-session-stands =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -546,7 +546,6 @@
       cp ${../launcher/Shows.js} Shows.js
       cp ${../../agents/tests/only-shows.json} only-shows.json
       cp ${../launcher/Order.js} Order.js
-      cp ${../launcher/Landed.js} Landed.js
       cp ${../launcher/ReopenTally.js} ReopenTally.js
       cp ${../launcher/SessionDrawer.js} SessionDrawer.js
       ${copied [ "Reading.js" ]}
@@ -556,6 +555,24 @@
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml session-row.qml
       touch $out
     '';
+
+  # Landed's row says how many landed today, a landing's row says at its side
+  # when it landed, or the word of what Joel said of it while that goes, and
+  # the landing he's on is found by its drawer or its step, as
+  # modules/quickshell/tests/landed.qml holds launcher/Landed.js to them in
+  # Qt's own engine.
+  the-launcher-says-how-each-landing-stands =
+    pkgs.runCommandLocal "the-launcher-says-how-each-landing-stands" { }
+      ''
+        cp ${../tests/landed.qml} landed.qml
+        cp ${../launcher/Landed.js} Landed.js
+        export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
+        export FONTCONFIG_FILE=${noFonts}
+        ${shellFolderLint}
+        QML_IMPORT_PATH=${pkgs.qt6.qtdeclarative}/lib/qt-6/qml timeout 60 \
+          ${pkgs.qt6.qtdeclarative}/bin/qml landed.qml
+        touch $out
+      '';
 
   # What became of Joel's line to the void, as the Super+S line reads it: its
   # talk and reply, where the void says it went and how a take-back stands, as
