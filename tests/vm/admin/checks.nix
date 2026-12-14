@@ -66,6 +66,12 @@ onLinux {
   vm-a-switch-paces-a-running-node = import ./switch-paces-a-running-node.nix {
     inherit self pkgs;
   };
+  # Whether a switch's kit reaches a session a running node holds shows
+  # only with a real switch, the links NixOS lays of an account's packages
+  # and the node's own walk of them together.
+  vm-a-switch-lays-a-node-s-kit = import ./switch-lays-a-node-s-kit.nix {
+    inherit self pkgs;
+  };
   # Whether the locked node answers a recall by the reader pi hands it
   # shows only with the unit's own words, that node and the reader's run.
   vm-the-locked-node-recalls-by-pi-s-reader = import ./locked-node-recalls.nix {
