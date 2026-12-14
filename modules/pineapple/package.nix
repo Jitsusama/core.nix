@@ -7,10 +7,12 @@
 # and takes its shape from the terminal kit
 # (../terminal-kit), and its tests time their steps by the test pace
 # (../test-pace), so the source is cut from the modules folder holding them
-# all, and built from this one. The script another machine runs for a stop
-# (src/pause/stop.sh) has its cases run again under dash and under
-# busybox's sh (tests/pause/script.rs), which read sh as it is written
-# down and little more, where this build's own sh is bash.
+# all, and built from this one. The scripts another machine runs for a stop
+# (src/pause/stop.sh, and for a copy of one keep.sh and drop.sh under
+# src/pause/carry/copies) have their cases run again under dash and under
+# busybox's sh (tests/pause/script.rs and the files under tests/pause/script),
+# which read sh as it is written down and little more, where this build's
+# own sh is bash.
 {
   busybox,
   dash,

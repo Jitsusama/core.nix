@@ -3,6 +3,13 @@
 //! is a file of its own (`copies/keep.sh`, `copies/drop.sh`), so that
 //! it is linted and read as the shell it is, and says there what it
 //! does and why; each run's own words go ahead of it as assignments.
+//! Each goes whole, its comments with it, as the script that stops
+//! a machine's agents does, in the one word `sh -c` is given: about
+//! two thousand characters ahead of a record for a copy held and a
+//! thousand for one dropped, where the strings these took the place
+//! of ran to a few hundred. So a record within that much of the
+//! longest word a machine passes is refused where it was not, and
+//! its stop held back as one too long is.
 
 use serde_json::{Value, json};
 
@@ -22,7 +29,11 @@ const DROP: &str = include_str!("copies/drop.sh");
 /// given it from the machine `from`, which the copy names in
 /// `carried_from`, in the `realm` the run is asked in: what `keep.sh`
 /// reads of this run, each as one word for sh, and then the script,
-/// which says what it does with each.
+/// which says what it does with each. `name` is one a record is
+/// kept under, of letters, digits, dots and dashes, as the one
+/// caller gives it: a word for sh keeps it from being read as more
+/// than a name, and not from being a path, which one holding a
+/// slash would be there.
 #[must_use]
 pub fn script(name: &str, record: &Value, from: &str, realm: Option<&str>) -> String {
     let mut copy = record.clone();
@@ -40,7 +51,7 @@ pub fn script(name: &str, record: &Value, from: &str, realm: Option<&str>) -> St
 /// The script a machine runs to drop the stop it was given under
 /// `name`: what `drop.sh` reads of this run, each as one word for sh,
 /// and then the script, which drops only a copy that names where it
-/// was carried from.
+/// was carried from. `name` is as [`script`] takes it.
 #[must_use]
 pub fn taken_away(name: &str) -> String {
     let named = [("begun", BEGUN.to_owned()), ("name", name.to_owned())];

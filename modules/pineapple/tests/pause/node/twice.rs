@@ -96,8 +96,9 @@ fn a_name_two_realms_list_is_given_a_stop_in_each_and_again_only_where_it_failed
     assert_eq!(
         temps,
         [true, true],
-        "and each run is told its realm for the name it writes its copy under, so \
-         two at once share none, whatever their shells' numbers: {:?}",
+        "and each run is told its realm, which its script puts in the name it \
+         writes its copy under, as the script's own cases hold of two run at \
+         once: {:?}",
         here.asked
     );
     let _ = fs::remove_dir_all(&state);
