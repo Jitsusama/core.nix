@@ -264,7 +264,8 @@ fn process(said: &str) -> Result<u32, Failure> {
 /// Asked wrongly, 64, where a pi session's command ran it, since
 /// which cell a window of his shows is his to choose, or where the
 /// line names no one address. Refused, 77, where that portal
-/// wouldn't show it, and unavailable, 69, where none answered.
+/// wouldn't show it, and unavailable, 69, where none answered or
+/// its window was too slow to say, which refuses nothing.
 fn shown_there(
     asked: &Asked,
     to: u32,

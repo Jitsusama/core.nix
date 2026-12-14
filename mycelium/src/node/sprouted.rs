@@ -8,8 +8,9 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
+use super::proved::Unproved;
 use super::{Processes, SPROUT_PRESENT_WITHIN, Shared, asking_hold, cut, sprouted};
-use crate::declared::{Declared, NotKnown};
+use crate::declared::{Declared, NotKnown, controls_escaped};
 use crate::guarded::Guarded;
 use crate::placement::{DeclaredFence, FenceFrom, FenceKind, Need};
 use crate::sprout;
@@ -76,6 +77,29 @@ pub(super) fn sprouted_known(
 const NAME_STAYS: &str = "; its name stays held to that start for the hour it counts, so asking \
                           again under it begins nothing more, and a sprout under another name \
                           begins anew";
+
+/// What a sprout that named no start can do where its program ended
+/// on this machine: asked again here it would end the same.
+const ELSEWHERE: &str = "; a sprout asked again naming another machine begins it elsewhere";
+
+/// What a sprout whose session wasn't present is answered: why, then
+/// what its asker can do, under a name if `named`, and last the one
+/// line its program drew, where one is told. The line is the program's
+/// words, so it stands in quotes after a lead of the node's own, each
+/// quote and each letter that would turn or end a line escaped, and a
+/// reader cut short loses only the end of it.
+fn told(unproved: Unproved, named: bool) -> String {
+    let can = match (named, unproved.early) {
+        (true, _) => NAME_STAYS,
+        (false, true) => ELSEWHERE,
+        (false, false) => "",
+    };
+    let line = unproved.line.map_or_else(String::new, |line| {
+        let quoted = controls_escaped(&format!("{line:?}"));
+        format!("; its last line: {quoted}")
+    });
+    format!("{}{can}{line}", unproved.why)
+}
 
 impl<S: Store> Shared<S> {
     /// Starts a session of new work held in no window, as `mycelium
@@ -210,10 +234,13 @@ impl<S: Store> Shared<S> {
             Ok(Response::Started(started)) => {
                 // The proof takes the start, and its line is said of
                 // that start whichever way the proof ends.
+                // The log says why alone: a line the program drew is
+                // told its asker and kept in no log.
                 let began = started.clone();
                 let proved = self.proved(*started, patience).await;
-                self.logs(|log| left_out.tell_proved(&began, &proved, log));
-                proved.map_err(|why| why + if named { NAME_STAYS } else { "" })
+                let logged = proved.clone().map_err(|unproved| unproved.why);
+                self.logs(|log| left_out.tell_proved(&began, &logged, log));
+                proved.map_err(|unproved| told(unproved, named))
             }
             other => other,
         }

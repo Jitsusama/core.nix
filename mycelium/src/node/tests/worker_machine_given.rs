@@ -8,12 +8,12 @@
 
 use super::super::worker::Holdings;
 use super::super::worker::tests::{Client, presence};
-use super::room_eases::{
+use super::run_whole::QUEST;
+use super::weighed::skiff_given_a_session;
+use super::worker_machine_eases::{
     as_a_machine_beside, its_session_to_tern, nothing_told_or_kept, shares_its_quest,
     skiff_over_with_a_session_to_choose,
 };
-use super::run_whole::QUEST;
-use super::weighed::skiff_given_a_session;
 use super::*;
 
 /// What a room says of a seat that says no quest by a quest's id.

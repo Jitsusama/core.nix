@@ -102,9 +102,9 @@ impl LeftOut {
     /// What is said as the proof of `started`'s session ends, whichever
     /// way it ends, under the words its start's line said
     /// ([`Self::began`]): that a session of it is present, or why none
-    /// is, in the words its asker is answered. Of a session present it
-    /// says no address and no session, which the sessions listed under
-    /// its hold say.
+    /// is, in the words its asker's answer opens with. Of a session
+    /// present it says no address and no session, which the sessions
+    /// listed under its hold say.
     #[must_use]
     pub fn proved(&self, started: &Started, proved: &Reply) -> String {
         let how = match proved {

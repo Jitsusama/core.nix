@@ -61,6 +61,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Recall": {"from", "asked", "proven", "made"}}` | `{"Recalled": {"recalled", "unread", "unread_why"}}`, what this machine's reader found of a recall the machine that made this one asked, as the end of its link says (A `recall` searches what sessions wrote); every other asker is refused |
 | `{"Entries": {"session", "after", "follow", "last", "before", "lean"}}` | `{"Entering": {"machine"}}`, then an `Entered` a line: what a reader says of the log a session writes, or of a page of it, this machine's for a session here and, over a link this node dialled, the reader of the machine that runs it, which `machine` names (A session's entries are said as data); only the person's own login is answered |
 | `{"EntriesFor": {"from", "asked", "proven", "made"}}` | `{"Entering": {"machine"}}`, then an `Entered` a line, as `Entries` is answered: what this machine's reader says of the log a session here writes, asked by this machine's end of a link for the machine at its other end; only the machine this one reads as its maker is answered |
+| `{"EntriesAs": {"from", "asker", "asked", "proven", "made"}}` | an `Err`: what `EntriesFor` asks, asked by this machine's end of a link for the session `asker` on the machine at its other end, an ask of its own so that none is answered as the person's; a node that judges no such ask refuses it, naming whose quest to ask (The Daemon Interface) |
 | `{"Fork": {"session", "words"}}` | `{"Forked": {"session", "address", "from", "started"}}`, the new session, once present, and its start as `"Started"` says it |
 | `{"Steer": {"address", "steer", "proven", "surface"}}` | `{"Steered": {"machine", "by", "carries_on", "carries_with", "surface"}}`, where it was put, who ordered a carry, whether the node carries it on, whether with those it named, and the surface the node laid on its line |
 | `{"Orchestrates": {"heads", "quests"}}` | `"Orchestrated"`, recorded (A Carry an Orchestrator Orders) |
@@ -98,7 +99,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `"Present"` | `"Present"`, then held open while its process runs |
 | `{"Joined": {"on", "held"?, "host"?, "conversation"?, "window"}}` | `"Joined"`, then held open while the join runs, from the person's own login |
 | `{"Spawned": {"pid", "started", "session"}}` | `"Spawned"`, from a pi host, of its own spawner (A Hosted Session's Spawner) |
-| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands", "starts_of", "entries", "feeds"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
+| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands", "starts_of", "entries", "feeds", "entries_as"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
 | `"Health"` | `{"Health": health}`, then another each time it moves |
 | `{"Turn": {"session"}}` | `"Turn"`, once a holder may resume `session` (A Held Session) |
 | `{"TurnTold": {"session"}}` | `"Waits"` each second while the turn waits, then `"Turn"` |
@@ -2266,14 +2267,23 @@ or its `bin` can't be listed, the node refuses it, still starting but
 putting the kit on the path of nothing it starts, and says why at its
 start and in its machine's `kit`. A tool an agent could replace would
 otherwise run as every session and run that asks for it, other
-machines' among them. A kit it carries goes on each path as the folder
-it resolved to when checked, so a link repointed since changes nothing
-until the node starts again; a kit the configuration moves is best
-named by its store path, so moving it restarts the node. The check
-reaches only what the node starts from then on: a session already held
-keeps the path it was started with, a kit since refused among it,
-until it ends, and one held by an older node keeps the words it was
-started with.
+machines' among them. A kit it carries goes on a run's path as the
+folder it resolved to when checked, so a link repointed since changes
+nothing for a run until the node starts again. A session the node
+holds is told the kit by the path the node was given, read as its
+hold starts: where that is a link, the session's path follows it for
+as long as it is held, so what is laid behind the link later is what
+the session finds, and a machine laid anew is one its held sessions
+find the tools of. The check found that no account but root could
+repoint that path; what it leads to later is checked by nobody until
+the node starts again. Where the path can't be read as a hold starts,
+that hold is told the folder checked and keeps it, and the node's log
+says so, once until the path reads again. A kit named by its store
+path moves only as the node is started again, and a session held
+through that keeps the kit before. The check reaches only what the
+node starts from then on: a session already held keeps the words it
+was started with, a kit since refused among them, until it ends, and
+one held by an older node keeps the folder it was started with.
 
 Its `room` is the room it has for more work, as the harness's machine
 queue says it, since that queue is what starts work there: `said_at`,
@@ -4729,10 +4739,11 @@ says what it did, once, at the node's own socket, a maker's word:
 `{"MadeSaid": {"place", "said", "by"}}`, as `mycelium made PLACE
 stopped|started|released --by WORDS` asks it. `place` is the place the
 make's line gave, one line of at most 200 characters; the command
-takes one that opens with a dash as a place, but for one that is a
-flag of its own or `--`, so no call says a word of such a place: `-h`
-and `--help` print its help and end 0, and any other, as `-o`, `--by`
-or `--json`, ends 64. `said` is
+takes one that opens with a dash as a place where it is written after
+`--`, as `mycelium made --by WORDS -- PLACE SAID`; written bare, one
+that is a flag of the command's own, a cluster of its short letters
+or `--` is read as that flag: `-h` and `--help` print its help and end
+0, and any other, as `-o`, `--by` or `--json`, ends 64. `said` is
 `stopped`, `started` or `released`. `by` is who or what did it, in the
 maker's own words: one line of at most 200 characters once the blanks
 at its ends are gone, holding no character a log line writes as an
@@ -4766,9 +4777,10 @@ reach, and of one whose record isn't there or can't be written; for
 is on its way, which writes the book itself once a dial says the
 machine gone, and while this node is itself letting the make go, which
 writes the book as the make's provider answers; for `released` said
-once more, by whoever asks, where no make stands at the place and the
-newest line this realm's book keeps of the place is a release, the
-book saying so already; for `started` while
+once more, by whoever asks, where no make stands at the place, no line
+cut short may hide one there and the newest line this realm's book
+keeps of the place is a release, the book saying so already, in words
+that name the place and no machine; for `started` while
 this node is itself letting the make go; for `stopped` and `started`
 where a later make of the machine's name stands at another place, in
 the book or booked, a release of such a make being kept in the book
@@ -7005,7 +7017,30 @@ presences of its machine say: within 120 seconds, and 180 more
 where its start carries a zone, which a worker machine cuts a tree for
 first. One not present by then, or whose program ended first where it
 started here, is answered an error saying which and what came of
-it. That `"Started"` says `address`, the address the session was
+it. Where it started here and how its program ended reads, the error
+says `it started on MACHINE as HELD, which HOW at WHEN before a
+session of it was present`, then what its asker can do: under a
+name, that the name stays (above); under none, `; a sprout asked
+again naming another machine begins it elsewhere`, since asked again
+of this machine it would end the same. Last it may say the one last
+line that program drew, `; its last line: "LINE"`: 200 characters at
+the most, in quotes, a quote in it and each control, separator and
+format character written as its escape, so the program's words never
+run into the node's own. The line is told to the asker of that start
+alone, and only where all of these hold: no key was typed in its
+hold, which what it drew may echo; the program did not end as asked;
+the kept end says its hold began no earlier than the node counted
+the start, so it is that start's; the start is still waited on; and
+the kept end's tail is whole (A Held Session): its file says no
+`unread` and was written half a second ago or more, the wait a
+holder from before that key takes between its two writes. A kept end
+not yet whole is read again each 250 ms, for 2 s at the most, and one
+still not whole then is told as no line: a line or none, never an
+early one. The node's log says how and when the program ended and
+never the line; the rest of what it drew stays with the machine's
+login, which `mycelium holds HELD` reads. A start on another machine
+is told no line. That `"Started"` says `address`, the address the
+session was
 present as, read off the watch that proved it and never one the
 start's own answer came with, so what opens a cell is said only
 once the cell can be opened. Where the node lists more than one

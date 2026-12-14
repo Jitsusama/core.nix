@@ -2,7 +2,9 @@
 //! keeps it.
 
 use jiff::Timestamp;
-use serde::{Deserialize, Deserializer, Serialize, de};
+use serde::{Deserialize, Deserializer, Serialize};
+
+use super::letters::within;
 
 /// The most letters of the change a bidding is on. A longer one is no
 /// bidding: it is half of the key, and one cut would stand for another
@@ -104,13 +106,4 @@ fn by<'de, D: Deserializer<'de>>(said: D) -> Result<String, D::Error> {
 /// The surface it was bid at, where it is 1 to [`WORD_MOST`] letters.
 fn surface<'de, D: Deserializer<'de>>(said: D) -> Result<String, D::Error> {
     within(String::deserialize(said)?, WORD_MOST, "surface")
-}
-
-/// `said`, where it is 1 to `most` letters; refused, naming the field
-/// `what` and its bound, where it is empty or longer.
-fn within<E: de::Error>(said: String, most: usize, what: &str) -> Result<String, E> {
-    if said.is_empty() || said.chars().count() > most {
-        return Err(E::custom(format_args!("`{what}` is 1 to {most} letters")));
-    }
-    Ok(said)
 }

@@ -231,10 +231,12 @@ shipped and tested.
   force of a tree whose quest reads sealed (`verbs/tree-ended.ts`):
   a provider that would refuse a tree holding uncommitted work may
   then keep that work whole somewhere of its own and remove the
-  tree. What it says it did (`say`) is written to the Journey as it
+  tree. Every `tree-release` hands its provider a way to say what it
+  did beyond removing the tree (`say`), forced or of a live quest
+  too. What it says is written to the Journey as it
   is said, at most eight lines a tree, and repeated in the answer;
   `say` throws where the Journey can't take a line, on a ninth,
-  and on one that says nothing. The word goes
+  and on one that says nothing. That its work has `ended` is said
   only to the provider the tree's record names, of a tree no other
   live quest tracks, with the quest's sessions read whole, and only
   once the machine says nothing else stands within the tree,
@@ -261,8 +263,9 @@ shipped and tested.
   a folder in, or for every tree where it doesn't say its folder,
   until the file is mended or removed. The asking walks every
   process, so the quest's own record and the stop are read again
-  once it has answered. A live quest's `tree-release` says neither,
-  and the built-in provider reads neither. `tree-adopt`'s
+  once it has answered. A live quest's `tree-release`, and a
+  forced one, hand over `say` alone, and the built-in provider
+  reads neither. `tree-adopt`'s
   answer says that adopting wrote no tree record,
   so unless a tree record names this session on the tree, a carry
   of the session to another machine is to be counted on leaving

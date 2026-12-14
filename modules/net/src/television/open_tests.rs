@@ -286,13 +286,13 @@ fn a_page_unanswered_once_is_asked_again_and_the_act_goes_on() {
 }
 
 #[test]
-fn an_app_the_tv_doesnt_say_it_has_is_sent_nothing_and_worth_trying_again_only_if_unheard() {
-    let unsure_by = |why: &str| Sweep {
-        unsure: vec![(DISNEY.to_owned(), why.to_owned())],
+fn an_app_the_tv_doesnt_say_it_has_is_sent_nothing_and_worth_trying_again_only_if_unsaid() {
+    let unsure_by = |id: &str, why: &str| Sweep {
+        unsure: vec![(id.to_owned(), why.to_owned())],
         missing: 1,
         ..sweep_of(apps())
     };
-    let unsure = || unsure_by("timed out");
+    let unsure = || unsure_by(DISNEY, "timed out");
     for (case, word, sweep, want) in [
         (
             "an app it hasn't",
@@ -331,21 +331,15 @@ fn an_app_the_tv_doesnt_say_it_has_is_sent_nothing_and_worth_trying_again_only_i
             Unacted::Unnamed(0),
         ),
         (
-            "a name net doesn't list, as the TV's own may be, beside one unanswered",
-            "Tubi",
-            unsure(),
+            "an app's id spaced out, answered with no app's page, as a TV just woken may",
+            " 3201901017640 ",
+            unsure_by(DISNEY, "it answered otherwise than a TV does"),
             Unacted::Unnamed(1),
         ),
         (
-            "an app's id answered with no app's page, as a TV just woken may",
-            DISNEY,
-            unsure_by("it answered otherwise than a TV does"),
-            Unacted::Unnamed(1),
-        ),
-        (
-            "an app net lists refused, saying nothing of whether it has it",
-            "disney+",
-            unsure_by("it refused to say: 403"),
+            "an app net lists, typed spaced out, refused, saying nothing of whether it has it",
+            " hbo   MAX ",
+            unsure_by("3201601007230", "it refused to say: 403"),
             Unacted::Unnamed(1),
         ),
         (
@@ -356,6 +350,23 @@ fn an_app_the_tv_doesnt_say_it_has_is_sent_nothing_and_worth_trying_again_only_i
                 ..sweep_of(apps())
             },
             Unacted::Unnamed(1),
+        ),
+        (
+            "a name net doesn't list beside one refused, one timed out and one left unasked",
+            "Tubi",
+            Sweep {
+                unsure: vec![
+                    (
+                        "3201601007625".to_owned(),
+                        "it refused to say: 403".to_owned(),
+                    ),
+                    (DISNEY.to_owned(), "timed out".to_owned()),
+                ],
+                unasked: vec![OLD_NETFLIX.to_owned()],
+                missing: 1,
+                ..sweep_of(apps())
+            },
+            Unacted::Unnamed(2),
         ),
         (
             "a list unanswered",
@@ -377,7 +388,7 @@ fn an_app_the_tv_doesnt_say_it_has_is_sent_nothing_and_worth_trying_again_only_i
 }
 
 #[test]
-fn a_word_net_doesnt_list_waits_on_an_id_put_off_alone() {
+fn a_word_net_doesnt_list_waits_on_an_id_refused_only_where_the_tv_put_it_off() {
     let refused = |status: u16| format!("it refused to say: {status}");
     for (why, unheard) in [
         (refused(400), 0),
@@ -476,18 +487,6 @@ fn a_close_of_an_app_found_idle_waits_on_its_other_ids_unsaid() {
             "one refused, saying nothing of whether it runs",
             "netflix",
             idle(NETFLIX, "it refused to say: 403", &[]),
-            untold(),
-        ),
-        (
-            "one put off by a busy TV",
-            "netflix",
-            idle(NETFLIX, "it refused to say: 500", &[]),
-            untold(),
-        ),
-        (
-            "one put off to later",
-            "netflix",
-            idle(NETFLIX, "it refused to say: 429", &[]),
             untold(),
         ),
         (

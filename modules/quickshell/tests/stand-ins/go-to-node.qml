@@ -16,6 +16,8 @@ SocketServer {
     property var sessions: []
     // The shell's watch of them, as it was asked: { id, socket }.
     property var watch: null
+    // Each steer it was asked, as «ADDRESS ACT», in the order asked.
+    property var steers: []
     function tell(change) {
         watch.socket.write(`${JSON.stringify(Object.assign({ id: watch.id }, change))}\n`);
         watch.socket.flush();
@@ -28,6 +30,8 @@ SocketServer {
         parser: SplitParser {
             onRead: line => {
                 const ask = JSON.parse(line);
+                if (ask.ask === "steer")
+                    node.steers = node.steers.concat([`${ask.address} ${ask.steer?.act}`]);
                 if (ask.ask === "watch" && ask.kind === "session")
                     node.watch = { id: ask.id, socket: asked };
                 const answer = GoToCases.answered(ask, node.sessions);

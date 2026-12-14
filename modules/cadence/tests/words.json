@@ -8,6 +8,7 @@
         "one": "1 reading out of spec",
         "none": "all in spec",
         "short": "{read} of {of} read, none out",
+        "uncounted": "all counted in spec, {count} not counted yet",
         "unread": "can't read what's in spec now"
       }
     },

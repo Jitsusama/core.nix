@@ -39,6 +39,7 @@
 //! - `landed`: what the sessions landed, and what of it Joel has read.
 //! - `seen`: the landings seen in a presence, kept past the five it holds.
 //! - `closed`: the closed orchestrators, and what reopening each needs.
+//! - `closed_row`: what a closed orchestrator's row says, its folder gone too.
 //! - `answered`: the sessions' answers to Joel's talks he hasn't read.
 //! - `talks`: Joel's talks with each session, the newest of each folded.
 //! - `windows`: which kitty pane and window each session here is in.
@@ -108,6 +109,7 @@ pub mod cells_place;
 pub mod cells_search;
 pub mod clock;
 pub mod closed;
+pub mod closed_row;
 #[cfg(test)]
 pub mod contract;
 pub mod desk;

@@ -75,8 +75,10 @@ impl From<MadeWordAsked> for MadeWord {
 #[derive(clap::Args)]
 pub(super) struct MadeAsked {
     /// The place the maker's program gave the machine as it made it.
-    /// One that opens with a dash is a place all the same, unless it
-    /// is one of this command's own flags or `--`.
+    /// One that opens with a dash is written after `--`, with `--by`
+    /// before it, as `mycelium made --by WORDS -- PLACE SAID`:
+    /// written bare, one that is a flag of this command's is read
+    /// as that flag.
     #[arg(allow_hyphen_values = true)]
     place: String,
     /// What it did to the machine there.

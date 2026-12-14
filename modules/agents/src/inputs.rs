@@ -928,7 +928,10 @@ impl Inputs {
             family: &family,
             there: &there,
         };
-        closed::closed(&listed, &quests, &live, &known)
+        let closed = closed::closed(&listed, &quests, &live, &known);
+        // Each says its folders from home where the one it ran in is gone.
+        let homely = |record| crate::closed_row::homely(record, &self.home);
+        closed.into_iter().map(homely).collect()
     }
 
     /// The boot the sessions to reopen are of, and where the sessions'
@@ -1019,13 +1022,11 @@ impl Inputs {
         let mut orchestrating = HashSet::new();
         orchestrators(&rows, &mut orchestrating);
         let drawers = self.drawers(&sessions, &orchestrating, (&answers, &waiting));
-        let closed = self.closed();
         served::made(&rows)
             .with_drawers(drawers)
             .with_recent(recent)
             .with_reopens(reopens)
             .with_landed(self.landed().0)
-            .with_closed(closed)
             .with_windows(windows::records(&sessions, &self.windows, &orchestrating))
             // Every session, ended ones too, since a look's cell has most
             // often ended; in_order keeps only those running or parked.
@@ -3030,6 +3031,31 @@ mod tests {
                  "stage": "sent", "after": "", "reply": "", "why": "", "came": ""}]})
             ],
             "its session's talks, served whole, and nothing else moves"
+        );
+    }
+
+    /// A closed orchestrator is told only on the rows of the places
+    /// that list one: no watch of the shell names a record of its own,
+    /// so a making serves none.
+    #[test]
+    fn a_closed_orchestrator_is_served_by_no_record_of_its_own() {
+        let mut inputs = crate::contract::inputs();
+        inputs.orchestrators = Some(json!({"orchestrators": [
+            {"quest": "QEST-MOORNG", "address": "MOORNG", "title": "Winter Moorings"}]}));
+        assert_eq!(
+            inputs.closed().len(),
+            1,
+            "the harness lists one orchestrator no session runs"
+        );
+        let mut served = served::Served::default();
+        let moved = served.take(inputs.made_as(1_797_249_600_000));
+        let closed: Vec<&Value> = (moved.changed.iter())
+            .filter(|one| one.get("closed").is_some())
+            .collect();
+        assert_eq!(
+            closed,
+            Vec::<&Value>::new(),
+            "a making serves a record of a closed orchestrator, which nothing reads"
         );
     }
 }

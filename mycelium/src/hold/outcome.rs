@@ -253,6 +253,42 @@ pub fn rewrite(dir: &Path, was: &Outcome, now: &Outcome) -> io::Result<()> {
 ///
 /// Where one is kept but won't read.
 pub fn read(dir: &Path, id: &str) -> io::Result<Option<Outcome>> {
+    Ok(written(dir, id)?.map(|written| written.outcome))
+}
+
+/// A kept end as its file says it.
+#[derive(Debug)]
+pub struct Written {
+    /// The outcome, as [`read`] reads it.
+    pub outcome: Outcome,
+    /// Whether the file says `unread`: its holder has yet to read the
+    /// program's last output, so `tail` and `typed` may still change
+    /// ([`write_unread`]). One that says no such key, or says it as
+    /// anything but `true`, doesn't.
+    pub unread: bool,
+    /// When the file was written.
+    pub at: SystemTime,
+}
+
+impl Written {
+    /// Whether the tail is the program's last: the file says no
+    /// `unread`, and was written `settled` ago or more. A holder from
+    /// before the key keeps its end twice and says neither apart, so
+    /// a file that says nothing is taken as whole only once such a
+    /// holder's wait for last output is over.
+    #[must_use]
+    pub fn whole(&self, settled: Duration) -> bool {
+        !self.unread && self.at.elapsed().is_ok_and(|age| age >= settled)
+    }
+}
+
+/// The outcome kept of the hold `id` in `dir` as its file says it, if
+/// one is.
+///
+/// # Errors
+///
+/// Where one is kept but won't read.
+pub fn written(dir: &Path, id: &str) -> io::Result<Option<Written>> {
     use rustix::fs::{Mode, OFlags};
     // Never a link followed, a pipe waited on or a terminal taken, since
     // anything of this login may have put one there.
@@ -263,17 +299,27 @@ pub fn read(dir: &Path, id: &str) -> io::Result<Option<Outcome>> {
         Err(rustix::io::Errno::NOENT) => return Ok(None),
         Err(error) => return Err(error.into()),
     };
-    if !file.metadata()?.is_file() {
+    let kept = file.metadata()?;
+    if !kept.is_file() {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
             "it isn't a plain file",
         ));
     }
+    let at = kept.modified()?;
     let mut said = Vec::new();
     file.take(READ_MOST).read_to_end(&mut said)?;
     let mut outcome: Outcome = serde_json::from_slice(&said).map_err(io::Error::other)?;
     cleaned(&mut outcome);
-    Ok(Some(outcome))
+    let unread = serde_json::from_slice::<serde_json::Value>(&said)
+        .ok()
+        .and_then(|said| said.get("unread").and_then(serde_json::Value::as_bool))
+        .unwrap_or(false);
+    Ok(Some(Written {
+        outcome,
+        unread,
+        at,
+    }))
 }
 
 /// Every outcome kept in `dir` that reads, at most [`KEPT_MOST`] of

@@ -2,6 +2,9 @@
 
 What `../folders.rs` keeps apart from itself, each a module of it:
 
+- `gone.rs`: the sessions another machine ran whose presence was let
+  go here, kept a week beside the claims, so one that ended there is
+  still known by who ran it.
 - `held.rs`: the record of what was held back from a machine, read
   and written: the hour's file and the file of what is older. A file
   of what is older that can't be read is said by its name and takes

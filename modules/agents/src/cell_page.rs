@@ -533,6 +533,9 @@ impl<'a> Page<'_, 'a> {
         // address is said, in capitals. The realm finds a cell by an
         // address it only lists too, which names nobody here: whoever
         // lists another's address would else be said to have started.
+        // A starter that has since taken up another address is so said
+        // as the address the book holds: the node books a starter by
+        // what it went by as it asked and follows it no further.
         let goes_by = |by: &str| {
             let found = self.realm.cell(by);
             found.filter(|cell| cell.session.address().eq_ignore_ascii_case(by))
@@ -544,24 +547,28 @@ impl<'a> Page<'_, 'a> {
             }
             None => Says::words(capitals(by)),
         };
-        let booked = &session.0["started_by"];
-        let booked = booked.as_str().or_else(|| booked["address"].as_str());
+        let book = &session.0["started_by"];
+        let booked = book.as_str().or_else(|| book["address"].as_str());
         // The cell itself asking is none, as the node's own record of a
         // cell drops an asker that names it, and sessions of one quest
         // share an address, so one may truly start another. Any other
-        // word there the page can name nobody from (an address past
-        // this crate's twelve letters, a shape or a spelling a later
-        // node writes) names nobody. The node's own reader takes such
-        // a word as none, which costs it nothing; here none would let
-        // the session's own claim of an orchestrator stand in for a
-        // word of the node's, so it is held apart.
+        // word of the node's the page can name nobody from (an address
+        // past this crate's twelve letters, a shape or a spelling a
+        // later node writes), in its book or in its reading of who
+        // asked, names nobody. The node's own reader takes such a word
+        // as none, which costs it nothing; here none would let the
+        // session's own claim of an orchestrator stand in for a word
+        // of the node's, so each is held apart: the presence is asked
+        // only where the node said nothing, or said the cell itself.
         let read = &session.0["asked_by"];
         let he = read.as_str() == Some("person");
         let asking = (read.as_object().filter(|said| said.len() == 1))
             .and_then(|said| said.get("cell")?.as_str());
         let asker = asking.filter(other);
-        let unnamed = !read.is_null() && !he && !asking.is_some_and(own);
-        let leads = Some(session.led_by()).filter(|by| !he && !unnamed && other(by) && !his(by));
+        let unbooked = !book.is_null() && booked.is_none_or(|by| !by.is_empty() && !shaped(by));
+        let unasked = !read.is_null() && !he && asker.is_none() && !asking.is_some_and(own);
+        let unread = unbooked || unasked;
+        let leads = Some(session.led_by()).filter(|by| !he && !unread && other(by) && !his(by));
         let by = match booked.filter(other).or(asker).or(leads) {
             Some(by) => cell(by),
             None if he => Says::words(words.agents.word("you")),

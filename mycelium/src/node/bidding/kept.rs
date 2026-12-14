@@ -250,14 +250,40 @@ fn set_aside(file: &Path, why: &str) -> bool {
 }
 
 /// Writes `held` to `file` whole, beside it first, flushed to the disk
-/// and renamed into place, so a reader never finds it half written.
+/// and renamed into place, so a reader never finds it half written,
+/// then flushes the folder, so the rename outlasts a power loss. A
+/// write that fails leaves nothing beside the file.
+///
+/// A folder that can't be flushed refuses nothing: the file already
+/// holds the bid, so refusing it would leave the node holding other
+/// than its next start reads.
 fn written(file: &Path, held: &BTreeMap<Key, Bidding>) -> io::Result<()> {
     let beside = file.with_extension("json.new");
-    let mut new = fs::File::create(&beside)?;
+    let placed = laid(&beside, held).and_then(|()| fs::rename(&beside, file));
+    if placed.is_err() {
+        let _ = fs::remove_file(&beside);
+        return placed;
+    }
+    let folder = match file.parent() {
+        Some(folder) if !folder.as_os_str().is_empty() => folder,
+        _ => Path::new("."),
+    };
+    if let Err(error) = fs::File::open(folder).and_then(|folder| folder.sync_all()) {
+        said!(
+            "{}'s folder can't be flushed to the disk ({error}); the bid is kept, and a \
+             power loss before the disk settles may bring back what stood there",
+            file.display()
+        );
+    }
+    Ok(())
+}
+
+/// Writes `held` to `beside` whole and flushes it to the disk.
+fn laid(beside: &Path, held: &BTreeMap<Key, Bidding>) -> io::Result<()> {
+    let mut new = fs::File::create(beside)?;
     let list: Vec<&Bidding> = held.values().collect();
     io::Write::write_all(&mut new, &serde_json::to_vec(&list)?)?;
-    new.sync_all()?;
-    fs::rename(&beside, file)
+    new.sync_all()
 }
 
 #[cfg(test)]
@@ -500,6 +526,44 @@ mod tests {
             of(&biddings(dir.path()), TIDE, now),
             Some(post),
             "the next start reads another bidding than the node held"
+        );
+    }
+
+    #[test]
+    fn a_bid_that_cant_take_the_files_place_leaves_nothing_beside_it() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let now = at("2026-12-14T15:01:00Z");
+        let post = bid(TIDE, Mode::Post, at("2026-12-14T15:00:00Z"));
+        let kept = holding(dir.path(), std::slice::from_ref(&post));
+        let file = dir.path().join("biddings.json");
+        // A folder where the file stood: what is written beside it can't take its place.
+        fs::remove_file(&file).expect("the file goes");
+        fs::create_dir(&file).expect("a folder in its place");
+        let refused = kept
+            .bid_here(bid(TIDE, Mode::Decline, now), now)
+            .expect_err("a decline that never took the file's place was answered as kept");
+        assert!(
+            refused.contains("couldn't be written"),
+            "the refusal doesn't say the file: {refused}"
+        );
+        assert_eq!(
+            of(&kept, TIDE, now),
+            Some(post),
+            "the node holds a decline its next start won't read"
+        );
+        assert!(
+            !dir.path().join("biddings.json.new").exists(),
+            "a write that failed left its file beside the one it couldn't replace"
+        );
+        fs::remove_dir(&file).expect("the folder goes");
+        let decline = kept
+            .bid_here(bid(TIDE, Mode::Decline, now), now)
+            .expect("asked again once the file can be written, the bid is refused");
+        drop(kept);
+        assert_eq!(
+            of(&biddings(dir.path()), TIDE, now),
+            Some(decline),
+            "the next start doesn't read the bid asked again"
         );
     }
 

@@ -359,12 +359,23 @@
   # much each asks; and For You counting what waits on Joel, as
   # modules/quickshell/tests/marks.qml holds them. The rule is told nothing
   # of his keys, which only says the margin can't hand it any while it has
-  # none: so the margin, what it says and its rule are read too, and none
-  # may name what hears his keys, the idle monitor or the keys' times
-  # (Joel, 2026-12-14: "I really don't want my typing stopping anything").
+  # none: so the margin, what it says, its rule and the ledge that lays the
+  # letters and its script (modules/margin-cat) are read too, and none may
+  # name what hears his keys in this shell, as
+  # tests/margin-names-no-keys.sh says (Joel, 2026-12-14: "I really don't
+  # want my typing stopping anything"). What the cat's screen hands the
+  # ledge, her seat, what she's doing and the puppy's visit, isn't read:
+  # that file hears his keys for her play.
   the-margins-things-stand-level =
     let
       qt = pkgs.qt6.qtdeclarative;
+      read = map (one: "${one}") [
+        ../Margin.qml
+        ../MarginSays.qml
+        ../Marks.js
+        ../../margin-cat/MarginCatLedge.qml
+        ../../margin-cat/MarginCatLetters.js
+      ];
     in
     pkgs.runCommandLocal "the-margins-things-stand-level" { } ''
       cp ${../tests/marks.qml} marks.qml
@@ -374,8 +385,7 @@
       export FONTCONFIG_FILE=${noFonts}
       ${shellFolderLint}
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml marks.qml
-      if grep -nE 'IdleMonitor|KeyTimes' ${../Margin.qml} ${../MarginSays.qml} ${../Marks.js}; then
-        echo "the margin hears his keys in the lines above" >&2; exit 1; fi
+      ${lib.getExe pkgs.bash} ${../tests/margin-names-no-keys.sh} ${toString read}
       touch $out
     '';
 

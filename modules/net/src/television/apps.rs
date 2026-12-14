@@ -681,7 +681,7 @@ fn lookable(tv: &samsung::Asked) -> Option<IpAddr> {
 /// once it has answered on it, so one kept for the next ask would be found
 /// closed: each ask opens its own.
 pub fn agent() -> ureq::Agent {
-    crate::sources::at_home()
+    crate::sources::unproxied()
         .timeout_global(Some(ASKED))
         .max_redirects(0)
         .max_idle_connections(0)
@@ -726,8 +726,8 @@ pub fn apps(context: &Context, network: &Network, device: &Device) -> Result<(),
 }
 
 /// `net.apps/1`: the apps a TV has installed, in `order`'s order, each
-/// with whether it's running and on screen, and how many of the apps net
-/// knows it didn't say either way of.
+/// with whether it's running and on screen, and how many of the ids it
+/// knows net didn't learn either way of.
 pub fn answer(device: &Device, apps: &[App], unsaid: usize) -> Value {
     json!({
         "schema": "net.apps/1",
@@ -748,8 +748,8 @@ pub fn answer(device: &Device, apps: &[App], unsaid: usize) -> Value {
 const COLUMNS: [(&str, Align); 2] = [("app", Align::Left), ("now", Align::Left)];
 
 /// The apps as a table under the TV's name: each app, and beside it on
-/// screen or running where it is, then how many of the apps net knows
-/// the TV didn't say either way of, where any.
+/// screen or running where it is, then how many of the ids it knows net
+/// didn't learn either way of, where any.
 pub fn view(device: &Device, apps: &[App], unsaid: usize, pen: &Pen, room: Room) -> String {
     let mut parts = vec![vec![pen.title(&device.name)]];
     if apps.is_empty() {
@@ -760,7 +760,7 @@ pub fn view(device: &Device, apps: &[App], unsaid: usize, pen: &Pen, room: Room)
     if unsaid > 0 {
         parts.push(vec![pen.role(
             "muted",
-            &format!("{unsaid} of the apps net knows went unanswered"),
+            &format!("net didn't learn either way of {unsaid} of the ids it knows"),
         )]);
     }
     layout::joined(parts)
