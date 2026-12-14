@@ -249,3 +249,32 @@ fn a_want_a_link_carried_from_another_machine_is_read_into_its_record_and_back_t
         "and a reader of that record's text holds the very want"
     );
 }
+
+// A harness from before a want said its id, its ask or its marks says
+// none of them, and a node relays its record to readers that compare
+// what they are sent: a word written for a want that said none, or a
+// word moved, would tell each of them of a change that never was.
+#[test]
+fn a_want_that_says_none_of_them_is_written_byte_for_byte_as_it_was() {
+    let plain = format!("{{\"kind\":\"question\",\"since\":\"{SINCE}\",\"said\":\"Which tide?\"}}");
+    let whole = format!(
+        "{{\"kind\":\"blocked\",\"since\":\"{SINCE}\",\"said\":\"No tide table\",\
+         \"asked\":\"No tide table.\\nSend one.\"}}"
+    );
+    for wants in [&plain, &whole] {
+        assert_eq!(
+            written(wants),
+            record(wants),
+            "a want that says none of them is written as it was read"
+        );
+    }
+    let unsaid = plain.replace(
+        '}',
+        ",\"id\":null,\"ask\":null,\"held\":false,\"answer\":false}",
+    );
+    assert_eq!(
+        written(&unsaid),
+        record(&plain),
+        "and one that says each as nothing is written with none of them"
+    );
+}
