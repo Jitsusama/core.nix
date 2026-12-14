@@ -799,7 +799,7 @@ impl Places {
     /// since. Carrying it again mends neither for a seat's own, so
     /// each of the two says when the quest was taken back and the
     /// command of a person's that gives it again.
-    pub fn take_for_a_seats_own_as_judged(
+    pub fn take_for_a_sessions_own_as_judged(
         &self,
         from: &str,
         id: &str,
@@ -1591,8 +1591,8 @@ impl Places {
     #[must_use]
     pub fn given_a_session(&self, worker: &str, id: &str) -> bool {
         let mark = || fs::read(self.given_to(worker).join(id));
-        let seat = |mark: Vec<u8>| mark == SEATED || mark == ASKED;
-        may_be_machine(worker) && is_quest(id) && mark().is_ok_and(seat)
+        let marks_one = |mark: Vec<u8>| mark == SEATED || mark == ASKED;
+        may_be_machine(worker) && is_quest(id) && mark().is_ok_and(marks_one)
     }
 
     /// Gives worker `worker`, given nothing of quest `id`, a seat on
@@ -3317,7 +3317,7 @@ impl Marking {
     /// Makes the mark, holding this machine's gifts and only where
     /// the quest wasn't taken back since it was judged
     /// ([`Places::take_for_a_carry_as_judged`],
-    /// [`Places::take_for_a_seats_own_as_judged`]). It waits for the
+    /// [`Places::take_for_a_sessions_own_as_judged`]). It waits for the
     /// gifts as long as a person's word does, so it is for a thread
     /// that may block.
     ///
@@ -27433,8 +27433,8 @@ mod tests {
         );
         let middle = format!("---\nparent: {TWO_ABOVE}\n---\n# Middle\n");
         put(quests, &format!("{ONE_ABOVE}/README.md"), &middle);
-        let seated = format!("---\nparent: {ONE_ABOVE}\n---\n# Seated\n");
-        put(quests, &format!("{QUEST}/README.md"), &seated);
+        let readme = format!("---\nparent: {ONE_ABOVE}\n---\n# Seated\n");
+        put(quests, &format!("{QUEST}/README.md"), &readme);
         skiff
             .places
             .offer_to("tern", QUEST, &[])
@@ -27663,8 +27663,8 @@ mod tests {
         let quests = &skiff.places.quests;
         put(quests, &format!("{TWO_ABOVE}/README.md"), TOP_README);
         put(quests, &format!("{TWO_ABOVE}/JOURNEY.md"), "# Journey\n");
-        let seated = format!("---\nparent: {TWO_ABOVE}\n---\n# Seated\n");
-        put(quests, &format!("{QUEST}/README.md"), &seated);
+        let readme = format!("---\nparent: {TWO_ABOVE}\n---\n# Seated\n");
+        put(quests, &format!("{QUEST}/README.md"), &readme);
         share(&skiff, TWO_ABOVE);
         skiff
             .places
@@ -27774,8 +27774,8 @@ mod tests {
         put(quests, &format!("{TWO_ABOVE}/README.md"), TOP_README);
         let middle = format!("---\nparent: {TWO_ABOVE}\n---\n# Middle\n");
         put(quests, &format!("{ONE_ABOVE}/README.md"), &middle);
-        let seated = format!("---\nparent: {ONE_ABOVE}\n---\n# Seated\n");
-        put(quests, &format!("{QUEST}/README.md"), &seated);
+        let readme = format!("---\nparent: {ONE_ABOVE}\n---\n# Seated\n");
+        put(quests, &format!("{QUEST}/README.md"), &readme);
         let other = "QEST-20261026-IZH11J";
         shared(&skiff, other, "---\nparent: null\n---\n# Another's\n");
 
@@ -27901,8 +27901,8 @@ mod tests {
         put(quests, &format!("{TWO_ABOVE}/README.md"), TOP_README);
         let middle = format!("---\nparent: {TWO_ABOVE}\n---\n# Middle\n");
         put(quests, &format!("{ONE_ABOVE}/README.md"), &middle);
-        let seated = format!("---\nparent: {ONE_ABOVE}\n---\n# Seated\n");
-        put(quests, &format!("{QUEST}/README.md"), &seated);
+        let readme = format!("---\nparent: {ONE_ABOVE}\n---\n# Seated\n");
+        put(quests, &format!("{QUEST}/README.md"), &readme);
         skiff
             .places
             .begun_beside("osprey", ONE_ABOVE)
@@ -29306,10 +29306,10 @@ mod tests {
         shared(&skiff, QUEST, "# Given\n");
         let aside = skiff.places.state.join("given.new");
         fs::create_dir_all(&aside).expect("a folder where the mark is written aside");
-        let seated = skiff.places.session_for_a_carry("tern", QUEST);
+        let gave = skiff.places.session_for_a_carry("tern", QUEST);
         assert!(
-            seated.is_err() && !skiff.places.given("tern", QUEST),
-            "a mark that can't be written aside whole is made nowhere: {seated:?}"
+            gave.is_err() && !skiff.places.given("tern", QUEST),
+            "a mark that can't be written aside whole is made nowhere: {gave:?}"
         );
         fs::remove_dir(&aside).expect("taken away");
         skiff
@@ -36911,7 +36911,7 @@ mod tests {
             !lifted(),
             "what answers an older taking back lifts none: {first}"
         );
-        let refused = places.take_for_a_seats_own_as_judged("tern", QUEST, Some(later));
+        let refused = places.take_for_a_sessions_own_as_judged("tern", QUEST, Some(later));
         assert!(
             refused.is_err() && !places.takes_carry("tern", QUEST).expect("looked for"),
             "so a seat's own makes no mark under it: {refused:?}"
@@ -36940,7 +36940,7 @@ mod tests {
         // Judged against the time that stands, and judged before it.
         for judged in [kept, None] {
             let refused = places
-                .take_for_a_seats_own_as_judged("tern", QUEST, judged)
+                .take_for_a_sessions_own_as_judged("tern", QUEST, judged)
                 .expect_err("held against a seat's own");
             let said = refused.to_string();
             assert!(
@@ -36990,7 +36990,7 @@ mod tests {
         let pair = places.state.join("siblings/tern").join(QUEST);
         let marked = || places.takes_carry("tern", QUEST).expect("looked for");
         let unmark = || fs::remove_file(pair.join(CARRY)).expect("the mark taken away");
-        let own = |judged| places.take_for_a_seats_own_as_judged("tern", QUEST, judged);
+        let own = |judged| places.take_for_a_sessions_own_as_judged("tern", QUEST, judged);
         own(None).expect("never taken back, it needs no gift by hand");
         assert!(marked(), "judged with none taken back, and none since");
         places.take_back("tern", QUEST).expect("taken back");
