@@ -199,3 +199,52 @@ fn who_asked_a_start_is_unsaid_without_its_seeds_hash_where_nobody_is_said_behin
         );
     }
 }
+
+// A session's own pi asks a plain start at its node's socket, and
+// says there that the person is behind it as a sprout does. The
+// start carries that word to the node, and writes no such key where
+// it says no or nothing, so a node from before the word reads every
+// start that doesn't say it.
+#[test]
+fn a_start_says_the_person_is_behind_its_asker_and_leaves_the_key_out_where_it_says_nothing() {
+    for (said, kept) in [
+        (
+            r#"{"work":{},"command":["pi"],"behind":true}"#,
+            Some(json!(true)),
+        ),
+        (r#"{"work":{},"command":["pi"],"behind":false}"#, None),
+        (r#"{"work":{},"command":["pi"]}"#, None),
+    ] {
+        let start: Start = serde_json::from_str(said).expect("a start reads");
+        let written = serde_json::to_value(&start).expect("a start writes");
+        assert_eq!(
+            written.get("behind"),
+            kept.as_ref(),
+            "read as its asker said it and written only where it was said so: {said}"
+        );
+    }
+}
+
+// A plain start's command hands its session no seed, so there is no
+// hash of one to say: who asked it is said with none, only where
+// its asker said the person is behind it beside how its hold stood,
+// and no key of a hash is written, empty or otherwise.
+#[test]
+fn who_asked_a_start_that_hands_no_seed_is_said_with_no_hash_where_its_asker_said_who_is_behind() {
+    let written = written_of(&a_cell_saying(r#","joined":1,"behind":true"#));
+    assert_eq!(
+        written.get("by"),
+        Some(&json!({"cell": "OSPREY"})),
+        "who asked is read and written back: {written}"
+    );
+    assert_eq!(
+        (written.get("joined"), written.get("behind")),
+        (Some(&json!(1)), Some(&json!(true))),
+        "with how its hold stood and its asker's word: {written}"
+    );
+    assert_eq!(
+        written.get("words"),
+        None,
+        "and no hash of a seed it never had: {written}"
+    );
+}
