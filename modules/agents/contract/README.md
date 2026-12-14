@@ -785,9 +785,22 @@ act its lead cell's row has, but the lead's own Map and its steps; a
 lead that is no cell of the network lends it none. The closed
 orchestrators rest under Orchestrations' fold, which is headed for them
 alone where none is open: each a row of kind `closed-orchestrator`,
-muted, saying what today's Closed says of it, with no act of the
-daemon's and its record as `held.closed`, which the shell reopens it
-from.
+muted, saying that it is closed (`keep` 4) and what its quests spent
+today (`keep` 3), with no act of the daemon's and its record as
+`held.closed`, which the shell reopens it from. Where the folder its
+session ran in is gone (`held.closed.gone`) its side leads with that,
+in the words of Start Afresh and the folders said from home: "~/x is
+gone · starts in ~/y", or "~/x is gone" where its quest's start folder
+is gone too. Those words wear `hue` `text`, plain ink, so they read on
+a muted row, the row's own mark staying muted since one at rest needs
+nothing of him; they keep their place longest (`keep` 4), that it is
+closed giving way before them (`keep` 3) and the spend before both
+(`keep` 2). One with nowhere to start, which the shell gives no act of
+its own, carries its own `drawer`, titled by its name, its one fact
+Folder saying the same words: why it can be neither reopened nor
+started afresh. The shell still lists what he said to it a step in, as
+it does for any closed one. The row a search finds by name is the same
+row.
 
 A network's `held` is the `name` the node calls it by and its `shape`,
 and for a repository's network `repository` too: the key its cells'
