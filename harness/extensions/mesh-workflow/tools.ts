@@ -451,7 +451,7 @@ export function registerTools(
 					"Nothing was kept: this pi keeps no folder for what waits on the person.",
 				);
 			}
-			const outcome = waitOnPerson(at.waiting, params);
+			const outcome = waitOnPerson(at.waiting, params, at.onARoom === true);
 			if (outcome.written) sayToDos(at.waiting, at.peer);
 			const told = await waitTold(at, outcome);
 			// No launcher reads such a machine: only the steward's line reaches.
