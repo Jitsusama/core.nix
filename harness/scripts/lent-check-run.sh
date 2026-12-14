@@ -46,6 +46,13 @@
 # vitest names no file for an error. Errors that come again fail the
 # check unless the same run at BASE raises them too, as a lender can
 # make main do every time (1OGSE7's council on #2732, F4).
+#
+# A run that passes ends on two lines: whether it ever ran BASE's own
+# checkout, then that it passed. The gate that started it reads them
+# (scripts/lent-check-gate.sh), since a pass in which BASE excused
+# nothing is a pass against any base that judges the same, and one in
+# which BASE was run is a pass against that BASE alone. They are
+# reworded only with that gate's reader.
 set -euo pipefail
 
 base=${1:?lent-check-run.sh BASE}
@@ -295,4 +302,9 @@ judge head --changed "$base"
 echo "lent-check-run: running every test under tests/package" >&2
 judge package tests/package
 pnpm load-check
+if [[ -d $at_base ]]; then
+  echo "lent-check-run: what failed here was held against $base, whose own checkout was run" >&2
+else
+  echo "lent-check-run: nothing here was held against $base, whose own checkout was never run" >&2
+fi
 echo "lent-check-run: passed" >&2
