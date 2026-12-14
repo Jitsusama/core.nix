@@ -37,7 +37,7 @@ never stands beside the one held.
 
 That holds of two files judged here alone: a session parked here this
 boot stands over a far machine's living word of it too, and the word
-is only refused. Where a link has held such a word 45 seconds, and it
+is only refused. Where a link has held such a word 106 seconds, and it
 says the session lives there (neither parked nor ended), the session
 is held twice, unless every word of it that is this machine's own
 says it ended, which holds its id here and no session. A link reads
@@ -45,9 +45,13 @@ that from
 the presences once for each time they move, and takes an id as ended
 only from a reading that was whole and left no file out: until it has
 one, such an id is said held twice still, and one that stands here
-again is left out until a reading holds its word. 45 seconds is
-longer than the carries measured so far took on their way, and no
-bound on one: a large tree's carry may take longer, so nothing that
+again is left out until a reading holds its word. 106 seconds is
+as long as a link waits for a session carried from one worker
+machine to another to end at the first, sized to that end said
+late, held, and held once more where the first one's link is made
+anew (A Link, below), and
+no bound on a carry: a large tree's carry may take longer, so
+nothing that
 acts on `twice` may lean on it as one. Each link says those it holds
 so to this machine's node, the 64 least and a count of the rest; one
 another machine dialled says them on the line that carries its node's
@@ -1039,11 +1043,14 @@ judges the lines that landed since the node watched and, of those
 its store held, none before the read hands them over. Until 11
 December 2026 a node took no client before that read ended. A worker machine's
 sessions try its socket again 1, 3, 7, 15 and 31 seconds after its
-node went, each to say its presence, and the machine that made the
-worker machine carries a session's end out 20 seconds after it hears it: a
-worker machine that read 50,000 messages for 28.8 seconds answered the try at
-15 seconds after 29, so its rows ended there and came back, at each
-start of its node.
+node went, and every 30 seconds from then, each to say its presence,
+and the machine that made the worker machine holds a session that
+node's first `Have` left out for 60 seconds, two turns of those 30,
+before it carries its end out. Until 14 December 2026 it held one 20
+seconds: a worker machine that read 50,000 messages for 28.8 seconds
+answered the try at 15 seconds after 29, so its rows ended there and
+came back, at each start of its node. How long a session whose end
+its node said before it went is held is said in A Link, below.
 
 One link at a time carries a machine's sessions into a store: it claims
 that machine first, by a lock in `~/.local/state/mycelium/claims/`. A

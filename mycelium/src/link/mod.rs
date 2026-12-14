@@ -177,7 +177,7 @@ use messages::sent::paths::PATH_MOST;
 use messages::sent::read_back::{DayRead, READ_BACK};
 use messages::sent::whole::Whole;
 use presence::heard::elsewhere::keeps_shown;
-use presence::heard::ended::{ENDS_AFTER, HeldEnd, Unnamed};
+use presence::heard::ended::{ENDS_AFTER, HeldEnd, PRESENTS_WITHIN, Unnamed};
 use presence::heard::few::{Earlier, Keeps};
 use presence::heard::moving::Moving;
 use presence::heard::names::holds_name;
@@ -3350,8 +3350,8 @@ struct End<S: Store> {
     /// ended for a moment and says it again, and one replaced as it
     /// runs opens its link with no session to name until each says its
     /// presence again; an end carried out at once had every machine
-    /// see the session go and come back. So each is held
-    /// [`ENDS_AFTER`], and dropped where the session returns first
+    /// see the session go and come back. So each is held a while
+    /// ([`HeldEnd::held_for`]), dropped where the session returns first
     /// ([`Self::returned`]); it is carried out at the first look after,
     /// though not while a word of its session waits to be judged
     /// ([`Self::unkept`]), which settles it. One that can't be carried
@@ -3417,13 +3417,13 @@ struct End<S: Store> {
     longest_return: Option<Duration>,
     /// The sessions whose held end this end carried out as its time
     /// came, within [`RETURN_WATCHED`], the latest [`MOST_ENDED`] of
-    /// them, each with when its end first came: a presence of one kept
-    /// after says how long the session took to return, and how far
-    /// past the hold that was.
+    /// them, each as it was held: a presence of one kept after says
+    /// how long the session took to return from when its end first
+    /// came, and how far past its hold that was.
     ///
     /// [`MOST_ENDED`]: crate::link::presence::heard::ended::MOST_ENDED
     /// [`RETURN_WATCHED`]: crate::link::presence::heard::ended::RETURN_WATCHED
-    ended: VecDeque<(String, tokio::time::Instant)>,
+    ended: VecDeque<(String, HeldEnd)>,
     /// The names each of a worker's sessions was kept without, as another
     /// session holds them ([`kept_named`]), by session: a word it signs
     /// with one is refused, so the session is told ([`Self::tell_refused`]).
@@ -7043,10 +7043,7 @@ impl<S: Store> End<S> {
             there,
             |machine| self.store.is_worker(machine),
             |session| self.sent.contains_key(session),
-            (
-                |machine| self.store.admitted_at(machine),
-                |quest, machine| self.kept_from_machines(quest, machine),
-            ),
+            |quest, machine| self.kept_from_machines(quest, machine),
             now(),
             &mut chosen,
         );
@@ -8153,11 +8150,11 @@ mod tests {
     mod ahead_unsaid;
     mod catch_up_left;
     mod catch_up_week;
-    mod dialled;
     mod entries;
     mod fed_runs;
     mod guards_again;
     mod have_living;
+    mod held_a_minute;
     mod held_returns;
     mod held_twice;
     mod here_mark;
@@ -8223,8 +8220,7 @@ mod tests {
     use crate::steer;
     use crate::store::memory::Memory;
     use crate::wire::{By, Ran, Run, Start, Started};
-    use dialled::dialled_starting;
-    use makers::made_by_tern;
+    use makers::{dialled_starting, made_by_tern};
 
     #[test]
     fn a_runs_quest_crosses_the_link_as_its_node_said_it() {
@@ -15145,7 +15141,7 @@ mod tests {
             .expect("a memory store puts");
         skiff.mark_worker("osprey", true);
         until(&kestrel, |store| held_of(store, "ospr01").is_some()).await;
-        let nearly = i64::try_from(ENDS_AFTER.as_millis()).expect("a few seconds") - 300;
+        let nearly = i64::try_from(stubs::STANDS.as_millis()).expect("two minutes") - 300;
         store::out_of_reach(&skiff, "osprey", now() - nearly, None, i64::MAX);
         until(&kestrel, |store| held_of(store, "ospr01").is_none()).await;
         assert!(
@@ -15157,26 +15153,20 @@ mod tests {
     #[tokio::test]
     async fn a_stub_stands_on_where_a_link_with_its_machine_came_back_inside_the_hold() {
         // Proves the stub a home node told a worker of another worker's
-        // session stands on past the hold from its link's drop where a
-        // link with that machine was let in since: the home holds each
-        // session such a link leaves unnamed from its Have, so one that
-        // says its presence inside that hold neither ends nor begins
-        // again at the machines told of it. A node back 15 seconds
-        // after its link dropped kept its sessions at home and still
-        // had each end and begin again at every other room (our round
-        // on #975, F8 and F21). And that the link back bounds it: with
-        // no presence said, the stub ends once the hold from that link
-        // is spent, and two looks more.
+        // session stands on past the minute a link with its machine
+        // has to come back: the home holds each session such a link
+        // leaves unnamed a minute from its Have, so one that says its
+        // presence inside that neither ends nor begins again at the
+        // machines told of it. And that the mark alone bounds it: a
+        // link let in since holds no stub on, so none stands for as
+        // long as its machine keeps coming back and never says its
+        // sessions.
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (skiff, kestrel) = (Memory::default(), Memory::default());
         let lane = |session: &str| json!({"session": session, "groups": []});
         kestrel.start_here("kest01", lane("kest01"), true);
         let _to_kestrel = home_linked(&skiff, &kestrel, "kestrel", true, dir.path());
-        let lanes = [
-            ("ospr01", "osprey"),
-            ("hern01", "heron"),
-            ("gull01", "gull"),
-        ];
+        let lanes = [("ospr01", "osprey"), ("gull01", "gull")];
         for (session, machine) in lanes {
             skiff
                 .put_presence(session, machine, &lane(session))
@@ -15189,24 +15179,19 @@ mod tests {
         })
         .await;
         let told = held_of(&kestrel, "ospr01").expect("the stub, told");
-        let hold = i64::try_from(ENDS_AFTER.as_millis()).expect("a few seconds");
-        let looks = i64::try_from((LOOK_EVERY * 2).as_millis()).expect("a few seconds");
 
-        // Osprey's link dropped a second more than the hold ago and
-        // one was let in two seconds ago, a second inside that hold,
-        // whose sessions have yet to say their presence: the stub has
-        // the hold from that link left to stand, however slowly this
-        // test runs, where a link counted only once the drop's hold
-        // is spent would have it end at the first telling.
+        // Osprey's link dropped 80 s ago and one was let in 20 s
+        // ago, whose sessions have yet to say their presence: the
+        // stub has 42 s left to stand, more than any wait here has.
         skiff
-            .mark_admitted("osprey", now() - 2_000)
+            .mark_admitted("osprey", now() - 20_000)
             .expect("a memory store marks");
-        store::out_of_reach(&skiff, "osprey", now() - hold - 1_000, None, i64::MAX);
+        store::out_of_reach(&skiff, "osprey", now() - 80_000, None, i64::MAX);
         told_past(&skiff, &kestrel, "home01").await;
         assert_eq!(
             held_of(&kestrel, "ospr01").as_ref(),
             Some(&told),
-            "the stub didn't stand on as a link with its machine came back"
+            "the stub didn't stand through the minute its machine's link had to come back"
         );
         skiff
             .put_presence("ospr01", "osprey", &lane("ospr01"))
@@ -15223,40 +15208,20 @@ mod tests {
             kestrel.gone()
         );
 
-        // Heron's link dropped a second short of twice the hold ago
-        // and one was let in inside the drop's hold, the hold and two
-        // looks and half a second ago, and none of its sessions has
-        // said its presence: the hold from that link is spent, so the
-        // stub is gone by the first telling past the marks, where a
-        // hold counted to its bound for any link since the drop would
-        // have it stand three seconds more.
-        skiff
-            .mark_admitted("heron", now() - hold - looks - 500)
-            .expect("a memory store marks");
-        store::out_of_reach(&skiff, "heron", now() - hold * 2 + 1_000, None, i64::MAX);
-        told_past(&skiff, &kestrel, "home03").await;
-        assert!(
-            held_of(&kestrel, "hern01").is_none(),
-            "the stub stood past the hold from the link let in inside the drop's"
-        );
-
-        // Gull's link dropped twice the hold and ten seconds ago, and
-        // one was let in five seconds ago, as a node that links again
-        // and again without saying its sessions has: a link let in
-        // once the drop's own hold is spent holds no stub on, so none
-        // stands for as long as its machine keeps coming back (our
-        // round on this change, F1 and F15).
+        // Gull's link dropped half a second longer ago than a stub
+        // stands, and one was let in five seconds ago, as a node that
+        // links again and again without saying its sessions has. An
+        // end is said ahead of a presence, so the stub is gone by the
+        // first telling past the marks.
+        let stands = i64::try_from(stubs::STANDS.as_millis()).expect("two minutes");
         skiff
             .mark_admitted("gull", now() - 5_000)
             .expect("a memory store marks");
-        store::out_of_reach(&skiff, "gull", now() - hold * 2 - 10_000, None, i64::MAX);
-        // An end is said ahead of a presence, so the stub is gone by
-        // the first telling past the marks, where a hold counted from
-        // the link let in would have it stand 17 seconds more.
-        told_past(&skiff, &kestrel, "home04").await;
+        store::out_of_reach(&skiff, "gull", now() - stands - 500, None, i64::MAX);
+        told_past(&skiff, &kestrel, "home03").await;
         assert!(
             held_of(&kestrel, "gull01").is_none(),
-            "a link let in once the drop's hold was spent held the stub on"
+            "a link let in since its mark held the stub on past its time"
         );
         assert!(
             held_of(&kestrel, "ospr01").is_some(),
@@ -28649,7 +28614,7 @@ mod tests {
     // the home node kept no record of a lane for those seconds and a
     // sender there was told nobody ran under its address. An end held
     // as its link drops outlives it, and the next link's Have holds
-    // each session it doesn't name as an end said is held. What is
+    // each session it doesn't name a minute for its return. What is
     // shown is the home node's record, which reads out of reach while
     // no link stands: a peer's stub of the lane still goes with the
     // link, as every stub does.
@@ -28689,8 +28654,19 @@ mod tests {
         .await;
 
         // Those that never say it again go once the hold is over.
+        passes(&skiff, &mut tern_writing, PRESENTS_WITHIN / 2, "fourth").await;
+        assert!(
+            standing(&skiff, "lane02"),
+            "lane02, which the Have left out, is held its minute: {:?}",
+            skiff.gone()
+        );
+        assert!(
+            standing(&skiff, "another"),
+            "another, which the Have left out, is held its minute: {:?}",
+            skiff.gone()
+        );
         until(&skiff, |store| !standing(store, "lane02")).await;
-        passes(&skiff, &mut tern_writing, ENDS_AFTER, "fourth").await;
+        passes(&skiff, &mut tern_writing, ENDS_AFTER, "fifth").await;
         let mut gone: Vec<String> = (skiff.gone().into_iter()).map(|one| one.session).collect();
         gone.sort();
         assert_eq!(gone, ["another", "lane02"], "what the Have left ended");
@@ -28785,6 +28761,7 @@ mod tests {
             (ENDS_AFTER..ENDS_AFTER + LOOK_EVERY * 3).contains(&took),
             "an end said before two links dropped was carried out {took:?} on"
         );
+        time_passes(PRESENTS_WITHIN / 2).await;
         assert!(
             standing(&skiff, "lane02"),
             "one the second link's Have left out went before its own time"
@@ -28792,7 +28769,7 @@ mod tests {
         until(&skiff, |store| !standing(store, "lane02")).await;
         let took = again.elapsed();
         assert!(
-            (ENDS_AFTER..ENDS_AFTER + LOOK_EVERY * 3).contains(&took),
+            (PRESENTS_WITHIN..PRESENTS_WITHIN + LOOK_EVERY * 3).contains(&took),
             "one a Have left out before its link dropped was let go {took:?} on"
         );
         assert!(
@@ -28866,14 +28843,22 @@ mod tests {
             standing(&skiff, "lane02"),
             "the end of a session its Have named as living went as it came"
         );
-        until(&skiff, |store| {
-            !standing(store, "lane01") && !standing(store, "lane02")
-        })
-        .await;
+        until(&skiff, |store| !standing(store, "lane02")).await;
         let took = again.elapsed();
         assert!(
             (ENDS_AFTER..ENDS_AFTER + LOOK_EVERY * 3).contains(&took),
-            "what the link that stood held went {took:?} after its Have"
+            "the end the link that stood heard went {took:?} after it was said"
+        );
+        passes(&skiff, &mut tern_writing, PRESENTS_WITHIN / 2, "sixth").await;
+        assert!(
+            standing(&skiff, "lane01"),
+            "one tern said ended, left to a link that stood, is held from that link's Have"
+        );
+        until(&skiff, |store| !standing(store, "lane01")).await;
+        let took = again.elapsed();
+        assert!(
+            (PRESENTS_WITHIN..PRESENTS_WITHIN + LOOK_EVERY * 3).contains(&took),
+            "what the link that stood held from its Have went {took:?} after it"
         );
         let watched = (crate::lines::said().iter())
             .filter(|line| line.contains("before its link did"))
@@ -29449,8 +29434,8 @@ mod tests {
     // Our round on #801 (F29): a word that waited for another
     // worker's session to end waited for good where that session
     // never did, counted and said as a pass that failed all the
-    // while. It waits a little longer than an end is held, and is let
-    // go and said.
+    // while. It waits as long as that session's end could be held,
+    // and is let go and said.
     #[tokio::test(start_paused = true)]
     async fn a_word_waiting_for_another_workers_session_to_end_is_let_go_in_a_while() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -29466,7 +29451,17 @@ mod tests {
         says(&mut wren_writing, &[lane(), present("wrens")]).await;
         until(&skiff, |store| standing(store, "wrens")).await;
 
-        passes(&skiff, &mut wren_writing, Duration::from_secs(40), "waited").await;
+        passes(
+            &skiff,
+            &mut wren_writing,
+            Duration::from_secs(100),
+            "waited",
+        )
+        .await;
+        let let_go = (crate::lines::said().iter())
+            .filter(|line| line.contains("wren spoke for lane01") && line.contains("isn't taken"))
+            .count();
+        assert_eq!(let_go, 0, "it was let go inside its wait");
         let line = said_holding("s after it first did, and it isn't taken").await;
         assert!(
             line.contains("wren spoke for lane01, which stands through tern still"),
