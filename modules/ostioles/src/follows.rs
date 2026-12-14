@@ -27,6 +27,11 @@
 //! journal once. And a following whose socket went is ended there and
 //! then, its connection shut under it, where it would wait on a window
 //! that says no more.
+//!
+//! A following that ends tells the loop so, last of all it says, so the
+//! loop counts the followings that still run and no name it follows no
+//! longer keeps a window out. What one tells the journal is paced by
+//! its kind (journal.rs), since a name is any program's to lay again.
 
 use std::io::{self, BufReader, Write};
 use std::net::Shutdown;
@@ -43,6 +48,7 @@ use serde_json::json;
 
 use crate::Heard;
 use crate::interface::WINDOW;
+use crate::journal::Journal;
 use crate::socket::{self, Line};
 
 /// The first wait before a watch is opened again, doubled at each try.
@@ -66,6 +72,15 @@ const ANSWERS: Duration = Duration::from_secs(1);
 /// Where the kernel keeps a folder for each process that lives, by its
 /// number.
 const PROCESSES: &str = "/proc";
+
+/// The priority of what a following tells the journal: a warning, as
+/// systemd reads it off a line's start.
+const WARNING: u8 = 4;
+
+/// The kinds of line a following tells the journal, each paced apart.
+const ANOTHERS: &str = "another's socket";
+const SAID_TOO_MUCH: &str = "a line too long";
+const GIVEN_UP: &str = "given up";
 
 /// What ends a following from outside it, once its window's socket went.
 #[derive(Debug, Default)]
@@ -126,13 +141,22 @@ pub struct Window {
 
 /// Follows `window` on a thread of its own, handing each answer of its
 /// watch, and each end of it, to `to`, until the window is gone, given up
-/// or the loop it hands to has ended.
+/// or the loop it hands to has ended; then tells `to` it follows no more.
+/// What a person reading the journal would want to know goes to
+/// `journal`.
 ///
 /// # Errors
 ///
 /// The thread couldn't be started.
-pub fn follow(window: Window, to: Sender<Heard>) -> io::Result<()> {
-    let followed = move || followed(&window, &to, &mut |line| eprintln!("{line}"));
+pub fn follow(window: Window, to: Sender<Heard>, journal: Arc<Journal>) -> io::Result<()> {
+    let followed = move || {
+        let (process, turn) = (window.process, window.turn);
+        followed(&window, &to, &mut |kind, line| {
+            journal.say(WARNING, kind, line);
+        });
+        // A loop that ended has no place to free.
+        let _ = to.send(Heard::Left { process, turn });
+    };
     thread::Builder::new().spawn(followed).map(drop)
 }
 
@@ -252,9 +276,10 @@ fn watched(window: &Window, to: &Sender<Heard>, tries: &mut Tries) -> Ended {
     }
 }
 
-/// Follows `window` until it's gone or given up, telling `journal` why
-/// where a person reading it would want to know.
-fn followed(window: &Window, to: &Sender<Heard>, journal: &mut dyn FnMut(String)) {
+/// Follows `window` until it's gone or given up, telling `journal` why,
+/// and which kind of line that is, where a person reading it would want
+/// to know.
+fn followed(window: &Window, to: &Sender<Heard>, journal: &mut dyn FnMut(&'static str, String)) {
     let (process, turn) = (window.process, window.turn);
     let mut tries = Tries::begun(Instant::now());
     let mut said_too_much = false;
@@ -271,19 +296,25 @@ fn followed(window: &Window, to: &Sender<Heard>, journal: &mut dyn FnMut(String)
                     || "no process the kernel names".to_owned(),
                     |listens| format!("process {listens}"),
                 );
-                journal(format!(
-                    "<4>ostioles: the socket named for process {process} is listened on by \
-                     {listens}, so what it says is no window's and it's followed no longer"
-                ));
+                journal(
+                    ANOTHERS,
+                    format!(
+                        "the socket named for process {process} is listened on by {listens}, \
+                         so what it says is no window's and it's followed no longer"
+                    ),
+                );
                 return;
             }
             Ended::SaidTooMuch if !said_too_much => {
                 said_too_much = true;
-                journal(format!(
-                    "<4>ostioles: the window of process {process} said a line past {} KiB, \
-                     which is no window's record, so it isn't held",
-                    socket::LONGEST / 1024
-                ));
+                journal(
+                    SAID_TOO_MUCH,
+                    format!(
+                        "the window of process {process} said a line past {} KiB, which is \
+                         no window's record, so it isn't held",
+                        socket::LONGEST / 1024
+                    ),
+                );
             }
             _ => {}
         }
@@ -292,11 +323,14 @@ fn followed(window: &Window, to: &Sender<Heard>, journal: &mut dyn FnMut(String)
             return;
         }
         let Some(wait) = tries.ended(opened, Instant::now()) else {
-            journal(format!(
-                "<4>ostioles: the window of process {process} left its socket and hasn't \
-                 answered on it for {} s, so it's followed no longer",
-                PATIENCE.as_secs()
-            ));
+            journal(
+                GIVEN_UP,
+                format!(
+                    "the window of process {process} left its socket and hasn't answered on \
+                     it for {} s, so it's followed no longer",
+                    PATIENCE.as_secs()
+                ),
+            );
             return;
         };
         thread::sleep(wait);
@@ -377,7 +411,7 @@ mod tests {
         let (to, heard) = mpsc::channel();
         let (tells, journal) = mpsc::channel();
         thread::spawn(move || {
-            followed(&window, &to, &mut |line| {
+            followed(&window, &to, &mut |_, line| {
                 let _ = tells.send(line);
             });
         });

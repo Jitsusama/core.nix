@@ -30,9 +30,15 @@
 //! A socket is a window's only where the process that listens on it is
 //! the one it's named for (socket.rs), and no more than a few hundred are
 //! followed at once, so a program that lays names in the windows' folder
-//! neither poses as a window nor spends the daemon's threads.
+//! neither poses as a window nor spends the daemon's threads. A name
+//! past as many waits its turn, and is followed as a following ends:
+//! one given up frees its place, so names followed no longer keep no
+//! window out. What that program makes the daemon tell the journal is
+//! paced by its kind (journal.rs), so it crowds the journal no more.
+//! What it can still do is lay a socket under its own number and say
+//! any record there, at any rate, each told to every watcher.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -43,6 +49,7 @@ use ostioles::Heard;
 use ostioles::follows::{self, Stop, Window};
 use ostioles::held::Windows;
 use ostioles::interface::DOMAIN;
+use ostioles::journal::Journal;
 use serde_json::{Value, json};
 use terminal_kit::{Exit, Failure, Help};
 
@@ -50,6 +57,11 @@ use terminal_kit::{Exit, Failure, Help};
 /// opens: each is a thread and a connection, and the names in the
 /// windows' folder are any program's of his account to lay.
 const MOST: usize = 256;
+
+/// The priorities of what the loop tells the journal, as systemd reads
+/// them off a line's start.
+const ERROR: u8 = 3;
+const WARNING: u8 = 4;
 
 /// What `ostioles --help` says: how its unit runs it, and how it ends.
 fn help() -> Help {
@@ -145,13 +157,15 @@ struct Daemon {
     sockets: PathBuf,
     folder: Folder,
     windows: Windows,
-    /// What stops each window's following once its socket went.
-    stops: BTreeMap<u32, Arc<Stop>>,
+    /// Each following that runs, by its window's process: which
+    /// following of it, and what stops it once its socket went.
+    stops: BTreeMap<u32, (u64, Arc<Stop>)>,
+    /// The names found while [`MOST`] followings ran, each followed as
+    /// one ends, the lowest first. As many as the folder holds names.
+    waiting: BTreeSet<u32>,
     /// Where each following hands what it hears.
     tell: Sender<Heard>,
-    /// Whether the journal was told a window isn't followed for there
-    /// being [`MOST`] already, so it's told once and not for each.
-    full: bool,
+    journal: Arc<Journal>,
 }
 
 impl Daemon {
@@ -160,6 +174,7 @@ impl Daemon {
         match heard {
             Heard::Open(open) => {
                 self.folder = Folder::Watched;
+                self.waiting.retain(|process| open.contains(process));
                 for process in self.windows.followed() {
                     if !open.contains(&process) {
                         self.went(process);
@@ -176,7 +191,7 @@ impl Daemon {
                 if self.folder != unwatched
                     && let Folder::Unwatched(why) = &unwatched
                 {
-                    eprintln!("<4>ostioles: {why}");
+                    self.journal.say(WARNING, "unwatched", why.clone());
                 }
                 self.folder = unwatched;
             }
@@ -190,48 +205,79 @@ impl Daemon {
             Heard::Ended { process, turn } => {
                 self.windows.ended(process, turn);
             }
+            Heard::Left { process, turn } => self.left(process, turn),
         }
     }
 
-    /// Follows the window of `process`, unless it's followed already or
-    /// as many are followed as may be.
+    /// Follows the window of `process`, unless it was found already; it
+    /// waits its turn while as many are followed as may be.
     fn came(&mut self, process: u32) {
-        if self.stops.len() >= MOST && !self.stops.contains_key(&process) {
-            if !self.full {
-                eprintln!(
-                    "<4>ostioles: {MOST} windows are followed, so the socket named for \
-                     process {process}, and any more made while they are, isn't"
+        if self.stops.len() >= MOST {
+            if !self.stops.contains_key(&process) && self.waiting.insert(process) {
+                let waits = format!(
+                    "{MOST} windows are followed, so the socket named for process {process} \
+                     waits until one of them is followed no longer"
                 );
+                self.journal.say(WARNING, "waits its turn", waits);
             }
-            self.full = true;
             return;
         }
         let Some(turn) = self.windows.found(process) else {
             return;
         };
         let stop = Arc::new(Stop::default());
-        self.stops.insert(process, Arc::clone(&stop));
+        self.stops.insert(process, (turn, Arc::clone(&stop)));
         let window = Window {
             socket: self.sockets.join(process.to_string()),
             process,
             turn,
             stop,
         };
-        if let Err(why) = follows::follow(window, self.tell.clone()) {
-            eprintln!(
-                "<3>ostioles: the window of process {process} isn't followed, since no \
-                 thread could be started for it: {why}"
+        let journal = Arc::clone(&self.journal);
+        if let Err(why) = follows::follow(window, self.tell.clone(), journal) {
+            let unfollowed = format!(
+                "the window of process {process} isn't followed, since no thread could be \
+                 started for it: {why}"
             );
-            self.went(process);
+            self.journal.say(ERROR, "no thread", unfollowed);
+            // Its place is freed for no other: the next would want a
+            // thread as much, and is followed as one that runs ends.
+            self.stops.remove(&process);
+            self.windows.went(process);
         }
     }
 
     /// Lets the window of `process` go, its socket having gone.
     fn went(&mut self, process: u32) {
-        if let Some(stop) = self.stops.remove(&process) {
+        if let Some((_, stop)) = self.stops.remove(&process) {
             stop.now();
         }
         self.windows.went(process);
+        self.waiting.remove(&process);
+        self.next();
+    }
+
+    /// Takes the following `turn` of `process`'s window as ended, its
+    /// place free for a window that waits. What it held of the window
+    /// stays as it left it: the name is still there, and is tried
+    /// again only once its socket went and came anew.
+    fn left(&mut self, process: u32, turn: u64) {
+        let its = |(running, _): &(u64, Arc<Stop>)| *running == turn;
+        if self.stops.get(&process).is_some_and(its) {
+            self.stops.remove(&process);
+            self.next();
+        }
+    }
+
+    /// Follows the windows that wait, the lowest first, for as long as
+    /// there is a place.
+    fn next(&mut self) {
+        while self.stops.len() < MOST {
+            let Some(process) = self.waiting.pop_first() else {
+                return;
+            };
+            self.came(process);
+        }
     }
 
     /// Whether what is open has been heard: the folder has said what is
@@ -270,8 +316,9 @@ fn hold(asked: Asked) -> Result<(), Failure> {
         folder: Folder::Starting,
         windows: Windows::default(),
         stops: BTreeMap::new(),
+        waiting: BTreeSet::new(),
         tell,
-        full: false,
+        journal: Arc::default(),
     };
     // The socket, until it's answered.
     let mut unanswered = Some(listener);
@@ -376,25 +423,97 @@ mod tests {
             folder: Folder::Starting,
             windows: Windows::default(),
             stops: BTreeMap::new(),
+            waiting: BTreeSet::new(),
             tell,
-            full: false,
+            journal: Arc::default(),
         }
     }
 
+    /// The most windows followed at once, as a process's number.
+    fn most() -> u32 {
+        u32::try_from(MOST).expect("the most followed is a small number")
+    }
+
+    /// The processes whose followings run.
+    fn running(daemon: &Daemon) -> Vec<u32> {
+        daemon.stops.keys().copied().collect()
+    }
+
     #[test]
-    fn no_more_windows_are_followed_than_may_be() {
+    fn no_more_windows_are_followed_at_once_than_may_be() {
         let mut daemon = daemon();
-        let most = u32::try_from(MOST).expect("the most followed is a small number");
 
-        daemon.take(Heard::Open((1..=most + 40).collect()));
+        daemon.take(Heard::Open((1..=most() + 40).collect()));
 
-        assert_eq!(daemon.windows.followed().len(), MOST);
+        assert_eq!(running(&daemon), (1..=most()).collect::<Vec<u32>>());
+        assert_eq!(daemon.waiting.len(), 40, "the rest wait their turn");
+    }
+
+    #[test]
+    fn a_window_that_waits_is_followed_once_another_s_socket_went() {
+        let mut daemon = daemon();
+        daemon.take(Heard::Open((1..=most() + 2).collect()));
+
         daemon.take(Heard::Went(1));
-        daemon.take(Heard::Came(most + 1));
+
         assert!(
-            daemon.windows.followed().contains(&(most + 1)),
-            "one that came once there was room wasn't followed"
+            running(&daemon).contains(&(most() + 1)),
+            "the first that waited wasn't followed once there was room"
         );
+        assert_eq!(running(&daemon).len(), MOST, "one waits on");
+    }
+
+    #[test]
+    fn a_following_that_ended_frees_its_place_for_one_that_waits() {
+        let mut daemon = daemon();
+        daemon.take(Heard::Open((1..=most() + 1).collect()));
+
+        // The following of the second, the second begun, has ended.
+        daemon.take(Heard::Left {
+            process: 2,
+            turn: 2,
+        });
+
+        assert!(
+            !running(&daemon).contains(&2) && running(&daemon).contains(&(most() + 1)),
+            "a name followed no longer kept the one that waited out"
+        );
+        assert!(
+            daemon.windows.followed().contains(&2),
+            "the name is still in the folder, and isn't tried anew"
+        );
+    }
+
+    #[test]
+    fn an_earlier_following_that_ended_frees_no_place() {
+        let mut daemon = daemon();
+        daemon.take(Heard::Open((1..=most() + 1).collect()));
+        // The second's socket went and came, so it is followed anew,
+        // the first that waited having taken the place meanwhile.
+        daemon.take(Heard::Went(2));
+        daemon.take(Heard::Went(3));
+        daemon.take(Heard::Came(2));
+
+        daemon.take(Heard::Left {
+            process: 2,
+            turn: 2,
+        });
+
+        assert!(
+            running(&daemon).contains(&2),
+            "the following that runs was taken as the one that ended"
+        );
+    }
+
+    #[test]
+    fn a_window_that_waited_and_went_is_never_followed() {
+        let mut daemon = daemon();
+        daemon.take(Heard::Open((1..=most() + 1).collect()));
+
+        daemon.take(Heard::Went(most() + 1));
+        daemon.take(Heard::Went(1));
+
+        assert_eq!(running(&daemon), (2..=most()).collect::<Vec<u32>>());
     }
 
     #[test]
