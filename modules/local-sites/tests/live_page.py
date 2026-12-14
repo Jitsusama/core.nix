@@ -96,13 +96,14 @@ MOST_DRAWN = """() => {
 # long, since a loaded builder's frames come late, and says nothing of when the cap came.
 UNSEEN_MS = 1000
 CAPPED_MS = 10_000
-# What keeps a page from being measured, or nothing: a face on its way, asked of a page laid
-# out, since a face is fetched only once layout wants it; or, unless it `may` be, the page
-# held unseen (index.html's `waits`), which can hold what a test waited for before it shows.
+# What keeps a page from being measured, or nothing: a face on its way or one that failed, asked
+# of a page laid out, as layout is what fetches a face, and no stand-in, which names a face of
+# the machine's own; or, unless it `may` be, the page held unseen (index.html's `waits`).
 HELD_BY = """(may) => {
   void document.body.offsetHeight;
-  const late = [...document.fonts].find((face) => face.status === "loading");
-  if (late !== undefined) return `short the face ${late.family}`;
+  const kit = [...document.fonts].filter((face) => !face.family.includes("Stand-in"));
+  const late = kit.find((face) => ["loading", "error"].includes(face.status));
+  if (late !== undefined) return `short the face ${late.family} (${late.status})`;
   return may || document.body.checkVisibility({ opacityProperty: true }) ? "" : "unseen";
 }"""
 # A page's cap held still, so only what a test does can show a page held unseen, however
@@ -873,17 +874,16 @@ class Opened:
     def probed(self, probe: str, *, unseen: bool = True) -> list[str]:
         """Give what the skill's `probe` answers in the page, run after what the probes share.
 
-        seen.js holds the one answer seven of them ask for, so it goes before each as one text with
-        it, a semicolon between, since each file ends as an expression. An answer that is no list of
-        lines fails here, naming the probe, rather than as its letters or as nothing further on. A
-        probe measures what is there, so it waits out a face on its way and, unless it may be, a
-        page held `unseen`, failing with which of them held it past the cap.
+        seen.js holds the one answer seven of them ask for, so it goes before each as one text, a
+        semicolon between. An answer that is no list fails here. A probe waits out a face and,
+        with `unseen` False, a page held unseen, and fails with what held it last: anew, none may.
         """
         where = f"at {self.size} in the {self.look} look"
         try:
-            self.page.wait_for_function(f"(ok) => !({HELD_BY})(ok)", arg=unseen, timeout=CAPPED_MS)
+            waited = f"(may) => !(globalThis.heldBy = ({HELD_BY})(may))"
+            self.page.wait_for_function(waited, arg=unseen, timeout=CAPPED_MS)
         except PlaywrightTimeoutError:
-            held = self.page.evaluate(HELD_BY, unseen)
+            held = self.page.evaluate("() => globalThis.heldBy")
             message = f"the page was {held} past its cap, {CAPPED_MS} ms, {where}"
             raise AssertionError(message) from None
         parts = [Path(os.environ["WEB_SKILL"], part).read_text() for part in ("seen.js", probe)]
