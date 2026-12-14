@@ -146,7 +146,11 @@ inbox is kept by address, though, so a session that takes the asker's
 address on its machine reads what lies there unread, whatever a node
 checked as it was written, and an answer sent in the 20 seconds a
 worker's word of an end is held, its session living that long to
-this node, is written there too. The asker's id isn't sent with an
+this node, is written there too. So is one sent in the 60 seconds a
+session its `Have` left out is held, where the link before was taken
+over by a newer one; where that link dropped, the session reads out
+of reach until it says its presence again and no answer is written
+for it. The asker's id isn't sent with an
 answer for the far end to refuse by: a node older than that word
 couldn't refuse by it, and it would keep no line already lying there
 from the session that takes the address. What an answer says is thus
