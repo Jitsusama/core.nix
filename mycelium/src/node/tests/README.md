@@ -646,6 +646,10 @@ areas sharing one would hide one from a reader:
   none as having made it, the agent begun by no sprout's command, a
   command that isn't the agent, and a sprout declaring the agent
   fence.
+  But a sprout that maker's node judged strict begins in the agent
+  fence, the log saying so, on a machine whose strict fence holds no
+  session of the agent's and whose agent fence opens no forge and no
+  secret.
 - `starter_said.rs`: the starter a carried session left with, as the
   node that carries it says on the arrival it relays. What a node says
   afar is what its own book read of the carry it kept, never what the

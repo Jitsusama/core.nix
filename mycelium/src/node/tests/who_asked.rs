@@ -4,6 +4,10 @@
 //!
 //! And the fence a start its maker relays begins in: the one it
 //! declares, or none where that fence holds no session of the agent's.
+//! But a sprout that maker's node judged strict, as it judges an
+//! asker no session claims, begins in the agent fence on a worker
+//! machine whose strict fence holds no session of the agent's and
+//! whose agent fence opens no forge and no secret.
 
 use super::makers::{BESIDE, Keeps, MAKER, a_machine, booked_last, declaring_none, relayed_as};
 use super::*;
@@ -445,5 +449,43 @@ async fn a_start_its_maker_relays_is_held_to_the_fence_it_declares() {
         said_begun_fenced(),
         Vec::<String>::new(),
         "wanted: no line of a sprout begun in another fence than it declares"
+    );
+}
+
+/// What the log says of a sprout its maker relayed declaring strict
+/// that begins in the agent fence, whole.
+const BEGAN_FENCED: &str = "a sprout relayed from \"tern\" declaring strict begins in the \
+                            agent fence: this machine declares that no agent's session starts \
+                            strictly fenced here, and its agent fence opens no forge and no \
+                            secret";
+
+// A sprout asked at the machine that made this one by a process no
+// session there claims, as a timer's or a job's is, is sent declaring
+// strict, as that node judges such an asker. A worker machine's
+// strict fence holds no session of the agent's, so held to it the
+// sprout begins nowhere and its asker hears of no session. The agent
+// fence there opens no forge and no secret, so the sprout begins in
+// it, as a lane sprouted below a session there does, and the log says
+// so for the hand that reads how a machine's starts landed.
+#[tokio::test]
+async fn a_sprout_its_maker_relays_declaring_strict_begins_in_the_agent_fence() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (link, fenced) = a_machine(dir.path(), Keeps::AsAWorker, false);
+    declares_no_agent_held(&link.declared, "strict");
+    let sprout = a_sprout_declaring(&fenced, FenceKind::Strict);
+    assert_eq!(
+        relayed_as(&link, dir.path(), (MAKER, true, true), sprout).await,
+        Ok("FENCED=fence"),
+        "wanted: begun in the agent fence where strict holds no session of the agent's"
+    );
+    assert_eq!(
+        said_begun_fenced(),
+        [BEGAN_FENCED],
+        "wanted: the log says it once, whole"
+    );
+    assert_eq!(
+        booked_last(dir.path()),
+        (json!("Person"), json!(MAKER), false),
+        "wanted: booked as its maker's relay is, the person's"
     );
 }
