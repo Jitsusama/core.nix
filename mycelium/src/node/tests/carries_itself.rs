@@ -16,7 +16,7 @@ const WHY: &str = "skiff is short of memory";
 /// Skiff with its seat present as a room's node keeps one: the
 /// seat's connection to the worker socket presented it, so the node
 /// wrote its presence itself, its own process the owner.
-pub(super) struct Seated {
+pub(super) struct PlayedSession {
     room: Shared<Memory>,
     /// The presences its worker socket keeps, by connection.
     holdings: Holdings,
@@ -24,7 +24,7 @@ pub(super) struct Seated {
     _seat: Client,
 }
 
-impl std::ops::Deref for Seated {
+impl std::ops::Deref for PlayedSession {
     type Target = Shared<Memory>;
 
     fn deref(&self) -> &Shared<Memory> {
@@ -35,7 +35,7 @@ impl std::ops::Deref for Seated {
 /// [`skiff_worker_machine`], with one session present through its worker
 /// socket from this process, which runs below the hold its node
 /// started in the agent fence. No room beside it has a link here.
-pub(super) async fn skiff_given_a_session_alone(dir: &Path, store: &Memory) -> Seated {
+pub(super) async fn skiff_given_a_session_alone(dir: &Path, store: &Memory) -> PlayedSession {
     let room = skiff_worker_machine(dir, store);
     let holdings = Holdings::default();
     let (session, said) = presents(&room, &holdings, ("01b2", "7WRKR1")).await;
@@ -45,7 +45,7 @@ pub(super) async fn skiff_given_a_session_alone(dir: &Path, store: &Memory) -> S
         "its node keeps its presence"
     );
     room.read_sessions();
-    Seated {
+    PlayedSession {
         room,
         holdings,
         _seat: session,
@@ -101,7 +101,7 @@ pub(super) fn skiff_worker_machine(dir: &Path, store: &Memory) -> Shared<Memory>
 
 /// What skiff's seat is answered `asked`, the first ask of a
 /// connection of its own to `room`'s worker socket.
-pub(super) async fn asks(room: &Seated, asked: Value) -> Value {
+pub(super) async fn asks(room: &PlayedSession, asked: Value) -> Value {
     asks_among(&room.room, &room.holdings, asked).await
 }
 

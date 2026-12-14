@@ -121,9 +121,9 @@ async fn a_machine_carries_on_the_persons_carry_of_its_session_to_the_worker_mac
         told_carrying(&told, true),
         "its seat is told, and its node carries the carry on: {told:?}"
     );
-    let seat = told_its_session(dir.path());
-    let [steer] = seat.as_slice() else {
-        panic!("its seat is told once: {seat:?}");
+    let steers = told_its_session(dir.path());
+    let [steer] = steers.as_slice() else {
+        panic!("its seat is told once: {steers:?}");
     };
     assert_eq!(
         (&steer["act"], &steer["to"], &steer["from"]),
@@ -522,9 +522,9 @@ async fn a_node_remembers_why_it_left_64_carries_and_paces_the_rest_by_their_cau
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let machine = skiff_given_a_session(dir.path(), &store).await;
-    for seat in 0..64 {
+    for number in 0..64 {
         assert_eq!(
-            machine.beside_left_said(&format!("SEAT{seat:02}"), "several"),
+            machine.beside_left_said(&format!("SEAT{number:02}"), "several"),
             Some(0),
             "each of the first 64 is said as it comes"
         );

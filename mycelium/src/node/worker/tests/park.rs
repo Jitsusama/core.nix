@@ -420,19 +420,19 @@ async fn a_naming_of_more_than_its_holds_own_session_leaves_it_told_of_no_asker(
         ),
     ] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let mut seat = worker_machine(dir.path(), Some("\"fence\""));
-        booked(&seat, vouched(), "skiff", "5e551011");
+        let mut machine = worker_machine(dir.path(), Some("\"fence\""));
+        booked(&machine, vouched(), "skiff", "5e551011");
         if let Some((session, hosted)) = session_of {
-            seated(&mut seat, session, hosted);
+            seated(&mut machine, session, hosted);
         }
-        let before = told(&seat).await;
+        let before = told(&machine).await;
         assert_eq!(
             before["Ok"]["StartedOwn"]["asked"]["from"],
             json!("kestrel"),
             "{which}: told who asked until it is named: {before}"
         );
         let naming = json!({"AgainOwn": {"command": command}});
-        let (_, answer) = asked(client_with(&seat, &Holdings::default()), naming).await;
+        let (_, answer) = asked(client_with(&machine, &Holdings::default()), naming).await;
         let no_pis = answer["Err"]
             .as_str()
             .is_some_and(|why| why.starts_with("a command named for a hold is pi"));
@@ -440,7 +440,7 @@ async fn a_naming_of_more_than_its_holds_own_session_leaves_it_told_of_no_asker(
             &answer == answered || (answered.is_null() && no_pis),
             "{which}: named, or refused as no command of pi's: {answer}"
         );
-        assert_eq!(told(&seat).await, of_no_asker(), "{which}");
+        assert_eq!(told(&machine).await, of_no_asker(), "{which}");
     }
 }
 
@@ -558,9 +558,9 @@ async fn each_flag_of_a_model_said_twice_leaves_its_hold_told_of_no_asker() {
 #[tokio::test]
 async fn a_naming_of_a_session_seated_in_another_hold_leaves_it_told_of_no_asker() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let mut seat = worker_machine(dir.path(), Some("\"fence\""));
-    booked(&seat, vouched(), "skiff", "5e551011");
-    seat.seats = Arc::new(seats::Seats::keeping_in(None, false));
+    let mut machine = worker_machine(dir.path(), Some("\"fence\""));
+    booked(&machine, vouched(), "skiff", "5e551011");
+    machine.seats = Arc::new(seats::Seats::keeping_in(None, false));
     let command = ["pi", "--session", "01b2"].map(str::to_owned);
     let found = seats::Found {
         session: "01b2",
@@ -574,27 +574,28 @@ async fn a_naming_of_a_session_seated_in_another_hold_leaves_it_told_of_no_asker
         command: &command,
         since: "2026-12-09T00:00:00Z",
     };
-    seat.seats
+    machine
+        .seats
         .look(&[found], &[hold], &[], jiff::Timestamp::now())
         .expect("a look");
     assert!(
-        seat.seats.sits("01b2", "b0b0d1ce"),
+        machine.seats.sits("01b2", "b0b0d1ce"),
         "01b2 sits in the other hold"
     );
-    let before = told(&seat).await;
+    let before = told(&machine).await;
     assert_eq!(
         before["Ok"]["StartedOwn"]["asked"]["from"],
         json!("kestrel"),
         "its first program is told who asked: {before}"
     );
     let naming = json!({"AgainOwn": {"command": ["pi", "--session", "01b2"]}});
-    let (_, named) = asked(client_with(&seat, &Holdings::default()), naming).await;
+    let (_, named) = asked(client_with(&machine, &Holdings::default()), naming).await;
     assert_eq!(
         named,
         json!({"Ok": {"Named": {"held": "5e551011"}}}),
         "the other hold's seat is named from this one"
     );
-    assert_eq!(told(&seat).await, of_no_asker());
+    assert_eq!(told(&machine).await, of_no_asker());
 }
 
 // The council on this change, twice: the seats mark a hold once it

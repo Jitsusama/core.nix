@@ -572,8 +572,8 @@ async fn a_session_owed_more_lines_than_are_kept_is_owed_the_newest_and_keeps_it
         "the line let go is settled"
     );
     let said = crate::lines::said();
-    let roused = |seat: &str| {
-        let line = format!("woke {seat}, parked here");
+    let roused = |session: &str| {
+        let line = format!("woke {session}, parked here");
         said.iter().position(|said| said.contains(&line))
     };
     assert!(

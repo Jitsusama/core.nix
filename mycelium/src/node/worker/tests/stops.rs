@@ -39,27 +39,27 @@ async fn a_session_that_asks_a_stops_record_kept_or_dropped_is_asked_nothing_of_
         // its own: the node lets a seat's presence go only once it
         // has read that seat's close, so the same session presented
         // again at once may be refused as living still.
-        let mut seats = 0;
+        let mut number = 0;
         for act in [dropping, keeping] {
             // As a client of the node's own socket says it, and as a
             // link's end hands it on for the machine that made this.
             let mut handed = act.clone();
             handed["from"] = json!("harbour");
             for asked in [act, handed] {
-                let mut seat = Client::connect(&worker);
-                let refused = seat.ask(&json!({"Stops": asked}));
+                let mut client = Client::connect(&worker);
+                let refused = client.ask(&json!({"Stops": asked}));
                 let why = refused["Err"].as_str().unwrap_or_default();
                 assert!(
                     why.starts_with(NO_SUCH_ASK),
                     "before it is present: {refused}"
                 );
 
-                let mut seat = Client::connect(&worker);
-                seats += 1;
-                let (session, address) = (format!("01b{seats}"), format!("7WRKR{seats}"));
+                let mut client = Client::connect(&worker);
+                number += 1;
+                let (session, address) = (format!("01b{number}"), format!("7WRKR{number}"));
                 let present = json!({"Presence": {"presence": presence(&session, &address)}});
-                assert_eq!(seat.ask(&present), json!({"Ok": "Present"}));
-                let refused = seat.ask(&json!({"Stops": asked}));
+                assert_eq!(client.ask(&present), json!({"Ok": "Present"}));
+                let refused = client.ask(&json!({"Stops": asked}));
                 let why = refused["Err"].as_str().unwrap_or_default();
                 assert!(
                     why.starts_with(NO_SUCH_ASK),

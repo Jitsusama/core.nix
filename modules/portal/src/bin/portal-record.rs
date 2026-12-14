@@ -46,6 +46,13 @@
 //! that as its newest rows under a first row that says how many
 //! came before (`portal::record::Shown`).
 //!
+//! What comes of a session's record it says to the journal of its
+//! login, as the window says what it shows
+//! (`portal::journal::Recorded`): the screen it writes to is read
+//! by him alone, so how long a page took, and whether one from
+//! another machine came newest first, could be read by nobody
+//! after him.
+//!
 //! For `:messages` the portal runs it with `--notes` and a file
 //! that holds the notes its line has told him, and it writes those
 //! as a page in a session's place (`portal::record::Notes`), since
@@ -65,6 +72,7 @@ use std::time::{Duration, Instant};
 
 use crossterm::terminal::{BeginSynchronizedUpdate, EndSynchronizedUpdate};
 use crossterm::{execute, queue};
+use portal::journal::{self, Journal, Recorded};
 use portal::record::{Far, Inks, Log, Notes, Page, Shown};
 use portal::theme::Theme;
 use signal_hook::consts::SIGWINCH;
@@ -306,15 +314,22 @@ impl Source {
     /// again, and none is given once the terminal goes. Into a
     /// pipe it is written as it is, with nothing of the kit's
     /// around it, and the program ends.
+    ///
+    /// What came of it is said to the journal by `says`: its first
+    /// page and of what, a node's refusal, and how a node gave it.
     fn of(
         folder: &Path,
         session: &str,
         socket: Option<&Path>,
         screen: &mut Screen,
+        says: &mut Recorded,
     ) -> Result<Option<Self>, Failure> {
         let newest = screen.wide().and_then(|_| Log::newest(folder, session));
-        if newest.is_some_and(|newest| screen.write(&newest).is_err()) {
-            return Ok(None);
+        if let Some(newest) = newest {
+            if screen.write(&newest).is_err() {
+                return Ok(None);
+            }
+            says.page("the end of its log here");
         }
         let unread = match (Log::of(folder, session), socket) {
             (Ok(log), _) => return Ok(Some(Self::Here(log))),
@@ -324,12 +339,24 @@ impl Source {
                 }
                 let mut left = AGAIN_FIRST;
                 loop {
-                    let far = Far::of(socket, session, &mut |page: &Page| screen.write(page));
+                    let far = Far::of(socket, session, &mut |page: &Page| {
+                        screen.write(page)?;
+                        says.page("what the node says of it");
+                        Ok(())
+                    });
                     let why = match far {
-                        Ok(far) => return Ok(Some(Self::Afar(far))),
+                        Ok(far) => {
+                            if !far.newest_first() {
+                                says.whole(", from its first entry: the node gave no newest first");
+                            } else if !far.whole() {
+                                says.newest();
+                            }
+                            return Ok(Some(Self::Afar(far)));
+                        }
                         Err(_) if screen.gone => return Ok(None),
                         Err(why) => why.to_string(),
                     };
+                    says.refused(&why);
                     if screen.wide().is_none() {
                         let why = cut(&why, REFUSED);
                         eprintln!("{why}");
@@ -365,6 +392,24 @@ impl Source {
             Self::Here(_) => EVERY,
             Self::Afar(far) if far.owed() || far.followed() => Duration::ZERO,
             Self::Afar(_) => ASKED_EVERY,
+        }
+    }
+
+    /// Says to the journal what stands of the record now its page
+    /// is written: that it is read whole, once it is, and whether
+    /// a node follows it.
+    fn said(&self, says: &mut Recorded) {
+        match self {
+            Self::Here(_) => {
+                says.page("its whole log here");
+                says.whole("");
+            }
+            Self::Afar(far) => {
+                if far.whole() {
+                    says.whole("");
+                }
+                says.follows(far.stands(), far.followed());
+            }
         }
     }
 
@@ -518,7 +563,9 @@ fn shows(context: &Context) -> Result<(), Failure> {
         let unsaid = "nothing says where pi keeps its sessions' logs";
         return Err(Failure::new(Exit::Config, unsaid).try_this("set HOME"));
     };
-    let source = Source::of(&folder, session, socket.as_deref(), &mut screen)?;
+    let journal = Journal::login(std::env::var_os(journal::ELSEWHERE));
+    let mut says = Recorded::asked(journal, session);
+    let source = Source::of(&folder, session, socket.as_deref(), &mut screen, &mut says)?;
     let Some(mut source) = source else {
         return Ok(());
     };
@@ -528,6 +575,7 @@ fn shows(context: &Context) -> Result<(), Failure> {
         if gained && screen.write(source.page()).is_err() {
             return Ok(());
         }
+        source.said(&mut says);
         thread::sleep(source.every());
         gained = source.more(&folder, session)?;
     }
