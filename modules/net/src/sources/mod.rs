@@ -3,6 +3,7 @@
 
 pub mod airplay;
 pub mod eero;
+pub mod homekit;
 pub mod hp;
 pub mod modem;
 pub mod samsung;
