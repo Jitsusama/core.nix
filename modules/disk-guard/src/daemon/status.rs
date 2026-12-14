@@ -571,8 +571,9 @@ impl Guard {
                             .forecast
                             .map(|left| left - beaten_for)
                             .filter(|left| *left > 0.0);
-                        if let Ok(space) = measure(&filesystem.path) {
-                            filesystem.measured(&space, &bands, now, home.as_deref());
+                        match measure(&filesystem.path) {
+                            Ok(space) => filesystem.measured(&space, &bands, now, home.as_deref()),
+                            Err(error) => filesystem.unread(&error, now, home.as_deref()),
                         }
                     }
                     let rooms: Vec<_> = status

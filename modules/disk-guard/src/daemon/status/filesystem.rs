@@ -100,6 +100,18 @@ impl FilesystemStatus {
         self.says = crate::words::filesystem(&self.told(now), home);
     }
 
+    /// Takes a beat's measure that failed with `error` at `now`: it is
+    /// said as unmeasured since then, or since the measure before it
+    /// that failed, with why this one did, as a step says it. Left as
+    /// it stood, its room read as measured at every beat of a pass
+    /// that runs for hours.
+    pub fn unread(&mut self, error: &std::io::Error, now: f64, home: Option<&Path>) {
+        let since = self.unmeasured.as_ref().map_or(now, |said| said.since);
+        let why = error.to_string();
+        self.last_seen(Unmeasured { since, why });
+        self.says = crate::words::filesystem(&self.told(now), home);
+    }
+
     /// Says it as `unmeasured`, held as it was last measured. What it
     /// was forecast to goes: nothing says it fills as it did.
     pub(in crate::daemon) fn last_seen(&mut self, unmeasured: Unmeasured) {

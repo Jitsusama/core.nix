@@ -2546,7 +2546,9 @@ or launchd, and [`home.nix`][2] the account's.
   (`unmeasured`) and with no fill or forecast, and its sentence
   says it can't be measured and what it was: dropped, a nearly full
   disk read to the bar and the page as one fewer and to the notices
-  as healthy. No reach is due for it at such a step, and a writer
+  as healthy. A beat whose measure fails says the same of it, since
+  through a pass only the beats write the status, and one whose
+  measure reads says it measured. No reach is due for it at such a step, and a writer
   is frozen for it, spared or thawed as it last stood, and stays
   frozen for one nothing has measured yet. Its `since` is the first
   failure after the last measure that read and its `why` the last

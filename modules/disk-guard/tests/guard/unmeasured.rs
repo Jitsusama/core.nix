@@ -113,28 +113,40 @@ fn an_unmeasured_disk_says_why_its_last_measure_failed() {
 // it: a forecast kept would count down on a disk nobody can see.
 #[test]
 fn a_disk_a_step_cant_measure_is_said_with_no_fill_or_forecast() {
+    let (measured, after) = forecasts_about(|guard, start| {
+        guard.step(&after(start, 805.0), &CALM).unwrap();
+    });
+    assert_eq!(
+        (told(&measured), told(&after)),
+        ([true; 3], [false; 3]),
+        "a disk measured filling isn't told with its fill, when it is full and when its \
+         next band starts, or is still told with one at a step that can't measure it: \
+         {measured} then {after}"
+    );
+}
+
+/// Whether a status tells its first disk's fill, when it is full and
+/// when its next band starts.
+fn told(status: &serde_json::Value) -> [bool; 3] {
+    let disk = &status["filesystems"][0];
+    ["fill_per_hour", "full_at", "forecast"].map(|key| disk[key].is_number())
+}
+
+/// The status of a disk that filled for long enough to have a trend
+/// to tell, and the one after its measure failed and `unmeasured` ran.
+fn forecasts_about(
+    unmeasured: impl FnOnce(&mut Guard, f64),
+) -> (serde_json::Value, serde_json::Value) {
     let (home, start) = (Home::new(), wall());
     let (mut guard, free) = watching(&home);
-    // Filling for long enough to have a trend to tell.
     for (seconds, found) in [(0.0, 25), (400.0, 24), (800.0, 23)] {
         free.store(found, Ordering::Relaxed);
         guard.step(&after(start, seconds), &CALM).unwrap();
     }
-    let told = |status: &serde_json::Value| {
-        let disk = &status["filesystems"][0];
-        ["fill_per_hour", "full_at", "forecast"].map(|key| disk[key].is_number())
-    };
     let measured = home.status();
     free.store(0, Ordering::Relaxed);
-    guard.step(&after(start, 805.0), &CALM).unwrap();
-    assert_eq!(
-        (told(&measured), told(&home.status())),
-        ([true; 3], [false; 3]),
-        "a disk measured filling isn't told with its fill, when it is full and when its \
-         next band starts, or is still told with one at a step that can't measure it: \
-         {measured} then {}",
-        home.status()
-    );
+    unmeasured(&mut guard, start);
+    (measured, home.status())
 }
 
 // A measure can fail at one step and read at the next. The room the
@@ -368,5 +380,103 @@ fn status_says_a_disk_is_unmeasured_for_how_long_and_why() {
         code == 0 && said.len() == 1 && said[0].starts_with("2 h ") && said[0].contains(why),
         "status ended {code} without saying its one unmeasured disk as that, for how long \
          and why: {out}"
+    );
+}
+
+/// A guard whose step measured its disk and whose beat then couldn't,
+/// with its home, the room a measure finds and when it began.
+fn unmeasured_at_a_beat() -> (Home, Guard, Arc<AtomicU64>, f64) {
+    let (home, start) = (Home::new(), wall());
+    let (mut guard, free) = watching(&home);
+    guard.step(&after(start, 0.0), &CALM).unwrap();
+    free.store(0, Ordering::Relaxed);
+    guard.beating()();
+    (home, guard, free, start)
+}
+
+/// What a status says of its first disk: its free bytes, since when it
+/// is unmeasured and why.
+fn held(status: &serde_json::Value) -> (Option<u64>, Option<f64>, Option<String>) {
+    let disk = &status["filesystems"][0];
+    let why = disk["unmeasured"]["why"].as_str().map(str::to_owned);
+    (
+        disk["free"].as_u64(),
+        disk["unmeasured"]["since"].as_f64(),
+        why,
+    )
+}
+
+// A pass runs for up to two hours, and through it only the beats
+// write the status. A beat whose measure failed left the disk as it
+// stood, so its room read as measured for as long as the pass ran.
+#[test]
+fn a_beat_that_cant_measure_a_disk_says_it_unmeasured_as_last_measured() {
+    let (home, _, _, start) = unmeasured_at_a_beat();
+    let (left, since, why) = held(&home.status());
+    assert_eq!(
+        (
+            left,
+            since.is_some_and(|since| since >= start),
+            why.as_deref()
+        ),
+        (Some(room(10).free), true, Some("no room read")),
+        "a beat that couldn't measure a disk doesn't say it unmeasured since then, \
+         with why and the room it last had: {}",
+        home.status()
+    );
+}
+
+// Beats come every few seconds: the room held is as old as the first
+// of them that failed, and why is the last one's, as a step says it.
+#[test]
+fn a_disk_beats_cant_measure_is_said_since_the_first_and_why_by_the_last() {
+    let (home, start) = (Home::new(), wall());
+    let (mut guard, _) = watching(&home);
+    let failing = Arc::new(AtomicU64::new(0));
+    let fails = Arc::clone(&failing);
+    guard.measure_with(Arc::new(move |_| match fails.load(Ordering::Relaxed) {
+        0 => Ok(room(10)),
+        tried => Err(std::io::Error::other(format!("failed at try {tried}"))),
+    }));
+    guard.step(&after(start, 0.0), &CALM).unwrap();
+    let mut said = Vec::new();
+    for tried in [1, 2] {
+        failing.store(tried, Ordering::Relaxed);
+        guard.beating()();
+        said.push(held(&home.status()));
+    }
+    let (first, second) = (&said[0], &said[1]);
+    assert_eq!(
+        (first.1.is_some(), first.1 == second.1, second.2.as_deref()),
+        (true, true, Some("failed at try 2")),
+        "a second beat that couldn't measure a disk moved since when it is unmeasured, \
+         or kept why the first failed: {said:?}"
+    );
+}
+
+// A beat's measure that reads is one, whichever beat or step couldn't.
+#[test]
+fn a_beat_that_measures_a_disk_again_says_it_measured() {
+    let (home, guard, free, _) = unmeasured_at_a_beat();
+    free.store(12, Ordering::Relaxed);
+    guard.beating()();
+    assert_eq!(
+        held(&home.status()),
+        (Some(room(12).free), None, None),
+        "a beat that measured a disk again left it unmeasured, or with its old room: {}",
+        home.status()
+    );
+}
+
+// What a beat can't measure fills as nobody knows: its trend and its
+// forecasts go at the beat, as they do at a step.
+#[test]
+fn a_disk_a_beat_cant_measure_is_said_with_no_fill_or_forecast() {
+    let (measured, after) = forecasts_about(|guard, _| guard.beating()());
+    assert_eq!(
+        (told(&measured), told(&after)),
+        ([true; 3], [false; 3]),
+        "a disk measured filling isn't told with its fill and forecasts, or is still \
+         told with one after a beat that couldn't measure it: {measured} then {after}"
     );
 }
