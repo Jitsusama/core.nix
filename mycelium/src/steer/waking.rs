@@ -14,6 +14,16 @@ pub(super) fn shut(folder: &Path) -> bool {
     fs::symlink_metadata(folder).is_ok() && !hold::can_be_read(folder)
 }
 
+/// Whether a node wakes no session already parked for a steer saying
+/// `body`, as of `now`. A stand-in that fails, so the case that asks
+/// it is red until the node's rule is written.
+pub(super) fn asleep(
+    _body: &serde_json::Map<String, serde_json::Value>,
+    _now: jiff::Timestamp,
+) -> bool {
+    todo!()
+}
+
 /// Wakes the session whose wake file is `file`, for the steer left for
 /// `address`: its holder reads the file once it appears and removes it.
 ///
