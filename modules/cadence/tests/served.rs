@@ -77,6 +77,25 @@ fn spec_is_made_from_the_axes_with_its_headline_and_owners_named() {
         .iter()
         .map(|row| (row["key"].as_str().unwrap_or(""), row))
         .collect();
+    // Of his readings as the rows show them, the one nothing counts yet
+    // is the one left out of how many could be read.
+    let his: Vec<&&Value> = rows
+        .values()
+        .filter(|row| row["drawer"]["facts"].to_string().contains("your own use"))
+        .collect();
+    let uncounted = his
+        .iter()
+        .filter(|row| {
+            row["drawer"]["body"]
+                .as_str()
+                .is_some_and(|body| body.starts_with("nothing counts this yet"))
+        })
+        .count();
+    assert_eq!(
+        (uncounted, of),
+        (1, u64::try_from(his.len() - 1).ok()),
+        "the reading nothing counts yet wasn't the one left out of how many could be read"
+    );
     let quality = rows["row:spec:quality"];
     assert_eq!(quality["side"], json!([{"said": "1 out"}]), "{quality}");
     assert_eq!(quality["glyph"], "failed");

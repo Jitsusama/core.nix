@@ -123,7 +123,11 @@ chunk stores and holds empty, or null off Btrfs, which the guard never
 counts by class; `classes`, each with its name, the bytes only it holds
 and those it shares, who makes it, what it's for and what each of its
 folders holds; `divided_bytes`, what the classes divide, with
-`shared_between_classes_bytes` and `uncounted_bytes`; `budgets`, what
+`shared_between_classes_bytes` and `uncounted_bytes`;
+`kept_unread_bytes`, what the disk keeps that no file reads, of runs
+held whole for the parts of them still read, said of each class and
+each folder too and left out by a count from before a guard read it,
+which the page doesn't draw yet; `budgets`, what
 the machine holds the disk, each class and each folder to, or null with
 `budgets_unread` true; `counted_at` and `read_at`, when
 the classes were counted and when the disk was read;

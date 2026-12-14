@@ -367,6 +367,26 @@ mod tests {
     }
 
     #[test]
+    fn a_quiet_cell_with_a_want_put_to_another_is_offered_no_park() {
+        // An action only its owner can take is no ask of his, so the
+        // cell stands quiet; its prompt is open all the same.
+        let inputs = contract::inputs_but(|realm| {
+            realm["session"]["s-skif01"]["presence"]["wants"] = serde_json::json!({
+                "kind": "action", "prompt": "sign the chart", "since": "2026-12-14T11:50:00.000Z"});
+        });
+        let quiet = super::lens(crate::standing::Standing::Quiet);
+        let made = contract::made_of(&inputs, &quiet, &[]);
+        let row = &made["row:lens/standing/quiet:cell:SKIF01"]["row"];
+        let acts: Vec<&str> = (row["acts"].as_array().into_iter().flatten())
+            .filter_map(|act| act["key"].as_str())
+            .collect();
+        assert!(
+            acts.contains(&"verb:agent:pause") && !acts.contains(&"verb:agent:park"),
+            "a want open holds it awake whoever it is put to, so no Park: {acts:?}"
+        );
+    }
+
+    #[test]
     fn those_at_the_top_that_lead_are_this_machines_whatever_needs_him() {
         // Five say they stand at the top: two elsewhere, one of them
         // needing him, and three here, the void among them at rest.

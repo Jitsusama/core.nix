@@ -175,6 +175,9 @@ pub struct Item {
     /// The bytes only it holds, and those something else holds too.
     pub own: u64,
     pub shared: u64,
+    /// Of both, the bytes nothing reads, as `Counted::unread` says them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unread: Option<u64>,
 }
 
 /// One class of what a disk stores.
@@ -185,6 +188,9 @@ pub struct Class {
     pub own: u64,
     /// The bytes it holds that something outside it holds too.
     pub shared: u64,
+    /// Of both, the bytes nothing reads, as `Counted::unread` says them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unread: Option<u64>,
     /// Where it is.
     pub roots: Vec<PathBuf>,
     /// Who makes it and what it's for, as the machine declared.
@@ -242,6 +248,14 @@ pub struct Counted {
     pub classes: Vec<Class>,
     /// The runs more than one class names, counted once.
     pub between: u64,
+    /// The bytes the disk keeps that nothing reads: a run is held whole
+    /// while any part of it is read, so a file rewritten a page at a
+    /// time keeps the run each page was in until its last page goes.
+    /// Each run's are counted once here, and to every class and item
+    /// that names the run. None in a count kept by a guard from before
+    /// it read them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unread: Option<u64>,
     /// How many runs it holds, and how many subvolumes; how many of
     /// those the count read, the rest unchanged since one before.
     pub runs: u64,
@@ -309,6 +323,9 @@ pub struct Account {
     pub classes: Vec<Class>,
     /// The runs more than one class names, counted once.
     pub between: u64,
+    /// The bytes the disk keeps that nothing reads, where the count
+    /// says them.
+    pub unread: Option<u64>,
     /// When the machine's guard counted the classes, where it has, and
     /// what that count had to say of the declaration.
     pub counted_at: Option<f64>,
@@ -337,6 +354,7 @@ impl Account {
         let (between, counted_at) = counted
             .as_ref()
             .map_or((0, None), |count| (count.between, Some(count.at)));
+        let unread = counted.as_ref().and_then(|count| count.unread);
         let (mut classes, notes) =
             counted.map_or_else(Default::default, |count| (count.classes, count.notes));
         // A count places swap files itself; with none, the kernel's list
@@ -357,6 +375,7 @@ impl Account {
             swap,
             classes,
             between,
+            unread,
             counted_at,
             notes,
         })
@@ -425,14 +444,15 @@ impl Account {
                     .items
                     .iter()
                     .map(|item| {
-                        json!({
+                        let said = json!({
                             "name": item.name,
                             "own_bytes": item.own,
                             "shared_bytes": item.shared,
-                        })
+                        });
+                        with_unread(said, item.unread)
                     })
                     .collect();
-                json!({
+                let said = json!({
                     "name": class.name,
                     "own_bytes": class.own,
                     "shared_bytes": class.shared,
@@ -440,7 +460,8 @@ impl Account {
                     "made_by": class.made_by,
                     "for": class.what_for,
                     "items": items,
-                })
+                });
+                with_unread(said, class.unread)
             })
             .collect();
         let swap: Vec<Value> = self
@@ -463,7 +484,7 @@ impl Account {
                 "system": pool.system.json(),
             })
         });
-        json!({
+        let said = json!({
             "schema": "disk-guard.account/2",
             "path": self.path.to_string_lossy(),
             "size_bytes": self.size,
@@ -478,6 +499,20 @@ impl Account {
             "shared_between_classes_bytes": self.between,
             "uncounted_bytes": self.uncounted(),
             "swap_files": swap,
-        })
+        });
+        with_unread(said, self.unread)
     }
+}
+
+/// The key the account says the bytes kept and read by nothing under.
+const UNREAD: &str = "kept_unread_bytes";
+
+/// `said` with what it keeps that nothing reads, where a count said
+/// it: a count from before a guard read them says nothing of them, and
+/// the key is left out rather than said as none.
+fn with_unread(mut said: Value, unread: Option<u64>) -> Value {
+    if let (Some(said), Some(unread)) = (said.as_object_mut(), unread) {
+        said.insert(UNREAD.to_owned(), json!(unread));
+    }
+    said
 }

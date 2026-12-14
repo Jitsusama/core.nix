@@ -93,14 +93,16 @@
   nothing more, one with an ask open for him offered none; the
   contract's graphs draw shares and no two of a place's rows share an order; the ended
   lead with the sessions to reopen, each holding what it's reopened from, Reopen
-  Them All saying how many it can and why not the rest where a folder is gone, an
+  Them All saying how many it can and why not the rest where a folder is gone, and
+  forgetting that one asking nothing first, an
   ended cell saying when it closed and where it ran, and the
   costliest come first with what each spent, as the heaviest do with what each holds of
   its machine, which a cell's page says too where its hold was read, those two alone
   asking for the holds; and at a thousand cells and at five thousand the top is still
   eight rows, Cells with nothing typed is within fifty and at a full desk is exactly
   fifty, a lens shows twelve and its fold, a fold's place and a
-  search list fifty, and a cell's page holds the same rows, twelve of whom it talks with;
+  search list fifty, a search finding a closed orchestrator by its name as it
+  rests, and a cell's page holds the same rows, twelve of whom it talks with;
   and each line he typed to a cell is read once from the harness's record, whole, of
   the last two days' plain files named for their day, the last thirty-two by name and
   a megabyte a look, never a link, a fifo or a line handed over at a start, only where
@@ -134,14 +136,15 @@
   last then saying how many more and offering nothing, its
   headline counting them by how they stand and saying none on a day of none; a name
   asked on the socket is answered from the loop's realm with its network's place,
-  letter for letter, or as no network's, or as not to be told while no network is
-  heard, one by no name answered at once, and says so by that name where no loop
+  letter for letter, or as no network's, or as not to be told until the node has
+  said anything, one by no name answered at once, and says so by that name where no loop
   answers in time; and a cell whose ask he put off keeps the ask as its row's note
   while it stands as it would wanting nothing, but where it is stuck or out of
   reach; a talk of his still on its way says
   how far it has come first on its cell's row and in its drawer, an ended cell that
   went by a live one's address says neither, the unread lead Lately newest first
   and one with no time last, Home leaves the
-  count out at none, and the bounds at a thousand and five thousand cells are held
+  count out at none, a cell in line says its place where another says it is
+  moving, and the bounds at a thousand and five thousand cells are held
   with one cell in ten holding an answer he hasn't read
 ''

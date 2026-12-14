@@ -54,8 +54,9 @@ the disks and since when it has owed such a measure
 quest has been unread, or a folder of quests unlisted, for more than a
 day (`quests_unread_long`), which the page doesn't draw yet, the word
 of a night's balance that left the disk short of room in no chunk
-(`chunks_short`), which it doesn't draw yet either, and the
-record's kind. Two checks
+(`chunks_short`), which it doesn't draw yet either, what the disk
+keeps that no file reads (`kept_unread_bytes`), which it doesn't draw
+yet either, and the record's kind. Two checks
 that need no browser hold the pair:
 `disk-feed-decides-each-field-the-daemon-tells`, that every field the
 daemon's record has at its top is in exactly one of the lists and

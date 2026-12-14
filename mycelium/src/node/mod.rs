@@ -176,6 +176,7 @@ mod spares;
 mod sprouted;
 pub use spares::{Trees, records_believed};
 pub(crate) mod standing;
+mod start_behind;
 mod start_unread;
 use start_unread::start_taken;
 mod start_refused;
@@ -2074,43 +2075,6 @@ fn judged_on(
         sprout::as_declared(&mut judged, asked, home, ruled_by, disk)
     });
     Ok((judged, moved))
-}
-
-/// Who asked the start of `command`, for the machine it may be relayed
-/// to ([`crate::wire::Asked`]): the person, or the cell `started_by`,
-/// as this node judged its asker `by` at its own socket, counted at
-/// `at`, with the hash of the seed its command hands its session
-/// ([`crate::sprout::seed_hash`]). None where a node `relayed` it
-/// here, since only the node that counted a start at its own socket
-/// says who asked it; where an agent's start has no cell; and where
-/// its command hands its session no one seed to hash. What the ask
-/// itself said there is never read, so whichever this says replaces
-/// it. With them, of a cell's sprout at this node's own socket, how
-/// the hold it was asked from stood, `asker`, as this node read it
-/// ([`asking_hold::of_client`]); of the person's it says none
-/// ([`crate::wire::Asked::fit`]). A sprout this node itself asks for
-/// a session of its own is said apart, since its command hands that
-/// session no seed ([`Shared::sprout_asked`]).
-fn said_asking(
-    (by, started_by): (By, Option<&str>),
-    at: i64,
-    command: &[String],
-    relayed: Option<(&str, bool)>,
-    asker: Option<Box<crate::wire::Asker>>,
-) -> Option<crate::wire::Asked> {
-    use crate::wire::Asked;
-    if relayed.is_some() {
-        return None;
-    }
-    let by = starts::found_asking(by, started_by)?;
-    let words = sprout::seed_hash(command)?;
-    Asked {
-        by,
-        at,
-        words,
-        asker,
-    }
-    .fit()
 }
 
 /// `asked`, the person's start past room, as it is asked of the cloud:
@@ -21068,6 +21032,7 @@ impl<S: Store> Shared<S> {
             asked: None,
             starter: None,
             unattended: self.runs_unattended(source).into(),
+            behind: false.into(),
         };
         Ok((start, resumes))
     }
@@ -21787,7 +21752,7 @@ impl<S: Store> Shared<S> {
     /// Has `asked` say who asked it as this node counts it at `at`,
     /// whatever the ask itself said: a sprout this node itself asks
     /// as [`Self::sprout_asked`] says it, and any other start as
-    /// [`said_asking`] does.
+    /// [`asking_hold::said_asking`] does.
     fn says_asked(
         &self,
         asked: &mut Start,
@@ -21797,7 +21762,8 @@ impl<S: Store> Shared<S> {
     ) {
         let sprouted = self.sprout_asked(asked.asked.take(), who, at);
         let stood = || self.sprout_stood.as_deref().and_then(|stood| stood.of(who));
-        asked.asked = sprouted.or_else(|| said_asking(who, at, &asked.command, relayed, stood()));
+        asked.asked = sprouted
+            .or_else(|| asking_hold::said_asking(who, at, &asked.command, relayed, stood()));
     }
 
     /// What this node says asked a sprout it asks itself, for a
@@ -21808,7 +21774,7 @@ impl<S: Store> Shared<S> {
     /// who asked as this start judged its asker and when it counts
     /// it, `at`. None of any other start, so whatever an ask that
     /// came by a socket or a link says of its asker is dropped
-    /// ([`said_asking`]); and none where the sprout read no hold or
+    /// ([`asking_hold::said_asking`]); and none where the sprout read no hold or
     /// its asker is no cell.
     fn sprout_asked(
         &self,
@@ -26146,7 +26112,7 @@ async fn say_answer<S: Store>(
 /// carry it vouched for.
 async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>) -> Answer {
     match request {
-        Ok(Request::Start(asked)) => shared.start(asked).await.into(),
+        Ok(Request::Start(asked)) => shared.start_said_behind(asked).await.into(),
         Ok(Request::Takes(asked)) => shared.would_take(&asked).await.into(),
         Ok(Request::Relayed {
             from,
@@ -28343,6 +28309,7 @@ mod tests {
     /// (`..bare_start()`), so a word a start gains is said here once.
     fn bare_start() -> Start {
         Start {
+            behind: false.into(),
             work: work(Vec::new()),
             folder: None,
             strict: false,

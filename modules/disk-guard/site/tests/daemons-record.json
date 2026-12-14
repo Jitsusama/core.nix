@@ -36,6 +36,7 @@
       "name": "in no class",
       "own_bytes": 3,
       "shared_bytes": 0,
+      "kept_unread_bytes": 0,
       "made_by": "",
       "for": "",
       "items": []
@@ -44,16 +45,19 @@
       "name": "caches",
       "own_bytes": 9,
       "shared_bytes": 0,
+      "kept_unread_bytes": 1,
       "made_by": "go, npm and pnpm",
       "for": "what it fetched",
       "items": [
         {
           "own_bytes": 5,
-          "shared_bytes": 0
+          "shared_bytes": 0,
+          "kept_unread_bytes": 1
         },
         {
           "own_bytes": 4,
-          "shared_bytes": 0
+          "shared_bytes": 0,
+          "kept_unread_bytes": 0
         }
       ]
     },
@@ -61,16 +65,19 @@
       "name": "work trees",
       "own_bytes": 20,
       "shared_bytes": 1,
+      "kept_unread_bytes": 3,
       "made_by": "agents' sessions, one for a piece of work",
       "for": "checkouts",
       "items": [
         {
           "own_bytes": 12,
-          "shared_bytes": 1
+          "shared_bytes": 1,
+          "kept_unread_bytes": 3
         },
         {
           "own_bytes": 8,
-          "shared_bytes": 0
+          "shared_bytes": 0,
+          "kept_unread_bytes": 0
         }
       ]
     },
@@ -78,6 +85,7 @@
       "name": "swap files",
       "own_bytes": 8,
       "shared_bytes": 0,
+      "kept_unread_bytes": 0,
       "made_by": "",
       "for": "",
       "items": []
@@ -86,6 +94,7 @@
   "counted_at": 50.0,
   "count_notes": 2,
   "shared_between_classes_bytes": 2,
+  "kept_unread_bytes": 4,
   "uncounted_bytes": 3,
   "swap_files": [
     {

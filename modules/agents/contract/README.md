@@ -136,7 +136,9 @@ first, from `held.reopen`: the record `reopen:agents:<session>` holds
 today, its `way` and its `session`. An ended cell the node still holds
 says `held.folder` and `held.quest` for the same. What the daemon does is
 served: Forget It (`verb:agents:to-reopen:forget`, asking `forget` of the
-session) on each, and Not Now (`verb:agents:to-reopen:notNow`, asking
+session) on each, with `"costly": false` on one whose folder is gone,
+which can't be reopened anyway and so is forgotten without asking
+first; and Not Now (`verb:agents:to-reopen:notNow`, asking
 `put-off`) on those from the last boot, which it puts off together. The
 first ended cell after them has `gap`. While any wait, the lens leads
 with one row of kind `act`, `row:lens/standing/ended:act:reopen-all`,
@@ -245,7 +247,10 @@ it: `github:joel/kelp`, so the place reads `repository/github%3Ajoel%2Fkelp`.
 - `side`: its standing, then how long it has stood so as a time; of an
   ended cell when it ended (`{"as": "moment", "at": …}`), its record's
   `at` where it says one: when its machine last wrote of it, which is
-  near when it closed for one closed cleanly. A live cell holding an
+  near when it closed for one closed cleanly. One whose job waits in
+  the machine's queue says its place in line ("2nd in line") where
+  another says "moving", as today's row of it does; `held.standing`
+  is `moving` all the same. A live cell holding an
   answer he hasn't read says "answered" first, wherever it is listed,
   until he reads it; else, while a talk of his to it is on its way, how
   far that has come, in Talks' words ("delivered", "reading",
@@ -456,7 +461,13 @@ Four groups, each after a gap:
 
 `search` matches the start of a word of the title or short name, then the
 address, quest, folder, machine and repository, then words of its mission
-and of the line it tells its peers; ended cells too; 50 at most.
+and of the line it tells its peers; ended cells too; 50 at most. A
+closed orchestrator is found by it too, by its name and its title, as
+today's rows find one: no cell, so its row is the one Networks rests
+under Orchestrations (kind `closed-orchestrator`, `held.closed` whole,
+no act of the daemon's), keyed `row:cells:closed:<ADDRESS>`, among the
+cells by how well it is found and after a cell found as well. One
+whose session runs or is parked is its cell, never closed.
 
 The asks Cells answers, each on the daemon's socket:
 
@@ -670,10 +681,13 @@ for letter, and `{"network": null}` where none does; the shell walks to
 the place or says there is none. It is answered by the loop on its next
 turn, on the road a search takes, so one not answered in two seconds is
 answered `{"network": "<name>", "error": {"code": "unanswered"}}`, its
-late answer dropped. While the daemon has heard no network at all, as
-just after it starts, the answer is `{"network": "<name>", "error":
-{"code": "unread"}}`: it can't be told yet, which is not that there is
-none. An ask whose `network` is no text, or empty, is answered
+late answer dropped. Until this machine's node has said anything, as
+just after the daemon starts (no network held, nor a machine, and a
+node says its own from its first answer), the answer is `{"network":
+"<name>", "error": {"code": "unread"}}`: it can't be told yet, which
+is not that there is none. A node that has spoken and holds no
+network, and a machine that runs no node, have none by any name and
+answer `{"network": null}`. An ask whose `network` is no text, or empty, is answered
 `{"network": null}` at once.
 
 ## Machines
@@ -888,12 +902,13 @@ already hears.
 Rows of kind `carry`, keyed `row:carried:<session>:<at>`, with `thing`
 `carry:<session>:<at>`, at depth 0 under nothing. A carry that is
 `stuck` or `refused` leads, its row in `alert`; then one `ordered` or
-`carrying` for over ten minutes, in `warning`, which is what Health's
-Carried calls worth a look; the rest come newest first. Fifty rows at
-the most: past that, forty-nine carries and a last muted row of kind
+`carrying` for over ten minutes, in `warning`, by the one rule Health's
+Carried calls worth a look by; the rest come newest first. Fifty rows at
+the most: past that, forty-nine carries and a last row of kind
 `heading`, `row:carried:heading:more`, saying how many more ("24
-More") with no act, since nothing searches the carries; the headline
-still counts every one. Each is named as its cell's row is where the realm
+More") with no act, since nothing searches the carries. It is muted,
+or wears `alert` or `warning` where one it stands for does. The
+headline still counts every one. Each is named as its cell's row is where the realm
 holds the cell, else by its quest's title, else "A Session on Its Way"
 or "A Session That Ended". Its side is how it stands and when it was
 ordered (`as: came`); its note who carried it where and why, or the
@@ -908,8 +923,9 @@ back to Carried.
 `head:carried` is named Carried and says how many stand each way, the
 ill first ("1 refused · 1 on its way · 2 arrived"), or "none" on a
 day of none, when the place holds its headline alone. Carries in a
-state these words don't know are listed, and where a day holds only
-such the headline says how many ("1 today").
+state these words don't know are listed, and counted last as so many
+more ("1 arrived · 1 more"); where a day holds only such the headline
+says how many ("1 today").
 
 ## What the Shell Does
 

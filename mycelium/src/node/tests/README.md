@@ -653,7 +653,9 @@ areas sharing one would hide one from a reader:
 - `who_asked.rs`: who a room keeps as having asked a start relayed to
   it. What its maker's node says is kept only of a relay the room
   reads for itself as its maker's, whoever works there, and of no
-  other; one it can't read costs the start that word alone.
+  other; one it can't read costs the start that word alone. One
+  that says no hash of a seed is kept of a cell's start whose
+  asker said the person is behind it.
   And the fence a start its maker relays begins in, the one it
   declares: a sprout on a machine whose agent fence opens a forge,
   on one that says nothing of its strict fence and on one that keeps
@@ -1181,8 +1183,11 @@ areas sharing one would hide one from a reader:
 - `names_a_hold.rs`: the sessions that name a hold, as a node tells
   its book of starts at each judgement. A session that named a hold
   the book started is found by that start from a hold the book
-  never started; the naming is one line of the book's file, once;
-  and a hold keeps eight sessions, the ninth said once in the log.
+  never started; the naming is one line of the book's file, once,
+  which the tests' reader of starts passes over as the node writes
+  it; a hold keeps eight sessions, the ninth said once in the log;
+  and a naming the file can't be told is said once with what
+  follows, the session found by its start meanwhile.
 - `names_here.rs`: a presence that names the machine reading it, as
   the node lists it: held, started and counted by nobody, whatever
   its body says in a link's words, where one naming another machine
