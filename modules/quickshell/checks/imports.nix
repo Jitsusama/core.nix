@@ -444,6 +444,10 @@
     "launcher/NameOrWords.js"
     "launcher/ReceptorRows.js"
   ];
+  "launcher/Reached.js" = [
+    "Operators.js"
+    "launcher/Catalogue.js"
+  ];
   "launcher/Recent.js" = [ "launcher/Order.js" ];
   "launcher/Recents.qml" = [ "launcher/Recents.js" ];
   "launcher/Runs.qml" = [

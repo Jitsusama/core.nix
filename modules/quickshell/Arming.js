@@ -120,12 +120,15 @@ function returnAct(how) {
 // Return runs from any mode. A gone row is only run, a held one is held,
 // one that arms arms, and one that ends something has its line written
 // for a Return to run, where a click ran it at once, so a click on
-// Withdraw took a review back unasked (a council, 2026-12-14). A click
-// chose its row by pointing at it, so it's never a Return typed after a
-// name: it gives no answer, doubles no landing, and neither steps in nor
-// lands first.
+// Withdraw took a review back unasked (a council, 2026-12-14). A thing
+// Return only steps into, from the find and from normal alike, is stepped
+// into: its own row's run is its first act, so a click on a joined
+// network's row left it (the same council). A click chose its row by
+// pointing at it, so it's never a Return typed after a name: it gives no
+// answer, doubles no landing and lands nowhere first.
 function clickAct(how) {
-    return returnAct({ gone: how.gone, held: how.held, arming: how.arming, ends: how.ends });
+    return returnAct({ gone: how.gone, held: how.held, arming: how.arming, steps: how.steps,
+        ends: how.ends });
 }
 
 // Whether Launcher.qml's run, given `choice`, changes no source, read in

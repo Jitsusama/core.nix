@@ -2807,11 +2807,15 @@ Scope {
         // A terminal asks before whatever changes and can't be put back,
         // costly or not, since what types there is as often an agent as
         // Joel, and --yes says it's sure; the launcher's own keys ask only
-        // before what costs a lot (Operators.asks).
+        // before what costs a lot (Operators.asks). It asks before what is
+        // his own Return's alone too (onlyHis), as the catalogue's run
+        // offers it: held by an older rule of its own, it did an act whose
+        // source says it costs, under a command that changes nothing,
+        // unasked (a council, 2026-12-14).
         const command = commandNamed(act).command;
         const changes = (Options.commands ?? {})[command]?.changes === true
             && !Commands.neverAsks(command) && typeof act.undo !== "function";
-        if (!sure && (changes || Catalogue.disruptive(target) || actEnds(target))) {
+        if (!sure && (changes || onlyHis(target))) {
             // As the line asks it (commandAsked): a row that's its own act,
             // as a window's Close, is an act of what holds it; any other is
             // its own act's thing.
@@ -3718,14 +3722,15 @@ Scope {
     }
 
     // Whether a row is done only with his own Return, so the catalogue
-    // says so and its run from outside offers it and never does it: what
-    // the catalogue guesses from the word the row shows, or what d would
-    // ask once before (Operators.asks), read of Return's own act by the
-    // command it's named by (Reached.weighed).
+    // says so, its run from outside offers it and never does it, and a
+    // terminal's do asks first: the one rule both walks hold by
+    // (Reached.hisAlone), read of Return's own act by the command it's
+    // named by.
     function onlyHis(row) {
         const act = returnOf(row);
-        return Catalogue.disruptive(row) || Operators.asks(
-            Reached.weighed(act, commandNamed(act).command), Options.commands ?? {});
+        const named = commandNamed(act);
+        return Reached.hisAlone(row, named,
+            { table: Options.commands ?? {}, off: endsOff(act, named) });
     }
 
     // An act's own words for its ask, where it has them (Confirm.question),
@@ -3809,10 +3814,15 @@ Scope {
     function actEnds(choice) {
         const act = returnOf(choice);
         const named = commandNamed(act);
+        return Catalogue.endsSomething(act, named, endsOff(act, named));
+    }
+
+    // Whether an act, `named` as commandNamed names it, is :set's no form
+    // of an option whose off ends what it holds.
+    function endsOff(act, named) {
         const set = named.command === "set"
             ? SetWords.setOne(String(commandWords(act).argument ?? ""), setOptions) : null;
-        const off = set?.how === "off" && setOptions[set.option]?.ends === true;
-        return Catalogue.endsSomething(act, named, off);
+        return set?.how === "off" && setOptions[set.option]?.ends === true;
     }
 
     // The line Return writes for a row that ends something, as the menu
@@ -3944,24 +3954,29 @@ Scope {
     }
 
     // A click on the row at `at` (Arming.clickAct): one that arms is
-    // pressed as a click presses it, and one that ends something has its
-    // line written rather than run, as Return on it writes it. The cursor
-    // goes to it first, so the line stands over the row clicked and its
-    // Return acts on that one, never on the row the cursor was left on.
+    // pressed as a click presses it, a thing Return only steps into is
+    // stepped into, and one that ends something has its line written
+    // rather than run, as Return on it writes it. The cursor goes to it
+    // first, so the step is into the row clicked, the line stands over it
+    // and its Return acts on that one, never on the row the cursor was
+    // left on.
     function clicked(row, at) {
         const act = Arming.clickAct({ gone: !!row.gone,
             held: heldWhyOf([row], row.returns) !== null, arming: !!arms(row),
-            ends: endsSomething(row) });
+            steps: stepsThing(row), ends: endsSomething(row) });
         if (act === "arming") {
             pressArming(row, 0);
             return;
         }
-        if (act !== "lined") {
+        if (act !== "lined" && act !== "entered") {
             run(row, false);
             return;
         }
         current = at;
-        lineFor(row);
+        if (act === "entered")
+            enter(row);
+        else
+            lineFor(row);
     }
 
     // What an armed row and the foot say a second press does: "again logs
