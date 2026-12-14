@@ -90,7 +90,9 @@ mod history;
 mod interface;
 mod judge;
 mod looked;
+mod owed;
 mod pace;
+mod sends;
 mod session;
 mod settle;
 mod sources;
@@ -792,6 +794,13 @@ impl Daemon {
         for line in self.far.told() {
             eprintln!("<4>{line}");
         }
+        // A session elsewhere said again is reached: a done owed it is
+        // sent sooner.
+        if let Some((_, acts)) = &self.shared {
+            for address in self.far.spoke(heard) {
+                acts.reached(&address);
+            }
+        }
         moved
     }
 
@@ -829,8 +838,7 @@ impl Daemon {
             records.extend(self.history.records(&self.beside.looks, words, now_ms()));
         }
         records.extend(self.caught.records(jiff::Timestamp::now()));
-        acts::marked(&mut records, &afar);
-        acts.told(&records, &afar);
+        acts.tell(&mut records, &afar);
         shared.change(records, sources);
     }
 
@@ -1036,8 +1044,13 @@ struct Sockets {
 }
 
 /// Follows the realm's node at `node` for the to-dos sessions on other
-/// machines say (far.rs): its sessions, and its machines.
-fn follow_node(node: PathBuf, tell: &Sender<Woken>) {
+/// machines say (far.rs): its sessions, and its machines. Where the
+/// shell is served, his done on such a to-do is handed to its session
+/// through that node too (sends.rs).
+fn follow_node(node: PathBuf, tell: &Sender<Woken>, acts: Option<&Arc<Acts>>) {
+    if let Some(acts) = acts {
+        acts.sending(sends::Sends::through(node.clone(), waking(tell)));
+    }
     let sessions = |answer| Woken::Far(far::Heard::Sessions(answer));
     watch::follow(node.clone(), "session", sessions, tell.clone());
     // Its machines are said whole once and then only as one comes,
@@ -1102,7 +1115,7 @@ fn run(
         follow_journal(tools.journalctl, unit, tell.clone());
     }
     if let Some(node) = sockets.node {
-        follow_node(node, &tell);
+        follow_node(node, &tell, shared.as_ref().map(|(_, acts)| acts));
     }
     let heard = caught::Caught::default().opening_reviews_at(paths.reviews_at.clone());
     if let Some(folder) = &paths.caught {

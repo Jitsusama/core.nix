@@ -28,14 +28,22 @@ sessions that say different ones and no more: one that says another's
 address and name is read as that one. A record that says it is of a
 to-do a session on another machine said, and each of its acts' asks says
 the same `of`, beside `said`: what its row shows as the record is told,
-the count of this saying and then what the to-do says. A surface sends
-`said` back as it was given and reads nothing in it.
+the count of this saying and then the ten things a to-do says that a
+put-off is held to ([`src/stream.rs`][stream]'s `SAID`). Where he does
+it and how it clears are not among them. A surface sends `said` back as
+it was given and reads nothing in it.
 
 A record without `of` is the folder's own. Where a session gives no
 address of an address's shape (at most twelve letters and digits, which
 a session that goes by its id alone doesn't give) or no name, that half
 of `of` is empty, and of its `acts` the record bears the put-off alone:
 a done on it could be told to nobody.
+
+`owed` is on the record of such a to-do while a done of his has not
+reached the session that says it for a minute ([Retries](#retries)):
+`since`, when he gave it, and `machine`, where that session runs, left
+out where the node names none. The to-do waits on him again meanwhile,
+and its `done` act sends the done anew.
 
 ## Acts
 
@@ -55,7 +63,8 @@ error ([`src/acts.rs`][acts]).
   anew waits on him again. A session that gives no count says 0 each
   time, so one it says anew in the same words reads as the saying
   before. A done is told only while the to-do still says the words it
-  was given on. Its session is told nothing yet.
+  was given on, ready or not. A done is handed to its session through
+  the node ([Retries](#retries)); a put-off is told to nobody.
 
 An act that can't be kept keeps nothing and is refused, by the first of
 these that holds:
@@ -63,7 +72,8 @@ these that holds:
 1. `unknown-item`: the daemon tells no to-do under the key by now.
 2. `bad-ask`, of an act that names `of` or `said`: either is missing,
    empty or no text. No press mends it: what sends an act sends both as
-   the record gives them. The journal is told of the first in a run.
+   the record gives them, and neither where it gives none. The journal
+   is told of the first in a run.
 3. `changed`, of an act with `of`: another says the to-do under the key
    by now, the folder among them, or its row shows another saying or
    other words than the act names. The act is asked again from the row
@@ -78,9 +88,46 @@ these that holds:
 `{"ask": "settle-look", "look", "state", "how"}` keeps his word on a
 look in the look's own file, answered the same way.
 
+## Retries
+
+His done on a to-do a session on another machine said is handed to that
+session by asking the node to steer it by its address, with an answer of
+`done` to the to-do at the saying he answered ([`src/sends.rs`][sends],
+[`src/owed.rs`][owed]). The node puts it in the session's inbox through
+the link to its machine or refuses, and keeps none it couldn't put, so
+the daemon sends again by itself:
+
+- First, at once as he gives the done; the node has 5 s to answer.
+- After a refusal, 5 s on, then twice as long each time, 300 s at most.
+- At once when the node says that session again, which it does only
+  over a link that carries, though never within 5 s of the last send.
+- Still unsent 60 s after he gave it, the to-do waits on him again, its
+  record `owed`; a done there sends it at once and counts anew.
+- At most 64 are owed. One more lets go the one given longest ago: his
+  done on it is forgotten and its to-do waits again.
+
+It ends once handed over, once that session says that saying of the
+to-do no longer, once he puts the to-do off, or as the daemon starts
+again, which forgets every done. The journal is told of the first send
+of a done that is refused, of one handed over after a refusal, and of
+one let go.
+
+What it does not do:
+
+- A done handed over is sent no more. A session that loses it goes on
+  saying its to-do, which stays done here until the daemon starts again.
+- A send the node never answered may have been put, and is sent again.
+- A done on a to-do whose session has ended is kept and sent nowhere.
+- The session's harness takes the answer only for a to-do it owns at
+  that saying. A session that says another's address has his done put
+  in that other's inbox, where it changes nothing unless that other owns
+  a to-do of the key at that count.
+
 [daemons]: ../../docs/daemons.md
 [main]: src/main.rs
 [stream]: src/stream.rs
 [interface]: src/interface.rs
 [far]: src/far.rs
 [acts]: src/acts.rs
+[sends]: src/sends.rs
+[owed]: src/owed.rs
