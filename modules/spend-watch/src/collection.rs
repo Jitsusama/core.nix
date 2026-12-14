@@ -1329,7 +1329,16 @@ mod tests {
             ("warning", "Watch on hold")
         );
         assert!(row.note.len() <= 45, "{}", row.note);
-        assert!(row.copy.contains("a newer one"), "{}", row.copy);
+        let shape = crate::history::SCHEMA;
+        let why = format!(
+            "spend-watch is on hold: a newer one keeps its history, at shape {} where this \
+             one reads up to {shape}",
+            shape + 1
+        );
+        assert_eq!(
+            row.copy, why,
+            "a held watch's row didn't say why whole, with the history's shape and its own"
+        );
         assert_eq!(held.now, [] as [crate::collection::Line; 0]);
         let ids: Vec<_> = held.reports.keys().collect();
         assert_eq!(ids, ["summary"]);

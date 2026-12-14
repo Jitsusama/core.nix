@@ -11,6 +11,13 @@
 //! A session carried on to a hold the book never started is then
 //! found by the start that began it ([`Starts::strictest`]).
 //!
+//! The hold a session named first is the one it is kept on. A start
+//! of another hold it names later keeps it only where that start
+//! says it brought the session in or back ([`first`]); a later
+//! naming no start says so of is said once in the log and kept
+//! nowhere, so a presence written under a session's id has no
+//! start keep that session by naming a hold.
+//!
 //! The file says each naming once, on a line of its own,
 //! `{"names": {"machine", "held", "session"}}`, appended as a start
 //! is, so no kept line is written again for one. Read back, such a
@@ -31,6 +38,7 @@ use std::io::Write;
 
 use serde::{Deserialize, Serialize};
 
+use super::first::{self, NamedFirst};
 use super::{Hold, hold_of, landed, landed_as};
 use crate::declared::Kind;
 use crate::node::starts::{Book, Kept, Starts};
@@ -102,6 +110,10 @@ enum Told {
     Took(String),
     /// The start keeps the most it may, and not it.
     Over,
+    /// A start of another hold keeps it, named before this one,
+    /// and the start doesn't say it brought it in or back: it
+    /// keeps what it has.
+    Later,
 }
 
 /// Has `start` keep `session` as the newest of those that name its
@@ -110,9 +122,15 @@ enum Told {
 /// sessions the node holds a presence of, and keeps `session` in
 /// its place; where each it keeps is present, or none is told to
 /// be, or it lets go of none ([`lets_go`]), it keeps what it has.
-fn tells(start: &mut Kept, session: &str, present: Option<&BTreeSet<&str>>) -> Told {
+/// So does one told a session that named another hold before its
+/// own (`later`), unless it says it brought that session in or
+/// back ([`first::brought`]).
+fn tells(start: &mut Kept, session: &str, present: Option<&BTreeSet<&str>>, later: bool) -> Told {
     if start.session.iter().any(|kept| kept == session) {
         return Told::Kept;
+    }
+    if later && !first::brought(start, session) {
+        return Told::Later;
     }
     if start.session.len() < SESSIONS_MOST {
         start.session.insert(0, session.to_owned());
@@ -148,7 +166,9 @@ fn tells_back(start: &mut Kept, session: &str, old: Option<&str>) {
     if let Some(at) = old.filter(|_| lets_go(start)).and_then(place) {
         start.session.remove(at);
     }
-    tells(start, session, None);
+    // A line of the file is a naming the book kept, on whatever
+    // rule it kept by then, so it is kept again as it reads.
+    tells(start, session, None, false);
 }
 
 impl Book {
@@ -180,6 +200,28 @@ impl Book {
         }
     }
 
+    /// Tells the log of each of `later`, a hold a session names, the
+    /// session and the hold it named before, that no start of the
+    /// later hold keeps it: once of each session while it is among
+    /// `present`, those the node holds a presence of.
+    fn says_later(&mut self, present: &BTreeSet<&str>, later: Vec<((&str, &str), &str, Hold)>) {
+        (self.past.later).retain(|said| present.contains(said.as_str()));
+        for ((machine, held), session, (first_machine, first_held)) in later {
+            if !self.past.later.insert(session.to_owned()) {
+                continue;
+            }
+            said!(
+                "the session {session:?} names {machine}'s hold {held}, and this node's book \
+                 of starts keeps it on a start of {first_machine}'s hold {first_held}, which \
+                 it named before, and on no start of {machine}'s hold {held}, whose newest \
+                 start doesn't say it brought {session:?} in or back. Nothing was changed: \
+                 {session:?} is found by the starts that keep it and by those of the hold \
+                 it is asked in. This is said once of each session while this node holds \
+                 its presence."
+            );
+        }
+    }
+
     /// Whether a session past the most is yet to be said of `hold`.
     /// Before the first of a hold is noted, each hold noted that the
     /// book holds no start of any more is forgotten, so what it
@@ -204,6 +246,10 @@ impl Starts {
     /// write. Each start that keeps a session told here has its own
     /// hold counted as named now, whichever hold the session names,
     /// so [`Starts::lives`], told after, lets no such start go.
+    /// A session that named another hold before the one it names
+    /// now is kept as it was, unless the newest start of this one
+    /// says it brought the session in or back, and the log is told
+    /// so once of each session while the node holds its presence.
     /// Answers each session a start kept the most without, each it
     /// keeps being present, the first the book meets for its hold
     /// while it holds a start of that hold.
@@ -227,16 +273,27 @@ impl Starts {
         // place among them and no word of the start is held on to.
         let naming: Vec<((&str, &str), Vec<&str>)> = naming.into_iter().collect();
         let mut book = self.lock();
-        let (mut added, mut over) = (Vec::new(), Vec::new());
+        let mut named = NamedFirst::of(book.lines(), &present);
+        let (mut added, mut over, mut later) = (Vec::new(), Vec::new(), Vec::new());
         let mut tell = |start: &mut Kept, at: usize| {
             let (hold, sessions) = &naming[at];
             for session in sessions {
-                match tells(start, session, Some(&present)) {
-                    Told::Added => added.push((*hold, *session, None)),
-                    Told::Took(let_go) => added.push((*hold, *session, Some(let_go))),
-                    Told::Over => over.push((*hold, *session)),
-                    Told::Kept => {}
-                }
+                let before = named.before(session, *hold).cloned();
+                let let_go = match tells(start, session, Some(&present), before.is_some()) {
+                    Told::Added => None,
+                    Told::Took(let_go) => Some(let_go),
+                    Told::Over => {
+                        over.push((*hold, *session));
+                        continue;
+                    }
+                    Told::Later => {
+                        later.extend(before.map(|first| (*hold, *session, first)));
+                        continue;
+                    }
+                    Told::Kept => continue,
+                };
+                added.push((*hold, *session, let_go));
+                named.keeps(session, *hold);
             }
         };
         // The newest start of a hold is the one past the bound, else
@@ -266,6 +323,7 @@ impl Starts {
         let stands: Vec<Hold> = book.lines().filter(names_one).filter_map(hold_of).collect();
         (book.past.named).extend(stands.into_iter().map(|hold| (hold, now)));
         self.write_namings(&mut book, &added);
+        book.says_later(&present, later);
         let mut ninths = Vec::new();
         for ((machine, held), session) in over {
             if book.notes_ninth((machine.to_owned(), held.to_owned())) {

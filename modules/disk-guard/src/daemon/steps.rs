@@ -256,7 +256,7 @@ impl Guard {
             disks.observe(tick);
         }
         // Before the marks, which a hold keeps from walking.
-        self.heed_holds(tick.monotonic);
+        self.heed_holds(tick);
         self.mark(tick);
         self.read_min_free(tick.wall);
         self.heartbeat();

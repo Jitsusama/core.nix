@@ -168,7 +168,9 @@
         "on": "on",
         "standby": "standby",
         "notAnswering": "not answering",
-        "read": "read {time}"
+        "read": "read {time}",
+        "away": "away",
+        "lastOn": "last on {time}"
       }
     },
     {

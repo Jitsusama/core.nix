@@ -108,7 +108,10 @@ fn the_internet_comes_first_then_each_node_with_its_devices_then_the_profiles() 
         .iter()
         .filter(|row| row["kind"] == "device" && row["depth"] == 1)
         .count();
-    assert_eq!(devices, 15, "every device on now is a row inside its node");
+    assert_eq!(
+        devices, 16,
+        "every device on now, and the game console away, is a row inside its node"
+    );
 }
 
 /// The map at `PAGE`, with net finding nothing worth a look.
@@ -561,6 +564,115 @@ fn a_device_is_found_by_its_address_hostname_and_kind() {
             .as_array()
             .is_some_and(|words| words.iter().any(|word| word == "laptop computer")),
         "its kind is worded: {keywords}"
+    );
+}
+
+#[test]
+fn a_game_console_away_is_a_row_after_the_devices_on_its_last_node() {
+    let rows = made(&model());
+    let names: Vec<&str> = rows.iter().filter_map(|row| row["name"].as_str()).collect();
+    let at = |name: &str| names.iter().position(|one| *one == name).expect(name);
+    assert_eq!(
+        at("game console 2") + 1,
+        at("profile 1"),
+        "the Deck, last on the Study, isn't after the Study's devices: {names:?}"
+    );
+    assert!(at("game console 2") > at("Study"), "{names:?}");
+    let deck = named(&rows, "game console 2");
+    assert_eq!(
+        side_and_note(deck),
+        ("away".into(), "<came> · Steam Deck".into()),
+        "it doesn't say it's away, since when and what it is"
+    );
+    assert_eq!(
+        (&deck["glyph"], &deck["depth"], &deck["held"]["node"]),
+        (&json!("gamepad"), &json!(1), &json!("2002")),
+        "it doesn't wear a console's mark inside its node"
+    );
+    assert_eq!(
+        deck["note"][0]["at"], 1_794_087_507_000_i64,
+        "its last on isn't eero's last active"
+    );
+    assert!(
+        deck.get("drawer").is_none(),
+        "eero says nothing more of it to open"
+    );
+    for gone in ["unknown computer 2", "phone 2"] {
+        assert!(
+            !names.contains(&gone),
+            "{gone}, off and no console, is a row"
+        );
+    }
+}
+
+#[test]
+fn a_console_listed_both_on_and_off_is_on_alone() {
+    let mut model = model();
+    let on = model
+        .devices
+        .iter()
+        .find(|device| device.kind.as_deref() == Some("game_console"))
+        .expect("the contract has a console on")
+        .mac
+        .clone();
+    model.devices_off[0].mac.clone_from(&on);
+    let rows = made(&model);
+    let thing = format!("eero:device:{on}");
+    let away: Vec<&Value> = rows.iter().filter(|row| row["thing"] == thing).collect();
+    assert_eq!(away.len(), 1, "the console on is two rows");
+    assert_ne!(
+        away[0]["side"],
+        json!([{"said": "away"}]),
+        "it reads as away"
+    );
+}
+
+#[test]
+fn a_steam_deck_eero_calls_generic_is_a_console_on_or_away() {
+    let mut model = model();
+    let deck = &mut model.devices[0];
+    deck.kind = Some("generic".into());
+    deck.hostname = Some("SteamDeck-hall".into());
+    let on = deck.mac.clone();
+    let off = &mut model.devices_off[0];
+    off.kind = Some("generic".into());
+    off.hostname = Some("steamdeck".into());
+    let rows = made(&model);
+    let row = |mac: &str| {
+        rows.iter()
+            .find(|row| row["thing"] == format!("eero:device:{mac}"))
+            .unwrap_or_else(|| panic!("{mac} has no row"))
+    };
+    assert_eq!(
+        row(&on)["glyph"],
+        "gamepad",
+        "the Deck on wears no console's mark"
+    );
+    assert_eq!(
+        row(&model.devices_off[0].mac)["side"],
+        json!([{"said": "away"}]),
+        "the Deck off isn't away"
+    );
+}
+
+#[test]
+fn a_console_away_from_no_node_eero_lists_comes_after_every_node() {
+    let mut model = model();
+    model.devices_off[0].node = Some("gone".into());
+    let rows = made(&model);
+    let names: Vec<&str> = rows.iter().filter_map(|row| row["name"].as_str()).collect();
+    let at = |name: &str| names.iter().position(|one| *one == name).expect(name);
+    assert_eq!(
+        at("game console 2") + 1,
+        at("profile 1"),
+        "the console away from a node gone isn't last of the devices: {names:?}"
+    );
+    assert_eq!(
+        rows.iter()
+            .filter(|row| row["name"] == "game console 2")
+            .count(),
+        1,
+        "it's a row once"
     );
 }
 

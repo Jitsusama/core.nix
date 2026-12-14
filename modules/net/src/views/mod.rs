@@ -5,11 +5,12 @@
 //! say, then its role's own figures, then what each source says that
 //! neither held, in the source's words (docs/glossary.md's Network words).
 //! One device's page is device.rs, its sources' own words said.rs, what
-//! the line carried carried.rs, the game consoles off it offline.rs; the
-//! rest, and the answers, are here.
+//! the line carried carried.rs, the game consoles off it offline.rs, the
+//! device a word names finding.rs; the rest, and the answers, are here.
 
 mod carried;
 mod device;
+mod finding;
 mod offline;
 mod said;
 mod thermostat;
@@ -19,12 +20,15 @@ mod uplink;
 
 use carried::carried;
 pub use device::device;
+#[cfg(test)]
+pub use finding::find;
+pub use finding::find_at;
 #[cfg(target_os = "linux")]
 pub use uplink::uplink;
 
 use serde_json::{Map, Value, json};
 use terminal_kit::layout::{self, Align, ITEMS, Room};
-use terminal_kit::{Exit, Failure, Pen, flags, time};
+use terminal_kit::{Pen, flags, time};
 
 use crate::model::{ConcernKind, Device, Link, Network, Role, Source, SourceState};
 
@@ -293,123 +297,6 @@ pub fn devices(network: &Network, now: u64, pen: &Pen, room: Room) -> String {
     layout::joined(blocks)
 }
 
-/// One of several devices sharing a name, told apart as a person would:
-/// its first address and what it reaches the network through, where the
-/// record says them, then its id only where no address of its own picks
-/// it out.
-fn told_apart(network: &Network, device: &Device) -> String {
-    let through = touching(network, device).find_map(|link| {
-        let other = if link.a.device == device.id {
-            &link.b
-        } else {
-            &link.a
-        };
-        network.devices.iter().find(|each| each.id == other.device)
-    });
-    let place: Vec<String> = device
-        .addresses
-        .first()
-        .cloned()
-        .into_iter()
-        .chain(through.map(|through| format!("on {}", through.name)))
-        .collect();
-    let id = (picking(network, device) == device.id).then(|| format!("id {}", device.id));
-    match (place.as_slice(), id) {
-        ([], id) => id.unwrap_or_default(),
-        (place, None) => place.join(" "),
-        (place, Some(id)) => format!("{}, {id}", place.join(" ")),
-    }
-}
-
-/// The word that picks out one device of several: its first address, as
-/// a person reads and types it, unless another device answers there too,
-/// and then its id.
-fn picking(network: &Network, device: &Device) -> String {
-    device
-        .addresses
-        .first()
-        .filter(|address| {
-            network
-                .devices
-                .iter()
-                .filter(|each| each.addresses.contains(address))
-                .count()
-                == 1
-        })
-        .unwrap_or(&device.id)
-        .clone()
-}
-
-/// `find_at` as of the record's own read, for the tests.
-#[cfg(test)]
-pub fn find<'a>(network: &'a Network, word: &str) -> Result<&'a Device, Failure> {
-    find_at(network, word, network.collected_at)
-}
-
-/// The device a word names: its id, any of its addresses, a hardware one
-/// in any case, or its name in any case. Two devices can share a name, as
-/// eero gives two phones the same one, and then the word is refused with
-/// where each one is and its id, offering the first one's address to
-/// choose by. One off the network is refused as off, since when as of
-/// `now`.
-pub fn find_at<'a>(network: &'a Network, word: &str, now: u64) -> Result<&'a Device, Failure> {
-    let answers = |device: &&Device| {
-        device.id == word
-            || device.addresses.iter().any(|address| address == word)
-            || device.macs.iter().any(|mac| mac.eq_ignore_ascii_case(word))
-    };
-    if let Some(device) = network.devices.iter().find(answers) {
-        return Ok(device);
-    }
-    let sharing: Vec<&Device> = network
-        .devices
-        .iter()
-        .filter(|device| device.name.eq_ignore_ascii_case(word))
-        .collect();
-    match sharing.as_slice() {
-        [device] => return Ok(device),
-        [first, ..] => {
-            let each: Vec<String> = sharing
-                .iter()
-                .map(|device| told_apart(network, device))
-                .collect();
-            return Err(Failure::new(
-                Exit::Usage,
-                format!("{} devices are called {word}", count(sharing.len() as u64)),
-            )
-            .because(each.join(ITEMS))
-            .try_this(format!(
-                "net devices {}",
-                terminal_kit::failure::shell_word(&picking(network, first))
-            )));
-        }
-        [] => {}
-    }
-    if let Some(off) = offline::refusal(network, word, now) {
-        return Err(off);
-    }
-    let names: Vec<String> = network
-        .devices
-        .iter()
-        .map(|device| device.name.to_lowercase())
-        .collect();
-    let names: Vec<&str> = names.iter().map(String::as_str).collect();
-    let failure = Failure::new(Exit::NotFound, format!("no device is called {word}"));
-    let near = flags::nearest(&word.to_lowercase(), &names).and_then(|near| {
-        network
-            .devices
-            .iter()
-            .find(|device| device.name.to_lowercase() == near)
-    });
-    Err(match near {
-        Some(device) => failure.try_this(format!(
-            "net devices {}",
-            terminal_kit::failure::shell_word(&device.name)
-        )),
-        None => failure.try_this("net devices"),
-    })
-}
-
 /// The names of net's own times, which an answer says in RFC 3339
 /// (docs/commands.md, The Answer), where the record keeps seconds.
 const TIMES: [&str; 4] = ["collected_at", "read_at", "since", "at"];
@@ -470,6 +357,7 @@ pub fn device_json(network: &Network, device: &Device) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use terminal_kit::Exit;
 
     const RECORD: &str = include_str!("../../tests/network.json");
 

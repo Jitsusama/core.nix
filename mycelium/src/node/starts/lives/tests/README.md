@@ -20,7 +20,13 @@ while that session is present on any machine, naming any hold or
 none, and a day after; a ninth session takes the place of the one
 named longest ago that is present no more, its line saying whose,
 a book read back and a file written whole keeping the same eight;
-and a start that began strict lets go of none.
+and a start that began strict lets go of none. A session is kept on
+the hold it named first and on none it names later, the log saying
+so once while the node holds its presence and again once that
+presence went and came back; a start that says it carried the
+session keeps it from another hold, one that carried another
+session doesn't, and a hold started again keeps on its newest start
+a session its older one kept.
 
 `slept.rs` holds the tests of a node that judged nothing for a day,
 as a machine asleep does: it lets nothing go for an hour again, and a
