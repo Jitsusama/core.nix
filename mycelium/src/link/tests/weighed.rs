@@ -14,9 +14,9 @@ use super::*;
 
 /// What stands between tern and skiff where tern weighs a seat's own
 /// arrival that skiff's maker gave it the quest of.
-const WEIGHED: Seats<'static> = Seats {
+const WEIGHED: SessionOwn<'static> = SessionOwn {
     bids: Bids::Weighed,
-    ..Seats::GIVEN
+    ..SessionOwn::GIVEN
 };
 
 /// The answers as they cross the link, each by its words.
@@ -32,12 +32,12 @@ fn would_not(why: &str) -> Value {
 #[tokio::test]
 async fn an_arrival_weighed_is_answered_as_it_would_be_let_with_nothing_marked_or_handed_on() {
     let made = || MadeBy::Kept("kestrel");
-    let asked = || vec![seats_own("s1", "ORCH01", "its room is full")];
+    let asked = || vec![own_arrival("s1", "ORCH01", "its room is full")];
     // Whichever proved tern, as an arrival asked is let.
     for by in [Proof::Key, Proof::Line, Proof::GatedLine] {
         let before = crate::lines::said().len();
         let (answers, handed, marked) =
-            arrivals_asked_seated(made(), true, &[], (by, false), (asked(), WEIGHED)).await;
+            arrivals_asked_own(made(), true, &[], (by, false), (asked(), WEIGHED)).await;
         assert_eq!(
             worded(&answers),
             json!([{"Ok": "Weighed"}]),
@@ -64,12 +64,12 @@ async fn an_arrival_weighed_is_answered_as_it_would_be_let_with_nothing_marked_o
     let told = [("kestrel", told_to_skiff(jiff::SignedDuration::from_mins(5)))];
     let persons = vec![arrival("tern", "skiff", "s1")];
     let keyed = (Proof::Key, false);
-    let unsaid = Seats {
+    let unsaid = SessionOwn {
         bids: Bids::Weighed,
-        ..Seats::UNSAID
+        ..SessionOwn::UNSAID
     };
     let (answers, handed, marked) =
-        arrivals_asked_seated(made(), true, &told, keyed, (persons, unsaid)).await;
+        arrivals_asked_own(made(), true, &told, keyed, (persons, unsaid)).await;
     assert_eq!(
         worded(&answers),
         json!([{"Ok": "Weighed"}]),
@@ -84,7 +84,7 @@ async fn an_arrival_weighed_is_answered_as_it_would_be_let_with_nothing_marked_o
 #[tokio::test]
 async fn an_arrival_weighed_that_would_be_refused_is_refused_in_the_arrivals_own_words() {
     let keyed = (Proof::Key, false);
-    let ungiven = Seats {
+    let ungiven = SessionOwn {
         given: &[],
         ..WEIGHED
     };
@@ -110,9 +110,8 @@ async fn an_arrival_weighed_that_would_be_refused_is_refused_in_the_arrivals_own
         ),
     ] {
         let before = crate::lines::said().len();
-        let asked = vec![seats_own("s1", "ORCH01", "its room is full")];
-        let (answers, handed, marked) =
-            arrivals_asked_seated(made, true, &[], by, (asked, own)).await;
+        let asked = vec![own_arrival("s1", "ORCH01", "its room is full")];
+        let (answers, handed, marked) = arrivals_asked_own(made, true, &[], by, (asked, own)).await;
         assert_eq!(
             worded(&answers),
             would_not(told),
@@ -142,11 +141,11 @@ async fn only_a_machine_besides_arrival_is_weighed() {
     let unweighed = "only the arrival of a carried session is weighed, and only for a room \
                      beside this one once both have said what they declare";
     // Any other start of a room beside is answered by other steps.
-    let mut plain = seats_own("s1", "ORCH01", "its room is full");
+    let mut plain = own_arrival("s1", "ORCH01", "its room is full");
     plain.command = vec!["true".to_owned()];
     let keyed = (Proof::Key, false);
     let (answers, handed, marked) =
-        arrivals_asked_seated(made(), true, &[], keyed, (vec![plain], WEIGHED)).await;
+        arrivals_asked_own(made(), true, &[], keyed, (vec![plain], WEIGHED)).await;
     assert_eq!(
         worded(&answers),
         would_not(unweighed),
@@ -154,16 +153,16 @@ async fn only_a_machine_besides_arrival_is_weighed() {
     );
     assert!(handed.is_empty() && !marked, "nothing started: {handed:?}");
     // A worker of skiff's by its way in is no room beside it.
-    let asked = vec![seats_own("s1", "ORCH01", "its room is full")];
+    let asked = vec![own_arrival("s1", "ORCH01", "its room is full")];
     let worker = (Proof::Key, true);
     let (answers, handed, marked) =
-        arrivals_asked_seated(made(), true, &[], worker, (asked, WEIGHED)).await;
+        arrivals_asked_own(made(), true, &[], worker, (asked, WEIGHED)).await;
     assert_eq!(worded(&answers), would_not(unweighed), "a worker's ask");
     assert!(handed.is_empty() && !marked, "nothing started: {handed:?}");
     // Nor is one weighed before both have said what they declare.
-    let asked = vec![seats_own("s1", "ORCH01", "its room is full")];
+    let asked = vec![own_arrival("s1", "ORCH01", "its room is full")];
     let (answers, handed, marked) =
-        arrivals_asked_seated(made(), false, &[], keyed, (asked, WEIGHED)).await;
+        arrivals_asked_own(made(), false, &[], keyed, (asked, WEIGHED)).await;
     assert_eq!(
         worded(&answers),
         would_not(unweighed),
@@ -176,17 +175,17 @@ async fn only_a_machine_besides_arrival_is_weighed() {
 // refusals while a link stands and then no more.
 #[tokio::test]
 async fn the_log_says_a_few_refusals_of_arrivals_weighed_while_a_link_stands() {
-    let ungiven = Seats {
+    let ungiven = SessionOwn {
         given: &[],
         ..WEIGHED
     };
     let asked: Vec<Start> = (1..=6)
-        .map(|nth| seats_own(&format!("p{nth}"), "ORCH01", "its room is full"))
+        .map(|nth| own_arrival(&format!("p{nth}"), "ORCH01", "its room is full"))
         .collect();
     let before = crate::lines::said().len();
     let keyed = (Proof::Key, false);
     let (answers, _, _) =
-        arrivals_asked_seated(MadeBy::Kept("kestrel"), true, &[], keyed, (asked, ungiven)).await;
+        arrivals_asked_own(MadeBy::Kept("kestrel"), true, &[], keyed, (asked, ungiven)).await;
     assert_eq!(answers.len(), 6, "each is answered: {answers:?}");
     assert!(
         answers.iter().all(Result::is_err),

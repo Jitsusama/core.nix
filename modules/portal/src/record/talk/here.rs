@@ -10,26 +10,20 @@
 //! What is given is the one branch the newest entry ends, which is
 //! the talk the cell's screen shows, so whoever reads it never
 //! learns that a log is a tree. Read from its end, the branch is
-//! walked back: each entry given names the one owed next, and a
-//! stretch is those found in the piece of the log before it.
+//! walked back (`branch`), and a stretch is the entries of it
+//! found in the piece of the log before the last.
 //!
-//! A long session's log holds only what its model still saw when
-//! the harness rolled it over: the entries it carried from the
-//! log before, each made to follow the one before it and the
-//! first to follow none, then a record that names that log and
-//! the entry its talk had come to. So where the walk comes to a
-//! first entry in a log whose record it has met, it goes on in
-//! the log before from the entry the record names, and passes
-//! over what was carried, which it has given. It follows logs as
-//! far back as the search across cells does (`wrote::ROLLED`).
+//! Where the walk comes to the first entry of a log that rolled
+//! over from another, it goes on in the log before. It follows
+//! logs as far back as the search across cells does
+//! (`wrote::ROLLED`).
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::io::{self, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
-use serde_json::Value;
-
 use super::Entry;
+use super::branch::Branch;
 use crate::wrote;
 
 /// How much of a log is read for a stretch: read in a few
@@ -66,20 +60,6 @@ pub enum Gained {
     Anew(Stretch),
 }
 
-/// The entry the oldest one given follows, which the walk back
-/// looks for next.
-#[derive(Debug)]
-enum Owed {
-    /// None: the oldest given is the talk's first.
-    Nothing,
-    /// The entry of this id.
-    Entry(String),
-    /// Whichever entry the log holds before the oldest given,
-    /// which named none: as every entry did before pi kept
-    /// branches. The newest of a talk is owed so too.
-    Before,
-}
-
 /// One session's talk as its logs on this machine hold it.
 pub struct Here {
     folder: PathBuf,
@@ -94,14 +74,7 @@ pub struct Here {
     to: u64,
     /// The logs walked back through before it.
     walked: Vec<PathBuf>,
-    /// The session whose log the one walked says it carried on
-    /// from, and the entry that log's talk had come to, once the
-    /// walk has come by where it says so.
-    rolled: Option<(String, String)>,
-    /// The entries walked that a log carried from the one before,
-    /// which holds each again.
-    carried: HashSet<String>,
-    owed: Owed,
+    branch: Branch,
     /// The session's newest log, and where it was read to.
     newest: PathBuf,
     end: u64,
@@ -141,9 +114,7 @@ impl Here {
             log: newest.clone(),
             to,
             walked: Vec::new(),
-            rolled: None,
-            carried: HashSet::new(),
-            owed: Owed::Before,
+            branch: Branch::default(),
             newest,
             end: from + lines.len() as u64,
             last: None,
@@ -205,15 +176,10 @@ impl Here {
 
     /// What there is of the talk before the oldest entry given.
     fn before(&self) -> Before {
-        let more = self.to > 0 || self.rolled.is_some();
-        match self.owed {
-            Owed::Nothing => Before::Nothing,
-            _ if more => Before::More,
-            // An entry named that no log here holds, or none that
-            // is followed so far back, is talk it lacks.
-            Owed::Entry(_) => Before::Missing,
-            Owed::Before => Before::Nothing,
-        }
+        // An entry owed that no log here holds, or none that is
+        // followed so far back, is talk it lacks.
+        self.branch
+            .before(self.to > 0 || self.branch.rolled.is_some())
     }
 
     /// Goes on into the log the one walked carried on from, and
@@ -222,13 +188,13 @@ impl Here {
     /// that isn't here, can't be opened or is further back than
     /// logs are followed leaves the entry owed in no log.
     fn older(&mut self) -> bool {
-        let Some((session, _)) = self.rolled.take() else {
+        let Some((session, _)) = self.branch.rolled.take() else {
             return false;
         };
         let older = self.by.get(&session);
         let met = |older: &&PathBuf| **older == self.log || self.walked.contains(older);
         if older.is_some_and(|older| met(&older)) {
-            self.owed = Owed::Nothing;
+            self.branch.starts();
             return false;
         }
         let older = older.filter(|_| self.walked.len() < wrote::ROLLED);
@@ -249,68 +215,9 @@ impl Here {
     /// that hold anything, the oldest first.
     fn walk(&mut self, from: u64, lines: &[u8]) -> (Option<String>, Vec<Entry>) {
         self.to = from;
-        let (mut newest, mut held, mut rolled) = (None, Vec::new(), None);
-        for line in lines.split(|byte| *byte == b'\n') {
-            let line = String::from_utf8_lossy(line);
-            rolled = rolled_at(&line).or(rolled);
-            if let Some(entry) = Entry::of(&line, newest.as_deref()) {
-                newest = Some(entry.id.clone());
-                // The first of them was given none to follow:
-                // whether it names none or says nothing of it is
-                // read from its line.
-                let unsaid = held.is_empty() && entry.follows.is_none() && unsaid(&line);
-                held.push((entry, unsaid));
-            }
-        }
-        // A log carried on by the last rollover it records, which
-        // walked back is the first one met.
-        self.rolled = self.rolled.take().or(rolled);
-        let mut entries = Vec::new();
-        for (entry, unsaid) in held.into_iter().rev() {
-            let owed = match &self.owed {
-                Owed::Before => true,
-                Owed::Entry(id) => *id == entry.id,
-                Owed::Nothing => false,
-            };
-            if !owed {
-                continue;
-            }
-            self.owed = match (&entry.follows, &self.rolled) {
-                (Some(follows), _) => Owed::Entry(follows.clone()),
-                (None, _) if unsaid => Owed::Before,
-                // The first a log carried: the talk goes on in the
-                // log before, from the entry it had come to.
-                (None, Some((_, leaf))) => Owed::Entry(leaf.clone()),
-                (None, None) => Owed::Nothing,
-            };
-            // An entry carried is met again in the log before.
-            let given = self.carried.contains(&entry.id);
-            if self.rolled.is_some() {
-                self.carried.insert(entry.id.clone());
-            }
-            if !given && !entry.parts.is_empty() {
-                entries.push(entry);
-            }
-        }
-        entries.reverse();
-        (newest, entries)
+        let lines = lines.split(|byte| *byte == b'\n');
+        self.branch.walk(lines.map(String::from_utf8_lossy))
     }
-}
-
-/// The session a rollover's record says its log carried on from,
-/// and the entry that log's talk had come to, where `line` is such
-/// a record: the harness takes one that names no entry for none.
-fn rolled_at(line: &str) -> Option<(String, String)> {
-    let session = wrote::rolled_from(line)?;
-    let record: Value = serde_json::from_str(line).ok()?;
-    let leaf = record["data"]["parentLeaf"].as_str()?;
-    Some((session, leaf.to_owned()))
-}
-
-/// Whether the entry `line` is says nothing of what it follows.
-fn unsaid(line: &str) -> bool {
-    let entry = serde_json::from_str::<Value>(line);
-    entry.is_ok_and(|entry| entry.get("parentId").is_none())
 }
 
 /// The whole lines the log at `path` holds before `to`, from a
@@ -348,7 +255,7 @@ fn lines(path: &Path, to: u64, piece: u64) -> io::Result<(u64, Vec<u8>)> {
 mod tests {
     use std::fs;
 
-    use serde_json::json;
+    use serde_json::{Value, json};
 
     use super::*;
     use crate::record::talk::Part;

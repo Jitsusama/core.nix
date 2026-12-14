@@ -11,6 +11,7 @@
 
 use crate::band::{Band, Space, Thresholds};
 use crate::writers::Frozen;
+use serde::Serialize;
 use std::cell::{Cell, RefCell};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -66,9 +67,25 @@ pub enum Way {
     /// A filesystem nearly full as the pass began and no longer, whose
     /// frozen `writer` the next step thaws before its passes.
     Thaw { path: PathBuf, writer: String },
-    /// A writers' hold begun since the pass did, by the file that
-    /// keeps it: a mark that stands, or an account's word of a call.
-    Hold(PathBuf),
+    /// A writers' hold begun since the pass did, by the mark that
+    /// stands and keeps it.
+    Mark(PathBuf),
+    /// A writers' hold begun since the pass did, by the account's file
+    /// that says a call is on.
+    Call(PathBuf),
+}
+
+/// Which of them a pass gave way to, in a word: for a reader that
+/// words it itself, as the bar does in a few words of its own, where
+/// [`Way::to`] is a phrase with a path in it and, for a thaw, a name
+/// its writer chose.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Kind {
+    Short,
+    Thaw,
+    Mark,
+    Call,
 }
 
 impl Way {
@@ -82,7 +99,20 @@ impl Way {
                 "the thaw of {writer}, frozen for {}, which has room again",
                 path.display()
             ),
-            Way::Hold(file) => format!("the writers' hold {} keeps", file.display()),
+            Way::Mark(file) | Way::Call(file) => {
+                format!("the writers' hold {} keeps", file.display())
+            }
+        }
+    }
+
+    /// Which kind of thing it is.
+    #[must_use]
+    pub fn kind(&self) -> Kind {
+        match self {
+            Way::Short(_) => Kind::Short,
+            Way::Thaw { .. } => Kind::Thaw,
+            Way::Mark(_) => Kind::Mark,
+            Way::Call(_) => Kind::Call,
         }
     }
 
@@ -107,7 +137,7 @@ const LOOK_ELSEWHERE: f64 = 5.0;
 // On the pass's own thread alone, so a case's may count its asks; the
 // guard's own, `filesystem::Measure`, is shared with the heartbeat's.
 type Asks = Box<dyn Fn(&Path) -> io::Result<Space>>;
-type Held = Box<dyn Fn() -> Option<PathBuf>>;
+type Held = Box<dyn Fn() -> Option<Way>>;
 type Clock = Box<dyn Fn() -> f64>;
 
 /// What one pass gives way to, looked for at each look of a rest,
@@ -118,8 +148,8 @@ pub struct GivingWay {
     band: Band,
     elsewhere: Vec<Elsewhere>,
     measure: Asks,
-    /// The file that keeps a writers' hold, where one stands: for a
-    /// pass a hold keeps off, and none for another.
+    /// The writers' hold that stands, where one does, by the file
+    /// that keeps it: for a pass a hold keeps off, and none for another.
     held: Option<Held>,
     /// Monotonic seconds.
     clock: Clock,
@@ -242,7 +272,7 @@ impl GivingWay {
 
     /// The hold a pass that heeds one gives way to.
     fn hold(&self) -> Option<Way> {
-        self.held.as_ref().and_then(|held| held()).map(Way::Hold)
+        self.held.as_ref().and_then(|held| held())
     }
 
     /// Why the pass gives way to `other`, as it measures now. One that

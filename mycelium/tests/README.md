@@ -718,6 +718,6 @@ reader.
   refused in each place the page names, calling only what the crate
   makes public. It is apart from `written.rs`, which is full, and runs
   where that file does: in the check a merge waits for
-  (`mycelium-passes-clippy`), which names it beside it
+  (`mycelium-says-its-pages`), which names it beside it
 - `zone/`: the zone `piped.rs` and `unanswered.rs` draw their stamped
   times in, a POSIX rule needing no zone database

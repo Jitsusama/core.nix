@@ -68,6 +68,54 @@ export interface Landing {
 	 * Missing where nothing touched one, and from a plan item.
 	 */
 	readonly areas?: readonly string[];
+	/**
+	 * What makes it an approval, and no merge: a review the session
+	 * approved another's change with. It says no `url`, which a merge
+	 * says, so nothing that waits on a change's merge reads it as one.
+	 */
+	readonly approval?: Approval;
+}
+
+/**
+ * An approving review a session posted on a change the person's list
+ * of authors doesn't cover. Such a review goes with no word of theirs
+ * typed for it, so it is said as a landing, where they read what
+ * their sessions landed, and can be taken back from there
+ * (approvals.ts).
+ */
+export interface Approval {
+	/** The change approved: its page, or its label where its host gives none. */
+	readonly change: string;
+	/** Who wrote the change, as its host names them, where it was read. */
+	readonly author?: string;
+	/** The review, by the id its host gave it, where it gave one. */
+	readonly review?: string;
+	/**
+	 * The person's newest line in the session as the review went, cut
+	 * short; none where only its node vouches for its start.
+	 */
+	readonly on?: string;
+	/** Once taken back: when, and `dismissed` or why it wasn't, in words. */
+	readonly withdrawn?: { readonly at: string; readonly how: string };
+}
+
+/** Whether a landing's `approval` is one, as this version says it. */
+function isApproval(data: unknown): data is Approval {
+	if (!isRecord(data)) return false;
+	const { change, author, review, on, withdrawn } = data;
+	const said = (value: unknown) =>
+		value === undefined || typeof value === "string";
+	return (
+		typeof change === "string" &&
+		change !== "" &&
+		said(author) &&
+		said(review) &&
+		said(on) &&
+		(withdrawn === undefined ||
+			(isRecord(withdrawn) &&
+				typeof withdrawn.at === "string" &&
+				typeof withdrawn.how === "string"))
+	);
 }
 
 /**
@@ -79,10 +127,8 @@ const COMMIT = /^[0-9a-f]{7,64}$/;
 /** Whether a payload is a landing, as this version says one. */
 export function isLanding(data: unknown): data is Landing {
 	if (typeof data !== "object" || data === null) return false;
-	const { at, ref, what, person, url, commit, onto, areas } = data as Record<
-		string,
-		unknown
-	>;
+	const { at, ref, what, person, url, commit, onto, areas, approval } =
+		data as Record<string, unknown>;
 	return (
 		typeof at === "string" &&
 		typeof ref === "string" &&
@@ -94,11 +140,17 @@ export function isLanding(data: unknown): data is Landing {
 			(typeof commit === "string" && COMMIT.test(commit))) &&
 		(onto === undefined || typeof onto === "string") &&
 		(areas === undefined ||
-			(Array.isArray(areas) && areas.every((area) => typeof area === "string")))
+			(Array.isArray(areas) &&
+				areas.every((area) => typeof area === "string"))) &&
+		(approval === undefined || isApproval(approval))
 	);
 }
 
-/** Say on `bus` that `ref` landed now. */
+/**
+ * Say on `bus` that `ref` landed now, answering the landing as said.
+ * An approval taken back is said again at the time it was first said,
+ * so it reads as the same landing.
+ */
 export function sayLanded(
 	bus: Pick<EventBus, "emit">,
 	landed: {
@@ -109,9 +161,10 @@ export function sayLanded(
 		commit?: string;
 		onto?: string;
 		areas?: readonly string[];
+		approval?: Approval;
 	},
 	now: number = Date.now(),
-): void {
+): Landing {
 	const person = landed.person ? oneLine(landed.person) : "";
 	const url = landed.url?.trim() ?? "";
 	const said = landed.commit?.trim().toLowerCase() ?? "";
@@ -130,6 +183,7 @@ export function sayLanded(
 		...(landed.areas && landed.areas.length > 0
 			? { areas: [...landed.areas] }
 			: {}),
+		...(landed.approval ? { approval: landed.approval } : {}),
 	};
 	try {
 		bus.emit(SESSION_LANDED, landing);
@@ -137,6 +191,7 @@ export function sayLanded(
 		// A bus nobody can say on, after a reload: the landing is still in
 		// the plan or the pull request it came from.
 	}
+	return landing;
 }
 
 /** Said on the bus, with its URL, when a session closes a change unmerged. */

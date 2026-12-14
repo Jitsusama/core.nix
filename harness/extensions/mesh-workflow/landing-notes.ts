@@ -34,6 +34,8 @@ const SAID_CHARS = 240;
  * other ref.
  */
 export function repositoryOf(landing: Landing): string | undefined {
+	// A review approved names a change too, and merged nothing.
+	if (landing.approval !== undefined) return undefined;
 	const hash = landing.ref.lastIndexOf("#");
 	if (hash <= 0) return undefined;
 	const repository = landing.ref.slice(0, hash);

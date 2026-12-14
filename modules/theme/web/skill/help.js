@@ -130,7 +130,8 @@
   controls[0].click();
   if (await within(() => shown(keysHeading()))) {
     const heading = keysHeading();
-    const list = heading.closest("dialog, [role='dialog']") ?? heading.parentElement;
+    // A dialog or a card is the list whole, however deep in it its heading sits.
+    const list = heading.closest("dialog, [role='dialog'], [popover]") ?? heading.parentElement;
     if (!(onThePage || switches().some((group) => list.contains(group)))) {
       missing.push(held);
     }
@@ -141,28 +142,37 @@
     if (inWords && !framing) {
       missing.push(keyHelp);
     }
-    // A modal <dialog> closes on a real Escape by the browser's own hand,
-    // which a made-up key never triggers, so it's asked to close the way
-    // that Escape asks it. A popover the browser dismisses is put away
-    // the same way, once the page has heard the key and not refused it;
-    // a page that hides its own on the key has done so by then.
-    const dialog = heading.closest("dialog");
-    const card = heading.closest("[popover]");
-    if (dialog?.matches(":modal") && typeof dialog.requestClose === "function") {
-      dialog.requestClose();
+    // A browser closes a modal <dialog>, and puts away a popover it
+    // dismisses, on a real Escape by its own hand, which a made-up key never
+    // reaches. So once the page has heard that key, sent with its old number
+    // since a script may still tell Escape by that alone, the probe does the
+    // browser's part, and only where a real Escape would: not where the page
+    // refused the key, on a dialog no request closes, or on a manual
+    // popover. `kept` is what keeps such a list up, "" where nothing the
+    // probe can see does; a page that hides its own on the key has done so
+    // by then.
+    const pressed = { key: "Escape", code: "Escape", keyCode: 27, which: 27 };
+    const heard = (page.activeElement ?? page.body).dispatchEvent(
+      new KeyboardEvent("keydown", { ...pressed, bubbles: true, cancelable: true }),
+    );
+    const dialog = heading.closest("dialog:modal");
+    const card = dialog === null ? heading.closest("[popover]:popover-open") : null;
+    let kept = "";
+    if (!heard) {
+      const refused = "the page's own keydown refused the key, so a browser closes nothing";
+      kept = dialog || card ? `${refused}: hide the list there, or let the key through` : "";
+    } else if (dialog?.closedBy === "none") {
+      kept = 'its dialog is closedby="none", which no Escape closes: leave closedby out';
+    } else if (card?.popover === "manual") {
+      kept = "its popover is manual, which no Escape puts away: write popover alone";
     } else {
-      const pressed = { key: "Escape", code: "Escape", bubbles: true, cancelable: true };
-      const heard = (page.activeElement ?? page.body).dispatchEvent(
-        new KeyboardEvent("keydown", pressed),
-      );
-      if (heard && card?.popover === "auto" && card.matches(":popover-open")) {
-        card.hidePopover();
-      }
+      dialog?.requestClose?.();
+      card?.hidePopover();
     }
     if (!(await within(() => !shown(heading)))) {
       missing.push(
         "a Keys list that closes when asked: it stayed open, and is over the page for " +
-          "every probe after this one",
+          `every probe after this one${kept === "" ? "" : `; ${kept}`}`,
       );
     }
   } else {
