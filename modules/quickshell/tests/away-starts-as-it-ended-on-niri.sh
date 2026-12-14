@@ -1,12 +1,15 @@
 # shellcheck shell=bash
 # Starts the shell's word on whether Joel is away (away.qml, in the account's
-# shell folder) on the niri tests/lib/nested-niri.sh runs, four times over,
+# shell folder) on the niri tests/lib/nested-niri.sh runs, five times over,
 # each from what the shell before it left in the runtime folder: its last
 # word, kept past its end, and whether someone is marked at the machine.
 # Nothing types here, so each start's first second passes with no key, and a
 # key bringing him back stays the desktop's to show (docs/testing.md, The
 # Desktop on niri). Each start is read once the shell has said two seconds
-# passed with no key, which comes after its own look at the first.
+# passed with no key, which comes after its own look at the first. Over the
+# last start something comes to keep the screen awake, which is no key.
+# The check's shell stands that in and says once the compositor counts it
+# (away.qml), so nothing here waits on a time of its own.
 # usage: away-starts-as-it-ended-on-niri.sh <shell folder> <logs> <shell-says.sh>
 set -euo pipefail
 
@@ -88,6 +91,34 @@ started here
 reads here "a shell started where the last said him here"
 if grep -qF "the shell before said Joel away" "$said"; then
   echo "A shell whose last one said him here looked for him as if it had said away:" >&2
+  cat "$said" >&2
+  exit 1
+fi
+ended
+
+# Something that comes to keep the screen awake, as a video or a call does,
+# is no key of his: over a shell that started with him away, he's away
+# still. Read with what keeps the screen awake, the second with no key
+# ended at it, and the shell said "a key, so Joel is here again" at a
+# notice drawn with nobody there (home, 2026-12-14 12:49Z).
+printf 'away\n' > "$kept"
+started kept-awake
+says "nobody is marked at the machine"
+if ! qs -p "$shell" ipc call away-check hold; then
+  echo "The check's shell wouldn't be asked to keep the screen awake:" >&2
+  cat "$said" >&2
+  exit 1
+fi
+says "away check: the screen is kept awake, and no key came"
+word=$(qs -p "$shell" ipc call away-check word) || word="no answer"
+if [ "$word" != away ]; then
+  echo "The shell says '$word' rather than 'away' once something keeps the screen awake:" >&2
+  cat "$said" >&2
+  exit 1
+fi
+reads away "a shell started away, something then keeping the screen awake with no key"
+if grep -qF "a key, so Joel is here again" "$said"; then
+  echo "The shell took what keeps the screen awake for a key of his:" >&2
   cat "$said" >&2
   exit 1
 fi
