@@ -234,11 +234,11 @@ impl<S: Store> Shared<S> {
         sessions: &'a [Session],
         quest: &str,
     ) -> Result<&'a Session, String> {
-        let mut seats = sessions.iter().filter(|one| {
+        let mut present = sessions.iter().filter(|one| {
             one.machine == self.machine && stands(one) && one.quest.as_deref() == Some(quest)
         });
         let (quest, here) = (quest.escape_debug(), &self.machine);
-        match (seats.next(), seats.next()) {
+        match (present.next(), present.next()) {
             (Some(one), None) => Ok(one),
             (None, _) => Err(format!(
                 "no session of {quest} stands on {here}, so none is carried"
