@@ -957,10 +957,9 @@ def figures_in_the_drawer(desktop: Desktop, title: str, shot: str) -> None:
         )
     )
     # Its row says how full first, the word its ink warns of, then how it stands, and ends
-    # with what it spent today, whole at any width; its note says its step.
+    # with what SPENT says it spent today, whole at any width; its note says its step.
     selected = desktop.showing()["selected"]
-    spent = SPENT["sessions"]["01a1face-qd"]
-    assert selected["side"] == f"84% full · moving · {spent}", f"at {shot}: {selected}"
+    assert selected["side"] == "84% full · moving · $5.10", f"at {shot}: {selected}"
     assert selected["hue"] == "warning", f"at {shot}: {selected}"
     assert selected["note"] == "edit Drawer.qml", f"at {shot}: {selected}"
     # Context draws Meter's stroke after its value, at Joel's scales both.
