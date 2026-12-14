@@ -15261,7 +15261,7 @@ Scope {
     property var wakeSlices: []
     // Which pieces of the opening's own work, its fill, its find and each
     // slice of its waking, were charged to the daemons' lines' share of
-    // the thread (feltWorked), in order, for a check to read that each is.
+    // the thread (feltWorked), in order, for a check to read which were.
     property var wakeCharged: []
     // The opening's own work on the thread since `from` takes the lines'
     // share of it as a line heard does (Hearing.workTook), so a line read

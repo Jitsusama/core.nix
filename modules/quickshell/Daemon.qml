@@ -475,7 +475,7 @@ Scope {
     // was read. Nothing binds to it, so it's changed in place.
     property var linesHeld: []
     // Those held are heard while the share has room, and the rest wait
-    // on for the next stretch.
+    // on for the thread to have rested.
     function linesHeardLater() {
         while (linesHeld.length > 0) {
             const wait = Hearing.linesWait(KeyTimes.now());
