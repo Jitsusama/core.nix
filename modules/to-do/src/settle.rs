@@ -28,14 +28,20 @@ pub fn refused(code: &'static str, message: impl Into<String>) -> Refused {
     }
 }
 
+/// The field Joel's word `act` is kept in, `done` or `notNow`, or why it
+/// is no act on a to-do.
+pub fn field_of(act: &str) -> Result<&'static str, Refused> {
+    match act {
+        "done" => Ok("done"),
+        "notNow" => Ok("notNow"),
+        _ => Err(refused("bad-act", format!("no act {act:?} on a to-do"))),
+    }
+}
+
 /// Keeps Joel's word `act`, `done` or `notNow`, on the to-do `item`,
 /// which says `said` now (stream.rs's `said`), at `at` milliseconds.
 pub fn settle(path: &Path, act: &str, item: &str, said: &str, at: u64) -> Result<(), Refused> {
-    let field = match act {
-        "done" => "done",
-        "notNow" => "notNow",
-        _ => return Err(refused("bad-act", format!("no act {act:?} on a to-do"))),
-    };
+    let field = field_of(act)?;
     let mut word = match fs::read_to_string(path) {
         Ok(text) => match serde_json::from_str::<Value>(&text) {
             Ok(Value::Object(word)) => word,
