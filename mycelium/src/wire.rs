@@ -1130,12 +1130,13 @@ pub struct Asked {
 /// How the hold a start's asker ran in stood as its node counted the
 /// start: `"joined": COUNT`, how many terminals were joined to it;
 /// `"unjoined_since": TIME`, since when none was, as that hold's
-/// record says both ([`crate::hold::Held`]); and `"typed"`, what the
-/// asking session said the person typed there ([`Typed`]). The first
-/// two are the node's own reading of a hold it keeps, so a session
-/// started by the ask can tell whether a terminal was on its asker
-/// when the line it is said to come of was typed. The third is the
-/// asker's word alone and proves nothing by itself.
+/// record says both ([`crate::hold::Held`]); `"typed"`, what the
+/// asking session said the person typed there ([`Typed`]); and
+/// `"behind": true`, where that session said the person is behind
+/// it. The first two are the node's own reading of a hold it keeps,
+/// so a session started by the ask can tell whether a terminal was on
+/// its asker when the line it is said to come of was typed. The last
+/// two are the asker's word alone and prove nothing by themselves.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Asker {
     /// How many terminals were joined to the asking hold.
@@ -1146,6 +1147,9 @@ pub struct Asker {
     /// What the asking session said the person typed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub typed: Option<Typed>,
+    /// Whether the asking session said the person is behind it.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub behind: bool,
 }
 
 impl Asker {
@@ -1159,11 +1163,13 @@ impl Asker {
             joined,
             unjoined_since,
             typed,
+            behind,
         } = self;
         unjoined_since.as_ref().is_none_or(timed).then(|| Self {
             joined,
             unjoined_since,
             typed: typed.and_then(Typed::fit),
+            behind,
         })
     }
 }
@@ -1334,6 +1340,7 @@ struct AskedSaid {
     joined: Vec<Option<u32>>,
     unjoined_since: Vec<Option<String>>,
     typed: Vec<Option<Typed>>,
+    behind: Vec<Option<bool>>,
 }
 
 /// Text, where a value is text.
@@ -1365,6 +1372,7 @@ impl Keys for AskedSaid {
             }
             "unjoined_since" => self.unjoined_since.push(text(value(said)?)),
             "typed" => self.typed.push(said.next_value::<SaidTyped>()?.0),
+            "behind" => self.behind.push(value(said)?.as_bool()),
             _ => drop(value(said)?),
         }
         Ok(())
@@ -1385,6 +1393,7 @@ impl Keys for AskedSaid {
                 unjoined_since,
                 // Said twice or unfit, it is none and the rest stands.
                 typed: once(self.typed),
+                behind: once(self.behind).unwrap_or(false),
             }))
         };
         Some(Asked {

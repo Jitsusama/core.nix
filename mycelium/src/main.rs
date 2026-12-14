@@ -8610,6 +8610,7 @@ fn sprout(
         cwd: Some(cwd.clone()),
         model: asked.model,
         typed: typed_as_fits(asked.typed.as_deref()),
+        behind: false,
         quest: asked.quest,
         unattended: asked.unattended.into(),
         once: None,
