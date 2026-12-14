@@ -47,6 +47,20 @@ onLinux {
   vm-a-switch-outruns-home-manager = import ./switch-outruns-home-manager.nix {
     inherit self pkgs;
   };
+  # What the two tests of a switch under a running node share, apart from
+  # any VM. Named without vm- so the machine queue doesn't take these
+  # milliseconds for a VM test.
+  switched-node-does-what-it-says =
+    let
+      python = pkgs.python3.withPackages (python: [ python.pytest ]);
+    in
+    pkgs.runCommandLocal "switched-node-does-what-it-says" { } ''
+      cp ${./switched_node.py} switched_node.py
+      cp ${./switched-node-test.py} switched-node-test.py
+      PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 ${python}/bin/python -m pytest \
+        -p no:cacheprovider --import-mode=importlib --quiet switched-node-test.py
+      touch $out
+    '';
   # Whether a switch's pace reaches a running node shows only with a real
   # switch, home-manager's links and the node's own reads together.
   vm-a-switch-paces-a-running-node = import ./switch-paces-a-running-node.nix {

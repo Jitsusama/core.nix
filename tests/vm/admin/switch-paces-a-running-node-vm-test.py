@@ -17,11 +17,14 @@ import shlex
 from typing import TYPE_CHECKING
 
 import pytest
+from switched_node import same_process, switch_to, user_unit
 from vm_helpers import journal_cursor
 
 if TYPE_CHECKING:
     from test_driver.machine import BaseMachine
 
+# The account's node, as its service manager names it.
+NODE = ("someone", "mycelium.service")
 SETTINGS = "/home/someone/.config/mycelium/pace-shares.json"
 JOURNAL = "journalctl _UID=1000 --no-pager"
 # What the node's journal says of a pace: the one it starts with, and each it then takes. The
@@ -41,13 +44,6 @@ NOT_TAKEN = f"{SETTINGS} can.t be taken as this node.s pace"
 STARTING = dt.timedelta(minutes=3)
 # The node reads its pace again every two seconds; a busy builder's VM is given some more.
 TAKEN_WITHIN = dt.timedelta(seconds=30)
-
-
-def node(machine: BaseMachine, what: str) -> str:
-    """Give a property of someone's node, as their service manager has it."""
-    return machine.succeed(
-        f"systemctl --user -M someone@ show mycelium.service -p {what} --value"
-    ).strip()
 
 
 def journal_end(machine: BaseMachine) -> str:
@@ -78,18 +74,6 @@ def says(
         raise
 
 
-def switch_to(machine: BaseMachine, system: str) -> None:
-    """Switch to one of the booted system's others, as a rebuild that tests one does."""
-    there = machine.succeed(f"readlink -f /run/booted-system/specialisation/{system}").strip()
-    machine.succeed(f"{there}/bin/switch-to-configuration test")
-
-
-def same_process(machine: BaseMachine, first: str, since: str) -> None:
-    """Fail where someone's node is no longer the process `first`, started again since `since`."""
-    now = node(machine, "MainPID")
-    assert now == first, f"the node was started again since {since}: process {first}, then {now}"
-
-
 @pytest.fixture(scope="module")
 def started(machine: BaseMachine) -> BaseMachine:
     """Give the machine once the account's node has started and said the pace it starts with."""
@@ -102,15 +86,16 @@ def started(machine: BaseMachine) -> BaseMachine:
 def test_a_switch_s_pace_reaches_a_running_node(started: BaseMachine) -> None:
     """The node says the switch's rate within seconds, its process the one that started."""
     machine = started
-    first = node(machine, "MainPID")
+    first = user_unit(machine, *NODE, "MainPID")
     switch_to(machine, "slower")
     # Asked before the line is waited for: a node started again says the rate it starts with,
     # never one it now goes at, so the wait would end without saying what went wrong. And
     # asked again after it, since its service starts again a node that said so and then ended.
-    same_process(machine, first, "the switch to a slower pace")
+    same_process(machine, *NODE, first, "the switch to a slower pace")
     says(machine, NOW_AT, TAKEN_WITHIN)
-    assert node(machine, "ActiveState") == "active", "the node isn't running after the switch"
-    same_process(machine, first, "it took the slower pace")
+    running = user_unit(machine, *NODE, "ActiveState")
+    assert running == "active", "the node isn't running after the switch"
+    same_process(machine, *NODE, first, "it took the slower pace")
     # What it took is the file mycelium's rule of who may own one is met by: home-manager's
     # link leads into the store, where root owns it and the account can't write.
     kept = machine.succeed(f"readlink -f {SETTINGS}; stat -L -c %U {SETTINGS}").split()
@@ -121,23 +106,24 @@ def test_a_switch_s_pace_reaches_a_running_node(started: BaseMachine) -> None:
 def test_a_switch_to_no_pace_leaves_the_node_reading(started: BaseMachine) -> None:
     """The node says it can't take settings a switch took away, and reads on as it was."""
     machine = started
-    first = node(machine, "MainPID")
+    first = user_unit(machine, *NODE, "MainPID")
     # Read from here on, so only this switch's refusal is waited for.
     since = journal_end(machine)
     switch_to(machine, "unpaced")
     # This switch is the one that changes the node's unit, which no longer names the settings:
     # a node started again by it reads none and never says it can't take them.
-    same_process(machine, first, "the switch to no pace")
+    same_process(machine, *NODE, first, "the switch to no pace")
     machine.fail(f"test -e {SETTINGS}")
     says(machine, NOT_TAKEN, TAKEN_WITHIN, since=since)
-    same_process(machine, first, "it said it can't take the settings")
+    same_process(machine, *NODE, first, "it said it can't take the settings")
     # A node whose reads ended with the refusal would run on, the same process, and never take
     # a pace again. So settings are switched back in, at a rate it hasn't read: only a node
     # still reading says it.
     since = journal_end(machine)
     switch_to(machine, "slowest")
     # Asked before the line is waited for, as above: a node started again never says this one.
-    same_process(machine, first, "the switch back to a pace")
+    same_process(machine, *NODE, first, "the switch back to a pace")
     says(machine, AFTER_NONE_AT, TAKEN_WITHIN, since=since)
-    assert node(machine, "ActiveState") == "active", "the node isn't running after the switches"
-    same_process(machine, first, "it took the fourth system's rate")
+    running = user_unit(machine, *NODE, "ActiveState")
+    assert running == "active", "the node isn't running after the switches"
+    same_process(machine, *NODE, first, "it took the fourth system's rate")
