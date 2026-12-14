@@ -53,6 +53,7 @@ import "ForYouAsks.js" as ForYouAsks
 import "KeysServed.js" as KeysServed
 import "Landed.js" as Landed
 import "Moment.js" as Moment
+import "Mycelium.js" as Mycelium
 import "Numbers.js" as Numbers
 import "Openings.js" as Openings
 import "Order.js" as Order
@@ -442,6 +443,7 @@ Provider {
             draft: String(one.ask.address).toUpperCase(),
             state: () => provider.told,
             talks: talk.talks,
+            talkRead: talk.read,
             heard: talk.heard,
             given: words => {
                 const text = words.trim();
@@ -1327,9 +1329,25 @@ Provider {
         });
         const days = { yesterday: String(words.yesterday ?? ""),
             date: (date, format) => Qt.formatDate(date, format) };
+        const spoken = one => Said.spoken(one, name, words,
+            since => When.day(since, Date.now(), days));
+        const parts = { yours: Words.name("orchestrators:talk:yours"),
+            went: Words.name("orchestrators:talk:went") };
         return {
-            talks: () => served().map(one => Said.spoken(one, name, words,
-                since => When.day(since, Date.now(), days))),
+            talks: () => served().map(spoken),
+            // The talk `at` in those shown as the row selected while it's picked under the
+            // field, its drawer the talk read whole (SessionTalks.js's read): none for one
+            // gone since it was picked.
+            read: at => {
+                const one = served()[at] ?? null;
+                return one === null ? null : thing({
+                    thing: true,
+                    key: `talk:${to}:${one.id || one.at}`,
+                    name: one.words,
+                    glyph: "",
+                    drawer: () => Said.read(spoken(one), name, parts)
+                });
+            },
             said: text => {
                 saidTo = Object.assign({}, saidTo, { [to]: [Said.toSession(text, Date.now())]
                     .concat((saidTo[to] ?? []).slice(0, 2)) });
@@ -1652,6 +1670,35 @@ Provider {
             spot: `row:cell/${session.address}:act:carry` };
     }
 
+    // Where a link to one of Agents' places leads, as `qs ipc call launcher place` asks it
+    // (Launcher.qml's showPlace), by what follows the link's scheme (Mycelium.js's linked):
+    // `collection`, the place of the launcher's it opens; `rows`, the walk under it, none
+    // for the top, a part's row for Health and Footprint, and Cells then its page for a
+    // cell; and `lands`, the row to rest on there, a quest's in Quests or a budget's in AI
+    // Spend, which are the launcher's own. Null for a link that names no place, a part the
+    // daemon doesn't serve, a cell nobody here has, or a quest or a budget not listed.
+    function placeWalk(said) {
+        const place = Mycelium.linked(said)?.place ?? "";
+        const here = (rows, lands) => ({ collection: "agents", rows, lands: lands ?? null });
+        if (place === "mycelium")
+            return here([]);
+        const kind = place.split("/")[0];
+        if (kind === "cell") {
+            const session = heldAt(place.slice(kind.length + 1));
+            const rows = session === null ? []
+                : places.cellWalk(session.address, footName(session));
+            return rows.length === 0 ? null : here(rows);
+        }
+        const ours = Mycelium.ours(place);
+        if (ours !== null) {
+            const lands = lentTo(ours);
+            return lands === null ? null
+                : { collection: ours.collection, rows: [], lands };
+        }
+        const part = place === "" ? null : places.partRow(place);
+        return part === null ? null : here([part]);
+    }
+
     // What the foot says when carryTo names a session with no Carry Home a walk could open:
     // that the link named one with none to open, and all that must hold for Agents to list
     // one, in the act's own words.
@@ -1856,6 +1903,9 @@ Provider {
                 draft,
                 state: () => provider.told,
                 talks: () => provider.answerTalks(current()).concat(talk.talks()),
+                // What it asks and his answers to it stand first and whole already; the
+                // talks after them are read as any session's.
+                talkRead: at => talk.read(at - provider.answerTalks(current()).length),
                 heard: talk.heard,
                 given: words => {
                     const text = words.trim();
@@ -4042,11 +4092,11 @@ Provider {
         return String(places.summary?.said ?? "");
     }
 
-    // How many lines it has read of the agents daemon, for the check that
-    // the shut shell hears its rows only once a pace. Read only when
-    // asked, so nothing wakes for it.
+    // How many lines it has read of the agents daemon, of home's record and
+    // of its rows alike, for the check that the shut shell hears them only
+    // once a pace. Read only when asked, so nothing wakes for it.
     function linesHeard(): int {
-        return rowsKind?.linesHeard ?? 0;
+        return (rowsKind?.linesHeard ?? 0) + (places.home?.linesHeard ?? 0);
     }
 
     // How its sessions stand together, at its row's right wherever it

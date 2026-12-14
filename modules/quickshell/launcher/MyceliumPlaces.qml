@@ -207,11 +207,16 @@ Scope {
         const drawn = foundDrawerHeld(served);
         if (kept?.of === row && kept.drawn === drawn)
             return kept.door;
+        // Its own Return, where the row runs it itself rather than naming it: a cell that
+        // asks him is answered from where it is found, as from where it is listed.
+        const answers = row.returns === undefined && row.returnsFirst === true
+            ? row.operands()[0] ?? null : null;
         const door = Object.assign({}, row, {
             lands: true,
             stays: true,
             run: () => places.through(row, cells.place, false)
-        }, cells.drawerNamed(served) === "" ? {} : {
+        }, answers === null ? {} : { returns: answers },
+        cells.drawerNamed(served) === "" ? {} : {
             drawer: () => places.foundDrawer(served, row.key),
             drawerUnread: () => places.foundDrawerHeld(served) === null
         });
@@ -400,7 +405,12 @@ Scope {
         const how = to === "" ? "" : Mycelium.taken(ready.place, row.thing, to);
         if (how === "ours")
             return lentRow(ready, row, key, Mycelium.ours(to));
-        const cell = row.kind === "cell" ? { operands: acted(ready, row, key) } : {};
+        // Whether its Return is an act of its own rather than its step, which a door made of
+        // it reads (foundDoor). One that leads with its drawer has none: a door to its page
+        // says more than the drawer beside it.
+        const first = ready.actsOf(row)[0] ?? null;
+        const cell = row.kind === "cell" ? { operands: acted(ready, row, key),
+            returnsFirst: first !== null && first.to !== to && first.step !== "drawer" } : {};
         if (how === "under")
             return stood(paged(ready.thing(row, key, Object.assign(stepping(to), cell)),
                 ready, row), row);

@@ -50,9 +50,16 @@ const UNDER = {
     machines: ["idle", "away", "holding"]
 };
 
-// The lists a network's or a machine's page steps to, which can run past
-// what a page holds: `network/<name>/networks`, `machine/<name>/machines`.
-const LISTS = ["networks", "machines"];
+// The lists a page steps to, which can run past what a page holds, by the
+// kind of thing the page is of: `network/<name>/networks`,
+// `machine/<name>/machines`, and for a cell the networks holding it and
+// the cells it started, `cell/<ADDRESS>/networks` and
+// `cell/<ADDRESS>/started`.
+const LISTS = {
+    cell: ["networks", "started"],
+    machine: ["networks", "machines"],
+    network: ["networks", "machines"]
+};
 
 // Whether `parts` name a thing's page, or a list of that page's: the
 // thing's kind, its name and, for a list, which.
@@ -61,8 +68,7 @@ function ofPage(parts) {
     if (!(kind in PAGES) || (name ?? "") === "") {
         return false;
     }
-    return parts.length === 2
-        || (parts.length === LIST_PARTS && kind !== "cell" && LISTS.includes(list));
+    return parts.length === 2 || (parts.length === LIST_PARTS && LISTS[kind].includes(list));
 }
 
 // Whether the agents daemon serves `place`, so a step to it is a watch of

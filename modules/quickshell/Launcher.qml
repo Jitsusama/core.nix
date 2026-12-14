@@ -838,7 +838,10 @@ Scope {
                 Quickshell.clipboardText = copy;
         })
     }
-    readonly property var selected: current === -1 ? headline : matches[current] ?? null
+    // A talk picked under a Talk's field is the row selected while it is, so its drawer
+    // follows as any row's does; an ask has no rows of its own to select.
+    readonly property var selected: talkRead
+        ?? (current === -1 ? headline : matches[current] ?? null)
 
     // What sort of thing the selection is, in a word, while something is
     // typed: an answer, a collection, or its provider's kind. Inside a
@@ -2165,6 +2168,48 @@ Scope {
         landed();
         return { done: true,
             said: `opened ${walk.rows.map(row => row.name).concat([walk.name]).join(" \u203a ")}` };
+    }
+
+    // Opens the place of Agents `said` names, as `qs ipc call launcher place` asks, the way
+    // a page's link to it does: Agents itself for nothing said, Health or Footprint by its
+    // name, a cell's page as `cell/<ADDRESS>/page`, and a quest or a budget, the launcher's
+    // own, on its row where it's listed, selected (Agents' placeWalk). A place is stepped
+    // into as Return would step, so - climbs back out the same way. Says what it did as
+    // JSON, as talkTo does, a place nothing here has as an id the catalogue hasn't, opening
+    // nothing; like every link, it opens nothing over a launcher in use.
+    function showPlace(said) {
+        const agents = collections.find(one => one.settings.name === "agents") ?? null;
+        const walk = agents ? agents.placeWalk(said) : null;
+        console.info("launcher: asked from outside to show the place "
+            + Presented.typedShown(String(said ?? ""), Options.reports));
+        if (walk === null)
+            return { error: `the launcher has nothing called ${String(said ?? "")}` };
+        if (inUse())
+            return inUseSaid;
+        if (walk.lands !== null) {
+            const spot = steadyId(walk.lands);
+            intoOn(walk.collection, row => steadyId(row) === spot);
+            prompt.linked();
+            return { done: true, said: `opening ${walk.lands.name}` };
+        }
+        // Walked as showNetwork walks, since Agents makes the rows a step finds only while
+        // the launcher is open or walked from outside.
+        const trail = ["collection:agents"].concat(walk.rows.map(row => steadyId(row)));
+        cataloguing = true;
+        try {
+            freshen();
+            open = true;
+            goTo({ trail: trail, spot: "" });
+        } finally {
+            cataloguing = false;
+            // Held whatever the walk did, once it has opened the launcher.
+            if (open)
+                prompt.linked();
+        }
+        const named = held.map(step => step.row.name).join(" \u203a ");
+        if (!Reached.reached(held.map(step => steadyId(step.row)), trail))
+            return { done: false, said: `${String(said ?? "")} didn't open` };
+        return { done: true, said: `opened ${named}` };
     }
 
     // Opens Machines on the row of the machine `said` names, selected, as `qs ipc call launcher
@@ -4953,7 +4998,10 @@ Scope {
         noteDigits();
         openSplit("rows' figures", noting);
     }
-    onAskingChanged: noteKeys()
+    onAskingChanged: {
+        talkPicked = -1;
+        noteKeys();
+    }
     Connections {
         target: prompt
         function onModeChanged() {
@@ -6864,6 +6912,19 @@ Scope {
     readonly property bool talkAsked: typeof asking?.talks === "function"
     readonly property var talks: talkAsked ? asking.talks() : []
     readonly property bool talkless: talkAsked && talks.length === 0
+    // The talk under the field that j and k picked in normal, -1 for none, which stands on
+    // the selection's ground as Super+S's line's does (TalkSpoken.qml), and the row its ask
+    // gives for it, whose drawer reads it whole: under the field his words keep two lines and
+    // its answer a few, and the step in that read them whole went with the tree of sessions
+    // (B3QV1X, 07e46468). Let go as the ask changes and as words are given, which puts a
+    // talk above the one picked.
+    property int talkPicked: -1
+    readonly property var talkRead: talkAsked && talkPicked >= 0 && talkPicked < talks.length
+        && typeof asking.talkRead === "function" ? asking.talkRead(talkPicked) ?? null : null
+    // The pick moved `by` talks, newest first, k from the newest letting it go.
+    function talkStep(by) {
+        talkPicked = Math.max(-1, Math.min(talks.length - 1, talkPicked + by));
+    }
     // An answer shown under the field two seconds is one Joel has read, as a session's drawer
     // kept that long is (Agents.qml's staying), which its place tells whoever keeps it, so it's
     // open no more after a restart. It's told again each two seconds while one is shown
@@ -6922,6 +6983,7 @@ Scope {
         // Given, a page's words are his now, and what he types next is his own.
         offerHeld = null;
         prompt.endWaits = false;
+        talkPicked = -1;
         asking.given(words);
         // Words that start work stay where he wrote them, muted while it starts
         // (Prompt's taken), so the screen shows his Return took and what it took,
@@ -10688,6 +10750,12 @@ Scope {
             return JSON.stringify(root.showNetwork(name));
         }
 
+        // Opens one of Agents' places by what a link says after its
+        // scheme, "/" for Agents itself (root's showPlace).
+        function place(said: string): string {
+            return JSON.stringify(root.showPlace(said));
+        }
+
         // Opens Machines on a machine's row by its name, selected, its
         // acts a step in (root's showMachine).
         function machine(name: string): string {
@@ -12434,6 +12502,8 @@ Scope {
             // What an ask for words to a session shows under its field, as the line
             // shows its talks, or null for an ask that shows none.
             talks: root.talkAsked ? root.talks : null,
+            // Which of them is picked, -1 for none.
+            talkPicked: root.talkPicked,
             // Where the field's caret stands, so a talk's can be seen kept.
             caret: prompt.caret,
             // How many keys a link's quiet dropped since it opened the field
@@ -17959,6 +18029,13 @@ Scope {
                                 root.visualStep(act, count);
                                 return;
                             }
+                            // Under a Talk's field j and k pick a talk, there being
+                            // no rows to move over.
+                            if (root.talkAsked && (act === "next" || act === "previous")) {
+                                const by = Math.max(1, count);
+                                root.talkStep(act === "next" ? by : -by);
+                                return;
+                            }
                             const view = list.inView();
                             const to = Headings.moved(act, count, {
                                 at: root.current,
@@ -18353,6 +18430,7 @@ Scope {
                             gap: Theme.level.figure.pitch
                             up: root.open
                             exchanges: root.talks
+                            picked: root.talkPicked
 
                             TextMetrics {
                                 id: talkCaps

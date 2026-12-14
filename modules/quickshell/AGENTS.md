@@ -126,7 +126,11 @@ into kinds at a quiet moment its owner chooses, not alongside other work.
   nothing, which only his Return there does, and a session served none,
   or gone, opens Agents with its foot saying so. `network` and a
   network's name opens Agents' Networks on its row, selected, as Return
-  on Networks would step. `machine` and a machine's name opens
+  on Networks would step. `place` and what a link says after its scheme
+  opens that place of Agents, by `launcher/Mycelium.js`'s `linked`:
+  Agents itself for `/`, Health or Footprint by its name, a cell's page
+  as `cell/<ADDRESS>/page`, and a quest's or a budget's own row where
+  the launcher lists it. `machine` and a machine's name opens
   Machines on its row, selected, by `launcher/RealmMachines.js`'s
   `linked` and `lands`; a name no node lists opens Machines with its
   foot saying so in Machines' own words. `code` and a repository's key

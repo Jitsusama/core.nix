@@ -34,12 +34,14 @@ QtObject {
             "networks/rest/group", "network/ties.reef02", "machines", "machines/idle",
             "machines/away", "machines/holding", "machine/heron", "machine/heron/networks",
             "machine/heron/machines", "network/ties.reef02/networks",
-            "network/ties.reef02/machines", "health", "health/links", "footprint",
+            "network/ties.reef02/machines", "cell/TIDE01/networks", "cell/TIDE01/started",
+            "health", "health/links",
+            "footprint",
             "footprint/machines", "footprint/disk"])
             Expect.expect(`the daemon serves ${place}`, Mycelium.served(place), "not served");
         for (const place of ["", "cell", "cell/", "cell/TIDE01/page", "networks/rest", "spend",
             "machines/heron", "health/cells", "quest/QEST-20261203-TIDE01", "cells/TIDE01",
-            "lens", "lens//moving", "cell/TIDE01/networks", "machine/heron/cells",
+            "lens", "lens//moving", "cell/TIDE01/machines", "machine/heron/cells",
             "network//machines"])
             Expect.expect(`the daemon serves no ${JSON.stringify(place)}`,
                 !Mycelium.served(place), "served");
@@ -94,6 +96,10 @@ QtObject {
                 "network/repo.kelp"), "door");
         Expect.same("a machine's list of machines opens under its page",
             Mycelium.taken("machine/heron", "", "machine/heron/machines"), "under");
+        Expect.same("the rest of the networks holding a cell open under its page",
+            Mycelium.taken("cell/TIDE01", "", "cell/TIDE01/networks"), "under");
+        Expect.same("the rest of the cells a cell started open under its page",
+            Mycelium.taken("cell/TIDE01", "", "cell/TIDE01/started"), "under");
         Expect.same("a network's own cells open under its page",
             Mycelium.taken("network/ties.reef02", "", "lens/network/ties.reef02"), "under");
         Expect.same("a quest is the launcher's",
