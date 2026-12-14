@@ -47,7 +47,7 @@ Small enough to read, with every standing and every shape of network.
 | Mend the Nets     | NETS01  | stuck     | heron   | waits on Tide Tables's answer            |
 | Sound the Channel | CHAN01  | paused    | harbour | Joel paused it                           |
 | Skiff Repairs     | SKIF01  | quiet     | harbour | spoken with lately                       |
-| Kelp Count        | KELP01  | quiet     | tern    | its context is 84% full                  |
+| Kelp Count        | KELP01  | quiet     | tern    | 84% full; its answer is unread           |
 | Harbour Log       | HLOG01  | dormant   | harbour | parked three days                        |
 | Haul the Dory     | DORY01  | unreachable | dory  | its machine went out of reach            |
 | Winter Moorings   | MOOR01  | ended     | harbour | to reopen, from the last boot            |
@@ -134,7 +134,9 @@ session) on each, and Not Now (`verb:agents:to-reopen:notNow`, asking
 `put-off`) on those from the last boot, which it puts off together. The
 first ended cell after them has `gap`. While any wait, the lens leads
 with one row of kind `act`, `row:lens/standing/ended:act:reopen-all`,
-named Reopen Them All, its side how many sessions wait. It serves no act,
+named Reopen Them All, its side how many sessions wait, or where some
+can't be reopened how many can and why not the rest, as today's says it
+("1 of 2", then "1 folder gone" in `alert`). It serves no act,
 since the daemon opens no window: it holds `held.act`, the act's id
 (`verb:agents:to-reopen:all`), and `held.count`, and the shell reopens
 from the `reopen:agents:*` records served beside, as it does today. It
@@ -228,7 +230,12 @@ it: `github:joel/kelp`, so the place reads `repository/github%3Ajoel%2Fkelp`.
   The Standings); what it is doing while it moves; else what it last
   landed, else the line it tells its peers. A list of items, as a side
   is: words, and for a job past its time an instant after them.
-- `side`: its standing, then how long it has stood so as a time. In a lens
+- `note`, of an ended cell: where it ran, its machine and its repository
+  or folder, as Recent's row of it said.
+- `side`: its standing, then how long it has stood so as a time; of an
+  ended cell when it ended (`{"as": "moment", "at": …}`), its record's
+  `at` where it says one. A cell holding an answer he hasn't read says
+  "answered" first, wherever it is listed, until he reads it. In a lens
   with a figure, the figure follows.
 - No graph: a title is long and the graph's column would cut it.
 - `held`: `address`, `session`, `machine`, `standing`, `favourite`.
@@ -236,7 +243,8 @@ it: `github:joel/kelp`, so the place reads `repository/github%3Ajoel%2Fkelp`.
   (`verb:agent:answer`) where it asks; Go To (`verb:agent:switch`); Talk;
   Peek (`verb:details`); its page (`verb:more` with `to`); Favourite
   (`verb:agent:favourite`, with `wordState: "favourite"` on a cell already
-  one); Map; Pause or Resume; Carry Home; Stop; Close; and last Copy It
+  one); Map; Pause or Resume; Park (`verb:agent:park`); Wake; Carry Home;
+  Stop; Close; and last Copy It
   (`verb:copy`), which copies what today's row of its session does: its
   quest's id, or for a cell on no quest its addresses. A session says
   its own quest, so an id is one only in an id's shape (letters, digits
@@ -246,7 +254,10 @@ it: `github:joel/kelp`, so the place reads `repository/github%3Ajoel%2Fkelp`.
   the lens of the ended, above). One out of reach has no act that must reach it:
   its Return is Peek. A cell standing at the top, as The Void does, leads
   the favourites always, so it has no Favourite to give or take, and its
-  Talk is served ahead of its Go To, so Return on it talks. One that
+  Talk is served ahead of its Go To, so Return on it talks. Park is
+  offered only on a cell in reach that listens (it stands quiet), since
+  one busy would lose its turn and one paused or parked has none to end;
+  the node parks it by a steer, as it pauses and wakes one. One that
   parked while paused stands paused and is offered a parked one's acts:
   Wake leaves it paused, and then Resume is offered.
 - Each act is served whole: beside its `key`, the `ask` the shell sends
@@ -368,7 +379,11 @@ Eight rows of kind `part`, ids `cells`, `networks`, `machines`, `spend`,
 
 The drawer of Cells is the answer to "what was I doing": up to three cells
 that need him, each with what it asks, then the three he was with last.
-Any other part's drawer holds the facts that part gives Home's row.
+Any other part's drawer holds the facts that part gives Home's row, and
+is served only where it says more than the row: a part whose one fact is
+named as the part, saying its side again, has no `drawer` and no Peek.
+In the fixture AI Spend has one (its week's cap) and Networks, Machines,
+Footprint, Health and Landed have none.
 
 A part whose figures nothing reads yet says "…" and keeps its row.
 
@@ -381,8 +396,9 @@ and in alert once spent. It draws no graph yet: spend-watch serves no
 sum by the hour. While the screen is shared it says no amount, here or
 on Home's row.
 
-Home's row (`summary:mycelium`) says how many are moving and today's
-dollars; its drawer has no title of its own, so it is titled by its row,
+Home's row (`summary:mycelium`) says how many answers he hasn't read
+("1 answer", "2 answers"; left out at none), then how many are moving
+and today's dollars; its drawer has no title of its own, so it is titled by its row,
 and no eyebrow. Where the daemon was started with the realm's map the
 summary serves `acts`, the one act Map (`verb:agent:map`) with the map's
 address whole as `open`; with no map it serves no `acts`.
@@ -397,14 +413,18 @@ Four groups, each after a gap:
    such lead at the most and the rest of the ten are his own stars.
    Where more say so, the three are those on this machine, then by the
    name each stands as: the same three however each stands.
-3. **Lately**: the cells he spoke to, went to or answered, newest first, 20
-   at most and none older than seven days. A cell in an earlier group is
-   not said again.
+3. **Lately**: the cells holding an answer he hasn't read, the newest
+   answer first; then the cells he spoke to, went to or answered, newest
+   first, 20 at most and none older than seven days. A cell in an
+   earlier group is not said again.
 4. **By standing**: seven rows of kind `count` that always stand: Stuck,
    Paused, Moving, Quiet, Dormant, Out of Reach, Ended, each stepping in
    to its lens. With the cells that need him they sum to every cell.
    Ended's side says how many wait to be reopened, then how many ended
-   today.
+   today. Each has the `thing` of its standing's own word
+   (`agents:standing:moving`), so a word the launcher's words keep
+   for it from before ("Working", "Listening", "Parked") still finds
+   its row.
 
 `search` matches the start of a word of the title or short name, then the
 address, quest, folder, machine and repository, then words of its mission
@@ -466,9 +486,12 @@ at its right wherever it is listed.
 On a cell's page as the daemon makes it today:
 
 - Work's side says what it works on and its runs. A session says only
-  its plan's id and the next item of it, so Plan says that id with the
-  next item as its note; no source says a plan's stage or how many items
-  are done.
+  its plan's id, the number of its next open item and that item's first
+  line, so Plan says that id with the next item as its note, and Item
+  the number ("none" where the item has none). No record the daemon
+  hears says how many items a plan has, how many are done or its stage:
+  that is read through the Quest door (`quest/<id>`), where the
+  launcher's Quests place says it.
 - Talks With lists the live cells of the networks of shape `ties` that
   hold it, twelve at the most; Started By is the record's `started_by`,
   "…" where a node says none. After it, under the heading Started, come
@@ -504,7 +527,11 @@ On a cell's page as the daemon makes it today:
   and "…" where it wasn't; its other figures say "…".
 - Context Rebuilt, Since and A Turn say "…".
 - The cell's drawer (`drawer:cell:TIDE01`) is its session's drawer as
-  today's rows make it, each fact as `name` and `said`.
+  today's rows make it, each fact as `name` and `said`. Where the cell
+  answered his newest talk to it the drawer leads with You Asked and Its
+  Answer, read or not, and while he hasn't read it names the talk as
+  `reads`: a stay on the drawer reads it, said by the ask the shell
+  sends today (`{"ask": "heard", "address": "KELP01"}`).
 
 A part whose rows could be many steps in to a place of its own rather
 than holding them under it: a page's Cells to its lens, its Networks and
@@ -760,9 +787,10 @@ on the left, a test presses it from its new home.
 | Agents at home: counts, spend, step in | the same row, the waiting mark where one needs him, and Map |
 | An orchestration at the top, its tree | Networks › Orchestrations; its members are its Cells part |
 | A root session's row at the top | Cells (needs you, favourites, lately, the counts) and by typing |
-| A session's ten acts | the cell's row, the same acts and Favourite; Return is its ask or Go To |
+| A session's ten acts | the cell's row, the same acts, Park and Favourite; Return is its ask or Go To |
 | A session's step in | the cell's page, Standing and Work first, whom it talks with at its end |
 | A session's drawer | the cell's drawer; what it folded stays behind the fold |
+| An answer unread: Home's count, the row's word, the drawer | the same three, and Lately leads with its cell |
 | The Void's Talk on Return | unchanged; The Void is the first favourite |
 | Starts Stopped, Let Them Start | Health › Starts; it still leads For You while starts are stopped |
 | Closed, and its Reopen or Start Afresh | Cells › Ended, and Networks › Orchestrations › At Rest |

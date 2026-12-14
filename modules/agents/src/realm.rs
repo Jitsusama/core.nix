@@ -7,6 +7,7 @@
 use std::collections::HashMap;
 
 use crate::address::capitals;
+use crate::answered::Answer;
 use crate::desk::Desk;
 use crate::inputs::Inputs;
 use crate::row::Known;
@@ -37,6 +38,9 @@ pub struct Realm<'a> {
     cells: Vec<Cell<'a>>,
     /// The node's carries that failed, which a cell may be stuck on.
     failed: Vec<&'a serde_json::Value>,
+    /// What live cells answered of his talks, read or not, each while
+    /// its talk is its cell's newest (answered.rs).
+    answers: Vec<Answer>,
     /// Where each cell is in `cells`, by each address it goes by in
     /// capitals, so a network of a thousand cells finds each at once.
     found: HashMap<String, usize>,
@@ -93,8 +97,29 @@ impl<'a> Realm<'a> {
             named: "",
             cells,
             failed,
+            answers: inputs.answers(),
             found,
         }
+    }
+
+    /// What the cell at `address` answered of his newest talk to it,
+    /// read or not, or none.
+    pub fn answer(&self, address: &str) -> Option<&Answer> {
+        self.answers.iter().find(|one| one.address == address)
+    }
+
+    /// Its answer where he hasn't read it, which its row says and its
+    /// drawer leads with.
+    pub fn unread(&self, address: &str) -> Option<&Answer> {
+        self.answer(address).filter(|one| !one.read)
+    }
+
+    /// The answers he hasn't read, the newest first, one with no time
+    /// last: what Home counts and Lately leads with.
+    pub fn unread_all(&self) -> Vec<&Answer> {
+        let mut unread: Vec<&Answer> = self.answers.iter().filter(|one| !one.read).collect();
+        unread.sort_by_key(|one| std::cmp::Reverse(one.at));
+        unread
     }
 
     /// The same realm as `desk` knows it.
