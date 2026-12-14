@@ -351,6 +351,16 @@ async function byTheList(
 	};
 }
 
+/**
+ * What the config says of the person's list of their own accounts
+ * where it didn't read: why a change one of them wrote reads as
+ * another's, for a refusal that turns on whose the change is.
+ */
+export async function ownAccountsUnread(): Promise<readonly string[]> {
+	const { problems } = await loadReviewConfig();
+	return problems.filter((problem) => problem.startsWith("review.posting.own"));
+}
+
 /** The accounts the config calls the person's own, as a change's facts carry them. */
 function ownOf(loaded: Awaited<ReturnType<typeof loadReviewConfig>>): {
 	own?: readonly string[];

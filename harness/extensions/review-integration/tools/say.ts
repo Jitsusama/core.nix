@@ -32,12 +32,13 @@ import { sessionCwd } from "../../../lib/core/session/index.ts";
 import { GUARDS } from "../../../lib/internal/guardian/guards.ts";
 import {
 	actingFor,
+	ownAccountsUnread,
 	type PostingHere,
 	postedFacts,
 	postingFor,
 	postRefused,
 } from "../posting.ts";
-import { noteQueued, queuesMerge } from "../queued.ts";
+import { noteQueued, onlyQueuesMerge, queuesMerge } from "../queued.ts";
 import { toldOfLine } from "../typed.ts";
 import {
 	batchRefusal,
@@ -78,22 +79,44 @@ const NO_LOOSE_COMMENT =
 
 /** The same where the change couldn't be told from the person's own. */
 const ONLY_ON_THEIR_OWN =
-	"and a top-level comment is posted only on a change known to be theirs: said of another's, the words go as a review.";
+	"and a top-level comment is posted only on a change known to be theirs: where it is theirs, call again once that can be told; said of another's, the words go as a review.";
+
+/** Said too of a comment that opens with the merge's command and goes on. */
+const COMMAND_ALONE =
+	"The command that queues a merge goes alone in its comment, with nothing after it but its options, each opening with a hyphen.";
 
 /** The way either refusal names, and that nobody is waited on. */
 const AS_A_REVIEW =
-	"Put these words in one with review_draft (action verdict with verdict comment and the words as its body, an answer to a top-level message among them; a remark on a line is action finding), then plan and publish it. An answer in a thread that is there ([T#]) is review_say reply. Nothing was sent, and nothing here waits on the person.";
+	"Put these words in one with review_draft (action verdict with verdict comment and the words as its body, an answer to a top-level message among them; a remark on a line is action finding), then plan and publish it. A verdict replaces the one its draft holds, so where a draft is open, say its verdict again with these words added to its body. An answer in a thread that is there ([T#]) is review_say reply. Nothing was sent, and nothing here waits on the person.";
 
-/** What a loose comment is refused with, by what was read of whose the change is. */
-function looseRefused(untold: string | undefined): string {
+/**
+ * What a loose comment is refused with, by what was read of whose the
+ * change is: `untold` where it couldn't be told from the person's
+ * own, and `unread`, their list of their own accounts where it didn't
+ * read, which is why one of theirs reads as another's.
+ */
+function looseRefused(
+	untold: string | undefined,
+	unread: readonly string[],
+	command: boolean,
+): string {
 	const why =
 		untold === undefined ? NO_LOOSE_COMMENT : `${untold}, ${ONLY_ON_THEIR_OWN}`;
-	return `${why} ${AS_A_REVIEW}`;
+	return [
+		why,
+		...unread,
+		...(command ? [COMMAND_ALONE] : []),
+		AS_A_REVIEW,
+	].join(" ");
 }
 
-/** Whether an item is a comment under the change that queues no merge. */
+/**
+ * Whether an item is a comment under the change that is more than the
+ * merge's command alone: lines or words after the command would go
+ * out under the change with it, as the comment this refuses.
+ */
 function isLooseComment(item: SayItem): boolean {
-	return saysUnderTheChange(item) && !asksToMerge(item);
+	return saysUnderTheChange(item) && !onlyQueuesMerge(item.body ?? "");
 }
 
 /**
@@ -142,11 +165,16 @@ export async function saySomething(
 		// which may lay a row for the person's yes: a batch that can't go
 		// as written asks nothing of them, and a reply posted beside a
 		// comment that was not would be half of what was meant.
-		if (posting.own !== true && items.some(isLooseComment)) {
+		const loose = posting.own === true ? [] : items.filter(isLooseComment);
+		if (loose.length > 0) {
 			return postRefused(
 				GUARDS.reviewSay.name,
 				change.label,
-				looseRefused(posting.untold),
+				looseRefused(
+					posting.untold,
+					await ownAccountsUnread(),
+					loose.some(asksToMerge),
+				),
 			);
 		}
 		// What queues a merge is no review: it lands the change, which is

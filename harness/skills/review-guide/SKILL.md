@@ -61,7 +61,7 @@ Start here. Find the row, make the call.
 | Close a thread out | `review_say resolve thread:N` |
 | Reopen one you closed too early | `review_say unresolve thread:N` |
 | Say one thing on the person's own change | `review_say comment` |
-| Say one thing on another's change | `review_draft verdict verdict:comment body:"..."`, then `publish` |
+| Say one thing on another's change | `review_draft verdict verdict:comment body:"..."`, then `plan` and `publish` |
 | Put a reaction on a comment | `review_say react comment:C3 reaction:rocket` |
 | Get several reviewers to read it | `review_ask council` |
 | Boil their findings down to one list | `review_ask judge` |

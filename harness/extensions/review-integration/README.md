@@ -86,16 +86,22 @@ a review, its remarks on their lines and its other words as the
 verdict's body, and the refusal names that way. An answer in a
 thread that is there, a resolution and a reaction stay, and so
 does a comment on the person's own change. The command that
-queues a merge is no remark and is judged as a merge, whatever
-lines follow it. Where the change can't be told from the
-person's own (its host didn't say who is signed in), the comment
-is refused too, and the refusal says that, not that they did not
-write it. Two roads still put words under another's change, each
-the act's own: the comment a close they typed for carries
-(`review_offer close`), and a review on a host that takes none,
-which is published as the one message such a host has. Marking
-another's change ready asks no why for its size, since that why
-is its writer's and would be such a comment.
+queues a merge, alone in its comment with nothing after it but
+its options, is no remark and is judged as a merge; with lines
+or words after it, it is the comment those are, and refused.
+Where the change can't be told from the person's own (its host
+didn't say who is signed in), the comment is refused too, and
+the refusal says that, not that they did not write it, and to
+call again once it can be told. A list of their own accounts
+that didn't read is said with the refusal, since one of theirs
+then reads as another's. Three roads still put words under
+another's change: the comment a close they typed for carries
+(`review_offer close`); a review on a host that takes none,
+which is published as the one message such a host has; and a
+shell command that posts, which none of this reads (below).
+Marking another's change ready says its size and asks no why
+for it, since that why is its writer's and would be such a
+comment.
 
 Reading such a change and drafting a review of it stay as they
 were, and `review_draft render` shows the draft as a document
