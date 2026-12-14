@@ -240,6 +240,7 @@ ShellRoot {
         maker: theAgents
         open: theLauncher.open
         actMade: (ready, key, one, row) => root.own(key, one, row)
+        lentAs: ours => (ours.own === "carried" ? "agents:carried" : null)
         lent: ours => {
             root.lends.push(JSON.stringify(ours));
             return ours.own === "landed" ? root.landed
@@ -608,6 +609,9 @@ ShellRoot {
             && lends.includes("{\"own\":\"carried\"}") && lends.includes("{\"own\":\"spec\"}")
             && lends.includes("{\"collection\":\"spend\",\"budget\":\"plan\"}"),
             lends.join(" "));
+        Expect.same("a check not lent yet has the key its lent row will, so that takes its place",
+            [named(rows, "Carried").key, named(rows, "Spec").key],
+            ["agents:carried", "row:health:spec"]);
         Expect.same("Pause All Agents is Agents' own to do, never sent as served",
             [named(rows, "Pause All Agents").returns?.key, made.includes("agents:pause-all ")],
             ["agents:pause-all", true]);

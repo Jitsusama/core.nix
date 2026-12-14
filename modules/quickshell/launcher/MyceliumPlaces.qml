@@ -27,9 +27,16 @@ Scope {
     // The launcher's own row for a step it serves itself, `(ours, row)` to that row, `ours`
     // as Mycelium.ours says it, else null where the launcher holds none.
     property var lent: null
+    // The key the launcher's own row for such a step has, `(ours)` to it, else null: a row
+    // lent late stands where the one served stood only if both are one key (`lentRow`).
+    property var lentAs: null
     // An act of the shell's own a row leads with, `(row)` to the act as one served, else
     // null: the daemon serves no Reopen, since reopening opens a window.
     property var leads: null
+    // What a row holds beyond the acts served it, `(row)` to a function of its acts' rows
+    // giving the rows a step into it shows, else null: a closed orchestrator's talks are
+    // the shell's to list, as Talk's field is.
+    property var under: null
     // A served row as only the acts the shell can say, `(row, ready)` to that row, or null
     // for an act's own row whose act it can't; its `unreturned` says the act left out was
     // Return's (SessionRow.js's worded).
@@ -392,6 +399,16 @@ Scope {
         return typeof actMade === "function" ? actMade(ready, key, one, row) ?? null : null;
     }
 
+    // The rows a step into a row shows where Agents lists more than its acts (`under`).
+    function beneath(ready, row, key) {
+        const more = typeof under === "function" ? under(row) ?? null : null;
+        if (more === null)
+            return {};
+        const acts = acted(ready, row, key);
+        const rows = () => more(acts());
+        return { verbs: rows, targets: rows };
+    }
+
     // A served row as Agents draws it: its step taken as Mycelium.js says, a cell's acts
     // within reach of its row, everything else as served.
     function made(ready, served, key) {
@@ -410,7 +427,8 @@ Scope {
         // says more than the drawer beside it.
         const first = ready.actsOf(row)[0] ?? null;
         const cell = row.kind === "cell" ? { operands: acted(ready, row, key),
-            returnsFirst: first !== null && first.to !== to && first.step !== "drawer" } : {};
+            returnsFirst: first !== null && first.to !== to && first.step !== "drawer" }
+            : beneath(ready, row, key);
         if (how === "under")
             return stood(paged(ready.thing(row, key, Object.assign(stepping(to), cell)),
                 ready, row), row);
@@ -526,10 +544,15 @@ Scope {
     function lentRow(ready, row, key, ours) {
         const lend = () => typeof lent === "function" ? lent(ours, row) ?? null : null;
         const own = lend();
-        if (own === null)
+        // While the launcher holds none, the row as served without its step, under the key
+        // the launcher's own will have: one lent while he looks, as Carried is at the day's
+        // first carry, then takes its place rather than standing beside it.
+        if (own === null) {
+            const as = typeof lentAs === "function" ? lentAs(ours) ?? null : null;
             return ready.thing(Object.assign({}, row, {
                 acts: ready.actsOf(row).filter(one => one.step !== "rows")
-            }), key, {});
+            }), key, as === null ? {} : { key: as });
+        }
         // One thing of a collection's, as a cell's quest, stands as served and holds what
         // its own row holds, read as it's asked for: that row is made again as its thing
         // moves, a quest's session parking, which this place isn't told.

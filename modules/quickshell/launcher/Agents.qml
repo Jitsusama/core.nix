@@ -119,7 +119,9 @@ Provider {
         shutPace: provider.shutPace
         actMade: (ready, key, one, row) => provider.placeAct(ready, key, one, row)
         lent: ours => provider.lentTo(ours)
+        lentAs: ours => (ours.own === "carried" ? "row:agents-top:carried" : null)
         leads: row => provider.placeLeads(row)
+        under: row => provider.placeUnder(row)
         worded: (row, ready) => SessionRow.worded(row, provider.topSaid, ready.actsOf)
         read: address => provider.heard(address)
     }
@@ -218,6 +220,17 @@ Provider {
         return { key: `verb:orchestrator:${gone === null ? "reopen" : "afresh"}`,
             ask: { ask: "reopen" } };
     }
+    // What a closed orchestrator holds beyond its act: its talks, as Talk's field lists
+    // them on a cell's page, each read whole in its drawer, so what he said to one and
+    // what it answered is read without reopening it (B3QV1X, 3eb1d1e1). Null for any
+    // other row, which holds what the daemon serves it.
+    function placeUnder(row) {
+        const closed = row?.held?.closed;
+        if (!closed)
+            return null;
+        const said = talking(closed.address, row.name ?? "");
+        return acts => acts.concat(said.rows());
+    }
     function placeClosed(key, one, row) {
         const closed = row?.held?.closed;
         if (!/^verb:orchestrator:(?:reopen|afresh)$/u.test(one.key) || !closed)
@@ -287,7 +300,13 @@ Provider {
         if (one.key !== "verb:agent:answer")
             return null;
         const asking = sessionAt(String(row?.held?.address ?? ""));
-        return asking && answerable(asking) ? sessionAct(asking, "talk", one.key) : null;
+        if (!asking)
+            return null;
+        // One whose ask his words here can't answer, a question with no choices to pick,
+        // is gone to, where it asks, its question in sight on its row: one Return answers a
+        // session however it asks (Joel, 19 November), and a step into its page answers none.
+        return answerable(asking) ? sessionAct(asking, "talk", one.key)
+            : sessionAct(asking, "switch");
     }
     function placeWake(one) {
         if (one.key !== "verb:agent:wake")
@@ -1333,20 +1352,28 @@ Provider {
             since => When.day(since, Date.now(), days));
         const parts = { yours: Words.name("orchestrators:talk:yours"),
             went: Words.name("orchestrators:talk:went") };
+        // A talk as a row, its drawer the talk read whole (SessionTalks.js's read): the one
+        // row and the one drawer wherever a talk is read, under Talk's field and inside a
+        // closed orchestrator alike.
+        const marks = source("orchestrators")?.stageMarks ?? {};
+        const row = one => thing({
+            thing: true,
+            key: `talk:${to}:${one.id || one.at}`,
+            name: one.words,
+            glyph: Theme.glyph[marks[one.stage] ?? "pending"],
+            hue: "voice",
+            side: spoken(one).side,
+            drawer: () => Said.read(spoken(one), name, parts)
+        });
         return {
             talks: () => served().map(spoken),
+            // Each talk shown as a row, in the order they're shown.
+            rows: () => served().map(row),
             // The talk `at` in those shown as the row selected while it's picked under the
-            // field, its drawer the talk read whole (SessionTalks.js's read): none for one
-            // gone since it was picked.
+            // field: none for one gone since it was picked.
             read: at => {
                 const one = served()[at] ?? null;
-                return one === null ? null : thing({
-                    thing: true,
-                    key: `talk:${to}:${one.id || one.at}`,
-                    name: one.words,
-                    glyph: "",
-                    drawer: () => Said.read(spoken(one), name, parts)
-                });
+                return one === null ? null : row(one);
             },
             said: text => {
                 saidTo = Object.assign({}, saidTo, { [to]: [Said.toSession(text, Date.now())]
