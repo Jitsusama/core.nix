@@ -66,6 +66,7 @@ that day, in the look he took for Code (the web-design skill's
 | `words.ts`     | a cell, a machine and a builder, and the counts' words      |
 | `map-check.sh` | `mycelium-map-check`, asking the page this machine serves   |
 | `index.html`   | the page, its styles `site.css`, `rows.css`, `outline.css`  |
+| `marks.css`    | a cell's mark wherever it is drawn: map, row, group's line  |
 | `scale.css`    | the scale of the view's steps as it is drawn at its edge    |
 | `loads.css`    | the balance's figure set: its columns, its bars, its inks   |
 | `index.md`     | its Markdown twin, with `llms.txt` for a model              |
@@ -106,6 +107,19 @@ thing that has stopped.
   filled when it is at work, hollow when it waits, small and faint when it
   talks with no one. A receptor is a square. A maker that has ended, which
   the node holds no cell for, is still a mark, a husk.
+- A ring cut in two for a cell out of reach: its machine no longer
+  answers, so the node says it stands `unreachable` and nothing is known
+  of it until that machine does. The page drew such a cell as one that
+  waits, which read as a cell at rest. Its ring is cut on one slant, by
+  shares of its own length (`web.ts`'s `RING_LENGTH`, `marks.css`), so
+  the cuts are as plain on the smallest mark as on the largest; it is in
+  the soft ink, as large as its talk, in its place among its ties, and
+  drawn so whether it talked or not. It never wears the alert's ink:
+  what is wrong is its machine, whose row in the outline wears that
+  once, and which the foot counts among what wants tending. Under its
+  name, and to a screen reader, it is "out of reach"; opened, the line
+  over its facts says since when, by the mark its record bears, and that
+  it had parked where it had: "out of reach since 14:02; it had parked".
 - One green line for each pair that talks, on a canvas: as wide as the
   pair is strong and as bright as the two heard each other lately. The
   node's strength has no ceiling, so each doubling of it widens the line
@@ -633,6 +647,11 @@ name the heaviest thing on the page; and each age far off its row. So:
   group's line, whatever group is opened or shut meanwhile, and is
   picked no more the moment it is shut. No chevron is drawn: every
   row of the outline opens, and nothing else says a fold does.
+- **The cells out of reach are a group of their own**, "Out of reach",
+  the first of the groups, under the row of the machine that no longer
+  answers: never among "Parked", as if someone had parked them, nor
+  among "Waiting". Each cell is in one group or needs him, so the
+  groups' counts and the entries come to the cells there are.
 - **Opened, a group lists its cells a line each**: mark, name, the
   machine it is on, and its age. One that asks nothing is named lighter
   than one that needs him, in the words' ink, and draws no phrase: its

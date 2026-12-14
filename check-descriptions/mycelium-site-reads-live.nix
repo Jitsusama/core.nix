@@ -187,5 +187,12 @@
   two by name and the rest counted; a reading that lands in a step made by hand, the keys'
   mark out of sight, leaving the view where the step put it; a press on the scale leaving
   the keys with the map, where the arrows walk its marks; and the foot's words for the view
-  staying hidden under the outline while a glide still draws
+  staying hidden under the outline while a glide still draws; and, on node.json's realm told
+  that one of its machines no longer answers, a cell out of reach wearing a mark the browser
+  drew unlike a mark at work, one that waits, one that talks with no one and an ended maker's,
+  each drawn where it stands, at a desk and at a phone's smallest in both looks, its ring cut in
+  two in the soft ink and its machine's row alone in the alert's, its place and its tie kept,
+  out of reach said under its name and to a screen reader, and since when once it is opened,
+  as the node's feed passes it, with that it had parked, never that it waits or is parked, and
+  the outline listing it in a group of its own, first of the groups, every cell counted once
 ''

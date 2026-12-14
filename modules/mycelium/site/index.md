@@ -18,7 +18,11 @@ on it acts on the network.
   filled when it is at work, hollow when it waits. One that has talked
   with no one is small and faint, in the open ground the web leaves. A
   square is a receptor, where mail, calls or the calendar come in. A
-  dashed gold ring is a maker that has ended.
+  dashed gold ring is a maker that has ended. A ring cut in two, in the
+  soft ink, is a cell out of reach: its machine no longer answers, so
+  nothing is known of it until that machine does. It keeps its place
+  among its ties, says "out of reach" under its name, and opened says
+  since when.
 - **Green is talk:** one line for each pair that talked in the last day,
   as wide as the pair is strong and as bright as the two heard each other
   lately. The ties of the cell the keys or the pointer are on are drawn
@@ -106,14 +110,17 @@ on it acts on the network.
   its mark ringed as on the map, its name whole, under it what it asks
   and its age at the line's end; a row for a machine or builder in
   trouble, what is wrong first and its name short; the rest in groups by
-  how they stand, At work, Waiting, Parked and Receptors, each one line
-  of its name, its count and a mark for each of its cells, drawn as the
-  map draws them, the rest counted where a line has no room; and last
-  two quiet rows, the realm's balance and what the cells spent today,
-  each opened in place. A mark is its cell: the pointer or the keys on
-  it say its name beside it, and a press or Return opens that cell under
-  its group's line. A group opened lists its cells a line each: mark,
-  name, the end of its machine's name, and its age.
+  how they stand, Out of reach, At work, Waiting, Parked and Receptors,
+  each one line of its name, its count and a mark for each of its
+  cells, drawn as the map draws them, the rest counted where a line has
+  no room; and last two quiet rows, the realm's balance and what the
+  cells spent today, each opened in place. A mark is its cell: the
+  pointer or the keys on it say its name beside it, and a press or
+  Return opens that cell under its group's line. The cells out of reach
+  are a group of their own, never among the parked, under the row of the
+  machine that no longer answers, which alone wears the alert's colour.
+  A group opened lists its cells a line each: mark, name, the end of
+  its machine's name, and its age.
   The balance says one short sentence, even or what is uneven, and opens
   to a figure: a line for each machine that takes work, its load a thin
   bar against its room on one scale, its load and its cells in figures,
