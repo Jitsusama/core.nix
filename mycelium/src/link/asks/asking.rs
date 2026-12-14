@@ -312,11 +312,13 @@ impl<S: Store> End<S> {
                 quest,
                 document,
                 by,
+                reader,
             } => Frame::Hypha {
                 ask: id,
                 quest,
                 document,
                 by,
+                reader,
             },
             Asked::Senses {
                 source,

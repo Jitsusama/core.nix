@@ -501,8 +501,7 @@ fn his_done_is_on_one_saying_and_a_session_with_no_address_offers_a_put_off_alon
 // His done on a to-do a session elsewhere said is handed to that
 // session through the node, asked to steer it by its address, and is
 // sent again by itself once the node refuses it, the journal told of
-// the refusal and of the send that got there. An act that names nobody
-// on that key goes in the file, and the journal is told of that too.
+// the refusal and of the send that got there.
 #[test]
 fn his_done_is_steered_to_its_session_and_sent_again_by_itself_once_refused() {
     let dir = tempfile::tempdir().unwrap().keep();
@@ -518,6 +517,8 @@ fn his_done_is_steered_to_its_session_and_sent_again_by_itself_once_refused() {
         held.contains_key("to-do:QEST-F:handed")
     });
     let done = ask_of(&held, "handed", "done", 2);
+    let before = jiff::Timestamp::from_millisecond(jiff::Timestamp::now().as_millisecond());
+    let before = before.expect("now, to the millisecond");
     let answer = client.ask_hearing(&done, |said| take(&mut held, said));
     assert_eq!(answer["done"], true, "his done on it: {answer}");
     // The waits only bound how long a daemon that never sends is
@@ -532,10 +533,13 @@ fn his_done_is_steered_to_its_session_and_sent_again_by_itself_once_refused() {
             "value": "done", "raised": 1, "at": at}}),
         "to steer its session by its address with an answer of done to that saying"
     );
-    assert_eq!(
-        at.as_str().map(str::len),
-        Some(24),
-        "given when he gave it, as the harness writes a time: {at}"
+    let gave = at
+        .as_str()
+        .and_then(|at| at.parse::<jiff::Timestamp>().ok());
+    assert!(
+        gave.is_some_and(|gave| before <= gave && gave <= jiff::Timestamp::now())
+            && at.as_str().map(str::len) == Some(24),
+        "given when he gave it, as the harness writes a time: {at}, asked after {before}"
     );
     let missed = heard_until(&journal, "hasn't reached");
     let line = missed.last().map_or("", String::as_str);
@@ -554,16 +558,5 @@ fn his_done_is_steered_to_its_session_and_sent_again_by_itself_once_refused() {
              on send 2"
         ),
         "and the journal is told of the send that got there: {reached:?}"
-    );
-    let bare = json!({"id": 3, "ask": "act", "act": "done", "item": "QEST-F:handed"});
-    let answer = client.ask_hearing(&bare, |said| take(&mut held, said));
-    assert_eq!(answer["done"], true, "an act that names nobody: {answer}");
-    let kept = heard_until(&journal, "names nobody");
-    let line = kept.last().map_or("", String::as_str);
-    assert!(
-        line.starts_with(
-            "<4>an act that names nobody was kept in settled.json for \"QEST-F:handed\","
-        ),
-        "the journal is told it was kept for the folder's: {kept:?}"
     );
 }

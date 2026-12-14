@@ -256,7 +256,7 @@ fn linked_saying(home: &Path, machine: &str, words: &[&str], told: &[(&str, &str
 
 /// Writes into `kept` the presence of each of the [`SESSIONS`] sessions
 /// kestrel holds, each its harness's while this test runs.
-fn seated(kept: &Path) {
+fn each_present(kept: &Path) {
     let owner = json!({"pid": std::process::id()});
     for nth in 1..=SESSIONS {
         let mut body = presence("kestrel", nth);
@@ -311,7 +311,7 @@ fn settles_with(far: &Far, told: &mut BTreeMap<String, Value>, sessions: usize, 
 fn a_machine_tells_a_sibling_each_session_past_the_first_as_who_it_is() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
-    seated(&presences(home));
+    each_present(&presences(home));
     let _node = kestrel(home);
     let mut far = linked(home, "osprey");
     far.works_beside("osprey");
@@ -336,7 +336,7 @@ fn a_session_told_as_who_it_is_goes_whole_once_one_told_whole_ends() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
     let kept = presences(home);
-    seated(&kept);
+    each_present(&kept);
     let _node = kestrel(home);
     let mut far = linked(home, "osprey");
     far.works_beside("osprey");
@@ -368,7 +368,7 @@ fn a_session_told_as_who_it_is_goes_whole_once_one_told_whole_ends() {
 fn a_machine_tells_a_sibling_whole_only_once_a_session_of_its_own_works_with_them() {
     let home = tempfile::tempdir().expect("the node's home");
     let home = home.path();
-    seated(&presences(home));
+    each_present(&presences(home));
     let _node = kestrel(home);
     let mut far = linked(home, "osprey");
 

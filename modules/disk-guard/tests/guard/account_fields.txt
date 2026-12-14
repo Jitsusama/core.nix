@@ -36,15 +36,18 @@ divided_bytes
 classes[].name word
 classes[].own_bytes
 classes[].shared_bytes
+classes[].kept_unread_bytes
 classes[].roots untold
 classes[].made_by word
 classes[].for word
 classes[].items[].name untold
 classes[].items[].own_bytes
 classes[].items[].shared_bytes
+classes[].items[].kept_unread_bytes
 counted_at
 count_notes count
 shared_between_classes_bytes
+kept_unread_bytes
 uncounted_bytes
 swap_files[].path untold
 swap_files[].bytes

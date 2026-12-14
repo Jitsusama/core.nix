@@ -5,8 +5,13 @@
 
 import type { NamedFrom } from "./names.ts";
 
-/** How a cell stands, worst first: the order the page lists and counts them in. */
-export const STANDINGS = ["asks", "stuck", "moving", "quiet", "dormant"] as const;
+/**
+ * How a cell stands, worst first: the order the page lists and counts them
+ * in. One out of reach is on a machine that no longer answers, so nothing
+ * is known of it until that machine does: it is no cell at rest, and none
+ * that anyone parked.
+ */
+export const STANDINGS = ["asks", "stuck", "unreached", "moving", "quiet", "dormant"] as const;
 
 /** How a cell stands. */
 export type Standing = (typeof STANDINGS)[number];
@@ -15,6 +20,7 @@ export type Standing = (typeof STANDINGS)[number];
 export const STANDING_WORD: Readonly<Record<Standing, string>> = {
   asks: "needs you",
   stuck: "stuck",
+  unreached: "out of reach",
   moving: "at work",
   quiet: "waiting",
   dormant: "parked",
@@ -59,6 +65,11 @@ export interface Cell {
   /** The folder it works in. */
   readonly cwd: string | null;
   readonly usage: Usage | null;
+  /**
+   * Of a cell out of reach alone: since when its machine has been, where
+   * its record says, and whether it had parked before that.
+   */
+  readonly out?: { readonly since: string | null; readonly parked: boolean };
 }
 
 /** A machine, or a basin standing for the machines in it. */

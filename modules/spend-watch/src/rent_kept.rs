@@ -10,7 +10,7 @@ use crate::history::{History, sql};
 use crate::money::{dollars, maybe_about};
 use crate::rent::{Renting, Sample, UNSEEN, hours};
 use crate::report::Period;
-use crate::time::{Zone, hour_of, hour_start, parse, rfc3339};
+use crate::time::{Zone, hour_of, hour_start, minute_of, minute_start, parse, rfc3339};
 use rusqlite::params;
 use rustix::fs::{Mode, OFlags};
 use rustix::io::{Errno, retry_on_intr};
@@ -31,14 +31,17 @@ const SEEN: &str = "CREATE TABLE IF NOT EXISTS rent_seen \
 
 /// The keys kept beside them: the last sample counted, as its line; how
 /// far into the file was read, in bytes; where the last line read
-/// begins, and how it opens; how many lines didn't read; and how long
-/// the file was as its last reading from its start began.
+/// begins, and how it opens; how many lines didn't read; how long the
+/// file was as its last reading from its start began; and what the
+/// clock read, to the minute, at the pass that first met the last
+/// sample ahead of it, kept only while it is.
 const LAST: &str = "rent_last";
 const READ: &str = "rent_read";
 const ANEW: &str = "rent_read_anew";
 const LINE_AT: &str = "rent_read_line_at";
 const LINE: &str = "rent_read_line";
 const UNREAD: &str = "rent_unread";
+const MET: &str = "rent_ahead_met";
 
 /// How many bytes of the last line's opening are kept, as hex, which
 /// hold when it was read, to tell the file read from one cut short or
@@ -137,6 +140,9 @@ pub fn pass(history: &History, renting: Option<&Renting>, zone: &Zone, now: f64)
     let failed = take(history, renting, now, MOST)
         .inspect_err(|error| eprintln!("taking in the machines' samples: {error}"))
         .err();
+    if let Err(error) = met_ahead(history, now) {
+        eprintln!("keeping when the last sample was met ahead of the clock: {error}");
+    }
     let mut rent = rent(history, renting, zone, now)
         .map_err(|error| eprintln!("summing the machines' rent: {error}"))
         .ok()?;
@@ -151,6 +157,30 @@ pub fn pass(history: &History, renting: Option<&Renting>, zone: &Zone, now: f64)
         ));
     }
     Some(rent)
+}
+
+/// Keeps what the clock reads, to the minute, where the last sample kept
+/// is ahead of it and no reading is kept yet, and forgets the reading
+/// once that sample isn't ahead. The notes say the kept reading and
+/// never the pass's own clock, so they hold still while a clock stays
+/// wrong; it writes only what isn't so yet, so it writes once for as
+/// long as that lasts.
+fn met_ahead(history: &History, now: f64) -> Result<(), String> {
+    let last = history
+        .meta(LAST)
+        .and_then(|line| serde_json::from_str::<Sample>(&line).ok());
+    let ahead = last
+        .and_then(|last| parse(&last.at))
+        .is_some_and(|at| at > now + AHEAD);
+    match (ahead, history.meta(MET)) {
+        (true, None) => history.set_meta(MET, &rfc3339(minute_start(minute_of(now)))),
+        (false, Some(_)) => history
+            .db
+            .execute("DELETE FROM meta WHERE key = ?1", [MET])
+            .map(|_| ())
+            .map_err(sql),
+        _ => Ok(()),
+    }
 }
 
 /// `bytes` as hex, so the opening of a line that's no text is kept too.
@@ -178,11 +208,30 @@ fn tables(history: &History) -> Result<(), String> {
 /// the true ones after it are counted; where the file is read from its
 /// start it stands whatever the clock says, as the one mark of what was
 /// counted, or a clock gone back would count the file's spans again.
-/// It stands so through every pass such a reading takes, until the
-/// length the file had as the reading began is passed: what the file
-/// gains after that is read as any other. A file met part-written and
-/// grown since can't be told from one that gained samples, so under a
-/// clock gone back what it grew by is counted again.
+/// It stands so through every pass such a reading takes, to the length
+/// the file had as the reading began and no further: it is let go for
+/// the first line that ends past that length, whichever pass reads it,
+/// and what the file gains after is read as any other. A file found
+/// shorter than the length kept, as one cut at its tail while it was
+/// read again, is held to the length it has, since under the old one
+/// what it gains would be passed over until it grew back past that.
+/// A file met part-written and grown since can't be told from one that
+/// gained
+/// samples, so under a clock gone back what it grew by is counted
+/// again; so too one met short part-way through such a reading, as one
+/// written again in place or cut at its tail, that grows back to what
+/// it held. Only a pass that meets the file short lowers the length:
+/// one cut and grown past it between two passes is held to the old
+/// one, and what it gained inside that is passed over.
+/// Every byte read counts toward the length, a blank line's too, and a
+/// line's end for a piece that fills a pass with none, since its end,
+/// when it comes, lies past it. A kept last sample whose stamp doesn't
+/// read is no mark: the first sample read takes its place, so what a
+/// file read from its start under it still holds is counted again.
+/// `take` makes none such, though it writes one back as it found it;
+/// it comes of a history written by other hands, and the notes say it.
+/// A pass let take no byte takes nothing and keeps nothing of where a
+/// reading stopped.
 /// Only a plain file is read: the path is opened without waiting and
 /// what was opened is asked what it is, so a pipe there, which would
 /// wait for its writer and with it the whole watch, is never waited on;
@@ -227,6 +276,9 @@ pub fn take(history: &History, renting: &Renting, now: f64, most: u64) -> Result
     if read == 0 {
         anew(history)?;
     }
+    if kept(ANEW).is_some_and(|until| length < until) {
+        history.set_meta(ANEW, &length.to_string())?;
+    }
     if read == length {
         return Ok(0);
     }
@@ -236,7 +288,7 @@ pub fn take(history: &History, renting: &Renting, now: f64, most: u64) -> Result
     let full = u64::try_from(gained.len()).is_ok_and(|length| length >= most);
     let whole = match gained.iter().rposition(|byte| *byte == b'\n') {
         Some(end) => end + 1,
-        None if full => gained.len(),
+        None if full && !gained.is_empty() => gained.len(),
         None => return Ok(0),
     };
     // A reading from the file's start goes on, over as many passes as it
@@ -248,13 +300,24 @@ pub fn take(history: &History, renting: &Renting, now: f64, most: u64) -> Result
     };
     let mut last: Option<Sample> = history
         .meta(LAST)
-        .and_then(|line| serde_json::from_str::<Sample>(&line).ok())
-        .filter(|last| read < until || parse(&last.at).is_some_and(|at| at <= now + AHEAD));
+        .and_then(|line| serde_json::from_str::<Sample>(&line).ok());
+    // A last sample ahead of the clock stands only as that reading's
+    // mark, and is let go for the first line that ends past the length.
+    // It stays the last through the hold: nothing the clock allows is
+    // later than it.
+    let ahead = |last: &Sample| parse(&last.at).is_some_and(|at| at > now + AHEAD);
+    let mut marks = last.as_ref().is_some_and(ahead);
     let mut unread = kept(UNREAD).unwrap_or(0);
     history.within(|| {
-        let mut counted = 0;
-        let lines = gained[..whole].split(|byte| *byte == b'\n');
-        for line in lines.filter(|line| !line.trim_ascii().is_empty()) {
+        let (mut counted, mut ends) = (0, read);
+        for line in gained[..whole].split(|byte| *byte == b'\n') {
+            ends += u64::try_from(line.len()).unwrap_or(0) + 1;
+            if line.trim_ascii().is_empty() {
+                continue;
+            }
+            if marks && ends > until {
+                (last, marks) = (None, false);
+            }
             let sample = serde_json::from_slice::<Sample>(line).ok();
             let timed = sample.and_then(|sample| Some((parse(&sample.at)?, sample)));
             let Some((at, sample)) = timed.filter(|(at, _)| *at <= now + AHEAD) else {
@@ -283,13 +346,7 @@ pub fn take(history: &History, renting: &Renting, now: f64, most: u64) -> Result
         if read == 0 {
             history.set_meta(ANEW, &length.to_string())?;
         }
-        let ended = gained[..whole - 1].iter().rposition(|byte| *byte == b'\n');
-        let begins = ended.map_or(0, |end| end + 1);
-        let bytes = |count: usize| read + u64::try_from(count).unwrap_or(0);
-        let opening = hex(&gained[begins..whole.min(begins + OPENING)]);
-        history.set_meta(LINE, &opening)?;
-        history.set_meta(LINE_AT, &bytes(begins).to_string())?;
-        history.set_meta(READ, &bytes(whole).to_string())?;
+        stopped(history, &gained[..whole], read)?;
         let oldest = hour_of(now) - KEPT;
         for table in ["rent_hours", "rent_seen"] {
             let gone = format!("DELETE FROM {table} WHERE hour < ?1");
@@ -297,6 +354,21 @@ pub fn take(history: &History, renting: &Renting, now: f64, most: u64) -> Result
         }
         Ok(counted)
     })
+}
+
+/// Keeps where the reading stopped, past `taken` read from `read` on,
+/// and how the last line of it opens and where, to know the file by at
+/// the next pass. `taken` holds a byte at least: [`take`] goes on only
+/// past a line's end or with a pass filled by a byte or more.
+fn stopped(history: &History, taken: &[u8], read: u64) -> Result<(), String> {
+    let whole = taken.len();
+    let ended = taken[..whole - 1].iter().rposition(|byte| *byte == b'\n');
+    let begins = ended.map_or(0, |end| end + 1);
+    let bytes = |count: usize| read + u64::try_from(count).unwrap_or(0);
+    let opening = hex(&taken[begins..whole.min(begins + OPENING)]);
+    history.set_meta(LINE, &opening)?;
+    history.set_meta(LINE_AT, &bytes(begins).to_string())?;
+    history.set_meta(READ, &bytes(whole).to_string())
 }
 
 /// Forgets how far the file was read and how many of its lines didn't
@@ -371,7 +443,8 @@ fn keep(
 /// says nothing spent and no rate, and its notes say why, so a config
 /// that names a file nobody writes isn't taken for machines that cost
 /// nothing. A last sample kept ahead of the clock says nothing of now,
-/// and the notes say its stamp, not that no sample was read.
+/// and the notes say its stamp, not that no sample was read; so too
+/// one kept whose stamp doesn't read, which the notes say as that.
 ///
 /// # Errors
 ///
@@ -491,9 +564,38 @@ fn sums(history: &History, zone: &Zone, now: f64) -> Result<(Spent, Vec<f64>), S
     Ok((spent, by_hour))
 }
 
+/// Why no last sample speaks of `now`: none is `kept`, or the one kept
+/// is stamped `ahead` of the clock, or it doesn't read. One ahead is
+/// said with its stamp, to the second, and what the clock read when a
+/// pass first `met` it so ([`met_ahead`]), both in UTC, so how far
+/// apart they are shows; which of the two is wrong isn't known. The
+/// pass's own clock is never said: the collection is written only when
+/// its text differs, and a note that moved with the clock had it
+/// written again every pass for as long as a clock stayed wrong.
+/// Before a pass has met it, the stamp is said alone.
+fn unlisted(kept: bool, ahead: Option<f64>, met: Option<String>) -> String {
+    match ahead {
+        Some(at) => {
+            let read = met.map_or_else(String::new, |met| {
+                format!(", which read {met} when that was first seen")
+            });
+            format!(
+                "The last sample counted is stamped {}, ahead of the clock{read}: nothing is \
+                 said of now, and a file read from its start counts nothing older than that \
+                 stamp.",
+                rfc3339(at.floor())
+            )
+        }
+        None if kept => "The last sample kept doesn't read, so nothing is said of now: the \
+                         next sample read takes its place, and a file read from its start \
+                         is counted again."
+            .to_owned(),
+        None => "No sample has been read yet, so nothing is counted.".to_owned(),
+    }
+}
+
 /// What the figures leave out or rest on, a sentence each, of the last
-/// sample counted, or where that is kept ahead of the clock, of when it
-/// is stamped.
+/// sample counted, or where none speaks of now, why ([`unlisted`]).
 fn notes(
     history: &History,
     renting: &Renting,
@@ -519,17 +621,8 @@ fn notes(
         ));
     }
     let Some((seen, last)) = last else {
-        notes.push(ahead.map_or_else(
-            || "No sample has been read yet, so nothing is counted.".to_owned(),
-            |at| {
-                format!(
-                    "The last sample counted is stamped {}, ahead of the clock: nothing is \
-                     said of now, and a file read from its start counts nothing older than \
-                     that.",
-                    zone.clock(at, now)
-                )
-            },
-        ));
+        let kept = history.meta(LAST).is_some();
+        notes.push(unlisted(kept, ahead, history.meta(MET)));
         return notes;
     };
     let seen = *seen;
@@ -581,3 +674,7 @@ mod tests;
 #[cfg(test)]
 #[path = "rent_kept_odd_tests.rs"]
 mod odd_tests;
+
+#[cfg(test)]
+#[path = "rent_kept_edge_tests.rs"]
+mod edge_tests;

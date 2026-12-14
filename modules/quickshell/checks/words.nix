@@ -191,8 +191,9 @@
     let
       qt = pkgs.qt6.qtdeclarative;
       # The key language's commands by their whole names, each with whether
-      # it changes things, ends something or starts something, as the
-      # shell's Options.commands holds them.
+      # it changes things, ends something or starts something, and whether
+      # it is asked before it's done, as the shell's Options.commands holds
+      # them.
       named =
         lib.filterAttrs (_: about: about ? command)
           (builtins.fromTOML (builtins.readFile ../../keys/language.toml)).acts;
@@ -204,6 +205,7 @@
               changes = about.changes or false;
               ends = about.ends or false;
               starts = about.starts or false;
+              costly = about.costly or false;
             }
           ) named
         )
@@ -211,12 +213,12 @@
     in
     pkgs.runCommandLocal "the-launcher-catalogues-what-it-does" { } ''
       cp ${../tests/catalogue.qml} catalogue.qml
+      cp ${../launcher/words/agents.json} agents.json
       cp ${../launcher/Catalogue.js} Catalogue.js
       cp ${../launcher/Reached.js} Reached.js
       cp ${commands} commands.json
-      export QML_XHR_ALLOW_FILE_READ=1
-      export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
-      export FONTCONFIG_FILE=${noFonts}
+      export QML_XHR_ALLOW_FILE_READ=1 HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1
+      export QT_QPA_PLATFORM=offscreen FONTCONFIG_FILE=${noFonts}
       ${shellFolderLint}
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml catalogue.qml
       touch $out

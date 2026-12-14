@@ -12,14 +12,30 @@
   git,
   openssh,
   util-linux,
-  # Whether it is built from all its tests read and runs them as it
-  # builds, as the gate's `mycelium` check, the static build's tests and
-  # the dev shell ask, and a machine's package, static or not, never
-  # does. The gate's checks that lint the tests or type-check them take
-  # the source so and run none as they build (nix/checks.nix).
+  # Whether it is built from its tests read, all but the two that read
+  # the pages, and runs them as it builds, as the gate's `mycelium`
+  # check, the static build's tests and the dev shell ask, and a
+  # machine's package, static or not, never does. The gate's checks
+  # that lint the tests or type-check them take the source so and run
+  # none as they build (nix/checks.nix).
   # Not `tests`, which callPackage would fill with nixpkgs' own.
   gateTests ? false,
+  # Whether its source holds the pages and the two tests that read them
+  # against the code. Alone it gives the code, those two and the pages,
+  # which the one check that runs them is built from (nix/checks.nix);
+  # no test runs as it builds. With `gateTests` it gives every test and
+  # the pages.
+  pageTests ? false,
 }:
+let
+  # The tests that read PROTOCOL.md and its pages against the code. A
+  # source that holds the pages holds them, and no other source does,
+  # so a change of pages builds anew the one check that runs them.
+  pageReaders = lib.fileset.unions [
+    ../tests/written.rs
+    ../tests/mission_written.rs
+  ];
+in
 rustPlatform.buildRustPackage {
   pname = "mycelium";
   version = "0.1.0";
@@ -36,11 +52,7 @@ rustPlatform.buildRustPackage {
         if gateTests then
           [
             ../src
-            ../tests
-            # Tests read what it says of the node's limits against the
-            # code, its pages in the order its list gives.
-            ../PROTOCOL.md
-            ../protocol
+            (lib.fileset.difference ../tests pageReaders)
           ]
         else
           # A machine's package runs no test and compiles in no page and
@@ -50,6 +62,13 @@ rustPlatform.buildRustPackage {
           # the split).
           [ (lib.fileset.difference ../src (lib.fileset.fileFilter (file: file.hasExt "md") ../src)) ]
       )
+      ++ lib.optionals pageTests [
+        pageReaders
+        # They read what it says of the node's limits against the code,
+        # its pages in the order its list gives.
+        ../PROTOCOL.md
+        ../protocol
+      ]
     );
   };
   cargoLock = {

@@ -4,8 +4,8 @@
 //! by the daemon that holds its data. The config (config.rs), written by
 //! the module, names where it listens and by which names, the folder of
 //! documents sessions write, the folders Nix built that it serves at their
-//! own paths, and each feed: a daemon's socket and the kinds and fields a
-//! page may read of it.
+//! own paths, and each feed: a daemon's socket, the kinds and fields a
+//! page may read of it, and the acts a page may ask of it.
 //!
 //! A page reads a feed at `/feed/<name>`, a WebSocket over which it speaks
 //! the daemon interface every daemon here speaks (docs/daemons.md), so a
@@ -13,11 +13,20 @@
 //! is no relay: it holds one watch on the daemon for each kind any page
 //! reads and tells every page from it (upstream.rs, by how the watch
 //! stands in state.rs, its tries timed on the one clock of clock.rs), it
-//! lets a page read and never act (gate.rs), and it admits only its own
-//! pages, by the name a request reaches it by and the page a feed's
-//! handshake came from (door.rs). Files are found by files.rs; one
-//! connection is http.rs.
+//! lets every page read (gate.rs), and it admits only its own pages, by
+//! the name a request reaches it by and the page a feed's handshake came
+//! from (door.rs). Files are found by files.rs; one connection is http.rs.
+//!
+//! A page may act only where the server served it under its acting name,
+//! on which it serves what Nix built and never a document a session
+//! wrote, and only by an act its feed names: the gate passes the act's
+//! name, the session's address and a talk's words, and the server writes
+//! the steer itself, from Joel (act.rs). That stops a document, and a
+//! page elsewhere, from acting through his browser. It doesn't stop a
+//! process on this machine: whatever reaches the port can say any origin,
+//! so an act is as open as the port is.
 
+mod act;
 mod clock;
 mod config;
 mod door;
@@ -129,19 +138,19 @@ fn serve(file: &PathBuf) -> Result<(), Failure> {
         .because(why.to_string())
     })?;
     let server = Arc::new(Server {
-        door: Door::new(&config.names, config.listen.port()),
+        door: Door::new(&config.names, config.listen.port()).acting(config.acting.as_deref()),
         config,
         upstreams: Arc::new(upstreams),
     });
     for stream in listener.incoming().flatten() {
-        let server = Arc::clone(&server);
+        let serving = Arc::clone(&server);
         // A second hold on the connection: the first goes with the thread
         // asked for it, and is let go with that where the machine gives
         // none, while the connection is still owed an answer.
         let spare = stream.try_clone();
-        let answering = thread::Builder::new().spawn(move || http::answer(&server, stream));
+        let answering = thread::Builder::new().spawn(move || http::answer(&serving, stream));
         if let (Err(_), Ok(spare)) = (answering, spare) {
-            http::unthreaded(spare);
+            http::unthreaded(&server, spare);
         }
     }
     Ok(())

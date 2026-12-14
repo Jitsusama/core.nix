@@ -11,7 +11,7 @@
 //! room its helpers share.
 
 use super::super::worker::tests::presence;
-use super::carried_beside::{as_its_links_end, skiff_seated_saying_a_host, tells_its_session};
+use super::carried_beside::{as_its_links_end, skiff_session_saying_a_host, tells_its_session};
 use super::carries_itself::{listed, skiff_worker_machine};
 use super::carry_failed::{carried_on, carry_fails};
 use super::far::{skiff_asking_tern, tern_keeping_what_it_is_asked};
@@ -71,10 +71,10 @@ fn left_last(dir: &Path, lines: &mut usize) -> (bool, Value, Value) {
     )
 }
 
-/// The newest line of the book of starts in `dir`.
+/// The newest start's line in the book of starts in `dir`.
 fn booked_last(dir: &Path) -> Value {
     let book = fs::read_to_string(dir.join("starts.jsonl")).expect("a book");
-    serde_json::from_str(book.lines().last().expect("a line")).expect("the book's line")
+    serde_json::from_str(starts_said(&book).last().expect("a line")).expect("the book's line")
 }
 
 /// Stands the link's end that asks `room`, made in `dir` by [`a_machine`]
@@ -577,7 +577,7 @@ async fn a_carrys_line_keeps_what_its_node_judged_over_any_word_handed_it() {
                         "settle": {"did": "settled"}});
     let mut lines = Vec::new();
     for extra in [json!({"itself": true}), handed] {
-        let by = ("7WRKR1", ForWhom::ASeat(None, crate::declared::Kind::Fence));
+        let by = ("7WRKR1", ForWhom::AHold(None, crate::declared::Kind::Fence));
         let judged = machine.carry_judged_from_here(&target, "7WRKR1", &said, by, extra);
         lines.push(judged.await.expect("the carry is judged").2);
     }
@@ -1456,9 +1456,9 @@ async fn the_persons_carry_of_a_machines_session_says_the_starter_the_machines_b
 /// here on.
 pub(super) fn sessions_in_its_hold(node: &mut Shared<Memory>, sessions: &[(&str, bool)]) {
     node.launches_as = Some(rustix::process::geteuid().as_raw());
-    node.seats = Arc::new(ended::seats::Seats::keeping_in(None, false));
+    node.in_holds = Arc::new(ended::sessions_held::SessionsHeld::keeping_in(None, false));
     let found: Vec<_> = (sessions.iter())
-        .map(|(session, hosted)| ended::seats::Found {
+        .map(|(session, hosted)| ended::sessions_held::Found {
             session,
             hold: "5e551011",
             hosted: *hosted,
@@ -1468,18 +1468,18 @@ pub(super) fn sessions_in_its_hold(node: &mut Shared<Memory>, sessions: &[(&str,
         .collect();
     for (session, _) in sessions {
         let command = ["pi", "--session", session].map(str::to_owned);
-        let hold = ended::seats::Hold {
+        let hold = ended::sessions_held::Hold {
             id: "5e551011",
             command: &command,
             since: "2026-12-09T00:00:00Z",
         };
-        node.seats
+        node.in_holds
             .look(&found, &[hold], &[], jiff::Timestamp::now())
             .expect("a look");
     }
     for (session, _) in sessions {
         assert!(
-            node.seats.sits(session, "5e551011"),
+            node.in_holds.sits(session, "5e551011"),
             "{session} sits in the hold by its node's own record"
         );
     }
@@ -1506,7 +1506,7 @@ pub(super) fn starter_kept_first(dir: &Path) -> (Option<Value>, Value) {
 async fn a_machines_session_saying_a_host_holds_it_leaves_with_the_starter_its_book_names() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (mut node, _session) = skiff_seated_saying_a_host(dir.path(), &store).await;
+    let (mut node, _session) = skiff_session_saying_a_host(dir.path(), &store).await;
     let session = listed(&node, "01b2");
     assert!(
         session.presence["hosted"].is_object(),
@@ -1541,7 +1541,7 @@ async fn a_machines_session_saying_a_host_holds_it_leaves_with_the_starter_its_b
 async fn a_session_saying_a_host_whose_hold_holds_another_too_leaves_with_no_starter() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (mut node, _session) = skiff_seated_saying_a_host(dir.path(), &store).await;
+    let (mut node, _session) = skiff_session_saying_a_host(dir.path(), &store).await;
     sessions_in_its_hold(&mut node, &[("01b2", true), ("01c3", true)]);
     let mut asked = as_its_links_end(dir.path(), &node);
     asked.starts = two_booked(&dir.path().join("work.sock"));

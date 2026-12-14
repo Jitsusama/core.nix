@@ -596,7 +596,11 @@ or launchd, and [`home.nix`][2] the account's.
   the thing at hand as a stop would, and ends `stopped` before the
   next thing or the batch's measure, its line and its row in the
   journal (`gave_way`) naming the disk, the writer or the hold's
-  file. The status keeps the same words with its last pass, so
+  file. The status keeps the same words with its last pass, and
+  beside them which kind of thing it was in a word (`way`: `short`,
+  `thaw`, `mark` or `call`), which the bar says in a few words of its
+  own, since the phrase is as long as a sentence and for a thaw holds
+  a name its writer chose; so
   `disk-guard status` says them after how it ended, and the notice
   of a disk still short tells a pass that gave way as one: short of
   nearly full the guard coming back after what it gave way to, and
@@ -1765,6 +1769,27 @@ or launchd, and [`home.nix`][2] the account's.
   classes' own, that and what isn't counted sum to the data stored. Data
   kept in the tree itself and holes aren't runs, and files under no root
   are said as in no class.
+  A file rewritten in part reads only stretches of a run it once read
+  whole, and the disk keeps the whole run until nothing reads any of
+  it. So the count also says what is kept and read by nothing
+  (`kept_unread_bytes` in `--json`, a sentence in words where there is
+  any): of each run, the bytes no file of any place reads, a copy by
+  reference or a snapshot counting as a reader, and of a compressed run
+  that share of the bytes it is kept in. It is said of the disk, each
+  run once, and of every class and every thing counted apart that names
+  the run, so the classes' figures can come to more than the disk's. It
+  is inside what a class holds and never beside it: writing the file
+  anew gives it back, and deleting the file gives back the whole run
+  where nothing else names it. A count kept by a guard from before it
+  read them says nothing of it, and no key, rather than none kept, and
+  so does a class of swap files the account adds from the kernel's
+  list where the count kept none, since no count read it. A file of
+  runs keeps the stretches read of a run where its place reads less
+  than all of it, and the tally takes them from the file only for a
+  run no place reads whole, joining those that meet as it gathers
+  them: a run a thousand snapshots read alike in ten thousand
+  stretches takes the megabyte or two one reader's would. The
+  figure moves no bar and no band, and nothing in the guard acts on it.
   The machine declares its classes as `account.classes`, each by name
   with its `roots`, who makes it (`made_by`) and what it's `for`; `each`
   counts every folder straight in a root apart, as a work tree or a
@@ -2075,8 +2100,15 @@ or launchd, and [`home.nix`][2] the account's.
   `account.classes = lib.mkForce { }`, and `/var/lib/disk-guard/account`
   and `account.json` may then be removed. `src/counting.rs` holds the
   count, `src/counting/said.rs` its notes and what the guard says of
-  one, `src/places.rs` the climb, `src/runs.rs` the files and the
+  one, `src/counting/reading.rs` one subvolume's read,
+  `src/places.rs` the climb, `src/runs.rs` the files and the
   tally, `src/tree_search.rs` the searches.
+  A file of runs opens with a line that says its layout, and a guard
+  that meets one laid out another way, an earlier guard's or a later
+  one's, takes it as damage and reads that subvolume again. So the first
+  count after a switch to a guard that reads the parts, or back from
+  one, reads every subvolume once, as the count after a balance of the
+  metadata does.
   A machine holds the account to budgets, said apart from the classes
   as `account.budgets` so a class another module declares is held to
   one without being declared again: `classes` and `each` by a class's
@@ -2127,10 +2159,28 @@ or launchd, and [`home.nix`][2] the account's.
   `days` is), read at the same beats: a least within a line says the
   disk came back under it and nothing of how far over it went, so
   that no beat read a disk at or over a line could be said of no day.
-  A day has a most only where its first reading was kept with one:
-  a file an earlier guard wrote has none, nor has a day such a guard
-  began, since a most of the beats since would read as the whole
-  day's and say the day never went over a line it did. A day let go
+  A day has a most only where its first reading was kept with one,
+  and a day is begun with one only where the place has an earlier
+  day kept of that disk and didn't turn to it at that beat. So a
+  file an earlier guard wrote has none, nor has a day such a guard
+  began, a place's first day, or a day begun again partway (after a
+  turn that let its days go, a file set aside, or a place let go
+  for another's room and watched again), since a most of the beats
+  since would read as the whole day's and say the day never went
+  over a line it did. What a most still leaves out is what no beat
+  of this guard read: a day the guard wasn't running for part of,
+  and the beats of an earlier guard gone back to and forward from
+  within one day, which raise no most. Two mosts say more than was
+  read: a day the guard before this rule began keeps the most it
+  was begun with until the day is let go, and a day left before
+  today by a clock that read behind stands as an earlier day does,
+  so a place first watched under one begins its first real day
+  with a most. A most a later guard keeps
+  in another shape (anything but whole numbers by the day, a null
+  apart, which is none kept) is written back as it was read, beside
+  the place or beside its days set by, and for as long
+  as it stands this guard keeps none of that place, which it says
+  once of each such place it watches. A day let go
   takes its most with it. Nothing the guard does reads it, so it
   changes no line a disk is held to. The file is written at a day's
   first reading and then 64 MiB under its least, so a disk being
@@ -2140,8 +2190,16 @@ or launchd, and [`home.nix`][2] the account's.
   is saved: while somebody watches, the disk-account daemon reads
   every disk again when the file moves, so a disk that fills moves
   it no more often than a disk that is written moves
-  `written.json`. A guard that stops
-  takes what rose since its last write with it. Each write is
+  `written.json`. A most risen 1 GiB over what the file holds is
+  written at its beat all the same, unless the last write tried
+  failed, when it waits as any rise does, so a disk with no room
+  isn't asked at every beat: that daemon reads every disk
+  again once one moved a tenth of a GiB, so such a write costs it
+  one read more at most, where it lands after the look that read
+  the move, and none on a disk that goes on filling. So a guard
+  that stops, however it is stopped, takes less than 1 GiB of a
+  day's most with it where its writes landed, and all that rose
+  since the last that did where they didn't. Each write is
   unflushed, as swap's most is: the heartbeat's thread never waits
   on a disk that's filling. A read or a write that fails is said
   once a day for as long as it fails the same way, each as its own,
@@ -3051,6 +3109,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/ledger.rs`           | what held each disk over two days, and what grew         |
 | `src/swap.rs`             | each day's most swap in use and on the disk, kept 30 days |
 | `src/least.rs`            | each day's least use of each disk, kept 30 days          |
+| `src/least/keeper.rs`     | keeps those days at each heartbeat, and says when they are written |
 | `src/written.rs`          | what each disk was written each day, and its wear, kept 30 days |
 | `src/clears.rs`           | the folders Joel asked cleared now                       |
 | `src/anchor.rs`           | removal that never leaves its root                       |
@@ -3060,9 +3119,11 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/budgets.rs`          | what the account is held to, and how far past each it is  |
 | `src/counting.rs`         | a Btrfs disk counted from its trees, unchanged ones unread |
 | `src/counting/said.rs`    | a count's notes, why one stands down, a night with none  |
+| `src/counting/reading.rs` | one subvolume's read: its runs, its parts, when it's full |
 | `src/places.rs`           | the class and item a file's runs are counted in          |
 | `src/moving.rs`           | whether a balance moves a disk, and a count's watch of it |
 | `src/runs.rs`             | files of runs, and the tally that counts each run once   |
+| `src/runs/tests.rs`       | its cases of how many stretches a tally holds at once    |
 | `src/tree_search.rs`      | what a Btrfs tree search's items say, and the searches   |
 | `src/activity.rs`, `locks.rs` | whether something is in use                          |
 | `src/host.rs`, `linux.rs`, `macos.rs` | the machine the guard runs on, through `crate::sys` |

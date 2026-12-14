@@ -166,6 +166,8 @@ pub fn journal(journal: &Path, line: &Value) {
 /// record of runs at `file`: as it said, or stopped once its reader let go.
 /// Where the run is fed, `input` counts the bytes of its input that went on
 /// from here, and that line keeps how many had by then, never the bytes.
+/// Taking the count for that line ends the taking: a piece that comes after
+/// is handed to nobody and shuts the feed to whoever sends the next.
 #[must_use]
 pub fn journaled(
     file: PathBuf,

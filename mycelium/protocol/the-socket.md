@@ -50,7 +50,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"PlaceToStart": work}` | `{"Placement": placement}`, as `"Place"` for a start, counted here as one |
 | `{"Start": {"work", "folder", "strict", "command", "may_cost", "once", "title", "owner", "made_by"}}` | `{"Started": {"machine", "held", "folder", "attach", "launched"?, "tree"?}}` |
 | `{"Takes": {"starts", "ordered", "proven", "told"}}` | `{"Placement": placement}`, the last start's, placed as `"Start"` would, or a refusal; starts nothing |
-| `{"Sprout": {"words", "folder", "from", "on", "cwd", "needs", "tolerates", "model", "typed", "quest", "unattended", "once"}}` | `{"Started": {"machine", "held", "folder", "attach", "address"?, "launched"?, "tree"?}}`, as for `"Start"` and with the address its session is present as, or `{"Refused": {"code", "why"}}` |
+| `{"Sprout": {"words", "folder", "from", "on", "cwd", "needs", "tolerates", "model", "typed", "behind", "quest", "unattended", "once"}}` | `{"Started": {"machine", "held", "folder", "attach", "address"?, "launched"?, "tree"?}}`, as for `"Start"` and with the address its session is present as, or `{"Refused": {"code", "why"}}` |
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut", "origin"}]}`, where work can begin, as the asker sees the disk |
 | `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares", "holds", "copies", "copies_in"}}`, the folders the node was started with, and the names it is told the machine that keeps copies says |
 | `{"Guarded": {}}` | `{"Guarded": [network]}`, the networks the node was started to guard, in the order given, an empty list where it was given none |
@@ -677,8 +677,15 @@ from an older presence, the quest among what it owns), what it `wants` of
 its person (`kind`, `since`, `said` and, where it says more, the
 whole text it `asked` in) while it waits, the `landings` it
 says it made lately, newest first (each `at`, `ref`, a one-line `what`
-and, when it means something to its person, `person`; any it can't read is
-left out), what its plan is `doing` (its `plan` by id, the `item` it works
+and, when it means something to its person, `person`; one that is an
+approving review its session posted on another's change says so as
+`approval`: the `change` approved, its `author` and the `review`'s id
+where its host gave them, the person's line it went `on`, cut to 200
+characters, and, once its session was asked to take it back,
+`withdrawn` with its `at` and `how`, `dismissed` or in words why it
+was not, the landing said again under the same `ref` and `at`; any it
+can't read, one whose `approval` it can't read among them, is left
+out), what its plan is `doing` (its `plan` by id, the `item` it works
 on by number where it says one, the `next` thing it does and what it
 `chose` last where it says, each a line of at most 120 characters, and
 the `at` it said so; a `doing` it can't read, or whose line is longer, is
@@ -769,7 +776,9 @@ learns of it by reading its own record, which has none. The same
 session failing the same way again says nothing more, and failing
 another way says that way once, for as long as the node holds that
 session's presence: once it holds it no more, the session ended and
-its presence let go or a link having dropped it, a session that
+its presence let go or a link having dropped it, which a node takes
+only from a judgement that read every presence there was to read
+(below), a session that
 comes back failing is said anew, though no sooner than ten minutes
 from the last line said of it, so one whose presence leaves and
 returns at every reading says a way once in ten minutes. A node
@@ -797,7 +806,9 @@ has not failed in before, and one that went unsaid is said once a
 presence has gone and left it room. What a node said of a session
 leaves that room at a judgement of the sessions that
 read every presence there was to read and held that session's no
-more. One that came up short says nothing of the presences it
+more. Both wait for such a judgement: a session is let go, and one
+unsaid is said, no sooner than the next that read every presence.
+One that came up short says nothing of the presences it
 lacks, so it lets nothing go, and while judgements come up short a
 node that keeps 1,024 goes on saying no other session's. One that
 read a presence's file still there as no presence, as one caught
@@ -4881,8 +4892,10 @@ JSON line, `{"at", "by", "started_by", "folder", "program",
 "machine", "held",
 "relayed_from", "relay_proven", "failed", "refused", "title",
 "owner", "quest",
-"sprouted_from", "made_by", "asked", "unattended"}`: `at` in
-milliseconds, `unattended` true where the start said nobody attends
+"sprouted_from", "made_by", "asked", "unattended", "session"}`:
+`at` in milliseconds, `session` the ids of the sessions that named
+the hold it landed as, as the paragraph after this one says,
+`unattended` true where the start said nobody attends
 its session or this node said so of it itself (see `"Start"`), and
 left out of every other line, so one an older node wrote, or wrote
 again, says none, `asked` who
@@ -5006,6 +5019,57 @@ start relayed from another machine's node through the person's link is
 that node's to count, book and stop, so the machine it runs on does none
 of these again; one relayed by an agent is counted, booked and stopped
 there as that agent's own start.
+
+A start's ask names no session it begins, since a new pi makes its
+own id, so the book learns it from what names the hold. Each time
+the node judges the sessions it tells the book each session it
+holds a presence of, by its id, and the machine and hold that
+session names. A session is kept on the newest start of the hold it
+names, where the book holds one, as that start's `session`: a list
+of ids, the newest named first, eight at the most, since a program
+held may begin a session anew without leaving its hold. Where the
+start keeps eight, the session takes the place of one of them the
+node holds no presence of at that judgement, the one named longest
+ago among those. A start that began strict lets go of none, in the
+book and from a line read back, so a session it keeps reads as
+strict for as long as the book holds that start. A place is also
+taken of a live session whose machine is
+out of reach in that minute, and one let go so is learned again by
+nothing, since it names another hold by then. An id of no
+bytes, or of more than 128, is kept nowhere. The file says each
+naming once, on a line of its own appended as a start's is,
+`{"names": {"machine", "held", "session"}}`, so no line kept is
+written again for one; one that took another's place says whose,
+as a fourth key, `"in_place_of"`. Read back, such a line adds its
+session to the newest start of that machine and hold above it in
+the file, first taking off that start the id its `in_place_of`
+names, and is a plain naming where the start doesn't keep that id;
+one with no such start above it is passed over. A file written
+again says each start's sessions as its `session` and holds no such
+line. A node from before this line passes it over as a line it
+can't read, and a file that node writes again says none of them.
+Where the line can't be appended the log says `a session's naming of
+a hold isn't kept in FILE: ERROR. The start keeps it while this node
+runs, and the file says it when it is next written whole`. A
+ninth session that names a hold whose eight the node each holds a
+presence of, or whose start began strict, is kept nowhere, and
+the log says so once of each hold
+while the node runs, NINTH being the
+session's id in quotes with each control character escaped, and
+HERE the node's own machine: `MACHINE's hold HELD is named by the
+session NINTH, and HERE's book of starts keeps eight sessions for a
+hold and keeps these eight for it already. NINTH is found by no
+start of this book once it runs in another hold, until HERE brings
+it in or back. This is said once of each hold while this node
+runs.` A start that keeps a session has its hold count as named,
+as above, at each judgement in which the node holds that session's
+presence, on whichever machine and naming whichever hold or none.
+So the start that began a session a worker machine's node carried
+on to another machine stands past the 2,048 while the node holds
+that session's presence and a day after, among the 40,960 at most
+that are held so, and goes with them where those are over. By these
+the ask of a hold that reads as here finds a session ([A Hold That
+Reads as Here](the-socket/hyphae.md#a-hold-that-reads-as-here)).
 
 A session an orchestrator's carry takes to another machine begins no
 new work there, so on the node that ordered the carry its start counts
@@ -5198,7 +5262,8 @@ to it, where an agent's start has no cell, where its command has no
 such word or more than one, where that word's value is no JSON object
 whose `v` is 1 or 2 (the seed of a sprout that names its quest, hashed
 as the first is and holding nothing of that quest), or where `words`
-or `link` is said and isn't text. The
+or `link` is said and isn't text; but for a cell's start that says
+the person is behind it, below, whose `asked` says no `words`. The
 node a start is relayed to keeps it on its line as `"asked"` only of a
 start it takes as its maker's: relayed by the machine its `made-by`
 names, over a link whose key proved that machine. It holds that for
@@ -5212,11 +5277,45 @@ it drops it: one a worker machine beside relayed, one over a link no key
 proved, a carry's arrival where no person works, and any on a machine
 that keeps no maker. An `asked` that isn't this shape, or says one of
 its three keys twice, is read as none, as a `made_by` is, and a key it
-doesn't know is passed over. One left out says nothing: a node older
+doesn't know is passed over. One that says no `words` is read as
+none too, unless it is a cell's that says `joined` once, as a count,
+and `behind` as true, below. One left out says nothing: a node older
 than `asked` relays a start without it and passes over it on one relayed
 to it, so between a newer node and an older one a start begins as it did
 and no session is told who asked. A session reads it by `StartedOwn`
 (The Worker Socket).
+
+A `"Start"` a cell's session asks at a node's own socket may say
+`"behind": true`: that session's word that the person is behind it,
+as a sprout says it (`"Sprout"`). The node takes the word off the
+start, and where it keeps it says an `asked` of that start though
+its command hands its session no seed: `by` the cell, `at` when it
+counted the start, and beside them `joined`, `unjoined_since` where
+the asking hold's record says one, and `"behind": true`, read of the
+one hold the asking process runs in as a sprout's are, below. Such
+an `asked` says no `words`, and no other does: the key is left out,
+never said empty and never a hash of nothing. The word is kept only
+where the asking process is the very one that hold's one session's
+presence names its owner: of its number, and begun at the tick that
+presence says where the node reads when a process began, its number
+alone where it reads none, as on a Mac. A session's harness asks a
+plain start from pi's own process, and each command that session
+runs is another, so the word is that session's only from this one.
+A presence is its session's own word, so this bounds a command by
+what it would first have to write over, and proves nothing more.
+Where the node keeps none of it the start begins as one that said
+nothing of who is behind it, with no `asked`, and the node's log
+says why: of a command that session runs; of a hold that counts no
+terminals, or isn't one session's alone; of a process the node can
+place in no one hold, a conversation a pi host holds among them,
+whose one process asks for each conversation it holds; and where
+how the hold stood couldn't be read. Said on a start by any other
+road, relayed or at a worker socket, nothing reads the word. A node
+from before it passes over the word on a start, and one from before
+`words` could be left out reads such an `asked` as none where the
+start is relayed to it or its book's line is read: the start begins
+or stands, no session is told who is behind its asker, and nothing
+tells the asker so.
 
 A sprout a session asks through its node's worker socket (The Worker
 Socket) is said apart. Its command hands its lane no seed, so until
@@ -5325,19 +5424,23 @@ and nothing in the line marks it.
 "changes": [CHANGE, ...]}` is what the asking session said the
 person typed to it, only where it said so: the SHA-256 of the typed
 line in 64 lowercase hex digits, when it was typed, and one to eight
-changes that line asks a look at, each text of 1 to 512 bytes. Who
-may say which, and what each is worth:
+changes that line asks a look at, each text of 1 to 512 bytes.
+`"behind": true` is the asking session's word that the person is
+behind it, only where it said so. Who may say which, and what each
+is worth:
 
 | Key | Whose word | Worth | Who is refused it |
 |---|---|---|---|
 | `joined`, `unjoined_since`, and `asked_of`, which answers them to the lane (`StartedOwn`) | the node's own reading of the asking hold, or its own count of the joins said to it of a conversation a pi host holds | where that hold's terminals stood as its session asked, or how many joins of that conversation a process the node took for the person's own, the command a link key runs there among them, had said and not hung up, as far as the node that says so is believed | every session and every client: a worker's `"Sprout"` that says `joined`, `unjoined_since`, `asked_of` or `asked` is refused whole, as one saying any key that socket doesn't take, and of every other ask a node counts itself it drops whatever `asked` was handed, as above |
 | `typed` | the asking session's, handed with its sprout by a process its pi started itself | nothing of a person: no node reads its line, time or changes, and none judges by them | nobody is refused a start for it, and it is dropped, the start begun all the same, where it isn't its shape, says a key of its own twice or, on the line that opens its connection, is itself said twice, and where the node that takes the sprout can't tell its asking process from a command the session fenced, or reads it at its own socket in a hold that isn't one session's alone, as below (`"Sprout"`); it is never said or answered without the node's `joined` beside it |
+| `behind` | the asking session's, handed with its sprout by a process its pi started itself, or with a plain start by its pi's own process | nothing of a person: it is that session's word that the person is behind it, and no node judges by it | nobody is refused a start for it where it is `true` or `false`, and it is dropped, the start begun all the same, where the node that takes the sprout can't tell its asking process from a command the session fenced, or reads it at its own socket in a hold that isn't one session's alone, as below (`"Sprout"`); read back of a line or a relay that says it twice or as neither, it is unsaid and the rest stands; it is never said or answered without the node's `joined` beside it |
 
-Both are left out, and the start begins as it would with neither:
+Each is left out, and the start begins as it would without them:
 where the asking hold's record can't be read or counts no terminals,
 as one whose holder is from before the count; where the start was
-asked any other way than by a cell's sprout, a `"Start"` a client
-asks itself among them, and of the person's own sprout; where a
+asked any other way than by a cell's sprout or by a `"Start"` its
+session's own pi asks saying `behind`, above, every other `"Start"`
+a client asks itself among them, and of the person's own sprout; where a
 sprout at a node's own socket comes of a process the node can't
 place in one hold there, but for one whose start counts toward a
 conversation a pi host there holds of which a join stands at that
@@ -5346,7 +5449,9 @@ node the start is relayed to doesn't take it as its maker's, as
 above, so on a worker machine one beside relayed it to; where either
 node is from before these keys, an older one passing over them inside an
 `asked` it otherwise keeps; and, in what a session is answered, of a
-hold the node has marked (`StartedOwn`). They are read only of a
+hold the node has marked (`StartedOwn`). A node from before `behind`
+passes over it inside an `asked` it otherwise keeps.
+They are read only of a
 cell's ask, and an `unjoined_since` that is no time or is said twice
 costs an `asked` all three keys, as a `joined` said twice or as no
 count does. A worker machine keeps them on its line by the very rule it
@@ -6073,7 +6178,11 @@ too ([The Worker Socket](the-socket/the-worker-socket.md#the-worker-socket)). `t
 person typed to the session that asks, as a worker's sprout says it
 and on its terms (The Worker Socket): its shape, that no start is
 refused for it, and that the node keeps it only of a process its
-session's pi started by itself and fenced in nothing. The node reads
+session's pi started by itself and fenced in nothing. `behind` is
+that session's word that the person is behind it, `true` where it
+says so, as a worker's sprout says it and on its terms (The Worker
+Socket): kept of the processes `typed` is kept of, and dropped with
+the same lines of the log. The node reads
 the one hold the asking process runs in by the kernel's word, as a
 worker socket does of its own, and says how that hold stood, and
 what was typed, in the `asked` of the start it makes (`"Start"`),
@@ -6131,8 +6240,11 @@ sprout at the node's own socket was read as asked by WHOM where the
 node read how its asker stood, and its start counts toward WHOM:
 the sessions standing here changed between the two readings, so
 nothing is kept of how its asker stood`, ending `, nor of what it
-said was typed` where it said that, each `WHOM` being `the cell
-ADDRESS` or `no cell`. A line that says `typed` twice is read
+said was typed` where it said that, `, nor of its word that the
+person is behind it` where it said that, and `, nor of what it said
+was typed or of its word that the person is behind it` where it said
+both, each `WHOM` being `the cell ADDRESS` or `no cell`. A line that
+says `typed` twice is read
 as one that says it not at all, at this socket and where it opens
 a connection at a worker's, every other key held to what it is
 held to, one said twice among them: no sprout is refused for it,
@@ -6151,7 +6263,9 @@ A node from before `typed` refuses a
 sprout that says it, as any field it doesn't know, and begins
 nothing; `mycelium sprout --typed` then asks once more without it,
 at once and on no other refusal, saying on its error stream what it
-says of a worker's node from before it. Words after `--typed` that
+says of a worker's node from before it, and `mycelium sprout
+--behind` does so of a node from before `behind`.
+Words after `--typed` that
 are no JSON, or are JSON none a harness says, the command leaves out
 before anything is asked, saying `mycelium sprout: --typed is left
 out, since WHY: the lane is asked all the same and is told nothing

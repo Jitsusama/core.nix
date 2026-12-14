@@ -62,7 +62,7 @@ pub(super) async fn tells_its_session(asked: &Shared<Memory>, to: &str) -> Answe
 /// with its seat 01b2 present through its worker socket as a seat's
 /// pi presents it, but saying a pi host holds it, and the connection
 /// that keeps it present.
-pub(super) async fn skiff_seated_saying_a_host(
+pub(super) async fn skiff_session_saying_a_host(
     dir: &Path,
     store: &Memory,
 ) -> (Shared<Memory>, Client) {

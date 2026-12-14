@@ -177,6 +177,18 @@ impl Running {
             }
         }
     }
+
+    /// The code it ended with, by the time an idle host has.
+    fn ended(&mut self) -> Option<i32> {
+        let started = Timed::start();
+        loop {
+            if let Some(ended) = self.program.try_wait().expect("it is asked after") {
+                return ended.code();
+            }
+            assert!(started.within(PATIENCE), "it never ended");
+            thread::sleep(Duration::from_millis(10));
+        }
+    }
 }
 
 /// A terminal `wide` squares across: the end its holder reads, and
@@ -227,7 +239,7 @@ fn logged(folder: &Folder, entries: &[Value]) -> PathBuf {
 fn first_words(folder: &Folder) -> PathBuf {
     let entries = [
         json!({"type": "session", "version": 3, "cwd": "/src"}),
-        json!({"type": "message", "id": "e1",
+        json!({"type": "message", "id": "e1", "parentId": null,
             "message": {"role": "user", "content": "Run the gate"}}),
     ];
     logged(folder, &entries)
@@ -304,15 +316,17 @@ fn a_page_s_first_rows_are_one_update_of_a_terminal_s_and_a_pipe_s_as_they_are()
 #[test]
 fn a_log_s_newest_entries_are_a_terminal_s_page_before_the_whole_and_no_pipe_s() {
     let folder = Folder::of("newest-here");
-    // The talk began in a log this one rolled over from, which is
-    // read after this one's end.
+    // The talk began in a log this one rolled over from, read after
+    // this one's end: the harness carried his first words here from it.
     let log = first_words(&folder);
     let older = log.with_file_name("2026-12-09T21-36-00-000Z_s0.jsonl");
-    let began = json!({"type": "message", "id": "e0",
+    let began = json!({"type": "message", "id": "e0", "parentId": null,
         "message": {"role": "user", "content": "Start the day"}});
-    fs::write(&older, format!("{began}\n")).expect("the log before is written");
+    let carried = json!({"type": "message", "id": "e1", "parentId": "e0",
+        "message": {"role": "user", "content": "Run the gate"}});
+    fs::write(&older, format!("{began}\n{carried}\n")).expect("the log before is written");
     let rolled = json!({"type": "custom", "id": "r1", "customType": "session-rollover",
-        "data": {"parentSession": older}});
+        "data": {"parentSession": older, "parentLeaf": "e1"}});
     added(&log, &rolled);
     let heard = journal(&folder);
     let mut running = Running::on_a_terminal(asked(&folder, "s1"), 139);
@@ -399,6 +413,10 @@ fn a_session_with_no_log_on_this_machine_ends_it_as_not_found() {
     let unasked = asked(&folder, "s1").args(["--keeps", "many"]).output();
     let unasked = unasked.expect("it runs");
     assert_eq!(unasked.status.code(), Some(64), "rows that are no count");
+    // A log that goes from under its page ends it the same.
+    let (mut running, log) = begun(&folder);
+    fs::remove_file(log).expect("the log is removed");
+    assert_eq!(running.ended(), Some(66), "how a log gone ended it");
 }
 
 #[test]
@@ -610,16 +628,7 @@ fn a_page_that_stays_ends_once_its_terminal_is_gone_though_nothing_hangs_up_on_i
         thread::sleep(Duration::from_millis(10));
     }
     drop(shown.join().expect("the terminal is given back"));
-    let started = Timed::start();
-    while running
-        .program
-        .try_wait()
-        .expect("it is asked after")
-        .is_none()
-    {
-        assert!(started.within(PATIENCE), "it outlived its terminal");
-        thread::sleep(Duration::from_millis(10));
-    }
+    running.ended();
 }
 
 #[test]
@@ -649,11 +658,13 @@ fn a_record_the_node_refuses_ends_it_as_not_found_in_the_node_s_words_alone() {
 fn what_comes_of_a_log_s_record_is_told_the_journal_with_its_session() {
     let folder = Folder::of("journalled-here");
     let heard = journal(&folder);
-    let (_running, _log) = begun(&folder);
+    // A terminal's first page of a log read whole is all of it.
+    first_words(&folder);
+    let _running = Running::on_a_terminal(asked(&folder, "s1"), 139);
     let (entries, words) = recorded(&heard, 3);
     assert_eq!(words, ["asked", "page", "whole"], "said: {entries:?}");
     let of = ", its whole log here\n";
-    assert!(entries[1].contains(of), "a pipe's page: {entries:?}");
+    assert!(entries[1].contains(of), "its page: {entries:?}");
 }
 
 #[test]

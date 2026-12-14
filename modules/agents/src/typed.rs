@@ -17,10 +17,17 @@
 //! as the portals' files are (portals.rs): a file is opened without
 //! following a link or waiting on a pipe and judged plain by what was
 //! opened, no more than `LOOK_MOST` of it is read at a look, only a
-//! file named for a day is read at all, and a line names a cell only
-//! by an address of an address's shape.
+//! file named for a day is read at all, `FILES_MOST` of them at a
+//! look, and a line names a cell only by an address of an address's
+//! shape.
+//!
+//! A line is read once, and the harness may write one between the
+//! loop reading its clock and reading the file, stamped a moment after
+//! the look. So a line stamped ahead of a look is kept for the look
+//! that reaches it, `AHEAD_MOST` of them at the most, and never
+//! dropped for being early.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs::{self, OpenOptions};
 use std::io::{Read, Seek, SeekFrom};
 use std::os::unix::fs::OpenOptionsExt;
@@ -46,6 +53,16 @@ const DAY_MS: i64 = 24 * 60 * 60 * 1000;
 /// writing, and is stepped past.
 const LOOK_MOST: u64 = 1 << 20;
 
+/// The most files read at one look. The harness writes one a day for
+/// each machine that writes here, so two days' are a handful; past
+/// this the last by name are read, today's ahead of yesterday's.
+const FILES_MOST: usize = 32;
+
+/// The most lines stamped ahead of a look that are kept for a later
+/// one, the soonest to come first: as many as the desk keeps of the
+/// cells he was with (desk.rs), so more could never all be listed.
+const AHEAD_MOST: usize = 64;
+
 /// How a line came that he said himself (own-lines.ts's `OwnLineHow`).
 const HIS: [&str; 4] = ["typed", "outside", "look", "skill"];
 
@@ -54,6 +71,9 @@ pub struct Typed {
     folder: PathBuf,
     /// How many bytes of each file, by its name, have been read.
     read: HashMap<String, u64>,
+    /// The lines read that say a moment no look has reached yet, the
+    /// soonest first.
+    ahead: Vec<(String, i64)>,
     looked_ms: i64,
 }
 
@@ -64,12 +84,15 @@ impl Typed {
         Self {
             folder: steer.with_file_name(FOLDER),
             read: HashMap::new(),
+            ahead: Vec::new(),
             looked_ms: i64::MIN,
         }
     }
 
     /// Whom he wrote to since the last look, each with when, in the
-    /// order written; none where the last look was under a second ago.
+    /// order written, those an earlier look found stamped ahead of it
+    /// first; none where the last look was under a second ago. A line
+    /// stamped after `now_ms` waits for the look that reaches it.
     pub fn said(&mut self, now_ms: i64) -> Vec<(String, i64)> {
         // A clock set back since the last look reads as long ago, or
         // nothing would be read until it came round again.
@@ -77,9 +100,24 @@ impl Typed {
             return Vec::new();
         }
         self.looked_ms = now_ms;
+        let mut read = std::mem::take(&mut self.ahead);
+        read.extend(self.written());
+        let (said, mut ahead): (Vec<_>, Vec<_>) =
+            read.into_iter().partition(|(_, at)| *at <= now_ms);
+        // The soonest to come are kept, so a line a clock far ahead
+        // stamped never crowds out one a moment early.
+        ahead.sort_by_key(|(_, at)| *at);
+        ahead.truncate(AHEAD_MOST);
+        self.ahead = ahead;
+        said
+    }
+
+    /// Whom the lines written to the record since the last look were
+    /// said to, each with when, in the order written.
+    fn written(&mut self) -> Vec<(String, i64)> {
         // A day is the person's where a session says their zone, and
         // the machine's otherwise, so yesterday's file may still grow.
-        let earliest = clock::date_of(now_ms - DAY_MS);
+        let earliest = clock::date_of(self.looked_ms - DAY_MS);
         // A machine no harness has written on has no such folder.
         let Ok(listed) = fs::read_dir(&self.folder) else {
             return Vec::new();
@@ -89,12 +127,15 @@ impl Typed {
             .filter(|name| day_of(name).is_some_and(|day| day >= earliest.as_str()))
             .collect();
         names.sort();
-        self.read.retain(|name, _| names.contains(name));
+        let beyond = names.len().saturating_sub(FILES_MOST);
+        let names = names.split_off(beyond);
+        let listed: HashSet<&str> = names.iter().map(String::as_str).collect();
+        self.read.retain(|name, _| listed.contains(name.as_str()));
         let mut said = Vec::new();
-        for name in names {
+        for name in &names {
             let from = self.read.entry(name.clone()).or_insert(0);
             said.extend(
-                written(&self.folder.join(&name), from)
+                lines(&self.folder.join(name), from)
                     .iter()
                     .filter_map(|line| his(line)),
             );
@@ -121,7 +162,7 @@ fn day_of(name: &str) -> Option<&str> {
 /// `LOOK_MOST` of them at the most, moving `from` past them: a line
 /// still being written is left for the next look. Nothing of a file
 /// that is a link, or no plain file, as what was opened says.
-fn written(path: &Path, from: &mut u64) -> Vec<String> {
+fn lines(path: &Path, from: &mut u64) -> Vec<String> {
     let opened = OpenOptions::new()
         .read(true)
         .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
@@ -219,7 +260,12 @@ mod tests {
     /// A line of the record said to `address`, `how`, a minute before
     /// the cases' moment.
     fn line(address: &str, how: &str) -> String {
-        let at = clock::text_of(NOW - 60_000);
+        line_at(address, how, NOW - 60_000)
+    }
+
+    /// A line of the record said to `address`, `how`, at `at_ms`.
+    fn line_at(address: &str, how: &str, at_ms: i64) -> String {
+        let at = clock::text_of(at_ms);
         format!(
             "{{\"at\":\"{at}\",\"address\":\"{address}\",\"how\":\"{how}\",\"words\":\"hello\"}}\n"
         )
@@ -273,6 +319,69 @@ mod tests {
             said.iter().map(|one| one.0.as_str()).collect::<Vec<_>>(),
             ["LAMP01"],
             "a clock set back since the last look still reads"
+        );
+    }
+
+    #[test]
+    fn a_line_stamped_ahead_of_a_look_is_read_at_the_look_that_reaches_it() {
+        let (mut typed, folder) = record("ahead");
+        let today = folder.join(format!("{}-from-harbour.jsonl", clock::date_of(NOW)));
+        add(&today, &line("TIDE01", "typed"));
+        add(&today, &line_at("REEF02", "typed", NOW + 300));
+        add(&today, &line_at("KELP01", "typed", NOW + 3000));
+        assert_eq!(
+            typed.said(NOW),
+            [("TIDE01".to_owned(), NOW - 60_000)],
+            "a line stamped after the look isn't said at it"
+        );
+        add(&today, &line_at("SKIF01", "typed", NOW + 1200));
+        assert_eq!(
+            typed.said(NOW + 2000),
+            [
+                ("REEF02".to_owned(), NOW + 300),
+                ("SKIF01".to_owned(), NOW + 1200)
+            ],
+            "it's said at the look that reaches it, as the moment it says, though its \
+             bytes were read before"
+        );
+        assert_eq!(
+            typed.said(NOW + 4000),
+            [("KELP01".to_owned(), NOW + 3000)],
+            "and each is said once"
+        );
+        let most = i64::try_from(AHEAD_MOST).expect("the most fits");
+        for at in 0..most + 5 {
+            let far = NOW + 60_000 + (most + 5 - at) * 1000;
+            add(&today, &line_at("LAMP01", "typed", far));
+        }
+        assert_eq!(typed.said(NOW + 6000), [], "none of them has come");
+        assert_eq!(
+            typed.ahead.len(),
+            AHEAD_MOST,
+            "no more are kept for later than Lately keeps cells"
+        );
+        assert_eq!(
+            typed.ahead[0].1,
+            NOW + 61_000,
+            "and those are the soonest to come"
+        );
+    }
+
+    #[test]
+    fn a_look_reads_the_last_files_by_name_and_no_more() {
+        let (mut typed, folder) = record("files");
+        let today = clock::date_of(NOW);
+        for at in 0..FILES_MOST + 3 {
+            let file = folder.join(format!("{today}-from-m{at:03}.jsonl"));
+            add(&file, &line(&format!("CELL{at:03}"), "typed"));
+        }
+        let said = typed.said(NOW);
+        assert_eq!(said.len(), FILES_MOST, "a file past the most isn't read");
+        assert_eq!(said[0].0, "CELL003", "the last by name are the ones read");
+        assert_eq!(
+            typed.read.len(),
+            FILES_MOST,
+            "and no more are kept track of than are read"
         );
     }
 

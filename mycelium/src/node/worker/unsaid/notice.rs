@@ -81,7 +81,7 @@ impl By {
 }
 
 /// A seat that stood, as a notice says it.
-pub(super) struct Seat<'a> {
+pub(super) struct SessionStood<'a> {
     pub(super) session: &'a str,
     pub(super) machine: &'a str,
     pub(super) held: &'a str,
@@ -92,7 +92,7 @@ pub(super) struct Seat<'a> {
     pub(super) closed: Closed,
 }
 
-impl Seat<'_> {
+impl SessionStood<'_> {
     /// What a cell is told became of it.
     pub(super) fn told(&self, became: &Became) -> String {
         let machine = forage::one_line(self.machine);
@@ -331,7 +331,7 @@ mod tests {
     /// What a notice of a seat held as `held` on skiff says of the
     /// starter its connection answered to.
     fn of_itself(held: &str) -> String {
-        let seat = Seat {
+        let stood = SessionStood {
             session: "05f6",
             machine: "skiff",
             held,
@@ -347,7 +347,7 @@ mod tests {
             groups: Vec::new(),
         };
         let cells = BTreeSet::from(["OAR001".to_owned()]);
-        seat.itself(&answered, &cells, "a seat was not said again")
+        stood.itself(&answered, &cells, "a seat was not said again")
     }
 
     // Council 000070 (F3, F15, F18 and F19): the notice told a

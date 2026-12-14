@@ -634,7 +634,9 @@ kept of its maker's relay alone), the answer says it too, as
 `"asked": {"by": "person" | {"cell": "<address>"}, "at":
 <milliseconds>, "words": "<hash>", "from": "<machine>"}`: `by`, `at`
 and `words` as that node said them, `at` by its own clock, and `from`
-the machine that said so, the one that made this one. Where that
+the machine that said so, the one that made this one. It is there
+to tell a seed by, so it is left out of a start whose line keeps
+no hash of one. Where that
 line keeps how the hold its start was asked from stood (a start's
 `asked`, The Socket), the answer says that apart, as
 `"asked_of": {"address": "<address>", "at": <milliseconds>,
@@ -644,11 +646,19 @@ counted the start and of which words, how many terminals were joined
 to that session's hold as it asked and since when none was, the last
 only where the line says one, and `from` the machine whose node read
 that hold and relayed the start here, left out where this node read
-it itself. It is a node's own reading of a hold it keeps, never a
+it itself. `words` is left out where the line keeps none, never
+said empty: of a plain start its asker's own pi asked saying the
+person is behind it, whose command hands its session no seed (a
+start's `asked`, The Socket). It is a node's own reading of a hold
+it keeps, never a
 session's word. Beside it the answer says `"typed"`, what the asking
 session said the person typed, as the line keeps it and only where
 it does: that session's word alone, which proves nothing of a
-person. `typed` is never answered without `asked_of`. Of a sprout
+person. `typed` is never answered without `asked_of`. Beside them
+it says `"behind": true`, a key of its own, where the asking session
+said the person is behind it, as the line keeps it: that session's
+word alone too, which proves nothing of a person, left out where it
+said nothing, and never answered without `asked_of`. Of a sprout
 this node counted itself the answer says `asked_of` and no `asked`,
 which stays its maker's word alone. Each is the
 hold's first start's, and the node says it only until the hold may
@@ -656,7 +666,8 @@ have begun another program by a road the node sees. A process below
 the hold's program may ask the node to name what the hold starts
 next (`AgainOwn`). Once the node has found the hold for such an ask
 and said the agent fence of it, it marks the hold, and the answer
-leaves `asked`, `asked_of` and `typed` out of a marked hold whatever
+leaves `asked`, `asked_of`, `typed` and `behind` out of a marked
+hold whatever
 became of the naming after: refused as no command of pi's, written, or taken back
 (`UnnameOwn`), since which of them began another session is not the
 node's to tell. One naming marks nothing: the hold's own session
@@ -820,7 +831,12 @@ reads what was asked. That is all a worker machine's session is proved
 to be, and on it a session in a fenced hold reads every quest its node's
 store holds, the one it works on or not, a document of each on the
 terms above. A strict hold, which reads strangers' text, reads no
-quest: what it reads a stranger may be told. A hold is judged as its
+quest: what it reads a stranger may be told. Its refusal, as of each
+read a strict hold is refused as its connection opens, ends on what
+its session can do, and on whose the answer is: "The strict fence
+refuses this read: say what the work needs to
+the cell that started this session, or to the person where none did;
+what comes back is theirs to decide". A hold is judged as its
 ask is taken and not again before the answer, since what it is
 answered then it could have asked a moment sooner.
 
@@ -921,7 +937,18 @@ the link the machine dialled (the `Hypha` frame of [A
 Link](../a-link.md#a-link)), for the worker's session in its hold, and
 answers as that machine answered: which quests it answers this worker
 machine for is that machine's to say, by its own record of what it gave
-this one, and no word of this one's. Only a record under the quest's own
+this one, and no word of this one's. With the ask the node says which
+hold the asker runs in (`held`) and the one session it lists as held
+there (`session`, left out where it lists none there or more than one).
+The hold is its own reading, of the kernel's name for the asking
+process, and never a word the session says. The session's id is that
+listed session's own word: the node proved the hold it is listed in,
+and not the id. That machine reads a
+quest to a session its own book of starts started as it would to the
+same session there, whatever this machine was given, and it alone
+judges that ([A Link](../a-link.md#a-link)); both words go to it and
+to no machine beside this one, nor to one that keeps copies. Only a
+record under the quest's own
 key is taken. A hold is judged first, as above, so a strict hold asks no
 machine anything, and a node that can't read its own store asks none
 either, nor does one for a quest whose folder its last look left out.
@@ -1208,6 +1235,33 @@ One refused as a wait is said so, by its hold or with why none is
 named, and why: that it names no `within`, or that four of its
 session's asks wait already. No such line holds a word of the ask.
 
+`{"Sense": {"senses", "after"}}`, a connection's first and only ask,
+senses what the node reads of itself, its cells and machines, as a
+place that is no cell senses them at the node's own socket, and is
+answered as that socket answers: `"Sensing"`, a line of how each unit
+beneath its senses stands, then a line at each move. Nothing of the
+node's start line is weighed, so a session on a worker machine is told
+what one at home is. The asking process must run in one hold kept
+here, and be told from any that took its number since it connected,
+as a read of a cell's records must; any other is answered
+`{"Err": why}` and nothing of the node. What the node says of its
+cells names each session's title and quest on every machine, so the
+asker is judged as a read of the realm judges it: one that may read
+the realm is told every unit beneath its senses, and one that reads
+its own machine's cells alone is told only the units of the node's
+own machine, `cells/NODE/NODE/…` and `machines/NODE/NODE`. A place
+that reads the realm is answered as a read of it is once its hold's
+session says strict, at the next move, and hung up on. The worker
+socket keeps 16 places of its own, apart from the 16 of the node's
+socket, so its sessions never take one the person's page waits for;
+one more is answered `{"Err": "16 places sense this node through its
+worker socket already: one more is taken once one hangs up"}`. A
+unit of the machine that made this one is refused there, as a unit of
+any other node is. The node's log says which hold sensed, and whether
+what the node reads of itself or of its own machine, at most once a
+minute each, never what it sensed, and a refusal by its hold or with
+why none is named.
+
 A worker machine's session reads the realm through the worker socket as
 well, since it has no node socket to ask. A connection opening with
 `"Sessions"`, `"Machines"`, `"Builders"`, `"HereMark"`,
@@ -1405,14 +1459,17 @@ node's own account are refused in one line saying why, `{"Err": "why"}`
 or the daemon interface's `refused`, which closes the connection, and
 still read their own machine's cells with `Cells`, whose answer says
 which it is: `"whole": true` beside the cells where the hold reads the
-realm, and `"alone": "why"` where it doesn't; a node from before this
+realm, and `"alone": "why"` where it doesn't, the line that
+refuses it less what ends a strict hold's refusal, this read
+being answered; a node from before this
 says neither. A hold is judged once, on its connection's first line,
 and reads for as long as that connection stays and the file says what
 it said then: once a session there has said strict, whether or not its
-presence was taken, the connection's next read is refused, a kind it
-lists is unknown to it, and a watch it holds is sent each record as
-gone and no more. Every fence on a worker machine runs as the one worker
-account, so code a strict hold gets a fenced hold's program to run reads
+presence was taken, the connection's next read is refused, ending as
+a strict hold's refusal ends, a kind it lists is unknown to it, and a
+watch it holds is sent each record as gone and no more. Every fence on
+a worker machine runs as the one worker account, so code a strict hold
+gets a fenced hold's program to run reads
 as the fenced hold does. The node's log
 says which hold read and what it first asked, why one was refused, and
 that a session said strict, each at most once a minute, never what it
@@ -1689,7 +1746,8 @@ says anything more.
 
 A connection may open with
 `{"Sprout": {"words", "folder"?, "on"?, "zone"?, "once"?, "model"?,
-"needs"?, "tolerates"?, "from"?, "quest"?, "typed"?, "unattended"?}}`, a
+"needs"?, "tolerates"?, "from"?, "quest"?, "typed"?, "behind"?,
+"unattended"?}}`, a
 lane sprouted below the hold the kernel shows the connection's
 process below here, as `mycelium sprout` asks where no socket is
 named with `--socket`, the node's own isn't there and
@@ -1798,7 +1856,33 @@ what was typed, so it is asked once more without it: the lane is
 told nothing of what was typed`. Words after `--typed` that are no
 JSON are left out before anything is asked, and said so there. A
 sprout at the node's own socket says `typed` on these terms too
-(`"Sprout"`, [The Socket](../the-socket.md#the-socket)). Any other field
+(`"Sprout"`, [The Socket](../the-socket.md#the-socket)). It may say
+`"behind": true`, that the person is behind its session: that
+session's word alone, which the node keeps on the lane's start
+beside its own reading of the asking hold and judges nothing by, and
+which the lane's session is answered (`StartedOwn`). The node keeps
+it of the processes it keeps `typed` of and of no other. Where it
+can't tell the asking process is such a one, `behind` is dropped,
+the lane starts all the same, and the log's line above says `said
+that the person is behind it` and ends `as one that said nothing of
+who is behind it`; of a sprout that said both it says `said what was
+typed and that the person is behind it` and ends `as one that said
+neither`. Of a hold that counts no terminals that line ends `, nor
+of its word that the person is behind it`, and of a sprout that said
+both `, nor of what it said was typed or of its word that the person
+is behind it`. One that says `false` says nothing. A sprout that
+says the key twice, or as anything but `true` or `false`, is refused
+as an ask the socket can't read. A node from before it took the key
+refuses a sprout that says it and begins nothing; `mycelium sprout
+--behind` then asks once more without it, at once, and on no other
+refusal, saying on its error stream `mycelium sprout: the node here
+is from before a sprout said the person is behind it, so it is asked
+once more without it: the lane is told nothing of who is behind it`.
+A sprout that says both `typed` and `behind` is asked up to twice
+more, once without each, a node from before both naming one key at
+a time.
+A sprout at the node's own socket says `behind` on these terms too
+(`"Sprout"`, The Socket). Any other field
 refuses it, so it names no machine but such a worker machine, and no
 fence, variable or setting. It is refused where the process runs in no
 hold here or in more than one or can't be told from one that took

@@ -10,13 +10,21 @@ Tests of `../mod.rs` kept apart from its own, each a module of them:
 - `clock_ahead.rs`: why a told carry dated ahead of the judging
   machine's clock lets no arrival start, held whole. The clock is
   said by the name of the machine the judging is handed, on osprey.
+- `clock_back.rs`: what a carry says of a done file its session
+  wrote after this machine's clock went back, by the command's own
+  hands over a folder. Ordered an hour ahead of the clock, it waits
+  the file out as one an earlier carry left, and says how the file
+  is dated and whose it may be where the clock went back, of each
+  session with such a file, in the order they were told, and of no
+  other told beside it. A session with no done file there is said
+  to be late and no more.
 - `failed_here.rs`: what whoever ordered a carry that failed is
-  told of a start that may have been asked where it went, held
-  whole. The node that starts nothing again is said by the name of
-  the machine the carry is handed as where it runs, alone and
-  behind the sessions that run again. One session that runs again
-  is said in the singular, two and three in the plural, each
-  joined by "and".
+  told behind how it ended, held whole: which sessions run again,
+  which don't, and of a start that may have been asked where it
+  went. Each sentence says the machine the carry is handed as where
+  it runs by its name and never "here", from skiff and from osprey.
+  One session that runs again is said in the singular, two and
+  three in the plural, each joined by "and".
 - `framed.rs`: what a node asked to carry for the person answers
   once the carry failed, its hands asking a node on a socket. A
   last line that only quotes how a find's own line opens is
@@ -30,7 +38,8 @@ Tests of `../mod.rs` kept apart from its own, each a module of them:
 - `held_elsewhere.rs`: what a carry says where another holds the
   done file of a session it told, held whole. The node that may
   hold it is said by the name of the machine the carry is handed
-  as where it runs, from skiff and from osprey.
+  as where it runs, from skiff and from osprey. A carry left
+  nothing to carry says by that name where nothing was.
 - `node_stopped.rs`: what a carry says where the node it carries
   through stopped, as it waits for the other machine to hold the
   done files or for the starts there to run. Each last line is
@@ -43,3 +52,9 @@ Tests of `../mod.rs` kept apart from its own, each a module of them:
   the last line, held whole, in each clause where both stand, and
   in the line said ahead of it where the command carries the rest
   on itself, held as one of those said.
+- `steps_said.rs`: what a carry says, step by step, of the machine
+  it carries from, each line held whole from osprey: where it finds
+  sessions, where none runs or ran, where others stay as a session
+  carries itself, where a session doesn't run the quest, where
+  sessions are waited on, have ended or still run, and where nothing
+  was to carry.

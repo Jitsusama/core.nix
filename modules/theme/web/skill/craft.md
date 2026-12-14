@@ -250,7 +250,22 @@ in (auto in the middle, the thumb on `cubic-bezier(0.3, 1.4, 0.5, 1)`,
 applied before paint, a sweep on change: "nope, this is good, thanks!",
 2026-10-02); motion like that belongs in the kit, never in one page. A
 page off the local sites, with no kit to load, carries the list's sheet
-and script itself, the switch with them.
+and script itself, the switch with them, and its script rests the root
+as the kit's does, before anyone reads a line:
+
+```js
+const root = document.documentElement;
+root.getBoundingClientRect();
+root.style.setProperty("--settled", "1");
+```
+
+The read is what makes the restyle count. Measured on 14 December 2026
+in Chromium with a scrollbar that takes room, at 700 px wide: without
+it the first look worn moved all 488 boxes of a long document, the
+farthest 158 px as lines wrapped anew; with it, none. A restyle with no
+layout read before it cures nothing, nor does a scrollbar always drawn
+in the gutter's place, and dropping the gutter gives back the sideways
+jump it stops (A Side Sheet).
 
 ## The Keys, the "?" and the Keys List
 
@@ -336,8 +351,10 @@ keys and nothing else:
   reader's own size of type on every page. It has no name drawn, no way
   out to press and no row for ?, F1 or what Escape does to the list. Each key and its meaning
   take one line; groups, each under a quiet label where a page has more
-  than one, stand side by side while every meaning keeps one line, and
-  under one another once they wouldn't.
+  than one, stand in as many columns as keep every meaning on one line:
+  side by side where they all fit, in fewer columns where they don't,
+  going down them in the page's order, and under one another where no
+  two fit.
 - **A key is written one way.** A key pressed twice is one keycap,
   `gg`. Two keys on a row are two things, their meanings in the same
   order with a comma between, "Next part, previous part": write
@@ -535,7 +552,7 @@ shown is `display: none`, so a screen reader meets the drawing once.
 
 Evidence too long to open in place, or asked for from one of several things
 side by side, opens over the page in a sheet, so the page under it never
-moves:
+moves, once its root is at rest:
 
 ```html
 <button type="button" aria-haspopup="dialog" aria-controls="proof-3">The evidence</button>
@@ -553,7 +570,16 @@ moves:
 ```
 
 - **It opens with `showModal()`**, so focus goes in, the page under it is
-  inert, and closing returns focus to the button that opened it.
+  inert, and closing returns focus to the button that opened it. The
+  Keys list is a popover and this is not: a sheet fills a phone's
+  screen, and a popover lets Tab carry focus on behind it.
+- **The page under it holds still only where the root is at rest.** A
+  modal dialog restyles the root, and a root first restyled reads the
+  window's width anew (Dark, Light and the Switch). At 700 px wide a
+  sheet opened first moved 485 of the 487 boxes under it; on the same
+  page with the kit's switch resting the root as the page starts, none.
+  A local site has that from the kit; a page off it runs the three
+  lines given there.
 - **Escape closes it**, as it closes the Keys list, since a sheet of
   evidence holds nothing to lose; so do its close button and :q. A sheet
   holding work (a form, a draft) cancels its `cancel` event and closes only

@@ -61,12 +61,41 @@ fn spec_is_made_from_the_axes_with_its_headline_and_owners_named() {
     let made: Value = serde_json::from_slice(&ran.stdout).expect("one line of JSON");
     assert_eq!(made["head"]["said"], "1 reading out of spec", "{made}");
     assert_eq!(made["head"]["glyph"], "failed");
+    assert_eq!(
+        (&made["head"]["out"], &made["head"]["unread"]),
+        (&json!(1), &json!(false)),
+        "the headline cadence prints didn't say its count, and that it was read, as data"
+    );
+    let (read, of) = (made["head"]["read"].as_u64(), made["head"]["of"].as_u64());
+    assert!(
+        read.is_some_and(|read| read > 0) && read <= of,
+        "the headline didn't say how many of his were read, of how many, as data: {made}"
+    );
     let rows: BTreeMap<&str, &Value> = made["rows"]
         .as_array()
         .expect("rows")
         .iter()
         .map(|row| (row["key"].as_str().unwrap_or(""), row))
         .collect();
+    // Of his readings as the rows show them, the one nothing counts yet
+    // is the one left out of how many could be read.
+    let his: Vec<&&Value> = rows
+        .values()
+        .filter(|row| row["drawer"]["facts"].to_string().contains("your own use"))
+        .collect();
+    let uncounted = his
+        .iter()
+        .filter(|row| {
+            row["drawer"]["body"]
+                .as_str()
+                .is_some_and(|body| body.starts_with("nothing counts this yet"))
+        })
+        .count();
+    assert_eq!(
+        (uncounted, of),
+        (1, u64::try_from(his.len() - 1).ok()),
+        "the reading nothing counts yet wasn't the one left out of how many could be read"
+    );
     let quality = rows["row:spec:quality"];
     assert_eq!(quality["side"], json!([{"said": "1 out"}]), "{quality}");
     assert_eq!(quality["glyph"], "failed");

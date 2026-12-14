@@ -125,17 +125,17 @@ WITH_A_T = 5
 # What a first visit to the network page may cost, drawn from the stand-in's house at rest: three
 # storeys and the line in, as measured with the kit's list of keys, a sheet, a script and an
 # attribute that cost 4,090 bytes, and a thermostat's and a TV's own marks, words and facts that
-# cost 6,383: 38 files, 492.1 KB (503,947 bytes) and 185 elements. Before the
+# cost 6,383, its groups in columns: 38 files, 493.8 KB (505,690 bytes), 164 elements. Before the
 # page was redrawn as a house it was held to 36 files, 505 KB and 335 elements. Its files sit at
 # what the page asks for now, on purpose, since each module is one more a first visit waits on: the
 # page, three faces, the theme's two sheets, the kit's two and the page's three, the sprig the
 # page's sheet masks its cursor with, eight of the kit's modules, the outline's rows and its walk
 # among them, and the page's eighteen. The kilobytes are those files' bodies, 332 of them the three
-# faces, with 885 bytes of room, so a line more in a kit module this page loads, or a compiler
+# faces, with 1,190 bytes of room, so a line more in a kit module this page loads, or a compiler
 # writing the same module a few bytes longer, passes, and a module or a face more doesn't. The
 # elements are 68 in the list of keys and its switch, 24 in the document's head, 24 in the page's
 # head, 58 in the outline's four rows and their drawings and 11 round them, with two of room.
-BUDGET = Budget(files=38, kilobytes=493, elements=187)
+BUDGET = Budget(files=38, kilobytes=495, elements=187)
 # What stands in the outline's place while it draws no row.
 UNANSWERED = "Net isn't answering, so no device is drawn."
 NAMELESS = "Net is answering, and has named no device yet."

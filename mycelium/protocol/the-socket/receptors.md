@@ -1618,6 +1618,8 @@ the `seq` it read up to, leaves out what moved no later; one past the
 node's count is read as none, as after the node began again. What a
 place senses is kept in the tray as a cell's sense is, for as long as
 it stays. An ask no line could answer is refused whole, naming the
-sense, and the node hangs up. At most 16 places sense a node at once;
-one more is taken once one hangs up. A worker machine's socket takes no
-`Sense` yet.
+sense, and the node hangs up. At most 16 places sense a node at once
+through each socket; one more is taken once one hangs up. A worker
+machine's session asks the same through the worker socket, in 16
+places of its own, and is told only its own machine's units where a
+read of the realm would tell it only its own machine's cells.

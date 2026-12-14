@@ -231,12 +231,15 @@ A live site built by `localSite` copies nothing: the sites' server holds
 one copy for every live site at `/local-sites/web/`, so the browser
 fetches the fonts once for them all. Its page, served one folder deep,
 loads the same lines from there, preloads included, and the build refuses
-a page still loading its own `kit/`:
+a page still loading its own `kit/`. Its head's sheet is
+`quiet-head.css`, the head he took (`interface.md`, The Look He
+Accepted). That sheet has no rule for the older head written out further
+down, which only `head.css` draws. All five live pages link it:
 
 ```html
 <link rel="stylesheet" href="../local-sites/web/theme.css">
 <link rel="stylesheet" href="../local-sites/web/base.css">
-<link rel="stylesheet" href="../local-sites/kit/head.css">
+<link rel="stylesheet" href="../local-sites/kit/quiet-head.css">
 <link rel="stylesheet" href="site.css">
 <link rel="preload" href="../local-sites/web/fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="../local-sites/web/fonts/fraunces-italic.woff2" as="font" type="font/woff2" crossorigin>
@@ -276,12 +279,17 @@ come in this order, each said once:
 </header>
 ```
 
-- **The "?"** is the first thing in the head and drawn in the page's top
-  corner by `head.css`, on the strip's line, a target's size and muted,
-  in the same place on every page. It shows the page's list of keys,
+- **The "?"** is the first thing in that older head and drawn in the
+  page's top corner by `head.css`, on the strip's line, a target's size
+  and muted, in the same place on every page. Under `quiet-head.css` it
+  is the word Keys with its key after it, at the far end of the mark's line, as the
+  five live pages write it, a `button` of class `way-keys` holding the
+  word and a `kbd`. Either names the list in `popovertarget="keys"` and
+  so shows the page's list of keys,
   `<div class="keylist" id="keys" popover>`, by the browser's own doing,
   and the kit draws that list as a card low in the window, the look its
-  last line. No keycap and no switch stands in the head.
+  last line. No switch stands in the head, and no keycap but one on a
+  control, which is that control's own key.
 - **The eyebrow** is two short phrases, what this is · whose or where,
   never a sentence or three clauses.
 - **The title** is Title Case, Joel's word (`rulings.md`), with one italic
@@ -293,12 +301,11 @@ come in this order, each said once:
   the page builds itself. Each writes only when the words change, so a
   screen reader hears a change and never a repeat. Only it is a live
   region; a lede rewritten as the feed moves is not one.
-- **A key a finger may want** is tapped in the list: `pressable` makes
-  each key the list names that acts a button, a whole target on touch, and
-  `closing` has it close the list first, since an open list is modal and
-  the page under it takes no focus. An act a phone needs in one tap that
-  is no link already gets a real button where it acts in the page's body,
-  never a keycap in the head.
+- **A key a finger may want** is no button in the list: the list is
+  read, and a reader with only a finger acts on the page itself
+  (`craft.md`, The Keys, the "?" and the Keys List). An act a phone
+  needs in one tap that is no link already gets a real button where it
+  acts in the page's body, never a keycap in the head or in the list.
 
 `head.css` reads each part only inside `.page-head`, so linking it changes
 nothing until a page moves its head into one; check that move with

@@ -53,6 +53,12 @@ fn state_of(
     STATES.iter().find(|(word, ..)| record["state"] == *word)
 }
 
+/// Whether `record` stands in a state these words know, and so is
+/// counted by `group_side`.
+pub fn worded(record: &Value) -> bool {
+    state_of(record).is_some()
+}
+
 /// A side item saying `said`, kept `keep`, in `hue` where it has one.
 fn item(said: &str, keep: u8, hue: &str) -> Value {
     if hue.is_empty() {
@@ -64,8 +70,9 @@ fn item(said: &str, keep: u8, hue: &str) -> Value {
 
 /// What the group's row says at its right: how many stand each way, in
 /// `STATES`' order, so the refused come before the stuck whichever is
-/// newer, and those ordered and on their way as one.
-fn group_side(carries: &[&Value], words: &Words) -> Vec<Value> {
+/// newer, and those ordered and on their way as one. The place Carried
+/// says the same as its headline (`carried_place.rs`).
+pub fn group_side(carries: &[&Value], words: &Words) -> Vec<Value> {
     let said = &words.carried;
     let mut counted: Vec<(&str, u8, &str, usize)> = Vec::new();
     for (word, _, count, keep, hue) in &STATES {
@@ -112,9 +119,16 @@ fn name_of<S: BuildHasher>(
     titles: &HashMap<&str, &str, S>,
     words: &Words,
 ) -> String {
-    if let Some(name) = named(rows, text(record, "address")) {
-        return name;
-    }
+    named(rows, text(record, "address")).unwrap_or_else(|| unnamed(record, titles, words))
+}
+
+/// What a carry goes by where no row names its session: its quest's
+/// title in `titles`, by quest id, else in words, on its way or ended.
+pub fn unnamed<S: BuildHasher>(
+    record: &Value,
+    titles: &HashMap<&str, &str, S>,
+    words: &Words,
+) -> String {
     if let Some(title) = titles
         .get(text(record, "quest"))
         .filter(|one| !one.is_empty())
@@ -133,33 +147,20 @@ fn name_of<S: BuildHasher>(
     words.carried.word(gone).to_owned()
 }
 
-/// A carry's row under `parent`: its session's or quest's title, how it
-/// stands and when it was ordered, and where it went, by whom and why, or
-/// why it was refused or is stuck.
-fn carry<S: BuildHasher>(
-    record: &Value,
-    parent: &str,
-    rows: &HashMap<String, &Value>,
-    titles: &HashMap<&str, &str, S>,
-    words: &Words,
-) -> Value {
+/// What a carry's row notes: where it went, by whom and why, or why it
+/// was refused or is stuck. `by` is who carried it as a row names them,
+/// or none where no row does. A cell stuck on its carry notes the same
+/// (`cell_row.rs`), so the one fact is said in the same words in both
+/// places.
+pub fn noted(record: &Value, by: Option<String>, words: &Words) -> String {
     let said = &words.carried;
-    let id = text(record, "key").trim_start_matches("carry:");
-    let name = name_of(record, rows, titles, words);
     // A carry Joel asked himself says so, as the node judged who asked.
     let by = if text(record, "by") == "person" {
         said.word("you").to_owned()
     } else {
-        named(rows, text(record, "by")).unwrap_or_else(|| said.word("someone").to_owned())
+        by.unwrap_or_else(|| said.word("someone").to_owned())
     };
     let to = text(record, "to");
-    let mut side: Vec<Value> = state_of(record)
-        .map(|(_, word, _, keep, hue)| vec![item(said.word(word), *keep, hue)])
-        .unwrap_or_default();
-    // When it was ordered, worded by the shell as any time that came is.
-    if let Some(at) = clock::ms_of(&record["at"]) {
-        side.push(json!({"at": at, "as": "came", "keep": 1}));
-    }
     let (lead, why) = match record["state"].as_str() {
         Some("refused") => (
             said.fill("refusedTo", &[("machine", to)]),
@@ -175,15 +176,54 @@ fn carry<S: BuildHasher>(
             text(record, "why"),
         ),
     };
-    let note = if why.is_empty() {
+    if why.is_empty() {
         lead
     } else {
         said.fill("note", &[("lead", &lead), ("why", why)])
-    };
+    }
+}
+
+/// A carry's row under `parent`: its session's or quest's title, how it
+/// stands and when it was ordered, and where it went, by whom and why, or
+/// why it was refused or is stuck.
+fn carry<S: BuildHasher>(
+    record: &Value,
+    parent: &str,
+    rows: &HashMap<String, &Value>,
+    titles: &HashMap<&str, &str, S>,
+    words: &Words,
+) -> Value {
+    let id = text(record, "key").trim_start_matches("carry:");
+    let name = name_of(record, rows, titles, words);
+    let by = named(rows, text(record, "by"));
+    let mut row = listed(record, PLACE, &name, by, words);
+    row["key"] = json!(key_of(&format!("carried:{id}")));
+    row["parent"] = json!(parent);
+    row["depth"] = json!(1);
+    row
+}
+
+/// A carry's row in `place`, under nothing, keyed by its session and
+/// when it was ordered: `name` what it goes by, how it stands and when
+/// it was ordered at its right, and where it went, by whom (`by`, as a
+/// row names them) and why as its note, with its Carry Back where it
+/// has arrived.
+pub fn listed(record: &Value, place: &str, name: &str, by: Option<String>, words: &Words) -> Value {
+    let said = &words.carried;
+    let id = text(record, "key").trim_start_matches("carry:");
+    let to = text(record, "to");
+    let mut side: Vec<Value> = state_of(record)
+        .map(|(_, word, _, keep, hue)| vec![item(said.word(word), *keep, hue)])
+        .unwrap_or_default();
+    // When it was ordered, worded by the shell as any time that came is.
+    if let Some(at) = clock::ms_of(&record["at"]) {
+        side.push(json!({"at": at, "as": "came", "keep": 1}));
+    }
+    let note = noted(record, by, words);
     json!({
-        "key": key_of(&format!("carried:{id}")), "thing": format!("carry:{id}"),
-        "place": PLACE, "parent": parent, "kind": "carry", "name": name, "glyph": "agent",
-        "hue": "program", "depth": 1, "side": side, "note": note, "acts": back(record),
+        "key": format!("row:{place}:{id}"), "thing": format!("carry:{id}"),
+        "place": place, "kind": "carry", "name": name, "glyph": "agent",
+        "hue": "program", "depth": 0, "side": side, "note": note, "acts": back(record),
         "held": {"address": text(record, "address"), "state": text(record, "state"),
             "from": text(record, "from"), "to": to, "quest": text(record, "quest"),
             "at": text(record, "at"), "by": text(record, "by")},
@@ -312,6 +352,11 @@ mod tests {
         assert_eq!(said(&made[0]), ["1 arrived"]);
         let carry = &made[1];
         assert_eq!(carry["parent"], "row:agents-top:carried");
+        assert_eq!(
+            (&carry["depth"], &carry["place"]),
+            (&json!(1), &json!("agents-top")),
+            "a step under the group, in the old place still"
+        );
         assert_eq!(
             carry["name"], "Chart the Harbour",
             "its session's title, never its id"

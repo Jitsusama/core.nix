@@ -11,6 +11,8 @@
 //! the loop, which is woken as an ask of his own wakes it and answers it
 //! at its next turn, and the connection waits for that, a moment at the
 //! most: no list of every cell is kept ready for a search nobody types.
+//! Whether a name is a network's (named.rs) is asked of the realm too,
+//! so it goes the same road.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -25,6 +27,7 @@ use serde_json::{Value, json};
 
 use crate::address;
 use crate::desk::{self, Desk};
+use crate::named;
 use crate::sources::Heard;
 
 /// How long a search waits for the loop to answer it. The loop makes
@@ -144,8 +147,10 @@ impl Asks {
     /// moment than the one kept moves anything. A moment yet to come,
     /// as a clock running ahead says one, is passed over until this
     /// machine's clock reaches it, so no cell is held the newest by a
-    /// time that hasn't been; and a name with no address's shape is no
-    /// cell's, as an ask's is held to.
+    /// time that hasn't been: a presence says its moment again at every
+    /// making, and the record of his lines keeps one stamped ahead for
+    /// the look that reaches it (typed.rs). A name with no address's
+    /// shape is no cell's, as an ask's is held to.
     pub fn wrote(&self, cells: &[(String, i64)], now_ms: i64) {
         let been: Vec<&(String, i64)> = cells
             .iter()
@@ -186,9 +191,9 @@ impl Asks {
         self.found.notify_all();
     }
 
-    /// Hands the search `said` to the loop and waits for its answer,
-    /// `at_most`; an error saying so where none came.
-    fn search(&self, said: &Value, at_most: Duration) -> Value {
+    /// Hands the search `said` to the loop, waking it; the number its
+    /// answer goes by.
+    fn asked(&self, said: &Value) -> u64 {
         let mut searching = self
             .searching
             .lock()
@@ -199,6 +204,19 @@ impl Asks {
         searching.waited.insert(number);
         drop(searching);
         self.moves();
+        number
+    }
+
+    /// Hands the search `said` to the loop and waits for its answer,
+    /// `at_most`; an error saying so where none came.
+    fn search(&self, said: &Value, at_most: Duration) -> Value {
+        let number = self.asked(said);
+        self.waits(number, said, at_most)
+    }
+
+    /// Waits `at_most` for the loop's answer to the search `said`,
+    /// handed over as `number`; an error saying so where none came.
+    fn waits(&self, number: u64, said: &Value, at_most: Duration) -> Value {
         let until = Instant::now() + at_most;
         let mut searching = self
             .searching
@@ -215,8 +233,15 @@ impl Asks {
                 // answer the loop finds for it after this.
                 searching.asked.retain(|(asked, _)| *asked != number);
                 searching.waited.remove(&number);
-                return json!({"words": said["words"], "error": {"code": "unanswered",
-                    "message": "the search wasn't answered in time"}});
+                // What it asked by rides back, so its asker can tell
+                // which of its asks went unanswered.
+                let (by, what) = if said["ask"] == named::ASK {
+                    ("network", "name")
+                } else {
+                    ("words", "search")
+                };
+                return json!({by: said[by], "error": {"code": "unanswered",
+                    "message": format!("the {what} wasn't answered in time")}});
             }
             searching = self
                 .found
@@ -229,7 +254,13 @@ impl Asks {
     /// The answer to one of the places' own asks; none for any other.
     fn answer(&self, said: &Value, now_ms: i64) -> Option<Value> {
         let ask = said["ask"].as_str()?;
-        if ask == "search" {
+        // An ask by no name is no network's, which needs no realm to
+        // say, so it neither wakes the loop nor waits on it.
+        if ask == named::ASK && named::asked(said).is_none() {
+            return Some(json!({ "network": null }));
+        }
+        // Both are answered by the loop, from the realm it makes.
+        if ask == "search" || ask == named::ASK {
             return Some(self.search(said, SEARCH_WAITS));
         }
         if !matches!(ask, "favourite" | "unfavourite" | "went") {
@@ -471,33 +502,57 @@ pub(crate) mod tests {
         let said = json!({"ask": "search", "place": "cells", "words": "reef"});
         let unanswered = asks.search(&said, Duration::from_millis(20));
         assert_eq!(unanswered["error"]["code"], "unanswered");
+        let name = json!({"ask": "named", "network": "repo.kelp"});
+        let unnamed = asks.search(&name, Duration::from_millis(20));
+        assert_eq!(
+            (&unnamed["network"], &unnamed["error"]["code"]),
+            (&json!("repo.kelp"), &json!("unanswered")),
+            "a name asked on the same road says so by its name where no loop answers"
+        );
+        assert_eq!(
+            unnamed["error"]["message"], "the name wasn't answered in time",
+            "in words of a name, not of a search"
+        );
+        let before = woken.load(Ordering::SeqCst);
+        for none in [
+            json!({"ask": "named"}),
+            json!({"ask": "named", "network": 7}),
+            json!({"ask": "named", "network": ""}),
+        ] {
+            assert_eq!(
+                asks.answer(&none, 0),
+                Some(json!({ "network": null })),
+                "an ask by no name is no network's, said at once"
+            );
+        }
+        assert_eq!(
+            woken.load(Ordering::SeqCst),
+            before,
+            "and it neither wakes the loop nor waits on it"
+        );
         assert!(
             asks.searched().is_empty(),
             "one given up on isn't kept to answer"
         );
-        let late = Arc::clone(&asks);
-        let taken = thread::spawn(move || {
-            let until = Instant::now() + Duration::from_secs(10);
-            loop {
-                let searched = late.searched();
-                if !searched.is_empty() || Instant::now() > until {
-                    return searched;
-                }
-                thread::yield_now();
-            }
-        });
-        let unanswered = asks.search(&said, Duration::from_millis(200));
+        // The loop takes one, its asker gives up, and only then is it
+        // answered: each step in turn, so none rests on a thread's luck.
+        let number = asks.asked(&said);
+        let taken = asks.searched();
+        assert_eq!(
+            taken.iter().map(|(number, _)| *number).collect::<Vec<_>>(),
+            [number],
+            "the loop takes the search asked"
+        );
+        let unanswered = asks.waits(number, &said, Duration::ZERO);
         assert_eq!(unanswered["error"]["code"], "unanswered");
-        for (number, _) in taken.join().expect("the loop took it") {
-            asks.found(number, json!({"found": 1}));
-        }
+        asks.found(number, json!({"found": 1}));
         let held = asks.searching.lock().expect("nothing holds it");
         assert!(
             held.answered.is_empty() && held.waited.is_empty(),
             "an answer found after its asker gave up is kept for nobody"
         );
         drop(held);
-        assert_eq!(woken.load(Ordering::SeqCst), 2, "each woke the loop");
+        assert_eq!(woken.load(Ordering::SeqCst), 3, "each woke the loop");
         let looping = Arc::clone(&asks);
         let the_loop = thread::spawn(move || {
             let until = Instant::now() + Duration::from_secs(10);

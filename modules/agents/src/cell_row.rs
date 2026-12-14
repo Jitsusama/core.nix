@@ -20,13 +20,13 @@ use crate::figures;
 use crate::ready;
 use crate::realm::{Cell, Realm};
 use crate::row::{self, Place, Row};
-use crate::session::Session;
-use crate::standing::{self, Standing, Stands};
+use crate::session::{self, Session};
+use crate::standing::{self, Standing, Stands, Stuck};
 
 /// Every act a cell's row may offer, in the order every kind keeps: its
 /// ask, then what leaves it as it is, what marks it, what holds it, and
 /// what ends it last.
-const IN_ORDER: [&str; 13] = [
+const IN_ORDER: [&str; 14] = [
     "answer",
     "switch",
     "talk",
@@ -36,6 +36,7 @@ const IN_ORDER: [&str; 13] = [
     "map",
     "pause",
     "resume",
+    "park",
     "wake",
     "carry",
     "stop",
@@ -44,9 +45,28 @@ const IN_ORDER: [&str; 13] = [
 
 /// The acts that must reach a cell's machine, which one out of reach
 /// isn't offered.
-const REACH: [&str; 8] = [
-    "answer", "switch", "talk", "pause", "resume", "wake", "carry", "stop",
+const REACH: [&str; 9] = [
+    "answer", "switch", "talk", "pause", "resume", "park", "wake", "carry", "stop",
 ];
+
+/// The most letters of a quest's id that is taken for one: an id is a
+/// kind, a date and a short name, a third of this.
+const QUEST_MOST: usize = 64;
+
+/// The id of the quest `session` says it has loaded, where it has an
+/// id's shape: letters, digits and dashes (as `kept_titles.rs` reads a
+/// quest's folder by), `QUEST_MOST` at the most. A session writes its
+/// own presence, and this id goes out as written: to his clipboard, as
+/// a place's name and as what a reopening is told, so one of any other
+/// shape is no quest's.
+pub fn quest(session: Session<'_>) -> &str {
+    let said = session.quest();
+    let shaped = (1..=QUEST_MOST).contains(&said.len())
+        && said
+            .bytes()
+            .all(|letter| letter.is_ascii_alphanumeric() || letter == b'-');
+    if shaped { said } else { "" }
+}
 
 /// The key of a cell's drawer, by its address.
 pub fn drawer_key(address: &str) -> String {
@@ -59,33 +79,100 @@ pub fn page(address: &str) -> String {
 }
 
 /// When a cell came to stand as it does, in milliseconds: when it asked,
-/// when it stuck, when its turn began, when it went out of reach, else
+/// when it stuck, when its turn began, when it went out of reach, when
+/// it ended, else
 /// when it last went from a turn to none or back. None where its record
-/// says no such time, and never one ahead of `now_ms`, which a machine
-/// out of reach may say for a day.
-pub fn since(cell: &Cell, now_ms: i64) -> Option<i64> {
+/// says no such time, and never one ahead of the realm's moment, which
+/// a machine out of reach may say for a day.
+pub fn since(cell: &Cell, realm: &Realm) -> Option<i64> {
     let session = cell.session;
     let presence = session.presence();
     let said = |path: &str| presence?.pointer(path).and_then(clock::ms_of);
     let changed = || said("/changed");
     let at = match cell.stands {
         Standing::Needs => said("/wants/since"),
-        Standing::Stuck => standing::stuck(session)
-            .and_then(|stuck| stuck.get("since"))
-            .and_then(clock::ms_of),
+        Standing::Stuck => realm.stuck(cell).and_then(|stuck| stuck.since()),
         Standing::Moving => said("/since").or_else(changed),
         Standing::Unreachable => session
             .0
             .get("unreachable_since")
             .and_then(clock::ms_of)
             .or_else(|| said("/unreachableSince")),
-        Standing::Ended => i64::try_from(session.changed())
-            .ok()
-            .filter(|at| *at > 0)
+        // When its machine last wrote of it, as Recent read it: near
+        // enough to when it closed for one closed cleanly, and all the
+        // record says of one that only went. Else when the node last
+        // heard it change.
+        Standing::Ended => (session.0.get("at").and_then(clock::ms_of))
+            .or_else(|| i64::try_from(session.changed()).ok().filter(|at| *at > 0))
             .or_else(changed),
         Standing::Paused | Standing::Quiet | Standing::Dormant => changed(),
     };
-    at.map(|at| at.min(now_ms))
+    at.map(|at| at.min(realm.now_ms))
+}
+
+/// What a cell goes by on its row: the short name its session is
+/// listed under, else `title`, the name today's row of it has.
+fn name_of(realm: &Realm, address: &str, title: &str) -> String {
+    (realm.known.listed)(address)
+        .map(|(short, _)| short)
+        .filter(|short| !short.is_empty())
+        .unwrap_or_else(|| title.to_owned())
+}
+
+/// What `cell`'s row goes by, for a row that names it elsewhere, as a
+/// carry's does.
+pub fn name(realm: &Realm, cell: &Cell) -> String {
+    let title = session_row(realm, cell).name;
+    name_of(realm, cell.session.address(), &title)
+}
+
+/// Who carried `carry`, named as a cell's row names them; none where
+/// the realm holds no such cell.
+pub fn carrier(realm: &Realm, carry: &Value) -> Option<String> {
+    let by = carry["by"].as_str().and_then(|by| realm.cell(by))?;
+    Some(name(realm, by))
+}
+
+/// What a carry's own row notes of `carry` (carries.rs), whoever
+/// carried it named as a cell's row names them.
+fn carried(realm: &Realm, carry: &Value) -> String {
+    crate::carries::noted(carry, carrier(realm, carry), &realm.inputs.words)
+}
+
+/// What holds a stuck cell, in words alone, as its page and its drawer
+/// say what it waits on: the node's reason, the job that is past its
+/// time by the label its session gave it, or what its carry's own row
+/// notes. None where `cell` isn't stuck or what holds it says nothing.
+pub fn held_on(realm: &Realm, cell: &Cell) -> Option<String> {
+    let said = match realm
+        .stuck(cell)
+        .filter(|_| cell.stands == Standing::Stuck)?
+    {
+        Stuck::Said(stuck) => drawer::one_line(stuck.get("why")?.as_str()?),
+        Stuck::Late(wait, _) => drawer::one_line(wait.get("label")?.as_str()?),
+        Stuck::Carry(carry) => carried(realm, carry),
+    };
+    (!said.is_empty()).then_some(said)
+}
+
+/// What a stuck cell's row notes: why it's stuck. The node's reason as
+/// it words it; for a job past its time that it is, in Asked For's own
+/// words for it, and since when, an instant the shell words (its
+/// label is the drawer's); for a carry what Carried's own row notes,
+/// so the fact reads the same in both places. None where `cell` isn't
+/// stuck or what holds it says nothing, and its row notes what it
+/// would at rest.
+fn held_by(realm: &Realm, cell: &Cell) -> Option<Vec<Value>> {
+    match realm
+        .stuck(cell)
+        .filter(|_| cell.stands == Standing::Stuck)?
+    {
+        Stuck::Late(_, until) => Some(vec![
+            json!({"said": realm.inputs.words.places.word("asked:row/past")}),
+            time::at(until, Form::Lasted),
+        ]),
+        _ => held_on(realm, cell).map(|said| vec![json!({ "said": said })]),
+    }
 }
 
 /// The line a cell tells its peers of what it works on, without its
@@ -102,7 +189,7 @@ fn works(session: Session, title: &str) -> String {
     drawer::one_line(&row::about(works, &[title, said("/questInfo/title")]))
 }
 
-/// What a cell's row notes.
+/// What a cell's row notes, but for why a stuck one is (`held_by`).
 fn noted(realm: &Realm, cell: &Cell, title: &str) -> String {
     let session = cell.session;
     let presence = session.presence();
@@ -119,6 +206,16 @@ fn noted(realm: &Realm, cell: &Cell, title: &str) -> String {
             .or_else(|| Some(session.stands_for().to_owned()).filter(|what| !what.is_empty()))
             .unwrap_or_else(|| works(session, title))
     };
+    // A put-off has no undo, so one that stands as it does only for it
+    // keeps its ask on its row: typing its name still finds what it
+    // asks, though it shouts no longer.
+    let reached = !matches!(cell.stands, Standing::Unreachable | Standing::Ended);
+    if reached
+        && realm.put_off(cell)
+        && let Some(asked) = asked()
+    {
+        return asked;
+    }
     match cell.stands {
         Standing::Needs => asked().unwrap_or_else(rests),
         // What it asked can't be answered there, so it's said as what it
@@ -126,12 +223,6 @@ fn noted(realm: &Realm, cell: &Cell, title: &str) -> String {
         Standing::Unreachable => asked().map_or_else(rests, |asked| {
             words.cells.fill("lastAsked", &[("ask", &asked)])
         }),
-        Standing::Stuck => standing::stuck(session)
-            .and_then(|stuck| stuck.get("why"))
-            .and_then(Value::as_str)
-            .map(drawer::one_line)
-            .filter(|why| !why.is_empty())
-            .unwrap_or_else(rests),
         Standing::Moving => drawer::line(presence, "now")
             .map(|(now, _)| now)
             .or_else(|| {
@@ -139,8 +230,36 @@ fn noted(realm: &Realm, cell: &Cell, title: &str) -> String {
                 Some(drawer::one_line(&drawer::step(detail))).filter(|step| !step.is_empty())
             })
             .unwrap_or_else(rests),
+        // Where it ran, as Recent's row of it said: nothing of what it
+        // did is his to act on, and where is what a reopening is of.
+        Standing::Ended => Some(crate::recent::note(session, title, &session.named().1))
+            .filter(|ran| !ran.is_empty())
+            .unwrap_or_else(rests),
         _ => rests(),
     }
+}
+
+/// How a cell's row says it stands, first on its side: its standing's
+/// word, in the standing's role where that says something is wrong. One
+/// waiting its turn in the machine's queue says its place in line where
+/// another says it is moving, as today's row of it does: how long it
+/// waits reads from where it stands, and its page isn't always open.
+fn stood(realm: &Realm, cell: &Cell) -> Value {
+    let (session, words) = (cell.session, &realm.inputs.words.agents);
+    let jobs = realm.known.jobs;
+    // Only of one that stands moving for it: one that needs him, or is
+    // stuck, says that. A waiting job that says no place has none to say.
+    let waits =
+        cell.stands == Standing::Moving && session.stands_wanting_nothing(jobs) == Stands::InLine;
+    let queued = (session::in_line(jobs, session.id()))
+        .filter(|place| waits && *place > 0)
+        .map(|place| words.fill("inLine", &[("place", &session::ordinal(place))]));
+    let said = queued.unwrap_or_else(|| words.word(cell.stands.id()).to_owned());
+    let mut stands = json!({"said": said, "keep": 2});
+    if let Some(wrong) = cell.stands.hue().filter(|hue| *hue != "muted") {
+        stands["hue"] = json!(wrong);
+    }
+    stands
 }
 
 /// The role a cell's row wears: its standing's where that says something
@@ -188,6 +307,13 @@ fn acts(cell: &Cell, old: &Row, starred: bool) -> Vec<Value> {
         (Standing::Ended, _) => matches!(id, "details" | "more"),
         (Standing::Unreachable, _) if REACH.contains(&id) => false,
         (_, "favourite") => cell.session.at_top().is_none(),
+        // Offered only where it would park now and nothing in sight
+        // refuses it: one busy parks only once its turn ends, one
+        // paused or parked has no turn to end, and one with a want
+        // open, whoever it is put to, may be held awake by it
+        // (park-workflow's rule of an open prompt), so its Park could
+        // only be refused in its own window.
+        (_, "park") => cell.stands == Standing::Quiet && cell.session.wants().is_none(),
         (Standing::Needs, "answer") | (_, "switch" | "details" | "more") => true,
         _ => old.acts.contains(&id),
     };
@@ -232,16 +358,35 @@ pub fn row(realm: &Realm, cell: &Cell, place: &str, parent: Option<&str>) -> Val
     let words = &realm.inputs.words;
     let old = session_row(realm, cell);
     let address = session.address();
-    let name = (realm.known.listed)(address)
-        .map(|(short, _)| short)
-        .filter(|short| !short.is_empty())
-        .unwrap_or_else(|| old.name.clone());
-    let mut stands = json!({"said": words.agents.word(cell.stands.id()), "keep": 2});
-    if let Some(wrong) = cell.stands.hue().filter(|hue| *hue != "muted") {
-        stands["hue"] = json!(wrong);
-    }
-    let lasted = since(cell, realm.now_ms).map(|at| time::at(at, Form::Lasted));
-    let side: Vec<Value> = std::iter::once(stands).chain(lasted).collect();
+    let name = name_of(realm, address, &old.name);
+    let note = held_by(realm, cell)
+        .unwrap_or_else(|| vec![json!({"said": noted(realm, cell, &old.name)})]);
+    let stands = stood(realm, cell);
+    // One ended says when it ended, a moment the shell words as Recent
+    // did; any other how long it has stood as it does.
+    let form = if cell.stands == Standing::Ended {
+        Form::Moment
+    } else {
+        Form::Lasted
+    };
+    let lasted = since(cell, realm).map(|at| time::at(at, form));
+    // An answer he hasn't read leads, as today's row of it says first,
+    // wherever the cell is listed: it is his to read. Else how far a
+    // talk of his has come, so what he said is seen to have landed.
+    // Only of a live cell: one ended that went by the same address
+    // answered nothing.
+    let waits = Some(()).filter(|()| cell.stands.lives());
+    let waits = waits.filter(|()| realm.unread(address).is_none());
+    let waits = waits.and_then(|()| realm.waiting(address));
+    let answered = (realm.unread(address))
+        .filter(|_| cell.stands.lives())
+        .map(|_| words.agents.word("answered"))
+        .or_else(|| waits.map(|talk| words.talk_stages.word(&talk.stage)))
+        .map(|said| json!({"said": said, "keep": 3}));
+    let side: Vec<Value> = (answered.into_iter())
+        .chain(std::iter::once(stands))
+        .chain(lasted)
+        .collect();
     let needs = cell.stands == Standing::Needs;
     let wears = if needs {
         Stands::Needs
@@ -256,7 +401,7 @@ pub fn row(realm: &Realm, cell: &Cell, place: &str, parent: Option<&str>) -> Val
         "name": name,
         "depth": 0,
         "thing": format!("cell:{address}"),
-        "note": [{"said": noted(realm, cell, &old.name)}],
+        "note": note,
         "side": side,
         "glyph": standing::glyph(wears, None),
         "hue": hue(cell, realm),
@@ -275,7 +420,7 @@ pub fn row(realm: &Realm, cell: &Cell, place: &str, parent: Option<&str>) -> Val
     }
     // Copying a cell takes what today's row of its session does: its
     // quest's id, and for one on no quest every address it answers to.
-    let copied = match session.quest() {
+    let copied = match quest(session) {
         "" => session.addresses().collect::<Vec<_>>().join(", "),
         quest => quest.to_owned(),
     };
@@ -287,7 +432,7 @@ pub fn row(realm: &Realm, cell: &Cell, place: &str, parent: Option<&str>) -> Val
     // its session.
     if cell.stands == Standing::Ended {
         row["held"]["folder"] = json!(session.folder());
-        row["held"]["quest"] = json!(session.quest());
+        row["held"]["quest"] = json!(quest(session));
     }
     row
 }
@@ -295,9 +440,9 @@ pub fn row(realm: &Realm, cell: &Cell, place: &str, parent: Option<&str>) -> Val
 /// `cells` in the one order every list of cells keeps: by standing, then
 /// those that need Joel or are stuck the longest so first, and the rest
 /// the newest so first, a cell that says no time last of its standing.
-pub fn in_order(cells: &mut [&Cell<'_>], now_ms: i64) {
+pub fn in_order(cells: &mut [&Cell<'_>], realm: &Realm) {
     cells.sort_by_cached_key(|cell| {
-        let at = since(cell, now_ms);
+        let at = since(cell, realm);
         let waits = matches!(cell.stands, Standing::Needs | Standing::Stuck);
         let ranked = at.map_or(i64::MAX, |at| if waits { at } else { -at });
         (cell.stands, ranked)

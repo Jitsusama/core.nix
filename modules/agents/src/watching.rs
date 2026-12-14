@@ -30,7 +30,7 @@ use crate::realm::Realm;
 use crate::session::Session;
 use crate::sources::Heard;
 use crate::typed::Typed;
-use crate::{cells_search, clock, portals};
+use crate::{cells_search, clock, named, portals};
 
 /// How long a watch beginning waits for what it names to be made. The
 /// loop makes a place in a few milliseconds; past this the watch is
@@ -309,7 +309,12 @@ impl Places {
                     .at(&desk)
                     .named(self.asks.realm());
                 for (number, said) in searched {
-                    self.asks.found(number, cells_search::answer(&realm, &said));
+                    let answer = if said["ask"] == named::ASK {
+                        named::answer(&realm, &said)
+                    } else {
+                        cells_search::answer(&realm, &said)
+                    };
+                    self.asks.found(number, answer);
                 }
                 self.ready.take(&realm, &watched)
             });

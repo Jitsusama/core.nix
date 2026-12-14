@@ -26,9 +26,20 @@ const SHARED: &str = r#"{"Ok":{"Sessions":[{"id":"s","machine":"builder","state"
 
 /// What a realm answers whose node holds that one session as the
 /// Mac's, as it may while the session moves between the two: one
-/// node lists one of an id, so only two realms' lists name one on
-/// two machines.
+/// node lists one of an id, keeping its sessions by id (mycelium's
+/// `src/state.rs`), so only two realms' lists name one on two
+/// machines.
 const ON_MAC: &str = r#"{"Ok":{"Sessions":[{"id":"s","machine":"mac","state":"idle"}]}}"#;
+
+/// What no node answers while it keeps its sessions by id: one list
+/// naming that session on both machines.
+const ON_BOTH: &str = concat!(
+    r#"{"Ok":{"Sessions":[{"id":"s","machine":"builder","state":"idle"},"#,
+    r#"{"id":"s","machine":"mac","state":"idle"}]}}"#
+);
+
+/// What a realm answers that lists no session.
+const NONE: &str = r#"{"Ok":{"Sessions":[]}}"#;
 
 /// A plan that joins two realms and names no machine, so the builder
 /// is found by its session.
@@ -157,6 +168,39 @@ fn a_session_two_realms_list_on_two_machines_has_both_given_the_stop_and_is_coun
 }
 
 #[test]
+fn one_list_naming_an_id_on_two_machines_hides_neither_from_the_stop() {
+    let state = scratch("node-shared-one-list");
+    keep(&state, NAME, &heard("slack:C1:1.000000"));
+    let mut here = machine();
+    here.says
+        .insert("sessions in work", vec![ON_BOTH.to_owned()]);
+    here.says
+        .insert("sessions in personal", vec![NONE.to_owned()]);
+    let mut carrier = Carrier::default();
+
+    let gives = look(&mut carrier, &joined(), &state, 0, &mut here);
+
+    assert_eq!(
+        (
+            gives,
+            pause::session_ids(&joined(), &["builder", "mac"], &mut here)
+        ),
+        (
+            vec![
+                gave_in(NAME, "builder", "work", Gift::Stop),
+                gave_in(NAME, "mac", "work", Gift::Stop)
+            ],
+            Some(vec!["s".to_owned()])
+        ),
+        "a list that names one id on two machines, which a node keeping its \
+         sessions by id doesn't answer, still has each machine given the \
+         stop, and counts the session once: whom a stop reaches doesn't \
+         rest on what a node keeps its sessions by"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
 fn a_realm_whose_list_fails_for_a_look_moves_no_machine_it_shares_into_the_other() {
     let state = scratch("node-shared-unlisted");
     let (mut here, mut carrier) = pressed_alone(&state, 1);
@@ -217,11 +261,16 @@ fn a_realm_whose_list_fails_for_a_look_leaves_joels_row_naming_the_realm_that_la
     let (first, _) = carried(&mut carrier, &state, 1_000, &mut here);
     let row = unreached(&state, ALL);
     here.refusing = Some("sessions --realm work");
-    let before = runs_in(&here, "work");
+    let before = asked_with(&here, "builder").len();
 
     // Its minute in work is up, so only the list's failing keeps it
-    // from being asked there.
+    // from being asked there, as the look after, at the same moment
+    // with the list answering, shows.
     let (gives, unlisted) = carried(&mut carrier, &state, 1_000 + AGAIN_MS, &mut here);
+    let asked = asked_with(&here, "builder").len() - before;
+    here.refusing = None;
+    let runs = runs_in(&here, "work");
+    let (listed, _) = carried(&mut carrier, &state, 1_000 + AGAIN_MS, &mut here);
 
     assert_eq!(
         (each_failed(&first), row, gives, unreached(&state, ALL)),
@@ -237,12 +286,17 @@ fn a_realm_whose_list_fails_for_a_look_leaves_joels_row_naming_the_realm_that_la
          nothing and leaves the row as it read: {unlisted:?}"
     );
     assert!(
-        unlisted.len() == 1
-            && unlisted[0].contains("list the sessions in work")
-            && runs_in(&here, "work") == before,
-        "that look says the realm it couldn't list and runs nothing there, \
-         so the machine is asked in no realm for the one that lacks the \
-         stop: {unlisted:?}"
+        unlisted.len() == 1 && unlisted[0].contains("list the sessions in work") && asked == 0,
+        "that look says the realm it couldn't list and asks nothing of the \
+         machine, by a run or of its node, so it is asked in no realm for \
+         the one that lacks the stop: {unlisted:?}, asked {asked} more"
+    );
+    assert_eq!(
+        (each_failed(&listed), runs_in(&here, "work") - runs),
+        (vec![(Some("work"), true)], 1),
+        "and a look at that moment with the list answering does ask it in \
+         work, so the look before was held back by the list alone and not \
+         by the machine's wait"
     );
     let _ = fs::remove_dir_all(&state);
 }

@@ -9,7 +9,11 @@
   when it said it, on one line and cut where its writer cut none, a landing newer than its
   own line said in its place, the step and the landing its own words took the place of
   folded, a landing with no words taking no place, and the sessions
-  together as the launcher's vocabulary says them; what a session is for, the purpose of
+  together as the launcher's vocabulary says them; a review a session approved for him
+  is listed with the one ask that takes it back, never waits in To Try, is taken back by
+  an answer steered to the session that approved and found by its landing alone, says why
+  where that can't be sent, and reads taken back once any saying of it says so;
+  what a session is for, the purpose of
   the mission on its record and never of its presence's own, with no mark in it that hides
   or turns a line, is its row's note after what it asks him, one out of reach saying only
   that, and its drawer's prose where it asks him nothing at length and stands at no top,
@@ -48,7 +52,11 @@
   his to answer now and not put off, stuck and out of reach only as the node says, his own
   pause paused and never taken for stuck, one whose job waits its turn moving, one out of
   reach asking nothing, the node's word for it read ahead of any want, one that parked
-  while paused still paused, and one the node closed or passed over, or with no presence,
+  while paused still paused, a pause read from the presence whatever the node calls its
+  cell, one whose job is more than five minutes past its time or whose newest carry
+  stands unfinished stuck behind the node's own word, and one whose carry was refused
+  not, each said on its row, its page and its
+  drawer, and one the node closed or passed over, or with no presence,
   ended; and a place of the mycelium's is named by its parts with
   no colon of its own, made only while a watch holds its rows or its headline, a second page
   beside the first, its first answer holding its rows, and let go whole once its watch ends
@@ -59,42 +67,80 @@
   writes their rows, a cell's row the same wherever it's listed, every count of cells said
   one way, none said as none, and its strip never past twenty readings, a fold of cells
   awake named for how many more in the worst's role, the cells he starred kept in the
-  order starred behind three at the most that stand at the top and those he was with
-  newest first, once each and for a week; a star given or taken and a going to are kept
-  and wake the loop only where they change something, a desk file that can't be read is
-  set aside, whom he spoke to is read from the daemon's own answer and only where the
-  node took it, a portal turning to a cell is with it once and one open as the daemon
+  order starred behind three at the most that stand at the top, this machine's first
+  whatever needs him, and those he was with newest first, once each and for a week; a
+  star given or taken and a going to are kept and wake the loop only where they change
+  something, a desk file that can't be read is set aside, whom he spoke to is read from
+  the daemon's own answer and only where the node took it, a portal turning to a cell is
+  with it once and one open as the daemon
   starts isn't, and a search asked on the socket is answered from the loop's realm with
   each found cell's row, by its name before what names it before what it works on, its
-  late answer dropped; and the
-  top of the mycelium is eight rows however many cells there are, made as the contract
-  writes them but for the parts nothing reads yet, which say so and keep their rows,
+  late answer dropped once its asker gave up; and the top of the mycelium is eight rows
+  however many cells there are, made as the contract writes them but for the parts
+  nothing reads yet, which say so and keep their rows, a part's drawer served only
+  where it says more than its row, Home's row counting the answers he hasn't read
+  ahead of all else,
   with no amount said in any place while the screen is shared, and a node that doesn't
   answer said beside every headline and leading Home's row; and a cell's page is made as
   the contract writes it, with the same parts and figures whatever its cell has to say,
-  and none for a cell the realm doesn't hold nor by another spelling of its address; the
+  and none for a cell the realm doesn't hold nor by another spelling of its address,
+  twelve of the networks holding it listed and the rest folded to a place of their own,
+  those it started listed likewise under a heading of their own, the most urgent first,
+  and a quest of no id's shape copied, stepped in to and reopened nowhere, its
+  drawer leading with what he asked and its answer and naming one unread to read,
+  which its row says first until he has; only a cell that listens in reach is
+  offered Park, after Pause, and a park steers the node with when it was asked and
+  nothing more, one with an ask open for him offered none; the
   contract's graphs draw shares and no two of a place's rows share an order; the ended
-  lead with the sessions to reopen, each holding what it's reopened from, and the costliest come first with
-  what each spent, as the heaviest do with what each holds of its machine, which a
-  cell's page says too where its hold was read; and at a thousand cells and at five
-  thousand the top is still eight rows, Cells with nothing typed is within fifty and at
-  a full desk is exactly fifty, a lens shows twelve and its fold, a fold's place and a
-  search list fifty, and a cell's page holds the same rows, twelve of whom it talks with;
+  lead with the sessions to reopen, each holding what it's reopened from, Reopen
+  Them All saying how many it can and why not the rest where a folder is gone, and
+  forgetting that one asking nothing first, an
+  ended cell saying when it closed and where it ran, and the
+  costliest come first with what each spent, as the heaviest do with what each holds of
+  its machine, which a cell's page says too where its hold was read, those two alone
+  asking for the holds; and at a thousand cells and at five thousand the top is still
+  eight rows, Cells with nothing typed is within fifty and at a full desk is exactly
+  fifty, a lens shows twelve and its fold, a fold's place and a
+  search list fifty, a search finding a closed orchestrator by its name as it
+  rests, after a cell found as well and never one the realm holds a cell for, and a
+  cell's page holds the same rows, twelve of whom it talks with;
   and each line he typed to a cell is read once from the harness's record, whole, of
-  the last two days' plain files named for their day, a megabyte a look, never a link, a
-  fifo or a line handed over at a start, only where it names an address of an address's
-  shape, and kept as his being with that cell when he wrote, never ahead of now;
+  the last two days' plain files named for their day, the last thirty-two by name and
+  a megabyte a look, never a link, a fifo or a line handed over at a start, only where
+  it names an address of an address's shape, and kept as his being with that cell when
+  he wrote, one stamped ahead of a look read at the look that reaches it;
   and Networks, Machines, Health and Footprint, a network's page and a machine's and
   the drawer of each are made as the contract writes them: the networks under their
   shapes' headings with those at rest folded and the closed orchestrators among
   them, this machine first with the idle and those out of reach folded, nine checks
   in one order each judged as its own source judges, the machines as `system status`
-  does, the node's receptors by the state it says of each and the budgets as
-  spend-watch's own row does, one whose source is silent or too old or that a node
-  away last said saying so in its row, a hold or a measure summed only where
+  does, the node's receptors by the state it says of each, the budgets as
+  spend-watch's own row does, and Spec and Asked For by the counts cadence's own
+  headlines say, watched only while Health or Agents' top is on screen, with open
+  work's count of what should be moving summed into Asked For, one whose source is
+  silent or too old or that a node away last said saying so in its row, all well
+  said of none whose every part wasn't read, a hold or a measure summed only where
   every cell or machine has a reading, no list past fifty rows, the node's machines
   followed for the fields a row shows and made from ten seconds apart while no place
   is on screen, a node that doesn't answer said beside each of their headlines with
   since when and its last figures left standing, and the agents' slice read only
-  while a page or a drawer shows a hold
+  while a page or a drawer shows a hold; and Carried is a place of its own, made as
+  the contract writes it from the node's carries: a carry stuck or refused leading in
+  the alert's role, then one too long on its way in the warning's, and the rest
+  newest first, each named as its cell's row is, else by its quest, and
+  stepping in to that cell's page where the realm holds it, fifty at the most, the
+  last then saying how many more and offering nothing, its
+  headline counting them by how they stand and saying none on a day of none; a name
+  asked on the socket is answered from the loop's realm with its network's place,
+  letter for letter, or as no network's, or as not to be told until the node has
+  answered for its networks, one by no name answered at once, and says so by that name where no loop
+  answers in time; and a cell whose ask he put off keeps the ask as its row's note
+  while it stands as it would wanting nothing, but where it is stuck or out of
+  reach; a talk of his still on its way says
+  how far it has come first on its cell's row and in its drawer, an ended cell that
+  went by a live one's address says neither, the unread lead Lately newest first
+  and one with no time last, Home leaves the
+  count out at none, a cell in line says its place where another says it is
+  moving, and the bounds at a thousand and five thousand cells are held
+  with one cell in ten holding an answer he hasn't read
 ''

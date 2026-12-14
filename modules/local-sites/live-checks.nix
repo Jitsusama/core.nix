@@ -32,6 +32,9 @@ let
   # A check that runs `test`, a page's live test, with what every one of
   # them reads: the server, the shared kit, the strip, the web-design
   # skill's checks, the browsers mycelium-map-check carries and live_page.
+  # A font is at hand too, as on a person's machine: with none at all a
+  # tab with scripts off loses every face the kit names, lays a title with
+  # no height and dies balancing it, which no page a person opens does.
   # `env` adds what the page's own test reads, and may name other browsers.
   # Each is built here once, so a fix to how a live test runs reaches all.
   readsLive =
@@ -46,6 +49,7 @@ let
           PLAYWRIGHT_BROWSERS_PATH = "${pkgs.callPackage ./headless-browsers.nix { }}";
           PYTHONPATH = "${./tests}";
           PYTHONDONTWRITEBYTECODE = "1";
+          FONTCONFIG_FILE = pkgs.makeFontsConf { fontDirectories = [ pkgs.dejavu_fonts ]; };
         }
         // env;
       }
@@ -147,7 +151,8 @@ onLinux {
   # next visit, its mark takes each look's tint, a
   # document under a hero answers a tap on its keys, and the web-design
   # skill's page checks pass at two widths in both looks with nothing logged,
-  # measuring nothing while a face is still on its way.
+  # measuring nothing while a face is still on its way, and with scripts
+  # off the home still stands, its title in a face the kit brought.
   # Chromium builds only on Linux.
   home-answers-its-keys = readsLive "home-answers-its-keys" {
     WEB_KIT = "${webKit}";
@@ -237,10 +242,30 @@ onLinux {
   # receptor's faint line to each cell that listens to it. And a
   # receptor's words (listens-live-test.py): who listens under its name,
   # and said aside once it is opened.
+  # And a cell out of reach (out-of-reach-live-test.py), on node.json's
+  # realm told that one of its machines no longer answers: its mark drawn
+  # unlike every other mark's, in the pixels the browser drew, at a desk
+  # and at a phone's smallest in both looks, its ring cut in two in the
+  # soft ink while its machine's row wears the alert's, its place and its
+  # tie kept, out of reach said under its name, to a screen reader and,
+  # with since when, once it is opened, and the outline listing it in a
+  # group of its own with every cell counted once.
+  # And the map opened on one network (one-network-live-test.py), at the
+  # address the launcher opens, on that fleet and on node.json's realm,
+  # each telling its networks: every cell of the network inside the
+  # window, clear of the head and the foot, at a desk and on a phone,
+  # every other mark drawn at under half the strength of its own and a
+  # tie off it painted at under half, the keys on its lead or on no cell,
+  # the foot saying which network with no control added, Escape, a press
+  # on open ground and minus letting go a layer a press, a name no
+  # network bears said so over the whole map, the address followed as it
+  # changes, a reading keeping the network, and the outline keeping it,
+  # its cells leading each list and the rest standing back.
   # The node's feed is the one home.nix declares for a machine in a realm, so
   # the server under test passes the page exactly what a machine's does, and
   # dropping a field of a forage the map draws (its cell, purpose, documents
-  # or lineage) fails here.
+  # or lineage), or of a network it is opened on (its name, title, cells or
+  # lead), fails here.
   mycelium-site-reads-live =
     let
       map = sites.localSite {
@@ -269,7 +294,7 @@ onLinux {
         PYTHONPATH = "${./tests}:${tests}";
         PYTEST_ADDOPTS = "-p live_page -p map_live";
       }
-      "${tests}/map-reads-live-test.py ${tests}/fleet-reads-live-test.py ${tests}/list-reads-live-test.py ${tests}/names-rest-live-test.py ${tests}/view-steps-live-test.py ${tests}/lets-go-live-test.py ${tests}/listens-live-test.py";
+      "${tests}/map-reads-live-test.py ${tests}/fleet-reads-live-test.py ${tests}/list-reads-live-test.py ${tests}/names-rest-live-test.py ${tests}/view-steps-live-test.py ${tests}/lets-go-live-test.py ${tests}/listens-live-test.py ${tests}/out-of-reach-live-test.py ${tests}/one-network-live-test.py";
   # The disk's page, built on the theme's own web kit as a machine builds it,
   # read in headless Chromium through the server beside a stand-in
   # disk-account daemon (modules/disk-guard/site/tests/disk-reads-live-test.py):

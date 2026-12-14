@@ -364,7 +364,7 @@ async fn a_carrys_line_keeps_that_nobody_attends_its_session_as_the_book_says_it
             held: Some(HELD.to_owned()),
             ..listed(&machine, "01b2")
         };
-        let by = ("7WRKR1", ForWhom::ASeat(None, crate::declared::Kind::Fence));
+        let by = ("7WRKR1", ForWhom::AHold(None, crate::declared::Kind::Fence));
         let judged = machine.carry_judged_from_here(&target, "7WRKR1", &said, by, handed.clone());
         let line = judged.await.expect("the carry is judged").2;
         assert_eq!(

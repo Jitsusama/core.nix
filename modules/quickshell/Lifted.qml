@@ -3,8 +3,6 @@
 // behind it, so the picture shows whole and the text still reads. Whatever
 // goes inside is drawn once with the nearest shadow, and that again with
 // the next, so each shadow falls under the text and the ones before it.
-// Something drawn at another size takes shadows of its own, as the margin's
-// marks take jitsusama.theme.wallpaper.marks.
 //
 // The shadows reach past the text, by `reach`, and a window holding lifted
 // text leaves that much room around it.

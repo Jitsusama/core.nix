@@ -13,10 +13,18 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 use crate::address::asked_by;
+use crate::approval;
+use crate::clock;
+use crate::feedback::Landings;
+use crate::tell::Routes;
 
 /// The acts that steer a session by their own name, as the node takes
 /// them; Wake only wakes one parked, putting nothing in its inbox.
 const STEERED: [&str; 5] = ["pause", "resume", "stop", "close", "wake"];
+
+/// The act that parks a session: its program ends, to wake when it's
+/// spoken to.
+const PARK: &str = "park";
 
 /// How long the node may take to answer a steer before the act is said
 /// to have failed, since the shell waits on its answer to say what
@@ -31,6 +39,11 @@ pub fn steer_of(said: &Value, now_ms: u128) -> Option<Result<Value, String>> {
     let ask = said["ask"].as_str()?;
     let steer = if STEERED.contains(&ask) {
         json!({"act": ask, "from": "joel"})
+    } else if ask == PARK {
+        // A park says when it was asked and nothing more, as the node
+        // takes one (its steer.rs).
+        let at = clock::text_of(i64::try_from(now_ms).unwrap_or(i64::MAX));
+        json!({"act": PARK, "at": at, "from": "joel"})
     } else if ask == "talk" {
         match said["text"].as_str() {
             Some(text) if !text.trim().is_empty() => {
@@ -58,6 +71,19 @@ pub fn steer_of(said: &Value, now_ms: u128) -> Option<Result<Value, String>> {
     )
 }
 
+/// The node's ask for whatever act of a row's the shell asked for, or
+/// none for an ask that is no act: his Withdraw on a review approved for
+/// him, found by its landing among `landings` and steered to the session
+/// `routes` reaches, never by what the shell names (approval.rs); else a
+/// session's own act ([`steer_of`]).
+pub fn steer_for(
+    said: &Value,
+    (landings, routes): (&Landings, &Routes),
+    now_ms: u128,
+) -> Option<Result<Value, String>> {
+    approval::steer_of(said, landings, routes, now_ms).or_else(|| steer_of(said, now_ms))
+}
+
 /// The answer to an act: the node's own, `steered` with the machine it
 /// was put on or the node's error, or an error saying why it wasn't
 /// asked, in the form the shell reads either (Sessions.qml's steer). One
@@ -75,6 +101,14 @@ pub fn done(steer: Result<Value, String>, node: &Path) -> Value {
             "message": format!("the node didn't answer: {}", missed.why)}}),
         Err(why) => refused(&why),
     }
+}
+
+/// The answer to an act on a machine that runs no node: why it wasn't
+/// asked, where `steer` says so, since that holds whatever would have
+/// carried it; else that nothing here steers it.
+pub fn nodeless(steer: Result<Value, String>) -> Value {
+    let none = || "this machine runs no node to steer it through".to_owned();
+    refused(&steer.err().unwrap_or_else(none))
 }
 
 fn refused(why: &str) -> Value {
@@ -179,6 +213,19 @@ mod tests {
             Some(Ok(json!({"ask": "steer", "address": "P",
                 "steer": {"act": "pause", "from": "joel"}}))),
             "only words are said now, never an act"
+        );
+    }
+
+    #[test]
+    fn a_park_says_when_it_was_asked_and_nothing_more() {
+        assert_eq!(
+            steer_of(
+                &json!({"ask": "park", "address": "NAPPER"}),
+                1_797_249_600_000
+            ),
+            Some(Ok(json!({"ask": "steer", "address": "NAPPER",
+                "steer": {"act": "park", "at": "2026-12-14T12:00:00.000Z", "from": "joel"}}))),
+            "the node takes a park that says act, at and from alone"
         );
     }
 

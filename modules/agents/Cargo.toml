@@ -25,6 +25,6 @@ libc = "0.2"
 ready-rows = { path = "../ready-rows" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-# `system status`'s own judgement of the machines and the links, so
-# Health's two checks of them can't disagree with it (src/health.rs).
+# `system status`'s own judgement of the machines, so Health's check of
+# them can't disagree with it (src/health.rs).
 system = { path = "../system" }

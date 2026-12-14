@@ -85,13 +85,18 @@ onLinux {
   # otherwise, passes; focus left on the body, handed to a twin kept on the
   # page, or to a control apart by one field (tag, id, link, form name,
   # input type, value, label or words), is asked for, and the answer names
-  # where focus went and that field. Its form fields need the fontconfig.
+  # where focus went and that field. A list left to the browser, a popover
+  # or a dialog, alone or one within another, is first sent a real Escape,
+  # and the probe must say it stays just where that key left it up, with
+  # what keeps it, by the rule the keys probe shares (seen.js). Its form
+  # fields need the fontconfig.
   gate-probe-finds-focus-come-back = probed "gate-probe-finds-focus-come-back" ./gate-escape-test.py {
     FONTCONFIG_FILE = noFonts;
   };
   # The keys probe (help-test.py), from the page turned down on 11 December
   # 2026 for the room its key line and switch took: a page of either kind passes
-  # with one quiet "?" that opens a Keys list holding the switch, and is
+  # with one quiet "?" that opens a Keys list holding the switch, a dialog
+  # or a popover card a real Escape would close, and is
   # asked for each of a line of key help, in its frame or among its own
   # words, a switch drawn on the page, a Keys list at rest or one that
   # won't close and a "?" that is missing, doubled or dead, and the first

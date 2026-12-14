@@ -373,8 +373,9 @@ reader.
 - `roomed_words.rs`: `mycelium messages`, `unanswered` and `forage`
   asked by a session with no node socket, as on a room, of the worker
   socket its node named to it, each as a node's own socket is asked
-  it; and a hold refused them told why in its node's words, a list
-  refused at its hello among them
+  it; a hold refused them told why in its node's words, a list
+  refused at its hello among them; and the call a session refused a
+  quest is told reads its open view, run as it is lettered
 - `from_before.rs`: each command that asks a worker socket run where
   that socket's node was started before the ask, a worker machine's
   process with no node's socket in its reach: what a cell senses, a
@@ -383,7 +384,10 @@ reader.
   a session starts none, and then the node's own reason, and what a
   receptor's reader asks there left out; and the cells of its own machine
   drawn where the node is from before it read the realm, the line
-  that says whose they are saying who to tell and no reason
+  that says whose they are saying who to tell and no reason; and a
+  run asked of a worker socket named by `--socket` as a node's own
+  takes one, which is no node from before, told whole what the
+  socket is and the one run it takes
 - `ties.rs`: the node's tie records made for a hundred, a thousand and
   ten thousand cells, five power-law ties a cell, within 30 MB, the
   memory a cell growing within a ceiling of three times from a
@@ -505,6 +509,14 @@ reader.
   for, with no word of a folder not asked, and both as the node
   said them with `-o json`; and a tree said of a start on another
   machine than the one asked on, said as asked for and not as cut
+- `sprouted_behind.rs`: `mycelium sprout --behind`, which says the
+  person is behind the session that asks. Said to the node's own
+  socket and to a worker socket, below its hold and on a machine
+  beside, and only where its asker said it; a node from before the
+  word asked once more without it, and one from before what was
+  typed too asked without each in turn, the command saying each
+  once; and any other refusal, or that one of an ask that never said
+  the word, asked no second time
 - `sprouted_named.rs`: `mycelium sprout` from a worker's session
   naming a model, what its machine must be, the cell its work comes
   from and a name for its start, each sent to the worker socket below
@@ -710,6 +722,6 @@ reader.
   refused in each place the page names, calling only what the crate
   makes public. It is apart from `written.rs`, which is full, and runs
   where that file does: in the check a merge waits for
-  (`mycelium-passes-clippy`), which names it beside it
+  (`mycelium-says-its-pages`), which names it beside it
 - `zone/`: the zone `piped.rs` and `unanswered.rs` draw their stamped
   times in, a POSIX rule needing no zone database

@@ -63,6 +63,7 @@ use agents::inputs::Inputs;
 use agents::kept_places::KeptPlaces;
 use agents::landed::Reading;
 use agents::makings::Makings;
+use agents::named;
 use agents::offers;
 use agents::places;
 use agents::reopen::Kept;
@@ -358,12 +359,11 @@ fn own(
             }
             return Some(answered);
         }
-        acts::steer_of(said, now).map(|steer| {
+        acts::steer_for(said, (&landings, &routes), now).map(|steer| {
             let _ = told.send(Heard::Asked);
             let answer = match &node {
                 Some(node) => acts::done(steer, node),
-                None => json!({"error": {"code": "unsteered",
-                    "message": "this machine runs no node to steer it through"}}),
+                None => acts::nodeless(steer),
             };
             if node_took(&answer) {
                 let _ = told.send(Heard::Asked);
@@ -478,6 +478,7 @@ fn sprouts_for_the_shell(
         "answer",
         "feedback",
         "search",
+        named::ASK,
         sprout::ASK,
         places::ASK,
         offers::ASK,

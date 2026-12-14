@@ -100,7 +100,15 @@ whether the person is behind the session
 (`lib/internal/session/person-behind.ts`). They are where its log
 holds a line of theirs, typed in its window or said to it from
 their launcher, or where its node says they asked its start, at
-their own machine or through a cell they were joined to. Then a
+their own machine or through a cell they were joined to, or that
+the session which asked its start said they were behind it. A
+session that holds a line of theirs, or whose start they asked
+themselves, says so with each start it makes (`mesh_sprout`), so
+one started for their work posts as the one that started it may.
+The word goes that one start and no further: a session started on
+it says nothing with a start of its own. It is the asking
+session's word about itself, and the record of a post names the
+cell that said it. Then a
 review, a remark, a reply and a reaction all go, on any author's
 change, with no draft shown first and no word typed for it: what
 they asked for is the session's to read, as it reads everything
@@ -120,6 +128,25 @@ remark that lands is written to `<state>/review/posted.jsonl`
 (`lib/core/review/posting/posted.ts`): when, from which session,
 on which change and whose, a review's verdict and what it went on,
 with no notice and no row.
+
+One post is told as it goes: an approving review that only the
+person behind the session lets go, since it alone lets another's
+change merge (`tools/draft-approved.ts`). It still goes at once,
+and is said as a landing, where they read what their sessions
+landed, carrying the change, its author, the review's id and their
+newest line in the session; its ref names the review, so it stands
+beside a merge of the same change. It is written into the session's
+own log too (`review-approved`), since a landing is listed for a day
+and the log is what a session started again still holds. Their word
+to withdraw it comes as an answer whose want is `approval:` and the
+landing's time; the session whose log holds that approval dismisses
+the review at its host, writes the try into its log
+(`review-withdrawn`) and says the landing again with how that went,
+`dismissed` or the host's refusal in words. A refusal leaves the
+approval standing, to be asked again. A host whose provider has no
+such act is said so the same way. An approval they took back is not
+posted again by that session until they write a line in it. An
+approval the list lets go says nothing.
 
 What follows, of lines typed, asks kept and drafts shown, is the
 road under that question. A line typed is in the session's log by

@@ -84,7 +84,7 @@ it("a cell's maker is the starter its node's book names, never one read from its
 // Joel, 5 December 2026: the map shows which cells create which. The
 // node's book named a starter for 5 of 467 cells on 8 December, and no
 // room's cell among them, while a cell's record also says who asked for
-// it (`made_by`), which the map never read: a seat a hub asked for hung
+// it (`made_by`), which the map never read: a session a hub asked for hung
 // by talk alone.
 it("a cell's record names the cell that asked for it, said after its starter as that cell's word", () => {
   const cells = [

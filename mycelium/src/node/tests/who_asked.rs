@@ -489,3 +489,27 @@ async fn a_sprout_its_maker_relays_declaring_strict_begins_in_the_agent_fence() 
         "wanted: booked as its maker's relay is, the person's"
     );
 }
+
+// A session's own pi asks a plain start that says the person is
+// behind it, and the node that counted it says who asked with no
+// hash of a seed, since the start's command hands none. A machine
+// that start is relayed to keeps that as it keeps any word of its
+// maker's node, so the session begun there is told who is behind
+// its asker.
+#[tokio::test]
+async fn a_machine_keeps_who_asked_a_start_that_hands_no_seed_as_its_makers_node_says() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (link, fenced) = a_machine(dir.path(), Keeps::AsAWorker, false);
+    let none = declaring_none(&fenced);
+    let asked = json!({"by": {"cell": "OSPREY"}, "at": ASKED_AT, "joined": 1, "behind": true});
+    let said = saying_asked(&none, &asked);
+
+    let began = relayed_as(&link, dir.path(), (MAKER, true, true), said).await;
+
+    assert_eq!(began, Ok("FENCED=fence"), "its maker's relay begins");
+    assert_eq!(
+        asked_last(dir.path()),
+        asked,
+        "kept as its maker's node said, with no hash of a seed"
+    );
+}

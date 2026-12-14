@@ -25,7 +25,10 @@ impl<S: Store> Shared<S> {
     /// ([`Self::carry_eased_on`]). That fence is read off this node's
     /// own record of carries, kept in its own state folder, and is
     /// trusted as the record is: whoever can write there already
-    /// says what this node carries. Of any other carry the node
+    /// says what this node carries. As it takes one the node says
+    /// in its log the session, that fence and when the line says
+    /// the carry was carried on, so a fence another hand wrote
+    /// leaves a trace. Of any other carry the node
     /// keeps who asked beside the failure, as it judged them while
     /// the carry ran ([`Vouched::kept`]), trusted as that record is
     /// too; until 9 December 2026 it kept none (a lead's order of
@@ -69,12 +72,18 @@ impl<S: Store> Shared<S> {
         } else if carry.said("by") == ease::by(&self.machine) {
             let fence = carry.line.get("fence");
             let fence = fence.and_then(|said| serde_json::from_value(said.clone()).ok());
-            return Ok(Vouched {
+            let vouched = Vouched {
                 by: By::Agent(fence.unwrap_or(crate::declared::Kind::Strict)),
                 charged: Some(session.to_owned()),
                 unfenced: None,
                 sprouted_from: None,
-            });
+            };
+            said!(
+                "a look takes {session:?} to bring back as {}, as this node carried it on at {}",
+                vouched.said(),
+                carry.at
+            );
+            return Ok(vouched);
         } else {
             let unkept = match one.asked.as_ref().map(Vouched::of_kept) {
                 None => ASKER_UNKEPT,

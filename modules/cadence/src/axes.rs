@@ -122,6 +122,9 @@ pub struct Reading {
     pub his: bool,
     /// Why its figure is held back, when its sources disagree on it.
     pub held: Option<&'static str>,
+    /// Whether nothing counts it yet: it has no figure and no source
+    /// that could fail, so it isn't one of his that could have been read.
+    pub uncounted: bool,
 }
 
 impl Reading {
@@ -136,7 +139,17 @@ impl Reading {
             from: "",
             his: false,
             held: None,
+            uncounted: false,
         }
+    }
+
+    /// A reading nothing counts yet, its own page saying `why`. It has
+    /// no figure whatever it was given, so it is never out.
+    fn uncounted(mut self, why: &str) -> Self {
+        self.uncounted = true;
+        self.now = None;
+        self.detail = Some(why.to_owned());
+        self
     }
 
     fn his(mut self) -> Self {

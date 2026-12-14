@@ -9,10 +9,10 @@ use super::agent_machines::answers;
 use super::*;
 
 /// The worker machine the holds asked of are on.
-const TERN: &str = "tern";
+pub(super) const TERN: &str = "tern";
 
 /// What skiff's node says of a hold its book started nothing as.
-const NO_START: &str = "skiff's book holds no start of that hold";
+pub(super) const NO_START: &str = "skiff's book holds no start of that hold";
 
 /// What it says of a hold a start of its book began strict.
 const STRICT: &str = "that hold was started strict";
@@ -20,7 +20,12 @@ const STRICT: &str = "that hold was started strict";
 /// A start asked now by `by`, as the book keeps one, with `more` of
 /// its keys.
 fn asked_now(by: &Value, more: &Value) -> Value {
-    let at = jiff::Timestamp::now().as_millisecond();
+    asked_at(jiff::Timestamp::now().as_millisecond(), by, more)
+}
+
+/// A start asked at `at` by `by`, as the book keeps one, with
+/// `more` of its keys.
+fn asked_at(at: i64, by: &Value, more: &Value) -> Value {
     let mut line = json!({"at": at, "by": by, "started_by": null});
     for (key, value) in more.as_object().into_iter().flatten() {
         line[key] = value.clone();
@@ -36,14 +41,14 @@ fn let_go(node: &Shared<Memory>, line: Value) -> starts::Admitted {
 
 /// Keeps `line` in `node`'s book as a start that began, held as
 /// `held` on `machine`.
-fn began(node: &Shared<Memory>, line: Value, (machine, held): (&str, &str)) {
+pub(super) fn began(node: &Shared<Memory>, line: Value, (machine, held): (&str, &str)) {
     let landed = Ok((machine.to_owned(), held.to_owned()));
     node.starts.keep(let_go(node, line), landed, 0);
 }
 
 /// What skiff's node answers of the hold `held` on tern, and of the
 /// session said to run in it where one is said.
-async fn reads(node: &Shared<Memory>, held: &str, session: Option<&str>) -> Value {
+pub(super) async fn reads(node: &Shared<Memory>, held: &str, session: Option<&str>) -> Value {
     let mut asked = json!({"machine": TERN, "held": held});
     if let Some(session) = session {
         asked["session"] = json!(session);
@@ -52,17 +57,17 @@ async fn reads(node: &Shared<Memory>, held: &str, session: Option<&str>) -> Valu
 }
 
 /// The answer that says it reads as here.
-fn yes() -> Value {
+pub(super) fn yes() -> Value {
     json!({"Ok": {"ReadsAsHere": "Yes"}})
 }
 
 /// The answer that says it doesn't, for `why`.
-fn no(why: &str) -> Value {
+pub(super) fn no(why: &str) -> Value {
     json!({"Ok": {"ReadsAsHere": {"No": why}}})
 }
 
 /// The person, and the fence a spawn of theirs declares.
-fn the_persons() -> Value {
+pub(super) fn the_persons() -> Value {
     asked_now(
         &json!("Person"),
         &json!({"declared": {"kind": "fence", "from": "spawn"}}),
@@ -85,6 +90,8 @@ async fn a_hold_the_person_started_on_a_worker_machine_reads_as_here() {
     );
 }
 
+// A cell's sprout on a worker machine is an agent's start: home
+// booked it in the agent fence, where every quest at home is read.
 #[tokio::test]
 async fn a_hold_an_agent_started_in_the_agent_fence_reads_as_here() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -99,6 +106,8 @@ async fn a_hold_an_agent_started_in_the_agent_fence_reads_as_here() {
     );
 }
 
+// A hold begun by hand on the worker machine, or by its own node,
+// is one home knows nothing of: no start says what fence it runs in.
 #[tokio::test]
 async fn a_hold_the_book_started_nothing_as_is_refused_in_those_words() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -132,6 +141,8 @@ async fn a_hold_of_that_id_on_another_machine_is_no_start_of_it() {
     );
 }
 
+// A strict cell's start is strict: the session it began reads its
+// own machine's cells alone, here as there.
 #[tokio::test]
 async fn a_hold_an_agent_in_the_strict_fence_started_is_refused_as_started_strict() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -146,6 +157,27 @@ async fn a_hold_an_agent_in_the_strict_fence_started_is_refused_as_started_stric
         reads(&skiff, "c86e370b", None).await,
         no(STRICT),
         "what a strict session reads, a stranger's text may ask it to say"
+    );
+}
+
+// A start may declare a looser fence than the one its asker runs
+// in. What it begins is no looser than its asker: the fence it
+// declares raises the asker's own and never stands in its place.
+#[tokio::test]
+async fn a_hold_a_strict_agent_started_declaring_the_looser_fence_is_refused_as_strict() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = made_for(dir.path(), &[]);
+    let looser = json!({"started_by": "KESTRL", "declared": {"kind": "fence", "from": "spawn"}});
+    began(
+        &skiff,
+        asked_now(&json!({"Agent": "strict"}), &looser),
+        (TERN, "c86e370b"),
+    );
+
+    assert_eq!(
+        reads(&skiff, "c86e370b", None).await,
+        no(STRICT),
+        "the asker ran strict, whatever looser fence its start declared"
     );
 }
 
@@ -199,14 +231,19 @@ async fn a_session_the_book_brought_in_or_back_reads_by_that_start_wherever_it_l
 }
 
 // One line may say the agent fence and another strict of the same
-// session: it reads by the strictest, whichever is the newer.
+// session: it reads by the strictest, whichever is the newer. The
+// two are stamped a second apart, so neither order is a tie.
 #[tokio::test]
 async fn a_session_reads_by_the_strictest_of_the_starts_found_whichever_is_newer() {
-    let strict = || asked_now(&json!({"Agent": "strict"}), &json!({"carried": "s-oar1"}));
+    let now = jiff::Timestamp::now().as_millisecond();
+    let (older, newer) = (now - 2_000, now - 1_000);
+    let (strict, person) = (json!({"Agent": "strict"}), json!("Person"));
+    let carries = json!({"carried": "s-oar1"});
+    let (far, near) = (("wren", "0a1b2c3d"), (TERN, "5e551011"));
     let dir = tempfile::tempdir().expect("a temporary folder");
     let skiff = made_for(dir.path(), &[]);
-    began(&skiff, strict(), ("wren", "0a1b2c3d"));
-    began(&skiff, the_persons(), (TERN, "5e551011"));
+    began(&skiff, asked_at(older, &strict, &carries), far);
+    began(&skiff, asked_at(newer, &person, &json!({})), near);
 
     assert_eq!(
         reads(&skiff, "5e551011", Some("s-oar1")).await,
@@ -221,21 +258,14 @@ async fn a_session_reads_by_the_strictest_of_the_starts_found_whichever_is_newer
 
     let dir = tempfile::tempdir().expect("a temporary folder");
     let skiff = made_for(dir.path(), &[]);
-    let strict_hold = asked_now(
-        &json!({"Agent": "strict"}),
-        &json!({"started_by": "KESTRL"}),
-    );
-    began(&skiff, strict_hold, (TERN, "5e551011"));
-    began(
-        &skiff,
-        asked_now(&json!("Person"), &json!({"carried": "s-oar1"})),
-        ("wren", "0a1b2c3d"),
-    );
+    began(&skiff, asked_at(older, &person, &carries), far);
+    let started = json!({"started_by": "KESTRL"});
+    began(&skiff, asked_at(newer, &strict, &started), near);
 
     assert_eq!(
         reads(&skiff, "5e551011", Some("s-oar1")).await,
         no(STRICT),
-        "the session's own start is the newer and the looser"
+        "the hold's own start is the newer and the stricter"
     );
 }
 
@@ -275,9 +305,10 @@ async fn an_ask_that_says_a_word_this_node_does_not_know_is_refused_naming_the_w
 
     let answered = answers(&skiff, json!({"ReadsAsHere": asked})).await;
 
-    let refused = answered["Err"].as_str().unwrap_or_default();
-    assert!(
-        refused.contains("below"),
-        "the refusal names the word it doesn't know: {answered}"
+    let refused = "unknown field `below`, expected one of `machine`, `held`, `session`";
+    assert_eq!(
+        answered,
+        json!({"Err": refused}),
+        "the refusal names the word it doesn't know and those it does"
     );
 }

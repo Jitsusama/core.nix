@@ -95,13 +95,25 @@ function clocked(tally, last, now) {
 // the clock to pass ten minutes after it again, an hour and more
 // where it was set back an hour, and "five more" was untrue of that
 // (a council, 2026-12-14). It ends on what does take the mark off.
-const BEHIND = "launcher: the clock reads behind where it was last read, so the minutes "
-    + "his keys were heard in count for nothing and are asked for anew, the longer the "
-    + "further it was set back: Say You're Back takes the mark off";
+const BEHIND_SO = ", so the minutes his keys were heard in count for nothing and are asked "
+    + "for anew, the longer the further it was set back: Say You're Back takes the mark off";
+const BEHIND_NOW = "reads behind where it was last read";
+const BEHIND_LATE = "read behind where it was last read, some time before this line";
 function behind(tally, last, now) {
     const holds = Array.isArray(tally?.keyed) && tally.keyed.length > 0;
     const read = [last, now].every(Number.isFinite);
-    return holds && read && clocked(tally, last, now) === null ? BEHIND : "";
+    return holds && read && clocked(tally, last, now) === null ? behindSaid(false) : "";
+}
+
+// The line for a drop the piece tells: as `behind` says it where the
+// drop is told as it happens, and for one told after (`late`, by
+// `settled`) in words that say the clock read behind before the line
+// was written. Said late in the first's words, the journal dated the
+// clock's step to a moment it read on, where whoever lines the mark's
+// delay up with the clock's own record finds none (a council,
+// 2026-12-14).
+function behindSaid(late) {
+    return `launcher: the clock ${late ? BEHIND_LATE : BEHIND_NOW}${BEHIND_SO}`;
 }
 
 // The coming back that stands over a mark said at `marked`, and 0
@@ -114,16 +126,30 @@ function standing(still, marked) {
     return after ? since : 0;
 }
 
-// The coming back a tally's minutes could still say him back by, and 0
-// where there is none: the one the shell says stands (`still`), where
-// the tally is of it and it came after the mark said at `marked`. The
-// journal's line for minutes dropped is for these alone. Keys in use
-// from before the mark, a mark with no time and a tally of an older
-// coming back say nothing of him whatever the clock reads (`back`), so
-// of those the line said minutes were asked for anew where none ever
-// counted (a council, 2026-12-14).
-function counting(tally, still, marked) {
+// The coming back his keys could say him back by over a mark said at
+// `marked`, and 0 where none is: the one that stands after the mark
+// (`standing`), and a shell's own start that found no line kept
+// (`stillFrom` 0, Stillness.js's `started`) only where it came ten
+// minutes or more after the mark, as `back` says why. `back` and
+// `counting` both ask this: with the start's rule in `back` alone,
+// the journal's line for minutes dropped was written for a start
+// whose minutes never count (a council, 2026-12-14).
+function begun(still, marked) {
     const since = standing(still, marked);
+    const unseen = !(still?.stillFrom > 0) && since - marked < IN_USE;
+    return unseen ? 0 : since;
+}
+
+// The coming back a tally's minutes could still say him back by, and 0
+// where there is none: the one his keys could say him back by
+// (`begun`), where the tally is of it. The journal's line for minutes
+// dropped is for these alone. Keys in use from before the mark, a
+// mark with no time and a tally of an older coming back say nothing
+// of him whatever the clock reads (`back`), so of those the line said
+// minutes were asked for anew where none ever counted (a council,
+// 2026-12-14).
+function counting(tally, still, marked) {
+    const since = begun(still, marked);
     return since !== 0 && tally?.since === since ? since : 0;
 }
 
@@ -133,6 +159,55 @@ function counting(tally, still, marked) {
 // no minutes of theirs.
 function yet(since, asked, again) {
     return since !== 0 && (since !== asked || again > 0);
+}
+
+// What becomes of minutes dropped that the journal is owed a line
+// for: `owed` is the coming back they were of (0 for none), `since`
+// the one his keys could say him back by now (`begun`), and `door`
+// whether they may ask the door (`may`), may yet ask it for that
+// coming back (`yet`) and are asking it (`asking`). Still owed while
+// any ask is in flight, theirs or a press's, or the door may not be
+// asked: either may turn into a wait, by an ask that fails or a door
+// found. Told where they may yet ask and nothing is in flight, since
+// his keys then wait on those minutes. Owed no more once the door
+// answered, or once another coming back or none stands. Judged only
+// as the drop happened, one in either state went unsaid and his keys
+// then waited; and weighed for an ask in flight only after `yet`, one
+// under a press was told while the press ran, which the door's
+// answer then made a wait that never was (councils, 2026-12-14).
+// Nothing the piece shows turns on the last line's `yet` today: once
+// the door answered for a coming back its `yet` stays false, so a
+// drop kept owed there would be told nowhere either. It is let go all
+// the same, so a later change to `yet` can't tell it.
+function settled(owed, since, door) {
+    if (owed === 0 || owed !== since) {
+        return { owed: 0, tell: false };
+    }
+    if (door.asking) {
+        return { owed, tell: false };
+    }
+    if (door.may && door.yet) {
+        return { owed: 0, tell: true };
+    }
+    return { owed: door.yet ? owed : 0, tell: false };
+}
+
+// The coming back a drop was last told of (`told`), which withholds
+// the line from a further read behind: let go, as 0, once the tally
+// of that coming back is hands at the keys again (`hands`), so the
+// line is said once for a drop and not once for a coming back. Kept
+// for good, it withheld the line at every later clock set back in a
+// coming back, which may be a working day (a council, 2026-12-14).
+// Short of five minutes heard anew it stays: little was gathered,
+// and the line told already says the minutes are asked for anew. A
+// drop still owed its line is let go by the same rule: its minutes
+// heard anew, his keys wait on none of them, and told all the same
+// the line was written in the very call that asked the door by them
+// (a later council, that day).
+function latched(told, tally, now) {
+    const again = told !== 0 && tally?.since === told && Array.isArray(tally.keyed)
+        && hands(tally, now);
+    return again ? 0 : told;
 }
 
 // Whether the tally is hands at the keys at `now`: the five newest
@@ -267,12 +342,15 @@ function leftTo(ended, tries) {
 // while 0) once the clock reads `now`, having last been read at
 // `last`: as it was, and where the clock reads behind that, as long
 // again from the new reading as its count of asks that failed
-// (`tries`) leaves it. Kept under the old reading, his keys asked
-// later by as far as the clock was set back, with no ceiling (a
-// council, 2026-12-14).
+// (`tries`) leaves it, where that is the sooner. Kept under the old
+// reading, his keys asked later by as far as the clock was set back,
+// with no ceiling (a council, 2026-12-14). Left anew whichever was
+// sooner, a clock stepped back two seconds a minute before an ask
+// was due left his keys the whole wait again, up to an hour (a
+// later council, that day): a set back never makes the ask later.
 function releft(again, tries, last, now) {
     const setBack = [last, now].every(Number.isFinite) && now < last;
-    return again > 0 && setBack ? leftTo(now, tries) : again;
+    return setBack ? Math.min(again, leftTo(now, tries)) : again;
 }
 
 // How many asks in a row ended so (`tries`) as his keys, back in use
@@ -320,14 +398,11 @@ function tried(tries, since, asked) {
 // than any program: one that makes an input device of the kernel's,
 // as uinput gives, is heard as he is.
 function back(still, tally, marked, now) {
-    const since = still?.word === "here" ? still.since : 0;
-    if (![since, marked, now].every(Number.isFinite) || marked <= 0 || since <= marked) {
+    const since = begun(still, marked);
+    if (since === 0 || !Number.isFinite(now)) {
         return 0;
     }
     if (tally?.since !== since || !Array.isArray(tally.keyed) || !hands(tally, now)) {
-        return 0;
-    }
-    if (!(still.stillFrom > 0) && since - marked < IN_USE) {
         return 0;
     }
     return now - since >= IN_USE ? since : 0;

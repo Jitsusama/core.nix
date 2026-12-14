@@ -237,17 +237,34 @@ feed speaks.
   then, and deletes the hours its clock calls old. A last sample kept
   ahead of the clock is let go where the reading goes on from where it
   stopped; where the file is read from its start it stands, as the one
-  mark of what was counted, through every pass that reading takes and
-  until the length the file had as it began is passed, so a file read
-  again counts nothing twice however long it is. A file met
+  mark of what was counted, through every pass that reading takes, to
+  the length the file had as it began and no further: it is let go for
+  the first line that ends past that length, so a file read again
+  counts nothing twice however long it is and what it gains after is
+  read as any other. A file found shorter than the length kept, as one
+  cut at its tail while it was read again, is held to the length it
+  has. A file met
   part-written and grown since reads as one that gained samples, so
-  under a clock gone back what it grew by is counted again. A clock
+  under a clock gone back what it grew by is counted again; so too one
+  met short part-way through such a reading, as one written again in
+  place or cut at its tail, that grows back to what it held. One cut
+  and grown past the kept length between two passes is held to the old
+  length, and what it gained inside that is passed over. A kept last
+  sample that doesn't read is no mark, so what a file read from its
+  start under it still holds is counted again; the watch makes none
+  such, and the notes say one. A clock
   gone back and a sample once stamped ahead can't be told apart, and
   either way the error is the size of the clock's fault; while the last
-  sample is ahead of the clock the notes say its stamp.
+  sample is ahead of the clock the notes say its stamp, to the second,
+  and what the clock read, to the minute, at the pass that first met
+  it so, both in UTC. That reading is kept until the sample isn't
+  ahead, and no pass's own clock is said: the collection is written
+  only when its text differs, so a note that moved with the clock
+  had it written again every pass.
   Machines of one name are one in `rent`, their rates summed. Rent
   joins no budget, cap, forecast or
-  finding, and nothing reads `rent` yet. `src/rent.rs` prices a span,
+  finding. The agents daemon reads `rent` from the collection for a
+  machine's page. `src/rent.rs` prices a span,
   `src/rent_kept.rs` reads the file and keeps the hours.
 - **Waste.** Each cache write gets a cause: a compaction, a pause longer
   than the cache lives, a fresh session, a model change. Rebuilt context is

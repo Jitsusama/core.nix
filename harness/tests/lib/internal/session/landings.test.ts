@@ -225,3 +225,91 @@ describe("a message naming a landing", () => {
 		);
 	});
 });
+
+describe("an approval said as a landing", () => {
+	/** An approval of a colleague's change, as the review tools say one. */
+	const approval = {
+		change: "https://github.com/Harbour/world/pull/3101",
+		author: "morgan",
+		review: "77",
+		on: "keep on approving it",
+	};
+
+	it("is heard whole, and again at its own time once taken back", () => {
+		const events = bus();
+		const heard: unknown[] = [];
+		onLanded(events, (one) => heard.push(one));
+		const said = { ref: "world#3101", what: "Approved world#3101", approval };
+		const back = {
+			...said,
+			approval: {
+				...approval,
+				withdrawn: { at: "2026-11-01T12:05:00.000Z", how: "dismissed" },
+			},
+		};
+
+		sayLanded(events, said, noon);
+		sayLanded(events, back, noon);
+
+		expect(heard).toEqual([
+			{ at: "2026-11-01T12:00:00.000Z", ...said },
+			{ at: "2026-11-01T12:00:00.000Z", ...back },
+		]);
+	});
+
+	it("stands by when it was answered, past five landings since", () => {
+		const answered: Landing = {
+			...landing("world#3101 review 77", LANDINGS_FOR_MS / 60_000 + 30),
+			approval: {
+				...approval,
+				withdrawn: {
+					at: new Date(noon - 60_000).toISOString(),
+					how: "dismissed",
+				},
+			},
+		};
+		const since = [30, 20, 10, 5, 3].map((ago, at) =>
+			landing(`a#${at + 1}`, ago),
+		);
+
+		expect(withLanding(since, answered, noon).map((one) => one.ref)).toEqual([
+			"world#3101 review 77",
+			"a#5",
+			"a#4",
+			"a#3",
+			"a#2",
+		]);
+	});
+
+	it("stands no longer a day after it was answered", () => {
+		const answered: Landing = {
+			...landing("world#3101 review 77", 3 * (LANDINGS_FOR_MS / 60_000)),
+			approval: {
+				...approval,
+				withdrawn: {
+					at: new Date(noon - LANDINGS_FOR_MS - 60_000).toISOString(),
+					how: "the host refused",
+				},
+			},
+		};
+
+		expect(withLanding([landing("a#1", 5)], answered, noon)).toEqual([
+			landing("a#1", 5),
+		]);
+	});
+
+	it.each([
+		["no record", "yes"],
+		["one that names no change", { author: "morgan" }],
+		["one whose review is no text", { change: "x", review: 77 }],
+		[
+			"one taken back with no word of how",
+			{ change: "x", withdrawn: { at: "2026-11-01T12:05:00.000Z" } },
+		],
+	])("is no landing where its approval is %s", (name, said) => {
+		expect(
+			isLanding({ ...landing("world#3101"), approval: said }),
+			`${name} read as a landing`,
+		).toBe(false);
+	});
+});

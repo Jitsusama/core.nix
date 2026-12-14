@@ -164,6 +164,12 @@ export interface ConversationFacet {
 	messages(ref: ChangeRef): Promise<Message[]>;
 	postReview(ref: ChangeRef, review: WireReview): Promise<Posted>;
 	/**
+	 * Take back a review already submitted, named by the id its post
+	 * was answered with, saying `why` on the change. Left out where the
+	 * backend has no such act.
+	 */
+	dismissReview?(ref: ChangeRef, review: string, why: string): Promise<void>;
+	/**
 	 * Reply into a thread. Takes the whole thread because the
 	 * backends key a reply differently: one by the thread,
 	 * one by the comment that started it.

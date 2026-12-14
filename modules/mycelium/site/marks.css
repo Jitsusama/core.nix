@@ -1,0 +1,174 @@
+/* A cell's mark, wherever it is drawn, in one language: on the map, where
+   it is as large as its talk; on a row, small (rows.ts's cellMark, drawn
+   by the map's own classes); and on a group's line, a mark a cell
+   (rows.ts's marked). Filled at work, a ring where it waits, small and
+   faint where it talks with no one, a dashed gold ring for a maker that
+   has ended and a square for a receptor; ringed where it needs him, is
+   stuck, or the keys are on it. Loaded after outline.css, which sets a
+   group's marks out on its line. */
+
+/* ---- On the map, and on a row. ---- */
+
+/* A mark: filled when its cell is at work, hollow when it waits, small and
+   faint when it talks with no one, a dashed gold ring for a maker that has
+   ended, and a square for a receptor. */
+.mark {
+  cursor: pointer;
+}
+
+.mark .hit {
+  fill: none;
+  pointer-events: all;
+}
+
+.cell.moving {
+  fill: var(--strong);
+}
+
+.cell.idle {
+  fill: var(--background);
+  stroke: var(--strong);
+  stroke-width: 1.25;
+}
+
+.cell.silent {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1;
+  opacity: 0.55;
+}
+
+/* Out of reach: a ring cut in two, as the line to its machine is cut, in
+   the soft ink, since nothing is known of it until that machine answers.
+   It never wears the alert's ink: its machine's row does, once. The cuts
+   are shares of the ring, which says its length as 100 (web.ts), so they
+   are as plain on the smallest mark as on the largest, and lie on the
+   one slant at every size. */
+.cell.unreached {
+  fill: var(--background);
+  stroke: var(--muted);
+  stroke-width: 1.5;
+  stroke-dasharray: 32 18;
+  stroke-dashoffset: 3.5;
+  stroke-linecap: butt;
+}
+
+.cell.husk {
+  fill: var(--background);
+  stroke: var(--gold);
+  stroke-width: 1;
+  stroke-dasharray: 1.5 1.5;
+}
+
+.cell.receptor {
+  fill: var(--background);
+  stroke: var(--gold);
+  stroke-width: 1.25;
+}
+
+/* Rings: a cell that needs him, one that is stuck, and where the keys are. */
+.asks-ring {
+  fill: none;
+  stroke: var(--person);
+  stroke-width: 2.25;
+}
+
+.stuck-ring {
+  fill: none;
+  stroke: var(--alert);
+  stroke-width: 2.25;
+}
+
+.on-ring {
+  fill: none;
+  stroke: var(--tint);
+  stroke-width: 1.5;
+}
+
+/* The keys rest on a mark, so the ring round it is the map's focus. */
+.web:focus-visible .on-ring {
+  stroke: var(--accent);
+  stroke-width: 2.25;
+}
+
+/* What isn't among an opened cell's own, or wasn't found, steps back: a
+   drawing fades, where a word would go quiet instead. */
+.mark.recedes {
+  opacity: 0.3;
+}
+
+/* ---- On a group's line: a link a cell, set out by outline.css. ---- */
+
+/* A mark's own shape: a ring, in the strong ink. */
+.ol .cells a::before {
+  content: "";
+  box-sizing: border-box;
+  inline-size: 7px;
+  block-size: 7px;
+  border: 1.25px solid var(--strong);
+  border-radius: 50%;
+}
+
+/* At work it is filled: the ink cut to a disc by a mask, as the cursor's
+   sprig is cut, so it is a mark drawn and no fill a link wears. */
+.ol .cells .moving::before {
+  background: var(--strong);
+}
+
+@supports (mask: none) {
+  .ol .cells .moving::before {
+    border: 0;
+    border-radius: 0;
+    mask: radial-gradient(circle closest-side, black calc(100% - 0.5px), transparent);
+  }
+}
+
+.ol .cells .silent::before {
+  border: 1px solid var(--muted);
+  opacity: 0.55;
+}
+
+/* Out of reach: the same ring in the soft ink, cut in two on the same
+   slant by a mask, as the mark at work is cut to a disc; dashed where a
+   browser has no mask. */
+.ol .cells .unreached::before {
+  border: 1.25px dashed var(--muted);
+}
+
+@supports (mask: none) {
+  .ol .cells .unreached::before {
+    border-style: solid;
+    mask: conic-gradient(from 77.4deg, black 32%, transparent 0 50%, black 0 82%, transparent 0);
+  }
+}
+
+.ol .cells .receptor::before {
+  border-color: var(--gold);
+  border-radius: 1.2px;
+}
+
+/* The ring round a mark: of who must act, where its cell needs him or is
+   stuck; and round the one the pointer or the keys are on, as the map
+   rings the mark it is on, in the page's colour under the pointer and in
+   the focus' own where the keys hold it. */
+.ol .cells :is(.asks, .alert, a:hover, a:focus-visible)::after {
+  content: "";
+  position: absolute;
+  box-sizing: border-box;
+  inline-size: var(--pitch);
+  block-size: var(--pitch);
+  border: 1.5px solid var(--person);
+  border-radius: 50%;
+}
+
+.ol .cells .alert::after {
+  border-color: var(--alert);
+}
+
+.ol .cells a:hover::after {
+  border-color: var(--tint);
+}
+
+.ol .cells a:focus-visible::after {
+  border-color: var(--accent);
+}

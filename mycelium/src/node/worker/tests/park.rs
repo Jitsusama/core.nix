@@ -20,7 +20,7 @@ use super::super::Holdings;
 use super::asker::{asked, present};
 use super::leases::refuses;
 use super::reads::{client_with, room_below, started, worker_machine};
-use crate::node::ended::seats;
+use crate::node::ended::sessions_held;
 use crate::node::starts::Kept;
 use crate::store::memory::Memory;
 
@@ -355,27 +355,27 @@ fn of_no_asker() -> Value {
 /// look does that finds it there while the hold's command names it;
 /// its seats are kept in no file from here on, where the fixture's
 /// names one that can't be written.
-fn seated(machine: &mut Shared<Memory>, session: &str, hosted: bool) {
-    machine.seats = Arc::new(seats::Seats::keeping_in(None, false));
+fn sits(machine: &mut Shared<Memory>, session: &str, hosted: bool) {
+    machine.in_holds = Arc::new(sessions_held::SessionsHeld::keeping_in(None, false));
     let command = ["pi", "--session", session].map(str::to_owned);
-    let found = seats::Found {
+    let found = sessions_held::Found {
         session,
         hold: "5e551011",
         hosted,
         left: false,
         spoke: None,
     };
-    let hold = seats::Hold {
+    let hold = sessions_held::Hold {
         id: "5e551011",
         command: &command,
         since: "2026-12-09T00:00:00Z",
     };
     machine
-        .seats
+        .in_holds
         .look(&[found], &[hold], &[], jiff::Timestamp::now())
         .expect("a look");
     assert!(
-        machine.seats.sits(session, "5e551011"),
+        machine.in_holds.sits(session, "5e551011"),
         "{session} sits in the hold"
     );
 }
@@ -423,7 +423,7 @@ async fn a_naming_of_more_than_its_holds_own_session_leaves_it_told_of_no_asker(
         let mut machine = worker_machine(dir.path(), Some("\"fence\""));
         booked(&machine, vouched(), "skiff", "5e551011");
         if let Some((session, hosted)) = session_of {
-            seated(&mut machine, session, hosted);
+            sits(&mut machine, session, hosted);
         }
         let before = told(&machine).await;
         assert_eq!(
@@ -458,7 +458,7 @@ async fn a_session_that_names_itself_again_is_still_told_who_asked() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let mut session = worker_machine(dir.path(), Some("\"fence\""));
     booked(&session, vouched(), "skiff", "5e551011");
-    seated(&mut session, "01a1", false);
+    sits(&mut session, "01a1", false);
     let before = told(&session).await;
     assert_eq!(
         before["Ok"]["StartedOwn"]["asked"]["from"],
@@ -530,7 +530,7 @@ async fn each_flag_of_a_model_said_twice_leaves_its_hold_told_of_no_asker() {
             let dir = tempfile::tempdir().expect("a temporary folder");
             let mut session = worker_machine(dir.path(), Some("\"fence\""));
             booked(&session, vouched(), "skiff", "5e551011");
-            seated(&mut session, "01a1", false);
+            sits(&mut session, "01a1", false);
             let before = told(&session).await;
             assert_eq!(
                 before["Ok"]["StartedOwn"]["asked"]["from"],
@@ -560,26 +560,26 @@ async fn a_naming_of_a_session_held_in_another_hold_leaves_it_told_of_no_asker()
     let dir = tempfile::tempdir().expect("a temporary folder");
     let mut machine = worker_machine(dir.path(), Some("\"fence\""));
     booked(&machine, vouched(), "skiff", "5e551011");
-    machine.seats = Arc::new(seats::Seats::keeping_in(None, false));
+    machine.in_holds = Arc::new(sessions_held::SessionsHeld::keeping_in(None, false));
     let command = ["pi", "--session", "01b2"].map(str::to_owned);
-    let found = seats::Found {
+    let found = sessions_held::Found {
         session: "01b2",
         hold: "b0b0d1ce",
         hosted: false,
         left: false,
         spoke: None,
     };
-    let hold = seats::Hold {
+    let hold = sessions_held::Hold {
         id: "b0b0d1ce",
         command: &command,
         since: "2026-12-09T00:00:00Z",
     };
     machine
-        .seats
+        .in_holds
         .look(&[found], &[hold], &[], jiff::Timestamp::now())
         .expect("a look");
     assert!(
-        machine.seats.sits("01b2", "b0b0d1ce"),
+        machine.in_holds.sits("01b2", "b0b0d1ce"),
         "01b2 sits in the other hold"
     );
     let before = told(&machine).await;
@@ -692,7 +692,7 @@ async fn a_node_whose_sessions_cant_be_read_tells_no_session_who_asked() {
     let mut unread = worker_machine(dir.path(), None);
     let folder = dir.path().join("seats-unread.jsonl");
     fs::create_dir(&folder).expect("a folder where the seats are kept");
-    unread.seats = Arc::new(seats::kept_in(&folder));
+    unread.in_holds = Arc::new(sessions_held::kept_in(&folder));
     booked(&unread, vouched(), "skiff", "5e551011");
     assert_eq!(
         told(&unread).await,

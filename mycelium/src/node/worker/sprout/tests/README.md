@@ -28,6 +28,12 @@ to an area, each a module of `tests.rs` that shares its helpers:
   it started looser than strict, and strict where the node was
   started as any machine's is, reads no maker and its machine says
   no word of a room.
+- `behind.rs`: what a sprout's line keeps of its asker's word that
+  the person is behind it. Kept beside the node's count of the
+  asking hold's terminals, at a worker socket and at the node's own,
+  only from a process the asking session's pi started itself; and
+  dropped, the log told which words went, of a fenced command and
+  of a hold that counts no terminals.
 - `below.rs`: the fence a lane below its own hold declares where
   the node was started as any machine's is. The agent fence where
   the node reads for itself the machine that made it, or the machine
@@ -171,6 +177,16 @@ to an area, each a module of `tests.rs` that shares its helpers:
   presence. It holds the helper that asks one connection several
   asks in turn, each answer waited for ten minutes, past the five
   a sprout's asker is kept.
+- `start_behind.rs`: what the line of a plain start a cell's session
+  asks at the node's own socket keeps of who asked it. Nothing, of
+  one that says nothing of the person, the log told nothing. Of one
+  that says the person is behind it: that word beside the node's
+  count of the asking hold's terminals and no hash of a seed, only
+  from the very process the hold's one session names its owner; and
+  nothing, the log told once, from a process below that pi, from one
+  begun at another tick, and of a hold that counts no terminals. It
+  holds the stand-in for a session's pi, the test program run again
+  to ask the node as another process.
 - `started_again.rs`: what a hosted session's sprout keeps of its
   asking where its node can't count every join of its conversation.
   A node that owes a join told the node before it counts a join

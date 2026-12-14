@@ -13,17 +13,17 @@ use super::super::reads::{client_with, worker_machine};
 use super::super::stands::records;
 use super::{booked, of_no_asker, told, vouched};
 use crate::node::Shared;
-use crate::node::ended::seats;
+use crate::node::ended::sessions_held;
 use crate::node::worker::Holdings;
 use crate::store::memory::Memory;
 
 /// A room's node in `dir` whose hold 5e551011 the person's start was
 /// booked for, this process below that hold's program, its seats
 /// kept in no file and none taken yet.
-fn unseated(dir: &std::path::Path) -> Shared<Memory> {
+fn unheld(dir: &std::path::Path) -> Shared<Memory> {
     let mut session = worker_machine(dir, Some("\"fence\""));
     booked(&session, vouched(), "skiff", "5e551011");
-    session.seats = Arc::new(seats::Seats::keeping_in(None, false));
+    session.in_holds = Arc::new(sessions_held::SessionsHeld::keeping_in(None, false));
     session
 }
 
@@ -40,7 +40,7 @@ fn minted(at: jiff::Timestamp, mark: u8) -> String {
 fn looked(machine: &Shared<Memory>, found: &[(&str, bool)], at: jiff::Timestamp) {
     let command = ["pi".to_owned()];
     let found: Vec<_> = (found.iter())
-        .map(|&(session, hosted)| seats::Found {
+        .map(|&(session, hosted)| sessions_held::Found {
             session,
             hold: "5e551011",
             hosted,
@@ -48,18 +48,18 @@ fn looked(machine: &Shared<Memory>, found: &[(&str, bool)], at: jiff::Timestamp)
             spoke: None,
         })
         .collect();
-    let hold = seats::Hold {
+    let hold = sessions_held::Hold {
         id: "5e551011",
         command: &command,
         since: "2026-12-09T00:00:00Z",
     };
     machine
-        .seats
+        .in_holds
         .look(&found, &[hold], &[], at)
         .expect("a look");
     for one in found {
         assert!(
-            machine.seats.sits(one.session, "5e551011"),
+            machine.in_holds.sits(one.session, "5e551011"),
             "{} sits in the hold",
             one.session
         );
@@ -124,7 +124,7 @@ async fn a_hold_told_of_no_asker_is_still_told_nobody_attends_it() {
     let mut line = vouched();
     line["unattended"] = json!(true);
     booked(&session, line, "skiff", "5e551011");
-    session.seats = Arc::new(seats::Seats::keeping_in(None, false));
+    session.in_holds = Arc::new(sessions_held::SessionsHeld::keeping_in(None, false));
     let (first, next) = two_looks();
     let (its, later) = (minted(first, 1), minted(next, 2));
     looked(&session, &[(&its, false)], first);
@@ -146,7 +146,7 @@ async fn a_hold_told_of_no_asker_is_still_told_nobody_attends_it() {
 async fn sessions_first_held_in_a_hold_at_one_look_are_neither_that_holds_own() {
     for named in [0, 1] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let session = unseated(dir.path());
+        let session = unheld(dir.path());
         let (first, _) = two_looks();
         let both = [minted(first, 1), minted(first, 2)];
         looked(&session, &[(&both[0], false), (&both[1], false)], first);
@@ -166,7 +166,7 @@ async fn sessions_first_held_in_a_hold_at_one_look_are_neither_that_holds_own() 
 #[tokio::test]
 async fn a_session_held_after_a_hosts_conversation_is_not_that_holds_own() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let session = unseated(dir.path());
+    let session = unheld(dir.path());
     let (first, next) = two_looks();
     let (hosts, later) = (minted(first, 1), minted(next, 2));
     looked(&session, &[(&hosts, true)], first);
@@ -196,7 +196,7 @@ async fn the_session_its_holds_command_names_is_that_holds_own_before_any_look()
     let named_again = json!(["pi", "--session", "01a1", "--model", "opus-5"]);
     for command in [started, named_again] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let session = unseated(dir.path());
+        let session = unheld(dir.path());
         records(
             &session.held.join("5e551011.json"),
             "command",
@@ -221,7 +221,7 @@ async fn the_session_its_holds_command_names_is_that_holds_own_before_any_look()
 #[tokio::test]
 async fn a_hold_whose_command_names_its_session_has_no_other_whatever_was_held_first() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let session = unseated(dir.path());
+    let session = unheld(dir.path());
     let (first, _) = two_looks();
     let another = minted(first, 1);
     looked(&session, &[(&another, false)], first);
@@ -243,7 +243,7 @@ fn looked_across(
     let commands = commands.map(|command| command.iter().map(|&word| word.to_owned()).collect());
     let commands: [Vec<String>; 2] = commands;
     let found: Vec<_> = (found.iter())
-        .map(|&(session, hold, hosted)| seats::Found {
+        .map(|&(session, hold, hosted)| sessions_held::Found {
             session,
             hold,
             hosted,
@@ -251,16 +251,20 @@ fn looked_across(
             spoke: None,
         })
         .collect();
-    let holds =
-        [("5e551011", &commands[0]), ("b0b0d1ce", &commands[1])].map(|(id, command)| seats::Hold {
+    let holds = [("5e551011", &commands[0]), ("b0b0d1ce", &commands[1])].map(|(id, command)| {
+        sessions_held::Hold {
             id,
             command,
             since: "2026-12-09T00:00:00Z",
-        });
-    machine.seats.look(&found, &holds, &[], at).expect("a look");
+        }
+    });
+    machine
+        .in_holds
+        .look(&found, &holds, &[], at)
+        .expect("a look");
     for one in found {
         assert!(
-            machine.seats.sits(one.session, one.hold),
+            machine.in_holds.sits(one.session, one.hold),
             "{} sits in {}",
             one.session,
             one.hold
@@ -298,7 +302,7 @@ async fn a_holds_first_session_stays_its_own_beside_a_later_one_whichever_id_sor
         assert_eq!(its < later, mark < other, "the marks order the ids");
         for own in [true, false] {
             let dir = tempfile::tempdir().expect("a temporary folder");
-            let session = unseated(dir.path());
+            let session = unheld(dir.path());
             looked(&session, &[(&its, false)], first);
             looked(&session, &[(&its, false), (&later, false)], next);
             let which = format!("first marked {mark}, named its own: {own}");
@@ -329,7 +333,7 @@ async fn a_session_another_holds_command_names_is_not_this_holds_own() {
     let (none, its_own) = (vec!["pi"], vec!["pi", "--session-id", &*its]);
     for command in [none, its_own] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let session = unseated(dir.path());
+        let session = unheld(dir.path());
         records(
             &session.held.join("5e551011.json"),
             "command",
@@ -359,7 +363,7 @@ async fn a_session_another_holds_command_names_is_not_this_holds_own() {
 async fn a_command_that_names_its_session_inside_one_word_names_none() {
     let wrapped = json!(["sh", "-c", "exec pi --session-id 01a1"]);
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let session = unseated(dir.path());
+    let session = unheld(dir.path());
     records(
         &session.held.join("5e551011.json"),
         "command",
@@ -372,7 +376,7 @@ async fn a_command_that_names_its_session_inside_one_word_names_none() {
     );
 
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let session = unseated(dir.path());
+    let session = unheld(dir.path());
     records(&session.held.join("5e551011.json"), "command", wrapped);
     let (first, _) = two_looks();
     let its = minted(first, 1);
@@ -391,7 +395,7 @@ async fn a_command_that_names_its_session_inside_one_word_names_none() {
 #[tokio::test]
 async fn a_first_session_moved_away_or_hosted_no_more_leaves_the_open_ends_the_page_says() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let session = unseated(dir.path());
+    let session = unheld(dir.path());
     let (first, next) = two_looks();
     let (its, later) = (minted(first, 1), minted(next, 2));
     looked_across(
@@ -417,7 +421,7 @@ async fn a_first_session_moved_away_or_hosted_no_more_leaves_the_open_ends_the_p
     );
 
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let session = unseated(dir.path());
+    let session = unheld(dir.path());
     let hosts = minted(first, 1);
     looked(&session, &[(&hosts, true)], first);
     looked(&session, &[(&hosts, false)], next);
@@ -440,15 +444,15 @@ async fn a_session_held_alone_where_no_session_stood_is_its_holds_own_at_any_loo
     let (made, later) = (minted(next, 1), minted(last, 2));
 
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let session = unseated(dir.path());
+    let session = unheld(dir.path());
     looked(&session, &[], first);
-    assert_eq!(session.seats.first_of("5e551011"), None, "no seat yet");
+    assert_eq!(session.in_holds.first_of("5e551011"), None, "no seat yet");
     looked(&session, &[(&made, false)], next);
     let after = told_once_named(&session, &made).await;
     still_told(&session, &after, "seated alone at the hold's second look");
 
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let session = unseated(dir.path());
+    let session = unheld(dir.path());
     looked(&session, &[], first);
     looked(&session, &[(&made, false)], next);
     looked(&session, &[(&made, false), (&later, false)], last);
@@ -476,7 +480,7 @@ async fn a_session_taken_alone_at_a_later_look_stays_its_holds_own_beside_one_af
     let (made, later) = (minted(next, 1), minted(last, 2));
     for own in [true, false] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let session = unseated(dir.path());
+        let session = unheld(dir.path());
         looked(&session, &[], first);
         looked(&session, &[(&made, false)], next);
         looked(&session, &[(&made, false), (&later, false)], last);
@@ -496,13 +500,13 @@ async fn a_session_taken_alone_at_a_later_look_stays_its_holds_own_beside_one_af
 #[tokio::test]
 async fn a_session_held_after_two_taken_at_one_look_is_not_that_holds_own() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let session = unseated(dir.path());
+    let session = unheld(dir.path());
     let (first, next) = two_looks();
     let (pair, third) = ([minted(first, 1), minted(first, 2)], minted(next, 3));
     looked(&session, &[(&pair[0], false), (&pair[1], false)], first);
     let all = [(&*pair[0], false), (&*pair[1], false), (&*third, false)];
     looked(&session, &all, next);
-    assert_eq!(session.seats.first_of("5e551011"), None, "no first seat");
+    assert_eq!(session.in_holds.first_of("5e551011"), None, "no first seat");
     assert!(marks_its_hold(&session, &third).await);
 }
 
@@ -516,7 +520,7 @@ async fn a_session_held_after_two_taken_at_one_look_is_not_that_holds_own() {
 async fn sessions_held_at_two_looks_of_one_moment_are_neither_that_holds_own() {
     for named in [0, 1] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let session = unseated(dir.path());
+        let session = unheld(dir.path());
         let (first, _) = two_looks();
         let both = [minted(first, 1), minted(first, 2)];
         looked(&session, &[(&both[0], false)], first);
@@ -537,7 +541,7 @@ async fn a_session_taken_at_a_look_whose_clock_was_set_back_is_its_holds_first()
     let (its, later) = (minted(first, 1), minted(back, 2));
     for own in [true, false] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let session = unseated(dir.path());
+        let session = unheld(dir.path());
         looked(&session, &[(&its, false)], first);
         looked(&session, &[(&its, false), (&later, false)], back);
         if own {
@@ -561,26 +565,26 @@ async fn a_session_present_and_never_held_marks_a_hold_whose_command_names_none(
     let old = minted(first - jiff::SignedDuration::from_hours(1), 1);
 
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let machine = unseated(dir.path());
+    let machine = unheld(dir.path());
     let command = ["pi".to_owned()];
-    let found = seats::Found {
+    let found = sessions_held::Found {
         session: &old,
         hold: "5e551011",
         hosted: false,
         left: false,
         spoke: None,
     };
-    let hold = seats::Hold {
+    let hold = sessions_held::Hold {
         id: "5e551011",
         command: &command,
         since: "2026-12-09T00:00:00Z",
     };
     machine
-        .seats
+        .in_holds
         .look(&[found], &[hold], &[], first)
         .expect("a look");
     assert!(
-        !machine.seats.sits(&old, "5e551011"),
+        !machine.in_holds.sits(&old, "5e551011"),
         "present, and no seat"
     );
     assert!(
@@ -589,7 +593,7 @@ async fn a_session_present_and_never_held_marks_a_hold_whose_command_names_none(
     );
 
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let machine = unseated(dir.path());
+    let machine = unheld(dir.path());
     assert!(marks_its_hold(&machine, &old).await, "before any look");
 }
 
@@ -604,12 +608,16 @@ async fn a_holds_first_session_is_its_own_for_the_node_started_after_the_one_tha
     let (its, later) = (minted(first, 1), minted(next, 2));
     for own in [true, false] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let mut session = unseated(dir.path());
+        let mut session = unheld(dir.path());
         let file = dir.path().join("seats");
-        session.seats = Arc::new(seats::Seats::keeping_in(Some(file.clone()), false));
+        session.in_holds = Arc::new(sessions_held::SessionsHeld::keeping_in(
+            Some(file.clone()),
+            false,
+        ));
         looked(&session, &[(&its, false)], first);
-        session.seats = Arc::new(seats::Seats::kept_in(file).expect("the seats are read"));
-        assert!(session.seats.sits(&its, "5e551011"), "the seat is kept");
+        session.in_holds =
+            Arc::new(sessions_held::SessionsHeld::kept_in(file).expect("the seats are read"));
+        assert!(session.in_holds.sits(&its, "5e551011"), "the seat is kept");
         looked(&session, &[(&its, false), (&later, false)], next);
         if own {
             let after = told_once_named(&session, &its).await;
@@ -629,7 +637,7 @@ async fn each_session_a_holds_command_names_is_that_holds_own() {
     let command = json!(["pi", "--session-id", "01a1", "--session", "01a2"]);
     for named in ["01a1", "01a2"] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let session = unseated(dir.path());
+        let session = unheld(dir.path());
         records(
             &session.held.join("5e551011.json"),
             "command",
@@ -646,11 +654,11 @@ fn record_of(id: &str) -> String {
     format!("/home/kite/.pi/agent/sessions/--s-t--/2026-12-09T00-00-00-000Z_{id}.jsonl")
 }
 
-/// The node [`unseated`] lays under `dir`, its hold 5e551011
+/// The node [`unheld`] lays under `dir`, its hold 5e551011
 /// keeping `command` where one is given, as the hold of a start by
 /// that command does.
 fn started_by(dir: &std::path::Path, command: Option<Value>) -> Shared<Memory> {
-    let skiff = unseated(dir);
+    let skiff = unheld(dir);
     if let Some(command) = command {
         records(&skiff.held.join("5e551011.json"), "command", command);
     }

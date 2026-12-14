@@ -8,6 +8,7 @@
   press of the "?" opens the list by the kit's script where the browser has no command for it, an
   arrow on the theme switch chooses a look and leaves the cursor, the look holds
   to the next visit, its mark takes each look's own tint from the kit, a document under a hero
-  answers a tap on its keys, and the web-design skill's page checks pass at a phone's width and a
-  desk's in both looks, with nothing logged
+  answers a tap on its keys, the web-design skill's page checks pass at a phone's width and a
+  desk's in both looks, measuring nothing while a face is still on its way, with nothing logged,
+  and with scripts off the home still stands, its title in a face the kit brought
 ''

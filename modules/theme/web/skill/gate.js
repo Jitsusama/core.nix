@@ -130,16 +130,10 @@
     }
     return holds();
   };
-  const press = (key, code) =>
+  const asked = { key: "?", code: "Slash", shiftKey: true };
+  const ask = () =>
     (page.activeElement ?? page.body).dispatchEvent(
-      new KeyboardEvent("keydown", {
-        key,
-        code,
-        shiftKey: key === "?",
-        bubbles: true,
-        cancelable: true,
-        composed: true,
-      }),
+      new KeyboardEvent("keydown", { ...asked, bubbles: true, cancelable: true, composed: true }),
     );
   const theSwitch = '[role="radiogroup"][aria-label="Theme"]';
   let keysList = keysHeading();
@@ -248,21 +242,17 @@
       const quoted = words === "" ? "" : ` ${JSON.stringify([...words].slice(0, 40).join(""))}`;
       return `<${element.localName}>${quoted}${apart(element)}`;
     };
-    press("?", "Slash");
+    ask();
     if (await within(() => shown(keysHeading()))) {
       keysList = keysHeading();
       switchDrawn = switchDrawn || page.querySelector(theSwitch) !== null;
-      // A modal <dialog> closes on a real Escape by the browser's own hand,
-      // which a made-up key never triggers, so it's asked to close the way
-      // that Escape asks it.
-      const dialog = keysList.closest("dialog");
-      if (dialog?.matches(":modal") && typeof dialog.requestClose === "function") {
-        dialog.requestClose();
-      } else {
-        press("Escape", "Escape");
-      }
+      // Escape is pressed, and the browser's part of it done, by the one
+      // rule the keys probe shares (seen.js, run before this). A list left
+      // up is said to be, since whatever is run next reads it as at rest.
+      const kept = globalThis.webSkill.escaped(keysList);
       if (!(await within(() => !shown(keysList)))) {
-        missing.push("Escape didn't close the Keys list");
+        const over = "so it's still over the page for every probe after this one";
+        missing.push(`Escape didn't close the Keys list, ${over}${kept === "" ? "" : `: ${kept}`}`);
       } else if (!(await within(cameBack))) {
         // A page drawn again may hand focus back a frame or two later.
         missing.push(`focus didn't come back after Escape: it's on ${where(page.activeElement)}`);

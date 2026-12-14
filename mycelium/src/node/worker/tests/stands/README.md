@@ -124,7 +124,7 @@ helpers:
   cases of a park a boot ago return early where the machine names
   no boot, and say so only in output a passing run keeps to
   itself; the rule they lean on is held whatever the machine
-  names by the cases beside `rouse/seat.rs`.
+  names by the cases beside `rouse/session_judged.rs`.
 - `rouse_left.rs`: which names a session out of reach has left
   to that node's reading. One in reach that waits has left none,
   whatever a session that ended later went by; and one out of

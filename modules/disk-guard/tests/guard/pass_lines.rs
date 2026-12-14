@@ -5,6 +5,7 @@
 
 use disk_guard::band::Band;
 use disk_guard::daemon::LastPass;
+use disk_guard::giving_way::Way;
 use disk_guard::pace::Paced;
 use disk_guard::pass::{
     Acted, End, Failing, Outcome, Report, Spent, failed_line, failing, told, unheard_line,
@@ -120,8 +121,26 @@ fn the_status_keeps_what_a_pass_freed_and_what_it_never_measured_apart() {
         "the status kept other than what a pass freed and what it never measured"
     );
     assert_eq!(
-        (last.end.as_str(), last.path),
+        (last.end.as_str(), last.path.clone()),
         ("stopped", PathBuf::from("/home"))
+    );
+    // A stop of the guard's own says no giving way, by either key: the
+    // bar reads a kind as a pass that gave way.
+    let said = serde_json::to_value(&last).unwrap();
+    assert_eq!(
+        (said.get("gave_way"), said.get("way")),
+        (None, None),
+        "the status said a giving way of a pass that gave way to nothing: {said}"
+    );
+    let call = Way::Call(PathBuf::from("/run/user/1000/calls-heard"));
+    let said = serde_json::to_value(last.gave_way(Some(&call))).unwrap();
+    assert_eq!(
+        (said["gave_way"].as_str(), said["way"].as_str()),
+        (
+            Some("the writers' hold /run/user/1000/calls-heard keeps"),
+            Some("call")
+        ),
+        "the status of a pass that gave way to a call: {said}"
     );
 }
 

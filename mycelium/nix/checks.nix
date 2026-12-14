@@ -202,12 +202,88 @@ let
     assert staticTested.stdenv.hostPlatform.config == static.stdenv.hostPlatform.config;
     true;
 
-  # The package built from all its tests read, the tests, the pages
-  # and the folders' notes with the code, which the package a machine
-  # takes leaves out (nix/package.nix). Every check here that runs a
-  # test, lints one or type-checks one is made from this, so none
-  # passes by reading a source the tests aren't in.
+  # The package built from its tests read, the tests and the folders'
+  # notes with the code, which the package a machine takes leaves out
+  # (nix/package.nix). Every check here that runs a test, lints one or
+  # type-checks one is made from this, so none passes by reading a
+  # source the tests aren't in. It holds no page and neither of the two
+  # tests that read the pages, so a change of pages builds none of
+  # those checks anew: `mycelium-says-its-pages` is made from a source
+  # of its own, which holds them.
   whole = package.override { gateTests = true; };
+
+  # A check that has clippy read programs of the crate's and then runs
+  # their tests, as `mycelium-passes-clippy` below says of itself:
+  # `from` is the package whose source holds them, `lint` what clippy
+  # is asked to read, `run` the test programs cargo is asked for,
+  # `count` how many they are and `whose` their name in words.
+  lintsThenRuns =
+    {
+      name,
+      from,
+      lint,
+      run,
+      count,
+      whose,
+    }:
+    let
+      made = from.overrideAttrs (old: {
+        pname = name;
+        nativeBuildInputs = old.nativeBuildInputs ++ old.nativeCheckInputs ++ [ pkgs.clippy ];
+        buildPhase = ''
+          set -o pipefail
+          say() { echo "${name}: $*"; }
+          built=$TMPDIR/tests-built
+          CARGO_TARGET_DIR=$TMPDIR/tests CARGO_PROFILE_DEV_DEBUG=0 \
+            cargo test ${run} --offline --no-run > "$built" 2>&1 &
+          building=$!
+          found=$TMPDIR/clippy-found
+          lints=0
+          cargo clippy ${lint} --offline -- -D warnings 2>&1 | tee "$found" || lints=1
+          ran=$TMPDIR/tests-ran
+          : > "$ran"
+          tests=0
+          if wait "$building"; then
+            cat "$built"
+            CARGO_TARGET_DIR=$TMPDIR/tests CARGO_PROFILE_DEV_DEBUG=0 \
+              cargo test ${run} --offline --no-fail-fast 2>&1 | tee "$ran" || tests=1
+          else
+            cat "$built"
+            tests=2
+          fi
+          if [ "$lints" = 1 ]; then
+            grep -E '^(error|warning)' "$found" | sed -n '1,8p' || true
+            say "clippy did not end clean; its first error lines are said again above," \
+              "the rest in this build's log"
+          fi
+          if [ "$tests" = 2 ]; then
+            say "${whose} did not all build, as cargo's lines above say"
+          elif [ "$tests" = 1 ]; then
+            grep -E '^test .* \.\.\. FAILED$' "$ran" | sed -n '1,8p' || true
+            grep -E '^test result: ' "$ran" || true
+            say "the run of ${whose} did not end clean; those that failed, eight at" \
+              "most, and each result line cargo said are said again above"
+          else
+            counted=$(grep -Ec '^test result: ok\. [1-9][0-9]* passed; 0 failed' "$ran" || true)
+            if [ "$counted" != ${toString count} ]; then
+              grep -E '^test result: ' "$ran" || true
+              say "$counted of cargo's result lines count a test passed, each it said" \
+                "being said again above, where ${whose} make ${toString count}, which" \
+                "proves nothing of them"
+              tests=1
+            fi
+          fi
+          if [ "$lints" != 0 ] || [ "$tests" != 0 ]; then
+            exit 1
+          fi
+        '';
+        doCheck = false;
+        installPhase = ''
+          touch $out
+        '';
+      });
+    in
+    if pkgs.stdenv.hostPlatform.isDarwin then made.overrideAttrs { __noChroot = true; } else made;
 
   checks = {
     # The dev shell's cargo, built over a stand-in that says its words, sends
@@ -294,12 +370,16 @@ let
       assert !package.doCheck;
       # And the package is built from the code alone, so a change of
       # pages, notes or tests builds no machine its command anew, while
-      # this is built from all the tests read (nix/package.nix).
+      # this is built from the tests read, and from no page, so a change
+      # of pages builds it no more anew (nix/package.nix).
       assert !builtins.pathExists "${package.src}/tests";
       assert !builtins.pathExists "${package.src}/PROTOCOL.md";
       assert !builtins.pathExists "${package.src}/src/README.md";
       assert builtins.pathExists "${tested.src}/tests";
-      assert builtins.pathExists "${tested.src}/PROTOCOL.md";
+      assert !builtins.pathExists "${tested.src}/PROTOCOL.md";
+      assert !builtins.pathExists "${tested.src}/protocol";
+      assert !builtins.pathExists "${tested.src}/tests/written.rs";
+      assert !builtins.pathExists "${tested.src}/tests/mission_written.rs";
       assert
         profile == {
           inherits = "release";
@@ -393,89 +473,71 @@ let
     # stood red at main from the 797th to the 800th, every merge's
     # checks green, since none of them builds the library's tests,
     # and building those here took 326 seconds where the check takes
-    # 202; as a test of their own they add none. With them, since
-    # later that day, run those of tests/written.rs, which read
-    # PROTOCOL.md's pages against what the crate makes public: they were
-    # tests of the library's too, so the document and a value it
-    # quotes could part at a merge whose checks were green, and they
-    # build on the library the command's tests already need. With
-    # them runs tests/mission_written.rs,
-    # which reads the socket's page against what a node keeps of a
-    # mission as they read theirs, and is a program apart only
-    # because tests/written.rs is full: left for main, that page and
-    # the judging could part at a merge whose checks were green. No
-    # test of the library and no other under tests/ runs here: those
-    # are left for main as before (scripts/merge-gate.sh). A run in
-    # which cargo ran none of one of the four fails, since a run of
-    # no test ends as a pass does, and that refusal says the result
-    # lines it read and how many counted; a tree without
-    # tests/sources/, tests/written.rs or tests/mission_written.rs
-    # fails sooner, as tests
-    # that did not build. Each of the four runs though another
-    # fails, so a red names the tests that failed in all, eight of
-    # them at most, and each one's result line. They find on their
-    # path what the package gives its tests wherever they run.
+    # 202; as a test of their own they add none. The two that read
+    # PROTOCOL.md's pages against the crate are not in this check's
+    # source and run in `mycelium-says-its-pages`, so a change of
+    # pages never builds this anew. No test of the library and no other
+    # under tests/ runs here: those are left for main
+    # (scripts/merge-gate.sh). A run in which cargo ran none of one of
+    # the two fails, since a run of no test ends as a pass does, and
+    # that refusal says the result lines it read and how many counted;
+    # a tree without tests/sources/ fails sooner, as tests that did
+    # not build. Each of the two runs though the other fails, so a red
+    # names the tests that failed in all, eight of them at most, and
+    # each one's result line. They find on their path what the package
+    # gives its tests wherever they run.
     # On a Mac it asks to be built
     # outside Nix's sandbox, as every check that runs tests does there
     # (nix/package.nix says what the sandbox refuses); no gate asks a
     # Mac for it.
     mycelium-passes-clippy =
       let
-        judged = whole.overrideAttrs (old: {
-          pname = "mycelium-passes-clippy";
-          nativeBuildInputs = old.nativeBuildInputs ++ old.nativeCheckInputs ++ [ pkgs.clippy ];
-          buildPhase = ''
-            set -o pipefail
-            built=$TMPDIR/command-tests-built
-            CARGO_TARGET_DIR=$TMPDIR/command-tests CARGO_PROFILE_DEV_DEBUG=0 \
-              cargo test --bin mycelium --test sources --test written --test mission_written --offline --no-run > "$built" 2>&1 &
-            building=$!
-            found=$TMPDIR/clippy-found
-            lints=0
-            cargo clippy --all-targets --offline -- -D warnings 2>&1 | tee "$found" || lints=1
-            ran=$TMPDIR/command-tests-ran
-            : > "$ran"
-            tests=0
-            if wait "$building"; then
-              cat "$built"
-              CARGO_TARGET_DIR=$TMPDIR/command-tests CARGO_PROFILE_DEV_DEBUG=0 \
-                cargo test --bin mycelium --test sources --test written --test mission_written --offline --no-fail-fast 2>&1 | tee "$ran" || tests=1
-            else
-              cat "$built"
-              tests=2
-            fi
-            if [ "$lints" = 1 ]; then
-              grep -E '^(error|warning)' "$found" | sed -n '1,8p' || true
-              echo "mycelium-passes-clippy: clippy did not end clean; its first error lines are said again above, the rest in this build's log"
-            fi
-            if [ "$tests" = 2 ]; then
-              echo "mycelium-passes-clippy: the command's tests, the sources', the written's or the mission's did not build, as cargo's lines above say"
-            elif [ "$tests" = 1 ]; then
-              grep -E '^test .* \.\.\. FAILED$' "$ran" | sed -n '1,8p' || true
-              grep -E '^test result: ' "$ran" || true
-              echo "mycelium-passes-clippy: the run of the command's tests, the sources', the written's and the mission's did not end clean; those that failed, eight at most, and each result line cargo said are said again above"
-            else
-              counted=$(grep -Ec '^test result: ok\. [1-9][0-9]* passed; 0 failed' "$ran" || true)
-              if [ "$counted" != 4 ]; then
-                grep -E '^test result: ' "$ran" || true
-                echo "mycelium-passes-clippy: $counted of cargo's result lines count a test passed, each it said being said again above, where the command's, the sources', the written's and the mission's make four, which proves nothing of them"
-                tests=1
-              fi
-            fi
-            if [ "$lints" != 0 ] || [ "$tests" != 0 ]; then
-              exit 1
-            fi
-          '';
-          doCheck = false;
-          installPhase = ''
-            touch $out
-          '';
-        });
-        mac = pkgs.stdenv.hostPlatform.isDarwin;
+        judged = lintsThenRuns {
+          name = "mycelium-passes-clippy";
+          from = whole;
+          lint = "--all-targets";
+          run = "--bin mycelium --test sources";
+          count = 2;
+          whose = "the command's tests and the sources'";
+        };
       in
       assert builtins.pathExists "${judged.src}/tests";
-      assert builtins.pathExists "${judged.src}/PROTOCOL.md";
-      if mac then judged.overrideAttrs { __noChroot = true; } else judged;
+      assert !builtins.pathExists "${judged.src}/PROTOCOL.md";
+      assert !builtins.pathExists "${judged.src}/tests/written.rs";
+      judged;
+
+    # What PROTOCOL.md and its pages say of the node's own words and
+    # limits holds against the code: tests/written.rs and
+    # tests/mission_written.rs pass, and clippy finds nothing in them
+    # at the lints Cargo.toml sets. It is made from the code, those two
+    # and the pages (nix/package.nix), the one source here that holds a
+    # page, so a head of pages alone builds this anew and none of the
+    # checks that lint, type-check or run the other tests: those took
+    # most of what such a head waited for. A red is clippy not ending
+    # clean, a test that failed, tests that did not build or a run of
+    # none of one of the two. The two run nowhere else among the
+    # checks: not optimised, not in the dev or the static build, and
+    # no Mac's types are read against them, which is what the split
+    # gives up.
+    mycelium-says-its-pages =
+      let
+        paged = lintsThenRuns {
+          name = "mycelium-says-its-pages";
+          from = package.override { pageTests = true; };
+          lint = "--test written --test mission_written";
+          run = "--test written --test mission_written";
+          count = 2;
+          whose = "the written's tests and the mission's";
+        };
+      in
+      # The pages and the two that read them are in its source, and no
+      # other test is.
+      assert builtins.pathExists "${paged.src}/PROTOCOL.md";
+      assert builtins.pathExists "${paged.src}/protocol";
+      assert builtins.pathExists "${paged.src}/tests/written.rs";
+      assert builtins.pathExists "${paged.src}/tests/mission_written.rs";
+      assert !builtins.pathExists "${paged.src}/tests/sources";
+      paged;
 
     # Rust is laid out as rustfmt lays it out. What asks is a script
     # (scripts/rust-is-formatted.sh), so whatever else asks it of a

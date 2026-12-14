@@ -18,7 +18,9 @@ use crate::session::{Session, is_set};
 /// apart from those, the addresses of the sessions on other machines that
 /// say a to-do now (`sayers`), which only an address a presence goes by
 /// is matched to, since a folder or a quest may bear the same letters and
-/// be another's; and the instant that is judged at, which a want riding out its machine's
+/// be another's, and the quests those sessions keep (`kept`), which only
+/// the quest a presence has loaded is matched to; and the instant that
+/// is judged at, which a want riding out its machine's
 /// redial is weighed by (`Session::rides`), with the sessions elsewhere he
 /// could join before their machines went out of reach (`joined_still`)
 /// and when each was last heard in reach (ride.rs's `reached_still`).
@@ -26,6 +28,7 @@ use crate::session::{Session, is_set};
 pub struct JoelCan {
     names: HashSet<String>,
     sayers: HashSet<String>,
+    kept: HashSet<String>,
     at: i64,
     joined: HashSet<String>,
     reached: HashMap<String, i64>,
@@ -40,6 +43,12 @@ impl JoelCan {
     /// another machine.
     pub fn said_by(&self, address: &str) -> bool {
         self.sayers.contains(address)
+    }
+
+    /// Whether a session on another machine says a to-do now on `quest`,
+    /// which it keeps. No quest at all is kept by nobody.
+    pub fn kept_elsewhere(&self, quest: &str) -> bool {
+        !quest.is_empty() && self.kept.contains(quest)
     }
 
     /// The same, judged at `now_ms`, in milliseconds since 1970. One never
@@ -101,24 +110,36 @@ impl JoelCan {
     /// the names (`sayers`): among them, every session that owned a
     /// folder or a quest of the sayer's letters read as waiting on him
     /// too (a council, 2026-12-14). Its address is taken as said: a
-    /// presence's addresses are matched to it letter for letter
+    /// presence's own address is matched to it letter for letter
     /// (`asks_joel`), so one in small letters keeps no quest that
-    /// capitals name.
+    /// capitals name. The quest it keeps is kept apart as well (`kept`),
+    /// and matched only to the quest a presence has loaded: a quest
+    /// minted bare is spelt as its keeper's address, so among the names
+    /// those letters reached every session that owned a folder so
+    /// named, the same fault by another road (a later council, that
+    /// day).
+    ///
+    /// Both words weighed for a far record are its sayer's own, the
+    /// address it goes by and the quest it names, so a session
+    /// elsewhere that says another keeper's letters for its address
+    /// counts for that keeper's quest. Nothing here can tell: the node
+    /// takes an address from a presence as said.
     pub fn from_to_dos<'a>(records: impl IntoIterator<Item = &'a Value>) -> Self {
         let mut names = HashSet::new();
         let mut sayers = HashSet::new();
+        let mut kept = HashSet::new();
         for record in records {
             if record.get("state").and_then(Value::as_str) != Some("now") {
                 continue;
             }
-            if let Some(quest) = quest_of(record) {
-                names.insert(quest.to_owned());
-            }
+            let quest = quest_of(record);
             if far(record) {
                 sayers.extend(sayer(record).map(str::to_owned));
+                kept.extend(quest.map(str::to_owned));
                 continue;
             }
-            names.extend(quest_of(record).map(kept_by));
+            names.extend(quest.map(str::to_owned));
+            names.extend(quest.map(kept_by));
             let owner = record
                 .pointer("/item/owner/address")
                 .and_then(Value::as_str);
@@ -127,6 +148,7 @@ impl JoelCan {
         Self {
             names,
             sayers,
+            kept,
             at: 0,
             joined: HashSet::new(),
             reached: HashMap::new(),
@@ -141,9 +163,13 @@ impl JoelCan {
 /// reads (an `of` that is no text, a `far` that is no yes or no) still
 /// marks the record: taken for the folder's own, it would count for
 /// every session of the quest it names, the reading that counts for
-/// most, on the word of a record nobody could read.
+/// most, on the word of a record nobody could read. A mark that is
+/// null is one not laid, as a field left out is written by some: read
+/// as laid, it dropped a folder's own to-do from every count, with
+/// nothing said (a council, 2026-12-14).
 fn far(record: &Value) -> bool {
-    record.get("of").is_some() || record.get("far").is_some_and(|far| far != false)
+    let laid = |mark: &str| record.get(mark).filter(|mark| !mark.is_null());
+    laid("of").is_some() || laid("far").is_some_and(|far| far != false)
 }
 
 /// The address of the session on another machine that said a to-do: what
@@ -217,8 +243,10 @@ pub fn asks_a_secret(wants: &Value) -> bool {
 /// stands only while its quest, or the session itself, has something he
 /// can do now (`joel_can`), since a presence mirrors every item it keeps,
 /// ready or not: by a name it owns or an address it goes by, or, for a
-/// to-do it says on another machine, by an address it goes by alone,
-/// never by a name it owns. A question is his whoever carries its session: the
+/// to-do it says on another machine, by its own address alone (`own`),
+/// never by a name it owns, and for one the keeper of its quest says
+/// there, by the quest it has loaded alone (`loaded`). A question is
+/// his whoever carries its session: the
 /// harness keeps in the one want a presence leads with only what it marks
 /// his (`forPerson`, its lib/mesh/want.ts), so one standing there is
 /// already its verdict, and the rule on who orchestrates a session that
@@ -262,11 +290,40 @@ pub fn asks_joel(presence: Option<&Value>, joel_can: &JoelCan) -> bool {
             names("owns").any(|name| joel_can.contains(name))
                 || names("addresses")
                     .filter(|name| shaped(name))
-                    .any(|name| joel_can.contains(name) || joel_can.said_by(name))
+                    .any(|name| joel_can.contains(name))
+                || joel_can.said_by(own(presence))
+                || joel_can.kept_elsewhere(loaded(presence))
         }
         Some(SECRET_ASK) => false,
         _ => true,
     }
+}
+
+/// The address a presence goes by as its own, as a session's is read
+/// (`Session::address`, which a case holds this to): the first it
+/// lists, or none. One it lists after is a weaker claim and may be
+/// another session's own, so a to-do that session says elsewhere
+/// counted for a session here that said nothing (a council,
+/// 2026-12-14). It is taken as it stands: a sayer is kept only in an
+/// address's shape (`sayer`), so a first entry out of that shape
+/// matches none.
+fn own(presence: &Value) -> &str {
+    presence
+        .pointer("/addresses/0")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+}
+
+/// The quest a presence says it has loaded, as a session's own is read
+/// (`Session::quest`, which a case holds this to): its questInfo's id,
+/// else the older `quest`, and never one of its `owns`, which also
+/// names its folder, its repositories and its groups.
+fn loaded(presence: &Value) -> &str {
+    presence
+        .pointer("/questInfo/id")
+        .and_then(Value::as_str)
+        .or_else(|| presence.get("quest")?.as_str())
+        .unwrap_or("")
 }
 
 /// The one answer a look asking nothing back offers, saying it was seen
@@ -295,352 +352,4 @@ pub fn only_shows(wants: &Value) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use serde_json::json;
-
-    use super::*;
-
-    fn can(names: &[&str]) -> JoelCan {
-        JoelCan {
-            names: names.iter().map(|name| (*name).to_owned()).collect(),
-            ..JoelCan::default()
-        }
-    }
-
-    #[test]
-    fn a_session_elsewhere_stays_joined_through_its_machines_redial_and_no_longer() {
-        let far = |address: &str, state: &str, attach: Value| {
-            json!({"here": false, "state": state, "attach": attach,
-                "presence": {"addresses": [address]}})
-        };
-        let words = || json!(["mycelium", "attach", "s"]);
-        let held = |earlier: &[&str], records: &[Value]| {
-            let earlier: HashSet<String> = earlier.iter().map(|one| (*one).to_owned()).collect();
-            let mut still: Vec<String> = joined_still(&earlier, records.iter().map(Session))
-                .into_iter()
-                .collect();
-            still.sort();
-            still.join(" ")
-        };
-        let reached = [
-            far("JOIN", "running", words()),
-            far("BARE", "running", Value::Null),
-            json!({"here": true, "presence": {"addresses": ["HOME"]}}),
-        ];
-        assert_eq!(
-            held(&[], &reached),
-            "JOIN",
-            "in reach, each elsewhere the node gives words to attach to; none here"
-        );
-        let lost = [
-            far("JOIN", "unreachable", Value::Null),
-            far("BARE", "unreachable", Value::Null),
-        ];
-        assert_eq!(
-            held(&["JOIN"], &lost),
-            "JOIN",
-            "out of reach, the node giving no words, one held before is held still"
-        );
-        assert_eq!(
-            held(&[], &lost),
-            "",
-            "one never held, as after the daemon started mid-redial, is not"
-        );
-        assert_eq!(
-            held(&["JOIN", "GONE"], &[far("JOIN", "running", Value::Null)]),
-            "",
-            "back in reach with no words it is held no more, nor is one heard no longer"
-        );
-    }
-
-    #[test]
-    fn an_action_is_joels_only_while_he_can_do_it_now() {
-        let presence = json!({"wants": {"kind": "action"}, "owns": ["QEST-A"], "addresses": ["P"]});
-        assert!(
-            asks_joel(Some(&presence), &can(&["QEST-A"])),
-            "its quest has his item"
-        );
-        assert!(
-            asks_joel(Some(&presence), &can(&["P"])),
-            "the session itself has"
-        );
-        assert!(
-            !asks_joel(Some(&presence), &can(&["QEST-B"])),
-            "another's isn't his"
-        );
-        let odd = json!({"wants": {"kind": "action"}, "addresses": ["A-B"]});
-        assert!(
-            !asks_joel(Some(&odd), &can(&["A-B"])),
-            "nor one for a name that's no address"
-        );
-    }
-
-    #[test]
-    fn joel_can_act_for_each_to_do_now_by_its_quest_and_owner() {
-        let records = [
-            json!({"state": "now", "item": {"quest": "QEST-20261106-reef01"}}),
-            json!({"state": "now", "item": {"quest": "slack", "owner": {"address": "P"}}}),
-            json!({"state": "later", "item": {"quest": "QEST-B"}}),
-            json!({"kind": "look", "state": "waiting"}),
-        ];
-        let can = JoelCan::from_to_dos(&records);
-        for name in ["QEST-20261106-reef01", "REEF01", "slack", "SLACK", "P"] {
-            assert!(can.contains(name), "{name} has something now");
-        }
-        assert!(!can.contains("QEST-B"), "one for later isn't now");
-    }
-
-    /// A to-do a session on another machine says now, as the to-do
-    /// daemon serves one.
-    fn said_elsewhere(quest: &str, sayer: &str, owner: &str) -> Value {
-        json!({"state": "now", "far": true, "of": sayer,
-            "item": {"quest": quest, "owner": {"address": owner, "session": "s"}}})
-    }
-
-    /// Whether a session wanting an action reads as waiting on Joel, as
-    /// the rows ask it. Asked of the set of names alone, a sayer's
-    /// address read as counting for its sayer and nobody else, where
-    /// every session that owned a folder or a quest of those letters
-    /// was his too (a council, 2026-12-14).
-    fn waits(can: &JoelCan, owns: &[&str], addresses: &[&str]) -> bool {
-        let presence = json!({"wants": {"kind": "action"}, "owns": owns, "addresses": addresses});
-        asks_joel(Some(&presence), can)
-    }
-
-    #[test]
-    fn a_to_do_said_elsewhere_counts_only_by_what_its_sayer_owns() {
-        let records = [
-            said_elsewhere("QEST-20261106-reef01", "REEF01/s", "REEF01"),
-            said_elsewhere("QEST-20261107-HARBOR", "SKIFF1/s", "SKIFF1"),
-            said_elsewhere("QEST-20261108-KELP01", "TERN01/s", "OSPREY"),
-            said_elsewhere("QEST-20261110-SHOAL1", "SHOAL1", "SHOAL1"),
-            said_elsewhere("QEST-20261119-PIER01", "SKIFF2/a/b", "SKIFF2"),
-        ];
-        let can = JoelCan::from_to_dos(&records);
-        let owning = |name: &str| waits(&can, &[name], &["P"]);
-        let going_by = |name: &str| waits(&can, &[], &[name]);
-        for name in ["REEF01", "SKIFF1", "TERN01", "SHOAL1", "SKIFF2"] {
-            assert!(
-                going_by(name),
-                "a session that goes by {name}, who says a to-do elsewhere, has something now"
-            );
-            assert!(
-                !owning(name),
-                "a session that owns a folder or a quest named {name}, and goes by another \
-                 address, has nothing of the to-do a session elsewhere says by that address"
-            );
-        }
-        for quest in ["QEST-20261106-reef01", "QEST-20261110-SHOAL1"] {
-            assert!(
-                owning(quest),
-                "a session of {quest} has something now, its keeper having said the to-do"
-            );
-        }
-        for name in [
-            "QEST-20261107-HARBOR",
-            "HARBOR",
-            "QEST-20261108-KELP01",
-            "KELP01",
-            "QEST-20261119-PIER01",
-            "PIER01",
-        ] {
-            assert!(
-                !owning(name) && !going_by(name),
-                "{name} is a quest a session elsewhere named that isn't its own, and has nothing"
-            );
-        }
-        assert!(
-            !owning("OSPREY") && !going_by("OSPREY"),
-            "an owner's address the sayer doesn't go by has nothing: its sayer alone is counted"
-        );
-    }
-
-    #[test]
-    fn a_to_do_said_elsewhere_counts_for_no_quest_its_sayer_doesnt_keep() {
-        let records = [
-            json!({"state": "now", "far": true,
-                "item": {"quest": "QEST-20261111-DULSE1", "owner": {"address": "DULSE1"}}}),
-            said_elsewhere("QEST-20261109-WRACK1", "/s", ""),
-            said_elsewhere("QEST-20261113-KELP02", "kelp02/s", "kelp02"),
-            said_elsewhere("QEST-20261114-ROCK01", "QEST-20261107-HARBOR/s", "ROCK01"),
-            said_elsewhere("QEST-20261115-EBB001", "DRIFT1/", "DRIFT1"),
-            said_elsewhere("QEST-20261120-A_B", "A_B/s", "A_B"),
-        ];
-        let can = JoelCan::from_to_dos(&records);
-        let owning = |name: &str| waits(&can, &[name], &["P"]);
-        let going_by = |name: &str| waits(&can, &[], &[name]);
-        for name in ["kelp02", "DRIFT1"] {
-            assert!(
-                going_by(name) && !owning(name),
-                "a session that goes by {name} has something now by the to-do it says \
-                 elsewhere, and one that only owns a name of those letters has nothing"
-            );
-        }
-        for name in ["QEST-20261120-A_B", "A_B"] {
-            assert!(
-                !owning(name) && !going_by(name),
-                "{name} has nothing of a to-do whose sayer's letters match its quest's last \
-                 part and are in no address's shape: such a sayer keeps nothing"
-            );
-        }
-        for name in ["QEST-20261109-WRACK1", "WRACK1", ""] {
-            assert!(
-                !owning(name) && !going_by(name),
-                "{name:?} was said by a session that gives no address, and has nothing"
-            );
-        }
-        for name in ["QEST-20261111-DULSE1", "DULSE1"] {
-            assert!(
-                !owning(name) && !going_by(name),
-                "{name} was said elsewhere by a session nobody can name, and has nothing"
-            );
-        }
-        for name in ["QEST-20261113-KELP02", "KELP02"] {
-            assert!(
-                !owning(name) && !going_by(name),
-                "{name} is kept by an address in capitals, which a sayer in small letters \
-                 doesn't go by, and has nothing"
-            );
-        }
-        for name in ["QEST-20261114-ROCK01", "ROCK01", "QEST-20261107-HARBOR"] {
-            assert!(
-                !owning(name) && !going_by(name),
-                "{name} has nothing of a to-do whose sayer gave a quest's name for an address"
-            );
-        }
-        for name in ["QEST-20261115-EBB001", "EBB001"] {
-            assert!(
-                !owning(name) && !going_by(name),
-                "{name} is a quest its sayer doesn't keep, said with no name after the \
-                 address, and has nothing"
-            );
-        }
-    }
-
-    #[test]
-    fn a_to_do_is_said_elsewhere_by_either_mark_in_whatever_shape() {
-        let records = [
-            json!({"state": "now", "of": "LAVER1/s",
-                "item": {"quest": "QEST-20261112-NORI01", "owner": {"address": "LAVER1"}}}),
-            json!({"state": "now", "far": false,
-                "item": {"quest": "QEST-20261116-TIDE01", "owner": {"address": "GULL01"}}}),
-            json!({"state": "now", "of": 7,
-                "item": {"quest": "QEST-20261117-CRAB01", "owner": {"address": "CRAB01"}}}),
-            json!({"state": "now", "far": "true",
-                "item": {"quest": "QEST-20261118-MOLE01", "owner": {"address": "MOLE01"}}}),
-            json!({"state": "now", "item": {"quest": ""}}),
-        ];
-        let can = JoelCan::from_to_dos(&records);
-        let owning = |name: &str| waits(&can, &[name], &["P"]);
-        let going_by = |name: &str| waits(&can, &[], &[name]);
-        assert!(
-            going_by("LAVER1") && !owning("LAVER1"),
-            "a session that goes by LAVER1 has something now by a record that names it as \
-             sayer and bears no other mark, and one that only owns that name has nothing"
-        );
-        for name in ["QEST-20261112-NORI01", "NORI01"] {
-            assert!(
-                !owning(name) && !going_by(name),
-                "{name} isn't its sayer's own on a record that names a sayer and bears no mark \
-                 of being said elsewhere, as a to-do daemon before that mark writes, and has \
-                 nothing"
-            );
-        }
-        assert!(
-            !owning(""),
-            "a to-do of the folder's that names no quest counts for no name, and a session \
-             that owns a name of no letters has nothing"
-        );
-        for name in ["QEST-20261116-TIDE01", "TIDE01", "GULL01"] {
-            assert!(
-                owning(name) || going_by(name),
-                "{name} has something now by a record marked as not said elsewhere, which is \
-                 the folder's own"
-            );
-        }
-        for name in [
-            "QEST-20261117-CRAB01",
-            "CRAB01",
-            "QEST-20261118-MOLE01",
-            "MOLE01",
-        ] {
-            assert!(
-                !owning(name) && !going_by(name),
-                "{name} has nothing by a record whose mark of being said elsewhere is in no \
-                 shape that is read: it names no sayer, and isn't taken for the folder's own"
-            );
-        }
-    }
-
-    #[test]
-    fn a_question_is_joels_whoever_carries_its_session() {
-        let asked = |orchestrator: Value| {
-            let presence = json!({"wants": {"kind": "question"}, "addresses": ["P"],
-                "orchestratedBy": orchestrator});
-            asks_joel(Some(&presence), &can(&[]))
-        };
-        assert!(asked(Value::Null), "an orchestrator's own");
-        assert!(asked(json!("P")), "one orchestrating itself");
-        assert!(
-            asked(json!("O")),
-            "one another orchestrates, its question his all the same"
-        );
-    }
-
-    #[test]
-    fn a_yes_or_a_stuck_run_is_always_joels_and_no_want_never() {
-        let yes = json!({"wants": {"kind": "approval"}, "orchestratedBy": "O"});
-        assert!(asks_joel(Some(&yes), &can(&[])), "a yes is always Joel's");
-        let stuck = json!({"wants": {"kind": "blocked"}, "orchestratedBy": "O"});
-        assert!(asks_joel(Some(&stuck), &can(&[])), "as is a run stuck");
-        assert!(
-            !asks_joel(Some(&json!({"wants": null})), &can(&[])),
-            "no want asks nothing"
-        );
-        assert!(!asks_joel(None, &can(&["P"])), "no record asks nothing");
-    }
-
-    #[test]
-    fn a_look_asking_nothing_back_only_shows_joel_something() {
-        // The shell's cases too (its tests/session-row.qml), so neither
-        // reading parts from the other unseen.
-        let cases: Vec<Value> = serde_json::from_str(include_str!("../tests/only-shows.json"))
-            .expect("the table of cases reads as JSON");
-        assert!(
-            cases.len() >= 8 && cases.iter().any(|case| case["shows"] == true),
-            "the table holds its cases: {}",
-            cases.len()
-        );
-        for case in &cases {
-            assert_eq!(
-                Value::Bool(only_shows(&case["wants"])),
-                case["shows"],
-                "{}",
-                case["why"]
-            );
-        }
-    }
-
-    #[test]
-    fn a_secret_asked_for_is_never_joels_here_whoever_asks_it() {
-        // The want as mycelium's node reads it (src/node/secret_asks.rs).
-        let wants = json!({"kind": "secret-ask", "id": "secret-ask@2026-12-04T21:00:00Z",
-            "since": "2026-12-04T21:00:00Z", "said": "a secret for gh",
-            "asked": r#"{"kind":"secret-ask","item":"op://v/i/f","argv":["gh"]}"#});
-        let own = json!({"wants": wants, "addresses": ["P"], "owns": ["QEST-A"]});
-        assert!(
-            !asks_joel(Some(&own), &can(&["P", "QEST-A"])),
-            "an orchestrator's own, with something he can do now, still isn't asked here"
-        );
-        let led = json!({"wants": wants, "addresses": ["P"], "orchestratedBy": "O"});
-        assert!(
-            !asks_joel(Some(&led), &can(&["P"])),
-            "nor is one another leads, with something of its own he can do now"
-        );
-        let unknown = json!({"wants": {"kind": "secret_ask"}, "addresses": ["P"]});
-        assert!(
-            asks_joel(Some(&unknown), &can(&[])),
-            "a kind named nowhere here, this one misspelt, is still his"
-        );
-    }
-}
+mod tests;

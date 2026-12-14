@@ -153,10 +153,12 @@ describe("pi-record", () => {
 			const ran = await run.whole();
 
 			// What lean leaves out is gone, so the word reached the reader.
+			const { role, content } = whole.message;
+			const lean = { ...whole, message: { role, content } };
 			expect(ran.said).toEqual([
 				{ type: "page", last: 1, lean: true },
 				{ type: "header", header: HEADER },
-				{ type: "entry", entry: replied("e2", "It ran.") },
+				{ type: "entry", entry: lean },
 				{ type: "caught-up", last: "e2", first: "e2", earlier: true },
 			]);
 			expect(ran.code).toBe(0);

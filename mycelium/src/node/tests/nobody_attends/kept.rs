@@ -5,7 +5,7 @@
 //! passed over, each named by its number where its case stands.
 
 use super::super::carried_beside::{
-    as_its_links_end, skiff_seated_saying_a_host, tells_its_session,
+    as_its_links_end, skiff_session_saying_a_host, tells_its_session,
 };
 use super::super::starter_said::{sessions_in_its_hold, starter_kept_first};
 use super::super::weighed::skiff_given_a_session;
@@ -174,7 +174,7 @@ async fn a_session_saying_a_host_holds_it_leaves_as_one_nobody_attends_where_its
  {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (mut machine, _session) = skiff_seated_saying_a_host(dir.path(), &store).await;
+    let (mut machine, _session) = skiff_session_saying_a_host(dir.path(), &store).await;
     sessions_in_its_hold(&mut machine, &[("01b2", true)]);
     booked_here(&machine, &asked_just_now(true));
     let session = listed(&machine, "01b2");
@@ -185,7 +185,7 @@ async fn a_session_saying_a_host_holds_it_leaves_as_one_nobody_attends_where_its
         session.presence
     );
     let said = json!({"act": ordered::ACT, "to": "tern", "why": "to spread load"});
-    let by = ("7WRKR1", ForWhom::ASeat(None, crate::declared::Kind::Fence));
+    let by = ("7WRKR1", ForWhom::AHold(None, crate::declared::Kind::Fence));
     let judged =
         machine.carry_judged_from_here(&session, "7WRKR1", &said, by, json!({"itself": true}));
     let judged = judged.await;
@@ -227,7 +227,7 @@ async fn sessions_carry_told_kept(dir: &Path, machine: &Shared<Memory>, unattend
 async fn persons_carry_kept(unattended: bool) -> Value {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (mut machine, _session) = skiff_seated_saying_a_host(dir.path(), &store).await;
+    let (mut machine, _session) = skiff_session_saying_a_host(dir.path(), &store).await;
     sessions_in_its_hold(&mut machine, &[("01b2", true)]);
     sessions_carry_told_kept(dir.path(), &machine, unattended).await
 }
@@ -283,7 +283,7 @@ async fn persons_carry_of_its_own_hold_kept(unattended: bool) -> Value {
         session.presence
     );
     assert!(
-        !machine.seats.sits("01b2", HELD),
+        !machine.in_holds.sits("01b2", HELD),
         "its node's record of seats seats it nowhere, so that record answers for no hold \
          of it"
     );

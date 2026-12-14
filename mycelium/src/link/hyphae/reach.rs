@@ -1,0 +1,229 @@
+//! By which of this machine's records the end of a link reaches a
+//! quest it asks for ([`Reach`]), and the one that is no mark of a
+//! quest given: this machine's own book of starts, which its node
+//! reads for the hold the asking session runs in.
+//!
+//! A session this machine's node started on a worker, or on a machine
+//! it made, is read a quest as the same session would be here: by the
+//! fence the book wrote for its hold, and not by what its machine was
+//! given. The asking end's node says the hold and the session, which
+//! it reads of its own records; whether they read as here is this
+//! machine's node's to say of its own book, asked once across its
+//! socket and never tried again. A node that doesn't know the ask, or
+//! says a word this build doesn't know, reads as no yes; one that
+//! gives no answer at all is said so, as it is of the quest's own
+//! ask, since asking again may find it there.
+
+use std::io;
+use std::path::Path;
+
+use super::reader::Reader;
+use super::{Between, NODE_WITHIN, Unreached, Went, one_lined, reaches, reaches_beside, unreached};
+use crate::client::Client;
+use crate::node::document::kept_home;
+use crate::share::exchange::Places;
+use crate::share::ledger::is_quest;
+use crate::wire::{ReadsAs, ReadsAsHere, Reply, Request, Response};
+
+/// By which of this machine's records an end reaches a quest.
+#[derive(Clone)]
+pub(super) enum Reach {
+    /// By what this machine gave it ([`reaches`]): its worker, or a
+    /// machine it made.
+    Given,
+    /// By what the machine that made this one said the other was
+    /// given or reaches ([`reaches_beside`]): a machine beside it.
+    Beside,
+    /// By what this machine gave it, as [`Self::Given`], and else by
+    /// this machine's book of starts, for the session its node says
+    /// runs where the reader says ([`reads_as_here`]): its worker, or
+    /// a machine it made.
+    Held(Reader),
+    /// By what this machine gave it alone, as [`Self::Given`]: its
+    /// node said where the asker runs, and this end takes no such
+    /// word of it, for the reason said. Nothing proved its name
+    /// ahead of its hello as a said fence asks, and the book is
+    /// asked of a hold under the name of the machine it is on.
+    Untaken(String),
+}
+
+impl Reach {
+    /// Whether `between.other` reaches `quest` by it, asking the node
+    /// at `node` where it goes by the book of starts.
+    ///
+    /// # Errors
+    ///
+    /// When that node gave no answer of its book.
+    pub(super) fn judge(
+        &self,
+        node: &Path,
+        places: &Places,
+        between: &Between,
+        quest: &str,
+    ) -> io::Result<Result<(), Unreached>> {
+        let other = &between.other;
+        let reader = match self {
+            Self::Given => return Ok(reaches(places, other, quest)),
+            Self::Beside => return Ok(reaches_beside(places, other, quest)),
+            Self::Untaken(why) => {
+                let by_marks = reaches(places, other, quest);
+                return Ok(by_marks.map_err(|by_marks| untaken(by_marks, between, why)));
+            }
+            Self::Held(reader) => reader,
+        };
+        let Err(by_marks) = reaches(places, other, quest) else {
+            return Ok(Ok(()));
+        };
+        let by_book = reads_as_here(node, places, between, reader, quest)?;
+        Ok(by_book.map_err(|by_book| match (by_book, by_marks) {
+            // The book's no is told the same whatever a mark says,
+            // so the refusal tells nothing of what is held here; a
+            // mark this machine couldn't read is its own fault, and
+            // the log says that one.
+            (Unreached::NotAsHere(why, _), Unreached::Unread(mark)) => {
+                Unreached::NotAsHere(why, Some(mark))
+            }
+            (by_book, Unreached::ByMarks) => by_book,
+            (_, by_marks) => by_marks,
+        }))
+    }
+
+    /// Why `other` is answered nothing of a quest it doesn't reach
+    /// by it, in words that name no quest and are the same whether
+    /// this machine holds the quest or not.
+    pub(super) fn refusal(&self, here: &str, other: &str) -> String {
+        match self {
+            Self::Given | Self::Held(_) | Self::Untaken(_) => unreached(here, other),
+            Self::Beside => format!(
+                "{here} answers {other}, a machine beside it, for a quest {here} shares \
+                 still that the machine that made {here} said {other} was given too or \
+                 reaches, and this is none. Ask the machine that gave it"
+            ),
+        }
+    }
+
+    /// What `between.other` is told of `quest`, refused it as
+    /// `unreached`, and how that went, for the log. The end is told
+    /// the same of a quest it doesn't reach, of one this machine
+    /// can't say it reaches and of one no word of a hold stood for,
+    /// so the refusal tells nothing of what is held here; the log
+    /// says which it was. The book's reason is told as the node said
+    /// it; the log says it on its one line, no longer than any other
+    /// why, or the mark this machine couldn't read where there is
+    /// one.
+    pub(super) fn refused(
+        &self,
+        unreached: Unreached,
+        between: &Between,
+        quest: &str,
+    ) -> (Reply, Went) {
+        let by_marks = || Err(self.refusal(&between.here, &between.other));
+        match unreached {
+            Unreached::ByMarks => (by_marks(), Went::Unreached),
+            Unreached::Unread(mark) => (by_marks(), Went::Unread(one_lined(&mark))),
+            Unreached::NoWord(why) => (by_marks(), Went::NotAsHere(one_lined(&why))),
+            Unreached::NotAsHere(why, unread) => (
+                Err(not_as_here(between, &why, quest)),
+                unread.map_or_else(
+                    || Went::NotAsHere(one_lined(&why)),
+                    |mark| Went::Unread(one_lined(&mark)),
+                ),
+            ),
+        }
+    }
+}
+
+/// Whether `error` is of a whole line a node wrote that this build
+/// couldn't read, and not of a node that wrote none.
+fn unreadable(error: &io::Error) -> bool {
+    type Inner = dyn std::error::Error + Send + Sync;
+    (error.get_ref()).is_some_and(Inner::is::<serde_json::Error>)
+}
+
+/// What `by_marks` is of an end whose word of a hold this machine
+/// doesn't take, for `why`: the end is told what it is told of any
+/// quest it doesn't reach, and the log says, of each quest so
+/// refused, why the book wasn't asked.
+fn untaken(by_marks: Unreached, between: &Between, why: &str) -> Unreached {
+    let Between { here, other } = between;
+    match by_marks {
+        Unreached::ByMarks => Unreached::NoWord(format!(
+            "{here} takes no word of {other}'s of the hold a session runs in: {why}"
+        )),
+        unread => unread,
+    }
+}
+
+/// Whether the session of `between.other` that runs where `reader`
+/// says is read `quest` as the same session would be on this machine:
+/// the node at `node` says of its book of starts that the hold reads
+/// so, and the quest doesn't keep its documents home ([`kept_home`]),
+/// which is read as kept where its README can't be. The hold asked of
+/// is the one the reader's grew below, where its node says one.
+///
+/// # Errors
+///
+/// When the node gave no answer: it wasn't there, hung up, or said
+/// nothing in [`NODE_WITHIN`]. What it answered that is no yes is no
+/// error of this kind: [`Unreached::NotAsHere`] with the node's
+/// reason where its book reads the hold as none it started, or as
+/// one started strict; [`Unreached::ByMarks`] where the reader names
+/// no hold, the id is no quest's or the quest keeps its documents
+/// home; and [`Unreached::NoWord`] where the node refused the ask,
+/// as a node from before it does, or said a word this build doesn't
+/// know.
+fn reads_as_here(
+    node: &Path,
+    places: &Places,
+    between: &Between,
+    reader: &Reader,
+    quest: &str,
+) -> io::Result<Result<(), Unreached>> {
+    let other = &between.other;
+    let Some(held) = reader.hold() else {
+        return Ok(Err(Unreached::ByMarks));
+    };
+    if !is_quest(quest) {
+        return Ok(Err(Unreached::ByMarks));
+    }
+    let unsaid = format!("its node didn't say whether a hold of {other}'s reads as here");
+    let ask = Request::ReadsAsHere(ReadsAsHere {
+        machine: other.clone(),
+        held: held.to_owned(),
+        session: reader.session.clone(),
+    });
+    let unread = |why: &str| Unreached::NoWord(format!("{unsaid}: {why}"));
+    let asked = Client::connect_within(node, NODE_WITHIN).and_then(|mut node| node.ask(&ask));
+    let said = match asked {
+        Ok(said) => said,
+        // A whole line this build can't read is a word it doesn't
+        // know, which is no yes; any other failure is no answer.
+        Err(error) if unreadable(&error) => return Ok(Err(unread(&error.to_string()))),
+        Err(error) => return Err(io::Error::new(error.kind(), format!("{unsaid}: {error}"))),
+    };
+    Ok(match said {
+        Ok(Response::ReadsAsHere(ReadsAs::Yes)) if kept_home(&places.quests, quest) => {
+            Err(Unreached::ByMarks)
+        }
+        Ok(Response::ReadsAsHere(ReadsAs::Yes)) => Ok(()),
+        Ok(Response::ReadsAsHere(ReadsAs::No(why))) => Err(Unreached::NotAsHere(why, None)),
+        Ok(_) => Err(unread("what it said is no answer to that ask")),
+        Err(why) => Err(unread(&why)),
+    })
+}
+
+/// Why `between.other` is answered nothing of `quest` for a session
+/// this machine's book of starts doesn't read as one of its own, for
+/// `reason`: in words that are the same whether this machine holds
+/// the quest or not, and end on the call any cell is answered by. The
+/// call names the quest as it was asked for: a reason comes only of
+/// an id shaped as a quest's ([`reads_as_here`]).
+fn not_as_here(between: &Between, reason: &str, quest: &str) -> String {
+    let Between { here, other } = between;
+    format!(
+        "{here} reads a quest to a session of {other}'s as it would to the same session here, \
+         by the fence {here}'s own book of starts wrote for its hold, and no hold of {other}'s \
+         in that book reads so: {reason}. A quest's open view is answered to any cell: \
+         `mycelium hyphae show {quest} --open`"
+    )
+}

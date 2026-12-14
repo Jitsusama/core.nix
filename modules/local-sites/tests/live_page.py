@@ -38,7 +38,6 @@ from playwright.sync_api import (
     Error,
     Page,
     Request,
-    WebSocket,
     expect,
     sync_playwright,
 )
@@ -97,8 +96,16 @@ MOST_DRAWN = """() => {
 # long, since a loaded builder's frames come late, and says nothing of when the cap came.
 UNSEEN_MS = 1000
 CAPPED_MS = 10_000
-FACES_IN = "document.fonts.status === 'loaded'"
-SHOWN_WHOLE = f"() => {FACES_IN} && document.body.checkVisibility({{ opacityProperty: true }})"
+# What keeps a page from being measured, or nothing: a face on its way or one that failed, asked
+# of a page laid out, as layout is what fetches a face, and no stand-in, which names a face of
+# the machine's own; or, unless it `may` be, the page held unseen (index.html's `waits`).
+HELD_BY = """(may) => {
+  void document.body.offsetHeight;
+  const kit = [...document.fonts].filter((face) => !face.family.includes("Stand-in"));
+  const late = kit.find((face) => ["loading", "error"].includes(face.status));
+  if (late !== undefined) return `short the face ${late.family} (${late.status})`;
+  return may || document.body.checkVisibility({ opacityProperty: true }) ? "" : "unseen";
+}"""
 # A page's cap held still, so only what a test does can show a page held unseen, however
 # slowly a loaded builder runs it, and a page shown anyway was shown by the act and not the
 # clock. Kept on the document itself, so it holds from the first paint.
@@ -798,15 +805,14 @@ class Opened:
         )
         self.page = self.context.new_page()
         self.address = address
-        # Whether the skill's checks have opened the page's folds, after which
-        # its shift is theirs as much as the page's (see holds_every_pixel).
+        # Whether the skill's checks have opened the page's folds, after which its shift is
+        # theirs as much as the page's (see holds_every_pixel).
         self.unfolded = False
-        # Every file the tab asks for, and every socket it opens, from its first
-        # load on, which keeps_to reads.
+        # Every file the tab asks for, and every socket it opens, from its first load on.
         self.asked: list[Request] = []
         self.sockets: list[str] = []
         self.page.on("request", self._asked)
-        self.page.on("websocket", self._opened)
+        self.page.on("websocket", lambda socket: self.sockets.append(socket.url))
         self.page.on("console", self._heard)
         self.page.on("pageerror", lambda error: self.logged.append(f"thrown: {error}"))
         if self.before is not None:
@@ -815,9 +821,6 @@ class Opened:
 
     def _asked(self, request: Request) -> None:
         self.asked.append(request)
-
-    def _opened(self, socket: WebSocket) -> None:
-        self.sockets.append(socket.url)
 
     def _heard(self, message: ConsoleMessage) -> None:
         if message.type in {"error", "warning"}:
@@ -860,14 +863,7 @@ class Opened:
         """
         where = f"at {self.size} in the {self.look} look"
         self.unfolded = True
-        # rest.js measures what is there: a page held unseen (index.html's `waits`) can hold what
-        # a test waited for before it is shown, and a face on its way leaves a stand-in's widths.
-        try:
-            self.page.wait_for_function(SHOWN_WHOLE, timeout=CAPPED_MS)
-        except PlaywrightTimeoutError:
-            message = f"the page was unseen or short a face past its cap, {CAPPED_MS} ms, {where}"
-            raise AssertionError(message) from None
-        self.holds_at_rest(self.probed("rest.js"), fed=fed)
+        self.holds_at_rest(self.probed("rest.js", unseen=False), fed=fed)
         for held in (HELP_CORNER, KEYS_EDGED):
             astray = self.page.evaluate(held)
             assert astray == "", f"{astray} {where}"
@@ -875,17 +871,23 @@ class Opened:
             found = self.probed(check)
             assert found == [], f"{check} {where} found {found}"
 
-    def probed(self, probe: str) -> list[str]:
+    def probed(self, probe: str, *, unseen: bool = True) -> list[str]:
         """Give what the skill's `probe` answers in the page, run after what the probes share.
 
-        seen.js holds the one answer seven of them ask for, so it goes before each as one
-        text with it, a semicolon between, since each file ends as an expression. An
-        answer that is no list of lines fails here, naming the probe, rather than as its
-        letters or as nothing further on.
+        seen.js holds the one answer seven of them ask for, so it goes before each as one text, a
+        semicolon between. An answer that is no list fails here. A probe waits out a face and,
+        with `unseen` False, a page held unseen, and fails with what held it last: anew, none may.
         """
+        where = f"at {self.size} in the {self.look} look"
+        try:
+            waited = f"(may) => !(globalThis.heldBy = ({HELD_BY})(may))"
+            self.page.wait_for_function(waited, arg=unseen, timeout=CAPPED_MS)
+        except PlaywrightTimeoutError:
+            held = self.page.evaluate("() => globalThis.heldBy")
+            message = f"the page was {held} past its cap, {CAPPED_MS} ms, {where}"
+            raise AssertionError(message) from None
         parts = [Path(os.environ["WEB_SKILL"], part).read_text() for part in ("seen.js", probe)]
         found = self.page.evaluate(";\n".join(parts))
-        where = f"at {self.size} in the {self.look} look"
         assert isinstance(found, list), f"{probe} {where} answered {found!r}, not a list of lines"
         return found
 
@@ -910,16 +912,14 @@ class Opened:
     def holds_every_pixel(self) -> None:
         """Hold the page to the pixels, words and names probes: width, shift, type, contrast, names.
 
-        A page's test calls this once its page keeps to the rules, so each page
-        takes the probe as it's moved onto them (1HE06W's plan of 22 November
-        2026), rather than every page failing at once before it's moved. The
-        probe counts every layout shift since the load, waiting for the page
-        to go quiet, so call this once the page's first reading is drawn, as
-        its own wait for that says, and before anything presses, scrolls or
-        opens a fold, passes_the_skills_checks among them, whose layout.js
-        opens each one. Called sooner, a feed answering after half a second's
-        quiet lands unmeasured. Called after them, it refuses, rather than
-        name a shift the page never made.
+        A page's test calls this once its page keeps to the rules, so each page takes the probe
+        as it's moved onto them rather than every page failing at once before it's moved. The
+        probe counts every layout shift since the load, waiting for the page to go quiet, so
+        call this once the page's first reading is drawn, as its own wait for that says, and
+        before anything presses, scrolls or opens a fold, passes_the_skills_checks among them,
+        whose layout.js opens each one. Called sooner, a feed answering after half a second's
+        quiet lands unmeasured. Called after them, it refuses, rather than name a shift the
+        page never made.
         """
         assert not self.unfolded, (
             "holds_every_pixel ran after passes_the_skills_checks, whose layout.js opened "

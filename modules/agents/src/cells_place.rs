@@ -65,7 +65,7 @@ fn ended(realm: &Realm) -> (usize, usize) {
     let today = clock::date_of(realm.now_ms);
     let today = realm
         .standing(Standing::Ended)
-        .filter_map(|cell| cell_row::since(cell, realm.now_ms))
+        .filter_map(|cell| cell_row::since(cell, realm))
         .filter(|at| clock::date_of(*at) == today)
         .count();
     // Beside the sessions to reopen comes the record of their place.
@@ -127,6 +127,9 @@ fn counts(tally: &Tally, realm: &Realm) -> Vec<Value> {
                 "key": ready::key(PLACE, &format!("count:{}", stands.id())),
                 "place": PLACE,
                 "kind": "count",
+                // The standing's own word, so what he typed for it
+                // before («Working», «Parked») still finds its row.
+                "thing": format!("agents:standing:{}", stands.id()),
                 "name": words.names.word(&format!("standing:{}", stands.id())),
                 "depth": 0,
                 "glyph": words.part_glyphs.word("cells"),
@@ -163,10 +166,21 @@ const TOP_MOST: usize = 3;
 
 /// The cells he starred that haven't ended: those standing at the top,
 /// which lead always, `TOP_MOST` of them at the most, then each in the
-/// order starred.
+/// order starred. Where more say they stand at the top than lead, the
+/// ones that do are those on this machine, which the node says and no
+/// cell of itself, then by the name each stands there as: the same
+/// ones however each stands, so none takes another's place by coming
+/// to need him.
 fn favourites<'r, 'a>(realm: &'r Realm<'a>) -> Vec<&'r Cell<'a>> {
-    let at_top = realm.live().filter(|cell| cell.session.at_top().is_some());
-    let at_top = at_top.take(TOP_MOST);
+    let mut at_top: Vec<(bool, &str, &Cell)> = realm
+        .live()
+        .filter_map(|cell| {
+            let (name, _) = cell.session.at_top()?;
+            Some((!cell.session.here(), name, cell))
+        })
+        .collect();
+    at_top.sort_by_key(|(elsewhere, name, cell)| (*elsewhere, *name, cell.session.address()));
+    let at_top = at_top.into_iter().map(|(_, _, cell)| cell).take(TOP_MOST);
     let starred = realm
         .desk
         .favourites()
@@ -183,13 +197,20 @@ pub fn made(realm: &Realm, rest: &[String]) -> Option<Made> {
     }
     let tally = Tally::of(realm.cells());
     let mut needing: Vec<&Cell> = realm.standing(Standing::Needs).collect();
-    cell_row::in_order(&mut needing, realm.now_ms);
+    cell_row::in_order(&mut needing, realm);
     let beyond = needing.len().saturating_sub(NEED_MOST);
     needing.truncate(NEED_MOST);
-    let lately = realm
-        .desk
-        .lately(realm.now_ms)
-        .filter_map(|(address, _)| realm.cell(address))
+    // Those holding an answer he hasn't read lead those he was with,
+    // the newest answer first: a Talk puts its cell here, so an answer
+    // is always one step from the top.
+    let answered = realm
+        .unread_all()
+        .into_iter()
+        .map(|one| one.address.as_str());
+    let was_with = realm.desk.lately(realm.now_ms).map(|(address, _)| address);
+    let lately = answered
+        .chain(was_with)
+        .filter_map(|address| realm.cell(address))
         .filter(|cell| cell.stands.lives());
     let mut shown: HashSet<&str> = HashSet::new();
     let mut rows: Vec<Value> = Vec::new();
@@ -237,6 +258,168 @@ mod tests {
 
     #[test]
     fn cells_is_made_as_the_contract_writes_it() {
-        contract::holds(super::PLACE, &[]);
+        // With the drawer of the one cell holding an answer he hasn't
+        // read, so the shell draws its lead and its `reads` from the
+        // same file.
+        contract::holds(super::PLACE, &["drawer:cell:KELP01"]);
+    }
+
+    #[test]
+    fn one_whose_ask_he_put_off_keeps_the_ask_as_its_note_and_shouts_no_longer() {
+        let mut inputs = contract::inputs();
+        let now = u128::try_from(contract::now_ms()).expect("a moment after 1970");
+        let _ = (inputs.put_off).put("LAMP01 approval 2026-12-14T11:56:00.000Z", "", now);
+        let quiet = super::lens(crate::standing::Standing::Quiet);
+        let made = contract::made_of(&inputs, &quiet, &[]);
+        let row = &made["row:lens/standing/quiet:cell:LAMP01"]["row"];
+        assert_eq!(
+            (&row["note"], &row["held"]["standing"], &row["hue"]),
+            (
+                &serde_json::json!([{"said": "relight at dusk?"}]),
+                &serde_json::json!("quiet"),
+                &serde_json::json!("program")
+            ),
+            "it stands quiet in its own role, and its row still says what it asks: {row}"
+        );
+        let acts: Vec<&str> = (row["acts"].as_array().into_iter().flatten())
+            .filter_map(|act| act["key"].as_str())
+            .collect();
+        assert!(
+            acts.contains(&"verb:agent:pause") && !acts.contains(&"verb:agent:park"),
+            "an ask open for him holds it awake, so no Park is offered: {acts:?}"
+        );
+    }
+
+    #[test]
+    fn an_ask_he_put_off_is_its_rows_note_but_where_the_cell_is_stuck_or_out_of_reach() {
+        let noted = |change: &dyn Fn(&mut serde_json::Value), stands: &str| {
+            let mut inputs =
+                contract::inputs_but(|realm| change(&mut realm["session"]["s-lamp01"]));
+            let now = u128::try_from(contract::now_ms()).expect("a moment after 1970");
+            let _ = (inputs.put_off).put("LAMP01 approval 2026-12-14T11:56:00.000Z", "", now);
+            let place = format!("lens/standing/{stands}");
+            let made = contract::made_of(&inputs, &place, &[]);
+            made[&format!("row:{place}:cell:LAMP01")]["row"]["note"][0]["said"].clone()
+        };
+        assert_eq!(
+            noted(
+                &|lamp| {
+                    lamp["presence"]["busy"] = serde_json::json!(true);
+                    lamp["presence"]["state"] = serde_json::json!("busy");
+                },
+                "moving"
+            ),
+            "relight at dusk?",
+            "one moving past the ask he put off still says the ask"
+        );
+        assert_eq!(
+            noted(
+                &|lamp| {
+                    lamp["stuck"] = serde_json::json!({"case": "gone", "why": "its host is gone",
+                        "since": "2026-12-14T11:58:00.000Z"});
+                },
+                "stuck"
+            ),
+            "its host is gone",
+            "one stuck says why, which is what holds it now"
+        );
+        assert_eq!(
+            noted(
+                &|lamp| lamp["standing"] = serde_json::json!("unreachable"),
+                "unreachable"
+            ),
+            "last asked: relight at dusk?",
+            "one out of reach says it as what it last asked"
+        );
+    }
+
+    #[test]
+    fn only_a_cell_that_listens_in_reach_is_offered_park() {
+        let mut quiet = 0;
+        for stands in crate::standing::STANDINGS {
+            let place = super::lens(stands);
+            for (key, record) in contract::made(&place, &[]) {
+                let row = &record["row"];
+                if row["kind"] != "cell" {
+                    continue;
+                }
+                let acts: Vec<&str> = (row["acts"].as_array().into_iter().flatten())
+                    .filter_map(|act| act["key"].as_str())
+                    .collect();
+                let park = acts.iter().position(|key| *key == "verb:agent:park");
+                // The fixture's quiet cells ask nothing; one that does
+                // is held by the case of an ask he put off.
+                let listens = row["held"]["standing"] == "quiet";
+                assert_eq!(park.is_some(), listens, "{key} offers {acts:?}");
+                let Some(park) = park else { continue };
+                quiet += 1;
+                assert_eq!(
+                    (acts[park - 1], &row["acts"][park]["ask"]),
+                    (
+                        "verb:agent:pause",
+                        &serde_json::json!({"ask": "park", "address": row["held"]["address"]})
+                    ),
+                    "{key} offers it after Pause, asking the daemon to park that cell"
+                );
+            }
+        }
+        assert!(quiet > 0, "the contract's realm holds a cell that listens");
+    }
+
+    #[test]
+    fn a_quiet_cell_with_a_want_put_to_another_is_offered_no_park() {
+        // An action only its owner can take is no ask of his, so the
+        // cell stands quiet; its prompt is open all the same.
+        let inputs = contract::inputs_but(|realm| {
+            realm["session"]["s-skif01"]["presence"]["wants"] = serde_json::json!({
+                "kind": "action", "prompt": "sign the chart", "since": "2026-12-14T11:50:00.000Z"});
+        });
+        let quiet = super::lens(crate::standing::Standing::Quiet);
+        let made = contract::made_of(&inputs, &quiet, &[]);
+        let row = &made["row:lens/standing/quiet:cell:SKIF01"]["row"];
+        let acts: Vec<&str> = (row["acts"].as_array().into_iter().flatten())
+            .filter_map(|act| act["key"].as_str())
+            .collect();
+        assert!(
+            acts.contains(&"verb:agent:pause") && !acts.contains(&"verb:agent:park"),
+            "a want open holds it awake whoever it is put to, so no Park: {acts:?}"
+        );
+    }
+
+    #[test]
+    fn those_at_the_top_that_lead_are_this_machines_whatever_needs_him() {
+        // Five say they stand at the top: two elsewhere, one of them
+        // needing him, and three here, the void among them at rest.
+        let stands = [
+            ("s-reef01", "Aft"),
+            ("s-kelp01", "Bow"),
+            ("s-lamp01", "Beacon"),
+            ("s-chan01", "Anchor"),
+        ];
+        let inputs = contract::inputs_but(|realm| {
+            for (session, name) in stands {
+                realm["session"][session]["presence"]["standsAtTop"] =
+                    serde_json::json!({ "name": name });
+            }
+        });
+        let made = contract::made_of(&inputs, super::PLACE, &[]);
+        let mut cells: Vec<(i64, &str)> = made
+            .values()
+            .map(|record| &record["row"])
+            .filter(|row| row["kind"] == "cell")
+            .filter_map(|row| Some((row["order"].as_i64()?, row["held"]["address"].as_str()?)))
+            .collect();
+        cells.sort_unstable();
+        let listed: Vec<&str> = cells.into_iter().map(|(_, address)| address).collect();
+        assert_eq!(
+            listed,
+            [
+                "REEF01", "LAMP01", "CHAN01", "VOID01", "TIDE01", "KELP01", "SKIF01", "REEF02"
+            ],
+            "after those that need him, the three at the top on this machine lead his \
+             stars by the name each stands as (one of them said already, needing him), \
+             and one elsewhere is listed only where he was with it, first among those \
+             while it holds an answer he hasn't read"
+        );
     }
 }

@@ -14,8 +14,8 @@ import type { Body, Spring } from "./layout.ts";
 import type { Now, Tie } from "./model.ts";
 import type { Audience, Cell } from "./words.ts";
 
-/** How a mark is drawn: at work, waiting, talking with no one, ended, or a receptor. */
-type Drawn = "moving" | "idle" | "silent" | "husk" | "receptor";
+/** How a mark is drawn: at work, waiting, talking with no one, out of reach, ended, or a receptor. */
+type Drawn = "moving" | "idle" | "silent" | "unreached" | "husk" | "receptor";
 
 /** One mark of the web: a cell, a receptor, or the husk of a maker that has ended. */
 interface Mark {
@@ -116,16 +116,30 @@ function widthOf(share: number, phone: boolean): number {
   return (0.55 + 2.7 * share ** 1.7) * (phone ? 0.7 : 1);
 }
 
-/** How a cell is drawn, by how it stands and whether it talks with anyone. */
+/**
+ * How a cell is drawn, by how it stands and whether it talks with anyone.
+ * One out of reach is drawn so whether it talked or not: its mark says
+ * the one thing known of it.
+ */
 function drawnAs(cell: Cell, degree: number): Drawn {
   if (cell.receptor) {
     return "receptor";
+  }
+  if (cell.standing === "unreached") {
+    return "unreached";
   }
   if (degree === 0) {
     return "silent";
   }
   return cell.standing === "moving" ? "moving" : "idle";
 }
+
+/**
+ * How long the ring of a mark out of reach says it is, whatever its size:
+ * the sheet cuts it in two by shares of that (marks.css), so the cuts are
+ * as plain on the map's smallest mark as on its largest.
+ */
+const RING_LENGTH = 100;
 
 /** How the node knows a making. */
 function howOf(made: { readonly asked?: true; readonly split?: true }): Making["how"] {
@@ -349,6 +363,7 @@ export {
   needing,
   radiusOf,
   restOf,
+  RING_LENGTH,
   shareOf,
   springsOf,
   talkOf,

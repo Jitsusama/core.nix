@@ -288,7 +288,7 @@ async fn whoever_ordered_a_carry_that_fails_at_its_share_hears_its_session_runs_
     for words in [
         "failed at its share step",
         why,
-        "Nothing was started on tern, so HARBOR runs again here, on skiff, and was asked \
+        "Nothing was started on tern, so HARBOR runs again on skiff and was asked \
          to go on.",
     ] {
         assert!(told.text.contains(words), "{words}: {}", told.text);
@@ -322,7 +322,7 @@ async fn a_carry_that_fails_at_its_start_starts_nothing_here_and_says_so() {
         "failed at its start step",
         why,
         "A start may have been asked on tern by that step, so skiff's node starts nothing \
-         again here: `mycelium sessions` shows where each runs.",
+         again: `mycelium sessions` shows where each runs.",
     ] {
         assert!(told.text.contains(words), "{words}: {}", told.text);
     }
@@ -424,7 +424,7 @@ async fn a_session_a_hold_still_names_is_started_by_nobody_and_its_orderer_hears
         panic!("its orderer is told once: {said:?}");
     };
     for words in [
-        "Nothing was started on tern, and HARBOR doesn't run again here, on skiff: the hold \
+        "Nothing was started on tern, and HARBOR doesn't run again on skiff: the hold \
          5e551011 here still names it",
         "so nothing is started; `mycelium holds 5e551011 end` ends that hold.",
     ] {
@@ -563,7 +563,7 @@ async fn a_session_is_brought_back_only_as_who_asked_its_carry_may_start_it() {
     let [told] = said.as_slice() else {
         panic!("its orderer is told once: {said:?}");
     };
-    let words = "Nothing was started on tern, and HARBOR doesn't run again here, on skiff: \
+    let words = "Nothing was started on tern, and HARBOR doesn't run again on skiff: \
                  this asks as a fenced agent";
     assert!(told.text.contains(words), "{words}: {}", told.text);
     assert!(
@@ -708,11 +708,11 @@ async fn a_session_no_judgement_tells_of_is_started_by_nobody_and_its_orderer_he
     let [told] = said.as_slice() else {
         panic!("its orderer is told once: {said:?}");
     };
-    let words = "HARBOR doesn't run again here, on skiff: the sessions here weren't judged \
+    let words = "HARBOR doesn't run again on skiff: the sessions here weren't judged \
                  again within 60 s, so whether it runs here can't be told and nothing is started";
     assert!(told.text.contains(words), "{words}: {}", told.text);
     assert_eq!(
-        told.text.matches("doesn't run again here").count(),
+        told.text.matches("doesn't run again on skiff").count(),
         1,
         "said of it once, and nothing more tried: {}",
         told.text
@@ -832,7 +832,7 @@ async fn word_seen(skiff: &Shared<Memory>, failing: &mut (impl Future<Output = (
 
 /// What skiff's node told WCJQSG, who ordered the carry, once: the
 /// words after how the carry ended.
-fn told_orderer(skiff: &Shared<Memory>) -> String {
+pub(super) fn told_orderer(skiff: &Shared<Memory>) -> String {
     let said = said_to(skiff, "WCJQSG");
     let [told] = said.as_slice() else {
         panic!("its orderer is told once: {said:?}");
@@ -871,7 +871,7 @@ async fn a_session_seen_where_its_carry_went_is_started_by_nobody_and_has_no_wor
         "and no word says nothing of it runs on tern"
     );
     let told = told_orderer(&skiff);
-    let words = "HARBOR doesn't run again here, on skiff: it is seen on tern, so nothing is \
+    let words = "HARBOR doesn't run again on skiff: it is seen on tern, so nothing is \
                  started here.";
     assert!(told.contains(words), "{words}: {told}");
     assert!(
@@ -904,7 +904,7 @@ async fn a_session_started_from_as_the_node_waits_is_started_by_nobody_and_its_w
         "no holder is given anything to start"
     );
     let told = told_orderer(&skiff);
-    let words = "HARBOR doesn't run again here, on skiff: its done file has been started \
+    let words = "HARBOR doesn't run again on skiff: its done file has been started \
                  from, or is gone, so it may run where that start went, and nothing is started \
                  here.";
     assert!(told.contains(words), "{words}: {told}");
@@ -946,7 +946,7 @@ async fn a_session_seen_elsewhere_as_the_node_waits_is_started_by_nobody_and_its
         "no holder is given anything to start"
     );
     let told = told_orderer(&skiff);
-    let words = "HARBOR doesn't run again here, on skiff: it is seen on tern by now, so \
+    let words = "HARBOR doesn't run again on skiff: it is seen on tern by now, so \
                  nothing is started here.";
     assert!(told.contains(words), "{words}: {told}");
     assert_eq!(
@@ -1211,7 +1211,7 @@ async fn a_session_whose_word_is_taken_away_as_the_node_waits_is_started_by_nobo
         "no holder is given anything to start"
     );
     let told = told_orderer(&skiff);
-    let words = "HARBOR doesn't run again here, on skiff: the word that its carry failed is \
+    let words = "HARBOR doesn't run again on skiff: the word that its carry failed is \
                  gone from its handover, which a carry takes once it holds its done file, so \
                  it may be started where that carry goes, and nothing is started here.";
     assert!(told.contains(words), "{words}: {told}");
@@ -1258,7 +1258,7 @@ async fn a_failure_is_kept_against_the_carry_that_failed_and_not_one_ordered_sin
         "and no word says nothing of it started"
     );
     let told = told_orderer(&skiff);
-    let words = "HARBOR doesn't run again here, on skiff: its newest carry from here isn't \
+    let words = "HARBOR doesn't run again on skiff: its newest carry from here isn't \
                  kept as failed, so it may be on its way yet.";
     assert!(told.contains(words), "{words}: {told}");
 }
@@ -1284,7 +1284,7 @@ async fn a_record_of_carries_that_cant_be_read_is_told_as_that_and_starts_nothin
     );
     assert_eq!(word_left(&skiff, "s-harbour"), None, "and no word is left");
     let told = told_orderer(&skiff);
-    let words = "HARBOR doesn't run again here, on skiff: this node's record of its carries \
+    let words = "HARBOR doesn't run again on skiff: this node's record of its carries \
                  couldn't be read, so whether one of it is on its way can't be told: ";
     assert!(told.contains(words), "{words}: {told}");
 }
@@ -1324,7 +1324,7 @@ async fn a_session_whose_done_file_another_carry_holds_has_no_word_left_and_is_s
         "and no word says nothing of it started, which would keep that carry from starting it"
     );
     let told = told_orderer(&skiff);
-    let words = "HARBOR doesn't run again here, on skiff: another carry holds its done file, \
+    let words = "HARBOR doesn't run again on skiff: another carry holds its done file, \
                  so it may start it where it goes, and nothing is started here.";
     assert!(told.contains(words), "{words}: {told}");
 }
@@ -1363,7 +1363,7 @@ async fn a_session_whose_done_file_a_carry_takes_hold_of_as_the_node_waits_is_st
         "and its word is taken back, so that carry starts it where it goes"
     );
     let told = told_orderer(&skiff);
-    let words = "HARBOR doesn't run again here, on skiff: another carry holds its done file \
+    let words = "HARBOR doesn't run again on skiff: another carry holds its done file \
                  by now, so it may start it where it goes, and nothing is started here.";
     assert!(told.contains(words), "{words}: {told}");
 }
@@ -1664,7 +1664,7 @@ async fn a_session_left_closed_by_the_carry_it_asked_has_its_orchestrator_told_w
          by HARBOR, failed at its start step, and skiff's node carries it no further: \
          the link to tern dropped before it answered",
         "A start may have been asked on tern by that step, so skiff's node starts nothing \
-         again here: `mycelium sessions` shows where each runs.",
+         again: `mycelium sessions` shows where each runs.",
     ] {
         assert!(told.text.contains(words), "{words}: {}", told.text);
     }
@@ -2028,7 +2028,7 @@ async fn the_cell_that_started_a_session_a_failed_carry_left_closed_is_told_why(
         "You are told this as the cell that started HARBOR, whose carry ({QUEST}) to tern, \
          ordered by HARBOR, failed at its start step, and skiff's node carries it no \
          further: it failed. A start may have been asked on tern by that step, so skiff's \
-         node starts nothing again here: `mycelium sessions` shows where each runs."
+         node starts nothing again: `mycelium sessions` shows where each runs."
     );
     assert_eq!(told.text, words);
 }
@@ -2178,7 +2178,7 @@ async fn a_record_of_carries_that_cant_be_read_has_it_said_that_no_starter_is_to
 /// What a node started again adds for whoever it tells of a carry of
 /// HARBOR's session that a cell ordered, which it brings back by no
 /// look.
-const UNBROUGHT: &str = " Nothing was started on tern, and HARBOR doesn't run again here, on \
+const UNBROUGHT: &str = " Nothing was started on tern, and HARBOR doesn't run again on \
                          skiff: skiff's node was stopped before it brought it back, \
                          and who asked its carry, as whom it would start again, was judged \
                          as that ran and isn't kept.";
@@ -2293,7 +2293,7 @@ async fn a_carry_left_untold_that_failed_at_its_start_brings_none_back_at_the_lo
     };
     let words = "failed at its start step, and skiff's node carries it no further: it \
                  failed. A start may have been asked on tern by that step, so skiff's node \
-                 starts nothing again here: `mycelium sessions` shows where each runs.";
+                 starts nothing again: `mycelium sessions` shows where each runs.";
     assert!(told.text.ends_with(words), "{words}: {}", told.text);
     assert!(
         !dir.path().join("given").exists(),
@@ -2330,9 +2330,7 @@ async fn a_session_started_from_since_the_stop_is_brought_back_by_no_look() {
     assert!(
         told.text
             .contains("and tells of it now that it runs again. ")
-            && told
-                .text
-                .contains("HARBOR doesn't run again here, on skiff: "),
+            && told.text.contains("HARBOR doesn't run again on skiff: "),
         "that it runs again nowhere here, and why: {}",
         told.text
     );
@@ -2357,7 +2355,7 @@ async fn a_kept_line_that_names_no_quest_brings_none_back_at_the_look() {
     let [told] = told.as_slice() else {
         panic!("its starter is told once: {told:?}");
     };
-    let words = " Nothing was started on tern, and HARBOR doesn't run again here, on skiff: \
+    let words = " Nothing was started on tern, and HARBOR doesn't run again on skiff: \
                  the line skiff's node keeps of its carry names no quest or no session it \
                  can look for.";
     assert!(told.text.ends_with(words), "{words}: {}", told.text);
@@ -2445,7 +2443,7 @@ const NOWHERE: &str = "nowhere: the realm knows no machine \"tern\"";
 /// What whoever is told hears of HARBOR's session where its carry's
 /// start never left skiff and its harness never said it opens a log
 /// on the word of that.
-const UNOPENED: &str = " Nothing was started on tern, and HARBOR doesn't run again here, on \
+const UNOPENED: &str = " Nothing was started on tern, and HARBOR doesn't run again on \
                         skiff: the harness it last ran under here never said it opens a log \
                         on the word of a start that never left this machine, so starting it \
                         would only be refused; the word stays in its handover for a harness \
@@ -2491,7 +2489,7 @@ async fn a_carry_whose_every_start_this_node_answered_nowhere_brings_its_session
     for words in [
         "failed at its start step",
         NOWHERE,
-        "Nothing was started on tern, so HARBOR runs again here, on skiff, and was asked \
+        "Nothing was started on tern, so HARBOR runs again on skiff and was asked \
          to go on.",
     ] {
         assert!(told.contains(words), "{words}: {told}");
@@ -2711,7 +2709,7 @@ async fn a_carrys_line_keeps_the_steps_its_sessions_harness_says_it_believes() {
         let target = listed(&machine, "01b2");
         let said = json!({"act": ordered::ACT, "to": "tern", "why": "skiff is short of memory"});
         let extra = json!({"itself": true, "carryFailedSteps": ["start-unsent", "any"]});
-        let by = ("7WRKR1", ForWhom::ASeat(None, crate::declared::Kind::Fence));
+        let by = ("7WRKR1", ForWhom::AHold(None, crate::declared::Kind::Fence));
         let judged = machine.carry_judged_from_here(&target, "7WRKR1", &said, by, extra);
         let (_, _, kept) = judged.await.expect("the carry is judged");
         assert_eq!(
@@ -2749,7 +2747,7 @@ async fn a_carrys_line_keeps_of_its_harnesss_steps_only_those_this_node_knows() 
         machine.read_sessions();
         let target = listed(&machine, "01b2");
         let said = json!({"act": ordered::ACT, "to": "tern", "why": "skiff is short of memory"});
-        let by = ("7WRKR1", ForWhom::ASeat(None, crate::declared::Kind::Fence));
+        let by = ("7WRKR1", ForWhom::AHold(None, crate::declared::Kind::Fence));
         let judged = machine.carry_judged_from_here(&target, "7WRKR1", &said, by, json!({}));
         let (_, _, kept) = judged.await.expect("the carry is judged");
         assert_eq!(
@@ -2928,7 +2926,7 @@ async fn a_carry_a_cell_ordered_left_untold_across_a_stop_brings_its_session_bac
     };
     for words in [
         "skiff's node was stopped before it told of a carry it kept as failed at",
-        "HARBOR runs again here, on skiff",
+        "HARBOR runs again on skiff",
     ] {
         assert!(told.text.contains(words), "{words}: {}", told.text);
     }
@@ -2968,7 +2966,7 @@ async fn a_carry_judged_the_persons_left_untold_across_a_stop_brings_its_session
 /// What a node started again adds for whoever it tells of a carry of
 /// HARBOR's session beside whose failure its record keeps something
 /// of who asked that doesn't read as the node writes it.
-const UNREAD: &str = " Nothing was started on tern, and HARBOR doesn't run again here, on \
+const UNREAD: &str = " Nothing was started on tern, and HARBOR doesn't run again on \
                       skiff: skiff's node was stopped before it brought it back, and \
                       what its record keeps of who asked its carry doesn't read as that node \
                       writes it.";
@@ -3051,7 +3049,7 @@ fn record_opened(skiff: &Shared<Memory>, how: &str) {
 /// HARBOR's session whose asker its record keeps as one that starts
 /// looser than the strict fence, where another account could write
 /// that record.
-const UNBELIEVED: &str = " Nothing was started on tern, and HARBOR doesn't run again here, on \
+const UNBELIEVED: &str = " Nothing was started on tern, and HARBOR doesn't run again on \
                           skiff: skiff's node was stopped before it brought it back, \
                           and its record of carries, which keeps who asked this one, is one \
                           another account could write, so it isn't believed for a start \
@@ -3185,7 +3183,7 @@ async fn a_cells_line_that_names_no_quest_brings_none_back_whatever_judgement_is
     let [told] = told.as_slice() else {
         panic!("its orderer is told once: {told:?}");
     };
-    let words = " Nothing was started on tern, and HARBOR doesn't run again here, on skiff: \
+    let words = " Nothing was started on tern, and HARBOR doesn't run again on skiff: \
                  the line skiff's node keeps of its carry names no quest or no session it \
                  can look for.";
     assert!(told.text.ends_with(words), "{words}: {}", told.text);
@@ -3303,7 +3301,7 @@ async fn left_held(
 
 /// What a session left to the holder of its done file has its
 /// orderer told.
-const LEFT_TO_A_CARRY: &str = "HARBOR doesn't run again here, on skiff: another carry holds its \
+const LEFT_TO_A_CARRY: &str = "HARBOR doesn't run again on skiff: another carry holds its \
                                done file, so it may start it where it goes, and nothing is \
                                started here.";
 
@@ -3637,7 +3635,7 @@ async fn a_carry_the_node_carries_on_lets_its_holds_go_before_its_session_is_bro
     for words in [
         "failed at its share step",
         "tern went out of reach once the carry found it",
-        "Nothing was started on tern, so HARBOR runs again here, on skiff, and was asked \
+        "Nothing was started on tern, so HARBOR runs again on skiff and was asked \
          to go on.",
     ] {
         assert!(told.contains(words), "{words}: {told}");
@@ -3689,9 +3687,9 @@ async fn a_carry_the_node_carries_on_goes_no_further_with_a_done_file_another_ho
     for words in [
         "failed at its push step",
         "HARBOR's done file is held by another carry, which starts it where it goes or \
-         fails saying so, or by skiff's node as it brings that session back here, so this \
+         fails saying so, or by skiff's node as it brings that session back, so this \
          carry goes no further",
-        "HARBOR doesn't run again here, on skiff: another carry holds its done file, so it \
+        "HARBOR doesn't run again on skiff: another carry holds its done file, so it \
          may start it where it goes, and nothing is started here.",
     ] {
         assert!(told.contains(words), "{words}: {told}");
@@ -3862,7 +3860,7 @@ async fn comes_back(
     );
     assert!(
         told_orderer(skiff).contains(
-            "Nothing was started on tern, so HARBOR runs again here, on skiff, and was asked \
+            "Nothing was started on tern, so HARBOR runs again on skiff and was asked \
              to go on."
         ),
         "and its orderer hears it runs here again"

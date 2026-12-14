@@ -16,7 +16,7 @@ use super::super::{Client, own_uid, presence};
 use super::{records, runs_below};
 use crate::carry::through;
 use crate::node::Shared;
-use crate::node::ended::{every, seats};
+use crate::node::ended::{every, sessions_held};
 use crate::node::tests::{P4242, P4343};
 use crate::store::Store;
 use crate::store::memory::Memory;
@@ -64,7 +64,7 @@ pub(super) fn worker_machine_keeping(
     kept.extend(lines.iter().map(Value::to_string));
     fs::write(&file, kept.join("\n") + "\n").expect("the ends are laid");
     machine.ends = Arc::new(every::kept_in(&file));
-    machine.seats = Arc::new(seats::kept_in(&dir.join("seats-work.jsonl")));
+    machine.in_holds = Arc::new(sessions_held::kept_in(&dir.join("seats-work.jsonl")));
     (machine, file)
 }
 
@@ -316,7 +316,7 @@ async fn a_hold_its_program_named_is_so_still_past_a_gap_in_the_list_and_a_node_
         looks(&machine);
         fs::write(&socket, "").expect("its socket is back");
         let mut again = machine.clone();
-        again.seats = Arc::new(seats::kept_in(&sessions_kept));
+        again.in_holds = Arc::new(sessions_held::kept_in(&sessions_kept));
         records(&again.held.join("5e551011.json"), "command", command);
         let _present = says(&again, &victim);
         looks(&again);
@@ -449,7 +449,7 @@ async fn sessions_held_that_cant_be_read_have_no_holds_command_give_it_a_session
     let (mut machine, file) = worker_machine_keeping(dir.path(), Some(P4242), &lines);
     let unread = dir.path().join("seats-unread.jsonl");
     fs::create_dir(&unread).expect("a folder where the seats are kept");
-    machine.seats = Arc::new(seats::kept_in(&unread));
+    machine.in_holds = Arc::new(sessions_held::kept_in(&unread));
     tokio::task::spawn_blocking(move || {
         let command = json!(["pi", "--session", victim]);
         records(&machine.held.join("5e551011.json"), "command", command);
@@ -701,7 +701,7 @@ async fn an_end_noted_while_the_hold_that_names_a_session_was_left_out_is_forgot
         let socket = machine.held.join("5e551011.sock");
         fs::remove_file(&socket).expect("its socket goes");
         let mut again = machine.clone();
-        again.seats = Arc::new(seats::kept_in(&folder.join("seats-work.jsonl")));
+        again.in_holds = Arc::new(sessions_held::kept_in(&folder.join("seats-work.jsonl")));
         looks(&again);
         fs::write(&socket, "").expect("its socket is back");
         looks(&again);

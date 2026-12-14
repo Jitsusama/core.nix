@@ -77,7 +77,8 @@ fn landed_today(realm: &Realm) -> HashMap<String, usize> {
 }
 
 /// Reads the realm once as the places take it and hands it to `read`,
-/// with no closed orchestrator: only Networks lists those.
+/// with no closed orchestrator: of the places, only Networks lists
+/// those.
 fn surveying<R>(realm: &Realm, read: impl FnOnce(&Survey) -> R) -> R {
     surveying_with(realm, &[], read)
 }
@@ -136,13 +137,15 @@ fn surveying_with<R>(realm: &Realm, closed: &[Value], read: impl FnOnce(&Survey)
     let budgets = inputs.budgets.as_ref();
     let budgets =
         budgets.and_then(|said| signs::budgets(spoken, said, inputs.sharing, realm.now_ms));
+    let open_work = signs::open_work(measured.open_work.as_ref(), realm.now_ms);
     let signs = Signs {
         node_away: measured.away.is_some(),
         starts_stopped: inputs.stood.as_ref().map(|stood| stood.stopped),
         carries: Some(&carries),
         receptors,
         budgets,
-        ..Signs::default()
+        spec: signs::spec(spoken, measured.spec.as_ref()),
+        asked: signs::asked(spoken, measured.asked.as_ref(), open_work),
     };
     let survey = Survey {
         spoken,
@@ -182,8 +185,9 @@ fn parts(rest: &[String]) -> Vec<&str> {
 /// `networks`, and `networks/rest/<shape>`.
 #[must_use]
 pub fn networks(realm: &Realm, rest: &[String]) -> Option<Made> {
-    // Looked for here alone: each closed orchestrator's folder is asked
-    // of the disk as its record is made.
+    // Looked for as the place is made: each closed orchestrator's
+    // folder is asked of the disk as its record is made. Cells' search
+    // makes its own, of those it finds alone.
     let closed = realm.inputs.closed();
     surveying_with(realm, &closed, |survey| match parts(rest).as_slice() {
         [] => Some(networks_place::place(survey)),
@@ -254,13 +258,25 @@ pub fn machine_drawer(realm: &Realm, name: &str) -> Option<Value> {
     })
 }
 
-/// `health`, which has no place under it.
+/// `health`, which has no place under it. It is on screen while it is
+/// made, so cadence's headlines are watched on (heads.rs).
 #[must_use]
 pub fn health(realm: &Realm, rest: &[String]) -> Option<Made> {
     if !rest.is_empty() {
         return None;
     }
+    realm.inputs.measured.shows_health();
     surveying(realm, |survey| Some(health::place(survey)))
+}
+
+/// Agents' top (the place `mycelium`), whose Health part says the
+/// worst of the checks: on screen while it is made, as Health is, where
+/// the whole's summary, made while the launcher is shut, is not.
+#[must_use]
+pub fn top(realm: &Realm, rest: &[String]) -> Option<Made> {
+    let made = crate::mycelium::made(realm, rest)?;
+    realm.inputs.measured.shows_health();
+    Some(made)
 }
 
 /// `footprint`, and what each machine takes and holds on disk, all of
@@ -355,6 +371,7 @@ mod tests {
     use serde_json::{Value, json};
 
     use crate::contract;
+    use crate::heads::Said;
     use crate::holds::Wanted;
     use crate::measured::{SHOWN, Told};
     use crate::ready::{Ready, Watched};
@@ -481,6 +498,114 @@ mod tests {
             json!("unread"),
             "a node that answers with no receptor says the same where it couldn't read them"
         );
+    }
+
+    #[test]
+    fn what_is_heard_of_receptors_cadence_and_open_work_is_what_health_reads() {
+        let side = |inputs: &crate::inputs::Inputs, id: &str| {
+            let records = made(inputs, &["health"]);
+            let key = format!("row:health:{id}");
+            let row = records.iter().find(|record| record["key"] == key.as_str());
+            row.expect("the check has its row")["row"]["side"][0]["said"].clone()
+        };
+        let mut inputs = contract::inputs();
+        let measured = &mut inputs.measured;
+        (measured.receptors, measured.spec, measured.asked) = (None, None, None);
+        measured.open_work = None;
+        assert_eq!(
+            ["receptors", "spec", "asked"].map(|id| side(&inputs, id)),
+            [json!("\u{2026}"), json!("\u{2026}"), json!("\u{2026}")],
+            "nothing heard of any of them yet"
+        );
+        let now = Instant::now();
+        let mut hear = |told: Told| inputs.measured.hear(told, now);
+        let mail = json!({"key": "receptor:mail", "kind": "receptor", "state": "failing"});
+        hear(Told::Receptors(json!({"records": [mail]})));
+        let spec = json!({"key": "head:spec", "said": "2 out", "out": 2, "unread": false});
+        hear(Told::Cadence(Said::Head("spec", Some(spec))));
+        let asked = json!({"key": "head:asked", "open": 7, "off": 1, "unread": false});
+        hear(Told::Cadence(Said::Head("asked", Some(asked))));
+        let secs = contract::now_ms() / 1000 - 60;
+        let count = json!({"heartbeat": secs, "items": 111, "active": 19, "stopped": false});
+        hear(Told::OpenWork(Some(count)));
+        assert_eq!(
+            ["receptors", "spec", "asked"].map(|id| side(&inputs, id)),
+            [
+                json!("1 not taking in"),
+                json!("2 out of spec"),
+                json!("20 with no one on it")
+            ],
+            "each as its own program counts it, cadence's and open work's in the one count"
+        );
+        let now = Instant::now();
+        let turned = json!({"changed": [{"key": "receptor:mail", "state": "reading"}]});
+        inputs.measured.hear(Told::Receptors(turned), now);
+        assert_eq!(
+            side(&inputs, "receptors"),
+            json!("all taking in"),
+            "a state that moves mends the receptor held"
+        );
+        let away = Stood::Away("ended: the daemon hung up".to_owned());
+        inputs.measured.hear(Told::ReceptorsStand(away), now);
+        let back = json!({"key": "receptor:mail", "kind": "receptor", "state": "off"});
+        inputs
+            .measured
+            .hear(Told::Receptors(json!({"records": [back]})), now);
+        assert_eq!(
+            side(&inputs, "receptors"),
+            json!("1 not taking in"),
+            "a watch that went and answers again is read again"
+        );
+        inputs
+            .measured
+            .hear(Told::Cadence(Said::Head("asked", None)), now);
+        inputs
+            .measured
+            .hear(Told::Cadence(Said::Head("spec", None)), now);
+        assert_eq!(
+            ["spec", "asked"].map(|id| side(&inputs, id)),
+            [json!("\u{2026}"), json!("19 with no one on it")],
+            "a watch let go takes cadence's back, and open work's ill is still said"
+        );
+        inputs.measured.hear(Told::OpenWork(None), now);
+        assert_eq!(side(&inputs, "asked"), json!("\u{2026}"), "its file gone");
+    }
+
+    #[test]
+    fn cadence_is_watched_while_health_or_the_top_shows_and_not_for_the_summary() {
+        let mut inputs = contract::inputs();
+        let shown = Arc::new(Wanted::default());
+        let started = Instant::now();
+        inputs
+            .measured
+            .hear(Told::Shows(Arc::clone(&shown)), started);
+        let before = inputs.measured.tellings();
+        inputs.measured.hear(Told::Cadence(Said::Still), started);
+        assert_ne!(
+            inputs.measured.tellings(),
+            before,
+            "a watch that still stands is counted, so the places on screen are made again \
+             and say they still show"
+        );
+        made(
+            &inputs,
+            &["summary:mycelium", "machines", "footprint", "networks"],
+        );
+        assert!(
+            !shown.wanted_at(Instant::now()),
+            "the summary is made while the launcher is shut, and no other place shows Health"
+        );
+        made(&inputs, &["mycelium"]);
+        assert!(
+            shown.wanted_at(Instant::now()),
+            "the top shows Health's worst"
+        );
+        let shown = Arc::new(Wanted::default());
+        inputs
+            .measured
+            .hear(Told::Shows(Arc::clone(&shown)), started);
+        made(&inputs, &["health"]);
+        assert!(shown.wanted_at(Instant::now()), "Health shows its checks");
     }
 
     #[test]

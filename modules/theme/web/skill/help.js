@@ -1,5 +1,6 @@
 // The gate's probe for a page's keys (checks.md), beside gate.js and run the
-// same way: whole, as one expression in the page as published. It holds a
+// same way: whole, as one expression in the page as published, after
+// seen.js. It holds a
 // page of either kind to keys that take no room. The skill once asked every page
 // for a line of key help and the switch in its head, and a page that carried
 // both was turned down on 11 December 2026: "navigation, controls key help,
@@ -130,7 +131,8 @@
   controls[0].click();
   if (await within(() => shown(keysHeading()))) {
     const heading = keysHeading();
-    const list = heading.closest("dialog, [role='dialog']") ?? heading.parentElement;
+    // A dialog or a card is the list whole, however deep in it its heading sits.
+    const list = heading.closest("dialog, [role='dialog'], [popover]") ?? heading.parentElement;
     if (!(onThePage || switches().some((group) => list.contains(group)))) {
       missing.push(held);
     }
@@ -141,20 +143,14 @@
     if (inWords && !framing) {
       missing.push(keyHelp);
     }
-    // A modal <dialog> closes on a real Escape by the browser's own hand,
-    // which a made-up key never triggers, so it's asked to close the way
-    // that Escape asks it.
-    const dialog = heading.closest("dialog");
-    if (dialog?.matches(":modal") && typeof dialog.requestClose === "function") {
-      dialog.requestClose();
-    } else {
-      const pressed = { key: "Escape", code: "Escape", bubbles: true, cancelable: true };
-      (page.activeElement ?? page.body).dispatchEvent(new KeyboardEvent("keydown", pressed));
-    }
+    // Escape is pressed, and the browser's part of it done, by the one rule
+    // the first probe shares (seen.js, run before this): `kept` is what
+    // keeps the list up, "" where nothing that rule can see does.
+    const kept = globalThis.webSkill.escaped(heading);
     if (!(await within(() => !shown(heading)))) {
       missing.push(
         "a Keys list that closes when asked: it stayed open, and is over the page for " +
-          "every probe after this one",
+          `every probe after this one${kept === "" ? "" : `; ${kept}`}`,
       );
     }
   } else {

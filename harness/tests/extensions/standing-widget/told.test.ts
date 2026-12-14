@@ -454,6 +454,17 @@ describe("whether a landing is a change merged", () => {
 			"a document",
 		).toBe(false);
 	});
+
+	it("is not, for a review the session approved", () => {
+		const approved = {
+			at: "",
+			ref: "world#3101",
+			what: "Approved Harbour/world#3101",
+			approval: { change: "https://github.com/Harbour/world/pull/3101" },
+		};
+
+		expect(isMerge(approved), "an approval merges nothing").toBe(false);
+	});
 });
 
 describe("whether the Landed line is behind a landing", () => {

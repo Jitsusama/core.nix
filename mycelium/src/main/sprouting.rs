@@ -79,6 +79,13 @@ pub(super) struct Sprouting {
     /// the lane starts all the same.
     #[arg(long)]
     pub(super) typed: Option<String>,
+    /// From a cell's session: the person is behind that session, as
+    /// it says. The lane is told so as that session's word, beside
+    /// how its hold stood then as the node read it; it is left out
+    /// as `--typed` is where a command the session fenced or started
+    /// through a shell says it, and the lane starts all the same.
+    #[arg(long)]
+    pub(super) behind: bool,
     /// The quest its session works, by that quest's id, where one is
     /// already made for the work: its session is told to load that
     /// quest and make none, and where the load is refused there, to
@@ -287,7 +294,8 @@ pub(super) fn waits_on(once: Option<&str>) -> String {
 /// one refuses the ask naming the field rather than dropping it. And
 /// what its asker says the person typed, where `--typed` says it in
 /// JSON: any JSON goes, for the node to judge, and words that are
-/// none are left out and said, the lane asked all the same.
+/// none are left out and said, the lane asked all the same. And that
+/// the person is behind its asker, where `--behind` says so.
 pub(super) fn named_too(
     asked: &Sprouting,
     once: Option<&str>,
@@ -314,6 +322,9 @@ pub(super) fn named_too(
     if asked.unattended {
         more.insert("unattended".to_owned(), true.into());
     }
+    if asked.behind {
+        more.insert("behind".to_owned(), true.into());
+    }
     match asked.typed.as_deref().map(serde_json::from_str) {
         Some(Ok(typed)) => {
             more.insert("typed".to_owned(), typed);
@@ -325,4 +336,92 @@ pub(super) fn named_too(
         None => {}
     }
     Ok(more)
+}
+
+/// What `--typed` says, as a sprout at the node's own socket carries
+/// it: read as the node reads it ([`mycelium::wire::Typed::or_none`]),
+/// so what is no JSON, or none a harness says, is left out here and
+/// said, where its asker reads it, and the lane asked all the same.
+pub(super) fn typed_as_fits(said: Option<&str>) -> Option<mycelium::wire::Typed> {
+    let read = serde_json::from_str::<serde_json::Value>(said?)
+        .map_err(|error| format!("it is no JSON ({error})"))
+        .and_then(|said| {
+            let fit = mycelium::wire::Typed::or_none(said).ok().flatten();
+            fit.ok_or_else(|| {
+                "it is none a harness says: a line's hash, when it was typed and one to \
+                 eight changes"
+                    .to_owned()
+            })
+        });
+    match read {
+        Ok(typed) => Some(typed),
+        Err(why) => {
+            mycelium::lines::tell(&format!(
+                "mycelium sprout: --typed is left out, since {why}: the lane is asked all the \
+                 same and is told nothing of what was typed"
+            ));
+            None
+        }
+    }
+}
+
+/// The words of the person a sprout's asker says, each by its key
+/// on the ask, how a line says a sprout said it, and what a lane
+/// asked without it is told nothing of.
+const OF_THE_PERSON: [(&str, &str, &str); 2] = [
+    ("typed", "what was typed", "what was typed"),
+    ("behind", "the person is behind it", "who is behind it"),
+];
+
+/// What its asker is told of a sprout asked once more without the
+/// word a node from before it refused it for.
+fn asked_without(said: &str, of: &str) -> String {
+    format!(
+        "the node here is from before a sprout said {said}, so it is asked once more without \
+         it: the lane is told nothing of {of}"
+    )
+}
+
+/// The word of [`OF_THE_PERSON`] that `why` refuses an ask for as a
+/// node from before it took that key does, after `asked`, how that
+/// node says it can't read an ask: naming the key as a field it
+/// doesn't know.
+fn unread(why: &str, asked: &str) -> Option<(&'static str, String)> {
+    let named = why.strip_prefix(asked)?.strip_prefix(": unknown field `")?;
+    let (key, said, of) = OF_THE_PERSON.iter().find(|(key, ..)| {
+        let after = named.strip_prefix(*key);
+        after.is_some_and(|rest| rest.starts_with('`'))
+    })?;
+    Some((*key, asked_without(said, of)))
+}
+
+/// Takes out of `ask`, a sprout as a worker socket is asked it, the
+/// word of the person that `answer` refuses it for as a node from
+/// before it took that key does: as an ask it can't read, naming
+/// the key, so nothing of it began and the same ask without the key
+/// is the one that node takes. Answered what to tell its asker.
+/// None, and nothing is taken out, of any other refusal, and of
+/// this one where the ask said no such word.
+pub(super) fn below_before_word(
+    ask: &mut serde_json::Value,
+    answer: &serde_json::Value,
+) -> Option<String> {
+    let refused = answer.get("Err").and_then(serde_json::Value::as_str)?;
+    let (key, without) = unread(refused, NO_SUCH_ASK)?;
+    ask["Sprout"].as_object_mut()?.remove(key).map(|_| without)
+}
+
+/// As [`below_before_word`], of `asked`, a sprout as the node's own
+/// socket is asked it, which refuses an ask it can't read as no
+/// request.
+pub(super) fn before_word(asked: &mut mycelium::wire::Sprout, answer: &Answer) -> Option<String> {
+    let Answer::Err(why) = answer else {
+        return None;
+    };
+    let (key, without) = unread(why, "not a request")?;
+    let said = match key {
+        "typed" => asked.typed.take().is_some(),
+        _ => std::mem::take(&mut asked.behind),
+    };
+    said.then_some(without)
 }

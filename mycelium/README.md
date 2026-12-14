@@ -414,7 +414,9 @@ The harness mesh's messages and presence, carried between machines:
   told for what that machine's node holds, and no other machine: a hold
   its node started looser than strict reads them, every session's among
   them, and a strict one is refused, since what a strict session
-  reads, a stranger's text may ask it to say.
+  reads, a stranger's text may ask it to say; its refusal ends by
+  saying whom to tell what the work needs: the cell that started the
+  session, or you where none did.
 - `mycelium swarm` shows the realm's teams in a terminal, nested as
   they are and those needing you first, with how many of each one's
   sessions need you, are stuck, move or wait; `mycelium swarm <TEAM>`
