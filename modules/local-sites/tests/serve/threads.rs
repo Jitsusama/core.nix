@@ -2,8 +2,10 @@
 //! told where the machine gives the server no thread for its connection,
 //! for the follower of its watch or for an ask asked once, with the
 //! server serving on and the watch followed once there are threads
-//! again; and how many asks asked once a socket that takes no connection
-//! may keep waiting, each on a thread of its own.
+//! again; the same of an act, and of a connection on the acting name,
+//! whose answer still forbids its framing; and how many asks asked once a
+//! socket that takes no connection may keep waiting, each on a thread of
+//! its own.
 
 use std::io::{self, Read, Write};
 use std::net::TcpStream;
@@ -11,6 +13,7 @@ use std::net::TcpStream;
 use serde_json::{Value, json};
 use tungstenite::{Message, WebSocket};
 
+use super::acts::{act, live_page};
 use super::stand_in::{Does, Full};
 use super::starts::held_to_a_limit;
 use super::{Served, ask, own_page, served, stands, watch};
@@ -122,6 +125,23 @@ fn a_connection_given_no_thread_is_told_so_and_the_server_serves_on() {
 }
 
 #[test]
+fn a_connection_given_no_thread_on_the_acting_name_still_forbids_its_framing() {
+    held_to_a_limit("a connection on the acting name given no thread");
+    let served = served("unthreaded-live");
+    let host = format!("{}:{}", super::acting::LIVE, served.port);
+    let free = threadless(&served);
+    let (status, headers, _) = super::asked(served.port, &host, "GET /kit/theme.css", "");
+    limits(&served, Some(&free));
+    assert_eq!(status, "HTTP/1.1 503 Service Unavailable");
+    assert_eq!(
+        super::header(&headers, "content-security-policy"),
+        Some("frame-ancestors 'none'"),
+        "a connection on the acting name the server had no thread for was answered with \
+         its framing unsaid"
+    );
+}
+
+#[test]
 fn a_watch_given_no_thread_is_said_broken_and_followed_once_there_is_one() {
     held_to_a_limit("a watch given no thread");
     let served = served("unfollowed");
@@ -163,6 +183,29 @@ fn an_ask_given_no_thread_is_told_so_and_the_next_is_answered() {
         next(&mut page),
         json!({"id": 3, "records": [{"key": "session:a", "title": "A"}]}),
         "an ask made once the server had threads again"
+    );
+}
+
+#[test]
+fn an_act_given_no_thread_is_told_so_and_the_next_is_sent() {
+    held_to_a_limit("an act given no thread");
+    let served = served("unacted");
+    // Admitted before the server is held, so its own thread is made.
+    let mut page = live_page(&served, "acts");
+    let free = threadless(&served);
+    act(&mut page, 2, "pause", "SKIFF7");
+    let unasked = next(&mut page);
+    limits(&served, Some(&free));
+    assert_eq!(
+        unasked,
+        json!({"id": 2, "error": {"code": "unavailable", "message": UNASKED}}),
+        "an act the server was given no thread for was answered otherwise, or not at all"
+    );
+    act(&mut page, 3, "pause", "SKIFF7");
+    assert_eq!(
+        next(&mut page)["acted"]["address"],
+        "SKIFF7",
+        "an act for the same session, made once the server had threads again"
     );
 }
 

@@ -1,8 +1,9 @@
 //! What the server is told by its module: where it listens, the names a
-//! browser reaches it by, the folder of documents sessions write, the
-//! folders Nix built that it serves at their own paths, and each feed a
-//! page may read, with the kinds and fields that feed may show. One JSON
-//! file written by Nix, so nothing a page asks can widen it.
+//! browser reaches it by, the acting name beside them, the folder of
+//! documents sessions write, the folders Nix built that it serves at
+//! their own paths, and each feed a page may read, with the kinds and
+//! fields that feed may show and the acts it takes. One JSON file written
+//! by Nix, so nothing a page asks can widen it.
 
 use std::collections::BTreeMap;
 use std::net::SocketAddr;
@@ -11,6 +12,8 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use serde_json::Value;
+
+use crate::act::ACTS;
 
 /// Everything the server serves, as its module declared it.
 #[derive(Debug, Clone)]
@@ -21,6 +24,10 @@ pub struct Config {
     /// request naming any other is refused, so a page elsewhere that
     /// rebinds its own name to this machine reads nothing.
     pub names: Vec<String>,
+    /// The acting name, such as `live.localhost`, apart from `names`:
+    /// nothing a session wrote is served under it, so its pages share an
+    /// origin with no document. No page may act where none is named.
+    pub acting: Option<String>,
     /// The folder of documents sessions write, served below every mount.
     pub documents: PathBuf,
     /// Folders Nix built, each served at `/<name>/` ahead of the documents.
@@ -43,6 +50,9 @@ pub struct Feed {
     /// past that on a machine, which the module's `silent` names, and for
     /// a test, which can't wait the server's time out.
     pub silent: Option<Duration>,
+    /// The acts a page the acting name served may ask of its daemon, each
+    /// one of [`ACTS`]; a feed naming none takes no act.
+    pub acts: Vec<String>,
 }
 
 /// The least and the most a feed may name as its `silent`, in
@@ -88,6 +98,20 @@ impl Config {
         if names.is_empty() {
             return Err("names is empty, so no browser could reach it".to_owned());
         }
+        let acting = said.get("acting").filter(|acting| !acting.is_null());
+        let acting = acting
+            .map(|acting| acting.as_str().filter(|name| !name.is_empty()))
+            .map(|acting| acting.ok_or("acting isn't a name"))
+            .transpose()?
+            .map(str::to_owned);
+        if let Some(acting) = &acting
+            && names.iter().any(|name| name.eq_ignore_ascii_case(acting))
+        {
+            return Err(format!(
+                "acting is {acting}, which names lists too, so documents would be served \
+                 under the acting name"
+            ));
+        }
         let documents = PathBuf::from(text_of(&said, "documents")?);
         let mounts = said
             .get("mounts")
@@ -119,6 +143,7 @@ impl Config {
         Ok(Self {
             listen,
             names,
+            acting,
             documents,
             mounts,
             feeds,
@@ -189,10 +214,22 @@ fn feed_of(name: &str, said: &Value, runtime: Option<&Path>) -> Result<Feed, Str
         })
         .transpose()?
         .map(Duration::from_millis);
+    let acts = said.get("acts").filter(|acts| !acts.is_null());
+    let acts = acts
+        .map(|acts| words(Some(acts)).ok_or_else(|| format!("feed {name}'s acts aren't names")))
+        .transpose()?
+        .unwrap_or_default();
+    if let Some(other) = acts.iter().find(|act| !ACTS.contains(&act.as_str())) {
+        return Err(format!(
+            "feed {name}'s acts names {other}, which is none of {}",
+            ACTS.join(", ")
+        ));
+    }
     Ok(Feed {
         socket,
         kinds,
         silent,
+        acts,
     })
 }
 
@@ -325,5 +362,72 @@ mod tests {
         let none = WHOLE.replace(r#""kinds": {"#, r#""kinded": {"#);
         let why = Config::from_json(&none, Some(Path::new("/run"))).expect_err("refused");
         assert!(why.contains("names no kinds"), "{why}");
+    }
+
+    #[test]
+    fn the_acting_name_is_read_apart_from_the_plain_ones() {
+        let read = |acting: &str| {
+            let named = format!(r#""acting": {acting}, "names""#);
+            Config::from_json(
+                &WHOLE.replace(r#""names""#, &named),
+                Some(Path::new("/run")),
+            )
+            .map(|config| config.acting)
+        };
+        assert_eq!(
+            read(r#""live.localhost""#),
+            Ok(Some("live.localhost".to_owned()))
+        );
+        assert_eq!(read("null"), Ok(None), "null says what absence does");
+        let unnamed = Config::from_json(WHOLE, Some(Path::new("/run"))).expect("it reads");
+        assert_eq!(unnamed.acting, None, "a config naming none has none");
+        for wrong in ["7", r#""""#, r#"["live.localhost"]"#] {
+            assert_eq!(
+                read(wrong),
+                Err("acting isn't a name".to_owned()),
+                "an acting name of {wrong}"
+            );
+        }
+        for plain in [r#""localhost""#, r#""Sites.Localhost""#] {
+            let why = read(plain).err().unwrap_or_default();
+            assert!(
+                why.contains("which names lists too"),
+                "an acting name that serves documents too, {plain}, wasn't refused: {why:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_feed_takes_only_the_acts_it_names_and_none_where_it_names_none() {
+        let node = |acts: &str| {
+            let named = format!(r#""node": {{"acts": {acts}, "#);
+            Config::from_json(
+                &WHOLE.replace(r#""node": {"#, &named),
+                Some(Path::new("/run")),
+            )
+            .map(|config| config.feeds["node"].acts.clone())
+        };
+        let unnamed = Config::from_json(WHOLE, Some(Path::new("/run"))).expect("it reads");
+        assert_eq!(unnamed.feeds["node"].acts, [""; 0], "a feed naming none");
+        assert_eq!(node("null"), Ok(Vec::new()), "null says what absence does");
+        assert_eq!(node("[]"), Ok(Vec::new()), "as an empty list does");
+        let every = r#"["pause", "resume", "wake", "park", "stop", "close", "talk"]"#;
+        assert_eq!(
+            node(every).map(|acts| acts.len()),
+            Ok(7),
+            "each of the seven is an act a feed may take"
+        );
+        for other in ["answer", "carry", "move", "fill", "steer", "Pause"] {
+            let why = node(&format!(r#"["pause", "{other}"]"#))
+                .err()
+                .unwrap_or_default();
+            let told = format!("feed node's acts names {other}, which is none of pause, resume,");
+            assert!(why.starts_with(&told), "{other} wasn't refused: {why:?}");
+        }
+        assert_eq!(
+            node(r#""pause""#),
+            Err("feed node's acts aren't names".to_owned()),
+            "acts that are no list"
+        );
     }
 }
