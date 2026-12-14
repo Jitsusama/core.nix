@@ -116,7 +116,7 @@ impl<S: Store> Shared<S> {
     /// ordered one is. What `going` holds is let go once the carry
     /// has ended. `seated` is the fence this node said it started the
     /// hold of a room's seat in, where its worker socket proved the
-    /// seat by that hold ([`ForWhom::ASeat`]), and none for a session
+    /// seat by that hold ([`ForWhom::AHold`]), and none for a session
     /// that asks on the node's own socket. Its caller holds the lock
     /// carries are made under, so where the room it goes to is yet
     /// to be asked this refuses and `first` says so
@@ -145,7 +145,7 @@ impl<S: Store> Shared<S> {
         let began = jiff::Timestamp::now();
         let asks = asks_in(vouched.by, vouched.unfenced.is_some());
         let for_whom = match seated {
-            Some(started) => ForWhom::ASeat(asks, started),
+            Some(started) => ForWhom::AHold(asks, started),
             None => ForWhom::AnAgent(asks),
         };
         self.carry_from_here(target, (address, said), (address, for_whom), extra, first)

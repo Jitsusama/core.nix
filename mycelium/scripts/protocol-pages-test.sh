@@ -13,7 +13,10 @@
 # parts cut again are each a page; neither a heading in a fence of
 # code that bears a part's name nor two named alike under a part that
 # isn't cut again names a page twice; and the refusal says a control
-# byte of a heading as «?». And the run AGENTS.md tells a head under
+# byte of a heading as «?». A cut into a folder whose name holds what a
+# shell reads runs none of it; a heading with no letter or digit a
+# page's name keeps is refused; and a link to a later page's heading an
+# earlier page holds too is said. And the run AGENTS.md tells a head under
 # which main moved pages alone names each reader of a page that the
 # crate's tests, its scripts and its checks show, these cases among
 # them, and no test program that reads none.
@@ -458,6 +461,65 @@ elif [[ ${said} == "${ahead}${want}${after}" ]]; then
   echo "PASS a refusal says a heading's control bytes as «?» and its other bytes as they are"
 else
   fail "a refusal says a heading's control bytes as: $(printf '%q' "${said}")"
+fi
+
+# A folder whose name holds what a shell reads is cut into as it is
+# named, and nothing of its name is run.
+odd="${made}/odd \"\$(touch ${made}/ran)\" \`touch ${made}/ran\` \$HOME"
+if ! said=$(bash "${pages}" cut "${made}/one.md" "${odd}" 2>&1); then
+  fail "a cut into a folder named with what a shell reads is refused as: ${said}"
+elif [[ -f ${odd}/protocol/the-socket/near-part.md && ! -e ${made}/ran ]]; then
+  echo "PASS a cut into a folder named with what a shell reads lays its pages there, running none"
+else
+  fail "a cut into a folder named with what a shell reads ran it, or laid its pages elsewhere"
+fi
+
+# A heading that holds no letter or digit a page's name keeps names no
+# page, and is refused before a file is laid.
+{
+  cat "${made}/one.md"
+  printf '\n### ÉÉ!\n\nNamed by nothing a name keeps.\n'
+} > "${made}/unnamed.md"
+want="protocol-pages.sh: line 44, \"### ÉÉ!\", names no page, as its heading holds no letter"
+want+=" or digit of ASCII, which alone a page's name keeps: name it otherwise"
+if said=$(bash "${pages}" cut "${made}/unnamed.md" "${made}/unnamed" 2>&1); then
+  fail "a heading that names no page was cut"
+elif [[ ${said} == "${want}" ]]; then
+  echo "PASS a heading that names no page is refused, naming its line and heading"
+else
+  fail "a heading that names no page is refused as: ${said}"
+fi
+held="no folder"
+if [[ -d ${made}/unnamed ]]; then
+  held=$(cd "${made}/unnamed" && find . -mindepth 1 | sort | tr '\n' ' ')
+fi
+if [[ ${held} == "" ]]; then
+  echo "PASS a cut refused for a heading that names no page lays no file"
+else
+  fail "a cut refused for a heading that names no page left of its folder: ${held}"
+fi
+
+# A link to a later page's heading that an earlier page holds too: the
+# one page anchors only the first of a name so, so the join could write
+# the link back as no link of the one page, and `links` says so, naming
+# the heading the one page would read.
+{
+  cat "${made}/one.md"
+  printf '\n#### Far Part\n\nA later one.\n'
+} > "${made}/repeat.md"
+bash "${pages}" cut "${made}/repeat.md" "${made}/repeat"
+touch "${made}/repeat/RETRIES.md"
+sed -i.was 's|(#no-such-heading)|(coming-next/next-part.md#far-part)|' \
+  "${made}/repeat/protocol/lasts-part.md"
+rm "${made}/repeat/protocol/lasts-part.md.was"
+want="protocol/lasts-part.md:3: \`coming-next/next-part.md#far-part\` names an anchor"
+want+=" protocol/the-socket/far-part.md holds first, which the one page would read it as"
+if said=$(bash "${pages}" links "${made}/repeat" 2>&1); then
+  fail "a link to a heading an earlier page holds too passes"
+elif [[ ${said} == "${want}" ]]; then
+  echo "PASS a link to a heading an earlier page holds too is said, naming the earlier page"
+else
+  fail "a link to a heading an earlier page holds too is said as: ${said}"
 fi
 
 exit "${failed}"

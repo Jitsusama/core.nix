@@ -99,9 +99,12 @@
   key does, ending on the press that takes the mark off, again in the same coming back
   after five minutes heard anew and under a mark said again, for a start that found no
   line kept only ten minutes or more after the mark, and for a drop not told as it
-  happened once his keys wait on it, by their own ask in flight that failed or a door
-  found since; and not written with no mark standing, again with one minute heard, for
-  keys in use from before the mark, with no door found, on a machine that keeps no mark,
-  after the door said him back or for a coming back the door refused; that
+  happened once his keys wait on it, in words that say it was before, by their own ask in
+  flight that failed with four minutes heard since, a door found since, a mark kept or
+  said again since, or a door found after five minutes heard since the line before; and
+  not written with no mark standing, again with one minute heard whether or not the door
+  went between, for keys in use from before the mark, while no door is found or once it is
+  after five minutes heard anew, on a machine that keeps no mark, under a press the door
+  then refused, after the door said him back or for a coming back the door refused; that
   the shell hears a key is not run here
 ''

@@ -1,69 +1,74 @@
-// How the margin sets its glyphs, for Margin.qml. Kept apart from
-// Quickshell's types, so the `the-margins-marks-stand-level` check can run
-// it in Qt's own engine over ink it makes up (tests/marks.qml). Ink is a
-// glyph's tight bounds as TextMetrics measures them: from the pen's start
-// on the baseline, so its top is negative.
+// What the margin shows at the top of the screen and how, for Margin.qml:
+// which facts stand in the corner as made things, which lie beside the cat
+// as letters and which are the launcher's alone, and where each thing is
+// drawn. Kept apart from Quickshell's types, so the
+// `the-margins-things-stand-level` check can run it in Qt's own engine
+// over drawings it makes up (tests/marks.qml).
 .pragma library
 
 // From the right, how much each kind asks: what's on air rightmost, then
 // what wants Joel, then what was left on.
 const KINDS = ["onAir", "wants", "leftOn"];
 
-// How a glyph measured at one size is drawn so its ink stands `height`
-// tall, centred on `middle`, its left at 0: the factor its font's size is
-// scaled by, where its pen starts, where its baseline goes, and how wide
-// its ink is then. A font draws each glyph at its own height, so a size
-// alone can't level them; the ink can. One with no ink takes no room.
-function fit(ink, height, middle) {
-    if (ink.height <= 0) {
-        return { scale: 1, x: 0, baseline: middle, width: 0 };
+// How a fact stands at the top of the screen, from its `kind` and whether
+// the theme draws its mark as a made thing (`pictured`): as that "thing"
+// in the corner where it does, since a camera, a moon or a battery says
+// all of it; as a "letter" beside the cat where it wants Joel and has no
+// picture, since what needs words comes as post and its words are one key
+// away; and not at all, "", for the rest, which the launcher says (Joel,
+// 2026-12-14: "perhaps more needs to just be in the launcher and i just
+// need better indication when somethiyng needs my attention"). A want
+// that holds only the many (`hushed`) is no letter, since post is for
+// him. Nor is any where nothing lays letters (`ledged`, MarginSays.qml's
+// ledge), on a machine without the margin's cat: there a want is the
+// launcher's to say with the rest, so it's never counted and drawn
+// nowhere.
+function stands(thing, pictured, ledged) {
+    if (pictured) {
+        return "thing";
     }
-    const scale = height / ink.height;
-    return {
-        scale,
-        x: -ink.x * scale,
-        baseline: middle - height / 2 - ink.y * scale,
-        width: ink.width * scale
-    };
+    return ledged && thing.kind === "wants" && !thing.hushed ? "letter" : "";
 }
 
-// How much of its cell a mark's drawing fills: half, so the room left
-// above, below and either side is the same.
-const FILLS = 2;
-
-// The square cell each mark stands in, its drawing's height, and the room
-// around it: the gap's height, so a mark wants nothing of the windows
-// below, and nothing grows past it.
-function sized(gap) {
-    const ink = gap / FILLS;
-    return { cell: gap, ink, room: (gap - ink) / FILLS };
+// Of `things` as { kind, hushed, drawn }, those that stand as nothing at
+// the top of the screen, `pictured` saying whether the theme draws a mark
+// as a made thing and `ledged` whether letters are laid: the launcher's
+// foot wears each one's mark, so a mode Joel could forget is seen each
+// time the launcher opens.
+function footed(things, pictured, ledged) {
+    return things.filter(thing => stands(thing, pictured(thing.drawn), ledged) === "");
 }
 
-// Whether the launcher has Now open, from { open, collection }: the
-// name of the collection it holds first, empty for none.
-function asked(launcher) {
-    return launcher.open && launcher.collection === "on";
+// How many letters lie beside the cat for `things`, those that stand as
+// one: as many as each says it's for (`letters`, as For You says how many
+// need Joel), one where it says none. One thing is one letter, so a
+// letter gives up each notice it counts (`noticed`, the program that sent
+// each) whose program `shows` at the top itself, as a thing or a letter
+// of its own: tokens running out are a letter, and their notice put away
+// unread, which For You holds too, is no second one.
+function letters(things, shows) {
+    return things.reduce((sum, thing) => {
+        const twice = (thing.noticed ?? []).filter(app => (shows ?? []).includes(app)).length;
+        return sum + Math.max(0, (thing.letters ?? 1) - twice);
+    }, 0);
 }
 
-// The mark Now points at, from the launcher's `keys`: the key of each
-// row it holds and of the one selected, in order. A thing's row is
-// `on:<mark>` and its actions' `verb:on:<mark>:<name>`, so the last key
-// that names a thing names the one the keys are on, For You's row
-// `on:waitingOnYou` and all within it its tray's, `forYou`: its rows
-// `on:waiting:*`, their acts `verb:on:waiting:*` and a look's
-// `verb:on:look:*` (Y2YBTS, 2026-11-09). Empty for none.
-const ROW_MARKS = { waitingOnYou: "forYou", waiting: "forYou", look: "forYou" };
-function pointed(launcher) {
-    if (!asked(launcher)) {
-        return "";
-    }
-    const marks = launcher.keys
-        .map(key => key.split(":"))
-        .map(parts => (parts[0] === "verb" ? parts.slice(1) : parts))
-        .filter(parts => parts[0] === "on" && parts.length > 1)
-        .map(parts => ROW_MARKS[parts[1]] ?? parts[1]);
-    const [last] = marks.slice(-1);
-    return last ?? "";
+// What's said of something held back while Joel types: `asked` for at
+// once where it's no more than what's `held`, since what goes goes at
+// once, and where the keys are `still`; what was held until then, since
+// nothing comes while he types.
+function rested(held, asked, still) {
+    return asked <= held || still ? asked : held;
+}
+
+// The things to draw of those that stand as one, given the marks of those
+// that `stood` before: every one once the keys are `still`, and until
+// then what already stood, what's on air, which never waits since others
+// see and hear it, and what Joel's own keys turned on; one that comes true
+// by itself (`arrives`) waits for the rest.
+function arrived(stood, things, still) {
+    return things.filter(thing => still || thing.kind === "onAir" || !thing.arrives
+        || stood.includes(thing.mark));
 }
 
 // Things as { kind, order }, left to right: the rightmost last, since it's
@@ -71,6 +76,135 @@ function pointed(launcher) {
 function arranged(things) {
     const rank = thing => KINDS.indexOf(thing.kind);
     return things.slice().sort((a, b) => rank(b) - rank(a) || b.order - a.order);
+}
+
+// The corner's things, arranged, each picture once: two facts drawn as the
+// same thing, a share and a recording as a screen, stand as one, the one
+// nearer the corner, or one still lit in place of one that only lingers.
+// Each is { rows, tone } with what arranged() reads.
+function cornered(things) {
+    const picture = thing => thing.rows.join("\n");
+    const out = thing => thing.tone === "muted";
+    const all = arranged(things);
+    const kept = [];
+    for (let i = all.length - 1; i >= 0; i--) {
+        const at = kept.findIndex(one => picture(one) === picture(all[i]));
+        if (at < 0) {
+            kept.unshift(all[i]);
+        } else if (out(kept[at]) && !out(all[i])) {
+            kept[at] = all[i];
+        }
+    }
+    return kept;
+}
+
+// The shades a thing wears in place of its drawing's own, by the letter
+// each replaces, for the role its fact `wears` (tone) and its `kind`: its
+// lamp out, in its shade, unless it's on air, since a lamp lit says
+// others see or hear him, which a call that only rings doesn't, nor does
+// something on air that has just gone and lingers, muted; its charge in
+// the alert once it needs Joel now; and its own otherwise.
+function relit(wears, kind) {
+    const lamp = kind === "onAir" && wears !== "muted" ? {} : { "!": "=" };
+    return wears === "alert" ? Object.assign({ w: "!" }, lamp) : lamp;
+}
+
+// What the top of the screen shows next, from what it showed (`was`, as
+// { things, stood, letters, waited }), what the margin holds now (`held`,
+// each with how it stands, `as`) and whether the keys are `still`: the
+// corner's `things`, each picture once; the marks of those that `stood`
+// before these, so only one that has just come rises; how many `letters`
+// lie; and whether somebody is `waited` on, which holds only while a
+// letter lies. What comes waits for the keys to rest and what goes goes
+// at once (arrived, rested). The same things in the same shades are the
+// things they were, so nothing is drawn again for the keys resting.
+function settled(was, held, still) {
+    const stood = was.things.map(thing => thing.mark);
+    const next = cornered(arrived(stood, held.filter(thing => thing.as === "thing"), still));
+    const worn = things => JSON.stringify(things.map(thing => [thing.mark, thing.tone]));
+    const same = worn(next) === worn(was.things);
+    const asked = held.filter(thing => thing.as === "letter");
+    const shows = held.filter(thing => thing.as !== "" && thing.app)
+        .map(thing => thing.app.toLowerCase());
+    const lie = rested(was.letters, letters(asked, shows), still);
+    const waits = rested(was.waited ? 1 : 0, asked.some(thing => thing.waited) ? 1 : 0, still);
+    return {
+        things: same ? was.things : next,
+        stood: same ? was.stood : stood,
+        letters: lie,
+        waited: lie > 0 && waits > 0
+    };
+}
+
+// The first and last columns of `rows` that hold ink, as { left, right },
+// both -1 for a drawing with none.
+function inked(rows) {
+    let left = -1;
+    let right = -1;
+    for (const row of rows) {
+        for (let x = 0; x < row.length; x++) {
+            if (row[x] !== ".") {
+                left = left < 0 ? x : Math.min(left, x);
+                right = Math.max(right, x);
+            }
+        }
+    }
+    return { left, right };
+}
+
+// The share of the gap a thing stands in, how many pixels square its
+// drawing is, and how many of them of air are under its feet and between
+// two things: the margin
+// cat's own (modules/margin-cat/MarginCat.js), so a thing stands on her
+// ground line at her size, and a row of them is level with her.
+const STANDS = 2 / 3;
+const SQUARE = 24;
+const AIR = 2;
+const APART = 4;
+
+// How wide the corner's `things` stand in a row, in their drawings'
+// pixels, from the first one's ink to the last one's: none for none.
+function across(things) {
+    return things.reduce((sum, thing, at) => {
+        const ink = inked(thing.rows);
+        return sum + ink.right - ink.left + 1 + (at > 0 ? APART : 0);
+    }, 0);
+}
+
+// Where the corner's `things`, as cornered() gives them, are drawn on a
+// screen, from `at`: the screen's width `across`, the `gap` the windows
+// leave above them and how far `inside` the windows' edge the corner
+// keeps, all in logical pixels, at `ratio` device pixels to one. Each
+// pixel of a drawing is a whole number of the screen's, so a thing is as
+// sharp at 1.5 as at 2. The last stands with its ink `inside` the right
+// window's right edge, a step in so it lines up with nothing by chance,
+// and each before it APART of its pixels to its left, ink to ink, since
+// their drawings are of different widths in one square. All stand on one
+// ground line, AIR above the windows' top edge, or as much as the gap
+// leaves. It gives the `pixel`, in logical pixels, each thing's `x` and
+// `y` (its drawing's top left) and how far the row `reaches` from the
+// screen's right edge, none where there are none. A screen with no width
+// yet, as a window is until its first frame, has nowhere to stand them, so
+// none is placed and its report says none drawn.
+function laid(things, at) {
+    const cells = SQUARE;
+    const dots = Math.max(1, Math.round((at.gap * STANDS * at.ratio) / cells));
+    if (at.across <= 0) {
+        return { pixel: dots / at.ratio, placed: [], reaches: 0 };
+    }
+    const whole = logical => Math.round(logical * at.ratio);
+    const ground = whole(at.gap) - Math.max(0, Math.min(AIR * dots, whole(at.gap) - cells * dots));
+    let edge = whole(at.across - at.gap - at.inside);
+    const placed = [];
+    for (const thing of things.slice().reverse()) {
+        const ink = inked(thing.rows);
+        const x = edge - (ink.right + 1) * dots;
+        placed.unshift({ thing, x: x / at.ratio, y: (ground - cells * dots) / at.ratio });
+        edge = x + (ink.left - APART) * dots;
+    }
+    const reaches = placed.length > 0
+        ? at.across - placed[0].x - inked(placed[0].thing.rows).left * dots / at.ratio : 0;
+    return { pixel: dots / at.ratio, placed, reaches };
 }
 
 // Whether a notice to Joel from `app` (in lower case) waits, which lights a

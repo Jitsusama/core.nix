@@ -562,7 +562,7 @@ impl<S: Store> Shared<S> {
     /// refused where its process shows it stricter
     /// ([`ground::as_shown`]), and never looser than any it was seen
     /// in, since what a process shows comes and goes. A room's seat
-    /// proved by its hold ([`ForWhom::ASeat`]) is judged in the fence
+    /// proved by its hold ([`ForWhom::AHold`]) is judged in the fence
     /// this node said it started that hold in, and no process is read
     /// for it: the owner its presence names is this node, as a room's
     /// node writes of each presence it keeps for a worker, so none is
@@ -587,7 +587,7 @@ impl<S: Store> Shared<S> {
             .get("fence")
             .and_then(|kind| serde_json::from_value::<crate::declared::Kind>(kind.clone()).ok());
         let seen = self.fences.strictest(session)?;
-        if let ForWhom::ASeat(_, started) = for_whom {
+        if let ForWhom::AHold(_, started) = for_whom {
             return Ok((Some(session_runs_in(target, started, seen)), None));
         }
         let (shown, owned) = self.shown_owned(session).await?;

@@ -29,7 +29,8 @@
 //! quotes what a peer refused with is `refusal`'s to write. How a find
 //! says its starts weren't taken is `untaken`'s. What a carried
 //! session's cell brings, its ties, is [`cell`]'s to say, and the start
-//! it arrives by is `arrival`'s to make.
+//! it arrives by is `arrival`'s to make. What a carry says of the
+//! sessions that hadn't carried when its patience ended is `late`'s.
 
 mod arrival;
 pub mod cell;
@@ -38,6 +39,7 @@ pub mod ease;
 pub mod easing;
 pub mod ground;
 pub mod kept;
+mod late;
 pub mod ordered;
 pub(crate) mod refusal;
 pub mod secrets;
@@ -55,6 +57,7 @@ use serde_json::{Value, json};
 
 pub(crate) use self::arrival::arriving;
 pub use self::ground::Lent;
+use self::late::{dated_before, not_in_time};
 pub use self::telling::{Moved, ended_said, orchestrator_said, starter_said};
 pub use self::untaken::Untaken;
 use crate::link::dial::quoted;
@@ -647,25 +650,23 @@ pub fn carry(
     said.line(
         Step::Find,
         Stood::Doing,
-        format!("finding {quest}'s sessions here"),
+        format!("finding {quest}'s sessions on {here}"),
     );
     let Found { sessions, skipped } =
         said.or_failed(Step::Find, find(hands, quest, here, to, asked))?;
     let names: Vec<&str> = sessions.iter().map(|one| one.address.as_str()).collect();
     let mut found = if names.is_empty() {
-        format!("no session runs {quest} here; what it left goes as it is")
+        format!("no session runs {quest} on {here}; what it left goes as it is")
     } else {
         format!("{} for {quest}, going to {to}", names.join(", "))
     };
     match (asked, skipped.as_slice()) {
         (_, []) => {}
-        (Asked::Itself { .. }, [one]) => {
-            found = format!("{found}; {one} stays here, as a session carries only itself");
-        }
-        (Asked::Itself { .. }, many) => {
+        (Asked::Itself { .. }, others) => {
+            let verb = if others.len() == 1 { "stays" } else { "stay" };
             found = format!(
-                "{found}; {} stay here, as a session carries only itself",
-                many.join(", ")
+                "{found}; {} {verb} on {here}, as a session carries only itself",
+                others.join(", ")
             );
         }
         (Asked::Person | Asked::Ordered(_), _) => {
@@ -1200,20 +1201,20 @@ fn rest<F: FnMut(&Value)>(
     said.line(
         Step::Close,
         Stood::Doing,
-        "waiting for the sessions here to end".to_owned(),
+        format!("waiting for the sessions on {here} to end"),
     );
     said.or_failed(Step::Close, closed(hands, here, sessions))?;
     if sessions.is_empty() {
         said.line(
             Step::Close,
             Stood::Skipped,
-            "no session ran here".to_owned(),
+            format!("no session ran on {here}"),
         );
     } else {
         said.line(
             Step::Close,
             Stood::Done,
-            "the sessions here have ended".to_owned(),
+            format!("the sessions on {here} have ended"),
         );
     }
 
@@ -2186,7 +2187,7 @@ fn find(
                 .partition(|one| session_id(one) == Some(session));
             if own.is_empty() {
                 return Err(format!(
-                    "session {session} doesn't run {quest} here, so it can't carry itself"
+                    "session {session} doesn't run {quest} on {here}, so it can't carry itself"
                 ));
             }
             (own, others)
@@ -2206,7 +2207,7 @@ fn find(
     let skipped: Vec<String> = skipped.into_iter().map(|one| one.address).collect();
     if ordered && sessions.is_empty() {
         let mut why = format!(
-            "no session runs {quest} here, so the node can't prove who orchestrates it: \
+            "no session runs {quest} on {here}, so the node can't prove who orchestrates it: \
              only the person carries what it left"
         );
         if !skipped.is_empty() {
@@ -2381,7 +2382,9 @@ fn gathered(
             said_left = Some(left.clone());
         }
         if !hands.wait() {
-            return Err(not_in_time(hands, sessions, &left));
+            let before = left.iter().copied().filter(|id| carried.contains(id));
+            let before = dated_before(sessions, &before.collect::<Vec<_>>());
+            return Err(not_in_time(hands, sessions, &left) + &before);
         }
     }
     // What none of them held stays with the sessions that stay.
@@ -2392,55 +2395,10 @@ fn gathered(
     none_lost(hands, (quest, whole), sessions)?;
     if done.is_empty() {
         return Err(format!(
-            "nothing of {quest} was here to carry that hadn't started already"
+            "nothing of {quest} was on {here} to carry that hadn't started already"
         ));
     }
     Ok(done)
-}
-
-/// What a carry whose patience ended says of `sessions`, told, whose
-/// ids are still `left`: that each didn't carry in time, and of one
-/// whose done file is in the handover but starts nothing as it stands
-/// ([`Hands::unread`]), why. Such a file is waited on as one not yet
-/// written, since one left by an earlier carry is written afresh by
-/// the session told, so only a carry that waited it out fails for it.
-/// And of one whose refusal the last look couldn't read
-/// ([`Hands::refusals_unread`]), that and why: it may have refused,
-/// and until the change after 7 December 2026's a carry that waited
-/// such a file out said only that its session was late. It says
-/// what is known and no more: something stands at the refusal's
-/// name, and whether its session refused isn't known. Until the
-/// change after that one it said the session `left a refusal nobody
-/// could read`, which nothing had shown, ahead of a reason that said
-/// it couldn't be read again.
-fn not_in_time(hands: &mut impl Hands, sessions: &[Session], left: &[&str]) -> String {
-    let unread = hands.unread();
-    let refusals = hands.refusals_unread();
-    let late: Vec<(&Session, &str)> = sessions
-        .iter()
-        .filter_map(|one| Some((one, session_id(one)?)))
-        .filter(|(_, id)| left.contains(id))
-        .collect();
-    let names: Vec<&str> = late.iter().map(|(one, _)| one.address.as_str()).collect();
-    let whys: String = late
-        .iter()
-        .filter_map(|(one, id)| {
-            let (_, why) = unread.iter().find(|(filed, _)| filed == id)?;
-            Some(format!(
-                "; {} left a done file nothing starts from, since {why}",
-                one.address
-            ))
-        })
-        .chain(late.iter().filter_map(|(one, id)| {
-            let (_, why) = refusals.iter().find(|(filed, _)| filed == id)?;
-            Some(format!(
-                "; whether {} refused isn't known: something stands at its refusal's \
-                 name, and {why}",
-                one.address
-            ))
-        }))
-        .collect();
-    format!("{} didn't carry its work in time{whys}", names.join(", "))
 }
 
 /// Fails where the carry's last look at the handover, taken once
@@ -2589,7 +2547,7 @@ fn closed(hands: &mut impl Hands, here: &str, sessions: &[Session]) -> Result<()
         }
         if !hands.wait() {
             return Err(format!(
-                "{} carried but still runs here; close it from its window",
+                "{} carried but still runs on {here}; close it from its window",
                 running.join(", ")
             ));
         }
@@ -3160,12 +3118,14 @@ mod tests {
     use crate::wire::{Start, Started, Taking};
 
     mod clock_ahead;
+    mod clock_back;
     mod failed_here;
     mod framed;
     mod handed;
     mod held_elsewhere;
     mod node_stopped;
     mod refused_later;
+    mod steps_said;
     mod told;
 
     const QUEST: &str = "QEST-20261107-HARBOR";
@@ -6405,7 +6365,7 @@ mod tests {
         assert!(
             lines[1]["said"]
                 .as_str()
-                .is_some_and(|said| said.contains("NAPS02 stays here")),
+                .is_some_and(|said| said.contains("NAPS02 stays on skiff")),
             "and the find says so: {}",
             lines[1]
         );
@@ -7105,7 +7065,7 @@ mod tests {
         );
         assert_eq!(
             last_said(&lines),
-            "no session runs QEST-20261107-HARBOR here, so the node can't prove who \
+            "no session runs QEST-20261107-HARBOR on skiff, so the node can't prove who \
              orchestrates it: only the person carries what it left",
             "since only a session's steer proves who may order it"
         );
@@ -7161,7 +7121,7 @@ mod tests {
         );
         assert_eq!(
             last_said(&lines),
-            "no session runs QEST-20261107-HARBOR here, so the node can't prove who \
+            "no session runs QEST-20261107-HARBOR on skiff, so the node can't prove who \
              orchestrates it: only the person carries what it left (NAPS02 parked where \
              QEST-20261107-HARBOR's record alone doesn't hold it, so who orchestrates it \
              can't be told, and it stays here)",
@@ -8011,7 +7971,13 @@ mod tests {
         );
         assert_eq!(
             failed,
-            Err("BUSY01 didn't carry its work in time".to_owned()),
+            Err(
+                "BUSY01 didn't carry its work in time; BUSY01's done file in the handover \
+                 is dated before this carry was ordered, so it was waited on as one an \
+                 earlier carry left; where this machine's clock went back since, it may be \
+                 this carry's"
+                    .to_owned()
+            ),
             "as one not yet written, since the session told writes it afresh"
         );
 

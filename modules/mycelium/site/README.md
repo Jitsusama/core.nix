@@ -628,10 +628,11 @@ name the heaviest thing on the page; and each age far off its row. So:
   small for one and saying no name first: the whole line opens its
   group. A reading that moves a picked cell to another group moves its
   row under that group's line, where Escape and minus let it go as
-  before; one that asks meanwhile is a row of its own, and its open
-  row stays open through the ask and back under a group's line. No
-  chevron is drawn: every row of the outline opens, and
-  nothing else says a fold does.
+  before. A picked cell that asks meanwhile is a row of its own, in
+  no group: its open row stays open through the ask and back under a
+  group's line, whatever group is opened or shut meanwhile, and is
+  picked no more the moment it is shut. No chevron is drawn: every
+  row of the outline opens, and nothing else says a fold does.
 - **Opened, a group lists its cells a line each**: mark, name, the
   machine it is on, and its age. One that asks nothing is named lighter
   than one that needs him, in the words' ink, and draws no phrase: its

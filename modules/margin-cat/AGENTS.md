@@ -4,9 +4,13 @@ A pixel-art cat, 24 pixels square in shades of the theme's voice
 (`modules/theme/animals.nix`), that lives in the margin above Joel's windows on niri: it
 sits over the column the keys are in, walks, climbs and leaps to the next
 one when they move, and plays a little while he rests. `MarginCat.qml` is
-its surface, one per screen, and `MarginCatScreen.qml` follows niri's
-layout for it. The scripts work out everything it does, so the Qt cases in
-`tests/` reach all of it in Qt's own engine, in seconds:
+its surface, one per screen, `MarginCatScreen.qml` follows niri's
+layout for it, and `MarginCatLedge.qml` draws what lies beside it: a
+letter for each thing that's for Joel, and the puppy on duty while
+somebody waits on his answer to one, as the margin says them
+(`modules/quickshell/MarginSays.qml`). The scripts work out everything it
+does, so the Qt cases in `tests/` reach all of it in Qt's own engine, in
+seconds:
 
 | Script               | Works out                                                |
 | -------------------- | -------------------------------------------------------- |
@@ -23,11 +27,30 @@ layout for it. The scripts work out everything it does, so the Qt cases in
 | `MarginCatPlays.js`  | a play's beats, as a route on its ways                   |
 | `MarginCatChases.js` | the plays that cover ground: hops, a dash and the string |
 | `MarginCatPuppy.js`  | the puppy's visit: its track, and the cat's answer       |
+| `MarginCatLetters.js` | the letters beside it, the puppy on duty, and the corner |
 | `MarginCatShown.js`  | how its walks and plays reached the screen               |
 | `MarginCatTiles.js`  | niri's layout read as tiles                              |
 
 How it looks and moves is the design's ([docs/design.md][design]); what it
 must keep, whatever a ruling says, is Joel's.
+
+What a letter or the puppy means is the margin's to say, not the cat's: the
+cat draws how many the margin counts and stands the puppy up while the
+margin says somebody waits. The puppy comes for an ask that is waiting on
+him and stays until he answers or sends it off. Nothing here names a
+sound, a count's rule or what an ask does without him, and nothing is
+drawn that settles two asks from one window; those are another's to rule.
+
+It hopped across the row of marks the margin drew at the top centre, one
+at a time, perched on each. That row is gone (Joel, 2026-12-14: "I am not
+a fan of the icons on the top of my screen", "i don't like squinting to
+make thiyngs out"), so `MarginMarks.drawn`, `Paths.marks`, the hops and
+perches across them, the routes that priced them and their cases went with
+it. What's true now stands as made things in the gap's top right corner,
+and its room ends before them instead (`MarginSays.corner`,
+`MarginCatLetters.js`'s `corner`): where it sits, wanders and plays. A
+walk in from the screen's right edge still passes under them on its way to
+its seat, drawn beneath them.
 
 The theme's checks read its walk too: `modules/theme/walk-read.nix` reads
 the frozen `WALKS` and `STRIDING` in `MarginCatWays.js`, and the cat's and
@@ -609,5 +632,134 @@ It keeps to its own window's top; the tops beside it are still owed.
   of a second on, and hops, a dash and the string each seen whole on real columns.
 - Owed since 2026-12-14: play on the tops of the windows beside its own, coming back when
   the keys do, for "not so confined"; it roams only the length of its own window's top.
+
+### Letters Beside the Kitty, the Puppy for What Waits
+
+Joel, 2026-12-14 00:21Z: "I love the idea of integrating the kitty into
+this, maybe even introducing the puppy more for certain things."
+
+Joel, 2026-12-14 02:36Z, of the letters, the puppy and the corner's
+things: "i actually like that quite a bit more than what i have now. I'm
+not yet convinced about super+o, but the rest seems nice. I think super+o
+needs a lot more thinking and refinement."
+
+He asked for a calm screen that still says what needs him (2026-12-14: "I
+am not a fan of the icons on the top of my screen", "i like minimalism, i
+don't like squinting to make thiyngs out. i need to have some indication
+that something needs me and the importance of that something", "i really
+don't like large popups ... especially ones that linger for a long time,
+or others that blink and go away"). So each thing that's for him is a
+letter lying on her ledge, up to four, each whole with a pixel of air
+before the next, so the row counts at a glance: overlapped, two readers of
+the page read it as one envelope and slivers. They lie on her right, or on
+her left where only that side has the room. While somebody waits on his
+answer to one, the puppy comes up with a letter in its mouth, bows to set
+it down nearest her, and stands with its forepaws on it until he answers
+or sends it off, when it bows and goes. A thing comes up from behind the
+windows' edge where it lies and goes back down behind it, and that is the
+ledge's one motion: where the row must lie differently, as the puppy comes
+or goes, what moves goes down and comes up in its new place. With some of
+it up the row keeps its side whatever the count, and changes sides only
+while all of it is down. They lie
+where she sits, down as she leaves for another window and up beside her
+new seat once she has sat, and where she's gone they're gone with her.
+On an empty workspace she sits on the screen's floor, and they lie beside
+her there, up from below the screen's own edge, since what needs him
+needs him with nothing open.
+The margin holds both back while he types, so the cat adds no rest of its
+own. Super+O is not the cat's.
+
+- Held by `margin-cat-letters.qml`: "a letter for each thing that's for him, up to four"
+- Held by `margin-cat-letters.qml`: "the first begins 14 pixels past her middle, each next 19
+  past the last"
+- Held by `margin-cat-letters.qml`: "each whole, never overlapped: a pixel of air between two"
+- Held by `margin-cat-letters.qml`: "each a whole number of her pixels from her seat, at 1.5
+  and at 2"
+- Held by `margin-cat-letters.qml`: "on her left where only that side has the room, as far
+  from her"
+- Held by `margin-cat-letters.qml`: "short of the corner's things, the row lies on her other
+  side"
+- Held by `margin-cat.qml`: "its room ends before the corner: a seat that would reach it is
+  just short"
+- Held by `margin-cat.qml`: "across the top's middle it only walks, with nothing there to hop"
+- Held by `margin-cat-letters.qml`: "a letter comes up from behind the windows' edge, never
+  appearing in open space"
+- Held by `margin-cat-letters.qml`: "nothing blinks: once up a letter lies till it's taken
+  away"
+- Held by `margin-cat-letters.qml`: "it goes down where it lay: each place holds though the
+  count has dropped"
+- Held by `margin-cat-letters.qml`: "it changes sides only while all of it is down behind the
+  edge"
+- Held by `margin-cat-letters.qml`: "the letters lying go down, and it comes up carrying one,
+  sets it down and leans"
+- Held by `margin-cat-letters.qml`: "its forepaws rest on that letter's top edge"
+- Held by `margin-cat-letters.qml`: "the other letters lie whole past it, a pixel clear of its
+  tail"
+- Held by `margin-cat-letters.qml`: "it stays until he answers or sends it off: nothing more
+  comes of waiting"
+- Held by `margin-cat-letters.qml`: "answered or sent off, it bows and goes back down behind
+  the edge"
+- Held by `margin-cat-letters.qml`: "she walks to another window: they go down where they lay"
+- Held by `margin-cat-letters.qml`: "and come up beside her new seat once she has sat"
+- Held by `margin-cat-letters.qml`: "with no edge to stand on they're gone with her"
+- Held by `margin-cat-letters.qml`: "on the screen's floor, with no window open, they lie
+  beside her there"
+- Held by `margin-cat-letters.qml`: "her report says how many letters lie, where, and the
+  puppy's pose"
+- Owed since 2026-12-14: a case of the view's own wiring (`MarginCatLedge.qml`), which needs
+  Quickshell: that what the margin says reaches `settle()` as one want, that the row is
+  drawn above the windows' edge only, and that under the launcher's card it stands at once
+  with no frame drawn. The Qt cases hold only what the scripts choose.
+- Owed since 2026-12-14: on nested niri, letters and the puppy read from her report beside
+  a seated cat, gone as she walks to another window and laid beside her new seat, and gone
+  with her in fullscreen and the overview.
+- Owed since 2026-12-14: the row seen on his own screen at 1.5 and at 2. One letter has
+  been looked at in the desktop VM's shots at both, beside her on a window and on the
+  floor; a row of several and the puppy on duty only as drawn from the theme's rows.
+- Owed since 2026-12-14: a walk in from the screen's right edge keeping off the corner's
+  things, under which it's drawn on its way to its seat.
+
+### The Puppy Never Walks In, and Her Play Stays
+
+Joel, 2026-12-14 00:54Z: "the puppy while walking looks like shit, text can
+be quite distracting, but as long as it doesn't take up a lot of my screen
+maybe it is alright. it still feels like only a light derivation and not
+well enough thought through. i don't want to disable the animals playing."
+
+So the puppy on duty never walks in or out: it comes up from behind the
+windows' edge where it will stand and goes back down there, and between
+it only changes its drawing, a step back from the letter on all fours and
+up onto it to lean. No words are drawn on the ledge. Her plays go on
+beside the row: it keeps its place whatever she plays from her seat, what
+she plays with stops short of it, and her yarn lying where the row comes
+to lie fades. The puppy's visit at play waits while the puppy is on duty,
+since there is one puppy, and one called to its duty mid-visit fades where
+it played and comes up beside her with the letter.
+
+- Held by `margin-cat-letters.qml`: "its coming under a second and a half, and it never
+  walks in or out"
+- Held by `margin-cat-letters.qml`: "bowing, it stands a step back, its nose at the letter's
+  edge, the letter whole"
+- Held by `margin-cat-letters.qml`: "as she leaves, the row and the puppy go down at once,
+  with no bow"
+- Held by `margin-cat-letters.qml`: "coming up again beside her, the puppy leans already: it
+  brings a letter once"
+- Held by `margin-cat-letters.qml`: "her plays go on beside it: a hop, her yarn, a wander and
+  back leave the row lying"
+- Held by `margin-cat-letters.qml`: "so a puppy leaning on a letter keeps its place whatever
+  she does"
+- Held by `margin-cat-letters.qml`: "the puppy's visit at play waits while it's on duty,
+  since there is one puppy"
+- Held by `margin-cat-games.qml`: "so nothing it plays with lands on a letter: its yarn comes
+  from the other side"
+- Held by `margin-cat.qml`: "the other way where its letters lie, or the corner's things
+  stand"
+- Owed since 2026-12-14: the puppy's visit at play still trots in and back out on the
+  walking drawings he said this of; whether it comes up from behind the edge there too,
+  or its walk is drawn again, is not ruled.
+- Owed since 2026-12-14: a case of the view's wiring, that a puppy called to its duty
+  mid-visit ends the visit and hands the scene its next beat, and that her yarn lying
+  where the row comes to lie fades; both are `MarginCatScreen.qml`'s, which needs
+  Quickshell and niri.
 
 [design]: ../../docs/design.md

@@ -243,9 +243,8 @@ function crosses(from, to, at) {
     if (now.length === 0 || Floats.on(at.floats, to, at) !== null) {
         return null;
     }
-    // On the workspace it leaves, it hurries, and the marks it would hop
-    // stay on the glass as its ground slides away, so it keeps off them.
-    const old = Object.assign({}, at, { cols: was, hurried: true, marks: null, floats: [] });
+    // On the workspace it leaves, it hurries.
+    const old = Object.assign({}, at, { cols: was, hurried: true, floats: [] });
     const start = Falls.settle(Ways.begun(old, from), was, old);
     // Out of sight under the screen it has no ground to leave and no place
     // to leap from, so it comes up as MarginCatPaths.js's walk brings it.
@@ -290,7 +289,7 @@ function launches(start, was, above, old) {
             const stops = Routes.route(start, stop, was, old);
             if (stops !== null) {
                 const way = Ways.begun(old, start);
-                Paths.follows(way, stops, was, null);
+                Paths.follows(way, stops, was);
                 found.push({ stops, ms: Ways.timed(way).ends });
             }
         }
@@ -326,7 +325,6 @@ function catches(x, now, at) {
             const corner = { kind: "side", c, side, x: Routes.sideX(column, side, at),
                 y: column.rows[0].top - at.tall, row: 0, how: "grabs" };
             if (Math.abs(corner.x - x) <= REACHES * at.wide && Routes.onScreen(corner.x, at)
-                && !Routes.inMarks(corner.x, corner.y, at)
                 && Falls.within(corner, now, at) === null) {
                 corners.push(corner);
             }
@@ -358,8 +356,7 @@ function sides(now, at) {
         for (const side of [-1, 1]) {
             const foot = { kind: "side", c, side, x: Routes.sideX(column, side, at),
                 y: column.bottom - at.tall, row: column.rows.length - 1, how: "grabs" };
-            if (Routes.onScreen(foot.x, at) && !Routes.inMarks(foot.x, foot.y, at)
-                && Falls.within(foot, now, at) === null) {
+            if (Routes.onScreen(foot.x, at) && Falls.within(foot, now, at) === null) {
                 feet.push(foot);
             }
         }
@@ -387,8 +384,8 @@ function below(foot, lands, to, at) {
     if (stops === null) {
         return null;
     }
-    Paths.follows(way, stops, now, at.marks);
-    Paths.seats(way, to, now, at.marks);
+    Paths.follows(way, stops, now);
+    Paths.seats(way, to, now);
     return Ways.timed(way);
 }
 
@@ -408,7 +405,7 @@ function joined(from, best, old) {
     if (old.facing !== dir) {
         Ways.holds(way, "turns", MarginCat.TURNS);
     }
-    Paths.follows(way, stops, was, null);
+    Paths.follows(way, stops, was);
     const walk = Ways.timed(way);
     const slides = MarginCat.slides(old.spring);
     let off = slides;

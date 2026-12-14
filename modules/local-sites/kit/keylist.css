@@ -123,15 +123,27 @@
 }
 
 /* The keys, a column to each group, the groups side by side while every
-   meaning keeps one line. Only they scroll in a window too short for
-   them, so the look below them is always in sight. */
+   meaning keeps one line, each as tall as its own rows, which is what
+   keylist.ts measures them by. Only they scroll in a window too short
+   for them, so the look below them is always in sight. */
 .keylist > .groups {
   display: flex;
   flex-wrap: wrap;
+  align-items: start;
   gap: var(--apart) var(--frames);
   min-block-size: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+/* Where not all the groups fit side by side and two columns or more do,
+   they stand in as many columns as fit, going down them in the page's
+   order: keylist.ts tells each group its column, and a group with a
+   column to itself to run the whole of it. Each column is as wide as its
+   widest group. */
+.keylist.columned > .groups {
+  display: grid;
+  grid-auto-columns: max-content;
 }
 
 .keylist h3 {
@@ -176,7 +188,7 @@
    browser that can't take a box out of the layout keeps each row a line
    of its own, as above.
 
-   Where the groups would not stand side by side with every meaning on
+   Where no two groups would stand side by side with every meaning on
    one line (keylist.ts says so as the card is laid out), they stand
    under one another, all sharing the two columns, and the card is as
    wide as its widest row. A group is then no box either, so what parts
