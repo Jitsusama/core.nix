@@ -30,5 +30,6 @@ repository around it ignores those names.
 
 `the-gate-lists-what-main-judges.test.ts` holds
 `scripts/judged-by-main.txt`, the paths a gate reads of main's own tree,
-to the gate's scripts as they stand: the repository's own gate lets a
-pass made against an older main stand only where none of them moved.
+to the gate's scripts as they stand: the repository's own gate is to
+let a pass made against an older main stand only where none of them
+moved, for a head that holds all that main has of the package.
