@@ -111,9 +111,7 @@ pub fn read(s: &Sources) -> Vec<Axis> {
                     crate::KEEPER,
                 )
                 .bar(Bar::AtMost(0.0))
-                .detail(Some(
-                    "nothing counts this yet; Friday's blind-spot review takes it".into(),
-                ))
+                .uncounted("nothing counts this yet; Friday's blind-spot review takes it")
                 .his(),
             ],
         ),
