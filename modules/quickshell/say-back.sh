@@ -25,7 +25,9 @@
 # below), since a door that takes a time may end 2 for a cause of its
 # own, and asked bare then it took the mark off unweighed (a reader of
 # this, 2026-12-14). The time is held to the door's own shape here, so
-# a door that takes one doesn't end 2 over it.
+# a door that takes one doesn't end 2 over it. A signal that ends the
+# door ends this by the same one, as it does a press, which is the
+# door: the launcher tells a signal's end from an exit.
 #
 # `say-back --there DOOR` says only whether the door is there to run, by
 # its exit and in no words, since the launcher asks it each minute a mark
@@ -60,6 +62,7 @@ EXIT
   69  DOOR isn't there, as stderr says
   An older door ends 1 for 20 and 3 for 21, and
   node itself ends 1 or 9 where it couldn't run DOOR.
+  A signal that ends the door ends say-back too.
 EOF
   exit 0
   ;;
@@ -69,6 +72,7 @@ esac
 wrongly() {
   printf '%s\n' "say-back takes the door's path, with only --there before it or --marked and" \
     "a whole count of milliseconds since 1970 after it, thirteen to fifteen digits" \
+    "that don't open with 0" \
     "  try  say-back --help" >&2
   exit 64
 }
@@ -83,8 +87,11 @@ if [ "$#" -eq 3 ] && [ "$2" = --marked ] && [ "$looks" = false ]; then
   # The door's own shape for a time: digits alone, thirteen to fifteen
   # of them. Fewer is a count of seconds, or a time in 1970, which the
   # door ends 2 over: ours asked wrongly, so it is said here as that.
+  # So is one that opens with 0, which the door takes and reads as a
+  # time before 2001 that every leave is newer than: no mark was said
+  # then, and the door would refuse his keys for that coming back.
   case "$3" in
-  *[!0-9]*) wrongly ;;
+  *[!0-9]* | 0*) wrongly ;;
   *) ;;
   esac
   if [ "${#3}" -lt 13 ] || [ "${#3}" -gt 15 ]; then
@@ -135,9 +142,15 @@ if [ -z "$marked" ]; then
 fi
 # What the door says on stderr is kept until its exit and that line
 # tell whether it is a door that takes a time, and passed on then;
-# stdout passes as it comes. A door a signal ended is passed on as the
-# shell's number for it, which the launcher reads as a fault like any
-# exit it doesn't know.
+# stdout passes as it comes.
+#
+# A door a signal ended reads here as 128 and the signal's number, and
+# passed on as that exit the launcher read no signal in it, where a
+# press, which becomes the door, tells it one (a council, 2026-12-14).
+# This ends itself by the same signal, and by the exit where the
+# signal is one it doesn't die of. Stopped itself while the door runs,
+# it leaves the door to end, which it does in a moment, waiting on
+# nothing; the launcher stops no ask.
 #
 # `older` is what the harness's door says of anything after `back` where
 # it takes nothing there (lib/internal/away/desk-word.ts in the
@@ -152,5 +165,8 @@ case "$ended:$said" in
 esac
 if [ -n "$said" ]; then
   printf '%s\n' "$said" >&2
+fi
+if [ "$ended" -gt 128 ]; then
+  kill -s "$((ended - 128))" "$$" 2> /dev/null || true
 fi
 exit "$ended"
