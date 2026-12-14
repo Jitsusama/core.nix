@@ -359,7 +359,7 @@ export function prunesSaid(said: readonly PruneSaid[]): string | undefined {
  * by what the quest's own record says, or nothing where that part of
  * the header above holds.
  */
-function whyWithheld(
+export function whyWithheld(
 	state: QuestState,
 	tree: QuestTree,
 	provider: TreeProvider,

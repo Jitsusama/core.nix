@@ -59,6 +59,7 @@ import {
 	unsaidEnded,
 	type Within,
 	whyItStands,
+	whyWithheld,
 } from "./tree-ended.ts";
 
 /**
@@ -586,12 +587,28 @@ export async function treeRelease(
 			reason: message,
 			detectedAt,
 		});
+		// A stop is no refusal of the tree's work, so nothing is offered
+		// but the release again.
+		if (signal?.aborted) {
+			return refuse(
+				`Releasing the tree at ${displayPath(target.path)} was stopped as its provider worked on it: ${message} Release it again.${told()}`,
+			);
+		}
 		// A release refused though forced has no further force to offer.
-		// One refused unforced gets here only for a tree the quest cut,
-		// so whether to discard what it holds is its session's to judge.
+		// One refused unforced gets here only for a tree the quest cut.
+		// Whether to discard what it holds is its session's to judge
+		// where the quest's record shows the tree its own alone and, of
+		// a sealed quest's, the machine found nobody else in it; anything
+		// short of that is somebody else's stake, so the person is asked.
+		const stake = end
+			? end.withheld
+			: whyWithheld(state, target, provider, within);
+		const alone =
+			"which discards whatever the tree holds that its provider doesn't say it kept: the quest cut this tree, so that is yours to judge and needs no word from the person first.";
+		const shared = `after confirming with the person.${end ? "" : ` The tree isn't this quest's alone: ${stake}.`}`;
 		const next = force
 			? `Tree release blocked, forced as it was: ${message} Mend what it names and release the tree again.`
-			: `Tree release blocked: ${message} Mend what it names and release the tree again, or pass force:true, which discards whatever the tree holds that its provider doesn't say it kept: the quest cut this tree, so that is yours to judge, with no word from the person.`;
+			: `Tree release blocked: ${message} Mend what it names and release the tree again, or pass force:true${stake === undefined ? `, ${alone}` : ` ${shared}`}`;
 		return refuse(`${next}${unsaidEnded(end?.withheld)}${told()}`);
 	} finally {
 		end?.settled();

@@ -205,7 +205,7 @@ export const QUEST_PARAMETERS = Type.Object({
 	force: Type.Optional(
 		Type.Boolean({
 			description:
-				"tree-release: override its refusals, losing uncommitted work: the refusal says whose word it needs. section: let a body drop most of a large section. reopen-sessions: reopen, not list, when the person asks.",
+				"tree-release: override a refusal it gave, losing uncommitted work, on the word that refusal names. section: let a body drop most of a large section. reopen-sessions: reopen, not list, when the person asks.",
 		}),
 	),
 	dryRun: Type.Optional(
