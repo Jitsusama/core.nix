@@ -59,11 +59,11 @@ const QUICKEST = 125;
 // it's held, sitting between them, and none over two seconds. Grooming
 // licks its paw, lowering it and raising it again.
 const IN_PLACE = {
-    tailFlick: [["tailSwish", 300], ["nothingHere", 220], ["tailSwish", 300]],
-    batting: [["batting", 260], ["nothingHere", 200], ["batting", 220], ["nothingHere", 240],
+    tailFlick: [["tailSwish", 300], ["sitting", 220], ["tailSwish", 300]],
+    batting: [["batting", 260], ["sitting", 200], ["batting", 220], ["sitting", 240],
         ["batting", 260]],
     stretch: [["stretching", 600]],
-    lookingAbout: [["lookingAbout", 600], ["nothingHere", 350], ["lookingAbout", 450]],
+    lookingAbout: [["lookingAbout", 600], ["sitting", 350], ["lookingAbout", 450]],
     grooming: [["grooming", 380], ["blinking", 180], ["grooming", 380], ["blinking", 180],
         ["grooming", 380]]
 };
@@ -171,7 +171,7 @@ function scene(lively, draw, last, more) {
     if (name === "wander") {
         const cells = Math.round(WANDERS[0] + (WANDERS[1] - WANDERS[0]) * draw());
         const off = { walk: true, to: "wander", cells, way: draw() < 0.5 ? -1 : 1 };
-        const sat = held("nothingHere", WANDER_SITS);
+        const sat = held("sitting", WANDER_SITS);
         return { name, beats: [off, sat, { walk: true, to: "column" }] };
     }
     return { name, beats: IN_PLACE[name].map(([pose, ms]) => held(pose, ms)) };

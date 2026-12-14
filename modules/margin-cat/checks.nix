@@ -56,36 +56,23 @@ onLinux {
         ];
       };
       # The theme's drawings of the yarn, which margin-cat-games.qml draws
-      # as the screen does, and of the cat sitting, leaning and batting, whose
-      # cells margin-cat-pets.qml holds a lean and a swat either way to, and
-      # held by the scruff, which it holds whole; and the puppy's, each of
-      # which margin-cat-puppy.qml holds its visit to drawing.
+      # as the screen does, and every drawing of the margin's animals
+      # (modules/theme/animals.nix), whole rather than by a list of names
+      # that a new pose would have to join: the cat sitting, leaning and
+      # batting either way, whose pixels margin-cat-pets.qml holds a lean
+      # and a swat to, and held by the scruff, which it holds whole; and the
+      # puppy's, each of which margin-cat-puppy.qml holds its visit to
+      # drawing.
       glyphs = import ../theme/glyphs.nix { inherit (pkgs) lib; };
       drawings = pkgs.writeText "MarginCatDrawings.js" ''
         .pragma library
-        // The yarn's drawings, the lean's and the swat's, from
-        // modules/theme/glyphs.nix.
+        // The yarn's drawings, and every animal's, from modules/theme.
         var pixels = ${
           builtins.toJSON (
             pkgs.lib.genAttrs [ "yarn" "yarnRollingA" "yarnRollingB" ] (name: glyphs.${name}.pixels)
           )
         };
-        var poses = ${
-          builtins.toJSON (
-            pkgs.lib.genAttrs [
-              "batting"
-              "leaning"
-              "nothingHere"
-              "puppyBowing"
-              "puppySitting"
-              "puppyWalkingA"
-              "puppyWalkingB"
-              "puppyWalkingC"
-              "puppyWalkingD"
-              "scruffed"
-            ] (name: glyphs.${name}.pixels)
-          )
-        };
+        var poses = ${builtins.toJSON (import ../theme/animals.nix)};
       '';
     in
     pkgs.runCommandLocal "the-margin-cat-sits-above-its-column" { } ''

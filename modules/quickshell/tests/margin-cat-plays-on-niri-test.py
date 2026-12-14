@@ -43,7 +43,7 @@ SITS = "sits cat "
 # The small moves it makes while he types, and the poses of its plays in place.
 GLANCES = {"earFlick", "tailSwish", "blinking"}
 IN_PLACE = {"tailSwish", "batting", "stretching", "lookingAbout", "grooming", "blinking"}
-SITTING = {"nothingHere", ""}
+SITTING = {"sitting", ""}
 # How long a key is pressed apart while he types, and how long typing goes on for a move to
 # land (a rest of 3 to 5 s here).
 TYPING, TYPED = 0.4, 12.0
@@ -456,7 +456,7 @@ def test_away_it_wanders_and_a_key_brings_it_back(shell: Shell) -> None:
         return True
 
     shell.reported(SITS, wanders, since, STROLLS)
-    cells = abs(goes[0] - seat["x"]) / seat["air"]
+    cells = abs(goes[0] - seat["x"]) / seat["step"]
     fewest, most = WANDERS
     assert fewest - 0.5 <= cells <= most + 0.5, f"it set off to wander {cells:.1f} cells"
     shell.reported(

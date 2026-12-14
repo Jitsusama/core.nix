@@ -12,192 +12,8 @@
   ...
 }:
 let
-  # Whether every pose of one of the margin's animals reads as that one
-  # animal (RSCH-20261113-24R2QV's rule 3, with VKCF3Z's c234c1d4): no lit
-  # pixel stands alone, a diagonal counting as touching, since a lone pixel
-  # at this size reads as dirt, not detail; and each pose's lit pixels are
-  # within 15% of its sitting's, so a tuck or a stretch doesn't read as a
-  # smaller or bigger animal. Each is held to its own sitting, as a puppy is
-  # stockier than the cat. Its strides, in the order it walks them, each
-  # step one pair of feet, so its paws are seen walking rather than the
-  # animal skidding (Joel, 2026-11-14 17:19: "i always want to see its paws
-  # moving when it is walking or running"): around the walk's cycle, from
-  # one stride to the next and from the last back to the first, all but the feet on the bottom row
-  # and the tail's tip, the top row's last two columns, holds still, and of
-  # the feet only the fore half or the hind half changes. Over the whole
-  # walk each half changes, since a pair that never steps is being dragged
-  # however the other one walks; with feet apart or gathered, that takes
-  # four strides or more. Strides are drawn facing left: the fore half is
-  # the left one, and the tail's tip is at the top right. What's found, as
-  # whether it holds and what it says, for readsAsOne and for the checks
-  # showing each fault refused; `walkedFrom` is where the strides were
-  # read from, or null where nowhere says, and `glyphs` the drawings,
-  # the theme's unless that check plants its own. Given `meant`, the
-  # words the animal's poses are picked by (posesOf), each stride drawn
-  # must mean them, so rewording what the strides mean fails rather than
-  # quietly picking none by meaning.
-  poseFaults =
-    {
-      sitting,
-      poses,
-      strides,
-      walkedFrom,
-      meant,
-      glyphs ? import ./glyphs.nix { inherit lib; },
-    }:
-    let
-      # The sitting is named among the undrawn when it's missing or misnamed,
-      # rather than every pose being called unlike a sitting of nothing, and
-      # so is a stride, which is held to the stray and size rules too rather
-      # than only being called skidding.
-      named = lib.unique (poses ++ strides ++ [ sitting ]);
-      px = name: glyphs.${name}.pixels or [ ];
-      drawn = lib.filter (name: (glyphs.${name}.pixels or [ ]) != [ ]) named;
-      missing = lib.subtractLists drawn named;
-      # The columns of a row that are lit.
-      isLit = row: x: builtins.substring x 1 row == "#";
-      litIn = row: lib.filter (isLit row) (lib.range 0 (lib.stringLength row - 1));
-      # Each lit pixel, as its column and row.
-      lit = rows: lib.concatLists (lib.imap0 (y: row: map (x: { inherit x y; }) (litIn row)) rows);
-      alone =
-        cells: at:
-        !lib.any (
-          other:
-          other != at
-          && lib.max (other.x - at.x) (at.x - other.x) <= 1
-          && lib.max (other.y - at.y) (at.y - other.y) <= 1
-        ) cells;
-      stray = lib.filter (
-        name: lib.any (alone (lit glyphs.${name}.pixels)) (lit glyphs.${name}.pixels)
-      ) drawn;
-      sat = lib.length (lit (glyphs.${sitting}.pixels or [ ]));
-      # Within 15% of sitting's, in whole pixels: 100 times the gap at most 15
-      # times sitting's.
-      unlike = lib.optionals (sat > 0) (
-        lib.filter (
-          name:
-          let
-            gap = lib.length (lit glyphs.${name}.pixels) - sat;
-          in
-          100 * lib.max gap (-gap) > 15 * sat
-        ) drawn
-      );
-      steps = lib.imap0 (i: from: {
-        inherit from;
-        to = lib.elemAt strides (lib.mod (i + 1) (lib.length strides));
-      }) strides;
-      # Which halves of the feet's row, fore and hind, differ between two;
-      # on an odd width the middle column is the hind half's, so every
-      # column is compared.
-      moved =
-        a: b:
-        let
-          width = lib.stringLength (lib.last a);
-          half = width / 2;
-          feet = rows: {
-            fore = builtins.substring 0 half (lib.last rows);
-            hind = builtins.substring half (width - half) (lib.last rows);
-          };
-        in
-        lib.filter (pair: (feet a).${pair} != (feet b).${pair}) [
-          "fore"
-          "hind"
-        ];
-      # Why a step skids, or null when it steps one pair; an undrawn stride
-      # is said among the undrawn instead.
-      why =
-        { from, to }:
-        let
-          a = px from;
-          b = px to;
-          back = rows: builtins.substring 0 (lib.stringLength (lib.head rows) - 2) (lib.head rows);
-          body = rows: [ (back rows) ] ++ lib.sublist 1 (lib.length rows - 2) rows;
-          pairs = lib.length (moved a b);
-        in
-        if a == [ ] || b == [ ] then
-          null
-        else if lib.length a != lib.length b || body a != body b then
-          "the body moved"
-        else if pairs == 2 then
-          "both pairs moved"
-        else if pairs == 0 then
-          "no pair moved"
-        else
-          null;
-      skidding = map (step: "${step.from} to ${step.to}, ${why step}") (
-        lib.filter (step: why step != null) steps
-      );
-      stepping = pair: lib.any (step: lib.elem pair (moved (px step.from) (px step.to))) steps;
-      # A walk with no skid nor shuffle alternates its pairs, so both step:
-      # a pair never stepping comes only beside one of those, and is said
-      # for what it tells of the walk rather than to fail one they pass.
-      dragged = lib.optionals (strides != [ ] && lib.all (name: px name != [ ]) strides) (
-        lib.filter (pair: !stepping pair) [
-          "fore"
-          "hind"
-        ]
-      );
-      # Each pair steps in its turn, the two alternating as the cat's walk
-      # does: a pair stepping twice running shuffles, though each step
-      # moves one.
-      paired = map (step: moved (px step.from) (px step.to)) steps;
-      shuffling = lib.optionals (lib.all (name: px name != [ ]) strides) (
-        map
-          (
-            i:
-            let
-              step = lib.elemAt steps i;
-            in
-            "${step.from} to ${step.to}, the ${lib.head (lib.elemAt paired i)} pair again"
-          )
-          (
-            lib.filter (
-              i:
-              let
-                was = lib.elemAt paired (lib.mod (i + lib.length steps - 1) (lib.length steps));
-              in
-              lib.length was == 1 && was == lib.elemAt paired i
-            ) (lib.range 0 (lib.length steps - 1))
-          )
-      );
-      meansOtherwise = stride: (glyphs.${stride}.means or null) != meant;
-      unmeant = lib.optionals (meant != null) (
-        lib.filter (stride: lib.elem stride drawn && meansOtherwise stride) strides
-      );
-      # The words they must mean as well, as the strides' marks in
-      # glyphs.nix say them.
-      meantSaid = "meant otherwise than ${builtins.toJSON meant} ${builtins.toJSON unmeant}";
-      readFrom = lib.optionalString (walkedFrom != null) " read from ${walkedFrom}";
-    in
-    {
-      ok =
-        lib.all (found: found == [ ]) [
-          stray
-          unlike
-          skidding
-          shuffling
-          dragged
-          missing
-          unmeant
-        ]
-        && strides != [ ];
-      said = lib.concatStringsSep ", " (
-        [
-          "stray ${builtins.toJSON stray}"
-          "unlike ${builtins.toJSON unlike}"
-          "skidding ${builtins.toJSON skidding}"
-          "shuffling ${builtins.toJSON shuffling}"
-          "never stepping ${builtins.toJSON dragged}"
-          "undrawn ${builtins.toJSON missing}"
-        ]
-        ++ lib.optional (meant != null) meantSaid
-        # Where they came from, so a pose failing on a change to the code
-        # it's walked by says so.
-        ++ lib.optional (strides == [ ] || walkedFrom != null) (
-          (if strides == [ ] then "no strides" else "strides") + readFrom
-        )
-      );
-    };
+  # What a pose must keep and which marks are an animal's poses (pose-rules.nix).
+  inherit (import ./pose-rules.nix { inherit lib; }) poseFaults posesOf;
 
   # Whether every pose of one of the margin's animals reads as that one
   # animal, by poseFaults, its poses found by posesOf by its `named` and
@@ -207,7 +23,9 @@ let
   # `meant` must be words, so a live check that stops passing one fails to
   # evaluate rather than quietly holding its poses to fewer rules. poseFaults
   # and posesOf ask for theirs too, so dropping one on the way fails the
-  # same.
+  # same. Its shape is asked for as well (`legs`, `fore`, `tail` and
+  # `within`, as poseFaults reads them), so an animal redrawn says where
+  # its feet and tail now are rather than being read as 8 cells.
   readsAsOne =
     {
       check,
@@ -218,6 +36,10 @@ let
       meant,
       named,
       also,
+      legs,
+      fore,
+      tail,
+      within,
     }:
     assert lib.assertMsg (lib.isString meant) "${check}: meant must be the words its poses mean";
     let
@@ -227,6 +49,10 @@ let
           strides
           walkedFrom
           meant
+          legs
+          fore
+          tail
+          within
           ;
         poses = lib.unique (
           posesOf {
@@ -243,39 +69,6 @@ let
     in
     holds check "The ${animal}'s poses must read as one ${animal}: ${found.said}." found.ok;
 
-  # An animal's poses: its sitting and every mark drawn as its sitting's or
-  # a stride's glyph, named for it when it has a name of its own, or meant
-  # as one of its poses in the words its strides mean (poseFaults), so a
-  # pose added for it can't skip its rules, nor one drawn in a glyph of
-  # its own meant so, nor every pose but its sitting when the sitting's
-  # glyph alone changes, nor every pose but its strides when theirs does.
-  # One in a glyph of its own whose meaning alone is reworded drops out,
-  # which only a list of its poses by name would see.
-  posesOf =
-    {
-      sitting,
-      strides,
-      named,
-      meant,
-      glyphs ? import ./glyphs.nix { inherit lib; },
-    }:
-    let
-      its = lib.filter (glyph: glyph != null) (
-        map (name: glyphs.${name}.glyph or null) ([ sitting ] ++ strides)
-      );
-    in
-    lib.attrNames (
-      lib.filterAttrs (
-        name: mark:
-        let
-          drawnAs = lib.elem (mark.glyph or null) its;
-          namedFor = named != null && lib.hasPrefix named name;
-          meantFor = meant != null && (mark.means or null) == meant;
-        in
-        name == sitting || drawnAs || namedFor || meantFor
-      ) glyphs
-    );
-
   # The walk the cat's code takes, read from the code that walks it, so its
   # check proves the walk that's drawn rather than a copy (walk-read.nix
   # says how, and what it can't see).
@@ -287,16 +80,62 @@ let
     + lib.optionalString (catWays.faults != [ ]) (
       ", which wanted " + lib.concatStringsSep ", " catWays.faults
     );
-  # The pose rules, and the reader of the cat's walk, shown refusing what
-  # they're for as well as passing, for the two checks that say so.
-  refusals = import ./pose-refusals.nix {
-    inherit
-      lib
-      poseFaults
-      posesOf
-      walkRead
-      ;
+  # Where the margin's animals' feet and tails are in their drawings
+  # (animals.nix), for the walk's rule: their legs and the outline under
+  # them are the bottom 7 rows of 24, the fore pair and its outline keep
+  # to the 15 columns at the left and the hind pair to the rest, and a tail
+  # sways within the top 5 rows' last 6 columns.
+  animalShape = {
+    legs = 7;
+    fore = 15;
+    tail = {
+      rows = 5;
+      columns = 6;
+    };
   };
+  # The pose rules, and the reader of the cat's walk, each shown refusing
+  # what it's for as well as passing, for the two checks that say so.
+  refusals = import ./pose-refusals.nix { inherit lib poseFaults posesOf; };
+  walkRefusals = import ./walk-refusals.nix { inherit lib walkRead; };
+  # The margin's animals' drawings by name, each list in the order names
+  # sort: the cat's poses, the puppy's and the yarn's, said once for the
+  # check that each shares one meaning and the one that each is drawn.
+  catPoses = [
+    "batting"
+    "battingLeft"
+    "blinking"
+    "curled"
+    "earFlick"
+    "falling"
+    "grooming"
+    "leaning"
+    "leaningLeft"
+    "leaping"
+    "lookingAbout"
+    "pouncing"
+    "scruffed"
+    "sitting"
+    "stretching"
+    "tailSwish"
+    "tucked"
+    "walkingA"
+    "walkingB"
+    "walkingC"
+    "walkingD"
+  ];
+  puppyPoses = [
+    "puppyBowing"
+    "puppySitting"
+    "puppyWalkingA"
+    "puppyWalkingB"
+    "puppyWalkingC"
+    "puppyWalkingD"
+  ];
+  yarnDrawings = [
+    "yarn"
+    "yarnRollingA"
+    "yarnRollingB"
+  ];
 
 in
 {
@@ -321,43 +160,13 @@ in
     let
       glyphs = import ./glyphs.nix { inherit lib; };
       oneMeaning = [
-        [
-          "batting"
-          "blinking"
-          "curled"
-          "earFlick"
-          "falling"
-          "grooming"
-          "leaning"
-          "leaping"
-          "lookingAbout"
-          "pouncing"
-          "scruffed"
-          "stretching"
-          "tailSwish"
-          "tucked"
-          "walkingA"
-          "walkingB"
-          "walkingC"
-          "walkingD"
-        ]
-        [
-          "puppyBowing"
-          "puppySitting"
-          "puppyWalkingA"
-          "puppyWalkingB"
-          "puppyWalkingC"
-          "puppyWalkingD"
-        ]
+        catPoses
+        puppyPoses
         [
           "heat"
           "temperature"
         ]
-        [
-          "yarn"
-          "yarnRollingA"
-          "yarnRollingB"
-        ]
+        yarnDrawings
       ];
       sharing = lib.filter (names: lib.length names > 1) (
         lib.attrValues (lib.groupBy (name: glyphs.${name}.glyph) (lib.attrNames glyphs))
@@ -368,23 +177,24 @@ in
       "These marks share a glyph but mean different things: ${builtins.toJSON twoMeanings}."
       (twoMeanings == [ ]);
 
-  # Every mark drawn in pixels (the empty places' cat, and the margin's cat
-  # and puppy) stands as level as a glyph does (docs/design.md, Marks one
+  # Every mark drawn in pixels where a glyph would stand (the empty places'
+  # cat) stands as level as a glyph does (docs/design.md, Marks one
   # height): square, its ink touching its top and bottom rows, and centred
-  # across to within a cell, so each pose of the cat, and of the puppy,
-  # stands on the same middle line at the same height. The cat's yarn is a
-  # thing on the ground beside it, not a mark, so it's held to that
-  # instead: drawn in the sitting cat's own square of cells, and standing on
-  # their bottom row, the cat's ground line, however low it lies. The three
-  # empty places' marks, the margin's cat's and puppy's poses named below
-  # and the cat's yarn are drawn, so it can't pass on none.
+  # across to within a cell. The margin's cat, its puppy and its yarn stand
+  # in the gap rather than in a line of type, where what they share is the
+  # ground: each is drawn in the sitting cat's own square of pixels and
+  # stands on its bottom row, the cat's ground line, however low it lies
+  # or far it leans, so a pose crouched, stretched or mid-leap isn't made
+  # to touch the top or sit in the middle. The three empty places' marks,
+  # the margin's cat's and puppy's poses named below and the cat's yarn
+  # are drawn, so it can't pass on none.
   every-pixel-mark-stands-level =
     let
       glyphs = import ./glyphs.nix { inherit lib; };
       drawn = lib.filterAttrs (_: mark: (mark.pixels or [ ]) != [ ]) glyphs;
       # Where along a row its ink is.
       inked =
-        row: lib.filter (at: builtins.substring at 1 row == "#") (lib.range 0 (lib.stringLength row - 1));
+        row: lib.filter (at: builtins.substring at 1 row != ".") (lib.range 0 (lib.stringLength row - 1));
       level =
         rows:
         let
@@ -400,48 +210,22 @@ in
       grounded =
         rows:
         let
-          cells = lib.length glyphs.nothingHere.pixels;
+          cells = lib.length glyphs.sitting.pixels;
         in
         lib.length rows == cells
         && lib.all (row: lib.stringLength row == cells) rows
         && inked (lib.last rows) != [ ];
-      stands = name: if lib.hasPrefix "yarn" name then grounded else level;
-      crooked = lib.attrNames (lib.filterAttrs (name: mark: !stands name mark.pixels) drawn);
-      missing = lib.filter (name: !(drawn ? ${name})) [
-        "batting"
-        "blinking"
-        "curled"
-        "earFlick"
-        "falling"
+      inType = [
         "forYouEmpty"
-        "grooming"
-        "leaning"
-        "leaping"
-        "lookingAbout"
         "nothingFound"
         "nothingHere"
-        "pouncing"
-        "puppyBowing"
-        "puppySitting"
-        "puppyWalkingA"
-        "puppyWalkingB"
-        "puppyWalkingC"
-        "puppyWalkingD"
-        "scruffed"
-        "stretching"
-        "tailSwish"
-        "tucked"
-        "walkingA"
-        "walkingB"
-        "walkingC"
-        "walkingD"
-        "yarn"
-        "yarnRollingA"
-        "yarnRollingB"
       ];
+      stands = name: if lib.elem name inType then level else grounded;
+      crooked = lib.attrNames (lib.filterAttrs (name: mark: !stands name mark.pixels) drawn);
+      missing = lib.filter (name: !(drawn ? ${name})) (inType ++ catPoses ++ puppyPoses ++ yarnDrawings);
       said = "crooked ${builtins.toJSON crooked}, undrawn ${builtins.toJSON missing}";
     in
-    holds "every-pixel-mark-stands-level" "Pixel marks must be square, level and centred: ${said}." (
+    holds "every-pixel-mark-stands-level" "Pixel marks must stand level or on their ground: ${said}." (
       crooked == [ ] && missing == [ ]
     );
 
@@ -455,7 +239,7 @@ in
   every-cat-pose-reads-as-one-cat = readsAsOne {
     check = "every-cat-pose-reads-as-one-cat";
     animal = "cat";
-    sitting = "nothingHere";
+    sitting = "sitting";
     strides = catWalk;
     walkedFrom = catWalkedFrom;
     meant = "the margin's cat, in one of its own poses";
@@ -465,6 +249,11 @@ in
       "tucked"
       "falling"
     ];
+    inherit (animalShape) legs fore tail;
+    # Its sitting faces him, lit across its whole face and chest, where a
+    # leap is the same cat stretched thin in profile: 263 pixels to
+    # sitting's 372.
+    within = 30;
   };
 
   # Every pose of the margin's puppy reads as the same puppy (readsAsOne),
@@ -491,6 +280,8 @@ in
       meant = "the margin's puppy, in one of its own poses";
       named = "puppy";
       also = [ "puppyBowing" ];
+      inherit (animalShape) legs fore tail;
+      within = 15;
     };
 
   # The pose rules refuse what they're for: the cat's own strides out of
@@ -509,7 +300,13 @@ in
   # one meant otherwise than its animal's poses are picked by refused,
   # the same strides all meant so held, all meant alike but not as asked
   # refused, a sitting meant otherwise held, and an undrawn one said
-  # undrawn rather than meant otherwise;
+  # undrawn rather than meant otherwise; and the shape a finer animal
+  # says read rather than 8 cells': a pixel above the feet a step where
+  # its legs are two rows, a foot the hind pair's where the fore pair has
+  # three columns, a pixel by the tail held where its box is two rows by
+  # three, a pose 16% smaller held where they're within 40%, each the
+  # body's or refused when unsaid, and a sitting in a shade's letter as
+  # lit as in ink's;
   # all planted on copies of the cat's own drawings; and an animal's poses
   # found by its glyphs, the start of its name and what a mark means,
   # though a sitting or stride is undrawn, and no mark meant otherwise nor
@@ -530,27 +327,27 @@ in
   # walk, by the rule it breaks, when WALKS holds anything but frozen
   # quoted words or either is declared again, though as its walk when
   # they're only spaced, quoted or commented otherwise, a long comment too,
-  # or read where it's used, and past a copy commented out (refusals); the
+  # or read where it's used, and past a copy commented out (walkRefusals); the
   # forms walk-read.nix says it doesn't see pass unseen.
   the-cats-walk-is-read-only-from-its-lists =
     let
       check = "the-cats-walk-is-read-only-from-its-lists";
-      whole = refusals.reread == refusals.drawnWalk;
+      whole = walkRefusals.reread == refusals.drawnWalk;
       # Only the half that failed is said, so a failing half never comes
       # beside the other's passing report as though it were a fault too.
       failed =
-        lib.optionals (refusals.code != [ ]) (
-          map (one: "not refused or read as meant: ${one}") refusals.code
+        lib.optionals (walkRefusals.code != [ ]) (
+          map (one: "not refused or read as meant: ${one}") walkRefusals.code
         )
         ++ lib.optional (!whole) (
-          "spaced otherwise, it read ${builtins.toJSON refusals.reread}, wanted "
-          + "${builtins.toJSON refusals.drawnWalk}, for want of ${refusals.rereadSaid}"
+          "spaced otherwise, it read ${builtins.toJSON walkRefusals.reread}, wanted "
+          + "${builtins.toJSON refusals.drawnWalk}, for want of ${walkRefusals.rereadSaid}"
         );
     in
     holds check (
       "The cat's walk must be read only from its frozen lists, and whole however it's "
       + "spaced:${lib.concatMapStrings (one: "\n  ${one}") failed}"
-    ) (refusals.code == [ ] && whole);
+    ) (walkRefusals.code == [ ] && whole);
 
   # A theme that draws text too faint to read doesn't build, by WCAG's ratio
   # or by APCA's lightness contrast. WCAG's black on white is 21:1, and

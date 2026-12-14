@@ -369,7 +369,7 @@ QtObject {
         expect("a gap under two cells closes with no pose",
             each(riding(1.5, { away: true }), 191).every(one => one.pose === null), true);
 
-        // Its own motion lands on its art's own pixels, cells of 2 here,
+        // Its own motion lands on its own cells, of 2 here,
         // carrying the part-cell a ride leaves it at (RSCH-20261113-24R2QV,
         // finding 1); the ride keeps niri's pixels.
         const stepped = Ways.begun({ cell: 2, wide: 16, tall: 16 }, { x: 101, y: 400 });

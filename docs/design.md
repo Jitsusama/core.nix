@@ -1033,12 +1033,19 @@ top of every one.
 
 **The margin's cat** (`modules/margin-cat`, a machine's by importing it)
 is the one thing in the gap that says nothing. It is the empty places'
-cat, the theme's own `pixels`, sitting a cell above the top edge of the
-column Joel is in, over the middle of what's seen of it, in the desktop's
-voice; the cell of air keeps its feet off the border, whose accent is too
-near the voice in both looks to tell them apart. Its
-cells are whole device pixels, about two thirds of the gap tall all told,
-so it's as sharp at 1.5 as at 2. It keeps beside the marks rather than on
+cat drawn finer, pixel art 24 pixels square where theirs is 8 (the theme's
+`pixels`, in `modules/theme/animals.nix`), sitting a cell above the top
+edge of the column Joel is in, over the middle of what's seen of it; the
+cell of air keeps its feet off the border, whose accent is too near the
+voice in both looks to tell them apart. It's drawn in shades of the
+desktop's voice and no other hue: the voice for its coat, a shade and a
+darker outline mixed toward the look's darkest, a light and a highlight
+mixed toward its lightest, and the darkest itself for its eyes and nose,
+so a look that changes the voice changes all of it. Each of its pixels is
+a whole device pixel, one at 1.5 and at 2 in the gap of 24, where it
+stands 24 of the gap's 36 device pixels and of its 48, so it's as sharp
+at 1.5 as at 2; it still steps by cells of two, so it walks no faster
+for being finer. It keeps beside the marks rather than on
 them, since they say what's true. It takes no keys, and the pointer only
 over its own cells: moved onto it as it sits and resting there 300 ms, it
 leans into it, eyes shut, toward the pointer's side, until 600 ms after it
@@ -1072,8 +1079,10 @@ off, pounced on and sent away (Joel, 2026-11-12: "bat balls of yarn and
 stuff"). A move leaps and lands as its walks do, in whole cells, each
 drawing held two frames at 60 Hz, and keeps to its window's column and
 off the marks; a pounce or the yarn thinks a moment first and walks back
-after. The yarn is drawn in the cat's cells and hue, a ball with a wound
-line across it and its loose end lying flat behind, never a strand
+after. It bats with the paw on the side it faces, and lands with its
+front paws on the ball, drawn over it. The yarn is drawn in the cat's
+pixels and shades, a ball with wound
+lines across it and its loose end lying flat behind, never a strand
 standing up, which beside the bar's music reads as a note. It rolls out
 from behind its window's column's edge (or the marks', where they're
 nearer) and is sent back behind it, drawn only within that room, so it
@@ -3487,6 +3496,22 @@ as an exception with the reason.
 ## Decisions
 
 What each studio round settled, newest first, with the reason.
+
+- **The margin's animals are pixel art 24 pixels square, in shades of the
+  voice** (2026-12-14, at Joel's word: "i want to have my kitty cat in
+  higher fidelity pixel art, and preferly in a few shades", and: "i am
+  looking for pixel art here, no ascii art"). They were 8 square in one
+  flat hue, each cell two device pixels or more, which left no room
+  for a face. Now a pixel of the drawing is a pixel of the screen at both
+  of his scales, nine times the pixels in the same two thirds of the gap,
+  and a drawing's letters name six shades the shell mixes from the
+  voice and the look's darkest and lightest roles, so the theme still
+  holds no colour of the cat's own. His "more fidelity" of 28 November was read as more
+  frames at the same pixel size; his words now ask for finer, so that
+  reading is replaced. Its ways, paces and plays are still counted in
+  cells of two device pixels, so nothing of its motion changed speed.
+  The launcher's empty places keep the 8 square cat, which is drawn at
+  another size in one hue through `PixelMark`.
 
 - **The gap between windows is twenty-four pixels** (2026-12-14, at
   Joel's word, of the margin's cat: "i think i want slight more padding
