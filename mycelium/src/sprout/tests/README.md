@@ -34,4 +34,11 @@ area, each a module of its `tests` that shares its helpers:
   stays refused as naming no place: a path from the top of a checkout
   that names no zone, one that stands in two checkouts naming zones,
   and a last step cut short; and that a name past the bound from
-  every place's last step is told no place.
+  every place's last step is told no place. What begins: a path
+  that holds zones, in its folder where one stands and at its
+  checkout's top where none does, and a path standing in the one
+  checkout naming zones, in that folder and no place that ends as
+  it does. What a name that names none is told: the places whose
+  last step holds its own or is held in it, and those an edit or
+  two away, in words that end on names and never on a command; and
+  that a plain name several places share lists them too.
