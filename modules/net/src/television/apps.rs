@@ -108,8 +108,8 @@ impl Screen {
 }
 
 /// What one round of asks heard: the apps the TV has, how many it said it
-/// hasn't, and the ids it didn't say either way, with why, or that no ask
-/// reached in time. Only a 404, or a whole app's page naming another or
+/// hasn't, and the ids it refused or left unanswered, with why, or that
+/// no ask reached in time. Only a 404, or a whole app's page naming another or
 /// a name net won't say, says it hasn't one, so an id unsaid is asked
 /// again rather than taken for an app it hasn't.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -121,7 +121,8 @@ pub struct Sweep {
 }
 
 impl Sweep {
-    /// The ids the TV didn't say either way, in the order asked.
+    /// The ids net didn't learn either way of: those unanswered in the
+    /// order asked, then those left unasked.
     pub fn unsaid(&self) -> impl Iterator<Item = &str> {
         self.unsure
             .iter()
@@ -726,8 +727,8 @@ pub fn apps(context: &Context, network: &Network, device: &Device) -> Result<(),
 }
 
 /// `net.apps/1`: the apps a TV has installed, in `order`'s order, each
-/// with whether it's running and on screen, and how many of the ids it
-/// knows net didn't learn either way of.
+/// with whether it's running and on screen, and how many of the ids in
+/// `apps.txt` net didn't learn either way of.
 pub fn answer(device: &Device, apps: &[App], unsaid: usize) -> Value {
     json!({
         "schema": "net.apps/1",
@@ -748,8 +749,8 @@ pub fn answer(device: &Device, apps: &[App], unsaid: usize) -> Value {
 const COLUMNS: [(&str, Align); 2] = [("app", Align::Left), ("now", Align::Left)];
 
 /// The apps as a table under the TV's name: each app, and beside it on
-/// screen or running where it is, then how many of the ids it knows net
-/// didn't learn either way of, where any.
+/// screen or running where it is, then how many of the ids in `apps.txt`
+/// net didn't learn either way of, where any.
 pub fn view(device: &Device, apps: &[App], unsaid: usize, pen: &Pen, room: Room) -> String {
     let mut parts = vec![vec![pen.title(&device.name)]];
     if apps.is_empty() {

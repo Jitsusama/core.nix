@@ -31,11 +31,12 @@ const UNSET: [&str; 7] = [
 /// What begins an agent or names a proxy, however ureq's names were
 /// brought in, called or handed on as a function: anywhere but
 /// `unproxied`, each is a stray.
-const BEGINNINGS: [&str; 9] = [
+const BEGINNINGS: [&str; 10] = [
     "config_builder",
     "Config::builder",
     "new_with_config",
     "new_with_defaults",
+    "with_parts",
     "with_default_agent",
     "try_from_env",
     "Config::default",
@@ -50,9 +51,21 @@ const GETTER: &str = ".proxy()";
 /// in code, a string or a trailing comment alike.
 const CRATE: &str = "ureq";
 
-/// The one line of net's manifest that names ureq: by its own name, so
-/// the scan's word for it holds.
-const MANIFEST: &str = r#"ureq = { version = "3", default-features = false }"#;
+/// The ureq net's lock holds, whose constructors and root names
+/// BEGINNINGS and UNSAFE were read against.
+const READ: &str = "3.5.2";
+
+/// HTTP clients beside ureq, which may take a proxy of their own and
+/// which the scan knows nothing of.
+const CLIENTS: [&str; 7] = [
+    "attohttpc",
+    "curl",
+    "hyper",
+    "isahc",
+    "minreq",
+    "reqwest",
+    "surf",
+];
 
 /// What a path into ureq begins with.
 const UREQ: &str = "ureq::";
@@ -148,12 +161,12 @@ fn every_agent_net_builds_begins_unproxied() {
     assert_eq!(
         strays,
         Vec::<String>::new(),
-        "these begin an agent, name a proxy, or name ureq otherwise than by a path to a type at \
-         its root, an error or http, one name a line: begin each agent at sources::unproxied and \
-         turn it with .into(), name each of ureq's types by its own path from the root, and \
-         bring one ureq keeps only in a module in through sources/mod.rs and OWN; where the \
-         line isn't ureq's, spell it so it holds none of BEGINNINGS, and the word ureq only \
-         in a comment on a line of its own"
+        "these begin an agent, name a proxy, or name ureq otherwise than each by its own path \
+         to a type at its root, an error or http, never in a group: begin each agent at \
+         sources::unproxied and turn it with .into(), name each of ureq's types by its own \
+         path from the root, and bring one ureq keeps only in a module in through \
+         sources/mod.rs and OWN; where the line isn't ureq's, spell it so it holds none of \
+         BEGINNINGS, and the word ureq only in a comment on a line of its own"
     );
 }
 
@@ -164,14 +177,89 @@ fn net_names_ureq_in_its_manifest_by_its_own_name_alone() {
         .unwrap_or_else(|error| panic!("{} can't be read: {error}", manifest.display()));
     let named: Vec<&str> = text
         .lines()
-        .filter(|line| line.contains(CRATE))
         .map(str::trim)
+        .filter(|line| !line.starts_with('#') && line.contains(CRATE))
+        .collect();
+    let own = |line: &str| line.starts_with("ureq = ") && !line.contains("package");
+    assert!(
+        matches!(named.as_slice(), [line] if own(line)),
+        "net's manifest should take ureq once, keyed by its own name and renamed by no package, \
+         as the scan knows it by that word alone: {named:?}"
+    );
+}
+
+#[test]
+fn net_alone_takes_ureq_as_read_and_no_other_client() {
+    let lock = Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.lock");
+    let text = std::fs::read_to_string(&lock)
+        .unwrap_or_else(|error| panic!("{} can't be read: {error}", lock.display()));
+    let packages = packages(&text);
+    let takers: Vec<&str> = packages
+        .iter()
+        .filter(|package| package.takes.contains(&CRATE))
+        .map(|package| package.name)
         .collect();
     assert_eq!(
-        named,
-        [MANIFEST],
-        "net's manifest should name ureq once, by its own name, as the scan knows it"
+        takers,
+        ["net"],
+        "only net may take ureq, as a crate beside it could build an agent the scan never reads"
     );
+    let versions: Vec<&str> = packages
+        .iter()
+        .filter(|package| package.name == CRATE)
+        .map(|package| package.version)
+        .collect();
+    assert_eq!(
+        versions,
+        [READ],
+        "ureq moved: read its constructors and root names against BEGINNINGS and UNSAFE, \
+         then move READ"
+    );
+    let clients: Vec<&str> = packages
+        .iter()
+        .map(|package| package.name)
+        .filter(|name| CLIENTS.contains(name))
+        .collect();
+    assert_eq!(
+        clients,
+        Vec::<&str>::new(),
+        "net's lock holds an HTTP client beside ureq, which the scan knows nothing of"
+    );
+}
+
+/// One package of a Cargo lock.
+struct Package<'lock> {
+    name: &'lock str,
+    version: &'lock str,
+    /// The names of the packages it takes.
+    takes: Vec<&'lock str>,
+}
+
+/// Each package of a Cargo lock's `text`.
+fn packages(text: &str) -> Vec<Package<'_>> {
+    text.split("[[package]]")
+        .skip(1)
+        .map(|block| Package {
+            name: value(block, "name"),
+            version: value(block, "version"),
+            takes: block
+                .lines()
+                .skip_while(|line| !line.starts_with("dependencies"))
+                .skip(1)
+                .take_while(|line| line.starts_with(' '))
+                .filter_map(|line| line.trim().trim_matches(['"', ',']).split(' ').next())
+                .collect(),
+        })
+        .collect()
+}
+
+/// What `key` is set to in a lock's `block`, unquoted, or nothing.
+fn value<'lock>(block: &'lock str, key: &str) -> &'lock str {
+    block
+        .lines()
+        .find_map(|line| line.strip_prefix(key)?.strip_prefix(" = "))
+        .unwrap_or_default()
+        .trim_matches('"')
 }
 
 #[test]
@@ -186,6 +274,9 @@ fn the_scan_finds_each_way_to_ureqs_default_and_nothing_else() {
         ("use ureq::{Error, http::{Request, Response}, post};", true),
         ("let agent: Agent = Config::builder().build().into();", true),
         ("let sent = body; // ureq would send it twice", true),
+        ("format!(\"ureq said {error}\")", true),
+        ("use ureq::httpx;", true),
+        ("Agent::with_parts(Default::default(), connector)", true),
         ("use ureq::config::Config as Settings;", true),
         ("let agent: Agent = Config::default().into();", true),
         ("Agent::new_with_config(settings)", true),
@@ -288,7 +379,9 @@ fn alone(line: &str, at: usize, word: &str) -> bool {
 }
 
 /// Whether `rest`, what follows `ureq::`, is a type at ureq's root, an
-/// error or `http`. A group is never, as a line can't show it whole.
+/// error or `http`. A group is never, as a line can't show it whole;
+/// one under `http` is let be, as that module is the http crate's and
+/// reaches no agent.
 fn named_safely(rest: &str) -> bool {
     (rest.starts_with("http") && alone(rest, 0, "http"))
         || (rest.starts_with(|first: char| first.is_ascii_uppercase())
