@@ -22,17 +22,12 @@
 //! start this node placed counts against its machine
 //! until the machine's room shows it ([`Starts`]), so a burst spreads.
 //!
-//! Where the best and every machine near it cost money, the draw is
-//! among machines that cost money instead, tightest first: the one with
-//! the least headroom that still keeps [`KEEPS_WEIGHT`] of it, and those
-//! near it. Such a machine is paid for by being up, so filling one and
-//! leaving another to empty is what lets that other go. Only a machine
-//! with room of every kind is filled so: one that minds nothing, keeps
-//! [`KEEPS_PART`] of its memory and of its processors, and has taken
-//! fewer than [`PACKS_AT_ONCE`] starts its room doesn't yet show. Where
-//! none is, the one with the most room takes the work, as among the
-//! person's own machines, which is the sign another is needed. A machine
-//! of the person's own near the best keeps its share of the draw.
+//! The starting weights keep more headroom than any machine has
+//! ([`KEEPS_WEIGHT`]), so a start goes among those near the best whoever
+//! pays for them. Weights that keep less, as a replay may say, draw
+//! instead among machines that cost money, where the best and each near
+//! it do: the tightest fit to fill that still keeps it, and those near
+//! that one.
 //!
 //! Where no machine of the realm takes work, an offer may
 //! ([`to_make`]): each is judged by the facts its provider promises, the
@@ -574,13 +569,13 @@ pub const RATHER_NOT_WEIGHT: f64 = 1.0;
 /// waited a while is no reason to keep work off.
 pub const FILLING_WEIGHT: f64 = 0.25;
 
-/// How much headroom a machine that costs money still has when it is the
-/// tightest one taken: 2.0 of the 2.5 an idle machine weighs, since one
-/// filled further has its processors asked for more than once over soon
-/// after, and a session started there is slow to begin. It moves up
-/// where the machines filled go over a limit or saturate soon after,
-/// and down where machines stand mostly empty.
-pub const KEEPS_WEIGHT: f64 = 2.0;
+/// How much headroom a machine that costs money keeps to be the tightest
+/// one taken: more than any has, an idle one weighing 2.5 ([`CPU_WEIGHT`],
+/// [`MEMORY_WEIGHT`] and [`DISK_WEIGHT`] together), so none is filled.
+/// Filling one saves nothing while nothing lets the machine it empties
+/// go, and a start on the fuller is slow to begin. It comes under 2.5
+/// where something lets an empty machine go.
+pub const KEEPS_WEIGHT: f64 = 3.0;
 
 /// The least share of its memory, and of its processors, a machine that
 /// costs money has free when it is the tightest one taken: a quarter of
@@ -5638,21 +5633,26 @@ pub(crate) mod tests {
             Some("wren"),
             "and take the machine with the most room, as placing did then"
         );
+        assert!(
+            Weights::STARTING.keeps > Some(CPU_WEIGHT + MEMORY_WEIGHT + DISK_WEIGHT),
+            "the starting weights keep more than an idle machine weighs, so they fill none"
+        );
         assert_eq!(
             chosen(&Weights::STARTING).as_deref(),
-            Some("tern"),
-            "where the starting weights take the tightest that keeps 2.0, and pass skiff, \
-             which keeps less"
-        );
-        let asking = Weights {
-            keeps: Some(2.1),
-            ..Weights::STARTING
-        };
-        assert_eq!(
-            chosen(&asking).as_deref(),
             Some("wren"),
-            "and weights that ask more kept pass over a machine keeping less"
+            "so they take the machine with the most headroom too, though each costs money"
         );
+        for (keeps, takes) in [(2.0, "tern"), (2.1, "wren")] {
+            let asking = Weights {
+                keeps: Some(keeps),
+                ..Weights::STARTING
+            };
+            assert_eq!(
+                chosen(&asking).as_deref(),
+                Some(takes),
+                "weights keeping {keeps} take the tightest that keeps it, and pass one keeping less"
+            );
+        }
         let unsaid = serde_json::json!({"placement": {"refused": {"misses": []}}, "judged": []});
         let decision: Decision = serde_json::from_value(unsaid).expect("a decision");
         assert_eq!(
@@ -6028,9 +6028,9 @@ pub(crate) mod tests {
             &Guarded::of(&[]),
         );
         assert_eq!(
-            placed(&start.placement),
-            Some("tern"),
-            "a start fills the tightest room"
+            (placed(&start.placement), start.weights.keeps),
+            (Some("wren"), Some(KEEPS_WEIGHT)),
+            "a start fills none either, and its record says what a machine filled would keep"
         );
         let now = jiff::Timestamp::now();
         let run = decide_run_as_of(
