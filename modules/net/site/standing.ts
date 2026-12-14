@@ -14,13 +14,23 @@ import { listed } from "./words.ts";
 /** The worst standing first, the one the page says. */
 const WORST_FIRST: readonly Standing["state"][] = ["broken", "stale", "connecting", "live"];
 
-/** Each of net's watches' standing, as its feed last said it. */
+/**
+ * Each of net's watches' standing, as its feed last said it, of the kinds the page waits for
+ * alone: a watch the page draws without, as of the consoles away, can't say it isn't live.
+ */
 class Standings {
   readonly #each = new Map<string, Standing>();
+  readonly #counted: ReadonlySet<string>;
 
-  /** Takes how the watch of `kind` stands now. */
+  constructor(counted: readonly string[]) {
+    this.#counted = new Set(counted);
+  }
+
+  /** Takes how the watch of `kind` stands now, where it's a kind counted. */
   set(kind: string, stands: Standing): void {
-    this.#each.set(kind, stands);
+    if (this.#counted.has(kind)) {
+      this.#each.set(kind, stands);
+    }
   }
 
   /** How the worst of net's feeds stands, or undefined before any has said. */

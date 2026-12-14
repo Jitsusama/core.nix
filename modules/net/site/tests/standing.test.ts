@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import { placed } from "../draw.ts";
+import { KINDS } from "../model.ts";
 import { houseOf } from "../storeys.ts";
 import {
   emptyOf,
@@ -25,7 +26,7 @@ import { beforeEero, beforeEeroAway, NOW, networkFrom, reading, records, silent 
 const SINCE = new Date(2026, 11, 12, 1, 13).getTime();
 
 it("says the worst of the feeds, whichever said it last", () => {
-  const standings = new Standings();
+  const standings = new Standings(KINDS);
   assert.equal(standings.worst(), undefined, "a feed stood before any said so");
   standings.set("device", { state: "live", since: 1 });
   standings.set("link", { state: "stale", since: 2 });
@@ -35,6 +36,28 @@ it("says the worst of the feeds, whichever said it last", () => {
   assert.equal(standings.worst()?.state, "connecting");
   standings.set("internet", { state: "broken", since: 5 });
   assert.equal(standings.worst()?.state, "broken");
+});
+
+it("the consoles away standing anyhow leave the page live and the house drawn", () => {
+  // A daemon from before net served them, a switch's minutes or a restart that failed: the
+  // away feed is broken or connecting while the five the page waits for are live.
+  const standings = new Standings(KINDS);
+  for (const [at, kind] of KINDS.entries()) {
+    standings.set(kind, { state: "live", since: SINCE + at });
+  }
+  const without = reading(records.filter((record) => record.kind !== "away"));
+  for (const state of ["broken", "connecting"] as const) {
+    standings.set("away", { state, since: SINCE + 10 });
+    const stands = standings.worst();
+    assert.equal(stands?.state, "live", `the away feed ${state} said the page isn't live`);
+    assert.ok(
+      footOf(stands, without.network, []).startsWith("Live since 01:13."),
+      `the away feed ${state} took the foot's live`,
+    );
+    const place = placed(stands?.state, without, { path: [], query: "" });
+    assert.ok(place.includes('class="node floor'), `the away feed ${state} drew no house`);
+    assert.ok(!place.includes('class="away"'), `the away feed ${state} drew a line of none`);
+  }
 });
 
 it("the foot says the page is live, since when, and where the house was read from", () => {

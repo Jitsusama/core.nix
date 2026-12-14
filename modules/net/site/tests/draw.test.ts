@@ -25,9 +25,17 @@ import { changed, IDS, NOW, records } from "./house.ts";
 const DAY = 86_400;
 const AWAY_LINE = /<p class="away">.*?<\/p>/u;
 
+const MARK = /<svg[\s\S]*?<\/svg>/gu;
+const TAG = /<[^>]*>/gu;
+
 /** The line of consoles off the network `markup` draws, or nothing. */
 function awayIn(markup: string): string {
   return AWAY_LINE.exec(markup)?.[0] ?? "";
+}
+
+/** The text `markup` holds as a reader, a copy or a find meets it: its tags read as nothing. */
+function textOf(markup: string): string {
+  return markup.replaceAll(MARK, "").replaceAll(TAG, "");
 }
 
 it("at rest the outline is the house: a storey a row, then the line in", () => {
@@ -249,6 +257,19 @@ it("a console off is a quiet line under the storeys: its mark unlit, name, when 
   assert.equal(words(awayIn(drawn({}, timeless))), "&lt;b&gt;Deck&lt;/b&gt;");
   const none = records.filter((record) => record.kind !== "away");
   assert.equal(awayIn(drawn({}, none)), "", "a line was drawn for no console off");
+});
+
+it("the line of consoles off reads apart, name from when and console from console", () => {
+  const deck = records.find((record) => record.key === `away:${IDS.deck}`);
+  assert.ok(deck !== undefined, "the house holds no console off");
+  const other = { ...deck, key: "away:mac:51", id: "mac:51", name: "Switch", since: NOW - DAY };
+  const away = awayIn(drawn({}, [...records, other]));
+  const deckOn = `&lt;b&gt;Deck&lt;/b&gt; last on ${ago(NOW - 2 * DAY, NOW)}`;
+  assert.equal(
+    textOf(away),
+    `Switch last on ${ago(NOW - DAY, NOW)} ${deckOn}`,
+    "the line of consoles off read run together",
+  );
 });
 
 it("a house with no modem and no line read draws no line in", () => {

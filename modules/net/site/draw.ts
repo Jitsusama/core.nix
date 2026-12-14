@@ -354,11 +354,12 @@ function staleLine({ network, house, now }: Drawing): string {
  * of it is worth a look, and nothing is drawn where none is off.
  */
 function awayLine({ network, now }: Drawing): string {
+  // The spaces are for a reader, a copy and a find: the flex drops them to the eye.
   const each = network.away.map(({ name, since }) => {
-    const when = since === undefined ? "" : `<span class="ago">last on ${age(since, now)}</span>`;
+    const when = since === undefined ? "" : ` <span class="ago">last on ${age(since, now)}</span>`;
     return `<span class="off">${OFF}${named(name)}${when}</span>`;
   });
-  return each.length === 0 ? "" : `<p class="away">${each.join("")}</p>`;
+  return each.length === 0 ? "" : `<p class="away">${each.join(" ")}</p>`;
 }
 
 /** A device's name, or what else of it a find matched, with what matched marked. */

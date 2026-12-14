@@ -25,7 +25,7 @@ import { Arrival } from "./arrival.ts";
 import { followMycelium } from "./beside.ts";
 import { placed } from "./draw.ts";
 import { Hearing, heeding } from "./hearing.ts";
-import { type AWAY, type KINDS, type Network, networkOf, type Watched } from "./model.ts";
+import { type AWAY, KINDS, type Network, networkOf, type Watched } from "./model.ts";
 import { type Mycelium, myceliumOf } from "./mycelium.ts";
 import { deviceOf, foundIn, idOf } from "./outline.ts";
 import { agesAgain, element, pointed, pressed, write } from "./page.ts";
@@ -46,7 +46,7 @@ const MILLISECONDS = 1000;
 const MINUTE_MS = 60_000;
 
 const told = new Set<string>();
-const standings = new Standings();
+const standings = new Standings(KINDS);
 const hearing = new Hearing();
 
 let network: Network | undefined;
