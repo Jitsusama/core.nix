@@ -52,6 +52,9 @@ CONTROL = (
     '<button type="button" class="help" aria-label="? Keys and look" commandfor="keys" '
     'command="show-modal">?</button>'
 )
+# The control over a card, as craft.md writes it since 14 December 2026: the browser shows
+# the popover it names, and puts it away on a real Escape.
+CARD_CONTROL = '<button type="button" class="help" aria-label="? Keys and look" popovertarget="keys">?</button>'
 # The same control left to the page's script.
 PLAIN_CONTROL = '<button type="button" class="help" aria-label="? Keys and look">?</button>'
 HELP = (
@@ -85,6 +88,14 @@ BUILT_WHEN_ASKED = f"""
   }});
   document.querySelector(".help").addEventListener("click", open);
 """
+# The ? key shows the card and puts it away; Escape is left to the browser.
+CARD_BY_KEY = """
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "?") {
+      document.getElementById("keys").togglePopover();
+    }
+  });
+"""
 INTERFACE = ' data-kind="interface"'
 
 
@@ -95,6 +106,14 @@ def listed(inside: str = SWITCH) -> str:
         "<dd>Next part, previous part</dd></div>"
         f"<div><dt><kbd>?</kbd></dt><dd>Show or hide this list</dd></div></dl>{inside}"
         '<form method="dialog"><button>Close</button></form></dialog>'
+    )
+
+
+def carded(popover: str = "") -> str:
+    """Give the Keys list as a card, a popover of the kind `popover` says, holding the switch."""
+    return (
+        f'<div class="keylist" id="keys" popover{popover}><h2>Keys</h2><dl><div>'
+        f"<dt><kbd>j</kbd> <kbd>k</kbd></dt><dd>Next part, previous part</dd></div></dl>{SWITCH}</div>"
     )
 
 
@@ -152,6 +171,20 @@ def test_a_mark_the_pages_script_answers_passes(tab: Page) -> None:
         'document.getElementById("keys").showModal());'
     )
     assert probed(tab, read(head=PLAIN_CONTROL), script) == []
+
+
+def test_a_card_the_browser_shows_and_puts_away_passes(tab: Page) -> None:
+    """The probe's made-up Escape reaches no browser, and a browser is what closes this list."""
+    assert probed(tab, read(head=CARD_CONTROL, keys=carded()), CARD_BY_KEY) == []
+    assert tab.evaluate("document.getElementById('keys').matches(':popover-open')") is False
+
+
+def test_a_card_no_escape_puts_away_is_named(tab: Page) -> None:
+    """A browser leaves a manual popover up on Escape, and this page's script does too."""
+    keys = carded('="manual"')
+    found = probed(tab, read(head=CARD_CONTROL, keys=keys), CARD_BY_KEY)
+    assert len(found) == 1, found
+    assert found[0].startswith(STAYS_OPEN), found
 
 
 def test_a_list_that_stays_open_is_named(tab: Page) -> None:
