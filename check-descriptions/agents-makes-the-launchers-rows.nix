@@ -71,5 +71,12 @@
   fold, a fold's place and a search list fifty, and a cell's page holds the same rows;
   and each line he typed to a cell is read once from the harness's record, whole, of
   the last two days' plain files, never one handed over at a start, and kept as his
-  being with that cell when he wrote, never ahead of now
+  being with that cell when he wrote, never ahead of now;
+  and Networks, Machines, Health and Footprint, a network's page and a machine's and
+  the drawer of each are made as the contract writes them: the networks under their
+  shapes' headings with those at rest folded, this machine first with the idle and
+  those out of reach folded, ten checks in one order each judged as `system status`
+  judges, one nothing reads yet saying so in its row, a sum said only where every
+  cell has a reading, no list past fifty rows, the node's machines followed for the
+  fields a row shows, and the agents' slice read only while a place shows a hold
 ''

@@ -14,6 +14,7 @@ use crate::inputs::Inputs;
 use crate::ready::{Ready, Watched};
 use crate::realm::Realm;
 use crate::row::Words;
+use crate::starts_stopped::Stood;
 
 /// The rows of every place, as the shell draws them.
 const PLACES: &str = include_str!("../contract/places.json");
@@ -69,6 +70,20 @@ pub fn inputs() -> Inputs {
     inputs.sessions.took(&records(&realm, "session"));
     inputs.jobs.took(&records(&realm, "job"));
     inputs.networks.took(&records(&realm, "network"));
+    inputs.stood = realm.get("starts").map(|starts| Stood {
+        stopped: starts["stopped"] == true,
+        newest: Vec::new(),
+    });
+    // The machines as the node says them, and what another machine's
+    // node would say its cells hold of it, which none carries yet.
+    let held =
+        |kind: &str| serde_json::from_value(realm[kind].clone()).expect("the realm's holds read");
+    let measured = &mut inputs.measured;
+    measured.machines.took(&records(&realm, "machine"));
+    measured.told_holds = held("hold");
+    measured.told_slices = held("slice");
+    measured.busy_shares =
+        serde_json::from_value(realm["busy"].clone()).expect("the realm's busy shares read");
     inputs
 }
 

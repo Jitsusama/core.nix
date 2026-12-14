@@ -25,9 +25,15 @@ pub struct Tally {
 impl Tally {
     /// The count of `cells`.
     pub fn of<'a, 'c: 'a>(cells: impl IntoIterator<Item = &'a Cell<'c>>) -> Self {
+        Self::standing(cells.into_iter().map(|cell| cell.stands))
+    }
+
+    /// The count of cells standing as each of `stands` says one does, for
+    /// a list held by how its cells stand alone (survey.rs).
+    pub fn standing(stands: impl IntoIterator<Item = Standing>) -> Self {
         let mut tally = Self::default();
-        for cell in cells {
-            tally.counts[at(cell.stands)] += 1;
+        for stands in stands {
+            tally.counts[at(stands)] += 1;
         }
         tally
     }

@@ -501,26 +501,6 @@ fn openings_for_the_shell(shared: &Shared, told: mpsc::Sender<Heard>) {
     }));
 }
 
-/// Follows the node: every kind of record it holds that Agents reads.
-/// Its sessions are followed with how their watch stands, so what was in
-/// reach is stamped as the node hangs up (sources.rs's `sessions_stand`).
-fn follow_node(node: &Path, to: &mpsc::Sender<Heard>) {
-    sources::follow_standing(
-        node.to_owned(),
-        json!({"kind": "session"}),
-        Heard::Sessions,
-        Heard::SessionsStand,
-        to.clone(),
-    );
-    sources::follow(node.to_owned(), "job", Heard::Jobs, to.clone());
-    sources::follow(node.to_owned(), "quest", Heard::Quests, to.clone());
-    sources::follow(node.to_owned(), "talk", Heard::Talks, to.clone());
-    sources::follow(node.to_owned(), "team", Heard::Teams, to.clone());
-    sources::follow(node.to_owned(), "network", Heard::Networks, to.clone());
-    sources::follow(node.to_owned(), "carry", Heard::Carries, to.clone());
-    sources::follow(node.to_owned(), "landing", Heard::Landings, to.clone());
-}
-
 /// Follows the windows daemon: its windows, its workspaces, and Screens'
 /// rows alone, for what each screen is, since a place names its screen
 /// by that rather than by a connector a dock can change.
@@ -710,7 +690,7 @@ fn serve(args: Args) -> Result<(), Failure> {
     let mut mycelium = watching::follow(&shared, to.clone(), asks, &args.steer);
     listening(&shared, &args.socket)?;
     if let Some(node) = args.node {
-        follow_node(&node, &to);
+        agents::node::follow(&node, &to, &mycelium.watching());
         starts_stopped::follow(node.clone(), starts_told);
     }
     sources::follow(args.to_do, "to-do", Heard::ToDos, to.clone());

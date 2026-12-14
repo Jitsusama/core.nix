@@ -499,14 +499,14 @@ fn the_nodes_watch_of_its_sessions_tells_the_loop_as_it_goes_away() {
         }
     });
     let (to, heard) = mpsc::channel();
-    follow_node(&socket, &to);
-    // Each of the node's eight watches as first asked: none is answered
+    agents::node::follow(&socket, &to, &Arc::default());
+    // Each of the node's nine watches as first asked: none is answered
     // yet, so none has ended and been asked again. A watch never asked,
     // or a thing never handed on below, fails the case within ten seconds
     // rather than holding the build: the stand-in node and the followers
     // keep their senders for as long as the case runs.
     let in_time = std::time::Duration::from_secs(10);
-    let mut held: Vec<(String, UnixStream)> = (0..8)
+    let mut held: Vec<(String, UnixStream)> = (0..9)
         .filter_map(|_| watches.recv_timeout(in_time).ok())
         .collect();
     held.sort_by(|one, other| one.0.cmp(&other.0));
@@ -514,20 +514,24 @@ fn the_nodes_watch_of_its_sessions_tells_the_loop_as_it_goes_away() {
     assert_eq!(
         kinds,
         [
-            "carry", "job", "landing", "network", "quest", "session", "talk", "team"
+            "carry", "job", "landing", "machine", "network", "quest", "session", "talk", "team"
         ],
         "the kinds the node is asked to watch, one watch each"
     );
-    let (_, mut sessions) = held.remove(5);
+    let (_, mut sessions) = held.remove(6);
     let records = r#"{"id": 2, "records": [{"key": "session:a"}]}"#;
     writeln!(sessions, "{records}").expect("its sessions answered");
     drop(sessions);
+    // What reads the agents' slice says itself as it starts, where this
+    // machine has one, which is none of the node's telling.
+    let mut said = std::iter::from_fn(|| heard.recv_timeout(in_time).ok())
+        .filter(|heard| !matches!(heard, Heard::Measured(_)));
     let told: Vec<String> = (0..2)
-        .map(|_| match heard.recv_timeout(in_time) {
-            Ok(Heard::Sessions(_)) => "its sessions".to_owned(),
-            Ok(Heard::SessionsStand(stood)) => format!("{stood:?}"),
-            Ok(other) => format!("another watch's: {other:?}"),
-            Err(_) => "nothing in time".to_owned(),
+        .map(|_| match said.next() {
+            Some(Heard::Sessions(_)) => "its sessions".to_owned(),
+            Some(Heard::SessionsStand(stood)) => format!("{stood:?}"),
+            Some(other) => format!("another watch's: {other:?}"),
+            None => "nothing in time".to_owned(),
         })
         .collect();
     assert_eq!(

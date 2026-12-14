@@ -64,7 +64,8 @@ Small enough to read, with every standing and every shape of network.
 
 Each is a ready-rows place: records keyed `row:<place>:<id>`, a
 `head:<place>` where the place has a headline, and drawers keyed by their
-thing, `drawer:cell:<ADDRESS>`, served only when asked.
+thing, `drawer:cell:<ADDRESS>`, `drawer:network:<name>` and
+`drawer:machine:<name>`, served only when asked.
 
 | Place                   | Holds                                                           | Watched               |
 | ----------------------- | --------------------------------------------------------------- | --------------------- |
@@ -76,10 +77,15 @@ thing, `drawer:cell:<ADDRESS>`, served only when asked.
 | `networks`              | every network under its shape's heading                         | while Networks shows  |
 | `networks/rest/<shape>` | a heading's networks with nothing moving                        | while stepped in      |
 | `network/<name>`        | one network's page                                              | while stepped in      |
+| `network/<name>/networks` | the networks it bridges to                                    | while stepped in      |
+| `network/<name>/machines` | the machines it runs on                                       | while stepped in      |
 | `machines`              | this machine, those holding cells, then Idle and Out of Reach   | while Machines shows  |
 | `machines/idle`         | the machines holding no cell                                    | while stepped in      |
 | `machines/away`         | the machines out of reach that hold no cell                     | while stepped in      |
+| `machines/holding`      | the machines holding cells past the twelve Machines lists       | while stepped in      |
 | `machine/<name>`        | one machine's page                                              | while stepped in      |
+| `machine/<name>/networks` | the networks it feeds                                         | while stepped in      |
+| `machine/<name>/machines` | the machines it links to                                      | while stepped in      |
 | `health`                | the ten checks, in order                                        | while Health shows    |
 | `health/links`          | each link between machines                                      | while stepped in      |
 | `footprint`             | the whole's footprint                                           | while Footprint shows |
@@ -379,7 +385,8 @@ On a cell's page as the daemon makes it today:
   hold it; Started counts the live cells it orchestrates; Started By is
   the record's `started_by`, "…" where a node says none.
 - Networks names the first network that holds it and how many more. The
-  rows under it are the networks' own, made with the place Networks.
+  rows under it are the networks' own, each as Networks makes its row,
+  in the order of Networks' headings.
 - Machine names its machine and steps in to it; what the machine says
   beside it comes with the place Machines.
 - AI Spend reads spend-watch's `sessionsOver` for the hour, day, week
@@ -388,6 +395,112 @@ On a cell's page as the daemon makes it today:
 - Context Rebuilt, Since, A Turn and every figure of Footprint say "…".
 - The cell's drawer (`drawer:cell:TIDE01`) is its session's drawer as
   today's rows make it, each fact as `name` and `said`.
+
+A part whose rows could be many steps in to a place of its own rather
+than holding them under it: a page's Cells to its lens, its Networks and
+Machines to `<page>/networks` and `<page>/machines`. A part with a few
+figures holds them under it by `parent`. A part with nothing under it has
+no act: Traffic, Landed on a network's and a machine's page, and a
+network's Health.
+
+A network's page: AI Spend says its cells' sum today, with its five
+costliest cells under it, each a figure `spend:cell:<ADDRESS>`;
+Footprint sums what its cells hold, as figures `footprint:processor` and
+`footprint:memory`; Health says how many of its cells are stuck and how
+many of its machines are out of reach; its names are Name, Shape and
+Last Changed; its one act is Map.
+
+A machine's page: AI Spend says its rent by the hour and today, as
+spend-watch's `rent` says them, then its cells' sum, with its costliest
+cells under it; a machine lent with no rent said yet says "…", and one
+of Joel's own none. Footprint holds Processor, Memory, Disk, the three
+pressures (`footprint:pressure:cpu`, `:memory`, `:io`, each a whole
+percent), Agents' Slice, Traffic, Queue and What Holds Disk. Health says
+its reach or what it is short of and, under it, when it was last
+measured, its last step with when, and the commits it runs.
+Its names are Name and System. Its acts are Start a Session Here and
+Update It, only while the node reaches it, and Copy the Name last.
+
+A network's and a machine's drawer (`drawer:network:<name>`,
+`drawer:machine:<name>`), what Details opens on its row anywhere, is its
+page at a glance: a fact for each part, saying on one line what the
+part's row says in the worst hue any of it wears, and what names the
+thing as `nerd`, behind the fold. A network's eyebrow is what its shape
+is called and a machine's the realm it is of.
+
+**Numbers.** A measure keeps three significant digits with its zeros
+and a decimal unit: "71.0 GB of 384 GB", "1.40 TB held", "14.0 cores".
+A count and a percent are whole: "96 cores", "37%". Dollars are as
+spend-watch says them.
+
+**Acts.** Only a step is served bare. Map carries `open`, the map's
+address then `#network=<name>`, the name written as a browser's
+`encodeURIComponent` writes it; Copy the Name carries `copy`; Start a
+Session Here and Update It carry `{"ask": {"ask": "start" | "update",
+"machine": "<name>"}}`, which the shell does itself as Machines does
+today; Pause All Agents carries the ask the safe word's daemon takes,
+`{"ask": {"ask": "pause", "scope": "all"}}`. A figure of a time copies
+the time itself, `{"as", "at"}`.
+
+## Networks
+
+Each network is a row of kind `network` under its shape's `heading`, the
+headings in this order always and only where a network has the shape:
+Working Together, Repositories, Quests, Trees, Files, Groups,
+Orchestrations, Outside. The machines' own network is not listed. Under
+a heading: those with a cell that needs him, then those with one stuck,
+then by how many are moving, then by when last heard. Every network with
+no cell needing him, stuck or moving folds into one `fold` row at the
+heading's end, At Rest, stepping in to `networks/rest/<shape>`. The
+answer's fifty rows are dealt a network a heading in turn, the most
+urgent first; a network left without one goes to its heading's fold
+ahead of those at rest, and that fold is then named "{count} More".
+
+A network is named by its `title`; cells working together with none by
+their lead cell's name; else by its `short` and then its `name`. Its
+note says how many cells and machines; its side is the one a list of
+cells says everywhere; its strip is its cells by standing. Its acts are
+stepping in, Peek and Map. An orchestration's row keeps after them every
+act its lead cell's row has, but the lead's own Map and its steps. The
+closed orchestrators rest under Orchestrations' fold, each the row
+today's Closed serves, with its acts.
+
+A list of networks elsewhere (a cell's, those a network bridges to,
+those a machine feeds) holds the same rows in the same order, by shape
+and then by urgency, without the headings.
+
+`head:networks` says how many networks have a cell moving, of how many,
+with a strip of one stroke a network by the worst any of its cells
+stands.
+
+## Machines
+
+Rows of kind `machine`: this machine first, which is the one the node
+says is `here`; then the machines holding cells, one with a cell that
+needs him first, then one out of reach, in alert, then the busiest;
+past twelve of them one fold to `machines/holding`; then two fold rows,
+Idle and Out of Reach, each stepping in to its own place and saying how
+many it holds. A machine's note says what it is and how many cells it
+holds; its side says what it is short of first, then how busy its
+processors are, with a bar that warns from 95%. One out of reach is
+muted and says since when, as a time.
+
+`head:machines` says how many machines hold cells and the busy share of
+the reached machines' processors.
+
+## Footprint
+
+Nine rows of kind `part`: Processors, Memory and Disk, each with the
+three machines that take the most of it under it; Traffic; Queue; Idle
+Machines; By Machine, to `footprint/machines`; By Cell, to the lens
+`lens/heaviest`; and What Holds Disk, to `footprint/disk`. Every sum is
+over the machines the node reaches now, and one missing a reading says
+"…". Traffic, and what holds disk on another machine, have no source
+yet and say "…".
+
+`head:footprint` says the processors busy and the disk held, with a
+spark of the busy share over the last twenty readings, five seconds
+apart.
 
 ## Health
 
@@ -398,6 +511,21 @@ name of the place it opens. Each has
 judgement, and steps in to the place that holds what it judges. A machine
 out of reach that holds no cell is not ill health; one that holds a cell
 is bad, and stays in Machines' list rather than its fold.
+
+A check nothing has read yet has `held.health` `unread`, says "…" in
+`muted`, and is no ill. Machines is judged by `system status`'s own
+code over the node's machines. Cells is worth a look while a cell is
+stuck. Queue sums the heavy work the reached machines have in hand and
+is worth a look while work waits on a machine short of memory. Starts is
+worth a look while Joel has them stopped. Carried is bad while a carry
+was refused or is stuck, and worth a look while one has been on its way
+over ten minutes. Links, Receptors, Budgets, Spec and Asked For have no
+source the daemon follows yet and are unread; each takes a reading of
+`{health, said, to?}` once its owner serves one.
+
+The last row is the act Pause All Agents, after a gap, which asks first.
+`head:health` says "all well", else the two worst checks and how many
+more, with a strip of a stroke a check where not all is well.
 
 ## What the Shell Does
 

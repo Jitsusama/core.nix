@@ -186,6 +186,9 @@ pub struct Inputs {
     /// The node's `carry` records, each carry an orchestrator ordered
     /// over the last day, as it stands.
     pub carries: Held,
+    /// The node's machines and what the agents hold of this one, which
+    /// only the mycelium's places read.
+    pub measured: crate::measured::Measured,
     /// The to-do daemon's `to-do` records.
     pub to_dos: Held,
     /// The windows daemon's `window` records.
@@ -883,7 +886,7 @@ impl Inputs {
 
     /// Every closed orchestrator's record, the one last live first
     /// (closed.rs), each folder it names looked for as it's made.
-    fn closed(&self) -> Vec<Value> {
+    pub fn closed(&self) -> Vec<Value> {
         let listed = self
             .orchestrators
             .as_ref()

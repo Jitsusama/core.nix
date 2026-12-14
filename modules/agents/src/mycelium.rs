@@ -9,9 +9,9 @@
 //! whole (`summary:mycelium`), the only thing made while the launcher
 //! is shut, and each part's drawer (`drawer:mycelium:<part>`).
 //!
-//! A part is made by the module that knows it (`PARTS`). One whose
-//! module isn't built yet says "…", the kit's word for not read yet, so
-//! its row keeps its place and the eight stay eight.
+//! A part is made by the module that knows it (`PARTS`). One with
+//! nothing read of it yet says "…", the kit's word for not read yet,
+//! so its row keeps its place and the eight stay eight.
 
 use serde_json::{Value, json};
 
@@ -20,7 +20,7 @@ use crate::realm::{Cell, Realm};
 use crate::said::fill;
 use crate::standing::Standing;
 use crate::tally::Tally;
-use crate::{cell_row, cells_place, clock};
+use crate::{cell_row, cells_place, clock, surveyed};
 
 /// The place's name.
 pub const PLACE: &str = "mycelium";
@@ -80,14 +80,14 @@ const PARTS: [Listed; 7] = [
         word: "networks",
         to: "networks",
         hue: "program",
-        of: unread,
+        of: surveyed::networks_part,
     },
     Listed {
         id: "machines",
         word: "machines",
         to: "machines",
         hue: "machine",
-        of: unread,
+        of: surveyed::machines_part,
     },
     Listed {
         id: "spend",
@@ -101,14 +101,14 @@ const PARTS: [Listed; 7] = [
         word: "footprint",
         to: "footprint",
         hue: "machine",
-        of: unread,
+        of: surveyed::footprint_part,
     },
     Listed {
         id: "health",
         word: "health",
         to: "health",
         hue: "program",
-        of: unread,
+        of: surveyed::health_part,
     },
     Listed {
         id: "landed",
@@ -438,12 +438,7 @@ mod tests {
 
     #[test]
     fn the_top_is_made_as_the_contract_writes_it() {
-        // Each of these parts says "…" until its module is built, and
-        // the contract keeps its row as it's to be.
-        let unbuilt =
-            ["networks", "machines", "footprint", "health"].map(|id| ready::key(PLACE, id));
-        let unbuilt: Vec<&str> = unbuilt.iter().map(String::as_str).collect();
-        contract::holds_but(PLACE, &[SUMMARY, "drawer:mycelium:cells"], &unbuilt);
+        contract::holds(PLACE, &[SUMMARY, "drawer:mycelium:cells"]);
     }
 
     #[test]

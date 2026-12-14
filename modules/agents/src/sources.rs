@@ -57,6 +57,9 @@ pub enum Heard {
     Networks(Value),
     /// An answer to the node's watch of the carries it ordered.
     Carries(Value),
+    /// Something of the node's machines or of the agents' holds, which
+    /// only the mycelium's places read (measured.rs).
+    Measured(crate::measured::Told),
     /// An answer to the to-do daemon's watch of its to-dos.
     ToDos(Value),
     /// An answer to the windows daemon's watch of its windows.
@@ -187,7 +190,8 @@ impl Heard {
             | Self::Talks(_)
             | Self::Teams(_)
             | Self::Networks(_)
-            | Self::Carries(_) => Whose::Fleets,
+            | Self::Carries(_)
+            | Self::Measured(_) => Whose::Fleets,
             Self::ToDos(_)
             | Self::Windows(_)
             | Self::Workspaces(_)
@@ -425,6 +429,10 @@ impl Inputs {
             Heard::Teams(answer) => return watched(&mut self.teams, &answer),
             Heard::Networks(answer) => return watched(&mut self.networks, &answer),
             Heard::Carries(answer) => return watched(&mut self.carries, &answer),
+            Heard::Measured(told) => {
+                self.measured.hear(told, Instant::now());
+                return false;
+            }
             Heard::ToDos(answer) => return watched(&mut self.to_dos, &answer),
             Heard::Windows(answer) => return watched(&mut self.windows, &answer),
             Heard::Workspaces(answer) => return watched(&mut self.workspaces, &answer),

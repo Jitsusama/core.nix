@@ -22,7 +22,7 @@ use crate::row::Words;
 use crate::session::{self, Session};
 use crate::standing::Standing;
 use crate::tally::Tally;
-use crate::{cell_row, cells_place, clock, drawer, figures, mission, ready};
+use crate::{cell_row, cells_place, clock, drawer, figures, mission, ready, surveyed};
 
 /// The first part of the place's name, ahead of the cell's address.
 pub const PLACE: &str = "cell";
@@ -399,19 +399,15 @@ impl<'a> Page<'_, 'a> {
         rows
     }
 
-    /// Networks: those the node says hold this cell, by name. Each
-    /// network's own row is its place's to make.
+    /// Networks: those the node says hold this cell, the first by name
+    /// and the rest counted, each its own row under the part as its
+    /// place makes it (surveyed.rs).
     fn networks(&self) -> Vec<Value> {
         let words = self.words();
         let address = self.session().address();
-        let titles: Vec<&str> = (self.realm.inputs.networks.records())
-            .filter(|(_, network)| {
-                (network["cells"].as_array().into_iter().flatten())
-                    .filter_map(Value::as_str)
-                    .any(|one| one.eq_ignore_ascii_case(address))
-            })
-            .filter_map(|(_, network)| network["title"].as_str())
-            .collect();
+        let parent = self.key("networks");
+        let rows = surveyed::networks_of(self.realm, address, &self.place, &parent);
+        let titles: Vec<&str> = rows.iter().filter_map(|row| row["name"].as_str()).collect();
         let mut side = Vec::new();
         if let Some(first) = titles.first() {
             side.push(json!({"said": first, "keep": 2}));
@@ -423,7 +419,8 @@ impl<'a> Page<'_, 'a> {
         if side.is_empty() {
             side.push(json!({"said": words.agents.word("none")}));
         }
-        vec![self.part("networks", "networks", side)]
+        let part = self.part("networks", "networks", side);
+        std::iter::once(part).chain(rows).collect()
     }
 
     /// Its machine, a step in to that machine's own page, which says how
@@ -718,12 +715,7 @@ mod tests {
 
     #[test]
     fn a_cells_page_is_made_as_the_contract_writes_it() {
-        // A network's own row is its place's to make, so those under
-        // Networks are written as they're to be and made by nothing yet.
-        let unbuilt = ["ties.reef02", "repo.kelp", "orchestration.tide01"]
-            .map(|name| ready::key("cell/TIDE01", &format!("network:{name}")));
-        let unbuilt: Vec<&str> = unbuilt.iter().map(String::as_str).collect();
-        contract::holds_but("cell/TIDE01", &["drawer:cell:TIDE01"], &unbuilt);
+        contract::holds("cell/TIDE01", &["drawer:cell:TIDE01"]);
     }
 
     #[test]
