@@ -164,6 +164,8 @@ fn a_watch_of_spec_is_served_the_rows_cadence_makes() {
         "head": {"key": "head:spec", "place": "spec", "said": "1 reading out of spec",
             "out": 1, "read": 2, "of": 3, "unread": false},
     });
+    let clock = || std::time::UNIX_EPOCH.elapsed().map_or(0, |d| d.as_secs());
+    let began = clock();
     let daemon = started("served", &format!("echo '{printed}'"));
     let held = watched(&daemon, "spec");
     assert_eq!(held["head:spec"]["kind"], "head", "{held:?}");
@@ -181,6 +183,38 @@ fn a_watch_of_spec_is_served_the_rows_cadence_makes() {
     );
     assert_eq!(held["row:spec:scale"]["row"]["name"], "Scale", "{held:?}");
     assert_eq!(asked(daemon.folder()).trim(), "axes --served words.json");
+    // The headline's reading, when it was taken and until when it
+    // stands, reaches a watch that names it, in the answer that holds
+    // the headline.
+    let mut client = daemon.client();
+    client.ask(&json!({"id": 1, "ask": "hello"}));
+    let watch = json!({"id": 2, "ask": "watch", "kind": ["head", "read"], "place": "spec"});
+    let first = client.ask(&watch);
+    let records = || first["records"].as_array().into_iter().flatten();
+    let mut keys: Vec<&str> = records()
+        .filter_map(|record| record["key"].as_str())
+        .collect();
+    keys.sort_unstable();
+    let read = records().find(|record| record["key"] == "read:spec");
+    let read = read.map_or(&Value::Null, |record| &record["read"]);
+    let (made, until) = (read["made"].as_u64(), read["until"].as_u64());
+    assert_eq!(
+        (
+            keys,
+            &read["place"],
+            made.is_some_and(|made| (began..=clock()).contains(&made)),
+            made.zip(until)
+                .and_then(|(made, until)| until.checked_sub(made))
+        ),
+        (
+            vec!["head:spec", "read:spec"],
+            &json!("spec"),
+            true,
+            Some(370)
+        ),
+        "a watch naming the readings wasn't answered Spec's with its headline, taken as \
+         the read began and standing five minutes and each place's deadline on: {first}"
+    );
 }
 
 #[test]
