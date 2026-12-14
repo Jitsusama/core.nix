@@ -87,6 +87,8 @@ leads its `side` with the same two items, its line as it last stood.
 | `mycelium`              | the eight parts, in order, never more and never re-ordered      | while Agents shows    |
 | `cells`                 | needs you, favourites, lately, seven counts; `search`           | while Cells shows     |
 | `cell/<ADDRESS>`        | one cell's page                                                 | while stepped in      |
+| `cell/<ADDRESS>/networks` | every network holding it, past the twelve its page lists      | while stepped in      |
+| `cell/<ADDRESS>/started` | every live cell it started, past the twelve its page lists     | while stepped in      |
 | `lens/<holder>`         | one list of cells, by what holds them                           | while that list shows |
 | `lens/<holder>/rest`    | the cells a lens folded, at rest                                | while stepped in      |
 | `networks`              | every network under its shape's heading                         | while Networks shows  |
@@ -222,8 +224,10 @@ it: `github:joel/kelp`, so the place reads `repository/github%3Ajoel%2Fkelp`.
 ### A Cell's Row
 
 - `name`: its short name, else its title with the terminal's wrapping off.
-- `note`: what it asks while it asks; what it is doing while it moves;
-  else what it last landed, else the line it tells its peers.
+- `note`: what it asks while it asks; why it is stuck while it is (see
+  The Standings); what it is doing while it moves; else what it last
+  landed, else the line it tells its peers. A list of items, as a side
+  is: words, and for a job past its time an instant after them.
 - `side`: its standing, then how long it has stood so as a time. In a lens
   with a figure, the figure follows.
 - No graph: a title is long and the graph's column would cut it.
@@ -234,12 +238,17 @@ it: `github:joel/kelp`, so the place reads `repository/github%3Ajoel%2Fkelp`.
   (`verb:agent:favourite`, with `wordState: "favourite"` on a cell already
   one); Map; Pause or Resume; Carry Home; Stop; Close; and last Copy It
   (`verb:copy`), which copies what today's row of its session does: its
-  quest's id, or for a cell on no quest its addresses. An ended cell's
+  quest's id, or for a cell on no quest its addresses. A session says
+  its own quest, so an id is one only in an id's shape (letters, digits
+  and dashes, 64 at most); any other is no quest here, on its row, on
+  its page and in what an ended cell holds for its reopening. An ended cell's
   first act is Reopen, which the shell makes from what the row holds (see
   the lens of the ended, above). One out of reach has no act that must reach it:
   its Return is Peek. A cell standing at the top, as The Void does, leads
   the favourites always, so it has no Favourite to give or take, and its
-  Talk is served ahead of its Go To, so Return on it talks.
+  Talk is served ahead of its Go To, so Return on it talks. One that
+  parked while paused stands paused and is offered a parked one's acts:
+  Wake leaves it paused, and then Resume is offered.
 - Each act is served whole: beside its `key`, the `ask` the shell sends
   back as it is (`{"ask": "pause", "address": "TIDE01"}`), or for Map
   the link it opens as `open`. Go To carries its ask too, which the shell
@@ -256,7 +265,7 @@ it (`ostiole show ADDRESS --to PID`); else a new ostiole opens on it.
 | Standing  | Said        | Reads from                                             | Hue     |
 | --------- | ----------- | ------------------------------------------------------ | ------- |
 | needs you | "needs you" | a want that is Joel's to answer now, and not put off   | alert   |
-| stuck     | "stuck"     | the node's `stuck`, with its reason in the note        | warning |
+| stuck     | "stuck"     | the node's `stuck`, else the two facts below           | warning |
 | paused    | "paused"    | Joel's own pause                                       | muted   |
 | moving    | "moving"    | in a turn, or its job in line                          | none    |
 | quiet     | "quiet"     | idle                                                   | none    |
@@ -270,6 +279,35 @@ cannot answer it there; out of reach wins over dormant, and the node's
 own word that a cell is out of reach is read ahead of any want. Its
 `unreachable_since` may read up to a day ahead of the clock, so no span
 is taken from it below nothing.
+
+Stuck stands on three things today, read in this order, each with its
+reason in the row's note:
+
+1. **The node's word**: a `stuck` object on the session's record, else
+   on its presence, noted by its `why` and standing since its `since`.
+   Nothing writes it yet; the node's field is placed for late December.
+2. **A job past its time**: a `waits` entry of the presence whose
+   `until` is more than five minutes behind the clock, the longest past
+   where several are. A wait with no `until` is never judged. The note
+   is `[{"said": "past its time"}, {"as": "lasted", "at": <its until>}]`,
+   the words Asked For's row says of a time gone by, and it stands since
+   its `until`. The job's label is said on the page's Waiting On and in
+   the drawer, never on the row.
+3. **A carry that stands unfinished**: the session's newest `carry`
+   record, by its session or an address it goes by, where that is
+   `stuck`: on its way and never answered. The note is what Carried's
+   own row notes ("carried to tern by Tide Tables · tern never
+   answered"), and it stands since the carry was ordered. One carried
+   again since is judged by that carry. A carry `refused` holds no cell
+   stuck: the cell never left and may be working where it is, so the
+   refusal is the carry's fault, ill in Health's Carried and on
+   Carried's own row and nowhere on the cell.
+
+Not judged here, and the node's to say with its field: a step silent
+for fifteen minutes, a peer's question unanswered, a process gone, calls
+refused. Needs you and out of reach are read ahead of stuck, and paused
+after it. A pause is read from the presence alone (`state: paused`, or
+`paused: true` beside `state: parked`), whatever the node calls its cell.
 
 ## Words and Marks
 
@@ -357,6 +395,8 @@ Four groups, each after a gap:
 2. **Favourites**: The Void, then each cell he starred, in the order
    starred. A cell says of itself that it stands at the top, so three
    such lead at the most and the rest of the ten are his own stars.
+   Where more say so, the three are those on this machine, then by the
+   name each stands as: the same three however each stands.
 3. **Lately**: the cells he spoke to, went to or answered, newest first, 20
    at most and none older than seven days. A cell in an earlier group is
    not said again.
@@ -430,11 +470,23 @@ On a cell's page as the daemon makes it today:
   next item as its note; no source says a plan's stage or how many items
   are done.
 - Talks With lists the live cells of the networks of shape `ties` that
-  hold it; Started counts the live cells it orchestrates; Started By is
-  the record's `started_by`, "…" where a node says none.
+  hold it, twelve at the most; Started By is the record's `started_by`,
+  "…" where a node says none. After it, under the heading Started, come
+  the live cells it orchestrates, which the part counts: each a cell's
+  row and a door to that cell's page, in the one order of cells so the
+  most urgent lead, keyed `row:cell/<ADDRESS>:started:<ITS ADDRESS>`
+  since the same cell may stand above among those it talks with; twelve
+  at the most, then one row of kind `fold`,
+  `row:cell/<ADDRESS>:started:rest`, named "{count} More" in the role of
+  the worst it folds, a step in to `cell/<ADDRESS>/started`, which lists
+  every one as each list is bound and has no headline. One that started
+  none has no heading and no such place.
 - Networks names the first network that holds it and how many more. The
   rows under it are the networks' own, each as Networks makes its row,
-  in the order of Networks' headings.
+  in the order of Networks' headings: twelve at the most, then one row
+  of kind `fold`, `row:cell/<ADDRESS>:networks:rest`, named
+  "{count} More", a step in to `cell/<ADDRESS>/networks`, which lists
+  every one as each list is bound and has no headline.
 - Machine names its machine and steps in to it; what the machine says
   beside it comes with the place Machines.
 - AI Spend reads spend-watch's `sessionsOver` for the hour, day, week

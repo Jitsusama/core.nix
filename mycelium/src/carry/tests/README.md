@@ -11,12 +11,12 @@ Tests of `../mod.rs` kept apart from its own, each a module of them:
   machine's clock lets no arrival start, held whole. The clock is
   said by the name of the machine the judging is handed, on osprey.
 - `failed_here.rs`: what whoever ordered a carry that failed is
-  told of a start that may have been asked where it went, held
-  whole. The node that starts nothing again is said by the name of
-  the machine the carry is handed as where it runs, alone and
-  behind the sessions that run again. One session that runs again
-  is said in the singular, two and three in the plural, each
-  joined by "and".
+  told behind how it ended, held whole: which sessions run again,
+  which don't, and of a start that may have been asked where it
+  went. Each sentence says the machine the carry is handed as where
+  it runs by its name and never "here", from skiff and from osprey.
+  One session that runs again is said in the singular, two and
+  three in the plural, each joined by "and".
 - `framed.rs`: what a node asked to carry for the person answers
   once the carry failed, its hands asking a node on a socket. A
   last line that only quotes how a find's own line opens is
@@ -30,7 +30,8 @@ Tests of `../mod.rs` kept apart from its own, each a module of them:
 - `held_elsewhere.rs`: what a carry says where another holds the
   done file of a session it told, held whole. The node that may
   hold it is said by the name of the machine the carry is handed
-  as where it runs, from skiff and from osprey.
+  as where it runs, from skiff and from osprey. A carry left
+  nothing to carry says by that name where nothing was.
 - `node_stopped.rs`: what a carry says where the node it carries
   through stopped, as it waits for the other machine to hold the
   done files or for the starts there to run. Each last line is

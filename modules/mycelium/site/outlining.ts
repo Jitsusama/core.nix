@@ -107,19 +107,23 @@ class Outlining {
 
   /**
    * The cell picked by its mark while it stands alone under its group's line: none once its
-   * group is opened, which lists it with the rest, nor while a name is found.
+   * group is opened, which lists it with the rest, nor while a name is found, nor while no
+   * group lists it.
    */
   #lone(): { readonly id: string; readonly fold: string } | null {
     const [picked, drawn] = [this.#picked, this.#drawn];
     if (picked === null || drawn === undefined || drawn.query.trim() !== "") {
       return null;
     }
-    return this.#unfolded.has(picked.fold) ? null : picked;
+    const listed = foldOf(drawn.web, picked.id.slice(2))?.fold === picked.fold;
+    return listed && !this.#unfolded.has(picked.fold) ? picked : null;
   }
 
   /**
    * The picked cell in the group `drawn` lists it in, which a reading may have moved it to,
-   * so what lets it go follows it there; none once no group lists it.
+   * so what lets it go follows it there. A cell that asks or is stuck is a row of its own
+   * and in no group: it stays picked while that row is open, so the row doesn't shut under
+   * the reader once the cell is back in a group, and is picked no more once it is shut.
    */
   #followed(drawn: Drawn): { readonly id: string; readonly fold: string } | null {
     const picked = this.#picked;
@@ -127,7 +131,10 @@ class Outlining {
       return null;
     }
     const at = foldOf(drawn.web, picked.id.slice(2));
-    return at === undefined ? null : { id: picked.id, fold: at.fold };
+    if (at === undefined) {
+      return this.walk.path.includes(picked.id) ? picked : null;
+    }
+    return { id: picked.id, fold: at.fold };
   }
 
   /**

@@ -334,7 +334,7 @@ async fn comes_back_unbegun(skiff: &Shared<Memory>, dir: &Path, began: jiff::Tim
     for words in [
         "tern's node answered that the arrival of HARBOR began no session there, after its \
          carry was kept as failed at its answer step.",
-        "HARBOR runs again here, on skiff",
+        "HARBOR runs again on skiff",
     ] {
         assert!(last.text.contains(words), "{words}: {}", last.text);
     }

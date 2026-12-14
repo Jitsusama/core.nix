@@ -17,8 +17,8 @@ keys' mark in sight, and a reading that lands in a step he made by hand, the key
 of sight, leaving the view where his step put it; a press on the scale leaving the keys
 with the map; the foot's words for the view staying hidden under the outline while a glide
 still draws; the foot's line one line at a desk with a realm out of balance and the names'
-hiding or the keys' letting go said; and an opened cell's name on two lines of a phone at
-the most.
+hiding or the keys' letting go said; an opened cell's name on two lines of a phone at
+the most; and the list of keys standing clear of the foot.
 """
 
 import re
@@ -26,6 +26,7 @@ from contextlib import contextmanager
 from typing import TYPE_CHECKING
 
 import pytest
+from keys_sheet import is_open
 from map_live import (
     FLEET_MARKS,
     PACED,
@@ -504,6 +505,29 @@ def test_the_foot_is_one_line_at_a_desk_with_the_names_hidden_and_the_keys_let_g
                 expect(foot(page), f"{key} said nothing at the foot").to_contain_text(words)
                 lines, line = page.evaluate(FOOT_LINES)
                 assert lines == 1, f"{times or 'whole'}: the foot takes {lines} lines: {line}"
+
+
+# How far the list of keys' lower edge stands above the foot's upper one: under nought
+# where the card lies over the foot's words.
+CLEAR_OF_FOOT = """() => {
+  const [card, foot] = ["#keys", ".foot"].map((found) =>
+    document.querySelector(found).getBoundingClientRect());
+  return Math.round((foot.top - card.bottom) * 10) / 10;
+}"""
+
+
+# The card's lower edge struck through the foot's words, which this page alone pins to the
+# window's bottom: half of each showed under it, at a desk, in half a window and on a phone.
+@pytest.mark.parametrize("size", [(1260, 790), (700, 820), PHONE_SIZE])
+def test_the_list_of_keys_stands_clear_of_the_foot(
+    browser: Browser, served: Served, size: tuple[int, int]
+) -> None:
+    with visiting(browser, home(served), size) as tab:
+        at_rest(tab.page)
+        tab.page.keyboard.press("?")
+        is_open(tab.page, "? didn't show the list of keys")
+        clear: float = tab.page.evaluate(CLEAR_OF_FOOT)
+        assert clear >= 0, f"the list of keys lies {-clear} px over the foot"
 
 
 # Where a phone's foot says what wants tending: its link's box and the room the foot's

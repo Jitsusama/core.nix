@@ -280,25 +280,33 @@ QtObject {
             + "another exit under its name is a program that failed, and may",
             wrong.map(one => `${one.kind} | ${AwayKeys.retries(one)}`),
             ["fault | false", "fault | true", "fault | true", "fault | true", "fault | true"]);
-        Expect.same("the same coming back may ask again a minute after the minute its "
-            + "ask ended in began, then two, four and so on, an hour at most, however "
-            + "many ended so",
+        Expect.same("the same coming back may ask again a minute after the minute's "
+            + "start nearest its ask's end, then two, four and so on, an hour at most, "
+            + "however many ended so",
             [1, 2, 3, 6, 7, 8, 5000, 0].map(tries => AwayKeys.leftTo(at + 30, tries) - at),
             [minute, 2 * minute, 4 * minute, 32 * minute, 60 * minute, 60 * minute,
                 60 * minute, minute]);
-        // The time it is left runs from the start of the minute the ask
-        // ended in. Run from the ask to the millisecond, a tick's ask
+        // The time it is left runs from the minute's start nearest the
+        // ask's end. Run from the ask to the millisecond, a tick's ask
         // was asked again at the next tick only where that one was
         // handled no sooner in its minute, and a door slower to fail
-        // than it was left was asked again the moment it ended (a
-        // council, 2026-12-14).
+        // than it was left was asked again the moment it ended. Run
+        // from the start of the minute it ended in, a door that failed
+        // in a minute's last second was asked again by the next key,
+        // and a tick handled a moment before its minute was left to
+        // the very minute it asked for (two councils, 2026-12-14).
         Expect.same("an ask that ended thirty milliseconds into a minute, or one short "
-            + "of its end, is left to that minute's start and a minute on; one that "
-            + "ended five minutes after it was asked, the second in a row, is left two "
-            + "minutes from the minute it ended in, not from its ask",
-            [AwayKeys.leftTo(at + 30, 1) - at, AwayKeys.leftTo(at + minute - 1, 1) - at,
+            + "of its half, is left to that minute's start and a minute on; one that "
+            + "ended at its half or one short of its end, or five short of the "
+            + "minute before's, is left a minute from the next minute's start; and "
+            + "one that ended five minutes after it was asked, the second in a row, "
+            + "is left two minutes from the minute's start nearest its end, not from "
+            + "its ask",
+            [AwayKeys.leftTo(at + 30, 1) - at, AwayKeys.leftTo(at + minute / 2 - 1, 1) - at,
+                AwayKeys.leftTo(at + minute / 2, 1) - at,
+                AwayKeys.leftTo(at + minute - 1, 1) - at, AwayKeys.leftTo(at - 5, 1) - at,
                 AwayKeys.leftTo(at + 5 * minute + 5, 2) - at],
-            [minute, minute, 7 * minute]);
+            [minute, minute, 2 * minute, 2 * minute, minute, 7 * minute]);
         // Another coming back starts the count of asks that ended so
         // anew, which only the order of the piece's cases held (a
         // council, 2026-12-14).
@@ -368,7 +376,66 @@ QtObject {
                 "launcher: said back by keys in use ten minutes: marked here"]);
     }
 
+    // What a tick's time is weighed as, which press ends his keys'
+    // asking, which coming back it ends it for, and what a clock set
+    // back makes of the time they were left to: each stood in the
+    // piece or nowhere, where a tick handled before its minute missed
+    // the ask it was left to, a press asked wrongly ended a retry the
+    // words said it left, a press before his keys' first ask ended
+    // nothing, and a clock set back left the retry under its old
+    // reading (a council, 2026-12-14).
+    function leftAndAnswered() {
+        const minute = 60000;
+        const said = Date.UTC(2026, 11, 13, 5, 25, 36);
+        const came = Date.UTC(2026, 11, 13, 19, 19, 0);
+        const at = came + 10 * minute;
+        Expect.same("a tick is weighed at the clock's minute where it is handled before "
+            + "it, and as it is handled where that is later or the clock gives no "
+            + "time; a key is weighed as it comes",
+            [AwayKeys.weighed(true, at, at - 5), AwayKeys.weighed(true, at, at + 30),
+                AwayKeys.weighed(true, Number.NaN, at - 5), AwayKeys.weighed(false, at, at - 5),
+                AwayKeys.weighed(undefined, at, at - 5)],
+            [at, at + 30, at - 5, at - 5, at - 5]);
+        const became = (code, err) => AwayMark.pressed(code, "", err, false);
+        const presses = [became(0, ""), became(20, "pi-here: nobody"),
+            became(21, "pi-here: a cloud machine"),
+            became(23, "pi-here: nobody is at the keys"),
+            became(69, "say-back: this machine's pi has no door for a press yet"),
+            became(2, "pi-here: back takes nothing after it"), became(1, "Node.js v22"),
+            AwayMark.pressed(-1, "", "", true)];
+        Expect.same("a press the door answered, taking the mark off or refusing, is its "
+            + "word for his keys too; one that found no door, one asked wrongly, a "
+            + "program that failed and one a signal ended are no answer of the door's",
+            presses.map(one => `${one.kind} | ${AwayKeys.answered(one)}`),
+            ["back | true", "refused | true", "never | true", "refused | true",
+                "refused | false", "fault | false", "fault | false", "fault | false"]);
+        const standing = (still, marked) => AwayKeys.standing(still, marked);
+        const here = { word: "here", since: came, stillFrom: said + 10 * minute };
+        Expect.same("the coming back that stands over a mark is the one his keys are "
+            + "here since, where that is after the mark, and none where they came "
+            + "back before it or as it was said, are still, or a time is none",
+            [standing(here, said), standing(here, came), standing(here, came + 1),
+                standing({ word: "still", since: came }, said), standing(here, 0),
+                standing(here, Number.NaN), standing(null, said),
+                standing({ word: "here", since: Number.NaN }, said)],
+            [came, 0, 0, 0, 0, 0, 0, 0]);
+        const releft = (again, tries, last, now) => AwayKeys.releft(again, tries, last, now);
+        Expect.same("a clock read behind leaves a coming back left to ask again as long "
+            + "again from its new reading, by the count of asks that failed; one read "
+            + "on or at the same time, a coming back left to nothing, and a time that "
+            + "is none change nothing",
+            [releft(at + minute, 1, at + 30, at - 10 * minute + 5) - at,
+                releft(at + 4 * minute, 3, at + 30, at - 10 * minute + 5) - at,
+                releft(at + minute, 1, at, at + 5) - at,
+                releft(at + 4 * minute, 1, at, at) - at,
+                releft(0, 1, at + 30, at - 10 * minute),
+                releft(at + minute, 1, at, Number.NaN) - at,
+                releft(at + minute, 1, Number.NaN, at - minute) - at],
+            [-9 * minute, -6 * minute, minute, 4 * minute, 0, minute, minute]);
+    }
+
     function cases() {
         awayKeys();
+        leftAndAnswered();
     }
 }

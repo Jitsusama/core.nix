@@ -185,11 +185,13 @@ fn the_unpriced_are_named_within_bounds() {
 
 // A samples path that names a folder is no file to read: its reading
 // ends there, and the notes say the samples weren't taken in and why,
-// where they said only that no sample had been read yet. The why keeps
-// its end, the reason, where a long path used to fill all that's said
-// of it.
+// where they said only that no sample had been read yet, and don't say
+// it isn't there, as a file gone is said. The why keeps its end, the
+// reason, where a long path used to fill all that's said of it, and
+// opens with a mark where its front was cut, so the path's end isn't
+// read as a whole path.
 #[test]
-fn a_samples_path_that_is_no_plain_file_is_said_and_not_opened() {
+fn a_samples_path_that_is_no_plain_file_is_said_and_not_read() {
     let dir = tempfile::tempdir().expect("a folder is made");
     let long = dir.path().join("s".repeat(220));
     std::fs::create_dir(&long).expect("a folder of a long name is made");
@@ -208,11 +210,18 @@ fn a_samples_path_that_is_no_plain_file_is_said_and_not_opened() {
     assert_eq!(
         (
             why(&long).chars().count(),
+            why(&long).starts_with('…'),
             why(&long).ends_with(" isn't a plain file.")
         ),
-        (WHY + 1, true),
-        "the why of a long path wasn't cut to its end, the reason: {}",
+        (WHY + 2, true, true),
+        "the why of a long path wasn't cut to its end, the reason, and marked as cut: {}",
         why(&long)
+    );
+    let rent = pass(&history, Some(&renting_at(dir.path())), &zone, NOW).expect("rent is said");
+    assert!(
+        !rent.notes.iter().any(|note| note.contains("isn't there")),
+        "a folder at the samples path was said as a file that isn't there: {:?}",
+        rent.notes
     );
 }
 
@@ -220,22 +229,24 @@ fn a_samples_path_that_is_no_plain_file_is_said_and_not_opened() {
 // what it is, in one look: it isn't read, and the pass ends, where an
 // opening that waited for the pipe's writer would stop the whole watch.
 // The reading runs apart here, so one that waits is seen and not
-// waited on.
+// waited on: an opening that waits never ends, so the two minutes it is
+// given are no quiet machine's margin. The pipe is laid by this program
+// itself, since a child's ending raises a signal in a program whose
+// other cases read sockets on a timer; rustix lays one on Linux alone,
+// where the watch runs.
+#[cfg(target_os = "linux")]
 #[test]
 fn a_pipe_at_the_samples_path_is_not_waited_on() {
     let dir = tempfile::tempdir().expect("a folder is made");
     let path = dir.path().join("samples.jsonl");
-    let laid = std::process::Command::new("mkfifo").arg(&path).status();
-    assert!(
-        laid.is_ok_and(|status| status.success()),
-        "no pipe was laid at the samples path"
-    );
+    let laid = rustix::fs::mkfifoat(rustix::fs::CWD, &path, Mode::RUSR | Mode::WUSR);
+    assert_eq!(laid, Ok(()), "no pipe was laid at the samples path");
     let (tell, told) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
         let said = take(&History::memory(), &renting_at(&path), NOW, MOST);
         let _ = tell.send(said);
     });
-    let said = told.recv_timeout(std::time::Duration::from_secs(10));
+    let said = told.recv_timeout(std::time::Duration::from_secs(120));
     assert_eq!(
         said.ok()
             .and_then(Result::err)
@@ -273,6 +284,29 @@ fn a_kept_last_sample_ahead_of_the_clock_is_let_go() {
     );
 }
 
+/// The month's rent as the hours kept say it at `NOW`.
+fn month(history: &History, renting: &Renting) -> f64 {
+    let rent = rent(history, renting, &Zone::utc(), NOW).expect("the hours read");
+    round(rent.month)
+}
+
+/// A samples file of `lines` counted, taken away for a pass and written
+/// again as it was: what the count and the pass without it said, and
+/// the month's rent once counted.
+fn written_again(
+    history: &History,
+    renting: &Renting,
+    lines: &[String],
+) -> (Result<usize, String>, Result<usize, String>, f64) {
+    add(&renting.samples, lines.concat().as_bytes());
+    let first = take(history, renting, NOW, MOST);
+    let counted = month(history, renting);
+    std::fs::remove_file(&renting.samples).expect("the samples are taken away");
+    let gone = take(history, renting, NOW, MOST);
+    add(&renting.samples, lines.concat().as_bytes());
+    (first, gone, counted)
+}
+
 // A file read again from its start, as one taken away for a pass and
 // written again as it was, counts nothing a second time though the
 // clock has gone back behind the last sample counted: that sample
@@ -282,23 +316,111 @@ fn a_kept_last_sample_ahead_of_the_clock_is_let_go() {
 fn a_file_read_again_from_its_start_counts_nothing_twice() {
     let dir = tempfile::tempdir().expect("a folder is made");
     let renting = renting_at(&dir.path().join("samples.jsonl"));
-    let (history, zone) = (History::memory(), Zone::utc());
+    let history = History::memory();
     let lines = [40.0, 25.0, 10.0].map(|minutes| line(minutes, "RUNNING"));
-    let month = || {
-        let rent = rent(&history, &renting, &zone, NOW).expect("the hours read");
-        round(rent.month)
-    };
-    add(&renting.samples, lines.concat().as_bytes());
-    let first = take(&history, &renting, NOW, MOST);
-    let counted = month();
-    std::fs::remove_file(&renting.samples).expect("the samples are taken away");
-    let gone = take(&history, &renting, NOW, MOST);
-    add(&renting.samples, lines.concat().as_bytes());
+    let (first, gone, counted) = written_again(&history, &renting, &lines);
     let again = take(&history, &renting, NOW - 1200.0, MOST);
     assert_eq!(
-        (first, gone, again, month()),
+        (first, gone, again, month(&history, &renting)),
         (Ok(2), Ok(0), Ok(0), counted),
         "a file read again from its start under a clock gone back was counted twice"
+    );
+}
+
+// A file longer than a pass takes is read again from its start over
+// more than one pass, and the last sample counted stands through all of
+// them: five lines read again a line at a pass under a clock gone back,
+// where the second pass let the mark go and counted the rest of the
+// file again. Once the file's old length is passed the reading is as
+// any other, and a sample after the last is counted.
+#[test]
+fn a_file_read_again_a_pass_at_a_time_counts_nothing_twice() {
+    let dir = tempfile::tempdir().expect("a folder is made");
+    let renting = renting_at(&dir.path().join("samples.jsonl"));
+    let history = History::memory();
+    let lines = [70.0, 55.0, 40.0, 25.0, 10.0].map(|minutes| line(minutes, "RUNNING"));
+    let (first, gone, counted) = written_again(&history, &renting, &lines);
+    let a_line = u64::try_from(lines[0].len()).expect("a line's length is a count of bytes");
+    let again: Vec<Result<usize, String>> = (0..5)
+        .map(|_| take(&history, &renting, NOW - 1200.0, a_line))
+        .collect();
+    assert_eq!(
+        (first, gone, again, month(&history, &renting)),
+        (Ok(4), Ok(0), vec![Ok(0); 5], counted),
+        "a file read again a pass at a time under a clock gone back was counted twice"
+    );
+    add(&renting.samples, line(5.0, "RUNNING").as_bytes());
+    assert_eq!(
+        take(&history, &renting, NOW, MOST),
+        Ok(1),
+        "a sample after a file read again wasn't counted from the last one counted"
+    );
+}
+
+// The last sample counted stands only until the file read again is
+// passed: one kept by a pass whose clock ran ten hours fast stands
+// while a file cut short behind it is read from its start, and is let
+// go for the samples the file gains after, where one that stood on
+// would pass every true sample over until the clock caught up.
+#[test]
+fn a_kept_last_sample_ahead_is_let_go_once_the_file_read_again_is_passed() {
+    let dir = tempfile::tempdir().expect("a folder is made");
+    let renting = renting_at(&dir.path().join("samples.jsonl"));
+    let history = History::memory();
+    add(&renting.samples, line(-600.0, "RUNNING").as_bytes());
+    let early = take(&history, &renting, NOW + 36_000.0, MOST);
+    std::fs::write(&renting.samples, line(40.0, "RUNNING")).expect("the samples are cut");
+    let cut = take(&history, &renting, NOW, MOST);
+    add(&renting.samples, line(25.0, "RUNNING").as_bytes());
+    add(&renting.samples, line(10.0, "RUNNING").as_bytes());
+    assert_eq!(
+        (early, cut, take(&history, &renting, NOW, MOST)),
+        (Ok(0), Ok(0), Ok(1)),
+        "a last sample kept ahead of the clock stood on past the file read again"
+    );
+}
+
+// A last sample kept ahead of the clock is said as that, with its
+// stamp, where the notes said no sample had been read yet, which sent
+// a reader to the sampler and not to the clock.
+#[test]
+fn a_kept_last_sample_ahead_of_the_clock_is_said_and_not_as_no_sample() {
+    let dir = tempfile::tempdir().expect("a folder is made");
+    let renting = renting_at(&dir.path().join("samples.jsonl"));
+    let (history, zone) = (History::memory(), Zone::utc());
+    add(&renting.samples, line(-600.0, "RUNNING").as_bytes());
+    let early = take(&history, &renting, NOW + 36_000.0, MOST);
+    let rent = rent(&history, &renting, &zone, NOW).expect("the hours read");
+    let ahead = "The last sample counted is stamped 00:30 tomorrow, ahead of the clock: nothing \
+                 is said of now, and a file read from its start counts nothing older than that.";
+    let none = "No sample has been read yet, so nothing is counted.";
+    assert_eq!(
+        (
+            early,
+            rent.notes.iter().any(|note| note == ahead),
+            rent.notes.iter().any(|note| note == none)
+        ),
+        (Ok(0), true, false),
+        "a last sample kept ahead of the clock wasn't said as that: {:?}",
+        rent.notes
+    );
+}
+
+// A samples file that stays away is met every pass, and is written of
+// once: the second pass finds its count and its place already at
+// nothing and writes no row.
+#[test]
+fn a_samples_file_that_stays_away_is_written_of_once() {
+    let dir = tempfile::tempdir().expect("a folder is made");
+    let renting = renting_at(&dir.path().join("samples.jsonl"));
+    let history = History::memory();
+    let first = take(&history, &renting, NOW, MOST);
+    let written = history.written();
+    let again = take(&history, &renting, NOW, MOST);
+    assert_eq!(
+        (first, again, history.written()),
+        (Ok(0), Ok(0), written),
+        "a samples file that stays away was written of again by a second pass"
     );
 }
 
@@ -357,6 +479,35 @@ fn machines_of_one_name_are_each_in_the_rate() {
         ),
         (4.0, Some(4.0), 1),
         "two machines of one name were two in a span and one in the rate"
+    );
+}
+
+// Of two machines of one name the one that runs makes the name run,
+// whichever is listed first, and the name's rent is taken once: a
+// stopped twin listed first and a running one after it say the one
+// shape's rate, that it runs, and one machine's quarter of an hour.
+#[test]
+fn a_stopped_machine_s_running_twin_makes_the_name_run() {
+    let dir = tempfile::tempdir().expect("a folder is made");
+    let renting = renting_at(&dir.path().join("samples.jsonl"));
+    let (history, zone) = (History::memory(), Zone::utc());
+    let twin = |state: &str| machine("rent-twin-1", state, "big", ("", 0.0));
+    for minutes in [25.0, 10.0] {
+        let twins = [twin("TERMINATED"), twin("RUNNING")];
+        let listed = sample(&rfc3339(NOW - minutes * 60.0), &twins, 0.0);
+        let line = serde_json::to_string(&listed).expect("the sample is JSON") + "\n";
+        add(&renting.samples, line.as_bytes());
+    }
+    let counted = take(&history, &renting, NOW, MOST);
+    let rent = rent(&history, &renting, &zone, NOW).expect("the hours read");
+    let said = rent.machines.get("rent-twin-1");
+    assert_eq!(
+        (
+            counted,
+            said.map(|one| (round(one.rate), one.running, round(one.month * 4.0)))
+        ),
+        (Ok(1), Some((2.0, true, 2.0))),
+        "a stopped machine's running twin didn't make the name run, at one shape's rate"
     );
 }
 

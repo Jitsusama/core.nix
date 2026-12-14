@@ -164,17 +164,21 @@ Piece {
     // use, AwayKeys.js's back): each coming back asks once, so a door
     // that refuses is not asked again at every key. A door that
     // answered nothing of its own is asked again by the same coming
-    // back, a minute on and no sooner (`keysAgain`, the time from which
-    // it may be, none while 0): one swapped under the ask, or a program
+    // back, a minute on from the minute's start nearest its end
+    // (`keysAgain`, the time from which it may be, none while 0, read
+    // against a tick's time as its clock says it, AwayKeys.js's
+    // weighed, and left anew by a clock set back, its releft): one
+    // swapped under the ask, or a program
     // that failed, spent the one ask, and his keys said nothing more of
     // him all day, with only the journal to say why (a council,
     // 2026-12-13). Each coming back is one a shell sees: a shell started
     // again has asked for none. How long it is left to grows with each
     // ask in a row that ended so (`keysTries`), in whole minutes from
-    // the one it ended in (AwayKeys.js's leftTo), and another coming
-    // back starts the count anew (its tried): an answer of the door's
-    // own ends the asking for its coming back, a press's answer too, so
-    // nothing is counted after one.
+    // the start nearest its end (AwayKeys.js's leftTo), and another
+    // coming back starts the count anew (its tried): an answer of the
+    // door's own ends the asking for its coming back, a press's answer
+    // too, come before his keys asked or after, so nothing is counted
+    // after one.
     property bool byKeys: false
     property real keysAsked: 0
     property real keysAgain: 0
@@ -296,12 +300,14 @@ Piece {
     // them, so one set back is seen within the minute and the minutes
     // kept under its old reading are dropped (AwayKeys.js's clocked),
     // which the journal is told where his keys still waited on them
-    // (`dropTold`).
+    // (`dropTold`), and a time they were left to ask again at is left
+    // anew from the new reading.
     function keyed(ticked) {
         if (ticked === true)
             Still.weigh();
         const now = keyedAt();
         dropTold(now);
+        keysAgain = AwayKeys.releft(keysAgain, keysTries, keysSeen, now);
         keysTally = AwayKeys.clocked(keysTally, keysSeen, now);
         keysSeen = now;
         if (Still.inUse !== true || Still.locked === true)
@@ -313,7 +319,7 @@ Piece {
             return;
         const words = door.says ?? [];
         const since = AwayKeys.back(Still.all?.state, keysTally, Sessions.markedSince, now);
-        if (!AwayKeys.asks(since, keysAsked, keysAgain, now))
+        if (!AwayKeys.asks(since, keysAsked, keysAgain, AwayKeys.weighed(ticked, readAt, now)))
             return;
         if (unheard) {
             if (since !== keysHeld)
@@ -394,10 +400,14 @@ Piece {
     // or a program that failed is no answer of the door's, so his
     // keys may ask again, a minute on and then later each time
     // (AwayKeys.js's retries and leftTo), timed from when this one
-    // ended. A press the door answered is its word for that coming
-    // back, so a time his keys were left to ends with it: left
-    // standing, they asked the door again with no press, after its
-    // own answer to one (a council, 2026-12-14). An ask of theirs that
+    // ended. A press the door answered (AwayKeys.js's answered) is its
+    // word for the coming back that stands over the mark it was made
+    // over (its standing), so a time his keys were left to ends with
+    // it, and they ask no more for that coming back whether they had
+    // asked yet or not: left standing, they asked the door again with
+    // no press, after its own answer to one, and a press it refused
+    // before their first ask ended nothing (two councils,
+    // 2026-12-14). An ask of theirs that
     // say-back made bare, the door taking no mark's time, is written
     // as that (AwayKeys.js's bare).
     function concluded(code, out, err, signalled) {
@@ -408,8 +418,10 @@ Piece {
             keysTries += 1;
             keysAgain = AwayKeys.leftTo(keyedAt(), keysTries);
         }
-        if (!byKeys && !AwayKeys.retries(became))
+        if (!byKeys && AwayKeys.answered(became)) {
             keysAgain = 0;
+            keysAsked = AwayKeys.standing(Still.all?.state, askedOver) || keysAsked;
+        }
         const says = AwayMark.written(code, became, byKeys, AwayKeys.bare(err));
         if (says.warns)
             console.warn(says.text);

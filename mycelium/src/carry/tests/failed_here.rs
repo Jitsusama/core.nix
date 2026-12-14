@@ -8,6 +8,9 @@
 //! machine" is their own, so that node is said by its machine's
 //! name, the one the carry is handed as where it runs.
 //!
+//! Each sentence says that machine by its name and never "here",
+//! which whoever is told would read as where they stand.
+//!
 //! Ahead of that it says which sessions run again where they were:
 //! one runs again and was asked to go on, more run again and were,
 //! joined as the crate joins a list in a sentence.
@@ -26,7 +29,7 @@ fn ran_again(again: &[&str]) -> String {
 fn asked_whole(here: &str) -> String {
     format!(
         " A start may have been asked on tern by that step, so {here}'s node starts nothing \
-         again here: `mycelium sessions` shows where each runs."
+         again: `mycelium sessions` shows where each runs."
     )
 }
 
@@ -55,8 +58,8 @@ fn a_start_that_may_have_been_asked_names_the_machine_the_carry_is_handed() {
 fn a_start_that_may_have_been_asked_is_said_last_behind_the_sessions_that_run_again() {
     let again = ["BUSY01".to_owned(), "NAPS02".to_owned()];
     let said = failed_here_said(("skiff", "tern"), (&again, &[]), true);
-    let before = " Nothing was started on tern, so BUSY01 and NAPS02 run again here, on \
-                  skiff, and were asked to go on.";
+    let before = " Nothing was started on tern, so BUSY01 and NAPS02 run again on skiff \
+                  and were asked to go on.";
     assert_eq!(
         said,
         format!("{before}{}", asked_whole("skiff")),
@@ -68,8 +71,8 @@ fn a_start_that_may_have_been_asked_is_said_last_behind_the_sessions_that_run_ag
 fn two_sessions_that_run_again_are_said_in_the_plural() {
     assert_eq!(
         ran_again(&["BUSY01", "NAPS02"]),
-        " Nothing was started on tern, so BUSY01 and NAPS02 run again here, on skiff, and \
-         were asked to go on.",
+        " Nothing was started on tern, so BUSY01 and NAPS02 run again on skiff and were \
+         asked to go on.",
         "two sessions run again and were asked to go on"
     );
 }
@@ -78,8 +81,8 @@ fn two_sessions_that_run_again_are_said_in_the_plural() {
 fn three_sessions_that_run_again_are_each_joined_by_and() {
     assert_eq!(
         ran_again(&["BUSY01", "NAPS02", "QUIET3"]),
-        " Nothing was started on tern, so BUSY01 and NAPS02 and QUIET3 run again here, on \
-         skiff, and were asked to go on.",
+        " Nothing was started on tern, so BUSY01 and NAPS02 and QUIET3 run again on skiff \
+         and were asked to go on.",
         "three are joined as the crate joins a list in a sentence"
     );
 }
@@ -88,8 +91,30 @@ fn three_sessions_that_run_again_are_each_joined_by_and() {
 fn one_session_that_runs_again_is_said_in_the_singular() {
     assert_eq!(
         ran_again(&["BUSY01"]),
-        " Nothing was started on tern, so BUSY01 runs again here, on skiff, and was asked to \
-         go on.",
+        " Nothing was started on tern, so BUSY01 runs again on skiff and was asked to go on.",
         "one session runs again and was asked to go on"
+    );
+}
+
+#[test]
+fn a_session_that_runs_again_is_said_on_the_machine_the_carry_is_handed() {
+    let again = ["BUSY01".to_owned()];
+    let said = failed_here_said(("osprey", "tern"), (&again, &[]), false);
+    assert_eq!(
+        said,
+        " Nothing was started on tern, so BUSY01 runs again on osprey and was asked to go on.",
+        "where it runs again is the machine carried from, by its name"
+    );
+}
+
+#[test]
+fn a_session_that_doesnt_run_again_is_said_on_the_machine_the_carry_is_handed() {
+    let not = [("NAPS02".to_owned(), "a hold still names it".to_owned())];
+    let said = failed_here_said(("osprey", "tern"), (&[], &not), false);
+    assert_eq!(
+        said,
+        " Nothing was started on tern, and NAPS02 doesn't run again on osprey: a hold still \
+         names it.",
+        "where it doesn't run again is the machine carried from, by its name"
     );
 }

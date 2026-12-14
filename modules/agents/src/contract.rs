@@ -56,7 +56,20 @@ fn records(realm: &Value, kind: &str) -> Value {
 /// What every source says of the contract's realm, with the launcher's
 /// words.
 pub fn inputs() -> Inputs {
-    let realm = realm();
+    inputs_of(&realm())
+}
+
+/// What every source says of the contract's realm once `change` has
+/// been made to its records: the contract's, but for what a case says
+/// otherwise.
+pub fn inputs_but(change: impl FnOnce(&mut Value)) -> Inputs {
+    let mut realm = realm();
+    change(&mut realm);
+    inputs_of(&realm)
+}
+
+/// What every source says of `realm`, with the launcher's words.
+fn inputs_of(realm: &Value) -> Inputs {
     let mut inputs = Inputs {
         words: Words::from_vocabulary(crate::said::LAUNCHERS).expect("the launcher's words read"),
         map: realm["map"].as_str().map(str::to_owned),
@@ -66,10 +79,10 @@ pub fn inputs() -> Inputs {
         budgets: realm.get("budgets").cloned(),
         ..Inputs::default()
     };
-    inputs.landings.took(&records(&realm, "landing"));
-    inputs.sessions.took(&records(&realm, "session"));
-    inputs.jobs.took(&records(&realm, "job"));
-    inputs.networks.took(&records(&realm, "network"));
+    inputs.landings.took(&records(realm, "landing"));
+    inputs.sessions.took(&records(realm, "session"));
+    inputs.jobs.took(&records(realm, "job"));
+    inputs.networks.took(&records(realm, "network"));
     inputs.stood = realm.get("starts").map(|starts| Stood {
         stopped: starts["stopped"] == true,
         newest: Vec::new(),
@@ -79,9 +92,9 @@ pub fn inputs() -> Inputs {
     let held =
         |kind: &str| serde_json::from_value(realm[kind].clone()).expect("the realm's holds read");
     let measured = &mut inputs.measured;
-    measured.machines.took(&records(&realm, "machine"));
+    measured.machines.took(&records(realm, "machine"));
     let receptors = measured.receptors.get_or_insert_default();
-    receptors.took(&records(&realm, "receptor"));
+    receptors.took(&records(realm, "receptor"));
     // Cadence's headlines as its watch serves them while Health shows,
     // and open work's count as its file holds it.
     measured.spec = realm["cadence"].get("spec").cloned();
