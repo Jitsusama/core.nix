@@ -51,7 +51,11 @@ impl<S: Store> End<S> {
             .collect();
         ids.extend(kept);
         self.send_messages(ids, writing, true).await?;
-        self.held_back.caught_up();
+        // What a link is handed stays in hand past its first catch-up
+        // where the other machine may yet say a reach that holds it.
+        if !self.opens_unheard() {
+            self.held_back.caught_up();
+        }
         let aged = &self.held_back.aged;
         self.has.forget(week, |id| aged.contains(id));
         Ok(())
@@ -190,7 +194,9 @@ impl<S: Store> End<S> {
                     self.fared(&id, Fare::Held);
                     if self.holds_lines_for_a_hold() {
                         self.held_back.hold_for_a_hold(id, aim);
-                    } else {
+                    } else if !self.may_yet_hold(&id) {
+                        // One handed on stays in hand, under no hour,
+                        // at a link's opening.
                         self.held_back.hold(id, aim);
                     }
                     continue;
@@ -198,11 +204,16 @@ impl<S: Store> End<S> {
             }
             // One whose sayer a held machine has yet to be told of
             // would be let go there for want of that presence, and
-            // the few a hold tells may leave its sayer out.
+            // the few a hold tells may leave its sayer out. So may
+            // those a machine yet to say itself is told as a link
+            // opens, of a line the last link handed on: it is left
+            // in hand.
             let held = own && self.holds_lines_for_a_hold();
-            if held && self.sayer_is_unsaid(&body) {
-                self.fared(&id, Fare::Held);
-                self.held_back.hold_for_a_hold(id, None);
+            if (held || (own && self.may_yet_hold(&id))) && self.sayer_is_unsaid(&body) {
+                if held {
+                    self.fared(&id, Fare::Held);
+                    self.held_back.hold_for_a_hold(id, None);
+                }
                 continue;
             }
             self.held_back.release(&id);
