@@ -5505,7 +5505,7 @@ mod tests {
             done.is_ok(),
             "a look that would fail is never taken: {lines:?}"
         );
-        assert_eq!(last_said(&lines), "no session started there");
+        assert_eq!(last_said(&lines), "no session started on tern");
     }
 
     #[test]
@@ -5777,7 +5777,7 @@ mod tests {
                 && stood.contains(&"answer skipped".to_owned()),
             "neither a session here to end nor one there to wait for: {lines:?}"
         );
-        assert_eq!(last_said(&lines), "no session started there");
+        assert_eq!(last_said(&lines), "no session started on tern");
     }
 
     #[test]
@@ -6073,17 +6073,17 @@ mod tests {
         let said = last_said(&lines);
         assert!(
             said.starts_with(
-                "tern hasn't said it holds the done file of NAPS02 as it stands here, so no \
-                 session was started there; each waits in the handover here."
+                "tern hasn't said it holds the done file of NAPS02 as it stands on skiff, so \
+                 no session was started on tern; each waits in skiff's handover."
             ),
             "it says which done file never got there, and where the sessions wait: {said}"
         );
         assert!(
             said.ends_with(
-                ", or take up here again a session that has ended here, with \
+                ", or take up again where it ended a session that has ended on skiff, with \
                  `PI_CARRIED_OPEN_HERE=ID pi --session ID`, by its id: s-busy01, s-naps02"
             ),
-            "and the person's way back, for one that has ended here, with each \
+            "and the person's way back, for one that has ended on skiff, with each \
              session's id: {said}"
         );
     }
@@ -6130,10 +6130,10 @@ mod tests {
         let (done, lines) = carried(&mut realm, "tern");
         assert_eq!(done, Err(Failed { step: Step::Answer }), "{lines:?}");
         assert_eq!(realm.started.len(), 4, "each start was asked first");
-        let unheld = "tern hasn't said it holds the done file of NAPS02 as it stands here, so \
-                      its arrival there may have nothing whole to begin from; should it \
-                      never run, take up here again a session that has ended here, with \
-                      `PI_CARRIED_OPEN_HERE=ID pi --session ID`, by its id: s-naps02";
+        let unheld = "tern hasn't said it holds the done file of NAPS02 as it stands on skiff, \
+                      so its arrival on tern may have nothing whole to begin from; should it \
+                      never run, take up again where it ended a session that has ended on \
+                      skiff, with `PI_CARRIED_OPEN_HERE=ID pi --session ID`, by its id: s-naps02";
         let said = last_said(&lines);
         assert!(said.contains(unheld), "the carry's line says so: {said}");
         assert_eq!(realm.noted, [unheld], "and the log does");
@@ -7101,7 +7101,7 @@ mod tests {
             found,
             "BUSY01 for QEST-20261107-HARBOR, going to tern; NAPS02 parked where \
              QEST-20261107-HARBOR's record alone doesn't hold it, so who orchestrates it can't \
-             be told, and it stays here",
+             be told, and it stays on skiff",
             "and so does its find"
         );
 
@@ -7124,7 +7124,7 @@ mod tests {
             "no session runs QEST-20261107-HARBOR on skiff, so the node can't prove who \
              orchestrates it: only the person carries what it left (NAPS02 parked where \
              QEST-20261107-HARBOR's record alone doesn't hold it, so who orchestrates it \
-             can't be told, and it stays here)",
+             can't be told, and it stays on skiff)",
             "naming the one passed over"
         );
         assert!(alone.steered.is_empty(), "and nobody told");
@@ -7288,7 +7288,7 @@ mod tests {
         let said = last_said(&lines);
         assert!(said.contains("NAPS02"), "naming the one refused: {said}");
         assert!(
-            said.contains("BUSY01, s-gone started there"),
+            said.contains("BUSY01, s-gone started on tern"),
             "and those that did: {said}"
         );
         assert_eq!(
@@ -7342,12 +7342,12 @@ mod tests {
         assert_eq!(done, Err(Failed { step: Step::Start }));
         let said = last_said(&lines);
         assert!(
-            said.contains("BUSY01 started on tern, but its done file here couldn't be marked")
+            said.contains("BUSY01 started on tern, but its done file on skiff couldn't be marked")
                 && said.contains("move it out of the handover before carrying again"),
             "naming what to do about its mark: {said}"
         );
         assert!(
-            said.contains("BUSY01, NAPS02, s-gone started there"),
+            said.contains("BUSY01, NAPS02, s-gone started on tern"),
             "and counting it among those that started: {said}"
         );
         assert!(
@@ -7363,7 +7363,7 @@ mod tests {
     /// one taken again would.
     const STOPS: &str = "the carry stops rather than be said whole without them, and what \
                          else was carried waits in the handover; a person's carry taken \
-                         again goes on without a session that has ended here, and stops \
+                         again goes on without a session that has ended on skiff, and stops \
                          so again while the quest's own done file starts nothing";
 
     /// How many done files a carry of HARBOR from skiff to tern gathers
@@ -7584,7 +7584,7 @@ mod tests {
             said.starts_with("whether tern holds the done file of BUSY01, NAPS02")
                 && said.contains(
                     " can't be told (its ledger can't be read: denied), so no session was \
-                     started there; each waits in the handover here."
+                     started on tern; each waits in skiff's handover."
                 ),
             "it says it couldn't tell, and why, and not that tern holds none: {said}"
         );
@@ -7603,10 +7603,10 @@ mod tests {
             realm.silent = ["s-naps02"].map(str::to_owned).into();
             realm
         };
-        let unheld = "tern hasn't said it holds the done file of NAPS02 as it stands here, so \
-                      its arrival there may have nothing whole to begin from; should it \
-                      never run, take up here again a session that has ended here, with \
-                      `PI_CARRIED_OPEN_HERE=ID pi --session ID`, by its id: s-naps02";
+        let unheld = "tern hasn't said it holds the done file of NAPS02 as it stands on skiff, \
+                      so its arrival on tern may have nothing whole to begin from; should it \
+                      never run, take up again where it ended a session that has ended on \
+                      skiff, with `PI_CARRIED_OPEN_HERE=ID pi --session ID`, by its id: s-naps02";
         let mut realm = beside();
         let (done, lines) = carried(&mut realm, "tern");
         assert_eq!(done, Err(Failed { step: Step::Answer }), "{lines:?}");
@@ -7663,7 +7663,7 @@ mod tests {
         let said = last_said(&lines);
         assert!(
             said.contains(&format!(
-                "each waits in the handover here; at most 7 files of {QUEST}, 1 kB in \
+                "each waits in skiff's handover; at most 7 files of {QUEST}, 1 kB in \
                  all, still to reach tern as the wait ended, none of it seen to move for \
                  the whole of it,"
             )),
@@ -7695,8 +7695,8 @@ mod tests {
         assert!(
             said.starts_with(
                 "skiff's node stopped before tern said it holds the done file of NAPS02 as \
-                 it stands here, so no session was started there; each waits in the \
-                 handover here. Carry again once skiff's node is back, or "
+                 it stands, so no session was started on tern; each waits in skiff's \
+                 handover. Carry again once skiff's node is back, or "
             ),
             "the stop is said as skiff's node's, and so is what to wait for: {said}"
         );
@@ -7771,8 +7771,9 @@ mod tests {
             realm.silent = ["s-naps02"].map(str::to_owned).into();
             realm
         };
-        let back = "should it never run, take up here again a session that has ended here, \
-                    with `PI_CARRIED_OPEN_HERE=ID pi --session ID`, by its id: s-naps02";
+        let back = "should it never run, take up again where it ended a session that has \
+                    ended on skiff, with `PI_CARRIED_OPEN_HERE=ID pi --session ID`, by its \
+                    id: s-naps02";
         let mut own = first();
         own.done_owed = vec![vec![QUEST.to_owned(), "s-naps02".to_owned()]];
         let (done, lines) = carried(&mut own, "tern");
@@ -7781,7 +7782,7 @@ mod tests {
         assert!(
             said.contains(&format!(
                 "tern hasn't said it holds the done file of the quest's own work, NAPS02 \
-                 as it stands here, so its arrival there may have nothing whole to begin \
+                 as it stands on skiff, so its arrival on tern may have nothing whole to begin \
                  from; {back}"
             )),
             "the quest's own start is never seen to run, so its file is named: {said}"
@@ -7793,7 +7794,7 @@ mod tests {
         assert_eq!(done, Err(Failed { step: Step::Answer }), "{lines:?}");
         let unheld = format!(
             "whether tern holds the done file of NAPS02, the quest's own work can't be \
-             told (its ledger can't be read: denied), so its arrival there may have \
+             told (its ledger can't be read: denied), so its arrival on tern may have \
              nothing whole to begin from; {back}"
         );
         let said = last_said(&lines);
@@ -7823,7 +7824,7 @@ mod tests {
         let said = last_said(&lines);
         assert!(
             said.contains(&format!(
-                "each waits in the handover here, and {QUEST} is taken back from tern, \
+                "each waits in skiff's handover, and {QUEST} is taken back from tern, \
                  which this carry gave it to write. Carry again, which goes on from what \
                  tern holds by then"
             )),
@@ -7840,7 +7841,7 @@ mod tests {
         let said = last_said(&lines);
         assert!(
             said.contains(&format!(
-                "each waits in the handover here, and {QUEST} stays given to tern to \
+                "each waits in skiff's handover, and {QUEST} stays given to tern to \
                  write, as this carry gave it, since it couldn't be taken back (its gifts \
                  are held by another); `mycelium unshare {QUEST} --from tern` takes it \
                  back. Carry again"
@@ -7897,7 +7898,7 @@ mod tests {
         assert!(realm.taken_back.is_empty(), "none of the carry's own");
         let said = last_said(&lines);
         assert!(
-            said.contains("each waits in the handover here. Carry again"),
+            said.contains("each waits in skiff's handover. Carry again"),
             "and the failure says nothing of it: {said}"
         );
     }
@@ -7918,7 +7919,7 @@ mod tests {
         assert!(
             said.contains(&format!(
                 "{QUEST} is shared with tern, but tern is no longer given it to write, \
-                 so no session was started there; each waits in the handover here, and \
+                 so no session was started on tern; each waits in skiff's handover, and \
                  {QUEST} is taken back from tern, which this carry gave it to write. \
                  Carry again"
             )),
@@ -8088,7 +8089,7 @@ mod tests {
         );
         let said = last_said(&lines);
         let words = "s-gone isn't started on tern: a carry of it that failed since this one \
-                     gathered left word that nothing of it started, so it may run here again";
+                     gathered left word that nothing of it started, so it may run on skiff again";
         assert!(said.contains(words), "{words}: {said}");
     }
 
