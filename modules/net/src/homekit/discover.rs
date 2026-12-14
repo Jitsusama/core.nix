@@ -195,7 +195,6 @@ impl Heard {
                 .position(|(named, _)| same_name(named, &owner));
             let at = match known {
                 Some(at) if self.first.is_none_or(|first| first == at) => at,
-                Some(_) => continue,
                 None if self.first.is_some() => continue,
                 None if self.instances.len() < INSTANCES => {
                     self.instances.push((owner, Half::default()));
@@ -205,7 +204,7 @@ impl Heard {
                     self.instances[0] = (owner, Half::default());
                     0
                 }
-                None => continue,
+                Some(_) | None => continue,
             };
             let half = &mut self.instances[at].1;
             match record {

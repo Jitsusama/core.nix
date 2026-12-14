@@ -99,6 +99,8 @@ fn quoted(schema: &str) -> String {
 
 #[test]
 fn a_schema_not_nets_is_quoted_escaped_and_cut_at_forty_characters() {
+    // The widest escape Debug writes for a character, ten bytes.
+    const WIDEST: &str = "\\u{10ffff}";
     // Short or long, a newline, a terminal's escape, a line separator and
     // a bidirectional override are each quoted escaped.
     assert_eq!(
@@ -133,7 +135,6 @@ fn a_schema_not_nets_is_quoted_escaped_and_cut_at_forty_characters() {
     );
     // A schema of ten thousand of the widest escape, ten bytes each, is
     // said in the forty it's cut to and the line's own words.
-    const WIDEST: &str = "\\u{10ffff}";
     let schema = "\u{10ffff}".repeat(10_000);
     let why = refused("quoted.json", &json!({"schema": schema, "concerns": []}))
         .expect("a schema not net's is refused");
