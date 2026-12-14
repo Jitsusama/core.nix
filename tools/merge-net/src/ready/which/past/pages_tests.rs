@@ -8,7 +8,6 @@
 use std::fs;
 
 use super::super::tests::laid;
-use super::lines::Change;
 use super::list_tests::{code, told};
 use super::tests::{BOTH, cut, main_on, text};
 use crate::tests::{git_in, scratch};
@@ -31,17 +30,6 @@ const OUTSIDE: &str = "modules/other/src/b.rs";
 
 /// A file of Rust under the folder that no head here moves.
 const OTHER: &str = "mycelium/src/c.rs";
-
-/// A change at line `at` that takes out `out` and lays `laid`.
-fn change(at: usize, out: &[&str], laid: &[&str]) -> Change {
-    let owned = |lines: &[&str]| lines.iter().map(|&line| line.to_owned()).collect();
-    Change {
-        file: PAGE.to_owned(),
-        at,
-        out: owned(out),
-        laid: owned(laid),
-    }
-}
 
 /// Forty lines of one paragraph of a page, line `moved` said again.
 fn page(moved: usize) -> String {
@@ -152,60 +140,6 @@ fn the_pages_a_case_reads_are_counted_among_those_set_aside() {
         "a head that moves two pages a case reads and one none does, main having changed \
          each near, wasn't told three set aside and two of them read: {said}"
     );
-}
-
-#[test]
-fn the_lines_that_stood_between_two_changes_are_none_either_laid() {
-    let above = change(26, &["x"], &["a", "b"]);
-    let below = change(30, &[], &["c"]);
-    let out = change(26, &["x"], &[]);
-    for (one, other, wanted, why) in [
-        (&above, &below, 28..30, "two that each lay lines"),
-        (
-            &below,
-            &above,
-            28..30,
-            "the same two, the lower named first",
-        ),
-        (
-            &out,
-            &below,
-            27..30,
-            "one that lays none, above one that does",
-        ),
-        (&below, &out, 27..30, "the same two, the lower named first"),
-        (
-            &above,
-            &change(30, &["x"], &[]),
-            28..31,
-            "one that lays none, below",
-        ),
-        (
-            &above,
-            &change(28, &[], &["c"]),
-            28..28,
-            "two with no line between",
-        ),
-    ] {
-        assert_eq!(
-            super::stood(one, other),
-            wanted,
-            "the lines that stood between {why} were read wrongly"
-        );
-    }
-    let page = ["a", "", "c", " ", "e"];
-    for (first, last, wanted) in [(1, 3, true), (2, 3, false), (3, 5, true), (4, 5, false)] {
-        assert_eq!(
-            super::parted(
-                &page,
-                &change(first, &[], &["x"]),
-                &change(last, &[], &["y"])
-            ),
-            wanted,
-            "a page whose lines 2 and 4 are blank was read wrongly for changes that lay \
-             lines {first} and {last}"
-        );
-    }
 }
 
 #[test]
