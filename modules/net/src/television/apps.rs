@@ -760,7 +760,7 @@ pub fn view(device: &Device, apps: &[App], unsaid: usize, pen: &Pen, room: Room)
     if unsaid > 0 {
         parts.push(vec![pen.role(
             "muted",
-            &format!("{unsaid} of the apps net knows went unanswered"),
+            &format!("the TV didn't say either way of {unsaid} of the apps net knows"),
         )]);
     }
     layout::joined(parts)
