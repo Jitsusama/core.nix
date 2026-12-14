@@ -117,6 +117,25 @@ let
     stride
     "${stride}On"
   ]) catWalk;
+  # Her gallop as her code turns it: the drawings RUNNING lists in
+  # modules/margin-cat/MarginCatRuns.js, read from its one line there, so
+  # the gallop's check holds the drawings she runs in rather than a copy.
+  # Only that line as it's written is read, quoted words with a comma and
+  # a space between; written any other way, or twice, it reads as no
+  # gallop, which the check refuses as it would one undrawn.
+  catGallop =
+    let
+      listed = lib.concatMap (
+        line:
+        let
+          found = builtins.match ''const RUNNING = \[(("[A-Za-z]+"(, )?)+)];'' line;
+        in
+        lib.optional (found != null) (lib.head found)
+      ) (lib.splitString "\n" (builtins.readFile ../margin-cat/MarginCatRuns.js));
+    in
+    lib.optionals (lib.length listed == 1) (
+      map (lib.replaceStrings [ "\"" ] [ "" ]) (lib.splitString ", " (lib.head listed))
+    );
   # The pose rules, and the reader of the cat's walk, each shown refusing
   # what it's for as well as passing, for the two checks that say so.
   refusals = import ./pose-refusals.nix { inherit lib poseFaults posesOf; };
@@ -343,6 +362,32 @@ in
     # air it's smaller still: 385 pixels to sitting's 598.
     within = 40;
   };
+
+  # Every drawing of the cat's gallop moves all of her, as her walk's must
+  # (Joel, 2026-12-14: "i don't want any part of her to look stiff when
+  # she is moving", and of her run, "even then i want it to look nicer"):
+  # round the four her code turns (catGallop) and back to the first, each
+  # moves her feet from the one before and what's above them too, by the
+  # rule a walk drawn whole is held to (pose-rules.nix), which the pose
+  # faults' check shows refusing a drawing that moves only its feet or
+  # none. It says nothing of how far each part moves, nor that a run
+  # looks nice, which his eye says.
+  every-drawing-of-the-cats-gallop-moves-her =
+    let
+      found = poseFaults {
+        sitting = "sitting";
+        poses = [ ];
+        strides = catGallop;
+        walkedFrom = "RUNNING in modules/margin-cat/MarginCatRuns.js";
+        meant = "the margin's cat, in one of its own poses";
+        inherit (catShape) legs fore tail;
+        within = 40;
+        whole = true;
+      };
+    in
+    holds "every-drawing-of-the-cats-gallop-moves-her"
+      "The cat's gallop must move all of her in each drawing: ${found.said}."
+      found.ok;
 
   # Every pose of the margin's puppy reads as the same puppy (readsAsOne),
   # held to its own sitting, as the cat's are to the cat's, its poses every

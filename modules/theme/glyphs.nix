@@ -1091,11 +1091,13 @@ in
   # The margin's cat at a run, a gallop in four drawings (Joel, 2026-12-14:
   # "dashing around", "chasing string"), only for what it chases: gathered,
   # its back arched and its feet bunched under it (A); launched, its hind
-  # feet pushing off and its forelegs lifted (B); in flight, stretched out
-  # fore and aft (C); and landed, its forefeet planted and its hind legs
-  # still up behind (D). Its body rises and falls across the four, as a
-  # gallop's does and a walk's must not, so they're its own poses rather
-  # than strides of the walk, each covering a bound of ground.
+  # feet pushing off, its chest rising, its forelegs reaching and its tail
+  # streaming behind (B); in flight, stretched out fore and aft (C); and
+  # landed, its forefeet planted, its head low, its rump and tail thrown
+  # up and its hind legs still tucked under it (D). Its body rises, tips
+  # and falls across the four, as a gallop's does and a walk's must not,
+  # so they're its own poses rather than strides of the walk, each
+  # covering a bound of ground.
   runningA = {
     glyph = nerd "f03e9";
     console = "m";

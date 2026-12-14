@@ -661,7 +661,10 @@ the walk's `whole` rule). Where she stops to turn or think she stands on all
 four paws rather than in mid-stride. After the keys she walks however far it
 is, an amble near and a trot far, 60 cells a second at the most, under four of
 her lengths; a gallop is only for what she chases, her string and her dash,
-at 120. While he types, one of her scenes in three is a stroll: off along her
+at 120, and its four drawings are held to the same rule as her walk's
+(`every-drawing-of-the-cats-gallop-moves-her`): gathered with her back
+arched, launched with her chest rising and her tail streaming, stretched flat
+in flight, and landed head low with her rump and tail thrown up. While he types, one of her scenes in three is a stroll: off along her
 window's top at an amble, one to four of her lengths, a sit of about four
 seconds there, and back, about every minute and a half; his keys don't end it,
 nor does his stopping, where every other play still ends at a key. Whether
@@ -690,9 +693,6 @@ no case can: a drawing he turns down is drawn again.
   choice to let a wander run on (`onLivelyChanged`) needs Quickshell.
 - Owed since 2026-12-14: she jumps the bridges between windows at play, onto the tops beside
   her own and back; she leaps a gap only on her way to the window he switches to.
-- Owed since 2026-12-14: a gallop with more of her moving in each drawing, as her walk has,
-  held by the theme's rule as the walk's is; its four drawings move her legs and tail and
-  little else.
 
 ### Letters Beside the Kitty, the Puppy for What Waits
 
