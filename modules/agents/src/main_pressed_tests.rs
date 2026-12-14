@@ -44,9 +44,9 @@ fn a_pressed_answer_and_a_pressed_act_each_name_their_surface_to_the_node() {
         (Landings::default(), wanted),
         folder.join("feedback"),
     );
-    let answer = json!({"ask": "answer", "address": "ABCDEF", "value": "this"});
+    let answer = json!({"ask": "answer", "address": "ABCDEF", "value": "this", "keyed": true});
     let answered = own(&answer, Some("launcher")).unwrap_or(Value::Null);
-    let pause = json!({"ask": "pause", "address": "ABCDEF"});
+    let pause = json!({"ask": "pause", "address": "ABCDEF", "keyed": true});
     let paused = own(&pause, Some("launcher")).unwrap_or(Value::Null);
     let asks = standing_in.join().expect("the node stood in");
     let _ = std::fs::remove_dir_all(&folder);

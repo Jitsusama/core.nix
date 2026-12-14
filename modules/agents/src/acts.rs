@@ -113,7 +113,8 @@ pub fn done(steer: Result<Value, String>, node: &Path) -> Value {
 }
 
 /// [`done`] for an act asked on `surface`, the surface of the person's
-/// its connection was proved to come from, none where none was proved.
+/// a key of his was proved to press it on (peered.rs), none where none
+/// was proved.
 /// One that names a surface is asked as the node's own socket says a
 /// steer, since its interface reads no surface, and is answered in the
 /// interface's shape: `steered` says the `surface` too where the node

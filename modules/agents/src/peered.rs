@@ -1,8 +1,8 @@
 //! The daemon's own asks that are answered by the connection each came
 //! on (daemon-serve's `peered`), so what only the shell may ask is told
 //! apart from what any program of the account sends the socket, and a
-//! press of a row's the shell made is said to the node as the
-//! launcher's.
+//! press of a row's the shell says a key of the person's made is said
+//! to the node as the launcher's.
 
 use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
@@ -70,14 +70,20 @@ pub const PEERED: [&str; 15] = [
 ];
 
 /// The surface a press is said to the node as made on: the launcher's
-/// where `shell`, what asker.rs made of its connection, took it for the
-/// shell's, and none otherwise. None refuses nothing: the press is
-/// steered as one that names no surface, as every press was.
+/// where the ask `said` says a key of the person's made it there
+/// (`keyed`, true) and `shell`, what asker.rs makes of its connection,
+/// takes it for the shell's; none otherwise. Both, since the shell
+/// sends what no key of his made too, as an act a walk from outside
+/// asked it for and a terminal's `launcher do`, whose talk bears words
+/// a program chose: only the shell knows which, and only its own word
+/// of it is taken. Who sent it is asked only of an ask that says
+/// `keyed`. None refuses nothing: the press is steered as one that
+/// names no surface, as every press was.
 pub fn pressed_on(
-    _said: &Value,
+    said: &Value,
     shell: impl FnOnce() -> Result<(), String>,
 ) -> Option<&'static str> {
-    shell().ok().map(|()| asker::LAUNCHER)
+    (said["keyed"] == Value::Bool(true) && shell().is_ok()).then_some(asker::LAUNCHER)
 }
 
 /// Start New Work, asked of `node` for the shell or a portal, and where
@@ -94,7 +100,8 @@ pub fn pressed_on(
 /// shell nor one of this daemon ends it untold or tells it twice. The
 /// loop is told each change, to serve the starts' records anew. A press
 /// of a row's is answered by `presses` whoever asked, as it was, and
-/// said to the node as the launcher's only where the shell made it.
+/// said to the node as the launcher's only where the shell sent it and
+/// says a key of his made it ([`pressed_on`]).
 pub fn sprouts_for_the_shell(
     shared: &Shared,
     node: Option<PathBuf>,
