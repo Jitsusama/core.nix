@@ -9,8 +9,8 @@
  * (extensions/mesh-workflow/tools/sprout.ts). The word is the asking
  * session's own, said only where it holds a line of theirs or they
  * asked its start themselves, so it goes one start and no further
- * (lib/internal/session/person-behind.ts). A start asked strict says
- * nothing: a strict session is the kind started for work that reads
+ * (lib/internal/session/person-behind.ts). A start for a strict
+ * session says nothing: that is the kind started for work that reads
  * a stranger's text, so it posts by the person's list alone and
  * gives the rest to its starter.
  *
@@ -19,6 +19,7 @@
  */
 
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { declaredSandbox } from "../../../lib/internal/fence/fence-lifted.ts";
 import {
 	handsOn,
 	personBehind,
@@ -27,13 +28,25 @@ import { logOf } from "../lifecycle.ts";
 import { askTheNode, type StartOnNode, spawnHeld } from "./spawn-held.ts";
 
 /**
+ * Whether `start` is for a strict session: by the fence it claims, or
+ * by the sandbox its words hand the session, which a strict session's
+ * spawn does while claiming none (spawn-stage.ts).
+ */
+function strict(start: Parameters<StartOnNode>[0]): boolean {
+	if (start.fence?.kind === "strict") return true;
+	return Object.entries(declaredSandbox("strict")).every(([name, value]) =>
+		start.command.includes(`${name}=${value}`),
+	);
+}
+
+/**
  * Asks a node for a start as `session` would say it: with the word
  * that the person is behind it, where that is the session's to say.
  */
 export const startSaying =
 	(session: ExtensionContext, ask: StartOnNode = askTheNode): StartOnNode =>
 	async (start) => {
-		if (start.fence?.kind === "strict") return ask(start);
+		if (strict(start)) return ask(start);
 		const behind = handsOn(
 			await personBehind(session, { branch: logOf(session) }),
 		);

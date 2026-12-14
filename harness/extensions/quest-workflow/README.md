@@ -417,8 +417,9 @@ shipped and tested.
   The session it starts may then act in their name as its
   starter may. One started on that word says nothing with a
   spawn of its own, so it goes one start and no further. A start
-  asked strict says nothing, since a strict session is the kind
-  that reads a stranger's text. Nor does a spawn that asks no
+  for a strict session says nothing, whether it was asked strict
+  or a strict session asked it, since that is the kind that reads
+  a stranger's text. Nor does a spawn that asks no
   node: one that opens a window, and one a pi host takes, as
   asked or where the node was not reached.
 - **Held by default**: a plain `spawn` naming no machine or needs
