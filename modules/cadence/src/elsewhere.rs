@@ -8,6 +8,11 @@
 //! other machines weren't used more, with this laptop over its room on
 //! processor and memory under 115 sessions while the Mac had none of
 //! either and 46 GB free, so the hour names a machine crowded so.
+//!
+//! A machine its node says holds no session is never named: on 14
+//! December a cloud machine with none, its processors busy with the
+//! runs laid on it, was named every hour, and there was nothing of his
+//! to move off it.
 
 /// Another machine of the realm whose newest update failed, as its node
 /// says in `mycelium machines`.
@@ -73,8 +78,8 @@ pub fn failing_elsewhere(answer: &str, this: &str) -> Vec<Failing> {
         .collect()
 }
 
-/// A machine over its room while another of its realm has room to take
-/// work, as their nodes say in `mycelium machines`.
+/// A machine over its room and holding a session while another of its
+/// realm has room to take work, as their nodes say in `mycelium machines`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Crowded {
     pub machine: String,
@@ -87,6 +92,9 @@ pub struct Crowded {
 /// The machines in a `mycelium machines` answer over their room while
 /// another has room; `None` when no document in it names the machines,
 /// so an answer that went unread isn't taken for an hour none was crowded.
+/// One whose node says it `holds` no session is left out, since nothing
+/// on it could go elsewhere; one whose node doesn't say how many, as a
+/// node before `holds` doesn't, is named as it was.
 #[must_use]
 pub fn crowded(answer: &str) -> Option<Vec<Crowded>> {
     let machines = machines(answer)?;
@@ -117,6 +125,7 @@ pub fn crowded(answer: &str) -> Option<Vec<Crowded>> {
     Some(
         machines
             .iter()
+            .filter(|m| m["holds"].as_u64() != Some(0))
             .filter_map(|m| {
                 let over = words(&m["room"]["over"]);
                 (!over.is_empty()).then(|| Crowded {
@@ -195,6 +204,34 @@ mod tests {
             crowded("not json"),
             None,
             "an answer that doesn't parse was read as one naming machines"
+        );
+    }
+
+    /// On 14 December a cloud machine holding no session, its processors
+    /// busy with the runs laid on it, was named over its room every hour:
+    /// nothing of Joel's was crowded there and no move would ease it.
+    #[test]
+    fn a_machine_over_its_room_that_holds_no_session_is_not_crowded() {
+        let over = |name: &str, holds: &str| {
+            machine(name, r#""cpu""#, 0).replacen('{', &format!("{{{holds}"), 1)
+        };
+        let answer = format!(
+            r#"{{"Ok":{{"Machines":[{},{},{},{},{}]}}}}"#,
+            over("laid-on", r#""holds":0,"#),
+            over("held", r#""holds":3,"#),
+            over("unsaid", ""),
+            over("in-words", r#""holds":"0","#),
+            machine("mac", "", 10),
+        );
+        assert_eq!(
+            crowded(&answer)
+                .unwrap_or_default()
+                .iter()
+                .map(|c| c.machine.as_str())
+                .collect::<Vec<_>>(),
+            ["held", "unsaid", "in-words"],
+            "a machine holding no session was named crowded, or one holding some, or one \
+             whose node doesn't say how many as a number, wasn't"
         );
     }
 
