@@ -4582,7 +4582,7 @@ mod tests {
             format!("the carry of {QUEST} from tern that the end that made skiff told of {how}")
         };
         let untold = format!(
-            "nothing read here says the end that made skiff told of a carry of {QUEST} from \
+            "nothing skiff read says the end that made it told of a carry of {QUEST} from \
              tern to it"
         );
         let by = |at: &str| let_by("kestrel", vec![makers_line(at)], &asked);
