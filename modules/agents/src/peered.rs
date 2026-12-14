@@ -81,14 +81,32 @@ pub const PEERED: [&str; 15] = [
 /// a program chose: only the shell knows which, and only its own word
 /// of it is taken. Who sent it is asked only of an ask that says
 /// `keyed`. None refuses nothing: the press is steered as one that
-/// names no surface, as every press was.
+/// names no surface, as every press was; one that says `keyed` and
+/// isn't shown to be the shell's is said to `journal` in one line, by
+/// its ask as acts.rs lists it and why, with no other word of its
+/// sender's.
 pub fn pressed_on(
     said: &Value,
     shell: impl FnOnce() -> Result<(), String>,
     journal: impl FnOnce(String),
 ) -> Option<&'static str> {
-    let _ = journal;
-    (said["keyed"] == Value::Bool(true) && shell().is_ok()).then_some(asker::LAUNCHER)
+    if said["keyed"] != Value::Bool(true) {
+        return None;
+    }
+    match shell() {
+        Ok(()) => Some(asker::LAUNCHER),
+        Err(why) => {
+            let ask = acts::PRESSED
+                .iter()
+                .find(|press| said["ask"] == **press)
+                .map_or("press", |press| *press);
+            journal(format!(
+                "agents: a {ask} whose sender said a key of the person's made it is steered \
+                 naming no surface, since the sender wasn't shown to be the shell: {why}"
+            ));
+            None
+        }
+    }
 }
 
 /// Start New Work, asked of `node` for the shell or a portal, and where
@@ -119,11 +137,8 @@ pub fn sprouts_for_the_shell(
         &PEERED,
         Box::new(move |said, stream| {
             if acts::PRESSED.contains(&said["ask"].as_str().unwrap_or("")) {
-                let surface = pressed_on(
-                    said,
-                    || (presses.shell)(stream),
-                    |line| eprintln!("{line}"),
-                );
+                let surface =
+                    pressed_on(said, || (presses.shell)(stream), |line| eprintln!("{line}"));
                 return (presses.answers)(said, surface);
             }
             if said["ask"] == places::ASK {

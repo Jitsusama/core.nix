@@ -55,11 +55,13 @@
 //! The read is jobs-broker's (../jobs-broker/src/peer.rs), which needs
 //! the pidfd for more than this does.
 
-use std::io;
+use std::io::{self, Read};
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 use std::os::unix::net::UnixStream;
 use std::path::Path;
-use std::process::{Command, Output};
+use std::process::{Command, Output, Stdio};
+use std::sync::mpsc;
+use std::thread;
 use std::time::Duration;
 
 /// The names quickshell's program goes by: Nix's wrapper runs the real
@@ -291,14 +293,61 @@ fn main_pid_of(unit: &str) -> io::Result<u32> {
     main_pid_said(unit, said_within(asked, MANAGER_PATIENCE))
 }
 
-/// What `command` said.
-fn said_within(mut command: Command, _patience: Duration) -> io::Result<Output> {
-    command.output()
+/// What `command` said, waited on for `patience` and no longer: one
+/// that has not closed what it writes to by then is killed, so nothing
+/// waits on it for good. One that closes both and runs on is waited on
+/// still, as no command asked here does.
+fn said_within(mut command: Command, patience: Duration) -> io::Result<Output> {
+    let mut child = command
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    let pipes = child.stdout.take().zip(child.stderr.take());
+    let (done, waited) = mpsc::channel();
+    thread::spawn(move || {
+        let read = pipes
+            .ok_or_else(|| io::Error::other("it was given nothing to write to"))
+            .and_then(|(mut out, mut err)| {
+                let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
+                out.read_to_end(&mut stdout)?;
+                err.read_to_end(&mut stderr)?;
+                Ok((stdout, stderr))
+            });
+        let _ = done.send(read);
+    });
+    if let Ok(read) = waited.recv_timeout(patience) {
+        let (stdout, stderr) = read?;
+        return Ok(Output {
+            status: child.wait()?,
+            stdout,
+            stderr,
+        });
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+    Err(io::Error::new(
+        io::ErrorKind::TimedOut,
+        "it didn't answer in time",
+    ))
 }
 
 /// The main process the manager's answer `said` names for `unit`.
 fn main_pid_said(unit: &str, said: io::Result<Output>) -> io::Result<u32> {
-    let said = said?;
+    let said = said.map_err(|why| {
+        if why.kind() == io::ErrorKind::TimedOut {
+            io::Error::new(
+                io::ErrorKind::TimedOut,
+                format!(
+                    "systemd didn't say the main process of {unit} within {} s; asking again works \
+                     once it answers",
+                    MANAGER_PATIENCE.as_secs()
+                ),
+            )
+        } else {
+            why
+        }
+    })?;
     if !said.status.success() {
         return Err(io::Error::other(format!(
             "systemd couldn't say the main process of {unit}: {}",
