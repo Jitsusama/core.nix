@@ -96,6 +96,7 @@
 pub mod acts;
 pub mod address;
 pub mod answered;
+pub mod approval;
 pub mod arrangement;
 pub mod asker;
 pub mod asks;
