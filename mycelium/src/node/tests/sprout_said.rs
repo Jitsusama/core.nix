@@ -536,3 +536,120 @@ async fn an_agents_sprout_whose_folders_cant_be_read_says_one_line_in_the_refusa
         "the log says one line of it, the socket and the refusal's own words"
     );
 }
+
+/// Writes under `procs` what the kernel tells of a process 41, begun
+/// 7 ticks after boot, that sees the whole disk and stands in `cwd`,
+/// so a sprout it asks is judged on the disk as it sees it.
+fn an_asker_in(procs: &Path, cwd: &Path) -> (i32, u64) {
+    let process = procs.join("41");
+    fs::create_dir_all(&process).expect("the asker's folder is made");
+    let stat = format!("41 (pi) S 1 {}7 0 0\n", "0 ".repeat(17));
+    fs::write(process.join("stat"), stat).expect("the asker's stat is written");
+    std::os::unix::fs::symlink("/", process.join("root")).expect("the asker's root is linked");
+    std::os::unix::fs::symlink(cwd, process.join("cwd")).expect("the asker's cwd is linked");
+    (41, 7)
+}
+
+/// What a sprout by `by`, asked from a checkout under `home` by a
+/// process that sees the whole disk, is judged as on osprey, where
+/// what osprey declares is `known`.
+fn judged_on_osprey(
+    by: By,
+    home: &Path,
+    known: &Result<Option<crate::declared::Declared>, crate::declared::NotKnown>,
+) -> Result<(sprout::Sprouted, Option<String>), Answer> {
+    let (rows, procs) = (home.join("src/rows"), home.join("proc"));
+    fs::create_dir_all(rows.join(".git")).expect("a checkout");
+    let connected = Some(an_asker_in(&procs, &rows));
+    let (asked, processes) = (sprout_here(Some(&rows)), Processes::Folder(procs));
+    let known = (known, &Guarded::of(&[]));
+    sprouted::sprouted_known(&asked, by, connected, &processes, home, "osprey", known)
+}
+
+/// A folder to stand as home, by its real path, kept while it is held.
+fn a_home() -> (tempfile::TempDir, PathBuf) {
+    let place = tempfile::tempdir().expect("a place");
+    let home = place.path().canonicalize().expect("real");
+    (place, home)
+}
+
+/// What the node's log says of `judged` once its start has answered
+/// that it is held on osprey as `held`: what its seed leaves out and
+/// whatever else its judging owes the log, a line each.
+fn said_once_started(judged: &sprout::Sprouted, held: &str) -> String {
+    let started = Started::held_on("osprey".to_owned(), held.to_owned(), Vec::new());
+    let mut log = Vec::new();
+    judged
+        .left_out
+        .tell(&Ok(Response::Started(Box::new(started))), &mut log)
+        .expect("a log in memory is written");
+    String::from_utf8(log).expect("words")
+}
+
+// A rule a machine declares begins an agent's work where the rule
+// says, and a reading of that machine's file given up on was read
+// as a file that declares nothing, so the work began unmoved and
+// nothing said so. While what the machine declares isn't known an
+// agent's sprout that would begin is refused, in words that name
+// the machine and say where the silent file is named.
+#[test]
+fn an_agents_sprout_is_refused_while_what_its_machine_declares_isnt_known() {
+    let (_place, home) = a_home();
+    let agent = By::Agent(crate::declared::Kind::Fence);
+    let refused = judged_on_osprey(agent, &home, &Err(crate::declared::NotKnown));
+    assert_eq!(
+        refused,
+        Err(Answer::Err(
+            "what osprey declares isn't known, the reading of its file having given no \
+             answer, so a rule it declares for where a sprout's work begins can't be applied. \
+             Sprout again in a moment; if it goes on, osprey's node's log names the file that \
+             gave none."
+                .to_owned()
+        )),
+        "an agent's sprout is refused, naming the machine and where its silent file is named"
+    );
+}
+
+// The person named the place, so his sprout begins where he asked
+// while what the machine declares isn't known, and the node's log
+// says by the sprout's id that no rule the machine declares moved it.
+#[test]
+fn the_persons_sprout_begins_where_he_asked_and_is_said_unruled_while_it_isnt_known() {
+    let (_place, home) = a_home();
+    let (judged, moved) = judged_on_osprey(By::Person, &home, &Err(crate::declared::NotKnown))
+        .expect("the person's sprout begins while what the machine declares isn't known");
+    assert_eq!(
+        (judged.start.folder.clone(), moved),
+        (Some(PathBuf::from("src/rows")), None),
+        "it begins in the folder he asked from, moved by no rule"
+    );
+    let said = said_once_started(&judged, "held-1");
+    let unruled = " on osprey, held as held-1: what osprey declares wasn't known as this was \
+                   judged, the reading of its file having given no answer, so no rule it \
+                   declares moved this work";
+    assert!(
+        said.lines()
+            .any(|line| line.starts_with("sprout sprout-") && line.ends_with(unruled)),
+        "a line by the sprout's id says no rule the machine declares moved its work: {said}"
+    );
+}
+
+// Where what the machine declares is known, a machine that declares
+// nothing among them, a sprout is judged as it always was and no
+// line says a rule went unapplied.
+#[test]
+fn a_sprout_judged_where_what_its_machine_declares_is_known_says_nothing_of_it() {
+    let (_place, home) = a_home();
+    let (judged, moved) = judged_on_osprey(By::Person, &home, &Ok(None))
+        .expect("the person's sprout begins on a machine that declares nothing");
+    assert_eq!(
+        (judged.start.folder.clone(), moved),
+        (Some(PathBuf::from("src/rows")), None),
+        "it begins in the folder he asked from"
+    );
+    let said = said_once_started(&judged, "held-1");
+    assert!(
+        !said.contains("declares"),
+        "no line speaks of what the machine declares where that is known: {said}"
+    );
+}
