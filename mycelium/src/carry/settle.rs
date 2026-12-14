@@ -221,16 +221,17 @@ pub fn to_look_at<S: std::hash::BuildHasher>(
 }
 
 /// What to tell `carry`'s session, where it went, once settling it came
-/// to `outcome`, kept after `before`: that its trees stay where it left
-/// them, and why, as `pi-carry` said it, so it takes what's in them or
-/// lets them go; or, where they had stayed, that they are let go since.
+/// to `outcome`, kept after `before`: that its trees stay on the machine
+/// it was carried from, by name, and why, as `pi-carry` said it, so it
+/// takes what's in them or lets them go; or, where they had stayed, that
+/// they are let go since.
 /// Nothing where they were let go at first, where its session came back
 /// to them, or where `before` said the same.
 #[must_use]
 pub fn telling(carry: &Kept, before: Option<&Value>, outcome: &Outcome) -> Option<String> {
     let from = shown(carry.said("from"));
     let to = shown(carry.said("to"));
-    let (why, after) =
+    let (why, stays, when) =
         match outcome {
             Outcome::Settled { let_go } => {
                 return before.is_some_and(|before| before["did"] == "kept").then(|| {
@@ -243,13 +244,10 @@ pub fn telling(carry: &Kept, before: Option<&Value>, outcome: &Outcome) -> Optio
             _ if *outcome == came_back(carry.said("from")) => return None,
             Outcome::Held(why) => (
                 why,
-                "pi-carry is asked again a day after, until a week has passed since the carry; \
-             take what's in them, or let them go there, before then.",
+                "pi-carry is asked again a day after, until a week has passed since the carry;",
+                ", before then",
             ),
-            Outcome::Kept(why) => (
-                why,
-                "They stay for good: take what's in them, or let them go there by hand.",
-            ),
+            Outcome::Kept(why) => (why, "They stay for good:", " by hand"),
         };
     let said = outcome.said();
     let same = |field: &str| before.is_some_and(|before| before[field] == said[field]);
@@ -258,7 +256,7 @@ pub fn telling(carry: &Kept, before: Option<&Value>, outcome: &Outcome) -> Optio
     }
     Some(format!(
         "The trees your carry from {from} to {to} left on {from} weren't let go; pi-carry \
-         said: {}. {after}",
+         said: {}. {stays} take what's in them, or let them go on {from}{when}.",
         shown(why)
     ))
 }
