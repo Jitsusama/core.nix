@@ -391,8 +391,7 @@ impl Reading {
     /// folders are written, so a unit that spells them apart has
     /// every name that file gives unweighed, and one that lays
     /// another file beside the ways has its names weighed, and
-    /// neither showed until a line was held to no name, or wasn't
-    /// (the security desk's row; our council 000048: F18, F22).
+    /// neither showed until a line was held to no name, or wasn't.
     fn says_what_it_weighs(&self, files: &[Followed]) {
         let Self::Ssh {
             from_ways: Some(from),
@@ -843,8 +842,7 @@ impl Followed {
 /// other machine is that machine's word of the name, and no way
 /// kept is no word at all. The record is read before its mark is
 /// looked for: the mark is laid first, so a record a first word
-/// lays between the two is never read as laid with the machine
-/// (our council 000048: F16).
+/// lays between the two is never read as laid with the machine.
 pub(super) fn unvouched(
     places: &Places,
     name: &str,
