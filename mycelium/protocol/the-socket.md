@@ -5023,7 +5023,10 @@ of ids, the newest named first, eight at the most, since a program
 held may begin a session anew without leaving its hold. Where the
 start keeps eight, the session takes the place of one of them the
 node holds no presence of at that judgement, the one named longest
-ago among those. That is also so of a live session whose machine is
+ago among those. A start that began strict lets go of none, in the
+book and from a line read back, so a session it keeps reads as
+strict for as long as the book holds that start. A place is also
+taken of a live session whose machine is
 out of reach in that minute, and one let go so is learned again by
 nothing, since it names another hold by then. An id of no
 bytes, or of more than 128, is kept nowhere. The file says each
@@ -5042,7 +5045,8 @@ Where the line can't be appended the log says `a session's naming of
 a hold isn't kept in FILE: ERROR. The start keeps it while this node
 runs, and the file says it when it is next written whole`. A
 ninth session that names a hold whose eight the node each holds a
-presence of is kept nowhere, and the log says so once of each hold
+presence of, or whose start began strict, is kept nowhere, and
+the log says so once of each hold
 while the node runs, NINTH being the
 session's id in quotes with each control character escaped, and
 HERE the node's own machine: `MACHINE's hold HELD is named by the
