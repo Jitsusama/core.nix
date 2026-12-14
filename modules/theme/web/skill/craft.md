@@ -234,9 +234,14 @@ On a local site the kit draws and wires it, so a page writes none of
 this, only its keys (the next section): `keylist.ts` writes the look as
 the list's last line, `keylist.css` draws it (no page links that sheet
 by name: the kit's build ends the head's sheet a page links with it,
-`sites.md`, The Kit), and `theme.ts` checks the kept choice and keeps what Joel turns it to, loaded by a document through
+`sites.md`, The Kit), and `theme.ts` checks the kept choice and keeps
+what Joel turns it to, loaded by a document through
 `/local-sites/kit/document.js` (`sites.md`, Where a Site Lives) and by
-a live site through its own build. Choosing System removes the stored key
+a live site through its own build. As the page starts it also reads a
+layout and restyles the root once, so the first look worn moves nothing:
+the root keeps a scrollbar's room, and a root first restyled reads the
+window's width anew, which moved every line of a page when a look was
+first worn. Choosing System removes the stored key
 and `data-theme`. The kit's switch keeps still: the word worn takes the
 strong ink and a rule, and focus rings the word. Under a finger each word
 is a whole target that reaches no neighbour's. The one Joel kept before

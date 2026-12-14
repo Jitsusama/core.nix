@@ -93,6 +93,10 @@ clear above it.
   for less transparency; the card's edge under forced colours; and no
   rise or fade for less motion. Under a finger each look is a whole
   target that reaches no neighbour's word.
+- **A look worn moves nothing.** The root keeps a scrollbar's room, and a
+  root first restyled reads the window's width anew, so `theme.ts` reads a
+  layout and restyles the root once as the page starts, and the first look
+  worn finds the page already where it rests.
 - **With no script** the control still shows the keys. The look is drawn
   by the script that makes it act, so none is shown that would do nothing.
 
