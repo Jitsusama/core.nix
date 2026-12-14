@@ -335,7 +335,7 @@ impl<S: Store> Shared<S> {
         }
         let unwanted = Arc::new(Notify::new());
         // The loop runs for as long as the node answers anything.
-        let _ = self.to_dial.send((made.clone(), unwanted.clone()));
+        self.dial_made(made.clone(), unwanted.clone());
         let started = self.start_once_linked(asked, &made, fence, &MADE).await;
         let used = || {
             let inner = self.lock();

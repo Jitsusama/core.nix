@@ -25,7 +25,7 @@ import { Arrival } from "./arrival.ts";
 import { followMycelium } from "./beside.ts";
 import { placed } from "./draw.ts";
 import { Hearing, heeding } from "./hearing.ts";
-import { type KINDS, type Network, networkOf, type Watched } from "./model.ts";
+import { type AWAY, KINDS, type Network, networkOf, type Watched } from "./model.ts";
 import { type Mycelium, myceliumOf } from "./mycelium.ts";
 import { deviceOf, foundIn, idOf } from "./outline.ts";
 import { agesAgain, element, pointed, pressed, write } from "./page.ts";
@@ -46,7 +46,7 @@ const MILLISECONDS = 1000;
 const MINUTE_MS = 60_000;
 
 const told = new Set<string>();
-const standings = new Standings();
+const standings = new Standings(KINDS);
 const hearing = new Hearing();
 
 let network: Network | undefined;
@@ -137,7 +137,8 @@ let drawing = 0;
 
 function draw(): void {
   drawing = 0;
-  network = networkOf(watched, told);
+  const read = networkOf(watched, told);
+  network = read === undefined ? undefined : standings.awayAsNow(read);
   house = network === undefined ? undefined : houseOf(network);
   // A device open on one storey and heard on another next is followed there, so what the
   // reader opened stays open; the window follows only where the cursor is on that device.
@@ -368,7 +369,7 @@ function sayStands(): void {
   drawSoon();
 }
 
-function watch(kind: (typeof KINDS)[number]): Held {
+function watch(kind: (typeof KINDS)[number] | typeof AWAY): Held {
   const page = {
     told: () => told.add(kind),
     stood: (stands: Standing) => standings.set(kind, stands),
@@ -384,6 +385,7 @@ const watched: Watched = {
   source: watch("source"),
   internet: watch("internet"),
   concern: watch("concern"),
+  away: watch("away"),
 };
 
 followMycelium((read) => {

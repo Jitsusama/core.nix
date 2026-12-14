@@ -26,8 +26,6 @@ const OFFERED = 4;
 // `ask.look`; a room's image before it, and a look whose parts held a secret, say only these).
 const TITLED = "Look: ";
 const OPENS = "Open: ";
-// A pull request's address, as ForYou.js's pointsAt reads one.
-const PULL = /^[a-z]+:\/\/[^/]+\/[^/]+\/[^/]+\/pull\/\d+/u;
 // The most characters of a room's file a want carries, as the harness holds it
 // (look-want.ts, which cuts a longer file at its end and says so): a want saying more is
 // none the harness raised, so no file of it is read here.
@@ -41,20 +39,16 @@ function named(value) {
     return typeof value === "string" && value.trim() !== "";
 }
 
-// What its target is, where the want says no kind: a pull request, else a page.
-function kindOf(target) {
-    return PULL.test(target) ? "pr" : "page";
-}
-
-// The look `title` and `target` say, of `kind` where it's one of KINDS, or null where either
-// is missing or the target is neither on the web nor a page of this machine's own sites.
+// The look `title` and `target` say, of the kind LookCopies.js's kindAt reads of `kind`, or
+// null where either is missing or the target is neither on the web nor a page of this
+// machine's own sites.
 function pointing(title, target, kind) {
     const called = String(title ?? "").trim();
     const at = String(target ?? "").trim();
     if (called === "" || !(WEB.test(at) || LookCopies.sitePage(at))) {
         return null;
     }
-    return { title: called, target: at, kind: KINDS.includes(kind) ? kind : kindOf(at) };
+    return { title: called, target: at, kind: LookCopies.kindAt(kind, at) };
 }
 
 // The look a room's file is where its want carries the file's words (`look.text`, the
