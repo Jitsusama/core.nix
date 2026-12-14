@@ -81,6 +81,7 @@ mod begins_again;
 mod begun_died;
 mod begun_memory;
 mod begun_paced;
+mod book_said;
 mod carried;
 mod cell;
 mod comes_back;
@@ -15469,20 +15470,6 @@ impl<S: Store> Shared<S> {
             (machine.clone(), seen)
         };
         machines.iter().map(seen).collect()
-    }
-
-    /// The cell this node's book says started each session held here
-    /// under one of `held` ([`Request::StartedBy`]), shared starts
-    /// left to whoever claims them; a hold it says no starter of is
-    /// left out.
-    fn started_by(&self, held: Vec<String>) -> Response {
-        let sessions = self.lock().state.sessions();
-        let starters = self.starts.starters().but_shared(claims(&sessions));
-        let by = |held: String| {
-            let by = starters.of(&self.machine, &held)?.to_owned();
-            Some((held, by))
-        };
-        Response::StartedBy(held.into_iter().filter_map(by).collect())
     }
 
     /// The realms this node's flows go to ([`Request::Flows`]).
