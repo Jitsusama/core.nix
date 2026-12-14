@@ -313,20 +313,23 @@ impl Table {
     /// and where it says one that is not kept, what [`Told`] says,
     /// which is kept as told. The mission is judged again here for the
     /// way it failed, and not at all where its session is past those
-    /// kept. A session that left and is back takes up what it was
-    /// told where that is kept still, and only once its mission is
-    /// read as one not kept, so none takes a place that fails in no
-    /// way. A way the log may not be told yet ([`Self::may_say`]) is
-    /// kept as owed from `now` and counted once as held back, and is
-    /// said at the first look at its session at which it may be.
+    /// kept. A session is listed by that same judging, so one listed
+    /// with none that says a mission fails here as it did there: a
+    /// mission that reads is no case of its own, and is read as one
+    /// that says none is. A session that left and is back takes up
+    /// what it was told where that is kept still, and only once its
+    /// mission is read as one not kept, so none takes a place that
+    /// fails in no way. A way the log may not be told yet
+    /// ([`Self::may_say`]) is kept as owed from `now` and counted
+    /// once as held back, and is said at the first look at its
+    /// session at which it may be.
     fn says(&mut self, presence: &Presence, now: Instant) -> Says {
-        let Some(said) = presence.body.get("mission") else {
-            return Says::Nothing;
-        };
-        if !self.of.contains_key(&presence.session) && self.of.len() >= TOLD_MOST {
+        let said = presence.body.get("mission");
+        let place = self.of.contains_key(&presence.session) || self.of.len() < TOLD_MOST;
+        if said.is_some() && !place {
             return self.says_full(now);
         }
-        let Err(fault) = mission::read(said) else {
+        let Some(fault) = said.and_then(|said| mission::read(said).err()) else {
             return Says::Nothing;
         };
         let may_say = self.may_say(now);
