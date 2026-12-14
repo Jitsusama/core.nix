@@ -26,16 +26,27 @@ fn said(at: &str, more: &Value) -> Value {
 /// What Landed lists of `landings`, each as the session `id` at the
 /// address SKIFF says it in its presence, newest first.
 fn listed(id: &str, landings: &[Value]) -> Vec<Value> {
+    folded(id, &[], landings)
+}
+
+/// What Landed lists of `kept`, each as the node or the daemon's own
+/// file keeps it of the session s at SKIFF, beside the `landings` the
+/// session `id` says in its presence there.
+fn folded(id: &str, kept: &[Value], landings: &[Value]) -> Vec<Value> {
     let session = json!({"standing": "running", "presence": {"session": id,
         "addresses": ["SKIFF"], "landings": landings}});
-    let (records, _) = landed(
-        std::iter::empty(),
-        &[Session(&session)],
-        &Reading::default(),
-        SOON,
-    );
+    let kept: Vec<Value> = kept.iter().map(by_skiff).collect();
+    let (records, _) = landed(kept.iter(), &[Session(&session)], &Reading::default(), SOON);
     let landings = records.iter().filter(|one| one["kind"] == "landed");
     landings.map(|one| one["landed"].clone()).collect()
+}
+
+/// `one` as the node or the daemon's own file keeps it, by its session.
+fn by_skiff(one: &Value) -> Value {
+    let mut kept = one.clone();
+    kept["session"] = json!("s");
+    kept["address"] = json!("SKIFF");
+    kept
 }
 
 #[test]
@@ -160,6 +171,44 @@ fn all_a_session_posted_on_one_change_is_one_row_as_it_was_said_last() {
     );
     let keys = |id: &str| listed(id, std::slice::from_ref(&first))[0]["key"].clone();
     assert_ne!(keys("s"), keys("t"), "and so is another session's");
+}
+
+#[test]
+fn a_saying_kept_from_before_folds_with_the_one_its_session_says_now() {
+    let first = said(AT, &json!({}));
+    let last = said(LATER, &json!({"posts": 2}));
+    let counts = |rows: Vec<Value>| {
+        let posts = rows.iter().map(|row| row["posted"]["posts"].clone());
+        posts.collect::<Vec<_>>()
+    };
+    assert_eq!(
+        counts(folded(
+            "s",
+            std::slice::from_ref(&first),
+            std::slice::from_ref(&last)
+        )),
+        [json!(2)],
+        "an earlier saying the node or the daemon's file keeps gives way to the later said now"
+    );
+    assert_eq!(
+        counts(folded(
+            "s",
+            std::slice::from_ref(&last),
+            std::slice::from_ref(&first)
+        )),
+        [json!(2)],
+        "and a later one kept stands over an earlier still said"
+    );
+    assert_eq!(
+        counts(folded("s", &[first.clone(), last.clone()], &[])),
+        [json!(2)],
+        "two kept and none said now are one row still"
+    );
+    assert_eq!(
+        counts(folded("gone", &[first, last], &[])),
+        [json!(2)],
+        "and so they are once their session is no longer heard"
+    );
 }
 
 #[test]
