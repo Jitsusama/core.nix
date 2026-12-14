@@ -5,9 +5,9 @@ What the theme module gives a website, on every machine:
 - `web.nix` writes the kit a site copies whole, to `~/.local/share/jitsusama/web/`:
   `theme.css`, generated from the theme; `base.css`, beside it, written by hand
   and sent without its comments, which stay here, in this folder's copy;
-  `parts.css`, sent the same way, the four parts a page to read is most often
+  `parts.css`, sent the same way, the five parts a page to read is most often
   built from (a pair of drawings, a count, the thread of pages, rows that
-  label), each read only under its own class; and
+  label, a drawing in two forms), each read only under its own class; and
   the two faces, cut small by `fonts.py`, which renames the Monaspace cut
   Site Mono, since its licence reserves the name for the faces as released;
   `reserved-mono.nix` lists the six names it reserves, for the cut and its
@@ -41,7 +41,9 @@ What the theme module gives a website, on every machine:
   a drawing marked an image; `help.js` a
   page whose keys take room, beyond one quiet "?" that opens its
   Keys list; `first.js` a first screen that doesn't reach what
-  explains the page, or spends room on a reader's way around it; and
+  explains the page, or spends room on a reader's way around it;
+  `walls.js` each stretch of a page to read that runs past 400 words, or
+  900 with its rows counted, with nothing drawn among them; and
   `rest.js` what an interface shows at rest that it shouldn't: a legend
   on its working surface, which a foot that only wraps its status is
   not, a thing said twice in one window, a head past
@@ -60,6 +62,9 @@ What the theme module gives a website, on every machine:
   `help-probe-keeps-the-keys-off-the-page` runs it.
 - `first-test.py` holds `first.js` to a first screen at a desk's window and
   a phone's, as `first-probe-measures-the-first-screen` runs it.
+- `walls-test.py` holds `walls.js` to both sides of its two bounds, to
+  what counts as drawn and to what is no word of a run, as
+  `walls-probe-names-words-with-nothing-drawn` runs it.
 - `rest-test.py` holds `rest.js` to an interface at rest at the same two
   windows, as `rest-probe-holds-an-interface-at-rest` runs it. Both take
   those windows, and the page they open, from `probe_browser.py`.
@@ -77,7 +82,7 @@ What the theme module gives a website, on every machine:
   the tab it gives at a desk's width.
   `checks.nix` holds their checks, apart from the theme's own, since they
   change with the probes.
-- `parts-test.py` draws the markup `skill/sites.md` shows for the four parts
+- `parts-test.py` draws the markup `skill/sites.md` shows for the five parts
   over the built kit and holds `parts.css` to what a reader would see, as
   `the-kits-parts-draw-as-the-skill-shows` runs it.
 

@@ -61,6 +61,11 @@ const AGAIN: Duration = Duration::from_secs(60);
 /// follow nothing before it says so.
 const STOOD: Duration = Duration::from_secs(15);
 
+/// How long a follow the node answered must have gone on for it
+/// to be said to stand: a node that follows nothing hangs up as
+/// soon as it has answered.
+const SETTLED: Duration = Duration::from_secs(1);
+
 /// A far record's follow: the one that stands, where one does, and
 /// when the node is next asked for one, where it gave none. The
 /// one that stands is kept apart, so a record is no larger for
@@ -96,6 +101,14 @@ impl Far {
     /// written, so nothing is to be left between two reads of it.
     pub fn followed(&self) -> bool {
         self.follows.heard.is_some()
+    }
+
+    /// Whether the node has answered an ask to follow and gone on
+    /// with it, which is said of the record once.
+    pub fn stands(&self) -> bool {
+        let settled =
+            |hearing: &Hearing| hearing.heard.is_some() && hearing.asked.elapsed() >= SETTLED;
+        self.follows.heard.as_deref().is_some_and(settled)
     }
 
     /// Hears what a follow of the record says, asking for one first
@@ -314,6 +327,30 @@ mod tests {
         assert_eq!(said(far.page()), held, "each entry, as it was said");
         let asked = [newest(), follow("e1")];
         assert_eq!(node.asked(), asked, "one ask for all it gained");
+    }
+
+    #[test]
+    fn a_follow_stands_once_the_node_has_answered_it_and_gone_on_a_second() {
+        let [one, ..] = lines();
+        // A node a beat longer in answering than it is heard for.
+        let followed = vec![PAUSE.to_owned(), entering(), PAUSE.to_owned()];
+        let node = Node::of("record-far-stands", vec![answer(&[one]), followed]);
+        let mut far = read(&node, MINUTE);
+        assert!(!far.stands(), "no follow is asked for yet");
+        let asked = |far: &mut Far, at: Option<Instant>| {
+            let hearing = far.follows.heard.as_mut().expect("a follow stands");
+            hearing.asked = at.expect("a clock that has run so long");
+        };
+        assert_eq!(far.more().ok(), Some(false), "it is asked to follow");
+        asked(&mut far, Instant::now().checked_sub(SETTLED));
+        assert!(!far.stands(), "one the node hasn't answered");
+        until(&mut far, answered);
+        // A node that follows nothing has answered too, and hangs
+        // up only a moment after.
+        asked(&mut far, Some(Instant::now()));
+        assert!(!far.stands(), "one answered this moment");
+        asked(&mut far, Instant::now().checked_sub(SETTLED));
+        assert!(far.stands(), "one that has gone on a second");
     }
 
     #[test]

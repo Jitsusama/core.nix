@@ -200,10 +200,10 @@ async fn a_session_says_its_presence_and_stands_while_its_node_reads_its_store()
     let (store, held) = read_for_long();
     let running = alone_with(&store, &socket, a_machine(&socket, &worker));
     tokio::task::spawn_blocking(move || {
-        let mut seat = Asking::of(&worker);
-        seat.say(&json!({"Presence": {"presence": presence("01b2", "7WRKR1")}}));
+        let mut session = Asking::of(&worker);
+        session.say(&json!({"Presence": {"presence": presence("01b2", "7WRKR1")}}));
         assert_eq!(
-            seat.next("its presence is taken while the store is read"),
+            session.next("its presence is taken while the store is read"),
             json!({"Ok": "Present"}),
             "a seat's presence is taken while the store is read"
         );
@@ -212,19 +212,23 @@ async fn a_session_says_its_presence_and_stands_while_its_node_reads_its_store()
             row.is_some_and(|row| row.lives && row.elsewhere.is_none()),
             "its row stands for an end of a link to read"
         );
-        seat.say(&json!({"Send": {"message": line_sent()}}));
-        assert_eq!(seat.answer(QUIET), None, "what it sends waits for the read");
-        seat.say(&json!({"Presence": {"presence": presence("01b2", "7WRKR1")}}));
+        session.say(&json!({"Send": {"message": line_sent()}}));
         assert_eq!(
-            seat.answer(QUIET),
+            session.answer(QUIET),
+            None,
+            "what it sends waits for the read"
+        );
+        session.say(&json!({"Presence": {"presence": presence("01b2", "7WRKR1")}}));
+        assert_eq!(
+            session.answer(QUIET),
             None,
             "and a presence behind what waits is taken after it"
         );
         held.let_go();
-        let answered = seat.next("what it sent is answered once the store is read");
+        let answered = session.next("what it sent is answered once the store is read");
         assert!(answered["Ok"]["Sent"].is_object(), "{answered}");
         assert_eq!(
-            seat.next("then the presence behind it"),
+            session.next("then the presence behind it"),
             json!({"Ok": "Present"}),
             "the presence said behind what waited is taken after it"
         );
@@ -554,15 +558,19 @@ async fn a_session_that_hangs_up_while_its_ask_waits_leaves_before_the_read_ends
     let mut told = store.changes().expect("the store tells its changes");
     let put = store.messages_put();
     tokio::task::spawn_blocking(move || {
-        let mut seat = Asking::of(&worker);
-        seat.say(&json!({"Presence": {"presence": presence("01b2", "7WRKR1")}}));
+        let mut session = Asking::of(&worker);
+        session.say(&json!({"Presence": {"presence": presence("01b2", "7WRKR1")}}));
         assert_eq!(
-            seat.next("its presence is taken while the store is read"),
+            session.next("its presence is taken while the store is read"),
             json!({"Ok": "Present"}),
             "a seat's presence is taken while the store is read"
         );
-        seat.say(&json!({"Send": {"message": line_sent()}}));
-        assert_eq!(seat.answer(QUIET), None, "what it sends waits for the read");
+        session.say(&json!({"Send": {"message": line_sent()}}));
+        assert_eq!(
+            session.answer(QUIET),
+            None,
+            "what it sends waits for the read"
+        );
     })
     .await
     .expect("the seat's run");

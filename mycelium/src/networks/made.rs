@@ -11,10 +11,11 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
+use super::out_of_reach::{self, Held};
 use super::woven::{self, Woven};
 use super::{
-    ASKED_MOST, Builds, Cell, EventLine, Is, MACHINES, Mycelium, Network, Places, Shape, Share,
-    Subjects, Tree, Usage, kept,
+    ASKED_MOST, Builds, Cell, EventLine, Is, MACHINES, Mycelium, Network, OutOfReach, Places,
+    Shape, Share, Subjects, Tree, Usage, kept,
 };
 use crate::receptor::{self, Counts, Source};
 use crate::swarm::{self, Standing};
@@ -307,13 +308,10 @@ impl Mycelium {
                 cell.leads.clone_from(led);
             }
         }
-        let mut runs: HashMap<&str, usize> = HashMap::new();
-        for machine in sessions.iter().filter_map(|cell| cell.machine.as_deref()) {
-            *runs.entry(machine).or_default() += 1;
-        }
+        let held = out_of_reach::held_by(&sessions);
         let machines: Vec<Cell> = machines
             .iter()
-            .map(|one| machine_cell(one, &runs))
+            .map(|one| machine_cell(one, &held))
             .collect();
         // Extended in place, since collecting a chain would hold a second
         // copy of every cell while it is made, and in the room kept for
@@ -396,6 +394,7 @@ fn bare(name: String, is: Is) -> Cell {
         state: None,
         busy: None,
         runs: None,
+        out_of_reach: None,
         counts: None,
         wanted: None,
         builds: None,
@@ -679,15 +678,16 @@ fn led(teams: &[Value]) -> BTreeMap<String, Vec<String>> {
     leads
 }
 
-/// A machine record as a cell, with how many sessions it `runs` by name.
-fn machine_cell(machine: &Value, runs: &HashMap<&str, usize>) -> Cell {
+/// A machine record as a cell, with how many sessions it holds by name.
+fn machine_cell(machine: &Value, held: &HashMap<&str, Held>) -> Cell {
     let name = machine["name"].as_str().unwrap_or_default().to_owned();
-    let runs = runs.get(name.as_str()).copied().unwrap_or_default();
+    let held = held.get(name.as_str()).copied().unwrap_or_default();
     Cell {
         title: machine["model_name"].as_str().map(str::to_owned),
         state: machine["state"].as_str().map(str::to_owned),
         busy: machine["room"]["pressure"]["cpu"].as_f64(),
-        runs: Some(runs),
+        runs: Some(held.runs),
+        out_of_reach: OutOfReach::of_machine(held.unreachable),
         networks: vec![MACHINES.to_owned()],
         ..bare(name, Is::Machine)
     }
@@ -695,7 +695,7 @@ fn machine_cell(machine: &Value, runs: &HashMap<&str, usize>) -> Cell {
 
 /// How many of `cells` stand as each, by the word each is counted by.
 fn counted<'a>(cells: impl Iterator<Item = &'a Cell>) -> BTreeMap<&'static str, u64> {
-    let mut counts: BTreeMap<&'static str, u64> = Standing::CELLS
+    let mut counts: BTreeMap<&'static str, u64> = Standing::COUNTED
         .into_iter()
         .map(|each| (each.counted(), 0))
         .collect();

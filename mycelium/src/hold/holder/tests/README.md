@@ -18,4 +18,8 @@ area, each a module of its `tests` that shares its helpers:
   joined longest, and none where one said none or none is joined.
   Names that break their shape are read as none and their terminal
   stays joined, and names said after a terminal's size are passed
-  over.
+  over. One that isn't the holder reads the names through the
+  reader a terminal about to join asks: what the holder wrote as it
+  wrote it; a record with no such key as saying nothing of names;
+  names no holder would write, a record past its bound, a link and
+  a pipe each as no hold's record, the pipe without a wait.

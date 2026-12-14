@@ -127,10 +127,17 @@ describe("the person's own window", () => {
 	});
 
 	it("keeps what it was handed, once, across a reload", async () => {
-		const { sent, reload } = await hisOwn();
+		const log: unknown[] = [user("fix the lock")];
+		const { sent, reload } = await startSession({}, window, log);
 		const text = "are you still on the lock?";
 		fromElsewhere({ intent: "question", to: ["@7M6JKG"], text });
 		await until("it is handed over", () => handed(sent, text).length === 1);
+		// Pi logs what a session is handed, and a start reads its log to
+		// hand nothing twice: the read marker alone stays behind a message
+		// handed over while the start still lists what it missed.
+		log.push(
+			...sent.map(({ message }) => ({ type: "custom_message", ...message })),
+		);
 
 		await reload();
 

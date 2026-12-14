@@ -1,0 +1,241 @@
+//! The portal's door as his launcher uses it: the command itself,
+//! asked by `--to` to have a portal that runs show a cell, against a
+//! door the test stands in for, and then against a portal run on a
+//! pseudo-terminal with a node standing in.
+
+mod support;
+
+use std::io::{BufRead, BufReader, Write};
+use std::os::unix::net::{UnixDatagram, UnixListener};
+use std::path::Path;
+use std::process::{Command, Stdio};
+use std::time::Duration;
+
+use portal::cell::{Joined, Size};
+use serde_json::json;
+use support::{Folder, cell, start};
+use test_pace::Timed;
+
+const PORTAL: &str = env!("CARGO_BIN_EXE_portal");
+/// How long an idle host may take over the whole of one case.
+const PATIENCE: Duration = Duration::from_secs(20);
+/// What a command a pi session ran carries in its environment, and
+/// so these cases too where a session runs them.
+const A_SESSION_S: [&str; 3] = ["PI_BASH_CALL", "SUBAGENT_SUPERVISOR", "SUBAGENT_RUN_ID"];
+
+/// Runs the portal's line `words` as his launcher does, with no
+/// terminal and `runtime` the login's runtime folder, a session's
+/// name set where one is given; its process, its code and what it
+/// said.
+fn asks(runtime: &Path, words: &[&str], set: Option<&str>) -> (u32, Option<i32>, String) {
+    let mut portal = Command::new(PORTAL);
+    portal.args(words).env("NO_COLOR", "1");
+    portal
+        .env("XDG_RUNTIME_DIR", runtime)
+        .env_remove("AGENTS_RUNTIME_DIR");
+    for carried in A_SESSION_S {
+        portal.env_remove(carried);
+    }
+    portal.envs(set.map(|mark| (mark, "1")));
+    portal
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped());
+    let running = portal.spawn().expect("the portal runs");
+    let process = running.id();
+    let ran = running.wait_with_output().expect("the portal ends");
+    let said = String::from_utf8_lossy(&ran.stderr).into_owned();
+    (process, ran.status.code(), said)
+}
+
+#[test]
+fn its_line_asks_the_door_of_the_process_named_and_ends_as_that_door_answers() {
+    let home = Folder::new();
+    let doors = home.0.join("portal/door");
+    std::fs::create_dir_all(&doors).expect("a folder for the door");
+    let door = UnixListener::bind(doors.join("4242")).expect("a door to stand in at");
+    // A door that shows what it is asked first and refuses the next,
+    // and says what each caller's line was.
+    let answering = std::thread::spawn(move || {
+        let answers = ["shown\n", "refused: it holds no cell at NOPE01\n"];
+        let heard = |answer: &str| {
+            let (caller, _) = door.accept().expect("a caller");
+            let mut line = String::new();
+            let mut lines = BufReader::new(&caller);
+            lines.read_line(&mut line).expect("its line");
+            (&caller)
+                .write_all(answer.as_bytes())
+                .expect("it is answered");
+            line
+        };
+        answers.map(heard)
+    });
+    let (_, code, said) = asks(&home.0, &["--to", "4242", "GATE01"], None);
+    assert_eq!(code, Some(0), "a cell shown ended otherwise: {said}");
+    assert_eq!(said, "", "a cell shown said something");
+    let (_, code, said) = asks(&home.0, &["--to", "4242", "NOPE01"], None);
+    assert_eq!(code, Some(77), "a cell refused ended otherwise: {said}");
+    let why = "it holds no cell at NOPE01";
+    assert!(said.contains(why), "a cell refused said: {said}");
+    let lines = answering.join().expect("the door answered both");
+    assert_eq!(
+        lines,
+        ["show GATE01\n", "show NOPE01\n"],
+        "what it was asked"
+    );
+    // No portal of another process has a door there.
+    let (_, code, said) = asks(&home.0, &["--to", "4243", "GATE01"], None);
+    assert_eq!(code, Some(69), "no door ended otherwise: {said}");
+    assert!(
+        said.contains("no portal of process 4243 answered"),
+        "{said}"
+    );
+    // A command a pi session ran moves no window of his, though a
+    // door is there, and a line that names no one address asks none.
+    for mark in A_SESSION_S {
+        let (_, code, said) = asks(&home.0, &["--to", "4243", "GATE01"], Some(mark));
+        assert_eq!(code, Some(64), "{mark} ended otherwise: {said}");
+        assert!(said.contains(mark), "{mark} said: {said}");
+    }
+    let (_, code, said) = asks(&home.0, &["--to", "4242"], None);
+    assert_eq!(code, Some(64), "no cell named ended otherwise: {said}");
+    assert!(
+        said.contains("one cell's address"),
+        "no cell named said: {said}"
+    );
+}
+
+/// Starts `portal gate` on a pseudo-terminal, in `home` and against
+/// the node at `socket`, with what it says of itself sent to the
+/// socket `journal` under its runtime folder, as Joel runs it.
+fn started(home: &Folder, socket: &Path) -> Joined {
+    let runtime = home.0.join("run");
+    let tools = home.0.join("bin");
+    std::fs::create_dir(&tools).expect("a folder for the stand-ins");
+    // Neither the desktop's shell nor a mycelium this machine has is
+    // reached by a portal a test runs. A shell writes each, so the
+    // file is never open for writing here as the portal starts.
+    let written = Command::new("sh")
+        .arg("-c")
+        .arg("for name in qs mycelium; do printf '#!/bin/sh\\n' > \"$1/$name\"; done; chmod 755 \"$1\"/*")
+        .arg("sh")
+        .arg(&tools)
+        .status()
+        .expect("a shell to write the stand-ins");
+    assert!(written.success(), "the stand-ins weren't written");
+    let path = std::env::var("PATH").expect("a path to find a shell on");
+    let words: Vec<String> = [
+        "env",
+        "-u",
+        A_SESSION_S[0],
+        "-u",
+        A_SESSION_S[1],
+        "-u",
+        A_SESSION_S[2],
+        "-u",
+        "KITTY_WINDOW_ID",
+        &format!("HOME={}", home.0.display()),
+        &format!("PATH={}:{path}", tools.display()),
+        "XDG_CONFIG_HOME=",
+        "XDG_STATE_HOME=",
+        "AGENTS_RUNTIME_DIR=",
+        &format!("XDG_RUNTIME_DIR={}", runtime.display()),
+        &format!("PORTAL_JOURNAL={}", runtime.join("journal").display()),
+        &format!("KITTY_LISTEN_ON=unix:{}", runtime.join("kitty").display()),
+        "TERM=xterm-kitty",
+        PORTAL,
+        "--socket",
+        &socket.display().to_string(),
+        "gate",
+    ]
+    .into_iter()
+    .map(str::to_owned)
+    .collect();
+    let size = Size {
+        columns: 80,
+        rows: 25,
+        square: (0, 0),
+    };
+    Joined::start(&words, size, |_| {}).expect("the portal starts")
+}
+
+#[test]
+fn a_portal_that_runs_shows_the_cell_its_door_is_asked_for_and_journals_who_asked() {
+    let cells = json!([cell(
+        "GATE01",
+        "\u{3c0} - Gate on a Room - core.nix",
+        "moving"
+    )]);
+    let session = json!({"key": "session:id-GATE01", "held": "h1", "here": true,
+        "attach": ["sh", "-c", "echo the held cell; cat"]});
+    let node = start(cells, session);
+    let home = Folder::new();
+    let runtime = home.0.join("run");
+    std::fs::create_dir(&runtime).expect("a runtime folder");
+    let heard = UnixDatagram::bind(runtime.join("journal")).expect("a socket to hear on");
+    // The pause between one look for the door and the next.
+    heard
+        .set_read_timeout(Some(Duration::from_millis(100)))
+        .expect("a wait that ends");
+    let _portal = started(&home, &node.socket);
+    // The mirror comes to its node once the portal has begun, as
+    // work he found in his launcher may have.
+    let mirror = cell("MIRROR", "\u{3c0} - The Mirror Builds - world", "quiet");
+    node.say
+        .send(json!({"changed": [mirror]}))
+        .expect("the stand-in hears");
+    let mut entries = Vec::new();
+    let mut entry = vec![0; 64 * 1024];
+    let started = Timed::start();
+    // Its door is named by its process, which only it says; and it
+    // holds the mirror once its node has said it.
+    let (caller, door) = loop {
+        assert!(
+            started.within(PATIENCE),
+            "no door of the portal's showed the mirror: it {}; its node was asked to watch \
+             {:?} sessions; it journalled {entries:?}",
+            started.said(PATIENCE),
+            node.watches()
+        );
+        if let Ok(read) = heard.recv(&mut entry) {
+            entries.push(String::from_utf8_lossy(&entry[..read]).into_owned());
+        }
+        let doors = std::fs::read_dir(runtime.join("portal/door")).ok();
+        let door = doors.and_then(|mut doors| doors.next()?.ok());
+        let Some(door) = door.map(|door| door.file_name().to_string_lossy().into_owned()) else {
+            continue;
+        };
+        let (caller, code, _) = asks(&runtime, &["--to", &door, "mirror"], None);
+        if code == Some(0) {
+            break (caller, door);
+        }
+    };
+    // A cell its node holds none of is refused, by the window itself.
+    let (_, code, said) = asks(&runtime, &["--to", &door, "NOPE01"], None);
+    assert_eq!(code, Some(77), "a cell it holds none of: {said}");
+    assert!(
+        said.contains("it holds no cell at NOPE01"),
+        "it said: {said}"
+    );
+    while let Ok(read) = heard.recv(&mut entry) {
+        entries.push(String::from_utf8_lossy(&entry[..read]).into_owned());
+    }
+    // The journal says which process asked, where this kernel says.
+    let by = if cfg!(target_os = "linux") {
+        format!("portal ({caller})")
+    } else {
+        "a process the door didn't name".to_owned()
+    };
+    let shown = format!("MESSAGE=asked from outside by {by} to show mirror\n");
+    let said = entries.iter().find(|entry| entry.starts_with(&shown));
+    let said = said.unwrap_or_else(|| panic!("{shown:?} wasn't journalled: {entries:?}"));
+    assert!(
+        said.contains("\nPORTAL_ASKED_CAME=shown\n"),
+        "it said: {said}"
+    );
+    let refused = entries.iter().any(|entry| {
+        entry.contains(" to show NOPE01: refused, it holds no cell at NOPE01\n")
+            && entry.contains("\nPORTAL_ASKED_CAME=refused\n")
+    });
+    assert!(refused, "the refusal wasn't journalled: {entries:?}");
+}

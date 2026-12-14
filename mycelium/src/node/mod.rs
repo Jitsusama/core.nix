@@ -337,7 +337,7 @@ const UNFED_BESIDE: &str = " and wasn't seen to be";
 const WAITED_IN_ALL: &str = "s in all";
 
 /// What a refusal goes on to say of a wait beside the start `machine`
-/// linked for that `ended` it `after` seconds on, where the room's
+/// linked for that `ended` it `after` seconds on, where the machine's
 /// time didn't run out: a start refused late is told what it waited
 /// for and how long, which only the node's log said (our council,
 /// 8 Dec: such a refusal read as one judged at once).
@@ -1351,7 +1351,7 @@ impl Drop for AskingCarry {
 }
 
 /// What the asks of one carry that are out at once know between them
-/// of the seat given for it ([`Shared::seat_for_asked`]).
+/// of the seat given for it ([`Shared::session_for_asked`]).
 #[derive(Default)]
 struct SessionAsked {
     /// How many of them have no answer yet.
@@ -2243,10 +2243,10 @@ fn held_here_already(why: &str, machine: &str, named: &[String]) -> bool {
 
 /// What refused a start, `why` without the words that follow it where
 /// the start first waited beside another ([`WAITED_BESIDE`]), whether
-/// that room's time ran out or anything else ended the wait: they say
+/// that machine's time ran out or anything else ended the wait: they say
 /// nothing of whether anything began, and are taken off only where
 /// they end `why` whole, and before anything else of it is read, since
-/// the room names what it lacks in its own words.
+/// the machine names what it lacks in its own words.
 fn before_its_wait(why: &str) -> &str {
     why.rsplit_once(WAITED_BESIDE)
         .filter(|(_, waited)| waited.ends_with(UNFED_BESIDE) || waited.ends_with(WAITED_IN_ALL))
@@ -2856,45 +2856,45 @@ pub struct Given {
 /// seconds, and its node in a few more.
 const LINKED_WITHIN: Duration = Duration::from_secs(5 * 60);
 
-/// How long a room made or started again has, once its node links,
+/// How long a machine made or started again has, once its node links,
 /// to be handed what a session there would lack
 /// ([`crate::room::Room::lacks`]) before the start it linked for
-/// is judged on what it says: a room's tokens come to it from
+/// is judged on what it says: a worker machine's tokens come to it from
 /// elsewhere, minutes after it is up, so its first word is that a
 /// session there would lack them, and a start judged on that word is
-/// refused with the room it paid to wake standing empty. A quarter
+/// refused with the machine woken for it standing empty. A quarter
 /// of an hour covers a feed that comes each ten minutes
 /// ([`FEED_COMES_EACH`]). A test that sees the wait run out says a
 /// shorter time for its own node ([`Inner::fed_within`]).
 const FED_WITHIN: Duration = Duration::from_secs(15 * 60);
 
-/// How often what a room's sessions need is carried to it, at the
-/// slowest: the tokens of a room in the cloud come from the person's
+/// How often what a worker machine's sessions need is carried to it, at
+/// the slowest: the tokens of one in the cloud come from the person's
 /// own machine by a timer of ten minutes.
 const FEED_COMES_EACH: Duration = Duration::from_secs(10 * 60);
 const _: () = assert!(
     FED_WITHIN.as_secs() >= FEED_COMES_EACH.as_secs() + 5 * 60,
-    "a room is given a whole turn of its feed, and five minutes over, to be fed"
+    "a machine is given a whole turn of its feed, and five minutes over, to be fed"
 );
 
-/// How long a room that was given [`FED_WITHIN`] and stayed unfed is
-/// not given it again while it lacks all it lacked then, whatever it
-/// lacks beside ([`Inner::unfed`], [`Shared::unfed_still`]): a room
-/// whose account will never hold the thing says so at every link, and
-/// each start it links for would else wait a quarter of an hour for
-/// the refusal it had at once before. It ends sooner where the room
-/// is seen to say no longer a thing it lacked then
-/// ([`Shared::watch_unfed`]): handed any of it, its feed works and
-/// was late, and its first word at the next link, which is always
-/// that it lacks what it has not yet been handed, says nothing
-/// against it.
+/// How long a machine given [`FED_WITHIN`] that stayed unfed is not
+/// given it again, for a start that minds a thing it lacked then,
+/// while it lacks all it lacked then, whatever it lacks beside
+/// ([`Inner::unfed`], [`Shared::unfed_still`]): a machine whose account
+/// will never hold the thing says so at every link, and each start it
+/// links for would else wait a quarter of an hour for the refusal it
+/// had at once before. It ends sooner where the machine is seen to say
+/// no longer a thing it lacked then ([`Shared::watch_unfed`]): handed
+/// any of it, its feed works and was late, and its first word at the
+/// next link, which is always that it lacks what it has not yet been
+/// handed, says nothing against it.
 const UNFED_STANDS: Duration = Duration::from_secs(60 * 60);
 
-/// A machine a start waited for whose room wasn't handed what it
+/// A machine a start waited for that wasn't handed what it
 /// lacks ([`Inner::unfed`]).
 struct Unfed {
-    /// What its room said a session there would lack as the wait ran
-    /// out.
+    /// What its own record said a session there would lack as the wait
+    /// ran out.
     lacks: Vec<String>,
     /// How long it was given.
     given: Duration,
@@ -2902,16 +2902,16 @@ struct Unfed {
     at: tokio::time::Instant,
 }
 
-/// How a start's wait for a room to be fed ended, where it didn't run
-/// out ([`Shared::once_fed`]).
+/// How a start's wait for a machine to be fed ended, where it didn't
+/// run out ([`Shared::once_fed`]).
 enum Waited {
-    /// The room no longer says it lacks a thing the work minds.
+    /// The machine no longer says it lacks anything the work minds.
     Fed,
     /// The machine went where no feed reaches it.
     Away(Away),
 }
 
-/// What a start goes on with once its wait beside the start a room
+/// What a start goes on with once its wait beside the start a machine
 /// linked for is over ([`Shared::waits_beside`]).
 enum WaitedBeside {
     /// Nothing: it didn't wait.
@@ -2922,18 +2922,18 @@ enum WaitedBeside {
     Taken((placement::Decision, jiff::Timestamp), String),
     /// What a refusal goes on to say of a wait that is over with no
     /// place taken: from [`WAITED_BESIDE`] to [`UNFED_BESIDE`] where
-    /// the room's time ran out, and to [`WAITED_IN_ALL`] where the
-    /// room was fed or its machine went where no feed reaches it.
+    /// the machine's time ran out, and to [`WAITED_IN_ALL`] where the
+    /// machine was fed or went where no feed reaches it.
     Over(String),
 }
 
-/// Where a machine went as a start waited for its room to be fed, that
+/// Where a machine went as a start waited for it to be fed, that
 /// no feed reaches it there.
 #[derive(Clone, Copy)]
 enum Away {
     /// Its provider stopped it.
     Stopped,
-    /// Its own record says it left the realm.
+    /// It reads as having left the realm ([`Shared::has_left`]).
     Left,
 }
 
@@ -2947,7 +2947,7 @@ impl Away {
     }
 }
 
-/// Whether a room that says a session there would lack `says` lacks
+/// Whether a machine that says a session there would lack `says` lacks
 /// just what `lacked` names, in whatever order: the names are kept as
 /// its harness wrote them, and none is said twice.
 fn lacks_the_same(says: &[String], lacked: &[String]) -> bool {
@@ -3269,7 +3269,7 @@ where
     let telling = tokio::spawn(shared.clone().tell_nowhere());
     let feeding = tokio::spawn(shared.clone().feed_cells());
     let sensing = tokio::spawn(shared.clone().gather_senses());
-    let reading_through_maker = tokio::spawn(shared.clone().read_through_maker());
+    let saying_unread = tokio::spawn(shared.clone().say_unread());
     let indexing = tokio::spawn(shared.clone().index_hyphae());
     let judging_twice = tokio::spawn(shared.clone().judge_on_twice());
     // Before a link takes a room's asks, so one that links while the
@@ -3443,7 +3443,7 @@ where
     telling.abort();
     feeding.abort();
     sensing.abort();
-    reading_through_maker.abort();
+    saying_unread.abort();
     indexing.abort();
     judging_twice.abort();
     shared.rooms.unwatched();
@@ -16215,7 +16215,7 @@ impl<S: Store> Shared<S> {
     /// node's carry steps when that's here, or through the link reaching
     /// it, vouched for as the person's. Answers where its sessions went.
     /// Before it asks another node, `to` is given a seat on the quest
-    /// where this node serves it as a worker ([`Self::seat_for_asked`]).
+    /// where this node serves it as a worker ([`Self::session_for_asked`]).
     /// A seat given so to a machine given nothing of the quest is
     /// taken back where that node's answer says no session of the
     /// quest is there ([`asked_nowhere`]), and left where one may be.
@@ -16265,7 +16265,7 @@ impl<S: Store> Shared<S> {
             // Counted before the seat is looked at, so no ask of the
             // carry answered meanwhile takes back the seat this finds.
             let asked = self.asking_seat(quest, to);
-            let seated = self.seat_for_asked(quest, &from, to).await?;
+            let seated = self.session_for_asked(quest, &from, to).await?;
             let asking = self.tell_asking((quest, &from, to));
             let carried = if to == self.machine {
                 let back = self.homing(&sessions, quest, &from).await;
@@ -16371,14 +16371,14 @@ impl<S: Store> Shared<S> {
     }
 
     /// Gives machine `to` a seat on `quest` before a carry of it there
-    /// is asked of `from`'s node ([`through::seat_for_asked`]), where
+    /// is asked of `from`'s node ([`through::session_for_asked`]), where
     /// this node shares quests and knows `to` as another machine of
     /// the realm. One it doesn't know is given nothing, since nothing
     /// here says it is a worker: where the node asked knows it and
     /// carries there all the same, what a session wrote there stays
     /// there until the quest is given to it by hand. Answers whether
     /// a seat was given where `to` was given nothing of the quest.
-    async fn seat_for_asked(&self, quest: &str, from: &str, to: &str) -> Result<bool, String> {
+    async fn session_for_asked(&self, quest: &str, from: &str, to: &str) -> Result<bool, String> {
         let Some(shares) = self.shares.clone() else {
             return Ok(false);
         };
@@ -16387,7 +16387,7 @@ impl<S: Store> Shared<S> {
         };
         let (asked, guarded) = ((quest.to_owned(), from.to_owned()), self.guarded.clone());
         tokio::task::spawn_blocking(move || {
-            through::seat_for_asked(&shares, (&asked.0, &asked.1), &there, guarded.word())
+            through::session_for_asked(&shares, (&asked.0, &asked.1), &there, guarded.word())
         })
         .await
         .map_err(|error| format!("its seat couldn't be given: {error}"))?
@@ -27755,6 +27755,8 @@ mod tests {
     mod fold_unlocked;
     mod from_demand;
     mod read_abreast;
+    // And a machine shown at its maker's cost and by its maker's name.
+    mod shown_as_made;
     // And a room saying how the take of the build it runs went.
     mod starts_of;
     // And the person's stop of agents' starts reaching the rooms.
@@ -42786,7 +42788,7 @@ esac
         let (seated, answered) = tern.answers_carry(3, &shares, failed(QUEST, "start")).await;
         assert!(
             seated
-                && shares.given_a_seat("osprey", QUEST)
+                && shares.given_a_session("osprey", QUEST)
                 && message(&answered).contains("unshare QEST-20261115-HARBOR --from osprey"),
             "one refused once a start was asked may have landed a session there, so \
              its seat is left, and the person is told how to take it back: {answered}"
@@ -42795,7 +42797,7 @@ esac
         // By hand: taken back whichever ask gave it, this leg fails.
         let (_, answered) = tern.answers_carry(4, &shares, failed(QUEST, "find")).await;
         assert!(
-            shares.given_a_seat("osprey", QUEST) && !message(&answered).contains("seat"),
+            shares.given_a_session("osprey", QUEST) && !message(&answered).contains("seat"),
             "a seat an earlier ask gave is left by an ask that gave none: {answered}"
         );
 
@@ -42874,7 +42876,7 @@ esac
         );
         let answered = tern.answers(first, failed("push")).await;
         assert!(
-            shares.given_a_seat("osprey", QUEST)
+            shares.given_a_session("osprey", QUEST)
                 && message(&answered).contains("while another carry of it there is asked"),
             "a second ask of the carry found the seat standing, so the first, refused, \
              leaves it for as long as the second is out: {answered}"
@@ -42885,7 +42887,7 @@ esac
         });
         let answered = tern.answers(second, Ok(Response::Carried(done))).await;
         assert!(
-            shares.given_a_seat("osprey", QUEST) && answered["error"].is_null(),
+            shares.given_a_session("osprey", QUEST) && answered["error"].is_null(),
             "and it stands once the second lands its sessions there: {answered}"
         );
         shares.take_back("osprey", QUEST).expect("taken back");
@@ -42898,7 +42900,7 @@ esac
         );
         let answered = tern.answers(first, failed("find")).await;
         assert!(
-            shares.given_a_seat("osprey", QUEST),
+            shares.given_a_session("osprey", QUEST),
             "left while the second is out: {answered}"
         );
         let answered = tern.answers(second, failed("find")).await;
@@ -42939,13 +42941,13 @@ esac
         );
         let answered = tern.answers(first, failed("start")).await;
         assert!(
-            shares.given_a_seat("osprey", QUEST)
+            shares.given_a_session("osprey", QUEST)
                 && message(&answered).contains("while another carry of it there is asked"),
             "left to the second while it is out: {answered}"
         );
         let answered = tern.answers(second, failed("find")).await;
         assert!(
-            shares.given_a_seat("osprey", QUEST) && message(&answered).contains(may_have),
+            shares.given_a_session("osprey", QUEST) && message(&answered).contains(may_have),
             "the first was refused once a start was asked, so the seat is left by \
              the second, refused before any, and its person is told why: {answered}"
         );
@@ -42965,7 +42967,7 @@ esac
         assert!(answered["error"].is_null(), "the second lands: {answered}");
         let answered = tern.answers(first, failed("find")).await;
         assert!(
-            shares.given_a_seat("osprey", QUEST) && message(&answered).contains(may_have),
+            shares.given_a_session("osprey", QUEST) && message(&answered).contains(may_have),
             "the seat the first gave is the one the second's sessions write home \
              through, so the first, refused before any start, leaves it: {answered}"
         );
@@ -42996,7 +42998,7 @@ esac
         );
         let answered = tern.answers(first, failed("find")).await;
         assert!(
-            shares.given_a_seat("osprey", QUEST) && message(&answered).contains(may_have),
+            shares.given_a_session("osprey", QUEST) && message(&answered).contains(may_have),
             "what an ask dropped beside it found can't be told, so the first, \
              refused before any start, leaves the seat it gave: {answered}"
         );
@@ -43031,11 +43033,11 @@ esac
         // carry's own, this leg fails.
         let ask = tern.asks_carry(2, "osprey").await;
         shares
-            .give_a_seat("osprey", QUEST)
+            .give_a_session("osprey", QUEST)
             .expect("a person's seat");
         let answered = tern.answers(ask, failed("find")).await;
         assert!(
-            shares.given_a_seat("osprey", QUEST) && message(&answered).contains(anew),
+            shares.given_a_session("osprey", QUEST) && message(&answered).contains(anew),
             "a seat a person gave by hand while the carry was waited on is theirs, \
              so the carry, refused, leaves it: {answered}"
         );
@@ -43047,7 +43049,7 @@ esac
         shares.offer_to("osprey", QUEST, &[]).expect("shared again");
         let answered = tern.answers(ask, failed("push")).await;
         assert!(
-            shares.given_a_seat("osprey", QUEST) && message(&answered).contains(anew),
+            shares.given_a_session("osprey", QUEST) && message(&answered).contains(anew),
             "so is one on a quest a person shared with the room again: {answered}"
         );
         shares.take_back("osprey", QUEST).expect("taken back");
@@ -43061,7 +43063,7 @@ esac
         assert!(message(&answered).contains(anew), "the first: {answered}");
         let answered = tern.answers(second, failed("find")).await;
         assert!(
-            shares.given_a_seat("osprey", QUEST) && message(&answered).contains(anew),
+            shares.given_a_session("osprey", QUEST) && message(&answered).contains(anew),
             "a gift to read made while the first ask waited, raised to a seat by the \
              second, is no seat the first gave, so neither takes it: {answered}"
         );
@@ -43125,7 +43127,7 @@ esac
             .await;
         let told = answered["error"]["message"].as_str().unwrap_or_default();
         assert!(
-            shares.given_a_seat("osprey", QUEST) && !told.contains("seat"),
+            shares.given_a_session("osprey", QUEST) && !told.contains("seat"),
             "a gift to read raised to a seat stands whatever comes of the carry, since \
              taking it back would take the person's gift with it: {answered}"
         );
@@ -43399,7 +43401,7 @@ esac
         // leg fails.
         let answered = tern.answers(ask, failed("start")).await;
         assert!(
-            shares.seated_for_a_carry("osprey", QUEST) && marked().is_none(),
+            shares.given_a_session_for_a_carry("osprey", QUEST) && marked().is_none(),
             "the last ask out, answered, told the person of the seat it left, so \
              its mark goes: {answered}"
         );
@@ -43436,29 +43438,29 @@ esac
         let ask = tern.asks_carry(6, "osprey").await;
         let answered = tern.carried(ask, &["HARBOR"]).await;
         assert!(
-            shares.seated_for_a_carry("osprey", QUEST) && marked().is_none(),
+            shares.given_a_session_for_a_carry("osprey", QUEST) && marked().is_none(),
             "a carry answered as done leaves its seat and no mark: {answered}"
         );
         tern.stopped().await;
     }
 
-    // The same row: a node started again knew nothing of the ask it
-    // was stopped waiting on, so the seat that ask gave stood for
-    // good, unsaid, on a room no session may ever have gone to.
+    // A node started again has no answer to an ask it stopped on:
+    // it leaves what that ask gave and says once how to take it back.
     #[tokio::test]
     async fn a_node_started_on_a_carry_it_was_asking_says_once_the_session_it_leaves() {
         const QUEST: &str = "QEST-20261115-HARBOR";
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (shares, store) = harbour_shared_with_a_machine(dir.path(), "osprey");
         let socket = dir.path().join("skiff").join("work.sock");
-        let room = facts::Machine {
+        let machine = facts::Machine {
             worker: true,
             held_for: facts::HeldFor::Agents,
             ..facts::measure("osprey", &facts::Sources::nowhere())
         };
         // What an ask leaves where its node stops before tern answers.
         let asked_and_stopped = || {
-            let gave = through::seat_for_asked(&shares, (QUEST, "tern"), &room, &Guarded::of(&[]));
+            let gave =
+                through::session_for_asked(&shares, (QUEST, "tern"), &machine, &Guarded::of(&[]));
             assert_eq!(gave, Ok(true), "the ask gives osprey the carry's seat");
         };
         let mark = shares.state.join("asking").join("osprey").join(QUEST);
@@ -43478,7 +43480,7 @@ esac
             said.len() == 1
                 && said[0].contains(by_hand)
                 && said[0].contains("asked of tern")
-                && shares.seated_for_a_carry("osprey", QUEST),
+                && shares.given_a_session_for_a_carry("osprey", QUEST),
             "a session may have started there, so the seat is left, and the log says \
              how it is taken back by hand: {said:?}"
         );
@@ -43497,11 +43499,11 @@ esac
         shares.take_back("osprey", QUEST).expect("taken back");
         asked_and_stopped();
         shares
-            .give_a_seat("osprey", QUEST)
+            .give_a_session("osprey", QUEST)
             .expect("a person's seat");
         let tern = PlayedTern::sharing(&store, &socket, Some(shares.clone())).await;
         assert!(
-            left().len() == 1 && !mark.exists() && shares.given_a_seat("osprey", QUEST),
+            left().len() == 1 && !mark.exists() && shares.given_a_session("osprey", QUEST),
             "a seat a person gave since is theirs, so nothing is said of it and the \
              mark goes: {:?}",
             left()
@@ -43658,7 +43660,7 @@ esac
             let link::Frame::Carry { ask, .. } = self.asked().await else {
                 panic!("skiff asks tern to carry it");
             };
-            let seated = shares.given_a_seat("osprey", QUEST);
+            let seated = shares.given_a_session("osprey", QUEST);
             says(&mut self.writing, &[link::Frame::Started { ask, reply }]).await;
             (seated, self.client.next().await)
         }
@@ -63526,6 +63528,7 @@ exec sleep 30 >/dev/null 2>&1
                 currency: "USD".to_owned(),
             },
             asker: None,
+            called: None,
             sessions_at_most: None,
             marks: None,
         }
@@ -63576,29 +63579,8 @@ exec sleep 30 >/dev/null 2>&1
         store
             .put_machine(&facts::Machine {
                 declared: Some(crate::declared::Declared {
-                    kept_lively: None,
-                    pi_fences_itself: false,
-                    takes_carries: false,
-                    kept: crate::declared::Kept::No,
-                    reach: Vec::new(),
-                    probes: BTreeMap::new(),
-                    outlives: Vec::new(),
                     costs_money: true,
-                    taints: Vec::new(),
-                    cores: None,
-                    agents: BTreeMap::new(),
-                    leaves_at: None,
-                    within: None,
-                    hosts: Vec::new(),
-                    fence: None,
-                    basin: None,
-                    sessions_at_most: None,
-                    needs_in: Vec::new(),
-                    prefers_in: Vec::new(),
-                    trees: None,
-                    carry_takes: None,
-                    starts_carried: crate::declared::StartsCarried::No,
-                    arrives_fenced: crate::declared::ArrivesFenced::No,
+                    ..crate::declared::Declared::default()
                 }),
                 ..facts::measure("kestrel", &facts::Sources::nowhere())
             })
@@ -72258,29 +72240,8 @@ esac
         store
             .put_machine(&facts::Machine {
                 declared: Some(crate::declared::Declared {
-                    kept_lively: None,
-                    pi_fences_itself: false,
-                    takes_carries: false,
-                    kept: crate::declared::Kept::No,
-                    reach: Vec::new(),
-                    probes: BTreeMap::new(),
-                    outlives: Vec::new(),
                     costs_money: true,
-                    taints: Vec::new(),
-                    cores: None,
-                    agents: BTreeMap::new(),
-                    leaves_at: None,
-                    within: None,
-                    hosts: Vec::new(),
-                    fence: None,
-                    basin: None,
-                    sessions_at_most: None,
-                    needs_in: Vec::new(),
-                    prefers_in: Vec::new(),
-                    trees: None,
-                    carry_takes: None,
-                    starts_carried: crate::declared::StartsCarried::No,
-                    arrives_fenced: crate::declared::ArrivesFenced::No,
+                    ..crate::declared::Declared::default()
                 }),
                 ..facts::measure("wren", &facts::Sources::nowhere())
             })

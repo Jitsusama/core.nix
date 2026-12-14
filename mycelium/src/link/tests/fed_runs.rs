@@ -17,6 +17,7 @@ use crate::run::fed::{self, Feed};
 
 mod let_go;
 mod unfed;
+mod untaken;
 
 /// A run of `cat` fed `bytes` bytes, as a node says one across a
 /// link: its command beside its count, and none of its own.

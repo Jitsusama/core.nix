@@ -308,7 +308,7 @@ impl<S: Store> Shared<S> {
         };
         let asked = (quest.to_owned(), to.to_owned());
         let writes = tokio::task::spawn_blocking(move || {
-            shares.given_to_write(&asked.1, &asked.0) || shares.given_a_seat(&asked.1, &asked.0)
+            shares.given_to_write(&asked.1, &asked.0) || shares.given_a_session(&asked.1, &asked.0)
         })
         .await
         .map_err(|error| format!("what {to} is given of {quest} couldn't be read: {error}"))?;

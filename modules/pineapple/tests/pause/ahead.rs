@@ -464,8 +464,10 @@ const UNKEPT: [Unkept; 11] = [
         said: &["couldn't refuse agents' starts in late", WIDE],
         refused: true,
         reached: true,
-        noted: 1,
-        machines: 1,
+        // The Mac's one session is listed by both realms, so the
+        // record names it in each.
+        noted: 2,
+        machines: 2,
         starts: &["work", "late"],
         look: None,
     },

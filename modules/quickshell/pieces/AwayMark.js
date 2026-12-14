@@ -352,7 +352,9 @@ function closing(from) {
 // exited with nothing of its own. A press that found no door to ask
 // says so (`doorless`), for the row to forget the door by, and
 // one whose streams bore lines that say nothing says that (`unsaid`),
-// for the journal to tell it from a door that was silent.
+// for the journal to tell it from a door that was silent. A fault
+// that is the door's own 2, under its name, says the door was asked
+// wrongly (`wrongly`), which his keys don't ask again (AwayKeys.js).
 function pressed(code, out, err, signalled) {
     const said = lines(out);
     const failed = lines(err);
@@ -361,7 +363,8 @@ function pressed(code, out, err, signalled) {
     const last = at < 0 ? "" : failed[at];
     const kind = ended ? "fault" : kindOf(code, last);
     if (kind === "fault") {
-        return { kind, line: faulted(failed, said, ended) };
+        const wrongly = !ended && code === 2 && DOORS.test(last);
+        return { kind, line: faulted(failed, said, ended), wrongly };
     }
     const its = kind === "back" ? closing(said) || closing(failed)
         : closing(failed) || closing(said);
@@ -383,16 +386,19 @@ function pressed(code, out, err, signalled) {
 // from it. What his keys asked with no press (`keys`) is written in
 // words of its own, so the journal tells which took a mark off, and a
 // door that refused his keys is never said as a press he didn't make.
-function written(code, became, keys) {
+// How the ask was made, where that wants saying (`how`, AwayKeys.js's
+// bare), stands before the line.
+function written(code, became, keys, how) {
     const none = became.unsaid === true ? WORDLESS : LINELESS;
-    const its = became.line === "" ? none : became.line;
+    const told = became.line === "" ? none : became.line;
+    const its = how ? ` (${how}): ${told}` : `: ${told}`;
     if (became.kind === "back") {
-        const how = keys === true ? "by keys in use ten minutes" : "at the desk";
-        return { warns: false, text: `launcher: said back ${how}: ${its}` };
+        const by = keys === true ? "by keys in use ten minutes" : "at the desk";
+        return { warns: false, text: `launcher: said back ${by}${its}` };
     }
     const ended = became.kind === "fault" ? `${code} by a fault` : code;
     const what = keys === true ? "saying he's back by his keys" : "the press to say he's back";
-    return { warns: true, text: `launcher: ${what} ended ${ended}: ${its}` };
+    return { warns: true, text: `launcher: ${what} ended ${ended}${its}` };
 }
 
 // What the journal says, once for a coming back, where his keys would

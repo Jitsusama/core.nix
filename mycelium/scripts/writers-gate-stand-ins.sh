@@ -72,6 +72,7 @@ built() {
 }
 case "$*" in
   metadata*)
+    [[ ! -f ${STUB}/metadata-says ]] || cat "${STUB}/metadata-says" >&2
     printf '{"targets":[{"kind":["lib"]},{"kind":["bin"]}'
     for each in tests/*.rs; do
       [[ ! -e ${each} ]] || printf ',{"kind":["test"]}'

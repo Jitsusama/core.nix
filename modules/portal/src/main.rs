@@ -47,6 +47,7 @@ use portal::again;
 use portal::called::called;
 use portal::cells::{self, Order, Standing};
 use portal::coming;
+use portal::door::{self, Door, Reply};
 use portal::finder;
 use portal::folders;
 use portal::held::{self, Heard};
@@ -61,7 +62,7 @@ use terminal_kit::failure::shell_word;
 use terminal_kit::{Context, Exit, Failure, Help, flags, ink};
 
 /// The options it takes, beside the ones every command does.
-const OPTIONS: [&str; 4] = ["--hold", "--realm", "--socket", "--wait"];
+const OPTIONS: [&str; 5] = ["--hold", "--realm", "--socket", "--to", "--wait"];
 
 /// What a command a pi session ran carries in its environment, as
 /// does everything that command starts: the harness sets the first
@@ -82,6 +83,10 @@ fn help() -> Help {
         )
         .example(&format!("{name} U30BT9"), "the cell of that address")
         .example(
+            &format!("{name} --to 4242 U30BT9"),
+            "the window that process runs shows that cell",
+        )
+        .example(
             &format!("{name} gate keys"),
             "the one cell whose name holds both words",
         )
@@ -101,6 +106,10 @@ fn help() -> Help {
             "--socket PATH",
             "the node's socket, if not where the realm's goes",
         )
+        .option(
+            "--to PID",
+            "have the window that process runs show the cell, and open none",
+        )
         .option("--wait", "wait for the node, or the cell, to be there")
         .exit(
             Exit::Failed,
@@ -112,10 +121,13 @@ fn help() -> Help {
         )
         .exit(
             Exit::Unavailable,
-            "the node, or the cell's machine, isn't answering",
+            "the node, the cell's machine or the window asked isn't answering",
         )
         .exit(Exit::Bug, &format!("{name} itself broke, and said where"))
-        .exit(Exit::Refused, "the node wouldn't say the cell's session")
+        .exit(
+            Exit::Refused,
+            "the node wouldn't say the cell's session, or the window asked wouldn't show it",
+        )
         .exit(Exit::Config, "nothing says which realm's node to ask")
         .exit(Exit::Interrupted, "a signal stopped it; the cell runs on")
         .completes_itself_with(cells_offered)
@@ -174,6 +186,9 @@ struct Asked {
     waits: bool,
     /// The folder pi keeps its sessions' logs in on this machine.
     logs: Option<PathBuf>,
+    /// The process of a portal already open that is to show the
+    /// cell, where the line opens none itself.
+    to: Option<u32>,
 }
 
 /// The cell and the node the line names.
@@ -185,6 +200,7 @@ struct Asked {
 fn asked(args: &[String]) -> Result<Asked, Failure> {
     let mut words = Vec::new();
     let (mut realm, mut socket, mut holds, mut waits) = (None, None, false, false);
+    let mut to = None;
     let mut args = args.iter();
     let valued = |option: &str, value: Option<&String>| {
         value.cloned().ok_or_else(|| {
@@ -198,6 +214,7 @@ fn asked(args: &[String]) -> Result<Asked, Failure> {
             "--wait" => waits = true,
             "--realm" => realm = Some(valued(arg, args.next())?),
             "--socket" => socket = Some(valued(arg, args.next())?),
+            "--to" => to = Some(process(&valued(arg, args.next())?)?),
             "--" => words.extend(args.by_ref().cloned()),
             option if option.starts_with('-') && option.len() > 1 => {
                 return Err(flags::no_option(called(), option, &OPTIONS));
@@ -210,6 +227,7 @@ fn asked(args: &[String]) -> Result<Asked, Failure> {
         holds,
         waits,
         logs: portal::wrote::folder(folder),
+        to,
         cell: (!words.is_empty()).then(|| words.join(" ")),
         named: Named {
             socket,
@@ -219,6 +237,65 @@ fn asked(args: &[String]) -> Result<Asked, Failure> {
                 .or_else(|| folder("HOME").map(|home| home.join(".local/state"))),
         },
     })
+}
+
+/// The process `--to` names: figures alone, and more than nought.
+///
+/// # Errors
+///
+/// Asked wrongly, 64, for anything else.
+fn process(said: &str) -> Result<u32, Failure> {
+    let figures = !said.is_empty() && said.bytes().all(|byte| byte.is_ascii_digit());
+    let named = said.parse().ok().filter(|pid| figures && *pid > 0);
+    named.ok_or_else(|| {
+        Failure::new(Exit::Usage, "--to takes a process id".to_owned())
+            .try_this(format!("{} --to 4242 U30BT9", called()))
+    })
+}
+
+/// Has the portal of the process `to`, already open, show the cell
+/// the line names, and opens no window here: his launcher's line,
+/// run on his own Return there. `carries` says whether the
+/// environment holds a name, and `folder` is the login's runtime
+/// folder, where that portal's door is (`door`).
+///
+/// # Errors
+///
+/// Asked wrongly, 64, where a pi session's command ran it, since
+/// which cell a window of his shows is his to choose, or where the
+/// line names no one address. Refused, 77, where that portal
+/// wouldn't show it, and unavailable, 69, where none answered.
+fn shown_there(
+    asked: &Asked,
+    to: u32,
+    carries: impl Fn(&str) -> bool,
+    folder: Option<PathBuf>,
+) -> Result<(), Failure> {
+    if let Some(mark) = A_SESSION_S.iter().find(|mark| carries(mark)) {
+        let whose = format!("{} moves no window for a pi session's command", called());
+        let why = format!("which cell a window of Joel's shows is his to choose: {mark} is set");
+        return Err(Failure::new(Exit::Usage, whose).because(why));
+    }
+    let address = asked.cell.as_deref().filter(|cell| node::plain(cell));
+    let Some(address) = address else {
+        return Err(
+            Failure::new(Exit::Usage, "--to takes one cell's address".to_owned())
+                .try_this(format!("{} --to {to} U30BT9", called())),
+        );
+    };
+    let unanswered = format!("no {} of process {to} answered", called());
+    let Some(folder) = folder.filter(|folder| folder.is_absolute()) else {
+        return Err(Failure::new(Exit::Unavailable, unanswered)
+            .because("the login names no runtime folder its door would be in"));
+    };
+    match door::ask(&folder, to, address, door::PATIENCE * 3) {
+        Reply::Shown => Ok(()),
+        Reply::Refused(why) => {
+            let refused = format!("the {} of process {to} didn't show {address}", called());
+            Err(Failure::new(Exit::Refused, refused).because(why))
+        }
+        Reply::Unanswered(why) => Err(Failure::new(Exit::Unavailable, unanswered).because(why)),
+    }
 }
 
 /// Refuses a line that names no cell where a pi session's command
@@ -256,6 +333,10 @@ fn ran(context: &Context) -> (Result<(), Failure>, Option<Heard>) {
     let holds = asked.holds;
     let (tell, told) = mpsc::channel();
     let carries = |mark: &str| std::env::var_os(mark).is_some_and(|set| !set.is_empty());
+    if let Some(to) = asked.to {
+        let folder = folders::named(std::env::var_os("XDG_RUNTIME_DIR"));
+        return (shown_there(&asked, to, carries, folder), None);
+    }
     let ended = his_to_choose(&asked, carries).and_then(|()| open(context, asked, &tell, &told));
     let held = (holds && stays(&ended)).then_some((tell, told));
     (ended.map(|_| ()), held)
@@ -298,6 +379,14 @@ fn open(
     let seen = Seen::of(state.as_deref(), realm);
     // From here to its end the portal says it runs, a wait included.
     let shows = portal::shows::Shows::of(|name| std::env::var(name).ok());
+    // And from here to its end it can be asked to show a cell.
+    let knocks = tell.clone();
+    let runtime = folders::named(std::env::var_os("XDG_RUNTIME_DIR"));
+    let runtime = runtime.filter(|folder| folder.is_absolute());
+    let _door = Door::open(runtime.as_deref(), move |asked| {
+        // A window that has closed shows nothing more.
+        drop(knocks.send(Told::Outside(asked)));
+    });
     let hears = || {
         let watch = tell.clone();
         // A window that has closed hears nothing more.
@@ -514,6 +603,68 @@ mod tests {
         // His own shell and his launcher's row carry none of them.
         let his = his_to_choose(&asks(&["--hold", "--wait"]), |_| false);
         assert!(his.is_ok(), "his own line was refused");
+    }
+
+    #[test]
+    fn the_line_names_a_portal_to_ask_by_its_process_s_number_alone() {
+        let words =
+            |line: &[&str]| -> Vec<String> { line.iter().map(|&word| word.to_owned()).collect() };
+        let to = asked(&words(&["--to", "4242", "GATE01"])).expect("an option it takes");
+        assert_eq!((to.to, to.cell.as_deref()), (Some(4242), Some("GATE01")));
+        let opens = asked(&words(&["GATE01"])).expect("a cell named");
+        assert_eq!(opens.to, None, "a line that names no portal asks one");
+        for wrongly in [
+            &["--to"][..],
+            &["--to", "", "GATE01"],
+            &["--to", "0", "GATE01"],
+            &["--to", "+7", "GATE01"],
+            &["--to", "gate", "GATE01"],
+            &["--to", "99999999999", "GATE01"],
+        ] {
+            let refused = asked(&words(wrongly)).err();
+            let code = refused.map(|refused| refused.code());
+            assert_eq!(code, Some(Exit::Usage.code()), "{wrongly:?}");
+        }
+    }
+
+    #[test]
+    fn a_portal_is_asked_for_one_cell_by_its_address_and_by_no_session_s_command() {
+        let asks = |words: &[&str]| {
+            let words: Vec<String> = words.iter().map(|&word| word.to_owned()).collect();
+            asked(&words).expect("a line the portal takes")
+        };
+        // A folder no portal's door is in.
+        let nowhere = || Some(PathBuf::from("/nonesuch/run"));
+        let code = |asked: &Asked, carries: &dyn Fn(&str) -> bool, folder| {
+            let refused = shown_there(asked, 4242, carries, folder);
+            refused
+                .expect_err("a portal that isn't there showed it")
+                .code()
+        };
+        let named = asks(&["--to", "4242", "GATE01"]);
+        for mark in A_SESSION_S {
+            let ran_by = |name: &str| name == mark;
+            assert_eq!(
+                code(&named, &ran_by, nowhere()),
+                Exit::Usage.code(),
+                "{mark}"
+            );
+        }
+        // No cell, a cell by its name's words, and what is no address.
+        for words in [
+            &["--to", "4242"][..],
+            &["--to", "4242", "gate", "room"],
+            &["--to", "4242", "../4242"],
+        ] {
+            let wrongly = code(&asks(words), &|_| false, nowhere());
+            assert_eq!(wrongly, Exit::Usage.code(), "{words:?}");
+        }
+        // His own line, where no portal of that process has a door.
+        let relative = Some(PathBuf::from("run"));
+        for folder in [nowhere(), None, relative] {
+            let gone = code(&named, &|_| false, folder.clone());
+            assert_eq!(gone, Exit::Unavailable.code(), "{folder:?}");
+        }
     }
 
     #[test]

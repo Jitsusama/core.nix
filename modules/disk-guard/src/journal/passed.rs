@@ -6,6 +6,7 @@ use crate::band::Band;
 use crate::pace::Paced;
 use crate::pass::{Report, SessionKept, Spent};
 use serde_json::{Value, json};
+use std::path::PathBuf;
 
 /// A pass, how it ended, and how long it took; what set it going, how
 /// many things it was handed, how many of those its windows made due
@@ -42,9 +43,15 @@ use serde_json::{Value, json};
 /// a thaw or a writers' hold, by the disk, the writer or the file,
 /// and null where it ended for none: a `stopped` end said nothing of
 /// which, and how often a pass is cut so is counted from these rows.
+/// And when and where it ran ([`Ran`]): `at` is its step's time, as
+/// every pass of that step says, so a row said neither which disk it
+/// was for nor when it began, and a night's passes on two disks were
+/// told apart only by their bands.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Passed {
     pub at: f64,
+    pub began: f64,
+    pub disk: PathBuf,
     pub band: Band,
     pub end: String,
     pub freed: u64,
@@ -65,12 +72,25 @@ pub struct Passed {
     pub gave_way: Option<String>,
 }
 
+/// When and where a pass ran: `at` its step's time, which its row is
+/// sorted by and its start's line carries too; when it truly `began`,
+/// its survey where its step's survey was told as its start, which a
+/// step's second disk does only once the first one's pass is over; and
+/// the watched `disk` it ran on, by where it is mounted, as its
+/// start's `path` and the status name it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Ran {
+    pub at: f64,
+    pub began: f64,
+    pub disk: PathBuf,
+}
+
 /// What a pass's row says that neither its report nor its seconds do:
-/// when it was, how the guard words its end, what set it going, how
+/// when and where it ran, how the guard words its end, what set it going, how
 /// many things it was handed, its survey's seconds, what it, its
 /// survey and the whole guard read, and what it left only for sessions.
 pub struct Beside {
-    pub at: f64,
+    pub ran: Ran,
     pub end: String,
     pub why: &'static str,
     pub offered: usize,
@@ -89,7 +109,9 @@ impl Passed {
     #[must_use]
     pub fn of(report: &Report, spent: &Spent, beside: Beside) -> Passed {
         Passed {
-            at: beside.at,
+            at: beside.ran.at,
+            began: beside.ran.began,
+            disk: beside.ran.disk,
             band: report.band,
             end: beside.end,
             freed: report.freed,
@@ -120,7 +142,8 @@ impl Passed {
         // Only a sync feels strain, so with none answered it is unknown.
         let strained = paced.synced.map(|_| paced.strained);
         json!({
-            "event": "pass", "at": self.at, "band": self.band, "end": self.end,
+            "event": "pass", "at": self.at, "began": self.began,
+            "band": self.band, "end": self.end,
             "freed": self.freed, "unmeasured": self.unmeasured, "seconds": self.seconds,
             "rested": paced.rested, "strained": strained, "rests": paced.rests,
             "unlinks": paced.unlinks, "sync_middle": sync_middle, "sync_worst": sync_worst,

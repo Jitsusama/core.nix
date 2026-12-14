@@ -1,5 +1,7 @@
 //! The next cell that needs him, by how long each has waited.
 
+use crossterm::event::KeyEventKind;
+
 use super::*;
 
 #[test]

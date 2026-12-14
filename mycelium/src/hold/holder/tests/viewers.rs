@@ -4,15 +4,20 @@
 //! A terminal names them in a frame of its own, before its size. The
 //! cases write that frame by hand and read the record as JSON, so each
 //! holds what crosses the socket and what lies on disk.
+//!
+//! One that isn't the holder reads those names of the record through
+//! [`kept`], as a terminal about to join does: the last cases hold what
+//! it reads of a record a holder wrote and of what no holder would.
 
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::UnixStream;
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 
+use super::super::super::viewers::{Kept, kept};
 use super::super::super::{Said, watch};
 use super::{PATIENCE, WINDOW, holding_sh, socket};
 
@@ -232,4 +237,164 @@ async fn names_said_after_a_terminals_size_are_passed_over() {
     );
     drop(terminal);
     hold.ends().await;
+}
+
+/// A record as `hold`'s holder wrote it, laid in `folder` at a path
+/// of its own with `viewers_say` saying `names`, or with no such key
+/// where it is none, and then spaces, as JSON lets a record end,
+/// until it is `long` bytes.
+fn laid(folder: &Path, hold: &Hold, names: Option<serde_json::Value>, long: usize) -> PathBuf {
+    let mut record = hold.said();
+    let keys = record.as_object_mut().expect("a record of keys");
+    match names {
+        Some(names) => keys.insert("viewers_say".to_owned(), names),
+        None => keys.remove("viewers_say"),
+    };
+    let mut bytes = serde_json::to_vec(&record).expect("a record");
+    bytes.resize(bytes.len().max(long), b' ');
+    let at = folder.join("laid.json");
+    std::fs::write(&at, bytes).expect("it is written");
+    at
+}
+
+// A terminal about to join reads the record beside its holder's
+// socket through a reader of its own, which is no holder: it reads
+// what the holder wrote, none from the start and then the names the
+// terminal joined said, in its order.
+#[tokio::test]
+async fn one_that_isnt_the_holder_reads_the_names_its_record_says() {
+    let mut hold = Hold::begun().await;
+    assert_eq!(
+        kept(&hold.record),
+        Some(Kept::Names(Vec::new())),
+        "wanted a hold none has joined read as naming none, a holder's word that it reads names"
+    );
+
+    let terminal = hold.joined(&[names(b"status,title"), size()]).await;
+    hold.says(1, &["status", "title"]).await;
+    assert_eq!(
+        kept(&hold.record),
+        Some(Kept::Names(vec!["status".to_owned(), "title".to_owned()])),
+        "wanted the names its one terminal said, in the order it said them"
+    );
+    drop(terminal);
+    hold.ends().await;
+}
+
+// A terminal says names only to a holder whose record is its own word
+// that it reads them. So a record with no such key, which a holder
+// that reads none writes, is told from one whose names no holder
+// would write: the first says nothing of names, and the second is
+// read as no hold's record. Names at the most a viewer says are read.
+#[tokio::test]
+async fn a_record_saying_nothing_of_names_is_told_from_one_no_holder_wrote() {
+    let hold = Hold::begun().await;
+    let folder = tempfile::tempdir().expect("a temporary folder");
+    let read = |names: Option<serde_json::Value>| kept(&laid(folder.path(), &hold, names, 0));
+    let longest = "a".repeat(32);
+    let eight = ["a", "b", "c", "d", "e", "f", "g", longest.as_str()];
+
+    assert_eq!(
+        read(None),
+        Some(Kept::Unsaid),
+        "wanted a record with no such key read as saying nothing of names"
+    );
+    assert_eq!(
+        read(Some(serde_json::Value::Null)),
+        Some(Kept::Unsaid),
+        "wanted nothing for a list read as no such key is"
+    );
+    assert_eq!(
+        read(Some(serde_json::json!(eight))),
+        Some(Kept::Names(eight.map(str::to_owned).to_vec())),
+        "wanted eight names, one of 32 bytes, read as written: the most a viewer says"
+    );
+    for (names, why) in [
+        (
+            serde_json::json!(["a", "b", "c", "d", "e", "f", "g", "h", "i"]),
+            "a ninth name",
+        ),
+        (serde_json::json!(["a".repeat(33)]), "a name of 33 bytes"),
+        (serde_json::json!([""]), "a name of no bytes"),
+        (serde_json::json!(["a,b"]), "a comma in a name"),
+        (serde_json::json!(["Status"]), "an upper-case letter"),
+        (serde_json::json!(["edit"]), "a name attach says for itself"),
+        (serde_json::json!(["a", "a"]), "a name said twice"),
+        (serde_json::json!("status"), "a word for a list"),
+        (serde_json::json!([["status"]]), "a list for a name"),
+    ] {
+        assert_eq!(
+            read(Some(names)),
+            None,
+            "{why}: wanted it read as no hold's record, since no holder writes such names"
+        );
+    }
+    hold.ends().await;
+}
+
+// The record is read as every reader of holds reads one: whole at the
+// most bytes a record may have and not at all a byte past it, through
+// no link, and as none where nothing stands.
+#[tokio::test]
+async fn names_are_read_of_a_record_only_so_long_and_through_no_link() {
+    // The most bytes of a record that are read.
+    const MOST: usize = 8 << 20;
+    let hold = Hold::begun().await;
+    let folder = tempfile::tempdir().expect("a temporary folder");
+    let named = Some(serde_json::json!(["status"]));
+    let read_whole = Some(Kept::Names(vec!["status".to_owned()]));
+
+    let at_most = laid(folder.path(), &hold, named.clone(), MOST);
+    assert_eq!(
+        kept(&at_most),
+        read_whole,
+        "wanted a record of the most bytes one may have read whole"
+    );
+    let past = laid(folder.path(), &hold, named.clone(), MOST + 1);
+    assert_eq!(
+        kept(&past),
+        None,
+        "wanted a record a byte past the most read as none"
+    );
+
+    let plain = laid(folder.path(), &hold, named, 0);
+    let link = folder.path().join("link.json");
+    std::os::unix::fs::symlink(&plain, &link).expect("a link made");
+    assert_eq!(kept(&plain), read_whole, "wanted the plain record read");
+    assert_eq!(
+        kept(&link),
+        None,
+        "wanted a link to that record read as none, as nothing a holder writes is one"
+    );
+    assert_eq!(
+        kept(&folder.path().join("none.json")),
+        None,
+        "wanted a path nothing stands at read as none"
+    );
+    hold.ends().await;
+}
+
+// A pipe a held program left where a record goes would hold a read
+// that waits for its writer, and with it the terminal about to join.
+#[test]
+fn names_are_read_with_no_wait_where_a_pipe_stands_for_a_record() {
+    let folder = tempfile::tempdir().expect("a temporary folder");
+    let pipe = folder.path().join("ab12.json");
+    let made = std::process::Command::new("mkfifo")
+        .arg(&pipe)
+        .status()
+        .expect("mkfifo runs");
+    assert!(made.success(), "wanted a pipe made");
+    let (told, heard) = std::sync::mpsc::channel();
+    // On a thread of its own, left behind where it waits on the pipe:
+    // the case fails then, and the thread ends with the tests' process.
+    std::thread::spawn(move || {
+        let _ = told.send(kept(&pipe));
+    });
+
+    assert_eq!(
+        heard.recv_timeout(PATIENCE),
+        Ok(None),
+        "wanted the pipe read as none, with no wait for one that writes to it"
+    );
 }

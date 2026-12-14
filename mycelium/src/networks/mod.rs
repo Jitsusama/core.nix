@@ -32,6 +32,7 @@ mod doubled;
 pub(crate) mod kept;
 mod made;
 mod named;
+mod out_of_reach;
 mod shape;
 mod shown;
 mod subjects;
@@ -40,6 +41,7 @@ mod window;
 pub mod woven;
 
 pub use doubled::Doubles;
+pub use out_of_reach::OutOfReach;
 pub use shape::Shape;
 
 pub(crate) use made::begun;
@@ -442,7 +444,10 @@ pub struct Cell {
     pub busy: Option<f64>,
     /// How many sessions a machine runs.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub runs: Option<usize>,
+    pub runs: Option<u32>,
+    /// What a session or a machine says of being out of reach.
+    #[serde(flatten)]
+    pub out_of_reach: Option<Box<OutOfReach>>,
     /// How many signals a receptor brought in.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub counts: Option<crate::receptor::Counts>,
@@ -763,7 +768,7 @@ impl Cell {
     #[must_use]
     pub(crate) fn standing(&self) -> Option<Standing> {
         let word = self.standing?;
-        Standing::CELLS
+        Standing::COUNTED
             .into_iter()
             .find(|each| each.counted() == word)
     }

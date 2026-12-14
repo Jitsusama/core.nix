@@ -211,9 +211,9 @@ pub struct Carried {
     /// record holds them, so who orchestrates them can't be told.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub skipped: Vec<String>,
-    /// Each session this machine's node carries on, by address, which
-    /// the node times as it finishes them: every one where it was
-    /// `handed`, and otherwise some, where the node carries on only part.
+    /// Each session the node of the machine carried from carries on, by
+    /// address, timed by it as it finishes them: every one where it was
+    /// `handed`, and otherwise some, where it carries on only part.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub handed: Vec<String>,
     /// How long this carry took here, all told, in milliseconds.
@@ -421,12 +421,12 @@ pub trait Hands {
     }
     /// Holds the done file of each of `sessions` in the handover for
     /// this carry alone, until it ends, and answers those it couldn't:
-    /// another carry holds each, or this machine's node bringing its
-    /// session back. Nothing else keeps two carries from one done
-    /// file, since each reads the handover as it gathers: both started
-    /// its session, on two machines where they went to two, and a
-    /// failed carry's node could start it here beside the other
-    /// (council 000005 of 8 December 2026).
+    /// another carry holds each, or the node of the machine carried
+    /// from as it brings its session back. Nothing else keeps two
+    /// carries from one done file, since each reads the handover as it
+    /// gathers: both started its session, on two machines where they
+    /// went to two, and a failed carry's node could start it here
+    /// beside the other.
     fn hold(&mut self, sessions: &[&str]) -> Vec<String> {
         let _ = sessions;
         Vec::new()
@@ -539,7 +539,7 @@ pub trait Hands {
     /// # Errors
     ///
     /// When it wouldn't be, with the refusal its start would answer, or
-    /// when this machine's node couldn't say.
+    /// when the node of the machine carried from couldn't say.
     fn takes(&mut self, taking: &Taking) -> Result<(), Untaken>;
     /// Waits a moment before what is waited for is looked at again, and
     /// says whether there is patience left for another look.
@@ -616,9 +616,9 @@ pub trait Hands {
     fn note(&mut self, _line: &str) {}
     /// Where the carry reads the time, to say how long each step took.
     fn clock(&self) -> Clock;
-    /// Whether whoever carries has stopped, as this machine's node does
-    /// as it shuts down, so a wait ended for that rather than for want
-    /// of patience.
+    /// Whether whoever carries has stopped, as the node of the machine
+    /// carried from does as it shuts down, so a wait ended for that
+    /// rather than for want of patience.
     fn stopped(&self) -> bool;
 }
 
@@ -694,9 +694,9 @@ pub fn carry(
             (&mut said, &why),
         ));
     }
-    // The person's carry too, where a room's node carries its seat's
-    // on: the start is then the node's to ask, and where nothing
-    // starts there the node runs the seat again where it was.
+    // The person's carry too, where a worker machine's node carries its
+    // session's on: the start is then the node's to ask, and where none
+    // starts there the node runs the session again where it was.
     if matches!(asked, Asked::Ordered(_) | Asked::Person) && !carried_on.is_empty() {
         return handed_on(
             hands,
@@ -888,7 +888,7 @@ fn told_in_part<F: FnMut(&Value)>(
 }
 
 /// Whether the arrivals of `told`, their own work alone, would
-/// still start on `to`, as this machine's node judges it and as
+/// still start on `to`, as the node of `here` judges it and as
 /// [`find`] asked of every session before any was told: asked
 /// again once the node refused to tell one after them, since what
 /// refused it may refuse their starts too. The look says they were
@@ -958,7 +958,7 @@ pub fn failed_at(line: &Value) -> Option<(String, String)> {
     })
 }
 
-/// Whether a carry this machine's node carried on that failed at
+/// Whether a carry that a node carried on and that failed at
 /// `step`, as a line names it ([`failed_at`]), had asked no start on
 /// the machine it went to by then: the push and the share come before
 /// any start is asked ([`carry_told`]), so nothing of it runs there.
@@ -974,9 +974,9 @@ pub fn asked_no_start(step: &str) -> bool {
             .any(|before| before.name() == step)
 }
 
-/// The step this machine's node keeps a carry it carried on as failed
+/// The step a node keeps a carry it carried on as failed
 /// at, in place of `start`, where every start the carry asked began
-/// nowhere: this node's own placement answered it nowhere, or the
+/// nowhere: that node's own placement answered it nowhere, or the
 /// link it went to answered in words that prove nothing began there,
 /// and none went to a link that answered otherwise or not at all.
 /// Nothing of it runs where it went. The name is older than the
@@ -1087,7 +1087,7 @@ pub fn failed_here_said(
 const FAILED_SAID: usize = 1000;
 
 /// Carries on a carry a session asked of itself, once it was told, as
-/// this machine's node does, since the session can't end while the
+/// its machine's node does, since the session can't end while the
 /// command that asked runs below it: waits for `session` to carry, then
 /// carries the rest where it is `whole`, the quest's only session here,
 /// shares, starts it on `to` as carried by `ordered`, waits for it to
@@ -1945,7 +1945,7 @@ struct Saying<'a, F> {
     last: std::time::Instant,
     /// Each step begun and not yet finished, with when it began.
     open: Vec<(Step, std::time::Instant)>,
-    /// Each session handed to this machine's node to carry on, by address.
+    /// Each session handed to its machine's node to carry on, by address.
     handed: Vec<String>,
     /// How long each finished step took, in the order they finished.
     took: Vec<Took>,
@@ -2795,9 +2795,9 @@ pub(crate) struct SiblingArrival<'a> {
 /// machine it left; `here` needed by name and nothing else; no more
 /// said of its start than a carry says, but the fence it declares,
 /// whether it starts strict and its mark as the person's carry, which
-/// go on as they were said for this machine's node to judge, and
+/// go on as they were said for the node of `here` to judge, and
 /// whether it may cost, which the person's carry says as it names a
-/// machine and this machine's end takes back from each start it hands
+/// machine and the end of `here` takes back from each start it hands
 /// on; and a name it is asked under, by which one asked again joins
 /// its start.
 /// The name is the leaving room's node's to choose and proves
@@ -2934,12 +2934,13 @@ pub(crate) fn sessions_own_arrival<'a>(
 /// [`ORDERED_ARRIVES_WITHIN`] before `now` and no further ahead of it
 /// than two clocks may stand apart ([`kept::BEGUN_AHEAD`]); or why
 /// none does, as the newest such carry told misses. One of no time
-/// is no word, this machine's own telling is none, and the room that
-/// asks is
-/// never that machine. A told carry is matched by its quest and
+/// is no word, this machine's own telling is none, and the machine that
+/// asks is never that machine. A told carry is matched by its quest and
 /// machines and not by its session: the machine that ordered it can't
 /// know, before the room answers, which sessions go, and which arrive
 /// is the leaving room's word, as their files are.
+///
+/// Why names `here` as the machine whose clock one is dated ahead of.
 pub(crate) fn told_by_its_maker<'a>(
     told: &'a std::collections::BTreeMap<String, Vec<Value>>,
     asked: &SiblingArrival<'_>,
@@ -2961,6 +2962,7 @@ pub(crate) fn told_by_its_maker<'a>(
         }
         None => said(line, "by") == Some("person"),
     };
+    let ahead = format!("is dated more than five minutes ahead of {here}'s clock");
     let mut missed: Option<(jiff::Timestamp, &str)> = None;
     let another = |teller: &str| teller != arrives.from && teller != here;
     for (teller, lines) in told.iter().filter(|(teller, _)| another(teller)) {
@@ -2974,7 +2976,7 @@ pub(crate) fn told_by_its_maker<'a>(
             } else if now.duration_since(at) > ORDERED_ARRIVES_WITHIN {
                 "was ordered more than an hour before now"
             } else if at.duration_since(now) > kept::BEGUN_AHEAD {
-                "is dated more than five minutes ahead of this machine's clock"
+                ahead.as_str()
             } else {
                 return Ok(teller);
             };
@@ -3159,6 +3161,7 @@ mod tests {
     use crate::timings::{Clock, Took};
     use crate::wire::{Start, Started, Taking};
 
+    mod clock_ahead;
     mod failed_here;
     mod framed;
     mod handed;
@@ -3211,7 +3214,7 @@ mod tests {
         Kept(String),
     }
 
-    /// What this machine's node does once the starts there are waited for.
+    /// What the carry's node does once the starts there are waited for.
     #[derive(Clone, Copy, Default, PartialEq, Eq)]
     enum Node {
         #[default]
@@ -3365,7 +3368,7 @@ mod tests {
         /// What the carry waits for, its answer once told to wait afresh,
         /// as the answer step is.
         waiting: Waiting,
-        /// What this machine's node does once the starts there are waited
+        /// What the carry's node does once the starts there are waited
         /// for.
         node: Node,
         /// Who the node proves ordered an `ordered-carry`.
@@ -4426,8 +4429,8 @@ mod tests {
                 "{start:?}"
             );
         }
-        // What this machine's node judges is passed on as it was said,
-        // and whether it may cost is this machine's end's to take back.
+        // What skiff's node judges is passed on as it was said, and
+        // whether it may cost is skiff's end's to take back.
         let mut judged = siblings("s1", None);
         (judged.strict, judged.carries) = (true, true);
         judged.work.fence = Some(crate::placement::DeclaredFence {
@@ -4472,10 +4475,9 @@ mod tests {
         }
     }
 
-    // A council on this change, 6 December 2026: what a seat's own
-    // arrival may say was proved only through a link, with one bad
-    // cell and reasons of one-byte letters, so a cell named as the
-    // person or a reason that turns a line's direction went untried.
+    // A session's own arrival is judged past one bad cell and reasons
+    // of one-byte letters: a cell named as the person and a reason
+    // that turns a line's direction are tried too.
     #[test]
     fn a_sessions_own_arrival_names_a_cells_address_and_a_reason_that_shows_whole() {
         let one = Done {
@@ -4635,9 +4637,7 @@ mod tests {
         assert_eq!(by("2026-12-05T12:05:00Z"), kestrel, "five minutes ahead");
         assert_eq!(
             by("2026-12-05T12:05:00.001Z"),
-            Err(of(
-                "is dated more than five minutes ahead of this machine's clock"
-            ))
+            Err(of("is dated more than five minutes ahead of skiff's clock"))
         );
         assert_eq!(by("soon"), Err(untold.clone()), "one of no time is no word");
         let lines = vec![
@@ -4656,9 +4656,7 @@ mod tests {
         ];
         assert_eq!(
             let_by("kestrel", lines, &asked),
-            Err(of(
-                "is dated more than five minutes ahead of this machine's clock"
-            )),
+            Err(of("is dated more than five minutes ahead of skiff's clock")),
             "where none lets it, the newest told says why"
         );
         let altered: [fn(&mut Value); 9] = [
@@ -4710,7 +4708,7 @@ mod tests {
         );
         let ospreys = format!(
             "the carry of {QUEST} from tern that the end that made skiff told of is dated \
-             more than five minutes ahead of this machine's clock"
+             more than five minutes ahead of skiff's clock"
         );
         assert_eq!(
             two("2026-12-05T09:00:00Z", "2026-12-05T12:06:00Z"),
@@ -7632,10 +7630,10 @@ mod tests {
         );
     }
 
-    // The same round: the done files a worker beside never said it
-    // holds were named for every start, one seen to run there among
-    // them, with the way to open it here again; and not at all where
-    // the node of the machine carried from stopped.
+    // A done file a worker beside never said it holds is named for
+    // the start still silent alone, never for one seen to run there,
+    // with the way to open it here again; and where the node of the
+    // machine carried from stopped it is named too.
     #[test]
     fn a_done_file_never_held_is_said_of_the_starts_still_silent_alone() {
         let beside = || {
@@ -7741,7 +7739,7 @@ mod tests {
                  it stands here, so no session was started there; each waits in the \
                  handover here. Carry again once skiff's node is back, or "
             ),
-            "the stop is this machine's, and so is what to wait for: {said}"
+            "the stop is said as skiff's node's, and so is what to wait for: {said}"
         );
     }
 

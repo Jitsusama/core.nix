@@ -249,7 +249,8 @@ impl Taints {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Demand, Given, said_nothing};
+    use super::super::marked::said_nothing;
+    use super::super::{Demand, Given};
     use super::*;
     use crate::declared::Declared;
 

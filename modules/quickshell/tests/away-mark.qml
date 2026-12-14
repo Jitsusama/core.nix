@@ -534,8 +534,8 @@ QtObject {
         Expect.same("keys heard in fewer than five of the last ten minutes, or heard only "
             + "of another coming back or of none, say nothing of him back",
             [back(here, said, hour, keyedAgo(came, hour, [3, 2, 1, 0])),
-                back(here, said, hour, keyedAgo(came, hour, [9, 7, 5, 2, 0])),
-                back(here, said, hour, keyedAgo(came, hour, [10, 7, 5, 2, 0])),
+                back(here, said, hour, keyedAgo(came, hour, [8, 6, 4, 2, 0])),
+                back(here, said, hour, keyedAgo(came, hour, [10, 6, 4, 2, 0])),
                 back(here, said, hour, keyedAgo(came, hour, [45, 36, 27, 18, 9, 0])),
                 back(here, said, hour, keyedAgo(came, hour, [15, 14, 13, 12, 11, 0])),
                 back(here, said, hour, keyedAgo(came, hour, [3, 2, 1, 0, -1])),
@@ -546,20 +546,42 @@ QtObject {
             [0, came, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
         // The key that asks is itself one of the five, so five minutes of
         // his own keys and one stray touch five or six minutes after he
-        // left still took the mark off (a council, 2026-12-14). So a key
-        // must have come in one of the two minutes before the newest too,
-        // and the newest be this minute or, as a tick counts, the last.
-        Expect.same("keys in five of the last ten minutes say him back only where the "
-            + "newest is this minute or the one before and another lies in one of the "
-            + "two before it",
+        // left still took the mark off (a council, 2026-12-14). Asked for
+        // one more key in the two minutes before the newest, two touches
+        // a minute or two apart did the same, six or seven minutes after
+        // three of his own (the council on that). So the five newest
+        // minutes with a key in them must follow one another, each within
+        // two of the next, and the newest be this minute or, as a tick
+        // counts, the last. Minutes older than those five weigh nothing.
+        Expect.same("keys say him back only where the five newest minutes with a key in "
+            + "them follow one another, each within two of the next, and the newest is "
+            + "this minute or the one before",
             [back(here, said, hour, keyedAgo(came, hour, [9, 8, 7, 6, 5, 0])),
                 back(here, said, hour, keyedAgo(came, hour, [9, 8, 7, 6, 3, 0])),
                 back(here, said, hour, keyedAgo(came, hour, [9, 8, 7, 6, 2, 0])),
                 back(here, said, hour, keyedAgo(came, hour, [9, 8, 7, 6, 1, 0])),
+                back(here, said, hour, keyedAgo(came, hour, [9, 8, 7, 1, 0])),
+                back(here, said, hour, keyedAgo(came, hour, [9, 7, 5, 2, 0])),
+                back(here, said, hour, keyedAgo(came, hour, [7, 6, 5, 3, 1])),
+                back(here, said, hour, keyedAgo(came, hour, [9, 4, 3, 2, 1, 0])),
                 back(here, said, hour, keyedAgo(came, hour, [5, 4, 3, 2, 1])),
                 back(here, said, hour, keyedAgo(came, hour, [8, 7, 6, 5, 4, 1])),
                 back(here, said, hour, keyedAgo(came, hour, [6, 5, 4, 3, 2]))],
-            [0, 0, came, came, came, 0, 0]);
+            [0, 0, 0, 0, 0, 0, came, came, came, 0, 0]);
+        // A clock set back leaves the minutes kept reading nearer than
+        // they were: eight minutes of his keys, the clock set back seven,
+        // and one touch eight minutes after he left followed them as
+        // the tenth minute (a council, 2026-12-14). So the tally is
+        // dropped whole whenever the clock reads behind the last time it
+        // was read at, by a millisecond as by an hour.
+        const kept = keyedAgo(came, hour);
+        Expect.same("a tally is kept while the clock reads on from the last time it was "
+            + "read at, or the same, and is none once it reads behind it",
+            [AwayKeys.clocked(kept, hour, hour + 1), AwayKeys.clocked(kept, hour, hour),
+                AwayKeys.clocked(kept, 0, hour), AwayKeys.clocked(kept, hour, hour - 1),
+                AwayKeys.clocked(kept, hour, hour - 60 * minute),
+                AwayKeys.clocked(null, hour, hour + 1)],
+            [kept, kept, kept, null, null, null]);
         const heard = (before, still, now) => AwayKeys.heard(before, still, now);
         const first = heard(null, here, came + minute);
         const second = heard(first, here, came + 2 * minute);
@@ -625,11 +647,47 @@ QtObject {
                 ends.map(one => AwayKeys.retries(one))],
             [["refused | nobody is at the keys", "refused | a mark said since stands"],
                 [false, false, false, true, true, false, false]]);
-        Expect.same("the same coming back may ask again a minute after its ask, then two, "
-            + "four and so on, an hour at most, however many ended so",
-            [1, 2, 3, 6, 7, 8, 5000, 0].map(tries => AwayKeys.leftTo(at, tries) - at),
+        // A 2 the door says under its name is the door asked wrongly: a
+        // fault of ours, and one that asking again doesn't change. Read
+        // as any fault it was asked again by the same coming back, a
+        // minute on and then later, for as long as he typed (a council,
+        // 2026-12-14).
+        const wrong = [became(2, "pi-here: that time is none this door knows"),
+            became(2, "bash: no such option"), became(2, ""),
+            AwayMark.pressed(2, "", "pi-here: asked wrongly", true),
+            became(9, "pi-here: asked wrongly")];
+        Expect.same("a 2 the door says under its name is a fault that lets the same coming "
+            + "back ask no more; a 2 under no name of the door's, one a signal ended, or "
+            + "another exit under its name is a program that failed, and may",
+            wrong.map(one => `${one.kind} | ${AwayKeys.retries(one)}`),
+            ["fault | false", "fault | true", "fault | true", "fault | true", "fault | true"]);
+        Expect.same("the same coming back may ask again a minute after the minute its "
+            + "ask ended in began, then two, four and so on, an hour at most, however "
+            + "many ended so",
+            [1, 2, 3, 6, 7, 8, 5000, 0].map(tries => AwayKeys.leftTo(at + 30, tries) - at),
             [minute, 2 * minute, 4 * minute, 32 * minute, 60 * minute, 60 * minute,
                 60 * minute, minute]);
+        // The time it is left runs from the start of the minute the ask
+        // ended in. Run from the ask to the millisecond, a tick's ask
+        // was asked again at the next tick only where that one was
+        // handled no sooner in its minute, and a door slower to fail
+        // than it was left was asked again the moment it ended (a
+        // council, 2026-12-14).
+        Expect.same("an ask that ended thirty milliseconds into a minute, or one short "
+            + "of its end, is left to that minute's start and a minute on; one that "
+            + "ended five minutes after it was asked, the second in a row, is left two "
+            + "minutes from the minute it ended in, not from its ask",
+            [AwayKeys.leftTo(at + 30, 1) - at, AwayKeys.leftTo(at + minute - 1, 1) - at,
+                AwayKeys.leftTo(at + 5 * minute + 5, 2) - at],
+            [minute, minute, 7 * minute]);
+        // Another coming back starts the count of asks that ended so
+        // anew, which only the order of the piece's cases held (a
+        // council, 2026-12-14).
+        Expect.same("the asks in a row that ended by a fault or a door gone are counted "
+            + "on for the coming back last asked for, and from none for another",
+            [AwayKeys.tried(3, came, came), AwayKeys.tried(3, came + minute, came),
+                AwayKeys.tried(0, came, 0)],
+            [3, 0, 0]);
         Expect.same("a key while his keys are said still, with a coming back that bears "
             + "no time, or at a time that is none is counted for no coming back",
             [heard(first, { word: "still", since: came, stillFrom: 0 }, came + minute),
@@ -651,6 +709,44 @@ QtObject {
             ["false | launcher: said back by keys in use ten minutes: marked here",
                 "false | launcher: said back by keys in use ten minutes: it said no line",
                 `true | ${ended} 20: nobody is there`, `true | ${ended} 9 by a fault: x`]);
+        // say-back says under its name that a door took no mark's time
+        // and was asked as a press asks (../say-back.sh): the journal's
+        // line for a mark taken off so read as one a weighed ask left,
+        // so nothing told afterwards which it had been (a council,
+        // 2026-12-14). The journal says it beside the exit, whatever the
+        // door then answered.
+        const bare = "say-back: this door takes no mark's time, so it is asked as a press asks";
+        const noted = "(the door takes no mark's time, so it was asked as a press asks)";
+        const barely = (code, out, err) => AwayMark.written(code,
+            AwayMark.pressed(code, out, err, false), true, AwayKeys.bare(err)).text;
+        Expect.same("the journal says his keys' ask was asked bare where say-back's line of "
+            + "that stands on stderr, a tab after its name or a space or two, or under "
+            + "a line say-back said before it, whatever "
+            + "the door then answered, and never where it doesn't, under say-back's other "
+            + "line, a line that opens otherwise, one whose word runs on past the "
+            + "mark's time or one that only holds it",
+            [barely(0, "pi-here: marked here", bare),
+                barely(20, "", `${bare}\npi-here: nobody is there`),
+                barely(1, "", `${bare}\nNode.js v22`),
+                barely(0, "pi-here: marked here", bare.replace(": ", ":\t")),
+                barely(0, "pi-here: marked here", bare.replace(": ", ":  ")),
+                barely(0, "pi-here: marked here", `say-back: couldn't mark\n${bare}`),
+                barely(0, "pi-here: marked here", "say-back: couldn't mark"),
+                barely(0, "pi-here: marked here", "say-back: this door takes no marks"),
+                barely(0, "pi-here: marked here", bare.replace("time,", "timetable,")),
+                barely(0, "pi-here: marked here", `pi-here: it said ${bare}`),
+                barely(0, "pi-here: marked here", undefined)],
+            [`launcher: said back by keys in use ten minutes ${noted}: marked here`,
+                `${ended} 20 ${noted}: nobody is there`,
+                `${ended} 1 by a fault ${noted}: ${bare} | Node.js v22`,
+                `launcher: said back by keys in use ten minutes ${noted}: marked here`,
+                `launcher: said back by keys in use ten minutes ${noted}: marked here`,
+                `launcher: said back by keys in use ten minutes ${noted}: marked here`,
+                "launcher: said back by keys in use ten minutes: marked here",
+                "launcher: said back by keys in use ten minutes: marked here",
+                "launcher: said back by keys in use ten minutes: marked here",
+                "launcher: said back by keys in use ten minutes: marked here",
+                "launcher: said back by keys in use ten minutes: marked here"]);
     }
 
     function cases() {

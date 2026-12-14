@@ -207,7 +207,36 @@ rm "${work}/bin/git"
 ends 0 "${asked}" "a head git can't name the moved Rust of has its layout asked, then is built"
 run_times 1 "its script is run"
 logged lacks "${unasked}" "the log doesn't say the head moves no Rust"
-logged holds "fatal: no stand-in says which Rust moved" "and it keeps what git said"
+logged holds "git said: fatal: no stand-in says which Rust moved" \
+  "and it keeps what git said, as git's"
+[[ ${log%%$'\n'format-rc=*} == *$'\n'"git said: fatal: no stand-in says which Rust moved"* ]] || {
+  echo "FAIL what git said stands above the end of the step that came after it: ${log}" >&2
+  failed=1
+}
+
+# A git that says a word as it names the Rust moved and names none,
+# and an uptime that says one that reads as a run's end: no step
+# comes ahead of the three laid side by side, so git's word is said
+# once, ahead of them, and uptime's is said as uptime's.
+printf '#!%s\n' "${BASH}" > "${work}/bin/git"
+cat >> "${work}/bin/git" << EOF
+[[ " \$* " != *" diff --name-only "*" -- *.rs "* ]] || echo "warning: a word of git" >&2
+exec "${real_git}" "\$@"
+EOF
+printf '#!%s\necho rc=7 >&2\n' "${BASH}" > "${work}/bin/uptime"
+chmod +x "${work}/bin/git" "${work}/bin/uptime"
+orders
+ran "${unmoved}"
+rm "${work}/bin/git" "${work}/bin/uptime"
+ends 0 "${built}" "a head whose git and uptime say a word is built as another"
+said=$'\n'"git said: warning: a word of git"$'\n'
+[[ ${log%%$'\n'"the tests run at the head "*}$'\n' == *"${said}"* &&
+  ${log#*"${said}"} != *"${said:1}"* ]] || {
+  echo "FAIL a word git said ahead of the steps laid at once is said once, above them: ${log}" >&2
+  failed=1
+}
+logged holds "uptime said: rc=7" "a word uptime said is said as uptime's"
+logged lacks "rc=7" "and in no line of its own"
 
 # A gate whose word names its dev shell, as a repository's own does:
 # the call its red line says enters that shell.

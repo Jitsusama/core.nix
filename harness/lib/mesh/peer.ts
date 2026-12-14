@@ -85,7 +85,7 @@ import {
 import { type Code, codeToSay } from "./presence-code.ts";
 import { type Footer, footerToSay } from "./presence-footer.ts";
 import { looksToSay, type SaidLook } from "./presence-looks.ts";
-import { personToSay } from "./presence-person.ts";
+import { personToSay, spokeKept, spokeNow } from "./presence-person.ts";
 import { liveRoles, type Roles } from "./presence-roles.ts";
 import { type QuestRead, roomsRefusedOf } from "./presence-rooms.ts";
 import { type ScreenFocus, screenToSay } from "./presence-screen.ts";
@@ -274,8 +274,8 @@ export interface Peer {
 	setMoving(moving: Moving | undefined): void;
 	/** Say the move waiting is off rather than made, and why. */
 	callOffMove(off: MoveOff): void;
-	/** Say a person has written in its session; it stays said. */
-	setDriven(): void;
+	/** Say a person has written in its session, and when; it stays said. */
+	setDriven(at?: number): void;
 	/** Say whether it is its person's own window, where that changed. */
 	setOwnWindow(own: boolean): void;
 	/**
@@ -634,9 +634,9 @@ export function localPeer(at: Surroundings): Peer {
 			: undefined;
 	// Words a person wrote stay in its log, whichever process holds it,
 	// and a log rolled over into a fresh one is the same conversation,
-	// which holds none of them: so it is read from the presence it
-	// carries on from too, and passes to no other session.
-	let driven = before?.driven === true;
+	// which holds none: so that and when they wrote is read from the
+	// presence it carries on from too, and passes to no other session.
+	let spoke = spokeKept(before);
 	// What the person said in it of themselves is a dated state, which
 	// stands through a start until they say otherwise in it.
 	let person = at.presences.of(at.session)?.person;
@@ -988,7 +988,7 @@ export function localPeer(at: Surroundings): Peer {
 			...(repo ? { repo } : {}),
 			...(moving ? { moving } : {}),
 			...(moveOff ? { moveOff } : {}),
-			driven,
+			...spoke,
 			// An ended session takes nothing, a turn or otherwise.
 			...(ownWindow && !ended ? { ownWindow: true as const } : {}),
 			// An ended session is shown in no window.
@@ -1212,7 +1212,7 @@ export function localPeer(at: Surroundings): Peer {
 			return moving;
 		},
 		get driven() {
-			return driven;
+			return spoke.driven;
 		},
 		get ownWindow() {
 			return ownWindow;
@@ -1413,9 +1413,9 @@ export function localPeer(at: Surroundings): Peer {
 			moveOff = off;
 			publish();
 		},
-		setDriven() {
-			if (driven) return;
-			driven = true;
+		setDriven(at) {
+			if (spoke === spokeNow(spoke, at)) return;
+			spoke = spokeNow(spoke, at);
 			publish();
 		},
 		setOwnWindow(own) {

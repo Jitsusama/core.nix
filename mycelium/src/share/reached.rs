@@ -995,7 +995,7 @@ mod tests {
             &format!("---\nparent: {parent}\n---\n# Child\n"),
         );
         places.offer(QUEST, &[]).expect("shared");
-        places.give_a_seat("skiff", QUEST).expect("a seat given");
+        places.give_a_session("skiff", QUEST).expect("a seat given");
         put(
             places.record(QUEST).join("README.md"),
             &format!("---\nparent: {other}\n---\n# Child\n"),
@@ -1071,7 +1071,7 @@ mod tests {
             &format!("---\nparent: {parent}\n---\n# Child\n"),
         );
         places.offer(QUEST, &[]).expect("shared");
-        places.give_a_seat("skiff", QUEST).expect("a seat given");
+        places.give_a_session("skiff", QUEST).expect("a seat given");
         places.ledgers().stop(parent).expect("shared no longer");
         says_skiff_holds(
             &places,
@@ -1106,7 +1106,7 @@ mod tests {
             &format!("---\nparent: {parent}\n---\n# Child\n"),
         );
         places.offer(QUEST, &[]).expect("shared");
-        places.give_a_seat("skiff", QUEST).expect("a seat given");
+        places.give_a_session("skiff", QUEST).expect("a seat given");
         says_skiff_holds(
             &places,
             holds_here(&places, QUEST, "kestrel").expect("read"),

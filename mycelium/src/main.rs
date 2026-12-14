@@ -8040,7 +8040,7 @@ fn share(sharing: Sharing, realm: String, socket: &Path) -> io::Result<()> {
 /// outside the gifts'.
 fn writes_it(shares: &Places, to: &str, quest: &str) -> bool {
     let name = std::path::Component::Normal(to.as_ref());
-    let marked = || shares.given_to_write(to, quest) || shares.given_a_seat(to, quest);
+    let marked = || shares.given_to_write(to, quest) || shares.given_a_session(to, quest);
     Path::new(to).components().eq([name]) && marked()
 }
 
@@ -8051,7 +8051,7 @@ fn writes_it(shares: &Places, to: &str, quest: &str) -> bool {
 /// a seat being less, with what narrows it. A seat asked of a seat
 /// is said nothing.
 fn writing_stays(shares: &Places, (to, quest): (&str, &str), gift: Gift) {
-    let given_a_session = shares.given_a_seat(to, quest);
+    let given_a_session = shares.given_a_session(to, quest);
     match (gift, given_a_session) {
         (Gift::Seat, true) => {}
         (Gift::Seat, false) => tell!(
@@ -8174,7 +8174,7 @@ fn given_as(
     shares.offer_to(to, quest, scratch)?;
     match gift {
         Gift::Write => shares.give_to_write(to, quest),
-        Gift::Seat => shares.give_a_seat(to, quest),
+        Gift::Seat => shares.give_a_session(to, quest),
         _ => Ok(()),
     }
 }
@@ -8421,7 +8421,7 @@ fn writing_left(
              --read` takes it back"
         );
     }
-    Some(if marks.given_a_seat(to, quest) {
+    Some(if marks.given_a_session(to, quest) {
         "seat"
     } else {
         "given"

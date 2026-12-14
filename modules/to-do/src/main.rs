@@ -805,7 +805,7 @@ impl Daemon {
             .iter()
             .filter(|todo| self.afar.contains(&todo.key));
         let afar = afar.map(|todo| (todo.key.clone(), acts::sayer(&todo.item)));
-        let afar: BTreeMap<String, String> = afar.collect();
+        let afar: acts::Afar = afar.collect();
         let settled = acts.word(&self.beside.settled, &afar);
         let mut records = stream::records(
             &self.todos,
@@ -819,7 +819,7 @@ impl Daemon {
         }
         records.extend(self.caught.records(jiff::Timestamp::now()));
         acts::marked(&mut records, &afar);
-        acts.told(&records);
+        acts.told(&records, &afar);
         shared.change(records, sources);
     }
 

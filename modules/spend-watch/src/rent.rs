@@ -25,6 +25,11 @@ pub const UNSEEN: f64 = HOUR;
 /// shape; in any other it pays for its disks alone.
 const RUNNING: &str = "RUNNING";
 
+/// The most GB one disk is taken to hold, some fifteen times the
+/// largest the cloud rents: a size past it, below nothing or no number
+/// is a line gone wrong, and counts nothing rather than a month's rent.
+const MOST_GB: f64 = 1_000_000.0;
+
 /// Where the samples are and what each thing in them costs, as the
 /// config says.
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
@@ -119,7 +124,10 @@ impl Renting {
     /// numbers would say a zero below nothing.
     fn held_at(&self, disks: &[Disk]) -> f64 {
         let price = |disk: &Disk| self.disks.get(&disk.kind).copied().unwrap_or(0.0);
-        let held: f64 = disks.iter().map(|disk| disk.gb * price(disk) / MONTH).sum();
+        let sized = disks
+            .iter()
+            .filter(|disk| (0.0..=MOST_GB).contains(&disk.gb));
+        let held: f64 = sized.map(|disk| disk.gb * price(disk) / MONTH).sum();
         if held > 0.0 { held } else { 0.0 }
     }
 
@@ -151,45 +159,33 @@ impl Renting {
         shapes.chain(kinds).cloned().collect()
     }
 
-    /// What each thing cost over the `seconds` between two samples. A
-    /// machine running in both ran the whole span, and one running in one
-    /// of the two half of it, since nothing says when it changed; every
-    /// disk listed in either pays for the whole.
+    /// What each thing cost over the `seconds` between two samples: half
+    /// the span at what it costs an hour as the one sample lists it, and
+    /// half as the other does, since nothing says when it changed. So a
+    /// machine running in both ran the whole span and one running in one
+    /// of the two half of it, and a disk both list pays the whole and one
+    /// only one lists half, on a machine or loose: a disk that moved
+    /// between a machine and the loose list, as one left loose by a
+    /// machine deleted, pays once. The loose disks are summed and not
+    /// told apart, so two of one name are each counted, as two machines
+    /// of one name are under it.
     pub fn between(&self, before: &Sample, after: &Sample, seconds: f64) -> Vec<Cost> {
-        let hours = seconds / HOUR;
-        let by_name = |sample: &'_ Sample| -> BTreeMap<String, Machine> {
-            let machines = sample.machines.iter().cloned();
-            machines
-                .map(|machine| (machine.name.clone(), machine))
-                .collect()
-        };
-        let (was, is) = (by_name(before), by_name(after));
-        let names: BTreeSet<&String> = was.keys().chain(is.keys()).collect();
-        let mut costs: Vec<Cost> = names
-            .into_iter()
-            .filter_map(|name| {
-                let listed = is.get(name).or_else(|| was.get(name))?;
-                let ran: f64 = [was.get(name), is.get(name)]
-                    .into_iter()
-                    .flatten()
-                    .map(|machine| self.runs_at(machine) / 2.0)
-                    .sum();
-                Some(Cost {
-                    machine: name.clone(),
-                    ran: ran * hours,
-                    disks: self.held_at(&listed.disks) * hours,
-                })
-            })
-            .collect();
-        let mut loose: BTreeMap<&str, &Disk> = BTreeMap::new();
-        for disk in before.unattached.iter().chain(&after.unattached) {
-            loose.insert(&disk.name, disk);
+        let half = seconds / HOUR / 2.0;
+        let mut machines: BTreeMap<&str, Cost> = BTreeMap::new();
+        for machine in before.machines.iter().chain(&after.machines) {
+            let cost = machines.entry(&machine.name).or_insert_with(|| Cost {
+                machine: machine.name.clone(),
+                ran: 0.0,
+                disks: 0.0,
+            });
+            cost.ran += self.runs_at(machine) * half;
+            cost.disks += self.held_at(&machine.disks) * half;
         }
-        let loose: Vec<Disk> = loose.into_values().cloned().collect();
+        let mut costs: Vec<Cost> = machines.into_values().collect();
         costs.push(Cost {
             machine: String::new(),
             ran: 0.0,
-            disks: self.held_at(&loose) * hours,
+            disks: (self.loose(before) + self.loose(after)) * half,
         });
         costs
     }

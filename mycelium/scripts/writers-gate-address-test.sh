@@ -45,7 +45,7 @@ if [[ -f \${STUB}/unread-main && \$* == *--format=%ae%n%ce*refs/remotes/origin/m
   exit 128
 fi
 if [[ -f \${STUB}/unread-rule && \$1 == cat-file && \$2 == blob ]]; then
-  echo "fatal: no stand-in reads the rule" >&2
+  printf 'fatal: no stand-in reads the rule\n\nrc=0\n' >&2
   exit 128
 fi
 if [[ -f \${STUB}/unread-watch && \$1 == cat-file && \$2 == blob ]]; then
@@ -369,7 +369,7 @@ ran "${work}/ruleless-origin" "${ruleless}"
 unread_to "${ruleless}"
 refused "${want}" \
   "a main that holds no rule of a head's address is refused as unread"
-[[ ${log%%ADDRESS IS RED*} == *"fatal: "*"writers-gate-address.sh"* ]] || {
+[[ ${log%%ADDRESS IS RED*} == *$'\n'"git said: fatal: "*"writers-gate-address.sh"* ]] || {
   echo "FAIL what git said of the rule it couldn't read stands above the refusal: ${log}" >&2
   failed=1
 }
@@ -379,8 +379,13 @@ ran "${work}/origin" "${alike}" unread-rule
 unread_to "${alike}"
 refused "${want}" \
   "a rule git lists and can't read by its id is refused as unread"
-[[ ${log%%ADDRESS IS RED*} == *"fatal: no stand-in reads the rule"* ]] || {
+[[ ${log%%ADDRESS IS RED*} == *$'\n'"git said: fatal: no stand-in reads the rule"* ]] || {
   echo "FAIL what git said of the rule it couldn't read by its id stands above: ${log}" >&2
+  failed=1
+}
+[[ ${log} != *$'\n'"rc=0"$'\n'* && ${log} != *$'\n'"git said: "$'\n'* &&
+  ${log%%ADDRESS IS RED*} == *$'\n'"git said: rc=0"$'\n'* ]] || {
+  echo "FAIL a line of git's that reads as a run's end is said as git's, no empty one: ${log}" >&2
   failed=1
 }
 # Nor does a main whose rule isn't whole. `unwhole WHY SED...` makes
@@ -407,7 +412,7 @@ unwhole() {
 }
 unwhole "a rule cut short inside its judging, which is no script to bash, judges no head" \
   -n '1,/^if /p'
-[[ ${log%%ADDRESS IS RED*} == *"syntax error"* ]] || {
+[[ ${log%%ADDRESS IS RED*} == *$'\n'"bash said: "*"syntax error"* ]] || {
   echo "FAIL what bash said of a rule cut short stands above the refusal: ${log}" >&2
   failed=1
 }
@@ -517,14 +522,14 @@ ran "${work}/origin" "${alike}" unread-head
 named "${main}" "${alike}"
 refused "git could not read the commits of ${alike:0:12} over main, ${unread} ${names} ${mend}" \
   "a head whose commits git can't read is refused as unread"
-[[ ${log%%ADDRESS IS RED*} == *"fatal: no stand-in reads the head's commits"* ]] || {
+[[ ${log%%ADDRESS IS RED*} == *$'\n'"git said: fatal: no stand-in reads the head's commits"* ]] || {
   echo "FAIL what git said of the head's commits stands above the refusal: ${log}" >&2
   failed=1
 }
 ran "${work}/origin" "${alike}" unread-main
 refused "git could not read the last commits under origin's main, ${unread} ${count} ${mend}" \
   "a main whose commits git can't read is refused as unread"
-[[ ${log%%ADDRESS IS RED*} == *"fatal: no stand-in reads main's commits"* ]] || {
+[[ ${log%%ADDRESS IS RED*} == *$'\n'"git said: fatal: no stand-in reads main's commits"* ]] || {
   echo "FAIL what git said of main's commits stands above the refusal: ${log}" >&2
   failed=1
 }
@@ -573,7 +578,7 @@ ran "${work}/watchless-origin" "${watchless}"
 unread_to "${watchless}"
 refused "${want}" \
   "a main that holds no watch of a step of tests is refused as unread"
-[[ ${log%%WATCHED IS RED*} == *"fatal: "*"${part}"* ]] || {
+[[ ${log%%WATCHED IS RED*} == *$'\n'"git said: fatal: "*"${part}"* ]] || {
   echo "FAIL what git said of the watch it couldn't read stands above the refusal: ${log}" >&2
   failed=1
 }
@@ -583,7 +588,7 @@ ran "${work}/origin" "${alike}" unread-watch
 unread_to "${alike}"
 refused "${want}" \
   "a watch git lists and can't read by its id is refused as unread"
-[[ ${log%%WATCHED IS RED*} == *"fatal: no stand-in reads the watch"* ]] || {
+[[ ${log%%WATCHED IS RED*} == *$'\n'"git said: fatal: no stand-in reads the watch"* ]] || {
   echo "FAIL what git said of the watch it couldn't read by its id stands above: ${log}" >&2
   failed=1
 }
@@ -592,7 +597,8 @@ refused "${want}" \
 rm -f "${work}/planted-ran"
 unwhole "a watch cut short inside a function, which is no script to bash, watches no step" \
   -n -e "1i : > '${work}/planted-ran'" -e '1,/^threads() {/p'
-[[ ${log%%WATCHED IS RED*} == *"syntax error"* && ! -e ${work}/planted-ran ]] || {
+[[ ${log%%WATCHED IS RED*} == *$'\n'"bash said: "*"syntax error"* &&
+  ! -e ${work}/planted-ran ]] || {
   echo "FAIL what bash said of a watch cut short stands above, and none of it is run: ${log}" >&2
   failed=1
 }

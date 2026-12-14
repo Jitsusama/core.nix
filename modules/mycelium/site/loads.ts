@@ -114,13 +114,21 @@ function shareOf(machine: Now["machines"][number]): Share | null {
   return typeof share === "object" && share !== null ? share : null;
 }
 
+/**
+ * A count of cells as a reading gives it, or none where it gives no number: a reading is
+ * a stranger's, and what it sends in a count's place is drawn as markup if let through.
+ */
+function cellsOf(count: unknown): number {
+  return typeof count === "number" && Number.isFinite(count) ? count : 0;
+}
+
 /** A machine's line: its load as a whole percent, its cells, and what is held of it. */
 function loadOf(name: string, share: Share, held: readonly string[]): Load {
   return {
     name,
     percent: typeof share.load === "number" ? Math.round(share.load * PERCENT) : null,
-    busy: share.busy ?? 0,
-    idle: share.idle ?? 0,
+    busy: cellsOf(share.busy),
+    idle: cellsOf(share.idle),
     over: share.over === true,
     held,
   };

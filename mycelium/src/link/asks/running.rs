@@ -633,6 +633,13 @@ impl<S: Store> End<S> {
             }
             RunSaid::Taken(ask) => Frame::Taken { ask },
             RunSaid::Feed(ask, feed) => Frame::Feed { ask, feed },
+            RunSaid::Unfed(ask, sent) => {
+                // One that ended or was let go meanwhile is told nothing.
+                if !self.unfed(ask, sent) {
+                    return Ok(());
+                }
+                Frame::Unrun { ask }
+            }
             RunSaid::FeedTaken(ask) => {
                 self.runs.takes_a_feed(ask);
                 Frame::FeedTaken { ask }

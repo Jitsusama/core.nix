@@ -5,7 +5,10 @@
 
 use std::time::Duration;
 
-use super::harness::{a_workers_harness, cut_under, found, judged, records, unshared, works};
+use super::harness::{
+    PIPE_WITHIN, a_workers_harness, cut_under, ended_within, found, judged, records, unshared,
+    works,
+};
 use super::*;
 
 /// Has this thread's judgings read the time `by` later from now on.
@@ -533,11 +536,52 @@ fn a_record_named_late_in_an_hour_is_named_again_an_hour_after_it_was() {
     );
 }
 
+// An hour is the least a name waits to be said again: a minute short
+// of it the log holds the name once still.
+#[test]
+fn a_record_named_is_not_named_again_a_minute_short_of_its_hour() {
+    let machine = Machine::new();
+    let (harness, apart) = a_workers_harness(&machine);
+    works(&harness, "s-apart", OTHER);
+    fs::write(harness.join("work/cut/bad.json"), "no record").expect("written");
+    let named = unread_record(&harness, "bad.json", "holds no record the node can read");
+    let before = crate::lines::said().len();
+    let trees = found(&harness);
+    later(Duration::from_secs(59 * 60));
+    assert_eq!(
+        judged(&machine, &trees, &apart),
+        unshared(&apart),
+        "the record beside it is read fifty-nine minutes on"
+    );
+    assert_eq!(
+        said_since(before, "can't read"),
+        std::slice::from_ref(&named),
+        "a minute short of the hour it is not named again"
+    );
+    later(Duration::from_secs(60));
+    assert_eq!(
+        judged(&machine, &trees, &apart),
+        unshared(&apart),
+        "and read a minute after that"
+    );
+    assert_eq!(
+        said_since(before, "can't read"),
+        [named.clone(), named],
+        "at the hour it is named again"
+    );
+}
+
 // The three of a record's faults a listing can meet that no record's
 // words bring about: each is said by its name, and a pipe laid there
 // is opened without waiting and holds nothing to read.
 #[test]
 fn a_record_too_long_a_link_or_a_pipe_is_said_by_its_name() {
+    ended_within(PIPE_WITHIN, each_is_said_by_its_name);
+}
+
+/// What the case of a record too long, a link and a pipe holds, on
+/// whichever thread runs it.
+fn each_is_said_by_its_name() {
     let machine = Machine::new();
     let (harness, apart) = a_workers_harness(&machine);
     works(&harness, "s-apart", OTHER);

@@ -91,6 +91,12 @@ pub enum Missed {
     /// The accessory couldn't prove it knew the code, or signed as
     /// another accessory: it isn't the one being paired.
     Forged,
+    /// The accessory, having proved itself at verify's M2, refused this
+    /// machine's proof at M4: it no longer holds a pairing with it. An
+    /// error said before M2's proof is only `Said`, since anything at its
+    /// address can say it; M4 is still sent in the clear, so only one on
+    /// the path between the two could forge it.
+    Forgotten,
     /// No randomness could be had for a key.
     Unrandom,
     /// The controller's kept key doesn't open as one.
@@ -349,7 +355,10 @@ pub fn verify(
         kind::ENCRYPTED,
         &sealed(&key, labelled(*b"PV-Msg03"), &[], &inner.bytes())?,
     );
-    step(exchange, PATH, &proving, 4)?;
+    step(exchange, PATH, &proving, 4).map_err(|why| match why {
+        Missed::Said(Missed::AUTHENTICATION) => Missed::Forgotten,
+        other => other,
+    })?;
     Ok(Keys {
         write: derived(&shared, b"Control-Salt", b"Control-Write-Encryption-Key")?,
         read: derived(&shared, b"Control-Salt", b"Control-Read-Encryption-Key")?,

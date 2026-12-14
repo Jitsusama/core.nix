@@ -141,6 +141,26 @@ fn undone(entry: &Value) -> String {
     }
 }
 
+/// Which disk the pass `entry` ran on, said before all else of it: a
+/// night's passes on two disks were told apart only by their bands. A
+/// journal from before passes said so names none.
+fn on_disk(entry: &Value) -> String {
+    entry["disk"]
+        .as_str()
+        .map_or_else(String::new, |disk| format!("{disk}: "))
+}
+
+/// What the pass `entry` took and ended before measuring, said beside
+/// what it freed, which is what it measured: before how it ended, since
+/// a terminal cuts a row at its end, and a pass stopped as it settles
+/// ends in more words than most rows have room for.
+fn taken_unmeasured(entry: &Value) -> String {
+    let taken = entry["unmeasured"].as_u64().filter(|taken| *taken > 0);
+    taken.map_or_else(String::new, |taken| {
+        format!("{} taken unmeasured; ", size(taken))
+    })
+}
+
 /// What a pass that ended for something else gave way to, said after
 /// how it ended: a stopped pass otherwise reads as one the guard's own
 /// stop cut. A journal from before passes said so says nothing, and
@@ -178,19 +198,9 @@ pub(super) fn said(entry: &Value) -> [String; 4] {
             entry["why"].as_str().unwrap_or_default().to_owned(),
             size(entry["freed"].as_u64().unwrap_or(0)),
             format!(
-                "{}{}{}{}{}{}{}",
-                // What it freed is what it measured, so what it took and
-                // ended before measuring is said beside it: first, since
-                // a terminal cuts a row at its end, and a pass stopped
-                // as it settles ends in more words than most rows have
-                // room for.
-                entry["unmeasured"]
-                    .as_u64()
-                    .filter(|unmeasured| *unmeasured > 0)
-                    .map_or_else(String::new, |unmeasured| format!(
-                        "{} taken unmeasured; ",
-                        size(unmeasured)
-                    )),
+                "{}{}{}{}{}{}{}{}",
+                on_disk(entry),
+                taken_unmeasured(entry),
                 entry["end"].as_str().unwrap_or("?"),
                 gave_way(entry),
                 undone(entry),

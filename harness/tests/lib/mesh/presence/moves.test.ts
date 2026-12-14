@@ -117,6 +117,41 @@ describe("this session's peer", () => {
 		expect(again.driven, "kept through its next start").toBe(true);
 	});
 
+	// A list of sessions on another machine says which the person was
+	// in last by this, so it moves as they write and by nothing else.
+	it("says when its person last wrote, moved by a later line alone and kept through a start and a roll", () => {
+		const at = { ...surroundings(), owner: { pid: 4100, startedAt: 1000 } };
+		// An hour back, since a peer says no time ahead of its clock.
+		const first = Math.floor(Date.now() / 1000) * 1000 - 3_600_000;
+		const later = new Date(first + 90_000).toISOString();
+		const peer = localPeer(at);
+		expect(at.presences.of(session)?.spoken_at).toBeUndefined();
+		peer.setDriven(first);
+		expect(at.presences.of(session)?.spoken_at, "the first line's").toBe(
+			new Date(first).toISOString(),
+		);
+		peer.setDriven(first + 90_000);
+		peer.setDriven(first);
+		peer.setDriven();
+		expect(at.presences.of(session)?.spoken_at, "the later line's").toBe(later);
+
+		const adopted = localPeer({ ...at, owner: { pid: 5200, startedAt: 2000 } });
+		adopted.refresh();
+		expect(at.presences.of(session)?.spoken_at, "through a start").toBe(later);
+		localPeer({ ...at, session: "01a19244-rolled", previous: session });
+		expect(
+			at.presences.of("01a19244-rolled")?.spoken_at,
+			"in the log it rolled over into",
+		).toBe(later);
+		const fresh = localPeer({ ...at, session: "01a19244-new" });
+		fresh.setDriven();
+		expect(
+			at.presences.of("01a19244-new"),
+			"a line with no time known",
+		).toMatchObject({ driven: true });
+		expect(at.presences.of("01a19244-new")?.spoken_at).toBeUndefined();
+	});
+
 	it("says nobody drives a session rolled over from one nobody wrote in", () => {
 		const at = { ...surroundings(), owner: { pid: 4100, startedAt: 1000 } };
 		localPeer(at);

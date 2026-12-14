@@ -398,7 +398,9 @@ fn written(env: &Env, cut: f64, err: &mut dyn Write) -> Result<Vec<Written>, Fai
                     continue;
                 };
                 let at = entry["at"].as_f64().unwrap_or(0.0);
-                if at >= cut {
+                // A start and its pass are sorted by their step's time
+                // and told from when they began, which a cut is asked by.
+                if entry["began"].as_f64().unwrap_or(at) >= cut {
                     lines.push(Written {
                         at,
                         whose,
@@ -471,8 +473,8 @@ pub(super) fn journal(
                 if entry["event"] == "begin" {
                     continue;
                 }
-                // A start is sorted by its step's time, and says when it
-                // truly began.
+                // A start and its pass are sorted by their step's time,
+                // and each says when it truly began.
                 let began = entry["began"].as_f64().unwrap_or(at);
                 let mut row = vec![
                     format!("{} ago", span(now - began)),

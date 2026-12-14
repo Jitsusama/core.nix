@@ -16,6 +16,7 @@ import {
 	type Word,
 	type WordEnd,
 } from "../../../lib/mesh/unit-word.ts";
+import { SHOAL } from "../../support/change-read-host.ts";
 import { latest, standInWatcher } from "../../support/sense-stand-ins.ts";
 import { begun, moves, passes, promised, UNIT, watching } from "./stand-ins.ts";
 
@@ -66,7 +67,7 @@ describe("a watch a reload's new load takes up", () => {
 		stage.clock.advance(REARM_MS);
 
 		expect(stage.jobs.outcomes[0]?.summary).toContain(
-			"Nothing on this machine tells of shop/world#12 any more.",
+			"Nothing on this machine tells of tideline/skiff#12 any more.",
 		);
 	});
 
@@ -155,6 +156,7 @@ describe("a watch a move carries", () => {
 				...stage.deps,
 				watcher: () => (watcher ? stage.senses.watcher : undefined),
 			},
+			SHOAL.readOf,
 			(word) => held.push(word),
 			(unit, why) => ends.push([unit, why]),
 		);
@@ -201,7 +203,7 @@ describe("a watch a move carries", () => {
 		expect(stage.jobs.outcomes).toEqual([
 			{
 				summary:
-					"Word of shop/world#12 from the machine's node (2026-12-05T17:00:05Z): checks failing, state open, merge queue none. Nothing watches it for this session now: read it once for the rest.",
+					"Word of tideline/skiff#12 from the machine's node (2026-12-05T17:00:05Z): checks failing, state open, merge queue none. Nothing watches it for this session now: read it once for the rest.",
 			},
 		]);
 		expect(stage.clock.waiting(), "timers left waiting").toBe(0);
@@ -242,7 +244,7 @@ describe("a watch a move carries", () => {
 		stage.clock.advance(1);
 
 		expect(stage.jobs.outcomes[0]?.summary).toMatch(
-			/^No word that shop\/world#12 came to rest in two hours of watching\. /,
+			/^No word that tideline\/skiff#12 came to rest in two hours of watching\. /,
 		);
 	});
 
@@ -258,7 +260,7 @@ describe("a watch a move carries", () => {
 		stage.clock.advance(1);
 
 		expect(stage.jobs.outcomes[0]?.summary).toBe(
-			"Nothing on this machine has told of shop/world#12 since this session was carried here. The node told nothing of it. Read it yourself when it matters.",
+			"Nothing on this machine has told of tideline/skiff#12 since this session was carried here. The node told nothing of it. Read it yourself when it matters.",
 		);
 	});
 
@@ -282,7 +284,7 @@ describe("a watch a move carries", () => {
 		stage.clock.advance(REARM_MS);
 
 		expect(stage.jobs.outcomes[0]?.summary).toBe(
-			"Nothing on this machine tells of shop/world#12 any more. The node told nothing of it. Read it yourself when it matters.",
+			"Nothing on this machine tells of tideline/skiff#12 any more. The node told nothing of it. Read it yourself when it matters.",
 		);
 	});
 
@@ -317,7 +319,7 @@ describe("a watch a move carries", () => {
 		});
 		taking?.start(stage.jobs.adopt("j7"));
 
-		expect(held[0]?.note()).toContain("the state of shop/world#12 more");
+		expect(held[0]?.note()).toContain("the state of tideline/skiff#12 more");
 		expect(held[0]?.note()).not.toContain("ignore");
 	});
 
@@ -325,16 +327,20 @@ describe("a watch a move carries", () => {
 		expect(takenUp({ ...CARRIED, unit: 12 }).taking).toBeUndefined();
 		expect(takenUp({ ...CARRIED, startedAt: "then" }).taking).toBeUndefined();
 		expect(
-			takenUp({ ...CARRIED, unit: "changes/delta/shop/world/12 on=failed" })
-				.taking,
+			takenUp({ ...CARRIED, unit: `${UNIT} on=failed` }).taking,
 		).toBeUndefined();
 		expect(
-			takenUp({ ...CARRIED, unit: "runs/optimus/build/12" }).taking,
+			takenUp({ ...CARRIED, unit: "runs/osprey/build/12" }).taking,
+		).toBeUndefined();
+		// A change of a host no package here registers.
+		expect(
+			takenUp({ ...CARRIED, unit: "changes/kestrel/tideline/skiff/12" }).taking,
 		).toBeUndefined();
 		expect(
 			takeUpWord(
 				{ ...CARRIED, kind: "review-checks" },
 				watching().deps,
+				SHOAL.readOf,
 				() => {},
 				() => {},
 			),

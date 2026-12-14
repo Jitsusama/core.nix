@@ -73,9 +73,11 @@ impl<S: Store> Shared<S> {
     /// [`Tray::found`] does, said through the worker socket by the
     /// lanes' account. The tray is marked as the lanes' before a line
     /// is read, so nothing so said is ever told unmarked, and no move
-    /// it makes wakes a parked cell ([`Sayer::Lanes`]). The lines are
-    /// read, cut and put to rest on a thread of their own.
+    /// it makes wakes a parked cell ([`Sayer::Lanes`]). No line of
+    /// what the node reads of itself is taken from a reader. The lines
+    /// are read, cut and put to rest on a thread of their own.
     pub(in crate::node) async fn lanes_found(&self, source: String, lines: Vec<Value>) -> Reply {
+        crate::sense::kept::said_by_receptor(&source)?;
         let sensing = Arc::clone(&self.sensing);
         let now = jiff::Timestamp::now().as_millisecond();
         let receptor = source.clone();

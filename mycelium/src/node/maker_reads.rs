@@ -60,6 +60,7 @@ use tokio::time::Instant;
 use super::Shared;
 use super::sensing::{LONGEST_WHY, ToMaker, cut};
 use crate::receptor::{self, State};
+use crate::sense::{Unit, kept};
 use crate::store::Store;
 use crate::wire::Response;
 
@@ -185,7 +186,8 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
 
     /// The machine that made this one and what it is to be asked to
     /// read, by source: what cells here sense of each source no
-    /// receptor here reads. None where this node reads no machine as
+    /// receptor here reads, and of what nodes read of themselves, only
+    /// what the maker keeps. None where this node reads no machine as
     /// its maker.
     fn asked_of_maker(&self) -> Option<(String, BTreeMap<String, ToMaker>)> {
         let maker = self.reads_its_maker().ok()?;
@@ -201,6 +203,19 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             !reads
         });
         drop(held);
+        // Of what a node reads of itself, only what the maker keeps is
+        // the maker's to say: what this node keeps it says itself.
+        for (source, to) in &mut asked {
+            if !kept::reads(source) {
+                continue;
+            }
+            let makers = |unit: &String| {
+                Unit::parse(unit).is_ok_and(|unit| kept::kept_by(&unit) == Some(&maker[..]))
+            };
+            to.units.retain(makers);
+            to.fences.retain(|unit, _| makers(unit));
+        }
+        asked.retain(|_, to| !to.units.is_empty());
         Some((maker, asked))
     }
 

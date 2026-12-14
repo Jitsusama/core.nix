@@ -74,7 +74,7 @@ impl Settled {
     /// say, by key, and `far`'s for those. A session elsewhere can name
     /// any key, so his word on its to-do never stands for the folder's
     /// that takes the key, nor the file's for one said elsewhere.
-    pub fn beside(&self, far: &Settled, afar: &BTreeMap<String, String>) -> Settled {
+    pub fn beside<T>(&self, far: &Settled, afar: &BTreeMap<String, T>) -> Settled {
         let told = |file: &Map<String, Value>, far: &Map<String, Value>| {
             let (file, far) = (file.iter(), far.iter());
             let file = file.filter(|(key, _)| !afar.contains_key(*key));

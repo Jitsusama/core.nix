@@ -19,7 +19,7 @@
 //! net devices NAME press KEY      press a key on a TV's remote (television/)
 //! net devices NAME wake           wake a TV from standby (television/)
 //! net devices NAME pair [CODE]    pair a HomeKit accessory by its code (homekit/)
-//! net devices NAME forget         unpair a HomeKit accessory, there and here (homekit/)
+//! net devices NAME forget [here]  unpair a HomeKit accessory, there and here (homekit/)
 //! net devices NAME thermostat     read a paired thermostat, or set it (homekit/)
 //! net daemon                      keep the home network's record
 //! net switch-reader ADDRESS       read the switch for the daemon (switch_reader.rs)
@@ -108,16 +108,22 @@ fn run(context: &Context) -> Result<(), Failure> {
             let network = record()?;
             homekit::pair(context, views::find(&network, name)?, code.first().copied())
         }
-        ["devices" | "device", name, "forget"] => {
+        ["devices" | "device", name, "forget", rest @ ..] => {
+            let here = homekit::here(rest).ok_or_else(unknown)?;
             let network = record()?;
-            homekit::forget(context, views::find(&network, name)?)
+            homekit::forget(context, views::find(&network, name)?, here)
         }
         ["devices" | "device", name, "thermostat", asked @ ..] => {
             let network = record()?;
             homekit::thermostat(context, views::find(&network, name)?, asked)
         }
-        _ => Err(Failure::new(Exit::Usage, "net doesn't know those words").try_this("net --help")),
+        _ => Err(unknown()),
     }
+}
+
+/// What net says to words it doesn't take.
+fn unknown() -> Failure {
+    Failure::new(Exit::Usage, "net doesn't know those words").try_this("net --help")
 }
 
 /// The answer as JSON when asked for, and otherwise the view laid out.

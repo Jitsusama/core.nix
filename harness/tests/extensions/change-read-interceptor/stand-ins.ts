@@ -7,6 +7,7 @@
 import { watchWord } from "../../../extensions/change-read-interceptor/word.ts";
 import type { Sensed } from "../../../lib/mesh/sensed.ts";
 import type { WordEnd } from "../../../lib/mesh/unit-word.ts";
+import { skiff } from "../../support/change-read-host.ts";
 import {
 	standInClock,
 	standInJobs,
@@ -14,11 +15,11 @@ import {
 	type Watched,
 } from "../../support/sense-stand-ins.ts";
 
-/** World's change these tests watch. */
-export const UNIT = "changes/delta/shop/world/12";
+/** The change as its reads name it: a made-up host's, told by `SHOAL`. */
+export const READ = skiff(12);
 
-/** The change as its reads name it. */
-export const READ = { unit: UNIT, label: "shop/world#12" };
+/** The change these tests watch. */
+export const UNIT = READ.unit;
 
 /** How a change stands, as a case says it. */
 export interface Stood {
