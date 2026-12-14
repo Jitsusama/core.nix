@@ -217,12 +217,12 @@ function scene(lively, draw, last, more) {
         beats: IN_PLACE[play].map(([pose, ms]) => held(pose, ms))
     });
     // A wander's beats, or a trip next door's, whose cells are how far onto
-    // the top beside its own it goes: next door where `next` says so, or
+    // the top beside its own it goes: next door where `trips` says so, or
     // where it's left to the draw (null), by the draw of its way.
-    const wanders = (span, sits, next) => {
+    const wanders = (span, sits, trips) => {
         const far = draw();
         const turn = draw();
-        const across = next ?? (turn % 0.5) >= 0.5 * (1 - WANDERS_ACROSS);
+        const across = trips ?? (turn % 0.5) >= 0.5 * (1 - WANDERS_ACROSS);
         const reach = across ? ACROSS : span;
         const off = { walk: true, to: "wander", across,
             cells: Math.round(reach[0] + (reach[1] - reach[0]) * far),
@@ -391,11 +391,11 @@ function wander(at) {
     const fits = left => over(left) && left >= 0 && left + at.wide <= at.across && clear(left);
     if (at.tops && at.column) {
         const mine = { left: at.column.left, right: at.column.left + at.column.width };
-        const level = at.tops.filter(top => Math.abs(top.top - at.column.top) < LEVEL);
+        const flush = at.tops.filter(top => Math.abs(top.top - at.column.top) < LEVEL);
         // The nearest level top wholly to one side of its own.
         const beside = way => way > 0
-            ? level.filter(top => top.left >= mine.right)[0]
-            : level.filter(top => top.right <= mine.left).slice(-1)[0];
+            ? flush.filter(top => top.left >= mine.right)[0]
+            : flush.filter(top => top.right <= mine.left).slice(-1)[0];
         for (const way of [at.way, -at.way]) {
             const top = beside(way);
             for (const cells of top ? [at.cells, Math.min(at.cells, ACROSS[0]), 0] : []) {
