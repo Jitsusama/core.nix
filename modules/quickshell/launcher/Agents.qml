@@ -1359,9 +1359,11 @@ Provider {
     // parts, so a new head or axes from their daemons shows where it's held.
     // A place a step holds says its rows a round trip after it's held, so
     // each change in one (`places.moved`) says them again too.
-    readonly property var everyRow: provider.wanted
-        ? (places.moved, everything().concat([budgets, spec].filter(row => row !== null)))
-        : null
+    readonly property var everyRow: provider.wanted ? everyRowNow() : null
+    function everyRowNow() {
+        void places.moved;
+        return everything().concat([budgets, spec].filter(row => row !== null));
+    }
     onEveryRowChanged: {
         if (everyRow !== null)
             changedTo(everyRow);
