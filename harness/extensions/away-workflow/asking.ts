@@ -60,12 +60,20 @@ const FLAT =
 const FOR_NOW =
 	/^(?:nothing|none)(?:\s+(?:yet|more|else|now|further|here|at all|for now|right now|needed|from you))*/i;
 
-/** What sets a nothing's reason off from it, or ends the line. */
-const SET_OFF = /^(?:[.!]?$|[.!,;:]\s+|\s*[-\u2013\u2014]+\s+|\s+\()/;
+/**
+ * What sets a nothing's reason off from it, or ends the line: a mark,
+ * or a space where the reason opens on a word that says why or how
+ * long ("nothing until the verdict is in").
+ */
+const SET_OFF =
+	/^(?:[.!]?$|[.!,;:]\s+|\s*[-\u2013\u2014]+\s+|\s+\(|\s+(?=(?:until|till|while|pending|before|since|because|now that)\b))/i;
 
 /** A reason that holds something back, or asks after all. */
 const HOLDS_BACK =
-	/^(?:but|except|unless|until|besides|beyond|yet|other than|apart from|aside from)\b|\?[)*_]*$/i;
+	/^(?:but|except|unless|besides|beyond|yet|other than|apart from|aside from)\b|\?[)*_]*$/i;
+
+/** A reason that only puts off: its nothing is for now, however flat. */
+const PUTS_OFF = /^(?:until|till|while|pending|before)\b/i;
 
 /** A question mark that ends a line, with only its emphasis closing after it. */
 const ENDS_ASKING = /\?[*_]*$/;
@@ -110,23 +118,27 @@ function undressed(line: string): string {
  * answered it."). "Nothing else", "nothing more" and "nothing yet"
  * are none: they say this reply adds no ask, and leave an earlier
  * one standing. Nor is a reason that holds something back ("nothing,
- * but ...") or ends on a question.
+ * but ...") or ends on a question, or one that only puts off
+ * ("nothing until the gate ends").
  */
 function flatNothing(said: string): boolean {
-	return nothingThen(FLAT, said);
+	return nothingThen(FLAT, said, false);
 }
 
 /**
  * Whether what a mark says opens as `nothing` does and goes on only
- * with a reason set off after it that holds nothing back.
+ * with a reason set off after it that holds nothing back. A reason
+ * that only puts off counts where `forNow` says a nothing for now does.
  */
-function nothingThen(nothing: RegExp, said: string): boolean {
+function nothingThen(nothing: RegExp, said: string, forNow: boolean): boolean {
 	const opening = nothing.exec(said)?.[0];
 	if (opening === undefined) return false;
 	const rest = said.slice(opening.length);
 	const off = SET_OFF.exec(rest)?.[0];
 	if (off === undefined) return false;
-	return !HOLDS_BACK.test(rest.slice(off.length).trim());
+	const reason = rest.slice(off.length).trim();
+	if (HOLDS_BACK.test(reason)) return false;
+	return forNow || !PUTS_OFF.test(reason);
 }
 
 /**
@@ -162,8 +174,9 @@ export function needsYouLine(text: string): string | undefined {
 			if (said !== "") {
 				// A nothing for now with its reason after it asks nothing
 				// either: on 10 December "nothing yet. Your go comes once the
-				// gate ends." rang for its person as a question.
-				return NOTHING.test(said) || nothingThen(FOR_NOW, said)
+				// gate ends." rang for its person as a question, and on 14
+				// December "nothing until the verdict is in, ..." did, twice.
+				return NOTHING.test(said) || nothingThen(FOR_NOW, said, true)
 					? undefined
 					: said;
 			}
