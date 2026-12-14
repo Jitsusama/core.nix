@@ -514,7 +514,8 @@ end took the run to ask, its `reply` an `Ok`, and again as each
 piece leaves it for that end, and the node writes
 `{"feed": ask, "piece": piece}`, `piece` a `{"Piece": base64}` or
 `"End"` as at the socket, only against that word, the first too.
-So one piece at most waits in the link's process, ahead of the
+So, of a link that writes that word only as it takes a piece,
+one piece at most waits in the link's process, ahead of the
 other machine's word that it takes one; where that machine's node
 refuses the run, that piece reached the link's process and none
 crossed the link. A fed run's input so goes to whoever holds that
@@ -534,7 +535,11 @@ the first is owed is paid nothing more. One the node reads after
 that piece went is paid the next, whether or not the link had taken
 the piece: the word names no piece, so the node can't tell a word
 said twice from the next turn. One read as that piece goes is paid
-either. The node waits 180 seconds (`SILENT_AFTER`, the time a link
+either. A link's process of this build counts one piece owed
+however often it wrote the word, so the piece a second word is
+paid reaches it out of turn and it lets the run go, in words that
+say the node sent a piece before the link said it takes one.
+The node waits 180 seconds (`SILENT_AFTER`, the time a link
 may be silent) for each `fed`, the first from when it hands the link
 the run and each after from the piece it said; then it has the link
 let the run go, and the run's asker
