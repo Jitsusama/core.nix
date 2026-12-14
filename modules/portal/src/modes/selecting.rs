@@ -15,7 +15,7 @@
 //! take the brackets round it, and `i"` and `a"` and theirs the
 //! quotes.
 
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
@@ -23,6 +23,13 @@ use super::{Does, Mode, Modes, Seek, named, not_here, parts};
 use crate::keys;
 use crate::language;
 use crate::words::Word;
+
+/// What the line says of a selection the screen ended.
+const CHANGED: &str = "the screen changed under what was selected";
+
+/// How long that word has stood, from the frame that first drew
+/// it, before he can have seen it: chosen, not measured.
+const UNSEEN: Duration = Duration::from_millis(500);
 
 /// What a selection takes in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -108,8 +115,32 @@ impl Modes {
     /// line says why the selection went with no key of his.
     pub fn unselected(&mut self) {
         if self.selects.take().is_some() {
-            self.note = Some(parts(&["the screen changed under what was selected"]));
+            self.note = Some(parts(&[CHANGED]));
         }
+    }
+
+    /// Lets the line's note go at a key of his in Normal, and says
+    /// whether it was the word that the screen ended his selection
+    /// which no frame has shown him for [`UNSEEN`] by `now`: the
+    /// key was pressed for the selection, not for what it does
+    /// with none.
+    pub(super) fn lets_the_note_go(&mut self, now: Instant) -> bool {
+        let note = self.note.take();
+        let seen = |(drawn, first): &(Vec<String>, Instant)| {
+            note.as_ref() == Some(drawn) && now.saturating_duration_since(*first) > UNSEEN
+        };
+        let went = note.as_deref().is_some_and(|note| note == [CHANGED]);
+        went && !self.read.as_ref().is_some_and(seen)
+    }
+
+    /// Spends a key that begins typing, pressed for a selection he
+    /// hasn't seen go: `o` for its other end, `i` for an object,
+    /// Return. What it would type into is a session, where a key
+    /// meant for the window is not his to take back. The line
+    /// says again why the selection went.
+    pub(super) fn spent_on_what_went(&mut self) -> Vec<Does> {
+        self.note = Some(parts(&[CHANGED]));
+        vec![]
     }
 
     /// Hears that the screen holds again what was last selected, and
