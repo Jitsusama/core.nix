@@ -90,9 +90,11 @@ PLACE_PARTS = 2
 
 # Counts each frame taken back before it ran and asked for again in the same turn: a glide
 # cut short and begun again. A glide set where it was going by its own late timer takes its
-# frame back and asks for none, so it is none. And notes each reading handed over to the
-# page, which is seen as it is drawn, in what a mark says of its cell: when, by the page's
-# own clock, and whether the map was gliding.
+# frame back and asks for none, so it is none. And notes when the marks were last drawn, by
+# the page's own clock: a drawing says each mark's cell again whether or not it renames one,
+# and a reading handed over is always drawn, so no reading the page's floor counts from is
+# later than that, one that renames nothing among them. And counts each reading that
+# renames a mark while the map glides.
 WATCHED = """(() => {
   const pending = new Set();
   let taken = false;
@@ -117,8 +119,8 @@ WATCHED = """(() => {
   };
   document.addEventListener("DOMContentLoaded", () => {
     new MutationObserver((moves) => {
+      globalThis.lastRead = performance.now();
       if (moves.some((move) => move.target.getAttribute("aria-label") !== move.oldValue)) {
-        globalThis.lastRead = performance.now();
         const gliding = document.querySelector("#web").dataset.state === "gliding";
         globalThis.readInGlide += gliding ? 1 : 0;
       }
