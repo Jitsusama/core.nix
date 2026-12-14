@@ -95,6 +95,38 @@ the change, it can't be told from the person's own and nothing
 is posted; the refusal carries the host's own reason, so a
 passing fault isn't read as the rule.
 
+Where the list refuses, one thing is asked before anything else:
+whether the person is behind the session
+(`lib/internal/session/person-behind.ts`). They are where its log
+holds a line of theirs, typed in its window or said to it from
+their launcher, or where its node says they asked its start, at
+their own machine or through a cell they were joined to. Then a
+review, a remark, a reply and a reaction all go, on any author's
+change, with no draft shown first and no word typed for it: what
+they asked for is the session's to read, as it reads everything
+else they say. A turn the harness began, what pi's command line
+handed it and a subagent's log are no line of theirs. A start
+writes what it was handed to its log, so a pi started again by
+that log reads the same words as nobody's, and a roll says whether
+they spoke in the log it left. A start its node says has no person
+is nobody's ask. Where a node can be asked of the start, a log
+from before starts were kept has its first line left out, and a
+roll from before says nothing. A session nobody is behind is held
+to the list; its refusal tells it to say what it would post to its
+orchestrator or to the session that started it, and never to have
+the person type; where they read the session themselves it posts
+once they have said anything there. Each review and
+remark that lands is written to `<state>/review/posted.jsonl`
+(`lib/core/review/posting/posted.ts`): when, from which session,
+on which change and whose, a review's verdict and what it went on,
+with no notice and no row.
+
+What follows, of lines typed, asks kept and drafts shown, is the
+road under that question. A line typed is in the session's log by
+the time a tool runs, so the question has answered first wherever
+the person typed, and this road lets a post go only in a process
+that heard a line its log doesn't hold.
+
 The rule is there to stop a session posting with no word from the
 person, so their own ask for a review is that word (`asked.ts`). A
 line they type in the session's window that names a change, by its
@@ -613,11 +645,12 @@ none is promised.
 
 The words of a start the person asked, where the session's node
 says so, are read as a line typed in its window is, dated when
-they asked, for an act that lands and posts nothing. A merge, a
-close and a comment they ask for there are held for a yes typed
-in the window: a start is theirs on a node's word, and on a
-machine where a command can borrow that word it would otherwise
-land a change on words nobody said. Not read at all where a cell
+they asked, for an act that lands and posts nothing. A merge and
+a close they ask for there are held for a yes typed in the
+window: a start is theirs on a node's word, and on a machine
+where a command can borrow that word it would otherwise land a
+change on words nobody said. A comment goes where they are behind
+the session, as a review does. Not read at all where a cell
 asked the start for a line it says they typed: the start's words
 are then the cell's.
 

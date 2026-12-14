@@ -87,7 +87,7 @@ describe("his word to post a draft he was shown", () => {
 		expect(posts()).toBe(1);
 	});
 
-	it("does not reach a draft whose words changed since he read it, which is shown again", async () => {
+	it("does not reach a draft whose words changed since he read it", async () => {
 		const { hears, drafts, shows, remarks, publishes, posts } = over([604]);
 		await drafts(604);
 		await shows(604);
@@ -97,9 +97,7 @@ describe("his word to post a draft he was shown", () => {
 		const refused = await publishes(604);
 
 		expect(refused).toMatch(REFUSED);
-		expect(refused).toContain(
-			"The draft has changed since the person was shown it: show it again with review_draft render, and it goes once they then say yes to it.",
-		);
+		expect(refused).toContain("Nobody is behind this session");
 		expect(posts()).toBe(0);
 	});
 });

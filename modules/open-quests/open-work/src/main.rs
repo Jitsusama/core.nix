@@ -362,6 +362,18 @@ mod tests {
     }
 
     #[test]
+    fn a_second_line_that_counts_a_part_leaves_the_count_as_the_first_says_it() {
+        let mut record = record(1_796_000_000);
+        let part = "DRIVING OR ACTIVE AMONG THEM: 19 items in 1 quest";
+        record.lines.insert(1, part.to_owned());
+        let answer = answered("open-work.show/1", &record, &record.lines, 1_796_000_060);
+        assert_eq!(answer["items"], 57);
+        assert_eq!(answer["quests"], 24);
+        assert_eq!(answer["lines"][1], part);
+        assert_eq!(asked(&record, false), record.lines.as_slice());
+    }
+
+    #[test]
     fn a_first_line_that_is_no_count_is_told_as_null() {
         let mut record = record(0);
         record.lines[0] = "NOTHING IS OPEN".to_owned();

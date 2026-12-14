@@ -44,7 +44,7 @@
           {
             "hue": "alert",
             "name": "Health",
-            "said": "Machines 1 out of reach · Cells 1 stuck"
+            "said": "Machines 1 out of reach · Cells 1 stuck · 1 more"
           },
           {
             "name": "Landed",
@@ -310,11 +310,15 @@
           "said": "Cells 1 stuck",
           "hue": "warning",
           "keep": 2
+        },
+        {
+          "keep": 1,
+          "said": "1 more"
         }
       ],
       "graph": {
         "shape": "strip",
-        "values": [0.7, 1.0, 0.0, 0.1, 0.0, 0.1, 0.1, 0.0, 0.0, 0.0],
+        "values": [0.7, 1.0, 0.1, 0.1, 0.1, 0.1, 0.7, 0.0, 0.0],
         "warn": true
       },
       "acts": [
@@ -6732,10 +6736,10 @@
     "key": "head:health",
     "kind": "head",
     "head": {
-      "said": "Machines 1 out of reach · Cells 1 stuck",
+      "said": "Machines 1 out of reach · Cells 1 stuck · 1 more",
       "graph": {
         "shape": "strip",
-        "values": [0.7, 1.0, 0.0, 0.1, 0.0, 0.1, 0.1, 0.0, 0.0, 0.0],
+        "values": [0.7, 1.0, 0.1, 0.1, 0.1, 0.1, 0.7, 0.0, 0.0],
         "warn": true
       }
     }
@@ -6801,35 +6805,6 @@
     }
   },
   {
-    "key": "row:health:links",
-    "kind": "row",
-    "row": {
-      "key": "row:health:links",
-      "place": "health",
-      "kind": "check",
-      "name": "Links",
-      "order": 3072,
-      "depth": 0,
-      "side": [
-        {
-          "said": "…"
-        }
-      ],
-      "glyph": "fine",
-      "hue": "muted",
-      "acts": [
-        {
-          "key": "verb:more",
-          "step": "rows",
-          "to": "health/links"
-        }
-      ],
-      "held": {
-        "health": "unread"
-      }
-    }
-  },
-  {
     "key": "row:health:queue",
     "kind": "row",
     "row": {
@@ -6837,7 +6812,7 @@
       "place": "health",
       "kind": "check",
       "name": "Queue",
-      "order": 4096,
+      "order": 3072,
       "depth": 0,
       "side": [
         {
@@ -6866,15 +6841,15 @@
       "place": "health",
       "kind": "check",
       "name": "Receptors",
-      "order": 5120,
+      "order": 4096,
       "depth": 0,
       "side": [
         {
-          "said": "…"
+          "said": "all taking in"
         }
       ],
       "glyph": "fine",
-      "hue": "muted",
+      "hue": "program",
       "acts": [
         {
           "key": "verb:more",
@@ -6883,7 +6858,7 @@
         }
       ],
       "held": {
-        "health": "unread"
+        "health": "good"
       }
     }
   },
@@ -6895,7 +6870,7 @@
       "place": "health",
       "kind": "check",
       "name": "Starts",
-      "order": 6144,
+      "order": 5120,
       "depth": 0,
       "side": [
         {
@@ -6923,7 +6898,7 @@
       "place": "health",
       "kind": "check",
       "name": "Carried",
-      "order": 7168,
+      "order": 6144,
       "depth": 0,
       "side": [
         {
@@ -6952,24 +6927,25 @@
       "place": "health",
       "kind": "check",
       "name": "Budgets",
-      "order": 8192,
+      "order": 7168,
       "depth": 0,
       "side": [
         {
-          "said": "…"
+          "said": "Your plan 85% of 5 hours · warned",
+          "hue": "warning"
         }
       ],
-      "glyph": "fine",
-      "hue": "muted",
+      "glyph": "caution",
+      "hue": "warning",
       "acts": [
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "spend"
+          "to": "budget/plan"
         }
       ],
       "held": {
-        "health": "unread"
+        "health": "watch"
       }
     }
   },
@@ -6981,7 +6957,7 @@
       "place": "health",
       "kind": "check",
       "name": "Spec",
-      "order": 9216,
+      "order": 8192,
       "depth": 0,
       "side": [
         {
@@ -7010,7 +6986,7 @@
       "place": "health",
       "kind": "check",
       "name": "Asked For",
-      "order": 10240,
+      "order": 9216,
       "depth": 0,
       "side": [
         {
@@ -7039,7 +7015,7 @@
       "place": "health",
       "kind": "act",
       "name": "Pause All Agents",
-      "order": 11264,
+      "order": 10240,
       "depth": 0,
       "glyph": "pause",
       "hue": "action",

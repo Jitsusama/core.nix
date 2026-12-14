@@ -598,8 +598,11 @@ or launchd, and [`home.nix`][2] the account's.
   journal (`gave_way`) naming the disk, the writer or the hold's
   file. The status keeps the same words with its last pass, so
   `disk-guard status` says them after how it ended, and the notice
-  of a disk still short tells a pass that gave way as one, due
-  again at its next pass and asking nothing, where «The guard stopped»
+  of a disk still short tells a pass that gave way as one: short of
+  nearly full the guard coming back after what it gave way to, and
+  from nearly full taking the disk up at its next pass, since no
+  hold keeps a reach off there. It asks nothing short of
+  critically full and for help there, where «The guard stopped»
   sent its reader to the journal for as long as a hold kept the
   next pass off. The step after thaws first and passes on the disk worst off
   before the rest; what else it has due before its passes (a survey,
@@ -824,8 +827,12 @@ or launchd, and [`home.nix`][2] the account's.
   no size is listed for what it had taken. Its line in the log and its
   row in `disk-guard journal` say the same, the rest, what its pacer
   did and the settling once the two come to a second, and the row
-  what went unmeasured first and what its pacer did last, since a
-  terminal cuts a row at its end. A command lists no size, so one
+  what went unmeasured first, ahead of its disk, and what its pacer
+  did last, since a terminal cuts a row at its end: said after the
+  disk, eighty cells cut it short. The row says it in two words
+  (`650.3 MiB unmeasured;`), which fit what a table leaves its last
+  column at eighty cells in any band, with the disk after them while
+  there is room. A command lists no size, so one
   stopped as its own measure settles still reads as having taken
   nothing.
   A pass says how many of its offers its windows made due as it last
@@ -1184,7 +1191,9 @@ or launchd, and [`home.nix`][2] the account's.
 - **Freezing.** Once critically full with nothing left to take, the account's guard
   freezes the process that wrote more than half of the last minute's writes,
   at a mebibyte a second or more, with a file open on that disk: it and its
-  descendants move into a scope of their own, which is frozen. A freeze
+  descendants move into a scope of their own, which is frozen. The
+  scope is described by the writer's name, quoted, since a process
+  names itself and `systemctl status` draws what it is told. A freeze
   systemd cancels is asked for again, as systemd may cancel one while a
   writer just moved in settles. A freeze given up on counts as frozen
   while systemd says the scope is freezing, as one slower than the guard
@@ -2965,7 +2974,17 @@ or launchd, and [`home.nix`][2] the account's.
   desktop didn't take, as when the notification server is still starting,
   is told again each step until it is. What stands to be told now, once
   a disk is filling, is the status file's `notice` too, for whoever looks after
-  the machine. `src/notices.rs` holds both.
+  the machine. A notice is plain text on one line: a writer's name
+  and a tool's last words are another process's to choose, and a
+  notification server may read markup. So each `<` and `>` is said as
+  the single quotation mark that looks like it, an `&` that could
+  begin an entity as `?`, and what the terminal kit keeps from a
+  terminal (a control, a line separator, a mark that turns a run of
+  text about) as a space. In a name a bare address is broken, so
+  the desktop's own server, which links an address begun `http://`
+  or `https://`, links none; a server that links a bare host is not
+  stopped. A tool's last words keep their address, its query's `&`
+  with it. `src/notices.rs` holds both.
 - **A Mac.** The same daemons run under launchd, asking macOS through
   `crate::sys`, which is `linux.rs` or `macos.rs`. Nothing hears who opens a
   file there without Apple's entitlement, so no older build is dated or

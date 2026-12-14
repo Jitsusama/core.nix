@@ -93,6 +93,8 @@ fn inputs_of(realm: &Value) -> Inputs {
         |kind: &str| serde_json::from_value(realm[kind].clone()).expect("the realm's holds read");
     let measured = &mut inputs.measured;
     measured.machines.took(&records(realm, "machine"));
+    let receptors = measured.receptors.get_or_insert_default();
+    receptors.took(&records(realm, "receptor"));
     measured.told_holds = held("hold");
     measured.told_slices = held("slice");
     measured.busy_shares =

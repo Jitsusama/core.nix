@@ -791,12 +791,15 @@ behind the desktop shows through as shapes, a hillside against the sky, and
 never as something to read round. Nothing blurs it, since a blur turns the
 shapes into a smudge and the hint is the shapes. Only the page clears: its
 text, its cursor and any cell a program colours are drawn whole, and so is
-every other window. A check holds text and strong text to Lc 75 through the
-page over white and over black, so they read whatever the picture is; muted
-text, made to just hold Lc 60 on the page itself, gives up one or two over
-the picture's brightest part. Where a theme has no picture behind the
-desktop the page is opaque, and on a Mac, whose terminals draw their own
-tile inside the window, it's as it was.
+every other window. A check holds the terminal's words to Lc 75 through the
+page over white and over black, so they read whatever the picture is. What
+is made to just hold on the page itself gives a little up over the
+picture's brightest part and isn't held through it: muted text one or two
+Lc; a program's blue, yellow and bright black, 4.5:1 to 4.8:1 on the page,
+about 4:1 there; and the words on the page another machine is drawn on,
+lighter by its tint, Lc 73.9 where a picture is white. Where a theme has no
+picture behind the desktop the page is opaque, and on a Mac, whose
+terminals draw their own tile inside the window, it's as it was.
 
 **A mark leads a line only when the line is something to act on:** a field,
 such as the padlock beside a password or the magnifier on the command line,
