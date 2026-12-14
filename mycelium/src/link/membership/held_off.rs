@@ -30,7 +30,8 @@ impl HeldOff {
     pub fn until(&self, machine: &str, now: Timestamp) -> Option<Timestamp> {
         // A machine never held has no file. A file that can't be
         // read is let go as none too: a hold ends by itself, and
-        // one kept on a doubt would hold a machine with no end.
+        // one kept on a doubt would hold a machine with no end of
+        // its own.
         let kept = fs::read_to_string(self.0.join(safe(machine).ok()?)).ok()?;
         let until: Timestamp = kept.trim().parse().ok()?;
         (now < until && until <= furthest(now)?).then_some(until)
