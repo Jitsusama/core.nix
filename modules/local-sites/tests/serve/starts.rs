@@ -1,7 +1,7 @@
 //! The server's start (../serve.rs runs this): what a machine that can
 //! give it no thread for its clock is told, before anything is served.
 
-use std::io::{self, Read, Write};
+use std::io::Read;
 use std::os::unix::fs::MetadataExt;
 use std::process::{Command, Stdio};
 use std::sync::mpsc;
@@ -11,27 +11,23 @@ use serde_json::json;
 
 use super::PATIENCE;
 
-/// Whether the limit on an account's threads holds the one these cases
-/// run as, which a case of a server given no thread stands on. No such
-/// limit holds root, so as root the server would be given its thread and
-/// `case` could judge nothing: it stands aside, and this says so straight
-/// to standard error, past what cargo keeps back of a case that passes,
-/// so the line is in the log of every run that judged nothing.
-pub fn held_to_a_limit(case: &str) -> bool {
+/// Fails `case` where the limit on an account's threads doesn't hold the
+/// account it runs as, which a case of a server given no thread stands
+/// on. No such limit holds root, so as root the server would be given
+/// its thread and the case could judge nothing: it fails saying so,
+/// rather than pass for what it never saw.
+pub fn held_to_a_limit(case: &str) {
     let account = std::fs::metadata("/proc/self").map(|own| own.uid());
-    if account.ok() != Some(0) {
-        return true;
-    }
-    let aside = "stood aside and judged nothing: it runs as root, which no limit on threads holds";
-    let _ = writeln!(io::stderr(), "the case of {case} {aside}");
-    false
+    assert!(
+        account.ok() != Some(0),
+        "the case of {case} can't judge as root, which no limit on threads holds: run it as \
+         another account"
+    );
 }
 
 #[test]
 fn a_server_given_no_thread_for_its_clock_says_so_and_ends() {
-    if !held_to_a_limit("a server given no thread for its clock") {
-        return;
-    }
+    held_to_a_limit("a server given no thread for its clock");
     let folder =
         std::env::temp_dir().join(format!("local-sites-threadless-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&folder);

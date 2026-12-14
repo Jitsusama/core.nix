@@ -100,9 +100,7 @@ fn get(page: &mut WebSocket<TcpStream>, id: u64, kind: &str) {
 
 #[test]
 fn a_connection_given_no_thread_is_told_so_and_the_server_serves_on() {
-    if !held_to_a_limit("a connection given no thread") {
-        return;
-    }
+    held_to_a_limit("a connection given no thread");
     let served = served("unthreaded");
     let free = threadless(&served);
     let unthreaded = fetched(&served, "/mycelium/");
@@ -125,9 +123,7 @@ fn a_connection_given_no_thread_is_told_so_and_the_server_serves_on() {
 
 #[test]
 fn a_watch_given_no_thread_is_said_broken_and_followed_once_there_is_one() {
-    if !held_to_a_limit("a watch given no thread") {
-        return;
-    }
+    held_to_a_limit("a watch given no thread");
     let served = served("unfollowed");
     // Admitted before the server is held, so its own thread is made.
     let mut page = own_page(&served, "node");
@@ -149,9 +145,7 @@ fn a_watch_given_no_thread_is_said_broken_and_followed_once_there_is_one() {
 
 #[test]
 fn an_ask_given_no_thread_is_told_so_and_the_next_is_answered() {
-    if !held_to_a_limit("an ask given no thread") {
-        return;
-    }
+    held_to_a_limit("an ask given no thread");
     let served = served("unasked");
     // Admitted before the server is held, so its own thread is made.
     let mut page = own_page(&served, "node");

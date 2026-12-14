@@ -20,8 +20,7 @@ each as a module.
 - `starts.rs`: a server that can be given no thread for its clock. It
   also says whether the limit on an account's threads holds the account
   the cases run as: it holds no root, so as root each case that stands
-  on it stands aside, saying so on standard error past what cargo keeps
-  back, rather than fail a build for what it couldn't judge.
+  on it fails saying so, rather than pass for what it couldn't judge.
 - `threads.rs`: a server short of threads once it serves, for a
   connection, a watch's follower or an ask asked once, each told so in
   words with nothing ended; and how many asks asked once a socket that
