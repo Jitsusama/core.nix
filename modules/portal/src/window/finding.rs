@@ -685,10 +685,7 @@ impl<Out: Write> Window<Out> {
                 match ended {
                     Some((_, says)) => self.modes.note = Some(says),
                     // One he opened himself is as any other again.
-                    None => self
-                        .rejoins
-                        .lapsed
-                        .retain(|ended| *ended != self.cell.address),
+                    None => self.rejoins.opens(&self.cell.address),
                 }
                 self.says_its_ask();
                 self.says_it_came_from_outside();

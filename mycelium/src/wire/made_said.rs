@@ -40,13 +40,19 @@ impl MadeWord {
 
     /// The call that says this word of the make at `place`, as a
     /// shell reads it: the place between single quotes where it is
-    /// more than one plain word. One that opens with a dash is
-    /// written as any, since the command takes it as a place.
+    /// more than one plain word, or opens with an equals sign, which
+    /// one shell reads as a command's path. One that opens with a
+    /// dash is written as any, since the command takes it as a
+    /// place, but for one that is a flag of the command's own or
+    /// `--`: `-h` and `--help` print its help and any other is no
+    /// call it reads, so such a place has no call that says a word
+    /// of it.
     #[must_use]
     pub fn call(self, place: &str) -> String {
         let word = self.said();
         let plain = |each: char| each.is_alphanumeric() || "-_./:@=+,%".contains(each);
-        let quoted = if !place.is_empty() && place.chars().all(plain) {
+        let bare = !place.is_empty() && !place.starts_with('=') && place.chars().all(plain);
+        let quoted = if bare {
             place.to_owned()
         } else {
             format!("'{}'", place.replace('\'', "'\\''"))

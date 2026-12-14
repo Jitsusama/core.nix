@@ -121,11 +121,12 @@ struct Waited {
 /// by themselves under this window.
 #[derive(Debug)]
 pub(in crate::window) struct Rejoins {
-    /// Those buffers, by their cells' addresses. None is turned to
-    /// as another ends, or two that the node still lists would be
-    /// opened in turn for ever; one he opens himself is as any
-    /// other again.
-    pub(super) lapsed: Vec<String>,
+    /// Those buffers, by their cells' addresses, each with when its
+    /// join ended, in seconds since 1970 by this machine's clock.
+    /// None is turned to as another ends, or two that the node
+    /// still lists would be opened in turn for ever; one he opens
+    /// himself is as any other again.
+    lapsed: Vec<(String, i64)>,
     /// The ended buffers he has looked at since they ended, which
     /// the line counts no more: those above among them, once the
     /// node says they ended.
@@ -156,6 +157,30 @@ impl Rejoins {
     /// Notes that the join shown was made at `at`.
     pub(in crate::window) fn made(&mut self, at: Instant) {
         self.made = at;
+    }
+
+    /// Notes that the join of the buffer at `address` ended by
+    /// itself under this window, at `fell`.
+    pub(super) fn lapses(&mut self, address: String, fell: i64) {
+        self.lapsed.push((address, fell));
+    }
+
+    /// When the join of the buffer at `address` ended by itself
+    /// under this window; none once he has opened it since.
+    pub(super) fn fell(&self, address: &str) -> Option<i64> {
+        let its = |(lapsed, _): &&(String, i64)| lapsed == address;
+        self.lapsed.iter().find(its).map(|(_, fell)| *fell)
+    }
+
+    /// Notes that he opened the buffer at `address` himself.
+    pub(super) fn opens(&mut self, address: &str) {
+        self.lapsed.retain(|(lapsed, _)| lapsed != address);
+    }
+
+    /// Whether a join lost is being made again for the cell at
+    /// `address`, where no session's end is said.
+    pub(super) fn joins_lost(&self, address: &str) -> bool {
+        matches!(&self.waited, Some(waited) if waited.lost && waited.address == address)
     }
 
     /// Notes that he said to close `cells`, whose joins then end by
@@ -211,7 +236,7 @@ impl<Out: Write> Window<Out> {
             code: self.went,
             said: self.last_said(),
         };
-        let now = Instant::now();
+        let (now, fell) = (Instant::now(), (self.clock)());
         let address = self.cell.address.clone();
         if let Some(waited) = &mut self.rejoins.waited
             && waited.address == address
@@ -224,7 +249,7 @@ impl<Out: Write> Window<Out> {
         let begins = matches!(code, Some(0 | 3)) && (ran || self.other_buffer().is_some());
         let lost = !begins && ran;
         if !(begins || lost) || self.rejoins.closed(&address, now) {
-            return self.outlives(went);
+            return self.outlives(went, fell);
         }
         let end = code.map_or_else(
             || "was killed by a signal".to_owned(),
@@ -235,7 +260,7 @@ impl<Out: Write> Window<Out> {
             let often = format!("waited for {ROUNDS} times in {minutes} min, no more");
             let how = format!("{end}: {often}");
             self.journal.rejoined(&self.cell, &how);
-            let ended = self.outlives(went);
+            let ended = self.outlives(went, fell);
             if let Some((_, says)) = &mut self.gone {
                 says.insert(1, often);
             }
@@ -349,7 +374,9 @@ impl<Out: Write> Window<Out> {
                 "didn't begin again"
             };
             self.journal.rejoined(&self.cell, &after(how, took));
-            return self.outlives(waited.went);
+            // Its join ended as the wait began, that long ago.
+            let waited_for = i64::try_from(took.as_secs()).unwrap_or_default();
+            return self.outlives(waited.went, (self.clock)() - waited_for);
         }
         // A cell the node holds no more has nothing to be joined by
         // now, and may have once it's held again.
