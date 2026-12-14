@@ -63,9 +63,11 @@ pub fn table(network: &Network, now: u64, pen: &Pen, room: Room) -> Option<Vec<S
 }
 
 /// The refusal of `word` where it names a device off the network, by its
-/// id, an address or its name in any case: off, it has nothing to show
-/// past its line under `net devices`, so it's said off, and since when.
-pub fn refusal(network: &Network, word: &str) -> Option<Failure> {
+/// id, a hardware address or its name in any case: off, it has nothing to
+/// show past its line under `net devices`, so it's said off, and since
+/// when as of `now`, as its line and its row say it. Two off by one name
+/// are refused as the last on, which eero lists first.
+pub fn refusal(network: &Network, word: &str, now: u64) -> Option<Failure> {
     let off = network.offline.iter().find(|off| {
         off.id == word
             || off.macs.iter().any(|mac| mac.eq_ignore_ascii_case(word))
@@ -76,7 +78,7 @@ pub fn refusal(network: &Network, word: &str) -> Option<Failure> {
         format!("{} is off the network", off.name),
     );
     Some(
-        match last_on(off, network.collected_at) {
+        match last_on(off, now) {
             Some(when) => {
                 failure.because(format!("{} last saw it on the network {when}", off.source))
             }

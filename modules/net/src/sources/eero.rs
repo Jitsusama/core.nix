@@ -98,10 +98,17 @@ pub fn read(record: Result<Value, String>, now: u64, age: Option<u64>) -> Read {
         devices.push(client_device(client, read_at));
         links.extend(join(client, &nodes));
     }
-    // One on the network isn't also off it, should eero list it in both
-    // between two of its reads.
+    // One on the network isn't also off it. eero's reader splits one
+    // answer in two, so its address can't be in both; but a console
+    // docked on a wire joins by the dock's address while eero keeps its
+    // Wi-Fi one off, so a console on by the same name counts too.
     let mut offline = offline(&record);
-    offline.retain(|off| devices.iter().all(|device| device.id != off.id));
+    offline.retain(|off| {
+        devices.iter().all(|device| {
+            device.id != off.id
+                && (device.roles != off.roles || !device.name.eq_ignore_ascii_case(&off.name))
+        })
+    });
     Read {
         source,
         devices,
@@ -138,14 +145,17 @@ fn offline(record: &Value) -> Vec<Offline> {
 }
 
 /// What a client does, by eero's word for its kind: a game console where
-/// eero says so, or where it goes by the name a Deck gives itself, `steamdeck`,
-/// which an eero not knowing the Deck calls generic; otherwise it only
-/// joins.
+/// eero says so, or where eero, not knowing the Deck, gives no kind or
+/// calls it generic and it goes by the name a Deck gives itself,
+/// `steamdeck`; otherwise it only joins. A host name is the device's own
+/// choice, so it never outranks a kind eero knows.
 fn client_roles(client: &Value) -> Vec<Role> {
-    let steam_os = text(client, "hostname")
-        .and_then(|name| name.get(..STEAM_OS.len()))
-        .is_some_and(|start| start.eq_ignore_ascii_case(STEAM_OS));
-    if text(client, "kind") == Some("game_console") || steam_os {
+    let kind = text(client, "kind");
+    let steam_os = matches!(kind, None | Some("generic"))
+        && text(client, "hostname")
+            .and_then(|name| name.get(..STEAM_OS.len()))
+            .is_some_and(|start| start.eq_ignore_ascii_case(STEAM_OS));
+    if kind == Some("game_console") || steam_os {
         vec![Role::GameConsole]
     } else {
         vec![Role::Client]

@@ -87,35 +87,41 @@ fn run(context: &Context) -> Result<(), Failure> {
         }
         ["devices" | "device", name] => {
             let network = record()?;
-            let device = views::find(&network, name)?;
+            let device = views::find_at(&network, name, now())?;
             show(context, &views::device_json(&network, device), || {
                 views::device(&network, device, now(), &context.out, context.room)
             })
         }
         ["devices" | "device", name, "press", key] => {
             let network = record()?;
-            television::press(context, &network, views::find(&network, name)?, key)
+            television::press(
+                context,
+                &network,
+                views::find_at(&network, name, now())?,
+                key,
+            )
         }
         ["devices" | "device", name, "apps"] => {
             let network = record()?;
-            television::apps::apps(context, &network, views::find(&network, name)?)
+            television::apps::apps(context, &network, views::find_at(&network, name, now())?)
         }
         ["devices" | "device", name, "wake"] => {
             let network = record()?;
-            television::wake(context, &network, views::find(&network, name)?)
+            television::wake(context, &network, views::find_at(&network, name, now())?)
         }
         ["devices" | "device", name, "pair", code @ ..] if code.len() <= 1 => {
             let network = record()?;
-            homekit::pair(context, views::find(&network, name)?, code.first().copied())
+            let device = views::find_at(&network, name, now())?;
+            homekit::pair(context, device, code.first().copied())
         }
         ["devices" | "device", name, "forget", rest @ ..] => {
             let here = homekit::here(rest).ok_or_else(unknown)?;
             let network = record()?;
-            homekit::forget(context, views::find(&network, name)?, here)
+            homekit::forget(context, views::find_at(&network, name, now())?, here)
         }
         ["devices" | "device", name, "thermostat", asked @ ..] => {
             let network = record()?;
-            homekit::thermostat(context, views::find(&network, name)?, asked)
+            homekit::thermostat(context, views::find_at(&network, name, now())?, asked)
         }
         _ => Err(unknown()),
     }
