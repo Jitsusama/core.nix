@@ -681,7 +681,9 @@ fn check_config(context: &Context, file: &str) -> Result<(), Failure> {
 
 /// `show` and `show collection`: the status or the collection the daemon
 /// would write now, with how long each step took on standard error. Both
-/// forms are the file's JSON, since that's what it shows.
+/// forms are the file's JSON, since that's what it shows. The
+/// collection is shown without `rent`, which the daemon alone says:
+/// its pass takes the samples in and keeps their hours.
 fn show(context: &Context, config: &Config, collection: bool) -> Result<(), Failure> {
     no_own_form(context, "show")?;
     let history = readable(context, config)?;
