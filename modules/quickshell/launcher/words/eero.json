@@ -152,7 +152,23 @@
         "private": "private",
         "paused": "paused",
         "blocked": "blocked",
-        "to": "{from} to {to}"
+        "to": "{from} to {to}",
+        "degrees": "{n} °C",
+        "humidity": "{n}% humidity",
+        "heating": "heating",
+        "cooling": "cooling",
+        "resting": "idle",
+        "heatTo": "heat to {n}",
+        "coolTo": "cool to {n}",
+        "autoBetween": "auto, heats below {low}, cools above {high}",
+        "auto": "auto",
+        "off": "off",
+        "someoneThere": "someone there",
+        "empty": "empty",
+        "on": "on",
+        "standby": "standby",
+        "notAnswering": "not answering",
+        "read": "read {time}"
       }
     },
     {
@@ -716,6 +732,46 @@
       "in": "eero:device",
       "name": "Node",
       "term": "Network/node"
+    },
+    {
+      "id": "eero:device:thermostat",
+      "in": "eero:device",
+      "name": "Thermostat"
+    },
+    {
+      "id": "eero:device:temperature",
+      "in": "eero:device",
+      "name": "Temperature"
+    },
+    {
+      "id": "eero:device:humidity",
+      "in": "eero:device",
+      "name": "Humidity"
+    },
+    {
+      "id": "eero:device:running",
+      "in": "eero:device",
+      "name": "Doing"
+    },
+    {
+      "id": "eero:device:set",
+      "in": "eero:device",
+      "name": "Set To"
+    },
+    {
+      "id": "eero:device:read",
+      "in": "eero:device",
+      "name": "Read"
+    },
+    {
+      "id": "eero:device:television",
+      "in": "eero:device",
+      "name": "Television"
+    },
+    {
+      "id": "eero:device:power",
+      "in": "eero:device",
+      "name": "Power"
     },
     {
       "id": "eero:device:signal",

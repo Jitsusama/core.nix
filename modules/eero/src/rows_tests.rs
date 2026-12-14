@@ -19,7 +19,30 @@ pub(crate) fn words() -> Words {
 }
 
 fn made(model: &HomeNetwork) -> Vec<Value> {
-    rows(model, &words(), &Numbers::default(), None)
+    rows(
+        model,
+        &words(),
+        &Numbers::default(),
+        None,
+        &net::Said::NOTHING,
+    )
+}
+
+/// What net tells of the contract's network, as Joel's machine does: the
+/// thermostat its golden record reads (modules/net/tests/network.json),
+/// and a TV it calls by the name the TV gives itself, rather than eero's.
+pub(crate) fn told() -> net::Said {
+    net::Said::read(&serde_json::json!({"devices": [
+        {"name": "thermostat 1", "macs": ["02:00:00:00:00:0d"], "television": null,
+         "thermostat": {
+            "answering": true, "read_at": 1_794_702_033_i64, "temperature_c": 21.9,
+            "humidity": 47.0, "running": "heating", "mode": "heat", "target_c": 22.0,
+            "heat_below_c": 20.0, "cool_above_c": 25.0,
+            "sensors": [{"name": "Bedroom", "temperature_c": 20.5, "occupied": false}],
+        }},
+        {"name": "Living Room", "macs": ["02:00:00:00:00:15"], "thermostat": null,
+         "television": {"power": "on", "answering": true}},
+    ]}))
 }
 
 /// The map's page, as home.nix gives the daemon it.
@@ -96,7 +119,13 @@ const CALM: Map = Map {
 
 #[test]
 fn the_map_of_the_network_comes_first_and_opens_its_page() {
-    let rows = rows(&model(), &words(), &Numbers::default(), Some(&CALM));
+    let rows = rows(
+        &model(),
+        &words(),
+        &Numbers::default(),
+        Some(&CALM),
+        &net::Said::NOTHING,
+    );
     let names: Vec<&str> = rows
         .iter()
         .filter(|row| row["depth"] == 0)
@@ -136,7 +165,13 @@ fn the_map_says_the_worst_net_finds_and_marks_itself_until_it_goes() {
         page: PAGE,
         worst: Some(says),
     };
-    let rows = rows(&model(), &words(), &Numbers::default(), Some(&worried));
+    let rows = rows(
+        &model(),
+        &words(),
+        &Numbers::default(),
+        Some(&worried),
+        &net::Said::NOTHING,
+    );
     let map = named(&rows, "Map");
     assert_eq!(
         (joined(&map["note"]), &map["hue"], &map["state"]),
@@ -150,7 +185,13 @@ fn the_map_says_the_worst_net_finds_and_marks_itself_until_it_goes() {
 fn each_device_holds_on_the_map_opening_the_page_on_it() {
     let model = model();
     let mac = model.devices[0].mac.clone();
-    let rows = rows(&model, &words(), &Numbers::default(), Some(&CALM));
+    let rows = rows(
+        &model,
+        &words(),
+        &Numbers::default(),
+        Some(&CALM),
+        &net::Said::NOTHING,
+    );
     let device = key(&format!("device:{mac}"));
     let inside: Vec<&Value> = rows.iter().filter(|row| row["parent"] == device).collect();
     // net names a device eero counts by its mac, which the page takes
@@ -575,7 +616,7 @@ fn the_rows_the_desktops_tests_serve_are_the_daemons() {
     let model = model();
     let numbers = Numbers::default();
     let beside = std::iter::once(crate::place::record(&model, &words(), &numbers))
-        .chain(crate::drawers::records(&model, &words(), &numbers))
+        .chain(crate::drawers::records(&model, &told(), &words(), &numbers))
         .collect();
     let map = Map {
         page: PAGE,
@@ -585,7 +626,10 @@ fn the_rows_the_desktops_tests_serve_are_the_daemons() {
              Example ISP can check the line",
         ),
     };
-    kept.take(rows(&model, &words(), &numbers, Some(&map)), beside);
+    kept.take(
+        rows(&model, &words(), &numbers, Some(&map), &told()),
+        beside,
+    );
     let rows: Value = kept.all().cloned().collect();
     if std::env::var("EERO_GOLDEN").as_deref() == Ok("write") {
         let text = serde_json::to_string_pretty(&rows).expect("rows are JSON");

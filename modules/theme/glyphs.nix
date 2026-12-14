@@ -1681,6 +1681,16 @@ in
       "5.55Z"
     ];
   };
+  thermostat = {
+    glyph = nerd "f0393";
+    console = "t";
+    means = "a thermostat, which heats and cools a home to what it's set to";
+  };
+  television = {
+    glyph = nerd "f0502";
+    console = "v";
+    means = "a television";
+  };
   phone = {
     glyph = nerd "f011c";
     console = "t";
