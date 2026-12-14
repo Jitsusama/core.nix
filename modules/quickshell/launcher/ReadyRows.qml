@@ -981,7 +981,8 @@ Scope {
             const one = stands && answer && !answer.error
                 ? Found.foundOf(words, answer) : null;
             if (one !== null && !Found.same(found, one)) {
-                for (const key of Object.keys(foundMade))
+                // Only the rows it writes otherwise: the rest are drawn as they stand.
+                for (const key of Found.rewritten(found, one))
                     delete foundMade[key];
                 found = one;
                 searched(words);
