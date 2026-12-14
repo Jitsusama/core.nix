@@ -77,9 +77,11 @@ onLinux {
   # anew of what a quest held under a clock
   # behind the last pass's, whatever program kept that pass's time, and
   # says so once with both times, so a plan such a pass lists is found
-  # at the README's next write, and takes it anew at the second pass
-  # under that clock, which is behind no pass; reads a time for the
-  # last pass that is no time as none kept; puts one
+  # at the README's next write, though a second pass ran under that
+  # clock, which is behind no pass and takes anew only what it lists
+  # as ended anew itself; keeps its own time for the next pass though
+  # it weighs no ended quest; reads a time for the last pass that is
+  # no time, or one no calendar holds, as none kept; puts one
   # that names another day, or that no pass kept, no later than that day
   # unless the last pass saw it open, with a status or with none; puts
   # one dated ahead at when the system last changed its file, and keeps
