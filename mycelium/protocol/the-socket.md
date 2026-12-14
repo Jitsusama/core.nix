@@ -9340,38 +9340,129 @@ write them anew or remove them. A record there makes a work tree
 only of a folder owned by the account that owns the folder the
 records lie in, and the root the trees are cut under makes one
 only of a folder owned by the account that owns that root, whoever
-owns the folder told; each is asked at each run, of its own name,
-without following a link there. The tree's owner is asked of the
-tree's own name without following a link there, so a link is never
-bound, whoever owns what it points at, and a record's tree is the
-folder that was opened to ask, by the path it has then. A
-holder whose id is no plain name is no holder, and a quest that is
-no quest's id is none. Each record there is opened without
-following a link at its name and without waiting, and is read no
-further than 1 MiB; one that fails any of these names nothing. How
-many records a run reads is not bounded, nor what they hold
-together while it is judged, so the account that writes them can
-slow each such run and, by enough of them, end the node. A run
+owns the folder told. The folder the records lie in, the root and
+the folder of pi's records are each opened once at each run, with
+no link followed at its name, and what is asked or read of one is
+asked or read of the folder opened: its owner and mode, its list,
+and each record or tree in it by its one name, with no link
+followed there. The folders above the three are followed by name
+at that one opening. Where the records' folder as opened is one
+its group or anyone may write, no record names anything; where the
+root is, it binds no tree; where the folder of pi's records is, or
+an account other than the one that owns the records' folder owns
+it, no session's quest is read: what lies there is no one
+account's word. On Linux a list of others who may write shows in
+the group's bits; a Mac's is not read. The tree a record names by
+a path whole from the root is opened by that path without
+following a link at its last name, so a link is never bound,
+whoever owns what it points at, and a record's tree is the folder
+that was opened to ask, by the path it has then; a path not whole
+from the root names nothing. A holder whose id is no plain name,
+or is longer than 128 bytes, is no holder, one named twice is one,
+and a quest that is no quest's id is none. Each record there is
+opened without waiting, asked its length as opened and read no
+further than 1 MiB; one that says it holds more, or opens as no
+plain file, is not read, and one that fails any of these names
+nothing. One naming more than 64 sessions names its tree and no
+session. The records' folder may list 16384 names and hold 8192
+records, and its records 16 MiB together: past any of the three no
+record names anything for that run, the node having read 16 MiB
+and a byte of them at most by then, every byte read counting
+whether or not its record is kept. Where the records are there and
+unread so, or their folder is not believed, a run in a tree the
+node finds under the root is refused, and any other is judged as
+in no work tree. Pi's records of the sessions
+holding one tree are read where 64 hold it at most, each once. A
+refusal by such records names the folder as its asker did and
+never the tree, whose name is its account's to choose: it opens
+`ASKER asked to run in FOLDER, which lies in a work tree` and goes
+on as any other, says eight ids of a kind at most and then how
+many more there are, and where a ledger is unread ends `No run
+ASKER asks is let into that work tree until then` before who is
+told. Three say what the node did not read, each ending on who is
+told. Where the records are unread, or the tree's own names more
+than 64 sessions, or no record read names a holder of the tree and
+one there named nothing by its own fault, as it may be the tree's,
+it goes on `whose records MACHINE's node does
+not read, so who holds it isn't known. What mends it is MACHINE's
+node reading those records again, which is for whoever keeps
+MACHINE to bring about. No run ASKER asks is let into that work
+tree until then`. Where pi's folder is not believed, `held by
+IDS, whose quests MACHINE's node does not read, pi's records of
+its sessions not being believed there`, mended and ended as the
+first. Where more than 64 sessions hold the tree, `held by IDS,
+more sessions than the 64 whose quests MACHINE's node reads as it
+judges one run, so what quest each works isn't known. No run ASKER
+asks is let into that work tree while so many hold it`. The
+node's log is told, once an hour while a judging finds it so, of
+each reason no record names anything, `MACHINE's node reads no
+record of a work tree under RECORDS: REASON. While that holds, a
+run another machine's agent asks in a tree the node can find under
+ROOT is refused, and any other is judged as in no work tree. That
+is for whoever keeps MACHINE to mend`; of a root that binds no
+tree, `MACHINE's node finds no work tree by ROOT: REASON. While
+that holds, a run another machine's agent asks is found in a work
+tree only where a record names it. That is for whoever keeps
+MACHINE to mend`; of pi's records unread, `MACHINE's node reads no
+session's quest under SESSIONS: REASON. While that holds, each
+session holding a work tree reads as working no quest, and a run
+another machine's agent asks in such a tree is refused. That is
+for whoever keeps MACHINE to mend`; and, for each bound a listing
+is past half of, `RECORDS, where MACHINE's node reads the records of work
+trees, holds more than half of what the node reads there (N of M
+records). Past M it reads none, and a run another machine's agent
+asks in a work tree under ROOT is refused. That is for whoever
+keeps MACHINE to mend`, the count being of records, of names or
+of MiB, each said in its own hour. A folder that doesn't open
+gives the reason `it can't be
+opened: ERROR`, or, where what stands at its name is no folder, as
+a link there is to an opening that follows none, `it can't be
+opened with no link followed at its name: ERROR`, or, where a
+name between the folder told and it is no folder, `it can't be
+opened: a name above it is no folder`; one not there is no fault
+and is said nowhere, nor is one under a folder told that is itself
+no folder, which the node said as it was made. A record there and
+unread, the
+node's own or another account's, is said by its name, `MACHINE's
+node can't read the record NAME of a work tree under RECORDS:
+FAULT. Until it is read it names no tree and no session holding
+one. That is for whoever keeps MACHINE to mend`, or, of one naming
+more than 64 sessions, `Until it names fewer, a run another
+machine's agent asks in its tree is refused` in that sentence's
+place: eight names an hour at most, each once an hour, and then
+once an hour that there are more, the names said next beginning
+past the last one told and going on from the first, so each of a
+set that stands is named in its turn. The names are said once a
+listing is over. The line the log is told of a
+ledger unread names
+the folder as its asker did too. A judging waits for as long as
+the disk does, holds one thread of the node's pool for reads
+meanwhile, and its asker hears nothing until then; how many
+judgings a node runs at once is not bounded. A run
 asked at the node's
 own socket is named no quest by pi's records there: `pi's record of
 "ID" is another account's to write, where MACHINE's node is told
 its sessions' harness keeps its state, so it names the run no
 quest`, and the run keeps the node's temporary folder, which its
 record and the node's log say with that reason, as of any run pi
-keeps no quest for. A node told a folder whole from the root, with
-none of what follows amiss, says once in its log as it is made
-`MACHINE's node is told FOLDER as where its sessions' harness keeps
-its state, and judges a run another machine's agent asks by the
-work trees recorded there`.
+keeps no quest for. A node told a folder whole from the root opens
+the three and lists and reads the records as it is made, as a
+judging does, and says then each line above that a judging would
+of the folders and of a record unread. It opens no tree a record
+names then, so no path one names keeps a node from starting, and
+a record naming more than 64 sessions is said by the first
+judging. Where the records are read so, or their folder is not
+there yet,
+it says once `MACHINE's node is
+told FOLDER as where its sessions' harness keeps its state, and
+judges a run another machine's agent asks by the work trees
+recorded there`.
 A name told that isn't whole from the root is said in the node's
 log, and the node reads its own state home. A folder told that
-isn't there, or whose records of work trees can't be listed as the
-node starts, is said there once: until a folder is there every run
-another machine's agent asks is judged as in no work tree, and while
-the records can't be listed one asked in a tree the node can find
-under that folder's work trees is refused and any other is judged
-as in no work tree. Records that stop listing once the node has
-started, or that list and can't be read, are said nowhere.
+isn't there is said there once: until a folder is there every run
+another machine's agent asks is judged as in no work tree. A
+records' folder taken away once the node has started is said
+nowhere, and reads as one no tree was cut in yet.
 A run another machine says the
 person asked goes as the person, in no fence, so no tree is judged
 for it. A run a client here says another machine asked is refused,

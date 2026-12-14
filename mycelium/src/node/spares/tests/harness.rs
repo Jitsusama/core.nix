@@ -12,7 +12,7 @@ use super::*;
 
 /// Where skiff's node, told that its sessions' harness keeps its
 /// state in `harness`, finds the work trees.
-fn found(harness: &Path) -> Trees {
+pub(super) fn found(harness: &Path) -> Trees {
     crate::place::harness::trees_as(Some(harness), Path::new("/node/state"), "skiff")
 }
 
@@ -24,38 +24,57 @@ fn quest_here(trees: &Trees) -> Result<String, String> {
 
 /// What judges a run tern asks in the `src` of `tree`, the trees found
 /// as `trees` says.
-fn judged(machine: &Machine, trees: &Trees, tree: &Path) -> Result<Ground, String> {
+pub(super) fn judged(machine: &Machine, trees: &Trees, tree: &Path) -> Result<Ground, String> {
     let folder = tree.join("src");
     ground("skiff", &folder, "tern", trees, Some(&machine.places)).map(|footing| footing.ground)
 }
 
-/// What refuses a run tern asks in `tree`, a work tree of a quest
-/// shared with no machine.
-fn unshared(tree: &Path) -> Result<Ground, String> {
+/// What refuses a run tern asks in the `src` of `tree`, which lies
+/// in a work tree of a quest shared with no machine: the folder is
+/// said as tern named it, the tree's name being its account's.
+pub(super) fn unshared(tree: &Path) -> Result<Ground, String> {
     Err(format!(
-        "tern asked to run in {}, a work tree of {OTHER}, none of which is shared with tern",
-        tree.display()
+        "tern asked to run in {}, which lies in a work tree of {OTHER}, none of which is \
+         shared with tern",
+        tree.join("src").display()
     ))
 }
 
-/// What refuses a run tern asks in `tree`, a work tree s-apart holds,
-/// where pi's record names it no quest.
+/// What refuses a run tern asks in the `src` of `tree`, which lies
+/// in a work tree s-apart holds, where pi's record names it no quest.
 fn unquested(tree: &Path) -> Result<Ground, String> {
     Err(format!(
-        "tern asked to run in {}, a work tree held by s-apart, where pi keeps no quest for \
-         s-apart",
-        tree.display()
+        "tern asked to run in {}, which lies in a work tree held by s-apart, where pi keeps \
+         no quest for s-apart",
+        tree.join("src").display()
     ))
+}
+
+/// `folder`, made with all above it, for its account alone to write
+/// whatever the test's own mask leaves a folder: one its group may
+/// write holds no one account's word.
+fn made_close(folder: &Path) {
+    fs::create_dir_all(folder).expect("made");
+    fs::set_permissions(folder, fs::Permissions::from_mode(0o755)).expect("closed");
 }
 
 /// Records under `harness`, as `name`, that `sessions` hold the tree
 /// at `path`, as the broker does.
-fn records(harness: &Path, name: &str, path: &Path, sessions: &[&str]) {
+pub(super) fn records(harness: &Path, name: &str, path: &Path, sessions: &[&str]) {
     let cut = json!({"identity": {"key": name}, "path": path,
                      "owners": [], "sessions": sessions});
     let records = harness.join("work").join("cut");
-    fs::create_dir_all(&records).expect("made");
+    made_close(&records);
     fs::write(records.join(format!("{name}.json")), cut.to_string()).expect("written");
+}
+
+/// The tree `name`, cut under the root of `harness` with a `src` in
+/// it and recorded nowhere.
+pub(super) fn cut_under(harness: &Path, name: &str) -> PathBuf {
+    let root = harness.join("work").join("trees");
+    made_close(&root);
+    fs::create_dir_all(root.join(name).join("src")).expect("made");
+    root.join(name)
 }
 
 /// A folder under `machine`'s outside, apart from every harness, with
@@ -69,20 +88,24 @@ fn a_folder(machine: &Machine, name: &str) -> PathBuf {
 /// A worker machine's harness under `machine`'s outside: its own
 /// folder, with the tree `s-apart`, cut in a folder of its own and
 /// recorded there as held by the session of that name.
-fn a_workers_harness(machine: &Machine) -> (PathBuf, PathBuf) {
+pub(super) fn a_workers_harness(machine: &Machine) -> (PathBuf, PathBuf) {
     let harness = machine.outside.join("worker").join("harness");
     let tree = a_folder(machine, "s-apart");
     records(&harness, "s-apart", &tree, &["s-apart"]);
     (harness, tree)
 }
 
-/// Records under `harness` that the session s-apart works `quest`, as
-/// pi does.
-fn works_apart(harness: &Path, quest: &str) {
+/// Records under `harness` that `session` works `quest`, as pi does.
+pub(super) fn works(harness: &Path, session: &str, quest: &str) {
     let sessions = harness.join("quest-workflow").join("sessions");
-    fs::create_dir_all(&sessions).expect("made");
-    let works = json!({"sessionId": "s-apart", "cwd": "/home/kestrel", "quest": quest});
-    fs::write(sessions.join("s-apart.json"), works.to_string()).expect("written");
+    made_close(&sessions);
+    let works = json!({"sessionId": session, "cwd": "/home/kestrel", "quest": quest});
+    fs::write(sessions.join(format!("{session}.json")), works.to_string()).expect("written");
+}
+
+/// Records under `harness` that the session s-apart works `quest`.
+fn works_apart(harness: &Path, quest: &str) {
+    works(harness, "s-apart", quest);
 }
 
 // A worker machine: the harness of one account records the trees, cut
@@ -108,16 +131,15 @@ fn under_a_folder_told_a_tree_is_refused_by_its_records_and_spared_nothing_by_th
     );
 }
 
-// Told a folder whose records can't be listed, the node knows a tree
+// Told a folder whose records can't be opened, the node knows a tree
 // only by the root it is cut under: what its log says a run meets
 // meanwhile.
 #[test]
-fn with_the_records_unlisted_a_tree_is_known_by_the_root_it_is_told_alone() {
+fn with_the_records_unopened_a_tree_is_known_by_the_root_it_is_told_alone() {
     let machine = Machine::new();
     let (harness, apart) = a_workers_harness(&machine);
     works_apart(&harness, OTHER);
-    let under = harness.join("work").join("trees").join("s-under");
-    fs::create_dir_all(under.join("src")).expect("made");
+    let under = cut_under(&harness, "s-under");
     let trees = found(&harness);
     let listed = judged(&machine, &trees, &apart);
     let records = harness.join("work").join("cut");
@@ -134,11 +156,8 @@ fn with_the_records_unlisted_a_tree_is_known_by_the_root_it_is_told_alone() {
     let [under_root, elsewhere] = met;
     assert_eq!(
         under_root,
-        Err(format!(
-            "tern asked to run in {}, a work tree no session here is recorded holding",
-            under.display()
-        )),
-        "a tree under the root told is one, held by nobody the node can read"
+        bounded::unread_holders(&under),
+        "a tree under the root told is one, and who holds it isn't known"
     );
     let plain = Ok(Ground::Plain(apart.join("src")));
     assert_eq!(elsewhere, plain, "and one cut elsewhere is not known");
@@ -372,7 +391,8 @@ fn records_and_the_root_are_believed_for_whoever_owns_the_folder_they_lie_in() {
     let mut trees = found_at(&harness, &harness);
     trees.root = root.to_owned();
     let unheld = format!(
-        "tern asked to run in {}, a work tree no session here is recorded holding",
+        "tern asked to run in {}, which lies in a work tree no session here is recorded \
+         holding",
         held.display()
     );
     let met = ground("skiff", held, "tern", &trees, Some(&machine.places));

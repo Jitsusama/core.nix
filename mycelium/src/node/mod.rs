@@ -173,7 +173,7 @@ mod sensing;
 mod signals;
 mod spares;
 mod sprouted;
-pub use spares::Trees;
+pub use spares::{Trees, records_believed};
 pub(crate) mod standing;
 mod start_unread;
 use start_unread::start_taken;
