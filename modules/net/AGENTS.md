@@ -212,8 +212,9 @@ the service to look at, and eero's devices stay as last read.
   app costs an ask or two. The first look after it wakes and the
   sixtieth look since ask after every app net knows, which says the
   apps it has, as do the 1st, 2nd, 4th, 8th, 16th and 32nd looks since
-  it first says it has none, so a TV that owns to its apps only once
-  awake is found within minutes and one that never does costs seven
+  it first says it has none, or while it owns to none and holds only
+  asks a sweep left to make again, so a TV that owns to its apps only
+  once awake is found within minutes and one that never does costs seven
   sweeps an hour, the hourly one among them; a doubling sweep that
   finds apps starts the hour over, as does a list of apps it owned to
   coming back empty, but not asks a sweep left to make again answered
@@ -273,19 +274,25 @@ the service to look at, and eero's devices stay as last read.
   whether the TV was heard as itself or not, said as met away, so a
   cabled TV is taken as it answers only at home, and nothing such a
   round hears is kept. The journal says once each time rounds turn to
-  meeting TVs as away, and back. The switch is heard only from a
-  report of its schema stamped in the last five minutes, its reader
-  stamping a round as it begins, so one left in /run before a longer
-  suspend says nothing; a start takes its record's hearing of the
-  switch by the report's own stamp the same way. One missed modem read
-  after a round heard home is a hiccup and stays home, however long
-  the round's reads took, so a home whose switch doesn't answer keeps
+  meeting TVs as away, with which of those held, and back. The switch
+  is heard only from a report of its schema stamped in the last five
+  minutes, its reader stamping a round as it begins, so one left in
+  /run before a longer suspend says nothing, and only where its stamp
+  has moved since the last report a round took, so one standing
+  unchanged counts as a miss; a start takes its record's hearing of
+  the switch by the report's own stamp the same way, and a first round
+  finding that same stamp takes nothing from it. One missed modem read
+  after a round heard home is a hiccup and stays home, through up to
+  two minutes of reads, so a home whose switch doesn't answer keeps
   its TVs; a round met away costs every screen's app and memory and a
   cabled TV for the round, so at home it comes only after two rounds
   hearing neither, or a first round after a wake, or after a start
   whose record heard neither in the last three minutes, that misses
   the modem. A move to another network with the lid open is met as
-  home for that one round. Away is judged by the modem and the switch,
+  home for that one round, as the report the switch's reader wrote
+  before it is a miss once taken; a reader slower than two rounds
+  while the modem is down costs a round met away. Away is judged by
+  the modem and the switch,
   so a network elsewhere that answers JSON at the modem's address
   reads as home. A record dated ahead of the clock says nothing at the
   start, as it carries nothing. The commands judge by the record alone,

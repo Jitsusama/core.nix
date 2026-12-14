@@ -58,7 +58,8 @@ const PAGE: Duration = Duration::from_secs(2);
 /// How many rounds running may hear neither the modem nor the switch and
 /// still be met at home: one round's missed read is a hiccup, as
 /// `television::off_home` takes it, two in a row the home network gone.
-/// Counted in rounds, so how long a round's own reads take moves nothing.
+/// Counted in rounds, within `HEARD_FOR` of the last that heard, so a
+/// round's own reads move nothing up to two minutes of them.
 const MISSES: u32 = 1;
 
 /// How long, in seconds by the wall clock, the last round that heard the
@@ -67,9 +68,13 @@ const MISSES: u32 = 1;
 /// minutes holds a missed round after one that heard, a minute apart plus
 /// each round's reads, with a minute to spare, and so a restart after a
 /// failed round, which systemd starts a minute on (home.nix), still finds
-/// the record's hearing. A clock stepped past it between two rounds meets
-/// the next missed read as away too, until a round hears: nothing short of
-/// a clock that counts a suspend tells the two apart.
+/// the record's hearing. A round's reads past two minutes, some sixty
+/// timeouts, meet a missed read after one heard as away too. A clock
+/// stepped past it between two rounds meets the next missed read as away,
+/// until a round hears: nothing short of a clock that counts a suspend
+/// tells the two apart. One stepped back to within it of a hearing before
+/// a suspend meets a round as home, which only whoever sets the clock
+/// could time, and who could answer at the modem's address as well.
 const HEARD_FOR: u64 = 3 * 60;
 
 /// How old, in seconds by the wall clock, a switch report may be and still
@@ -78,7 +83,9 @@ const HEARD_FOR: u64 = 3 * 60;
 /// tried again, and the next is written a minute and a round later, so a
 /// live switch's report can stand five minutes old by its stamp. One left
 /// in /run from a lid closed at home is older by the time it opens
-/// elsewhere, unless the lid was shut for less than that.
+/// elsewhere, unless the lid was shut for less than that; and a round
+/// takes a report as a hearing only where its stamp has moved since the
+/// last it took (`Home::round`), so one standing over a move is a miss.
 const REPORTED: u64 = 5 * 60;
 
 /// The agent for the modem, and the one for the house's devices, which
@@ -156,11 +163,8 @@ pub fn run() -> Result<(), String> {
     // answers at a TV's address is a stranger's: at the start, the one a
     // daemon before this one wrote, as far as its sources carry.
     let mut away = away_at_start(&kept, time::now());
-    // When a round last heard the modem or the switch, by the wall clock,
-    // and how many since heard neither: at the start, when the record
-    // before this daemon did.
-    let mut hearing = Hearing::started(&kept);
-    let mut met = None;
+    // What the rounds have heard of home: at the start, the record's.
+    let mut home = Home::started(&kept);
     // Each paired accessory's pairing and last reading, so a minute it's
     // silent keeps what it said.
     let mut accessories = heard::Heard::default();
@@ -181,12 +185,11 @@ pub fn run() -> Result<(), String> {
         let apple_tvs = each(&heard, airplay::listed, |at| read_apple_tv(&at_home, at));
         let modem = read_modem(&agent);
         let switch = read_switch(Path::new(switch::REPORT));
-        let meets_away = hearing.round(modem.is_ok(), &switch, away, time::now());
-        if let Some(said) = met_said(met, meets_away) {
+        let met = home.round(modem.is_ok(), &switch, away, time::now());
+        if let Some(said) = &met.said {
             eprintln!("{said}");
         }
-        met = Some(meets_away);
-        let televisions = tvs.ask(&heard, &at_home, meets_away);
+        let televisions = tvs.ask(&heard, &at_home, met.away);
         let thermostats = heard::ask(
             &mut accessories,
             heard.as_ref().ok(),
@@ -307,22 +310,67 @@ fn switch_heard(switch: &Result<switch::Report, String>, now: u64) -> bool {
     })
 }
 
-/// What the rounds have heard of the home network: when one last heard
-/// the modem or the switch, by the wall clock, and how many rounds running
-/// since have heard neither.
+/// What the rounds have heard of home: when one last heard the modem or
+/// the switch, by the wall clock; the switch report's stamp last taken;
+/// how many running since heard neither; and how the last met its TVs.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-struct Hearing {
+struct Home {
     at: Option<u64>,
+    reported: Option<u64>,
     missed: u32,
+    met: Option<bool>,
 }
 
-impl Hearing {
+/// How a round meets its TVs, and the journal's line where that turns.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Met {
+    away: bool,
+    said: Option<String>,
+}
+
+/// Why a round meets its TVs as away's, as `Away::plainly` says.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Away {
+    Record,
+    Missed(u32),
+    Unheard,
+    Long,
+}
+
+impl Away {
+    /// Why, in the journal's words.
+    fn plainly(self) -> String {
+        match self {
+            Away::Record => "the last record was away".to_owned(),
+            Away::Missed(rounds) => {
+                format!("{rounds} rounds running heard neither the modem nor the switch")
+            }
+            Away::Unheard => {
+                "no round since net started has heard the modem or the switch".to_owned()
+            }
+            Away::Long => format!(
+                "no round has heard the modem or the switch in the last {} min by the clock",
+                HEARD_FOR / 60
+            ),
+        }
+    }
+}
+
+impl Home {
     /// The hearing a start begins from: the record's before it, from the
-    /// sources `kept` from it, with no round missed yet.
-    fn started(kept: &[Kept]) -> Hearing {
-        Hearing {
+    /// sources `kept` from it, with no round missed yet, and the switch's
+    /// report it carried, so a report this daemon's first round finds
+    /// unchanged isn't heard anew.
+    fn started(kept: &[Kept]) -> Home {
+        let reported = kept
+            .iter()
+            .find(|(_, source)| source.name == switch::NAME)
+            .and_then(|(_, source)| source.read_at);
+        Home {
             at: heard_at_start(kept),
+            reported,
             missed: 0,
+            met: None,
         }
     }
 
@@ -331,9 +379,13 @@ impl Hearing {
     /// round's TVs are met as away's are, with `away` what the last record
     /// said: also where more than `MISSES` rounds running heard neither,
     /// or the last that heard either is more than `HEARD_FOR` old or ahead
-    /// of the clock. So a round no record has judged yet, the first after
-    /// a boot away or after a lid closed at home opens elsewhere, takes no
-    /// stranger's page for a TV and keeps nothing it hears. A round
+    /// of the clock. A switch report is heard only where `switch_heard`
+    /// says so and its stamp has moved since the last taken: one standing
+    /// over a move, or a lid shut under `REPORTED`, is a miss, so a reader
+    /// slower than two rounds through a modem outage costs a round away.
+    /// So a round no record has judged yet, the first after a boot away or
+    /// after a lid closed at home opens elsewhere, takes no stranger's
+    /// page for a TV and keeps nothing it hears. A round
     /// meeting TVs as away says no app on any screen and forgets each
     /// screen, so its next look sweeps afresh, and a cabled TV, never
     /// heard as itself, is left out for the round; at home that costs
@@ -346,33 +398,49 @@ impl Hearing {
         switch: &Result<switch::Report, String>,
         away: bool,
         now: u64,
-    ) -> bool {
-        if modem || switch_heard(switch, now) {
-            *self = Hearing {
-                at: Some(now),
-                missed: 0,
-            };
+    ) -> Met {
+        let reported = switch.as_ref().ok().map(|report| report.read_at);
+        let switch = switch_heard(switch, now) && reported != self.reported;
+        if switch {
+            self.reported = reported;
+        }
+        if modem || switch {
+            self.at = Some(now);
+            self.missed = 0;
         } else {
             self.missed = self.missed.saturating_add(1);
         }
-        let lately = self.at.is_some_and(|at| at <= now && now - at <= HEARD_FOR);
-        away || self.missed > MISSES || !lately
+        let why = self.away(away, now);
+        let said = match (self.met, why) {
+            (Some(false) | None, Some(why)) => {
+                Some(format!("net: TVs are met as away, as {}", why.plainly()))
+            }
+            (Some(true), None) => Some("net: TVs are met at home again".to_owned()),
+            _ => None,
+        };
+        self.met = Some(why.is_some());
+        Met {
+            away: why.is_some(),
+            said,
+        }
     }
-}
 
-/// What the journal says of a round's TVs met as away, `met`, after the
-/// round before met them as `was`: said once each time it turns, and at
-/// the start only where it's away, so why every screen's app went blank
-/// can be read later; nothing else says it, the record holding the
-/// hearing nowhere.
-fn met_said(was: Option<bool>, met: bool) -> Option<&'static str> {
-    match (was, met) {
-        (Some(false) | None, true) => Some(
-            "net: TVs are met as away, as the last record was away or no round has heard \
-             the modem or the switch lately",
-        ),
-        (Some(true), false) => Some("net: TVs are met at home again"),
-        _ => None,
+    /// Why a round at `now` meets its TVs as away's, `away` what the last
+    /// record said: the first reason that holds, for the journal, since
+    /// the record holds the hearing nowhere.
+    fn away(&self, away: bool, now: u64) -> Option<Away> {
+        let lately = self.at.is_some_and(|at| at <= now && now - at <= HEARD_FOR);
+        if away {
+            Some(Away::Record)
+        } else if self.missed > MISSES {
+            Some(Away::Missed(self.missed))
+        } else if self.at.is_none() {
+            Some(Away::Unheard)
+        } else if lately {
+            None
+        } else {
+            Some(Away::Long)
+        }
     }
 }
 
@@ -494,7 +562,7 @@ impl Televisions {
     /// This minute's ask of each Samsung TV eero's record `eero` lists,
     /// through `at_home`, and of the screen of each that answers on,
     /// keeping what's heard; while the round is met as `away`
-    /// (`Hearing::round`), nothing is kept, and a page not giving eero's
+    /// (`Home::round`), nothing is kept, and a page not giving eero's
     /// hardware address for its box is a stranger's.
     fn ask(
         &mut self,
