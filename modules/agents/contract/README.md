@@ -278,8 +278,8 @@ and its folder's name), the door finds no row of Code's.
   the first to give way): none where spend-watch says none of it or
   a day under a cent, none on an ended cell, and none while the
   screen is shared. A watch that says no spans says each session's
-  day alone, which is read in their stead, as the cell's page reads
-  it. In the costliest lens that figure is the lens's
+  day alone, which the row reads in their stead, where the cell's
+  page takes such a file as a day not read. In the costliest lens that figure is the lens's
   own, said once at `keep` 3. In the heaviest lens it follows what
   the cell holds at `keep` 0: the memory before it is at 1 and the
   shell gives way the earlier of two alike, so one under it keeps the

@@ -674,8 +674,8 @@ impl<'a> Page<'_, 'a> {
             let said = watch["sessionsOver"][id][period]["said"].as_str();
             let today = watch["sessions"][id].as_str().filter(|_| period == "today");
             // The watch says a span under a cent as no words, which
-            // the figure then says as none. A watch that says no spans
-            // says each session's day alone, read in their stead.
+            // the figure then says as none. A session only its day's
+            // book names says its day, read in its spans' stead.
             said.or(today).map_or(Says::Unread, Says::words)
         };
         let (today, hour) = (over("today"), over("hour"));

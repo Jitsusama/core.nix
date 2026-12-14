@@ -67,15 +67,15 @@ fn a_cells_spend_says_its_amounts_of_a_day_read_and_none_only_of_a_span_under_a_
          Today that was read its runs are none"
     );
     let older = contract::inputs_but(|realm| {
-        realm["spend"]["sessionsOver"] = Value::Null;
+        realm["spend"]["sessionsOver"] = json!({});
         realm["spend"]["helpers"] = Value::Null;
     });
     let days = ["$7.88 today", "$7.88", "\u{2026}", "\u{2026}", "\u{2026}"];
     assert_eq!(
         both(&older),
         (days.map(|said| json!([said])).to_vec(), every(&unread)),
-        "a watch that says no spans says each session's day alone, read in their stead, \
-         and nothing of a week or a month, nor of runs it keeps no book of"
+        "a session only the day's book names says its day, read in its spans' stead, \
+         and nothing of a week or a month, nor of runs the watch keeps no book of"
     );
 }
 
@@ -108,8 +108,10 @@ fn a_cells_spend_is_unsaid_while_shared_and_unread_of_a_day_nothing_read() {
     held.spend = Some(json!({"v": 2, "findings": [{"key": "held"}], "sessions": kept}));
     let mut absent = contract::inputs();
     absent.spend = None;
+    // A file with no cut by session is no day read, whatever else it
+    // holds, as a network's and a machine's page take it.
     let mut bookless = contract::inputs();
-    bookless.spend = Some(json!({"today": "$3 today"}));
+    bookless.spend = Some(json!({"today": "$3 today", "sessions": {"s-tide01": "$9.00"}}));
     for (state, inputs) in [
         ("on hold", &held),
         ("absent", &absent),
