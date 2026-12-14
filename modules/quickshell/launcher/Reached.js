@@ -43,9 +43,20 @@ function weighed(act, command) {
 // vocabulary names no command for is still weighed by its word alone.
 function hisAlone(row, named, how) {
     const act = row?.returns ?? row;
-    return Catalogue.disruptive(row) || act.sure === true
+    return Catalogue.disruptive(row) || asksSure(act, named)
         || Operators.asks(weighed(act, named.command), how.table)
         || Catalogue.endsSomething(act, named, how.off);
+}
+
+// Whether an act is the row a step shows to ask him to be sure: one
+// marked `sure` that isn't a choice answering what was asked (the
+// language's :answer). A choice is marked so too, since stepping into
+// what asks was the asking, but its act refuses a walk in its own words,
+// which say what works and open nothing on his screen: held his alone,
+// a session's choice opened his launcher at any program's asking and
+// told the walk only that it was ready (this change's gate, 2026-12-14).
+function asksSure(act, named) {
+    return act.sure === true && named.command !== "answer";
 }
 
 // Why an act walked from outside wasn't done, from what the launcher was

@@ -6,6 +6,7 @@
   it says of itself and by the command it is named by, whatever word its row shows, and an
   entry says what the launcher weighed; the one rule both walks from outside ask of an act is
   run here whole with the real words: a disruptive word, a cost, an ending or a start, or a step
-  that asked him to be sure makes it his alone, and a command no key's words name falls through
-  to its word; that the launcher's two walks call that rule is not run here
+  that asked him to be sure makes it his alone, a choice answering what was asked is left to
+  its act though marked as such a step, and a command no key's words name falls through to
+  its word; that the launcher's two walks call that rule is not run here
 ''
