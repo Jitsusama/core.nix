@@ -415,6 +415,10 @@
 # the shell's own process in the shell's own unit, which only a machine
 # running the shell as its unit beside a real node has: VM tests' lines
 # rose by 32, and what is held by as many, to 49157.
+# Go To the Session under a landing was pressed by no test anywhere: Landed
+# lists it only where the cell that landed has a window to go to, which
+# only a machine gives a cell: VM tests' lines rose by 32, and what is
+# held by as many, to 49189.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -431,7 +435,7 @@
   held = {
     duplicated-lines = 37748;
     suppressions = 671;
-    vm-test-lines = 49157;
+    vm-test-lines = 49189;
   };
   setOn = {
     duplicated-lines = "2026-12-14";
