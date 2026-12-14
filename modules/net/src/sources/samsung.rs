@@ -269,14 +269,27 @@ fn forget_unknown(heard: &mut Heard, eero: &Value) {
 /// the source, or none when no box has answered as a TV. The source is
 /// unreachable only while no TV answers as one and a TV it has heard
 /// answers as something else; a TV that's silent is asleep, so the source
-/// still answers.
+/// still answers. A TV heard as itself before that now answers with
+/// another's hardware address keeps its own name and model, said as not
+/// answering as itself, so whatever holds its address can't rename it
+/// for the minute. One never heard as itself, as a cabled TV that gives
+/// only its Wi-Fi address, is taken as it answers.
 pub fn read(asked: Vec<Asked>, now: u64) -> (Option<Source>, Vec<Found>) {
     let mut found = Vec::new();
     let mut answering = false;
     let mut odd = None;
     for one in asked {
         let (heard, answered) = match one.reply {
-            Reply::Page(answer) => (television(one.mac.clone(), &answer), true),
+            Reply::Page(answer) => {
+                let heard = television(one.mac.clone(), &answer).and_then(|tv| {
+                    if one.earlier.is_none() || answered_by(&answer, &one.mac) {
+                        Ok(tv)
+                    } else {
+                        Err("a TV answers there by another's hardware address".to_owned())
+                    }
+                });
+                (heard, true)
+            }
             Reply::Refused(why) => (Err(format!("its answer isn't a TV's: {why}")), true),
             Reply::Silent(why) => (Err(why), false),
         };

@@ -533,7 +533,9 @@ fn an_accessory_reset_on_its_own_screen_signs_as_another() {
 
 #[test]
 fn a_verify_refused_in_another_status_reads_as_its_body_says_at_its_step() {
-    // Refused at the state its step answers: 2 for M1, 4 for M3.
+    // Refused at the state its step answers, 2 for M1 and 4 for M3, as
+    // an accessory sends it. Only the error is read from a refusal, so
+    // no row holds an accessory to its state.
     let error = |state, code| {
         Items::new()
             .with(kind::STATE, &[state])

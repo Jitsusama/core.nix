@@ -40,10 +40,18 @@ fn config_at(dir: &std::path::Path, rent: Value) -> Config {
     serde_json::from_value(config).expect("the config reads")
 }
 
+/// What the collection written under `dir` says of rent, null where
+/// it says none.
+fn rent_written(dir: &std::path::Path) -> Value {
+    let text = std::fs::read_to_string(dir.join("runtime/collection.json"))
+        .expect("the collection is written");
+    serde_json::from_str::<Value>(&text).expect("the collection is JSON")["rent"].take()
+}
+
 // Two samples a quarter of an hour apart, of one machine running at two
 // dollars an hour: the pass that reads them writes fifty cents of rent
-// today into the collection, and a config that names no samples writes
-// no rent at all.
+// today into the collection, with no mark of unread on it, and a config
+// that names no samples writes no rent at all.
 #[test]
 fn a_pass_writes_the_machines_rent_with_the_collection() {
     let dir = tempfile::tempdir().expect("a folder is made");
@@ -70,9 +78,7 @@ fn a_pass_writes_the_machines_rent_with_the_collection() {
         let history = History::memory();
         let mut kept = crate::picture::Kept::default();
         pass(&history, &config, told, &mut kept, NOW, &mut Steps::begun()).expect("the pass ends");
-        let text = std::fs::read_to_string(dir.path().join("runtime/collection.json"))
-            .expect("the collection is written");
-        serde_json::from_str::<Value>(&text).expect("the collection is JSON")["rent"].take()
+        rent_written(dir.path())
     };
     assert_eq!(
         written(Value::Null),
@@ -84,41 +90,48 @@ fn a_pass_writes_the_machines_rent_with_the_collection() {
         (
             &rent["said"]["today"],
             &rent["said"]["rate"],
-            &rent["machines"]["rent-a"]["askedBy"]
+            &rent["machines"]["rent-a"]["askedBy"],
+            rent.get("unread")
         ),
         (
             &json!("about $0.50"),
             &json!("about $2.00 an hour"),
-            &json!("")
+            &json!(""),
+            None
         ),
-        "a pass didn't write the machines' rent with the collection: {rent}"
+        "a pass didn't write the machines' rent with the collection, or marked rent it \
+         read as unread: {rent}"
     );
 }
 
 // A watch on hold, a newer one keeping the history, says rent unread
 // with why where the config rents, and no rent where it doesn't: on
 // hold it wrote no rent at all, which a reader took for an account
-// renting nothing for as long as the hold lasted.
+// renting nothing for as long as the hold lasted. It is held where the
+// hold's turn writes the collection, and whole: the mark of unread is
+// what tells its zeros from ones counted, and its hours are none.
 #[test]
 fn a_watch_on_hold_says_rent_unread_where_the_config_rents() {
     let dir = tempfile::tempdir().expect("a folder is made");
     let rent = |rent: Value| {
-        let held = super::on_hold(&config_at(dir.path(), rent), 9);
-        serde_json::to_value(&held).expect("the collection is JSON")["rent"].take()
+        let config = config_at(dir.path(), rent);
+        super::turn_on_hold(&config, &mut Writer::new(), 9, NOW).expect("the turn writes");
+        rent_written(dir.path())
     };
     let samples = dir.path().join("samples.jsonl");
     let renting = rent(json!({"samples": samples, "shapes": {}}));
     let why = "spend-watch is on hold while a newer one keeps its history, so the machines' \
                rent isn't read.";
+    let unread = json!({
+        "unread": true, "rate": null, "today": 0.0, "month": 0.0, "hours": [],
+        "machines": {}, "loose": 0.0, "seen": "", "from": "",
+        "said": {"rate": "", "today": "", "month": ""}, "notes": [why],
+    });
     assert_eq!(
-        (
-            rent(Value::Null),
-            &renting["seen"],
-            &renting["rate"],
-            &renting["notes"]
-        ),
-        (Value::Null, &json!(""), &Value::Null, &json!([why])),
-        "a watch on hold said no rent at all where the config rents, or rent where it doesn't"
+        (renting, rent(Value::Null)),
+        (unread, Value::Null),
+        "a watch on hold wrote no rent where the config rents, rent that isn't marked \
+         unread and whole, or rent where the config rents nothing"
     );
 }
 

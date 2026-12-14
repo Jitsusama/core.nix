@@ -15,8 +15,8 @@
 
 use super::carried::{carried, heard, said as says};
 use super::entries_said::{Said, as_far_as, asks, entries_of, entry, next, passes, rest};
+use super::machines_stopped::{persons, works_here};
 use super::recalled::{Node, began, socket_in};
-use super::rooms_stopped::{persons, works_here};
 use super::*;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt};
 use tokio::net::UnixStream;

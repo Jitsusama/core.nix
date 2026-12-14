@@ -32,6 +32,10 @@ file to an area, each a module of `tests.rs` that shares its helpers:
   fence still open; a Summary as one paragraph, cut, or none; and a
   document that isn't text, or can't be opened, fails no view, which
   says more stands open.
+- `pieces.rs`: a document past one answer, asked for a piece at a
+  time, as the node's log says it: a piece sent by the byte it began
+  at, one not sent by why, each said once though asked twice inside
+  a minute, and never a word of the text.
 - `readers.rs`: a README as readers that keep other line ends read
   it. A mark a reader of some wider line ends sees is a mark on this
   machine's disk; a return with no line fed after it ends no line to

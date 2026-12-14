@@ -30,9 +30,11 @@ const NO_INPUT: &str = "it says it is fed and came with no input";
 /// input.
 const NOT_FED: &str = "it does not say it is fed and came with input";
 
-/// What the log says once, of the seventeenth machine of a kind.
-const NO_MORE: &str = "runs asked of more machines were refused here so; no more is said of \
-                       them while this process runs";
+/// What the log says once, of the seventeenth machine refused for
+/// not saying it is fed and coming with input.
+const NO_MORE: &str = "runs asked of more machines were refused here so, each as one that \
+                       does not say it is fed and came with input; no more is said of them \
+                       while this process runs";
 
 /// The lines the log said on this thread of a run refused where it
 /// was to be asked of `machine`.
