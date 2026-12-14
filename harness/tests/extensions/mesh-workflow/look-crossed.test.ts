@@ -316,23 +316,68 @@ describe("a look that names no file of its session's machine", () => {
 
 	// A session that laid the right look for a page it made was told
 	// the row led only to its window, and the launcher opened the page.
-	it("tells its session a page of a machine's own sites opens where the row is read", () => {
-		const page = lookAt("http://sites.localhost:8484/disk/plan.html", {
-			kind: "page",
-		});
+	// The launcher opens that address from its own machine's sites, so a
+	// page only the session's machine serves is not there to show, and a
+	// press on the row is told as seen all the same (14 December).
+	it.each([
+		[
+			"a page in a folder",
+			"http://sites.localhost:8484/disk/plan.html",
+			"page",
+		],
+		["the sites' first page", "http://sites.localhost:8484/", "page"],
+		["a page with a query", "http://sites.localhost:8484/disk/?q=1", "page"],
+		["a page with a fragment", "http://sites.localhost:8484/disk/#top", "page"],
+		[
+			"a change, as the launcher reads a want",
+			"http://sites.localhost:8484/x",
+			"pr",
+		],
+	])(
+		"tells its session whose sites open %s of a machine's own sites",
+		(_what, target, kind) => {
+			const page = lookAt(target, { kind: kind as Look["kind"] });
 
-		const { said } = crossed(page);
+			const { look, said } = crossed(page);
 
-		expect(said).not.toContain("Its address is not https");
-		expect(said).not.toContain("leads only to this session's window");
-		expect(said).toContain(
-			" Their launcher opens it from the own sites of the machine their row is read on, so it shows there only once those sites serve it.",
+			expect(look).toEqual({ kind, target, title: "The plan" });
+			expect(said).not.toContain("Its address is not https");
+			expect(said).not.toContain("leads only to this session's window");
+			expect(said).toContain(
+				" Their launcher opens that address from the own sites of the machine their row is read on, never from this machine's: a page only this machine serves is not among them, and their press is told as seen whatever it shows. Point at such a page's file instead, which carries its words.",
+			);
+		},
+	);
+
+	it("says nothing more of a page by https whose query names a sites page", () => {
+		const page = lookAt(
+			"https://example.test/go?to=http://sites.localhost:8484/x",
+			{ kind: "page" },
 		);
+
+		expect(crossed(page).said).not.toContain("launcher");
 	});
 
 	it.each([
-		["is a change's, not a page's", "http://sites.localhost:8484/x", "pr"],
 		["is a diff's", "http://sites.localhost:8484/x.diff", "diff"],
+		[
+			"stands behind another",
+			"http://example.test/http://sites.localhost:8484/x",
+			"page",
+		],
+		["is on no port", "http://sites.localhost/disk/", "page"],
+		["is the machine's own name bare", "http://localhost:8484/disk/", "page"],
+		[
+			"reads its port as a password",
+			"http://sites.localhost:8484@example.test/",
+			"page",
+		],
+		[
+			"names an account before the host",
+			"http://a@sites.localhost:8484/x",
+			"page",
+		],
+		["holds a blank", "http://sites.localhost:8484/a b", "page"],
 		["is on another port", "http://sites.localhost:8485/x", "page"],
 		["is another host's", "http://sites.localhost.example.test:8484/x", "page"],
 		["names an account", "http://sites.localhost:8484/a@example.test", "page"],
@@ -349,7 +394,7 @@ describe("a look that names no file of its session's machine", () => {
 			const look = lookAt(target, { kind: kind as Look["kind"] });
 
 			expect(crossed(look).said).toContain(
-				"Its address is not https, which is all a launcher on another machine opens: their row leads only to this session's window.",
+				"Its address is not https, which is all a launcher on another machine opens beside a page of its own sites: their row leads only to this session's window.",
 			);
 		},
 	);
