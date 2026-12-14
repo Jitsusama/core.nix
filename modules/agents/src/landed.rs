@@ -217,10 +217,11 @@ enum Heard {
 /// How far a saying of a landing stands among sayings of the same: an
 /// approval's by how his taking it back went (approval.rs). A post's
 /// first by whether its session says it now, since it says one landing
-/// for all it posted on a change, anew at each post, so what it says now
-/// is the last whatever any clock says; and what is kept of it by when
-/// it was said. A kept one dated further ahead of `now` than a clock
-/// runs stands as one that says no time until the clock nears its date,
+/// for all it posted on a change, anew at each post, and a presence
+/// holds one saying a ref, so what it says now is the last whatever any
+/// clock says; and what is kept of it by when it was said. A kept one
+/// dated further ahead of `now` than a clock runs stands as one that
+/// says no time until the clock nears its date,
 /// so a date far ahead hides nothing meanwhile, and where its session
 /// no longer says the landing one dated a little ahead holds its place
 /// from then until a later one is.
@@ -590,6 +591,13 @@ impl Listing {
         }
         let said = landing(lander, one, now);
         let kept = held.is_some_and(|at| self.all[at].0 == said.0);
+        if kept && said.2["posted"].is_object() {
+            // The same saying of a post, heard again: the copy listed
+            // first stays, the kept one where there is one, which names
+            // the machine and quest a presence's own may leave out.
+            self.placed.insert(fold, (held, stands));
+            return;
+        }
         if !kept && self.taken.contains(&said.0) {
             return;
         }

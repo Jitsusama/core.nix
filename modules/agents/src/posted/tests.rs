@@ -326,6 +326,35 @@ fn no_two_rows_are_served_by_one_key() {
         );
         assert_eq!(held.len(), 1, "{order}: and one key is held: {held:?}");
     }
+    // A later post whose own key another row is served by leaves its row
+    // as it was, the earlier post.
+    let mut late = approval.clone();
+    late["at"] = json!(LATER);
+    let sayings = [late, post.clone(), said(LATER, &json!({"posts": 2}))];
+    let (rows, ..) = read("s", (&[], &sayings), &Reading::default());
+    assert_eq!(
+        rows.iter()
+            .map(|row| (row["at"].as_str(), row["approval"].is_object()))
+            .collect::<Vec<_>>(),
+        [(Some(LATER), true), (Some(AT), false)],
+        "a saying that would take a row to a key another holds is left out"
+    );
+    // The same saying kept and said now is served as it was kept, which
+    // names what a presence's own copy may leave out.
+    let mut kept = post.clone();
+    kept["machine"] = json!("skiff");
+    let (rows, ..) = read(
+        "s",
+        (std::slice::from_ref(&kept), std::slice::from_ref(&post)),
+        &Reading::default(),
+    );
+    assert_eq!(
+        rows.iter()
+            .map(|row| row["machine"].as_str())
+            .collect::<Vec<_>>(),
+        [Some("skiff")],
+        "one saying heard both ways is the row its kept copy makes"
+    );
     // The key a later post took the row from is free again for the
     // session to say, as a saying kept of it and said again now is.
     let later = said(LATER, &json!({"posts": 2}));
