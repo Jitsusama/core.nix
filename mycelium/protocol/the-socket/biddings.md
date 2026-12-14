@@ -32,9 +32,9 @@ the bidding as kept, `at` as an RFC 3339 instant.
 
 A bidding is the person's proved say, so the node keeps one only of
 an ask whose `surface` it proves, as it proves a sprout's
-([The Socket](../the-socket.md), `"Sprout"`'s `surface`). Every other
-ask is refused, each refusal opening `no bidding is kept` where the
-ask was read, and nothing is kept:
+(`"Sprout"`'s `surface`, [The Socket](../the-socket.md#the-socket)).
+Every other ask is refused, each refusal opening `no bidding is kept`
+where the ask was read, and nothing is kept:
 
 - of an asker that isn't the person's own login, as any ask of theirs
   alone is refused, ending `so it can't bid on a change: only the
