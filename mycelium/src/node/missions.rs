@@ -21,7 +21,9 @@
 //! writes under, so the lines themselves are paced, whatever sessions
 //! they are of: [`WHYS_MOST`] in any [`ANEW_AFTER`], the rest held
 //! back, counted in a line of their own and said as that pace lets
-//! them be. Each of these bounds is said in RETRIES.md too.
+//! them be, the one held back longest first, so no id picked to sort
+//! before another's keeps its line from it. Each of these bounds is
+//! said in RETRIES.md too.
 
 use std::collections::{BTreeMap, HashSet, VecDeque};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -94,7 +96,12 @@ const WHYS_MOST: usize = 512;
 /// held back, once in [`ANEW_AFTER`], each counted in one such line.
 /// A why held back is said at the first judgement at which it may be,
 /// where its session's presence stands then and fails that way still;
-/// of a session that left first, the count is all the log holds.
+/// of a session that left first, the count is all the log holds. Of
+/// more whys held back than may be said, the one held back longest is
+/// said first, and of two held back at once the one whose session's
+/// id sorts first ([`Table::turn`]): a why waits for those held back
+/// before it and for no other, whatever is written after it under
+/// whatever ids.
 #[derive(Debug, Default)]
 pub(super) struct Told(Mutex<Table>);
 
@@ -136,8 +143,8 @@ struct Said {
     /// The words of each way its mission failed that the log was told.
     ways: Vec<&'static str>,
     /// The words of each way it failed that was held back and is owed
-    /// the log still.
-    owed: Vec<&'static str>,
+    /// the log still, with when it was held back.
+    owed: Vec<(&'static str, Instant)>,
     /// When the last of the first was said, or where none was, when
     /// the first of the second was held back.
     last: Instant,
@@ -177,8 +184,10 @@ impl Told {
     /// with a session's mission unsaid for want of room, which looks
     /// at every one, so a session that went unsaid is told as soon as
     /// there is room, and for one at which a why held back may be
-    /// said. Last the log is told how many whys were held back, where
-    /// it is due that.
+    /// said. Those looked at are told of in the reading's order, but
+    /// each whose why was held back before the rest, the longest held
+    /// back first ([`Table::turn`]). Last the log is told how many
+    /// whys were held back, where it is due that.
     pub(super) fn looks(&self, reading: &Reading, judged: &[(Arc<KeptSession>, bool)]) {
         let now = Instant::now();
         let mut told = self.0.lock().unwrap_or_else(PoisonError::into_inner);
@@ -195,11 +204,17 @@ impl Told {
             // Each why owed still is found so again by this look.
             told.owed = false;
         }
-        for (presence, (made, again)) in reading.presences.iter().zip(judged) {
+        let looked = |(made, again): &(Arc<KeptSession>, bool)| {
             let listed = made.session.as_ref();
-            if (*again || every) && listed.is_some_and(|session| session.mission.is_none()) {
-                told.tells(presence, now);
-            }
+            (*again || every) && listed.is_some_and(|session| session.mission.is_none())
+        };
+        let mut due: Vec<&Presence> = (reading.presences.iter().zip(judged))
+            .filter_map(|(presence, made)| looked(made).then_some(presence))
+            .collect();
+        // This sort keeps the reading's order among those of one turn.
+        due.sort_by_cached_key(|presence| told.turn(presence));
+        for presence in due {
+            told.tells(presence, now);
         }
         told.tells_held(now);
     }
@@ -267,6 +282,32 @@ impl Table {
         }
     }
 
+    /// When a judgement tells of `presence` among those it looks at:
+    /// one owed the way its mission fails now, a why held back,
+    /// before every one that is not, the one owed it longest first
+    /// and of two owed it as long the one whose session's id sorts
+    /// first; and each that is owed none at one turn, after them.
+    ///
+    /// A reading holds its presences by their sessions' ids, which
+    /// their writers pick, and the pace's lines go to those told of
+    /// first. In the reading's order alone, a writer of more ids than
+    /// the pace has lines, each sorting before a session that stands,
+    /// would have every line of every [`ANEW_AFTER`] and that
+    /// session's why would wait for good. In this order it waits only
+    /// for the whys held back before it, which are no more than the
+    /// sessions kept hold: [`TOLD_MOST`] held and as many that left,
+    /// each owed as many ways as a mission has words for.
+    fn turn<'read>(&self, presence: &'read Presence) -> (bool, Option<(Instant, &'read str)>) {
+        let session = presence.session.as_str();
+        let said = (self.of.get(session)).or_else(|| self.gone.get(session));
+        let owed = said.filter(|said| !said.owed.is_empty()).and_then(|said| {
+            let fault = mission::read(presence.body.get("mission")?).err()?;
+            let (_, since) = said.owed.iter().find(|(way, _)| *way == fault)?;
+            Some((*since, session))
+        });
+        (owed.is_none(), owed)
+    }
+
     /// What the log is to be told at `now` of `presence`, whose
     /// session is listed with no mission: nothing where it says none,
     /// and where it says one that is not kept, what [`Told`] says,
@@ -276,8 +317,8 @@ impl Table {
     /// told where that is kept still, and only once its mission is
     /// read as one not kept, so none takes a place that fails in no
     /// way. A way the log may not be told yet ([`Self::may_say`]) is
-    /// kept as owed and counted once as held back, and is said at the
-    /// first look at its session at which it may be.
+    /// kept as owed from `now` and counted once as held back, and is
+    /// said at the first look at its session at which it may be.
     fn says(&mut self, presence: &Presence, now: Instant) -> Says {
         let Some(said) = presence.body.get("mission") else {
             return Says::Nothing;
@@ -302,14 +343,14 @@ impl Table {
             return Says::Nothing;
         }
         if !may_say {
-            if !told.owed.contains(&fault) {
-                told.owed.push(fault);
+            if !told.owed.iter().any(|(owed, _)| *owed == fault) {
+                told.owed.push((fault, now));
                 self.held += 1;
             }
             self.owed = true;
             return Says::Nothing;
         }
-        told.owed.retain(|owed| *owed != fault);
+        told.owed.retain(|(owed, _)| *owed != fault);
         told.ways.push(fault);
         told.last = now;
         self.whys.push_back(now);
