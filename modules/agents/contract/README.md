@@ -939,8 +939,10 @@ Nine rows of kind `check`, in this order always: Cells, Machines, Queue,
 Receptors, Starts, Carried, Budgets, Spec, Asked For, each by the name
 of the place it opens. Each has `held.health`, one of `good`, `watch` or
 `bad`, by the judgement of the program that already judges it and never
-a second rule, and steps in to the place that holds what it judges. A
-machine
+a second rule, and steps in to the place that holds what it judges.
+Starts has no such place: it steps in to the row under it, and has no
+act while none stands there, which is whenever agents may start or the
+node hasn't said. A machine
 out of reach that holds no cell is not ill health; one that holds a cell
 is bad, and stays in Machines' list rather than its fold. One stopped is
 said as one out of reach wherever a machine is said, so it is judged as

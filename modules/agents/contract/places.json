@@ -7345,12 +7345,6 @@
       ],
       "glyph": "fine",
       "hue": "program",
-      "acts": [
-        {
-          "key": "verb:more",
-          "step": "rows"
-        }
-      ],
       "held": {
         "health": "good"
       }
