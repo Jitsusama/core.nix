@@ -1,0 +1,52 @@
+//! The end a holder keeps twice: as its program ends, with the tail as
+//! read so far, and again once the program's last output is read. A
+//! reader that finds the file between the two can't tell its tail from
+//! the program's last, so the file says `unread` until the second.
+//!
+//! The program here leaves a child that keeps its terminal open, so
+//! the holder waits its whole patience for last output between the
+//! two, and a case reads the file as first kept inside that wait. It
+//! shows nothing, so the tail is the same in both.
+
+use std::path::Path;
+
+use super::super::super::outcome;
+use super::{Given, PATIENCE, appears_within, exited, holding_in};
+
+/// What the file kept of the hold `id` in `dir` says, key by key.
+fn kept_as_said(dir: &Path, id: &str) -> serde_json::Value {
+    let said = std::fs::read(outcome::path(dir, id)).expect("a kept end");
+    serde_json::from_slice(&said).expect("a kept end is JSON")
+}
+
+// A reader that finds a kept end as it appears takes its tail for the
+// program's last only where the file says the holder has read the last
+// output; so the first file says it hasn't, and the file is kept again
+// even where the tail stands as it was, or it would say so for good.
+#[tokio::test]
+async fn a_kept_end_says_unread_until_its_holder_has_read_the_last_output() {
+    let root = tempfile::tempdir().expect("a temporary folder");
+    let command = ["sh", "-c", "sleep 2 & exit 3"].map(str::to_owned);
+    let (dir, _held, holder) = holding_in(
+        root.path(),
+        Vec::new(),
+        Given(Vec::new()),
+        command.to_vec(),
+        None,
+    )
+    .await;
+    appears_within(&outcome::path(&dir, "trial1"), PATIENCE).await;
+    let first = kept_as_said(&dir, "trial1");
+    assert_eq!(exited(holder).await, Some(3), "the program exits 3");
+    assert_eq!(
+        first.get("unread"),
+        Some(&serde_json::Value::Bool(true)),
+        "the file as first kept says its last output is unread: {first}"
+    );
+    let last = kept_as_said(&dir, "trial1");
+    assert_eq!(
+        last.get("unread"),
+        None,
+        "the file once the holder's wait is over says no such key: {last}"
+    );
+}

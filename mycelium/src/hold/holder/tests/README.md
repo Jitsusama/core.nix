@@ -3,6 +3,10 @@
 The holder's tests past those in `../../holder.rs`, one file to an
 area, each a module of its `tests` that shares its helpers:
 
+- `kept_twice.rs`: the end a holder keeps twice. The file as first
+  kept, before the program's last output is read, says `unread`; the
+  file once the holder's wait for that output is over says no such
+  key, though the tail stands as it was.
 - `named_again.rs`: the command a program named for its next start,
   at unasked ends. Named once as the program ran, it starts at each
   of two unasked ends after, the second with no naming left to read,

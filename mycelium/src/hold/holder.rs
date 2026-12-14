@@ -2500,6 +2500,7 @@ fn size_of(size: Size) -> pty_process::Size {
 
 #[cfg(test)]
 mod tests {
+    mod kept_twice;
     mod named_again;
     mod resumes;
     mod viewers;
