@@ -614,20 +614,29 @@ range, and a box there holding the address would otherwise be handed the
 password, for anyone on that network to read. The table is asked again
 at each sign-in once its connection is made, so it names the box that
 connection reached, as a round may span a lid shut and opened elsewhere.
-A status served from a box the table names as other than the kept one
-isn't read as the switch's. Elsewhere the report says the switch is
-unreachable, why, and how a replaced switch is learned anew.
+Once one is kept, a status is read as the switch's only where the table
+names the kept box, at the first read and after a sign-in alike: a box
+off the network, answered for by a gateway, is never listed. Elsewhere
+the report says the switch is unreachable, why, and how a switch
+replaced at home is learned anew.
 Before the switch has ever served a status, every box at its address is
-sent the password until one serves a status, so a reader's first start
-must be at home, as a machine is set up; the journal says at each start
-which box is kept and where. This keeps the password from boxes on other
-networks, not from one on the home network: the hardware address is no
-secret there, so a box claiming it is still sent the password, in the
-clear, for as long as the switch signs in by HTTP.
+sent the password, each round, until one serves a status; so the reader
+must first run at home, as a machine is set up, and its kept file must
+be removed only there. Removed on another network, the password goes to
+whatever holds the switch's address there, which the report's way out
+and the journal's start line both say. The journal says at each start
+which box is kept and where. This keeps the password from boxes not
+claiming the kept address, not from one on the home network that does:
+the hardware address is no secret there, so a box claiming it is still
+sent the password, in the clear, for as long as the switch signs in by
+HTTP. Where another box answers, the report, which any account may
+read, names the kept address as well as that box's.
 The kept address is never replaced by a status, which takes no secret
 to serve, so a box elsewhere serving one gets no sign-in; a kept file
 that's empty or can't be read trusts no box. The file is read again each
-round, so a new switch is learned once it's removed, without a restart.
+round, so a new switch is learned once it's removed, without a restart,
+except while a keep is failing, when the file is left unread until the
+keep is written over it.
 It's written to the disk before it's put in place, since an empty file
 left by a power cut would trust no box. A keep that fails is tried each
 round until it's written. Each change of what
