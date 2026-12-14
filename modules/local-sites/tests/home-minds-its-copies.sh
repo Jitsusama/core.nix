@@ -12,7 +12,8 @@
 # that it was stopped and ends as a program that signal ends, which Python
 # tells from an exit where a shell can't, as does the step at a switch
 # that runs it, and as does one both signals reach together, which stops
-# once; and one started ignoring HUP goes on past it and builds the home
+# once, and one whose standard error can't be written, which says nothing;
+# and one started ignoring HUP goes on past it and builds the home
 # whole. A copy under the
 # number of a build no longer running is taken away by a build that writes
 # its file, one under a running process's number is left, and one that
@@ -147,6 +148,8 @@ ends "a copy taken away before its move" "$record" "$want"$'\n'"home: 1 passed o
 # are a program the builder runs in, where one is given. The program's
 # number is kept in $holder and the build's own, read off its copy's
 # name, in $number, which is nothing where the build never got there.
+# What the build says on standard error is kept beside it, or goes to
+# $hears where that is set.
 ending='import signal, sys; from subprocess import DEVNULL, run;'
 ending+=' signal.signal(signal.SIGHUP, getattr(signal, sys.argv[1]));'
 ending+=' signal.signal(signal.SIGTERM, signal.SIG_DFL);'
@@ -157,7 +160,7 @@ held() {
   [ $# = 0 ] || shift
   "$python" -c "$ending" "$hup" "$python" "$@" "$disk" "held=$work/$name.go" \
     "$sources/home.py" "$sources" "$work/$name" "$theme" \
-    > "$work/$name.ended" 2> "$work/$name.said" &
+    > "$work/$name.ended" 2> "${hears:-$work/$name.said}" &
   holder=$!
   reached "$work/$name.go"
   number=$(find "$work/$name" -name '.home.css.*.new' -printf '%f')
@@ -217,6 +220,23 @@ stops "a build stopped by HUP and TERM at once" "HUP TERM"
 # the builder does, by the signal, and the switch ends at the step, as it
 # does when the signal reaches the step itself.
 stops "a step at a switch stopped by TERM" TERM "$sources/at-a-switch.py"
+# A build whose standard error can't be written, as a closed terminal's
+# can't once its HUP is sent, has nowhere to say it was stopped. It still
+# leaves no copy and ends as a program that signal ends: the line is no
+# part of the end.
+unsaid="a build stopped by HUP with nowhere to say so"
+laid "$unsaid"
+hears=/dev/full held "$unsaid"
+[ -z "$number" ] || kill -HUP "$number"
+wait "$holder" || true
+if [ -n "$number" ]; then
+  ended=$(< "$work/$unsaid.ended")
+  by=$(kill -l HUP)
+  [ "$ended" = "-$by" ] ||
+    fail "$unsaid: the build ended $ended, not as HUP ends one"
+  left=$(find "$work/$unsaid" -name '.*.new' -printf '%P ')
+  [ -z "$left" ] || fail "$unsaid: a copy was left in the sites' folder: $left"
+fi
 # A build started ignoring HUP, as a switch run to outlive its terminal
 # is, goes on past one and builds the home whole.
 laid "a build started ignoring HUP"
