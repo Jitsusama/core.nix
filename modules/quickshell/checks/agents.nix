@@ -40,7 +40,7 @@
     # times on 9 December (--durations): in one run its 96 cases took
     # 408 s, the longest build of a gate once the cat's ran in parts.
     parts = [
-      "test_networks_is_one_row_after_the_tree_its_kinds_under_headings_never_selected"
+      "test_networks_lists_each_shape_under_its_heading_never_selected_those_at_rest_folded"
       "test_super_s_line_says_a_parked_cell_and_closes_its_line_as_the_cell_goes"
     ];
     inputs = [

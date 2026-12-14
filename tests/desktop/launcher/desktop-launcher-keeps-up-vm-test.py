@@ -63,6 +63,8 @@ LOOKS = 10
 # shell of the sessions' changes no sooner than a second after its last telling (mycelium's
 # PROTOCOL.md), so a turn hears a few large changes of them rather than one each beat.
 SESSIONS = 300
+# The most rows the agents daemon lists in one place, the rest behind a row to step into.
+LISTED = 50
 CHANGING = 10
 BEAT = 0.3
 PEOPLE = 2000
@@ -471,28 +473,24 @@ def test_a_held_arrow_keeps_up_while_sessions_and_people_change(
     machine.wait_until_fails(desktop.in_session(LAUNCHER_OPEN), timeout=timedelta(seconds=10))
     desktop.as_account(f"niri msg output winit scale {scale}")
     turns = Turns(desktop, PLACES[where])
-    since = desktop.mark()
     desktop.as_account("qs ipc call launcher toggle")
     try:
         desktop.launcher_ready()
-        # An opening at home wraps the Agents rows that moved while it was shut, a few a frame
-        # once home is drawn and none in a frame a key just heard draws, where it made them all
-        # in the frame after (Agents.qml's wrapSoon). Under this crowd that run takes some 90
-        # turns, about three seconds, and a turn begun under it counted its rows as made
-        # unseen: 444 and 426 before a run gave way to keys, 432 and 272 since, made before
-        # the turn's first key and after its last, which here sit further from what the turn
-        # reads than the quiet a run waits (2026-12-05). That share is the opening's, asked
-        # for, so the turns begin once its run says it ended with home standing, whole or
-        # stuck; no row a change brings after is made unseen. A run that says it was left is
-        # one still turning as the launcher last shut, and none of this opening's.
-        desktop.reported("agents wrapped ahead: ", lambda said: " and left" not in said, since)
+        # Home draws Agents from the one summary its daemon serves, so an opening makes no row
+        # of a session ahead of a step and the turns begin as soon as home stands.
         if where != "home":
             desktop.down_to(where)
             desktop.step_in()
             desktop.launcher_until(lambda shown: len(shown["held"]) == 1)
         if where == "Agents":
+            # The sessions stand under Cells by how they stand, and half of these are moving:
+            # the list that changes most, held to the fifty rows any list holds.
+            for step in ("Cells", "Moving"):
+                desktop.down_to(step)
+                desktop.step_in()
+            desktop.launcher_until(lambda shown: shown["held"] == ["agents", "Cells", "Moving"])
             listed = desktop.showing()["count"]
-            assert listed >= SESSIONS, f"Agents lists {listed} sessions, not the {SESSIONS}"
+            assert listed >= LISTED, f"Moving lists {listed} cells, not the {LISTED} a list holds"
         for at in range(TURNS):
             turns.freeze(frozen=at % 2 == 1)
             turns.turn()
