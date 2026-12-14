@@ -165,6 +165,12 @@ function stoodOnAsked(posed, typed, deep, onReply) {
     return deep === 0 && posed !== "" && typed.trim() === posed && onReply === true;
 }
 
+// Whether Ask's reply is the row under his Return. The launcher still
+// reads it itself, so this says no until it is asked here.
+function onAsksReply() {
+    return false;
+}
+
 // Who hears that an act did nothing, as the launcher `stands`, in its
 // one order, since a walk is asked before what is up (Launcher.qml's
 // hearsNothing; Y2YBTS, 2026-12-10 [1c1cdd1f]): an act asked from

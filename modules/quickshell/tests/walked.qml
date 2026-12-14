@@ -286,14 +286,31 @@ QtObject {
         // row under his Return. Gone from it, by a letter more, a step
         // into anything or a move to another row his words found, an
         // offer took his place while the question he had left still
-        // answered (two councils, 2026-12-14).
+        // answered (two councils, 2026-12-14). His talk line up over the
+        // launcher has his keys, so he stands on nothing under it.
         expect("an offer comes only where he stands on the question he put",
-            [["why so?", "why so?", 0, true], ["why so?", " why so? ", 0, true],
-                ["why so?", "why so? x", 0, true], ["why so?", "", 0, true],
-                ["why so?", "why so?", 1, true], ["", "", 0, true],
-                ["why so?", "why so?", 0, false]]
-                .map(one => Reached.stoodOnAsked(one[0], one[1], one[2], one[3])),
-            [true, true, false, false, false, false, false]);
+            [["why so?", "why so?", 0, true, false], ["why so?", " why so? ", 0, true, false],
+                ["why so?", "why so? x", 0, true, false], ["why so?", "", 0, true, false],
+                ["why so?", "why so?", 1, true, false], ["", "", 0, true, false],
+                ["why so?", "why so?", 0, false, false], ["why so?", "why so?", 0, true, true],
+                ["why so?", "why so?", 0, true, undefined]]
+                .map(one => Reached.stoodOnAsked(one[0], one[1], one[2], one[3], one[4])),
+            [true, true, false, false, false, false, false, false, false]);
+        // Ask's reply is the row under his Return where the answer that
+        // stands is Ask's own and the row selected is its first, which
+        // is Ask's while it asks, or one Ask answered. Each term was
+        // written into the launcher with no case of its own, where a
+        // fault of it stayed green (a hand fault, 2026-12-14).
+        const asks = { name: "ask" };
+        const first = { name: "first" };
+        const reply = { asker: asks };
+        expect("Ask's reply is under his Return only as its first row or one Ask answered",
+            [[reply, first, first], [reply, { answered: true }, first],
+                [reply, { name: "beside" }, first], [reply, { answered: false }, first],
+                [{ asker: { name: "meaning" } }, first, first], [null, first, first],
+                [reply, null, first], [reply, null, null]]
+                .map(one => Reached.onAsksReply(one[0], asks, one[1], one[2])),
+            [true, true, false, false, false, false, false, false]);
         // Said offered only where the walk got and the act's row is the
         // one under his Return: a place reached whose rows lack it leaves
         // another selected, or none, which the answer would have him
