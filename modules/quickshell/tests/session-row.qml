@@ -484,8 +484,8 @@ QtObject {
         // A row says how full its session is in the vocabulary's words for
         // it, wherever the item stands and however long it's kept, as
         // behind a talk's; one saying only how it stands and what it
-        // spent says none, nor does an orchestrator's "1 needs you", which
-        // the agents daemon keeps as long (modules/agents/src/top.rs).
+        // spent says none, nor does a side of counts, "1 needs you" kept
+        // as long as how full is.
         const full = "{share}% full";
         const fills = JSON.stringify([
             SessionRow.saysFull(SessionRow.side("working", "$4.20", "84% full"), full),
