@@ -105,6 +105,85 @@ describe("an entry said lean", () => {
 		});
 	});
 
+	// The bound is what holds a megabyte out: each side at its longest
+	// is kept, and one letter more on either, or anything ahead, is not.
+	it("holds a kind to its two lengths and to the whole string", () => {
+		const longest = `${"a".repeat(16)}/${"b".repeat(48)}`;
+		const kinds = [
+			longest,
+			`${"a".repeat(17)}/png`,
+			`image/${"b".repeat(49)}`,
+			"!image/png",
+			"image/png/more",
+		];
+		const lean = leanEntry({
+			type: "message",
+			id: "e2",
+			parentId: "e1",
+			message: {
+				role: "user",
+				content: kinds.map((mimeType) => ({ type: "image", mimeType })),
+			},
+		});
+
+		expect(lean.message).toEqual({
+			role: "user",
+			content: [
+				{ type: "image", mimeType: longest },
+				{ type: "image" },
+				{ type: "image" },
+				{ type: "image" },
+				{ type: "image" },
+			],
+		});
+	});
+
+	it("keeps a thought and a picture where each stood between other parts", () => {
+		const turn = leanEntry({
+			type: "message",
+			id: "e3",
+			parentId: "e2",
+			message: {
+				role: "assistant",
+				content: [
+					{ type: "text", text: "first" },
+					{ type: "thinking", thinking: "a thought", thinkingSignature: "s" },
+					{ type: "text", text: "last" },
+				],
+			},
+		});
+		const line = leanEntry({
+			type: "message",
+			id: "e4",
+			parentId: "e3",
+			message: {
+				role: "user",
+				content: [
+					{ type: "text", text: "before" },
+					{ type: "image", data: "AAAA", mimeType: "image/png" },
+					{ type: "text", text: "after" },
+				],
+			},
+		});
+
+		expect(turn.message).toEqual({
+			role: "assistant",
+			content: [
+				{ type: "text", text: "first" },
+				{ type: "thinking", thinking: "a thought" },
+				{ type: "text", text: "last" },
+			],
+		});
+		expect(line.message).toEqual({
+			role: "user",
+			content: [
+				{ type: "text", text: "before" },
+				{ type: "image", mimeType: "image/png" },
+				{ type: "text", text: "after" },
+			],
+		});
+	});
+
 	it("keeps what a model wrote and thought whole, a call's name and the start of each of its words", () => {
 		expect(
 			leanEntry({
