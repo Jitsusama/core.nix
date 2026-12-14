@@ -4,6 +4,9 @@ use std::sync::Mutex;
 use std::thread;
 
 use agents::floor::{Lift, Whose};
+use agents::places;
+use agents::said::Said;
+use agents::sprout;
 
 use super::*;
 
