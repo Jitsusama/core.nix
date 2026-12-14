@@ -24,7 +24,7 @@ use crate::ready::Made;
 use crate::realm::Realm;
 use crate::rent::Rent;
 use crate::session::Session;
-use crate::survey::{Cell, Hold, NO_TREES, Survey};
+use crate::survey::{Cell, Hold, NO_TREES, SpendSeen, Survey};
 use crate::{
     cell_row, clock, footprint, machine_page, machines_place, network_page, networks_place, signs,
 };
@@ -162,6 +162,11 @@ fn surveying_with<R>(realm: &Realm, closed: &[Value], read: impl FnOnce(&Survey)
         slices: &slices,
         rent: Rent::read(spend, realm.now_ms),
         rent_lapsed: Rent::lapsed(spend, realm.now_ms),
+        spend_seen: match (&inputs.spend, inputs.sharing) {
+            (None, _) => SpendSeen::Unread,
+            (Some(_), true) => SpendSeen::Hidden,
+            (Some(_), false) => SpendSeen::Read,
+        },
         spent: &|session| spent(spend, session),
         landed: &landed,
         acts_of: &|lead| acts_of(realm, lead),
