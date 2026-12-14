@@ -440,8 +440,19 @@ ShellRoot {
         Expect.same("what the daemon found, in its order, a cell no watch serves among them",
             [names(found.rows), found.grade],
             [["Chart the Reef", "Reef Survey", "Reef Wreck"], 0]);
-        Expect.same("a cell found steps to its page as any does",
-            named(found.rows, "Reef Wreck").watches, "cell/WRCK01");
+        const wreck = named(found.rows, "Reef Wreck");
+        Expect.same("a cell found is a door to its page, its Return what its row's was",
+            [wreck.lands, wreck.watches, wreck.returns === undefined,
+                named(found.rows, "Reef Survey").returns?.key],
+            [true, "cell/WRCK01", true, "verb:agent:switch"]);
+        Expect.expect("found again, it is the row it was",
+            named(places.search("reef").rows, "Reef Wreck") === wreck, "another");
+        theLauncher.walked = null;
+        wreck.run();
+        Expect.same("it lands under Cells, from home as from Agents, and Cells offers it",
+            [theLauncher.walked?.trail, theLauncher.held[theLauncher.held.length - 1]?.row.key,
+                places.rowsOf("cells").some(row => row.key === wreck.key)],
+            [["collection:agents", "row:mycelium:cells"], wreck.key, true]);
         root.endedRow = named(root.cellsRow.verbs(), "Ended");
         root.waiting = "the ended's rows";
         theLauncher.held = [{ row: { key: "collection:agents" } }, { row: root.cellsRow }];

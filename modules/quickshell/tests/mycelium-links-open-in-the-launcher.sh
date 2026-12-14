@@ -397,6 +397,7 @@ return;
 }
 provider.heard(session.address);
 Sessions.goTo(going);
+places.went(session.address);
 } }),
 WANTED
 shows=$(sed -n '/^    function carryTo(said) {$/,/^    }$/p' "$launcher")

@@ -164,13 +164,35 @@ Scope {
         const answer = ready?.link ? ready.search(asked) : null;
         searchedLast = asked;
         if (answer !== null)
-            return { rows: ready.foundRows(answer), grade: answer.keys.length > 0 ? 0 : 3 };
+            return { rows: ready.foundRows(answer).map(row => places.foundDoor(row)),
+                grade: answer.keys.length > 0 ? 0 : 3 };
         const need = Fuzzy.letters(Fuzzy.words(typed));
         const holds = item => !!item && (item.mask & need) === need;
         const last = ready && ready.found.words !== null && asked.startsWith(ready.found.words)
             ? ready.foundRows(ready.found) : [];
-        const rows = last.filter(row => holds(row.prepared) || holds(row.also));
+        const rows = last.filter(row => holds(row.prepared) || holds(row.also))
+            .map(row => places.foundDoor(row));
         return { rows: rows, grade: rows.length > 0 ? 0 : 3 };
+    }
+
+    // A cell found by typing is a door: it is met outside its own place, so Tab and Ctrl+]
+    // go to its page under Cells, from home as from Agents, and Return is what its row's
+    // is: its first act where Agents makes that, else the door. Each is kept by its key while the row it stands for is the
+    // same one, so a list made again for the next letter holds the rows it held.
+    readonly property var foundDoors: ({})
+    function foundDoor(row) {
+        if (!row.watches)
+            return row;
+        const kept = foundDoors[row.key];
+        if (kept?.of === row)
+            return kept.door;
+        const door = Object.assign({}, row, {
+            lands: true,
+            stays: true,
+            run: () => places.through(row, cells.place, false)
+        });
+        foundDoors[row.key] = { of: row, door: door };
+        return door;
     }
 
     // Whether a search of these letters waits on the daemon's answer, asked now if it isn't
@@ -195,6 +217,8 @@ Scope {
 
     // What was found let go, as the launcher closing ends its search.
     function searchRests() {
+        for (const key of Object.keys(foundDoors))
+            delete foundDoors[key];
         cells?.ended();
     }
 
@@ -364,12 +388,17 @@ Scope {
     // does itself for Tab and Ctrl+]. Where the top serves no such part, the page opens
     // under its row.
     function door(ready, key, to, tagged) {
-        const launcher = maker.launcher;
         const row = ready.served(key);
         const page = row ? ready.thing(row, key, stepping(to)) : null;
-        if (!launcher || page === null)
+        if (page !== null)
+            through(page, Mycelium.partOf(row.thing), tagged);
+    }
+
+    // Lands on `page`, a thing's own, under `part` of the top, as a door does.
+    function through(page, part, tagged) {
+        const launcher = maker.launcher;
+        if (!launcher)
             return;
-        const part = Mycelium.partOf(row.thing);
         const under = top.served(`row:mycelium:${part}`) ? top.rowAt(`row:mycelium:${part}`)
             : null;
         if (under === null) {

@@ -2565,31 +2565,13 @@ Provider {
     }
 
     function search(typed) {
-        if (places.served)
-            return places.search(typed);
-        const words = Fuzzy.words(typed);
-        const need = Fuzzy.letters(words);
-        const found = [];
-        for (const row of sessionRows(topServed ? treeRows() : all)) {
-            const byName = (row.prepared.mask & need) === need
-                ? Fuzzy.match(row.prepared, words, false) : { score: -1 };
-            const byWord = (row.also.mask & need) === need
-                ? Fuzzy.match(row.also, words, false) : { score: -1 };
-            const best = byName.score >= byWord.score ? byName : byWord;
-            if (best.score >= 0)
-                found.push({ score: best.score, grade: best.grade, row: row });
-        }
-        const grade = Math.min(3, ...found.map(f => f.grade));
-        const kept = Order.sorted(found.filter(f => f.grade === grade),
-            (a, b) => b.score - a.score);
-        // Ranked, each reads flat, at no depth (the header says why).
-        return { rows: kept.map(f => f.row.ranked ? f.row.ranked() : f.row), grade: grade };
+        return places.search(typed);
     }
 
     // A cell is found from home by the daemon's search of Cells, which the
     // launcher waits on a moment and lets go as it closes.
     function awaits(letters) {
-        return places.served && places.awaits(letters);
+        return places.awaits(letters);
     }
     function searchRests() {
         places.searchRests();
@@ -4650,14 +4632,7 @@ Provider {
     // them, as a category Agents is in, shows them made again once held.
     readsAfreshUnwanted: readNow
     function everything() {
-        if (places.served && opened())
-            return places.rows();
-        // Its search looks through the tree's rows, so their texts are
-        // made ready from those (Provider.qml's looksThrough).
-        const tree = provider.wanted || !opened() ? treeRows() : laidOut();
-        const sessions = topServed && opened() && !provider.lookingThrough.now ? top.rows() : tree;
-        return sessions.concat([toReopen, landed, recent, start, startNewWork]
-            .filter(row => row !== null));
+        return opened() ? places.rows() : [];
     }
 
     // How they stand together, "1 needs you \u00b7 3 working \u00b7 $214
@@ -4665,10 +4640,7 @@ Provider {
     // screen is shared; held while the launcher is shut, as Home's row is
     // read.
     function summary() {
-        if (places.summary !== null)
-            return String(places.summary.said ?? "");
-        void rowsKind?.revision;
-        return String(rowsKind?.held?.[summaryKey]?.summary?.said ?? "");
+        return String(places.summary?.said ?? "");
     }
 
     // How many lines it has read of the agents daemon, for the check that

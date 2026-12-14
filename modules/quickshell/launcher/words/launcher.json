@@ -8,14 +8,6 @@
       "what": "agent",
       "glyph": "agent",
       "systemPart": "mycelium",
-      "parts": [
-        "quests",
-        "jobs",
-        "runs",
-        "spend",
-        "agents:budgets",
-        "agents:spec"
-      ],
       "ask": "which session?",
       "empty": "No sessions running.",
       "none": "none running",
