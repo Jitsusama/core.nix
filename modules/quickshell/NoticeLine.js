@@ -60,6 +60,20 @@ function lasts(expireTimeout, actions) {
     return actions > 0 ? 10000 : 5000;
 }
 
+// The resting notices to close, by id, so no more than `most` of those
+// that may be closed rest, the oldest first, each of `resting` saying
+// its `id`, when it came (`at`), and whether it's `critical`, `read` and
+// a piece's own `arrival`. A critical one unread is never closed for
+// another: with a card it stayed up, and it waits on him either way;
+// read, it's as any other, or they'd rest without end. Nor is a piece's
+// own, which its piece takes back by itself (Arrivals.qml) and could no
+// longer once closed, leaving what it said unread for good.
+function spared(resting, most) {
+    const closable = resting.filter(one => !(one.critical && !one.read) && !one.arrival)
+        .sort((a, b) => a.at - b.at);
+    return closable.slice(0, Math.max(0, closable.length - most)).map(one => one.id);
+}
+
 // How many others wait behind the one shown, which the line counts at its
 // far end, and Super+N reaches them all: every one waiting, the one shown
 // aside.

@@ -296,8 +296,11 @@ Singleton {
     // height. record-window says why it couldn't on its standard error, the
     // terminal kit's failed mark and a space before its words, which the
     // notice leaves to its own title, and exits 130 when it was stopped
-    // before it began, which needs no notice. The mark is the theme's glyph,
-    // or on the console (TERM=linux, as niri's session may have) its
+    // before it began, which needs no notice. The notice says it failed
+    // (its category), so it waits to be seen where no card is drawn,
+    // though the recorder's others answer his own act and wait on nobody
+    // (modules/notices' judged.rs). The mark is
+    // the theme's glyph, or on the console (TERM=linux, as niri's session may have) its
     // one-letter stand-in, so a first word is a mark when it's one character
     // or doesn't open with a letter or a digit; a line without one, such as
     // a panic's, is said whole.
@@ -312,7 +315,8 @@ Singleton {
         '    130) exit ;;',
         '    *) printf "%s\\n" "$why" >&2',
         '       case $why in [[:alnum:]][[:alnum:]]*) ;; *) why=${why#* } ;; esac',
-        '       exec notify-send --app-name=Recorder "The window could not be recorded" "$why" ;;',
+        '       exec notify-send --app-name=Recorder --category=device.error \\',
+        '           "The window could not be recorded" "$why" ;;',
         'esac'
     ].concat(saved).join("\n")
 

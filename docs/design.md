@@ -773,7 +773,7 @@ that does. The kinds that follow from it:
 | window  | a program              | the accent when focused, the edge otherwise | tiled | its own | opaque, but for a terminal's page |
 | palette | the launcher           | the accent                | centred on its screen, as far from the foot as from the top, Super+S's line in the same frame; its command line over a picture or a video low, a twelfth of the screen up, so what it acts on stays in view | large, monospace  | a command line over a list |
 | prompt  | polkit, the lock screen | the accent, the alert after a wrong answer | dead centre over windows; the lock screen and the greeter low, a twelfth of the screen up, so the picture's sky stays clear | large | a scrim stops what's behind it; who asks and why, in words, then the padlock beside the dots |
-| notice  | a notification         | the edge, the alert when critical; it never takes the keys | the one that waits on the arrival line, a step inside the top of the focused screen, centred on the launcher's line as Super+S's line is; what's playing there too, for its moment | large, both | three groups, the room from frame to ink the same on every side: who first, then the message, then a signature of what sent it and when; Super+N opens the notices in the launcher, a row each |
+| notice  | a notification         | the edge, the alert when critical; it never takes the keys | nowhere over his windows as it comes: a letter beside the cat where it wants him, and its row in the launcher; on a machine set to draw it (`notices.reach`), the one that waits on the arrival line, a step inside the top of the focused screen, centred on the launcher's line as Super+S's line is, and what's playing there too, for its moment | large, both | three groups, the room from frame to ink the same on every side: who first, then the message, then a signature of what sent it and when; Super+N opens the notices in the launcher, a row each |
 | meter   | the volume, the microphone, the brightness, the charge when power comes or goes, dictation while it's on | the edge | bottom centre | body, monospace | reads a level back while it changes; dictation's says what it's doing in a word, with a wave rather than a bar, so it's never the microphone's volume |
 | map     | the keyboard's layout  | the edge                  | bottom centre         | body, monospace   | the keys where they sit, their layer named, following the board while typing carries on |
 
@@ -1022,8 +1022,12 @@ its mouth, sets it down and stands with its forepaws on the first letter,
 the one Return goes to, until he answers or sends it off. What sending one
 off means, and whether some asks go ahead without him and so bring no
 puppy, are settled with what reaches him and how much it needs of him, not
-here. A letter with no puppy is something for him that nobody waits on,
-and it lies there until he has read it. How the letters lie and how the
+here. Where no card is drawn as a notice comes, the puppy comes up for
+a meeting too, from its start until its call opens or five minutes on:
+the people in it are waiting on him, and nothing else then says it has
+begun (2026-12-14: "maybe even introducing the puppy more for certain
+things"). A letter with no puppy is something for him that nobody waits
+on, and it lies there until he has read it. How the letters lie and how the
 puppy moves are the cat's, below.
 
 Nothing comes while he types. A letter more, the puppy, and a thing that
@@ -1375,7 +1379,7 @@ it. Owners go by layer:
 | What needs Joel now: an agent's want, a to-do he can do now, a source's to-do, a critical notice unread, sessions to reopen; a look or a landing to try only once its deadline is within the day or it blocks a session | a letter on the focused window's top edge, beside the cat, for each that needs him, up to four, and the puppy with its paws on the first while an ask is waiting on him; a look or a landing to try that only waits counts in For You's row and lights nothing; an agent's want a notice once | For You (Super+O); Agents ("pi" finds them) |
 | A camera open, and by what                                            | a camera in the corner, while a program reads one, and fifteen seconds after with its lamp out | "camera"; Now               |
 | In a call                                                              | a microphone in the corner, while in one           | Programs › Tuple; Now        |
-| Notifications waiting                                                  | nothing at the top of the screen: they're what came lately, and a critical one is For You's | Notifications (Super+N); Now |
+| Notifications waiting                                                  | one letter beside the cat, however many, for those Desktop lists, where no card is drawn as they come, and nothing where one is; a critical one is For You's | Notifications (Super+N); Now |
 | A password or one-time code copied                                     | its mark in the launcher's foot, until the clipboard clears it | Passwords' foot; Now |
 | A password reused or breached                                          | nothing, and nothing guessed, until Joel presses Check Every Password, which reads every password, so never on its own | Passwords › Needing Attention, counted, shown again after the vaults in its manager's program; each entry's Health in the warning's colour, "reused in 3 other entries", "seen in 1,204 breaches" |
 | Disk space                                                             | a letter beside the cat while a disk is full or a writer is frozen; its mark in the launcher's foot while a disk is short of room or nothing watches it; a notice once a disk is nearly full, again when the guard has made room or can't, and when it freezes a writer, each saying what to do or that nothing is needed | Now |
@@ -2515,7 +2519,10 @@ works the same way everywhere.
   notice on screen waits while Joel's away, thirty seconds with nothing
   typed or moved (`notices.away`), whatever keeps the screen awake, so one
   that comes while he's gone is there when he's back, counting again in
-  full. Each
+  full. The machine is kept to how far any notice reaches
+  (`notices.reach`), and his to a count: none is drawn as it comes,
+  urgent or not, each still kept, counted and sounded as its program's
+  level says, as if its card had shown. Each
   program can be kept to how far its notices reach (`notices.senders`):
   the history alone, counted as waiting but never shown, a card, or, when
   it's critical, a card that stays; a notice asking for less reaches less
@@ -2760,7 +2767,8 @@ Neovim is listed.
 
 Nothing the desktop shows is reached only by pointing. Super+O opens Now,
 the margin's things and letters in words, and Super+N opens the notices in the
-launcher, and closes it pressed again. While any wait on screen, it
+launcher, and closes it pressed again. Where the machine draws their
+cards (`notices.reach`), while any wait on screen, it
 lists those alone, On Screen, in the order the arrival line takes them,
 the cursor on the one it shows, so j and k go through them and Return
 acts on one there; a notice read or come while it's open keeps its
@@ -3655,15 +3663,78 @@ What each studio round settled, newest first, with the reason.
   microphone muted, a locked layer, music, a power profile, a password
   copied, a timer running and lag leave the top of the screen, and the
   accent that pointed at a mark from Now goes with the row. Nothing comes
-  while he types. The things are the animals' size, 24 device pixels at
+  while he types but what needs him now (the next entry). The things are
+  the animals' size, 24 device pixels at
   both scales, so the laptop's are about the old marks' height: if they
   are still a squint, everything on the ledge grows together, the cat
-  included. Not settled here, and so not drawn: the cards are still
-  shown, and go in a change of their own; what each kind of thing sounds
-  like, whether some asks go ahead without him, what sending one off
+  included. Not settled here, and so not drawn: what each kind of thing
+  sounds like, whether some asks go ahead without him, what sending one off
   means and where he answers are settled with what reaches him; and Now
   as Super+O opens it is as it was ("I'm not yet convinced about
   super+o… I think super+o needs a lot more thinking and refinement").
+
+- **No card is drawn as a notice comes** (2026-12-14, at the same words
+  of Joel's: "i really don't like large popups with notices taking up my
+  screen so much, they are really distracting, especially ones that
+  linger for a long time, or others that blink and go away"). The
+  arrival line drew each notice as a card over his windows, a critical
+  one until he answered it and the rest for five or ten seconds, and
+  what's playing for a moment at each track and media key. A home with
+  the margin's cat now draws none (`notices.reach`, which her module
+  sets to a count; `card` or `urgent` brings them back as far as that,
+  and a home without her keeps them, having no ledge for a letter): a
+  notice is kept, counted and listed as it was, a letter says what
+  wants him, and Super+N opens Desktop on those unread. A notice that
+  isn't critical had only its card to say it had come, so those Desktop
+  lists lie as one calm letter, however many, which comes at his pause;
+  under Do Not Disturb the moon stands and none lies. One its sender
+  marked low lays none, nor does one of a sender kept to `history`,
+  which For You counts for nothing however urgent it says it is, a
+  to-do's own, which is For You's letter already, or Slack's while
+  Slack says its own. With no card to carry what can't wait, what needs
+  him now lies at once, through his typing: a piece that says `now` (a
+  battery about to go, which stands as itself, a disk about to fill or
+  a writer frozen, a timer rung, tokens run out) and each critical
+  notice For You counts. One of these read while he types hands its
+  place to nothing held back behind it. A session's ask is not among
+  them: it and its puppy wait for his keys to rest, as every other
+  letter does, with no longest wait. A meeting isn't either, since
+  a critical start would draw its card through Do Not Disturb: its
+  letter lies from a reminder come within the hour before, where it lay
+  from ten minutes before, and from its start the puppy comes up at his
+  next pause, as for an ask, since its notice sounds nothing, as it
+  never did, and its letter lies already. So that every letter leads
+  to a row, a critical notice of pi's that had no card, from a session
+  neither here nor to reopen, is listed in Desktop and counted once,
+  and one naming no session, as a host gone down, even before the node
+  has answered, which is waited on a minute and no longer. What sounds
+  is as it was and not ruled on here: a notice knocks or alarms as if
+  its card had shown, silent wherever it
+  was. A notice its sender asked not to be kept is kept after all where
+  it's critical or sounds, and stays kept when said again, on disk and
+  in History as any other, since nothing else would say it; any other, as niri's of a screenshot or
+  who joined a call, is never seen, as under Do Not Disturb before, and
+  the capture is in the launcher's Capture. What failed at his own word
+  waits to be seen: a window's recording, a photo or a video that
+  failed says so as an error, and counts as missed though its sender is one he answers
+  elsewhere. A track's name is the launcher's to say. Where no letter can lie,
+  because the cat is on no screen (over a fullscreen window, in the
+  overview, while his screen is shared), what needs him now stands in
+  the corner as one letter, however many, once she's been gone as long
+  as the keys' rest, so changing workspace blinks nothing; most of it
+  makes no sound, so without this it reached nobody there. No more
+  than 30 notices stay open off the screen, the oldest closed for a new
+  one, never a critical one unread or a piece's own. Notices open from
+  before the setting changed are held to it as the daemon starts.
+  Known, and left: a calm letter whose thing turns urgent, as tokens
+  warned of that then run out, draws nothing new, the ledge showing a
+  count and not which, where it had a card; a fifth thing lays no fifth letter; a notice of
+  pi's that isn't critical, from a session gone, is History's alone;
+  one that only answers what he just did, as a recording saved, lays
+  nothing and is a row of Desktop's; and while the cat is on no screen
+  a calm letter, a session's ask and a meeting's start lie nowhere
+  until she's back, the ask's bell ringing as it did. The card's own drawing stays behind the
+  setting until he has lived without it.
 
 - **The margin's cat runs after the keys, and plays more and further**
   (2026-12-14, at Joel's word: "i want her to also be more active.

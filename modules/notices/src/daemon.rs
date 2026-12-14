@@ -95,7 +95,12 @@ pub struct State {
 }
 
 impl State {
+    /// Those kept from before are held to the levels given now, so one
+    /// still open from when the machine drew cards is on no screen where
+    /// it draws none.
     pub fn new(holding: Holding, judge: Judge, quiet: PathBuf, pictures: PathBuf) -> State {
+        let mut holding = holding;
+        holding.kept_to(|notice| judge.keeps(notice));
         State {
             holding,
             judge,
@@ -689,6 +694,27 @@ mod tests {
             "a passing notice held back is closed, not kept"
         );
         assert_eq!(state.owed, [Signal::Closed(id, 2)]);
+    }
+
+    #[test]
+    fn one_open_from_before_is_held_to_the_levels_given_as_it_starts() {
+        let mut before = state("held-to");
+        let id = before.notify(sent("mail", &[]), 10);
+        assert!(
+            !before.holding.get(id).expect("held").resting,
+            "with no most set it rested from the start"
+        );
+        let capped = Judge {
+            most: Some("count".into()),
+            ..Judge::default()
+        };
+        let after = State::new(before.holding, capped, before.quiet, before.pictures);
+        let kept = after.holding.get(id).expect("held");
+        assert_eq!(
+            (kept.level.as_str(), kept.resting),
+            ("count", true),
+            "one open from before stayed on the screen"
+        );
     }
 
     #[test]

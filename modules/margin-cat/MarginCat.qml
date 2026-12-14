@@ -44,6 +44,14 @@ Scope {
         property: "ledge"
         value: true
     }
+    // And whether she's drawn anywhere now, so they have somewhere to
+    // lie: where she isn't, the margin stands what can't wait in its
+    // corner (MarginSays.qml's laid).
+    Binding {
+        target: MarginSays
+        property: "laid"
+        value: root.placedOn > 0
+    }
 
     // Asleep once nothing's been typed or moved for as long as its settings
     // say, three minutes on the laptop, since it's livelier the less Joel is

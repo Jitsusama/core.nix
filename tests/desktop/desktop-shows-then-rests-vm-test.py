@@ -84,33 +84,33 @@ def test_the_overview_draws_nothing_of_the_shells_and_the_launcher_says_how_thin
     desktop.close_launcher()
 
 
-def test_a_notification_appears(desktop: Desktop) -> None:
-    """A notification appears, and leaves on its own."""
-    with desktop.told("drawn notifications"):
+def test_a_notice_draws_no_card_and_super_n_opens_on_it(desktop: Desktop) -> None:
+    """A notice draws no card over his windows: it's heard and kept, and Super+N opens on it."""
+    with desktop.told("held Build finished"):
         desktop.as_account("notify-send 'Build finished' 'the laptop is ready'")
-    desktop.shoot("notification")
-    # It leaves on its own, before the meters, whose pictures it would be in for as long as the
-    # host takes to reach them.
-    desktop.machine.wait_until_fails(desktop.in_session(NOTICES), timeout=SAYING)
+    desktop.machine.fail(desktop.in_session(NOTICES))
+    # With none on screen Super+N goes to Desktop, on those unread, where this one is.
+    desktop.machine.send_key("meta_l-n")
+    desktop.launcher_until(lambda now: "Desktop" in now["held"] and "Build finished" in now["rows"])
+    desktop.close_launcher()
 
 
-def test_a_notice_sent_while_the_notices_daemon_is_down_is_shown_once_it_is_up(
+def test_a_notice_sent_while_the_notices_daemon_is_down_is_kept_once_it_is_up(
     desktop: Desktop,
 ) -> None:
-    """A notice sent while the notices daemon is down starts it, and is shown and kept."""
+    """A notice sent while the notices daemon is down starts it, and is heard and kept."""
     machine = desktop.machine
     # Its socket too, so only the bus, knowing the daemon by the name, can
     # start it again.
     desktop.as_account("systemctl --user stop notices.socket notices.service")
     machine.fail(desktop.in_session("systemctl --user is-active --quiet notices.service"))
-    with desktop.told("shows card Backup ready"):
+    with desktop.told("held Backup ready"):
         desktop.as_account("notify-send 'Backup ready' 'the disk can go'")
     machine.wait_until_succeeds(
         desktop.notice_kept('.summary == "Backup ready"'), timeout=timedelta(seconds=10)
     )
     # The daemon started brings its socket back, so the shell reaches it again.
     machine.succeed(desktop.in_session("systemctl --user is-active --quiet notices.socket"))
-    machine.wait_until_fails(desktop.in_session(NOTICES), timeout=SAYING)
 
 
 def test_a_notices_history_that_doesnt_read_is_set_aside_and_notices_still_come(
@@ -124,13 +124,12 @@ def test_a_notices_history_that_doesnt_read_is_set_aside_and_notices_still_come(
     machine = desktop.machine
     desktop.as_account("systemctl --user stop notices.socket notices.service")
     desktop.as_account(f": > {desktop.NOTICES_KEPT}")
-    with desktop.told("shows card Begun again"):
+    with desktop.told("held Begun again"):
         desktop.as_account("notify-send 'Begun again' 'the history was torn'")
     machine.wait_until_succeeds(
         desktop.notice_kept('.summary == "Begun again"'), timeout=timedelta(seconds=10)
     )
     machine.succeed(desktop.in_session(f"test -e {desktop.NOTICES_KEPT}.unread-*"))
-    machine.wait_until_fails(desktop.in_session(NOTICES), timeout=SAYING)
 
 
 # Whether the unit named holds the notifications name on the session bus, as busctl says.
