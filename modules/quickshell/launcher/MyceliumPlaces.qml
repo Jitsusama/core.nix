@@ -14,6 +14,7 @@ import Quickshell
 import qs
 import "Mycelium.js" as Mycelium
 import "ReadyRows.js" as Ready
+import "StartsStopped.js" as StartsStopped
 import "../Fuzzy.js" as Fuzzy
 
 Scope {
@@ -74,8 +75,14 @@ Scope {
         paced: places.maker.launcher
         make: (row, key) => places.made(top, row, key)
         actMade: (key, one, row) => places.own(top, key, one, row)
+        stamp: (key, ask) => places.sent(ask)
         maker: places.maker
         drawn: places.maker.launcherOpen
+    }
+    // An ask as any place here sends it: all but a lift of his stop on starts that isn't
+    // his own Return's, which is withheld and told, whatever row carried it.
+    function sent(ask) {
+        return StartsStopped.sent(ask, places.maker?.launcher ?? null);
     }
     // Whether the daemon serves the top, which one built before the places doesn't.
     readonly property bool served: top.keys.length > 0
@@ -189,6 +196,7 @@ Scope {
                 || (one.findsApart && places.searchedLast !== ""))
             make: (row, key) => places.made(one, row, key)
             actMade: (key, act, row) => places.own(one, key, act, row)
+            stamp: (key, ask) => places.sent(ask)
             // A cell steered is offered the same act until the node has done it, so a
             // Return more asks nothing until its row is served anew.
             asksOnce: true
