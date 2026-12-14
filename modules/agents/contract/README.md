@@ -956,6 +956,19 @@ worth a look while Joel has them stopped. Carried is bad while a carry
 was refused or is stuck, and worth a look while one has been on its way
 over ten minutes.
 
+While starts are stopped, and only then, one row more stands straight
+after Starts and under it: `row:health:starts:stopped`, of kind
+`starts-stopped`, with `parent` `row:health:starts`, named Starts
+Stopped in `warning`. Its side says what the stop means, its note how
+many starts were refused lately where any were, and its acts are
+`verb:details` (`"step": "drawer"`) and then `verb:agents:starts:let`
+with the ask `let-them-start`, in that order, so Return is a look and
+never lifts a stop he meant. Its drawer is `drawer:health:starts-stopped`,
+watched by key: how many were refused, who asked last and when. It is
+the one row that lifts a stop, so Starts' step lands on the thing he can
+do about what Starts says. The fixture stops no starts, so no record of
+`places.json` is this row's; a case of the daemon's holds it.
+
 Receptors is read from the node's `receptor` records, followed for
 their `state` alone, which is the whole of the node's judgement: bad
 while one is `failing`, worth a look while one is `off`, saying how many
@@ -1012,15 +1025,36 @@ never opens it. So both checks say "…" for a moment as Agents opens,
 for as long as cadence's own read takes, while cadence isn't on this
 machine, and where the daemon follows no node. While the launcher is
 shut the summary's Health counts neither of cadence's, so it may say
-less than the top does once Agents opens. A headline bears no time,
-so one cadence-spec served before it stopped answering, its socket
-still open, is read as it stands while Agents shows. Why the watch
-isn't read is said in the daemon's journal, once for each cause and
-once as it answers again: cadence not there, its refusal in its own
-words, or a cadence-spec that took the watch and hasn't answered it
-two waits on. Its socket and open work's file are found where
-systemd puts them for the units that write them, the runtime folder's
-`daemons/cadence-spec.sock` and the state folder's
+less than the top does once Agents opens.
+
+A headline bears no time, so the watch names a second kind, `read`:
+cadence-spec's record of when each headline was read (`read:<place>`),
+whose `until` is the last second, by the clock on the wall, that
+cadence itself lets that reading stand. A headline is a reading of now
+only where it says `unread` is false, its `read:<place>` came with it
+and the daemon's own clock is at or after that record's `made` and at
+or before its `until`, judged each time a place is made; otherwise it
+is no reading, so Spec says "…" and Asked For says what open work
+alone counts, or "…" where that is unread or says none. So one a hung
+cadence-spec stopped renewing, its socket still open, or one from
+before the machine slept, turns unread once its `until` has passed:
+minutes, the span cadence gives a reading with its deadlines and a
+few seconds of slack, taken as cadence-spec writes it and worked out
+nowhere here. A cadence-spec from before it served that kind refuses a watch
+that names it; its headlines alone are then watched, and each is read
+as it stands for as long as the watch is held, which the journal is
+told once. A clock set back past a reading's making leaves both
+seconds ahead, so the headline is unread until cadence-spec reads
+again or the clock reaches that second; set back by less, the reading
+stands that much longer than cadence meant. A reading that lapses
+while the watch is held is said nowhere in the journal.
+
+Why the watch isn't read is said in the daemon's journal, once for
+each cause and once as it answers again: cadence not there, its
+refusal in its own words, or a cadence-spec that took the watch and
+hasn't answered it two waits on. Its socket and open work's file are
+found where systemd puts them for the units that write them, the
+runtime folder's `daemons/cadence-spec.sock` and the state folder's
 `open-work-page/count.json`, read from the daemon's environment; one
 that names no whole path of either folder is said in the journal as
 the daemon starts.

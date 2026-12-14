@@ -359,7 +359,7 @@ devices stay.
 
 ## The TV's Remote
 
-`net devices NAME press KEY`, `net devices NAME apps` and
+`net devices NAME press KEY`, `net devices NAME apps [open|close APP]` and
 `net devices NAME wake` (`src/television/`) act on a device the record names a television, or
 one whose hardware address has a kept file, since a TV in standby says
 nothing on its page and the daemon may have started since it last did.
@@ -368,9 +368,10 @@ an agent asked to presses a key. A key goes to the TV's first IPv4
 address in the record. They answer `net.pressed/1` (`device`, `key`,
 `allowed_now`), `net.apps/1` (`device`, `apps` with `id`, `name`,
 `running` and `on_screen`, and `unsaid`, how many of the apps net
-knows the TV didn't say either way of) and `net.woken/1` (`device`,
-`heard`) under
-`--json`.
+knows the TV didn't say either way of), `net.opened/1` and
+`net.closed/1` (`device`, `app`, its id, `name`, `already`, whether it
+stood as asked so nothing was sent, and `settled`, whether it stands so
+now) and `net.woken/1` (`device`, `heard`) under `--json`.
 
 - Keys go over `wss://` on 8002 to `samsung.remote.control`, the only way
   a TV saying `TokenAuthSupport` takes them. Only the fourteen words in
@@ -410,8 +411,18 @@ knows the TV didn't say either way of) and `net.woken/1` (`device`,
   says how many it didn't say either way of, refused, cut short or not
   reached in time. Away from home nothing is asked. They're said with
   the app on screen first, then those running, then the rest by name.
-  An app not in the list isn't found, and opening or closing one isn't
-  offered yet.
+  An app not in the list isn't found.
+- `apps open APP` and `apps close APP` (`television/open.rs`) take no
+  channel and no Allow either: the same page opens its app on a POST and
+  closes it on a DELETE. The app is named by its name, in any case, or
+  its id, and looked for among those the TV says it has, listed as
+  above, so only an id it owns to is sent. One already on screen, or
+  not running, is said so with nothing sent. After the act its page is
+  read every half second until it's on screen, or no longer running,
+  or ten seconds pass, which is said as the TV taking it with the app
+  not yet standing so, since an app can be slow to start. A 404 is the
+  app gone since the list; any other status is the TV refusing. Away
+  from home nothing is asked or sent.
 - The TV's certificate is self-signed, so it's pinned on first use by
   its SHA-256 and any other is refused (`NotTheTv`), rather than any
   certificate being trusted each time. A reset TV shows a new one; the
@@ -614,20 +625,29 @@ range, and a box there holding the address would otherwise be handed the
 password, for anyone on that network to read. The table is asked again
 at each sign-in once its connection is made, so it names the box that
 connection reached, as a round may span a lid shut and opened elsewhere.
-A status served from a box the table names as other than the kept one
-isn't read as the switch's. Elsewhere the report says the switch is
-unreachable, why, and how a replaced switch is learned anew.
+Once one is kept, a status is read as the switch's only where the table
+names the kept box, at the first read and after a sign-in alike: a box
+off the network, answered for by a gateway, is never listed. Elsewhere
+the report says the switch is unreachable, why, and how a switch
+replaced at home is learned anew.
 Before the switch has ever served a status, every box at its address is
-sent the password until one serves a status, so a reader's first start
-must be at home, as a machine is set up; the journal says at each start
-which box is kept and where. This keeps the password from boxes on other
-networks, not from one on the home network: the hardware address is no
-secret there, so a box claiming it is still sent the password, in the
-clear, for as long as the switch signs in by HTTP.
+sent the password, each round, until one serves a status; so the reader
+must first run at home, as a machine is set up, and its kept file must
+be removed only there. Removed on another network, the password goes to
+whatever holds the switch's address there, which the report's way out
+and the journal's start line both say. The journal says at each start
+which box is kept and where. This keeps the password from boxes not
+claiming the kept address, not from one on the home network that does:
+the hardware address is no secret there, so a box claiming it is still
+sent the password, in the clear, for as long as the switch signs in by
+HTTP. Where another box answers, the report, which any account may
+read, names the kept address as well as that box's.
 The kept address is never replaced by a status, which takes no secret
 to serve, so a box elsewhere serving one gets no sign-in; a kept file
 that's empty or can't be read trusts no box. The file is read again each
-round, so a new switch is learned once it's removed, without a restart.
+round, so a new switch is learned once it's removed, without a restart,
+except while a keep is failing, when the file is left unread until the
+keep is written over it.
 It's written to the disk before it's put in place, since an empty file
 left by a power cut would trust no box. A keep that fails is tried each
 round until it's written. Each change of what

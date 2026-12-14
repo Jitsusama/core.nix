@@ -320,9 +320,19 @@ feed speaks.
   null.
   Rent joins no budget, cap, forecast or finding. The agents
   daemon reads `rent` from the collection for a machine's page, and
-  reads neither handle, so that page goes on saying the last rate.
+  reads the second handle alone: it holds `rent.seen` against its own
+  clock, by the same five minutes ahead and hour behind, and says no
+  figure of rent marked unread or stamped outside them. It doesn't
+  read the heartbeat, so under a watch that has stopped its page says
+  the last figures until that stamp is an hour old.
   `src/rent.rs` prices a span,
-  `src/rent_kept.rs` reads the file and keeps the hours.
+  `src/rent_kept.rs` reads the file and keeps the hours, and
+  `src/rent_kept/place.rs` keeps where the reading stopped and what
+  the file is known by. A file not known is read again from its
+  start, and what keeps it from counting twice is the last sample
+  counted, which every sample no later than is passed over: with no
+  last sample that reads, its spans are counted again, and the pass
+  that begins it says so in the journal, once.
 - **Waste.** Each cache write gets a cause: a compaction, a pause longer
   than the cache lives, a fresh session, a model change. Rebuilt context is
   the money a session spent having again what it had. Some is how an

@@ -315,6 +315,13 @@ Item {
         returnWaits = true;
         endWaits = offered === true;
     }
+    // A line opened on a row offered for his own Return (the launcher's catalogueRunWalked)
+    // drops the keys on their way as it opened, as a link's does, and holds no Return after:
+    // the row is there for his Return, which no walk presses.
+    function quieted() {
+        linked();
+        returnWaits = false;
+    }
     // A line opened any other way, or put away, holds nothing back.
     function unlinked() {
         quietClock = null;

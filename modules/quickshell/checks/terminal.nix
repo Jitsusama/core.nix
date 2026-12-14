@@ -90,6 +90,14 @@
       "EERO_ROWS=${../../eero/tests/rows.json}"
     ];
     shell.launcher.providers.eero.enable = true;
+    # Ask is served by a stand-in that never answers, so a question stays
+    # asked until it's stopped and a run is made while Ask still answers.
+    shell.launcher.providers.ask = {
+      enable = true;
+      command = "${pkgs.writers.writePython3 "stand-in-held-ask" {
+        doCheck = false;
+      } (builtins.readFile ../tests/stand-in-held-ask.py)}";
+    };
   };
 
   # clippy finds nothing in launcher-say, its tests included.

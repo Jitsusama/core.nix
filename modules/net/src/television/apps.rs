@@ -16,9 +16,9 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 use terminal_kit::layout::{self, Align, Room};
-use terminal_kit::{Context, Exit, Failure, Pen};
+use terminal_kit::{Context, Failure, Pen};
 
-use super::{allowed_before, away, off_home_now, reached, said, television, word_for};
+use super::{allowed_before, away, off_home_now, reached, said, television, unanswered};
 use crate::model::{Device, Network, ScreenApp};
 use crate::sources::samsung;
 
@@ -722,14 +722,6 @@ pub fn apps(context: &Context, network: &Network, device: &Device) -> Result<(),
     )
 }
 
-/// Why the apps weren't listed when the TV didn't answer: likely in
-/// standby, which waking ends.
-fn unanswered(device: &Device, why: &str) -> Failure {
-    Failure::new(Exit::Unavailable, format!("{} didn't answer", device.name))
-        .because(format!("{why}; a TV in standby answers nothing"))
-        .try_this(format!("net devices {} wake", word_for(device)))
-}
-
 /// `net.apps/1`: the apps a TV has installed, in `order`'s order, each
 /// with whether it's running and on screen, and how many of the apps net
 /// knows it didn't say either way of.
@@ -786,6 +778,9 @@ fn rows_of(apps: &[App]) -> Vec<Vec<String>> {
         })
         .collect()
 }
+
+#[path = "open.rs"]
+pub mod open;
 
 #[cfg(test)]
 #[path = "apps_tests.rs"]

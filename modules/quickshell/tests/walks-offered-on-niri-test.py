@@ -3,13 +3,16 @@
 modules/quickshell/checks/terminal.nix runs this through pytest inside tests/lib/nested-niri.sh,
 the Home Network served by the eero daemon's stand-in (tests/desktop/stand-ins/stand-in-eero.py),
 which says each act it is asked in its log. A catalogue run, as pi-ask's tool asks one, offers
-such an act and never does it, and a terminal's `launcher do` asks before it. The rule is held
+such an act and never does it, and offers nothing over a launcher he is in save while his
+own Ask answers (served by tests/stand-in-held-ask.py), and a terminal's `launcher do`
+asks before it. The rule is held
 case by case in tests/walked.qml; this holds that the launcher's two walks ask it of a real row,
 named by the words its daemon's key has.
 """
 
 from __future__ import annotations
 
+import functools
 import json
 import shlex
 import time
@@ -35,6 +38,16 @@ WITHIN = 30.0
 AGAIN = 0.2
 # What parts the names of the places a catalogue entry sits in.
 STEP = " \u203a "
+# How many Returns his_return presses on an offered row: the opening's quiet drops one that
+# comes inside it, and the next comes after it has ended.
+RETURNS = 4
+# How a run refused over a launcher in use ends: the call that works.
+SHUT_FIRST = "the same run offers it once the launcher is shut"
+# A question for Ask, whose stand-in leaves every one unanswered until it's stopped, that
+# nothing else the launcher finds answers.
+HELD_QUESTION = "would zzyx never end?"
+# What Ask's row is named while its question is asked and nothing is said yet (Ask.qml).
+ASKING = "\u2026"
 
 
 # The shell, started once for the file's cases.
@@ -64,6 +77,30 @@ def speed_test(shell: Shell) -> Json:
         time.sleep(AGAIN)
 
 
+def taken_or_dropped(dropped: int, shown: Json) -> bool:
+    """Say whether a Return was taken, its line written, or counted past `dropped` by a quiet."""
+    return shown["command"] is not None or shown["quietDropped"] != dropped
+
+
+def his_return(shell: Shell) -> Json:
+    """Press Return on an offered row, as he would, and give what the launcher shows once taken.
+
+    The opening's quiet drops a Return that comes inside it, which the launcher counts, so that
+    one is pressed again once the quiet's length has passed. A Return the launcher neither
+    counts nor takes fails the wait, as one held back for a key typed first would.
+    """
+    for _ in range(RETURNS):
+        dropped = shell.showing()["quietDropped"]
+        shell.send_key("ret")
+        shell.until_or_niri_says(functools.partial(taken_or_dropped, dropped))
+        shown = shell.showing()
+        if shown["command"] is not None:
+            return shown
+        time.sleep(launcher_on_niri.LINK_QUIET)
+    message = f"{RETURNS} Returns on the offered row were each dropped: {shell.showing()}"
+    raise AssertionError(message)
+
+
 def terminal_did(shell: Shell, steps: list[str], path: list[str], *, sure: bool) -> Json:
     """Ask as a terminal's `launcher do` does, by names or by the path it was asked back."""
     said = {"steps": steps, "path": path, "words": "", "sure": sure}
@@ -73,6 +110,9 @@ def terminal_did(shell: Shell, steps: list[str], path: list[str], *, sure: bool)
 
 def test_a_catalogue_run_offers_an_act_that_starts_something(shell: Shell) -> None:
     """A run from outside shows the speed test ready for his Return, and asks eero nothing.
+
+    The opening drops the keys on their way as it opened, and his Return on the row is then
+    taken as from the rows: it writes the act's line, which a second would run.
 
     The act starts something, so no Return runs it from the rows either: held only by what the
     catalogue guesses of a row's verb and by what d would ask before, it was done from outside
@@ -85,7 +125,61 @@ def test_a_catalogue_run_offers_an_act_that_starts_something(shell: Shell) -> No
     assert did.get("offered") is True, f"the run didn't offer it: {did}"
     assert did.get("done") is False, f"the run said it done: {did}"
     assert str(did.get("said", "")).endswith("ready for Return"), f"the run didn't say so: {did}"
-    shell.launcher_until(lambda shown: (shown["selected"] or {}).get("name") == SPEED_TEST)
+    shell.launcher_until(
+        lambda shown: shown["open"] and (shown["selected"] or {}).get("name") == SPEED_TEST
+    )
+    stands = shell.showing().get("quietStands")
+    assert stands is True, f"the offer's opening set no quiet over keys on their way: {stands}"
+    line = str(his_return(shell)["command"]["line"])
+    assert "speedtest" in line, f"his Return on the offered row wrote another line: {line}"
+    assert acted(shell) == before, f"eero was asked it: {eero_said(shell).read_text()}"
+    shell.close_launcher()
+
+
+def test_a_run_over_a_launcher_he_is_in_offers_nothing(shell: Shell) -> None:
+    """A run from outside, with the launcher open, moves nothing in it and says what works.
+
+    Offered over a launcher he was in, the act took his place and stood under a Return he
+    meant for the row he had selected (a council, 2026-12-14).
+    """
+    entry = speed_test(shell)
+    shell.as_account(shell.ipc("toggle"))
+    shell.launcher_ready()
+    stood = (shell.showing()["selected"] or {}).get("name")
+    assert stood != SPEED_TEST, f"the launcher opened on the speed test by itself: {stood}"
+    before = acted(shell)
+    did = cast("Json", json.loads(shell.as_account(shell.ipc("run", shlex.quote(entry["id"])))))
+    assert "offered" not in did, f"the run offered it over a launcher in use: {did}"
+    assert did.get("done") is False, f"the run said it done: {did}"
+    assert str(did.get("said", "")).endswith(SHUT_FIRST), f"the run didn't say what works: {did}"
+    now = shell.showing()
+    assert now["open"], f"the launcher he was in was shut: {now['open']}"
+    selected = (now["selected"] or {}).get("name")
+    assert selected == stood, f"the run moved him from {stood} to {selected}"
+    assert acted(shell) == before, f"eero was asked it: {eero_said(shell).read_text()}"
+    shell.close_launcher()
+
+
+def test_a_run_while_his_own_ask_answers_is_offered_where_he_waits(shell: Shell) -> None:
+    """A run from outside, while Ask answers what he asked, is offered over the launcher.
+
+    Ask's own tool makes such a run from the launcher he asked in and waits in: refused as in
+    use, Ask could offer him nothing he asked it for (a read of the head, 2026-12-14).
+    """
+    entry = speed_test(shell)
+    shell.launcher_until(lambda shown: not shown["open"])
+    shell.as_account(shell.ipc("toggle"))
+    shell.launcher_ready()
+    shell.type_in(HELD_QUESTION, "Ask")
+    shell.send_key("ret")
+    shell.launcher_until(lambda shown: (shown["selected"] or {}).get("name") == ASKING)
+    before = acted(shell)
+    did = cast("Json", json.loads(shell.as_account(shell.ipc("run", shlex.quote(entry["id"])))))
+    assert did.get("offered") is True, f"the run, made while Ask answered, wasn't offered: {did}"
+    assert did.get("done") is False, f"the run said it done: {did}"
+    shell.launcher_until(
+        lambda shown: shown["open"] and (shown["selected"] or {}).get("name") == SPEED_TEST
+    )
     assert acted(shell) == before, f"eero was asked it: {eero_said(shell).read_text()}"
     shell.close_launcher()
 

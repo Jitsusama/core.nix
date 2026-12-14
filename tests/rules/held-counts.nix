@@ -379,8 +379,12 @@
 # case for what only a real neighbour table and a second box at the
 # switch's address show: that box is sent no password and the reader says
 # why (which address answers, and how a kept one is learned, are proven
-# with no machine, in modules/net/src/switch_reader_tests.rs): VM tests'
-# lines rose by 27, to the 48966 counted with it.
+# with no machine, in modules/net/src/switch_reader_here_tests.rs): VM tests'
+# lines rose by 27, to the 48966 counted with it. Its case for a kept
+# address removed, learned anew without a restart, needs a booted
+# service's state folder and the minute it reads it in, which no case
+# without a machine has: VM tests' lines rose by 18, to the 48984
+# counted with it.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour

@@ -1,7 +1,9 @@
 //! Whether Joel has stopped agents starting sessions, as the realm's node
-//! says (mycelium's node/starts.rs), and the one row Agents' top level
-//! shows while he has, so a stop is never silent (WCJQSG's ruling on
-//! KP0L6A's ask, 2026-11-18). The node answers a `Starts` ask in its own
+//! says (mycelium's node/starts.rs), and the one row that stands under
+//! Health's Starts while he has, so a stop is never silent and is lifted
+//! from where it is said (WCJQSG's ruling on KP0L6A's ask, 2026-11-18).
+//! Agents' older top level, which nothing draws since the launcher's
+//! switch, is served the same row until it goes. The node answers a `Starts` ask in its own
 //! protocol only to Joel's own login, which this daemon is, since the
 //! newest starts name his folders; it tells no watch of a stop, so the
 //! daemon asks again every few seconds and says only what moved.
@@ -20,6 +22,9 @@ use ready_rows::time::{Form, at};
 use serde_json::{Value, json};
 
 use crate::clock::ms_of;
+use crate::health;
+use crate::ready::{self, Made};
+use crate::realm::Realm;
 use crate::row::Words;
 use crate::said::Said;
 use crate::sources::Heard;
@@ -50,6 +55,51 @@ fn key() -> String {
 /// The key of the row's drawer.
 pub fn drawer_key() -> String {
     format!("drawer:{PLACE}:starts-stopped")
+}
+
+/// The key of the drawer of the row under Health's Starts, watched by
+/// key as a cell's drawer is.
+pub const DRAWER: &str = "drawer:health:starts-stopped";
+
+/// Health's rows and headline (`surveyed.rs`), with the row that lifts
+/// a stop straight after Starts and under it while starts are stopped:
+/// Starts steps in to the rows under it, so that step lands on the one
+/// thing he can do about what it says. None of it while agents may
+/// start, or before the node has said.
+#[must_use]
+pub fn health(realm: &Realm, rest: &[String]) -> Option<Made> {
+    let mut made = crate::surveyed::health(realm, rest)?;
+    let inputs = realm.inputs;
+    let Some(stood) = inputs.stood.as_ref().filter(|stood| stood.stopped) else {
+        return Some(made);
+    };
+    let parent = ready::key(health::PLACE, "starts");
+    let key = format!("{parent}:stopped");
+    let mut under = row(stood, &inputs.words, (health::PLACE, &key, DRAWER));
+    under["parent"] = json!(parent);
+    under["depth"] = json!(1);
+    // A note is a list of items in the places, and absent where a row
+    // has none.
+    let count = refused_count(stood, &inputs.words);
+    if let Some(fields) = under.as_object_mut() {
+        fields.remove("note");
+        if !count.is_empty() {
+            fields.insert("note".to_owned(), json!([{"said": count}]));
+        }
+    }
+    let after = made.rows.iter().position(|row| row["key"] == parent);
+    made.rows
+        .insert(after.map_or(made.rows.len(), |at| at + 1), under);
+    Some(made)
+}
+
+/// The drawer of the row under Health's Starts, at `DRAWER` alone; none
+/// while agents may start.
+#[must_use]
+pub fn drawer(realm: &Realm, rest: &str) -> Option<Value> {
+    let inputs = realm.inputs;
+    let stood = inputs.stood.as_ref().filter(|stood| stood.stopped)?;
+    rest.is_empty().then(|| drawn(stood, &inputs.words, DRAWER))
 }
 
 /// How the node says starts stand: whether Joel stopped them, and the
@@ -246,18 +296,25 @@ pub fn rows(stood: Option<&Stood>, words: &Words) -> Vec<Value> {
     let Some(stood) = stood.filter(|stood| stood.stopped) else {
         return Vec::new();
     };
-    let said = &words.starts;
-    let side = said.word("side");
-    vec![json!({
-        "key": key(), "place": PLACE, "kind": "starts-stopped",
+    vec![row(stood, words, (PLACE, &key(), &drawer_key()))]
+}
+
+/// The row that says starts are stopped, in `place` at `key`, opening
+/// `drawer`: its side says what the stop means, its note how many agents
+/// were turned away lately. A look at its drawer comes first, so Return
+/// lifts no stop Joel meant.
+fn row(stood: &Stood, words: &Words, (place, key, drawer): (&str, &str, &str)) -> Value {
+    let side = words.starts.word("side");
+    json!({
+        "key": key, "place": place, "kind": "starts-stopped",
         "name": words.names.word("starts-stopped"), "glyph": "pause", "hue": "warning",
         "depth": 0, "side": [{"said": side, "keep": 3}], "note": refused_count(stood, words),
-        "drawer": drawer_key(),
+        "drawer": drawer,
         "acts": [
             {"key": "verb:details", "step": "drawer"},
             {"key": "verb:agents:starts:let", "ask": {"ask": ASK}},
         ],
-    })]
+    })
 }
 
 /// How many of the newest starts the node refused, said as the note and
@@ -278,6 +335,11 @@ pub fn drawers(stood: Option<&Stood>, words: &Words) -> Vec<Value> {
     let Some(stood) = stood.filter(|stood| stood.stopped) else {
         return Vec::new();
     };
+    vec![drawn(stood, words, &drawer_key())]
+}
+
+/// The drawer at `key` of the row that says starts are stopped.
+fn drawn(stood: &Stood, words: &Words, key: &str) -> Value {
     let said = &words.starts;
     let mut facts = Vec::new();
     let count = refused_count(stood, words);
@@ -309,15 +371,15 @@ pub fn drawers(stood: Option<&Stood>, words: &Words) -> Vec<Value> {
             facts.push(asked);
         }
     }
-    vec![json!({
-        "key": drawer_key(),
+    json!({
+        "key": key,
         "kind": "drawer",
         "drawer": {
             "title": words.names.word("starts-stopped"),
             "facts": facts,
             "body": words.starts_tell.word("stopped"),
         }
-    })]
+    })
 }
 
 #[cfg(test)]
@@ -422,6 +484,60 @@ mod tests {
             drawers(Some(&stood(false, json!([refusal(None, 7)]))), &words).is_empty(),
             "no drawer once they may start"
         );
+    }
+
+    // Since the launcher's switch the row stood only in a place nothing
+    // draws, so a stop could be lifted from a terminal alone.
+    #[test]
+    fn the_row_that_lifts_a_stop_stands_under_healths_starts_while_they_are_stopped() {
+        use crate::contract;
+        let made = |stood: Option<Stood>| {
+            let mut inputs = contract::inputs();
+            inputs.stood = stood.or(inputs.stood);
+            contract::made_of(&inputs, "health", &[DRAWER])
+        };
+        let refused = json!([refusal(Some("OSPREY"), 1_763_400_007_000)]);
+        let stopped = made(Some(stood(true, refused)));
+        let row = &stopped["row:health:starts:stopped"]["row"];
+        assert_eq!(
+            row,
+            &json!({
+                "key": "row:health:starts:stopped", "place": "health", "kind": "starts-stopped",
+                "name": "Starts Stopped", "glyph": "pause", "hue": "warning",
+                "parent": "row:health:starts", "depth": 1, "order": row["order"],
+                "side": [{"said": "new sessions won't start", "keep": 3}],
+                "note": [{"said": "1 refused"}], "drawer": DRAWER,
+                "acts": [{"key": "verb:details", "step": "drawer"},
+                    {"key": "verb:agents:starts:let", "ask": {"ask": "let-them-start"}}],
+            }),
+            "a look first, so Return lifts nothing; Let Them Start after"
+        );
+        let order = |key: &str| stopped[key]["row"]["order"].as_i64();
+        assert!(
+            order("row:health:starts") < order("row:health:starts:stopped")
+                && order("row:health:starts:stopped") < order("row:health:carries"),
+            "straight after Starts: {row}"
+        );
+        assert_eq!(
+            stopped[DRAWER]["drawer"]["facts"][1]["said"], "OSPREY asked for pi",
+            "its drawer says who was turned away last"
+        );
+        let none = made(Some(stood(true, json!([]))));
+        assert_eq!(
+            none["row:health:starts:stopped"]["row"].get("note"),
+            None,
+            "no refusal, no note"
+        );
+        for running in [made(None), made(Some(stood(false, json!([]))))] {
+            assert_eq!(
+                (
+                    running.contains_key("row:health:starts:stopped"),
+                    running.contains_key(DRAWER)
+                ),
+                (false, false),
+                "neither while agents may start"
+            );
+        }
     }
 
     #[test]

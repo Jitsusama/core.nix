@@ -1240,10 +1240,25 @@ or launchd, and [`home.nix`][2] the account's.
   who runs, or can't read a file that is there of one that does (its
   stat or what it wrote), takes nobody for gone, since its
   process may write still: who was seen stands, none is frozen at that
-  step, and the guard says so once, as a warning, until a sample
-  reads; the look for what a freeze left behind says its own failure
-  once, as a warning, until who runs reads again at a look or at a
-  step's sample, whatever file fails meanwhile, since with descriptors
+  step, and the guard says so as a warning: as the outage begins,
+  again a day on by the wall's clock with how many steps went unread,
+  and once, plainly, when who writes has read on for a minute from the
+  first read after a failure, with how many did and since when. A
+  read between two failures ends no outage, since with descriptors
+  short a read fails at one step and not at the next, and neither does
+  one read long after a failure, since tries come a minute apart where
+  only a look reads. The status says since when who writes is unread,
+  why as the journal last said it, and whether this guard freezes
+  (`writers_unread`), for as long as the outage lasts, and
+  `disk-guard status` says it as a warning: a step that can't read
+  them freezes no writer, or on a guard that freezes nobody names the
+  writers it last saw. A guard only starting drops what the last one
+  said of it. With every disk healthy
+  nobody is sampled, so an outage ends there and says so. The look
+  for what a freeze left behind tells its own failure the same way,
+  until who runs has read on for a minute at its looks and the steps'
+  samples, or nothing is left behind to look for,
+  whatever file fails meanwhile, since with descriptors
   short that is another at each look. A group that won't read fails no
   sample: a process can nest its own group until the kernel refuses
   to tell a path that long, and would so end every freeze while it
@@ -3303,7 +3318,9 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon/measuring/says.rs` | what the log says as a measure begins, stands down and ends |
 | `src/daemon/measuring/waits.rs` | what is said of a measure kept waiting, and when it warns |
 | `src/daemon/measuring/again.rs` | what the next measure goes by, and what starts its thread |
+| `src/daemon/left_behind.rs` | the look for the writers a freeze left behind in their scopes |
 | `src/daemon/nix_garbage.rs` | Nix's garbage, generations and linking as the guard runs them |
+| `src/daemon/outage.rs`    | what won't read, said as it begins, a day on and as it ends |
 | `src/daemon/passes.rs`    | which passes are due, how each runs, and a disk's rest after one |
 | `src/daemon/passes/last_pass.rs` | what the status keeps of a pass, and which ends a failure |
 | `src/daemon/quest_trees.rs` | the trees the workspaces sources say are spent, held or pinned |
@@ -3316,6 +3333,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon/surveying.rs` | walking a disk's sources for offers, and learning from a pass |
 | `src/daemon/swapping.rs`  | what the heartbeat's thread does besides: swap's most, disks' least |
 | `src/daemon/tests.rs`     | the cases of what a guard decides that need no guard     |
+| `src/daemon/who_writes.rs` | what the status says of who writes: who most, and unread |
 | `src/daemon/wont_run.rs`  | what the status tells of the commands that won't run     |
 | `src/socket.rs`, `vouch.rs` | what the two daemons say to each other                 |
 | `src/garbage.rs`, `generations.rs`, `dedupe.rs` | Nix's garbage, generations and linking |

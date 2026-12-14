@@ -3,8 +3,9 @@
 //! `drawer:eero:<kind>:<id>`, served beside the rows and named by its row's
 //! `drawer`, so a watch is told one only once it reads differently, and its
 //! row isn't made again for it. A profile's drawer, a node's
-//! (drawers/node.rs), a device's (drawers/device.rs) and the internet's
-//! (drawers/internet.rs) are made here. Each holds a glance, at most six
+//! (drawers/node.rs), a device's (drawers/device.rs), a game console
+//! away's (drawers/away.rs) and the internet's (drawers/internet.rs) are
+//! made here. Each holds a glance, at most six
 //! of its facts, as `facts`, and every one as `inside`, which the step
 //! into its row lists.
 
@@ -15,13 +16,15 @@ use crate::called;
 use crate::model::{Filters, HomeNetwork, Profile, Usage};
 use crate::net;
 use crate::place::KIND as DRAWER;
-use crate::rows::{Words, fill, node_name};
+use crate::rows::{Words, consoles_away, fill, node_name};
 
+mod away;
 mod device;
 mod internet;
 mod node;
 mod told;
 
+pub use away::key as away_key;
 pub use device::{NAMES as DEVICE_NAMES, key as device_key};
 pub use internet::{KEY as INTERNET_KEY, NAMES as INTERNET_NAMES};
 pub use node::{NAMES as NODE_NAMES, key as node_key};
@@ -91,6 +94,17 @@ const DEVICE_GLANCE: &[Glanced] = &[
     Part("eero:device:last-active"),
 ];
 
+/// A game console away's: when it was last on, what it is, where and how
+/// it was last on, when eero first saw it and its profile.
+const AWAY_GLANCE: &[Glanced] = &[
+    Part("eero:device:last-active"),
+    Part("eero:device:kind"),
+    Part("eero:device:node"),
+    Part("eero:device:band"),
+    Part("eero:device:first-seen"),
+    Part("eero:device:profile"),
+];
+
 /// A profile's: what it blocks and holds to, when, its traffic and how
 /// many devices it lists.
 const PROFILE_GLANCE: &[Glanced] = &[
@@ -137,6 +151,7 @@ pub fn records(
         })
         .chain(node::records(model, words, numbers))
         .chain(device::records(model, net, words, numbers))
+        .chain(away::records(model, consoles_away(model), words))
         .chain([internet::record(model, words, numbers)])
         .map(|record| glanced(record, words))
         .collect()
@@ -153,6 +168,8 @@ fn glanced(mut record: Value, words: &Words) -> Value {
         NODE_GLANCE
     } else if key.starts_with("drawer:eero:device:") {
         DEVICE_GLANCE
+    } else if key.starts_with("drawer:eero:away:") {
+        AWAY_GLANCE
     } else {
         PROFILE_GLANCE
     };

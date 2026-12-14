@@ -8,8 +8,10 @@ mod deletes;
 mod hearing;
 mod holds;
 mod keeps_now;
+mod left_behind;
 mod measuring;
 mod nix_garbage;
+mod outage;
 mod passes;
 mod put_off;
 mod quest_trees;
@@ -23,6 +25,7 @@ mod steps;
 mod survey_says;
 mod surveying;
 mod swapping;
+mod who_writes;
 mod wont_run;
 
 #[cfg(target_os = "linux")]
@@ -399,15 +402,14 @@ pub struct Guard {
     /// walks; without one given, nothing stops a survey.
     stop: Box<dyn Fn() -> bool>,
     writers: Writers,
+    /// Who writes unread at a step's sample, for as long as it is.
+    writers_unread: outage::Outage,
     /// The look at the writers a freeze left behind for one their unit
     /// says is frozen.
-    left_behind: runaways::LeftBehind,
-    /// When the guard's own scopes are next looked at for one frozen that
-    /// nothing remembers, on the monotonic clock, and the wait that led
-    /// there: at once, then after a failed look alone.
-    scopes_due: Option<(f64, f64)>,
-    /// Why the last look at the guard's own scopes failed, as told.
-    scopes_refused: Option<String>,
+    left_behind: left_behind::LeftBehind,
+    /// The look at the guard's own scopes for one frozen that nothing
+    /// remembers.
+    own_scopes: runaways::OwnScopes,
     /// What the last survey couldn't read, and why it went unvouched.
     unread: (usize, Option<String>),
     /// Whether the memory read was damaged, and is still to be set aside.
