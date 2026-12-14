@@ -480,7 +480,11 @@ areas sharing one would hide one from a reader:
   it stands, cut to its first line and a hundred and twenty
   characters; the look that finds one tells the sessions' watchers.
   None is said of one that said it ended, that parked, or whose hold
-  was ended as asked.
+  was ended as asked. What another machine's node said of its session
+  is said in that session's record here, whole, and gone with a put
+  that says none; what this node finds of the session stands over
+  it; and what this node finds is said to its store as the record
+  says it, taken back once the session runs again.
 - `stands_asked.rs`: how one session stands, answered by its id at
   the node's own socket. It runs here, is parked to be woken or is
   coming back through a turn, was carried only where its start was
