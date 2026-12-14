@@ -91,8 +91,11 @@ Scope {
     readonly property var waiting: waits.map(one => one.mark)
     // The programs with a card on screen, whose pieces wait for it to go,
     // as a card or a picture, never both; none while the launcher has
-    // gathered them. One resting off the screen has no card up.
-    readonly property var carded: Notices.gathered ? []
+    // gathered them. One resting off the screen has no card up, and where
+    // the machine draws no card none ever is: a held notice is open a
+    // moment before it's said to rest, and its piece would drop and come
+    // again for that moment.
+    readonly property var carded: Notices.gathered || !Options.notices.cards ? []
         : Object.keys(Notices.live).filter(id => !(id in Notices.resting))
             .map(id => Notices.live[id].appName.toLowerCase())
     // What's true and has no card up, with what lingers, left to right
@@ -197,7 +200,11 @@ Scope {
         root.waited = next.waited;
     }
 
-    onHeldChanged: settled()
+    // Once what's held has caught up, not at each step of it: For You's
+    // count and the notices it counts reach here as two changes, one after
+    // the other, and settled between them a critical notice just read
+    // would read as one that stopped pressing and stays.
+    onHeldChanged: Qt.callLater(root.settled)
     onRestedChanged: settled()
 
     IdleMonitor {
