@@ -144,6 +144,7 @@ fn a_writer_is_thawed_for_a_disk_its_pass_cleared_at_a_step_that_cant_measure_it
     // Critically full until the cold entry has gone, and roomy then.
     let (mut guard, app) = writing(
         &home,
+        &Manager::default(),
         Arc::new(move |_| match read.load(Ordering::Relaxed) {
             0 => Err(std::io::Error::other("no room read")),
             3 if !out.exists() => Ok(room(60)),
@@ -185,14 +186,75 @@ fn a_writer_is_thawed_for_a_disk_its_pass_cleared_at_a_step_that_cant_measure_it
          step, or isn't thawed at the next, which can't measure the disk: {cleared} then {}",
         home.status()
     );
+    // A writer leaves the list let go as thawed already, too: the
+    // journal says which, and in what band it was judged.
+    let thaws: Vec<_> = (home.journal().iter())
+        .filter(|line| line["kind"] == "thaw")
+        .map(|line| (line["band"].clone(), line["outcome"].clone()))
+        .collect();
+    assert_eq!(
+        thaws,
+        [("healthy".into(), "reclaimed".into())],
+        "the writer wasn't thawed once, as its disk healthy: {:?}",
+        home.journal()
+    );
 }
 
-/// A guard of one disk measured by `measure`, with a manager to freeze
+// A disk just watched starts as healthy, which stands for no measure,
+// and the thaw took it for one: a guard restarted while a writer was
+// frozen, whose first measures of that disk failed, thawed the writer
+// onto a disk last known critically full.
+#[test]
+fn a_restarted_guard_thaws_no_writer_for_a_disk_nothing_has_measured_yet() {
+    let home = Home::new();
+    let manager = Manager::default();
+    let found = Arc::new(AtomicU64::new(10));
+    let read = Arc::clone(&found);
+    let (mut guard, app) = writing(
+        &home,
+        &manager,
+        Arc::new(move |_| Ok(room(read.load(Ordering::Relaxed)))),
+    );
+    let start = wall();
+    let after = |seconds: f64| Tick {
+        wall: start + seconds,
+        monotonic: 3600.0 + seconds,
+        ..tick()
+    };
+    guard.step(&after(0.0), &CALM).unwrap();
+    found.store(4, Ordering::Relaxed);
+    home.writer(700, &app, 2 << 30);
+    guard.step(&after(30.0), &CALM).unwrap();
+    let frozen = home.status();
+    drop(guard);
+    let mut again = home.guard(resting(&home));
+    again.freeze_with(Box::new(manager.clone()));
+    again.measure_with(Arc::new(|_| Err(std::io::Error::other("no room read"))));
+    again.step(&after(60.0), &CALM).unwrap();
+    let told = |status: &serde_json::Value| status["frozen"].as_array().map(Vec::len);
+    let thaws = (home.journal().iter())
+        .filter(|line| line["kind"] == "thaw")
+        .count();
+    assert_eq!(
+        (told(&frozen), told(&home.status()), thaws),
+        (Some(1), Some(1), 0),
+        "a writer wasn't frozen for a critically full disk, or a restarted guard that \
+         can't measure that disk thawed it: {frozen} then {}, {:?}",
+        home.status(),
+        home.journal()
+    );
+}
+
+/// A guard of one disk measured by `measure`, with `manager` to freeze
 /// by, and the scope of the one writer there is on it, which writes
 /// nothing yet.
-fn writing(home: &Home, measure: disk_guard::filesystem::Measure) -> (Guard, String) {
+fn writing(
+    home: &Home,
+    manager: &Manager,
+    measure: disk_guard::filesystem::Measure,
+) -> (Guard, String) {
     let mut guard = home.guard(resting(home));
-    guard.freeze_with(Box::new(Manager::default()));
+    guard.freeze_with(Box::new(manager.clone()));
     guard.measure_with(measure);
     let me = unsafe { libc::geteuid() };
     let app = format!("/user.slice/user-{me}.slice/user@{me}.service/app.slice/app-dd.scope");
@@ -223,6 +285,7 @@ fn stepped(left: u64, then: Option<Space>) -> (serde_json::Value, serde_json::Va
     // its pass left, at the step it went in. None stands for `then`.
     let (mut guard, app) = writing(
         &home,
+        &Manager::default(),
         Arc::new(move |_| match read.load(Ordering::Relaxed) {
             0 => then.ok_or_else(|| std::io::Error::other("no room read")),
             3 if !out.exists() => Ok(room(left)),

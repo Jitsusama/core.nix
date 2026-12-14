@@ -2547,9 +2547,11 @@ or launchd, and [`home.nix`][2] the account's.
   says it can't be measured and what it was: dropped, a nearly full
   disk read to the bar and the page as one fewer and to the notices
   as healthy. No reach is due for it at such a step, and a writer
-  is frozen for it, spared or thawed as it last stood. Its `since` is
-  the first failure after the last measure that read, so it dates
-  the room said. The guard says the failure as a warning
+  is frozen for it, spared or thawed as it last stood, and stays
+  frozen for one nothing has measured yet. Its `since` is the first
+  failure after the last measure that read and its `why` the last
+  failure's; the room said is from before then, or as a pass asked
+  for since left it. The guard says the failure as a warning
   as it begins and a day on, and plainly once the disk has measured
   on for a minute; a disk no step ever measured is told by that
   line alone. A pass is

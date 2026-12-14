@@ -72,7 +72,10 @@ pub(super) fn thaw(
     // whole, so returning mid-way would forget every writer still frozen,
     // and the record saved next would leave them frozen for good.
     for frozen in std::mem::take(&mut memory.frozen) {
-        let roomy = band_of(&frozen.path).is_none_or(|band| band < Band::NearlyFull);
+        // A disk watched no longer has nobody frozen for it; one
+        // nothing has measured yet isn't known to have room.
+        let roomy = band_of(&frozen.path)
+            .is_none_or(|band| band.is_some_and(|band| band < Band::NearlyFull));
         // A question left unanswered is asked again a minute on, as a
         // failing freeze is, rather than at every five-second step, room
         // or not: each call to a manager that's away waits out its
@@ -152,7 +155,7 @@ pub(super) fn thaw(
         if !kept || roomy {
             let line = Line::Action {
                 at: tick.wall,
-                band: band_of(&frozen.path).unwrap_or(Band::Healthy),
+                band: band_of(&frozen.path).flatten().unwrap_or(Band::Healthy),
                 path: named(&frozen.path, &format!("{}:{}", frozen.name, frozen.pid)),
                 kind: crate::journal::THAW.to_owned(),
                 size: 0,

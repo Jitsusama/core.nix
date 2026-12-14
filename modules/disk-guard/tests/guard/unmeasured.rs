@@ -80,6 +80,35 @@ fn a_disk_a_step_cant_measure_stays_in_the_status_as_it_was_last_measured() {
     );
 }
 
+// The status's reason was the journal's, said as an outage begins
+// and a day on, so beside a date a moment old it could give a cause
+// from hours back that the measure no longer failed by.
+#[test]
+fn an_unmeasured_disk_says_why_its_last_measure_failed() {
+    let (home, start) = (Home::new(), wall());
+    fs::create_dir_all(home.root.join("scratch")).unwrap();
+    let mut guard = home.guard(resting(&home));
+    let found = Arc::new(AtomicU64::new(10));
+    let read = Arc::clone(&found);
+    guard.measure_with(Arc::new(move |_| match read.load(Ordering::Relaxed) {
+        free @ 1..=100 => Ok(room(free)),
+        other => Err(std::io::Error::other(format!("failure {other}"))),
+    }));
+    guard.step(&after(start, 0.0), &CALM).unwrap();
+    found.store(101, Ordering::Relaxed);
+    guard.step(&after(start, 5.0), &CALM).unwrap();
+    found.store(102, Ordering::Relaxed);
+    guard.step(&after(start, 10.0), &CALM).unwrap();
+    let said = home.status()["filesystems"][0]["unmeasured"].clone();
+    assert_eq!(
+        (said["since"].as_f64(), said["why"].as_str()),
+        (Some(start + 5.0), Some("failure 102")),
+        "an unmeasured disk isn't dated by its first failed measure, or gives another \
+         reason than its last one's: {}",
+        home.status()
+    );
+}
+
 // How fast a disk filled says nothing of it once no step can measure
 // it: a forecast kept would count down on a disk nobody can see.
 #[test]

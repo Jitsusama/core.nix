@@ -65,9 +65,13 @@ impl Watched {
     /// Its band as last known before any pass of a step, which a thaw
     /// judges by: the step's own where it measured, which spent what
     /// was left, and what the status last said of it where the step
-    /// couldn't, whose own band is from before the last pass.
-    pub(in crate::daemon) fn known_band(&self) -> Band {
-        self.left.map_or(self.band, |(_, band)| band)
+    /// couldn't, whose own band is from before the last pass. None
+    /// where nothing has measured it yet, as a guard just started
+    /// finds a disk it can't measure: the band it starts in stands
+    /// for no measure, and thawed by it a writer would fill a disk
+    /// that may be full.
+    pub(in crate::daemon) fn known_band(&self) -> Option<Band> {
+        self.as_left().or(self.left).map(|(_, band)| band)
     }
 
     /// Whether the last pass to measure it left it out of critically

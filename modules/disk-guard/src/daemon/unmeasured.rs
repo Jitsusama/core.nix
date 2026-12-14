@@ -9,9 +9,9 @@ use crate::clock::Tick;
 use std::io;
 
 /// A disk as unmeasured, as the status file says it while no step can
-/// measure it: since when, in wall seconds, which is how old its room
-/// and its band are, and why the measure failed as the journal last
-/// said.
+/// measure it: since when, in wall seconds, and why its last measure
+/// failed. Its room and its band are as last measured before then,
+/// or as a pass asked for since left them.
 #[derive(Clone, Debug, PartialEq, serde::Serialize)]
 pub struct Unmeasured {
     pub since: f64,
@@ -25,10 +25,11 @@ pub(super) struct Failing {
     /// between two failures ends none of that, or its line was said
     /// at every other step.
     outage: Outage,
-    /// When the first measure failed after the last that read, by the
-    /// wall's clock: the room the status says is that old. A read
-    /// between two failures does end this, as the room is then new.
-    since: Option<f64>,
+    /// What the status says of it: when the first measure failed
+    /// after the last that read, by the wall's clock, and why the
+    /// last one did. A read between two failures does end this, as
+    /// the room is then new.
+    said: Option<Unmeasured>,
 }
 
 impl Watched {
@@ -54,7 +55,13 @@ impl Watched {
     /// and not at every step, which come five seconds apart.
     fn wont_measure(&mut self, tick: &Tick, error: &io::Error) {
         (self.left, self.space) = (self.as_left().or(self.left), None);
-        self.unmeasured.since.get_or_insert(tick.wall);
+        let why = error.to_string();
+        let said = self.unmeasured.said.take();
+        let since = said.map_or(tick.wall, |said| said.since);
+        self.unmeasured.said = Some(Unmeasured {
+            since,
+            why: why.clone(),
+        });
         let path = self.path.display();
         // A pass's last measure is a measure too; a disk nothing has
         // measured, as a guard just started finds one, is held as
@@ -63,7 +70,7 @@ impl Watched {
             Some(_) => "it is held as last measured",
             None => "nothing has measured it yet, so the status holds none of it",
         };
-        match self.unmeasured.outage.failed(tick, &error.to_string()) {
+        match self.unmeasured.outage.failed(tick, &why) {
             None => {}
             Some(Told::Begins) => {
                 say!("{WARNING_LEVEL}disk-guard: measuring {path}: {error}; {held}");
@@ -79,7 +86,7 @@ impl Watched {
     /// Takes a step's measure of it that read at `tick`, and says so
     /// once it has read on for a minute after one that failed.
     fn measures(&mut self, tick: &Tick) {
-        self.unmeasured.since = None;
+        self.unmeasured.said = None;
         if let Some(over) = self.unmeasured.outage.read(tick) {
             say!(
                 "disk-guard: {} measures again: {}",
@@ -97,8 +104,6 @@ impl Watched {
         if let Some(told) = self.as_left() {
             return Some((told, None));
         }
-        let since = self.unmeasured.since?;
-        let why = self.unmeasured.outage.unread()?.1.to_owned();
-        Some((self.left?, Some(Unmeasured { since, why })))
+        Some((self.left?, Some(self.unmeasured.said.clone()?)))
     }
 }
