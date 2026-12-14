@@ -10,7 +10,11 @@ out with; a page that keeps its control is held to that very element. Each
 case opens a small page whose Escape keeps its control, draws it again or
 loses it, runs the probe on it as a live page's test does, and reads whether
 the probe got as far as asking for focus back and, when it says focus didn't
-come back, where it says focus is and what sets that apart. The probe's
+come back, where it says focus is and what sets that apart. Three more
+show the list as a popover the page never puts away itself, since the
+browser answers a real Escape for one and the probe's made-up key reaches
+no browser: one the browser would put away passes, and one whose page
+refuses the key, or that no Escape puts away, is said to stay. The probe's
 path comes from WEB_SKILL, as the check running this sets it, and its
 browser and tab from probe_browser.py, loaded as a plugin.
 """
@@ -94,6 +98,28 @@ def closed_in_place(tab: Page, head: str, after: str) -> list[str]:
     )
 
 
+def carded(tab: Page, kind: str, on_escape: str = "") -> list[str]:
+    """Probe a page whose ? shows its Keys list as a popover of `kind`, and never puts it away.
+
+    Its Escape runs `on_escape` and nothing else. A browser puts an `auto` popover away on a
+    real Escape once the page has heard the key and not refused it, and a `manual` one never.
+    """
+    return probe(
+        tab,
+        f"""
+          document.body.innerHTML = `<header>{SKIP}</header><main id="main"><h1>A page</h1></main>
+            <div id="keys" popover="{kind}"><h2>Keys</h2></div>`;
+          document.addEventListener("keydown", (event) => {{
+            if (event.key === "?") {{
+              document.getElementById("keys").showPopover();
+            }} else if (event.key === "Escape") {{
+              {on_escape}
+            }}
+          }});
+        """,
+    )
+
+
 def lost(answer: list[str]) -> str | None:
     """Give the line of the probe's answer that says focus didn't come back, if it says so."""
     return next((line for line in answer if line.startswith(LOST)), None)
@@ -109,6 +135,21 @@ def kept(answer: list[str]) -> bool:
 def test_a_list_closed_in_place_keeps_focus(tab: Page) -> None:
     answer = closed_in_place(tab, SKIP, "")
     assert kept(answer), f"a list closed in place lost focus: {answer}"
+
+
+def test_a_card_the_browser_would_put_away_keeps_focus(tab: Page) -> None:
+    answer = carded(tab, "auto")
+    assert kept(answer), f"a popover the browser puts away on Escape lost focus: {answer}"
+
+
+def test_a_card_whose_page_refuses_escape_is_said_to_stay(tab: Page) -> None:
+    answer = carded(tab, "auto", "event.preventDefault();")
+    assert SHORT[0] in answer, f"a popover kept up by its page's own Escape passed: {answer}"
+
+
+def test_a_card_no_escape_puts_away_is_said_to_stay(tab: Page) -> None:
+    answer = carded(tab, "manual")
+    assert SHORT[0] in answer, f"a popover the browser leaves up on Escape passed: {answer}"
 
 
 def test_a_list_closed_in_place_that_hands_focus_to_a_twin_fails(tab: Page) -> None:

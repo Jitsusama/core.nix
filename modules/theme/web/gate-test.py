@@ -10,7 +10,9 @@ cases pin that rule from both sides: a mark in the head or just before it
 passes, and one only further up, only in a skip link just before the head,
 or only in the switch's icons, fails. Three more pin what the probe
 reads as prose under its reading size: words shown, words held by a
-wrapper that draws no box, and not words kept for the ear. The
+wrapper that draws no box, and not words kept for the ear. Two more pin
+which headings it asks a figure of: a part's, and never the name of the
+card of keys, which is no part of the page. The
 probe's path comes from WEB_SKILL, as the check running this sets it, and
 its browser and tab from probe_browser.py, loaded as a plugin.
 """
@@ -108,6 +110,27 @@ def test_the_switchs_icons_are_no_mark(tab: Page) -> None:
 
 def test_a_page_with_no_head_has_no_mark(tab: Page) -> None:
     assert NO_MARK in probed(tab, f'{MARK}<main id="main"><h1>A page</h1></main>')
+
+
+def figures_asked(tab: Page, body: str) -> list[str]:
+    """Give the headings the probe asks a figure for, on a page to read whose body is `body`."""
+    return [line for line in probed(tab, body) if line.startswith("a figure for")]
+
+
+CARD = '<div id="keys" popover><h2>Keys</h2><dl><dt><kbd>j</kbd></dt><dd>Next part</dd></dl></div>'
+
+
+def test_a_part_with_no_figure_is_asked_for_one(tab: Page) -> None:
+    part = '<main id="main"><section><h2>A Part</h2><p>Words alone.</p></section></main>'
+    assert figures_asked(tab, part) == [
+        'a figure for "A Part", or data-figure="why" on its section'
+    ]
+
+
+def test_the_card_of_keys_is_asked_for_no_figure(tab: Page) -> None:
+    """The card is named Keys by a heading, and waits over the page: it explains no part of it."""
+    part = '<main id="main"><section><h2>A Part</h2><table><tr><td>1</td></tr></table></section>'
+    assert figures_asked(tab, f"{part}</main>{CARD}") == []
 
 
 def small_prose(tab: Page, words: str) -> list[str]:

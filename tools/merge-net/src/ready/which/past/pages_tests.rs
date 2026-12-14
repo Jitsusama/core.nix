@@ -1,11 +1,13 @@
 //! A run main has moved past, of a head that moves one of the
-//! folder's pages: rows of a table and lines a blank line parts
-//! fail no run by their nearness, lines of one sentence do, and no
-//! name the head takes out is looked for outside the folder.
+//! folder's pages: rows of a table and lines a blank line neither
+//! laid parts fail no run by their nearness, lines of one sentence
+//! do, and no name the head takes out is looked for outside the
+//! folder.
 
 use std::fs;
 
 use super::super::tests::laid;
+use super::lines::Change;
 use super::list_tests::{code, told};
 use super::tests::{BOTH, cut, main_on, text};
 use crate::tests::{git_in, scratch};
@@ -25,9 +27,45 @@ const ROW: &str = "| ";
 /// How a line of a sentence opens.
 const PROSE: &str = "";
 
-/// What the second term says it passed over in a page.
-const PASSED_OVER: &str = "in the merged file, passing over 1 pair in 1 page: rows of a \
-                           table, or lines a blank line parts from the head's; (3) passed: ";
+/// What the second term says where it passed over `pairs` of the
+/// page, the nearest main's line `mains` and the head's `heads`.
+fn passed_over(pairs: &str, mains: usize, heads: &str) -> String {
+    format!(
+        "in the merged file, passing over {pairs} in 1 page (the nearest in \
+         mycelium/RETRIES.md main's line {mains} and the head's {heads}): rows of a table, \
+         or lines a blank line parts from the head's; (3) passed: "
+    )
+}
+
+/// The second term whole where it passed, the page and the code
+/// both moved, over what [`passed_over`] says.
+fn passed(pairs: &str, mains: usize, heads: &str) -> String {
+    format!(
+        "; (2) passed: in the 2 files both moved since, no line main changed lies 10 lines \
+         or fewer from one the head changed, {}",
+        passed_over(pairs, mains, heads)
+    )
+}
+
+/// The second term where it failed by main's line `mains` and the
+/// head's `heads` of the page, `lie` apart.
+fn fails(mains: usize, heads: &str, lie: &str) -> String {
+    format!(
+        "; (2) FAILED: in mycelium/RETRIES.md main's line {mains} and the head's {heads} lie \
+         {lie} apart, with no blank line between them and not each a row of a table; "
+    )
+}
+
+/// A change at line `at` that takes out `out` and lays `laid`.
+fn change(at: usize, out: &[&str], laid: &[&str]) -> Change {
+    let owned = |lines: &[&str]| lines.iter().map(|&line| line.to_owned()).collect();
+    Change {
+        file: PAGE.to_owned(),
+        at,
+        out: owned(out),
+        laid: owned(laid),
+    }
+}
 
 /// Forty lines of a page, each opening as `opens`, line `moved` said
 /// again and line `blank` left blank.
@@ -88,10 +126,7 @@ fn a_row_main_changed_seven_from_the_heads_in_a_page_fails_no_term() {
     let failed = told(&repo, &head, &near, None, &[PAGE, BOTH]);
     fs::remove_dir_all(&repo).unwrap();
     assert!(
-        said.contains(&format!(
-            "; (2) passed: in the 2 files both moved since, no line main changed lies 10 \
-             lines or fewer from one the head changed, {PASSED_OVER}"
-        )),
+        said.contains(&passed("1 pair", 23, "line 30")),
         "a head whose row of a page main changed a row seven above, its code moved far \
          from main's, wasn't told the second term passed over the two rows: {said}"
     );
@@ -151,13 +186,192 @@ fn a_line_a_blank_line_parts_from_the_heads_in_a_page_fails_no_term() {
         &page(PROSE, 26, 28),
     );
     assert!(
-        said.contains(&format!(
-            "; (2) passed: in the 2 files both moved since, no line main changed lies 10 \
-             lines or fewer from one the head changed, {PASSED_OVER}"
-        )),
+        said.contains(&passed("1 pair", 26, "line 30")),
         "a head whose line of a page main changed a line four above, a blank line \
          between the two, wasn't told the second term passed over them: {said}"
     );
+}
+
+#[test]
+fn a_blank_line_next_to_either_change_or_under_the_heads_parts_the_two() {
+    // The line after main's, the line before the head's, and main's
+    // change four below the head's with a blank line between.
+    for (name, blank, mains) in [
+        ("past-page-after", 27, 26),
+        ("past-page-before", 29, 26),
+        ("past-page-below", 32, 34),
+    ] {
+        let said = page_told(
+            name,
+            &page(PROSE, 0, blank),
+            &page(PROSE, 30, blank),
+            &page(PROSE, mains, blank),
+        );
+        assert!(
+            said.contains(&passed("1 pair", mains, "line 30")),
+            "a head whose line 30 of a page main changed line {mains} near, line {blank} \
+             blank between the two before either, wasn't told the second term passed \
+             over them: {said}"
+        );
+    }
+}
+
+#[test]
+fn a_blank_line_one_of_the_two_laid_parts_nothing() {
+    // The head rewords line 30 and lays line 28 blank, splitting
+    // the paragraph main reworded at line 24; then main lays it,
+    // four above the line the head rewords.
+    let stood = page(PROSE, 0, 0);
+    let split = page(PROSE, 30, 28);
+    let heads = page_told("past-page-head-lays", &stood, &split, &page(PROSE, 24, 0));
+    assert!(
+        heads.contains(&fails(24, "line 28", "4 lines")),
+        "a head that lays a blank line four under a line main changed, in one paragraph, \
+         wasn't failed by the second term for that blank line: {heads}"
+    );
+    let mains = page_told(
+        "past-page-main-lays",
+        &stood,
+        &page(PROSE, 32, 0),
+        &page(PROSE, 24, 28),
+    );
+    assert!(
+        mains.contains(&fails(28, "line 32", "4 lines")),
+        "a head whose line of a page lies four under a blank line main laid, in one \
+         paragraph, wasn't failed by the second term for that blank line: {mains}"
+    );
+}
+
+#[test]
+fn each_near_pair_of_a_page_is_judged_and_those_passed_over_counted() {
+    // Two rows main changed, each near the head's row.
+    let two = page(ROW, 23, 0).replace("| line 26\n", "| line 26 again\n");
+    let rows = page_told("past-page-two", &page(ROW, 0, 0), &page(ROW, 30, 0), &two);
+    assert!(
+        rows.contains(&passed("2 pairs", 26, "line 30")),
+        "a head whose row of a page main changed two rows near wasn't told the second \
+         term passed over two pairs, the nearest named: {rows}"
+    );
+    // Two lines main changed: one a blank line parts from the
+    // head's, and one in the head's own paragraph.
+    let mixed = page(PROSE, 22, 24).replace("line 26\n", "line 26 again\n");
+    let said = page_told(
+        "past-page-mixed-pairs",
+        &page(PROSE, 0, 24),
+        &page(PROSE, 30, 24),
+        &mixed,
+    );
+    assert!(
+        said.contains(&fails(26, "line 30", "4 lines")),
+        "a head whose line of a page main changed a line four above, in its paragraph, \
+         and another past a blank line, wasn't failed by the nearer of the two: {said}"
+    );
+}
+
+#[test]
+fn a_change_is_rows_only_where_each_line_it_takes_out_and_lays_is_one() {
+    // Main lays a line that is no row, four above the head's row.
+    let stood = page(ROW, 0, 0);
+    let mains = stood.replace("| line 26\n", "line 26 again\n");
+    let laid = page_told("past-page-main-prose", &stood, &page(ROW, 30, 0), &mains);
+    assert!(
+        laid.contains(&fails(26, "line 30", "4 lines")),
+        "a head whose row of a page lies four under a line main laid that is no row, no \
+         blank line between, wasn't failed by the second term: {laid}"
+    );
+    // The head lays a row where a line that was none stood.
+    let prose = stood.replace("| line 30\n", "line 30\n");
+    let mains = prose.replace("| line 26\n", "| line 26 again\n");
+    let taken = page_told("past-page-head-takes", &prose, &page(ROW, 30, 0), &mains);
+    assert!(
+        taken.contains(&fails(26, "line 30", "4 lines")),
+        "a head that lays a row in place of a line that was none, four under a row main \
+         changed, wasn't failed by the second term for the line it took out: {taken}"
+    );
+}
+
+#[test]
+fn a_change_that_lays_no_line_is_parted_by_a_blank_line_that_stood_beside_it() {
+    // The head takes out line 29, under a blank line 28.
+    let stood = page(PROSE, 0, 28);
+    let parted = page_told(
+        "past-page-out-parted",
+        &stood,
+        &stood.replace("line 29\n", ""),
+        &page(PROSE, 24, 28),
+    );
+    assert!(
+        parted.contains(&passed("1 pair", 24, "lines 28 to 29")),
+        "a head that takes a line out under a blank line, main's change four above that \
+         blank line, wasn't told the second term passed over the two: {parted}"
+    );
+    // The head takes out line 28 of main's own paragraph.
+    let stood = page(PROSE, 0, 0);
+    let held = page_told(
+        "past-page-out-held",
+        &stood,
+        &stood.replace("line 28\n", ""),
+        &page(PROSE, 23, 0),
+    );
+    assert!(
+        held.contains(&fails(23, "lines 27 to 28", "4 lines")),
+        "a head that takes a line out of the paragraph main changed five lines above \
+         wasn't failed by the second term: {held}"
+    );
+}
+
+#[test]
+fn the_lines_that_stood_between_two_changes_are_none_either_laid() {
+    let above = change(26, &["x"], &["a", "b"]);
+    let below = change(30, &[], &["c"]);
+    let out = change(26, &["x"], &[]);
+    for (one, other, wanted, why) in [
+        (&above, &below, 28..30, "two that each lay lines"),
+        (
+            &below,
+            &above,
+            28..30,
+            "the same two, the lower named first",
+        ),
+        (
+            &out,
+            &below,
+            27..30,
+            "one that lays none, above one that does",
+        ),
+        (&below, &out, 27..30, "the same two, the lower named first"),
+        (
+            &above,
+            &change(30, &["x"], &[]),
+            28..31,
+            "one that lays none, below",
+        ),
+        (
+            &above,
+            &change(28, &[], &["c"]),
+            28..28,
+            "two with no line between",
+        ),
+    ] {
+        assert_eq!(
+            super::stood(one, other),
+            wanted,
+            "the lines that stood between {why} were read wrongly"
+        );
+    }
+    let page = ["a", "", "c", " ", "e"];
+    for (first, last, wanted) in [(1, 3, true), (2, 3, false), (3, 5, true), (4, 5, false)] {
+        assert_eq!(
+            super::parted(
+                &page,
+                &change(first, &[], &["x"]),
+                &change(last, &[], &["y"])
+            ),
+            wanted,
+            "a page whose lines 2 and 4 are blank was read wrongly for changes that lay \
+             lines {first} and {last}"
+        );
+    }
 }
 
 #[test]
@@ -179,7 +393,8 @@ fn the_list_is_passed_whole_and_a_pages_rows_by_their_own_where_both_moved() {
         said.contains(&format!(
             "; (2) passed: in the 2 files both moved since, the old-words list aside, \
              which the first term holds, no line main changed lies 10 lines or fewer from \
-             one the head changed, {PASSED_OVER}"
+             one the head changed, {}",
+            passed_over("1 pair", 23, "line 30")
         )),
         "a head whose row of a page and whose line of the list main each changed seven \
          lines above wasn't told the second term passed, the list aside and the rows \

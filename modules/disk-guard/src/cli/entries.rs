@@ -141,9 +141,11 @@ fn undone(entry: &Value) -> String {
     }
 }
 
-/// Which disk the pass `entry` ran on, said before all else of it: a
-/// night's passes on two disks were told apart only by their bands. A
-/// journal from before passes said so names none.
+/// Which disk the pass `entry` ran on, said before how it ended: a
+/// night's passes on two disks were told apart only by their bands.
+/// Only what it took unmeasured is said ahead of it, which a narrow
+/// terminal would cut after a disk's path. A journal from before
+/// passes said so names none.
 fn on_disk(entry: &Value) -> String {
     entry["disk"]
         .as_str()
@@ -153,12 +155,13 @@ fn on_disk(entry: &Value) -> String {
 /// What the pass `entry` took and ended before measuring, said beside
 /// what it freed, which is what it measured: before how it ended, since
 /// a terminal cuts a row at its end, and a pass stopped as it settles
-/// ends in more words than most rows have room for.
+/// ends in more words than most rows have room for. In two words and
+/// a stop, which fit the 24 cells a table leaves its last column
+/// whatever the row's band: «650.3 MiB taken unmeasured;» was cut
+/// again on a nearly full disk's row at eighty cells.
 fn taken_unmeasured(entry: &Value) -> String {
     let taken = entry["unmeasured"].as_u64().filter(|taken| *taken > 0);
-    taken.map_or_else(String::new, |taken| {
-        format!("{} taken unmeasured; ", size(taken))
-    })
+    taken.map_or_else(String::new, |taken| format!("{} unmeasured; ", size(taken)))
 }
 
 /// What a pass that ended for something else gave way to, said after
@@ -199,8 +202,8 @@ pub(super) fn said(entry: &Value) -> [String; 4] {
             size(entry["freed"].as_u64().unwrap_or(0)),
             format!(
                 "{}{}{}{}{}{}{}{}",
-                on_disk(entry),
                 taken_unmeasured(entry),
+                on_disk(entry),
                 entry["end"].as_str().unwrap_or("?"),
                 gave_way(entry),
                 undone(entry),

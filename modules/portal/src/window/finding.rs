@@ -352,7 +352,9 @@ impl<Out: Write> Window<Out> {
     /// press to get past the list `:ls` writes in his editor, and what
     /// he types next from habit is a command, which a cell given the
     /// keys would be sent. Where the choice rests on a list a level
-    /// in, Return goes in to it. A receptor has no window to open and
+    /// in, Return goes in to it, and so it does on a cell that needs
+    /// him whose session asks a question answered from here, to its
+    /// answers (asking.rs). A receptor has no window to open and
     /// nothing a level in, which Return on one says, changing nothing.
     /// On something he said, Return opens the cell it went to, or
     /// says that the node holds that cell no more. On a look, Return
@@ -390,6 +392,9 @@ impl<Out: Write> Window<Out> {
                 self.modes.note = Some(was.unwrap_or(gone));
                 return;
             }
+            // One that needs him and asks a question answered from
+            // here lists its answers a level in (asking.rs).
+            Some(Found::Cell(cell)) if self.goes_in_to_what_it_asks(&cell) => return,
             Some(Found::Cell(cell)) => cell,
             Some(Found::Line(line)) => line.cell,
             Some(Found::List(lists, _)) => {

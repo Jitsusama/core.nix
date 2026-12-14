@@ -12,7 +12,7 @@ use std::path::Path;
 use pineapple::pause::carry::{AGAIN_MS, Carried, Carrier, Gift, unreached};
 use pineapple::pause::{self, Plan};
 
-use super::super::carry::{gave, gave_in, heard, keep};
+use super::super::carry::{gave_in, heard, keep};
 use super::super::{FORKS, Machine, asked_with, machine, scratch};
 use super::each_realm::runs_in;
 use super::every::ALL;
@@ -24,12 +24,11 @@ use super::{NAME, look, naming};
 /// is asked, where the builder runs the one session there is.
 const SHARED: &str = r#"{"Ok":{"Sessions":[{"id":"s","machine":"builder","state":"idle"}]}}"#;
 
-/// What it answers while that one session is listed on the builder
-/// and on the Mac at once, as one moving between the two is.
-const MOVING: &str = concat!(
-    r#"{"Ok":{"Sessions":[{"id":"s","machine":"builder","state":"idle"},"#,
-    r#"{"id":"s","machine":"mac","state":"idle"}]}}"#
-);
+/// What a realm answers whose node holds that one session as the
+/// Mac's, as it may while the session moves between the two: one
+/// node lists one of an id, so only two realms' lists name one on
+/// two machines.
+const ON_MAC: &str = r#"{"Ok":{"Sessions":[{"id":"s","machine":"mac","state":"idle"}]}}"#;
 
 /// A plan that joins two realms and names no machine, so the builder
 /// is found by its session.
@@ -125,31 +124,34 @@ fn a_press_asks_a_machine_whose_one_session_two_realms_list_in_each_and_notes_it
 }
 
 #[test]
-fn a_session_listed_on_two_machines_has_both_given_the_stop_and_is_counted_once() {
+fn a_session_two_realms_list_on_two_machines_has_both_given_the_stop_and_is_counted_once() {
     let state = scratch("node-shared-moving");
     keep(&state, NAME, &heard("slack:C1:1.000000"));
     let mut here = machine();
-    here.says.insert("sessions", vec![MOVING.to_owned()]);
+    here.says
+        .insert("sessions in work", vec![SHARED.to_owned()]);
+    here.says
+        .insert("sessions in personal", vec![ON_MAC.to_owned()]);
     let mut carrier = Carrier::default();
 
-    let gives = look(&mut carrier, &naming(&[]), &state, 0, &mut here);
+    let gives = look(&mut carrier, &joined(), &state, 0, &mut here);
 
     assert_eq!(
         (
             gives,
-            pause::session_ids(&naming(&[]), &["builder", "mac"], &mut here)
+            pause::session_ids(&joined(), &["builder", "mac"], &mut here)
         ),
         (
             vec![
-                gave(NAME, "builder", Gift::Stop),
-                gave(NAME, "mac", Gift::Stop)
+                gave_in(NAME, "builder", "work", Gift::Stop),
+                gave_in(NAME, "mac", "personal", Gift::Stop)
             ],
             Some(vec!["s".to_owned()])
         ),
-        "an id is one session wherever it is listed, so one listed on two \
-         machines is a session moving between them: each is given the \
-         stop, the second hidden by the first no longer, and the session \
-         counts once"
+        "an id is one session wherever it is listed, so one that two realms \
+         list on two machines, as each realm's node may while it moves \
+         between them, has each machine given the stop in the realm that \
+         lists it there, neither hidden by the other, and counts once"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -215,8 +217,11 @@ fn a_realm_whose_list_fails_for_a_look_leaves_joels_row_naming_the_realm_that_la
     let (first, _) = carried(&mut carrier, &state, 1_000, &mut here);
     let row = unreached(&state, ALL);
     here.refusing = Some("sessions --realm work");
+    let before = runs_in(&here, "work");
 
-    let (gives, _) = carried(&mut carrier, &state, 2_000, &mut here);
+    // Its minute in work is up, so only the list's failing keeps it
+    // from being asked there.
+    let (gives, unlisted) = carried(&mut carrier, &state, 1_000 + AGAIN_MS, &mut here);
 
     assert_eq!(
         (each_failed(&first), row, gives, unreached(&state, ALL)),
@@ -227,9 +232,17 @@ fn a_realm_whose_list_fails_for_a_look_leaves_joels_row_naming_the_realm_that_la
             vec!["builder (in work)".to_owned()]
         ),
         "a machine that took the stop in one realm and not in the other is \
-         named in Joel's row with the realm it lacks it in, and a look in \
-         which that realm's list fails gives nothing and leaves the row as \
-         it read: the machine isn't found afresh in its other realm"
+         named in Joel's row with the realm it lacks it in, and a look once \
+         its minute there is up, in which that realm's list fails, gives \
+         nothing and leaves the row as it read: {unlisted:?}"
+    );
+    assert!(
+        unlisted.len() == 1
+            && unlisted[0].contains("list the sessions in work")
+            && runs_in(&here, "work") == before,
+        "that look says the realm it couldn't list and runs nothing there, \
+         so the machine is asked in no realm for the one that lacks the \
+         stop: {unlisted:?}"
     );
     let _ = fs::remove_dir_all(&state);
 }

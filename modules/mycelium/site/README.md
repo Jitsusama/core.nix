@@ -243,7 +243,7 @@ counts who needs him, and the mark the keys or the pointer are on still
 says its one name, with no line of facts under it. The choice is kept
 between visits where the browser keeps anything, as the theme's is, and
 worn on the page's root as `data-bare`. No button stands for it: the
-list of keys says it, where a finger taps its key, and the foot says
+list of keys says it, and the foot says
 each change, "Names hidden." and "Names shown.". In the outline `m` does
 nothing.
 
@@ -628,7 +628,9 @@ name the heaviest thing on the page; and each age far off its row. So:
   small for one and saying no name first: the whole line opens its
   group. A reading that moves a picked cell to another group moves its
   row under that group's line, where Escape and minus let it go as
-  before. No chevron is drawn: every row of the outline opens, and
+  before; one that asks meanwhile is a row of its own, and its open
+  row stays open through the ask and back under a group's line. No
+  chevron is drawn: every row of the outline opens, and
   nothing else says a fold does.
 - **Opened, a group lists its cells a line each**: mark, name, the
   machine it is on, and its age. One that asks nothing is named lighter

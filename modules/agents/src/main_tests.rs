@@ -22,10 +22,13 @@ fn the_loop_wakes_for_a_making_the_floor_holds() {
         start,
     );
     // The day's turn is waited for too: in its last seconds it is nearer
-    // than the places' rest, and each wait reads the clock for itself.
+    // than the places' rest, and each wait reads the clock for itself,
+    // so the two may stand either side of the rest by the moment between
+    // them.
     let rest = Duration::from_secs(7);
+    let moment = Duration::from_secs(1);
     assert!(
-        places == rest || (places < rest && idle < rest),
+        places == rest || (places < rest && idle.saturating_sub(places) < moment),
         "woken when the places' rest from the machines' measures is up, or sooner only \
          where the loop was owed sooner without it: {places:?}, idle {idle:?}"
     );
@@ -516,13 +519,13 @@ fn the_nodes_watch_of_its_sessions_tells_the_loop_as_it_goes_away() {
     });
     let (to, heard) = mpsc::channel();
     agents::node::follow(&socket, &to);
-    // Each of the node's nine watches as first asked: none is answered
+    // Each of the node's ten watches as first asked: none is answered
     // yet, so none has ended and been asked again. A watch never asked,
     // or a thing never handed on below, fails the case within ten seconds
     // rather than holding the build: the stand-in node and the followers
     // keep their senders for as long as the case runs.
     let in_time = std::time::Duration::from_secs(10);
-    let mut held: Vec<(String, Value, UnixStream)> = (0..9)
+    let mut held: Vec<(String, Value, UnixStream)> = (0..10)
         .filter_map(|_| watches.recv_timeout(in_time).ok())
         .collect();
     held.sort_by(|one, other| one.0.cmp(&other.0));
@@ -530,7 +533,8 @@ fn the_nodes_watch_of_its_sessions_tells_the_loop_as_it_goes_away() {
     assert_eq!(
         kinds,
         [
-            "carry", "job", "landing", "machine", "network", "quest", "session", "talk", "team"
+            "carry", "job", "landing", "machine", "network", "quest", "receptor", "session",
+            "talk", "team"
         ],
         "the kinds the node is asked to watch, one watch each"
     );
@@ -550,7 +554,13 @@ fn the_nodes_watch_of_its_sessions_tells_the_loop_as_it_goes_away() {
             && !when.iter().any(|one| one.contains('.')),
         "its machines are watched for the fields the places show, each whole: {when:?}"
     );
-    let (_, _, mut sessions) = held.remove(6);
+    assert_eq!(
+        held[6].1,
+        json!(["state"]),
+        "its receptors are watched for how each stands alone, not for what each took in, \
+         which moves at every reading"
+    );
+    let (_, _, mut sessions) = held.remove(7);
     let records = r#"{"id": 2, "records": [{"key": "session:a"}]}"#;
     writeln!(sessions, "{records}").expect("its sessions answered");
     drop(sessions);

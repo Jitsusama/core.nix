@@ -146,7 +146,8 @@ cells and holds that no name goes while its mark is in view, that
 stepping out of a cell shows the names he left, that every cell that
 needs him is said in words, the scale of the view's steps and the foot's
 words for it, which stay hidden under the outline while a glide still
-draws, the foot's line quiet whole, and, on node.json's realm, that a
+draws, the foot's line quiet whole, the list of keys clear of the foot,
+and, on node.json's realm, that a
 reading landing in a step he made by hand, the keys' mark out of sight,
 leaves the view where his step put it. Its cases take a cell as a
 reader does, the pointer on its mark and Return in and back out

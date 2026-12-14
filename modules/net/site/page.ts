@@ -1,8 +1,7 @@
 // The page's own parts, each acted on with only what it is given: an
 // element the markup holds found, the outline written only where a drawing
 // differs, its ages told again in place, a press and the pointer on a row
-// and the reader's own act heard, and the list of keys made one stop for
-// Tab. Where the reader is and what is open are the kit's walk's; what the
+// and the reader's own act heard. Where the reader is and what is open are the kit's walk's; what the
 // page watches and what its keys do are site.ts's.
 
 import { ageless, ageSaid, momentsOf } from "./words.ts";
@@ -144,44 +143,4 @@ function acted(heard: () => void): void {
   }
 }
 
-/**
- * Makes the keys the list of keys offers to a tap one stop for Tab: the arrows, Home and End
- * move among them and Tab comes back to the one last left, so the list is passed in a press.
- */
-function oneStop(help: HTMLDialogElement): void {
-  const taps = [...help.querySelectorAll<HTMLElement>("dt [role=button]")];
-  const keep = (stop: HTMLElement | undefined): void => {
-    for (const tap of taps) {
-      tap.tabIndex = tap === stop ? 0 : -1;
-    }
-  };
-  keep(taps[0]);
-  help.addEventListener("focusin", (event) => {
-    const on = taps.find((tap) => tap === event.target);
-    if (on !== undefined) {
-      keep(on);
-    }
-  });
-  help.addEventListener("keydown", (event) => {
-    const at = taps.findIndex((tap) => tap === event.target);
-    const last = taps.length - 1;
-    // Past either end an arrow comes round to the other.
-    const steps: { readonly [key: string]: number } = {
-      ArrowDown: at === last ? 0 : at + 1,
-      ArrowRight: at === last ? 0 : at + 1,
-      ArrowUp: at === 0 ? last : at - 1,
-      ArrowLeft: at === 0 ? last : at - 1,
-      Home: 0,
-      End: last,
-    };
-    const to = Object.hasOwn(steps, event.key) ? steps[event.key] : undefined;
-    // A chord is the browser's or the reader's, as Alt with an arrow goes back a page.
-    const chord = event.altKey || event.ctrlKey || event.metaKey || event.shiftKey;
-    if (at !== -1 && to !== undefined && !chord) {
-      event.preventDefault();
-      taps[to]?.focus();
-    }
-  });
-}
-
-export { acted, agesAgain, element, oneStop, pointed, pressed, write };
+export { acted, agesAgain, element, pointed, pressed, write };

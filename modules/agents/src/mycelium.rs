@@ -295,10 +295,15 @@ fn row(realm: &Realm, listed: &Listed, part: Part) -> Value {
         "glyph": part.glyph.unwrap_or_else(|| words.part_glyphs.word(listed.word)),
         "hue": part.hue.unwrap_or(listed.hue),
         "side": part.side,
-        "acts": [cells_place::step(listed.to),
-            {"key": "verb:details", "step": "drawer"}],
-        "drawer": format!("{DRAWER}{}", listed.id),
+        "acts": [cells_place::step(listed.to)],
     });
+    // A drawer only where it says more than the row does.
+    if says_more(realm, listed, &part.facts) {
+        row["drawer"] = json!(format!("{DRAWER}{}", listed.id));
+        if let Some(acts) = row["acts"].as_array_mut() {
+            acts.push(json!({"key": "verb:details", "step": "drawer"}));
+        }
+    }
     if let Some(graph) = part.graph {
         row["graph"] = graph;
     }
@@ -363,7 +368,23 @@ pub fn summary(realm: &Realm, rest: &str) -> Option<Value> {
         .and_then(|(_, part)| part.side.first())
         .filter(|item| item["keep"] == 3)
         .and_then(|item| item["said"].as_str());
-    let mut side = vec![json!({"said": moving, "keep": 1})];
+    // The answers he hasn't read lead, as Home says them today: they
+    // are his to read, and a cell that answered asks nothing.
+    let unread = realm.unread_all().len();
+    let answers = match unread {
+        0 => None,
+        1 => Some(words.agents.fill("answerCount", &[("count", "1")])),
+        many => Some(
+            words
+                .agents
+                .fill("answersCount", &[("count", &many.to_string())]),
+        ),
+    };
+    let mut side: Vec<Value> = answers
+        .map(|said| json!({"said": said, "keep": 3}))
+        .into_iter()
+        .collect();
+    side.push(json!({"said": moving, "keep": 1}));
     side.extend(spent.map(|spent| json!({"said": spent, "keep": 2})));
     let facts: Vec<Value> = parts.into_iter().flat_map(|part| part.facts).collect();
     // Its line is what it last said; while the node doesn't answer its
@@ -396,7 +417,7 @@ fn named(realm: &Realm, cell: &Cell) -> (String, Value) {
 fn cells_drawn(realm: &Realm) -> Vec<Value> {
     let words = &realm.inputs.words;
     let mut needing: Vec<&Cell> = realm.standing(Standing::Needs).collect();
-    cell_row::in_order(&mut needing, realm.now_ms);
+    cell_row::in_order(&mut needing, realm);
     let mut facts = Vec::new();
     for (at, cell) in needing.into_iter().take(DRAWN_MOST).enumerate() {
         if at == 0 {
@@ -421,8 +442,21 @@ fn cells_drawn(realm: &Realm) -> Vec<Value> {
     facts
 }
 
+/// Whether the part `listed`'s drawer says more than its row: Cells'
+/// while it names anyone, and any other's while it holds a fact beyond
+/// the one named as the part, which only says its row's side again
+/// (B3QV1X's ruling, 2026-12-14).
+fn says_more(realm: &Realm, listed: &Listed, facts: &[Value]) -> bool {
+    if listed.id == "cells" {
+        return !cells_drawn(realm).is_empty();
+    }
+    let name = realm.inputs.words.names.word(listed.word);
+    facts.iter().any(|fact| fact["name"] != name)
+}
+
 /// The drawer of the part `id`: Cells' names who needs him and whom he
-/// was with; any other's holds the facts its part gives Home's.
+/// was with; any other's holds the facts its part gives Home's. None
+/// for a part whose drawer would only say its row again.
 pub fn drawer(realm: &Realm, id: &str) -> Option<Value> {
     let words = &realm.inputs.words;
     let listed = PARTS.iter().find(|listed| listed.id == id)?;
@@ -431,6 +465,9 @@ pub fn drawer(realm: &Realm, id: &str) -> Option<Value> {
     } else {
         (listed.of)(realm).facts
     };
+    if !says_more(realm, listed, &facts) {
+        return None;
+    }
     let mut drawer = json!({"title": words.names.word(listed.word), "facts": facts});
     // Only Cells has words for what it's of; a realm with no name, as on
     // a machine with no node, has none to say either.
@@ -449,6 +486,71 @@ mod tests {
     #[test]
     fn the_top_is_made_as_the_contract_writes_it() {
         contract::holds(PLACE, &[SUMMARY, "drawer:mycelium:cells"]);
+    }
+
+    #[test]
+    fn home_counts_the_answers_he_hasnt_read_ahead_of_all_else() {
+        let said = |inputs: &crate::inputs::Inputs| {
+            contract::made_of(inputs, PLACE, &[SUMMARY])[SUMMARY]["summary"]["said"].clone()
+        };
+        let talk = |realm: &mut Value, address: &str, lines: &[Value]| {
+            realm["talk"][format!("{address}/talk-1797249100000")] = json!({"kind": "talk",
+                "address": address, "id": "talk-1797249100000", "lines": lines});
+        };
+        let asked = json!({"stage": "delivered", "from": "joel",
+            "at": "2026-12-14T11:51:40.000Z", "text": "is the skiff bailed?"});
+        let replied = json!({"stage": "replied", "at": "2026-12-14T11:53:00.000Z",
+            "text": "Dry as a bone."});
+        let two = contract::inputs_but(|realm| {
+            talk(realm, "SKIF01", &[asked.clone(), replied.clone()]);
+        });
+        assert_eq!(
+            said(&two),
+            "2 answers \u{b7} 3 of 12 moving \u{b7} $612 today",
+            "each cell's unread answer is counted"
+        );
+        let read = json!({"stage": "read", "by": "joel", "at": "2026-12-14T11:54:00.000Z"});
+        let one = contract::inputs_but(|realm| {
+            talk(
+                realm,
+                "SKIF01",
+                &[asked.clone(), replied.clone(), read.clone()],
+            );
+        });
+        assert_eq!(
+            said(&one),
+            "1 answer \u{b7} 3 of 12 moving \u{b7} $612 today",
+            "one he read is counted no more"
+        );
+    }
+
+    #[test]
+    fn a_part_whose_drawer_would_only_say_its_row_again_has_none() {
+        let drawers = [
+            "drawer:mycelium:cells",
+            "drawer:mycelium:networks",
+            "drawer:mycelium:spend",
+            "drawer:mycelium:landed",
+        ];
+        let made = contract::made(PLACE, &drawers);
+        for part in ["cells", "spend"] {
+            let row = &made[&format!("row:mycelium:{part}")]["row"];
+            assert!(
+                made.contains_key(&format!("drawer:mycelium:{part}"))
+                    && row["drawer"] == format!("drawer:mycelium:{part}")
+                    && row["acts"][1]["key"] == "verb:details",
+                "{part}'s drawer says more than its row, so it is served and peeked at: {row}"
+            );
+        }
+        for part in ["networks", "landed"] {
+            let row = &made[&format!("row:mycelium:{part}")]["row"];
+            assert!(
+                !made.contains_key(&format!("drawer:mycelium:{part}"))
+                    && row.get("drawer").is_none()
+                    && row["acts"].as_array().map(Vec::len) == Some(1),
+                "{part}'s drawer would say its side again, so there is none to peek at: {row}"
+            );
+        }
     }
 
     #[test]
@@ -549,8 +651,8 @@ mod tests {
             let home = summary(&realm, "").expect("Home's row");
             assert_eq!(
                 home["summary"]["side"].as_array().map(Vec::len),
-                Some(1),
-                "nor on Home's row: {home}"
+                Some(2),
+                "nor on Home's row, which says the answer unread and how many move: {home}"
             );
         });
         // Every place that says an amount, whole: no served word holds one.

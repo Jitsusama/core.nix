@@ -73,6 +73,7 @@ describe("merge-gate.sh where the package is a folder of origin's repository", (
 			...judgedOnMain(),
 			"scripts/lent-check-run.sh": CHECK,
 			"scripts/pi-host.ts": "export const host = 1;\n",
+			"scripts/judged-by-main.txt": `${PKG}/scripts/**\n`,
 		};
 		await git(on.checkout, "checkout", "-q", "-B", "main", "origin/main");
 		for (const [file, text] of Object.entries(files)) {
@@ -88,13 +89,17 @@ describe("merge-gate.sh where the package is a folder of origin's repository", (
 		return on;
 	}
 
-	/** Commits `files`, each with its text, on `branch` cut from origin's main. */
+	/**
+	 * Commits `files`, each with its text, on `branch` cut from origin's
+	 * main, or from `from` where a case names another commit.
+	 */
 	async function changed(
 		on: Machine,
 		files: Record<string, string>,
 		branch = "work",
+		from = "origin/main",
 	): Promise<string> {
-		await git(on.checkout, "checkout", "-q", "-B", branch, "origin/main");
+		await git(on.checkout, "checkout", "-q", "-B", branch, from);
 		for (const [file, text] of Object.entries(files)) {
 			const path = join(on.checkout, file);
 			mkdirSync(dirname(path), { recursive: true });
@@ -325,6 +330,11 @@ describe("merge-gate.sh where the package is a folder of origin's repository", (
 
 	describe("asked for its pass, by a folder HARNESS_GATE_OUT names", () => {
 		const TIDY = { [`${PKG}/lib/tidy.ts`]: "export const tidy = 1;\n" };
+		/** How a check that held nothing against the base ends, as the gate reads it. */
+		const HELD_NOTHING = [
+			'echo "lent-check-run: nothing here was held against $1, whose own checkout was never run" >&2',
+			'echo "lent-check-run: passed" >&2',
+		];
 
 		it("writes that the commit asked passed against origin's main, once every gate has", {
 			timeout: 60_000,
@@ -365,6 +375,109 @@ describe("merge-gate.sh where the package is a folder of origin's repository", (
 			expect(answered.said).toContain(
 				`host-gate: the pass for ${sha} against ${main} is written in ${out}`,
 			);
+		});
+
+		// A head cut on another is gated while that one lands. The check
+		// the head carries moves origin's main to the commit under it, so
+		// the first two gates judge beside the main of before and the last
+		// beside one that holds what lay under the head.
+		it("writes the pass against the main it began on, where what lay under the head lands while its gates run", {
+			timeout: 60_000,
+		}, async () => {
+			const on = await judging();
+			const main = await git(on.checkout, "rev-parse", "origin/main");
+			const under = await changed(
+				on,
+				{ [`${PKG}/lib/under.ts`]: "export const under = 1;\n" },
+				"under",
+			);
+			await git(on.checkout, "push", "-q", "origin", "under");
+			const sha = await changed(
+				on,
+				{
+					...TIDY,
+					[`${PKG}/scripts/lent-check-run.sh`]: [
+						`git --git-dir='${on.origin}' update-ref refs/heads/main ${under}`,
+						...HELD_NOTHING,
+						"",
+					].join("\n"),
+				},
+				"work",
+				under,
+			);
+			const out = join(folder(made, "out"), "pass");
+
+			const answered = await answer(on, GATE(), sha, undefined, {
+				HARNESS_GATE_OUT: out,
+			});
+
+			expect(answered.code, answered.said).toBe(0);
+			expect(
+				await git(on.origin, "rev-parse", "refs/heads/main"),
+				"origin's main, once the check has run",
+			).toBe(under);
+			const log = readFileSync(
+				join(out, `gate-${sha.slice(0, 8)}.log`),
+				"utf8",
+			).split("\n");
+			expect(log[0]).toBe(`head ${sha} base ${main} tip none`);
+			expect(log[1], "the folder's commits each gate judged").toMatch(
+				new RegExp(
+					`^the folder ${PKG}, judged as [0-9a-f]{40} against [0-9a-f]{40} as the whole gate began, and as [0-9a-f]{40} against [0-9a-f]{40} by the last gate, which began after origin's main moved to ${under}$`,
+				),
+			);
+			expect(log.slice(2), "how the log ends").toEqual([
+				"held against the base: nothing",
+				"rc=0",
+				"",
+			]);
+			expect(answered.said).toContain(
+				`host-gate: the pass for ${sha} against ${main} is written in ${out}`,
+			);
+		});
+
+		// The same gates, handed down what merge-gate.sh itself hands,
+		// where the check the head carries moves origin's main to a commit
+		// the head doesn't hold.
+		it("ends 1, writing none, where main takes a change to the package the head doesn't hold while its gates run", {
+			timeout: 60_000,
+		}, async () => {
+			const on = await judging();
+			const beside = await changed(
+				on,
+				{ [`${PKG}/lib/beside.ts`]: "export const beside = 1;\n" },
+				"beside",
+			);
+			await git(on.checkout, "push", "-q", "origin", "beside");
+			const sha = await changed(on, {
+				...TIDY,
+				[`${PKG}/scripts/lent-check-run.sh`]: [
+					`git --git-dir='${on.origin}' update-ref refs/heads/main ${beside}`,
+					...HELD_NOTHING,
+					"",
+				].join("\n"),
+			});
+			const out = join(folder(made, "out"), "pass");
+
+			const answered = await answer(on, GATE(), sha, undefined, {
+				HARNESS_GATE_OUT: out,
+			});
+
+			expect(answered.code, answered.said).toBe(1);
+			expect(
+				await git(on.origin, "rev-parse", "refs/heads/main"),
+				"origin's main, once the check has run",
+			).toBe(beside);
+			expect(answered.said).toContain(
+				`host-gate: ${sha} passed, but origin's main moved under ${PKG} while the gates ran (the folder as `,
+			);
+			expect(answered.said).toContain(
+				` at ${beside} now), so no one main is what it passed against and no pass is written.`,
+			);
+			expect(
+				existsSync(out) ? readdirSync(out) : [],
+				"what the folder named for the pass holds",
+			).toEqual([]);
 		});
 
 		// A pass made against one main stands against a later one only

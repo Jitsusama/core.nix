@@ -21,7 +21,7 @@ fn told_until_why() -> String {
     format!(
         "The carry of HARBOR ({QUEST}) to tern that you ordered failed at its share step, \
          and skiff's node carries it no further: {UNSHARED}. Nothing was started on \
-         tern, and HARBOR doesn't run again here, on skiff: "
+         tern, and HARBOR doesn't run again on skiff: "
     )
 }
 

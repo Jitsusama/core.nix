@@ -185,7 +185,10 @@ export async function personAskedStart(
 	goingMs: number = STARTED_GOING_MS,
 ): Promise<PersonAsked | undefined> {
 	const kept = await keptStart(socket, withinMs, againMs, goingMs);
-	return personAskedIn(typeof kept === "string" ? undefined : kept.said);
+	const said = typeof kept === "string" ? undefined : kept.said;
+	// A start with no person is nobody's ask, whoever the node says
+	// asked it: the two words can stand side by side.
+	return unattendedIn(said) ? undefined : personAskedIn(said);
 }
 
 /**

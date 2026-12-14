@@ -231,14 +231,24 @@ feed speaks.
   the count goes with a file emptied or gone. Only a plain file is
   read: the path is opened without waiting and what was opened is
   asked what it is, since a pipe there would wait for its writer and
-  stop the watch. The five minutes are held against the clock as a pass
+  stop the watch; a terminal there isn't made the watch's own. The five
+  minutes are held against the clock as a pass
   begins, so a pass whose clock is wrong loses the samples it reads
   then, and deletes the hours its clock calls old. A last sample kept
   ahead of the clock is let go where the reading goes on from where it
   stopped; where the file is read from its start it stands, as the one
-  mark of what was counted, so a file read again counts nothing twice.
-  A clock gone back and a sample once stamped ahead can't be told
-  apart, and either way the error is the size of the clock's fault.
+  mark of what was counted, through every pass that reading takes, to
+  the length the file had as it began and no further: it is let go for
+  the first line that ends past that length, so a file read again
+  counts nothing twice however long it is and what it gains after is
+  read as any other. A file found shorter than the length kept, as one
+  cut at its tail while it was read again, is held to the length it
+  has. A file met
+  part-written and grown since reads as one that gained samples, so
+  under a clock gone back what it grew by is counted again. A clock
+  gone back and a sample once stamped ahead can't be told apart, and
+  either way the error is the size of the clock's fault; while the last
+  sample is ahead of the clock the notes say its stamp, whole.
   Machines of one name are one in `rent`, their rates summed. Rent
   joins no budget, cap, forecast or
   finding, and nothing reads `rent` yet. `src/rent.rs` prices a span,

@@ -1,6 +1,6 @@
 # What the Book Owes a Hold That Lives: Tests Kept Apart
 
-Two modules of `../tests.rs`, kept apart so that file stays short.
+Three modules of `../tests.rs`, kept apart so that file stays short.
 
 `bounded.rs` holds the tests of the most the book holds past its
 bound: the bound bites only once the node has settled, the holds
@@ -9,6 +9,15 @@ its hold within the bound is spared, a start dated far ahead ranks by
 when its hold was named, and what the bound lets go leaves the file
 at the next start kept. With them are the books read back from a long
 file that only they use.
+
+`names.rs` holds the tests of the sessions that name a hold: a
+naming read back from the file is kept on the newest start of its
+hold above it, a file written whole says each on its start and on
+no line of its own, a session is kept on the newest start of the
+hold it names alone, an id longer than an id may be is kept on
+none, and a start that keeps a session is held past the bound
+while that session is present on any machine, naming any hold or
+none, and a day after.
 
 `slept.rs` holds the tests of a node that judged nothing for a day,
 as a machine asleep does: it lets nothing go for an hour again, and a

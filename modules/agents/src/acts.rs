@@ -13,10 +13,15 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 use crate::address::asked_by;
+use crate::clock;
 
 /// The acts that steer a session by their own name, as the node takes
 /// them; Wake only wakes one parked, putting nothing in its inbox.
 const STEERED: [&str; 5] = ["pause", "resume", "stop", "close", "wake"];
+
+/// The act that parks a session: its program ends, to wake when it's
+/// spoken to.
+const PARK: &str = "park";
 
 /// How long the node may take to answer a steer before the act is said
 /// to have failed, since the shell waits on its answer to say what
@@ -31,6 +36,11 @@ pub fn steer_of(said: &Value, now_ms: u128) -> Option<Result<Value, String>> {
     let ask = said["ask"].as_str()?;
     let steer = if STEERED.contains(&ask) {
         json!({"act": ask, "from": "joel"})
+    } else if ask == PARK {
+        // A park says when it was asked and nothing more, as the node
+        // takes one (its steer.rs).
+        let at = clock::text_of(i64::try_from(now_ms).unwrap_or(i64::MAX));
+        json!({"act": PARK, "at": at, "from": "joel"})
     } else if ask == "talk" {
         match said["text"].as_str() {
             Some(text) if !text.trim().is_empty() => {
@@ -179,6 +189,19 @@ mod tests {
             Some(Ok(json!({"ask": "steer", "address": "P",
                 "steer": {"act": "pause", "from": "joel"}}))),
             "only words are said now, never an act"
+        );
+    }
+
+    #[test]
+    fn a_park_says_when_it_was_asked_and_nothing_more() {
+        assert_eq!(
+            steer_of(
+                &json!({"ask": "park", "address": "NAPPER"}),
+                1_797_249_600_000
+            ),
+            Some(Ok(json!({"ask": "steer", "address": "NAPPER",
+                "steer": {"act": "park", "at": "2026-12-14T12:00:00.000Z", "from": "joel"}}))),
+            "the node takes a park that says act, at and from alone"
         );
     }
 

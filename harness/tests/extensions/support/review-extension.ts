@@ -58,6 +58,8 @@ export function stubPi(answers: ExecAnswers = {}) {
 		[];
 	// How each was sent, in the same order: whether it starts a turn.
 	const sentHow: unknown[] = [];
+	// What the extension asked pi to write to the session's log.
+	const entries: { customType: string; data: unknown }[] = [];
 
 	const exec = vi.fn(async (file: string, args: string[] = []) => {
 		commands.push([file, ...args]);
@@ -85,6 +87,9 @@ export function stubPi(answers: ExecAnswers = {}) {
 			lifecycle.set(event, handler);
 		},
 		exec,
+		appendEntry(customType: string, data?: unknown) {
+			entries.push({ customType, data });
+		},
 		sendMessage(
 			message: {
 				customType: string;
@@ -129,6 +134,7 @@ export function stubPi(answers: ExecAnswers = {}) {
 		commands,
 		sent,
 		sentHow,
+		entries,
 		/** Deliver an event to everything listening, as the bus would. */
 		fire(event: string, data: unknown) {
 			for (const handler of [...(handlers.get(event) ?? [])]) handler(data);

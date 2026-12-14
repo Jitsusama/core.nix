@@ -210,8 +210,8 @@ trusts. How a folder reaches a host stays outside core.
 A document takes its keys and its theme switch from the kit, loading
 `/local-sites/kit/document.js` as a module rather than a copy of its own,
 so every document learns what the kit does next. Its parts are the `.part`
-sections, each opening with an h2, its list of keys the dialog `#keys`,
-and its switch the kit's radios. The home names, in what it says as it
+sections, each opening with an h2, its list of keys the kit's card,
+`#keys`, and its switch the look that card ends with. The home names, in what it says as it
 builds, each document still loading a script file of its own.
 
 | Path                                | What it holds                                           |
@@ -239,7 +239,7 @@ would, through the real server beside a stand-in for its daemon. What
 every such test shares lives once in `tests/`: the stand-in
 (`stand_in_daemon.py`) and the server, the browser, a tab and the
 web-design skill's page checks (`live_page.py`, loaded as a pytest plugin
-for its `browser`), and what a test of a redrawn page's list of keys reads
+for its `browser`), and what a test of a page's list of keys reads
 the list by (`keys_sheet.py`). The system page's is `system-site-reads-live`, and the
 map's `mycelium-site-reads-live`. `live-page-test.py` holds the budget
 `live_page.py` keeps a page to, on a tab standing in for the browser's, as

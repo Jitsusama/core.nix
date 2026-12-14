@@ -25,7 +25,7 @@ fn a_look_that_can_start_no_task_tells_which_machines_node_brought_none_back() {
     let [told] = told.as_slice() else {
         panic!("its orderer is told once: {told:?}");
     };
-    let ends = " Nothing was started on tern, and HARBOR doesn't run again here, on skiff: \
+    let ends = " Nothing was started on tern, and HARBOR doesn't run again on skiff: \
                 skiff's node could start no task to bring it back on.";
     assert!(
         told.text.ends_with(ends),

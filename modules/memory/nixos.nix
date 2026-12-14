@@ -33,6 +33,17 @@ let
   hugepages = "/sys/kernel/mm/transparent_hugepage/enabled";
   lruGen = "/sys/kernel/mm/lru_gen/enabled";
   zswapShrinker = "/sys/module/zswap/parameters/shrinker_enabled";
+  kswapdWakes = pkgs.callPackage ./kswapd-wakes.nix { };
+  # Where the kernel says each time kswapd is woken, which a kernel built
+  # without its tracing lacks.
+  tracing = "/sys/kernel/tracing";
+  # The two events that carry a size: a kernel without either is skipped,
+  # not failed. The third, which says a run took nothing, is the newest,
+  # and the service turns it on only where the kernel has it.
+  wakeEvents = map (event: "${tracing}/events/vmscan/${event}") [
+    "mm_vmscan_wakeup_kswapd"
+    "mm_vmscan_kswapd_wake"
+  ];
 in
 {
   # Swap through a zstd-compressed pool in memory, held to a fifth of it,
@@ -238,6 +249,105 @@ in
     tune "pageblock defrag_mode" defragMode
   );
   systemd.services."memory-zswap-shrinker@" = tune "zswap shrinker" (write zswapShrinker);
+
+  # What kswapd is woken for, when it is more than a page, only root can
+  # read: the kernel says it in its vmscan events and in no counter an
+  # account reads. On 13 December the laptop's kswapd gave up four times in
+  # three spells. At each, the Normal zone held no free block of 256 or of
+  # 1,024 pages and one of 512, with 0.9 GB free or 9.6, and kswapd had run
+  # many times taking little just before. At the third it took 11.5 GB of
+  # file cache and sent 2.7 GiB to swap in 114 s, with 9.6 GB free at the
+  # give-up. Which size it was woken for, and by what, nothing an account
+  # reads could say, and readings of the cause made without it were each
+  # shown wrong. So one service holds a tracing instance of its own with
+  # three events on, the two that carry a size kept to sizes over a page,
+  # and says to the journal one line for each ten seconds in which any came
+  # (kswapd-wakes.sh): the sizes, the waking programs' names and the
+  # kernel's flags. It turns on none of the kernel's own events and takes
+  # no stack, address or argument; what it adds to the machine beside its
+  # own events is the kernel's watch of task switches, by which the kernel
+  # remembers a program's name. It holds no capability, since root writes
+  # tracefs as its files' owner, no network, and of /sys and /proc/sys only
+  # the folder of tracing's instances to write in, which holds any other
+  # instance root has made beside its own. No rule lets an account start,
+  # stop or steer it: it runs from boot, and a stop says the spell it cut
+  # short and removes the instance.
+  systemd.services.kswapd-wakes = {
+    description = "Says what kswapd was woken for when it is more than a page";
+    wantedBy = [ "multi-user.target" ];
+    after = [ "sys-kernel-tracing.mount" ];
+    unitConfig = {
+      ConditionPathExists = wakeEvents;
+      # A kernel that refuses the instance refuses it each time: five tries
+      # in five minutes, then it stays failed for the journal to say.
+      StartLimitIntervalSec = 300;
+      StartLimitBurst = 5;
+    };
+    serviceConfig = {
+      ExecStart = "${lib.getExe kswapdWakes} run";
+      # After the holder has ended, whose open pipe would keep the instance.
+      ExecStopPost = "${lib.getExe kswapdWakes} clear";
+      # A stop is said to the holder alone, which ends its reader so that
+      # its counting says the spell it was in: said to all three at once,
+      # the counting would die with that spell's wakes unsaid.
+      KillMode = "mixed";
+      # A stop is a line said and a folder removed. The first process of
+      # a unit that runs among its own alone never hears a stop it has
+      # set no word for, which the holder's first moments and the
+      # clearing are: that stop waits this long, not systemd's 90 s.
+      TimeoutStopSec = "10s";
+      Restart = "on-failure";
+      RestartSec = 30;
+      # A line each ten seconds at most is six a minute: past twelve in
+      # one the journal drops the rest of that minute's and says how many.
+      LogRateLimitIntervalSec = 60;
+      LogRateLimitBurst = 12;
+      MemoryMax = "64M";
+      # Wakes can come thousands a second while memory is short, which is
+      # when a core is worth most: it reads them on a tenth of one at most,
+      # at a tenth of a service's weight where cores are fought over, and
+      # says how many the kernel dropped.
+      CPUQuota = "10%";
+      CPUWeight = 10;
+      CapabilityBoundingSet = "";
+      NoNewPrivileges = true;
+      # It reads names any program gave itself, as root: the kernel's
+      # settings are closed to it, the kernel's own tracing among them, but
+      # for the folder its instance is made in. Tracing as a whole can't be
+      # opened to it here: systemd keeps that path read-only by name.
+      ProtectSystem = "strict";
+      ProtectKernelTunables = true;
+      ReadWritePaths = [ "${tracing}/instances" ];
+      ProtectHome = true;
+      PrivateTmp = true;
+      PrivateDevices = true;
+      PrivateNetwork = true;
+      IPAddressDeny = "any";
+      RestrictAddressFamilies = "none";
+      ProtectKernelModules = true;
+      ProtectKernelLogs = true;
+      ProtectControlGroups = true;
+      ProtectClock = true;
+      ProtectHostname = true;
+      RestrictSUIDSGID = true;
+      SystemCallArchitectures = "native";
+      LockPersonality = true;
+      MemoryDenyWriteExecute = true;
+      RestrictNamespaces = true;
+      RestrictRealtime = true;
+      # It runs among its own processes alone: root needs no capability to
+      # signal root's, the first process among them. Other accounts'
+      # are hidden besides; the whole of /proc is not, since it reads the
+      # machine's uptime there.
+      PrivatePIDs = true;
+      ProtectProc = "invisible";
+      SystemCallFilter = [
+        "@system-service"
+        "~@privileged @resources"
+      ];
+      UMask = "0077";
+    };
+  };
 
   # When pressure lasts, systemd-oomd stops the whole runaway group, such as a
   # build, rather than whichever process the kernel picks.

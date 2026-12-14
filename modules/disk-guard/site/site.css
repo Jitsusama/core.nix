@@ -91,12 +91,6 @@ code,
   stroke-linecap: round;
 }
 
-/* The switch acts only through the page's script, so the list of keys of
-   a page without one doesn't offer it. */
-html:not(.js) .keypanel .look {
-  display: none;
-}
-
 /* ---- The work: the outline, a little under the head. The room between
    the two is kept by padding, so it stands whatever opens the work. ---- */
 

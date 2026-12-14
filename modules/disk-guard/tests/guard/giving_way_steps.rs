@@ -303,27 +303,33 @@ fn a_step_thaws_a_writer_whose_disk_has_room_before_any_pass_of_it() {
         Some("clear".into()),
         "the step's first pass wasn't the clear asked for, for the thaw to come before"
     );
-    // The marker is the command's: run by the clear's own pass, whose
-    // row its action's line comes before, after the thaw's own, and by
-    // no pass after it.
-    let lines = home.journal();
-    let ran_by: Vec<_> = (lines.iter())
-        .take_while(|line| line["event"] != "pass")
-        .filter(|line| line["event"] == "action")
-        .map(|line| format!("{} {}", line["kind"], line["outcome"]))
-        .collect();
-    assert_eq!(
-        (ran_by.join(", "), runs(&ran)),
-        (
-            r#""thaw" "reclaimed", "producer" "reclaimed""#.to_owned(),
-            1
-        ),
-        "the clear's pass didn't run the command the thaw is told from"
-    );
     assert_eq!(
         thawed_before.get(),
         Some(true),
         "a frozen writer whose disk had room waited for the step's pass, or wasn't thawed"
+    );
+    // The marker is the command's: run by the clear's own pass, whose
+    // row its action's line comes before, and by no pass after it.
+    let lines = home.journal();
+    let ran_by: Vec<_> = (lines.iter())
+        .take_while(|line| line["event"] != "pass")
+        .filter(|line| line["event"] == "action" && line["kind"] != "thaw")
+        .map(|line| format!("{} {}", line["kind"], line["outcome"]))
+        .collect();
+    assert_eq!(
+        (ran_by.join(", "), runs(&ran)),
+        (r#""producer" "reclaimed""#.to_owned(), 1),
+        "the clear's pass didn't run the command the thaw is told from"
+    );
+    // A clear's survey walks for minutes, and is told before it walks:
+    // the thaw's line comes before that, not only before the pass.
+    let thawed = (lines.iter()).position(|line| line["kind"] == "thaw");
+    let surveyed =
+        (lines.iter()).position(|line| line["event"] == "start" && line["why"] == "clear");
+    assert!(
+        thawed.is_some() && surveyed.is_some() && thawed < surveyed,
+        "a frozen writer whose disk had room waited for the clear's survey: its thaw is \
+         line {thawed:?} and the survey's start line {surveyed:?} of {lines:?}"
     );
     let seen: disk_guard::state::Memory = disk_guard::state::load(&seen).unwrap().unwrap();
     assert_eq!(

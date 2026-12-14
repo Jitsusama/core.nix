@@ -272,6 +272,42 @@ fn a_tally_told_and_closed_is_heard() {
     }
 }
 
+/// A watch whose first read is broken off, as a signal breaks one off,
+/// and whose next reads say `said`.
+struct BrokenOff<'a> {
+    broken: bool,
+    said: &'a [u8],
+}
+
+impl std::io::Read for BrokenOff<'_> {
+    fn read(&mut self, into: &mut [u8]) -> std::io::Result<usize> {
+        if !self.broken {
+            self.broken = true;
+            return Err(std::io::ErrorKind::Interrupted.into());
+        }
+        let count = self.said.len().min(into.len());
+        into[..count].copy_from_slice(&self.said[..count]);
+        self.said = &self.said[count..];
+        Ok(count)
+    }
+}
+
+// A read broken off said nothing, so it is made again, where it was
+// taken for a watch that gave no answer and the history was read in
+// its place, slower and unsaid.
+#[test]
+fn a_read_broken_off_is_made_again_and_not_taken_for_no_answer() {
+    let mut watch = BrokenOff {
+        broken: false,
+        said: b"{\"tally\":1}\nmore",
+    };
+    assert_eq!(
+        first_line(&mut watch),
+        Some(b"{\"tally\":1}".to_vec()),
+        "a read broken off was taken for a watch that gave no answer"
+    );
+}
+
 // A watch answering a byte at a time is given the half second for the
 // whole answer, not for each read, and one past the cap is passed over
 // however soon it's told, though a line follows it.

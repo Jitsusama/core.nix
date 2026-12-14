@@ -1,5 +1,6 @@
-//! What a machine asks to be told of what its cells sense, as the
-//! socket writes the ask and reads it back.
+//! What a machine asks to be told of what its cells sense, and what a
+//! place that is no cell asks to sense of the node, as the socket
+//! writes each ask and reads it back.
 
 use crate::wire::{Request, Response};
 
@@ -34,5 +35,37 @@ fn a_machines_senses_and_what_it_is_told_read_by_either_word_and_write_the_older
         written["RoomSensed"]["count"],
         serde_json::json!(4),
         "and writes as the older"
+    );
+}
+
+// A place's ask is the node's own words that a surface in another
+// language writes by hand, so its shape is held here: the senses and
+// the count read up to, the count left out read as none, and the
+// answer one word before the lines it opens.
+#[test]
+fn a_places_sense_is_written_as_a_place_writes_it_by_hand() {
+    let asked = Request::Sense {
+        senses: vec!["cells/tern on=state".to_owned()],
+        after: 7,
+    };
+    let written = serde_json::to_value(&asked).expect("it writes");
+    assert_eq!(
+        written,
+        serde_json::json!({"Sense": {"senses": ["cells/tern on=state"], "after": 7}}),
+        "the senses and the count read up to"
+    );
+    let unread = r#"{"Sense":{"senses":["machines/tern"]}}"#;
+    assert_eq!(
+        serde_json::from_str::<Request>(unread).expect("an ask reads"),
+        Request::Sense {
+            senses: vec!["machines/tern".to_owned()],
+            after: 0
+        },
+        "a count left out is none"
+    );
+    assert_eq!(
+        serde_json::to_value(Response::Sensing).expect("it writes"),
+        serde_json::json!("Sensing"),
+        "the answer is one word"
     );
 }

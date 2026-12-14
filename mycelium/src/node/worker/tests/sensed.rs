@@ -17,6 +17,8 @@ use super::{Client, own_uid, said_starting, worker_within};
 use crate::node::tests::{P4242, P4343, P4444, P5151};
 use crate::store::memory::Memory;
 
+mod node;
+
 /// A change of a repository the node's table opens to every cell, and
 /// one more of it that no cell senses.
 const TERN: &str = "changes/git.example/jsama/tern/12";

@@ -19,6 +19,12 @@ use serde_json::Value;
 
 use crate::wrote;
 
+mod here;
+mod read;
+
+pub use here::{Before, Stretch};
+pub use read::{Said, Talk, Why};
+
 /// One entry of a record.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Entry {

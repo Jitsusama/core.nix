@@ -332,10 +332,15 @@ in
         # slightest amount of transparency, to just vaguely hint at my
         # wallpaper"). At 0.92 the woods' sky and its trees stand 4 to 7
         # levels of 255 apart through a page, a shape to notice and nothing
-        # to read round. Text keeps Lc 75 through it over any picture, white
-        # included (76.0), and falls under at 0.90 (74.9). Muted, made to
-        # hold just Lc 60 on the ground itself (60.8), reads 60.1 over the
-        # woods' sky and 58.7 inside the moon's disc.
+        # to read round. A terminal's words keep Lc 75 through it over any
+        # picture, white included (76.0), and fall under at 0.90 (74.9).
+        # What's made to just hold on the page itself gives a little up
+        # where the picture is bright, and isn't held through it: muted, at
+        # Lc 60.8 there, reads 60.1 over the woods' sky and 58.7 inside the
+        # moon's disc; a program's blue, yellow and bright black, at 4.5:1
+        # to 4.8:1, read 3.8:1 to 4.1:1 there and 3.6:1 to 3.9:1 over white;
+        # and the page another machine is drawn on, lighter by its tint,
+        # keeps its words at Lc 75.0 there and 73.9 over white.
         default = given "window" "opacity" "0.92";
         description = ''
           How opaque the ground of a window that lets the desktop's picture
