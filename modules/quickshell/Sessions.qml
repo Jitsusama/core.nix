@@ -474,6 +474,8 @@ Singleton {
     // never one started afresh in its folder: its `done` is told the
     // folder it reopened in, and `gone` is told "" for where it started
     // when there's no session file, or no folder it ran in, to open.
+    // `kept.held` begins it held in no window (reopenedHeld), as his
+    // Reopen Them All with an Ostiole installed brings each back.
     // Only an id that's a plain word is looked for, since one a file is
     // found for is then said in a shell's words (reopened), and a file
     // may be named anything; an orchestrator's id comes from its quest's
@@ -529,7 +531,11 @@ Singleton {
         lookFor([cwd, asked.folder], there => {
             root.lookedFor(asked.id);
             if (there[0]) {
-                reopened({ id: asked.id, env: asked.kept?.env ?? null }, cwd);
+                const one = { id: asked.id, env: asked.kept?.env ?? null };
+                if (asked.kept?.held === true)
+                    reopenedHeld(one, cwd, "");
+                else
+                    reopened(one, cwd);
                 asked.kept?.done?.(cwd);
                 return;
             }
@@ -3284,6 +3290,20 @@ Singleton {
                 reopenSoon();
             return;
         }
+        // His press with an Ostiole installed opened no window on any it
+        // reached, and the agents daemon offers each the boot ended that
+        // the node holds here until a window joins it (its unjoined.rs):
+        // left so, the boot's rows would stay for good and each further
+        // press would tell them all to carry on again. So the boot's are
+        // put off as the walk ends, the once, as his Not Now puts them.
+        if (going.ostiole === true) {
+            going.ostiole = false;
+            if (lastBoot.length > 0) {
+                console.info("sessions: the last boot's are put off, his press having "
+                    + "reached each with no window to end its offer by");
+                putOffLastBoot();
+            }
+        }
         if (puttingBack?.quiet === true)
             puttingBack.ends = true;
         root.putBackOpen();
@@ -3539,13 +3559,26 @@ Singleton {
         // its entry's own words, never its id, so it's asked nothing.
         const worded = lost.filter(one => one.machine !== undefined || one.hosted === true
             || root.wordable(one.id, "not reopened"));
-        worded.filter(one => one.machine !== undefined).forEach(one => rejoin(one, true));
+        // One another machine holds runs there already: his press with
+        // an Ostiole installed joins it by no window, and the daemon is
+        // told it's joined, so it's offered no more for a window shut.
+        for (const far of worded.filter(one => one.machine !== undefined)) {
+            if (far.ostiole !== true) {
+                rejoin(far, true);
+                continue;
+            }
+            console.info(`sessions: ${Viewers.idSaid(far.id, wordsShown)} not joined in a `
+                + "window, since his press reaches it in the ostiole");
+            joinSay("joined", String(far.address));
+        }
         const here = worded.filter(one => one.machine === undefined);
         // Those joined again at once count among those reopened too.
         const counted = tell === undefined ? null : { ids: worded.map(one => one.id), tell };
         // Answered before any other look waiting, so its walk holds first.
+        // His press with an Ostiole installed, whichever machine holds each.
+        const ostiole = worded.some(one => one.ostiole === true);
         lookAtScreens(() => reopenHere(here, gone, kept, told ?? "", momentOf, arranged,
-            counted), true);
+            counted, ostiole), true);
     }
     // One the walk begins, joins or wakes telling it nothing, as a boot's
     // own walk does each, is kept by id for his press to tell, should it
@@ -3604,7 +3637,9 @@ Singleton {
     }
     // Each kept place found on its own screen as it's connected now, or a
     // gone screen's after the one in use's (Places.js), then in order.
-    function reopenHere(here, gone, kept, told, momentOf, arranged, counted) {
+    // `ostiole` where the list is his press's with an Ostiole installed,
+    // which the walk's end reads (reopenDone).
+    function reopenHere(here, gone, kept, told, momentOf, arranged, counted, ostiole) {
         // Decided by what the walk holds of its own tally's sessions.
         const tally = counted === null ? null
             : Reopening.tallyOf(reopening, counted.ids, counted.tell);
@@ -3638,11 +3673,14 @@ Singleton {
         // Array.sort alone doesn't keep in Qt's engine (Order.sorted).
         const queue = Reopening.leadersFirst(Order.sorted(here.map((one, at) => ({ one,
             at: places[at], kept: placeable[at], unplaced: keptPlaces[at]?.unplaced === true,
-            gone, told, back: SessionStarts.backFor(one, Reopening.broughtBack(walk,
-                keptPlaces[at], arranged === true, Reopening.satHere(one))) })), order));
+            gone, told, back: SessionStarts.backFor(one, one.ostiole === true
+                ? { window: false, home: true, ostiole: true }
+                : Reopening.broughtBack(walk, keptPlaces[at], arranged === true,
+                    Reopening.satHere(one))) })), order));
         if (reopening !== null) {
             if (tally !== null)
                 reopening.tally = tally;
+            reopening.ostiole = reopening.ostiole === true || ostiole === true;
             // His press as a boot's own walk still goes takes over each
             // that walk holds queued and untold, as his press would open
             // and tell it, and tells each it had begun untold once it
@@ -3724,6 +3762,7 @@ Singleton {
             // Those it began, joined or woke telling nothing, as a boot's
             // own walk does each, so his press joining it tells them.
             untold: [],
+            ostiole: ostiole === true,
             // What Reopen Them All's lists found gone, or null for a walk
             // only the harness's lists are in.
             tally
@@ -4048,6 +4087,15 @@ Singleton {
         const turnHeld = { begun: root.begunAt, handedBack: root.handedBack };
         if (next.one.id in root.handedBack)
             root.handedBack = Reopening.without(root.handedBack, [next.one.id]);
+        // His press with an Ostiole installed (reopenThemAll) opens no
+        // viewer on one pi's host serves: he reaches it in the ostiole.
+        const ostiole = next.back?.ostiole === true;
+        if (next.one.hosted === true && ostiole) {
+            console.info(`sessions: ${Viewers.idSaid(next.one.id, wordsShown)}'s viewer not `
+                + "opened, since his press reaches it in the ostiole");
+            reopenNext();
+            return;
+        }
         if (next.one.hosted === true) {
             reopenViewer(next);
             return;
@@ -4081,11 +4129,22 @@ Singleton {
             && !SessionStarts.comesHeld(next.back, true)
             ? SessionStarts.heldUnjoined(found.session) : "";
         const joining = root.joiningNow(unjoined) ? "" : unjoined;
+        // His press with an Ostiole installed joins it by no window, and
+        // tells it to carry on all the same, but for one a window was
+        // asked to join moments ago, which is left to that as ever.
+        const reach = found.as === "running" && ostiole
+            ? SessionStarts.heldUnjoined(found.session) : "";
+        const reached = reach !== "" && !root.joiningNow(reach);
+        const telling = root.toTell(next) === root.carryOn ? ", told to carry on" : "";
         if (found.as === "running") {
             console.info(`sessions: ${Viewers.idSaid(next.one.id, wordsShown)} not reopened, `
-                + (joining === "" ? "since it runs here"
+                + (reached ? `since it runs here, held as ${reach} in no window, which his `
+                    + `press reaches in the ostiole${telling}`
+                    : joining === "" ? "since it runs here"
                     : `since it runs here, held as ${joining} in no window, which one joins`
-                        + (root.toTell(next) === root.carryOn ? ", told to carry on" : "")));
+                        + telling));
+            if (reached && telling !== "")
+                root.carryOnJoined(found.session, next);
             // The mark its give-back handed the walk goes with it, as the
             // walk began nothing under it (Reopening.passedBy).
             root.begunAt = Reopening.passedBy(turnHeld, next.one.id);
@@ -4132,8 +4191,10 @@ Singleton {
                 reopening.begunHeld[next.one.id] = true;
                 const waits = root.toTell(next) === root.carryOn
                     && !root.carryOnNow(next.one, next.kept);
-                console.info(SessionLines.heldWithout(next.one.id, next.back.asked === true,
-                    wordsShown));
+                console.info(!ostiole ? SessionLines.heldWithout(next.one.id,
+                    next.back.asked === true, wordsShown)
+                    : `sessions: reopening ${Viewers.idSaid(next.one.id, wordsShown)} without `
+                        + "a window, since his press reaches it in the ostiole");
                 root.reopenedHeld(next.one, next.one.cwd, waits ? "" : root.toTell(next));
                 if (waits)
                     root.carryOnLater(next.one, next.kept);
@@ -4345,27 +4406,45 @@ Singleton {
     // where one was kept as it went to sleep, that one is marked asked. Left
     // asleep, 2RCBOJ's parked hold stayed shut after the drill of 15
     // November until it was woken by hand (OSPHT4, [58d7fa8e]).
+    // His press with an Ostiole installed (reopenThemAll) wakes it with no
+    // place asked for its window, a place kept as it went to sleep marked
+    // unasked, so none opens as it wakes and he reaches it in the ostiole;
+    // one only a view wakes, asleep in pi's host, is left asleep and said,
+    // since its viewer is the window his press no longer opens.
     function wakeReopened(session, next) {
         const id = next.one.id;
         const at = Reopening.atOf(next.at);
+        const ostiole = next.back?.ostiole === true;
+        if (ostiole && wokenByViewing(session)) {
+            console.info(`sessions: ${Viewers.idSaid(id, wordsShown)} left asleep in pi's `
+                + "host, since only a view wakes it and his press reaches it in the ostiole");
+            return;
+        }
         const slept = keptPlaces[id]?.slept === true ? keptPlaces[id] : null;
-        const into = slept ? null
+        const into = slept || ostiole ? null
             : root.opensOn(next.one, at, root.besideOf(reopening.placed),
                 next.back?.home === false ? "" : undefined);
         if (slept)
             keepPlaces(Object.assign({}, keptPlaces, { [id]: Object.assign({}, slept,
-                { at: Date.now(), asleep: true, asked: true }) }));
+                { at: Date.now(), asleep: true, asked: !ostiole }) }));
         else if (into !== null)
             keepPlaces(Object.assign({}, keptPlaces, { [id]: { workspace: into.workspace,
                 column: into.column, at: Date.now(), slept: true, asleep: true,
                 asked: true } }));
-        console.info(`sessions: waking ${id}, parked here, kept at ${root.keptSaid(at)}`);
+        console.info(`sessions: waking ${id}, parked here, `
+            + (ostiole ? "with no window" : `kept at ${root.keptSaid(at)}`));
         const telling = root.toTell(next) === root.carryOn;
-        if (telling && !wokenByViewing(session) && carryOnNow(next.one, next.kept)) {
+        // One no hold keeps is never told as its wake: the node takes
+        // words for such a one's inbox and answers them put, waking
+        // nothing (mycelium's steer_here), so nothing would say it needs
+        // beginning. Its wake alone is asked, whose refusal begins it
+        // (reopensUnwoken), and it is told at its turn.
+        if (telling && session.held && !wokenByViewing(session)
+            && carryOnNow(next.one, next.kept)) {
             steerUnasked(session.address, carryOnSteer());
             return;
         }
-        wake(session, true);
+        wake(session, true, ostiole ? "walk" : undefined);
         if (telling)
             carryOnLater(next.one, next.kept);
     }
@@ -4577,6 +4656,15 @@ Singleton {
     // one he is in, and only those open by the walk's end (reopenDone, which
     // marks it to end at the pass that follows). His own press spends the
     // boot's once, so a start still undecided takes nothing over from it.
+    // Where an Ostiole is installed and a realm holds starts here, his
+    // press opens no window on any it reaches (Joel, 2026-12-14: "i want
+    // launcher integrations to bring things up in ostiole instead of a new
+    // pi window", and his pick the same day: Reopen wakes every session
+    // with no window of its own, and he reaches each in one ostiole). Each
+    // entry is marked so (`ostiole`), which the walk reads as it takes each
+    // up (reopenNext), and one ostiole is opened for them all at the press
+    // (ostioleForAll). A boot's own walk stays as it was: it puts back the
+    // windows the boot before had, which he never asked to lose.
     function reopenThemAll(lost, tell, keptAt, quiet) {
         if (quiet !== true && bootOnce.brought === null)
             bootSpent([]);
@@ -4589,7 +4677,51 @@ Singleton {
         puttingBack = kept.length > 0
             ? { boot, kept, used: [], back: [], seen: [], given: [], quiet: quiet === true }
             : null;
-        root.reopenAll(going, undefined, keptAt, carryOn, tell);
+        const ostiole = quiet !== true && root.holds && portalRuns().length > 0;
+        root.reopenAll(!ostiole ? going
+            : going.map(one => Object.assign({}, one, { ostiole: true })),
+            undefined, keptAt, carryOn, tell);
+        if (ostiole && going.length > 0)
+            root.ostioleForAll();
+    }
+    // The one ostiole his Reopen Them All ends in, opened or raised as he
+    // presses, never as its walk ends: a window that came a minute later
+    // would take the keys from wherever he had gone on to type (Joel,
+    // 2026-12-14: "I really don't want my typing stopping anything.").
+    // Those the boot before ended and kept come back first, each on its
+    // cell where it sat, as his press on the Portal's own row brings them
+    // (portalsBack). Else the one he used last is raised, where the desk
+    // can tell one (Ostioles.chosen). Else one is opened on no cell, in a
+    // terminal of its own as his press on its row among Programs opens
+    // one: drawn by the sessions' kitty it would be one more window of a
+    // process that draws them all, which no Go To could then tell from
+    // the rest to turn (Ostioles.within). An answer that never came opens
+    // none, being late by then, and is said.
+    function ostioleForAll() {
+        if (portalsDue.length > 0 && portalsBack(root.reopening?.placed ?? []) > 0)
+            return;
+        const windows = ostioleWindows();
+        const opens = () => {
+            Niri.spawn(["kitty"].concat(portalRuns()));
+            console.info("sessions: an ostiole is opened for those his press reopens");
+        };
+        if (!windows.some(window => window.on !== "" || window.opened === "kitty")) {
+            opens();
+            return;
+        }
+        asksOstiole(ostiolesListed, (listed, text) => {
+            const one = listed < 0 ? null : Ostioles.chosen(Ostioles.open(text), windows, "");
+            if (listed < 0) {
+                console.info("sessions: no ostiole is opened for those his press reopens, "
+                    + "since those open were never listed");
+            } else if (one === null) {
+                opens();
+            } else {
+                Niri.act({ FocusWindow: { id: one.window } });
+                console.info(`sessions: the ostiole in window ${one.window} is raised for `
+                    + "those his press reopens");
+            }
+        });
     }
     // Each window but kitty's, as it first shows tiled this boot, matched to
     // one kept by its program and title (Places.js's matchOther) and moved
@@ -7654,7 +7786,10 @@ Singleton {
     // there, and once the node says it took the wake a new ostiole opens on
     // it (portalOn), which waits for the cell to run. A wake refused opens
     // none; one no holder keeps this boot is reopened as any is
-    // (reopensUnwoken), in a window of its own.
+    // (reopensUnwoken), in a window of its own. "walk" for his Reopen
+    // Them All's with one installed (wakeReopened): unasked the same, and
+    // no ostiole opened on it, his press having opened one for them all;
+    // one no holder keeps is then reopened held, in no window.
     function wake(session, unasked, shown) {
         if (wokenByViewing(session)) {
             readKittyPid();
@@ -7695,7 +7830,7 @@ Singleton {
         const id = String(session?.presence?.session ?? "");
         if (keptPlaces[id]?.slept === true)
             keepPlaces(Object.assign({}, keptPlaces, { [id]: Object.assign({}, keptPlaces[id],
-                { at: Date.now(), asked: shown !== true }) }));
+                { at: Date.now(), asked: shown !== true && shown !== "walk" }) }));
         // One at a name out of an address's shape is no session to wake,
         // as one with no address is: nothing is sent, and no row is told
         // a wake was refused.
@@ -7703,8 +7838,8 @@ Singleton {
         if (upper === "")
             return;
         PiSource.steer(upper, { act: "wake" }, answer => {
-            if (!reopensUnwoken(session, answer) && steered(upper, answer, "wake")
-                && shown === true)
+            if (!reopensUnwoken(session, answer, shown === "walk")
+                && steered(upper, answer, "wake") && shown === true)
                 portalOn(session);
         });
     }
@@ -7717,6 +7852,8 @@ Singleton {
     // the same session run twice. Whether it does is answered.
     // The node says why only in words, so its refusal is known by them
     // (mycelium's steer_here); any other refusal is said as it was.
+    // `held` for his Reopen Them All's with an Ostiole installed, which
+    // opens no window: it's begun held, through the node, and so said.
     readonly property string unheld: "isn't parked with a holder to wake it this boot"
     // Each session reopened so, by its id, with when, so a second Wake
     // before pi is up opens no second: held until it runs here, or for
@@ -7727,7 +7864,7 @@ Singleton {
     // is left asleep and said by this, not as the node's refusal, which
     // blames only its missing holder (#5901's F16).
     signal unfenced(var session)
-    function reopensUnwoken(session, answer) {
+    function reopensUnwoken(session, answer, held) {
         const id = String(session?.presence?.session ?? "");
         const why = String(answer?.error?.message ?? "");
         // Only one whose presence names its fence: "none" reopens as it
@@ -7770,7 +7907,10 @@ Singleton {
             unsteered(session, why, "wake");
         }, { done: cwd => Report.say(`reopened ${upper}, which nothing held, in ${cwd}`
                 + (fenced ? `, under its fence, ${fence}` : "")),
-            env: fenced ? { PI_SANDBOX: fence } : null });
+            env: fenced ? { PI_SANDBOX: fence } : null, held: held === true });
+        if (held === true)
+            console.info(`sessions: ${Viewers.idSaid(id, wordsShown)}, which nothing held, `
+                + "is reopened with no window, since his press reaches it in the ostiole");
         return true;
     }
     // Go To on `session`, waking `resting` first, its parked record, when

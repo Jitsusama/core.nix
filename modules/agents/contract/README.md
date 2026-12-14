@@ -147,8 +147,14 @@ can't be reopened how many can and why not the rest, as today's says it
 ("1 of 2", then "1 folder gone" in `alert`). It serves no act,
 since the daemon opens no window: it holds `held.act`, the act's id
 (`verb:agents:to-reopen:all`), and `held.count`, and the shell reopens
-from the `reopen:agents:*` records served beside, as it does today. It
-is gone when none wait, and the fold's own place never has it.
+from the `reopen:agents:*` records served beside, as it does today. With
+an Ostiole installed that press opens no window on any of them: each
+comes back held with none and is told to carry on, one ostiole is opened
+or raised for them all as he presses, a session another machine holds is
+said `joined` with no window on it, and the shell asks `put-off` as its
+walk ends, since none it reached has a window to end its offer by. A
+row's own Reopen still opens that session's window. The row is gone when
+none wait, and the fold's own place never has it.
 
 **A place's name says its thing.** A page or a list is asked by watching
 its place, `{kind: row, place: "cell/TIDE01"}`, as one day of Landed is.
