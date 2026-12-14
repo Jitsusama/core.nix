@@ -37,7 +37,7 @@ fn in_hand(held: &HeldBack) -> usize {
 /// Leaves `id` in hand as a link opens, where `held` may, and
 /// answers whether it did.
 fn leaves_in_hand(held: &mut HeldBack, id: &str) -> bool {
-    held.held.contains_key(id) && held.held.is_empty()
+    held.leave_in_hand(id)
 }
 
 /// What the log is owed now of the words that wait.
