@@ -90,6 +90,19 @@ function held(notices, answering, lone) {
     return holding;
 }
 
+// Whether any notice missed (Notices.qml's waiting) lays the calm letter
+// that says one came where no card is drawn (pieces/Waiting.qml): one
+// Desktop lists that isn't critical, since a critical one is For You's
+// letter. The shell's own for what For You lists and Slack's while its
+// daemon answers (`answering`) lay none, as Desktop lists none of them:
+// a to-do's notice is that to-do's letter already, and a post he asked
+// to be only counted isn't post for him, so every letter leads to a row.
+function calm(missed, answering) {
+    const answered = answering ?? [];
+    return (missed ?? []).some(notice => notice.urgency !== "critical"
+        && !LISTED.includes(notice.app) && !answered.includes(sourceOf(notice)));
+}
+
 // What Now's rows say of the notices each source holds (`held`): each
 // one's id, when it came and who sent it, in their order, which is all
 // they read of one. A string, so a binding on it runs again only when it

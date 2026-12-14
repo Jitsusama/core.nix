@@ -541,5 +541,8 @@
     "pieces/AwayMark.js"
     "pieces/Drawers.js"
   ];
-  "pieces/Waiting.qml" = [ "pieces/Drawers.js" ];
+  "pieces/Waiting.qml" = [
+    "launcher/Lately.js"
+    "pieces/Drawers.js"
+  ];
 }

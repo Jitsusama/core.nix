@@ -73,6 +73,15 @@ QtObject {
                 summaries(Lately.held([gone], [], () => false).desktop),
                 summaries(Lately.held([gone]).desktop)],
             [["heron ended"], [], []]);
+        // The calm letter lies only for what Desktop lists and For You's
+        // letter doesn't say: not a to-do's own notice, a critical one,
+        // or Slack's while its daemon answers.
+        const urgent = notice("Disk failing", { urgency: "critical" });
+        check(failures, "a calm letter lies for a notice Desktop lists that isn't critical",
+            [Lately.calm([build]), Lately.calm([asked, wants, urgent]), Lately.calm([]),
+                Lately.calm([slackNotice]), Lately.calm([slackNotice], ["slack"]),
+                Lately.calm([asked, slackNotice, build], ["slack"])],
+            [true, false, false, true, false, true]);
         // What Now's rows say of the held is each one's id, when it came
         // and who sent it, by source in their order, and nothing else of
         // one: a notice seen, or put away, says the same, and one come,
