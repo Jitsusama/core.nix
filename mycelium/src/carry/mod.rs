@@ -3159,6 +3159,7 @@ mod tests {
     use crate::timings::{Clock, Took};
     use crate::wire::{Start, Started, Taking};
 
+    mod clock_ahead;
     mod failed_here;
     mod framed;
     mod handed;
@@ -4472,10 +4473,9 @@ mod tests {
         }
     }
 
-    // A council on this change, 6 December 2026: what a seat's own
-    // arrival may say was proved only through a link, with one bad
-    // cell and reasons of one-byte letters, so a cell named as the
-    // person or a reason that turns a line's direction went untried.
+    // A session's own arrival is judged past one bad cell and reasons
+    // of one-byte letters: a cell named as the person and a reason
+    // that turns a line's direction are tried too.
     #[test]
     fn a_sessions_own_arrival_names_a_cells_address_and_a_reason_that_shows_whole() {
         let one = Done {
@@ -4635,9 +4635,7 @@ mod tests {
         assert_eq!(by("2026-12-05T12:05:00Z"), kestrel, "five minutes ahead");
         assert_eq!(
             by("2026-12-05T12:05:00.001Z"),
-            Err(of(
-                "is dated more than five minutes ahead of this machine's clock"
-            ))
+            Err(of("is dated more than five minutes ahead of skiff's clock"))
         );
         assert_eq!(by("soon"), Err(untold.clone()), "one of no time is no word");
         let lines = vec![
@@ -4656,9 +4654,7 @@ mod tests {
         ];
         assert_eq!(
             let_by("kestrel", lines, &asked),
-            Err(of(
-                "is dated more than five minutes ahead of this machine's clock"
-            )),
+            Err(of("is dated more than five minutes ahead of skiff's clock")),
             "where none lets it, the newest told says why"
         );
         let altered: [fn(&mut Value); 9] = [
@@ -4710,7 +4706,7 @@ mod tests {
         );
         let ospreys = format!(
             "the carry of {QUEST} from tern that the end that made skiff told of is dated \
-             more than five minutes ahead of this machine's clock"
+             more than five minutes ahead of skiff's clock"
         );
         assert_eq!(
             two("2026-12-05T09:00:00Z", "2026-12-05T12:06:00Z"),
