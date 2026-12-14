@@ -33,6 +33,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
+use crate::approval;
 use crate::clock;
 use crate::session::{Lives, Session};
 
@@ -200,19 +201,25 @@ impl Seen {
             if !at.is_some_and(|at| within_its_week(at, now)) {
                 continue;
             }
-            self.by.entry(key.clone()).or_insert_with(|| {
-                anew.push(key);
-                let mut kept = one.clone();
-                kept["session"] = json!(session.id());
-                kept["address"] = json!(session.address());
-                if kept["quest"].as_str().is_none_or(str::is_empty) {
-                    kept["quest"] = json!(session.quest());
-                }
-                if kept["machine"].as_str().is_none_or(str::is_empty) {
-                    kept["machine"] = json!(session.machine());
-                }
-                kept
-            });
+            // One kept is kept as it was first said, but for a review
+            // approved for him, which its session says again to say how
+            // his taking it back went (approval.rs): the saying answered
+            // later takes the place of the one kept.
+            let kept = self.by.get(&key);
+            if kept.is_some_and(|kept| approval::answered_at(one) <= approval::answered_at(kept)) {
+                continue;
+            }
+            let mut kept = one.clone();
+            kept["session"] = json!(session.id());
+            kept["address"] = json!(session.address());
+            if kept["quest"].as_str().is_none_or(str::is_empty) {
+                kept["quest"] = json!(session.quest());
+            }
+            if kept["machine"].as_str().is_none_or(str::is_empty) {
+                kept["machine"] = json!(session.machine());
+            }
+            self.by.insert(key.clone(), kept);
+            anew.push(key);
         }
         // One kept and let go again in the same breath, as the most kept
         // leaves no room for it, moved nothing: told as moving, a presence
@@ -506,6 +513,38 @@ mod tests {
             (moved, seen.records().count()),
             ([false, false], MOST),
             "one the most kept had no room for moved what's kept, or the most was passed"
+        );
+    }
+
+    #[test]
+    fn a_landing_said_again_answering_his_withdraw_takes_the_place_of_the_one_kept() {
+        let mut seen = Seen::default();
+        let approved = |withdrawn: Value| {
+            let mut one = landing(1);
+            one["approval"] = json!({"change": "o#1", "withdrawn": withdrawn});
+            one
+        };
+        let first = session(&[approved(Value::Null)]);
+        seen.take(Session(&first), NOON + 600_000);
+        let again = session(&[approved(json!({"at": NOON + 300_000, "how": "dismissed"}))]);
+        assert!(
+            seen.take(Session(&again), NOON + 600_000),
+            "said again with his withdraw answered, what's kept wasn't told as moving"
+        );
+        let kept: Vec<&Value> = seen.records().collect();
+        assert_eq!(
+            (
+                kept.len(),
+                &kept[0]["approval"]["withdrawn"]["how"],
+                &kept[0]["session"]
+            ),
+            (1, &json!("dismissed"), &json!("s-p")),
+            "one landing still: the saying that answers, kept by its session"
+        );
+        assert!(
+            !seen.take(Session(&again), NOON + 600_000)
+                && !seen.take(Session(&first), NOON + 600_000),
+            "the same saying again moved what's kept, or the one before it took its place"
         );
     }
 }

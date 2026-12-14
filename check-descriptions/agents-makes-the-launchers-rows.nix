@@ -94,5 +94,8 @@
   followed for the fields a row shows and made from ten seconds apart while no place
   is on screen, a node that doesn't answer said beside each of their headlines with
   since when and its last figures left standing, and the agents' slice read only
-  while a page or a drawer shows a hold
+  while a page or a drawer shows a hold; and a review a session approved for
+  him is listed with the one ask that takes it back, never waits in To Try, is taken back by an
+  answer steered to the session that approved and found by its landing alone, says why where
+  that can't be sent, and reads as the latest saying of it answers
 ''

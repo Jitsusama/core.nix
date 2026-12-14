@@ -12,6 +12,11 @@
 //! - One is worth reading when it's a change merged, or says what Joel
 //!   should try; a plan item ticked is its own progress, 27 of the 77
 //!   landings on 2026-11-07, so it's left out unless it says what to try.
+//! - A review a session approved for him is a landing too, with one
+//!   field more (approval.rs): worth reading whatever its ref, never
+//!   waiting in To Try, its record carrying the one ask that takes the
+//!   review back, and the saying that answers that ask held in place of
+//!   any earlier one.
 //! - Each is kept by a key of its session's, its ref and when it landed,
 //!   so the same change landed again reads anew, and which is how Joel's
 //!   reading is kept, by the daemon, in a file of its own (`Reading`).
@@ -49,6 +54,7 @@ use std::path::Path;
 
 use serde_json::{Value, json};
 
+use crate::approval;
 use crate::carried::Carried;
 use crate::clock;
 use crate::row::Words;
@@ -173,9 +179,10 @@ fn text(one: &Value, field: &str) -> String {
     }
 }
 
-/// Whether a landing is worth Joel's reading.
+/// Whether a landing is worth Joel's reading: a change merged, one that
+/// says something to him, or a review approved for him (approval.rs).
 fn worth_reading(one: &Value) -> bool {
-    is_change(&text(one, "ref")) || !text(one, "person").is_empty()
+    is_change(&text(one, "ref")) || !text(one, "person").is_empty() || approval::of(one).is_some()
 }
 
 /// Whether a landing's line for Joel asks him to try something, so it
@@ -364,11 +371,13 @@ fn first_sentence(line: &str) -> (String, &str) {
 /// the day of one ends (`Inputs::landed_due`).
 pub(crate) const TRY_FOR_MS: i64 = 24 * 60 * 60 * 1000;
 
-/// Who landed a landing, as its row and drawer say it.
+/// Who landed a landing, as its row and drawer say it, and whether that
+/// session `lives`, running or parked, so it can still be steered.
 struct Lander {
     address: String,
     title: String,
     id: String,
+    lives: bool,
 }
 
 impl Lander {
@@ -377,6 +386,7 @@ impl Lander {
             address: session.address().to_owned(),
             title: session.named().0,
             id: session.id().to_owned(),
+            lives: true,
         }
     }
 
@@ -386,6 +396,7 @@ impl Lander {
             address: text(one, "address"),
             title: String::new(),
             id: text(one, "session"),
+            lives: false,
         }
     }
 
@@ -413,30 +424,75 @@ fn landing(lander: &Lander, one: &Value, now: i64) -> (String, Option<i64>, Valu
     };
     let person = text(one, "person");
     let at = clock::ms_of(&one["at"]);
+    // A review approved for him asks him nothing, whatever its line
+    // says: it is listed so he sees what was said in his name.
+    let approval = approval::of(one);
+    let asks = approval.is_none() && tries(&person);
     // Named by what it asks Joel to do, the line's first sentence, where
     // it asks anything, since that's what he scans To Try for; else by
     // what landed (VKCF3Z, c2d01d53). The same wherever it's listed, as
     // one thing has one name.
-    let name = if tries(&person) {
+    let name = if asks {
         first_sentence(&person).0
     } else {
         what.clone()
     };
-    let said = json!({
+    let mut said = json!({
         "key": key,
         "at": text(one, "at"),
         "ref": text(one, "ref"),
         "name": name,
         "what": what,
         "person": person,
-        "tries": tries(&person) && at.is_some_and(|at| now - at < TRY_FOR_MS),
+        "tries": asks && at.is_some_and(|at| now - at < TRY_FOR_MS),
         "url": if url.starts_with("https://") { url } else { String::new() },
         "quest": text(one, "quest"),
         "repo": text(one, "repo"),
         "machine": text(one, "machine"),
         "session": {"address": lander.address, "title": lander.title, "id": lander.id},
     });
+    // The one ask that takes the review back rides its record whole,
+    // while it can be taken back, so the shell sends nothing it made.
+    if let Some(mut approval) = approval {
+        if let Some(ask) = approval::withdraw(&key, &approval, lander.lives) {
+            approval["withdraw"] = ask;
+        }
+        said["approval"] = approval;
+    }
     (key, at, said)
+}
+
+/// One landing as said, by its key, when it landed and as it's served.
+type Listed = (String, Option<i64>, Value);
+
+/// Where each landing is listed, by its key, none for one not worth
+/// Joel's reading, and when it says his taking its approval back was
+/// answered.
+type Placed = HashMap<String, (Option<usize>, Option<i64>)>;
+
+/// Lists `one` among `all` where it's worth Joel's reading: the first
+/// saying of a landing, and in its place a later saying of the same
+/// that answers his taking its approval back later (approval.rs), since
+/// its session says the same landing again to say so, and the node, the
+/// daemon's own file and the presence may each hold another saying.
+/// `placed` keeps, by key, where each is listed and how late it answers.
+fn list((all, placed): (&mut Vec<Listed>, &mut Placed), lander: &Lander, one: &Value, now: i64) {
+    let key = lander.key_of(one);
+    let answered = approval::answered_at(one);
+    match placed.get(&key).copied() {
+        None => {
+            let at = worth_reading(one).then(|| {
+                all.push(landing(lander, one, now));
+                all.len() - 1
+            });
+            placed.insert(key, (at, answered));
+        }
+        Some((Some(at), before)) if answered > before => {
+            all[at] = landing(lander, one, now);
+            placed.insert(key, (Some(at), answered));
+        }
+        Some(_) => {}
+    }
 }
 
 /// A landing's `try` record, where it waits in To Try or was read since.
@@ -541,7 +597,9 @@ fn drawer<S: BuildHasher>(
     };
     let eyebrow = json!([{"said": who, "keep": 2}, {"said": words.landed.word("kind"), "keep": 1}]);
     let person = text(one, "person");
-    if !tries(&person) {
+    let approval = &one["approval"];
+    if approval.is_object() || !tries(&person) {
+        facts.extend(approved(approval, words));
         facts.extend(said(vec![
             ("repo", text(one, "repo")),
             ("machine", text(one, "machine")),
@@ -550,7 +608,7 @@ fn drawer<S: BuildHasher>(
             "title": text(one, "what"),
             "eyebrow": eyebrow,
             "facts": facts,
-            "body": person,
+            "body": went_on(approval, words).unwrap_or(person),
             "nerd": said(vec![(kind, reference), ("task", quest)]),
         });
     }
@@ -575,6 +633,53 @@ fn drawer<S: BuildHasher>(
             ("repo", text(one, "repo")),
             ("machine", text(one, "machine")),
         ]),
+    })
+}
+
+/// What a landing's drawer says of the review it approved for him
+/// (`approval`, as approval.rs serves it): its author, and once his
+/// taking it back was answered, when it was taken back or why the host
+/// wouldn't. Each only where the vocabulary names it, so one from before
+/// these words draws no fact with no label.
+fn approved(approval: &Value, words: &Words) -> Vec<Value> {
+    let withdrawn = &approval["withdrawn"];
+    let taken = withdrawn["at"]
+        .as_i64()
+        .filter(|_| withdrawn["taken"] == true);
+    let facts = [
+        (
+            "approval-author",
+            approval["author"].as_str().map(|by| json!({"value": by})),
+        ),
+        (
+            "approval-withdrawn",
+            taken.map(|at| json!({"value": "", "at": {"at": at, "as": "dated"}})),
+        ),
+        (
+            "approval-refused",
+            withdrawn["why"].as_str().map(|why| json!({"value": why})),
+        ),
+    ];
+    let named = facts.into_iter().filter_map(|(id, fact)| {
+        let label = words.names.word(id);
+        let mut fact = fact.filter(|_| !label.is_empty())?;
+        fact["label"] = json!(label);
+        Some(fact)
+    });
+    named.collect()
+}
+
+/// The words of his an approval went on, as its drawer's body says
+/// them, in the vocabulary's sentence where it has one and bare where
+/// it has none; none for a landing that approved nothing or went on no
+/// words of his.
+fn went_on(approval: &Value, words: &Words) -> Option<String> {
+    let on = approval["on"].as_str()?;
+    let sentence = words.landed.fill("approvedOn", &[("words", on)]);
+    Some(if sentence.is_empty() {
+        on.to_owned()
+    } else {
+        sentence
     })
 }
 
@@ -603,15 +708,13 @@ pub fn landed<'a>(
         .filter(|one| !one.id().is_empty())
         .map(|one| (one.id(), one))
         .collect();
-    let mut all: Vec<(String, Option<i64>, Value)> = Vec::new();
-    let mut held = HashSet::new();
+    let mut all: Vec<Listed> = Vec::new();
+    let mut placed = Placed::new();
     for one in kept {
         let lander = by_id
             .get(text(one, "session").as_str())
             .map_or_else(|| Lander::ended(one), |session| Lander::of(**session));
-        if held.insert(lander.key_of(one)) && worth_reading(one) {
-            all.push(landing(&lander, one, now));
-        }
+        list((&mut all, &mut placed), &lander, one, now);
     }
     for session in sessions {
         let Some(landings) = session
@@ -622,12 +725,10 @@ pub fn landed<'a>(
         };
         let lander = Lander::of(*session);
         for one in landings {
-            let key = lander.key_of(one);
-            if held.insert(key) && worth_reading(one) {
-                all.push(landing(&lander, one, now));
-            }
+            list((&mut all, &mut placed), &lander, one, now);
         }
     }
+    let held: HashSet<String> = placed.into_keys().collect();
     let mut days: BTreeMap<String, u64> = BTreeMap::new();
     let mut past: BTreeMap<String, u64> = BTreeMap::new();
     let mut records: Vec<Value> = all
