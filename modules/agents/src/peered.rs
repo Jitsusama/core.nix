@@ -109,6 +109,44 @@ pub fn shared_as(said: &Value, shell: impl FnOnce() -> Result<(), String>) -> Re
     }
 }
 
+/// A process that said the screen is shared: told from another, and
+/// known to run still.
+pub trait Sharer {
+    /// Whether it still runs.
+    fn runs(&self) -> bool;
+    /// Whether `other` is this same process.
+    fn is(&self, other: &Self) -> bool;
+}
+
+/// Who holds the screen shared: each process that said so and has
+/// neither taken it back nor ended, and one whose sender couldn't be
+/// told, held as none.
+#[derive(Debug)]
+pub struct Sharing<S> {
+    by: Vec<Option<S>>,
+}
+
+impl<S> Default for Sharing<S> {
+    fn default() -> Self {
+        Self { by: Vec::new() }
+    }
+}
+impl<S: Sharer> Sharing<S> {
+    /// Whether the screen is taken as shared once `who` has said it is,
+    /// or isn't: as the word says, whoever said it.
+    pub fn said(&mut self, who: Option<S>, shared: bool) -> bool {
+        self.by.clear();
+        self.by.push(who);
+        shared
+    }
+}
+
+/// Whether the ask `said` says the screen is shared: as the daemon read
+/// it before.
+#[must_use]
+pub fn says_shared(said: &Value) -> bool {
+    said["sharing"].as_bool().unwrap_or(false)
+}
 /// The surface a press is said to the node as made on: the launcher's
 /// where the ask `said` says a key of the person's made it there
 /// (`keyed`, true) and `shell`, what asker.rs makes of its connection,
@@ -588,5 +626,89 @@ mod tests {
             Err(untold.to_string()),
             "where who asked couldn't be told, why is said as it is"
         );
+    }
+
+    /// A stand-in process: told by a number, and running until a case
+    /// says it ended.
+    #[derive(Debug)]
+    struct Stood(u32, std::rc::Rc<std::cell::Cell<bool>>);
+
+    impl Sharer for Stood {
+        fn runs(&self) -> bool {
+            self.1.get()
+        }
+
+        fn is(&self, other: &Self) -> bool {
+            self.0 == other.0
+        }
+    }
+
+    #[test]
+    fn only_who_said_the_screen_shared_takes_it_back() {
+        assert!(
+            PEERED.contains(&SHARING),
+            "who says the screen's sharing is asked of its connection"
+        );
+        let runs = std::rc::Rc::new(std::cell::Cell::new(true));
+        let shell = || Some(Stood(7, std::rc::Rc::clone(&runs)));
+        let other = || Some(Stood(9, std::rc::Rc::new(std::cell::Cell::new(true))));
+        let mut sharing = Sharing::default();
+        assert!(!sharing.said(other(), false), "nobody said it shared");
+        assert!(sharing.said(shell(), true), "the shell says it shared");
+        assert!(sharing.said(shell(), true), "and says so again");
+        assert!(
+            sharing.said(other(), false),
+            "another's word takes back nothing of the shell's"
+        );
+        assert!(
+            sharing.said(None, false),
+            "nor does one whose sender couldn't be told"
+        );
+        assert!(
+            !sharing.said(shell(), false),
+            "the shell takes back its own, said twice, at once"
+        );
+        assert!(sharing.said(other(), true), "another may say it shared");
+        assert!(sharing.said(shell(), true), "beside the shell");
+        assert!(
+            sharing.said(shell(), false),
+            "the shell's taking back leaves the other's standing"
+        );
+        assert!(!sharing.said(other(), false), "which the other takes back");
+        assert!(
+            sharing.said(shell(), true),
+            "the shell says it shared once more"
+        );
+        runs.set(false);
+        assert!(
+            !sharing.said(other(), false),
+            "one that ended holds it shared no longer, as the next word is heard"
+        );
+        assert!(
+            sharing.said(None, true),
+            "shared is taken from a sender that couldn't be told"
+        );
+        assert!(
+            !sharing.said(None, false),
+            "and is held only until the next word"
+        );
+    }
+
+    #[test]
+    fn an_ask_says_the_screen_shared_unless_it_says_it_isnt() {
+        for (said, shared) in [
+            (json!({"ask": "sharing", "sharing": true}), true),
+            (json!({"ask": "sharing", "sharing": false}), false),
+            (json!({"ask": "sharing"}), true),
+            (json!({"ask": "sharing", "sharing": "false"}), true),
+            (json!({"ask": "sharing", "sharing": 0}), true),
+            (json!({"ask": "sharing", "sharing": null}), true),
+        ] {
+            assert_eq!(
+                says_shared(&said),
+                shared,
+                "{said} says the screen shared: {shared}"
+            );
+        }
     }
 }

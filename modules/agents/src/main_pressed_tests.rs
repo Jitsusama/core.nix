@@ -350,59 +350,39 @@ fn sharing_told(heard: &mpsc::Receiver<Heard>) -> Option<bool> {
         .last()
 }
 
-/// That the screen is no longer shared is the shell's alone to say, since
-/// every amount withheld from a cast is served again by it: from a
-/// connection a stand-in says is another's it is refused and the loop is
-/// told nothing, where that it is shared, or an ask that says neither,
-/// is taken from that same connection; and the shell's own is taken.
+/// The screen is held shared on the daemon's socket until who said so
+/// takes it back: an ask that says neither is read as shared, and each
+/// word is answered with what the screen is taken as and told the loop.
+/// Every ask here is this one process's, so that another's word takes
+/// back nothing is the rule's own cases' to hold (peered.rs).
 #[test]
-fn the_daemons_socket_unshares_the_screen_for_its_shell_alone() {
+fn the_daemons_socket_holds_the_screen_shared_until_its_sayer_takes_it_back() {
     let Stood {
         folder,
         socket,
         heard,
         ..
     } = stood(
-        "unshared-by-another",
+        "sharing-said",
         Some(|_| Err(agents::asker::REFUSED.to_string())),
     );
-    let unshared = json!({"id": 1, "ask": "sharing", "sharing": false});
-    let refused = (asked_alone(&socket, &unshared), sharing_told(&heard));
-    let shared = json!({"id": 2, "ask": "sharing", "sharing": true});
-    let taken = (asked_alone(&socket, &shared), sharing_told(&heard));
-    let unsaid = json!({"id": 3, "ask": "sharing"});
-    let read = (asked_alone(&socket, &unsaid), sharing_told(&heard));
+    let asks = [
+        (json!({"id": 1, "ask": "sharing"}), true),
+        (json!({"id": 2, "ask": "sharing", "sharing": false}), false),
+        (json!({"id": 3, "ask": "sharing", "sharing": true}), true),
+        (json!({"id": 4, "ask": "sharing", "sharing": true}), true),
+        (json!({"id": 5, "ask": "sharing", "sharing": false}), false),
+    ];
+    let answered: Vec<(Value, Option<bool>)> = asks
+        .iter()
+        .map(|(ask, _)| (asked_alone(&socket, ask), sharing_told(&heard)))
+        .collect();
     let _ = std::fs::remove_dir_all(&folder);
-    assert_eq!(
-        (&refused.0["error"]["message"], refused.1),
-        (&json!(agents::peered::UNSHARED), None),
-        "another's word that the screen is no longer shared is refused, the loop untold: {}",
-        refused.0
-    );
-    assert_eq!(
-        (&taken.0["sharing"], taken.1),
-        (&json!(true), Some(true)),
-        "anyone's word that it is shared is taken: {}",
-        taken.0
-    );
-    assert_eq!(
-        (&read.0["sharing"], read.1),
-        (&json!(true), Some(true)),
-        "an ask that says neither is read as shared: {}",
-        read.0
-    );
-    let Stood {
-        folder,
-        socket,
-        heard,
-        ..
-    } = stood("unshared-by-the-shell", Some(|_| Ok(())));
-    let own = (asked_alone(&socket, &unshared), sharing_told(&heard));
-    let _ = std::fs::remove_dir_all(&folder);
-    assert_eq!(
-        (&own.0["sharing"], own.1),
-        (&json!(false), Some(false)),
-        "the shell's own word that it is no longer shared is taken: {}",
-        own.0
-    );
+    for ((ask, shared), (answer, told)) in asks.iter().zip(&answered) {
+        assert_eq!(
+            (&answer["sharing"], *told),
+            (&json!(shared), Some(*shared)),
+            "{ask} is answered and told the loop as {shared}: {answer}"
+        );
+    }
 }
