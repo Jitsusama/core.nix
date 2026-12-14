@@ -1,12 +1,48 @@
 //! The proof that a start's session lives: a sprout answers words to
-//! join only a session present, and says why none is.
+//! join only a session present, and says why none is, with the last
+//! line its program drew where its asker may be told one.
 
 use std::time::Duration;
 
 use super::{Shared, shown_by};
 use crate::hold;
+use crate::hold::holder::LAST_WORDS;
+use crate::hold::outcome::Outcome;
 use crate::store::Store;
-use crate::wire::{Reply, Response, Started};
+use crate::wire::{Response, Started};
+
+/// How often a kept end that may not yet hold its program's last words
+/// is read again ([`Shared::kept_whole`]).
+const LOOKED_EACH: Duration = Duration::from_millis(250);
+
+/// How long such a kept end is read again for, four of its holder's
+/// waits, before its tail is given up as never whole.
+const LOOKED_FOR: Duration = Duration::from_secs(2);
+
+/// Why no session of a start was present, and what its asker is told
+/// beside it.
+#[derive(Debug, Clone)]
+pub(super) struct Unproved {
+    /// Why none was, as the node's log says it and the answer opens.
+    pub(super) why: String,
+    /// Whether its program ended on this machine and how is read, so
+    /// asking it again of this machine would end the same.
+    pub(super) early: bool,
+    /// The last line its program drew, where its asker may be told it
+    /// ([`Shared::last_line`]).
+    pub(super) line: Option<String>,
+}
+
+impl Unproved {
+    /// One that says `why` and nothing of an early end.
+    fn late(why: String) -> Self {
+        Self {
+            why,
+            early: false,
+            line: None,
+        }
+    }
+}
 
 impl<S: Store> Shared<S> {
     /// `started`, once a session of it is present within `patience`, as
@@ -17,7 +53,11 @@ impl<S: Store> Shared<S> {
     /// watch that proved it, whatever address the start came with:
     /// what opens the cell is said only once it can be opened, and
     /// only where it is one session's alone ([`Self::its_own`]).
-    pub(super) async fn proved(&self, mut started: Started, patience: Duration) -> Reply {
+    pub(super) async fn proved(
+        &self,
+        mut started: Started,
+        patience: Duration,
+    ) -> Result<Response, Unproved> {
         let ended = hold::outcome::path(&self.held, &started.held);
         let here = started.machine == self.machine;
         // The holder writes how its program ended as it lets it go, so
@@ -60,7 +100,7 @@ impl<S: Store> Shared<S> {
     /// alone says it. One that says so alone, before the start's own is
     /// present, is answered still: nothing here tells it from the
     /// start's own.
-    fn its_own(&self, started: &Started, address: String) -> Option<String> {
+    pub(super) fn its_own(&self, started: &Started, address: String) -> Option<String> {
         let sessions = self.lock().state.sessions();
         let shown = sessions.iter().filter(|one| shown_by(started)(one)).count();
         if shown > 1 {
@@ -78,34 +118,36 @@ impl<S: Store> Shared<S> {
 
     /// Why no session of the start `started` was present within
     /// `patience`, and what came of it: how its program ended, where it
-    /// ended here, its last words left to an attach here, which tells them
-    /// to this login alone; otherwise ended as a fork's is. One whose
-    /// program ended first, as `ended_first` says, is left to let go.
+    /// ended here, with the last line it drew where its asker may be
+    /// told one ([`Self::last_line`]); otherwise ended as a fork's is.
+    /// One whose program ended first, as `ended_first` says, is left to
+    /// let go.
     async fn never_present(
         &self,
         started: &Started,
         patience: Duration,
         ended_first: bool,
-    ) -> String {
+    ) -> Unproved {
         let shown = format!("it started on {} as {}", started.machine, started.held);
         if started.machine == self.machine {
-            let (folder, held) = (self.held.clone(), started.held.clone());
-            let kept =
-                tokio::task::spawn_blocking(move || hold::outcome::read(&folder, &held)).await;
-            if let Ok(Ok(Some(ended))) = kept {
-                return format!(
-                    "{shown}, which {} at {} before a session of it was present; `mycelium \
-                     attach {}` shows its last words",
-                    ended.how(),
-                    ended.at,
-                    started.held
-                );
+            if let Some((ended, whole)) = self.kept_whole(&started.held).await {
+                return Unproved {
+                    why: format!(
+                        "{shown}, which {} at {} before a session of it was present",
+                        ended.how(),
+                        ended.at
+                    ),
+                    early: true,
+                    line: whole
+                        .then(|| self.last_line(started, patience, &ended))
+                        .flatten(),
+                };
             }
             if ended_first {
-                return format!(
+                return Unproved::late(format!(
                     "{shown}, whose program ended before a session of it was present, \
                      though how it ended can't be read"
-                );
+                ));
             }
         }
         let ended = self.ended_fork(started).await;
@@ -117,9 +159,58 @@ impl<S: Store> Shared<S> {
                 started.held, started.machine
             )
         };
-        format!(
+        Unproved::late(format!(
             "{shown}, but no session of it was present within {} seconds, so {ended}{how}",
             patience.as_secs()
-        )
+        ))
+    }
+
+    /// How the hold `held` ended as its holder keeps it, if it reads,
+    /// and whether its tail is the program's last. A holder keeps its
+    /// end twice, the second time once it has read its program's last
+    /// output, within [`LAST_WORDS`]: its first file says `unread`, and
+    /// one from a holder before that key says nothing either time. So
+    /// a file that says `unread`, or was written less than that wait
+    /// ago, is read again every [`LOOKED_EACH`], [`LOOKED_FOR`] at the
+    /// most; one a killed holder left unread for good, or one that
+    /// won't read again, is then never taken as whole.
+    async fn kept_whole(&self, held: &str) -> Option<(Outcome, bool)> {
+        let mut look = tokio::time::interval(LOOKED_EACH);
+        let mut kept = None;
+        for _ in 0..=LOOKED_FOR.as_millis() / LOOKED_EACH.as_millis() {
+            look.tick().await;
+            let (folder, held) = (self.held.clone(), held.to_owned());
+            let read = move || hold::outcome::written(&folder, &held);
+            let Ok(Ok(Some(written))) = tokio::task::spawn_blocking(read).await else {
+                return kept.map(|ended| (ended, false));
+            };
+            if written.whole(LAST_WORDS) {
+                return Some((written.outcome, true));
+            }
+            kept = Some(written.outcome);
+        }
+        kept.map(|ended| (ended, false))
+    }
+
+    /// The last line `ended` says the program of `started` drew, where
+    /// the asker of that start may be told it: none of a hold a key was
+    /// typed in, which what it drew may echo; none of a program ended
+    /// as asked, which said nothing of why; none where the file says no
+    /// instant its hold began, or one before this node counted the
+    /// start, since such a file is of another program under that id;
+    /// and none once `patience` is spent since the hold began, so a
+    /// line is told only of a start still waited on.
+    fn last_line(&self, started: &Started, patience: Duration, ended: &Outcome) -> Option<String> {
+        if ended.asked || ended.typed {
+            return None;
+        }
+        let began = ended.since.parse::<jiff::Timestamp>().ok()?;
+        let counted = self.starts.started(&started.held, &self.machine)?.at;
+        let waited = jiff::Timestamp::now().as_millisecond() - began.as_millisecond();
+        let waits = i64::try_from(patience.as_millis()).unwrap_or(i64::MAX);
+        if began.as_millisecond() < counted || waited >= waits {
+            return None;
+        }
+        ended.tail.last().cloned()
     }
 }

@@ -48,7 +48,7 @@ const OUTPUT_BACKLOG: usize = 1024;
 
 /// How long the program's last output may take to reach whoever is joined
 /// once it has ended: a child it left running can keep its terminal open.
-const LAST_WORDS: Duration = Duration::from_millis(500);
+pub const LAST_WORDS: Duration = Duration::from_millis(500);
 
 /// The longest a resumed program may take to first draw before its
 /// resume is kept as having failed there: a pi coming back can take a
