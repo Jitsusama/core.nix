@@ -212,8 +212,9 @@ session confident in one publishes it (`review_draft`), and the
 posting rule alone holds what must wait, in a refusal that says
 what to do; a look laid by a session's own caution or a peer's word
 would be a thing waiting on him for what he already asked.
-Only "show me first" in his own line to the session makes a review
-wait, and the tool's description says so.
+Only his own line to the session asking to see it before it is
+posted (as "show me first" or "give me an overview before posting")
+makes a review wait, and the tool's description says so.
 
 A look of kind `file` names a path only its own machine holds, so
 the want carries the file's text beside it, as `text` in its look
