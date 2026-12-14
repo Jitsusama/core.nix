@@ -13,7 +13,8 @@ import {
 } from "../../../../extensions/quest-workflow/ends-with-quest.ts";
 import { createQuestState } from "../../../../extensions/quest-workflow/state.ts";
 import { handle } from "../../../../extensions/quest-workflow/transitions.ts";
-import { createEnvGuard } from "../_helpers.ts";
+import { fakePi } from "../../../support/fake-pi.ts";
+import { createEnvGuard, succeeded } from "../_helpers.ts";
 
 const ended: SessionLook = { questEnded: true, busy: false };
 const busy: SessionLook = { questEnded: true, busy: true };
@@ -116,6 +117,84 @@ describe("a look at a session", () => {
 			busy: true,
 		});
 		expect(look({ idle: false })).toMatchObject({ busy: true });
+	});
+
+	describe("of a quest the session sealed itself", () => {
+		/** A session on a quest of its own, and what the quest tool does in it. */
+		async function onItsOwnQuest() {
+			const state = createQuestState({ questsRoot: join(tmpRoot, "quests") });
+			const ctx = {
+				cwd: tmpRoot,
+				sessionManager: {
+					getSessionId: () => "sess-1",
+					isPersisted: () => false,
+					getEntries: () => [],
+				},
+			} as unknown as Parameters<typeof handle>[2];
+			const run = async (params: Parameters<typeof handle>[3]) =>
+				succeeded(await handle(state, fakePi(), ctx, params));
+			await run({ action: "create", title: "Done Here" });
+			return { state, run, id: state.questId as string };
+		}
+
+		/** Write the quest's status as another session would, on disk. */
+		function elsewhere(questDir: string, status: string): void {
+			const readme = join(questDir, "README.md");
+			writeFileSync(
+				readme,
+				readFileSync(readme, "utf8").replace(
+					/^status: \w+$/m,
+					`status: ${status}`,
+				),
+			);
+		}
+
+		it("says the session ended itself, having concluded it", async () => {
+			const { state, run, id } = await onItsOwnQuest();
+
+			await run({ action: "conclude", id });
+
+			expect(endedBy(state)).toBe(`itself, having concluded its quest ${id}`);
+		});
+
+		it("says the session ended itself, having retired it", async () => {
+			const { state, run, id } = await onItsOwnQuest();
+
+			await run({ action: "retire", id, reason: "no longer wanted" });
+
+			expect(endedBy(state)).toBe(`itself, having retired its quest ${id}`);
+		});
+
+		it("names the rule again once another session reopened and sealed it", async () => {
+			const { state, run, id } = await onItsOwnQuest();
+			await run({ action: "conclude", id });
+			const look = () =>
+				lookAt(state, context() as unknown as Parameters<typeof lookAt>[1]);
+
+			elsewhere(state.questDir as string, "active");
+			expect(look(), "reopened elsewhere").toMatchObject({
+				questEnded: false,
+			});
+			elsewhere(state.questDir as string, "retired");
+			expect(look(), "sealed elsewhere").toMatchObject({ questEnded: true });
+
+			expect(endedBy(state)).toBe(
+				`quest-workflow, its quest ${id} being retired`,
+			);
+		});
+
+		it("names the rule where the session found it sealed already", async () => {
+			const { state, run, id } = await onItsOwnQuest();
+			elsewhere(state.questDir as string, "concluded");
+
+			await run({ action: "conclude", id });
+			// The watch looks before it ends anything, which reads the status.
+			lookAt(state, context() as unknown as Parameters<typeof lookAt>[1]);
+
+			expect(endedBy(state)).toBe(
+				`quest-workflow, its quest ${id} being concluded`,
+			);
+		});
 	});
 
 	describe("asked for its necromass before it ends", () => {

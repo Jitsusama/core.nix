@@ -11273,11 +11273,11 @@ mod tests {
     }
 
     /// A room's store ([`worker_store`]) opened `ago`.
-    fn room_opened(ago: Duration) -> (tempfile::TempDir, Folders, PathBuf, PathBuf) {
+    fn worker_opened(ago: Duration) -> (tempfile::TempDir, Folders, PathBuf, PathBuf) {
         OPENED_AGO.set(ago);
-        let room = worker_store();
+        let worker = worker_store();
         OPENED_AGO.set(Duration::ZERO);
-        room
+        worker
     }
 
     /// Whether `holdings` say `session` waits on a background command
@@ -11327,7 +11327,7 @@ mod tests {
     // node lets it go.
     #[test]
     fn a_holding_in_a_shared_folder_is_read_from_the_nodes_own_copy() {
-        let (dir, store, leases, own) = room_opened(TEN_MINUTES);
+        let (dir, store, leases, own) = worker_opened(TEN_MINUTES);
         let change = json!({"kind": "change", "subject": "core.nix:flake.nix"});
         (store.put_own_presence("s-own", &json!({"session": "s-own"}))).expect("kept");
         (store.put_own_leases("s-own", std::slice::from_ref(&change))).expect("its leases kept");
@@ -11420,7 +11420,7 @@ mod tests {
     // takes it away.
     #[test]
     fn a_laid_holding_never_refuses_what_the_node_writes_under_its_name() {
-        let (_dir, store, leases, _own) = room_opened(TEN_MINUTES);
+        let (_dir, store, leases, _own) = worker_opened(TEN_MINUTES);
         let change = json!({"kind": "change", "subject": "core.nix:flake.nix"});
         (store.put_own_presence("s-own", &json!({"session": "s-own"}))).expect("kept");
         let hands = json!({"session": "s-hand", "handOf": "s-own", "leases": [change]});
@@ -11938,7 +11938,7 @@ mod tests {
             (Vec::new(), true, "a holding let go"),
         ];
         let (_own, own, _) = own_leases();
-        let (_room, shared, _, _) = worker_store();
+        let (_dir, shared, _, _) = worker_store();
         for (store, folder) in [(&own, "its own"), (&shared, "shared")] {
             let presence = store.presence_moved();
             for (list, moves, what) in &heard {
@@ -12022,7 +12022,7 @@ mod tests {
     async fn a_watched_store_tells_a_carried_holding_kept_and_leaves_the_count_of_presence() {
         let flake = json!({"kind": "change", "subject": "core.nix:flake.nix"});
         let (_own, own, _) = own_leases();
-        let (_room, shared, _, _) = worker_store();
+        let (_dir, shared, _, _) = worker_store();
         for (store, folder) in [(&own, "its own"), (&shared, "shared")] {
             let mut changes = store.changes().expect("the store tells its changes");
             let presence = store.presence_moved();

@@ -418,15 +418,26 @@ now) and `net.woken/1` (`device`, `heard`) under `--json`.
   An app not in the list isn't found.
 - `apps open APP` and `apps close APP` (`television/open.rs`) take no
   channel and no Allow either: the same page opens its app on a POST and
-  closes it on a DELETE. The app is named by its name, in any case, or
-  its id, and looked for among those the TV says it has, listed as
-  above, so only an id it owns to is sent. One already on screen, or
-  not running, is said so with nothing sent. After the act its page is
-  read every half second until it's on screen, or no longer running,
-  or ten seconds pass, which is said as the TV taking it with the app
-  not yet standing so, since an app can be slow to start. A 404 is the
-  app gone since the list; any other status is the TV refusing. Away
-  from home nothing is asked or sent.
+  closes it on a DELETE. Away from home, by the record, nothing is
+  asked. Otherwise the TV's own page is read first, and nothing more is
+  asked unless it gives the hardware address eero lists the TV by and
+  says it's on, so a box given its address on another network before
+  the record says so, or at home since, is sent nothing; a cabled TV,
+  saying only its Wi-Fi address, is refused, as the daemon doesn't look
+  at one. The app is named by its name, in any case, or its id, and
+  looked for among those the TV says it has, listed as above, so only
+  an id it owns to is sent; two of one name are refused, naming each
+  id. A name not found while some apps went unanswered, as on a TV just
+  woken, exits `TryAgain`. One already on screen, or neither running
+  nor on screen, is said so with nothing sent. The act is reached
+  within a second and given five to answer, as a TV may answer once an
+  app begins to start. Its page is then read every half second until
+  it's on screen, or neither running nor on screen, or ten seconds
+  pass, which exits `TryAgain`, saying whether the TV took it and
+  whether it answered after; one that didn't answer the act in time is
+  read the same way, since it may have taken it. Only a 2xx is taken;
+  a 404 is the app gone since the list, and any other status, a
+  redirect included, is the TV refusing.
 - The TV's certificate is self-signed, so it's pinned on first use by
   its SHA-256 and any other is refused (`NotTheTv`), rather than any
   certificate being trusted each time. A reset TV shows a new one; the
@@ -629,11 +640,15 @@ range, and a box there holding the address would otherwise be handed the
 password, for anyone on that network to read. The table is asked again
 at each sign-in once its connection is made, so it names the box that
 connection reached, as a round may span a lid shut and opened elsewhere.
-Once one is kept, a status is read as the switch's only where the table
-names the kept box, at the first read and after a sign-in alike: a box
-off the network, answered for by a gateway, is never listed. Elsewhere
-the report says the switch is unreachable, why, and how a switch
-replaced at home is learned anew.
+A status is read as the switch's only where the table names the kept
+box, or any box before one is kept, at the first read and after a
+sign-in alike: a box off the network, answered for by a gateway, is
+never listed, and at home the switch just answered. Elsewhere the report
+says the switch is unreachable and why, then what removing its kept
+file away from home would send where, and last how a switch replaced at
+home is learned anew, so a terminal cutting the reason short cuts the
+way out before the warning. A neighbour table that can't be read lists
+none, and the journal says so at the start.
 Before the switch has ever served a status, every box at its address is
 sent the password, each round, until one serves a status; so the reader
 must first run at home, as a machine is set up, and its kept file must
@@ -648,7 +663,8 @@ HTTP. Where another box answers, the report, which any account may
 read, names the kept address as well as that box's.
 The kept address is never replaced by a status, which takes no secret
 to serve, so a box elsewhere serving one gets no sign-in; a kept file
-that's empty or can't be read trusts no box. The file is read again each
+that's empty or can't be read trusts no box until it's removed, which,
+as for a kept address, is done only at home. The file is read again each
 round, so a new switch is learned once it's removed, without a restart,
 except while a keep is failing, when the file is left unread until the
 keep is written over it.
@@ -692,10 +708,12 @@ joined, by eero's `first_active` (when its session began, as eero
 wrote it in December 2026), give or take ten minutes, since one last
 on later was on beside it, so it's another console's; so one docked
 takes the Wi-Fi address it left as it docked, the latest last on
-before it joined, whichever of two of its name was put away first. It
-takes a dock's address off whenever, since a Steam Deck's Wi-Fi may
-stay joined while it's docked, so a second's dock unplugged while it
-was on is taken for its. A dock's address off goes with the console
+before it joined, whichever of two of its name was put away first. One
+on Wi-Fi takes a dock's address off whenever, since a Steam Deck's
+Wi-Fi may stay joined while it's docked, so a second's dock unplugged
+while it was on is taken for its; one on a wire takes it by the same
+time as a Wi-Fi address, as a console isn't on two wires at once, so a
+second of its name on a wire stays off. A dock's address off goes with the console
 off whose Wi-Fi was last on latest before it, or, last on before any,
 nearest after it. One off is said by its address last on latest, with
 that time. A session begins again when a node restarts or a wire

@@ -11,25 +11,35 @@ use super::*;
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+/// What every way out of removing the kept file says first, before the
+/// way out: what removing it does away from home.
+const AWAY: &str = "; removed away from home, the file keeping its hardware address sends its \
+                    password to whatever answers at its address, so ";
+
 #[test]
 fn a_box_at_the_address_that_isnt_the_switch_is_never_sent_the_password() {
     let unlisted = "no hardware address is listed for its address, so its password wasn't sent";
+    let another = format!(
+        "its address answers from 02:00:00:00:00:99, not the switch's 02:00:00:00:00:3a, so \
+         its password wasn't sent{AWAY}a switch replaced at home is learned anew by removing \
+         it there"
+    );
+    let lost = format!(
+        "the hardware address kept for it is empty, so its password wasn't sent{AWAY}it's \
+         removed only at home"
+    );
     for (known, there, why) in [
         (
             Kept::Is(MAC),
             (|_: &str| Some(ANOTHER.to_owned())) as fn(&str) -> Option<String>,
-            "its address answers from 02:00:00:00:00:99, not the switch's \
-             02:00:00:00:00:3a, so its password wasn't sent; a switch replaced at home is \
-             learned anew once its kept hardware address is removed there: removed \
-             elsewhere, its password goes to whatever answers at its address",
+            another.as_str(),
         ),
         (Kept::Is(MAC), |_| None, unlisted),
         (Kept::Unlearned, |_| None, unlisted),
         (
             Kept::Lost("is empty"),
             |_| Some(MAC.to_owned()),
-            "the hardware address kept for it is empty, so its password wasn't sent until \
-             that file is removed",
+            lost.as_str(),
         ),
     ] {
         let (address, heard) = switch_on_loopback(false);
@@ -128,7 +138,7 @@ fn the_table_is_asked_again_at_each_sign_in() {
 
 #[test]
 fn a_status_read_after_a_sign_in_from_a_box_now_another_isnt_the_switchs() {
-    let (address, _) = stand_in(false, Behaves::SilentlyOverTheSignIn);
+    let (address, heard) = stand_in(false, Behaves::SilentlyOverTheSignIn);
     // The switch's own at the sign-in, and another box's once its pages
     // are read, as when a lid opens on another network between the two.
     let moving = Here {
@@ -140,11 +150,20 @@ fn a_status_read_after_a_sign_in_from_a_box_now_another_isnt_the_switchs() {
         },
     };
     let report = super::round(&agent(), &address, Some(PASSWORD), 10, &QUICK, &moving);
+    let refused = format!(
+        "its address answers from 02:00:00:00:00:99, not the switch's 02:00:00:00:00:3a, so \
+         what it serves isn't read as the switch's{AWAY}a switch replaced at home is learned \
+         anew by removing it there"
+    );
     assert_eq!(
-        (report.state, report.status.is_some()),
-        (SourceState::Unreachable, false),
-        "another box's status was read as the switch's: {:?}",
-        report.reason
+        (report.state, report.status.is_some(), report.reason),
+        (SourceState::Unreachable, false, Some(refused)),
+        "another box's status was read as the switch's, or the sign-in was withheld"
+    );
+    assert_eq!(
+        signed_in_by_now(&address, &heard),
+        1,
+        "the password didn't go before the status that followed was refused"
     );
 }
 
@@ -181,23 +200,25 @@ fn a_switch_never_read_before_is_trusted_and_its_address_in_any_case_is_it() {
 }
 
 #[test]
-fn a_status_is_read_only_from_the_box_kept_or_any_before_one_is() {
-    let another = "its address answers from 02:00:00:00:00:99, not the switch's \
-                   02:00:00:00:00:3a, so what it serves isn't read as the switch's; a switch \
-                   replaced at home is learned anew once its kept hardware address is removed \
-                   there: removed elsewhere, its password goes to whatever answers at its \
-                   address";
+fn a_status_is_read_only_from_the_box_kept_or_any_listed_before_one_is() {
+    let another = format!(
+        "its address answers from 02:00:00:00:00:99, not the switch's 02:00:00:00:00:3a, so \
+         what it serves isn't read as the switch's{AWAY}a switch replaced at home is learned \
+         anew by removing it there"
+    );
     // A box off this network, answered for by a gateway, is never listed.
     let unlisted = "no hardware address is listed for its address, so what it serves isn't \
                     read as the switch's";
-    let lost = "the hardware address kept for it is empty, so what it serves isn't read as \
-                the switch's until that file is removed";
+    let lost = format!(
+        "the hardware address kept for it is empty, so what it serves isn't read as the \
+         switch's{AWAY}it's removed only at home"
+    );
     for (known, there, state, why) in [
         (
             Kept::Is(MAC),
             (|_: &str| Some(ANOTHER.to_owned())) as fn(&str) -> Option<String>,
             SourceState::Unreachable,
-            Some(another),
+            Some(another.as_str()),
         ),
         (
             Kept::Unlearned,
@@ -205,7 +226,12 @@ fn a_status_is_read_only_from_the_box_kept_or_any_before_one_is() {
             SourceState::Answering,
             None,
         ),
-        (Kept::Unlearned, |_| None, SourceState::Answering, None),
+        (
+            Kept::Unlearned,
+            |_| None,
+            SourceState::Unreachable,
+            Some(unlisted),
+        ),
         (
             Kept::Is(MAC),
             |_| None,
@@ -216,7 +242,7 @@ fn a_status_is_read_only_from_the_box_kept_or_any_before_one_is() {
             Kept::Lost("is empty"),
             |_| Some(MAC.to_owned()),
             SourceState::Unreachable,
-            Some(lost),
+            Some(lost.as_str()),
         ),
         (
             Kept::Is(MAC),

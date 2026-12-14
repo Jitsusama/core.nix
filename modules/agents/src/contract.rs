@@ -156,8 +156,13 @@ pub fn made(place: &str, keys: &[&str]) -> BTreeMap<String, Value> {
 /// The same, of the realm as `inputs` say it: the contract's, but for
 /// what a case changed of it.
 pub fn made_of(inputs: &Inputs, place: &str, keys: &[&str]) -> BTreeMap<String, Value> {
+    made_at(inputs, place, keys, now_ms())
+}
+
+/// The same, made at the moment `now`: the realm's own, but for a case
+/// of what changes by the clock alone.
+pub fn made_at(inputs: &Inputs, place: &str, keys: &[&str], now: i64) -> BTreeMap<String, Value> {
     let (desk, named) = (desk(), named());
-    let now = now_ms();
     let mut watched = Watched::default();
     watched.add(place.to_owned());
     for key in keys {
