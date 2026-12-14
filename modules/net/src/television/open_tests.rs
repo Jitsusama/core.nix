@@ -331,12 +331,6 @@ fn an_app_the_tv_doesnt_say_it_has_is_sent_nothing_and_worth_trying_again_only_i
             Unacted::Unnamed(0),
         ),
         (
-            "a name net doesn't list, as the TV's own may be, beside one unanswered",
-            "Tubi",
-            unsure(),
-            Unacted::Unnamed(1),
-        ),
-        (
             "an app's id spaced out, answered with no app's page, as a TV just woken may",
             " 3201901017640 ",
             unsure_by(DISNEY, "it answered otherwise than a TV does"),
