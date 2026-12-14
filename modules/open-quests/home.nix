@@ -2,7 +2,11 @@
 # leaves open: its id, title, status, priority and active sessions, and
 # each unticked line of its README and its documents that haven't ended,
 # and no other word of any document (open-quests.py says what a line holds
-# and what it holds back). It is for a record of open work kept on another
+# and what it holds back). Beside them goes each quest that ended in the
+# last three weeks, with when it ended and every line it left unticked,
+# an ended document's among them, so work a quest ended on is seen there
+# until someone says whose it is; one that ended before that goes by its
+# id alone. It is for a record of open work kept on another
 # machine, which is given only some of the quests to read, and none of a
 # plan too long for a node to say: the folder it writes into is one that
 # machine is sent, so that record reads every open quest without being
@@ -21,7 +25,10 @@
 #
 # It is a program a timer runs, with no daemon. It reads files alone and
 # asks no node anything, and a pass after the first reads only the files
-# that moved, so it costs the account a fraction of a second an hour.
+# that moved, so it costs the account little each hour. The first pass
+# after the program changes reads every file again: every open quest's
+# first, then the documents of the quests that ended lately, and what it
+# has no time for it counts and reads the next hour.
 # Where `jitsusama.open-quests.into` names no folder, nothing is written
 # and no timer is laid; on a Mac, which has no such timers, the option is
 # taken and nothing is written either.
@@ -120,7 +127,8 @@ let
         # stay in the kernel's cache against this unit; the program itself
         # holds what it writes, a few megabytes.
         MemoryHigh = "256M";
-        # A pass takes seconds. One that is dear stops reading afresh at
+        # A pass that finds little moved takes seconds. One that is dear
+        # stops reading afresh at
         # two minutes and weighing what was said at three and a half,
         # counts what it left and lays its list; one still running after
         # five is stuck, and the next hour starts over.
@@ -233,8 +241,14 @@ in
       into each hour: `open-quests.json`, which names each part with its
       size and SHA-256, `open-quests-a-00.json` and on, each a list of
       quests under 200 KiB, and `open-quests-ended-a.json`, the ids of
-      the quests that have ended. A quest marked `documents: home` gets
-      its id and a count alone. A line holding something shaped like a
+      the quests that have ended. A quest that ended in the last three
+      weeks also goes out, in `open-quests-left-a-00.json` and on,
+      named by the index's `left`: its title, when it ended and every
+      line it left unticked, in its ended documents too, the last to
+      end first and ten parts at the most, the rest counted; one
+      that ended before that goes by its id alone. A quest marked
+      `documents: home` gets its id and a count alone, ended or not.
+      A line holding something shaped like a
       secret, or more of a terminal's control codes than are weighed, or
       showing as nothing for longer than is gone through, is counted and
       its words withheld, saying which. With them go

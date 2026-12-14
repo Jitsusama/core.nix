@@ -80,15 +80,27 @@ pub struct Screen {
     /// it stays on, so an app installed since is found then.
     pub installed: Option<Vec<String>>,
     /// How many looks since every app net knows was asked after, or since
-    /// the TV first said it has none: failed ones too, but at a TV owning
-    /// to none and holding no asks to make again, whose failed look is
-    /// made again the next minute rather than spending its sweep.
+    /// the TV first said it has none: failed ones too, but those at a
+    /// doubling sweep of a TV owning to none (`Screen::doubling`), or at
+    /// one owning to none and holding nothing, whose failed look is made
+    /// again the next minute rather than spending its sweep.
     pub since_swept: u32,
     /// Whether `installed` holds an app the TV owned to, not only asks
     /// to make again, so its list coming back empty is the TV's apps
     /// going, which starts the doubling over, and not a sweep's dropped
     /// asks being answered.
     pub owned: bool,
+}
+
+impl Screen {
+    /// Whether the next look at a TV owning to no app, holding only a
+    /// cut-short sweep's asks, is a whole sweep at a doubling gap: the one
+    /// test `looked_by` sweeps by and `Screens::look` leaves a failed
+    /// look uncounted by, so the two can't drift apart.
+    fn doubling(&self) -> bool {
+        let next = self.since_swept.saturating_add(1);
+        !self.owned && next < RESWEEP && next.is_power_of_two()
+    }
 }
 
 /// What one round of asks heard: the apps the TV has, how many it said it
@@ -326,8 +338,10 @@ impl Hearing {
     }
 }
 
-/// Asks `ask` after each of `ids`, `AT_ONCE` at a time, answering what it
-/// heard, the apps in `ids`' order. No ask starts once `by` has passed,
+/// Asks `ask` after each of `ids`, `AT_ONCE` at a time in `ids`' own order,
+/// each share taking every `AT_ONCE`th from its own first, so the first ids
+/// are asked first whatever a slow TV leaves unasked; answers what it heard,
+/// the apps in `ids`' order. No ask starts once `by` has passed,
 /// or once each share's first ask failed with nothing answered, so the
 /// ids it would have asked are left unasked: a TV that answers nothing
 /// costs this round one ask's `ASKED`, or two where shares failing
@@ -337,15 +351,19 @@ pub fn found<'a>(
     by: Instant,
     ask: impl Fn(&'a str) -> Result<Option<App>, String> + Sync,
 ) -> Sweep {
-    let share = ids.len().div_ceil(AT_ONCE).max(1);
+    let count = ids.len().clamp(1, AT_ONCE);
+    let dealt: Vec<Vec<&'a str>> = (0..count)
+        .map(|first| ids.iter().skip(first).step_by(count).copied().collect())
+        .collect();
     let hearing = Hearing {
         answered: AtomicBool::new(false),
         failed: AtomicUsize::new(0),
-        shares: ids.chunks(share).len(),
+        shares: dealt.iter().filter(|some| !some.is_empty()).count(),
     };
     let shares: Vec<Sweep> = thread::scope(|scope| {
-        let asking: Vec<_> = ids
-            .chunks(share)
+        let asking: Vec<_> = dealt
+            .iter()
+            .filter(|some| !some.is_empty())
             .map(|some| {
                 let (ask, hearing) = (&ask, &hearing);
                 (
@@ -367,7 +385,10 @@ pub fn found<'a>(
             })
             .collect()
     });
-    shares.into_iter().fold(Sweep::default(), Sweep::and)
+    let mut sweep = shares.into_iter().fold(Sweep::default(), Sweep::and);
+    let place = |id: &str| ids.iter().position(|one| *one == id);
+    sweep.apps.sort_by_key(|app| place(app.id.as_str()));
+    sweep
 }
 
 /// `found`'s asks after `some`, one after another until `by`, or until
@@ -468,7 +489,13 @@ fn looked_by<'a>(
         // One owning to no app, holding only a cut-short sweep's asks, is
         // swept whole at the same doubling gaps, so a TV that timed out on
         // one just after it woke is found within minutes, not the hour.
-        Some(_) if !last.owned && next < RESWEEP && next.is_power_of_two() => (ids.to_vec(), next),
+        // Its held asks go first, so a TV still slow carries the cut-short
+        // sweep on rather than asking its head again.
+        Some(held) if last.doubling() => {
+            let is_held = |id: &&str| held.iter().any(|one| one == id);
+            let (first, then): (Vec<&str>, Vec<&str>) = ids.iter().copied().partition(is_held);
+            ([first, then].concat(), next)
+        }
         Some(installed) if next < RESWEEP => {
             let has = |id: &&str| installed.iter().any(|one| one == id);
             (ids.iter().copied().filter(has).collect::<Vec<_>>(), next)
@@ -487,9 +514,11 @@ fn looked_by<'a>(
     let kept = |id: &&str| {
         sweep.apps.iter().any(|app| app.id == *id) || sweep.unsaid().any(|unsaid| unsaid == *id)
     };
-    let installed: Vec<String> = asking
+    // In the TV's own order, whatever order they were asked in.
+    let installed: Vec<String> = ids
         .iter()
         .copied()
+        .filter(|id| asking.contains(id))
         .filter(kept)
         .map(str::to_owned)
         .collect();
@@ -556,10 +585,11 @@ impl Screens {
     /// keeps its last look, so the next asks after the same apps first.
     /// Where it keeps apps as its own, the look counts toward the hourly
     /// sweep, so a TV that says nothing of those few is asked after every
-    /// one within the hour, as does one holding a cut-short sweep's asks;
-    /// where it owned to none and holds none, a failed look isn't counted,
-    /// since that count is when it's next swept, and a look failing at a
-    /// doubling would spend the sweep until the next.
+    /// one within the hour, as does one holding a cut-short sweep's asks
+    /// between doublings; at a doubling sweep of one owning to none
+    /// (`Screen::doubling`), or where it owns to none and holds none, a
+    /// failed look isn't counted, since that count is when it's next swept,
+    /// and a look failing at a doubling would spend the sweep until the next.
     pub fn look(
         &mut self,
         televisions: &mut [samsung::Asked],
@@ -600,13 +630,14 @@ impl Screens {
                     // A TV owning to apps, or holding a cut-short
                     // sweep's asks to make again, counts it, so asks
                     // that keep failing still reach the hour's sweep of
-                    // every app. Only one owning to none and holding none
-                    // doesn't: its count is when it's next swept, and a
-                    // look failing at its doubling would spend that sweep
-                    // until the next, where uncounted it's swept again
-                    // the next minute.
+                    // every app. Only a look at a doubling sweep of one
+                    // owning to none doesn't: its count is when it's next
+                    // swept, and a look failing there would spend that
+                    // sweep until the next, where uncounted it's swept
+                    // again the next minute.
                     let counting = |last: &&mut Screen| {
-                        last.owned || last.installed.as_ref().is_some_and(|had| !had.is_empty())
+                        let holds = last.installed.as_ref().is_some_and(|had| !had.is_empty());
+                        !last.doubling() && (last.owned || holds)
                     };
                     if let Some(last) = self.shown.get_mut(&tv.mac).filter(counting) {
                         last.since_swept = last.since_swept.saturating_add(1);

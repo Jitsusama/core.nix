@@ -11,6 +11,7 @@ usage: open-quests-test.py OPEN-QUESTS
 
 from __future__ import annotations
 
+import calendar
 import fcntl
 import hashlib
 import json
@@ -35,8 +36,9 @@ WEIGHED = 1024
 MOST_READ = 4 * 1024 * 1024
 MOST_BOXES = 5000
 # The quests that ended lately whose lines a pass lists, and the seconds of an hour.
-MOST_LEFT = 400
+MOST_LEFT_PARTS = 10
 HOUR = 60 * 60
+DAY = 24 * HOUR
 # The documents the costly case turns away: one of too many boxes, one of too many fences.
 UNCOUNTED = 2
 # The lines of the costly case that hold little but places a value may be given, and the
@@ -64,6 +66,8 @@ ALONE = 0o600
 OPEN = "QEST-20261201-OPENED"
 ENDED = "QEST-20261202-ENDED0"
 HOME = "QEST-20261203-ATHOME"
+# Words of the dearest kind to weigh: a word in a colour, over places a value may be given.
+DEAR = "\x1b[1m" + ("a" * 64 + "=" * 32) * 16 + "\x1b[0m"
 # What a pass that laid its list and couldn't keep what it read says last.
 FAILED = "its list is laid, and it is failed for what it couldn't keep"
 
@@ -218,17 +222,24 @@ def a_quest_with_nothing_open_is_listed_with_none(kept: Kept) -> None:
 
 
 def an_ended_quest_is_named_by_its_id_alone(kept: Kept) -> None:
+    retired = "QEST-20261204-RETIRE"
     kept.quest(OPEN, readme(OPEN, "Still Open"))
-    kept.quest(ENDED, readme(ENDED, "Over", "- [ ] Never done", status="concluded"))
-    kept.quest("QEST-20261204-RETIRE", readme("QEST-20261204-RETIRE", "Dropped", status="retired"))
+    over = kept.quest(ENDED, readme(ENDED, "Over", "- [ ] Never done", status="concluded"))
+    dropped = kept.quest(retired, readme(retired, "Dropped", status="retired"))
+    # Both ended a day past the three weeks what a quest left goes out for.
+    ago = time.time() - 22 * 24 * HOUR
+    for folder in (over, dropped):
+        os.utime(folder / "README.md", (ago, ago))
     (kept.quests / "not-a-quest").mkdir()
     assert kept.run().returncode == 0
     assert list(kept.listed()) == [OPEN]
     index = kept.index()
-    assert (index["quests"], index["ended"]) == (1, 2)
+    assert (index["quests"], index["ended"], index["left"]["quests"]) == (1, 2, 0)
     ended = (kept.into / index["ended_list"]["name"]).read_bytes()
     assert hashlib.sha256(ended).hexdigest() == index["ended_list"]["sha256"]
-    assert json.loads(ended) == [ENDED, "QEST-20261204-RETIRE"]
+    assert json.loads(ended) == [ENDED, retired]
+    written = b"".join(path.read_bytes() for path in kept.into.iterdir())
+    assert [word for word in (b"Over", b"Never done", b"Dropped") if word in written] == []
 
 
 def a_quest_that_ended_lately_says_what_it_left(kept: Kept) -> None:
@@ -253,11 +264,15 @@ def a_quest_that_ended_lately_says_what_it_left(kept: Kept) -> None:
     for folder, ago in ((over, 1), (dropped, 2), (home, 3), (old, 22 * 24)):
         os.utime(folder / "README.md", (now - ago * HOUR, now - ago * HOUR))
     # A note laid beside an ended quest since is no work on it, and moves it nowhere.
-    (over / "attachments").mkdir()
+    (over / "attachments" / "journey").mkdir(parents=True)
+    (over / "attachments" / "journey" / "today.md").write_text("Read again today.")
     (over / "JOURNEY.md").write_text("Read again today.")
     ran = kept.run()
     assert ran.returncode == 0
-    said = "3 quests ended in the last 21 days, 2 of them leaving 5 lines unticked\n"
+    said = (
+        "3 quests ended in the last 21 days, 2 of them leaving 5 lines unticked; "
+        "1 kept home, 1 lines withheld, 0 documents unread\n"
+    )
     assert ran.stdout.endswith(said), ran.stdout
     index = kept.index()
     # Every one of them is named as ended, and none is listed as open.
@@ -272,6 +287,8 @@ def a_quest_that_ended_lately_says_what_it_left(kept: Kept) -> None:
         "with_open_lines": 2,
         "open_lines": 5,
         "unread_documents": 0,
+        "kept_home": 1,
+        "withheld": 1,
     }
     # The last to end goes first, and one that ended longer ago than that goes by its id alone.
     left = kept.left()
@@ -310,22 +327,197 @@ def a_quest_that_ended_lately_says_what_it_left(kept: Kept) -> None:
     assert b"Never done" not in written
 
 
-def no_more_quests_that_ended_lately_go_out_than_a_pass_lists(kept: Kept) -> None:
-    now = time.time()
-    names = [f"QEST-20261206-{at:06d}" for at in range(MOST_LEFT + 2)]
+def every_quest_that_ended_lately_goes_out_however_many(kept: Kept) -> None:
+    ago = time.time() - HOUR
+    # Several hundred that ended in one minute, as when every README is stamped at once:
+    # all of them go, and their ids say the order they go in.
+    names = [f"QEST-20261206-{at:06d}" for at in range(450)]
     for name in names:
-        kept.quest(name, readme(name, "One of Many Over", "- [ ] Left", status="retired"))
-    # Two ended before the rest, the first of them last.
-    for name, ago in ((names[7], 3), (names[9], 2)):
-        os.utime(kept.quests / name / "README.md", (now - ago * HOUR, now - ago * HOUR))
+        said = readme(name, "One of Many Over", "- [ ] Left", status="retired")
+        os.utime(kept.quest(name, said) / "README.md", (ago, ago))
+    ran = kept.run()
+    assert ran.returncode == 0
+    assert "more ended in them" not in ran.stdout, ran.stdout
+    index = kept.index()
+    counted = (index["ended"], index["left"]["quests"], index["left"]["more"])
+    assert counted == (len(names), len(names), 0)
+    assert index["left"]["open_lines"] == len(names)
+    assert list(kept.left()) == names[::-1]
+
+
+def what_ended_quests_left_goes_in_no_more_parts_than_a_pass_lays(kept: Kept) -> None:
+    ago = time.time() - HOUR
+    lines = [f"- [ ] {at}. " + "a line of some length " * 22 for at in range(420)]
+    names = [f"QEST-20261207-{at:06d}" for at in range(MOST_LEFT_PARTS + 2)]
+    for name in names:
+        folder = kept.quest(name, readme(name, "Much Left", *lines, status="concluded"))
+        os.utime(folder / "README.md", (ago, ago))
+    # The last of them by its id ended an hour before the rest.
+    os.utime(kept.quests / names[-1] / "README.md", (ago - HOUR, ago - HOUR))
     ran = kept.run()
     assert ran.returncode == 0
     assert ran.stdout.endswith("; 2 more ended in them than a pass lists\n"), ran.stdout
+    left = kept.index()["left"]
+    assert (left["quests"], left["more"], len(left["parts"])) == (
+        MOST_LEFT_PARTS,
+        2,
+        MOST_LEFT_PARTS,
+    )
+    # Each fills a part, and those past the parts a pass lays are the first to have ended:
+    # the one that ended before the rest, then of one minute's the first by its id.
+    assert list(kept.left()) == names[-2:0:-1]
+
+
+def minute(at: float) -> str:
+    return time.strftime("%Y-%m-%dT%H:%MZ", time.gmtime(at))
+
+
+def day_of(at: float) -> str:
+    return time.strftime("%Y-%m-%d", time.gmtime(at))
+
+
+def ended_at(kept: Kept, name: str, at: float, **fields: str) -> Path:
+    """Lay a quest that ended with a line left, its README written at a time."""
+    folder = kept.quest(name, readme(name, "Over", "- [ ] Left", status="concluded", **fields))
+    os.utime(folder / "README.md", (at, at))
+    return folder
+
+
+def left_after(kept: Kept, *more: str) -> dict[str, Json]:
+    ran = kept.run(*more)
+    assert ran.returncode == 0, ran.stderr
+    return kept.left()
+
+
+def a_quest_ended_when_a_pass_first_found_it_ended(kept: Kept) -> None:
+    record = kept.root / "state" / "seen.json"
+    seen = ["--seen", str(record)]
+    now = time.time()
+    long_ago, ahead = "QEST-20261101-LONGAG", "QEST-20261205-AHEAD0"
+    # One ended a day past the three weeks, one an hour ago, and one is dated ten days ahead.
+    old = ended_at(kept, long_ago, now - 22 * DAY)
+    late = ended_at(kept, ENDED, now - HOUR)
+    ended_at(kept, ahead, now + 10 * DAY)
+    left = left_after(kept, *seen)
+    # One dated ahead of the clock ended no later than the pass that found it.
+    assert list(left) == [ahead, ENDED]
+    assert minute(now) <= left[ahead]["moved"] <= minute(time.time())
+    assert left[ENDED]["moved"] == minute(now - HOUR)
+    # A time the clock gave is kept by no pass: the clock may be the one that is wrong.
+    assert sorted(json.loads(record.read_text())["ended"]) == sorted([str(old), str(late)])
+    # A README written again with no word changed, as a copy laid again is, ends no quest
+    # again, and moves none back into the weeks what one left goes out for.
+    for folder in (old, late):
+        os.utime(folder / "README.md")
+    left = left_after(kept, *seen)
+    assert list(left) == [ahead, ENDED]
+    assert left[ENDED]["moved"] == minute(now - HOUR)
+    # Nor does it where a pass had no time to read the README again, or where another
+    # program kept the last pass's record.
+    os.utime(old / "README.md")
+    assert kept.run(*seen, "--reads-for", "0").returncode == 0
+    assert kept.index()["unread"] == [long_ago]
+    assert list(left_after(kept, *seen)) == [ahead, ENDED]
+    record.write_text(json.dumps(json.loads(record.read_text()) | {"program": "another"}))
+    os.utime(old / "README.md")
+    left = left_after(kept, *seen)
+    assert list(left) == [ahead, ENDED]
+    assert left[ENDED]["moved"] == minute(now - HOUR)
+    # A pass with nothing kept has only the file to go by.
+    assert sorted(left_after(kept)) == sorted([long_ago, ENDED, ahead])
+
+
+def a_quest_that_ended_again_ended_the_second_time(kept: Kept) -> None:
+    record = kept.root / "state" / "seen.json"
+    seen = ["--seen", str(record)]
+    now = time.time()
+    long_ago, near, ahead = "QEST-20261101-LONGAG", "QEST-20261105-NEAR00", "QEST-20261206-AHEAD1"
+    swept, since, today = "QEST-20261102-SWEPT0", "QEST-20261103-SINCE0", "QEST-20261104-TODAY0"
+    ended_at(kept, long_ago, now - 22 * DAY)
+    ended_at(kept, ENDED, now - HOUR)
+    assert list(left_after(kept, *seen)) == [ENDED]
+    # A quest opened again and ended again ended the second time: one a pass saw open, and
+    # one no pass did, whose README names a later day than it did, as the harness stamps it.
+    kept.quest(ENDED, readme(ENDED, "Open Again"))
+    assert kept.run(*seen).returncode == 0
+    assert list(kept.listed()) == [ENDED]
+    ended_at(kept, ENDED, now - HOUR / 2)
+    ended_at(kept, long_ago, now - HOUR / 4 * 3, updated=day_of(now))
+    # Where no pass kept when a quest ended, or saw it open, the day its README names bounds
+    # its end, to that day's last hour anywhere: a file dated ahead ends by it too.
+    ended_at(kept, swept, now, updated=day_of(now - 30 * DAY))
+    ended_at(kept, ahead, now + 10 * DAY, updated=day_of(now - 30 * DAY))
+    ended_at(kept, near, now, updated=day_of(now - 5 * DAY))
+    kept.quest(since, readme(since, "Open Under an Old Day", updated=day_of(now - 30 * DAY)))
+    left = left_after(kept, *seen)
+    assert list(left) == [ENDED, long_ago, near]
+    assert left[ENDED]["moved"] == minute(now - HOUR / 2)
+    assert left[long_ago]["moved"] == minute(now - HOUR / 4 * 3)
+    over = calendar.timegm(time.strptime(day_of(now - 5 * DAY), "%Y-%m-%d")) + 36 * HOUR
+    assert left[near]["moved"] == minute(over)
+    # One the last pass saw open ended since, whatever day it names, and one that names
+    # today ended when its README was written.
+    ended_at(kept, since, now - HOUR, updated=day_of(now - 30 * DAY))
+    ended_at(kept, today, now - 2 * HOUR, updated=day_of(now))
+    left = left_after(kept, *seen)
+    assert list(left) == [ENDED, long_ago, since, today, near]
+    assert left[since]["moved"] == minute(now - HOUR)
+    assert left[today]["moved"] == minute(now - 2 * HOUR)
+    # What a record holds of an end that is no time and day costs a pass nothing, and it
+    # lets go of one kept for a name no folder can have.
+    damaged = json.loads(record.read_text())
+    unsound = {"at": 10**400, "day": day_of(now - 30 * DAY)}
+    damaged["ended"] |= {str(kept.quests / swept): unsound, "no\x00name": 5}
+    record.write_text(json.dumps(damaged))
+    assert list(left_after(kept, *seen)) == [ENDED, long_ago, since, today, near]
+    assert "no\x00name" not in json.loads(record.read_text())["ended"]
+
+
+def a_dear_ended_quest_costs_no_open_quest_its_place(kept: Kept) -> None:
+    # An ended quest that goes before the open one by its id, with a document so dear that a
+    # pass reads afresh for four seconds of it: read in the order of their folders, it would
+    # leave the open quest unread.
+    first = "QEST-20261101-OVER00"
+    kept.quest(
+        first,
+        readme(first, "Over", "- [ ] Left", status="concluded"),
+        plans__PLAN_1=plan("build", *[f"- [ ] {DEAR}"] * 2500),
+    )
+    kept.quest(
+        OPEN,
+        readme(OPEN, "After It", "- [ ] 1. Open"),
+        plans__PLAN_1=plan("build", "- [ ] 1. In a plan"),
+    )
+    ran = kept.run("--reads-for", "4")
+    assert ran.returncode == 0, ran.stderr
     index = kept.index()
-    assert index["ended"] == MOST_LEFT + 2
-    assert (index["left"]["quests"], index["left"]["more"]) == (MOST_LEFT, 2)
-    assert index["left"]["open_lines"] == MOST_LEFT
-    assert sorted(set(names) - set(kept.left())) == [names[7], names[9]]
+    assert (index["unread"], kept.listed()[OPEN]["open"]) == ([], 1 + 1)
+    quest = kept.left()[first]
+    assert (quest["open"], quest["unread_documents"]) == (1, 1)
+    assert index["left"]["unread_documents"] == 1
+
+
+def a_late_pass_counts_what_it_didnt_read_of_a_quest_that_ended(kept: Kept) -> None:
+    seen = ["--seen", str(kept.root / "state" / "seen.json")]
+    kept.quest(OPEN, readme(OPEN, "Still Open"))
+    folder = kept.quest(
+        ENDED,
+        readme(ENDED, "Over", "- [ ] Left", status="concluded"),
+        plans__PLAN_1=plan("build", "- [ ] 1. One"),
+    )
+    assert kept.run(*seen).returncode == 0
+    assert kept.left()[ENDED]["open"] == 1 + 1
+    # Its plan moved since, and a pass with no time to read in says it left one unread.
+    (folder / "plans" / "PLAN_1.md").write_text(plan("build", "- [ ] 1. One", "- [ ] 2. Two"))
+    ran = kept.run(*seen, "--reads-for", "0")
+    assert ran.returncode == 0, ran.stderr
+    quest = kept.left()[ENDED]
+    assert (quest["open"], quest["unread_documents"]) == (1, 1)
+    index = kept.index()
+    assert (index["ended"], index["unread"], index["unread_documents"]) == (1, [], 0)
+    assert index["left"]["unread_documents"] == 1
+    said = "leaving 1 lines unticked; 0 kept home, 0 lines withheld, 1 documents unread\n"
+    assert ran.stdout.endswith(said), ran.stdout
 
 
 def a_quest_is_its_folder_whatever_its_readme_claims(kept: Kept) -> None:
@@ -992,18 +1184,22 @@ def many_quests_go_in_parts_no_larger_than_one_may_be(kept: Kept) -> None:
     names = [f"QEST-20261205-{at:06d}" for at in range(30)]
     for name in names:
         kept.quest(name, readme(name, "One of Many", *lines))
-    # One that ended lately, whose part goes by the pass's letter as the open quests' do.
-    kept.quest(ENDED, readme(ENDED, "Over", "- [ ] Left", status="concluded"))
-    # A part a longer pass left, and one under the name parts first went by.
+    # Some that ended lately, whose parts go by the pass's letter as the open quests' do.
+    over = [f"QEST-20261204-{at:06d}" for at in range(15)]
+    for name in over:
+        kept.quest(name, readme(name, "Over", *lines, status="concluded"))
+    # Parts a longer pass left, of the open and of the ended, and one under the name parts
+    # first went by.
     kept.into.mkdir()
-    for stale in ("-09.json", "-00.jsonl", "-ended.json", "-b-07.json", "-left-07.json"):
+    stales = ("-09.json", "-00.jsonl", "-ended.json", "-b-07.json", "-left-b-07.json")
+    for stale in stales:
         (kept.into / f"open-quests{stale}").write_text("[]")
     (kept.into / ".open-quests-a-00.json.4242.new").write_text("[")
     (kept.into / ".open-quests.json.4242.new").write_text("{")
     (kept.into / "another-file.json").write_text("{}")
     # Each pass lays its parts under the letter the last didn't, and leaves the last's whole
     # until the pass after lays over them, for one still copying them as the index turned.
-    last = ["open-quests-b-07.json"]
+    last = ["open-quests-b-07.json", "open-quests-left-b-07.json"]
     for letter in ("a", "b", "a"):
         assert kept.run().returncode == 0
         assert list(kept.listed()) == names
@@ -1012,11 +1208,12 @@ def many_quests_go_in_parts_no_larger_than_one_may_be(kept: Kept) -> None:
         assert len(parts) > 1
         astray = [name for name in parts if not name.startswith(f"open-quests-{letter}-")]
         assert astray == []
-        assert [part["name"] for part in index["left"]["parts"]] == [
-            f"open-quests-left-{letter}-00.json"
-        ]
-        assert list(kept.left()) == [ENDED]
-        ours = [*parts, f"open-quests-ended-{letter}.json", f"open-quests-left-{letter}-00.json"]
+        lefts = [part["name"] for part in index["left"]["parts"]]
+        assert len(lefts) > 1
+        astray = [name for name in lefts if not name.startswith(f"open-quests-left-{letter}-")]
+        assert astray == []
+        assert sorted(kept.left()) == over
+        ours = [*parts, f"open-quests-ended-{letter}.json", *lefts]
         assert sorted(path.name for path in kept.into.iterdir()) == sorted(
             [*ours, *last, "another-file.json", "open-quests.json"]
         )
@@ -1119,9 +1316,14 @@ def what_a_pass_didnt_ask_after_stays_kept_while_its_file_is_there(kept: Kept) -
     )
     other = kept.quest(HOME, readme(HOME, "Beside It"), plans__PLAN_1=plan("build", "- [ ] 1."))
     assert kept.run(*seen).returncode == 0
-    # What a pass kept of a quest's documents stays kept while the quest is over.
+    # What a pass kept of a quest's documents stays kept while the quest is long over, and
+    # the pass asks after none of them.
     (folder / "README.md").write_text(readme(OPEN, "Watched", status="concluded"))
-    assert (kept.run(*seen).returncode, kept.index()["ended"]) == (0, 1)
+    ago = time.time() - 22 * 24 * HOUR
+    os.utime(folder / "README.md", (ago, ago))
+    assert kept.run(*seen).returncode == 0
+    index = kept.index()
+    assert (index["ended"], index["left"]["quests"], index["files_read"]) == (1, 0, 1)
     (folder / "README.md").write_text(readme(OPEN, "Watched", "- [ ] 1. First"))
     assert kept.run(*seen).returncode == 0
     assert (kept.index()["files_read"], kept.listed()[OPEN]["open"]) == (1, 1 + 2)
@@ -1157,9 +1359,8 @@ def a_document_dearer_than_a_pass_has_time_for_is_left_midway_once(kept: Kept) -
     # many take a pass over a minute to weigh, as boxes or as headings, and it reads afresh
     # for four seconds of it. Read to its end, the first would be listed and the second, which
     # leaves nothing open, not counted.
-    dear = "\x1b[1m" + ("a" * 64 + "=" * 32) * 16 + "\x1b[0m"
-    boxes = [f"- [ ] {dear}"] * 2500
-    headings = [f"## {dear}"] * 2500
+    boxes = [f"- [ ] {DEAR}"] * 2500
+    headings = [f"## {DEAR}"] * 2500
     short = ["--seen", str(kept.root / "state" / "seen.json"), "--reads-for", "4"]
     for document in (boxes, headings):
         kept.quest(HOME, readme(HOME, "After It", "- [ ] 1. Open"))
@@ -1402,7 +1603,12 @@ def main() -> None:
         a_quest_with_nothing_open_is_listed_with_none,
         an_ended_quest_is_named_by_its_id_alone,
         a_quest_that_ended_lately_says_what_it_left,
-        no_more_quests_that_ended_lately_go_out_than_a_pass_lists,
+        every_quest_that_ended_lately_goes_out_however_many,
+        a_dear_ended_quest_costs_no_open_quest_its_place,
+        what_ended_quests_left_goes_in_no_more_parts_than_a_pass_lays,
+        a_quest_ended_when_a_pass_first_found_it_ended,
+        a_quest_that_ended_again_ended_the_second_time,
+        a_late_pass_counts_what_it_didnt_read_of_a_quest_that_ended,
         a_quest_is_its_folder_whatever_its_readme_claims,
         an_ended_documents_lines_are_counted_apart,
         a_quest_kept_home_says_only_how_much_it_leaves_open,

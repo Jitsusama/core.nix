@@ -278,6 +278,7 @@ trees, checkouts and changes agents work in are [Code](#code)'s words.
 | rebuild | a session's context summed up and started afresh once it fills, its log kept whole | compaction | pi's compaction |
 | tokens | what a model is sent and writes, counted as OpenTelemetry's gen_ai names them, never money | | `gen_ai.usage.*` |
 | bill | what a provider charged for AI spend, as its feed reports it, rather than estimated from list prices | | |
+| rent | what the machines a cloud lends for the agents' work cost by the hour, priced by a table of rates rather than read from a bill, so every figure of it is about | machine cost | spend-watch's `rent`, `agents:spend:rent` |
 | budget | a named source of money a model call draws on: a Claude plan, an API key, the AI proxy, a team's token | | `agents:budgets`, AI spend's Budgets |
 | Spec | the bars Joel set for how the agents deliver, read on ten axes; an axis or a reading is in spec or out of spec | | `agents:spec`, cadence-spec |
 | Asked For | what Joel asked the agents for that is still open, a row for each session answering for it, by its quest, with how many it has open and whether it is on them, each thing he said inside in his own words and each thing a session owes marked as said by that session; no row says a date to meet but an outside time a session owes by | Your Asks | `agents:asked-for`, `cadence axes --asked`, `mission/misses.jsonl` |
@@ -424,7 +425,7 @@ screens themselves are the machine's, in Machine.
 | letter | a letter lying on the cat's ledge, one for each thing that's for Joel, four at most; where the cat is on no screen, one standing in the corner for what needs him now | | `MarginSays.letters`, `things.nix`'s `letter` |
 | margin's cat | the small cat sitting in the gap above the column Joel is in, which says nothing | | `modules/margin-cat`, `MarginCat.qml`, `MarginCatScreen.qml` |
 | margin's puppy | a second small animal in the gap beside the cat, which visits her at play and stands on duty | | `MarginCatPuppy.js`, `MarginCatLetters.js`, `animals.nix`'s `puppySitting`, `puppyBowing` and `puppyPawsUp` |
-| puppy on duty | the margin's puppy standing with its forepaws on the first letter beside the cat while somebody waits on Joel's answer, until he answers or sends it off, or on him in a meeting begun that he made or answered, where no card says so | | `MarginSays.waited`, `MarginCatLedge.qml` |
+| puppy on duty | the margin's puppy standing with its forepaws on the first letter beside the cat while somebody waits on Joel's answer, until he answers or sends it off, or on him in a meeting begun that he's in with others, where no card says so | | `MarginSays.waited`, `MarginCatLedge.qml` |
 | cat's ledge | the stretch of her window's top edge beside the cat's seat where her letters lie and the puppy on duty stands | | `MarginCatLedge.qml`, `MarginCatLetters.js`'s `laid` |
 | meter | a level shown while it changes, such as the volume | overlay | `Meter.qml` |
 | card | the one frame the launcher and the arrival line's notice are drawn in, all it holds the inset from its edge | | `Card.qml` |

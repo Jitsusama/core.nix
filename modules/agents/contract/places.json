@@ -21,7 +21,7 @@
           },
           {
             "name": "Machines",
-            "said": "5 hold cells · 37% of 400 cores"
+            "said": "5 hold cells · 37% of 400 cores · about $4.94 an hour"
           },
           {
             "name": "AI Spend",
@@ -173,6 +173,10 @@
           "key": "verb:more",
           "step": "rows",
           "to": "machines"
+        },
+        {
+          "key": "verb:details",
+          "step": "drawer"
         }
       ],
       "depth": 0,
@@ -196,8 +200,13 @@
         {
           "keep": 1,
           "said": "37% of 400 cores"
+        },
+        {
+          "keep": 0,
+          "said": "about $4.94 an hour"
         }
-      ]
+      ],
+      "drawer": "drawer:mycelium:machines"
     }
   },
   {
@@ -416,6 +425,39 @@
       "title": "Cells"
     },
     "key": "drawer:mycelium:cells",
+    "kind": "drawer"
+  },
+  {
+    "drawer": {
+      "facts": [
+        {
+          "name": "Machines",
+          "said": "5 hold cells · 37% of 400 cores · about $4.94 an hour"
+        },
+        {
+          "name": "Rent Today",
+          "said": "about $72"
+        },
+        {
+          "name": "Rent This Month",
+          "said": "about $1,404"
+        }
+      ],
+      "title": "Machines",
+      "nerd": [
+        {
+          "name": "Note",
+          "said": "Priced by a table of rates and not read from a bill, so every figure is about.",
+          "words": true
+        },
+        {
+          "name": "Note",
+          "said": "A machine that started or stopped between two samples counts half that span.",
+          "words": true
+        }
+      ]
+    },
+    "key": "drawer:mycelium:machines",
     "kind": "drawer"
   },
   {
@@ -5845,7 +5887,7 @@
     "key": "head:machines",
     "kind": "head",
     "head": {
-      "said": "5 hold cells · 37% of 400 cores",
+      "said": "5 hold cells · 37% of 400 cores · about $4.94 an hour",
       "graph": {
         "shape": "bar",
         "values": [0.37],
@@ -6045,6 +6087,10 @@
           "said": "100% of 96 cores",
           "hue": "warning",
           "keep": 1
+        },
+        {
+          "keep": 0,
+          "said": "about $2.05 an hour"
         }
       ],
       "graph": {
@@ -6137,10 +6183,16 @@
       "depth": 0,
       "side": [
         {
-          "said": "1 machine"
+          "said": "1 machine",
+          "keep": 1
         },
         {
-          "said": "96 cores"
+          "said": "96 cores",
+          "keep": 0
+        },
+        {
+          "keep": 2,
+          "said": "about $2.05 an hour"
         }
       ],
       "glyph": "computer",
@@ -6186,7 +6238,7 @@
     "kind": "head",
     "head": {
       "name": "heron",
-      "said": "3 cells · 100% of 96 cores"
+      "said": "3 cells · 100% of 96 cores · about $2.05 an hour"
     }
   },
   {
@@ -6300,11 +6352,11 @@
       "depth": 0,
       "side": [
         {
-          "said": "$2.05 an hour",
+          "said": "about $2.05 an hour",
           "keep": 3
         },
         {
-          "said": "$41 today",
+          "said": "about $41 today",
           "keep": 2
         },
         {
@@ -6323,6 +6375,136 @@
     }
   },
   {
+    "key": "row:machine/heron:spend:rent",
+    "kind": "row",
+    "row": {
+      "key": "row:machine/heron:spend:rent",
+      "place": "machine/heron",
+      "kind": "figure",
+      "name": "Rent",
+      "order": 5120,
+      "depth": 1,
+      "side": [
+        {
+          "said": "about $2.05 an hour"
+        }
+      ],
+      "acts": [
+        {
+          "key": "verb:copy",
+          "copy": "about $2.05 an hour"
+        }
+      ],
+      "parent": "row:machine/heron:spend"
+    }
+  },
+  {
+    "key": "row:machine/heron:spend:rent-today",
+    "kind": "row",
+    "row": {
+      "key": "row:machine/heron:spend:rent-today",
+      "place": "machine/heron",
+      "kind": "figure",
+      "name": "Rent Today",
+      "order": 6144,
+      "depth": 1,
+      "side": [
+        {
+          "said": "about $41"
+        }
+      ],
+      "acts": [
+        {
+          "key": "verb:copy",
+          "copy": "about $41"
+        }
+      ],
+      "parent": "row:machine/heron:spend"
+    }
+  },
+  {
+    "key": "row:machine/heron:spend:rent-month",
+    "kind": "row",
+    "row": {
+      "key": "row:machine/heron:spend:rent-month",
+      "place": "machine/heron",
+      "kind": "figure",
+      "name": "Rent This Month",
+      "order": 7168,
+      "depth": 1,
+      "side": [
+        {
+          "said": "about $311"
+        }
+      ],
+      "acts": [
+        {
+          "key": "verb:copy",
+          "copy": "about $311"
+        }
+      ],
+      "parent": "row:machine/heron:spend"
+    }
+  },
+  {
+    "key": "row:machine/heron:spend:rented-since",
+    "kind": "row",
+    "row": {
+      "key": "row:machine/heron:spend:rented-since",
+      "place": "machine/heron",
+      "kind": "figure",
+      "name": "Rented Since",
+      "order": 8192,
+      "depth": 1,
+      "side": [
+        {
+          "as": "moment",
+          "at": 1796977800000
+        }
+      ],
+      "acts": [
+        {
+          "key": "verb:copy",
+          "copy": {
+            "as": "moment",
+            "at": 1796977800000
+          }
+        }
+      ],
+      "parent": "row:machine/heron:spend"
+    }
+  },
+  {
+    "key": "row:machine/heron:spend:made-for",
+    "kind": "row",
+    "row": {
+      "key": "row:machine/heron:spend:made-for",
+      "place": "machine/heron",
+      "kind": "figure",
+      "name": "Made For",
+      "order": 9216,
+      "depth": 1,
+      "side": [
+        {
+          "said": "Tide Tables"
+        }
+      ],
+      "acts": [
+        {
+          "key": "verb:more",
+          "step": "rows",
+          "to": "cell/TIDE01"
+        },
+        {
+          "key": "verb:copy",
+          "copy": "TIDE01"
+        }
+      ],
+      "parent": "row:machine/heron:spend",
+      "thing": "cell:TIDE01"
+    }
+  },
+  {
     "key": "row:machine/heron:spend:cell:REEF02",
     "kind": "row",
     "row": {
@@ -6330,7 +6512,7 @@
       "place": "machine/heron",
       "kind": "figure",
       "name": "Reef Survey",
-      "order": 5120,
+      "order": 10240,
       "depth": 1,
       "side": [
         {
@@ -6354,7 +6536,7 @@
       "place": "machine/heron",
       "kind": "figure",
       "name": "Mend the Nets",
-      "order": 6144,
+      "order": 11264,
       "depth": 1,
       "side": [
         {
@@ -6378,7 +6560,7 @@
       "place": "machine/heron",
       "kind": "figure",
       "name": "Tide Tables",
-      "order": 7168,
+      "order": 12288,
       "depth": 1,
       "side": [
         {
@@ -6402,7 +6584,7 @@
       "place": "machine/heron",
       "kind": "part",
       "name": "Footprint",
-      "order": 8192,
+      "order": 13312,
       "depth": 0,
       "side": [
         {
@@ -6442,7 +6624,7 @@
       "place": "machine/heron",
       "kind": "figure",
       "name": "Processor",
-      "order": 9216,
+      "order": 14336,
       "depth": 1,
       "side": [
         {
@@ -6472,7 +6654,7 @@
       "place": "machine/heron",
       "kind": "figure",
       "name": "Memory",
-      "order": 10240,
+      "order": 15360,
       "depth": 1,
       "side": [
         {
@@ -6501,7 +6683,7 @@
       "place": "machine/heron",
       "kind": "figure",
       "name": "Disk",
-      "order": 11264,
+      "order": 16384,
       "depth": 1,
       "side": [
         {
@@ -6530,7 +6712,7 @@
       "place": "machine/heron",
       "kind": "figure",
       "name": "Processor Pressure",
-      "order": 12288,
+      "order": 17408,
       "depth": 1,
       "side": [
         {
@@ -6554,7 +6736,7 @@
       "place": "machine/heron",
       "kind": "figure",
       "name": "Memory Pressure",
-      "order": 13312,
+      "order": 18432,
       "depth": 1,
       "side": [
         {
@@ -6578,7 +6760,7 @@
       "place": "machine/heron",
       "kind": "figure",
       "name": "Disk Pressure",
-      "order": 14336,
+      "order": 19456,
       "depth": 1,
       "side": [
         {
@@ -6602,7 +6784,7 @@
       "place": "machine/heron",
       "kind": "figure",
       "name": "Agents' Slice",
-      "order": 15360,
+      "order": 20480,
       "depth": 1,
       "side": [
         {
@@ -6626,7 +6808,7 @@
       "place": "machine/heron",
       "kind": "figure",
       "name": "Traffic",
-      "order": 16384,
+      "order": 21504,
       "depth": 1,
       "side": [
         {
@@ -6650,7 +6832,7 @@
       "place": "machine/heron",
       "kind": "figure",
       "name": "Queue",
-      "order": 17408,
+      "order": 22528,
       "depth": 1,
       "side": [
         {
@@ -6674,7 +6856,7 @@
       "place": "machine/heron",
       "kind": "figure",
       "name": "What Holds Disk",
-      "order": 18432,
+      "order": 23552,
       "depth": 1,
       "side": [
         {
@@ -6698,7 +6880,7 @@
       "place": "machine/heron",
       "kind": "part",
       "name": "Health",
-      "order": 19456,
+      "order": 24576,
       "depth": 0,
       "side": [
         {
@@ -6732,7 +6914,7 @@
       "key": "row:machine/heron:health:measured",
       "kind": "figure",
       "name": "Measured",
-      "order": 20480,
+      "order": 25600,
       "parent": "row:machine/heron:health",
       "place": "machine/heron",
       "side": [
@@ -6751,7 +6933,7 @@
       "place": "machine/heron",
       "kind": "part",
       "name": "Landed",
-      "order": 21504,
+      "order": 26624,
       "depth": 0,
       "side": [
         {
@@ -6771,7 +6953,7 @@
       "place": "machine/heron",
       "kind": "figure",
       "name": "Name",
-      "order": 22528,
+      "order": 27648,
       "depth": 0,
       "side": [
         {
@@ -6796,7 +6978,7 @@
       "place": "machine/heron",
       "kind": "figure",
       "name": "System",
-      "order": 23552,
+      "order": 28672,
       "depth": 0,
       "side": [
         {
@@ -6819,7 +7001,7 @@
       "place": "machine/heron",
       "kind": "act",
       "name": "Start a Session Here",
-      "order": 24576,
+      "order": 29696,
       "depth": 0,
       "glyph": "agent",
       "hue": "action",
@@ -6843,7 +7025,7 @@
       "place": "machine/heron",
       "kind": "act",
       "name": "Update It",
-      "order": 25600,
+      "order": 30720,
       "depth": 0,
       "glyph": "update",
       "hue": "action",
@@ -6867,7 +7049,7 @@
       "place": "machine/heron",
       "kind": "act",
       "name": "Copy the Name",
-      "order": 26624,
+      "order": 31744,
       "depth": 0,
       "glyph": "copy",
       "hue": "action",
@@ -6901,7 +7083,7 @@
         },
         {
           "name": "AI Spend",
-          "said": "$2.05 an hour · $41 today · its cells $31"
+          "said": "about $2.05 an hour · about $41 today · its cells $31"
         },
         {
           "name": "Footprint",
@@ -7499,6 +7681,10 @@
         {
           "said": "none short",
           "keep": 1
+        },
+        {
+          "keep": 0,
+          "said": "loose disks about $0.80 an hour"
         }
       ],
       "glyph": "disk",

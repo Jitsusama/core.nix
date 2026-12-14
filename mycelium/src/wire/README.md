@@ -12,6 +12,9 @@ What `../wire.rs` keeps apart from itself for its length:
   it, one document of it as that answer says it, whole, kept or a
   piece, the ask for a piece, and who asked over a link.
 - `joined.rs`: what a join says of itself to its machine's node.
+- `made_said.rs`: what the program that made a machine says it did
+  to it, stopped, started or released, and what the node answers it
+  kept of the word.
 - `none_joined.rs`: what a start says of the terminals that ever
   joined the session it brings in, and how that word is read.
 - `ran.rs`: what a run says as it goes.
@@ -22,6 +25,7 @@ What `../wire.rs` keeps apart from itself for its length:
   for it.
 - `started.rs`: a program started held, as a node answers the start
   that began it.
+- `starts_act.rs`: what a node's book of starts is asked to do.
 - `taking.rs`: the starts a carry would ask, as a node is asked
   whether it would take them.
 - `tests/`: cases of `../wire.rs` kept apart from it for its length.

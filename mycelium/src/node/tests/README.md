@@ -57,6 +57,21 @@ areas sharing one would hide one from a reader:
   `run_fed/waited.rs` holds the wait on a fed run's asker, for as
   long as it comes further and no longer than a ceiling on the
   whole, and the cases of that wait by itself.
+- `fed_wait.rs`: a start that waits for a machine to be fed, with
+  consts and helpers that its cases alone read. More cases of this
+  wait, and those of a start asked beside one that waits, are in
+  `../mod.rs` still. `fed_wait/starts.rs` holds the wait itself: a
+  start a machine was started again for waits for it to be fed and
+  goes on once it is, and one that tolerates what the machine
+  lacks, or that something else refuses too, waits for no feeding.
+  `fed_wait/unfed.rs` holds what the wait goes on through and what
+  ends it, how long a machine left unfed is kept so, what has one
+  waited for again, and that one watch stands for a machine however
+  many starts waited. `fed_wait/anew.rs` holds a machine kept as
+  unfed anew and what watches it, a machine left unfed that links
+  lacking other names, and the asking for a machine stopped as a
+  start waited, stopped after it linked, or up before a start
+  would ask.
 - `apart.rs`: a lend handed here while no link reaches the machine
   that handed it. It stands past when it would with a link, in the same
   day's count, said in the log once and not each lend. A link back
@@ -593,6 +608,23 @@ areas sharing one would hide one from a reader:
   node is asked of them by either of the request's two words. It
   answers each in the word it was asked in, key for key, and judges
   an ask alike whichever word brought it.
+- `made_said.rs`: what a maker's program says of a machine it made,
+  between the node's dials. A stop is kept where no link holds the
+  machine and answered unkept where one does; a start clears a stop
+  kept and has the make dialled once; a release is taken from the
+  person or the session the make was made for alone, and writes the
+  book where nothing keeps the make linked; a word of a place made
+  at twice is of the newest make there; words past two hundred
+  characters, of more lines than one, holding what a log line writes
+  as an escape or ending as a node's own are refused naming the
+  call, with the place as one word of a shell, as are a place the
+  book holds no make at and a book that can't be read or written;
+  what a way in says its machine stopped by is kept to the same two
+  hundred characters; and the node's socket takes the word as a line
+  and judges a release by who asks. `made_said/names.rs` holds a
+  word of a make whose machine's name is another's to keep, and
+  `made_said/once.rs` that a maker's word and the node's own acts
+  move a make once between them.
 - `made_as_copies.rs`: a machine made under the name of the machine
   that keeps copies. A start whose make a provider names so is
   refused and the machine asked released, one the book holds from

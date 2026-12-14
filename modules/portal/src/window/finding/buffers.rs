@@ -20,6 +20,7 @@ use crate::modes::{Counted, Does, Mode, Step};
 use crate::reach::Asked;
 use crate::window::{By, Ended, Window};
 
+mod ended;
 mod fits;
 mod unlists;
 
@@ -244,6 +245,7 @@ impl<Out: Write> Window<Out> {
     /// said.
     pub(in crate::window) fn buffers_states(&mut self, sessions: Option<Vec<Value>>) {
         let Some(sessions) = sessions else { return };
+        let before = self.ended();
         let said: HashMap<String, _> = sessions.iter().filter_map(became).collect();
         let now = (self.clock)();
         self.buffers.told(|session| said.get(session).cloned(), now);
@@ -253,6 +255,7 @@ impl<Out: Write> Window<Out> {
         self.buffers.working(of.filter_map(worked_on).collect());
         // One that was coming and now isn't is waited for no more.
         self.opens_wanted();
+        self.says_ended(&before);
     }
 
     /// Notes what the node says of the buffers as a cell comes to

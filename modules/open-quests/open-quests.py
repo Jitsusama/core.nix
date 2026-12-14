@@ -4,7 +4,8 @@ A record of open work is kept on another machine, which is given only some quest
 runs where the quests are kept and writes, for each quest that hasn't ended, its id, title,
 status, priority, parent, when it last moved, the sessions its record calls active, and each
 unticked line of its README and its documents that haven't ended: the line's number, the heading
-it sits under and its words, cut at 600 characters. It writes no other word of any document.
+it sits under and its words, cut at 600 characters. Of a quest that ended lately it writes the
+same of every document of its, as told below, and it writes no other word of any document.
 
     open-quests write --quests FOLDER --into FOLDER [--seen FILE] [--lines FOLDER]
 
@@ -24,13 +25,34 @@ last. One pass writes at a time, and one that finds no quest where a list names 
 reader can tell a quest that ended from one this machine never held. A quest whose README can't
 be read is named in the index's `unread` and said on stderr, never left out unsaid.
 
-A quest that ended in the last three weeks, by when its README was last written, also goes out
-with what it left: its line as an open quest's, without its sessions, when it ended, and each
-line still unticked in its README and in every document of its, ended or not. They go in
-`open-quests-left-a-00.json` and on, named by the index's `left` as the quests' parts are, the
-last to end first and four hundred at the most, the rest counted. A quest may end with work
-nobody took up, as one that ends as its last change merges, before what it made has reached
-anyone; the reader elsewhere shows what such a quest left until someone says whose it is.
+A quest that ended in the last three weeks also goes out with what it left: its line as an
+open quest's, without its sessions, when it ended, and each line still unticked in its README
+and in every document of its, ended or not. They go in `open-quests-left-a-00.json` and on,
+named by the index's `left` as the quests' parts are, the last to end first and no more than
+ten parts of them, the rest counted. Their documents are read after every open quest's, so
+a pass short of time is short of these first, counts what it didn't read and reads on the
+next hour. No count of quests bounds them: several hundred end in three weeks, most leaving
+nothing, and one that left nothing costs a line. A quest may end with work nobody took up, as one
+that ends as its last change merges, before what it made has reached anyone; the reader
+elsewhere shows what such a quest left until someone says whose it is, and takes no line of
+it as an instruction, as it takes none of an open quest's.
+
+A quest's README doesn't say when it ended, and the harness's own record of status changes
+holds only those made on this machine, so a pass puts the end at the earliest of what bounds
+it. The README's last write is no earlier than the end, and may be later: a copy laid again
+from another machine, or a restore, writes it again and changes no word. The clock bounds
+it, since a file may be dated ahead, and such a file is put at the pass's own time until its
+date comes. With `--seen`, the earliest write an earlier pass found bounds it for as long as
+the README names the same `updated` day, so a write that changed no word moves no quest back
+into the three weeks. A README that names another day was written by the harness since: the
+quest was opened and ended again, or a session wrote in its Journey, and no file tells the
+two apart. It ended anew as far as a pass can say, and what it left goes out again: showing
+what an old quest left once more costs a reader a look, and taking a quest that ended again
+for the one that ended before would hide what it left. Where no pass kept its end or saw the
+quest open, the day its `updated` names bounds it too, to that day's last hour anywhere: the
+harness stamps the day as a quest ends. A quest the last pass saw open ended since, whatever
+day it names. A README written by hand as ended, under a day long gone and between no two
+passes, is put at that day, and goes by its id alone.
 
 With `--lines`, it also lists what the person said to sessions on this machine these last
 three days by its clock, from the record the harness keeps of it in that folder, a file a
@@ -104,6 +126,7 @@ import fcntl
 import hashlib
 import itertools
 import json
+import math
 import os
 import pathlib
 import re
@@ -142,11 +165,15 @@ MOST_STRAY = 16
 # stand between with a few spaces among it.
 BEFORE = 32
 MOST_OF_A_ROOM = 1024 * 1024
-# How long after a quest ends what it left still goes out, and of how many quests at the most:
-# long enough for someone to say whose its unticked lines are, and few enough that every
-# README written again at once, as a change to them all does, costs a pass a part or two.
+# How long after a quest ends what it left still goes out, and in how many parts at the
+# most: long enough for someone to say whose its unticked lines are, and few enough that the
+# machine sent them is sent a couple of megabytes an hour, however many ended and however
+# long their lines. Over seven hundred ended in three weeks where this was first laid: a
+# count of quests set below what ends would leave the first of them to end unsaid.
 LEFT_FOR = 21 * 24 * 60 * 60
-MOST_LEFT = 400
+MOST_LEFT_PARTS = 10
+# How long after a day opens in UTC it is over everywhere.
+DAY_OVER = 36 * 60 * 60
 # A part's own marks take 5 bytes about one quest's line and 3 more than is counted about many.
 PART = 200 * 1024 - 6
 INDEX = "open-quests.json"
@@ -865,6 +892,10 @@ class Seen:
         self.clock = clock
         self.was: Json = {}
         self.now: Json = {}
+        # When each ended quest ended, by its folder, and the day its README named then: a
+        # time and a day, whatever program kept them.
+        self.ended_was: dict[str, Json] = {}
+        self.ended_now: dict[str, Json] = {}
         self.read_now = 0
         self.unkept = ""
         # What it kept is what this program made of each file, so another program's is no use.
@@ -876,6 +907,10 @@ class Seen:
             files = kept.get("files") if isinstance(kept, dict) else None
             if isinstance(files, dict) and kept.get("program") == self.program:
                 self.was = files
+            ended = kept.get("ended") if isinstance(kept, dict) else None
+            for name, end in ended.items() if isinstance(ended, dict) else ():
+                if (found := kept_end(end)) is not None:
+                    self.ended_was[name] = found
 
     def of(self, path: pathlib.Path) -> Json | None:
         """Give what a file holds, and its time, or None where there is no such file.
@@ -924,13 +959,47 @@ class Seen:
         self.now[str(path)] = {"mark": mark, "refused": why}
         raise UnreadError(why)
 
+    def was_open(self, folder: pathlib.Path) -> bool:
+        """Say whether the last pass read a quest's README as one of a quest not ended."""
+        last = self.was.get(str(folder / "README.md"))
+        holds = last.get("holds") if isinstance(last, dict) else None
+        named = holds.get("fields") if isinstance(holds, dict) else None
+        return isinstance(named, dict) and named.get("status") not in ENDED
+
+    def ended(self, folder: pathlib.Path, readme: Json, now: float) -> float:
+        """Give when a quest ended, as near as the passes can tell, and keep it for the next.
+
+        It is the earliest of what bounds its end: its README's last write, the clock, and
+        what an earlier pass put it at, while the README names the day it named then. Where
+        no pass kept one and none saw the quest open, the day its `updated` names bounds it
+        too. A time the clock gave, for a file dated ahead, is kept by no pass: the clock
+        may be the one that is wrong, and a pass with a right one tells.
+        """
+        day = readme["fields"].get("updated", "")
+        moved: float = readme["moved"]
+        at = min(moved, now)
+        kept = self.ended_was.get(str(folder))
+        if kept is not None and kept["day"] == day:
+            at = min(at, kept["at"])
+        elif kept is None and not self.was_open(folder):
+            at = min(at, day_over(day))
+        if moved <= now:
+            self.ended_now[str(folder)] = {"at": at, "day": day}
+        return at
+
+    def goes_on(self, folder: pathlib.Path) -> None:
+        """Let go of when a quest ended, as it is open: one that ends again ends then."""
+        self.ended_was.pop(str(folder), None)
+
     def keep(self) -> None:
         """Write down what this pass read, for the next, where the account alone reads it.
 
         A pass doesn't ask after every file: not after the documents of a quest whose
         README it couldn't read or that ended long ago, nor after a file settled as it stands.
         What the last pass kept of one stays kept while the file is there, and is used
-        only where the file stands as it did. A pass that asked after no file, as one
+        only where the file stands as it did; when a quest ended stays kept the same way,
+        while its folder is there and no pass reads it as open. A pass that asked after no
+        file, as one
         whose quests have gone astray, leaves what was kept as it is. One that can't
         write it down says so and lays its list all the same, and is failed once that is
         laid: with nothing kept a pass reads no further than the last did, and a record
@@ -941,7 +1010,12 @@ class Seen:
         last = {
             name: kept for name, kept in self.was.items() if name not in self.now and there(name)
         }
-        kept = {"program": self.program, "files": last | self.now}
+        ended = {
+            name: end
+            for name, end in self.ended_was.items()
+            if name not in self.ended_now and there(name)
+        }
+        kept = {"program": self.program, "files": last | self.now, "ended": ended | self.ended_now}
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
             lay(self.path, json.dumps(kept).encode(), 0o600)
@@ -1005,6 +1079,31 @@ def stamp(seconds: float) -> str:
     except ValueError, OverflowError, OSError:
         return ""
     return at.strftime("%Y-%m-%dT%H:%MZ")
+
+
+def kept_end(kept: object) -> Json | None:
+    """Give what a record holds of a quest's end where it is a time and a day, or nothing."""
+    if not isinstance(kept, dict):
+        return None
+    at, day = kept.get("at"), kept.get("day")
+    if isinstance(at, bool) or not isinstance(at, int | float) or not isinstance(day, str):
+        return None
+    try:
+        at = float(at)
+    except OverflowError:
+        # A whole number larger than any time: a damaged record's, and no end of a quest.
+        return None
+    return {"at": at, "day": day} if math.isfinite(at) else None
+
+
+def day_over(day: str) -> float:
+    """Give when a day the harness names is over everywhere, or no time where it names none."""
+    try:
+        named = dt.date.fromisoformat(day)
+        opens = dt.datetime(named.year, named.month, named.day, tzinfo=dt.UTC)
+        return opens.timestamp() + DAY_OVER
+    except ValueError, OverflowError:
+        return math.inf
 
 
 def journeyed(folder: pathlib.Path) -> float:
@@ -1083,21 +1182,15 @@ def left_open(
     return listed, ended, unread, moved
 
 
-def quest(folder: pathlib.Path, seen: Seen, since: float) -> Json | None:
-    """Give one quest's line, its id alone where it ended long ago, or None with no README.
+def quest(folder: pathlib.Path, seen: Seen, readme: Json, ended: str | None = None) -> Json:
+    """Give one quest's line from its README as read: an open one's, or one's that ended.
 
     Its id is its folder's name: the folder is the fact, and an `id` in its README a claim.
-    A quest that has ended is marked as that. One whose README was last written since a time
-    ended lately, as far as a file can say, and its line says when and what it left unticked,
-    in its ended documents too; it names no session, since none works on it.
+    A quest given when it ended is marked as ended, and its line says when and what it left
+    unticked, in its ended documents too; it names no session, since none works on it.
     """
-    readme = seen.of(folder / "README.md")
-    if readme is None:
-        return None
     said = readme["fields"]
-    over = said.get("status") in ENDED
-    if over and readme["moved"] < since:
-        return {"id": folder.name, "ended": True}
+    over = ended is not None
     line: Json = {"id": folder.name} | ({"ended": True} if over else {})
     line.update(
         {
@@ -1106,17 +1199,16 @@ def quest(folder: pathlib.Path, seen: Seen, since: float) -> Json | None:
             if name in said
         }
     )
-    listed, ended, unread, moved = left_open(folder, seen, over=over)
+    listed, at_an_end, unread, moved = left_open(folder, seen, over=over)
     if readme["items"]:
         listed.insert(0, {"name": "README.md", "stage": "readme", "items": readme["items"]})
     # An ended quest moved when it ended: a note laid beside it since is no work on it.
-    moved = readme["moved"] if over else max(moved, readme["moved"], journeyed(folder))
-    line["moved"] = stamp(moved)
+    line["moved"] = ended if over else stamp(max(moved, readme["moved"], journeyed(folder)))
     line["open"] = sum(len(document["items"]) for document in listed)
     if unread:
         line["unread_documents"] = unread
-    if ended:
-        line["left_at_an_end"] = ended
+    if at_an_end:
+        line["left_at_an_end"] = at_an_end
     if readme["home"]:
         # Its documents stay home: no title and no line, only how much it leaves open.
         return {**line, "home": True} | ({"torn": True} if readme["torn"] else {})
@@ -1195,13 +1287,16 @@ def letter(into: pathlib.Path) -> str:
 def every(quests: pathlib.Path, seen: Seen) -> Read:
     """Read every quest: the lines of the open, and the ids of the ended and of the unread.
 
-    With them go the lines of those that ended lately, the last to end first.
+    With them go the lines of those that ended lately, the last to end first. Their
+    documents are read after every open quest's: a pass short of time is short of what
+    ended quests left before it is short of open work.
     """
     found: list[Json] = []
     ended: list[str] = []
     unread: list[str] = []
     left: list[Json] = []
-    since = dt.datetime.now(dt.UTC).timestamp() - LEFT_FOR
+    lately: list[tuple[str, str, Json]] = []
+    now = dt.datetime.now(dt.UTC).timestamp()
     with os.scandir(quests) as entries:
         folders = sorted(
             entry.name
@@ -1210,23 +1305,32 @@ def every(quests: pathlib.Path, seen: Seen) -> Read:
         )
     for name in folders:
         try:
-            line = quest(quests / name, seen, since)
+            readme = seen.of(quests / name / "README.md")
+            if readme is None:
+                continue
+            if readme["fields"].get("status") in ENDED:
+                at = seen.ended(quests / name, readme, now)
+                ended.append(name)
+                if at >= now - LEFT_FOR:
+                    lately.append((stamp(at), name, readme))
+            else:
+                seen.goes_on(quests / name)
+                found.append(quest(quests / name, seen, readme))
         except (UnreadError, OSError, ValueError) as why:
             # One quest that can't be read costs the list that quest, and says so.
             print(f"open-quests: {name} is not listed: {why}", file=sys.stderr)
             unread.append(name)
-            continue
-        if line is None:
-            continue
-        if line.get("ended"):
-            ended.append(name)
-            if "moved" in line:
-                left.append(line)
-        else:
-            found.append(line)
     # A time to the minute orders as it reads, and two of one minute go by their ids.
-    left.sort(key=lambda line: (line["moved"], line["id"]), reverse=True)
-    return found, ended, unread, left
+    lately.sort(key=lambda one: one[:2], reverse=True)
+    for moved, name, readme in lately:
+        try:
+            left.append(quest(quests / name, seen, readme, moved))
+        except (UnreadError, OSError, ValueError) as why:
+            # Named as unread and not as ended, as a quest that can't be read is.
+            print(f"open-quests: {name} is not listed: {why}", file=sys.stderr)
+            ended.remove(name)
+            unread.append(name)
+    return found, ended, sorted(unread), left
 
 
 def its_own(value: object, shape: re.Pattern[str]) -> bool:
@@ -1490,9 +1594,29 @@ def said_parts(into: pathlib.Path, goes_by: str, told: Json) -> Json:
     }
 
 
+def held_back(lines: list[Json]) -> Json:
+    """Count what is held back of quests' lines: those kept home, and the words withheld."""
+    return {
+        "kept_home": sum(1 for line in lines if line.get("home")),
+        "withheld": sum(
+            1
+            for line in lines
+            for document in line.get("documents", [])
+            for item in document["items"]
+            if "withheld" in item
+        )
+        + sum(1 for line in lines if "title_withheld" in line),
+    }
+
+
 def left_parts(into: pathlib.Path, goes_by: str, left: list[Json]) -> Json:
-    """Lay what the quests that ended lately left, in parts, and give the index's word."""
-    goes = left[:MOST_LEFT]
+    """Lay what the quests that ended lately left, in parts, and give the index's word.
+
+    No more parts are laid than a pass lays of them: the quests past those, the first to
+    have ended, are counted.
+    """
+    split = [part for part in parts([fitted(line) for line in left])[:MOST_LEFT_PARTS] if part]
+    goes = left[: sum(len(part) for part in split)]
     named = [
         {
             **laid(
@@ -1501,8 +1625,7 @@ def left_parts(into: pathlib.Path, goes_by: str, left: list[Json]) -> Json:
             ),
             "quests": len(part),
         }
-        for at, part in enumerate(parts([fitted(line) for line in goes]))
-        if part
+        for at, part in enumerate(split)
     ]
     return {
         "days": LEFT_FOR // (24 * 60 * 60),
@@ -1511,6 +1634,7 @@ def left_parts(into: pathlib.Path, goes_by: str, left: list[Json]) -> Json:
         "with_open_lines": sum(1 for line in goes if line["open"]),
         "open_lines": sum(line["open"] for line in goes),
         "unread_documents": sum(line.get("unread_documents", 0) for line in goes),
+        **held_back(goes),
         "parts": named,
     }
 
@@ -1540,15 +1664,7 @@ def listed(
         "unread_documents": sum(line.get("unread_documents", 0) for line in found),
         "with_open_lines": sum(1 for line in found if line["open"]),
         "open_lines": sum(line["open"] for line in found),
-        "kept_home": sum(1 for line in found if line.get("home")),
-        "withheld": sum(
-            1
-            for line in found
-            for document in line.get("documents", [])
-            for item in document["items"]
-            if "withheld" in item
-        )
-        + sum(1 for line in found if "title_withheld" in line),
+        **held_back(found),
         "files_read": seen.read_now,
         "parts": named,
         "left": left_parts(into, goes_by, left),
@@ -1563,7 +1679,7 @@ def listed(
     kept |= {part["name"] for part in index.get("lines", {}).get("parts", [])}
     kept |= {part["name"] for part in index["left"]["parts"]}
     other = "b" if goes_by == "a" else "a"
-    last = re.compile(rf"open-quests-(?:ended-{other}|(?:lines-|left-)?{other}-\d\d)\.json")
+    last = re.compile(rf"open-quests-(?:ended-{other}|(?:lines-|left-)?{other}-\d\d+)\.json")
     for entry in os.scandir(into):
         if OURS.fullmatch(entry.name) and entry.name not in kept and not last.fullmatch(entry.name):
             with contextlib.suppress(OSError):
@@ -1634,7 +1750,9 @@ def main() -> int:
     left = index["left"]
     print(
         f"{left['quests']} quests ended in the last {left['days']} days, "
-        f"{left['with_open_lines']} of them leaving {left['open_lines']} lines unticked"
+        f"{left['with_open_lines']} of them leaving {left['open_lines']} lines unticked; "
+        f"{left['kept_home']} kept home, {left['withheld']} lines withheld, "
+        f"{left['unread_documents']} documents unread"
         + (f"; {left['more']} more ended in them than a pass lists" if left["more"] else "")
     )
     if "lines" in index:

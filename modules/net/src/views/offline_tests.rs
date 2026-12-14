@@ -4,7 +4,7 @@
 use terminal_kit::layout::{self, Room};
 use terminal_kit::{Exit, Pen};
 
-use crate::model::{Network, Offline};
+use crate::model::{Network, Offline, SourceState};
 use crate::views::tests::{ROOMS, network, now};
 use crate::views::{census, devices, devices_json, find, find_at, home, home_json};
 
@@ -183,6 +183,8 @@ fn a_console_off_asked_for_is_refused_as_off_and_since_when() {
         "GAME CONSOLE 2",
         "mac:02:00:00:00:00:18",
         "02:00:00:00:00:1E",
+        "mac:02:00:00:00:00:1e",
+        "MAC:02:00:00:00:00:1E",
     ] {
         let failure = find(&network, word).expect_err("a console off has no page");
         assert_eq!(
@@ -230,6 +232,91 @@ fn a_refusal_says_since_when_as_of_now_as_the_line_does_and_how_old_its_record_i
 }
 
 #[test]
+fn a_refusal_from_a_source_not_answering_says_when_it_last_did_under_a_fresh_record() {
+    // eero's daemon stopped three hours ago while net's goes on writing
+    // what it last listed: net's record is fresh, eero's news isn't.
+    let mut network = network();
+    let eero = network
+        .sources
+        .iter_mut()
+        .find(|source| source.name == "eero")
+        .expect("the golden record reads eero");
+    eero.state = SourceState::Unreachable;
+    eero.read_at = Some(network.collected_at - 3 * 3600);
+    let failure = find(&network, "game console 2").expect_err("it's off");
+    assert_eq!(
+        failure.why.as_deref(),
+        Some("eero last saw it on the network 7 d 2 h ago, as eero last answered 3 h ago"),
+        "a refusal from a list eero stopped giving was said as news of now"
+    );
+}
+
+#[test]
+fn a_refusal_says_each_of_a_quiet_source_and_an_old_record_that_holds() {
+    const HOUR: u64 = 3600;
+    let golden = network();
+    let at = golden.collected_at;
+    for (case, quiet, state, read_at, after, said) in [
+        (
+            "eero unheard since its first answer",
+            "eero",
+            SourceState::Unreachable,
+            None,
+            0,
+            "7 d 2 h ago, though eero isn't answering",
+        ),
+        (
+            "eero signed out",
+            "eero",
+            SourceState::SignedOut,
+            Some(at - 3 * HOUR),
+            0,
+            "7 d 2 h ago, as eero last answered 3 h ago",
+        ),
+        (
+            "eero quiet under a record an hour old",
+            "eero",
+            SourceState::Unreachable,
+            Some(at - 3 * HOUR),
+            HOUR,
+            "7 d 3 h ago, as eero last answered 4 h ago, by net's record read 1 h ago",
+        ),
+        (
+            "eero unheard under a record an hour old",
+            "eero",
+            SourceState::Unreachable,
+            None,
+            HOUR,
+            "7 d 3 h ago, though eero isn't answering, by net's record read 1 h ago",
+        ),
+        (
+            "the modem quiet, eero answering",
+            "modem",
+            SourceState::Unreachable,
+            Some(at - 3 * HOUR),
+            0,
+            "7 d 2 h ago",
+        ),
+    ] {
+        let mut network = golden.clone();
+        if let Some(source) = network
+            .sources
+            .iter_mut()
+            .find(|source| source.name == quiet)
+        {
+            source.state = state;
+            source.read_at = read_at;
+        }
+        let failure = find_at(&network, "game console 2", at + after).expect_err("it's off");
+        assert_eq!(
+            failure.why,
+            Some(format!("eero last saw it on the network {said}")),
+            "{case} was said otherwise"
+        );
+    }
+}
+
+#[test]
 fn a_device_on_named_for_an_off_consoles_address_doesnt_answer_for_it() {
     let mut network = network();
     network.devices[0].name = "02:00:00:00:00:18".into();
@@ -238,6 +325,23 @@ fn a_device_on_named_for_an_off_consoles_address_doesnt_answer_for_it() {
         found.map_err(|failure| failure.exit),
         Err(Exit::Unavailable),
         "a device on whose name spells a console off's address was taken for it"
+    );
+}
+
+#[test]
+fn a_console_on_answers_for_its_name_though_a_second_of_it_is_off() {
+    let mut network = network();
+    let at = network
+        .devices
+        .iter()
+        .position(|device| device.name == "game console 1")
+        .expect("the console on");
+    network.devices[at].name = "game console 2".into();
+    let found = find(&network, "game console 2").map(|device| device.id.clone());
+    assert_eq!(
+        found.map_err(|failure| failure.exit),
+        Ok(network.devices[at].id.clone()),
+        "a console on was refused as off for a second of its name off"
     );
 }
 
@@ -257,9 +361,10 @@ fn a_record_written_before_consoles_off_were_kept_reads_with_none() {
 
 #[test]
 fn two_consoles_off_by_one_name_are_refused_as_the_one_eero_lists_first() {
-    // The second last on later than the first, so the refusal is held to
-    // eero's order, the last on first, not to the times net reads.
-    let later = network().offline[0].since.map(|since| since + 60);
+    // The second last on an hour after the first, so it reads otherwise
+    // and the refusal is held to eero's order, the last on first, not to
+    // the times net reads.
+    let later = network().offline[0].since.map(|since| since + 3600);
     let network = with_another_off("game console 2", later);
     let failure = find(&network, "game console 2").expect_err("both are off");
     assert_eq!(
@@ -271,14 +376,24 @@ fn two_consoles_off_by_one_name_are_refused_as_the_one_eero_lists_first() {
 
 #[test]
 fn a_device_on_is_found_by_its_hardware_address_in_any_case() {
-    let network = network();
-    let console = find(&network, "game console 1").expect("the console on");
+    let mut network = network();
+    let at = network
+        .devices
+        .iter()
+        .position(|device| device.name == "game console 1")
+        .expect("the console on");
+    // Docked, it's also its Wi-Fi address eero keeps off, which net once
+    // gave as the id of a console off.
+    network.devices[at].macs.push("02:00:00:00:00:1f".into());
+    let console = &network.devices[at];
     let mac = console.macs[0].to_uppercase();
-    assert_eq!(
-        find(&network, &mac).map(|device| &device.name).ok(),
-        Some(&console.name),
-        "a device on isn't found by its hardware address"
-    );
+    for word in [mac.as_str(), "02:00:00:00:00:1F", "mac:02:00:00:00:00:1f"] {
+        assert_eq!(
+            find(&network, word).map(|device| &device.name).ok(),
+            Some(&console.name),
+            "a device on isn't found by its hardware address {word}"
+        );
+    }
 }
 
 #[test]

@@ -22,7 +22,8 @@
       "concern:busy:eero:3:2.4 GHz",
       "concern:weak:mac:00:00:5e:00:53:10:2.4 GHz:eero:3",
       "concern:ceiling:modem:down",
-      "concern:ceiling:modem:up"
+      "concern:ceiling:modem:up",
+      "away:mac:00:00:5e:00:53:50"
     ],
     "told": [
       {
@@ -48,6 +49,20 @@
   },
   "domain": "net",
   "kinds": {
+    "away": [
+      {
+        "id": "mac:00:00:5e:00:53:50",
+        "key": "away:mac:00:00:5e:00:53:50",
+        "kind": "away",
+        "macs": ["00:00:5e:00:53:50"],
+        "model": "Steam Deck",
+        "name": "<b>Deck</b>",
+        "roles": ["game-console"],
+        "since": 1699827200,
+        "source": "eero",
+        "vendor": null
+      }
+    ],
     "concern": [
       {
         "concern": "lost",

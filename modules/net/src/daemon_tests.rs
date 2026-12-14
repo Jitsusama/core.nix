@@ -311,7 +311,43 @@ fn a_report_standing_over_a_move_is_a_miss_not_a_hearing() {
             false
         ),
         [false, true],
-        "a report standing over a move held a second round home"
+        "a report a round took, standing over a move, held a second round home"
+    );
+    // The reader writes on its own minute, so about half of moves find a
+    // report it wrote after the last round at home, which no round took:
+    // it's heard once more and the round after is a hiccup, so the move is
+    // met at home for two rounds, the most it can be.
+    assert_eq!(
+        met(
+            before,
+            &[
+                Read::SwitchAt(NOW - 40),
+                Read::SwitchAt(NOW - 40),
+                Read::Neither
+            ],
+            NOW,
+            60,
+            false
+        ),
+        [false, false, true],
+        "a report no round took, standing over a move, held other than two rounds home"
+    );
+    // A round that reads no report forgets nothing of the stamp it took,
+    // so the same report read again after it is a miss still.
+    assert_eq!(
+        met(
+            before,
+            &[
+                Read::SwitchAt(NOW - 100),
+                Read::Neither,
+                Read::SwitchAt(NOW - 100)
+            ],
+            NOW,
+            60,
+            false
+        ),
+        [false, true, true],
+        "a report read again after a round that read none was heard anew"
     );
 }
 
@@ -333,46 +369,106 @@ fn the_journal_says_once_each_time_tvs_turn_and_why() {
         said,
         [
             None,
-            Some(
-                "net: TVs are met as away, as 2 rounds running heard neither the modem nor the \
-                 switch"
-                    .to_owned()
-            ),
+            Some(format!("net: TVs are met as away, as {MISSED_TWICE}")),
             None,
             Some("net: TVs are met at home again".to_owned()),
             None,
         ],
         "a turn wasn't said once, or no turn was"
     );
-    for (home, now, away, why) in [
-        (Home::default(), NOW, true, "the last record was away"),
+    let missed_once = Home {
+        missed: 1,
+        ..heard_at(NOW - 60)
+    };
+    for (case, home, now, away, why) in [
         (
+            "a start whose record was away",
+            Home::default(),
+            NOW,
+            true,
+            "the last record was away",
+        ),
+        (
+            "a start before any round heard",
             Home::default(),
             NOW,
             false,
-            "no round since net started has heard the modem or the switch",
+            "no round since net started has heard the modem or a new switch report",
         ),
         (
+            "a wake six hours on",
             heard_at(NOW),
             NOW + 6 * 3600,
             false,
-            "no round has heard the modem or the switch in the last 3 min by the clock",
+            LONG,
+        ),
+        ("a clock set back", heard_at(NOW), NOW - 600, false, LONG),
+        // Where a round was missed before a suspend, the count is said
+        // first, as the first reason that holds.
+        (
+            "a wake after a missed round",
+            missed_once,
+            NOW + 6 * 3600,
+            false,
+            MISSED_TWICE,
         ),
     ] {
         let mut home = home;
         let met = home.round(false, &Err("no report".to_owned()), away, now);
-        assert!(met.away, "a start away was met at home");
+        assert!(met.away, "{case} was met at home");
         assert_eq!(
             met.said,
             Some(format!("net: TVs are met as away, as {why}")),
-            "a start away said otherwise why"
+            "{case} said otherwise why"
         );
     }
+}
+
+/// What the journal says of two rounds running that heard nothing new.
+const MISSED_TWICE: &str =
+    "2 rounds running heard neither the modem nor a new report from the switch";
+/// What it says of a round long after the last that heard.
+const LONG: &str =
+    "no round has heard the modem or a new switch report in the last 3 min by the clock";
+
+#[test]
+fn a_switch_report_standing_through_a_modem_outage_costs_a_round_until_it_moves() {
+    const NOW: u64 = 1_800_000_000;
+    use Read::SwitchAt;
+    // A live switch whose reader is slower than two rounds: each round
+    // through the outage finds the same report until it writes the next.
+    let stamp = NOW - 10;
+    let rounds = rounds(
+        Home::default(),
+        &[
+            SwitchAt(stamp),
+            SwitchAt(stamp),
+            SwitchAt(stamp),
+            SwitchAt(stamp + 180),
+        ],
+        NOW,
+        60,
+        false,
+    );
+    assert_eq!(
+        rounds,
+        [
+            (false, None),
+            (false, None),
+            (
+                true,
+                Some(format!("net: TVs are met as away, as {MISSED_TWICE}"))
+            ),
+            (false, Some("net: TVs are met at home again".to_owned())),
+        ],
+        "a report standing through an outage cost otherwise, or wasn't said so"
+    );
 }
 
 #[test]
 fn a_round_after_a_suspend_or_a_clock_set_back_is_met_as_away() {
     const NOW: u64 = 1_800_000_000;
+    use Read::{Neither, SwitchAt};
     for (case, now, want) in [
         ("a round missed after one heard", NOW + 60, false),
         ("the last a hearing holds", NOW + HEARD_FOR, false),
@@ -403,6 +499,25 @@ fn a_round_after_a_suspend_or_a_clock_set_back_is_met_as_away() {
         home.round(false, &Ok(answering(NOW - 10)), false, NOW + 240)
             .away,
         "a report left from before a suspend held the wake home"
+    );
+    // One the reader wrote after that round, before the lid shut, wasn't
+    // taken: the wake hears it once and the round after is a hiccup, so
+    // it's home two rounds, as a move is.
+    let shut = Home {
+        at: Some(NOW),
+        reported: Some(NOW - 10),
+        ..Home::default()
+    };
+    assert_eq!(
+        met(
+            shut,
+            &[SwitchAt(NOW + 20), Neither, Neither],
+            NOW + 240,
+            60,
+            false
+        ),
+        [false, false, true],
+        "a wake to a report no round took wasn't home two rounds at most"
     );
 }
 

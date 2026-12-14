@@ -53,6 +53,10 @@ pub struct Part {
     pub glyph: Option<&'static str>,
     pub hue: Option<&'static str>,
     pub facts: Vec<Value>,
+    /// Facts only its own drawer says, after `facts`, and the detail
+    /// that drawer folds away: neither is Home's.
+    pub drawn: Vec<Value>,
+    pub nerd: Vec<Value>,
 }
 
 /// A part as the top lists it: its row's id, the vocabulary's id of its
@@ -298,12 +302,7 @@ fn row(realm: &Realm, listed: &Listed, part: Part) -> Value {
         "acts": [cells_place::step(listed.to)],
     });
     // A drawer only where it says more than the row does.
-    let drawn = if listed.id == "cells" {
-        &cells_drawn(realm)
-    } else {
-        &part.facts
-    };
-    if says_more(realm, listed, drawn) {
+    if drawn(realm, listed, &part).is_some() {
         row["drawer"] = json!(format!("{DRAWER}{}", listed.id));
         if let Some(acts) = row["acts"].as_array_mut() {
             acts.push(json!({"key": "verb:details", "step": "drawer"}));
@@ -459,21 +458,31 @@ fn says_more(realm: &Realm, listed: &Listed, facts: &[Value]) -> bool {
     facts.iter().any(|fact| fact["name"] != name)
 }
 
-/// The drawer of the part `id`: Cells' names who needs him and whom he
-/// was with; any other's holds the facts its part gives Home's. None
-/// for a part whose drawer would only say its row again.
+/// The facts the drawer of the part `listed` holds, `part` being what
+/// it says now: Cells' name who needs him and whom he was with; any
+/// other's are those its part gives Home's, then those only its own
+/// drawer says. None for a part whose drawer would only say its row
+/// again, having no detail folded away either.
+fn drawn(realm: &Realm, listed: &Listed, part: &Part) -> Option<Vec<Value>> {
+    let mut facts = if listed.id == "cells" {
+        cells_drawn(realm)
+    } else {
+        part.facts.clone()
+    };
+    facts.extend(part.drawn.iter().cloned());
+    (says_more(realm, listed, &facts) || !part.nerd.is_empty()).then_some(facts)
+}
+
+/// The drawer of the part `id`, where it says more than its row.
 pub fn drawer(realm: &Realm, id: &str) -> Option<Value> {
     let words = &realm.inputs.words;
     let listed = PARTS.iter().find(|listed| listed.id == id)?;
-    let facts = if id == "cells" {
-        cells_drawn(realm)
-    } else {
-        (listed.of)(realm).facts
-    };
-    if !says_more(realm, listed, &facts) {
-        return None;
-    }
+    let part = (listed.of)(realm);
+    let facts = drawn(realm, listed, &part)?;
     let mut drawer = json!({"title": words.names.word(listed.word), "facts": facts});
+    if !part.nerd.is_empty() {
+        drawer["nerd"] = json!(part.nerd);
+    }
     // Only Cells has words for what it's of; a realm with no name, as on
     // a machine with no node, has none to say either.
     let eyebrow = words.cells.word("eyebrow");
@@ -490,7 +499,12 @@ mod tests {
 
     #[test]
     fn the_top_is_made_as_the_contract_writes_it() {
-        let drawers = [SUMMARY, "drawer:mycelium:cells", "drawer:mycelium:spend"];
+        let drawers = [
+            SUMMARY,
+            "drawer:mycelium:cells",
+            "drawer:mycelium:machines",
+            "drawer:mycelium:spend",
+        ];
         contract::holds(PLACE, &drawers);
     }
 

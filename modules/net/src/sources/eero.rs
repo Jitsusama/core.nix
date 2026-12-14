@@ -7,6 +7,8 @@
 //! kept apart, with when it was last on. The whole of what eero says of
 //! each device on the network stays under `detail.eero`.
 
+use std::cmp::Reverse;
+
 use serde_json::{Map, Value};
 
 use crate::model::{
@@ -98,41 +100,85 @@ pub fn read(record: Result<Value, String>, now: u64, age: Option<u64>) -> Read {
         devices.push(client_device(client, read_at));
         links.extend(join(client, &nodes));
     }
-    // One on the network isn't also off it. eero's reader splits one
-    // answer in two, so its address can't be in both; but a console
-    // docked on a wire joins by the dock's address while eero keeps its
-    // Wi-Fi one off, or the other way about, and one put away from both
-    // leaves both off. So a console off is the one of its roles and name
-    // on now, or off and last on first, by the other of a wire and Wi-Fi,
-    // and its address is that one's too; two of one name both on Wi-Fi
-    // are two consoles.
-    let mut kept: Vec<(Offline, bool)> = Vec::new();
-    for (off, wired) in offline(&record) {
-        if devices.iter().any(|device| device.id == off.id) {
-            continue;
-        }
-        let docked = devices.iter_mut().find(|device| {
-            device.radios.is_empty() != wired && same_console(&device.roles, &device.name, &off)
-        });
-        if let Some(device) = docked {
-            device.macs.extend(off.macs);
-            continue;
-        }
-        let twin = kept.iter_mut().find(|(each, each_wired)| {
-            *each_wired != wired && same_console(&each.roles, &each.name, &off)
-        });
-        if let Some((each, _)) = twin {
-            each.macs.extend(off.macs);
-            continue;
-        }
-        kept.push((off, wired));
-    }
+    let off = folded(&mut devices, offline(&record));
     Read {
         source,
         devices,
         links,
         internet: internet(&record),
-        offline: kept.into_iter().map(|(off, _)| off).collect(),
+        offline: off,
+    }
+}
+
+/// The consoles `off`, each with whether eero last saw it by a wire, less
+/// those that are one of `devices` or of each other.
+///
+/// One on the network isn't also off it. eero's reader splits one answer
+/// in two, so its address can't be in both; but a console docked on a
+/// wire joins by the dock's address while eero keeps its Wi-Fi one off,
+/// or the other way about, and one put away from both leaves both off.
+/// A console has one Wi-Fi radio but may sit in more than one dock, or on
+/// an adapter, each with an address of its own. So a console of a name,
+/// on or off, takes every wired address off of that name, and one Wi-Fi
+/// address besides its own radio: one on Wi-Fi takes none, so two of one
+/// name on Wi-Fi are two consoles, and one docked takes the Wi-Fi address
+/// last on longest ago, as it left Wi-Fi when it docked. So the rows are
+/// taken oldest first, and a console off is said by its address last on
+/// latest, with that time, and listed last on first.
+fn folded(devices: &mut [Device], mut off: Vec<(Offline, bool)>) -> Vec<Offline> {
+    off.sort_by_key(|(off, _)| off.since);
+    let mut docked: Vec<usize> = Vec::new();
+    let mut kept: Vec<Off> = Vec::new();
+    for (off, wired) in off {
+        if devices.iter().any(|device| device.id == off.id) {
+            continue;
+        }
+        let on = devices
+            .iter()
+            .enumerate()
+            .find(|(at, device)| {
+                (wired || (device.radios.is_empty() && !docked.contains(at)))
+                    && same_console(&device.roles, &device.name, &off)
+            })
+            .map(|(at, _)| at);
+        if let Some(at) = on {
+            devices[at].macs.extend(off.macs);
+            if !wired {
+                docked.push(at);
+            }
+            continue;
+        }
+        let twin = kept.iter_mut().find(|each| {
+            (wired || !each.wifi) && same_console(&each.off.roles, &each.off.name, &off)
+        });
+        match twin {
+            Some(each) => each.take(off, wired),
+            None => kept.push(Off { off, wifi: !wired }),
+        }
+    }
+    kept.sort_by_key(|each| Reverse(each.off.since));
+    kept.into_iter().map(|each| each.off).collect()
+}
+
+/// A console off as `folded` gathers it, and whether it holds a Wi-Fi
+/// address yet.
+struct Off {
+    off: Offline,
+    wifi: bool,
+}
+
+impl Off {
+    /// Takes `other`'s addresses as this console's, by a wire where
+    /// `wired`. One last on later than this is said by: its id, address
+    /// and time lead.
+    fn take(&mut self, other: Offline, wired: bool) {
+        self.wifi |= !wired;
+        if other.since > self.off.since {
+            let earlier = std::mem::replace(&mut self.off, other);
+            self.off.macs.extend(earlier.macs);
+        } else {
+            self.off.macs.extend(other.macs);
+        }
     }
 }
 

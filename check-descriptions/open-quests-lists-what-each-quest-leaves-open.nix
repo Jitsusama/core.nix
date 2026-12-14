@@ -2,7 +2,9 @@
   a pass of open-quests lists each open quest, named by its folder, with its unticked lines,
   each under its heading with the lines that carry it on and cut where it runs long, lists an
   ended quest by its id alone and each one that ended in the last three weeks with when it
-  ended and every line it left unticked, says of a quest that keeps its documents home only
+  ended and every line it left unticked, puts that end at what a pass first found so a README
+  written again with no word changed ends none again and one that names a later day ends anew,
+  says of a quest that keeps its documents home only
   how much it
   leaves open, withholds a title, heading or line shaped like a secret, holding more of a
   terminal's control codes than are weighed or showing as nothing for longer than is gone

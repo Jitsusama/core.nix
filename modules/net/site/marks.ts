@@ -113,6 +113,14 @@ function signal(heard: Signal): string {
   return `<svg class="mk" viewBox="0 0 16 16" aria-hidden="true"><circle class="sig lit" cx="8" cy="13" r="1.3"/>${arcs}</svg>`;
 }
 
+/** A device off the network: its signal's shape with nothing lit, since nothing hears it. */
+const OFF = [
+  '<svg class="mk" viewBox="0 0 16 16" aria-hidden="true">',
+  '<circle class="sig" cx="8" cy="13" r="1.3"/>',
+  ...ARCS.map((arc) => `<path class="sig" d="${arc}"/>`),
+  "</svg>",
+].join("");
+
 /** A flame, which a thermostat heating or set to heat wears. */
 const FLAME =
   "M8 14.5c-2.9 0-4.6-2-4.6-4.5 0-2.6 2-3.8 2.6-6.5 1.3 1 1.7 2.4 1.6 3.6 1-0.6 1.6-1.6 1.7-2.8 1.9 1.5 3.3 3.5 3.3 5.7 0 2.5-1.7 4.5-4.6 4.5z";
@@ -208,4 +216,4 @@ function strip(bars: readonly Bar[], said: string): string {
   return `<svg class="chan" style="--bars: ${room}" viewBox="0 0 ${room * STRIP.pitch} ${STRIP.tall}" role="img" aria-label="${escaped(said)}">${drawn}</svg>`;
 }
 
-export { CLOCK, DOWN, doing, LOOK, lineIn, meter, signal, stop, storey, strip, UP };
+export { CLOCK, DOWN, doing, LOOK, lineIn, meter, OFF, signal, stop, storey, strip, UP };
