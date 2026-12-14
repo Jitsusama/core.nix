@@ -173,6 +173,8 @@ describe("posting in the person's name on a change", () => {
 
 		expect(posting).toEqual({
 			may: false,
+			untold:
+				"This change's host didn't say who wrote it, so it can't be told from the person's own",
 			why: "This change's host didn't say who wrote it, so it can't be told from the person's own, and nothing is posted here. Read it, and write for the person alone: review_draft's render shows a draft as a document.",
 		});
 	});
@@ -185,6 +187,8 @@ describe("posting in the person's name on a change", () => {
 
 		expect(posting).toEqual({
 			may: false,
+			untold:
+				"This change's host didn't say who is signed in, so it can't be told from the person's own",
 			why: "This change's host didn't say who is signed in, so it can't be told from the person's own, and nothing is posted here. Read it, and write for the person alone: review_draft's render shows a draft as a document.",
 		});
 	});
@@ -197,6 +201,8 @@ describe("posting in the person's name on a change", () => {
 
 		expect(posting).toEqual({
 			may: false,
+			untold:
+				"This change's host didn't say who is signed in (HTTP 401), so it can't be told from the person's own",
 			why: "This change's host didn't say who is signed in (HTTP 401), so it can't be told from the person's own, and nothing is posted here. Read it, and write for the person alone: review_draft's render shows a draft as a document.",
 		});
 	});
