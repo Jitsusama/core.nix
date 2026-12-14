@@ -81,30 +81,6 @@ Provider {
     // A node not answering is said where he stands, in the ask's place (MyceliumPlaces).
     heading: places.headSaid
 
-    // The top the daemon served before the places (KP0L6A's place
-    // "agents-top"), read now for one row alone: Carried, with each carry
-    // under it and its Carry Back, which Health's step is lent until the
-    // daemon serves carries a place of their own (carriedLent). Its other
-    // rows are held as served and never made, since a row is made only as
-    // it's asked for. Shut, it's watched at the same pace as the sessions'
-    // rows.
-    ReadyRows {
-        id: top
-
-        socket: `${Quickshell.env("XDG_RUNTIME_DIR")}/daemons/agents.sock`
-        place: "agents-top"
-        watching: provider.opened() ? ({}) : ({ every: provider.shutPace })
-        // Unpaced as the launcher opens, it's watched again once the
-        // opening's frame is drawn, as the sessions' rows are.
-        paced: provider.launcher
-        make: (row, key) => provider.topMade(row, key)
-        actMade: (key, one, row) => provider.topTalk(top, key, one, row)
-            ?? provider.topGoTo(one)
-            ?? provider.topCarryBack(top, key, one, row)
-            ?? provider.topLetStart(top, key, one)
-        maker: provider
-        drawn: provider.launcherOpen
-    }
 
     // Agents as the daemon serves it: eight parts at its top, each stepping
     // to a place watched while it's held, a cell's page among them
@@ -119,7 +95,6 @@ Provider {
         shutPace: provider.shutPace
         actMade: (ready, key, one, row) => provider.placeAct(ready, key, one, row)
         lent: ours => provider.lentTo(ours)
-        lentAs: ours => (ours.own === "carried" ? "row:agents-top:carried" : null)
         leads: row => provider.placeLeads(row)
         under: row => provider.placeUnder(row)
         worded: (row, ready) => SessionRow.worded(row, provider.topSaid, ready.actsOf)
@@ -129,14 +104,6 @@ Provider {
     onLandedChanged: places.lentMoved()
     onStartNewWorkChanged: places.lentMoved()
     onSpecChanged: places.lentMoved()
-    onCarriedLentChanged: places.lentMoved()
-
-    // Carried as the top before the places serves it, lent to Health's step.
-    readonly property var carriedLent: {
-        void top.placings;
-        return top.served("row:agents-top:carried") ? top.rowAt("row:agents-top:carried")
-            : null;
-    }
 
     // An act of a served row that is the shell's own to do, in its own
     // making, or null for one sent as served: the ask a cell waits on,
@@ -322,8 +289,7 @@ Provider {
     // a quest ended, which Quests lists only once it's searched for.
     function lentTo(ours) {
         if (ours.own !== undefined)
-            return ({ landed: landed, start: startNewWork, spec: spec,
-                carried: carriedLent })[ours.own] ?? null;
+            return ({ landed: landed, start: startNewWork, spec: spec })[ours.own] ?? null;
         const held = source(ours.collection);
         if (ours.quest !== undefined)
             return held?.served?.rowAt(`row:quests:${ours.quest}`) ?? null;
@@ -341,18 +307,6 @@ Provider {
     // makes no closure to ask it by.
     function topSaid(key) {
         return Words.name(key);
-    }
-    // The acts of a served row this launcher does, Return the first
-    // (ReadyRows' actsOf). The provider's own for topSaid's reason.
-    function topKept(row) {
-        return top.actsOf(row);
-    }
-    // A served row's thing, made of the acts this shell can say
-    // (SessionRow.worded): none for an act's own row whose act the words
-    // don't know, which worded gives as no row.
-    function topMade(served, key) {
-        const row = SessionRow.worded(served, provider.topSaid, provider.topKept);
-        return row === null ? null : top.thing(row, key, {});
     }
 
     // The realm's node, asked only Carry Back (CarryBack.js), on a
@@ -1592,13 +1546,13 @@ Provider {
 
     // Talk to It for whom `said` names, as `qs ipc call launcher talkTo` asks it (Launcher.qml's
     // talkTo): `whom`, as TalkTo.js finds it, and `act`, the session's own Talk, as its row's
-    // is, or the void's line; none for a network, which serves no Talk, or for nobody here.
+    // is, or the void's line; none for anyone else, who may yet be a network, which only the
+    // daemon can tell (networkNamed).
     function talkFor(said) {
         const held = heldAt;
         const whom = TalkTo.whom(said, {
             isVoid: address => provider.isVoid(address),
-            session: address => held(address) !== null,
-            network: name => networkKey(name) in (top.held ?? {})
+            session: address => held(address) !== null
         });
         const act = whom.to === "session" ? sessionAct(held(whom.address), "talk")
             : whom.to === "void" ? lineOpened("verb:agent:talk") : null;
@@ -1625,8 +1579,7 @@ Provider {
     function goToFor(said, quiet) {
         const address = TalkTo.goesTo(said, {
             isVoid: address => provider.isVoid(address),
-            session: address => heldAt(address) !== null,
-            network: () => false
+            session: address => heldAt(address) !== null
         });
         if (address === "")
             return null;
@@ -1658,25 +1611,24 @@ Provider {
             said: went ? "" : provider.refusedSaid };
     }
 
-    // The key the daemon serves a network's row by in the top it served before the places
-    // (modules/agents' networks.rs), which is held while the launcher is shut, so a link is
-    // told at once whether it names a network.
-    function networkKey(name) {
-        return `row:${top.place}:network:${name}`;
+    // Whether a network is called `name`, which only the daemon can say, the shell holding
+    // no list of every network: `then` is given true, false, or null where it can't be
+    // told yet (MyceliumPlaces' networkNamed). It comes a round trip on, so nothing asked
+    // from outside is told at once whether it names one.
+    function networkNamed(name, then) {
+        places.networkNamed(name, place => then(place === null ? null : place !== ""));
     }
 
-    // The walk into Agents to the network `said` names, as `qs ipc call launcher network`
-    // asks it (Launcher.qml's showNetwork): `rows`, Networks alone, and `spot`, the
-    // network's row there, by the key every row of it is made with, which its place says a
-    // round trip after it's held. One at rest under a fold is no row of Networks' own, so
-    // the walk then rests in Networks. Only the first word said names one (TalkTo.js).
-    // `name` is that word, and `rows` is empty for a name no network has, or where the
-    // daemon serves no Networks.
-    function networkWalk(said) {
-        const name = TalkTo.named(said);
-        const networks = networkKey(name) in (top.held ?? {}) ? places.partRow("networks")
-            : null;
-        return { name, rows: networks === null ? [] : [networks], spot: `network:${name}` };
+    // The rows a walk into Agents takes for the network called `name`, as `qs ipc call
+    // launcher network` asks it (Launcher.qml's showNetwork): Networks and then its page
+    // where the daemon said there is one (`known`), and Networks alone where it couldn't
+    // tell, so no page of a network that may not be is opened. None where the daemon
+    // serves no Networks.
+    function networkWalk(name, known) {
+        if (known)
+            return places.networkWalk(name);
+        const networks = places.partRow("networks");
+        return networks === null ? [] : [networks];
     }
 
     // The rows a walk into Agents takes to the Carry Home of the session `said` names, as `qs

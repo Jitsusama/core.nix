@@ -52,6 +52,8 @@ ShellRoot {
         drawer: { title: "Reef Wreck", eyebrow: "on harbour \u00b7 cell", reads: "talk-1" } })
     // The cells whose answers a stay on their drawers read, as Agents is told them.
     readonly property var reads: []
+    // What each network asked for by name was said to be, in the order answered.
+    readonly property var networksNamed: []
 
     // Whether the node doesn't answer, so each headline watched from then is served with
     // the side the daemon gives one: the realm gone silent, and since when. Away as the
@@ -115,6 +117,14 @@ ShellRoot {
                                 .map(root.headed) };
                     } else if (ask.ask === "unwatch" && ask.id === "all") {
                         line.unwatched();
+                    } else if (ask.ask === "named") {
+                        // The seam's A Network by Its Name: one the node says, one it
+                        // doesn't, and one asked before it has said any.
+                        answer = ask.network === "ties.reef02"
+                            ? { id: ask.id, network: ask.network, place: "network/ties.reef02" }
+                            : ask.network === "too.soon"
+                            ? { id: ask.id, network: ask.network, error: { code: "unread" } }
+                            : { id: ask.id, network: null };
                     } else if (ask.ask === "search") {
                         const found = root.records.filter(one => one.kind === "row"
                             && one.row.place === ask.place && one.row.kind === "cell"
@@ -149,6 +159,8 @@ ShellRoot {
         property var tagsBack: []
         property var walked: null
         property var selected: null
+        // Where a key was pressed, as the launcher keeps a place left.
+        property var left: "where it was pressed"
 
         function enter(row) {
             held = held.concat([{ row: row }]);
@@ -176,7 +188,7 @@ ShellRoot {
         }
 
         function placeLeft() {
-            return "where it was pressed";
+            return left;
         }
     }
 
@@ -240,7 +252,6 @@ ShellRoot {
         maker: theAgents
         open: theLauncher.open
         actMade: (ready, key, one, row) => root.own(key, one, row)
-        lentAs: ours => (ours.own === "carried" ? "agents:carried" : null)
         lent: ours => {
             root.lends.push(JSON.stringify(ours));
             return ours.own === "landed" ? root.landed
@@ -531,11 +542,16 @@ ShellRoot {
         Expect.same("a stay on its drawer reads what it answered, once", root.reads, ["WRCK01"]);
         const wreck = named(places.search("reef").rows, "Reef Wreck");
         theLauncher.walked = null;
+        theLauncher.left = { typed: "reef" };
         wreck.run();
+        const landed = theLauncher.held[theLauncher.held.length - 1];
         Expect.same("it lands under Cells, from home as from Agents, and Cells offers it",
-            [theLauncher.walked?.trail, theLauncher.held[theLauncher.held.length - 1]?.row.key,
+            [theLauncher.walked?.trail, landed?.row.key,
                 places.rowsOf("cells").some(row => row.key === wreck.key)],
             [["collection:agents", "row:mycelium:cells"], wreck.key, true]);
+        Expect.same("found by what he typed, its step keeps where he came from for - to go back to",
+            landed?.came?.here, { typed: "reef" });
+        theLauncher.left = "where it was pressed";
         root.endedRow = named(root.cellsRow.verbs(), "Ended");
         root.waiting = "the ended's rows";
         theLauncher.held = [{ row: { key: "collection:agents" } }, { row: root.cellsRow }];
@@ -597,6 +613,19 @@ ShellRoot {
             names(places.rowsOf("cells")).slice(-1), ["The Wreck"]);
         Expect.same("and one whose head was read already says it from the start",
             places.cellWalk("TIDE01", "A Name the Walk Had")[1].name, "Tide Tables");
+        // A network is walked to the same way, under Networks, whether or not it's listed.
+        const network = places.networkWalk("repo.kept-behind-a-fold");
+        Expect.same("a link's walk to a network is Networks, then its page, keyed as its row is",
+            [network.map(row => row.key), network[1].name, network[1].watches],
+            [["row:mycelium:networks", "network:repo.kept-behind-a-fold"],
+                "repo.kept-behind-a-fold", "network/repo.kept-behind-a-fold"]);
+        Expect.expect("Networks offers the page, and Cells still offers the cell's",
+            places.rowsOf("networks").some(row => row === network[1])
+                && places.rowsOf("cells").some(row => row.key === "cell:TIDE01"),
+            names(places.rowsOf("networks")));
+        // Whether a name is a network's is the daemon's to say, asked on the link to it.
+        for (const name of ["ties.reef02", "repo.gone", "too.soon"])
+            places.networkNamed(name, place => root.networksNamed.push([name, place]));
     }
 
     // Health: each check steps where its trouble is, to a place of the
@@ -604,8 +633,11 @@ ShellRoot {
     property var healthRow: null
     function health() {
         const rows = root.healthRow.verbs();
-        if (rows.length < 10)
+        if (rows.length < 10 || root.networksNamed.length < 3)
             return;
+        Expect.same("a network asked for by name is its place, none, or not to be told yet",
+            root.networksNamed, [["ties.reef02", "network/ties.reef02"], ["repo.gone", ""],
+                ["too.soon", null]]);
         Expect.same("a place watched while the node is away says so in the field's ask",
             places.headSaid, "tide not answering \u00b7 12 min");
         Expect.same("Health's checks in the daemon's order, then its act", names(rows), ["Cells",
@@ -617,12 +649,14 @@ ShellRoot {
         Expect.expect("one of the launcher's own places is asked of Agents",
             ["jobs", "receptors", "spend", "asked"].every(name =>
                 lends.includes(`{"collection":"${name}"}`))
-            && lends.includes("{\"own\":\"carried\"}") && lends.includes("{\"own\":\"spec\"}")
+            && lends.includes("{\"own\":\"spec\"}")
             && lends.includes("{\"collection\":\"spend\",\"budget\":\"plan\"}"),
             lends.join(" "));
-        Expect.same("a check not lent yet has the key its lent row will, so that takes its place",
-            [named(rows, "Carried").key, named(rows, "Spec").key],
-            ["agents:carried", "row:health:spec"]);
+        Expect.same("Carried steps to the day's carries, a place the daemon serves, lent by nobody",
+            [named(rows, "Carried").watches, lends.includes("{\"own\":\"carried\"}")],
+            ["carried", false]);
+        Expect.same("a check not lent yet stands as served, without the step that leads nowhere",
+            named(rows, "Spec").key, "row:health:spec");
         Expect.same("Pause All Agents is Agents' own to do, never sent as served",
             [named(rows, "Pause All Agents").returns?.key, made.includes("agents:pause-all ")],
             ["agents:pause-all", true]);

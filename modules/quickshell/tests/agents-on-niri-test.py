@@ -564,6 +564,42 @@ def test_a_cell_found_at_home_says_how_it_stands_as_it_does_in_agents(shell: She
     shell.close_launcher()
 
 
+def test_minus_on_a_page_found_by_typing_goes_back_to_what_was_typed(shell: Shell) -> None:
+    """A cell's page found by typing is left by - for the search, at home and in Agents.
+
+    A page is walked to under Cells wherever it's found, so - climbed to Cells' list and what
+    was typed was gone, where a session found in the old tree went back to the search, it
+    selected (VKCF3Z, 2026-10-29: "\u2190 is where you came from"). It goes back in one,
+    from the page and from a step inside it.
+    """
+    typed, name = "listening quest", "Listening Quest"
+
+    def back_on_the_search(held: list[str]) -> Callable[[Json], bool]:
+        return lambda shown: (
+            shown["held"] == held
+            and shown["typed"] == typed
+            and (shown["selected"] or {}).get("name") == name
+        )
+
+    found(shell, typed, name)
+    shell.step_in("tab")
+    shell.launcher_until(lambda shown: shown["held"] == ["agents", "Cells", name])
+    shell.normal()
+    shell.send_chars("-")
+    shell.launcher_until(back_on_the_search(["agents"]))
+    shell.close_launcher()
+    shell.as_account(shell.ipc("toggle"))
+    shell.launcher_ready()
+    shell.type_in(typed, selecting=name)
+    shell.normal()
+    shell.step_in("ctrl-bracketright")
+    shell.launcher_until(lambda shown: shown["held"] == ["agents", "Cells", name])
+    shell.down_to("Standing")
+    shell.send_chars("-")
+    shell.launcher_until(back_on_the_search([]))
+    shell.close_launcher()
+
+
 def opened_before() -> list[str]:
     """Give the links the check's stand-in for xdg-open has been asked to open, a line each."""
     return OPENED.read_text().splitlines() if OPENED.exists() else []
@@ -2264,6 +2300,8 @@ def framed(shell: Shell, deadline: float, where: str) -> None:
 # with nothing moving folded under one row that says how many rest there.
 NETWORKS = ["Repositories", "At Rest", "Groups", "At Rest", "Orchestrations", "At Rest"]
 HEADINGS = {"Repositories", "Groups", "Orchestrations"}
+# How many steps hold a network's page: Agents, Networks, then the page.
+NETWORK_PAGE_DEEP = 3
 # The shapes, in the order their headings stand.
 SHAPES = ("repository", "group", "orchestration")
 
@@ -2569,11 +2607,15 @@ def test_talk_to_a_network_opens_agents_saying_once_it_has_no_one_lead(shell: Sh
     """TalkTo and a network's name opens Agents, its foot saying it didn't talk, and why.
 
     A network has no one lead to say anything to (VKCF3Z, e1eb0ebe), so nothing asks for words.
-    Core.nix's network is among the rows the Networks row holds, not the tree's (KP0L6A,
-    2fed5a19), and is found there all the same.
+    The shell holds no list of every network, so the link is told only that Agents was asked
+    whether one is called so (the seam's A Network by Its Name), and Agents opens once the
+    daemon says there is.
     """
     did = followed(shell, "talkTo", "repo.core-nix")
-    assert did == {"done": False, "said": "didn't talk: a network has no one lead"}, did
+    assert did == {
+        "done": False,
+        "said": "asked Agents whether a network is called repo.core-nix",
+    }, did
     shell.launcher_until(
         lambda shown: (
             shown["open"]
@@ -2589,27 +2631,48 @@ def test_talk_to_a_network_opens_agents_saying_once_it_has_no_one_lead(shell: Sh
 def test_network_opens_networks_for_one_the_realm_has_and_nothing_for_one_it_hasnt(
     shell: Shell,
 ) -> None:
-    """Network and a network's name opens Agents' Networks, and nothing for a name none has.
+    """Network and a network's name opens its page under Networks, and nothing for a name none has.
 
-    A mycelium: link to a network on the realm's map asks it (XUBK2E, 2026-11-15 [2b5c927a]),
-    landing where a step into Networks would, on the network's row where Networks lists it;
-    one at rest stands behind its shape's fold, so the walk rests in Networks. Only the
-    first word names one; a name no network has is said as one the launcher hasn't, and
-    opens nothing.
+    A mycelium: link to a network on the realm's map asks it (XUBK2E, 2026-11-15 [2b5c927a]).
+    The shell holds no list of every network, so it asks the daemon whether one is called so
+    (the seam's A Network by Its Name) and the link is told only that it asked; the walk
+    comes a round trip on, to the network's page under Networks, whether Networks lists it
+    or keeps it at rest behind its shape's fold, and - climbs out to Networks. Only the
+    first word names one; a name no network has opens nothing.
     """
-    for said in ("repo.core-nix", "harbour go"):
-        did = followed(shell, "network", said)
-        assert did["done"], did
+    for said, name in (("repo.core-nix", "repo.core-nix"), ("harbour go", "harbour")):
+        did = followed(shell, "network", said, quiet=False)
+        assert did == {
+            "done": False,
+            "said": f"asked Agents whether a network is called {name}",
+        }, did
         shell.launcher_until(
-            lambda shown: (
+            lambda shown: bool(
                 shown["open"]
-                and shown["held"] == ["agents", "Networks"]
-                and shown["rows"] == NETWORKS
+                and len(shown["held"]) == NETWORK_PAGE_DEEP
+                and shown["held"][:2] == ["agents", "Networks"]
+                and shown["rows"]
             )
         )
+        # What a link opened drops every key for a moment, which starts as it opens.
+        time.sleep(LINK_QUIET)
+        shell.send_chars("-")
+        shell.launcher_until(
+            lambda shown: shown["held"] == ["agents", "Networks"] and shown["rows"] == NETWORKS
+        )
         shell.close_launcher()
+    since = shell.mark()
     did = followed(shell, "network", "repo.gone", quiet=False)
-    assert did == {"error": "the launcher has nothing called repo.gone"}, did
+    assert did == {
+        "done": False,
+        "said": "asked Agents whether a network is called repo.gone",
+    }, did
+    # The answer is the daemon's, a round trip on, and the shell's line says it came.
+    shell.launcher_until(
+        lambda _shown: (
+            "Agents knows no network called" in launcher_on_niri.logged_since(shell, since)
+        )
+    )
     assert not shell.showing()["open"], shell.showing()
 
 

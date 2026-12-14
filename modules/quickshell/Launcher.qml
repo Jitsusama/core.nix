@@ -1794,10 +1794,12 @@ Scope {
     // void's line, as its Talk opens it; and for a network, which serves no
     // Talk, Agents, its foot saying once that it didn't talk and why. Only the
     // first word said names anyone (TalkTo.js), so nothing else said is ever
-    // typed into the field. Says what it did as JSON, as run does, nobody
-    // here as an id the catalogue hasn't. It opens only from closed, and
-    // what it opens holds Joel's first keys back (inUse, Prompt.qml's
-    // linked), as a link from a page must.
+    // typed into the field. Says what it did as JSON, as run does. A name
+    // nobody here has may be a network's, which only the daemon can tell
+    // (networkAsked), so the answer says it was asked and Agents opens a
+    // round trip on, or nothing does. It opens only from closed, and what
+    // it opens holds Joel's first keys back (inUse, Prompt.qml's linked), as
+    // a link from a page must.
     function talkTo(said) {
         const agents = collections.find(one => one.settings.name === "agents") ?? null;
         const talk = agents ? agents.talkFor(said) : null;
@@ -1805,7 +1807,7 @@ Scope {
         // A link is a page's words, so its line says whom by kind with reports off.
         console.info("launcher: asked from outside to talk to "
             + ActsSaid.whomShown(whom, Options.reports));
-        if (whom.to === "none")
+        if (whom.to === "none" && (agents === null || whom.said === ""))
             return { error: `the launcher has nothing called ${whom.said}` };
         if (inUse())
             return inUseSaid;
@@ -1813,13 +1815,15 @@ Scope {
             talkLine.openLinked();
             return { done: true, said: talk.act.name };
         }
-        if (whom.to === "network") {
-            const leadless = agents.leadless();
-            toldThat(leadless.what, leadless.why);
-            into("agents");
-            prompt.linked();
-            return { done: false, said: `${leadless.what}: ${leadless.why}` };
-        }
+        if (whom.to === "none")
+            return networkAsked(agents, whom.said, named => {
+                if (named !== true)
+                    return;
+                const leadless = agents.leadless();
+                toldThat(leadless.what, leadless.why);
+                into("agents");
+                prompt.linked();
+            });
         into("agents", [], { row: talk.act });
         prompt.linked();
         return { done: true, said: `${talk.act.name} \u203a ${talk.act.chip}` };
@@ -2133,41 +2137,69 @@ Scope {
             said: "the launcher is in use, so the link opened nothing"
         })
 
-    // Opens Agents' Networks on the row of the network `said` names, selected, as `qs ipc call
+    // Opens the page of the network `said` names under Agents' Networks, as `qs ipc call
     // launcher network` asks, the way a network on the realm's map does (XUBK2E, 2026-11-15
-    // [2b5c927a]): stepped into as Return on Networks would step, so - climbs back out the
-    // same way. Only the first word said names one (Agents' networkWalk). Says what it did as
-    // JSON, as talkTo does, a name no network has as an id the catalogue hasn't, opening
-    // nothing.
+    // [2b5c927a]): stepped into as Return on Networks and then on its row would step, so -
+    // climbs back out the same way. Only the first word said names one (TalkTo.js). The
+    // shell holds no list of every network, so the daemon is asked whether one is called so
+    // (the seam's A Network by Its Name) and the answer here says only that it was; the
+    // page opens a round trip on. A name no network has opens nothing, as it never did,
+    // and where the daemon can't tell yet the walk rests in Networks, which lists what it
+    // has heard of by then.
     function showNetwork(said) {
         const agents = collections.find(one => one.settings.name === "agents") ?? null;
-        const walk = agents ? agents.networkWalk(said) : { name: String(said ?? ""), rows: [] };
+        const name = TalkTo.named(said);
         console.info("launcher: asked from outside to show the network "
-            + Presented.typedShown(walk.name, Options.reports));
-        if (walk.rows.length === 0)
-            return { error: `the launcher has nothing called ${walk.name}` };
+            + Presented.typedShown(name, Options.reports));
+        if (agents === null || name === "")
+            return { error: `the launcher has nothing called ${name}` };
         if (inUse())
             return inUseSaid;
-        // Walked as the catalogue's run walks a place, since Agents makes the rows a step
-        // finds only while the launcher is open or walked from outside.
-        const trail = ["collection:agents"].concat(walk.rows.map(row => steadyId(row)));
-        const spot = walk.spot;
+        return networkAsked(agents, name, named => {
+            const rows = named === false ? [] : agents.networkWalk(name, named === true);
+            if (rows.length > 0)
+                walkedTo(rows, name);
+        });
+    }
+
+    // Asks Agents whether a network is called `name` for a link from outside, and gives
+    // `then` true, false, or null where that can't be told, unless Joel has the launcher
+    // or the void's line up by the time it's answered, when the link opens nothing, as
+    // one asked over a launcher in use doesn't (inUse). Says that it asked as JSON: what
+    // it leads to isn't known yet, so it isn't said as done. Each answer is logged by what
+    // it was, never by the name, which a page wrote.
+    function networkAsked(agents, name, then) {
+        agents.networkNamed(name, named => {
+            const told = named === null ? "couldn't tell" : named ? "knows" : "knows no";
+            console.info(`launcher: Agents ${told} network called `
+                + Presented.typedShown(name, Options.reports)
+                + (inUse() ? ", and the launcher is in use by now" : ""));
+            if (!inUse())
+                then(named);
+        });
+        return { done: false, said: `asked Agents whether a network is called ${name}` };
+    }
+
+    // Walks into Agents down `rows` from outside, and says what it did as JSON. Walked as
+    // the catalogue's run walks a place, since Agents makes the rows a step finds only
+    // while the launcher is open or walked from outside. `said` is what the link named.
+    function walkedTo(rows, said) {
+        const trail = ["collection:agents"].concat(rows.map(row => steadyId(row)));
         cataloguing = true;
         try {
             freshen();
             open = true;
-            goTo({ trail: trail, spot: spot });
+            goTo({ trail: trail, spot: "" });
         } finally {
             cataloguing = false;
+            // Held whatever the walk did, once it has opened the launcher.
+            if (open)
+                prompt.linked();
         }
-        prompt.linked();
+        const named = held.map(step => step.row.name).join(" \u203a ");
         if (!Reached.reached(held.map(step => steadyId(step.row)), trail))
-            return { done: false, said: `${walk.name} didn't open` };
-        // Its row may come a read later, so the cursor lands on it then.
-        landOn = row => steadyId(row) === spot;
-        landed();
-        return { done: true,
-            said: `opened ${walk.rows.map(row => row.name).concat([walk.name]).join(" \u203a ")}` };
+            return { done: false, said: `${said} didn't open` };
+        return { done: true, said: `opened ${named}` };
     }
 
     // Opens the place of Agents `said` names, as `qs ipc call launcher place` asks, the way
@@ -2192,24 +2224,7 @@ Scope {
             prompt.linked();
             return { done: true, said: `opening ${walk.lands.name}` };
         }
-        // Walked as showNetwork walks, since Agents makes the rows a step finds only while
-        // the launcher is open or walked from outside.
-        const trail = ["collection:agents"].concat(walk.rows.map(row => steadyId(row)));
-        cataloguing = true;
-        try {
-            freshen();
-            open = true;
-            goTo({ trail: trail, spot: "" });
-        } finally {
-            cataloguing = false;
-            // Held whatever the walk did, once it has opened the launcher.
-            if (open)
-                prompt.linked();
-        }
-        const named = held.map(step => step.row.name).join(" \u203a ");
-        if (!Reached.reached(held.map(step => steadyId(step.row)), trail))
-            return { done: false, said: `${String(said ?? "")} didn't open` };
-        return { done: true, said: `opened ${named}` };
+        return walkedTo(walk.rows, String(said ?? ""));
     }
 
     // Opens Machines on the row of the machine `said` names, selected, as `qs ipc call launcher
@@ -8200,6 +8215,17 @@ Scope {
     function back(pressedOut, depth) {
         if (held.length === 0)
             return;
+        // A page walked to from a search goes back to the search in one, past
+        // every step the walk took, its words and its row as they were left
+        // (MyceliumPlaces.qml's through).
+        const came = depth > 0 ? null : held[held.length - 1].came ?? null;
+        if (came !== null) {
+            traces.began("back", { from: held[held.length - 1].key ?? "", depth: held.length });
+            const way = wayKey("out");
+            held = came.held;
+            wayLanded(came, way);
+            return;
+        }
         // A thing landed in from a search goes back to the search, past the
         // collection it was found in.
         const steps = depth > 0 ? Math.min(depth, held.length)

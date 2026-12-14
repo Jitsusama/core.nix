@@ -257,10 +257,8 @@ QtObject {
         // so none serves the real view an act its words lack: that its
         // served rows are made of what worded leaves at all is held as its
         // source says it, the one line that isn't worded's own to show,
-        // for the top it reads Carried from and for every place's rows.
-        const wired = ["make: (row, key) => provider.topMade(row, key)",
-            "const row = SessionRow.worded(served, provider.topSaid, provider.topKept);",
-            "return top.actsOf(row);",
+        // for every place's rows.
+        const wired = [
             "worded: (row, ready) => SessionRow.worded(row, provider.topSaid, ready.actsOf)"]
             .filter(said => !view.includes(said)).join(" | ");
         if (wired !== "")

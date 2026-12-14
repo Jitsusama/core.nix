@@ -27,9 +27,6 @@ Scope {
     // The launcher's own row for a step it serves itself, `(ours, row)` to that row, `ours`
     // as Mycelium.ours says it, else null where the launcher holds none.
     property var lent: null
-    // The key the launcher's own row for such a step has, `(ours)` to it, else null: a row
-    // lent late stands where the one served stood only if both are one key (`lentRow`).
-    property var lentAs: null
     // An act of the shell's own a row leads with, `(row)` to the act as one served, else
     // null: the daemon serves no Reopen, since reopening opens a window.
     property var leads: null
@@ -134,6 +131,21 @@ Scope {
     function went(address) {
         if (served)
             home?.ask({ ask: "went", address: String(address) });
+    }
+
+    // Whether the node says a network called `name`, asked of the daemon on the link kept
+    // to it throughout, since the shell holds no list of every network (the seam's A
+    // Network by Its Name): `then` is given its place, "" for none, or null where that
+    // can't be told (Mycelium.named). It comes a round trip on, so nothing asked from
+    // outside is told at once whether it names one.
+    function networkNamed(name, then) {
+        if (!served || !home) {
+            then(null);
+            return;
+        }
+        // Asked as a search is, its answer given here and nothing of it held.
+        home.find({ ask: "named", network: name },
+            answer => then(Mycelium.named(answer, name)));
     }
 
     // A place a step holds, watched while it's held. Its rows stay held once it's left, so a
@@ -562,15 +574,11 @@ Scope {
     function lentRow(ready, row, key, ours) {
         const lend = () => typeof lent === "function" ? lent(ours, row) ?? null : null;
         const own = lend();
-        // While the launcher holds none, the row as served without its step, under the key
-        // the launcher's own will have: one lent while he looks, as Carried is at the day's
-        // first carry, then takes its place rather than standing beside it.
-        if (own === null) {
-            const as = typeof lentAs === "function" ? lentAs(ours) ?? null : null;
+        // While the launcher holds none, the row as served without its step.
+        if (own === null)
             return ready.thing(Object.assign({}, row, {
                 acts: ready.actsOf(row).filter(one => one.step !== "rows")
-            }), key, as === null ? {} : { key: as });
-        }
+            }), key, {});
         // One thing of a collection's, as a cell's quest, stands as served and holds what
         // its own row holds, read as it's asked for: that row is made again as its thing
         // moves, a quest's session parking, which this place isn't told.
@@ -618,26 +626,44 @@ Scope {
     }
 
     // The rows a walk from outside takes to the page of the cell at `address`: Cells, then
-    // its page, offered there as a door's is and keyed as every row of the cell is, so the
-    // walk finds it whether or not Cells lists the cell. No row of it is served to make it
-    // of, so it says `name` until its page's head is read (doorNamed). None where the
-    // daemon serves no Cells.
+    // its page, keyed as every row of the cell is and saying `name` until its head is read
+    // (pageWalk). None where the daemon serves no Cells.
     function cellWalk(address, name) {
-        const under = partRow("cells");
+        return pageWalk("cells", `cell/${address}`, {
+            key: `${cellKeyed}${address}`,
+            name: name,
+            glyph: Theme.glyph.agent
+        });
+    }
+
+    // The same to the page of the network the node calls `name`: Networks, then its page.
+    // One at rest behind its shape's fold is no row of Networks' own, and is still walked
+    // to, as a cell Cells doesn't list is.
+    function networkWalk(name) {
+        return pageWalk("networks", `network/${name}`, {
+            key: `network:${name}`,
+            name: name,
+            glyph: Theme.glyph.networks
+        });
+    }
+
+    // The rows a walk from outside takes to a thing's page at the place `to`: the `part` of
+    // the top its pages stand under, then the page, offered there as a door's is and keyed
+    // as every row of the thing is (`door.key`), so the walk finds it whether or not the
+    // part lists the thing. No row of it is served to make it of, so it says `door.name`
+    // until its page's head is read (doorNamed). None where the daemon serves no such part.
+    function pageWalk(part, to, door) {
+        const under = partRow(part);
         if (under === null)
             return [];
-        const to = `cell/${address}`;
         const page = maker.thing(Object.assign({
-            key: `${cellKeyed}${address}`,
             thing: true,
-            name: headName(watched[to] ?? null) || name,
             verb: "more",
-            glyph: Theme.glyph.agent,
             hue: "program",
             stays: true
-        }, stepping(to)));
-        doors.cells = page;
-        walked.cells = true;
+        }, door, { name: headName(watched[to] ?? null) || door.name }, stepping(to)));
+        doors[part] = page;
+        walked[part] = true;
         moved += 1;
         return [under, page];
     }
@@ -645,10 +671,12 @@ Scope {
     // A page walked to from outside is named as its head serves it once that's read, as
     // the page of a row found is, so the daemon says what it's called, never the walk.
     function doorNamed(ready) {
-        const door = doors.cells;
         const name = headName(ready);
-        if (door && door.watches === ready.place && name !== "" && door.name !== name)
-            doors.cells = Object.assign({}, door, { name: name });
+        for (const part of Object.keys(doors)) {
+            const door = doors[part];
+            if (door.watches === ready.place && name !== "" && door.name !== name)
+                doors[part] = Object.assign({}, door, { name: name });
+        }
     }
 
     // What a place watched is called in the head it was served, "" before one is read.
@@ -703,6 +731,12 @@ Scope {
             doors[part] = page;
             launcher.enter(page);
         });
+        // Walked to from what he typed, - goes back to that in one, past the steps the
+        // walk took, as it did from a session found in the old tree (VKCF3Z, 2026-10-29:
+        // "← is where you came from"); a door on a page is climbed out of step by step.
+        const stood = launcher.held;
+        if ((came.here?.typed ?? "") !== "" && stood !== came.held && stood.length > 0)
+            stood[stood.length - 1].came = came;
         if (tagged)
             launcher.tagsBack = launcher.tagsBack.concat([came]);
     }

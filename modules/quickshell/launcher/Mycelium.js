@@ -72,6 +72,10 @@ function ofPage(parts) {
     return parts.length === 2 || (parts.length === LIST_PARTS && LISTS[kind].includes(list));
 }
 
+// The places of one name with nothing under them: the top, Cells, and the
+// day's carries, which Health's check of them steps to.
+const ALONE = ["mycelium", "cells", "carried"];
+
 // Whether the agents daemon serves `place`, so a step to it is a watch of
 // its rows: the top, the lists, a thing's page, a lens and what a fold
 // holds. A name the daemon would read as two places, one with an empty
@@ -94,7 +98,7 @@ function served(place) {
     if (first in UNDER) {
         return parts.length === 1 || (parts.length === 2 && UNDER[first].includes(second));
     }
-    return parts.length === 1 && (first === "mycelium" || first === "cells");
+    return parts.length === 1 && ALONE.includes(first);
 }
 
 // The places the launcher serves itself, each by what holds it: a
@@ -103,7 +107,6 @@ function served(place) {
 // Agents' own row over cadence's axes, as Agents lists it today.
 const OURS = {
     asked: { collection: "asked" },
-    carried: { own: "carried" },
     landed: { own: "landed" },
     queue: { collection: "jobs" },
     receptors: { collection: "receptors" },
@@ -191,8 +194,9 @@ function stepTo(acts) {
 //
 // - "under", its rows open under the row, as a step in does;
 // - "door", it is another thing's own page, met in a place that is some
-//   thing's, so it is followed as Ctrl+] is and the page stands where
-//   that thing's pages do, under its part of the top;
+//   thing's or on a row that is of something else, as a carry's step to
+//   the cell carried, so it is followed as Ctrl+] is and the page stands
+//   where that thing's pages do, under its part of the top;
 // - "ours", a place the launcher serves itself;
 // - "", a place nothing serves, which the row can't step to.
 function taken(from, thing, to) {
@@ -204,7 +208,28 @@ function taken(from, thing, to) {
     }
     const own = String(thing ?? "");
     const here = thingOf(from);
-    return own !== "" && pageOf(own) === to && here !== "" && here !== own ? "door" : "under";
+    if (own === "") {
+        return "under";
+    }
+    if (pageOf(own) !== to) {
+        return partsOf(to).length === 2 && partsOf(to)[0] in PAGES ? "door" : "under";
+    }
+    return here !== "" && here !== own ? "door" : "under";
+}
+
+// What the daemon's answer to `{"ask": "named", "network": name}` says of
+// `name` (the seam's A Network by Its Name): the network's place where the
+// node says one of that name; "" where it says none; and null where it
+// can't be told, as with no daemon to ask, one that has heard no network
+// yet or one too slow to answer, which is never taken as there being none.
+function named(answer, name) {
+    if (!answer || answer.error !== undefined) {
+        return null;
+    }
+    if (answer.network === null) {
+        return "";
+    }
+    return answer.network === name && typeof answer.place === "string" ? answer.place : null;
 }
 
 // The places the steps held open, in the order held: what each row held

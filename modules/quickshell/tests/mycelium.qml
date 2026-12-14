@@ -35,7 +35,7 @@ QtObject {
             "machines/away", "machines/holding", "machine/heron", "machine/heron/networks",
             "machine/heron/machines", "network/ties.reef02/networks",
             "network/ties.reef02/machines", "cell/TIDE01/networks", "cell/TIDE01/started",
-            "health", "footprint",
+            "health", "footprint", "carried",
             "footprint/machines", "footprint/disk"])
             Expect.expect(`the daemon serves ${place}`, Mycelium.served(place), "not served");
         for (const place of ["", "cell", "cell/", "cell/TIDE01/page", "networks/rest", "spend",
@@ -102,6 +102,10 @@ QtObject {
             Mycelium.taken("cell/TIDE01", "", "cell/TIDE01/started"), "under");
         Expect.same("a network's own cells open under its page",
             Mycelium.taken("network/ties.reef02", "", "lens/network/ties.reef02"), "under");
+        Expect.same("a carry's step to the cell carried is a door, the carry being no row of it",
+            [Mycelium.taken("carried", "carry:s-kelp01:2026-12-14T09:30:00.000Z", "cell/KELP01"),
+                Mycelium.taken("health", "", "carried"), Mycelium.ours("carried")],
+            ["door", "under", null]);
         Expect.same("a quest is the launcher's",
             Mycelium.taken("cell/TIDE01", "", "quest/QEST-20261203-TIDE01"), "ours");
         Expect.same("a place nothing serves is no step",
@@ -131,6 +135,19 @@ QtObject {
         Expect.same("a budget", Mycelium.linked("budget/proxy"), { place: "budget/proxy" });
         Expect.same("a cell alone is Talk's, not a place", Mycelium.linked("cell/TIDE01"), null);
         Expect.same("a part with no page is none", Mycelium.linked("spend"), null);
+
+        // A network asked for by name (the seam's A Network by Its Name).
+        const reef = "ties.reef02";
+        Expect.same("a network the node says is its place",
+            Mycelium.named({ network: reef, place: "network/ties.reef02" }, reef),
+            "network/ties.reef02");
+        Expect.same("a name no network has is none", Mycelium.named({ network: null }, reef), "");
+        Expect.same("one asked before the node said any, or too slow, can't be told, as no answer",
+            [{ network: reef, error: { code: "unread" } },
+                { network: reef, error: { code: "unanswered" } }, null,
+                { network: "another", place: "network/another" }]
+                .map(answer => Mycelium.named(answer, reef)),
+            [null, null, null, null]);
 
         // Every step the seam's rows serve is one the shell takes, from the
         // place its row stands in.
