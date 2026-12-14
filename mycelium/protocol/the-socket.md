@@ -2266,14 +2266,23 @@ or its `bin` can't be listed, the node refuses it, still starting but
 putting the kit on the path of nothing it starts, and says why at its
 start and in its machine's `kit`. A tool an agent could replace would
 otherwise run as every session and run that asks for it, other
-machines' among them. A kit it carries goes on each path as the folder
-it resolved to when checked, so a link repointed since changes nothing
-until the node starts again; a kit the configuration moves is best
-named by its store path, so moving it restarts the node. The check
-reaches only what the node starts from then on: a session already held
-keeps the path it was started with, a kit since refused among it,
-until it ends, and one held by an older node keeps the words it was
-started with.
+machines' among them. A kit it carries goes on a run's path as the
+folder it resolved to when checked, so a link repointed since changes
+nothing for a run until the node starts again. A session the node
+holds is told the kit by the path the node was given, read as its
+hold starts: where that is a link, the session's path follows it for
+as long as it is held, so what is laid behind the link later is what
+the session finds, and a machine laid anew is one its held sessions
+find the tools of. The check found that no account but root could
+repoint that path; what it leads to later is checked by nobody until
+the node starts again. Where the path can't be read as a hold starts,
+that hold is told the folder checked and keeps it, and the node's log
+says so, once until the path reads again. A kit named by its store
+path moves only as the node is started again, and a session held
+through that keeps the kit before. The check reaches only what the
+node starts from then on: a session already held keeps the words it
+was started with, a kit since refused among them, until it ends, and
+one held by an older node keeps the folder it was started with.
 
 Its `room` is the room it has for more work, as the harness's machine
 queue says it, since that queue is what starts work there: `said_at`,
