@@ -179,6 +179,9 @@ ShellRoot {
         property var tagsBack: []
         property var walked: null
         property var selected: null
+        // Whether a listing only says again what's there, and in the place's own order.
+        property bool steadying: false
+        property bool ordering: false
         // Where a key was pressed, as the launcher keeps a place left.
         property var left: "where it was pressed"
         // His own Return, until a case walks it from outside (Sprouting.fromJoel).
@@ -647,8 +650,25 @@ ShellRoot {
         Expect.same("while more letters' answer is out, the last found that hold them stand for it",
             [names(stood.rows), stood.stands, stood.rows[0] === wreck, places.awaits("reef w")],
             [["Reef Wreck"], true, true, true]);
+        const stoodIn = places.stoodIn;
         Expect.same("and the answer had, as it is again for the letters before, stands for none",
             places.search("reef").stands, undefined);
+        // Only what stood for an answer gives it its place: an answer to words already
+        // answered is said in place, where it was listed again in the daemon's order
+        // under his cursor. A listing that only says again what's there puts the answer
+        // under what stood for it, so that still stands until it's listed in its order.
+        const answered = places.stoodIn;
+        places.search("reef w");
+        theLauncher.steadying = true;
+        places.search("reef");
+        const inPlace = places.stoodIn;
+        theLauncher.ordering = true;
+        places.search("reef");
+        theLauncher.steadying = false;
+        theLauncher.ordering = false;
+        Expect.same("what's listed stands for an answer only until the answer is listed in "
+            + "its own order, never by one said in place",
+            [stoodIn, answered, inPlace, places.stoodIn], [true, false, true, false]);
         Expect.same("no watch serves its drawer, so it has none until it's drawn, which asks",
             [wreck.drawer(), wreck.drawerUnread()], [null, true]);
         theLauncher.selected = wreck;

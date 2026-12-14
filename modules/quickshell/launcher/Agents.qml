@@ -2158,8 +2158,12 @@ Provider {
     // the letters (MyceliumPlaces.qml's search), which only stand for it: an answer come
     // late takes their place rather than coming in under them. Taken in place, «lat 4999»
     // typed among 5,000 cells stood on the fifty «lat 49» found for as long as it stayed
-    // typed, the one cell asked for never listed (a hand run, 2026-12-14).
-    standsForItsAnswer: true
+    // typed, the one cell asked for never listed (a hand run, 2026-12-14). Only while they
+    // stand, though: an answer to words already answered, as one asked again when a found
+    // cell changes or a found cell's drawer comes, is said in place, where taken afresh
+    // the cells found were listed again in the daemon's order under his cursor with no key
+    // pressed (a council, 2026-12-14).
+    standsForItsAnswer: places.stoodIn
 
     // Starting a session on a quest, Start New Work's second row (Joel,
     // 2026-10-28: "i'm also not able to start an orchestrator agent

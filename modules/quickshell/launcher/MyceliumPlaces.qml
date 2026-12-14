@@ -236,11 +236,24 @@ Scope {
     // comes with its row. While its answer is asked, the cells last found that still hold
     // every letter typed stand, and the answer takes their place a moment later.
     property string searchedLast: ""
+    // Whether what the launcher last listed of it only stood for an answer still asked.
+    // The answer then takes that list's place in the daemon's order; an answer to words
+    // already answered, as one asked again when a found cell changes, is said in place,
+    // the rows where they stand and the selection on its row. A listing that only says
+    // again what's there (the launcher's `steadying`) puts the answer's rows under what
+    // stood for it, so what's listed still stands for it until it's listed in the place's
+    // own order (`ordering`).
+    property bool stoodIn: false
     function search(typed) {
         const ready = cells;
         const asked = Fuzzy.words(typed).join(" ");
         const answer = ready?.link ? ready.search(asked) : null;
         searchedLast = asked;
+        const inPlace = maker.launcher?.steadying === true && maker.launcher?.ordering !== true;
+        if (answer === null)
+            stoodIn = true;
+        else if (!inPlace)
+            stoodIn = false;
         if (answer !== null) {
             foundLast.keys = answer.keys;
             const rows = ready.foundKeyed(answer)
@@ -359,6 +372,7 @@ Scope {
     // walk from outside offered and never reached.
     function searchRests() {
         searchedLast = "";
+        stoodIn = false;
         foundAhead = [];
         foundLast.keys = [];
         for (const key of Object.keys(foundDoors))
