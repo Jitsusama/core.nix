@@ -165,7 +165,7 @@ fn connected(name: &str, address: IpAddr, port: u16, wait: Duration) -> Result<T
 /// Why the accessory `name` wasn't asked to pair, said for Joel from
 /// what its advert `said` of taking a pairing. The advert is unproven
 /// mDNS, so it's said as the advert's word. Its sf is 0 while something
-/// holds the accessory, a HomeKit home or this machine's own pairing
+/// holds the accessory, an Apple home or this machine's own pairing
 /// left behind, which only its own screen clears. An advert with no sf
 /// came without its TXT, as one split from its SRV does, so it said
 /// nothing of pairing and the next ask may.
