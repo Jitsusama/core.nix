@@ -136,6 +136,29 @@ async function leftBy(cwd: string, id: string) {
 	return session;
 }
 
+/**
+ * A session that loaded `id` and drafted a plan of each title in turn,
+ * its log saying the last as focused.
+ */
+async function planning(id: string, ...titles: string[]) {
+	const session = logging(tmpRoot);
+	const state = buildState();
+	await handle(state, session.pi, session.ctx, { action: "load", id });
+	const plans: { id: string; path: string | null }[] = [];
+	for (const title of titles) {
+		const drafted = await handle(state, session.pi, session.ctx, {
+			action: "draft",
+			kind: "plan",
+			note: "investigate",
+			title,
+		});
+		if (!drafted.ok) throw new Error(drafted.guidance);
+		plans.push({ id: state.documentId ?? "", path: state.documentPath });
+	}
+	session.said(state);
+	return { session, state, plans };
+}
+
 function buildState(opts?: { autoloadFromCwd?: boolean }) {
 	return createQuestState({
 		questsRoot: join(tmpRoot, "quests"),
@@ -524,6 +547,63 @@ describe("resolveStartup precedence", () => {
 		const resolution = resolveStartup(buildState(), session.pi, session.ctx);
 
 		expect(resolution).toEqual({ source: "explicit", questId: id });
+	});
+
+	// A session begun again runs its hold's command, which still names
+	// the quest its spawn asked for: one came back with no plan focused,
+	// free to edit what its plan's stage had deferred (KP0L6A, e88504de,
+	// 14 December).
+	it("keeps the plan its log focused when a start asks for the quest it had", async () => {
+		const id = await createQuest("Begun Again");
+		const { session, state, plans } = await planning(id, "One", "Two");
+		await handle(state, session.pi, session.ctx, {
+			action: "focus",
+			id: plans[0]?.id,
+		});
+		session.said(state);
+		process.env.QUEST_WORKFLOW_AUTOLOAD_ID = id;
+
+		const next = buildState();
+		const resolution = resolveStartup(next, session.pi, session.ctx);
+
+		expect(resolution).toEqual({ source: "explicit", questId: id });
+		expect(next.documentPath).toBe(plans[0]?.path);
+		await handle(state, session.pi, session.ctx, {
+			action: "focus",
+			id: plans[1]?.id,
+		});
+		session.said(state);
+		process.env.QUEST_WORKFLOW_AUTOLOAD_ID = id;
+		const again = buildState();
+		resolveStartup(again, session.pi, session.ctx);
+		expect(again.documentPath).toBe(plans[1]?.path);
+	});
+
+	it("leaves down a plan its log put down on purpose when a start asks for the quest it had", async () => {
+		const id = await createQuest("Begun Again");
+		const { session, state } = await planning(id, "One");
+		await handle(state, session.pi, session.ctx, { action: "unfocus" });
+		session.said(state);
+		process.env.QUEST_WORKFLOW_AUTOLOAD_ID = id;
+
+		const next = buildState();
+		resolveStartup(next, session.pi, session.ctx);
+
+		expect(next.questId).toBe(id);
+		expect(next.documentPath).toBeNull();
+	});
+
+	it("focuses nothing of its log's when a start asks for another quest", async () => {
+		const had = await createQuest("Had");
+		const asked = await createQuest("Asked");
+		const { session } = await planning(had, "One");
+		process.env.QUEST_WORKFLOW_AUTOLOAD_ID = asked;
+
+		const next = buildState();
+		resolveStartup(next, session.pi, session.ctx);
+
+		expect(next.questId).toBe(asked);
+		expect(next.documentPath).toBeNull();
 	});
 
 	it("forgets the leaving once the session loads the quest again", async () => {
