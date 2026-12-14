@@ -1,13 +1,16 @@
 //! The daemon's own asks that are answered by the connection each came
 //! on (daemon-serve's `peered`), so what only the shell may ask is told
-//! apart from what any program of the account sends the socket.
+//! apart from what any program of the account sends the socket, and a
+//! press of a row's the shell made is said to the node as the
+//! launcher's.
 
 use std::path::PathBuf;
 use std::sync::{Arc, mpsc};
 
 use daemon_serve::serve::Shared;
-use serde_json::json;
+use serde_json::{Value, json};
 
+use crate::acts;
 use crate::asker;
 use crate::clock;
 use crate::named;
@@ -18,6 +21,39 @@ use crate::sources::Heard;
 use crate::sprout;
 use crate::starts::{self, Keeping, Starts};
 use crate::starts_stopped;
+
+/// What answers the daemon's own asks that no connection is asked of:
+/// the ask, and the surface a press of a row's was proved to be made
+/// on, none where none was or the ask is no press.
+pub type Answers = Arc<dyn Fn(&Value, Option<&'static str>) -> Option<Value> + Send + Sync>;
+
+/// The asks answered by the connection each came on: what only the
+/// shell may ask, and each press of a row's (acts.rs's `PRESSED`).
+pub const PEERED: [&str; 15] = [
+    sprout::ASK,
+    places::ASK,
+    offers::ASK,
+    starts::TOLD,
+    starts::KEPT,
+    starts_stopped::ASK,
+    "pause",
+    "resume",
+    "stop",
+    "close",
+    "wake",
+    "park",
+    "talk",
+    "answer",
+    "withdraw-review",
+];
+
+/// The surface a press is said to the node as made on: the launcher's
+/// where `shell`, what asker.rs made of its connection, took it for the
+/// shell's, and none otherwise. None refuses nothing: the press is
+/// steered as one that names no surface, as every press was.
+pub fn pressed_on(shell: Result<(), String>) -> Option<&'static str> {
+    shell.ok().map(|()| asker::LAUNCHER)
+}
 
 /// Start New Work, asked of `node` for the shell or a portal, and where
 /// it can begin, whether the cloud can take it and Let Them Start, asked
@@ -31,24 +67,23 @@ use crate::starts_stopped;
 /// shell hears it, and its told before that's answered, until the shell
 /// says it told Joel its end (starts.rs), so neither a restart of the
 /// shell nor one of this daemon ends it untold or tells it twice. The
-/// loop is told each change, to serve the starts' records anew.
+/// loop is told each change, to serve the starts' records anew. A press
+/// of a row's is answered by `answers` whoever asked, as it was, and
+/// said to the node as the launcher's only where the shell made it.
 pub fn sprouts_for_the_shell(
     shared: &Shared,
     node: Option<PathBuf>,
     keeping: Keeping,
     told: mpsc::Sender<Heard>,
     (stood, words): (Arc<starts_stopped::Told>, Said),
+    answers: Answers,
 ) {
     shared.peered(
-        &[
-            sprout::ASK,
-            places::ASK,
-            offers::ASK,
-            starts::TOLD,
-            starts::KEPT,
-            starts_stopped::ASK,
-        ],
+        &PEERED,
         Box::new(move |said, stream| {
+            if acts::PRESSED.contains(&said["ask"].as_str().unwrap_or("")) {
+                return answers(said, pressed_on(asker::the_shell(stream)));
+            }
             if said["ask"] == places::ASK {
                 return Some(places::answer(|| asker::the_shell(stream), node.as_deref()));
             }
@@ -122,4 +157,33 @@ pub fn sprouts_for_the_shell(
         starts::TOLD,
         starts_stopped::ASK,
     ]);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_press_is_answered_by_the_connection_it_came_on() {
+        for press in acts::PRESSED {
+            assert!(
+                PEERED.contains(&press),
+                "{press} is a press, so who made it is asked of its connection"
+            );
+        }
+    }
+
+    #[test]
+    fn only_a_press_the_shell_made_is_said_as_the_launchers() {
+        assert_eq!(
+            pressed_on(Ok(())),
+            Some("launcher"),
+            "the shell's own press is the launcher's"
+        );
+        assert_eq!(
+            pressed_on(Err(asker::UNPROVED.to_owned())),
+            None,
+            "one nothing proved the shell's names no surface, and is refused nothing"
+        );
+    }
 }

@@ -26,6 +26,22 @@ const STEERED: [&str; 5] = ["pause", "resume", "stop", "close", "wake"];
 /// spoken to.
 const PARK: &str = "park";
 
+/// The asks that are a press of a row's: a session's acts, a talk, an
+/// answer to what it asks and Withdraw on a review it approved. Each is
+/// steered, so each may say the node the surface it was pressed on
+/// (peered.rs), which [`done_by`] does.
+pub const PRESSED: [&str; 9] = [
+    "pause",
+    "resume",
+    "stop",
+    "close",
+    "wake",
+    PARK,
+    "talk",
+    "answer",
+    approval::WITHDRAW,
+];
+
 /// How long the node may take to answer a steer before the act is said
 /// to have failed, since the shell waits on its answer to say what
 /// happened, and the node answers one in milliseconds.
@@ -93,7 +109,23 @@ pub fn steer_for(
 /// still says any act not steered. Not tell.rs's `unheard`, which says
 /// nothing was sent.
 pub fn done(steer: Result<Value, String>, node: &Path) -> Value {
-    let asked = steer.map(|steer| asked(node, &steer));
+    done_by(steer, node, None)
+}
+
+/// [`done`] for an act asked on `surface`, the surface of the person's
+/// its connection was proved to come from, none where none was proved.
+/// One that names a surface is asked as the node's own socket says a
+/// steer, since its interface reads no surface, and is answered in the
+/// interface's shape: `steered` says the `surface` too where the node
+/// laid who asked on the steer's line, and not where it dropped the
+/// word, read none, or told a session on another machine. Nothing is
+/// refused for the word, so what asked reads from the answer whether
+/// its press was marked.
+pub fn done_by(steer: Result<Value, String>, node: &Path, surface: Option<&str>) -> Value {
+    let asked = steer.map(|steer| match surface {
+        Some(surface) => pressed(node, &steer, surface),
+        None => asked(node, &steer),
+    });
     match asked {
         Ok(Ok(answer)) => answer,
         Ok(Err(missed)) => json!({"error": {
@@ -101,13 +133,6 @@ pub fn done(steer: Result<Value, String>, node: &Path) -> Value {
             "message": format!("the node didn't answer: {}", missed.why)}}),
         Err(why) => refused(&why),
     }
-}
-
-/// [`done`] for an act asked on `surface`, the surface of the person's
-/// its connection was proved to come from, none where none was proved.
-/// Not yet told apart: the node is asked as [`done`] asks it.
-pub fn done_by(steer: Result<Value, String>, node: &Path, _surface: Option<&str>) -> Value {
-    done(steer, node)
 }
 
 /// The answer to an act on a machine that runs no node: why it wasn't
@@ -161,6 +186,40 @@ fn asked(socket: &Path, steer: &Value) -> Result<Value, Missed> {
         io::ErrorKind::UnexpectedEof,
         "it hung up before answering",
     )))
+}
+
+/// Asks the node at `socket` for `steer` as its own socket says one,
+/// naming the `surface` that asks it, and gives its answer as the
+/// interface would: `steered` with the machine and the surface the node
+/// laid, or the node's refusal under the interface's code for one. An
+/// answer in any other shape may still have been told, so it is one
+/// never answered.
+fn pressed(socket: &Path, steer: &Value, surface: &str) -> Result<Value, Missed> {
+    let mut stream = UnixStream::connect(socket).map_err(unsent)?;
+    stream.set_read_timeout(Some(PATIENCE)).map_err(unsent)?;
+    let ask = json!({"Steer": {"address": steer["address"], "steer": steer["steer"],
+        "surface": surface}});
+    writeln!(stream, "{ask}").map_err(unsent)?;
+    let mut line = String::new();
+    BufReader::new(stream)
+        .read_line(&mut line)
+        .map_err(unanswered)?;
+    let reply: Value = serde_json::from_str(&line).unwrap_or(Value::Null);
+    if let Some(why) = reply["Err"].as_str() {
+        return Ok(json!({"error": {"code": "refused", "message": why}}));
+    }
+    let told = &reply["Ok"]["Steered"];
+    let Some(machine) = told["machine"].as_str() else {
+        return Err(unanswered(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "what it said back couldn't be read",
+        )));
+    };
+    let mut steered = json!({"machine": machine});
+    if let Some(laid) = told["surface"].as_str() {
+        steered["surface"] = json!(laid);
+    }
+    Ok(json!({"steered": steered}))
 }
 
 #[cfg(test)]
@@ -235,6 +294,16 @@ mod tests {
                 "steer": {"act": "park", "at": "2026-12-14T12:00:00.000Z", "from": "joel"}}))),
             "the node takes a park that says act, at and from alone"
         );
+    }
+
+    #[test]
+    fn every_act_steered_by_its_name_is_a_press() {
+        for act in STEERED {
+            assert!(
+                PRESSED.contains(&act),
+                "{act} is steered, so its press may say its surface"
+            );
+        }
     }
 
     #[test]

@@ -62,7 +62,7 @@ use agents::inputs::Inputs;
 use agents::kept_places::KeptPlaces;
 use agents::landed::Reading;
 use agents::makings::Makings;
-use agents::peered::sprouts_for_the_shell;
+use agents::peered::{Answers, sprouts_for_the_shell};
 use agents::reopen::Kept;
 use agents::row::Words;
 use agents::seen::Seen;
@@ -245,15 +245,17 @@ fn by_address(said: &Value, now: i64, told: &mpsc::Sender<Heard>) -> Option<Valu
 /// asking the node at `node`, refused where there's none, and a line Joel
 /// tells whoever `routes` says hears it. Joel's feedback on one of
 /// `landings` is kept in the file at `kept`. An answer goes to the one
-/// of `wants` its session asks.
+/// of `wants` its session asks. `pressed` is the surface the connection
+/// an ask came on was proved to be made on (peered.rs), which an act
+/// steered says the node.
 fn own(
     told: mpsc::Sender<Heard>,
     node: Option<PathBuf>,
     routes: Routes,
     (landings, wants): (Landings, Wants),
     kept: PathBuf,
-) -> Own {
-    Box::new(move |said| {
+) -> Answers {
+    Arc::new(move |said, pressed| {
         // The shell says whether the screen is shared, as Quiet.qml knows
         // it from niri's casts, so no amount is served while it is.
         if said["ask"] == "sharing" {
@@ -348,7 +350,7 @@ fn own(
         if said["ask"] == "answer" {
             let _ = told.send(Heard::Asked);
         }
-        if let Some(answered) = wants.answer(said, node.as_deref(), now) {
+        if let Some(answered) = wants.answer_by(said, node.as_deref(), now, pressed) {
             if node_took(&answered) {
                 let _ = told.send(Heard::Asked);
             }
@@ -357,7 +359,7 @@ fn own(
         acts::steer_for(said, (&landings, &routes), now).map(|steer| {
             let _ = told.send(Heard::Asked);
             let answer = match &node {
-                Some(node) => acts::done(steer, node),
+                Some(node) => acts::done_by(steer, node, pressed),
                 None => acts::nodeless(steer),
             };
             if node_took(&answer) {
@@ -567,13 +569,15 @@ fn serve(args: Args) -> Result<(), Failure> {
     // Kept beside what Joel has read, never rewritten, for the daily loop
     // that reads on from where it left off (80ECO2, 2026-11-11).
     let kept = args.landed.with_file_name(FEEDBACK);
-    let own = own(
+    let answers = own(
         to.clone(),
         args.node.clone(),
         routes.clone(),
         (landings.clone(), wants.clone()),
         kept,
     );
+    let unpressed = Arc::clone(&answers);
+    let own: Own = Box::new(move |said| unpressed(said, None));
     let (shared, asks) = asks::shared(DOMAIN, own, (&args.kept, args.node.as_deref()), &to);
     // Read before the socket listens, so a shell's first ask of which are
     // kept is answered from them, though no record is served yet.
@@ -584,6 +588,7 @@ fn serve(args: Args) -> Result<(), Failure> {
         keeping.clone(),
         to.clone(),
         (Arc::clone(&starts_told), starts_said),
+        answers,
     );
     openings_for_the_shell(&shared, to.clone());
     let mut mycelium = watching::follow(&shared, to.clone(), asks, &args.steer);

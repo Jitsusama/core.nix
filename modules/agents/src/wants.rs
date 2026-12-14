@@ -80,12 +80,25 @@ impl Wants {
     /// Answers a want, steered through the node at `node`, refused where
     /// there's none; None for any ask but an answer.
     pub fn answer(&self, said: &Value, node: Option<&Path>, now_ms: u128) -> Option<Value> {
+        self.answer_by(said, node, now_ms, None)
+    }
+
+    /// [`Self::answer`] for an answer pressed on `surface`, the surface
+    /// its connection was proved to come from, none where none was, which
+    /// the node is told with the steer (acts.rs's `done_by`).
+    pub fn answer_by(
+        &self,
+        said: &Value,
+        node: Option<&Path>,
+        now_ms: u128,
+        surface: Option<&str>,
+    ) -> Option<Value> {
         let held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let steer = answer_of(said, &held.records, now_ms)?;
         drop(held);
         Some(match (steer, node) {
             (Err(why), _) => json!({"error": {"code": "not-an-ask", "message": why}}),
-            (Ok(steer), Some(node)) => acts::done(Ok(steer), node),
+            (Ok(steer), Some(node)) => acts::done_by(Ok(steer), node, surface),
             (Ok(_), None) => json!({"error": {"code": "unsteered",
                 "message": "this machine runs no node to steer it through"}}),
         })

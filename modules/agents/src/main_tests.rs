@@ -195,7 +195,7 @@ fn an_ask_is_heard_as_joels_as_it_comes_and_again_once_the_node_took_it() {
     let heard_as: Vec<(Option<usize>, Option<usize>)> = asks
         .iter()
         .map(|(own, ask)| {
-            let _ = own(ask);
+            let _ = own(ask, None);
             let said: Vec<Heard> = heard.lock().expect("what's heard").try_iter().collect();
             (seen.try_recv().unwrap_or(Some(0)), his_asks(&said))
         })
@@ -254,6 +254,7 @@ fn the_daemons_socket_takes_no_sprout_from_what_it_cant_prove() {
         keeping,
         told,
         (stood, Said::default()),
+        Arc::new(|_, _| None),
     );
     let socket = folder.join("agents.sock");
     let listener = serve::listen(&socket).expect("the daemon's socket");
@@ -313,6 +314,78 @@ fn the_daemons_socket_takes_no_sprout_from_what_it_cant_prove() {
     let _ = std::fs::remove_dir_all(&folder);
 }
 
+/// A row's act on the daemon's own socket, from a connection that isn't
+/// the shell's (this test's), is steered as every act was before a press
+/// said its surface: through the node's interface, naming none, and
+/// refused nothing.
+#[test]
+fn the_daemons_socket_steers_an_act_it_cant_prove_pressed_and_marks_none() {
+    let folder = std::env::temp_dir().join(format!("agents-pressed-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).expect("a folder for the sockets");
+    let at_node = folder.join("node.sock");
+    let node = UnixListener::bind(&at_node).expect("a node's socket");
+    let (told, _heard) = mpsc::channel();
+    let answers = own(
+        told.clone(),
+        Some(at_node.clone()),
+        Routes::default(),
+        (Landings::default(), Wants::default()),
+        folder.join("feedback"),
+    );
+    let shared = Shared::new(DOMAIN, Box::new(|_| None));
+    let keeping = Keeping::read(&folder.join(starts::FILE), clock::now_ms());
+    let stood = Arc::new(starts_stopped::Told::new(told.clone()));
+    sprouts_for_the_shell(
+        &shared,
+        Some(at_node),
+        keeping,
+        told,
+        (stood, Said::default()),
+        answers,
+    );
+    let socket = folder.join("agents.sock");
+    let listener = serve::listen(&socket).expect("the daemon's socket");
+    serve::accept(shared, listener);
+    let standing_in = thread::spawn(move || {
+        let (stream, _) = node.accept().expect("the act asks the node");
+        let mut answering = stream.try_clone().expect("a stream to answer on");
+        let mut asks = BufReader::new(stream).lines();
+        let first = asks.next().expect("a first line").expect("a line");
+        writeln!(answering, r#"{{"id": 1, "hello": {{}}}}"#).expect("the hello answered");
+        let steer = asks.next().expect("a steer").expect("a line");
+        writeln!(
+            answering,
+            r#"{{"id": 2, "steered": {{"machine": "here"}}}}"#
+        )
+        .expect("the steer answered");
+        (first, steer)
+    });
+    let mut asking = UnixStream::connect(&socket).expect("the daemon takes a connection");
+    let ask = json!({"id": 1, "ask": "pause", "address": "P9R1KI"});
+    writeln!(asking, "{ask}").expect("the act is asked");
+    let mut line = String::new();
+    BufReader::new(&asking)
+        .read_line(&mut line)
+        .expect("an answer");
+    let answer: Value = serde_json::from_str(&line).expect("one line of JSON");
+    let (first, steer) = standing_in.join().expect("the node stood in");
+    let _ = std::fs::remove_dir_all(&folder);
+    assert!(
+        first.contains(r#""hello""#),
+        "asked through the node's interface, as an act was: {first}"
+    );
+    assert!(
+        steer.contains(r#""pause""#) && !steer.contains("surface"),
+        "the act, naming no surface: {steer}"
+    );
+    assert_eq!(
+        answer["steered"],
+        json!({"machine": "here"}),
+        "steered, and refused nothing: {answer}"
+    );
+}
+
 /// Let Them Start on the daemon's own socket, from a connection that
 /// isn't the shell's (this test's), asks the node nothing, so no agent
 /// lifts the stop on itself by asking the daemon.
@@ -330,7 +403,14 @@ fn the_daemons_socket_lets_no_one_but_the_shell_lift_the_stop() {
     let keeping = Keeping::read(&folder.join(starts::FILE), clock::now_ms());
     let words = Words::from_vocabulary(include_str!("../tests/words.json"))
         .expect("the launcher's words read");
-    sprouts_for_the_shell(&shared, Some(at_node), keeping, told, (stood, words.starts));
+    sprouts_for_the_shell(
+        &shared,
+        Some(at_node),
+        keeping,
+        told,
+        (stood, words.starts),
+        Arc::new(|_, _| None),
+    );
     let socket = folder.join("agents.sock");
     let listener = serve::listen(&socket).expect("the daemon's socket");
     serve::accept(shared, listener);
@@ -381,6 +461,7 @@ fn the_daemons_socket_lists_no_places_for_anyone_but_the_shell() {
         keeping,
         told,
         (stood, Said::default()),
+        Arc::new(|_, _| None),
     );
     let socket = folder.join("agents.sock");
     let listener = serve::listen(&socket).expect("the daemon's socket");
@@ -470,8 +551,10 @@ fn not_now_tells_the_loop_the_ask_it_names_and_its_sum() {
         (Landings::default(), wanted),
         std::env::temp_dir().join("agents-not-now-feedback"),
     );
-    let answer = own(&json!({"ask": "not-now", "address": "SKIFF1",
-        "known": "SKIFF1 question-1"}));
+    let answer = own(
+        &json!({"ask": "not-now", "address": "SKIFF1", "known": "SKIFF1 question-1"}),
+        None,
+    );
     let said: Vec<(String, String)> = heard
         .try_iter()
         .filter_map(|one| match one {
