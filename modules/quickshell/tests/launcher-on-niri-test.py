@@ -3854,6 +3854,7 @@ def test_super_n_lists_the_notices_on_screen_on_the_one_in_front_and_return_acts
     landing chose it. One rested off the screen is Desktop's alone, never among those on
     screen, which come in the order the line takes them. It searches only there, and - climbs
     back onto Now, where Desktop stands while no notice is critical. Again, Super+N closes.
+    Drawn from what was kept and filled in after, its line turns to normal once.
     """
     with shell.told("rests Plover"):
         shell.as_account("notify-send --expire-time=1000 'Plover' 'rested off the screen'")
@@ -3899,6 +3900,10 @@ def test_super_n_lists_the_notices_on_screen_on_the_one_in_front_and_return_acts
     assert (filled["mode"], turns) == ("normal", 1), (
         f"Super+N's line stood in {filled['mode']} having turned {turns} times, not once"
     )
+    # Which holds the fill only where the card was drawn from what was kept: opened whole, the
+    # line turns once as well, with no fill to turn it again (a council, 2026-12-14).
+    timed = json.loads(shell.as_account(shell.ipc("openings")))[-1]
+    assert timed.get("kept"), f"Super+N wasn't drawn from what was kept: {timed}"
     # The steps it takes are the opening's, timed in its line, never again as steps of their own:
     # each of Joel's "\u2192 On Screen" lines timed its opening's frame a second time, the
     # slowest place in his journal (2026-11-14, 16:00 to 22:30).
