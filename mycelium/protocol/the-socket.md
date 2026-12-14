@@ -6746,20 +6746,19 @@ machine for; the quests above those shared with it, which a link's
 end withholds from it; what the end of a link refuses to be asked
 by an end that didn't make its machine and isn't known to be one
 of the person's lasting machines; what a worker's end tells a
-held machine of its own sessions and sends it of their lines,
-unless that machine made the worker: no more of them than it tells
-a worker, each as a worker beside it reads one, and no line a
-worker can't use or whose sayer it is left untold of, until an
-answer judges the machine or it declares what no reach holds,
-which is then told and sent the rest
-where it is judged one of the person's own and no more where it is
-judged a worker, a session it was told before the hold ending
-there for no hold and a line kept from it held by no hour within
-the count the link's page gives, and which saves what is said and
-guards nothing, a machine that says no reach being told whole; and
-in placement its refusal of work that names no worker and the pin
-of work asked on it. Not held by it is what an end keeps of a
-machine that is itself held: each
+held machine of its own sessions, unless that machine made the
+worker: no more of them than it tells a worker, each as a worker
+beside it reads one, until an answer judges the machine, which is
+then told the rest, a session it was told before the hold ending
+there for no hold, and which saves what is said and guards
+nothing, a machine that says no reach being told whole; and in
+placement its refusal of work that names no worker and the pin of
+work asked on it. Not held by
+it is what a worker's end sends a held machine of its sessions'
+lines: each goes to it as it went before a reach held any
+machine, since a line kept from it would have to outlast its
+hour, its link and that end to cost it nothing once the hold
+lifts. Nor is what an end keeps of a machine that is itself held: each
 session that machine says is kept as told until an answer judges
 it, since nothing asks it again for one left out. Nor is what an
 end whose own machine is held tells and keeps: it tells every
