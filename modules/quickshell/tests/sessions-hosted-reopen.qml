@@ -2644,6 +2644,8 @@ ShellRoot {
     // parked in its holder is woken with no place asked for it, one that
     // doesn't run is begun through the node held, one pi's host serves has
     // no viewer opened and one another machine holds is joined by none.
+    // One parked that no holder keeps this boot, which the node can't
+    // wake, is begun through the node held as well, where it left off.
     // Each is still told to carry on, now or at its turn. One ostiole is
     // opened for them all, as his press on its row opens one: in a
     // terminal of its own, which a later Go To can tell and turn.
@@ -2652,17 +2654,24 @@ ShellRoot {
     property bool ostioleBegun: false
     property int ostioleFrom: 0
     readonly property var ostioleWords: ["portal", "--hold", "--wait"]
+    // What the node says of a wake of one no holder keeps, as mycelium's
+    // steer_here words it, which Sessions knows it by (its `unheld`).
+    readonly property string unkeptSaid: `UNKEPT ${Sessions.unheld}`
     function ostioled() {
         if (!root.ostioleTold) {
             root.ostioleTold = true;
+            const unkept = Object.assign(napping("s-unkept", "UNKEPT"), { held: null });
+            unkept.presence.fence = "none";
             Watch.tell(root.watch, { changed: [
+                Object.assign(unkept, { told: "0000000000000034" }),
                 Object.assign(begunHeld("s-reach", "REACH", "hold-o"),
                     { told: "0000000000000031" }),
                 Object.assign(napping("s-doze", "DOZE"), { told: "0000000000000032" }),
                 Object.assign(hosted("s-served", "SERVED"), { told: "0000000000000033" })] });
             return;
         }
-        if (!find("REACH") || !Sessions.parkedAs("DOZE") || !find("SERVED"))
+        if (!find("REACH") || !Sessions.parkedAs("DOZE") || !find("SERVED")
+            || !Sessions.parkedAs("UNKEPT"))
             return;
         if (!root.ostioleWalked) {
             root.ostioleWalked = true;
@@ -2670,16 +2679,17 @@ ShellRoot {
             root.steers = [];
             root.nodeAsks = [];
             root.listings = [];
-            root.saidOf = { "s-lost": beganIn("h-lost") };
+            root.saidOf = { "s-lost": beganIn("h-lost"), "s-unkept": beganIn("h-unkept") };
             Sessions.portalWords = root.ostioleWords;
             Sessions.reopenThemAll([{ id: "s-reach", cwd: "/tmp", way: "boot" },
                 { id: "s-doze", cwd: "/tmp", way: "boot" },
+                { id: "s-unkept", cwd: "/tmp", way: "boot" },
                 { id: "s-lost", cwd: "/tmp", way: "boot" },
                 Object.assign(waitingEntry("s-served"), { cwd: "/tmp" }),
                 { id: "s-far", address: "FAR", cwd: "", way: "boot", machine: "lighthouse",
                     attach: ["ssh", "-t", "lighthouse", "mycelium", "attach", "s-far"] }],
                 undefined, kept({ "s-reach": { unplaced: true }, "s-doze": keptOn(2),
-                    "s-lost": keptOn(2), "s-served": keptOn(3) }));
+                    "s-unkept": keptOn(2), "s-lost": keptOn(2), "s-served": keptOn(3) }));
             return;
         }
         // niri opens any window the walk asks its kitty for, as it would,
@@ -2687,7 +2697,7 @@ ShellRoot {
         // rather than by waiting out its patience.
         const waiting = Sessions.reopening?.waiting;
         const drawn = { "s-reach": 181, "s-doze": 182, "s-lost": 183, "s-served": 184,
-            "s-far": 185 }[waiting?.id];
+            "s-far": 185, "s-unkept": 186 }[waiting?.id];
         if (drawn && waiting.classed && waiting.opened === null && !Niri.windows[drawn]
             && Niri.spawns.some(spawn => spawn.includes(waiting.classed))) {
             const window = { id: drawn, pid: drawnBy(drawn, waiting.classed), workspace_id: 40,
@@ -2701,6 +2711,18 @@ ShellRoot {
         if (!root.ostioleBegun || Sessions.reopening !== null)
             return;
         const since = Niri.spawns.slice(root.ostioleFrom);
+        // The one no holder keeps is begun once its session file is read,
+        // which no walk waits for: it's judged once it is begun either
+        // way, or told words as its wake, which begin nothing.
+        const unkeptBegun = ask => ask.startsWith(`${root.startAsked}pi --session s-unkept`);
+        const unkeptAsked = root.steers.filter(one => one.address === "UNKEPT")
+            .map(one => one.steer?.text ?? one.steer?.act);
+        if (!root.nodeAsks.some(unkeptBegun) && unkeptAsked.every(asked => asked === "wake")
+            && !since.some(spawn => spawn.includes("--session s-unkept")))
+            return;
+        Expect.same("the one parked that no hold keeps is asked its wake alone, never told to "
+            + "carry on as its wake, which the node would take as put and wake nothing by",
+            unkeptAsked, ["wake"]);
         // Any window the sessions' kitty is asked for: a pi's, a join's or
         // a viewer's, each of which is spawned by its socket.
         Expect.same("his press with an Ostiole installed asks the sessions' kitty for no "
@@ -2712,11 +2734,12 @@ ShellRoot {
             [["kitty"].concat(root.ostioleWords).join(" ")]);
         const begins = id => root.nodeAsks
             .filter(ask => ask.startsWith(`${root.startAsked}pi --session ${id}`)).length;
-        Expect.same("the one that doesn't run is begun through the node, once, and none that "
-            + "runs, sleeps or is served is begun at all",
-            ["s-lost", "s-reach", "s-doze", "s-served", "s-far"].map(begins)
+        Expect.same("the one that doesn't run and the one parked that no holder keeps are "
+            + "each begun through the node, once, and none that runs, sleeps in its holder "
+            + "or is served is begun at all",
+            ["s-lost", "s-unkept", "s-reach", "s-doze", "s-served", "s-far"].map(begins)
                 .concat([since.filter(spawn => spawn.includes(" pi --session ")).length]),
-            [1, 0, 0, 0, 0, 0]);
+            [1, 1, 0, 0, 0, 0, 0]);
         // Told at once while the uplink has room, else at its turn, which
         // this case doesn't wait out.
         const waits = Sessions.carryingOn.pending.map(one => one.id);
@@ -2791,7 +2814,9 @@ ShellRoot {
                         answer = { id: ask.id, records: [] };
                     } else if (ask.ask === "steer") {
                         root.steers = root.steers.concat([ask]);
-                        answer = { id: ask.id, steered: { machine: Sessions.machine } };
+                        answer = ask.address === "UNKEPT" && ask.steer?.act === "wake"
+                            ? { id: ask.id, error: { message: root.unkeptSaid } }
+                            : { id: ask.id, steered: { machine: Sessions.machine } };
                     }
                     asked.write(`${JSON.stringify(answer)}\n`);
                     asked.flush();

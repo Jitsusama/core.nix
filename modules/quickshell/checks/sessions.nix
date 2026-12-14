@@ -522,6 +522,10 @@ in
       # The sessions' kitty's pid, as its unit writes it, so each viewer is
       # judged by the pid that drew it, as on Joel's desktop.
       echo 4242 > $XDG_RUNTIME_DIR/pi-sessions/kitty.pid
+      # The session file of the one no holder keeps, which is begun only
+      # where it left off, and so only by a file that names its folder.
+      mkdir -p $HOME/.pi/agent/sessions/tmp
+      echo '{"cwd":"/tmp"}' > $HOME/.pi/agent/sessions/tmp/1_s-unkept.jsonl
       export FONTCONFIG_FILE=${noFonts}
       ${shellFolderLint}
       # Its walks go at the walk's pace, its named stages follow its led
