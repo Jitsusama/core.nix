@@ -339,7 +339,7 @@ mod tests {
     use crate::record::far::newest::BLOCK;
     use crate::record::far::newest::tests::{answer, caught};
     use crate::record::far::tests::{ENDED, Node, WAITS, entering, entry, ids, out, read};
-    use crate::record::talk::{Said, Talk, Why};
+    use crate::record::talk::{Part, Said, Talk, Why};
     use crate::wrote::{replied, rolled, typed};
 
     /// A stretch as the ids it holds and what is before it.
@@ -563,6 +563,38 @@ mod tests {
             json!({"after": "e1"}),
         ];
         assert_eq!(node.asked()[4..], asked, "no word for lean entries");
+    }
+
+    #[test]
+    fn a_far_talk_holds_a_thought_and_a_picture_s_place_as_a_lean_entry_keeps_them() {
+        // As the harness's lean record says them: a thought's
+        // words alone, and a picture's kind, or no kind where
+        // the log's was shaped as none.
+        let thought = json!({"type": "thinking", "thinking": "Which gate?"});
+        let wrote = json!({"type": "text", "text": "I run it."});
+        let shown = json!({"type": "image", "mimeType": "image/png"});
+        let unkind = json!({"type": "image"});
+        let (mut given, mut answered) = (typed("e1", ""), replied("e2", ""));
+        given["message"]["content"] = json!([shown, unkind]);
+        answered["message"]["content"] = json!([thought, wrote]);
+        answered["parentId"] = json!("e1");
+        let lines = [entry(&given), entry(&answered), caught("e1", false)];
+        let node = Node::of("talk-afar-thought", vec![answer(&lines)]);
+        let (_, newest) = read(&node).expect("a far talk");
+        let pictured = |kind: &str| Part::Pictured {
+            kind: kind.to_owned(),
+        };
+        let his = [
+            Part::Person(String::new()),
+            pictured("image/png"),
+            pictured(""),
+        ];
+        assert_eq!(newest.entries[0].parts, his, "the pictures he gave alone");
+        let its = [
+            Part::Thought("Which gate?".to_owned()),
+            Part::Model("I run it.".to_owned()),
+        ];
+        assert_eq!(newest.entries[1].parts, its, "what it thought and wrote");
     }
 
     /// The entries of these numbers, typed, as a reader says them
