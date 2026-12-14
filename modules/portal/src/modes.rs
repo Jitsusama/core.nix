@@ -1233,15 +1233,6 @@ impl Modes {
         sent
     }
 
-    /// Hears that a frame was drawn with the note as it stands now:
-    /// one the frame before didn't show is first read from `now`.
-    pub fn drawn(&mut self, now: Instant) {
-        let same = |(drawn, _): &(Vec<String>, Instant)| self.note.as_ref() == Some(drawn);
-        if !self.read.as_ref().is_some_and(same) {
-            self.read = self.note.clone().map(|note| (note, now));
-        }
-    }
-
     /// Normal's six keys of a search: `/` and `?` begin one to be
     /// typed, on from the cursor or back, `n` and `N` go on with the
     /// last, the way it was sought or the other, and `*` and `#` seek
