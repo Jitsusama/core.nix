@@ -239,6 +239,13 @@ impl Table {
     /// long as it stays, so a session such readings have lacked for
     /// [`ANEW_AFTER`] is let go as one whose presence went, which no
     /// file being written again is taken for.
+    ///
+    /// That age is this table's alone. What notes a session's end
+    /// (`ended::every`) is told of the same readings and gives them
+    /// none: it notes and tells no end while a file is left out,
+    /// however long that file stays, since what reads an end purges
+    /// its session's tree, where a session let go here that stands
+    /// costs one line said anew.
     fn keeps(&mut self, held: impl Fn(&str) -> bool, reading: &Reading, now: Instant) {
         let mut left = Vec::new();
         for (session, said) in &mut self.of {
