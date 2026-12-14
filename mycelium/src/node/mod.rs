@@ -27512,9 +27512,9 @@ mod tests {
     // And one a program on the room's maker asks of that seat.
     mod asked_carry;
     // And one the room's own node makes of it, to ease its machine.
-    mod room_eases;
+    mod worker_machine_eases;
     // Held to what its own disk says the room beside would refuse.
-    mod room_given;
+    mod worker_machine_given;
     // Where a look to ease its machine may carry, as its node hands it.
     mod eased_where;
     // A program here asks a room it made to carry its seat beside.
@@ -62601,7 +62601,7 @@ exec sleep 30 >/dev/null 2>&1
             "account {uid}, whose home is {}, stands for the other",
             home.display()
         );
-        let state = dir.path().join("room");
+        let state = dir.path().join("state");
         fs::create_dir(&state).expect("made");
         let given = Given {
             worker: Some(Worker {
@@ -64097,7 +64097,7 @@ exec sleep 30 >/dev/null 2>&1
         // A session that ran strict here and ended here, as a relayed
         // reopening must have, resumed over a proven link declaring the
         // agent fence, comes back strict.
-        ended_in_the_room(&link, &["s-harbour"]);
+        ended_on_the_machine(&link, &["s-harbour"]);
         let ran = ("s-harbour".to_owned(), crate::declared::Kind::Strict);
         link.fences.raise(&BTreeMap::from([ran]));
         let resumed = Start {
@@ -64189,7 +64189,7 @@ exec sleep 30 >/dev/null 2>&1
         );
         // A session seen here in the agent fence comes back in it; one
         // never seen may have run strict unseen, so comes back strict.
-        ended_in_the_room(&link, &["s-tern", "s-wren"]);
+        ended_on_the_machine(&link, &["s-tern", "s-wren"]);
         let ran = ("s-tern".to_owned(), crate::declared::Kind::Fence);
         link.fences.raise(&BTreeMap::from([ran]));
         assert_eq!(
@@ -64234,7 +64234,7 @@ exec sleep 30 >/dev/null 2>&1
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (link, fenced) = a_machine_opening_nothing(dir.path());
         let given = dir.path().join("given");
-        ended_in_the_room(&link, &["s-tern"]);
+        ended_on_the_machine(&link, &["s-tern"]);
         let ran = ("s-tern".to_owned(), crate::declared::Kind::Fence);
         link.fences.raise(&BTreeMap::from([ran]));
         for (words, why) in [
@@ -64279,7 +64279,7 @@ exec sleep 30 >/dev/null 2>&1
         });
         fs::write(&book, format!("{reopened}\n")).expect("a book");
         link.starts = Arc::new(starts::Starts::at(book));
-        ended_in_the_room(&link, &["s-osprey"]);
+        ended_on_the_machine(&link, &["s-osprey"]);
         let seen = ("s-osprey".to_owned(), crate::declared::Kind::Fence);
         link.fences.raise(&BTreeMap::from([seen]));
         let resumed = Start {
@@ -64394,11 +64394,11 @@ exec sleep 30 >/dev/null 2>&1
     /// whose relay a room may keep looser than strict.
     const PERSONS_PI: &str = "/run/current-system/sw/bin/pi";
 
-    /// Ends each of `sessions` on the room `link` is, on HARBOR's quest:
+    /// Ends each of `sessions` on the machine `link` is, on HARBOR's quest:
     /// its presence in the store, which a start judges the sessions from
     /// again before it reopens one, and the sessions the node last judged.
     /// A presence saying no `at` reads as no session at all.
-    fn ended_in_the_room(link: &Shared<Memory>, sessions: &[&str]) {
+    fn ended_on_the_machine(link: &Shared<Memory>, sessions: &[&str]) {
         let quest = "QEST-20261115-HARBOR";
         let at = "2026-11-15T09:00:00Z";
         for &id in sessions {
