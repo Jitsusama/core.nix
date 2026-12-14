@@ -1,15 +1,18 @@
 /**
  * One record of what sessions posted in the person's name: each review
  * and each remark that landed on a change, when, from which session,
- * and on what it went.
+ * on whose change, with what verdict where it is a review, and on what
+ * it went.
  *
  * A post once waited on the person's word each time, and that word
  * was what told them of it. Now a session they are behind posts
  * without it (extensions/review-integration/posting.ts), so what went
- * is written here instead, for
- * them to read after: `<state>/review/posted.jsonl`, a JSON line a
- * post, appended. Nothing is told as it is written: no notice and no
- * row, since a post they asked for is no news to ring them with.
+ * is written here instead, for them to read after:
+ * `<state>/review/posted.jsonl`, a JSON line a post, appended. Nothing
+ * is told as it is written: no notice and no row, since a post they
+ * asked for is no news to ring them with. The verdict and the author
+ * are kept so that what reads the record can tell an approval of
+ * another's change from a comment.
  *
  * It holds no word of what was posted, which the change's own page
  * shows, and is kept from other accounts as the session's logs are
@@ -46,6 +49,10 @@ export interface Posted {
 	readonly landed: number;
 	/** What it went on. */
 	readonly on: PostedOn;
+	/** Who wrote the change, as its host names them, where it was read. */
+	readonly author?: string;
+	/** A review's verdict, as its draft said it, where it gave one. */
+	readonly verdict?: string;
 }
 
 /** Where the record is kept. */

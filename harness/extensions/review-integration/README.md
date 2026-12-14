@@ -110,8 +110,9 @@ nobody is behind is held to the list; its refusal tells it to say
 what it would post to its orchestrator or to the session that
 started it, and never to have the person type. Each review and
 remark that lands is written to `<state>/review/posted.jsonl`
-(`lib/core/review/posting/posted.ts`): when, from which session, on which change and on
-what it went, with no notice and no row.
+(`lib/core/review/posting/posted.ts`): when, from which session,
+on which change and whose, a review's verdict and what it went on,
+with no notice and no row.
 
 What follows, of lines typed, asks kept and drafts shown, is the
 road under that question. A line typed is in the session's log by

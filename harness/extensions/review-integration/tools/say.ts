@@ -31,7 +31,7 @@ import { endWords, toldOfWord, wordsEnded } from "../asked.ts";
 import {
 	actingFor,
 	type PostingHere,
-	postedOn,
+	postedFacts,
 	postingFor,
 	postRefused,
 } from "../posting.ts";
@@ -195,7 +195,7 @@ export async function saySomething(
 					change: change.label,
 					what: "remark",
 					landed,
-					on: postedOn(remarks),
+					...postedFacts(remarks),
 				}),
 		);
 		// A `/merge` comment sends the change to World's queue, which

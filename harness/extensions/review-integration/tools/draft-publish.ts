@@ -26,7 +26,7 @@ import {
 } from "../../../lib/core/review/index.ts";
 import {
 	keepPosted,
-	type PostedOn,
+	type Posted,
 } from "../../../lib/core/review/posting/posted.ts";
 import { GUARDS } from "../../../lib/internal/guardian/guards.ts";
 import { count } from "../../../lib/ui/count.ts";
@@ -38,7 +38,7 @@ import {
 	dependenciesAsked,
 	workingsComplaint,
 } from "../in-his-name.ts";
-import { postedOn, postingFor, postRefused, withWord } from "../posting.ts";
+import { postedFacts, postingFor, postRefused, withWord } from "../posting.ts";
 import { queuesMerge } from "../queued.ts";
 import {
 	bodiesIn,
@@ -87,13 +87,16 @@ export async function planOrPublish(
 			? postRefused(GUARDS.reviewPublish.name, label, posting.why)
 			: refuse(posting.why);
 	}
-	// What lands is written down for the person, whatever let it go.
+	// What lands is written down for the person, whatever let it go:
+	// its verdict read now, since what lands leaves the draft.
+	const verdict = verdictOf(draft.state);
 	const went = (count: number) =>
 		keepPosted(ctx.sessionManager.getSessionId(), {
 			change: label,
 			what: "review",
 			landed: count,
-			on: postedOn(posting),
+			...postedFacts(posting),
+			...verdict,
 		});
 	const granted = posting.granted;
 	if (!granted) {
@@ -134,6 +137,14 @@ export async function planOrPublish(
 		if (landed > 0) notePosted(ctx, draft.state.id);
 	}
 	return withWord(answer, word);
+}
+
+/** What the record keeps of a review beside its change and count. */
+type Kept = Pick<Posted, "on" | "author" | "verdict">;
+
+/** A draft's verdict, as the record keeps it, where it gives one. */
+function verdictOf(draft: DraftState): Pick<Posted, "verdict"> {
+	return draft.verdict === undefined ? {} : { verdict: draft.verdict };
 }
 
 /**
@@ -367,7 +378,7 @@ async function publishEach(
 	// using the diff already fetched to plan with rather than a second one.
 	const diffs = new Map<string, DiffModel | undefined>();
 	// What each change's review goes on, for the record of what landed.
-	const on = new Map<string, PostedOn>();
+	const on = new Map<string, Kept>();
 
 	for (const node of stack.nodes) {
 		if (node.change === undefined) continue;
@@ -410,7 +421,7 @@ async function publishEach(
 			);
 		}
 		if (posting.granted) granted.set(node.ref, posting.granted);
-		on.set(node.ref, postedOn(posting));
+		on.set(node.ref, { ...postedFacts(posting), ...verdictOf(one.state) });
 		// Handed over with its plan, so what lands leaves the draft and
 		// publishing the stack again sends only what is left.
 		entries.push({ ref: node.ref, change, plan, draft: one });
@@ -501,7 +512,7 @@ async function sendAcross(
 	{
 		granted,
 		on,
-	}: { granted: Map<string, TypedGrant>; on: ReadonlyMap<string, PostedOn> },
+	}: { granted: Map<string, TypedGrant>; on: ReadonlyMap<string, Kept> },
 	sending: readonly StackPublishEntry[],
 	skipped: readonly string[],
 ): Promise<Answer> {
@@ -527,7 +538,7 @@ async function sendAcross(
 					change: sent?.change.label ?? one.ref,
 					what: "review",
 					landed,
-					on: on.get(one.ref) ?? { by: "list" },
+					...(on.get(one.ref) ?? { on: { by: "list" } }),
 				});
 				granted.delete(one.ref);
 				return [

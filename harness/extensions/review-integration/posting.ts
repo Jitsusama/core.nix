@@ -50,7 +50,7 @@ import {
 	takesItsOwnYes,
 	yesKey,
 } from "../../lib/core/review/posting/plain-yes.ts";
-import type { PostedOn } from "../../lib/core/review/posting/posted.ts";
+import type { Posted, PostedOn } from "../../lib/core/review/posting/posted.ts";
 import {
 	actingOn,
 	type Posting,
@@ -96,6 +96,8 @@ import {
 export type PostingHere =
 	| {
 			readonly may: true;
+			/** Who wrote the change, where it was read to answer. */
+			readonly author?: string;
 			/** Who is behind the session, where only that lets the post go. */
 			readonly behind?: Behind;
 			/** The person's ask or typed word, where only that lets the post go. */
@@ -125,11 +127,24 @@ export type PostingHere =
 	  };
 
 /** What {@link postingFor} let a post go on, as its record keeps it. */
-export function postedOn(posting: PostingHere & { may: true }): PostedOn {
+function postedOn(posting: PostingHere & { may: true }): PostedOn {
 	if (posting.behind !== undefined) return posting.behind;
 	const word =
 		posting.granted ?? posting.onLine ?? posting.onWord ?? posting.onSeat;
 	return word === undefined ? { by: "list" } : { by: "word" };
+}
+
+/**
+ * What the record keeps of a post {@link postingFor} let go: what it
+ * went on, and whose change it is.
+ */
+export function postedFacts(
+	posting: PostingHere & { may: true },
+): Pick<Posted, "on" | "author"> {
+	return {
+		on: postedOn(posting),
+		...(posting.author === undefined ? {} : { author: posting.author }),
+	};
 }
 
 /**
@@ -382,15 +397,16 @@ export async function postingFor(
 			why: "This change couldn't be read, so who wrote it can't be told, and nothing is posted here.",
 		};
 	}
+	const author = proposal.author.id;
 	const said = await byTheList(bound, proposal);
-	if (said.may) return said;
+	if (said.may) return { ...said, author };
 	const listed = said;
 	// Past the list, the one question: whether the person is behind
 	// this session, by its whole log and its node's word of its start.
 	const behind = await personBehind(session, {
 		branch: session.sessionManager.getEntries(),
 	});
-	if (behind !== undefined) return { may: true, behind };
+	if (behind !== undefined) return { may: true, behind, author };
 	// A seat pi started again on takes its ask up once its node has
 	// said the person asked it: waited for here, where a post would
 	// otherwise be refused for an answer still on its way.
