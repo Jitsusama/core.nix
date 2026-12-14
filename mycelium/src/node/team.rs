@@ -343,6 +343,7 @@ mod tests {
     use super::teams;
     use crate::record::{Landing, Session, State, Want};
 
+    mod landed;
     mod paused;
 
     /// A session `id` standing as `state`, answering to `orchestrator`, on
