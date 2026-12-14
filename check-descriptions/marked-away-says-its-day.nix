@@ -68,7 +68,12 @@
   by them after a press of his own then ends by a fault, one whose program
   failed or that was gone as they asked is asked again by the same coming back a minute on
   and no sooner, then two minutes after it failed again and not one, the look for a door
-  gone asked at once, one that found nobody at the keys, one that found a mark said since
+  gone asked at once, a tick's ask that failed asked again at the next tick though that
+  one is handled sooner in its minute, a door that took five minutes to fail left two
+  whole minutes from the one it ended in, a retry left standing asked no more once the
+  door answered a press of his, and another coming back's first failure left a minute
+  after two under the one before, one that found nobody at the keys, one that found a
+  mark said since
   and one that said it was asked wrongly
   each leave the row as it was with the press offered and are asked no more by that
   coming back, one asked bare that took the mark says him said back with the journal

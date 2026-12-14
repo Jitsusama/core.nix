@@ -170,14 +170,14 @@ Piece {
     // him all day, with only the journal to say why (a council,
     // 2026-12-13). Each coming back is one a shell sees: a shell started
     // again has asked for none. How long it is left to grows with each
-    // ask in a row that ended so (`keysTries`, and when the last was
-    // asked, `keysAskedAt`; AwayKeys.js's leftTo), and another coming back
-    // starts the count anew: an answer of the door's own ends the asking
-    // for its coming back, so nothing is counted after one.
+    // ask in a row that ended so (`keysTries`), in whole minutes from
+    // the one it ended in (AwayKeys.js's leftTo), and another coming
+    // back starts the count anew (its tried): an answer of the door's
+    // own ends the asking for its coming back, a press's answer too, so
+    // nothing is counted after one.
     property bool byKeys: false
     property real keysAsked: 0
     property real keysAgain: 0
-    property real keysAskedAt: 0
     property int keysTries: 0
     // The coming back whose keys were last held back while the node was
     // unheard, which the journal is told of once (`keyed`).
@@ -308,11 +308,9 @@ Piece {
             keysHeld = since;
             return;
         }
-        if (since !== keysAsked)
-            keysTries = 0;
+        keysTries = AwayKeys.tried(keysTries, since, keysAsked);
         keysAsked = since;
         keysAgain = 0;
-        keysAskedAt = now;
         ask(AwayKeys.over(words, Sessions.markedSince), true);
     }
     // Asks the door, for a press or for his keys (`keys`).
@@ -365,7 +363,11 @@ Piece {
     // as it was, and the journal alone says why. A door that was gone
     // or a program that failed is no answer of the door's, so his
     // keys may ask again, a minute on and then later each time
-    // (AwayKeys.js's retries and leftTo). An ask of theirs that
+    // (AwayKeys.js's retries and leftTo), timed from when this one
+    // ended. A press the door answered is its word for that coming
+    // back, so a time his keys were left to ends with it: left
+    // standing, they asked the door again with no press, after its
+    // own answer to one (a council, 2026-12-14). An ask of theirs that
     // say-back made bare, the door taking no mark's time, is written
     // as that (AwayKeys.js's bare).
     function concluded(code, out, err, signalled) {
@@ -374,8 +376,10 @@ Piece {
             there = false;
         if (byKeys && AwayKeys.retries(became)) {
             keysTries += 1;
-            keysAgain = AwayKeys.leftTo(keysAskedAt, keysTries);
+            keysAgain = AwayKeys.leftTo(keyedAt(), keysTries);
         }
+        if (!byKeys && !AwayKeys.retries(became))
+            keysAgain = 0;
         const says = AwayMark.written(code, became, byKeys, AwayKeys.bare(err));
         if (says.warns)
             console.warn(says.text);

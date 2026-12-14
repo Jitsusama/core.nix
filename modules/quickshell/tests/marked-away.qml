@@ -43,7 +43,9 @@
 // leaves the row as it was, a press of his that then ends by a fault
 // changing nothing of that, one that finds nobody at the keys or a
 // mark said since among them, one that failed or was gone is asked
-// again a minute on, then two, then four, timed from the ask, and
+// again a minute on, then two, then four, timed in whole minutes
+// from the one its ask ended in, and never after a press the door
+// answered, and
 // from one anew for another coming back; and the minute's tick reads
 // keys in use
 // with no key newly come, counting the minute a second before it.
@@ -783,8 +785,9 @@ ShellRoot {
         marked(true, root.saidAway, answers);
         const first = key();
         // The door ends half a minute after it was asked. The minute it
-        // is left runs from the ask: run from its end, a tick's ask was
-        // asked again two ticks on, and nothing here told the two apart.
+        // is left runs from the start of the minute it ended in: run
+        // from its end to the millisecond, a tick's ask was asked again
+        // two ticks on, and nothing here told the two apart.
         piece.keyedAt = () => fault + 10 * root.minute + 30000;
         root.after("his keys' door to fail", () => !piece.asking, () => {
             const same = key();
@@ -803,7 +806,8 @@ ShellRoot {
                     Expect.same("his keys ask nothing while the node is unheard, when the "
                         + "drawer says the press alone takes the mark off; a door "
                         + "whose program failed leaves the row as it was and is asked "
-                        + "again by the same coming back a minute from its ask, not sooner, then "
+                        + "again by the same coming back a minute from the minute its ask "
+                        + "ended in, not sooner, then "
                         + "two minutes after it failed again, not one, and no more once "
                         + "it refused",
                         [unheard, first, same, short, again, soon, third, key()],
