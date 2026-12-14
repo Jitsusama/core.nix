@@ -5,6 +5,7 @@
 use std::io::Write;
 
 use super::super::Window;
+use super::answers;
 use crate::cells::{self, Cell, Standing};
 use crate::finder::{self, Found, Lists};
 use crate::help;
@@ -289,12 +290,16 @@ impl<Out: Write> Window<Out> {
 
     /// Forgets the list he leaves for another level, but what the
     /// finder keeps through every level: what was typed at each
-    /// level `outer`, and the lines the node last listed it.
+    /// level `outer`, and the lines the node last listed it. Those
+    /// are stale once they come through a list the node isn't
+    /// asked them for, until it lists them anew.
     fn leaves(&mut self, outer: Vec<String>) {
         let lines = std::mem::take(&mut self.finding.lines);
+        let stale = self.finding.stale || !answers::listed(self.finding.lists);
         self.forgets();
         self.finding.outer = outer;
         self.finding.lines = lines;
+        self.finding.stale = stale;
     }
 
     /// Goes in to a list from the one that names it, as Return goes
