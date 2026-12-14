@@ -516,6 +516,22 @@ fn a_search_is_answered_as_the_loop_weighs_what_it_heard_ahead_of_the_making_it_
     );
     let starred = starred.join().expect("the asker ends");
     assert_eq!(starred["favourite"], "REEF02", "the star is taken");
+    // Reef Survey's row says its star wherever it is found, and nothing
+    // was heard of it: the turn that hears the star stamps all the same.
+    let before = inputs.heard_at;
+    let turn = (&mut still, &mut floor);
+    let _ = places.weighed(&mut inputs, vec![woke], turn, &paths, turn_at());
+    assert!(
+        inputs.heard_at > before,
+        "a star moves the stamp a standing search is asked again by"
+    );
+    let stamped = inputs.heard_at;
+    let turn = (&mut still, &mut floor);
+    let _ = places.weighed(&mut inputs, vec![Heard::Asked], turn, &paths, turn_at());
+    assert_eq!(
+        inputs.heard_at, stamped,
+        "and an ask that gave none does not"
+    );
     let _ = std::fs::remove_dir_all(&folder);
 }
 

@@ -527,12 +527,22 @@ The asks Cells answers, each on the daemon's socket:
   no word and is never drawn. The shell reads it only for whether it
   differs from the one it held, and asks a search that stands again
   when it does: never as more or less, since a daemon begun again may
-  say an earlier one. It moves for all a found row says (a standing,
-  how full, an answer unread, a talk's stage, a name), and for a thing
-  heard that no found row says too, which costs one ask answered as
-  before. A minute passing or the day turning with nothing heard does
-  not move it. It is said as often as the rows are made, once a second
-  at the most but for what he asks, and only while Cells is watched.
+  say an earlier one. It moves for all a found row says that was heard
+  (how full, an answer unread, a talk's stage, a name, a standing the
+  node or a session said) and as a star is given or taken, which the
+  desk keeps and nothing heard tells. It moves for a thing heard that
+  no found row says too, and for an ask of his that changed nothing,
+  each of which costs one search answered as before. Each stamp is
+  later than the last, whatever the clock says. A search's own wake
+  moves none, or the shell's asking again would move it without end. A
+  minute passing or the day turning with nothing heard does not move
+  it, so it tells nothing of a standing that changes by the clock
+  alone: an ask he put off needing him again, a job five minutes past
+  its time, a machine's ride ending. Such a change moves a count of
+  Cells, and the row of one that needs him, and the shell asks a
+  standing search again when a row of the place moves, as it did before
+  the stamp. It is said as often as the rows are made, once a second at
+  the most but for what he asks, and only while Cells is watched.
   Absent before anything was heard, which reads as not moved. No other
   headline says it.
 - `{"ask": "favourite", "address": "TIDE01"}` and `"unfavourite"` give
@@ -962,11 +972,17 @@ after Starts and under it: `row:health:starts:stopped`, of kind
 Stopped in `warning`. Its side says what the stop means, its note how
 many starts were refused lately where any were, and its acts are
 `verb:details` (`"step": "drawer"`) and then `verb:agents:starts:let`
-with the ask `let-them-start`, in that order, so Return is a look and
-never lifts a stop he meant. Its drawer is `drawer:health:starts-stopped`,
-watched by key: how many were refused, who asked last and when. It is
-the one row that lifts a stop, so Starts' step lands on the thing he can
-do about what Starts says. The fixture stops no starts, so no record of
+with the ask `let-them-start`, in that order. The launcher takes no
+step into a drawer today, so it holds the second act alone: Return on
+Starts steps in and lifts nothing, and Return on Starts Stopped lets
+them start, as the row it replaces did, its drawer drawn beside it
+while the cursor rests there. The look stays served first for a shell
+that one day steps into a drawer. A start refused was refused and not
+kept, so lifting lets none through late, and stopping again undoes it.
+Its drawer is `drawer:health:starts-stopped`, watched by key: how many
+were refused, who asked last and when. It is the one row that lifts a
+stop, so Starts' step lands on the thing he can do about what Starts
+says. The fixture stops no starts, so no record of
 `places.json` is this row's; a case of the daemon's holds it.
 
 Receptors is read from the node's `receptor` records, followed for
@@ -1173,17 +1189,16 @@ finds itself doing one of those asks for the row instead.
   leaves the field as it was, and nothing else of a headline is drawn.
   Shut, the launcher watches `summary:mycelium` alone, so the daemon is
   never kept at its on-screen pace by a launcher nobody sees.
-- **Two older places are still read**, beside these and not in their
-  stead, so neither is retired blind:
-  - `agents`, a record for each session: its standing, what it wants of
-    him, its talks, its landings and the starts that stopped. Now's and
-    For You's rows are made of it, an ask is answered through it, and
-    Talk, Go To and a carry read their session from it. It stays.
-  - `agents-top`, for two things only: its Carried row, which Health's
-    Carried steps to, and whether a name a `mycelium:` link gives is a
-    network's, read before Networks is watched. Both go once the daemon
-    serves Carried as a place of its own and the shell asks
-    `network/<name>` instead.
+- **One older place is still read**, beside these and not in their
+  stead: `agents`, a record for each session: its standing, what it
+  wants of him, its talks, its landings and the starts that stopped.
+  Now's and For You's rows are made of it, an ask is answered through
+  it, and Talk, Go To and a carry read their session from it. It stays.
+  The older top level, `agents-top`, and its summary, `summary:agents`,
+  are served no longer: Carried is a place of its own, a name a
+  `mycelium:` link gives is asked by `named`, the stop on starts is
+  lifted under Health's Starts, and `summary:mycelium` says how the
+  cells stand together.
 
 ## Where Today's Acts Go
 
