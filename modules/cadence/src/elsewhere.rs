@@ -19,14 +19,16 @@
 //! as mycelium's own placement weighs the two together.
 //!
 //! Empty is a reading and not a measured fact, and every doubt in it
-//! counts the machine. Its row must be of now (`state` is `ready`): one
-//! whose link rests or dropped keeps the room and the count its link
-//! last carried, and the sessions told of it since are answered only to
-//! `mycelium shown` (`mycelium/src/link/shown.rs`), which this doesn't
-//! read. A row its node says is stopped or out of reach isn't judged
-//! at all ([`Crowded::away`]): what it is over is as old as what it
-//! holds, and a machine that is off has nothing to move. Every realm's
-//! list of sessions must have been read, and every
+//! counts the machine. A row of now (`state` is `ready`) says what it
+//! holds now. One whose link rests or dropped keeps the room and the
+//! count its link last carried, and the sessions told of it since are
+//! answered only to `mycelium shown` (`mycelium/src/link/shown.rs`),
+//! which this doesn't read. It is judged by what it last said all the
+//! same ([`Crowded::lost`]), as every row was before a row's state was
+//! read: its machine may run on, and the hour a machine is most crowded
+//! is a likely one for its link to drop. Only a machine that is off
+//! isn't judged at all ([`Crowded::away`]): it has nothing to move.
+//! Every realm's list of sessions must have been read, and every
 //! session in it not ended must name its machine. Two things it can't
 //! see: a node that can't search its hold folder says it holds none
 //! (`hold::running`), and a fenced pi on a worker has no presence, so
@@ -114,26 +116,52 @@ pub struct Crowded {
     /// doesn't.
     pub holds: Option<u64>,
     /// Whether its row is of now: its node answers for it, or a link
-    /// carries what it says (its `state` is `ready`). One out of reach
-    /// or stopped says what its link last carried.
+    /// carries what it says (its `state` is `ready`).
     pub ready: bool,
-    /// Whether its node says the row is not of now: its `state` is
-    /// `stopped` or `unreachable`, as mycelium's `Readiness` says them.
-    /// What it's over is then what its link last carried too. A row
-    /// saying no state, or one not known here, is neither ready nor
-    /// away: over as it says, and holding nothing by no word of its.
+    /// Whether its machine is off: its `state` is `stopped`, as
+    /// mycelium's `Readiness` says it, on a word other than the two
+    /// mycelium says of a machine that runs still (`RUNS_STILL`), so
+    /// on its provider's. Nothing of now can be said of it, and
+    /// nothing is on it to move.
     pub away: bool,
+    /// Whether its row is what a link last carried of a machine that
+    /// may run on: its `state` is `unreachable`, or `stopped` while it
+    /// runs still or with no word by whom. A row saying no state, or
+    /// one not known here, is none of the three: over as it says, and
+    /// holding nothing by no word of its.
+    pub lost: bool,
 }
 
 impl Crowded {
-    /// Whether its node says, of now, that it holds nothing running.
-    /// Nothing of Joel's is on it to move where it says so and no
-    /// session listed sits on it either ([`with_sessions`]), which the
-    /// hour's measure asks.
+    /// Whether its node says it holds nothing running, of now or as a
+    /// link last carried it. Nothing of Joel's is on it to move where
+    /// it says so and no session listed sits on it either
+    /// ([`with_sessions`]), which the hour's measure asks.
     #[must_use]
     pub fn bare(&self) -> bool {
-        self.ready && self.holds == Some(0)
+        (self.ready || self.lost) && self.holds == Some(0)
     }
+}
+
+/// What ends the words a machine is said stopped by while it runs
+/// still: it holds the node off for a while
+/// (`mycelium/src/link/membership.rs`, `HOLD_OFF`), or the node let its
+/// link rest (`mycelium/src/link/at_rest.rs`, `SAID`), as mycelium's
+/// own `facts::Stopped::runs_still` reads them.
+const RUNS_STILL: [&str; 2] = ["(mycelium hold-off)", "its link is let rest"];
+
+/// Whether a machine's row says it is off, and whether it is what a
+/// link last carried of one that may run on.
+fn not_of_now(machine: &serde_json::Value) -> (bool, bool) {
+    let state = machine["state"].as_str();
+    let off = state == Some("stopped")
+        && machine["stopped"]["by"]
+            .as_str()
+            .is_some_and(|by| !RUNS_STILL.iter().any(|still| by.ends_with(still)));
+    (
+        off,
+        !off && matches!(state, Some("stopped" | "unreachable")),
+    )
 }
 
 /// The machines a session sits on, busy or between turns, from each
@@ -210,13 +238,15 @@ pub fn crowded(answer: &str) -> Option<Vec<Crowded>> {
             .iter()
             .filter_map(|m| {
                 let over = words(&m["room"]["over"]);
+                let (away, lost) = not_of_now(m);
                 (!over.is_empty()).then(|| Crowded {
                     machine: m["name"].as_str().unwrap_or_default().to_owned(),
                     over,
                     roomy: roomy.clone(),
                     holds: m["holds"].as_u64(),
                     ready: m["state"].as_str() == Some("ready"),
-                    away: matches!(m["state"].as_str(), Some("stopped" | "unreachable")),
+                    away,
+                    lost,
                 })
             })
             .collect(),
@@ -264,6 +294,7 @@ mod tests {
                     holds: None,
                     ready: false,
                     away: false,
+                    lost: false,
                 },
                 Crowded {
                     machine: "also-over".into(),
@@ -272,6 +303,7 @@ mod tests {
                     holds: None,
                     ready: false,
                     away: false,
+                    lost: false,
                 },
             ],
             "a machine over its room beside one with room wasn't named, or one that takes \
@@ -309,14 +341,13 @@ mod tests {
     /// What its node holds is read only as a whole number, so each other
     /// shape is unsaid and the machine named as before; and a machine
     /// holding nothing is the commonest one with room, so it still counts
-    /// as room. Whether its row is of now is read beside it: a row out
-    /// of reach, stopped, or saying no state says what a link last
-    /// carried, and is bare of nothing.
+    /// as room. A row saying no state says nothing of when it is of,
+    /// and is bare of nothing.
     #[test]
     fn what_a_crowded_machines_node_holds_is_read_and_one_holding_none_is_still_room() {
         let over = |name: &str, holds: &str| holding(&machine(name, r#""cpu""#, 0), holds);
         let answer = format!(
-            r#"{{"Ok":{{"Machines":[{},{},{},{},{},{},{},{},{},{}]}}}}"#,
+            r#"{{"Ok":{{"Machines":[{},{},{},{},{},{},{},{}]}}}}"#,
             over("laid-on", r#""holds":0,"state":"ready","#),
             over("held", r#""holds":3,"state":"ready","#),
             over("unsaid", r#""state":"ready","#),
@@ -324,8 +355,6 @@ mod tests {
             over("in-a-float", r#""holds":0.0,"state":"ready","#),
             over("under-none", r#""holds":-1,"state":"ready","#),
             over("null", r#""holds":null,"state":"ready","#),
-            over("rested", r#""holds":0,"state":"stopped","#),
-            over("lost", r#""holds":0,"state":"unreachable","#),
             holding(&machine("mac", "", 10), r#""holds":0,"#),
         );
         let read = crowded(&answer).unwrap_or_default();
@@ -347,19 +376,9 @@ mod tests {
                 ("in-a-float", None, false),
                 ("under-none", None, false),
                 ("null", None, false),
-                ("rested", Some(0), false),
-                ("lost", Some(0), false),
             ],
-            "what a machine over its room holds wasn't read as its node says it, one was \
-             left unnamed, or a row not of now was read as holding nothing now"
-        );
-        assert_eq!(
-            read.iter()
-                .filter(|c| c.away)
-                .map(|c| c.machine.as_str())
-                .collect::<Vec<_>>(),
-            ["rested", "lost"],
-            "a row stopped or out of reach wasn't read as not of now, or another was"
+            "what a machine over its room holds wasn't read as its node says it, or one \
+             was left unnamed"
         );
         let stateless = crowded(&format!(
             r#"{{"Ok":{{"Machines":[{},{}]}}}}"#,
@@ -367,9 +386,62 @@ mod tests {
             machine("mac", "", 10),
         ));
         assert_eq!(
-            stateless.map(|read| read.iter().map(|c| (c.bare(), c.away)).collect::<Vec<_>>()),
-            Some(vec![(false, false)]),
+            stateless.map(|read| {
+                read.iter()
+                    .map(|c| (c.bare(), c.away, c.lost))
+                    .collect::<Vec<_>>()
+            }),
+            Some(vec![(false, false, false)]),
             "a row that says no state was read as of now, or as one its node says isn't"
+        );
+    }
+
+    /// A row not of now says what a link last carried. One out of
+    /// reach, or stopped while its machine runs still, by either word
+    /// mycelium ends such a stop's with, or stopped with no word by
+    /// whom, is judged by it all the same, since its machine may run
+    /// on. Only one stopped on another word, its provider's, is off.
+    #[test]
+    fn a_row_not_of_now_is_off_only_on_a_word_that_is_no_running_machines() {
+        let row = |name: &str, more: &str| holding(&machine(name, r#""cpu""#, 0), more);
+        let stopped = |by: &str| {
+            let record = format!(r#""stopped":{{"since":1,"said":1,"by":{by}}},"#);
+            format!(r#""holds":0,"state":"stopped",{record}"#)
+        };
+        let answer = format!(
+            r#"{{"Ok":{{"Machines":[{},{},{},{},{},{},{},{},{}]}}}}"#,
+            row("dropped", r#""holds":0,"state":"unreachable","#),
+            row("dropped-held", r#""holds":3,"state":"unreachable","#),
+            row(
+                "held-off",
+                &stopped(r#""refused until 19:10 (mycelium hold-off)""#)
+            ),
+            row("resting", &stopped(r#""its link is let rest""#)),
+            row("unsaid-why", r#""holds":0,"state":"stopped","#),
+            row("by-no-words", &stopped("7")),
+            row("halted", &stopped(r#""halted is TERMINATED""#)),
+            row("said-inside", &stopped(r#""its link is let rest no more""#)),
+            machine("mac", "", 10),
+        );
+        let read = crowded(&answer).unwrap_or_default();
+        let (lost, off) = ((false, true), (true, false));
+        assert_eq!(
+            read.iter()
+                .map(|c| (c.machine.as_str(), (c.away, c.lost), c.bare()))
+                .collect::<Vec<_>>(),
+            [
+                ("dropped", lost, true),
+                ("dropped-held", lost, false),
+                ("held-off", lost, true),
+                ("resting", lost, true),
+                ("unsaid-why", lost, true),
+                ("by-no-words", lost, true),
+                ("halted", off, false),
+                ("said-inside", off, false),
+            ],
+            "a row out of reach, or stopped while its machine runs still or by no word, \
+             wasn't read as what a link last carried, or one stopped on another word \
+             wasn't read as off and bare of nothing"
         );
     }
 
