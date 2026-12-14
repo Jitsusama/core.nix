@@ -148,3 +148,17 @@ among the findings for a quarter of an hour after it's said: `critical`,
 `error`, `alert` and `warning` as a warning, anything else as a note.
 Its `text` is plain words; markup is drawn as written, angle brackets
 left out.
+
+## The Collection on Hold
+
+The two examples under `collection/` are no feed's. They hold what a
+spend-watch on hold writes as `collection.json`, while a newer one keeps
+the history: `hold-renting.json` under a config that rents machines, where
+`rents` is true and `rent` is unread with why, and
+`hold-renting-nothing.json` under one that rents none, where `rents` is
+false and `rent` is left out. Both say `hold: true`, which a pass's own
+collection leaves out. A reader of the collection holds its own cases to
+them, and spend-watch's case fails when a hold's turn writes otherwise, so
+neither side moves alone. The three strings that name
+the history's shape, each finding's `copy` and the summary's `markdown`,
+move with each build and are held by neither side.

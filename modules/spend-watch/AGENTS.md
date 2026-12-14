@@ -284,14 +284,24 @@ feed speaks.
   where the mark is set or no hour is said. No `rent` at all is an account
   that rents nothing, with four exceptions: a watch built before
   unread rent was written at all writes none on hold, which nothing
-  in the collection tells from a hold over a config that rents
-  nothing, so a reader takes it as renting nothing too, as the
+  in that build's collection tells from a hold over a config that
+  rents nothing, so a reader takes it as renting nothing too, as the
   agents daemon's does, and can't hold it; that build writes none
   either on a pass whose hours can't be summed, which no row tells
   and only its journal says; until a pass or a hold's
   turn of this run has written, the last run's `rent` or lack of it
   stands, as it does after a pass that fails before it sums; and
-  `show collection` says none. A reader's first handle on rent gone
+  `show collection` says none. A watch on hold says so by a key of
+  its own, `hold: true`, left out of a pass's collection, so a
+  reader needn't tell a hold by how its row is worded; and with it
+  `rents`, true where the config rents, when `rent` is there and
+  unread, and false where it rents nothing, when `rent` is left out.
+  A hold that says no `rents` is an older build's. The two examples
+  under `contract/collection` hold what a hold's turn writes, whole
+  but for the history's shape in its words, for a reader's cases to
+  read; a case here fails when the turn writes otherwise. The
+  collection bears no stamp of its pass, since it is written only
+  when its text differs: a reader's first handle on rent gone
   stale is the status's heartbeat, which goes on for eleven minutes
   past the last pass that worked. Those are minutes awake, counted by
   a clock that stands still while the machine sleeps, where the
@@ -346,31 +356,40 @@ feed speaks.
   yet, so a second count is said as what comes if the file read from
   its start holds what was counted, and under a last sample stamped
   ahead of the clock, as what a reading from the file's start passes
-  over: all the file holds as that reading begins while the stamp
-  stays ahead, and every sample at or before it once it no longer
-  is. The count itself is said by the pass that makes it: the one
-  that takes a first sample with no last sample in hand, where none
-  is kept that reads or where one stamped ahead was let go for a
-  line past the length the file had as its reading began. It says
-  how many bytes in it took that sample, that the span up to it
-  isn't counted, and that any span after it counted before is
-  counted again, once, as it takes it, and again only while the
-  history can't be written; a pass that takes no sample says nothing
-  of a count. A sample taken past a place that was kept, as under a
-  last sample a build of another shape left, has nothing after it
-  that was read before: there the line tells of the one span lost.
-  Every line of this kind speaks of counting again, so the one to
-  search the journal for is `has a sample taken`. Under a stamp
-  ahead the pass that passes a file's samples over says nothing in
-  the journal; the notes say it. Each such line opens `the machines'
+  over: every line the file has held whole since that reading began,
+  which a file met shorter part-way lessens, while the stamp stays
+  ahead, and every sample at or before it once it no longer is. The
+  count itself is said by the pass that makes it: the one that takes
+  a first sample with no last sample in hand, where none is kept
+  that reads or where one stamped ahead was let go for a line past
+  the length the file had as its reading began. It says how many
+  bytes in it took that sample and that the span up to it isn't
+  counted, once, as it takes it, and again only while the history
+  can't be written; a pass that takes no sample says nothing of a
+  count. What it says comes after turns on where the sample lies,
+  which the byte alone doesn't tell, since a reading from the start
+  goes on over passes. Within the bytes the file has held since that
+  reading began, which the line numbers, any span after it that was
+  counted before is counted again: that is the line to act on. Past
+  them, as at a clock put right over a file only added to, the line
+  says what follows was gained since, and only the one span is lost,
+  unless the writer wrote again what it wrote before, which the
+  watch can't know. Where the history keeps no such length, as one a
+  build of another shape left, the line can't say which and speaks
+  of counting again. Every line of this kind is found by
+  `has a sample taken`. Under a stamp ahead the pass that passes a
+  file's samples over says nothing in the journal; the notes say it,
+  bounded as the journal's line is. Each such line opens `the machines'
   samples file`, where a pass that failed says `taking in the
   machines' samples:` after it, neither holding the other. What of
   the last sample stands only words these lines, so asking it fails
   no pass: hours that can't be asked are taken for kept, and a file
   gone has its place forgotten under them. A file there under such
-  hours still fails its taking in at each pass, as it goes to keep a
-  span, after the line of the sample it took; the summing that
-  follows fails on them too and says why. Nothing is said where the
+  hours that holds a whole line to take fails its taking in at each
+  pass, as it goes to write the hours, after the line of a first
+  sample where it took one; a file that gained no whole line fails
+  no taking. The summing that follows fails on such hours either
+  way and says why. Nothing is said where the
   place kept was no number and a last sample reads, as only other
   hands leave it, so a quiet journal isn't proof of that history.
   The file's writer only adds lines, so a line of a place forgotten
