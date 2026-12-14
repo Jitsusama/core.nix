@@ -56,8 +56,9 @@ fn spelled(name: &str) -> String {
 /// in, so a folder's name keeps its colon. The harness names the
 /// network from the remote's last part after a slash or a colon
 /// (`repositoryName`, lib/mesh/scope.ts), so a remote whose last part
-/// holds a colon, which no forge allows, names none here.
-fn named(key: &str) -> &str {
+/// holds a colon, which no forge allows, names none here. Open to the
+/// crate, since a cell's page says a tree's repository by the same cut.
+pub(crate) fn named(key: &str) -> &str {
     let path = key.split_once(':').map_or(key, |(_, path)| path);
     path.rsplit('/').next().unwrap_or(path)
 }
