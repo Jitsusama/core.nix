@@ -27,8 +27,8 @@ const SHARED: &str = r#"{"Ok":{"Sessions":[{"id":"s","machine":"builder","state"
 /// What a realm answers whose node holds that one session as the
 /// Mac's, as it may while the session moves between the two: one
 /// node lists one of an id, keeping its sessions by id (mycelium's
-/// `src/state.rs`), so only two realms' lists name one on two
-/// machines.
+/// `src/state.rs` at 556fcbc1), so only two realms' lists name one
+/// on two machines.
 const ON_MAC: &str = r#"{"Ok":{"Sessions":[{"id":"s","machine":"mac","state":"idle"}]}}"#;
 
 /// What no node answers while it keeps its sessions by id: one list
@@ -268,12 +268,13 @@ fn a_realm_whose_list_fails_for_a_look_leaves_joels_row_naming_the_realm_that_la
     // with the list answering, shows.
     let (gives, unlisted) = carried(&mut carrier, &state, 1_000 + AGAIN_MS, &mut here);
     let asked = asked_with(&here, "builder").len() - before;
+    let left = unreached(&state, ALL);
     here.refusing = None;
     let runs = runs_in(&here, "work");
     let (listed, _) = carried(&mut carrier, &state, 1_000 + AGAIN_MS, &mut here);
 
     assert_eq!(
-        (each_failed(&first), row, gives, unreached(&state, ALL)),
+        (each_failed(&first), row, gives, left),
         (
             vec![(Some("work"), true), (Some("personal"), false)],
             vec!["builder (in work)".to_owned()],
@@ -283,7 +284,8 @@ fn a_realm_whose_list_fails_for_a_look_leaves_joels_row_naming_the_realm_that_la
         "a machine that took the stop in one realm and not in the other is \
          named in Joel's row with the realm it lacks it in, and a look once \
          its minute there is up, in which that realm's list fails, gives \
-         nothing and leaves the row as it read: {unlisted:?}"
+         nothing and leaves the row as it read, before any look after \
+         writes it again: {unlisted:?}"
     );
     assert!(
         unlisted.len() == 1 && unlisted[0].contains("list the sessions in work") && asked == 0,

@@ -26,6 +26,7 @@ fn a_name_that_isnt_whole_is_marked_ahead_of_its_quotes_and_a_whole_one_is_not()
             "(perhaps not to the letter) x",
             "a room",
             "room",
+            "nothing",
         ]
         .map(near),
         [
@@ -42,17 +43,21 @@ fn a_name_that_isnt_whole_is_marked_ahead_of_its_quotes_and_a_whole_one_is_not()
             "'(perhaps not to the letter) x'".to_owned(),
             "'a room'".to_owned(),
             "room".to_owned(),
+            "nothing".to_owned(),
         ],
         "a name holding a single quote, or a backtick or a character from outside \
          ASCII that may be drawn as one, is marked ahead of its quotes, so what \
          follows the quote isn't read as the line's own, and a backtick stands \
          inside the quotes, where each shell reads it as itself; one holding a \
          backslash is marked so too, \
-         its backslash outside the quotes, where fish reads it as the others do; \
+         its backslash outside the quotes, where the read-back case below has \
+         each shell it runs or models read it alike; \
          one of nothing is marked so too; one shown \
          other than as it is, a blank or what is never drawn closed, is marked as \
-         not to the letter, so it reads as no other machine's; a name holding a \
-         mark's words has them inside its quotes, and a whole one is said unmarked"
+         not to the letter, so it reads as no whole name's, though two such are \
+         said alike here; a name holding a mark's words has them inside its \
+         quotes, and a whole one is said unmarked, bare where it is one word, \
+         whatever word it is, one of a line's own among them"
     );
 }
 
@@ -148,6 +153,7 @@ fn a_name_in_quotes_is_read_back_as_itself_and_runs_nothing() {
         r"room\",
         r"\room",
         r"a\\b",
+        r"a\b",
         r"\",
         r"'\",
         r"\'",

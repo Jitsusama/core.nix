@@ -759,7 +759,7 @@ fn a_give_marks_a_name_an_eye_may_misread_whether_or_not_it_names_words_to_type(
     assert_eq!(
         carried_line(&escaped, 0),
         r"gave (perhaps not to the letter) 'a'\\'b' the stop joel-1",
-        "and a name holding a backslash is spelled as each shell reads it back, \
+        "and a name holding a backslash is spelled as the rule spells it for a shell, \
          its backslash doubled outside the quotes, under its mark, on a line \
          nobody types from too: one spelling of a marked name on every line"
     );

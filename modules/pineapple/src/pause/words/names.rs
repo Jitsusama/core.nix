@@ -1,10 +1,13 @@
 //! A name as a line says it beside words of its own: one rule for a
-//! machine's and a realm's, on a give's line that names words to
-//! type and on one that names none, in the list of stops and in a
-//! typed resume, and for a stop's where words to type are named.
-//! Outside it still: a machine of no name, said in words where a
-//! line names none to type; a stop's name on such a line; and each
-//! line that says a name by [`one_line`] alone.
+//! machine's and a realm's on a give's lines, on the line of a
+//! machine left out, on the lines of one a press is unsure of and
+//! of one let go, in the list of stops and in a typed resume. A
+//! stop's own name is under it on the left-out line and on a
+//! give's line that names words to type, and said by [`one_line`]
+//! on the others. A machine of no name stands as empty quotes
+//! under its mark on those two, and is said in words ([`machine`])
+//! on the others. Each line not named here still says a name by
+//! [`one_line`] alone.
 
 use super::{SAID_MOST, closed, cut, one_line, typed};
 
@@ -91,8 +94,8 @@ fn unchanged(word: &str) -> bool {
 /// word and never as a command and one of nothing drawn stands as
 /// empty quotes. Its mark stands ahead of it, so nothing the name
 /// holds, a quote from outside ASCII and words like the line's own
-/// among them, is read before the mark, and it reads as no other
-/// machine's, realm's or stop's: one shown other than as it is
+/// among them, is read before the mark, and it reads as no whole
+/// name's: one shown other than as it is
 /// isn't to the letter, and one shown as it is may not be drawn or
 /// read so, by a terminal, a shell or an eye. Two names that aren't
 /// whole and are shown alike are said alike.
