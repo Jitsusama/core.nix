@@ -233,6 +233,21 @@ impl Asker {
     }
 }
 
+/// A script that reads four bytes of its input, says `got`, reads
+/// the rest and then leaves the file `read_its_end`: what it does
+/// only once it read an end.
+fn says_got_then_reads_on(read_its_end: &Path) -> String {
+    format!(
+        "head -c 4 > /dev/null; echo got; cat > /dev/null; : > '{}'",
+        read_its_end.display()
+    )
+}
+
+/// What a command says as it writes `got` and a line's end.
+fn got() -> Value {
+    json!({"Out": STANDARD.encode(b"got\n")})
+}
+
 /// What the node at `socket` says of a run of `script` asked to be
 /// fed `bytes` bytes, once it runs, to an asker that then does as
 /// `does` has it: each line it says after, to its hang-up.
@@ -327,6 +342,8 @@ async fn input_that_isnt_as_its_ask_said_stops_the_run_and_its_asker_is_told_why
 // An asker that hangs up before it said its input ended stops the
 // run, as one that hangs up stops any: its record says so and how
 // many bytes had reached the command, and the command read no end.
+// It hangs up only once the command said it read what was sent, so
+// the piece had gone on and the record's count is of it.
 #[tokio::test]
 async fn an_asker_that_hangs_up_before_its_input_ended_stops_the_command_which_reads_no_end() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -334,9 +351,10 @@ async fn an_asker_that_hangs_up_before_its_input_ended_stops_the_command_which_r
     let _running = alone(&Memory::default(), "skiff", &socket);
     asks_as_person(&socket);
     let read_its_end = dir.path().join("read-its-end");
-    let script = format!("cat > /dev/null; : > '{}'", read_its_end.display());
+    let script = says_got_then_reads_on(&read_its_end);
     let said = said_to(&socket, (&script, 10), |asker| {
         asker.feeds(b"four");
+        assert_eq!(asker.hears(), Some(got()), "the piece reached the command");
         // Its writing half alone, so what the node says is still read.
         (asker.says.shutdown(std::net::Shutdown::Write)).expect("it hangs up");
     });
@@ -363,7 +381,8 @@ async fn an_asker_that_hangs_up_before_its_input_ended_stops_the_command_which_r
 // A command that reads none of its input leaves its pipe full, and
 // the pieces behind it waiting at the node. The node reads on all
 // the same, so it hears its asker hang up and stops the run then,
-// not once the command reads on or says something.
+// not once the command reads on or says something, and its record
+// counts none of the pieces that waited.
 #[tokio::test]
 async fn an_asker_that_hangs_up_while_the_command_reads_nothing_stops_it_all_the_same() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -385,6 +404,12 @@ async fn an_asker_that_hangs_up_while_the_command_reads_nothing_stops_it_all_the
         lines[1]["ended"],
         json!({"Stopped": "its asker let go"}),
         "the run is kept as stopped, long before it would have ended: {}",
+        lines[1]
+    );
+    let gone_on = lines[1]["input"].as_u64();
+    assert!(
+        gone_on.is_some_and(|gone_on| gone_on < long),
+        "wanted fewer than the {long} bytes said counted, the command having read none: {}",
         lines[1]
     );
 }
