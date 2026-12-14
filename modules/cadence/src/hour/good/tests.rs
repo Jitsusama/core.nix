@@ -13,6 +13,34 @@ const fn falling_hour(at: i64, red: usize) -> super::super::falling::Hour {
     }
 }
 
+/// The crowded machines, in an hour that read a realm's machines and
+/// its sessions and found none over its room: judged, so its line in
+/// good.md is held to its target (round 000403, F7).
+fn crowded_hour() -> Measure {
+    let machines = serde_json::json!({"Ok": {"Machines": [
+        {"name": "here", "state": "ready", "holds": 0,
+         "room": {"over": [], "takes": {"builds": 4}}},
+    ]}});
+    let sessions = serde_json::json!({"Ok": {"Sessions": []}});
+    let hosts = measures::Hosts {
+        here: "here",
+        started: Some(&[]),
+        now: NOW,
+    };
+    let read = measures::crowded(
+        &[machines.to_string()],
+        &[("work".to_owned(), sessions.to_string())],
+        &hosts,
+        "OWNER",
+    );
+    assert_eq!(
+        read.target,
+        Some(0.0),
+        "the crowded machines weren't judged"
+    );
+    read
+}
+
 /// World cells here while a World node is live, which once judged them.
 fn world_here() -> Measure {
     let machines = serde_json::json!({"Ok": {"Machines": [
@@ -130,7 +158,7 @@ fn every_measure_the_hour_shows_has_a_line_that_holds_it_to_its_target() {
     let mut shown = vec![
         measures::undated(Some("[]"), "2026-11-24", "OWNER"),
         measures::reverts("", NOW, "OWNER"),
-        measures::crowded(&[], &[], false, "OWNER"),
+        crowded_hour(),
         measures::pains(None, NOW, "OWNER"),
         measures::wifi::video(None, &TimeZone::UTC),
         measures::unbilled::unbilled(None, None, NOW, "OWNER"),
