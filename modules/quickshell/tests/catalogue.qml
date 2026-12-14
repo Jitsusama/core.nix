@@ -104,6 +104,14 @@ QtObject {
         expect("a review taken back is named by a command no Return runs, whose line "
             + "asks once before it: whether it ends, changes and is costly",
             [taking.ends, taking.changes, taking.costly], [true, true, true]);
+        // Asked from outside it is held back, and the walk is told why and
+        // what works in its place, as a start's and a carry's are: the
+        // act's own lines read these words, and with none here they told
+        // the walk and the journal an empty line.
+        expect("a review taken back says why nothing outside takes it, and what does: "
+            + "whether each half of its words holds any",
+            String(withdraw.said?.outside ?? "").split(" \u00b7 ").concat([""]).slice(0, 2)
+                .map(half => half.length > 0), [true, true]);
         for (const verb of ["open", "set", "brighter", "louder", "mute", "go", "use", "pause"])
             expect(`${verb} is done at once`, Catalogue.disruptive({ verb: verb }), false);
         // What Return typed in insert never does: what words.json marks as
