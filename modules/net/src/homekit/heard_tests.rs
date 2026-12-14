@@ -186,8 +186,8 @@ fn a_pairing_is_opened_once_while_its_file_stays_as_it_was() {
     .expect("it opens")
     .clone();
     assert_eq!(first, kept, "the pairing opened is the one kept");
-    // Whatever the accessory answered between, refused or silent, the
-    // next minute uses the pairing held.
+    // Its file unchanged, the next minute uses the pairing held rather
+    // than opening it again.
     let again = opened(&mut heard, THERMOSTAT, changed_at(1), never_opened)
         .expect("it's kept")
         .clone();
@@ -202,13 +202,22 @@ fn a_pairing_made_anew_is_opened_the_next_minute() {
         Ok(Some(kept.clone()))
     })
     .expect("it opens");
-    let mut tried = false;
-    opened(&mut heard, THERMOSTAT, changed_at(2), || {
-        tried = true;
-        Ok(Some(kept.clone()))
+    // Forgotten and paired again between two minutes: another key.
+    let anew = kept::tests::pairing();
+    assert_ne!(anew, kept, "the pairing made anew is the old one");
+    let used = opened(&mut heard, THERMOSTAT, changed_at(2), || {
+        Ok(Some(anew.clone()))
     })
-    .expect("it opens again");
-    assert!(tried, "a pairing whose file changed wasn't opened again");
+    .expect("it opens again")
+    .clone();
+    assert_eq!(used, anew, "the minute used the old pairing");
+    let held = opened(&mut heard, THERMOSTAT, changed_at(2), never_opened)
+        .expect("it's held")
+        .clone();
+    assert_eq!(
+        held, anew,
+        "the new pairing isn't held under its file's new time"
+    );
 }
 
 #[test]
