@@ -375,7 +375,10 @@ impl Table {
     /// [`ANEW_AFTER`] has passed since the last such line, if there
     /// was one: so each why held back is counted in one line, said
     /// at the judgement that held it back or at the first one
-    /// [`ANEW_AFTER`] or more from the last such line.
+    /// [`ANEW_AFTER`] or more from the last such line. It is the last
+    /// line of its judgement, after each why said there, and no order
+    /// is given past that: a why counted in a line that waited may be
+    /// said at a judgement before that line.
     fn tells_held(&mut self, now: Instant) {
         let waited =
             (self.held_at).is_none_or(|at| now.saturating_duration_since(at) >= ANEW_AFTER);
