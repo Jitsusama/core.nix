@@ -3,9 +3,56 @@
 //! itself: one whose sayer the machine is untold of, and one a
 //! worker can't use, stay in hand, under no hour, until the machine
 //! says its reach, and a link that ends before then keeps each for
-//! the link after.
+//! the link after. And what stays as it was: a line no link handed
+//! on, an end that holds a line for no hold, a machine that said
+//! itself a worker before the link first caught up, one that says
+//! it reaches no network after, a second catch-up, and a word the
+//! end heard.
 
 use super::*;
+
+/// Skiff's end of a link tern dialled and greeted with `opens`, in a
+/// folder of its own under `dir` called `name`, behind a node that
+/// never answers what it guards.
+async fn skiff_greeted_with(
+    dir: &std::path::Path,
+    name: &str,
+    store: &Memory,
+    opens: &[Frame],
+) -> (FarLines, WriteHalf<DuplexStream>, Starting, Ended) {
+    let folder = dir.join(name);
+    std::fs::create_dir(&folder).expect("a folder");
+    let starting = skiff_starting(&folder, costs(), &Arc::new(AtomicBool::new(false)));
+    let opens = (starting, opens);
+    let (mut lines, far, starting, ended) =
+        skiff_dialled_until(realm("skiff"), &folder, store.clone(), opens).await;
+    heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
+    (lines, far, starting, ended)
+}
+
+/// Skiff's end of a link with tern that holds a line for no hold,
+/// in a folder of its own under `dir` called `name`: one of the
+/// person's lasting machines where `lasting`, and otherwise a
+/// worker's that let tern in by a worker's way.
+async fn skiff_holding_for_no_hold(
+    dir: &std::path::Path,
+    name: &str,
+    store: &Memory,
+    lasting: bool,
+) -> (FarLines, WriteHalf<DuplexStream>, Ended) {
+    let folder = dir.join(name);
+    std::fs::create_dir(&folder).expect("a folder");
+    if !lasting {
+        return skiff_reached_by_a_worker(&folder, store).await;
+    }
+    let declared = json!({"reach": [], "outlives": [], "costs_money": false, "taints": []});
+    let starting = skiff_starting(&folder, declared, &Arc::new(AtomicBool::new(true)));
+    let opens = (starting, &opening("tern")[..]);
+    let (mut lines, far, _starting, ended) =
+        skiff_dialled_until(realm("skiff"), &folder, store.clone(), opens).await;
+    heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
+    (lines, far, ended)
+}
 
 /// A first link of skiff's with tern, held by its reach, in `dir`:
 /// it held from tern a line of the one session of skiff's that tern
@@ -154,4 +201,195 @@ async fn a_line_handed_on_from_a_hold_outlasts_a_link_that_ends_before_a_reach_i
         skiff_in(dir.path(), "third", &store, &answers).await;
     says(&mut far, &[tern_reaching_cove()]).await;
     hears_each(&mut lines, &[&old]).await;
+}
+
+// Only a line the last link handed on waits so. One said between
+// two links, which no link has held, goes as the second first
+// catches up to an end yet to say its machine, as before, though
+// its sayer is one that end is left untold of: what the end does
+// with the line is its own.
+#[tokio::test]
+async fn a_line_no_link_handed_on_whose_sayer_is_untold_goes_as_a_link_opens_as_before() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (store, answers) = (Memory::default(), Arc::new(AtomicBool::new(false)));
+    let last = one_more_than_few(&store);
+    let (mut lines, far, _starting, ended) = skiff_in(dir.path(), "first", &store, &answers).await;
+    heard_until(&mut lines, |frame| presence_of(frame, "tide063")).await;
+    leaves_in_order(lines, far, ended).await;
+    let line = recent(0, "TIDE064", 1);
+    says_as(&store, &line, &last);
+    let kept = store.held_back("tern", 0);
+    assert!(
+        !kept.contains(&line),
+        "no link held the line, said once the first had ended: {kept:?}"
+    );
+
+    let (mut lines, _far, _starting, _ended) =
+        skiff_in(dir.path(), "second", &store, &answers).await;
+    let told = hears_each(&mut lines, &[&line]).await;
+    assert!(
+        !told.iter().any(|frame| presence_of(frame, &last)),
+        "tern, yet to say its machine, is told nothing of {last} and sent its line, said \
+         before the link opened: {told:?}"
+    );
+}
+
+// And only an end that may come to hold a line for a hold leaves
+// one in hand as a link opens. One of the person's lasting
+// machines, and a worker's end that let the other in by a worker's
+// way, send as the link opens, as before, a line the last link
+// handed on whose sayer they never told: here one a hold held, of a
+// sayer that is no session, at a first link skiff's end began as a
+// worker's that tern dialled.
+#[tokio::test]
+async fn a_line_handed_on_goes_as_a_link_opens_from_an_end_that_holds_a_line_for_no_hold() {
+    for lasting in [true, false] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (store, answers) = (Memory::default(), Arc::new(AtomicBool::new(false)));
+        tide_speaks(&store);
+        let (mut lines, mut far, _starting, ended) =
+            skiff_in(dir.path(), "first", &store, &answers).await;
+        says(&mut far, &[tern_reaching_cove(), a_steer()]).await;
+        heard_until(&mut lines, answers_the_steer).await;
+        let (line, after) = (recent(0, "EBB001", 1), recent(0, "TIDE01", 2));
+        says_as(&store, &line, "EBB001");
+        says_as(&store, &after, "tide01");
+        let early = hears_each(&mut lines, &[&after]).await;
+        assert!(
+            !went(&early, &[&line]),
+            "the first link holds from tern, held by its reach, the line of a sayer it is \
+             untold of: {early:?}"
+        );
+        leaves_in_order(lines, far, ended).await;
+        let kept = store.held_back("tern", 0);
+        assert!(
+            kept.contains(&line),
+            "and keeps it for the next link: {kept:?}"
+        );
+
+        let (mut lines, _far, _ended) =
+            skiff_holding_for_no_hold(dir.path(), "second", &store, lasting).await;
+        // The link after sends it as it opens: a link that ends
+        // before it has fails here.
+        hears_each(&mut lines, &[&line]).await;
+    }
+}
+
+// A machine may say what it is before the link first catches up.
+// One that said itself a worker by then may say no reach that
+// holds it, so that catch-up holds from it by the hour, as before,
+// the line a hold held that a worker can't use: the link ends, its
+// record moved by a line said meanwhile, and names the old one no
+// more, two hours old, as any held from a worker.
+#[tokio::test]
+async fn a_line_handed_on_is_under_its_hour_at_a_machine_that_said_itself_a_worker_first() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (store, answers) = (Memory::default(), Arc::new(AtomicBool::new(false)));
+    let old = held_past_its_hour_by_a_first_link(dir.path(), &store, &answers).await;
+
+    let mut tern = tern_undeclared();
+    tern.declared = Some(declares(true));
+    let [hello, have] = opening("tern");
+    let opens = [hello, Frame::Machine(Box::new(tern)), have];
+    let (mut lines, far, _starting, ended) =
+        skiff_greeted_with(dir.path(), "second", &store, &opens).await;
+    let fresh = recent(0, "TIDE01", 3);
+    let opening = says_to_the_crew(&store, &mut lines, &fresh, 4).await;
+    assert!(
+        !went(&opening, &[&old, &fresh]),
+        "tern, a worker by its own word, is sent neither line: {opening:?}"
+    );
+    leaves_in_order(lines, far, ended).await;
+    let kept = store.held_back("tern", 0);
+    assert!(
+        kept.contains(&fresh),
+        "the record the second link's end writes names the line said on that link: \
+         {kept:?}"
+    );
+    assert!(
+        !kept.contains(&old),
+        "and no more the one handed on, two hours old, held from a worker by its hour: \
+         {kept:?}"
+    );
+}
+
+// A link leaves what it was handed in hand at its first catch-up
+// alone. A machine that says nothing of itself and has the link
+// catch up again, as a second `Have` does, is sent then the line
+// the last link held for want of its sayer, as an end yet to say
+// its machine was before: so one that never says itself has each
+// handed line read once more, and no oftener.
+#[tokio::test]
+async fn a_line_handed_on_goes_at_a_links_second_catch_up_to_a_machine_silent_still() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (store, answers) = (Memory::default(), Arc::new(AtomicBool::new(false)));
+    let (line, last) = held_for_its_sayer_by_a_first_link(dir.path(), &store, &answers).await;
+
+    let (mut lines, mut far, _starting, _ended) =
+        skiff_in(dir.path(), "second", &store, &answers).await;
+    let [_, have] = opening("tern");
+    says(&mut far, &[have]).await;
+    let told = hears_each(&mut lines, &[&line]).await;
+    assert!(
+        !told.iter().any(|frame| presence_of(frame, &last)),
+        "tern, silent still at the link's second catch-up, is sent the line of {last} \
+         untold of it: {told:?}"
+    );
+}
+
+// A line left in hand as a link opened is held for no hold while
+// none stands: it is read again as the machine says what it is,
+// where one held for a hold waits for the minute. So at an end
+// that passes each word on, which waits on no word of the
+// machine's, a machine that says it reaches no network is sent
+// with no keep run the line the last link held for want of its
+// sayer.
+#[tokio::test]
+async fn a_line_left_in_hand_goes_with_no_keep_run_to_a_machine_that_says_it_reaches_none() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (store, answers) = (Memory::default(), Arc::new(AtomicBool::new(false)));
+    let (line, _last) = held_for_its_sayer_by_a_first_link(dir.path(), &store, &answers).await;
+
+    let (mut lines, mut far, _starting, _ended) =
+        skiff_guarding_in(dir.path(), "second", &store, (&answers, &[], true)).await;
+    let mut tern = tern_undeclared();
+    tern.declared = Some(declares(false));
+    says(&mut far, &[Frame::Machine(Box::new(tern))]).await;
+    hears_each(&mut lines, &[&line]).await;
+}
+
+// A word an end heard over another link waits on no sayer, whom
+// another machine tells of. So an end that passes each word on
+// sends as the link opens, as before, a word the last link handed
+// on, said by a session that lives on neither machine: here one
+// the last link, at an end that passed none on, had wait on what
+// tern is.
+#[tokio::test]
+async fn a_word_an_end_heard_handed_on_goes_as_a_link_opens_whoever_said_it_as_before() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (store, answers) = (Memory::default(), Arc::new(AtomicBool::new(false)));
+    tide_speaks(&store);
+    let (mut lines, mut far, _starting, ended) =
+        skiff_in(dir.path(), "first", &store, &answers).await;
+    says(&mut far, &[tern_reaching_cove(), a_steer()]).await;
+    heard_until(&mut lines, answers_the_steer).await;
+    let (word, after) = (recent(0, "GULL07", 1), recent(0, "TIDE01", 2));
+    let heard = json!({
+        "id": word, "from": "gull07", "to": ["#nobody"], "text": "said", "heardFrom": "gull"
+    });
+    store.send_here(&word, heard);
+    says_as(&store, &after, "tide01");
+    let early = hears_each(&mut lines, &[&after]).await;
+    assert!(
+        !went(&early, &[&word]),
+        "the first link, which passes no word on, has the word wait on what tern is: \
+         {early:?}"
+    );
+    leaves_in_order(lines, far, ended).await;
+    let kept = store.held_back("tern", 0);
+    assert!(kept.contains(&word), "and keeps it for the next: {kept:?}");
+
+    let (mut lines, _far, _starting, _ended) =
+        skiff_guarding_in(dir.path(), "second", &store, (&answers, &[], true)).await;
+    hears_each(&mut lines, &[&word]).await;
 }
