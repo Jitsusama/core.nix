@@ -1859,6 +1859,10 @@ Provider {
             sideItems: [{ said: awake, keep: 3 }],
             hue: SessionRow.hue("listening", false),
             verb: Words.verb("verb:agent:switch"),
+            // The row the daemon serves does its Reopen by its first act (ReadyRows.qml's
+            // `returns`), which Return and the foot read ahead of the row's own, so it's put
+            // by here: left, Return on the row while its pi loads started a second.
+            returns: undefined,
             run: () => {
                 const session = up();
                 if (session)
