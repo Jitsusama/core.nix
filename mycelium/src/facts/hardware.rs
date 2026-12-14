@@ -3,6 +3,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::AcceleratorKind;
+
 /// A graphics or neural processor.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Accelerator {
@@ -19,14 +21,4 @@ pub struct Power {
     pub on_battery: bool,
     /// How full its battery is, in percent, or unknown where it has none.
     pub charge: Option<u8>,
-}
-
-/// The kinds of accelerator.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum AcceleratorKind {
-    /// A graphics processor.
-    Gpu,
-    /// A neural processor.
-    Npu,
 }

@@ -25,7 +25,7 @@ mod keeps_unattended;
 mod kit;
 pub use attended::Attended;
 pub use booted::Booted;
-pub use hardware::{Accelerator, AcceleratorKind, Power};
+pub use hardware::{Accelerator, Power};
 pub use keeps_unattended::KeepsUnattended;
 pub use kit::{Kit, kit};
 
@@ -1224,6 +1224,17 @@ fn busy_now() -> Option<f64> {
 /// they say it is counted.
 fn busy_of(sources: &Sources, count: impl FnOnce() -> Option<f64>) -> Option<f64> {
     if sources.busy { count() } else { None }
+}
+
+/// The kinds of accelerator. The module's check of what work needs
+/// reads them in this file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum AcceleratorKind {
+    /// A graphics processor.
+    Gpu,
+    /// A neural processor.
+    Npu,
 }
 
 /// Measures this machine, named `name`, as `realm` hears it: what it
