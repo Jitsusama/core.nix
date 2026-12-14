@@ -1607,7 +1607,7 @@ describe("spawn into a host", () => {
 	// they took, by laying a fence and probing every hidden path; a
 	// row that names the wrong place is read and laid as any other, so
 	// the report also says which rows found nothing at their place.
-	it("says the places this machine hides of its own in the config's report: how many, their file and which hold nothing, or why none is read", async () => {
+	it("says the places this machine hides of its own in the config's report: how many, their file and which hold nothing, or why they aren't taken", async () => {
 		const { state } = await questNamed("Alpha");
 		const report = async () =>
 			said(
@@ -1627,17 +1627,38 @@ describe("spawn into a host", () => {
 		});
 		setSections({ workplace: { hidden } });
 		expect(await report()).toContain(
-			`Places this machine hides of its own: 2, read from ${own}; row 2 names a place that holds nothing yet, as a row naming the wrong place would: where it should hold something, check the row against a listing of the folder above it\n`,
+			`Places this machine hides of its own: 2, read from ${own}; row 2 names a place that holds nothing yet, as a mistyped row would: check it against the disk where it should hold something\n`,
 		);
 		mkdirSync(join(tmpRoot, ".local/state/shoal"));
 		writeFileSync(join(tmpRoot, ".local/state/shoal/token"), "t");
 		expect(await report()).toContain(
 			`Places this machine hides of its own: 2, read from ${own}, each naming a place that holds something\n`,
 		);
+		// A fenced session's commands see each hidden folder laid empty,
+		// and the fence keeps from them whether one holds anything, so its
+		// report says the count and the file alone: a pi started inside a
+		// fence would call every folder row empty, and one outside would
+		// tell a fenced session what its fence hides.
+		vi.stubEnv("PI_SANDBOX", "fence");
+		try {
+			expect(await report()).toContain(
+				`Places this machine hides of its own: 2, read from ${own}; which of them hold anything is said to a session outside the fence alone\n`,
+			);
+		} finally {
+			vi.unstubAllEnvs();
+		}
+		// A refusal that read its rows is not one that read none: the
+		// lead fits both, and the command that frees the machine reaches
+		// the report.
+		rmSync(join(tmpRoot, ".local/state/shoal/token"));
+		mkdirSync(join(tmpRoot, ".local/state/shoal/token"));
+		expect(await report()).toContain(
+			`Places this machine hides of its own: not taken, since row 2 of the places this machine hides of its own names a folder without its closing "/" (${own}), so the fence would hide nothing there and nothing fenced runs. Mend the row's closing stroke, or where the row is as meant, take away the folder at its place (rmdir -- '${join(tmpRoot, ".local/state/shoal/token")}', which takes only a folder that holds nothing;`,
+		);
 		setSections({ workplace: { hidden: [".local/state/tideline/"] } });
 		const unread = await report();
 		expect(unread, "the fence's own refusal").toContain(
-			"Places this machine hides of its own: none read, since the workplace section of this machine's package config isn't in the shape read, where hidden, spelt so, is a list of at most 16 rows",
+			"Places this machine hides of its own: not taken, since the workplace section of this machine's package config isn't in the shape read, where hidden, spelt so, is a list of at most 16 rows",
 		);
 		expect(unread, "ending by who mends it").toContain(
 			`(${own}), so what this machine hides of its own can't be told and nothing fenced runs. No fenced session can mend that file: a session outside the fence does. Sessions outside the fence run as they did.\n`,

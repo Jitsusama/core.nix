@@ -233,14 +233,14 @@ describe("the places a machine hides of its own", () => {
 			{ home: ".local/state/shoal" },
 			"folder",
 			'names a folder without its closing "/"',
-			`the folder at its place (rmdir -- '${HOME}/.local/state/shoal', which takes only a folder that holds nothing)`,
+			`the folder at its place (rmdir -- '${HOME}/.local/state/shoal', which takes only a folder that holds nothing; where it refuses, list the folder, which is either what the row meant, wanting its closing stroke, or a command's, to take away whole)`,
 		],
 		[
 			"a file with a closing stroke",
 			{ home: ".local/state/shoal/" },
 			"file",
 			'names a file with a closing "/"',
-			`the file at its place (rm -- '${HOME}/.local/state/shoal')`,
+			`the file at its place, reading it first, since one that holds anything may be what the row meant to hide (rm -- '${HOME}/.local/state/shoal')`,
 		],
 	] as const)(
 		"refuse where a row names %s, by its number, its place and what takes away what lies there",
@@ -249,16 +249,24 @@ describe("the places a machine hides of its own", () => {
 			const hidden = hiddenBy(holding({ hidden: [TOOL, row] }), {
 				kind: (path) => {
 					asked.push(path);
-					return path.endsWith("shoal") ? found : undefined;
+					if (path.endsWith("shoal")) return found;
+					return path.endsWith("tideline") ? undefined : "folder";
 				},
 			});
 
 			expect({ hidden, asked }).toEqual({
 				hidden: {
-					refused: `row 2 of the places this machine hides of its own ${slip} (${PATH}), so the fence would hide nothing there and nothing fenced runs. Mend the row's closing stroke, or where the row is as meant, take away ${taken}. No fenced session can mend that file: a session outside the fence does. Sessions outside the fence run as they did.`,
+					refused: `row 2 of the places this machine hides of its own ${slip} (${PATH}), so the fence would hide nothing there and nothing fenced runs. Mend the row's closing stroke, or where the row is as meant, take away ${taken}. No fenced session can mend that row or its place: a session outside the fence does. Sessions outside the fence run as they did.`,
 					read: [TOOL, row],
 				},
-				asked: [`${HOME}/.local/state/tideline`, `${HOME}/.local/state/shoal`],
+				// The folders above the place are asked too: a command is
+				// named only where none of them is a link.
+				asked: [
+					`${HOME}/.local/state/tideline`,
+					`${HOME}/.local/state/shoal`,
+					`${HOME}/.local`,
+					`${HOME}/.local/state`,
+				],
 			});
 		},
 	);

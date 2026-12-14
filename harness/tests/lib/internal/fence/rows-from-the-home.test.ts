@@ -282,7 +282,9 @@ describe("each door, handed no reading", () => {
 	// the agent fence is the one door that judges path by path, and a
 	// home reached through a link is judged by two fences, so both are
 	// counted: a reading lost on the way down would be made again for
-	// each path and each fence.
+	// each path and each fence. The second of those fences stands at the
+	// home with its links followed, so it would read the config by that
+	// spelling, and the count for the linked home takes both.
 	it("reads the home's config once for all it lays", async () => {
 		lay(ROWS);
 		const config = packageConfigPath({}, home);
@@ -299,10 +301,11 @@ describe("each door, handed no reading", () => {
 			vi
 				.mocked(loadPackageConfigSync)
 				.mock.calls.filter(([path]) => path === at).length;
-		const counted = (act: () => unknown, at = config): number => {
-			const before = reads(at);
+		const counted = (act: () => unknown, at = [config]): number => {
+			const all = () => at.reduce((sum, one) => sum + reads(one), 0);
+			const before = all();
 			act();
-			return reads(at) - before;
+			return all() - before;
 		};
 		const fenced = (toolName: string, input: object, as = home) =>
 			files.fileToolRefusal(
@@ -340,7 +343,7 @@ describe("each door, handed no reading", () => {
 			),
 			throughLink: counted(
 				() => fenced("grep", { pattern: "x", path: work }, linked),
-				throughLink,
+				[throughLink, config],
 			),
 			run: counted(() =>
 				run.fenceRunText(
@@ -475,7 +478,12 @@ describe("what the pre-flight probes under a home", () => {
 			from,
 		};
 
-		expect(rowsRead(machine, home)).toEqual({ rows: 2, from, nothing: [2] });
+		expect(rowsRead(machine, home)).toEqual({
+			rows: 2,
+			from,
+			nothing: [2],
+			untold: [],
+		});
 	});
 });
 

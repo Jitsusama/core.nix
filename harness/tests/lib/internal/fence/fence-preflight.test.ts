@@ -383,6 +383,7 @@ describe("the hidden files' verdict", () => {
 		rows: 2,
 		from: "/home/one/.config/pi/tern.json",
 		nothing: [],
+		untold: [],
 	};
 
 	it("passes only where nothing read and the key held, saying the machine's rows, their file and that each found its place", () => {
@@ -399,7 +400,7 @@ describe("the hidden files' verdict", () => {
 
 		expect(hiddenVerdict(2, [{}, {}], lacking)).toEqual({
 			outcome: "passed",
-			said: "2 hidden files and folders, none readable inside; 2 of this machine's own rows read from /home/one/.config/pi/tern.json; row 2 names a place that holds nothing yet, as a row naming the wrong place would: where it should hold something, check the row against a listing of the folder above it",
+			said: "2 hidden files and folders, none readable inside; 2 of this machine's own rows read from /home/one/.config/pi/tern.json; row 2 names a place that holds nothing yet, as a mistyped row would: check it against the disk where it should hold something",
 		});
 	});
 
