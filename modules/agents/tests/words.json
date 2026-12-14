@@ -1276,6 +1276,18 @@
       "name": "Shape"
     },
     {
+      "command": "new",
+      "glyph": "resume",
+      "id": "verb:orchestrator:afresh",
+      "in": "agents",
+      "name": "Start Afresh",
+      "said": {
+        "gone": "{cwd} is gone · starts in {folder}",
+        "nowhere": "{cwd} is gone"
+      },
+      "verb": "start afresh"
+    },
+    {
       "command": "yank",
       "glyph": "copy",
       "id": "verb:copy",
