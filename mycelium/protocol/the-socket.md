@@ -677,8 +677,14 @@ from an older presence, the quest among what it owns), what it `wants` of
 its person (`kind`, `since`, `said` and, where it says more, the
 whole text it `asked` in) while it waits, the `landings` it
 says it made lately, newest first (each `at`, `ref`, a one-line `what`
-and, when it means something to its person, `person`; any it can't read is
-left out), what its plan is `doing` (its `plan` by id, the `item` it works
+and, when it means something to its person, `person`; one that is an
+approving review its session posted on another's change says so as
+`approval`: the `change` approved, its `author` and the `review`'s id
+where its host gave them, the person's line it went `on`, cut to 200
+characters, and, once it is taken back, `withdrawn` with its `at` and
+`how`, the landing said again under the same `ref` and `at`; any it
+can't read, one whose `approval` it can't read among them, is left
+out), what its plan is `doing` (its `plan` by id, the `item` it works
 on by number where it says one, the `next` thing it does and what it
 `chose` last where it says, each a line of at most 120 characters, and
 the `at` it said so; a `doing` it can't read, or whose line is longer, is
