@@ -12,7 +12,7 @@ import { cellsOf } from "./cells.ts";
 import type { Forage } from "./forage.ts";
 import type { Body, Spring } from "./layout.ts";
 import type { Now, Tie } from "./model.ts";
-import type { Cell } from "./words.ts";
+import type { Audience, Cell } from "./words.ts";
 
 /** How a mark is drawn: at work, waiting, talking with no one, ended, or a receptor. */
 type Drawn = "moving" | "idle" | "silent" | "husk" | "receptor";
@@ -25,6 +25,8 @@ interface Mark {
   readonly degree: number;
   /** The cell it is, or none for a husk, of which the node holds no record. */
   readonly cell: Cell | null;
+  /** On a receptor's mark alone: how many cells listen to it, and how many it fed. */
+  readonly audience?: Audience;
 }
 
 /** Two marks that talk: how strong the pair is, from 0 to 1, and how fresh. */
@@ -230,7 +232,10 @@ function webOf(now: Now): Web | undefined {
   const marks = new Map<string, Mark>();
   for (const [id, cell] of cells) {
     const degree = degrees.get(id) ?? 0;
-    marks.set(id, { id, drawn: drawnAs(cell, degree), degree, cell });
+    const mine = (all: readonly Want[]): number => all.filter((it) => it.receptor === id).length;
+    const audience = cell.receptor ? { listens: mine(hears), fed: mine(wants) } : undefined;
+    const mark = { id, drawn: drawnAs(cell, degree), degree, cell };
+    marks.set(id, audience === undefined ? mark : { ...mark, audience });
   }
   for (const id of husks) {
     marks.set(id, { id, drawn: "husk", degree: degrees.get(id) ?? 0, cell: null });

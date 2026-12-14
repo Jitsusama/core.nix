@@ -35,10 +35,11 @@ const ROW_MARKS: Readonly<Record<Exclude<Row["kind"], "cell">, string>> = {
   more: sketch('<circle class="dot" cx="8" cy="8" r="4.2"/>'),
 };
 
-/** The mark of each line said aside: a making, talk, a place. */
+/** The mark of each line said aside: a making, talk, who listens to a receptor, a place. */
 const ASIDE_MARKS: Readonly<Record<Aside["kind"], string>> = {
   made: sketch('<path class="m" d="M2 13c1-7 5-10 12-10"/>'),
   talk: sketch('<path class="v" d="M2 8h12"/>'),
+  heard: sketch('<path class="v" d="M2 8h12" stroke-dasharray="1.5 2"/>'),
   place: sketch('<path d="M3 13C3 7 7 3 13 3c0 6-4 10-10 10zM3 13 9 7"/>'),
 };
 

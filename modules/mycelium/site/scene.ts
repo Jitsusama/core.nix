@@ -16,7 +16,7 @@ import type { Naming } from "./spots.ts";
 import { onScreen, seen, type View } from "./view.ts";
 import type { Reached } from "./walk.ts";
 import { heardOf, type Mark, nearOf, radiusOf, type Web, widthOf } from "./web.ts";
-import { plural, STANDING_WORD } from "./words.ts";
+import { STANDING_WORD, tiesOf, underOf } from "./words.ts";
 import { CLOSEST, clearedAt } from "./zoom.ts";
 
 /** What the map is asked to draw. */
@@ -352,9 +352,8 @@ function cursorAsked(scene: Scene): (Asked & { readonly sub: string }) | undefin
   if (!mark?.cell) {
     return undefined;
   }
-  const says = saysBriefly(mark.cell, SUB_SAYS);
-  const talks = `talks with ${plural(mark.degree, "cell")}`;
-  const sub = open === null && !(frame.phone || scene.bare) ? `${talks} · ${says}` : "";
+  const under = underOf(mark, saysBriefly(mark.cell, SUB_SAYS));
+  const sub = open === null && !(frame.phone || scene.bare) ? under : "";
   return {
     id: mark.id,
     words: brief(mark.cell.short, SAID.whole),
@@ -553,8 +552,8 @@ function described(mark: Mark): string {
   if (cell === null) {
     return "A cell that has ended";
   }
-  const talks =
-    mark.degree === 0 ? "talks with no one" : `talks with ${plural(mark.degree, "cell")}`;
+  const alone = mark.degree === 0 && mark.audience === undefined;
+  const talks = alone ? "talks with no one" : tiesOf(mark).join(", ");
   return `${cell.short}, ${cell.receptor ? "a receptor" : STANDING_WORD[cell.standing]}, ${talks}`;
 }
 
