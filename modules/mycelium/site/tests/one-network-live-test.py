@@ -572,22 +572,24 @@ def test_his_first_act_ends_the_wait_on_a_network_not_told_yet(
         at_rest(page)
         waited_on(page)
         if act == "a key":
-            page.keyboard.press("ArrowRight")
+            # The key that turns the names: an act that takes no cell and moves no view.
+            page.keyboard.press("m")
         else:
-            box = page.locator("#web").bounding_box()
-            assert box is not None, "the map has no box"
-            page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+            wide, x, y = page.evaluate(OPEN)
+            assert wide > 2 * THINNED, f"the map has no open ground to turn the wheel over: {wide}"
+            page.mouse.move(x, y)
             page.mouse.wheel(0, -240)
         expect(page, f"{act} left the address naming it").not_to_have_url(re.compile("#network="))
         # Told once he has acted, it aims no view again and takes no keys.
-        was = here(page)
         node.answer("network")
         a_cell_comes(node)
         at_rest(page, MARKS + 1)
         strong = {cell: at[2] for cell, at in laid(page)["marks"].items() if at[2] != 1}
         assert strong == {}, f"a network told after {act} was taken: {strong}"
-        assert here(page) == was, f"the keys went from {was} to {here(page)}"
+        expect(page.locator("#cells [data-here]"), "the keys were put on a cell").to_have_count(0)
         expect(foot(page), "it is said held").not_to_contain_text("4 on Rig the Skiff")
+        if act == "a key":
+            closer(page, None)
 
 
 def test_the_address_changing_is_followed_and_a_reading_keeps_the_network(
