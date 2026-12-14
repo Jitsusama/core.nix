@@ -7331,6 +7331,37 @@ def test_carried_lists_each_carry_newest_first_and_carries_an_arrived_one_back_i
     shell.reported(f"not become {arrived['is']}: ", bool, since)
 
 
+@pytest.mark.usefixtures("carried")
+def test_typing_in_carried_finds_a_carry_among_its_rows_and_return_carries_it_back(
+    shell: Shell,
+) -> None:
+    """Typing in Carried finds among the carries it lists, and Return carries the one found back.
+
+    The seam reaches a carry two ways: stepped down to under Health's Carried, and by typing
+    among the rows Carried shows. The first is the case before this one's; this presses the
+    second, since a carry found by its letters is still the daemon's row and must offer and do
+    the act the listed one does.
+    """
+    on_carried(shell, "2 today")
+    shell.step_in()
+    shell.launcher_until(lambda shown: shown["rows"][:2] == ["Paused Quest", "Listening Quest"])
+    shell.type_in("listening", selecting="Listening Quest")
+    shown = shell.showing()
+    assert "Paused Quest" not in shown["rows"], f"typing kept a carry it didn't find: {shown}"
+    arrived = shown["selected"]
+    assert arrived["note"] == (
+        f"carried to {here()} by Orchestrating Quest \u00b7 it needs the camera"
+    ), f"the carry found doesn't read as the one listed: {arrived}"
+    assert arrived["told"][:1] == ["\u21b5 carry back"], f"it offers no Carry Back: {arrived}"
+    # Return from the find only lands on a row whose act changes where a session runs, so the
+    # act is pressed from normal, and the shell's own reports say it was asked of the node and
+    # what the node answered, as in the case before this one.
+    since = shell.mark()
+    pressed_in_normal(shell)
+    shell.reported(f"becoming {arrived['is']}", lambda rest: rest == "", since)
+    shell.reported(f"not become {arrived['is']}: ", bool, since)
+
+
 # How long For You's rows must stand unchanged before they count as made, and how long they
 # may take to: For You is made again as Agents' rows are, which had drawn a carry within a
 # poll of Carried serving it, but a loaded builder can be slower than any one watch.
