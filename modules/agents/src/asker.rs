@@ -17,19 +17,26 @@
 //!
 //! A portal is the person's own window on a session, and starts new work
 //! at their `:Sprout`. It runs under no unit of its own: its terminal
-//! puts each window's program in a scope of the account's app slice, and
-//! one an agent started stands in the agents' slice instead, so a portal
-//! is taken by where it lives and by its program, a file of the store by
-//! the portal's name ([`a_portal`]). It replaces itself in place when a
-//! newer one is installed, the same process in the same scope.
+//! puts each window's program in a scope named for the terminal's pid
+//! and the window. One the person typed lives in a terminal of the
+//! account's app slice; one the shell opened for them, at a key or as
+//! the machine came up, in the sessions' terminal, a unit of the agents'
+//! slice, as does a terminal an agent started. So a portal is taken by
+//! where it lives, a window of the app slice or one of the sessions'
+//! terminal's own, that unit's main process as its manager names it, and
+//! by its program, a file of the store by the portal's name
+//! ([`portals`]). It replaces itself in place when a newer one is
+//! installed, the same process in the same scope.
 //!
 //! What this holds to: a fenced command can't move itself out of its own
 //! cgroup, but an unfenced process of Joel's could write itself into the
-//! shell's, as any process of his may steer his sessions here already,
-//! and could have the compositor open a terminal that runs the portal
-//! for it. Either proof is a fence against habit and mistakes, as the
-//! node's own of this daemon is (mycelium's declared.rs), and no
-//! boundary.
+//! shell's, as any process of his may steer his sessions here already.
+//! A portal's proof holds to less: a scope's name is its starter's to
+//! choose, the store takes a build of any account's, a file named as
+//! the portal is among them, and the program is read as the ask is
+//! judged, so a process that asked and then became the portal passes.
+//! Either proof is a fence against habit and mistakes, as the node's own
+//! of this daemon is (mycelium's declared.rs), and no boundary.
 //! The read is jobs-broker's (../jobs-broker/src/peer.rs), which needs
 //! the pidfd for more than this does.
 
@@ -45,6 +52,10 @@ const SHELL_PROGRAMS: [&str; 2] = [".quickshell-wrapped", "quickshell"];
 
 /// The shell's unit, whose main process alone may ask.
 const SHELL_UNIT: &str = "quickshell.service";
+
+/// The unit of the terminal the shell opens each session's window in,
+/// whose own windows are the person's as one of their own terminal's is.
+const SESSIONS_TERMINAL: &str = "sessions-kitty.service";
 
 /// What a refusal says, whichever check refused.
 pub const REFUSED: &str = "only the launcher starts new work here";
@@ -70,13 +81,20 @@ pub const PORTAL: &str = "portal";
 /// it is to take.
 const PORTAL_PROGRAMS: [&str; 2] = ["portal", "ostiole"];
 
-/// Where a program of the store lives, whose files no account writes.
+/// Where a program of the store lives, which holds what was built and
+/// nothing a program wrote in place.
 const STORE: &str = "/nix/store/";
 
 /// What a sprout's refusal says where what asked is neither surface.
 pub const UNPROVED: &str = "new work starts here only for the launcher and for a portal in a \
      terminal window of the person's own, and what asked is neither, so nothing was started: \
      `mycelium sprout` starts it as whoever runs it";
+
+/// What a sprout's refusal says where a portal asked from no such window,
+/// so its journal says which half of the proof it failed.
+pub const UNWINDOWED: &str = "new work starts here for a portal only in a terminal window of \
+     the person's own, and this portal runs outside one, so nothing was started: `mycelium \
+     sprout` starts it as whoever runs it";
 
 /// `SO_PEERPIDFD` (Linux 6.5), the same on every architecture the
 /// machines run, which the libc crate names only in its newer layout.
@@ -90,9 +108,11 @@ const SO_PEERPIDFD: libc::c_int = 77;
 /// Why: it isn't the shell's, it ended before its cgroup could be known
 /// to be its own, or the kernel names no peer by pidfd.
 pub fn the_shell(stream: &UnixStream) -> Result<(), String> {
-    proved(stream, REFUSED, |seen, uid| {
-        takes(seen, uid, shells_main_pid)
-    })
+    proved(
+        stream,
+        |_| REFUSED,
+        |seen, uid| takes(seen, uid, || main_pid_of(SHELL_UNIT)),
+    )
 }
 
 /// Whether the process at the other end of `stream` is a portal in a
@@ -101,11 +121,51 @@ pub fn the_shell(stream: &UnixStream) -> Result<(), String> {
 ///
 /// # Errors
 ///
-/// Why, as [`the_shell`] says it, a portal's refusal being [`UNPROVED`].
+/// Why, as [`the_shell`] says it, a portal's refusal being one of
+/// [`unproved`]'s.
 pub fn a_portal(stream: &UnixStream) -> Result<(), String> {
-    proved(stream, UNPROVED, |seen, uid| {
-        Ok(in_a_window(&seen.cgroup, uid) && the_portals_program(&seen.exe))
+    proved(stream, unproved, |seen, uid| {
+        portals(seen, uid, || main_pid_of(SESSIONS_TERMINAL))
     })
+}
+
+/// What a sprout's refusal says of `seen`, which is no portal in a
+/// window of the person's: the shell's own words where it runs the
+/// shell's program, as a shell not yet its unit's main process does;
+/// that it runs outside such a window where it is the portal's program;
+/// and else that it is neither surface.
+fn unproved(seen: &Seen) -> &'static str {
+    if the_shells_program(&seen.exe) {
+        REFUSED
+    } else if the_portals_program(&seen.exe) {
+        UNWINDOWED
+    } else {
+        UNPROVED
+    }
+}
+
+/// Whether `seen` is a portal in a window of the person's under account
+/// `uid`: the portal's program, in a window of a terminal of the app
+/// slice, or in one of the sessions' terminal's own, which
+/// `sessions_terminal` asks the manager for only once the rest holds.
+///
+/// # Errors
+///
+/// What `sessions_terminal` gave when the manager couldn't be asked.
+pub fn portals(
+    seen: &Seen,
+    uid: u32,
+    sessions_terminal: impl FnOnce() -> io::Result<u32>,
+) -> io::Result<bool> {
+    if !the_portals_program(&seen.exe) {
+        return Ok(false);
+    }
+    match window_of(&seen.cgroup, uid) {
+        Some(Window::Own) => Ok(true),
+        // 0 when the unit has no main process, which no terminal's pid is.
+        Some(Window::Agents(terminal)) => Ok(terminal != 0 && sessions_terminal()? == terminal),
+        None => Ok(false),
+    }
 }
 
 /// The surface the process at the other end of `stream` asks from:
@@ -128,10 +188,10 @@ pub fn surface(shell: Result<(), String>, stream: &UnixStream) -> Result<&'stati
 
 /// Whether `judge` takes the process at the other end of `stream`, by
 /// what the kernel says of it and this daemon's account, or why not:
-/// `refusal` where it judged it another's.
+/// what `refusal` says of it where it judged it another's.
 fn proved(
     stream: &UnixStream,
-    refusal: &str,
+    refusal: impl FnOnce(&Seen) -> &'static str,
     judge: impl FnOnce(&Seen, u32) -> io::Result<bool>,
 ) -> Result<(), String> {
     let untold = |why: io::Error| format!("who asked can't be told: {why}");
@@ -139,7 +199,7 @@ fn proved(
     // SAFETY: getuid has no failure and touches no memory.
     let uid = unsafe { libc::getuid() };
     if !judge(&seen, uid).map_err(untold)? {
-        return Err(refusal.to_owned());
+        return Err(refusal(&seen).to_owned());
     }
     // Read last, so a pid taken again since any read above can't answer.
     if alive(&pidfd) {
@@ -179,27 +239,21 @@ pub fn takes(
     Ok(main_pid()? == seen.pid)
 }
 
-/// The shell's unit's main process, as this account's manager says it.
-fn shells_main_pid() -> io::Result<u32> {
+/// The main process of this account's `unit`, as its manager says it.
+fn main_pid_of(unit: &str) -> io::Result<u32> {
     let said = Command::new("systemctl")
-        .args([
-            "--user",
-            "show",
-            "--property=MainPID",
-            "--value",
-            SHELL_UNIT,
-        ])
+        .args(["--user", "show", "--property=MainPID", "--value", unit])
         .output()?;
     if !said.status.success() {
         return Err(io::Error::other(format!(
-            "systemd couldn't say the shell's main process: {}",
+            "systemd couldn't say the main process of {unit}: {}",
             String::from_utf8_lossy(&said.stderr).trim()
         )));
     }
     String::from_utf8_lossy(&said.stdout)
         .trim()
         .parse()
-        .map_err(|_| io::Error::other("systemd named no main process for the shell"))
+        .map_err(|_| io::Error::other(format!("systemd named no main process for {unit}")))
 }
 
 /// Whether `exe`, as `/proc/<pid>/exe` points, is quickshell's own
@@ -234,9 +288,10 @@ pub fn of_the_shell(cgroup: &str, uid: u32) -> bool {
     }
 }
 
-/// Whether `exe`, as `/proc/<pid>/exe` points, is the portal's own
-/// program: a file of the store by one of its names, in a package's
-/// `bin`, so no copy an account wrote passes for it.
+/// Whether `exe`, as `/proc/<pid>/exe` points, is the portal's
+/// program by its name: a file of the store by one of its names, in a
+/// package's `bin`, so no copy written into a home or a build folder
+/// passes for it, though a build of the account's own by that name does.
 pub fn the_portals_program(exe: &str) -> bool {
     let Some(steps) = exe.strip_prefix(STORE) else {
         return false;
@@ -247,37 +302,53 @@ pub fn the_portals_program(exe: &str) -> bool {
     }
 }
 
-/// Whether `cgroup`, as `/proc/<pid>/cgroup` says it, is a window of
-/// the person's own terminal under account `uid`: its unified line, that
-/// account's manager's app slice and in it a scope the terminal named
-/// for one of its windows, `kitty-PID-N.scope`, never a unit inside it,
-/// nor a terminal an agent started, which stands in the agents' slice.
-pub fn in_a_window(cgroup: &str, uid: u32) -> bool {
-    let Some(path) = cgroup.lines().find_map(|line| line.strip_prefix("0::")) else {
-        return false;
-    };
+/// Which terminal a window's scope is of.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Window {
+    /// One of the account's app slice, where the person's own run.
+    Own,
+    /// One of the agents' slice, by the pid its scope names: the
+    /// sessions' terminal's where that is its main process, and else one
+    /// an agent started.
+    Agents(u32),
+}
+
+/// The window `cgroup`, as `/proc/<pid>/cgroup` says it, is under
+/// account `uid`, none where it is no window's: its unified line, that
+/// account's manager's app or agents' slice and in it a scope named as
+/// the terminal names a window's, never a unit inside one. The name is
+/// its starter's to choose, so it says where a portal was put and not
+/// who put it there.
+pub fn window_of(cgroup: &str, uid: u32) -> Option<Window> {
+    let path = cgroup.lines().find_map(|line| line.strip_prefix("0::"))?;
     let steps: Vec<&str> = path.split('/').collect();
-    match steps.as_slice() {
-        ["", "user.slice", account, manager, "app.slice", scope] => {
-            *account == format!("user-{uid}.slice")
-                && *manager == format!("user@{uid}.service")
-                && a_windows_scope(scope)
-        }
-        _ => false,
+    let ["", "user.slice", account, manager, slice, scope] = steps.as_slice() else {
+        return None;
+    };
+    if *account != format!("user-{uid}.slice") || *manager != format!("user@{uid}.service") {
+        return None;
+    }
+    let terminal = terminal_of(scope)?;
+    match *slice {
+        "app.slice" => Some(Window::Own),
+        "agents.slice" => Some(Window::Agents(terminal)),
+        _ => None,
     }
 }
 
-/// Whether `scope` is the name the terminal gives a window's scope:
-/// `kitty-`, its pid, `-`, the window's count and `.scope`, each number
-/// digits alone.
-fn a_windows_scope(scope: &str) -> bool {
+/// The terminal's pid in `scope`, where that is the name the terminal
+/// gives a window's scope: `kitty-`, its pid, `-`, the window's count
+/// and `.scope`, each number digits alone.
+fn terminal_of(scope: &str) -> Option<u32> {
     let digits =
         |number: &str| !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit());
-    scope
+    let (pid, count) = scope
         .strip_prefix("kitty-")
         .and_then(|rest| rest.strip_suffix(".scope"))
-        .and_then(|numbers| numbers.split_once('-'))
-        .is_some_and(|(pid, count)| digits(pid) && digits(count))
+        .and_then(|numbers| numbers.split_once('-'))?;
+    (digits(pid) && digits(count))
+        .then(|| pid.parse().ok())
+        .flatten()
 }
 
 /// The pidfd of the process at the other end of `stream`, and its pid,
@@ -464,28 +535,29 @@ mod tests {
     const APPS: &str = "0::/user.slice/user-1000.slice/user@1000.service/app.slice";
 
     #[test]
-    fn only_a_window_of_the_persons_own_terminal_is_a_portals_place() {
+    fn only_a_scope_named_for_a_terminals_window_is_a_window() {
         for window in ["kitty-495074-0.scope", "kitty-7-12.scope"] {
-            assert!(
-                in_a_window(&format!("{APPS}/{window}\n"), 1000),
-                "{window} is a window's scope"
+            assert_eq!(
+                window_of(&format!("{APPS}/{window}\n"), 1000),
+                Some(Window::Own),
+                "{window} in the app slice is a window of their own terminal"
             );
         }
-        assert!(
-            !in_a_window(&format!("{APPS}/kitty-495074-0.scope\n"), 1001),
-            "a window under another account"
-        );
         let agents = "0::/user.slice/user-1000.slice/user@1000.service/agents.slice";
+        assert_eq!(
+            window_of(&format!("{agents}/kitty-22063-0.scope\n"), 1000),
+            Some(Window::Agents(22063)),
+            "one in the agents' slice is a window of the terminal its scope names"
+        );
         for other in [
             // What ran on the person's machine beside their portal: a
-            // terminal an agent started, a held pi, a hosted session's
-            // command and the pi hosts.
-            format!("{agents}/kitty-22063-0.scope\n"),
+            // held pi, a hosted session's command and the pi hosts.
             format!("{agents}/mycelium-pi-5e55.scope\n"),
             format!(
                 "{}/jobs-work.slice/pi-spawner-1.scope\n",
                 agents.replace("agents", "jobs")
             ),
+            format!("{}/kitty-1-0.scope\n", agents.replace("agents", "jobs")),
             format!("{agents}/pi-host-work-attended.service\n"),
             format!("{APPS}/kitty-495074-0.scope/inner.scope\n"),
             format!("{APPS}/app.slice/kitty-495074-0.scope\n"),
@@ -494,19 +566,108 @@ mod tests {
             format!("{APPS}/kitty-495074-.scope\n"),
             format!("{APPS}/kitty-495074-0-1.scope\n"),
             format!("{APPS}/kitty-4a-0.scope\n"),
+            format!("{APPS}/kitty-99999999999-0.scope\n"),
             format!("{APPS}/kitty-495074-0.service\n"),
             format!("{APPS}/akitty-495074-0.scope\n"),
             format!("{APPS}/foot-495074-0.scope\n"),
             format!("{SESSION}/kitty-495074-0.scope\n"),
             format!("{}/kitty-1-0.scope\n", APPS.replace("@1000", "@1001")),
+            format!(
+                "{}/kitty-1-0.scope\n",
+                APPS.replace("user-1000", "user-1001")
+            ),
             "0::/system.slice/app.slice/kitty-1-0.scope\n".to_owned(),
             "1:name=systemd:/app.slice/kitty-1-0.scope\n".to_owned(),
             "0::/\n".to_owned(),
             String::new(),
         ] {
+            assert_eq!(window_of(&other, 1000), None, "{other:?} is no window");
+        }
+        assert_eq!(
+            window_of(&format!("{APPS}/kitty-495074-0.scope\n"), 1001),
+            None,
+            "a window under another account"
+        );
+    }
+
+    const PORTALS: &str = "/nix/store/spp4qpnn-portal-0.1.0/bin/portal";
+
+    fn in_scope(scope: &str, exe: &str) -> Seen {
+        Seen {
+            pid: 495_194,
+            cgroup: format!("{scope}\n"),
+            exe: exe.to_owned(),
+        }
+    }
+
+    #[test]
+    fn only_the_portals_program_in_a_window_of_the_persons_is_a_portal() {
+        let unasked = || -> io::Result<u32> { panic!("the manager was asked") };
+        let own = format!("{APPS}/kitty-495074-0.scope");
+        assert!(
+            portals(&in_scope(&own, PORTALS), 1000, unasked).expect("not asked"),
+            "the portal in a window of their own terminal"
+        );
+        // The commonest thing in such a window, and a pi they started there.
+        for other in [
+            "/nix/store/hasnvc0j-bash-5.3p20/bin/bash",
+            "/nix/store/giny1jia-nodejs-22.23.5/bin/node",
+        ] {
             assert!(
-                !in_a_window(&other, 1000),
-                "{other:?} is no window of theirs"
+                !portals(&in_scope(&own, other), 1000, unasked).expect("not asked"),
+                "{other} in a window is no portal"
+            );
+        }
+        let unit = format!("{SESSION}/quickshell.service");
+        assert!(
+            !portals(&in_scope(&unit, PORTALS), 1000, unasked).expect("not asked"),
+            "the portal outside any window is no portal of theirs"
+        );
+        let sessions = "0::/user.slice/user-1000.slice/user@1000.service/agents.slice";
+        let theirs = format!("{sessions}/kitty-22063-0.scope");
+        assert!(
+            portals(&in_scope(&theirs, PORTALS), 1000, || Ok(22063)).expect("asked"),
+            "the portal in a window of the sessions' terminal, which the shell opened"
+        );
+        assert!(
+            !portals(&in_scope(&theirs, PORTALS), 1000, || Ok(31000)).expect("asked"),
+            "the portal in a terminal an agent started is none of theirs"
+        );
+        assert!(
+            !portals(
+                &in_scope(&theirs, "/nix/store/x-bash/bin/bash"),
+                1000,
+                unasked
+            )
+            .expect("not asked"),
+            "the manager is asked only of the portal's program"
+        );
+        let none = format!("{sessions}/kitty-0-0.scope");
+        assert!(
+            !portals(&in_scope(&none, PORTALS), 1000, || Ok(0)).expect("not asked"),
+            "no main process, as while the sessions' terminal starts, names no terminal"
+        );
+        assert!(
+            portals(&in_scope(&theirs, PORTALS), 1000, || Err(io::Error::other(
+                "no bus"
+            )))
+            .is_err(),
+            "a manager that can't be asked refuses"
+        );
+    }
+
+    #[test]
+    fn what_isnt_proved_is_told_which_it_is() {
+        let own = format!("{APPS}/kitty-495074-0.scope");
+        for (exe, wanted) in [
+            (WRAPPED, REFUSED),
+            (PORTALS, UNWINDOWED),
+            ("/nix/store/hasnvc0j-bash-5.3p20/bin/bash", UNPROVED),
+        ] {
+            assert_eq!(
+                unproved(&in_scope(&own, exe)),
+                wanted,
+                "{exe}: the shell's program, the portal's, and any other"
             );
         }
     }
@@ -555,10 +716,6 @@ mod tests {
             surface(Err(no_bus.clone()), &ours),
             Err(no_bus),
             "a shell that couldn't be told for one is told why, and not that it is neither"
-        );
-        assert!(
-            UNPROVED.ends_with("`mycelium sprout` starts it as whoever runs it"),
-            "the refusal ends on the call that works from where its asker stands"
         );
     }
 

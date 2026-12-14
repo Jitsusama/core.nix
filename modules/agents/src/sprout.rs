@@ -9,15 +9,19 @@
 //! was, a word this daemon writes from what it proved of its asker and
 //! never from what the ask says.
 //!
-//! A portal asks the same ask and is answered the same way. What the
-//! node says is passed whole: where it started the work (`sprouted`),
-//! and a refusal its judging made (`refused`, beside its words and its
-//! code). The ways no node was asked are told apart by code, so a
-//! portal knows whether its own road to the node is the one to take:
-//! `unproved` where what asked is neither surface, `no-node` where this
-//! machine runs none, `other-realm` where the ask names a realm this
-//! daemon's node isn't of, and `unsprouted` for an ask that says no
-//! sprout the node could take.
+//! A portal asks the same ask. What the node says is passed whole:
+//! where it started the work (`sprouted`), and a refusal its judging
+//! made (`judged`, beside its words and its code). Three ways no node
+//! was asked have a code each, so a portal knows its own road to the
+//! node is the one to take: `unproved` where what asked is neither
+//! surface, `no-node` where this machine runs none, `other-realm` where
+//! the ask names a realm this daemon's node isn't of. Every other
+//! refusal is `unsprouted`, the node's and this daemon's alike: an ask
+//! that says no sprout this daemon sends, and a node that couldn't be
+//! reached, say so in their words alone. Nothing is kept of a portal's
+//! start as the shell's is (starts.rs), so a hang-up before the answer
+//! says nothing of whether the node was asked, and is no leave to ask
+//! by another road.
 //!
 //! Only what the launcher says is sent: the words as one, a folder as a
 //! whole path, and never a `cwd`, since this daemon's own working folder
@@ -215,7 +219,7 @@ fn elsewhere_realm(said: &Value, node: &Path) -> Option<Value> {
 /// The answer to a sprout: `sprouted` with where the node started it,
 /// whole, or an error in the node's words, with the code it refused by
 /// where it gave one (`refusal`, as `needs_folder`) and its refusal whole
-/// (`refused`), or why it wasn't asked: `asker` says which surface asked
+/// (`judged`), or why it wasn't asked: `asker` says which surface asked
 /// (asker.rs), and `node` is the realm's, none where this machine runs no
 /// node. A node from before a sprout said its surface is told of in the
 /// journal once ([`UNSURFACED`]).
@@ -293,7 +297,8 @@ fn answered(
                 if let Some(code) = code {
                     answer["error"]["refusal"] = json!(code);
                 }
-                answer["error"]["refused"] = judged(&reply).clone();
+                // Not `refused`, which the shell's acts read as a code.
+                answer["error"]["judged"] = judged(&reply).clone();
                 answer
             }
             _ => refused(&format!("the node's answer couldn't be read: {reply}")),

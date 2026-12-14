@@ -224,7 +224,8 @@ fn an_ask_is_heard_as_joels_as_it_comes_and_again_once_the_node_took_it() {
 }
 
 /// The daemon's own socket, served as `serve` serves it, refuses a
-/// sprout from a process that isn't the shell's, this test's, asks
+/// sprout from a process that is neither the shell's nor a portal's
+/// in a window of the person's, this test's, by its own code, asks
 /// the node nothing, and keeps nothing of a start it names, nor takes
 /// its word that one was told. Which are kept it answers anyone, from
 /// the file as it was read before the socket listened.
@@ -294,8 +295,12 @@ fn the_daemons_socket_takes_no_sprout_from_anyone_but_the_shell() {
     // The lent builders run Linux 6.1, where who asked can't be told;
     // there that refusal is what's held to.
     assert!(
-        why == "only the launcher starts new work here" || why.contains("names no peer by pidfd"),
+        why == agents::asker::UNPROVED || why.contains("names no peer by pidfd"),
         "refused, saying why: {answer}"
+    );
+    assert_eq!(
+        answer["error"]["code"], "unproved",
+        "by the code of an asker that wasn't proved: {answer}"
     );
     assert!(
         node.accept()

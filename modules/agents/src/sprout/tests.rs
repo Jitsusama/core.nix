@@ -308,7 +308,7 @@ fn what_the_node_makes_of_the_sprout_without_its_surface_is_the_answer() {
     let judged = r#"{"Refused": {"code": "needs_folder", "why": "say where it works"}}"#;
     let mut refused = unsprouted("say where it works");
     refused["error"]["refusal"] = json!("needs_folder");
-    refused["error"]["refused"] = json!({"code": "needs_folder", "why": "say where it works"});
+    refused["error"]["judged"] = json!({"code": "needs_folder", "why": "say where it works"});
     let (socket, stood) = nodes("judged", vec![BEFORE, judged]);
     assert_eq!(
         told_of(&socket),
@@ -359,7 +359,7 @@ fn a_node_that_took_the_sprout_and_hung_up_is_not_asked_again() {
 fn an_answer_the_node_made_of_a_sprout_it_read_is_asked_once() {
     let mut judged = unsprouted("say where it works");
     judged["error"]["refusal"] = json!("needs_folder");
-    judged["error"]["refused"] = json!({"code": "needs_folder", "why": "say where it works"});
+    judged["error"]["judged"] = json!({"code": "needs_folder", "why": "say where it works"});
     let quoted = "skiff said: not a request: unknown field `surface`, expected `words`";
     let others = [
         (
@@ -442,7 +442,7 @@ fn a_sprout_the_node_refuses_by_code_says_its_words_and_code() {
             answer(&ask(&json!({})), Ok(LAUNCHER), Some(&socket)),
             json!({"error": {"code": "unsprouted", "message": "say which",
                 "refusal": "needs_folder",
-                "refused": {"code": "needs_folder", "why": "say which", "more": 7}}}),
+                "judged": {"code": "needs_folder", "why": "say which", "more": 7}}}),
             "{name}: the node's words, the code it refused by, and its refusal whole"
         );
         let _ = asked.join();
@@ -463,7 +463,7 @@ fn a_sprout_the_node_refuses_by_code_says_its_words_and_code() {
         let (socket, asked) = node(name, reply);
         assert_eq!(
             answer(&ask(&json!({})), Ok(LAUNCHER), Some(&socket)),
-            json!({"error": {"code": "unsprouted", "message": "say which", "refused": whole}}),
+            json!({"error": {"code": "unsprouted", "message": "say which", "judged": whole}}),
             "{name}: its words and its refusal whole, with no code that isn't one"
         );
         let _ = asked.join();
@@ -532,7 +532,7 @@ fn a_node_answer_that_isnt_a_sprouts_is_unread() {
 }
 
 #[test]
-fn a_sprout_not_the_shells_or_with_no_node_isnt_asked() {
+fn a_sprout_from_neither_surface_or_with_no_node_isnt_asked() {
     let gone = std::env::temp_dir().join("agents-sprout-no-node.sock");
     let neither = answer(
         &ask(&json!({})),
