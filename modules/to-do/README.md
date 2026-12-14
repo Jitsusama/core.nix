@@ -18,11 +18,14 @@ A to-do's record is `to-do:<quest>:<id>`, with `item`, `verdict`, `joel`,
 `state` and `order` as [`src/stream.rs`][stream] says them. Given the
 launcher's words it carries `acts` too, each with the ask that does it.
 
-`of` is who says a to-do: the address the node gives its session, a
-slash, and the name the session says of itself, as `SKIFF1/s-skiff`. A
-record that says it is of a to-do a session on another machine said, and
-each of its acts' asks says the same `of`. A record without it is the
-folder's own, and so is an ask without it.
+`of` is who says a to-do: the address its session goes by, a slash, and
+the name the session says of itself, as `SKIFF1/s-skiff`. Both are the
+session's own words as the node hands them on, so `of` tells apart
+sessions that say different ones and no more: one that says another's
+address and name is read as that one. A record that says it is of a
+to-do a session on another machine said, and each of its acts' asks says
+the same `of`. A record without it is the folder's own, and so is an ask
+without it; an ask whose `of` is empty or no text is refused `changed`.
 
 ## Acts
 
@@ -40,8 +43,8 @@ error ([`src/acts.rs`][acts]).
   nothing is kept, and the act wants pressing again on the row as it
   reads now.
 - `unknown-item` is a key the daemon tells no to-do of, `bad-act` an act
-  that is neither, and `refused` a file that couldn't be written, in the
-  system's words.
+  that is neither, and `refused` nowhere to keep his word or a file
+  that couldn't be written, in the system's words.
 
 `{"ask": "settle-look", "look", "state", "how"}` keeps his word on a
 look in the look's own file, answered the same way.

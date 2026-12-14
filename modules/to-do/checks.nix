@@ -120,7 +120,9 @@ onLinux {
         { home-manager.users.someone.jitsusama.mycelium.realm = "harbour"; }
       ]);
       # The node the unit `name` of the account `of` is started to follow,
-      # the word after its --node, or null where it passes none.
+      # the word after its --node, or null where it passes none. The socket
+      # itself is typed out once, in the agents daemon's check, and this
+      # one's is held equal to that unit's rather than typed again.
       nodeOf =
         of: name:
         let

@@ -60,9 +60,11 @@ pub struct Acts {
 }
 
 /// Who says a to-do a session on another machine said, from its item's
-/// owner: the address the node gives its session, then the name the
-/// session says of itself. The address is the node's word, so no other
-/// session can say it.
+/// owner: the address its session goes by, then the name the session
+/// says of itself. Both are the session's own words as the node hands
+/// them on (mycelium's mesh.rs), so this tells apart sessions that say
+/// different ones and no more: one that says another's address and name
+/// is read as that one, and two that say neither are one.
 pub fn sayer(item: &Value) -> String {
     let word = |name: &str| item["owner"][name].as_str().unwrap_or_default();
     format!("{}/{}", word("address"), word("session"))
@@ -342,16 +344,20 @@ mod tests {
             [
                 asked(&acts, "done", "Q:far", Some("OTHER1/s-other")),
                 asked(&acts, "done", "Q:home", Some(SKIFF)),
+                asked(&acts, "done", "Q:far", Some("")),
+                asked(&acts, "done", "Q:home", Some("")),
                 asked(&acts, "sing", "Q:far", Some(SKIFF)),
                 asked(&acts, "sing", "Q:home", None),
             ],
             [
                 refused("changed"),
                 refused("changed"),
+                refused("changed"),
+                refused("changed"),
                 refused("bad-act"),
                 refused("bad-act")
             ],
-            "an act on a to-do another says by now, or on no act, is refused"
+            "an act on a to-do another says by now, of nobody readable, or on no act, is refused"
         );
         assert!(
             !path.exists() && far(&acts, &none, &afar())["said"] == "not now",
