@@ -15,6 +15,15 @@
  * session whose Landed line names nothing of a change it merged is
  * told which change and when. Each is said once; the words here are
  * theirs.
+ *
+ * On 14 December two strips misled him in one evening. One read
+ * "Landed" for a change that was merged and two updates from his
+ * machine, and he tried it. One read "Waiting on" for a merge twenty
+ * minutes after it had landed. So a landing's note asks where the
+ * change is, and a Waiting on line said before a landing is named as
+ * a landing is said, by that note and by the tool's own answer: what
+ * was waited on most often came with it, and nothing else ends the
+ * line.
  */
 
 import { isOwnWordsAsk } from "../../lib/internal/quest/sessions/necromass.ts";
@@ -363,6 +372,21 @@ function quoted(title: string): string {
 	return `"${cutWhole(oneLine(title).replaceAll('"', "'"), TITLE_CUT)}"`;
 }
 
+/**
+ * What a session is told of a Waiting on line said before `before`,
+ * read at `now`, or nothing where none such stands.
+ */
+export function waitKept(
+	standing: Standing,
+	before: number,
+	now: number,
+): string | undefined {
+	const line = standing.waitingOn;
+	if (line === undefined || line.at >= before) return undefined;
+	const said = timeOf(new Date(line.at), new Date(now));
+	return `The Waiting on line is as it was said at ${said} (${quoted(line.text)}). If that wait is over, clear it with waitingOn ""; if it still holds, leave it as it is.`;
+}
+
 /** What the session is told when the Landed line is behind `landing`. */
 export function staleNote(
 	standing: Standing,
@@ -376,5 +400,6 @@ export function staleNote(
 		line === undefined
 			? "the strip's Landed line says nothing"
 			: `the strip's Landed line was last said at ${timeOf(new Date(line.at), today)} (${quoted(line.text)})`;
-	return `${landing.ref} was said landed at ${when}, titled ${quoted(landing.what)}, and ${strip}. If the line doesn't already say it, set it with standing, in a few plain words the person reads at a glance.`;
+	const wait = waitKept(standing, Date.parse(landing.at), now);
+	return `${landing.ref} was said landed at ${when}, titled ${quoted(landing.what)}, and ${strip}. If the line doesn't already say it, set it with standing, in a few plain words the person reads at a glance, saying where the change is: merged and still to reach their machine, or live on it.${wait === undefined ? "" : ` ${wait}`}`;
 }
