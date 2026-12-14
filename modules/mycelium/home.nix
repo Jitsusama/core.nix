@@ -865,17 +865,17 @@ in
         each told only where that source names its flag. Every other word a node is told is the
         one core's module writes, held to the mycelium core holds alone, so a
         build from before such a word ends as it starts: name a build
-        that knows them. The command, each program that asks a node,
-        the kit and the end of a link stay core's; the kit's date is
-        this source's (`kitSourcesMade`). A machine that takes builds
-        (`takeKey`) must name one here that says its commit. So a
-        machine can hold its nodes at a build it has named while what
-        asks them moves with core. A named node is told no reader by
-        default, as pi's module would tell it one: the machine says `recallsWith` and `entriesWith`
-        itself. A Linux node takes it at its next start, since no
-        switch restarts it, and one a take pointed at a build starts as
-        that build whichever this is, for as long as it is given a key
-        (`takeKey`).
+        that knows them. The command, each program that asks a node and the
+        kit stay core's, as the end of a link does where the system names
+        none (`linkEndFrom`); the kit's date is this source's
+        (`kitSourcesMade`). A machine that takes builds (`takeKey`) must
+        name one here that says its commit. So a machine can hold its nodes
+        at a build it has named while what asks them moves with core. A
+        named node is told no reader by default, as pi's module would tell
+        it one: the machine says `recallsWith` and `entriesWith` itself. A
+        Linux node takes it at its next start, since no switch restarts it,
+        and one a take pointed at a build starts as that build whichever
+        this is, for as long as it is given a key (`takeKey`).
       '';
     };
     takeKey = lib.mkOption {
