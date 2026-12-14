@@ -610,7 +610,17 @@ or launchd, and [`home.nix`][2] the account's.
   pass would take its own thaw for one made by hand.
   An ended tree's pass that gave way leaves what it hadn't taken to
   upkeep's next survey.
-  `src/giving_way.rs` holds it. Passes on a nearly or critically full disk never
+  `src/giving_way.rs` holds it.
+  A guard measures its disks through one function it holds, the
+  kernel's count unless `Guard::measure_with` hands it another: every
+  band, each pass's own measure, what a pass asks of the other disks,
+  the heartbeat's least and the status. That is how a case shows one
+  disk of two growing short, which real writes can't, since two disks
+  share one set of bars. A cargo source's budget, which can make
+  upkeep due, and `disk-guard account` read the kernel's count
+  themselves, and a beat keeps the measure it was made with.
+  `src/daemon/steps.rs` holds it, and `src/filesystem.rs` its type.
+  Passes on a nearly or critically full disk never
   rest, and ask for their commits. Either keeps the status file's
   heartbeat, resting or not: a step that blocks, such as a commit waited
   for, a command, a Nix deletion or the system daemon's answer, runs on a
@@ -3018,6 +3028,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon/survey_says.rs` | what a daemon's own survey says once it ends, in the journal and the log |
 | `src/daemon/surveying.rs` | walking a disk's sources for offers, and learning from a pass |
 | `src/daemon/swapping.rs`  | what the heartbeat's thread does besides: swap's most, disks' least |
+| `src/daemon/tests.rs`     | the cases of what a guard decides that need no guard     |
 | `src/daemon/wont_run.rs`  | what the status tells of the commands that won't run     |
 | `src/socket.rs`, `vouch.rs` | what the two daemons say to each other                 |
 | `src/garbage.rs`, `generations.rs`, `dedupe.rs` | Nix's garbage, generations and linking |

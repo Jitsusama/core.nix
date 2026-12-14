@@ -505,7 +505,9 @@ impl Guard {
     pub(super) fn gives_way(&self, now: f64, device: u64, band: Band, why: Why) -> GivingWay {
         let measured = self.watched.get(&device).map(|watched| watched.band);
         let band = measured.map_or(band, |measured| band.max(measured));
-        let giving = GivingWay::new(band, self.elsewhere(device));
+        let measure = std::sync::Arc::clone(&self.measure);
+        let giving = GivingWay::new(band, self.elsewhere(device))
+            .measured_by(Box::new(move |path| measure(path)));
         let heeds = match why {
             Why::Clear => return giving.finishing(),
             Why::Producers | Why::Ended => true,
