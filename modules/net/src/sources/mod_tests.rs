@@ -634,12 +634,12 @@ fn stray(line: &str) -> bool {
         || line.contains("include!")
         || (line.contains("#[path") && !line.contains(PATH))
         || line.match_indices(PATH).any(|(at, _)| {
-            let rest = &line[at + PATH.len()..];
-            let file = rest.split_once('"').map_or(rest, |(named, _)| named);
-            let rust = Path::new(file)
-                .extension()
-                .is_some_and(|extension| extension == "rs");
-            file.contains('/') || !rust
+            let after = &line[at + PATH.len()..];
+            let file = after.split_once('"').map_or(after, |(named, _)| named);
+            file.contains('/')
+                || Path::new(file)
+                    .extension()
+                    .is_none_or(|extension| extension != "rs")
         })
         || line
             .match_indices(CRATE)
