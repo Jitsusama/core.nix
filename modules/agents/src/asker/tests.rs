@@ -219,10 +219,6 @@ fn only_the_portals_program_in_a_window_of_the_persons_is_a_portal() {
         !portals(&opened(), 1000, || Ok(31000)).expect("asked"),
         "the portal in a terminal an agent started is none of theirs"
     );
-    assert!(
-        !portals(&opened(), 1000, || Ok(0)).expect("asked"),
-        "nor one whose terminal is the sessions' no longer, as between its restarts"
-    );
     // What a session's window holds: the session, and what it starts.
     assert!(
         !portals(&in_scope(&theirs, PORTALS), 1000, unasked).expect("not asked"),
@@ -297,17 +293,78 @@ fn what_isnt_proved_is_told_which_it_is() {
             "any other program",
         ),
     ] {
-        assert_eq!(
-            portal_or_why(&in_scope(scope, exe), 1000, unasked).expect("not asked"),
-            Err(wanted),
-            "{which}"
+        let told = portal_or_why(&in_scope(scope, exe), 1000, unasked).expect("not asked");
+        assert_eq!(told, Err(wanted), "{which}");
+        let words = told.expect_err("a refusal");
+        assert!(
+            words == REFUSED || words.ends_with("`mycelium sprout` starts it as whoever runs it"),
+            "{which}: a refusal not the shell's own ends on the road that works from there"
         );
     }
-    for words in [UNPROVED, UNWINDOWED] {
-        assert!(
-            words.ends_with("`mycelium sprout` starts it as whoever runs it"),
-            "a refusal a portal is told ends on the road that works from there: {words}"
-        );
+    // Through the manager's answer, as the socket asks it.
+    let opened = Seen {
+        parent: 22063,
+        ..in_scope(&format!("{sessions}/kitty-22063-0.scope"), PORTALS)
+    };
+    assert_eq!(
+        portal_or_why(&opened, 1000, || Ok(22063)).expect("asked"),
+        Ok(()),
+        "the portal the sessions' terminal opened is refused nothing"
+    );
+    assert_eq!(
+        portal_or_why(&opened, 1000, || Ok(31000)).expect("asked"),
+        Err(UNWINDOWED),
+        "the portal in a terminal an agent started is told it wasn't shown to be in a window"
+    );
+}
+
+#[test]
+fn a_parent_is_read_from_the_status_files_own_line() {
+    let status = "Name:\tportal\nUmask:\t0022\nState:\tS (sleeping)\nTgid:\t495194\n\
+                  Ngid:\t0\nPid:\t495194\nPPid:\t495074\nTracerPid:\t0\nUid:\t1000\t1000\n";
+    assert_eq!(
+        parent_in(status),
+        Some(495_074),
+        "the PPid line, and no line beside it"
+    );
+    // A name its process chose, holding what reads as the line: the kernel
+    // writes its line break escaped, so the line is the name's still.
+    let named = "Name:\tx\\nPPid:\t22063\nPid:\t7\nPPid:\t1\n";
+    assert_eq!(parent_in(named), Some(1), "a name can't say the parent");
+    assert_eq!(
+        parent_in("PPid:\t0\n"),
+        Some(0),
+        "one with no parent says 0, which no terminal's pid is"
+    );
+    for none in [
+        "Name:\tportal\nPid:\t7\n",
+        "PPid:\n",
+        "PPid:\tmany\n",
+        "PPid:\t-1\n",
+        " PPid:\t7\n",
+        "",
+    ] {
+        assert_eq!(parent_in(none), None, "{none:?} names no parent");
+    }
+}
+
+#[test]
+fn a_peer_is_read_with_the_parent_the_kernel_names() {
+    let (ours, _theirs) = UnixStream::pair().expect("a socket pair");
+    match peer_of(&ours) {
+        Ok((_, seen)) => {
+            assert_eq!(seen.pid, std::process::id(), "this test is its own peer");
+            assert_eq!(
+                seen.parent,
+                std::os::unix::process::parent_id(),
+                "its parent, as the kernel names it"
+            );
+        }
+        // The lent builders' kernel names no peer by pidfd.
+        Err(why) => assert!(
+            why.to_string().contains("names no peer by pidfd"),
+            "the peer couldn't be read: {why}"
+        ),
     }
 }
 

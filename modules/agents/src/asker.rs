@@ -26,12 +26,16 @@
 //! is taken by where it lives: a window of the app slice, or one of the
 //! sessions' terminal's own, that unit's main process as its manager
 //! names it, where the portal is that terminal's own child, the program
-//! its window was opened to run, as nothing a session starts there is.
+//! its window was opened to run: what a session starts there is no child
+//! of the terminal's, and the session itself is one, told from a portal
+//! by its program alone.
 //! And by its program, a file of the store by the portal's name
 //! ([`portals`]). It replaces itself in place when a newer one is
 //! installed, the same process in the same scope. One the person typed
 //! that the sorter of busy work (the slices' jobs-sorter) has moved out
-//! of its window is refused from then on, and asks by its own road.
+//! of its window is refused from then on, and asks by its own road. So
+//! is one typed in a shell the person opened from a session's window,
+//! which the daemon can't tell from a shell a session opened there.
 //!
 //! What this holds to: a fenced command can't move itself out of its own
 //! cgroup, but an unfenced process of Joel's could write itself into the
@@ -42,7 +46,10 @@
 //! judged, so a process that asked and then became the portal passes.
 //! With nothing forged, an unfenced process can have a real portal
 //! opened and typed into for it, by the compositor or by the sessions'
-//! terminal's own socket, which opens a window and types into any.
+//! terminal's own socket, which opens a window and types into any. And
+//! a session the person runs in a terminal of their own shares its
+//! window with what it starts there, the portal's name the one line
+//! between them.
 //! Either proof is a fence against habit and mistakes, as the node's own
 //! of this daemon is (mycelium's declared.rs), and no boundary.
 //! The read is jobs-broker's (../jobs-broker/src/peer.rs), which needs
@@ -186,9 +193,9 @@ pub fn portals(
     }
     match window_of(&seen.cgroup, uid) {
         Some(Window::Own) => Ok(true),
-        // A session in such a window, and what it starts, is no child of
-        // the terminal's. 0 where the unit has no main process, which no
-        // terminal's pid is.
+        // What a session in such a window starts is no child of the
+        // terminal's; the session is one, and isn't the portal's program.
+        // 0 where the unit has no main process, which no terminal's pid is.
         Some(Window::Agents(terminal)) => {
             Ok(terminal != 0 && seen.parent == terminal && sessions_terminal()? == terminal)
         }
@@ -424,11 +431,8 @@ fn peer_of(stream: &UnixStream) -> io::Result<(OwnedFd, Seen)> {
         .and_then(|pid| pid.trim().parse::<u32>().ok())
         .filter(|pid| *pid > 0)
         .ok_or_else(gone)?;
-    let parent = std::fs::read_to_string(format!("/proc/{pid}/status"))?
-        .lines()
-        .find_map(|line| line.strip_prefix("PPid:"))
-        .and_then(|parent| parent.trim().parse::<u32>().ok())
-        .ok_or_else(gone)?;
+    let parent = parent_in(&std::fs::read_to_string(format!("/proc/{pid}/status"))?)
+        .ok_or_else(|| io::Error::other("the kernel named no parent for the process asking"))?;
     let cgroup = std::fs::read_to_string(format!("/proc/{pid}/cgroup"))?;
     let exe = std::fs::read_link(format!("/proc/{pid}/exe"))?
         .to_string_lossy()
@@ -440,6 +444,16 @@ fn peer_of(stream: &UnixStream) -> io::Result<(OwnedFd, Seen)> {
         exe,
     };
     Ok((pidfd, seen))
+}
+
+/// The parent's pid in `status`, as `/proc/<pid>/status` reads: its
+/// `PPid` line, the first that opens so, since the kernel writes the
+/// process's name above it with any line break in it escaped.
+fn parent_in(status: &str) -> Option<u32> {
+    status
+        .lines()
+        .find_map(|line| line.strip_prefix("PPid:"))
+        .and_then(|parent| parent.trim().parse().ok())
 }
 
 /// Whether the process a pidfd stands for still runs: its pidfd reads

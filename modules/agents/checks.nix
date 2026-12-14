@@ -185,6 +185,7 @@ onLinux {
       ]);
       # Home Manager keeps a unit's ExecStart as a list of its lines.
       started = lib.concatStringsSep " " (lib.toList service.Service.ExecStart);
+      asker = builtins.readFile ./src/asker.rs;
       alone = lib.concatStringsSep " " (
         lib.toList (account graphical).systemd.user.services.agents.Service.ExecStart
       );
@@ -218,7 +219,7 @@ onLinux {
       );
     in
     holds "agents-runs-in-each-account"
-      "The agents daemon lacks a source, its socket, a realm's node or map, the quests' folder, reads the harness where it isn't installed, outlives a switch, isn't declared for its node to prove by its unit and the system's link to its program, or tells a portal's window by a unit the account doesn't run as the sessions' terminal."
+      "The agents daemon lacks a source, its socket, a realm's node or map, the quests' folder, reads the harness where it isn't installed, outlives a switch, isn't declared for its node to prove by its unit and the system's link to its program, or asks systemd of a unit the account doesn't run, for the shell or for the sessions' terminal."
       (
         lib.hasInfix "--node %t/mycelium/harbour.sock" started
         && lib.hasInfix "--map http://sites.localhost:8484/mycelium/ --to-do" mapped
@@ -252,11 +253,11 @@ onLinux {
         && linked
         && declared.proves_surfaces == { inherit (proved) unit program; }
         && untold.jitsusama.mycelium.provesSurfaces == null
-        # The unit asker.rs asks the manager of, to tell a window the shell
-        # opened a portal in: the sessions' terminal, in the agents' slice.
-        && lib.hasInfix "SESSIONS_TERMINAL: &str = \"sessions-kitty.service\";" (
-          builtins.readFile ./src/asker.rs
-        )
-        && home.systemd.user.services.sessions-kitty.Service.Slice == "agents.slice"
+        # The units asker.rs asks the manager of, to tell the shell and a
+        # window the shell opened a portal in, are ones the account runs.
+        && lib.hasInfix "SHELL_UNIT: &str = \"quickshell.service\";" asker
+        && home.systemd.user.services ? quickshell
+        && lib.hasInfix "SESSIONS_TERMINAL: &str = \"sessions-kitty.service\";" asker
+        && home.systemd.user.services ? sessions-kitty
       );
 }
