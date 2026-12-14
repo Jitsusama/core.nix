@@ -49,6 +49,7 @@ use serde_json::Value;
 
 pub mod changes;
 mod cover;
+pub mod kept;
 mod open;
 pub mod sources;
 mod wanted;
