@@ -878,6 +878,7 @@
     { "id": "agents:tree", "in": "agents", "name": "Tree" },
     { "id": "agents:runs", "in": "agents", "name": "Runs", "term": "Agents/run" },
     { "id": "agents:queue", "in": "agents", "name": "Queue", "term": "Machine/queue" },
+    { "id": "agents:journey", "in": "agents", "name": "Journey", "term": "Agents/Journey" },
     { "id": "agents:talks-with", "in": "agents", "name": "Talks With" },
     { "id": "agents:started-by", "in": "agents", "name": "Started By" },
     { "id": "agents:folder", "in": "agents", "name": "Folder" },
@@ -1124,8 +1125,9 @@
       "command": "park",
       "in": "agents",
       "name": "Park",
+      "term": "Agents/park",
       "verb": "park",
-      "glyph": "pause"
+      "glyph": "suspend"
     },
     {
       "id": "verb:agent:wake",
