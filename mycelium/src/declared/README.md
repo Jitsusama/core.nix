@@ -2,6 +2,8 @@
 
 What `../declared.rs` keeps apart from itself for its length:
 
+- `basin.rs`: the basin a machine is lent from, read by itself and
+  left out alone where it is no name as a DNS label is one.
 - `for_a_person.rs`: what a machine says for a person to read, what
   an hour there costs and what it is called, each read by itself
   and left out alone where its shape isn't read.
