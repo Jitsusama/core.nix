@@ -647,28 +647,33 @@ fn a_failing_look_says_no_app_keeps_the_last_and_is_said_once() {
 
 #[test]
 fn a_failed_look_at_a_tv_owning_to_no_app_spends_none_of_its_sweeps() {
-    let mut screens = Screens::default();
-    let none = |_: IpAddr, _: &Screen| -> Result<Screen, String> {
-        Ok(Screen {
-            installed: Some(Vec::new()),
-            since_swept: 3,
-            ..Screen::default()
-        })
-    };
-    screens.look(&mut [on()], false, none);
-    let failing = |_: IpAddr, _: &Screen| -> Result<Screen, String> { Err("timed out".to_owned()) };
-    screens.look(&mut [on()], false, failing);
-    // Counted, the look at 4 would be spent, and the TV not swept again
-    // until 8.
-    assert_eq!(
-        screens
-            .shown
-            .values()
-            .map(|last| last.since_swept)
-            .collect::<Vec<_>>(),
-        [3],
-        "a failed look at a TV owning to no app was counted toward its sweeps"
-    );
+    // Saying it has none, or holding only a cut-short sweep's asks to
+    // make again, which owns to none either.
+    for installed in [Vec::new(), vec!["a".to_owned()]] {
+        let mut screens = Screens::default();
+        let none = |_: IpAddr, _: &Screen| -> Result<Screen, String> {
+            Ok(Screen {
+                installed: Some(installed.clone()),
+                since_swept: 3,
+                ..Screen::default()
+            })
+        };
+        screens.look(&mut [on()], false, none);
+        let failing =
+            |_: IpAddr, _: &Screen| -> Result<Screen, String> { Err("timed out".to_owned()) };
+        screens.look(&mut [on()], false, failing);
+        // Counted, the look at 4 would be spent, and the TV not swept
+        // again until 8.
+        assert_eq!(
+            screens
+                .shown
+                .values()
+                .map(|last| last.since_swept)
+                .collect::<Vec<_>>(),
+            [3],
+            "a failed look at a TV holding {installed:?} was counted toward its sweeps"
+        );
+    }
 }
 
 #[test]

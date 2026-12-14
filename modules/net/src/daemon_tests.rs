@@ -3,10 +3,12 @@ use std::path::PathBuf;
 
 use serde_json::{Value, json};
 
-use super::{KeptTvs, away_at_start, listed_short, met_as_away};
+use super::{
+    GRACE, KeptTvs, away_at_start, heard_at_start, listed_short, met_as_away, switch_heard,
+};
 use crate::model::{SCHEMA, SourceState, kept_from};
 use crate::sources::samsung::{self, tests::MAC, tests::answer};
-use crate::sources::{modem, switch};
+use crate::sources::switch;
 
 fn folder(name: &str) -> PathBuf {
     let folder = std::env::temp_dir().join(format!("net-daemon-{name}-{}", std::process::id()));
@@ -117,6 +119,7 @@ fn a_start_is_away_only_where_the_record_before_it_carries_away() {
             away(200),
             true,
         ),
+        ("one at the edge of what carries", away(300), true),
         ("one past what carries", away(301), false),
         ("one dated ahead of the clock", away(-600), false),
         (
@@ -125,8 +128,13 @@ fn a_start_is_away_only_where_the_record_before_it_carries_away() {
             false,
         ),
         (
-            "one hearing the modem",
+            "one hearing the modem and the switch",
             written(SCHEMA, 0, "answering", json!([])),
+            false,
+        ),
+        (
+            "one hearing the modem alone",
+            away(0).replacen(r#""state":"unreachable""#, r#""state":"answering""#, 1),
             false,
         ),
         (
@@ -147,30 +155,140 @@ fn a_start_is_away_only_where_the_record_before_it_carries_away() {
 }
 
 #[test]
-fn a_round_hearing_neither_the_modem_nor_the_switch_meets_its_tvs_as_away() {
-    let report = |state| {
+fn a_round_is_met_as_away_only_once_no_round_has_heard_home_lately() {
+    const NOW: u64 = 1_800_000_000;
+    let cases = [
+        ("this round heard home", false, Some(NOW), false),
+        (
+            "one missed read after a round heard home",
+            false,
+            Some(NOW - 70),
+            false,
+        ),
+        (
+            "the last round in the grace",
+            false,
+            Some(NOW - GRACE),
+            false,
+        ),
+        (
+            "two rounds running heard neither",
+            false,
+            Some(NOW - GRACE - 1),
+            true,
+        ),
+        ("no round ever heard home", false, None, true),
+        (
+            "a lid closed at home opened hours on",
+            false,
+            Some(NOW - 6 * 3600),
+            true,
+        ),
+        (
+            "a round heard ahead of the clock",
+            false,
+            Some(NOW + 60),
+            true,
+        ),
+        ("the last record said away", true, Some(NOW), true),
+    ];
+    let wrong: Vec<&str> = cases
+        .iter()
+        .filter(|(_, away, home_at, want)| met_as_away(*away, *home_at, NOW) != *want)
+        .map(|(case, ..)| *case)
+        .collect();
+    assert!(
+        wrong.is_empty(),
+        "a round's TVs were met wrongly where {wrong:?}"
+    );
+}
+
+#[test]
+fn a_switch_report_is_heard_only_fresh_by_the_wall_clock_in_this_nets_shape() {
+    const NOW: u64 = 1_800_000_000;
+    let report = |schema: &str, read_at: u64, state| -> Result<switch::Report, String> {
         Ok(switch::Report {
-            schema: switch::SCHEMA.to_owned(),
-            read_at: 0,
+            schema: schema.to_owned(),
+            read_at,
             state,
             reason: None,
             status: None,
         })
     };
-    let modem_heard: Result<modem::Pages, String> = Ok(modem::Pages::new());
-    let modem_out: Result<modem::Pages, String> = Err("it didn't answer".to_owned());
-    let switch_out: Result<switch::Report, String> = Err("no report".to_owned());
-    assert_eq!(
-        [
-            met_as_away(false, &modem_heard, &switch_out),
-            met_as_away(false, &modem_out, &report(SourceState::Answering)),
-            met_as_away(false, &modem_out, &report(SourceState::SignedOut)),
-            met_as_away(false, &modem_out, &switch_out),
-            met_as_away(true, &modem_heard, &report(SourceState::Answering)),
-        ],
-        [false, false, true, true, true],
-        "a round's TVs were met as away while the modem or the switch answered, or as home \
-         while neither did or the last record said away"
+    let answering = |read_at| report(switch::SCHEMA, read_at, SourceState::Answering);
+    let cases = [
+        ("written this round", answering(NOW - 20), true),
+        (
+            "written at the end of the grace",
+            answering(NOW - GRACE),
+            true,
+        ),
+        (
+            "left from before a suspend",
+            answering(NOW - GRACE - 1),
+            false,
+        ),
+        ("written ahead of the clock", answering(NOW + 1), false),
+        (
+            "of another schema",
+            report("net.switch/0", NOW, SourceState::Answering),
+            false,
+        ),
+        (
+            "signed out",
+            report(switch::SCHEMA, NOW, SourceState::SignedOut),
+            false,
+        ),
+        ("not there", Err("no report".to_owned()), false),
+    ];
+    let wrong: Vec<&str> = cases
+        .iter()
+        .filter(|(_, switch, want)| switch_heard(switch, NOW) != *want)
+        .map(|(case, ..)| *case)
+        .collect();
+    assert!(
+        wrong.is_empty(),
+        "the switch was heard wrongly from a report {wrong:?}"
+    );
+}
+
+#[test]
+fn a_start_takes_home_as_heard_when_the_record_before_it_heard_either() {
+    const AT: u64 = 1_800_000_000;
+    let written = |modem: &str, switch: &str| {
+        let source = |name, state| json!({"name": name, "what": "", "state": state});
+        json!({"schema": SCHEMA, "collected_at": AT,
+               "sources": [source("eero", "answering"), source("modem", modem),
+                           source("switch", switch)],
+               "devices": [], "links": []})
+        .to_string()
+    };
+    let cases = [
+        (
+            "the modem alone",
+            written("answering", "unreachable"),
+            Some(AT),
+        ),
+        (
+            "the switch alone",
+            written("unreachable", "answering"),
+            Some(AT),
+        ),
+        (
+            "neither, eero answering",
+            written("unreachable", "signed-out"),
+            None,
+        ),
+        ("no record", String::new(), None),
+    ];
+    let wrong: Vec<&str> = cases
+        .iter()
+        .filter(|(_, text, want)| heard_at_start(&kept_from(text)) != *want)
+        .map(|(case, ..)| *case)
+        .collect();
+    assert!(
+        wrong.is_empty(),
+        "the start heard home wrongly from {wrong:?}"
     );
 }
 
@@ -187,16 +305,21 @@ fn a_dropped_line_names_at_most_eight_addresses_and_counts_the_rest() {
         "the dropped line named too many addresses, or lost count of them"
     );
     let long = "0".repeat(1 << 20);
+    // Too long, and of an address's seventeen bytes but a line break in a
+    // digit's place, a letter past f, or a colon a place out.
     let unshaped = [
         "02:00:00:00:00:01\nnet: forged",
         long.as_str(),
+        "02:00:00:00:00\n01",
+        "02:00:00:00:00:0g",
+        "020:0:00:00:00:01",
         "02:00:00:00:00:02",
     ];
     assert_eq!(
-        (listed_short(&unshaped), listed_short(&unshaped[..2])),
+        (listed_short(&unshaped), listed_short(&unshaped[..5])),
         (
-            "02:00:00:00:00:02 and 2 more".to_owned(),
-            "2 entries".to_owned()
+            "02:00:00:00:00:02 and 5 more".to_owned(),
+            "5 entries".to_owned()
         ),
         "the dropped line named a key not shaped as a hardware address"
     );

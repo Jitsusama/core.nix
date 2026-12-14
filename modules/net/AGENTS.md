@@ -242,8 +242,8 @@ the service to look at, and eero's devices stay as last read.
   fails, rather than reading as an input, only where the TV said
   nothing of any app asked after in either round. Its block then
   carries `app`, the app's id and name; none while it shows an input or
-  its home screen, while it's silent or in standby, while the last
-  record took this machine as away, or in a minute its look failed,
+  its home screen, while it's silent or in standby, in a round met as
+  away (below), or in a minute its look failed,
   which keeps the last look for the next and is said once a cause. A TV
   heard once is remembered, in `$XDG_STATE_HOME/net/televisions.json`
   across restarts, written when a TV says something new or the file
@@ -264,15 +264,24 @@ the service to look at, and eero's devices stay as last read.
   while no other TV answers as itself. While the last record took this
   machine as away (at its start, the record a daemon before it left,
   as far as its sources carry an outage: five minutes, past a restart
-  after a failed round), or while neither the modem nor the switch
-  answers this round, as at a boot away before any record says so,
+  after a failed round), or while no round has heard the modem or the
+  switch in the last two minutes by the wall clock, as at a boot away
+  before any record says so or a lid closed at home opened elsewhere,
   such a page is refused whether the TV was heard as itself or not,
   said as met away, so a cabled TV is taken as it answers only at
-  home, and nothing such a round hears is kept. Away is judged by the
-  modem and the switch, so a network elsewhere that answers JSON at
-  the modem's address, or a switch report still saying it answers,
-  reads as home. A record dated ahead of the clock says nothing at
-  the start, as it carries nothing.
+  home, and nothing such a round hears is kept. The switch is heard
+  only from a report of its schema written in those two minutes, so
+  one left in /run before a suspend says nothing. One missed modem
+  read a minute after a round heard home is a hiccup and stays home,
+  so a home whose switch doesn't answer keeps its TVs; a round met
+  away costs every screen's app and memory and a cabled TV for the
+  round, so at home it comes only after two rounds hearing neither,
+  or a first round after a wake that misses the modem. Away is judged
+  by the modem and the switch, so a network elsewhere that answers
+  JSON at the modem's address reads as home. A record dated ahead of
+  the clock says nothing at the start, as it carries nothing. The
+  commands judge by the record alone, so in a boot away's first
+  minutes `press` and `apps` still take the TV's address as home.
   The address is the answer's own word for itself, so this stops a
   bystander, not a box that copies the TV's address, which is kept as
   the TV for as long as it answers. A TV
