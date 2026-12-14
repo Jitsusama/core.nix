@@ -73,10 +73,14 @@ const BY_A_SPACE = /^\s+$/;
 
 /** A reason that holds something back, or asks after all. */
 const HOLDS_BACK =
-	/^(?:but|except|unless|besides|beyond|yet|other than|apart from|aside from)\b|\?[)*_]*$/i;
+	/^(?:but|except|unless|besides|beyond|yet|please|other than|apart from|aside from)\b|\?[)*_]*$/i;
 
-/** A reason that only puts off: its nothing is for now, however flat. */
-const PUTS_OFF = /^(?:until|till)\b/i;
+/**
+ * A reason that only puts off: its nothing is for now, however flat.
+ * After a mark a "while" or a "before" tells what happened, so none
+ * of those is one.
+ */
+const PUTS_OFF = /^(?:until|till|pending|awaiting|waiting (?:on|for))\b/i;
 
 /**
  * A reason that puts off where only a space sets it off. After a mark
@@ -92,25 +96,27 @@ const PUTS_OFF_SPACED = /^(?:until|till|while|pending|before)\b/i;
  * What makes a put-off an ask after all: it names the person, whose
  * act it then waits on ("nothing until you say go").
  */
-const NAMES_THE_PERSON = /\byou(?:rs?)?\b/i;
+const NAMES_THE_PERSON = /(?<![a-z])you(?:rs?)?(?![a-z])/i;
 
 /**
- * What makes a put-off or a spaced reason an ask after all: it waits
- * on a yes, which is the person's to give whether or not it names
- * them ("nothing pending approval of the plan").
+ * What makes a put-off an ask after all: it waits on a yes, or says
+ * please ("nothing pending approval of the plan"). A yes that is
+ * somebody's by name is theirs to give ("the judge's approval"), and
+ * "decide" and "confirm" are none, being a council's and a gate's
+ * words as often as the person's.
  */
 const WANTS_A_YES =
-	/\b(?:approv(?:e[sd]?|al)|confirm(?:s|ed)?|decide[sd]?|decision|sign-off|go-ahead)\b/i;
+	/(?<![a-z]|'s\s)(?:approv\w*|sign(?:s|ed)?[- ]off|go[- ]ahead|authori[sz]\w*|a yes|please)(?![a-z])/i;
 
 /**
  * What makes a put-off or a spaced reason an ask after all: it goes
- * on past its clause, to hold something back, to a please or to
- * another sentence ("nothing until the gate ends, but confirm the
- * window"). What it says comes next is no ask ("nothing until the
- * verdict is in, then the merge is mine").
+ * on past its clause, to hold something back or to another sentence
+ * ("nothing until the gate ends, but confirm the window"). What it
+ * says comes next is no ask ("nothing until the verdict is in, then
+ * the merge is mine").
  */
 const GOES_ON =
-	/[.;:!?]\s+\S|,\s+(?:but|except|unless|besides|beyond|yet|please|other than|apart from|aside from)\b/i;
+	/[.;:!?]\s+\S|,\s+(?:but|except|unless|besides|beyond|yet|other than|apart from|aside from)\b/i;
 
 /** A question mark that ends a line, with only its emphasis closing after it. */
 const ENDS_ASKING = /\?[*_]*$/;
@@ -179,9 +185,9 @@ function nothingThen(nothing: RegExp, said: string, forNow: boolean): boolean {
 	if (HOLDS_BACK.test(reason)) return false;
 	const spaced = BY_A_SPACE.test(off);
 	const putsOff = (spaced ? PUTS_OFF_SPACED : PUTS_OFF).test(reason);
-	if (putsOff && NAMES_THE_PERSON.test(reason)) return false;
-	const asks = WANTS_A_YES.test(reason) || GOES_ON.test(reason);
-	if ((spaced || putsOff) && asks) return false;
+	const theirs = NAMES_THE_PERSON.test(reason) || WANTS_A_YES.test(reason);
+	if (putsOff && theirs) return false;
+	if ((spaced || putsOff) && GOES_ON.test(reason)) return false;
 	return forNow || !(spaced || putsOff);
 }
 
