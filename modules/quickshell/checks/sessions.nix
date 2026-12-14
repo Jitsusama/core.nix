@@ -37,7 +37,13 @@ let
     waiting = singleton "WaitingOnYou.qml" ''
       readonly property var standing: ({})
     '';
-    report = singleton "Report.qml" "function say(text) {}";
+    # Keeps each line the journal is told, for a case that reads one.
+    report = singleton "Report.qml" ''
+      property var said: []
+      function say(text) {
+          said = said.concat([text]);
+      }
+    '';
   };
   # A case of a monitor coming and going, run under Quickshell as `name` with
   # niri stood in, beside Sessions.qml, the stand-ins above and the screens

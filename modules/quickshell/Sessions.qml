@@ -4969,10 +4969,13 @@ Singleton {
     // cell this desk holds open a window of its own, or one elsewhere its
     // bare join.
     //
-    // One this press wakes here opens nothing by goTo: its wake opens a new
-    // ostiole on it once the node says it took the wake (wake), so a wake
-    // refused leaves no window. Said false, telling nothing, which
-    // wakeToGo answers as woken. One parked here by its holder that a
+    // One this press wakes here to show in an ostiole (`woken`, as
+    // wakeToGo says of one with no window to raise) opens nothing by
+    // goTo: its wake opens a new ostiole on it once the node says it took
+    // the wake (wake), so a wake refused leaves no window. Said false,
+    // telling nothing, which wakeToGo answers as woken. Said by the press
+    // itself, never kept beside it, so nothing can leave it standing for
+    // the next press. One parked here by its holder that a
     // press reaches with no wake of its own, as Deal With It does once its
     // words are in, is not asked of the ostiole used last, which waits for
     // no cell: its new ostiole waits for it (the entry's `--wait`).
@@ -4983,15 +4986,14 @@ Singleton {
     // its refusal came once the ostiole had answered, to a thread's line
     // already put away, so the launcher opened over him to say it (a
     // council, 2026-12-14).
-    function goTo(session, pressed) {
+    function goTo(session, pressed, woken) {
         root.goneTo = pressed ?? { address: String(session.address ?? ""), at: Date.now() };
         visit(session.address);
         readKittyPid();
         const viewer = session.presence?.hosted ? viewerOf(session.presence) : "";
         if (session.presence?.hosted)
             raisedOwn(viewer);
-        const ostiole = portalRuns().length > 0;
-        if (root.waking !== "" && session.here !== false && !windowHere(session) && ostiole)
+        if (woken === true)
             return false;
         const napping = session.here !== false && !session.presence?.hosted
             && Viewers.parkedHere(session);
@@ -5390,8 +5392,9 @@ Singleton {
     // refused and 69 where none answered or one was too slow to, as one from before it kept a
     // door does. Shown, its window is raised; any other end opens what Go
     // To opened before (openedOwn), told as it then is. Whether it was
-    // asked: never with no Ostiole installed, for a cell woken here, whose
-    // wake opens an ostiole of its own, or while the desk lists no window an
+    // asked: never with no Ostiole installed, while a press wakes a cell
+    // here (waking), whose wake opens an ostiole of its own or a window
+    // where it slept, or while the desk lists no window an
     // ostiole could be in, so a press there is answered at once as it was.
     // One asked is still going until it ends, and a second press on that
     // cell meanwhile asks nothing again.
@@ -5557,27 +5560,50 @@ Singleton {
     // node's record and needs no words.
     // The address follows a `--`, so one opening with a hyphen is no
     // option to the portal.
-    function portalOn(session) {
+    // `behind`, where a wake's answer says why, leaves the focus where it
+    // is: the ostiole opens without it, or one listed isn't raised, each
+    // said to the journal with the why.
+    function portalOn(session, behind) {
+        const why = behind ?? "";
         const runs = portalRuns();
         const words = session.attach;
+        // With no Ostiole to run, one here opens as Go To opens its own,
+        // never a window whose command is the address alone.
+        if (session.here && runs.length === 0)
+            return openedOwn(session);
         if (!session.here
             && (runs.length === 0 || !words || (Array.isArray(words) && words.length === 0)))
             return joinElsewhere(session);
         const named = portalNamed(session.address);
         const listed = listedNamed(named);
+        if (listed && why !== "") {
+            Report.say(`left the ostiole opened on ${session.address} where it is, `
+                + `window ${listed.id}: ${why}`);
+            return true;
+        }
         if (listed) {
             Niri.act({ FocusWindow: { id: listed.id } });
-            Report.say(`raised the portal opened on ${session.address}, window ${listed.id}`);
+            Report.say(`raised the ostiole opened on ${session.address}, window ${listed.id}`);
             return true;
         }
         if (Date.now() - (attaching[named] ?? 0) < viewPatience)
             return true;
         attaching = Object.assign({}, attaching, { [named]: Date.now() });
+        const into = root.goesTo(session);
         root.inSessions("pi-session", runs.concat(["--", String(session.address)]),
-            root.goesTo(session), named);
-        Report.say(`opened the portal on ${session.address}, `
-            + (session.here ? "held here" : `on ${session.machine}`));
+            why === "" ? into : root.unfocused(into), named);
+        Report.say(`opened an ostiole on ${session.address}, `
+            + (session.here ? "held here" : `on ${session.machine}`)
+            + (why === "" ? "" : `, left where it opened: ${why}`));
         return true;
+    }
+    // `into` with the focus left where it is; with no place, the
+    // workspace he is on, since niri opens a window it is told no place
+    // for with the focus.
+    function unfocused(into) {
+        const on = into ?? (Niri.workspace() ? { workspace: Niri.workspace().id, column: null }
+            : null);
+        return on === null ? null : Object.assign({}, on, { focused: false });
     }
 
     // A portal's window, listed, is coming no longer, so one he closes
@@ -7781,15 +7807,22 @@ Singleton {
     // or a restart's, opens none.
     // `unasked` for the walk's wake (wakeReopened), which a handover makes
     // too, with Joel nowhere near: it's said to no one and takes no focus.
-    // `shown` for a Go To's with an Ostiole installed: its place is marked
-    // unasked, an earlier ask of it too, so no window of its own opens
-    // there, and once the node says it took the wake a new ostiole opens on
-    // it (portalOn), which waits for the cell to run. A wake refused opens
-    // none; one no holder keeps this boot is reopened as any is
-    // (reopensUnwoken), in a window of its own. "walk" for his Reopen
-    // Them All's with one installed (wakeReopened): unasked the same, and
-    // no ostiole opened on it, his press having opened one for them all;
-    // one no holder keeps is then reopened held, in no window.
+    // `shown` for a Go To's of one with no window here, an Ostiole
+    // installed: once the node says it took the wake a new ostiole opens on
+    // it (portalOn), which waits for the cell to run. Its place is marked
+    // unasked as the wake is sent, an earlier ask of it too, so no window
+    // of its own opens beside, whichever the node tells first, its answer
+    // or the cell running; a wake refused puts that ask back. The ostiole
+    // takes the focus only where it is still where it was at the press
+    // and the answer came within a Go To's wait (goToPatience): else it
+    // opens without the focus, said to the journal, since he went on to
+    // other work and a press is never met with nothing. One no
+    // holder keeps this boot is reopened as any is (reopensUnwoken), in a
+    // window of its own. "walk" for his Reopen Them All's with one
+    // installed (wakeReopened): its place is left unasked, as that walk
+    // marked it, and no ostiole opens on it, his press having opened one
+    // for them all; one no holder keeps is then reopened held, in no
+    // window.
     function wake(session, unasked, shown) {
         if (wokenByViewing(session)) {
             readKittyPid();
@@ -7828,19 +7861,35 @@ Singleton {
             return;
         }
         const id = String(session?.presence?.session ?? "");
-        if (keptPlaces[id]?.slept === true)
+        if (shown !== true && keptPlaces[id]?.slept === true)
             keepPlaces(Object.assign({}, keptPlaces, { [id]: Object.assign({}, keptPlaces[id],
-                { at: Date.now(), asked: shown !== true && shown !== "walk" }) }));
+                { at: Date.now(), asked: shown !== "walk" }) }));
         // One at a name out of an address's shape is no session to wake,
         // as one with no address is: nothing is sent, and no row is told
         // a wake was refused.
         const upper = PiSource.capitals(session?.address);
         if (upper === "")
             return;
+        const marks = asked => keepPlaces(Object.assign({}, keptPlaces, { [id]: Object.assign({},
+            keptPlaces[id], { asked }) }));
+        const askedBefore = shown === true && keptPlaces[id]?.asked === true;
+        if (askedBefore)
+            marks(false);
+        const sent = Date.now();
+        const from = Niri.focused;
         PiSource.steer(upper, { act: "wake" }, answer => {
-            if (!reopensUnwoken(session, answer, shown === "walk")
-                && steered(upper, answer, "wake") && shown === true)
-                portalOn(session);
+            if (reopensUnwoken(session, answer, shown === "walk")
+                || !steered(upper, answer, "wake")) {
+                if (askedBefore && keptPlaces[id] !== undefined)
+                    marks(true);
+                return;
+            }
+            if (shown !== true)
+                return;
+            const waited = Date.now() - sent;
+            portalOn(session, waited >= goToPatience
+                ? `its wake answered ${Math.round(waited / 1000)} s after the press`
+                : Niri.focused !== from ? "the focus moved since the press" : "");
         });
     }
     // Reopens where it left off one parked here that the node says no
@@ -7936,9 +7985,18 @@ Singleton {
         // told inside it is held (SessionRow.refusalTold) until goTo says
         // whether this press went (#6519's twelfth round); goTo's own stamp
         // ends it.
+        // Its wake shows it in an ostiole only where it has no window here
+        // to raise, one the windows daemon still names that niri no longer
+        // lists being none, and the cell pressed is the one woken, never
+        // another that goes by its address.
+        const windowed = resting?.window ? root.listedNow(resting.window)
+            : woke && windowHere(resting);
+        const shown = woke && resting.here !== false && !windowed
+            && portalRuns().length > 0
+            && String(resting.presence?.session ?? "") === String(session.presence?.session ?? "");
         if (woke) {
             root.goneTo = Object.assign({ deciding: true }, pressed);
-            wake(resting, false, resting.here !== false && portalRuns().length > 0);
+            wake(resting, false, shown);
         }
         // One refused at once, by a node out of reach, was said as it was refused, so
         // it didn't go (#6519's tenth round); one refused later still counts, since
@@ -7947,7 +8005,7 @@ Singleton {
         // A session woken here reopens by its wake, so what goTo can't open meanwhile is
         // nothing refused, and isn't said as a press that did nothing (waking).
         root.waking = woke && resting.here !== false ? String(session.address ?? "") : "";
-        const went = goTo(session, pressed);
+        const went = goTo(session, pressed, shown);
         // Gone, Joel types where it took him, so the wake's late refusal is
         // held for his next opening (SessionRow.refusalTold; #6519's F166).
         if (woke && went)
