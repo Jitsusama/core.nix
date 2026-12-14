@@ -216,7 +216,9 @@ pub struct Report {
     /// The worst band it saw, whose windows it planned by.
     pub band: Band,
     /// The worst band a measure of its own found its disk in, by the
-    /// thresholds alone, or none where it measured nothing. The band
+    /// thresholds alone, or none where it measured nothing: each
+    /// measure it takes before it plans and each it makes of what it
+    /// took, the last a pass that ends waiting makes among them. The band
     /// above also holds the one the pass was aimed in and the margin
     /// that keeps a disk in a band it is leaving, so it can't say how
     /// full the disk came to be: a forecast aims a reach at nearly full
@@ -253,6 +255,13 @@ pub struct Report {
 }
 
 impl Report {
+    /// Takes in `space`, a measure the pass made of its disk, for the
+    /// worst band any of them found by `thresholds` alone.
+    fn found(&mut self, thresholds: &Thresholds, space: &Space) {
+        let found = thresholds.band(space, Band::Healthy);
+        self.measured = self.measured.max(Some(found));
+    }
+
     /// A pass that has done nothing yet, begun on a disk last in `band`.
     fn begun(band: Band) -> Report {
         Report {
@@ -477,13 +486,13 @@ pub fn pass(
         };
         band = thresholds.band(&before, band);
         report.band = report.band.max(band);
-        let found = thresholds.band(&before, Band::Healthy);
-        report.measured = report.measured.max(Some(found));
+        report.found(thresholds, &before);
         let remaining =
             match still_to_free(goal, thresholds, &before, report.band, disk.now() - began) {
                 Ok(remaining) => remaining,
                 Err(end) => {
-                    let measured = unmeasured.measure(disk, &mut report, learned, &mut stalls);
+                    let measured =
+                        unmeasured.measure(disk, thresholds, &mut report, learned, &mut stalls);
                     return ended(report, measured, end);
                 }
             };
@@ -498,7 +507,7 @@ pub fn pass(
         report.due = report.actions.len() + steps.len();
         steps.retain(|step| !stalls.given_up.contains(&step.group));
         if steps.is_empty() {
-            let measured = unmeasured.measure(disk, &mut report, learned, &mut stalls);
+            let measured = unmeasured.measure(disk, thresholds, &mut report, learned, &mut stalls);
             let end = if stalls.given_up.is_empty() {
                 End::Exhausted
             } else {
@@ -540,7 +549,7 @@ pub fn pass(
             unmeasured.add(&before, predicted, &batch, groups);
         }
         if waiting || alone || apart_next || unmeasured.predicted >= floor {
-            let measured = unmeasured.measure(disk, &mut report, learned, &mut stalls);
+            let measured = unmeasured.measure(disk, thresholds, &mut report, learned, &mut stalls);
             if let Err(error) = measured {
                 return failed(report, &error);
             }

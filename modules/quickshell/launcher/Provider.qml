@@ -234,6 +234,10 @@ Scope {
     // for that answer, as the emoji of Emoji's last one do
     // (EmojiSearch.js's whileAsked). An answer come late then takes their
     // place rather than coming in under them (Launcher.qml's moreFoundNow).
+    // Home lists one row of a source's, its best find, so there its search
+    // says of each listing whether that only stands (`stands` beside `rows`),
+    // and the answer's best takes the place of the one that stood (Awaited.js's
+    // stoodTakes).
     property bool standsForItsAnswer: false
     // Whether its search of these letters waits on an answer it asks a
     // daemon for, asked now if it isn't yet, so the launcher holds the
@@ -358,6 +362,11 @@ Scope {
     // made, said as it stands, not a change under the owner's eyes
     // (Steady.js's making, which says how far that reaches).
     property bool catchesUp: false
+    // Whether a step into it lists the parts its vocabulary names after
+    // its own rows. One whose rows are all it lists, as Agents' are the
+    // eight the agents daemon serves, says false, and its parts are found
+    // by typing in it, as they are from home.
+    property bool partsListed: true
     // What the held row and what it holds said last, and each row's own
     // line then by its key, so a step compares the held row's own line
     // with what it read before the step, its crumb drawn from it.
@@ -659,7 +668,7 @@ Scope {
     }
 
     // The names its row says after its own: each thing it holds, but for
-    // one folded into it, as Agents' Start a Session does something there
+    // one folded into it, as Agents' Start New Work does something there
     // rather than being one of what it holds. Given what it holds where
     // its row has read it already, so a row reads it once; one that
     // saysAtHome is asked with nothing, and names them from elsewhere.
@@ -910,9 +919,13 @@ Scope {
     // binding that read its open or cataloguing would be made again by
     // every opening. Agents counts the sessions it looks through to find
     // each landing's (`sought`), for the check that a landing read finds
-    // them once rather than once a landing.
+    // them once rather than once a landing. The rows made as a telling of
+    // its daemon's was taken, by whoever reads its rows as they change, are
+    // counted apart (`told`, ReadyRows.qml's took), so a check of what a
+    // key makes can leave out what a daemon's own clock did: Agents' top
+    // says the machine's footprint, which moves with nothing changed.
     readonly property var tally: ({
-        rows: 0, looked: 0, sought: 0, lately: [], shut: true, walked: false
+        rows: 0, looked: 0, sought: 0, told: 0, lately: [], shut: true, walked: false
     })
     readonly property int tallyKept: 16
     function tallied(fields) {

@@ -97,9 +97,11 @@ function held(notices, answering, lone) {
 // daemon answers (`answering`) lay none, as Desktop lists none of them:
 // a to-do's notice is that to-do's letter already, and a post he asked
 // to be only counted isn't post for him, so every letter leads to a row.
-function calm(missed, answering) {
+// None lies under Do Not Disturb (`quiet`), where the moon stands for
+// what's held.
+function calm(missed, answering, quiet) {
     const answered = answering ?? [];
-    return (missed ?? []).some(notice => notice.urgency !== "critical"
+    return quiet !== true && (missed ?? []).some(notice => notice.urgency !== "critical"
         && !LISTED.includes(notice.app) && !answered.includes(sourceOf(notice)));
 }
 

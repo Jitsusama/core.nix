@@ -41,6 +41,14 @@
 //! is written as it said it, on a line by itself, and the program
 //! ends as not found.
 //!
+//! A node may answer and say none of a talk: the machine that ran
+//! the session looks for its log and, finding none, says so by
+//! saying nothing. That is no page, and an empty screen said
+//! nothing of why (a trial on a real node, 2026-12-14: three
+//! minutes of no word), so it is said as a node's refusal is,
+//! in the page's place on a terminal until the node says any, and
+//! into a pipe as the line the program ends on.
+//!
 //! Once a page stands, a node that stops answering never ends it:
 //! what was read stays, and the node is asked on. Where it goes
 //! on giving none of the talk before the page's first entry, the
@@ -104,6 +112,11 @@ const UNREAD: &str = "this session's record can't be read from here";
 /// page takes the place of all of it once the node says a record.
 const AGAIN: &str = "The node is asked again by and by, and the record is written here \
     once it says it.";
+
+/// Why there is no page of a talk the node answered for and said
+/// none of.
+const NOTHING: &str = "the node says none of its talk: the machine that ran it holds no log \
+    of it, or one with nothing to show yet";
 
 /// How many times running a node may give none of the talk before
 /// a page's first entry until the page says so and is written as
@@ -362,6 +375,13 @@ impl Read {
         Ok(())
     }
 
+    /// Whether the node answered and the page holds no line of
+    /// what it said. One with talk before it read still, or
+    /// missing, holds the line that says so.
+    fn nothing(&self) -> bool {
+        self.afar && self.page.lines().is_empty()
+    }
+
     /// Whether the node has given none of the talk before often
     /// enough running that the page says so and is written as it
     /// is.
@@ -616,13 +636,30 @@ fn shows(context: &Context) -> Result<(), Failure> {
     // A terminal is written the newest stretch before the talk
     // before it is read, and he reads where the talk is meanwhile.
     let mut gained = read.settled() || screen.wide().is_some();
+    let mut none = false;
     loop {
         gained |= screen.turned();
-        if gained && screen.write(&read.page).is_err() {
-            return Ok(());
-        }
-        if gained || !read.owed {
-            read.said(&mut says);
+        if read.nothing() {
+            // No page is written of it, so none is told the journal,
+            // and that there is none is told it the once: a node that
+            // stops between says why each time, in its own words.
+            if !std::mem::replace(&mut none, true) {
+                says.refused(NOTHING);
+            }
+            if screen.wide().is_none() {
+                eprintln!("{NOTHING}");
+                return Err(Failure::new(Exit::NotFound, NOTHING).said_already());
+            }
+            if !screen.unread(NOTHING) {
+                return Ok(());
+            }
+        } else {
+            if gained && screen.write(&read.page).is_err() {
+                return Ok(());
+            }
+            if gained || !read.owed {
+                read.said(&mut says);
+            }
         }
         // A log cut short under it is said anew by its read; one
         // that is gone, or can't be read, ends the page.

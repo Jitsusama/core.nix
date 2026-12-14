@@ -30,7 +30,7 @@ import vm_helpers
 from desktop_session import LAUNCHER_OPEN, PI_PRESENCE, retry
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Callable, Iterator
 
     from desktop_session import Desktop, Json
 
@@ -63,6 +63,8 @@ LOOKS = 10
 # shell of the sessions' changes no sooner than a second after its last telling (mycelium's
 # PROTOCOL.md), so a turn hears a few large changes of them rather than one each beat.
 SESSIONS = 300
+# The most rows the agents daemon lists in one place, the rest behind a row to step into.
+LISTED = 50
 CHANGING = 10
 BEAT = 0.3
 PEOPLE = 2000
@@ -175,6 +177,19 @@ def ranked(times: list[float], share: float) -> float:
     return ordered[max(0, math.ceil(share * len(ordered)) - 1)]
 
 
+def told(before: Json, after: Json, name: str) -> int:
+    """Give the rows a source made between two counts with no key asking for them.
+
+    Those are the rows made as a telling of its daemon was taken, and a cell's acts made
+    ahead for it (Provider.qml's `told`): the agents daemon says the machine's footprint and
+    its machines on a clock of its own, the stand-ins frozen or not, and a frozen turn in a
+    fold of Agents' cells made those two rows again with no key asking (2026-12-14). They
+    are left out only of what a key made: a place nobody sees making rows as it's told is
+    what the unseen are held to.
+    """
+    return int(after["told"].get(name, 0) - before["told"].get(name, 0))
+
+
 class Turns:
     """Turns of a held arrow in one place, the changes running and frozen in turn."""
 
@@ -189,6 +204,9 @@ class Turns:
         # while frozen, which only the keys could have asked for, by source.
         self.unseen_made: dict[str, int] = {}
         self.keys_made: dict[str, int] = {}
+        # The last rows a source had made as the last frozen turn ended, by key, so a count
+        # that should be none says which rows they were.
+        self.keys_made_last: dict[str, list[str]] = {}
         self.agents_made: list[int] = []
         self.walked: dict[str, int] = {}
         # Refreshes while things changed, counted from before a turn's keys until its last key's
@@ -211,6 +229,8 @@ class Turns:
         self.afresh: dict[bool, int] = {True: 0, False: 0}
         # How each turn went, said with a frozen turn's rows drawn afresh (went).
         self.turned: list[str] = []
+        # How long each freeze took to be heard out, in seconds.
+        self.settled: list[float] = []
 
     def freeze(self, *, frozen: bool) -> None:
         """Freeze the stand-ins where they stand, or let them change again."""
@@ -225,16 +245,29 @@ class Turns:
 
     def settle(self) -> None:
         """Wait until the shell has heard the last of what the stand-ins wrote before freezing."""
-        heard = sorts(self.desktop)["heard"]
+
+        # The agents daemon hears the node on a watch of its own and serves its place a round
+        # trip after, so the rows it makes are waited for beside the shell's own sortings: a
+        # frozen turn in Agents made 58 rows at 2 and 42 at 1.5 in refreshes no key asked for,
+        # the shell's sortings still by then (2026-12-14).
+        def heard() -> tuple[int, int]:
+            rows = made(self.desktop)[0]["rows"]
+            return int(sorts(self.desktop)["heard"]), int(rows.get("agents", 0))
+
+        was = heard()
         began = time.monotonic()
         for _ in range(LOOKS):
             time.sleep(UNHEARD * vm_helpers.pace(vm_helpers.busyness()))
-            now = sorts(self.desktop)["heard"]
-            if now == heard:
+            now = heard()
+            if now == was:
+                self.settled.append(round(time.monotonic() - began, 1))
                 return
-            heard = now
+            was = now
         waited = round(time.monotonic() - began)
-        pytest.fail(f"the shell went on sorting pi's sessions {waited} s after a freeze")
+        pytest.fail(
+            f"the shell went on sorting pi's sessions or making Agents' rows {waited} s after"
+            " a freeze"
+        )
 
     def keys(self, rows: int) -> list[str]:
         """Give a turn's keys, down and up the band, turning before an end a key couldn't pass."""
@@ -332,7 +365,9 @@ class Turns:
         self.turned.append(self.went(shown, after["drawn"] - before["drawn"]))
         if self.frozen:
             for name in ("agents", "people"):
-                self.keys_made[name] = self.keys_made.get(name, 0) + rows_of(name)
+                keyed = rows_of(name) - told(before, after, name)
+                self.keys_made[name] = self.keys_made.get(name, 0) + keyed
+                self.keys_made_last[name] = list(after["lately"].get(name, []))
             return
         for name in self.unseen:
             self.unseen_made[name] = self.unseen_made.get(name, 0) + rows_of(name)
@@ -363,12 +398,14 @@ class Turns:
             f"against {ranked(self.drawn[True], TAIL):.0f} ms; the list composed "
             f"{self.composed[False]} times in {self.refreshed[False]} refreshes changing and "
             f"{self.composed[True]} in {self.refreshed[True]} frozen, drawing "
-            f"{self.afresh[False]} and {self.afresh[True]} rows afresh; the turns went "
+            f"{self.afresh[False]} and {self.afresh[True]} rows afresh; the freezes were heard "
+            f"out in {self.settled} s; the turns went "
             f"{'; '.join(self.turned)}"
         )
         assert not any(self.unseen_made.values()), f"{at}, unseen, {self.unseen_made} rows made"
         assert not any(self.keys_made.values()), (
-            f"{at}, arrows that only move made {self.keys_made} rows"
+            f"{at}, arrows that only move made {self.keys_made} rows, the last of them "
+            f"{self.keys_made_last}"
         )
         # Where a row lives is looked for only on Ctrl+]'s press, which no turn makes, so none
         # is: the walk that kept it for every row was made again on most openings and after each
@@ -460,6 +497,42 @@ def test_the_shell_takes_no_change_moving_only_a_sessions_step(desktop: Desktop)
         desktop.as_account("systemctl --user stop working-sessions")
 
 
+# How a lens's fold is named, after how many it holds, and how many steps hold it open:
+# Agents, Cells, the lens and the fold.
+# A lens shows twelve cells above its fold, so a walk of twice that has passed it.
+MORE = " More"
+FOLD_DEPTH = 4
+WALK = 24
+
+
+def folded(shown: Json) -> int:
+    """Give where the fold of a lens's rest stands among the rows shown, or -1 for none."""
+    return next((at for at, row in enumerate(shown["rows"]) if str(row).endswith(MORE)), -1)
+
+
+def onto_the_fold(desktop: Desktop) -> None:
+    """Walk down a lens until its fold is selected, a row at a time.
+
+    Each key places the lens's rows afresh, the cells moving by then, so the fold is
+    walked to and never counted to: how far it stands is only known a row at a time.
+    """
+
+    def named(shown: Json) -> str:
+        return str((shown["selected"] or {}).get("name", ""))
+
+    def left(before: str) -> Callable[[Json], bool]:
+        return lambda shown: named(shown) != before
+
+    for _ in range(WALK):
+        selected = named(desktop.showing())
+        if selected.endswith(MORE):
+            return
+        desktop.next_row()
+        desktop.launcher_until(left(selected))
+    never = f"no fold was reached in {WALK} rows: {desktop.showing()['rows']}"
+    raise AssertionError(never)
+
+
 @pytest.mark.usefixtures("keyboard", "changing")
 @pytest.mark.parametrize("scale", JOELS_SCALES)
 @pytest.mark.parametrize("where", list(PLACES))
@@ -471,28 +544,37 @@ def test_a_held_arrow_keeps_up_while_sessions_and_people_change(
     machine.wait_until_fails(desktop.in_session(LAUNCHER_OPEN), timeout=timedelta(seconds=10))
     desktop.as_account(f"niri msg output winit scale {scale}")
     turns = Turns(desktop, PLACES[where])
-    since = desktop.mark()
     desktop.as_account("qs ipc call launcher toggle")
     try:
         desktop.launcher_ready()
-        # An opening at home wraps the Agents rows that moved while it was shut, a few a frame
-        # once home is drawn and none in a frame a key just heard draws, where it made them all
-        # in the frame after (Agents.qml's wrapSoon). Under this crowd that run takes some 90
-        # turns, about three seconds, and a turn begun under it counted its rows as made
-        # unseen: 444 and 426 before a run gave way to keys, 432 and 272 since, made before
-        # the turn's first key and after its last, which here sit further from what the turn
-        # reads than the quiet a run waits (2026-12-05). That share is the opening's, asked
-        # for, so the turns begin once its run says it ended with home standing, whole or
-        # stuck; no row a change brings after is made unseen. A run that says it was left is
-        # one still turning as the launcher last shut, and none of this opening's.
-        desktop.reported("agents wrapped ahead: ", lambda said: " and left" not in said, since)
+        # Home draws Agents from the one summary its daemon serves, so an opening makes no row
+        # of a session ahead of a step and the turns begin as soon as home stands.
         if where != "home":
             desktop.down_to(where)
             desktop.step_in()
             desktop.launcher_until(lambda shown: len(shown["held"]) == 1)
         if where == "Agents":
-            listed = desktop.showing()["count"]
-            assert listed >= SESSIONS, f"Agents lists {listed} sessions, not the {SESSIONS}"
+            # The sessions stand under Cells by how they stand, and these are moving: the
+            # list that changes most. A lens shows twelve and folds the rest under one row
+            # saying how many more, which steps in to the fifty rows any list holds.
+            for step in ("Cells", "Moving"):
+                desktop.down_to(step)
+                desktop.step_in()
+            # Its rows come a round trip after the step, so they're waited for, not read at
+            # the frame the step lands. The fold is reached by its place, never its name,
+            # which counts the cells under it and so changes as they do.
+            desktop.launcher_until(
+                lambda shown: shown["held"] == ["agents", "Cells", "Moving"] and folded(shown) >= 0
+            )
+            onto_the_fold(desktop)
+            desktop.step_in()
+            desktop.launcher_until(
+                lambda shown: (
+                    shown["held"][:3] == ["agents", "Cells", "Moving"]
+                    and len(shown["held"]) == FOLD_DEPTH
+                    and shown["count"] >= LISTED
+                )
+            )
         for at in range(TURNS):
             turns.freeze(frozen=at % 2 == 1)
             turns.turn()

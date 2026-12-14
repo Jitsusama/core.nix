@@ -317,7 +317,8 @@ that network's (`network.ts`):
   press or a turn of the wheel, ends the wait and the address goes
   bare, since word that came later would aim again a view his hands
   have moved; a key held with Ctrl, Alt or the command key is the
-  browser's, so loading the page again keeps the name. The networks are
+  browser's, and so is a function key, so loading the page again
+  either way keeps the name. The networks are
   watched apart from the cells, and the wait stands through a watch
   that breaks before its first answer too, since the page can't tell a
   node that refuses its networks from one slow to say them.
@@ -332,9 +333,10 @@ The map goes closer as every map does. The wheel goes closer about the
 pointer, and a trackpad's pinch, which a browser tells as a wheel with
 Control held; two fingers on a touch screen pinch about their middle; a
 drag moves the web; a double press on open ground goes a step closer
-there. Plus, and the same key unshifted, goes a step of one and a half
-times closer about the mark the keys are on, or the ground's middle where
-that mark is out of sight; 0 shows the whole web; and minus, once nothing
+there, where neither press let go of a network. Plus, and the
+same key unshifted, goes a step of one and a half times closer about the
+mark the keys are on, or the ground's middle where that mark is out of
+sight; 0 shows the whole web; and minus, once nothing
 is open and no name is being found, steps back out a step at a press,
 going up to the sites' home only by a press of its own from the whole web.
 A step by key is to the next of the view's stops (`scale.ts`): one and a

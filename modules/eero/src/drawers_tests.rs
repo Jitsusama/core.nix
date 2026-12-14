@@ -197,10 +197,12 @@ fn every_row_names_the_drawer_served_beside_it() {
 
     // A row inside another is something to do to it, as the internet's
     // speed test is, said in that row's drawer rather than one of its own;
-    // and the map is something to do with no more to say than its name.
+    // and the map is something to do with no more to say than its name. A
+    // game console away has none either, eero saying no more of it.
+    let away = |row: &&Value| row["side"][0]["said"] == "away";
     let mut named: Vec<&Value> = rows
         .iter()
-        .filter(|row| row.get("parent").is_none() && row["kind"] != "act")
+        .filter(|row| row.get("parent").is_none() && row["kind"] != "act" && !away(row))
         .map(|row| &row["drawer"])
         .collect();
     let mut served: Vec<&Value> = drawers.iter().map(|record| &record["key"]).collect();

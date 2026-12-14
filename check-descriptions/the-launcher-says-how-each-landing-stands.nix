@@ -21,10 +21,13 @@
   that holds a wire; the landing he's
   on is the one whose drawer is out or else the one whose step he stands in; and the
   vocabulary has a phrase of its own for each of the five words a post's record has held
-  for what let it go, saying that word whole and the second ground a bare word stands
-  for, with no place to fill; quotes a word it has no phrase for last and once, after
-  words of the launcher's own that the phrase for one it can't show opens with too; and
-  names the reason as recorded and the count beside it. Not held: that a phrase matches
-  the record's writer, which is read, and what fills the quoted word, which is its
+  for what let it go, saying that word and a piece of each ground it stands for, each
+  whole, with no place to fill, and holds no posted phrase but those five and the two
+  for a word it has none for; no one of the seven holds another; it quotes a word it has
+  no phrase for last and once, after words saying it has none, which the phrase for one
+  it can't show opens with before saying so, neither naming one of the five; and it
+  names the reason Recorded Reason and the count beside it. Not held: a phrase's words
+  around those pieces; that a phrase matches the record's writer, which is read; and
+  what fills the quoted word, or is drawn for a record with no word, which are its
   reader's
 ''

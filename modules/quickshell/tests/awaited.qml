@@ -555,6 +555,36 @@ QtObject {
         Expect.same("only the newest eight held keys' waits are kept",
             many.map(one => one.held), [2, 3, 4, 5, 6, 7, 8, 9]);
 
+        // A source's one row at home, while its answer is asked and once it comes.
+        const lat1990 = "cell:LAT1990";
+        const lat1998 = "cell:LAT1998";
+        Expect.same("a row that stands for an answer is kept as having stood, its own row",
+            Awaited.stoodTakes(undefined, true, lat1990), { stood: lat1990, as: null });
+        Expect.same("the answer's row takes the place of the one that stood for it",
+            Awaited.stoodTakes(lat1990, false, lat1998), { stood: lat1990, as: lat1998 === lat1990
+                ? null : lat1990 });
+        Expect.same("said again, it still takes that place, by what stood at the key",
+            Awaited.stoodTakes(lat1990, false, lat1998).as, lat1990);
+        Expect.same("an answer that finds what stood for it is its own row",
+            Awaited.stoodTakes(lat1990, false, lat1990), { stood: lat1990, as: null });
+        Expect.same("an answer come inside the key's wait takes no row's place",
+            Awaited.stoodTakes(undefined, false, lat1998), { stood: undefined, as: null });
+        Expect.same("another row standing for the answer takes the first one's place",
+            Awaited.stoodTakes(lat1990, true, lat1998), { stood: lat1990, as: lat1990 });
+        const paired = row => row.steadyAs ?? row.key;
+        const landed = { key: "agents:landed" };
+        const stoodRow = { key: lat1990, stands: true };
+        Expect.same("a row that stood goes once its source answers with nothing",
+            Awaited.stoodLeft([landed, stoodRow], [landed], paired), [landed]);
+        Expect.same("a row that stood stays for the answer's row to take its place",
+            Awaited.stoodLeft([landed, stoodRow], [landed, { key: lat1998, steadyAs: lat1990 }],
+                paired), [landed, stoodRow]);
+        Expect.same("a row that stood stays while it still stands",
+            Awaited.stoodLeft([stoodRow], [stoodRow], paired), [stoodRow]);
+        const shown = [landed, { key: "gone", gone: true }];
+        Expect.same("rows that never stood for an answer are left as they are, gone or not",
+            Awaited.stoodLeft(shown, [], paired) === shown, true);
+
         Expect.same("a key its answers ended was behind nothing, whatever ran",
             Awaited.heldFor({ began: 1712000000000, from: 1000, collected: 50 },
                 { at: 1030, spans: noted, collected: 60 }, 8), { waited: 30, behind: 0,

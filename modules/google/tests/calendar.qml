@@ -141,6 +141,47 @@ QtObject {
                 [early, at(27, 8, 50)], [null, now]]
                 .map(([one, time]) => Calendar.lettered(one, time)),
             [false, true, false, true, false, false, true, false]);
+        // The hour is counted from the reminder, to the minute, and with
+        // cards drawn only its mark lays it.
+        const hour = meeting("hour", at(26, 15, 30), at(26, 15, 45), { reminders: [60] });
+        const over = meeting("over", at(26, 15, 30), at(26, 15, 45), { reminders: [61] });
+        check("the hour is from its reminder, and a card's machine lays it only as its mark",
+            [Calendar.lettered(hour, at(26, 14, 30)), Calendar.lettered(over, at(26, 14, 31)),
+                Calendar.lies(half, at(26, 15, 0), false), Calendar.lies(half, at(26, 15, 0), true),
+                Calendar.lies(half, at(26, 15, 20), true)],
+            [true, false, true, false, true]);
+        // The puppy comes from its start where no card says it, for one
+        // he's in with others: he said he'd come or might, or holds it
+        // with a guest. Never for an invitation left unanswered, one with
+        // no answer that somebody else holds, or one he holds alone.
+        const starts = (id, fields) => meeting(id, at(26, 15, 30), at(26, 15, 45), fields);
+        const came = starts("came", { answer: "yes" });
+        const invited = starts("invited", { answer: "waiting" });
+        const guest = [{ name: "Grace Hopper", email: "grace@example.com", answer: "yes" }];
+        check("the people in it wait on him from its start, where he's in it with others",
+            [[came, at(26, 15, 29), false], [came, at(26, 15, 30), false],
+                [came, at(26, 15, 35), false], [came, at(26, 15, 35) + 1, false],
+                [came, at(26, 15, 30), true], [invited, at(26, 15, 30), false],
+                [starts("might", { answer: "maybe" }), at(26, 15, 31), false],
+                [starts("own", { answer: null, holds: true, guests: guest }), at(26, 15, 31),
+                    false],
+                [starts("alone", { answer: null, holds: true, guests: [] }), at(26, 15, 31),
+                    false],
+                [starts("listed", { answer: null, holds: false, guests: guest }),
+                    at(26, 15, 31), false],
+                [null, now, false]]
+                .map(([one, time, cards]) => Calendar.awaited(one, time, cards)),
+            [false, true, true, false, false, false, true, true, false, false, false]);
+        // An invitation unanswered that starts with one he said yes to,
+        // or just before, is the one told and doesn't hide it.
+        const before = meeting("before", at(26, 15, 27), at(26, 15, 45), { answer: "waiting" });
+        check("an unanswered invitation told first hides no meeting he's in",
+            [[[invited, came], at(26, 15, 30)], [[before, came], at(26, 15, 31)],
+                [[invited, before], at(26, 15, 31)], [[before, came], at(26, 15, 29)]]
+                .map(([all, time]) => [ids(Calendar.wanting(all, time)),
+                    Calendar.anyAwaited(all, time, false), Calendar.anyAwaited(all, time, true)]),
+            [["invited", true, false], ["before", true, false], ["before", false, false],
+                ["before", false, false]]);
 
         // What its notice tells: [at, told]
         const tells = [

@@ -11,28 +11,32 @@
 (() => {
   const layers = "dialog[open], [popover]:popover-open";
   // Every layer up, in the page's tree and in each open shadow root under it.
-  // A root is told by its kind of node: one made in a frame's document is no
-  // ShadowRoot of this window's, and a form answers with a control so named.
+  // A root is told by its kind of node, a document fragment's, said as its
+  // number: one made in a frame's document is no ShadowRoot of this window's,
+  // a form answers with a control so named, and a page's script may name a
+  // class of its own Node, which hides the browser's from this.
+  const fragment = 11;
   const up = (root) => {
     const found = [...root.querySelectorAll(layers)];
     for (const element of root.querySelectorAll("*")) {
-      if (element.shadowRoot?.nodeType === Node.DOCUMENT_FRAGMENT_NODE) {
+      if (element.shadowRoot?.nodeType === fragment) {
         found.push(...up(element.shadowRoot));
       }
     }
     return found;
   };
   // The layers up as this ran, before any probe asked for a Keys list, so
-  // each was shown before the list. A browser that can't read `layers`
-  // keeps none, and is still left the words below, all most probes ask.
+  // each was shown before the list. A browser that can't read `layers` has
+  // none to keep: it is still left the words below, all most probes ask,
+  // and is told so where one asks for Escape.
   const atRest = () => {
     try {
-      return up(document);
+      return new Set(up(document));
     } catch {
-      return [];
+      return null;
     }
   };
-  const rested = new Set(atRest());
+  const rested = atRest();
   globalThis.webSkill = {
     // Text kept for a screen reader alone, clipped to a pixel, isn't shown:
     // `element` or a box round it, up to `root`, is clipped away. A wrapper
@@ -68,19 +72,22 @@
     // up as this file ran: that one was shown before the list and is asked
     // after it. (Two up at a load close on one key, so a list bare in the
     // first goes too; where a person showed each by a key, only the second
-    // closes, and that page is passed.) A sheet round the list as drawn, by a slot too, is taken as
-    // shown before it, as a page shows one: a real Escape then closes the
-    // list whatever the sheet is, and naming a sheet that stays would fail
-    // each such page for the one that shows its sheet after the list in
-    // it, which is passed. A closed shadow root isn't seen, nor a watcher
-    // the page made itself. It answers with what keeps the list up, ""
-    // where nothing seen here does; a page that hides its own list on the
-    // key has done so by then.
+    // closes, and that page is passed, wrongly.) A sheet round the list as
+    // drawn, by a slot too, is taken as shown before it, as a page shows
+    // one: a real Escape then closes the list whatever the sheet is, and
+    // naming a sheet that stays would fail each such page for the one that
+    // shows its sheet after the list in it, which is passed. A closed
+    // shadow root isn't seen, nor a watcher the page made itself. It
+    // answers with what keeps the list up, "" where nothing seen here does;
+    // a page that hides its own list on the key has done so by then.
     escaped: (heading) => {
       const key = { key: "Escape", code: "Escape", keyCode: 27, which: 27 };
       const heard = (document.activeElement ?? document.body).dispatchEvent(
         new KeyboardEvent("keydown", { ...key, bubbles: true, cancelable: true, composed: true }),
       );
+      if (rested === null) {
+        return "what is up can't be read here, so what a real Escape closes can't be told";
+      }
       const card = (layer) => layer.matches(":popover-open");
       const passed = (layer) => card(layer) && layer.popover === "manual";
       // A browser that doesn't say how a dialog closes closes one shown modal.
@@ -103,22 +110,21 @@
           ? 'its dialog is closedby="none", which no Escape closes: leave closedby out'
           : "its dialog isn't modal, which no Escape closes: open it by showModal()";
       }
-      // Whether `layer` is round the heading as it is drawn: out through
-      // the slot that shows it and the host of each shadow root. A form
-      // answers for its parent with a control named parentNode, whose own
-      // parent is the form again, so the layer is asked first whether it
-      // holds where the walk stands, and the walk stops where it has been.
-      const round = (layer) => {
-        const walked = new Set();
-        let at = heading;
-        while (at !== null && !layer.contains(at) && !walked.has(at)) {
-          walked.add(at);
-          at = at.assignedSlot ?? at.parentNode ?? at.host ?? null;
-        }
-        return at !== null && layer.contains(at);
+      // What is round the heading as it is drawn, out through the slot that
+      // shows it and the host of each shadow root: the path the browser
+      // gives an event sent from it. A page's own nodes can't be asked,
+      // since a form answers for its parent, or for whether it contains
+      // one, with a control so named. The event is a keyboard one, of a
+      // name no page listens for, only because that is the one kind of
+      // event this rule already makes.
+      let round = [];
+      const keep = (event) => {
+        round = event.composedPath();
       };
+      heading.addEventListener("webskill-round", keep, { once: true });
+      heading.dispatchEvent(new KeyboardEvent("webskill-round"));
       const beside = up(document).some(
-        (layer) => !(passed(layer) || rested.has(layer) || round(layer)),
+        (layer) => !(passed(layer) || rested.has(layer) || round.includes(layer)),
       );
       if (beside) {
         const last = "and Escape closes the one shown last, which can't be told here";

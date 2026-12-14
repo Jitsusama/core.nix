@@ -9,16 +9,10 @@
 // one that ends something is only offered, and what's only a figure, a
 // copy or a command's start isn't listed at all. A step into a row, as the
 // right arrow and the catalogue both show it, leads with Return's own act.
-// A place asked open is said opened only where the walk got
-// (launcher/Reached.js, laid there too), and an act is his own Return's
-// alone by the one rule both walks from outside ask (Reached.js's
-// hisAlone), weighed by its cost as d weighs it (Operators.js) under the
-// command its key's words name (CommandBinding.js).
+// What a walk from outside is held to (launcher/Reached.js) has its cases
+// in walked.qml, beside this file.
 import QtQuick
 import "launcher/Catalogue.js" as Catalogue
-import "launcher/Reached.js" as Reached
-import "Operators.js" as Operators
-import "CommandBinding.js" as CommandBinding
 
 QtObject {
     Component.onCompleted: {
@@ -348,6 +342,17 @@ QtObject {
             2, { opens: "orchestrators" }), true);
         expect("this window's are", Catalogue.descends({ key: "windows:this", verbs: opens }, 1,
             { category: {} }), true);
+        // A row a daemon serves says how it's listed itself, as Agents'
+        // Cells and its lenses do.
+        expect("a row that says it's a list isn't", Catalogue.descends({ name: "Moving",
+            verbs: opens, list: true }, 2, { name: "Cells", whole: true }), false);
+        expect("what a row that says it's whole holds is", Catalogue.descends({ name: "Cells",
+            verbs: opens, whole: true }, 1, { opens: "agents" }), true);
+        expect("but not what each of those holds", Catalogue.descends({ name: "Tide Tables",
+            verbs: opens }, 2, { name: "Cells", whole: true }), false);
+        expect("nor is one of those looked inside for where a row lives",
+            Catalogue.followsInto({ name: "Tide Tables", verbs: opens }, 2,
+                { name: "Cells", whole: true }), false);
         expect("nothing below the deepest", Catalogue.descends({ category: {} }, 4, {}), false);
         // What an entry says.
         expect("an entry", Catalogue.entry({ name: "Reboot", verb: "reboot", confirm: true,
@@ -605,177 +610,5 @@ QtObject {
         expect("a place at home, from home, goes nowhere",
             Catalogue.followed(["category:desktop"], []), null);
         expect("nor does what lives nowhere", Catalogue.followed(null, []), null);
-        // A place asked open from outside is said opened only where the
-        // walk got: one that refused its step, as Passwords does while
-        // it's walked from outside, leaves the launcher short of it.
-        const passwords = ["category:secrets", "collection:passwords"];
-        expect("walked all the way, it's reached",
-            Reached.reached(["category:secrets", "collection:passwords"], passwords), true);
-        expect("stopped short, it isn't", Reached.reached(["category:secrets"], passwords),
-            false);
-        expect("left at home, it isn't", Reached.reached([], passwords), false);
-        expect("somewhere else as deep, it isn't",
-            Reached.reached(["category:secrets", "collection:keys"], passwords), false);
-        // A walk from outside offers what d would ask before, by the command
-        // the row is named by, whatever word the row shows: a review taken
-        // back served as "Withdraw the Review", or renamed on a machine,
-        // wears a verb the catalogue's guess doesn't know.
-        const table = commands();
-        const does = () => {};
-        const withdraw = agentsWord("verb:agents:landed:withdraw");
-        const costs = (act, command) => Operators.asks(Reached.weighed(act, command), table);
-        const served = { verb: "withdraw the review", run: does };
-        expect("the catalogue's guess passes a verb it doesn't hold",
-            Catalogue.disruptive(served), false);
-        expect("yet the act costs by its command, as the vocabulary names it",
-            costs(served, Catalogue.named(withdraw.command, "", table).command), true);
-        expect("an act that says how it's put back doesn't, costly command or not",
-            costs({ run: does, undo: does }, withdraw.command), false);
-        expect("nor one its source says doesn't cost",
-            costs({ run: does, costly: false }, withdraw.command), false);
-        expect("one its source says costs does, under a command that costs nothing",
-            costs({ run: does, costly: true }, "open"), true);
-        expect("and so does one saying what it leaves",
-            costs({ run: does, leaves: "3 unsaved" }, "open"), true);
-        expect("an act that only opens costs nothing", costs({ run: does }, "open"), false);
-        // Whether an act is his own Return's alone, whole, as both walks
-        // from outside ask it of a row (Launcher.qml's onlyHis): of the act
-        // its Return does, never the row holding it, and by the word it
-        // shows, its cost, what it ends and a step that asked him to be
-        // sure alike. Held in the launcher's own lines, the rule was run
-        // only on a machine (a council, 2026-12-14).
-        const how = { table, off: false };
-        const his = (row, command) =>
-            Reached.hisAlone(row, Catalogue.named(command, "", table), how);
-        expect("a row whose Return's act costs is his alone",
-            his({ name: "Tide", returns: { run: does, costly: true } }, "open"), true);
-        expect("one that says it costs, its Return's act costing nothing, isn't",
-            his({ name: "Tide", costly: true, returns: { run: does } }, "open"), false);
-        expect("a lock is his by the word it shows, under a command that costs nothing",
-            his({ verb: "lock", run: does }, "open"), true);
-        expect("and an act that only opens isn't his alone", his({ run: does }, "open"), false);
-        // The row a step shows to ask him to be sure is done by Return
-        // there, since stepping in was the asking. A walk from outside
-        // steps in for him, so that row is his alone: a folder's Clear was
-        // done so with no Return of his (a council, 2026-12-14).
-        expect("a row asking him to be sure is his alone, under a command that costs nothing",
-            his({ verb: "clear", sure: true, stays: true, run: does }, "open"), true);
-        expect("the same row asking nothing isn't",
-            his({ verb: "clear", stays: true, run: does }, "open"), false);
-        // An act that ends something is his alone though it says how it's
-        // put back: d skips its ask since u then puts it back, and a walk
-        // keeps nothing for u. A device's Disconnect It, its row wearing no
-        // verb, was done from outside (a council, 2026-12-14).
-        const leaving = { act: "ending", ends: "disconnect", stays: true, run: does,
-            undo: does };
-        expect("the weighing passes an ending act that says how it's put back",
-            costs(leaving, "disconnect"), false);
-        expect("yet it's his alone, by what its command ends", his(leaving, "disconnect"), true);
-        expect("so is :set's no form of an option whose off ends what it holds",
-            Reached.hisAlone({ run: does, undo: does }, Catalogue.named("set", "", table),
-                { table, off: true }), true);
-        expect("where :set's other forms aren't", his({ run: does, undo: does }, "set"), false);
-        // A choice answering what was asked is marked sure too, stepping
-        // in having been the asking, yet is left to its act: a session's
-        // choice refuses a walk in its own words and opens nothing, where
-        // one held his alone opened his launcher at any program's asking.
-        const choice = { verb: "answer", sure: true, stays: true, run: does };
-        expect("a choice answering what was asked, marked sure, is left to its act",
-            his(choice, "answer"), false);
-        expect("where the same mark under any other command is his alone",
-            his(choice, "open"), true);
-        expect("and a thing holding acts of its own ends nothing, whatever its command",
-            his({ run: does, undo: does, verbs: () => [] }, "disconnect"), false);
-        // The command is the one the vocabulary names the act's key by,
-        // whatever name a daemon served it under (CommandBinding.js's
-        // wordsFor, as Launcher.qml's commandWords reads it).
-        const wordsOf = act => CommandBinding.wordsFor(act, id => agentsWord(id));
-        const keyed = Object.assign({ key: "verb:agents:landed:withdraw:9" }, served);
-        expect("the vocabulary names a served act's command by its key",
-            wordsOf(keyed).command, "withdraw");
-        expect("so one served under another name is his alone",
-            his(keyed, wordsOf(keyed).command), true);
-        // Known and kept until each daemon says what its acts cost: a key
-        // the vocabulary doesn't hold is named by the word it shows, and a
-        // word neither the guess nor the language knows weighs nothing.
-        const unheld = Object.assign({ key: "verb:tide:ebb" }, served);
-        expect("the vocabulary names no command for a key it doesn't hold",
-            wordsOf(unheld).command, undefined);
-        expect("and such an act, its word unknown, isn't his alone",
-            Reached.hisAlone(unheld,
-                Catalogue.named(wordsOf(unheld).command, served.verb, table), how), false);
-        // An act walked from outside is said done only where nothing it ran
-        // refused it, as a yes to a secret ask is withheld rather than sent.
-        expect("an act nothing refused is done", Reached.refused([]), "");
-        expect("one withheld says why", Reached.refused(["not without your own key press"]),
-            "not without your own key press");
-        expect("one told late, and then refused, says the refusal",
-            Reached.refused(["", "the daemon isn't answering"]), "the daemon isn't answering");
-        expect("one only told late isn't refused", Reached.refused([""]), "");
-        expect("two refusals say the first", Reached.refused(["", "couldn't", "no answer"]),
-            "couldn't");
-        // Who hears that an act did nothing: a walk before what is up, a
-        // launcher up or opening before his talk line, and shut last.
-        const standing = flags => Reached.heard(Object.assign({ walking: false, late: false,
-            why: "a why", open: false, opening: false, talk: false }, flags)).by;
-        expect("a walk hears, whatever is up",
-            [{}, { open: true }, { opening: true }, { talk: true },
-                { open: true, opening: true, talk: true }]
-                .map(up => standing(Object.assign({ walking: true }, up))),
-            Array(5).fill("walk"));
-        expect("one whose act ran after it answered is said late, and one with no word "
-            + "to be told is said unworded, late or not",
-            [{ late: true }, { why: "" }, { late: true, why: "" },
-                { late: true, open: true }]
-                .map(how => standing(Object.assign({ walking: true }, how))),
-            ["late", "unworded", "unworded", "late"]);
-        expect("a launcher open or still opening stays, over his talk line too",
-            [{ open: true }, { opening: true }, { open: true, talk: true },
-                { opening: true, talk: true }, { open: true, late: true, why: "" }]
-                .map(standing),
-            Array(5).fill("stayed"));
-        expect("over his talk line alone the word waits, and shut the launcher opens",
-            [{ talk: true }, {}, { late: true }, { why: "" }].map(standing),
-            ["waits", "opened", "opened", "opened"]);
-        // A launcher a link opened, no key of his taken since, isn't his
-        // yet: the word waits and its foot stands (Y2YBTS's ruling,
-        // 2026-12-10 [fe2dd214]). Shut, what opened one before is nothing.
-        expect("over a launcher up that a link opened the word waits, a walk's still "
-            + "its walk's, and shut the launcher opens as ever",
-            [{ open: true, linked: true }, { opening: true, linked: true },
-                { open: true, talk: true, linked: true },
-                { open: true, linked: true, walking: true }, { linked: true },
-                { talk: true, linked: true }].map(standing),
-            ["waits", "waits", "waits", "walk", "opened", "waits"]);
-        // Where the word is said to him, by who hears: a walk's nowhere.
-        expect("a word is said as the launcher is or comes open where it stayed or "
-            + "opens, at his next opening where it waits, and nowhere for a walk's",
-            ["stayed", "opened", "waits", "walk", "late", "unworded", "", undefined]
-                .map(by => Reached.saidAt(by)),
-            ["open", "open", "next", "", "", "", "", ""]);
-        // The word a walk is told: why it did nothing, or what it was
-        // where no why is said, so a walk is never told nothing for an
-        // act that has a word (#9472's round).
-        const told = (why, what) => Reached.heard({ walking: true, late: false, why, what,
-            open: false, opening: false, talk: false });
-        expect("a walk is told why, what it was where no why is said or none is a word, "
-            + "and nothing, said unworded, where neither is",
-            [told("a why", "an act"), told("", "an act"), told(undefined, "an act"),
-                told(7, "an act"), told("", ""), told(undefined, undefined), told("a why")]
-                .map(one => `${one.by}:${one.word}`),
-            ["walk:a why", "walk:an act", "walk:an act", "walk:an act", "unworded:",
-                "unworded:", "walk:a why"]);
-        // What `launcher do` is answered: done, refused, or unavailable where
-        // the act's daemon had no answer to give, which may be asked again.
-        const names = ["Asks", "Whimbrel"];
-        expect("a walk nothing refused answers done",
-            JSON.stringify(Reached.answered("", names, "no answer")),
-            JSON.stringify({ done: true, in: names }));
-        expect("a withheld walk answers refused",
-            JSON.stringify(Reached.answered("not without your own key press", names, "no answer")),
-            JSON.stringify({ refused: "not without your own key press", in: names }));
-        expect("a walk whose daemon had no answer answers unavailable",
-            JSON.stringify(Reached.answered("no answer", names, "no answer")),
-            JSON.stringify({ unavailable: "no answer", in: names }));
     }
 }

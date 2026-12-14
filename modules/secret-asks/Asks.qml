@@ -47,6 +47,7 @@ Provider {
         active: provider.overPasswords ? provider.passwordsLink !== null
             : !!Quickshell.env("XDG_RUNTIME_DIR")
         stamp: (key, ask) => provider.stamped(key, ask)
+        walkWithheld: one => Shown.walkWithheld(one.ask)
         toldAs: key => provider.hiding ? Words.name("asks:hidden") : ready.served(key)?.name ?? ""
         // Withheld while hidden for the share, or before niri has said
         // whether there is one, which fails closed.

@@ -64,6 +64,20 @@ function spoken(talk, name, words, dayOf) {
         by: whole && reply !== "" ? String(name ?? "") : "" });
 }
 
+// A talk read whole, as the drawer of the one picked under the field says it (B3QV1X,
+// 07e46468): under the field his words keep two lines and its answer a few, and the step in
+// that read them whole went with the tree of sessions. `shown` is the talk as spoken() says
+// it and `names` what each part is called: his words, then how it went, which is where it
+// stands and what it has answered so far, or its answer alone once that's whole.
+function read(shown, name, names) {
+    const went = [shown.stands, shown.waiting].concat(shown.answers)
+        .filter(said => String(said ?? "") !== "").join("\n");
+    const fact = (label, value) => ({ label: String(label ?? ""), value, words: true });
+    return { eyebrow: shown.side, title: String(name ?? ""),
+        facts: [fact(names?.yours, shown.line)]
+            .concat(went === "" ? [] : [fact(names?.went, went)]) };
+}
+
 // Whether a talk shown has an answer he hasn't heard, for the daemon to be told he has.
 function unheard(talk) {
     return talk.stage === "replied";

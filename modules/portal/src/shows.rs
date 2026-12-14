@@ -24,7 +24,10 @@
 //! window is open on a cell: it goes as the focus leaves, as the
 //! window ends and as the join ends by itself, so a line there says
 //! both that the cell is shown and that he is looking at it. A
-//! terminal says nothing of the focus as the portal begins, so one
+//! focus the terminal gains is that only once it has stood two
+//! seconds, or at once at a key, a press or a paste of his, since
+//! the focus passes over a window on its way to another
+//! (window/focus.rs). A terminal says nothing of the focus as the portal begins, so one
 //! begun in a terminal that never had it says so until it's focused
 //! and left once; the shell asks only of the window that has the
 //! focus, so that is wrong only for a tab begun behind another tab

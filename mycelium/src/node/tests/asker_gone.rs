@@ -14,11 +14,17 @@
 //!
 //! Each asker here writes its ask whole and hangs up before this
 //! thread, the node's too, runs anything else, so the node reads an
-//! ask whose asker is gone already, however the room is loaded. It
-//! hangs up by ending both its ways on the socket itself
-//! ([`hung_up`]), since letting its end go is a hang-up only once
-//! every copy of that end is gone, and a program another test's
-//! thread starts holds one from its fork until its exec.
+//! ask whose asker is gone already, however the machine is loaded.
+//! Each hangs up only once the node has read what its store held as
+//! it started, which a node says by listing its sessions
+//! ([`store_read`]; the played link lists them as it opens): while
+//! that read runs the node lets such an ask go before it looks at
+//! what it asks, and books nothing for it, a start asked under a
+//! name among them. It hangs up by ending both its ways on the
+//! socket itself ([`hung_up`]), since letting its end go is a
+//! hang-up only once every copy of that end is gone, and a program
+//! another test's thread starts holds one from its fork until its
+//! exec.
 //!
 //! These cases are Linux's alone, as the line that mounts this file
 //! says: each needs its gone asker read as the person's shell, and
@@ -52,6 +58,21 @@ fn skiff_holding(dir: &Path, socket: &Path) -> (impl Sized, PathBuf) {
     );
     asks_as_person(socket);
     (running, began_in)
+}
+
+/// Waits until the node at `socket` has read what its store held as
+/// it started, by asking for its sessions, which it lists only once
+/// that read is over. The read runs on a thread of its own, which a
+/// loaded machine may begin after an ask is in, and an ask whose
+/// asker hangs up while it runs is let go with nothing booked: so a
+/// case that reads the book for a gone asker's start has the read
+/// over first, and waits on no clock for it.
+async fn store_read(socket: &Path) {
+    let listed = ask(socket.to_owned(), Request::Sessions).await;
+    assert!(
+        matches!(listed, Ok(Response::Sessions(_))),
+        "the node lists its sessions once its store is read: {listed:?}"
+    );
 }
 
 /// Asks the node at `socket` for `request` on a connection of its
@@ -124,6 +145,7 @@ async fn a_start_whose_asker_hung_up_before_it_began_begins_no_holder() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let socket = dir.path().join("skiff").join("work.sock");
     let (_running, began_in) = skiff_holding(dir.path(), &socket);
+    store_read(&socket).await;
 
     hung_up(said_to(&socket, &once_here(None)).await);
 
@@ -223,6 +245,7 @@ async fn a_start_asked_under_a_name_is_begun_though_its_asker_hung_up() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let socket = dir.path().join("skiff").join("work.sock");
     let (_running, began_in) = skiff_holding(dir.path(), &socket);
+    store_read(&socket).await;
 
     hung_up(said_to(&socket, &once_here(Some(NAME))).await);
 

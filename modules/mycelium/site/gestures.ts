@@ -238,7 +238,15 @@ class Gestures {
     }
   }
 
-  /** A double press on open ground goes a step closer there, where both presses fell on it. */
+  /** The last press did work of its own, so it is half of no double press. */
+  spent(): void {
+    this.#presses.spent();
+  }
+
+  /**
+   * A double press on open ground goes a step closer there, where both presses fell on it
+   * and neither was spent.
+   */
   #twice(event: MouseEvent): void {
     const on = this.#on();
     if (this.#presses.twice && on !== undefined) {

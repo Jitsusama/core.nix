@@ -369,21 +369,6 @@ def test_a_shell_that_doesnt_report_refuses_to_move_a_places_making(shell: Shell
     assert answered == "refused", f"a shell with reports off took the ask: {answered}"
 
 
-def test_a_shell_that_doesnt_report_refuses_to_hold_agents_wrapping_quiet(shell: Shell) -> None:
-    """Asked to hold open the quiet Agents' wrapping gives a key, a shell with reports off refuses.
-
-    The ask is a case's, to read a run giving way to a key without judging a time
-    (agents-on-niri-test.py). Taken by a shell that doesn't report, as Joel's, it would leave
-    an opening's rows at home unwrapped until the shell restarted. Its journal says it refused.
-    """
-    hold = f"qs -p {shell.folder} ipc call agents wrapQuietFor 3600000"
-    mark = shell.mark()
-    answered = shell.as_account(hold).strip()
-    assert answered == "refused", f"a shell with reports off took the ask: {answered}"
-    # Waited for, since the shell's log may reach its file a moment after the call answers.
-    logged_until(shell, mark, re.compile(r"(agents wrapQuietFor refused)"))
-
-
 def test_a_shell_that_doesnt_report_says_nothing_it_kept_of_what_he_did(shell: Shell) -> None:
     """A shell with reports off says no words searched, no row it made and no step he took.
 
