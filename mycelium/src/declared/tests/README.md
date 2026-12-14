@@ -14,3 +14,8 @@ its length, each a module of it:
   alone: a pipe laid in its place declares nothing and is never waited
   on, a file that isn't there says nothing, as a link that leads
   nowhere does, and one a link leads to is read.
+- `surfaces.rs`: a machine declares what its node proves a surface
+  by, the program whose word of one is taken and the unit it runs
+  in; said in a shape that isn't read, with a unit that is no path
+  below a manager or a program that is no whole path, it declares
+  none, and the rest stands.

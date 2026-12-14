@@ -339,12 +339,17 @@ impl KeptTvs {
         );
         // No file holds no TV: none heard yet. One that can't be read
         // costs only the names of TVs asleep at this start, and is
-        // written anew, or said as failing, at the next TV heard.
-        let text = fs::read_to_string(file.file()).unwrap_or_default();
-        let tvs = samsung::recalled(&text);
-        // As written now, so a start with no TV heard, or a file only
-        // laid out otherwise, writes nothing until a TV says more.
-        let kept = serde_json::to_string(&tvs).unwrap_or(text);
+        // written anew, or said as failing, at the first keep.
+        let text = fs::read_to_string(file.file()).ok();
+        let tvs = samsung::recalled(text.as_deref().unwrap_or_default());
+        // The file as it stands, so one holding what recalled refused is
+        // written anew at the first keep rather than kept as it was; and
+        // where there's none, the TVs as they'd be written, so a start
+        // with no TV heard writes no file until a TV says something.
+        let kept = match text {
+            Some(text) => text,
+            None => serde_json::to_string(&tvs).unwrap_or_default(),
+        };
         (KeptTvs { file, kept }, tvs)
     }
 
@@ -447,3 +452,7 @@ fn read_receiver(agent: &Agent, address: &str) -> Result<sony::Answers, String> 
     answers.insert("description".into(), description);
     Ok(answers)
 }
+
+#[cfg(test)]
+#[path = "daemon_tests.rs"]
+mod tests;

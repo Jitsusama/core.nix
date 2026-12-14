@@ -103,6 +103,7 @@ fn holds(rows: Vec<(Unverified, Exit, Offer, &str, &str)>) {
     let device = device("mac:02:00:00:00:a0:00", "living-room");
     for (unasked, exit, offer, did, because) in rows {
         let row = format!("{unasked:?}");
+        let again = matches!(offer, Offer::Again);
         let kept = kept_because(&device, unasked);
         let offered = match offer {
             Offer::Again => Some("net devices mac:02:00:00:00:a0:00 forget"),
@@ -120,6 +121,20 @@ fn holds(rows: Vec<(Unverified, Exit, Offer, &str, &str)>) {
         );
         let why = kept.why.expect("a kept pairing says why");
         assert!(why.contains(because), "{row} says why as {why:?}");
+        // Offered the same ask again, it's told the way out where the
+        // accessory keeps on, which no other offer needs, in words: the
+        // only command to type is the try line, which the kit draws
+        // whole.
+        let named =
+            why.ends_with("; if it keeps on, the same ask with here added forgets it here alone");
+        assert!(
+            !why.contains("net devices"),
+            "{row} names a command outside the try line: {why:?}"
+        );
+        assert_eq!(
+            named, again,
+            "{row} names forget here otherwise than where forget is offered again: {why:?}"
+        );
     }
 }
 
@@ -206,6 +221,21 @@ fn a_pairing_kept_where_verify_was_refused_offers_forget_here() {
             "wouldn't be asked to forget this machine",
             "refused /pair-verify, answering HTTP 470",
         ),
+        (
+            Unverified::Missed(Missed::Said(Missed::MAX_PEERS)),
+            Exit::Refused,
+            Offer::Here,
+            "wouldn't be asked to forget this machine",
+            "as many pairings as it takes",
+        ),
+        (
+            // Inside the session it's the proven accessory's word.
+            Unverified::Removing(Missed::Said(Missed::MAX_TRIES)),
+            Exit::Refused,
+            Offer::Here,
+            "refused to forget this machine",
+            "living-room takes no more tries",
+        ),
     ]);
 }
 
@@ -219,6 +249,19 @@ fn a_pairing_kept_where_the_accessory_broke_off_or_put_it_off_offers_forget_agai
             Offer::Again,
             "broke off before being asked",
             "broke off",
+        ),
+        // An answer that isn't HTTP is a connection broken as far as
+        // forget can tell, and why tells of forgetting it here for one
+        // that keeps on.
+        (
+            Unverified::Missed(Missed::Unreached(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "it doesn't start with an HTTP status",
+            ))),
+            Exit::TryAgain,
+            Offer::Again,
+            "broke off before being asked",
+            "doesn't start with an HTTP status",
         ),
         (
             Unverified::Missed(Missed::Said(Missed::BUSY)),

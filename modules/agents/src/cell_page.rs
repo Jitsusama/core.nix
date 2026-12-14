@@ -28,6 +28,7 @@
 use ready_rows::time::{self, Form};
 use serde_json::{Value, json};
 
+use crate::address::shaped;
 use crate::realm::{Cell, Realm};
 use crate::row::Words;
 use crate::session::{self, Session};
@@ -475,15 +476,23 @@ impl<'a> Page<'_, 'a> {
             rows.push(row);
         }
         // As the node reads who started a session: its record's word,
-        // else the orchestrator its presence names, neither where it
-        // is an address the session itself goes by, as no cell starts
-        // itself.
+        // else the orchestrator its presence names, each only where it
+        // has an address's shape and is none the session itself goes
+        // by, as no cell starts itself. Only the record's word is the
+        // node's, so only it can say he started the cell: a presence
+        // is the session's own writing.
         let session = self.session();
-        let own = |by: &&str| !session.addresses().any(|own| own.eq_ignore_ascii_case(by));
-        let leads = Some(session.led_by()).filter(|by| !by.is_empty());
+        let other =
+            |by: &&str| shaped(by) && !session.addresses().any(|own| own.eq_ignore_ascii_case(by));
+        let his = |by: &&str| {
+            ["joel", "person"]
+                .iter()
+                .any(|he| he.eq_ignore_ascii_case(by))
+        };
+        let leads = Some(session.led_by()).filter(|by| !his(by));
         let by = &session.0["started_by"];
         let by = by.as_str().or_else(|| by["address"].as_str());
-        let by = match by.filter(own).or(leads.filter(own)) {
+        let by = match by.filter(other).or(leads.filter(other)) {
             Some("joel" | "person") => Says::words(words.agents.word("you")),
             Some(other) => match self.realm.cell(other) {
                 Some(cell) => Says::words(

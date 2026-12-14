@@ -190,6 +190,41 @@ fn a_word_of_a_post_this_node_does_not_know_keeps_its_landing() {
     );
 }
 
+// A harness writes a part it has nothing for as null as readily as it
+// leaves the part out, so a post reads the same either way.
+#[test]
+fn a_post_that_says_a_part_it_may_leave_out_as_null_keeps_its_landing() {
+    let remark = json!({"kind": "remark", "change": "harbour/tide#12", "on": "list",
+        "posts": 1});
+    let mut nulled = remark.clone();
+    nulled["author"] = Value::Null;
+    nulled["verdict"] = Value::Null;
+    assert_eq!(
+        read(&json!([posts(&nulled)])),
+        [posts(&remark)],
+        "a remark gives no verdict, and one said as null is one not said: its \
+         landing stands, written without it"
+    );
+}
+
+// A bound that refuses the letter past it keeps the last letter within
+// it, counted in letters and not in bytes.
+#[test]
+fn a_post_at_its_bounds_keeps_its_landing() {
+    let mut edge = reviewed();
+    edge["kind"] = json!("é".repeat(64));
+    edge["verdict"] = json!("é".repeat(64));
+    edge["on"] = json!("é".repeat(64));
+    edge["posts"] = json!(4_294_967_295_u64);
+    let said = posts(&edge);
+    assert_eq!(
+        read(&json!([said])),
+        [said],
+        "a word of 64 letters, two bytes each, and the most posts a landing counts \
+         are within what a post may say"
+    );
+}
+
 #[test]
 fn the_change_and_the_author_of_a_post_are_cut_where_their_writer_cuts_them() {
     let mut long = reviewed();

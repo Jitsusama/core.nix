@@ -12,7 +12,7 @@ use crate::sources::samsung::tests as tv;
 const AMPLE: Duration = Duration::from_secs(60);
 
 /// An app called `name` with the id `id`, running and on screen as given.
-fn app(id: &str, name: &str, running: bool, on_screen: bool) -> App {
+pub(super) fn app(id: &str, name: &str, running: bool, on_screen: bool) -> App {
     App {
         id: id.to_owned(),
         name: name.to_owned(),
@@ -220,14 +220,26 @@ fn a_looks_rounds_of_asks_share_one_bound() {
         "a look past its time still asked"
     );
     // A first look whose asks run past its time keeps what it didn't
-    // reach among the TV's apps, so the next look asks after them.
-    let first =
-        looked(&ids, &Screen::default(), Duration::from_millis(50), slow).expect("the TV answered");
+    // reach among the TV's apps, so the next look asks after them. Each
+    // ask outlasts the bound, so only the first of each share starts; on
+    // a machine too busy to start one in time, the look reached nothing
+    // and says so.
+    let slower = |_: &str| -> Result<Option<App>, String> {
+        *asked.lock().expect("held") += 1;
+        thread::sleep(Duration::from_millis(400));
+        Ok(None)
+    };
+    let first = looked(&ids, &Screen::default(), Duration::from_millis(250), slower);
     let reached = *asked.lock().expect("held");
     assert!(reached <= AT_ONCE, "{reached} asks started past the time");
+    let installed = first.map(|first| first.installed.as_ref().map(Vec::len));
+    let want = if reached == 0 {
+        Err("it didn't say its apps within 0 seconds".to_owned())
+    } else {
+        Ok(Some(ids.len() - reached))
+    };
     assert_eq!(
-        first.installed.as_ref().map(Vec::len),
-        Some(ids.len() - reached),
+        installed, want,
         "the apps a cut-short look didn't reach aren't asked again"
     );
 }
@@ -235,7 +247,7 @@ fn a_looks_rounds_of_asks_share_one_bound() {
 /// A TV with the apps `a` to `d` installed and `e` not, `b` running
 /// behind whichever of them `shown` says is on screen, asked through the
 /// look it returns, which writes each id it's asked after to `asked`.
-fn screen_of_a_tv<'a>(
+pub(super) fn screen_of_a_tv<'a>(
     shown: &'a Mutex<&'static str>,
     asked: &'a Mutex<Vec<&'static str>>,
 ) -> impl Fn(&'static str) -> Result<Option<App>, String> + Sync + 'a {
@@ -247,14 +259,14 @@ fn screen_of_a_tv<'a>(
 }
 
 /// The ids `asked` was asked after, in order, emptying it.
-fn taken(asked: &Mutex<Vec<&'static str>>) -> Vec<&'static str> {
+pub(super) fn taken(asked: &Mutex<Vec<&'static str>>) -> Vec<&'static str> {
     let mut ids = std::mem::take(&mut *asked.lock().expect("the asks were kept"));
     ids.sort_unstable();
     ids
 }
 
 /// The ids `a` to `d`, the apps the made-up TV has.
-fn its_apps() -> Vec<String> {
+pub(super) fn its_apps() -> Vec<String> {
     ["a", "b", "c", "d"].map(str::to_owned).to_vec()
 }
 
@@ -294,10 +306,10 @@ fn a_screen_is_asked_of_the_last_looks_apps_first_then_of_the_tvs_own() {
         ),
         (
             Some("d"),
-            vec!["a", "b", "b", "c", "c", "d"],
+            vec!["a", "b", "c", "d"],
             vec!["b".to_owned(), "d".to_owned()]
         ),
-        "an app new to the screen isn't found by the last look's apps, then the TV's own"
+        "an app new to the screen isn't found by the last look's apps, then the TV's others"
     );
 }
 
@@ -347,9 +359,9 @@ fn a_screen_showing_no_app_net_knows_shows_none_and_asks_after_the_tvs_own_apps(
                 since_swept: 1,
                 ..want
             }),
-            vec!["a", "b", "b", "c", "d"]
+            vec!["a", "b", "c", "d"]
         ),
-        "a minute on an input asks after more than the apps the TV has"
+        "a minute on an input asks after more than the apps the TV has, or one twice"
     );
 }
 
