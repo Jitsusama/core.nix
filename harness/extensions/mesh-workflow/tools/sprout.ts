@@ -53,6 +53,13 @@ export interface Seat {
 	 * (extensions/quest-workflow/verbs/spawn-behind.ts).
 	 */
 	readonly behind?: true;
+	/**
+	 * The session runs strict, so each start it makes says nothing of
+	 * who is behind it, whatever else its seat says, and the answer
+	 * says so: its model reads the tool's promise as any session's
+	 * does.
+	 */
+	readonly strict?: true;
 }
 
 /**
@@ -64,7 +71,7 @@ export async function seatOf(
 	session: Pick<ExtensionContext, "sessionManager">,
 ): Promise<Seat> {
 	const worker = workerSocket() !== undefined;
-	if (sandboxName() === STRICT) return { worker };
+	if (sandboxName() === STRICT) return { worker, strict: true };
 	const behind = await personBehind(session, {
 		branch: session.sessionManager.getEntries(),
 	});
@@ -106,7 +113,7 @@ export async function sproutFrom(
 		...(address ? { from: address } : {}),
 		...(name ? { once: name } : {}),
 		...(seat.worker ? { worker: true } : {}),
-		...(seat.behind ? { behind: true } : {}),
+		...(seat.behind && !seat.strict ? { behind: true } : {}),
 	};
 	// A node weighs how new a machine's kit is only for work that needs a
 	// cloud machine, so a start it places says the need. A worker's start
@@ -125,16 +132,20 @@ export async function sproutFrom(
 	const answered =
 		fell === undefined ? first : await sprout(sprouting, cwd, run, signal);
 	if (!answered.ok) {
-		return unstarted(
+		const said = unstarted(
 			fell === undefined
 				? answered
 				: { ...answered, reason: `${answered.reason}. ${fell.first}` },
 		);
+		// A start that may have begun began as a strict one's does.
+		return seat.strict && answered.mayLand ? saying(said, STRICT_UNSAID) : said;
 	}
 	// Said where a word of the person never left, or nobody knows what
 	// holds the session it started.
-	const whole = (said: Answer): Answer =>
-		answered.behindUnsaid ? saying(said, BEHIND_UNSAID) : said;
+	const whole = (said: Answer): Answer => {
+		if (seat.strict) return saying(said, STRICT_UNSAID);
+		return answered.behindUnsaid ? saying(said, BEHIND_UNSAID) : said;
+	};
 	if ("sprouted" in answered) return whole(began(answered.sprouted, name));
 	// A worker's ask names no cell to tie to, and its seat has no launcher.
 	const said = started(
@@ -148,6 +159,10 @@ export async function sproutFrom(
 			: saying(said, fell.landed(answered.started.machine)),
 	);
 }
+
+/** What the answer to a strict session's start says, where it began or may have. */
+const STRICT_UNSAID =
+	"This session runs strict, so the start it asked said nothing of who is behind this session: the session that start begins posts in the person's name only where their list allows, and what it would post past that it is told to tell this session.";
 
 /** What a start says whose word that the person is behind its asker went nowhere. */
 const BEHIND_UNSAID =
