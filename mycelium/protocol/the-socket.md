@@ -6461,18 +6461,17 @@ shape is never said back: `a sprout names the surface that asks it
 in no word of lowercase letters, 32 at most, and the word is
 dropped; it goes on as one that named no surface`. A dropped word
 refuses nothing: the sprout is judged and started as one that named
-none. From a switch that moves the declared link until the program
-it leads to is started again, the program still running is the old
-one and its word is dropped, for the seconds that takes. This build
-keeps a proved word nowhere and tells it to no session: the line is
-all it leaves. As all of who asks, the proof is a fence against
-habit and mistakes, not a boundary: a process of the account that no
-fence holds can set itself in that unit and run that program. A
-sprout refused before who asks is read says no line of its surface,
-and a worker's sprout (The Worker Socket) names none. A node from
-before `surface` refuses a sprout that says it, as any field it
-doesn't know, naming the field, and begins nothing, so an asker that
-says it asks again without it.
+none. After a switch that moves the declared link, the program still
+running is the old one, and its word is dropped until it is started
+again. The node keeps a proved word nowhere and tells it to no
+session: the line is all it leaves. As all of who asks, the proof is
+a fence against habit and mistakes, not a boundary: a process of the
+account that no fence holds can set itself in that unit and run that
+program. A sprout refused before who asks is read says no line of
+its surface, and a worker's sprout (The Worker Socket) names none. A
+node from before `surface` refuses a sprout that says it, as any
+field it doesn't know, naming the field, and begins nothing, so an
+asker that says it asks again without it.
 The person's sprout
 needing `cloud`, which names no fence, declares the agent fence,
 `{"kind": "fence", "from": "spawn"}`. A worker machine takes the start
