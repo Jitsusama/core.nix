@@ -42,7 +42,11 @@ fn a_devices_days_are_let_go_at_a_turn_since_its_number_may_be_another_disks_nex
     let place = &kept.places[DATA];
     let only = days(&[("2026-12-09", 4 * GIB)]);
     assert_eq!(place.days, only, "only what is read of it now: {place:?}");
-    assert_eq!(place.most, only, "its most too: {place:?}");
+    assert_eq!(
+        place.most,
+        days(&[]),
+        "a day begun again at a turn has no most: {place:?}"
+    );
     assert_eq!(place.before, [], "{place:?}");
 }
 
@@ -162,7 +166,8 @@ mod between_pools {
             Some(Due::Soon),
             "a step over it, so the day's most is not its least"
         );
-        let highs = days(&[("2026-12-09", 5 * GIB), ("2026-12-10", 6 * GIB + STEP)]);
+        // The place's first day was begun partway, and has none.
+        let highs = days(&[("2026-12-10", 6 * GIB + STEP)]);
         let dir = tempfile::tempdir().unwrap();
         let write = |kept: &Least| {
             fs::write(dir.path().join(FILE), serde_json::to_string(kept).unwrap()).unwrap();
@@ -212,8 +217,9 @@ mod between_pools {
         assert_eq!(place.disk, ONE, "{place:?}");
         assert_eq!(place.days, beneath, "{place:?}");
         assert_eq!(
-            place.most, beneath,
-            "the disk beneath's most is its own reading, not the other disk's: {place:?}"
+            place.most,
+            days(&[]),
+            "the day on the disk beneath, begun at the turn, gained a most: {place:?}"
         );
         assert_eq!(place.before, [set_by], "the other disk's days are kept");
         write(&kept);
@@ -244,7 +250,7 @@ mod between_pools {
         assert_eq!(place.most, highs, "each day's most with its day: {place:?}");
         assert_eq!(place.before.len(), 1, "the disk beneath's day set by");
         assert_eq!(place.before[0].disk, ONE, "{place:?}");
-        assert_eq!(place.before[0].most, beneath, "with its most: {place:?}");
+        assert_eq!(place.before[0].most, days(&[]), "with no most: {place:?}");
     }
 
     #[test]
