@@ -94,7 +94,9 @@ pub(super) fn unlike(why: &'static str) -> io::Error {
 /// Whether `error` is HTTP's own word that what came isn't an answer,
 /// rather than the bytes failing to come or to open.
 pub fn is_unlike(error: &io::Error) -> bool {
-    error.get_ref().is_some_and(|inner| inner.is::<Unlike>())
+    error
+        .get_ref()
+        .is_some_and(<dyn std::error::Error + Send + Sync>::is::<Unlike>)
 }
 
 /// The response `held` makes up, none while it's still short.

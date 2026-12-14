@@ -105,14 +105,6 @@ fn read_name(packet: &[u8], mut at: usize) -> Option<(String, usize)> {
     None
 }
 
-/// What the answer `packet` says of a `_hap._tcp` instance, if it says its
-/// port; its TXT, when there, says the rest.
-pub fn read(packet: &[u8]) -> Option<Advertised> {
-    let mut heard = Heard::default();
-    heard.hear(packet);
-    heard.advertised()
-}
-
 /// What the answers heard so far say of an instance: an accessory may put
 /// its SRV and its TXT in datagrams of their own, so each fills in what
 /// it carries.
@@ -261,6 +253,14 @@ fn unsaid() -> io::Error {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// What the answer `packet` alone says of a `_hap._tcp` instance, if
+    /// it says its port; its TXT, when there, says the rest.
+    fn read(packet: &[u8]) -> Option<Advertised> {
+        let mut heard = Heard::default();
+        heard.hear(packet);
+        heard.advertised()
+    }
 
     /// An answer as an ecobee gave one, its PTR, SRV and TXT, the SRV's
     /// target compressed as a pointer.
