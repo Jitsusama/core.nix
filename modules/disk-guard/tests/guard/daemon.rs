@@ -3565,14 +3565,17 @@ fn a_restarted_guard_beats_on_the_last_status_before_its_first_step() {
 }
 
 /// A guard only starting has no pass at work, so its first beats never
-/// carry on telling the pass the guard before it left mid-way.
+/// carry on telling the pass the guard before it left mid-way. Nor has
+/// it read anybody: restarting a guard short of descriptors is the
+/// remedy, and its beats said who writes was unread still.
 #[test]
 fn a_restarted_guard_beats_without_the_pass_the_last_one_left() {
     let home = Home::new();
     fs::write(
         home.root.join("status.json"),
         r#"{ "version": 2, "heartbeat": 1, "says": "left by the last guard",
-              "passing": { "since": 1, "path": "/", "band": "filling", "why": "reach" } }"#,
+              "passing": { "since": 1, "path": "/", "band": "filling", "why": "reach" },
+              "writers_unread": { "since": 1, "why": "refused", "freezes": true } }"#,
     )
     .unwrap();
     let guard = home.guard(home.config("0%", "0%"));
@@ -3586,6 +3589,11 @@ fn a_restarted_guard_beats_without_the_pass_the_last_one_left() {
         status["passing"].is_null(),
         "beat on as at work: {}",
         status["passing"]
+    );
+    assert!(
+        status["writers_unread"].is_null(),
+        "beat on as unable to read who writes, having read nobody: {}",
+        status["writers_unread"]
     );
 }
 
@@ -3965,6 +3973,7 @@ pub(crate) fn blank(heartbeat: f64) -> disk_guard::daemon::Status {
         holders_owed_since: None,
         disks: Vec::new(),
         wont_run: std::collections::BTreeMap::new(),
+        writers_unread: None,
     }
 }
 

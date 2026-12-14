@@ -663,11 +663,10 @@ async fn a_carry_to_a_machine_isnt_judged_arrived_by_what_another_machine_tells(
         "none ordered yet"
     );
     asks_below(&socket, P7001);
-    let order = Request::Steer {
-        address: "harbor".to_owned(),
-        steer: json!({"act": "ordered-carry", "to": "wren", "why": "it needs the camera"}),
-        proven: false,
-    };
+    let order = Request::Steer(Tell::to(
+        "harbor",
+        json!({"act": "ordered-carry", "to": "wren", "why": "it needs the camera"}),
+    ));
     let ordered = ask(socket.clone(), order).await;
     assert!(ordered.is_ok(), "WCJQSG orders HARBOR's carry: {ordered:?}");
     client.next().await;

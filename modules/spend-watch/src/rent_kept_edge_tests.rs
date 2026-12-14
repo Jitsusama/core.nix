@@ -588,9 +588,10 @@ fn passed_on(history: &History) -> (Vec<String>, Vec<String>, f64, Option<String
 // as, where a history a machine already holds would stop reading. The
 // literals are what machines hold: a build that fails this is mended,
 // and [`OLDER`] is never edited to match it, only joined by a second
-// set, dated, once machines hold that too. The keys the history holds
-// of rent are those seven and no other, so one this build adds is met
-// here too.
+// set, dated, once machines hold that too. The keys under `rent` that
+// these two passes write are those seven and no other, so one a plain
+// pass comes to write is met here too; one written only on a path
+// these passes don't take is not.
 #[test]
 fn this_watch_keeps_its_keys_as_a_watch_before_it_did() {
     let dir = tempfile::tempdir().expect("a folder is made");
@@ -617,16 +618,13 @@ fn this_watch_keeps_its_keys_as_a_watch_before_it_did() {
     let rents = "SELECT key FROM meta WHERE key LIKE 'rent%' ORDER BY key";
     let mut rents = history.db.prepare(rents).expect("the keys are asked for");
     let held = rents.query_map([], |row| row.get::<_, String>(0));
-    let held: Vec<String> = held
-        .expect("the keys are read")
-        .filter_map(Result::ok)
-        .collect();
+    let held: Result<Vec<String>, _> = held.expect("the keys are read").collect();
+    let held = held.expect("each key reads");
     let mut named: Vec<&str> = OLDER.iter().map(|(key, _)| *key).collect();
     named.sort_unstable();
     assert_eq!(
         held, named,
-        "the history holds a key of rent a watch before this one didn't keep, or lacks \
-         one it did"
+        "the history holds a key under rent that a watch before this one didn't keep"
     );
 }
 
@@ -696,27 +694,31 @@ fn a_history_kept_before_this_one_is_read_by_the_letters_of_its_keys() {
 // takes read nothing there, and so began the file again already. So
 // the place here is the most a figure holds, which a seek refuses:
 // sought as it was kept it failed every pass for good, since nothing a
-// pass does writes that key before the seeking.
+// pass does writes that key before the seeking. Where the reading
+// stopped is held to the file the same way: kept past its end, the
+// file is begun again and nothing there is sought.
 #[test]
-fn a_last_line_kept_as_beginning_past_the_file_is_read_from_the_start() {
-    let dir = tempfile::tempdir().expect("a folder is made");
-    let renting = renting_at(&dir.path().join("samples.jsonl"));
-    let history = History::memory();
-    add(&renting.samples, lines(&[70.0, 55.0]).as_bytes());
-    let counted = take(&history, &renting, NOW, MOST);
-    let most = u64::MAX.to_string();
-    history.set_meta(LINE_AT, &most).expect("the place is kept");
-    add(&renting.samples, line(40.0, "RUNNING").as_bytes());
-    let again = take(&history, &renting, NOW, MOST);
+fn a_place_kept_past_the_file_is_read_from_the_start() {
+    let read = |place: &str| {
+        let dir = tempfile::tempdir().expect("a folder is made");
+        let renting = renting_at(&dir.path().join("samples.jsonl"));
+        let history = History::memory();
+        add(&renting.samples, lines(&[70.0, 55.0]).as_bytes());
+        let counted = take(&history, &renting, NOW, MOST);
+        let most = u64::MAX.to_string();
+        history.set_meta(place, &most).expect("the place is kept");
+        add(&renting.samples, line(40.0, "RUNNING").as_bytes());
+        let again = take(&history, &renting, NOW, MOST);
+        let spent = round(month(&history, &renting));
+        ((counted, again, spent), history.meta(ANEW))
+    };
+    let from_its_start = ((Ok(1), Ok(1), 1.75), Some((3 * a_line()).to_string()));
     assert_eq!(
-        (
-            (counted, again, round(month(&history, &renting))),
-            history.meta(ANEW)
-        ),
-        ((Ok(1), Ok(1), 1.75), Some((3 * a_line()).to_string())),
-        "a last line kept as beginning past the file failed the pass, went on from where \
-         its reading stopped and not from the file's start, or what was counted was \
-         counted again"
+        [read(LINE_AT), read(READ)],
+        [from_its_start.clone(), from_its_start],
+        "a last line kept as beginning past the file, or a reading kept as stopped past \
+         it, failed the pass, went on from there and not from the file's start, or what \
+         was counted was counted again"
     );
 }
 

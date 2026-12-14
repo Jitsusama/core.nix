@@ -397,19 +397,22 @@ fn read_until(
         socket.set_read_timeout(Some(left))?;
         match socket.recv_from(buffer) {
             Ok((length, from)) => return Ok(Some((buffer[..length].to_vec(), from.ip()))),
-            // A read timing out, or broken off by a signal, as a stop and
-            // resume breaks one, says nothing went wrong: the loop's head
-            // ends the round at `until`, or waits out what's left of it.
-            Err(error)
-                if matches!(
-                    error.kind(),
-                    io::ErrorKind::WouldBlock
-                        | io::ErrorKind::TimedOut
-                        | io::ErrorKind::Interrupted
-                ) => {}
+            // The loop's head ends the round at `until`, or waits out
+            // what's left of it.
+            Err(error) if waited_past(error.kind()) => {}
             Err(error) => return Err(error),
         }
     }
+}
+
+/// Whether a read that failed with `kind` says nothing went wrong: it
+/// timed out, as std says on Linux by `WouldBlock`, or a signal broke it
+/// off, as a stop and resume breaks one.
+fn waited_past(kind: io::ErrorKind) -> bool {
+    matches!(
+        kind,
+        io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut | io::ErrorKind::Interrupted
+    )
 }
 
 /// `ask`'s rounds over `send`, which puts a question to the accessory,
