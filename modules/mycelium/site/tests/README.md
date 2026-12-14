@@ -87,7 +87,10 @@ node holding `node.json`, and where a case needs a day's talk or a thousand
 cells, beside a realm it grows from that file, heard as the case starts so
 its ties are fresh. Each of its cases holds one thing the page does, waits
 on what the page says of itself (`data-state`, a count, a word) and never
-on the clock, and reads what was painted off the canvas's own pixels. It
+on the clock, and reads what was painted off the canvas's own pixels. No
+case leans on the one before it, since the check runs them as five parts
+side by side, each part every fifth case, and so the summary that says
+what a first visit cost is in the log of the part that ran it. The test
 says, past pytest's capture, what a day's keys and a thousand cells cost,
 and its run's summary says what a first visit cost, which the page's
 budget is set from. `realm.ts` is
