@@ -3438,7 +3438,7 @@ mod tests {
         put_brought, refusals, refused, rest_failed, short_host, unstarted, untaken,
     };
     use crate::carry::cell::Brought;
-    use crate::carry::{Refused, Untaken, ground};
+    use crate::carry::{Refused, Untaken, ground, held_there};
     use crate::guarded::Guarded;
     use crate::placement::Placement;
     use crate::share::tree::content;
@@ -8551,7 +8551,7 @@ mod tests {
             session: session.to_owned(),
             started_before: None,
         }];
-        let unheld = crate::carry::held_there(hands, (quest, "tern"), (&done, &[]), &mut |_| {})
+        let unheld = held_there(hands, (quest, "skiff", "tern"), (&done, &[]), &mut |_| {})
             .expect_err("tern hasn't said it holds it");
         (unheld.arose, unheld.why)
     }

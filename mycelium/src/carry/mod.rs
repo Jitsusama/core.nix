@@ -1181,7 +1181,7 @@ fn rest<F: FnMut(&Value)>(
     hands.forget_failed(&held);
     said.line(Step::Push, Stood::Done, pushed_said(quest, &done));
 
-    let first = shared_there(hands, (quest, to), (&done, sessions), said)?;
+    let first = shared_there(hands, (quest, here, to), (&done, sessions), said)?;
 
     said.line(
         Step::Start,
@@ -1228,7 +1228,8 @@ fn rest<F: FnMut(&Value)>(
     // less to do, so they get a wait of their own.
     hands.wait_afresh();
     let watched = first.then_some((done.as_slice(), sessions));
-    let answering = answered(hands, (quest, to), (&arrived, watched), &mut |waiting| {
+    let seen = (arrived.as_slice(), watched);
+    let answering = answered(hands, (quest, here, to), seen, &mut |waiting| {
         said.line(Step::Answer, Stood::Doing, waiting);
     });
     let parks = said.or_failed(Step::Answer, answering)?;
@@ -1329,31 +1330,29 @@ type Watched<'a> = (&'a [Done], &'a [Session]);
 /// waits, with a patience of its own ([`Hands::hold_wait`]) that
 /// begins afresh while the quest is seen to cross, until `to` says
 /// it holds the done file of each of `done` as it stands here, and
-/// fails the step where it never does: a start was asked the moment
-/// the quest was shared, whatever had crossed, so where the link
-/// never served the handover each session had ended here and its
-/// arrival waited on files that never came (KP0L6A's 262fc126, 8
-/// December 2026). What the failure gives the person: nothing was
+/// fails the step where it never does: a start asked the moment the
+/// quest is shared, whatever has crossed, waits on files that never
+/// come where the link never serves the handover, each session
+/// having ended here. What the failure gives the person: nothing was
 /// started there, each session's work is in the handover here, and
 /// how to take up here again one that has ended. The wait is no part
 /// of the carry's own: the sessions here have as long to end after
 /// it as before it, and the starts there as long to run. A machine
-/// asked each start first is so asked as before, and what it never
-/// came to hold is said after ([`unheld`]). What this carry itself
-/// gave `to` of the quest is taken back where the wait fails
+/// asked each start first is asked so with no such wait, and what it
+/// never came to hold is said after ([`unheld`]). What this carry
+/// itself gave `to` of the quest is taken back where the wait fails
 /// ([`gift_said`]), and stands from the moment the step is done
 /// ([`Hands::gift_stands`]), before any start is asked: a failed
-/// carry left `to` given the quest to write until a person took it
-/// back by hand, and a carry made by software has nobody to
-/// (KP0L6A's abb0a17b, 8 December 2026). Before the quest is shared
-/// each done file is marked as going to `to` ([`Hands::going`]),
-/// and the step fails where one can't be: a worker is sent a
-/// carry's files only where the carry is marked as going to it, so
-/// a carry to one that went on unmarked would wait for files never
-/// sent.
+/// carry would leave `to` given the quest to write until a person
+/// took it back by hand, and a carry made by software has nobody
+/// to. Before the quest is shared each done file is marked as going
+/// to `to` ([`Hands::going`]), and the step fails where one can't
+/// be: a worker is sent a carry's files only where the carry is
+/// marked as going to it, so a carry to one that went on unmarked
+/// would wait for files never sent.
 fn shared_there<F: FnMut(&Value)>(
     hands: &mut impl Hands,
-    (quest, to): (&str, &str),
+    (quest, here, to): (&str, &str, &str),
     (done, sessions): (&[Done], &[Session]),
     said: &mut Saying<'_, F>,
 ) -> Result<bool, Failed> {
@@ -1374,7 +1373,7 @@ fn shared_there<F: FnMut(&Value)>(
     said.or_failed(Step::Share, hands.share(quest, to))?;
     let first = hands.started_first(to);
     if !first {
-        let holding = held_there(hands, (quest, to), (done, sessions), &mut |waiting| {
+        let holding = held_there(hands, (quest, here, to), (done, sessions), &mut |waiting| {
             said.line(Step::Share, Stood::Doing, waiting);
         });
         // The one failure of a share that is the other machine's:
@@ -1432,10 +1431,10 @@ fn gift_said(hands: &mut impl Hands, quest: &str, to: &str) -> String {
 
 /// Waits until `to` says it holds the done file of each of `done` as
 /// it stands here, saying to `waiting` which it waits for, and again
-/// each [`STILL_EVERY`] with how long it has; a
-/// look that can't tell what `to` holds is waited on as one that
-/// found each owed, and said as what it was where the wait ends on
-/// it. The wait is the share step's own ([`Hands::hold_wait`]), and
+/// each [`STILL_EVERY`] with how long it has; a look that can't tell
+/// what `to` holds is waited on as one that found each owed, and said
+/// as what it was where the wait ends on it. The wait is the share
+/// step's own ([`Hands::hold_wait`]), and
 /// begins afresh where fewer are owed than at any look before, or
 /// the quest is seen to cross as a wait for its starts sees it
 /// ([`Crossed::look`]), so a large quest's handover isn't given up
@@ -1443,12 +1442,13 @@ fn gift_said(hands: &mut impl Hands, quest: &str, to: &str) -> String {
 ///
 /// Where the wait ends with `to` having said of none that it holds
 /// it, the failure arose there ([`Arose::There`]): a machine that
-/// takes no handover is that machine's to mend. Where this
-/// machine's node stopped, or what `to` holds couldn't be told, it
-/// says nothing of where.
+/// takes no handover is that machine's to mend. Where the node of
+/// `here`, the machine carried from, stopped, or what `to` holds
+/// couldn't be told, it says nothing of where. What it gives: that
+/// node by its machine's name where it stopped.
 fn held_there(
     hands: &mut impl Hands,
-    (quest, to): (&str, &str),
+    (quest, here, to): (&str, &str, &str),
     (done, sessions): (&[Done], &[Session]),
     waiting: &mut impl FnMut(String),
 ) -> Result<(), Unheld> {
@@ -1498,8 +1498,8 @@ fn held_there(
             let (why, arose) = match untold {
                 _ if hands.stopped() => (
                     format!(
-                        "this machine's node stopped before {to} said it holds the done \
-                         file of {names} as it stands here"
+                        "{here}'s node stopped before {to} said it holds the done file of \
+                         {names} as it stands here"
                     ),
                     None,
                 ),
@@ -1524,7 +1524,7 @@ fn held_there(
             // machine asked to carry back take the files once more:
             // the machine that asked stops taking them as this fails.
             let again = if hands.stopped() {
-                " once this machine's node is back".to_owned()
+                format!(" once {here}'s node is back")
             } else {
                 format!(", which goes on from what {to} holds by then")
             };
@@ -1652,30 +1652,29 @@ fn unheld(
 /// one with no record there, maybe still arriving. A look that
 /// fails, as at a node too busy to answer, is one more wait, judged by
 /// the last look that read, and said in the end where the last look
-/// failed. A wait cut short as this machine's node stops says only that,
-/// as nothing follows from it of the starts. With nothing started there,
-/// there is nothing to look for. Once each has run, it answers how many
-/// of them were parked there, never seen running.
+/// failed. A wait cut short as `here`'s node stops says only that, as
+/// nothing follows from it of the starts. What it gives: that node by
+/// its machine's name. With nothing started there, there is nothing to
+/// look for. Once each has run, it answers how many of them were
+/// parked there, never seen running.
 ///
 /// A start there runs once its work has reached it, so the wait is for
 /// nothing only while nothing of `quest` moves toward `to`: it begins
 /// again whenever a look finds it moved ([`Crossed`]), saying to
 /// `waiting` what has yet to cross, and one that fails says what still
-/// had. A hub's carry failed here after five minutes with its session's
-/// work still crossing (7 December 2026). It begins again only while a
-/// start may still come up: once every start not seen to run has a pi
-/// that ended there ([`died`]), nothing that crosses is waited for, and
-/// the wait it has left runs out. The same carry's pi ended as it
-/// arrived and was waited on for the four hours its quest kept moving.
+/// had. It begins again only while a start may still come up: once
+/// every start not seen to run has a pi that ended there ([`died`]),
+/// nothing that crosses is waited for, and the wait it has left runs
+/// out.
 ///
 /// Where `to` was asked each start first, `watched` is each done
 /// file the carry started from with the sessions it told, and a wait
-/// that fails, or that this machine's node stopping cuts short, says
+/// that fails, or that the stop of `here`'s node cuts short, says
 /// which of those files `to` never said it holds, of the starts
 /// still silent ([`unheld`]).
 fn answered(
     hands: &mut impl Hands,
-    (quest, to): (&str, &str),
+    (quest, here, to): (&str, &str, &str),
     (arrived, watched): (&[Arrived], Option<Watched<'_>>),
     waiting: &mut impl FnMut(String),
 ) -> Result<usize, String> {
@@ -1733,8 +1732,8 @@ fn answered(
                 let addresses: Vec<&str> = silent.iter().map(|one| one.address.as_str()).collect();
                 let unheld = unheld(hands, (quest, to), watched, &silent);
                 return Err(format!(
-                    "{} started on {to}, but this machine's node stopped before it could see \
-                     them run, so look with `mycelium sessions` once it is back{unheld}",
+                    "{} started on {to}, but {here}'s node stopped before it could see them run, \
+                     so look with `mycelium sessions` once it is back{unheld}",
                     addresses.join(", ")
                 ));
             }
@@ -3163,6 +3162,7 @@ mod tests {
 
     mod framed;
     mod handed;
+    mod node_stopped;
     mod refused_later;
     mod told;
 
@@ -5525,8 +5525,8 @@ mod tests {
         let said = last_said(&lines);
         assert!(
             said.contains(
-                "NAPS02 started on tern, but this machine's node stopped before it could see \
-                 them run"
+                "NAPS02 started on tern, but skiff's node stopped before it could see them \
+                 run"
             ),
             "the stop said, not a start that never ran: {said}"
         );
@@ -7634,7 +7634,7 @@ mod tests {
     // The same round: the done files a worker beside never said it
     // holds were named for every start, one seen to run there among
     // them, with the way to open it here again; and not at all where
-    // this machine's node stopped.
+    // the node of the machine carried from stopped.
     #[test]
     fn a_done_file_never_held_is_said_of_the_starts_still_silent_alone() {
         let beside = || {
@@ -7664,7 +7664,7 @@ mod tests {
         assert_eq!(done, Err(Failed { step: Step::Answer }), "{lines:?}");
         let said = last_said(&lines);
         assert!(
-            said.contains("this machine's node stopped before it could see them run")
+            said.contains("skiff's node stopped before it could see them run")
                 && said.contains("tern hasn't said it holds the done file of "),
             "a node that stops says what was never held too: {said}"
         );
@@ -7736,9 +7736,9 @@ mod tests {
         let said = last_said(&lines);
         assert!(
             said.starts_with(
-                "this machine's node stopped before tern said it holds the done file of \
-                 NAPS02 as it stands here, so no session was started there; each waits in \
-                 the handover here. Carry again once this machine's node is back, or "
+                "skiff's node stopped before tern said it holds the done file of NAPS02 as \
+                 it stands here, so no session was started there; each waits in the \
+                 handover here. Carry again once skiff's node is back, or "
             ),
             "the stop is this machine's, and so is what to wait for: {said}"
         );
