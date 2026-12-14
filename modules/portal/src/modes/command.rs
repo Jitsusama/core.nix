@@ -823,6 +823,9 @@ impl Modes {
 }
 
 #[cfg(test)]
+mod floats;
+
+#[cfg(test)]
 mod tests {
     use std::slice::from_ref;
 
@@ -858,7 +861,7 @@ mod tests {
     /// Types a line on the command line and runs it: what that did,
     /// apart from the lists a cell's name, or a place's, asks for
     /// as it's typed.
-    fn ran(modes: &mut Modes, line: &str) -> Vec<Does> {
+    pub(super) fn ran(modes: &mut Modes, line: &str) -> Vec<Does> {
         let keys: Vec<_> = format!(":{line}")
             .chars()
             .map(letter)
@@ -1160,30 +1163,6 @@ mod tests {
             assert_eq!(ran(&mut modes, line), [], "what :{line} does");
             let unknown = format!("E492: Not an editor command: {line}");
             assert_eq!(noted(&modes), [unknown.as_str()], "what :{line} says");
-        }
-    }
-
-    #[test]
-    fn ls_gives_the_keys_to_the_list_of_buffers_and_explore_to_the_list_of_every_cell() {
-        for (line, floats) in [
-            ("ls", Does::Buffers),
-            ("Ex", Does::Browse),
-            ("e .", Does::Browse),
-            ("Looks", Does::Looks),
-            ("Lo", Does::Looks),
-            ("Look", Does::Looks),
-        ] {
-            let mut modes = normal();
-            assert_eq!(ran(&mut modes, line), from_ref(&floats), ":{line}");
-            assert_eq!(modes.mode, Mode::Listed(String::new()), ":{line}");
-            assert_eq!(modes.note, None, "what :{line} says");
-            // Over a list the one named takes its place, with nothing
-            // typed over it: what he typed was typed over the other.
-            let mut modes = normal();
-            pressed(&mut modes, &[letter(' '), letter('f'), letter('g')]);
-            pressed(&mut modes, &[key(KeyCode::Esc, NONE)]);
-            assert_eq!(ran(&mut modes, line), [floats], ":{line} over a list");
-            assert_eq!(modes.mode, Mode::Listed(String::new()), ":{line}");
         }
     }
 
