@@ -385,6 +385,18 @@ fn a_star_and_a_search_asked_on_the_socket_are_answered_from_the_loops_realm() {
         found["rows"]["row:cells:cell:REEF02"]["held"]["favourite"], true,
         "and the row it finds says the star just given: {found}"
     );
+    let named = asked(json!({"id": "name", "ask": "named", "network": "repo.kelp"}));
+    assert_eq!(
+        (&named["network"], &named["place"]),
+        (&json!("repo.kelp"), &json!("network/repo.kelp")),
+        "and a network's name with the place of its page: {named}"
+    );
+    let unnamed = asked(json!({"id": "none", "ask": "named", "network": "no.such"}));
+    assert_eq!(
+        (unnamed.get("network"), unnamed.get("error")),
+        (Some(&Value::Null), None),
+        "a name no network goes by is answered as none, and as no error: {unnamed}"
+    );
     let _ = std::fs::remove_dir_all(&folder);
 }
 

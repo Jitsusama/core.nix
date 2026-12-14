@@ -9,7 +9,7 @@ What `../rouse.rs` keeps apart from itself for its length:
   holds for the node started after it. A floor and each seat's line
   settled, and when it woke each seat of the last minute, read and
   written only in a folder that is the node's account's alone.
-- `seat.rs`: a session of this machine's as a line is judged
+- `session_judged.rs`: a session of this machine's as a line is judged
   against it. What it goes by, whether it runs or parked, and each
   name its leader goes by, read from the sessions that stand; and
   who leads whom among the sessions a node holds.

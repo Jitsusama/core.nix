@@ -245,10 +245,20 @@ feed speaks.
   cut at its tail while it was read again, is held to the length it
   has. A file met
   part-written and grown since reads as one that gained samples, so
-  under a clock gone back what it grew by is counted again. A clock
+  under a clock gone back what it grew by is counted again; so too one
+  met short part-way through such a reading, as one written again in
+  place or cut at its tail, that grows back to what it held. One cut
+  and grown past the kept length between two passes is held to the old
+  length, and what it gained inside that is passed over. A kept last
+  sample whose stamp doesn't read is no mark, so a file read from its
+  start under it is counted again whole; the watch keeps none such,
+  and the notes say one. A clock
   gone back and a sample once stamped ahead can't be told apart, and
   either way the error is the size of the clock's fault; while the last
-  sample is ahead of the clock the notes say its stamp, whole.
+  sample is ahead of the clock the notes say its stamp, to the second,
+  and what the clock reads, to the minute, both in UTC: said finer,
+  the note would differ at every pass and the collection be written
+  again each time.
   Machines of one name are one in `rent`, their rates summed. Rent
   joins no budget, cap, forecast or
   finding, and nothing reads `rent` yet. `src/rent.rs` prices a span,

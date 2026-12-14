@@ -29,7 +29,9 @@ fn what_cadence_prints_reads_as_rows_and_a_headline() {
 // headline unread, and then left: as they go stale, and at once where
 // they went stale since the look, which a look and a wait that read the
 // clock apart would leave unsaid with no wake to come. Once said, stale
-// ones wake nothing, or it would wake at once again and again.
+// ones wake nothing, or it would wake at once again and again. Rows
+// with no age that no look has settled, as where the clock went back
+// between the look and the wait, are looked at again at once.
 #[test]
 fn unwatched_rows_are_woken_for_until_said_unread_and_then_left() {
     let fresh = Duration::from_mins(5);
@@ -42,6 +44,7 @@ fn unwatched_rows_are_woken_for_until_said_unread_and_then_left() {
         waiting(false, Some(fresh), fresh, false),
         waiting(false, stale, fresh, false),
         waiting(true, young, fresh, false),
+        waiting(false, None, fresh, false),
     ];
     let three = Some(Duration::from_mins(3));
     assert_eq!(
@@ -52,7 +55,8 @@ fn unwatched_rows_are_woken_for_until_said_unread_and_then_left() {
             three,
             Some(Duration::ZERO),
             Some(Duration::ZERO),
-            three
+            three,
+            Some(Duration::ZERO)
         ],
         "rows weren't woken for until their headline was said unread, or were after"
     );
@@ -134,6 +138,101 @@ fn a_kept_headline_is_said_unread_once_with_why_and_loses_its_counts() {
     assert_eq!(last_rows(&kept).len(), 1, "its rows didn't stay beside it");
 }
 
+// A headline said unread keeps who it is and what it says and nothing
+// else, so a count cadence comes to add is taken off without being
+// named here: Asked For's, which goes stale a minute after its watcher
+// leaves, and one of a name nobody listed. One that arrives unread with
+// counts, as cadence's own once did where none of his was read, loses
+// them as it is taken, and going stale after moves nothing.
+#[test]
+fn a_headline_said_unread_keeps_only_who_it_is_and_what_it_says() {
+    let mut kept = Kept::default();
+    kept.take(
+        vec![],
+        vec![json!({"key": "head:asked", "kind": "head",
+            "head": {"key": "head:asked", "place": "asked", "said": "1 of 3 with no one on it",
+                "glyph": "failed", "open": 3, "off": 1, "late": 2, "unread": false}})],
+    );
+    let stale = unread_kept(&mut kept, "stale");
+    let asked = kept.get("head:asked").expect("its headline")["head"].clone();
+    let mut kept = Kept::default();
+    let head = json!({"key": "head:spec", "kind": "head",
+        "head": {"said": "not read yet", "out": 0, "read": 0, "of": 3, "unread": true,
+            "why": "none read"}});
+    let rows = Some(vec![]);
+    let taken = took(&mut kept, Some(Made { rows, head }), || None);
+    let after = unread_kept(&mut kept, "stale");
+    assert_eq!(
+        (
+            stale,
+            asked,
+            taken,
+            after,
+            kept.get("head:spec").map(|head| head["head"].clone())
+        ),
+        (
+            true,
+            json!({"key": "head:asked", "place": "asked", "said": "1 of 3 with no one on it",
+                "glyph": "failed", "unread": true, "why": "stale"}),
+            true,
+            false,
+            Some(json!({"said": "not read yet", "unread": true, "why": "none read"}))
+        ),
+        "a headline said unread kept a count, or lost who it is or what it says"
+    );
+}
+
+// The look and the wait together, as the loop makes them, by a clock
+// made up: rows nobody watches that go stale between a look and its
+// wait are looked at again at once, said unread by that look, and then
+// waited for no more, whether a headline is kept, none is, or the one
+// kept was unread already, where a wait settled by whether the look
+// moved anything would wake at once for good. So too where the clock
+// goes back behind the rows' making between the two.
+#[test]
+fn an_unwatched_place_gone_stale_is_looked_at_once_more_and_then_left() {
+    let fresh = Duration::from_mins(5);
+    let at = |seconds: u64| std::time::UNIX_EPOCH + Duration::from_secs(1_000_000 + seconds);
+    let turns = |mut stood: Stood, moments: [(u64, u64); 2]| {
+        moments.map(|(looks, waits)| {
+            let (did, _) = looked(&mut stood, (false, at(looks)), fresh, |_| false);
+            (did, wait_of(&stood, (false, at(waits)), fresh))
+        })
+    };
+    let made = |head: Option<Value>| {
+        let mut stood = Stood {
+            made: Some(at(100)),
+            ..Stood::default()
+        };
+        if let Some(head) = head {
+            stood.kept.take(
+                vec![],
+                vec![json!({"key": "head:spec", "kind": "head", "head": head})],
+            );
+        }
+        stood
+    };
+    let read = json!({"said": "1 due", "out": 1, "unread": false});
+    let failed = json!({"said": "1 due", "unread": true, "why": "failed"});
+    let stale = [(399, 401), (401, 402)];
+    let once = || [(Look::Leave, Some(Duration::ZERO)), (Look::Unread, None)];
+    assert_eq!(
+        [
+            turns(made(None), stale),
+            turns(made(Some(read)), stale),
+            turns(made(Some(failed)), stale),
+            turns(made(None), [(200, 50), (50, 51)]),
+        ],
+        [once(), once(), once(), once()],
+        "an unwatched place gone stale wasn't looked at once more and then left"
+    );
+    assert_eq!(
+        turns(made(None), [(500, 501), (502, 503)]).map(|(_, wait)| wait),
+        [None, None],
+        "a place said unread was woken for again"
+    );
+}
+
 // The loop's own look at a place, stepped through a day by a clock made
 // up: read while watched, left while its rows are fresh, said unread
 // once as they go stale with nobody watching, read again when a watch
@@ -187,14 +286,21 @@ fn a_look_reads_a_watched_place_and_says_an_unwatched_stale_one_unread_once() {
 
 #[test]
 fn it_sleeps_the_soonest_of_the_places_waits() {
-    let minute = Duration::from_mins(1);
+    let brief = Duration::from_secs(10);
+    let longer = Duration::from_secs(20);
     let four = Duration::from_mins(4);
-    assert_eq!(soonest([Some(four), Some(minute)]), Some(minute));
-    assert_eq!(soonest([Some(minute), Some(four)]), Some(minute));
+    assert_eq!(soonest([Some(longer), Some(brief)]), Some(brief));
+    assert_eq!(soonest([Some(brief), Some(four)]), Some(brief));
     assert_eq!(
-        soonest([None, Some(four)]),
-        Some(four),
+        soonest([None, Some(longer)]),
+        Some(longer),
         "a place that waits on nothing is left out"
+    );
+    assert_eq!(
+        soonest([Some(four), None]),
+        Some(NAP),
+        "a wait is slept a nap at a time, since the clock it sleeps by stands still while \
+         the machine does, and a night asleep would leave its rows read as now"
     );
     assert_eq!(
         soonest([None, None]),

@@ -360,6 +360,40 @@ fn a_drawer_leads_with_what_he_asked_and_its_answer_and_names_one_unread() {
 }
 
 #[test]
+fn a_talk_still_on_its_way_says_how_far_it_has_come_on_its_row_and_in_its_drawer() {
+    const DRAWN: &str = "drawer:cell:KELP01";
+    let inputs = contract::inputs_but(|realm| {
+        let lines = &mut realm["talk"]["KELP01/talk-1797249000000"]["lines"];
+        let lines = lines.as_array_mut().expect("the fixture's talk has lines");
+        lines.truncate(1);
+        lines.push(json!({"stage": "reading", "at": "2026-12-14T11:51:00.000Z"}));
+    });
+    let drawer = contract::made_of(&inputs, "cell/KELP01", &[DRAWN])[DRAWN]["drawer"].clone();
+    let led: Vec<(&Value, &Value)> = (drawer["facts"].as_array().into_iter().flatten())
+        .take(2)
+        .map(|fact| (&fact["name"], &fact["said"]))
+        .collect();
+    assert_eq!(
+        led,
+        [
+            (&json!("You Asked"), &json!("is the kelp bed charted?")),
+            (&json!("How It Went"), &json!("reading"))
+        ],
+        "what he asked leads its facts with how far it has come: {drawer}"
+    );
+    assert!(
+        drawer.get("reads").is_none(),
+        "with no answer yet there is nothing a stay reads: {drawer}"
+    );
+    let row = &contract::made_of(&inputs, "cells", &[])["row:cells:cell:KELP01"]["row"];
+    assert_eq!(
+        row["side"][0],
+        json!({"said": "reading", "keep": 3}),
+        "its row says the stage first, so what he said is seen to have landed"
+    );
+}
+
+#[test]
 fn a_page_keeps_its_rows_whatever_its_cell_has_to_say() {
     let inputs = contract::inputs();
     let now = contract::now_ms();

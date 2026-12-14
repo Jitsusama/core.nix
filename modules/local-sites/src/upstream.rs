@@ -38,7 +38,11 @@
 //! An ask asked once waits for its daemon on a thread of its own too
 //! (page.rs), which a socket that takes no connection holds for as long
 //! as it takes none: so only [`ASKS`] of them wait on one feed's daemon
-//! at a time, and the next is told so at once.
+//! at a time, and the next is told so at once. An act a page asks (act.rs)
+//! waits the same way and counts among them. While one waits for its
+//! daemon's answer, a second for the same session is refused, so a press
+//! made twice steers once; and each is given a millisecond of its own to
+//! name a talk by.
 //!
 //! A page is told three things, each a JSON line carrying its watch's id:
 //! the daemon's own `records`, `changed` and `gone`, trimmed to what the
@@ -49,7 +53,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
@@ -199,7 +203,7 @@ impl Followed {
 }
 
 /// Now, in milliseconds since the epoch, as a page is told a `since`.
-fn now() -> u128 {
+pub fn now() -> u128 {
     let now = SystemTime::now().duration_since(UNIX_EPOCH);
     now.map_or(0, |now| now.as_millis())
 }
@@ -211,13 +215,17 @@ type Named = (String, String);
 pub type Leave = Arc<()>;
 
 /// Every daemon watch the server holds, by feed and kind, the one clock
-/// their tries are timed by, and the leave each feed gives its asks.
+/// their tries are timed by, the leave each feed gives its asks, the acts
+/// that wait on a daemon, by its socket and the session's address, and
+/// the last millisecond an act was given.
 #[derive(Debug)]
 pub struct Upstreams {
     followed: Mutex<BTreeMap<Named, Arc<Mutex<Followed>>>>,
     next: Mutex<u64>,
     clock: Arc<Clock>,
     asks: Mutex<BTreeMap<String, Leave>>,
+    acts: Mutex<BTreeMap<(PathBuf, String), Leave>>,
+    acted: Mutex<u128>,
 }
 
 impl Upstreams {
@@ -232,6 +240,8 @@ impl Upstreams {
             next: Mutex::default(),
             clock: Clock::start()?,
             asks: Mutex::default(),
+            acts: Mutex::default(),
+            acted: Mutex::default(),
         })
     }
 
@@ -242,6 +252,29 @@ impl Upstreams {
         let leave = asks.entry(feed.to_owned()).or_default();
         // The feed's own hold on it is one more than the asks waiting.
         (Arc::strong_count(leave) <= ASKS).then(|| Arc::clone(leave))
+    }
+
+    /// Leave to ask the daemon at `socket` to act on the session at
+    /// `address`, held until that act is answered, or none while another
+    /// act for the same session still waits on its answer.
+    pub fn leave_to_act(&self, socket: &Path, address: &str) -> Option<Leave> {
+        let mut acts = self.acts.lock().unwrap_or_else(PoisonError::into_inner);
+        // An act answered has let its leave go, and is forgotten here.
+        acts.retain(|_, leave| Arc::strong_count(leave) > 1);
+        let named = (socket.to_owned(), address.to_owned());
+        if acts.contains_key(&named) {
+            return None;
+        }
+        Some(Arc::clone(acts.entry(named).or_default()))
+    }
+
+    /// The millisecond an act asked at `now`, milliseconds since the
+    /// epoch, is given: `now`, or the first after the last given, so no
+    /// two talks this server opens go under one id.
+    pub fn acted_at(&self, now: u128) -> u128 {
+        let mut last = self.acted.lock().unwrap_or_else(PoisonError::into_inner);
+        *last = now.max(last.saturating_add(1));
+        *last
     }
 
     /// A number no reader or watch of this server has been given.
@@ -592,5 +625,39 @@ mod tests {
             None,
             "a try that had connected was said not to have, by the timer set before it did"
         );
+    }
+
+    #[test]
+    fn a_second_act_for_a_session_waits_for_the_first_to_be_answered() {
+        let upstreams = Upstreams::start().expect("a thread for the clock");
+        let node = Path::new("/run/node.sock");
+        let first = upstreams.leave_to_act(node, "SKIFF7");
+        assert!(first.is_some(), "the first act for a session was refused");
+        assert!(
+            upstreams.leave_to_act(node, "SKIFF7").is_none(),
+            "a second act was let through while the first waits"
+        );
+        assert!(
+            upstreams.leave_to_act(node, "TERN42").is_some(),
+            "an act for another session was held back"
+        );
+        assert!(
+            upstreams
+                .leave_to_act(Path::new("/run/other.sock"), "SKIFF7")
+                .is_some(),
+            "an act asked of another daemon was held back"
+        );
+        drop(first);
+        assert!(
+            upstreams.leave_to_act(node, "SKIFF7").is_some(),
+            "an act made once the first was answered was refused"
+        );
+    }
+
+    #[test]
+    fn no_two_acts_are_given_the_same_millisecond() {
+        let upstreams = Upstreams::start().expect("a thread for the clock");
+        let given = [7, 7, 5, 9, 9].map(|now| upstreams.acted_at(now));
+        assert_eq!(given, [7, 8, 9, 10, 11]);
     }
 }

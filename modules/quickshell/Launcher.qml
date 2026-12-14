@@ -67,6 +67,7 @@ import "Hearing.js" as Hearing
 import "QueryKeys.js" as QueryKeys
 import "KeyActs.js" as KeyActs
 import "ModeMarks.js" as ModeMarks
+import "Marks.js" as Marks
 import "Reading.js" as Reading
 import "SetWords.js" as SetWords
 import "CommandBinding.js" as CommandBinding
@@ -19670,7 +19671,9 @@ Scope {
                             // Each as it is now, its colour's facts too, so
                             // one held while the card is closed says what
                             // it said rather than reading its piece.
-                            readonly property var factsNow: Facts.all
+                            readonly property var factsNow: always.concat(leftOn
+                                .filter(left => !always.some(fact => fact.sign === left.sign)))
+                            readonly property var always: Facts.all
                                 .filter(fact => fact.entry.tier !== "when" && fact.piece
                                     && fact.piece.present && fact.piece.value !== "")
                                 .map(fact => ({
@@ -19684,6 +19687,39 @@ Scope {
                                 }))
                                 // The network's glyph alone says all is well.
                                 .filter(fact => fact.sign !== "" || fact.glance !== "")
+                            // What's lit and stands as nothing at the top
+                            // of the screen (Marks.footed), each its mark
+                            // alone after the rest: Keep Awake, caps lock,
+                            // the microphone muted. The margin's
+                            // corner is for what's on air and what's for
+                            // him, so here is where a mode he could forget
+                            // is seen, each time the launcher opens (Joel,
+                            // 2026-12-14: "perhaps more needs to just be in
+                            // the launcher"). One whose mark the foot wears
+                            // already, as spend's, isn't said twice. On a
+                            // machine with no cat to lay letters, what
+                            // wants him is worn here too.
+                            readonly property var leftOn: Marks.footed(Facts.all
+                                .filter(fact => fact.entry.tier === "when"
+                                    && fact.entry.mark !== null && fact.piece
+                                    && fact.piece.present && fact.piece.active
+                                    && !fact.piece.collected)
+                                .map(fact => ({
+                                    entry: fact.entry,
+                                    kind: fact.piece.kind,
+                                    hushed: fact.piece.hushed,
+                                    drawn: fact.piece.markGlyph || fact.entry.mark
+                                })), mark => Theme.pixels[mark] !== undefined, MarginSays.ledge)
+                                .map(fact => ({
+                                    entry: fact.entry,
+                                    sign: Theme.glyph[fact.drawn] ?? "",
+                                    glance: "",
+                                    least: "",
+                                    wants: false,
+                                    role: "text",
+                                    hue: ""
+                                }))
+                                .filter(fact => fact.sign !== "")
                             // As the card last showed them, while it's
                             // closed (root.cardSeen).
                             property var facts: []
@@ -19703,8 +19739,24 @@ Scope {
                             // most it's said that way since the launcher
                             // opened (root.factsWidest).
                             function place(fact) {
-                                return Math.max(measure.advanceWidth(fact.said),
+                                return Math.max(across(fact),
                                     root.factsWidest[`${fact.entry.name}:${fact.way}`] ?? 0);
+                            }
+
+                            // How wide a fact is as it's said. One that's
+                            // its mark alone is as wide as the mark's ink,
+                            // which runs past its advance where a mark is
+                            // drawn wider than its cell: the Work Network's
+                            // tunnel is 13 across on an advance of 9, and
+                            // broke out of its room once the foot wore it
+                            // alone (2026-12-14). Words after a mark take
+                            // that up, so the rest are their advance.
+                            function across(fact) {
+                                const advance = measure.advanceWidth(fact.said);
+                                if (fact.said !== fact.sign)
+                                    return advance;
+                                const ink = measure.tightBoundingRect(fact.said);
+                                return Math.max(advance, Math.ceil(ink.x + ink.width));
                             }
 
                             // What waits behind rows held still, "2 new":
@@ -19760,7 +19812,7 @@ Scope {
                                     // one room, and the time kept the
                                     // date's once the date gave way.
                                     const key = `${fact.entry.name}:${fact.way}`;
-                                    const now = measure.advanceWidth(fact.said);
+                                    const now = across(fact);
                                     if (now > (widest[key] ?? 0)) {
                                         widest[key] = now;
                                         grew = true;

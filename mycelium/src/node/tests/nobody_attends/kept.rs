@@ -185,7 +185,7 @@ async fn a_session_saying_a_host_holds_it_leaves_as_one_nobody_attends_where_its
         session.presence
     );
     let said = json!({"act": ordered::ACT, "to": "tern", "why": "to spread load"});
-    let by = ("7WRKR1", ForWhom::ASeat(None, crate::declared::Kind::Fence));
+    let by = ("7WRKR1", ForWhom::AHold(None, crate::declared::Kind::Fence));
     let judged =
         machine.carry_judged_from_here(&session, "7WRKR1", &said, by, json!({"itself": true}));
     let judged = judged.await;
@@ -283,7 +283,7 @@ async fn persons_carry_of_its_own_hold_kept(unattended: bool) -> Value {
         session.presence
     );
     assert!(
-        !machine.seats.sits("01b2", HELD),
+        !machine.in_holds.sits("01b2", HELD),
         "its node's record of seats seats it nowhere, so that record answers for no hold \
          of it"
     );

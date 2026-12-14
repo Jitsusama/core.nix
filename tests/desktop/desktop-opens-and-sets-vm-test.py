@@ -2214,7 +2214,7 @@ def pick_a_timer(desktop: Desktop, name: str) -> None:
 
 
 def shoot_now_holding_timers(desktop: Desktop, standing: str, held: str) -> None:
-    """Shoot Now with its Timers row, and the margin with its mark, at Joel's two scales.
+    """Shoot Now with its Timers row at Joel's two scales.
 
     Its drawer names what it holds, `held`, in Timers' order, the stopwatch last.
     """

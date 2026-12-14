@@ -353,15 +353,16 @@
       touch $out
     '';
 
-  # Every glyph in the margin stands the same height on the gap's middle line,
-  # however tall its font draws it, and they line up from the corner by how much
-  # each asks, in the colour that says so, and For You counts what waits on
-  # Joel, as modules/quickshell/tests/marks.qml holds them.
-  the-margins-marks-stand-level =
+  # What stands in the margin's corner as a made thing, what lies as a letter
+  # and what the launcher alone says, nothing coming while Joel types; the
+  # things on one ground line in whole screen pixels, from the corner by how
+  # much each asks; and For You counting what waits on Joel, as
+  # modules/quickshell/tests/marks.qml holds them.
+  the-margins-things-stand-level =
     let
       qt = pkgs.qt6.qtdeclarative;
     in
-    pkgs.runCommandLocal "the-margins-marks-stand-level" { } ''
+    pkgs.runCommandLocal "the-margins-things-stand-level" { } ''
       cp ${../tests/marks.qml} marks.qml
       ${copied [ "Marks.js" ]}
       cp ${../pieces/Holding.js} Holding.js
@@ -369,41 +370,6 @@
       export FONTCONFIG_FILE=${noFonts}
       ${shellFolderLint}
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml marks.qml
-      touch $out
-    '';
-
-  # Every mark the margin can show, each kind a device running low is drawn as
-  # among them, is the theme's drawing of it, standing the grid's full height
-  # and centred across it as Qt draws it, so a row of them is level and each has
-  # the same room either side (modules/quickshell/tests/drawings.qml).
-  the-margins-marks-are-drawn-level =
-    let
-      qt = pkgs.qt6.qtdeclarative;
-      # With Slack too, whose piece only a machine that brings Slack has.
-      home = account (bareNixos [
-        self.nixosModules.graphical
-        { home-manager.sharedModules = [ self.homeModules.slack ]; }
-      ]);
-      marks = lib.unique (
-        lib.filter (mark: mark != null) (
-          lib.mapAttrsToList (_: piece: piece.mark) home.jitsusama.quickshell.margin.pieces
-        )
-      );
-      drawn = lib.mapAttrs (_: mark: mark.drawn) home.jitsusama.theme.marks;
-      drawings = pkgs.writeText "Drawings.js" ''
-        .pragma library
-        var marks = ${builtins.toJSON marks};
-        var drawn = ${builtins.toJSON drawn};
-      '';
-    in
-    pkgs.runCommandLocal "the-margins-marks-are-drawn-level" { } ''
-      cp ${../tests/drawings.qml} drawings.qml
-      cp ${drawings} Drawings.js
-      ${copied [ "Devices.js" ]}
-      export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
-      export FONTCONFIG_FILE=${noFonts}
-      ${shellFolderLint}
-      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml drawings.qml
       touch $out
     '';
 

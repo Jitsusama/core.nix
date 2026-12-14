@@ -11,7 +11,7 @@
 //! So the judgement that finds a session of this machine standing
 //! in a hold the judgement before didn't find it in, or a hold
 //! lying here that lay here at none before, keeps the lines of the
-//! holds sessions stand in then ([`Shared::keep_seated`]), by the
+//! holds sessions stand in then ([`Shared::keep_sessions_lines`]), by the
 //! seating the look itself keeps them by ([`Shared::session_holds`]):
 //! one session in a hold, or the one session a hold's command
 //! resumes that no hold seats ([`Shared::resumed_alone`]). It rides
@@ -38,7 +38,7 @@
 //! hold, and what a line says besides its seat (an address, a
 //! quest, a fence), which moves no judgement to keep it.
 //!
-//! One keeps lines at a time ([`Seats::keeping`]), the look or a
+//! One keeps lines at a time ([`JudgedBefore::keeping`]), the look or a
 //! judgement: a line is written under one other name before it
 //! takes its own, and two writing one hold's would each find the
 //! other's file there.
@@ -128,12 +128,12 @@ struct Found {
 /// What the judgement before this one found, and the one turn at
 /// keeping lines.
 #[derive(Debug, Default)]
-pub(super) struct Seats {
+pub(super) struct JudgedBefore {
     last: Mutex<Found>,
     keeping: Mutex<()>,
 }
 
-impl Seats {
+impl JudgedBefore {
     /// Whether `found` holds a seat or a hold the judgement before
     /// lacked; `found` is the one before from here on either way.
     fn anew(&self, found: Found) -> bool {
@@ -157,7 +157,7 @@ impl<S: Store> Shared<S> {
     /// what keeps a line from being kept, as at a look. What it
     /// gives: a session found in a hold comes back after a boot
     /// that falls before the minute's look.
-    pub(super) fn keep_seated(&self, lying: &[hold::Held]) {
+    pub(super) fn keep_sessions_lines(&self, lying: &[hold::Held]) {
         let inner = self.lock();
         let seats = (inner.state.each_session())
             .filter(|one| one.machine == self.machine && stands(one) && !hosted(one))

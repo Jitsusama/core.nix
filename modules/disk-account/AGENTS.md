@@ -46,7 +46,8 @@ nothing and clears nothing.
   home is named after the work in it. So a record is built field by
   field, by name ([`src/serve/told.rs`][told]), and leaves out the
   disk's `path` (the key says the mount), a class's `roots`, each
-  item's `name` (its sizes stay, largest first), a swap file's `path`,
+  item's `name` (its sizes stay, largest first, with what it keeps
+  that nothing reads where the count read it), a swap file's `path`,
   the store's `store`, the `name` of each of its `other_roots` and of
   each of its `owners`, and the `item` of a budget. `count_notes` is
   how many notes the count left, and `budgets_unread`,

@@ -37,9 +37,9 @@ const UNSEEN = 360;
 const WALKS = Object.freeze(["walkingA", "walkingC", "walkingB", "walkingD"]);
 const STRIDING = Object.freeze({ goes: WALKS, climbs: WALKS });
 // The pose of each beat it holds still, or nearly: standing as it turns,
-// thinks or settles; crouched as it gathers itself, lands or perches on
-// a mark or shoved by a window; batting at the first mark before it hops
-// on; and shaking itself off after a fall. Hanging by its claws from a
+// thinks or settles; crouched as it gathers itself, lands or is shoved
+// by a window; batting at what it plays with; and shaking itself off
+// after a fall. Hanging by its claws from a
 // top's corner it's caught, it holds its side as it climbs one. At play
 // (MarginCatGames.js): sitting as the yarn comes, as it watches it go and
 // as it sends it off; its ears up as it notices, its tail going as it
@@ -47,7 +47,7 @@ const STRIDING = Object.freeze({ goes: WALKS, climbs: WALKS });
 // as it looks about, or as it follows the yarn a click sent rolling.
 // Peeking in over the screen's edge, it peers, then looks about. Its paw goes up where it faces.
 const HOLDS = { turns: "walkingB", thinks: "walkingB", settles: "walkingB", grabs: "walkingB",
-    crouches: "pouncing", lands: "pouncing", perches: "pouncing", shoved: "pouncing",
+    crouches: "pouncing", lands: "pouncing", shoved: "pouncing",
     bats: "battingLeft", shakes: "grooming", waits: "sitting", watches: "sitting",
     sends: "sitting", notices: "earFlick", eyes: "tailSwish", wiggles: "pouncing",
     pins: "battingLeft", looks: "earFlick", follows: "earFlick", peers: "sitting" };

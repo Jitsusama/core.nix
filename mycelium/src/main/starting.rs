@@ -83,6 +83,7 @@ pub(super) fn start_asked(asked: Starting) -> io::Result<Start> {
         may_cost: asked.may_cost,
         carries: false,
         none_joined: false.into(),
+        behind: false.into(),
         once: asked.once,
         title: asked.title,
         owner: asked.owner,

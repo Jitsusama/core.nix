@@ -90,7 +90,7 @@ impl<S: Store> Shared<S> {
         (over, named): (&'a [Outcome], &OnceCell<HashMap<String, Vec<&'a Outcome>>>),
     ) -> Option<Ending> {
         if self.launches_as.is_some() {
-            if let Some((hold, hosted)) = self.seats.seat_of(session) {
+            if let Some((hold, hosted)) = self.in_holds.hold_of(session) {
                 let its = over.iter().find(|outcome| outcome.id == hold);
                 return its.filter(|_| !hosted).map(|its| Ending::of(its, SEAT));
             }

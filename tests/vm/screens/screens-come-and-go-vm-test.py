@@ -20,7 +20,7 @@ if TYPE_CHECKING:
 # its asserts as it does a test's.
 pytest_plugins = ["screens_session"]
 
-# Every surface the shell keeps up while a notice, Keep Awake and dictation are on.
+# Every surface the shell keeps up while a notice, Do Not Disturb and dictation are on.
 EVERY_SURFACE = ("wallpaper", "launcher", "notifications", "margin", "dictation")
 
 
@@ -29,8 +29,8 @@ def test_a_critical_notice_is_up_before_the_screen_goes(noticed: Screens) -> Non
     noticed.wait_for_surfaces("notifications")
 
 
-def test_the_margin_shows_a_mark_and_dictation_listens_first(marked: Screens) -> None:
-    """The margin shows a mark, and dictation listens, before the screen goes."""
+def test_the_margin_stands_a_thing_and_dictation_listens_first(marked: Screens) -> None:
+    """The margin stands a thing in its corner, and dictation listens, before the screen goes."""
     marked.wait_for_surfaces("margin", "dictation")
 
 
@@ -54,8 +54,8 @@ def test_the_screen_comes_back_and_the_launcher_and_notice_with_it(back: Screens
     back.wait_for_surfaces("wallpaper", "launcher", "notifications")
 
 
-def test_the_margins_mark_and_dictations_bar_come_back(back: Screens) -> None:
-    """The margin's mark and dictation's bar come back with the screen."""
+def test_the_margins_thing_and_dictations_bar_come_back(back: Screens) -> None:
+    """The margin's thing and dictation's bar come back with the screen."""
     back.wait_for_surfaces("margin", "dictation")
 
 
@@ -91,7 +91,10 @@ def test_the_machine_sleeps_and_wakes_at_a_key_and_keeps_them_all(slept: Screens
 
 def test_after_the_wake_a_notice_still_arrives(slept: Screens) -> None:
     """After the wake, a notice still arrives."""
-    slept.machine.succeed(slept.in_niri("notify-send 'After the wake' 'Heard over the bus'"))
+    # A critical one, since Do Not Disturb is on for the margin's moon and holds any other's card.
+    slept.machine.succeed(
+        slept.in_niri("notify-send --urgency=critical 'After the wake' 'Heard over the bus'")
+    )
     slept.machine.wait_until_succeeds(
         slept.in_niri(
             "journalctl --user --unit=quickshell --output=cat"
@@ -107,11 +110,11 @@ def test_after_the_wake_dictation_still_hears_its_keys(slept: Screens) -> None:
     slept.quiet()
 
 
-def test_after_the_wake_keep_awake_let_go_takes_its_mark_away(slept: Screens) -> None:
-    """After the wake, Keep Awake let go takes its mark away."""
-    # With nothing else on, the margin goes with its last mark.
+def test_after_the_wake_do_not_disturb_ended_takes_its_moon_away(slept: Screens) -> None:
+    """After the wake, Do Not Disturb ended takes its moon away."""
+    # With nothing else on, the margin goes with its last thing.
     slept.quiet()
-    slept.machine.succeed(slept.in_niri("systemctl --user stop keep-awake.service"))
+    slept.holds_notices(held=False)
     slept.wait_for_no_surface("margin")
 
 

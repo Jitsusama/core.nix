@@ -165,7 +165,7 @@ impl Kept {
     /// where the person asked it, or the one it declared where that
     /// is stricter. A declared fence this build couldn't read is none
     /// declared.
-    fn began_in(&self) -> Kind {
+    pub(in crate::node::starts) fn began_in(&self) -> Kind {
         let asked = match self.by {
             By::Agent(kind) => kind,
             By::Person => Kind::None,

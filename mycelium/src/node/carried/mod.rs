@@ -9,6 +9,8 @@
 //!   quest and the cell that started each session.
 //! - `failed.rs`: what the node does once a carry failed, and what it
 //!   says in the handover of each session's done file.
+//! - `dated_before.rs`: what is told of a told session at rest here
+//!   whose done file is dated before its carry was ordered.
 //! - `kept.rs`: what is kept beside a failed carry's line, and the
 //!   telling an earlier run of the node left untold.
 //! - `stopped.rs`: a failed carry a stopped run of the node left, done
@@ -21,6 +23,7 @@
 //!   again after, which paces an agent's next carry of it.
 
 mod back;
+mod dated_before;
 mod failed;
 mod kept;
 mod on;

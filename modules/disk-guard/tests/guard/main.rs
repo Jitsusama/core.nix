@@ -38,6 +38,7 @@ mod counting_said;
 #[cfg(target_os = "linux")]
 mod counting_says;
 mod counting_times;
+mod counting_unread;
 #[cfg(target_os = "linux")]
 mod daemon;
 mod dead;
@@ -141,6 +142,7 @@ mod replaced;
 #[cfg(target_os = "linux")]
 mod replaced_survey;
 mod runs;
+mod runs_unread;
 mod sandbox;
 mod scratch;
 #[cfg(target_os = "linux")]

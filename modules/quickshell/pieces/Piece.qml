@@ -11,9 +11,10 @@
 //
 // Its settings from Nix, its format or its thresholds, are in `settings`.
 //
-// A piece with a mark is also drawn in the margin while it's true
-// (Margin.qml), as its mark alone, placed and coloured by its `kind` and
-// whether it's needed `now`. The launcher's Now says it in words
+// A piece with a mark is also shown at the top of the screen while it's
+// true (Margin.qml): as a made thing in the corner where the theme draws
+// its mark as one, as a letter beside the cat where it `wants` Joel and
+// has no such picture, and not at all otherwise. The launcher's Now says it in words
 // (launcher/Now.qml): its `title`, how it stands (`value`), what more
 // there is to know (`context`), and what can be done (`actions`, launcher
 // rows that run with the launcher as `shell.launcher`); `hint` is the
@@ -83,6 +84,17 @@ Item {
     // but for one with a group of its own, as what's playing has.
     property string group: kind
     property bool now: false
+    // How many letters lie beside the margin's cat for it while it wants
+    // Joel, where it's shown as letters (Margin.qml): one, or as many
+    // things as it holds for him, as For You does. And whether somebody
+    // waits on his answer to any of them, which the puppy stands for.
+    property int letters: 1
+    property bool waited: false
+    // The programs, in lower case, whose notices its letters count one
+    // each for, as For You counts a critical notice put away unread: a
+    // program showing at the top itself is one letter, never two
+    // (Marks.letters).
+    property var noticed: []
     // The program whose notices say this piece's news, as a notification
     // names it, so its mark waits while one of its cards is on screen:
     // a card or a mark, never both.
@@ -107,11 +119,6 @@ Item {
     // own: the power profile's mark says which profile is on. The mark
     // stays its name, so what Now lists is the same thing whichever it is.
     property string markGlyph: ""
-    // The launcher's place pressing its mark opens, by the name the
-    // launcher leads from (Launcher.qml's into), where the mark stands for
-    // a place of its own rather than its row in Now, as For You's tray
-    // does; "" opens Now on its row.
-    property string opens: ""
     property string hue: "machine"
     // { glyph, name, chord, run(shell) }, and a `verb` where the name is
     // too long for the launcher's foot to say beside Return. One that only

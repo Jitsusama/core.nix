@@ -249,10 +249,15 @@ fn reopen(place: &str, record: &Value, realm: &Realm) -> Value {
         .collect();
     let put_off = (record["way"] == "boot")
         .then(|| json!({"key": "verb:agents:to-reopen:notNow", "ask": {"ask": "put-off"}}));
-    let acts: Vec<Value> = std::iter::once(json!({"key": "verb:agents:to-reopen:forget",
-            "ask": {"ask": "forget", "session": text("id")}}))
-    .chain(put_off)
-    .collect();
+    let mut forget = json!({"key": "verb:agents:to-reopen:forget",
+        "ask": {"ask": "forget", "session": text("id")}});
+    // Forgetting one whose folder is gone costs nothing, since it can't
+    // be reopened anyway, so it is served as asking nothing first, as
+    // today's row of it does, though the act's word says it is costly.
+    if said["gone"] == true {
+        forget["costly"] = json!(false);
+    }
+    let acts: Vec<Value> = std::iter::once(forget).chain(put_off).collect();
     let mut from = record.clone();
     for served in ["key", "kind", "order", "row"] {
         if let Some(fields) = from.as_object_mut() {
@@ -477,6 +482,43 @@ mod tests {
                 {"said": "1 folder gone", "keep": 3, "hue": "alert"}])),
             "Reopen Them All says how many it can reopen and why not the rest"
         );
+        let forget = |id: &str| {
+            let acts = said(&format!("row:lens/standing/ended:reopen:{id}"), "acts");
+            acts.map(|acts| acts[0].clone())
+        };
+        assert_eq!(
+            forget("s-oldc01"),
+            Some(
+                json!({"key": "verb:agents:to-reopen:forget", "costly": false,
+                "ask": {"ask": "forget", "session": "s-oldc01"}})
+            ),
+            "forgetting one that can't be reopened costs nothing, so it asks nothing first"
+        );
+        assert_eq!(
+            forget("s-moor01"),
+            Some(json!({"key": "verb:agents:to-reopen:forget",
+                "ask": {"ask": "forget", "session": "s-moor01"}})),
+            "while forgetting one that can be still asks, as its word says it does"
+        );
+    }
+
+    #[test]
+    fn a_cell_in_line_says_its_place_where_another_says_it_is_moving() {
+        let made = contract::made("lens/standing/moving", &[]);
+        let said = |address: &str| {
+            let row = &made[&format!("row:lens/standing/moving:cell:{address}")]["row"];
+            (row["side"][0].clone(), row["held"]["standing"].clone())
+        };
+        assert_eq!(
+            said("LAMP02"),
+            (json!({"said": "2nd in line", "keep": 2}), json!("moving")),
+            "one waiting its turn in the machine's queue says where it stands in it"
+        );
+        assert_eq!(
+            said("TIDE01"),
+            (json!({"said": "moving", "keep": 2}), json!("moving")),
+            "and one at work says it is moving"
+        );
     }
 
     #[test]
@@ -496,6 +538,44 @@ mod tests {
                 &json!([{"said": "harbour \u{b7} joel/charts"}])
             ),
             "when its record says it closed, as a moment, and its machine and repository"
+        );
+    }
+
+    #[test]
+    fn an_ended_cell_that_went_by_a_live_ones_address_answered_nothing() {
+        let inputs = contract::inputs_but(|realm| {
+            let mut twin = realm["session"]["s-oldc01"].clone();
+            twin["presence"]["addresses"] = json!(["KELP01"]);
+            twin["presence"]["session"] = json!("s-oldk01");
+            realm["session"]["s-oldk01"] = twin;
+        });
+        let made = contract::made_of(&inputs, "lens/standing/ended", &[]);
+        let row = &made["row:lens/standing/ended:cell:KELP01"]["row"];
+        assert_eq!(
+            row["side"][0]["said"], "ended",
+            "the unread answer is the live cell's, and the ended one's row says none: {row}"
+        );
+        let live = &contract::made_of(&inputs, "cells", &[])["row:cells:cell:KELP01"]["row"];
+        assert_eq!(
+            live["side"][0]["said"], "answered",
+            "while the live one still says it answered"
+        );
+        // The same of a talk still on its way to the live one.
+        let inputs = contract::inputs_but(|realm| {
+            let mut twin = realm["session"]["s-oldc01"].clone();
+            twin["presence"]["addresses"] = json!(["KELP01"]);
+            twin["presence"]["session"] = json!("s-oldk01");
+            realm["session"]["s-oldk01"] = twin;
+            let lines = &mut realm["talk"]["KELP01/talk-1797249000000"]["lines"];
+            lines.as_array_mut().expect("the talk's lines").truncate(1);
+        });
+        let made = contract::made_of(&inputs, "lens/standing/ended", &[]);
+        let row = &made["row:lens/standing/ended:cell:KELP01"]["row"];
+        let live = &contract::made_of(&inputs, "cells", &[])["row:cells:cell:KELP01"]["row"];
+        assert_eq!(
+            (&row["side"][0]["said"], &live["side"][0]["said"]),
+            (&json!("ended"), &json!("delivered")),
+            "how far his talk has come is the live cell's to say, never the ended one's"
         );
     }
 

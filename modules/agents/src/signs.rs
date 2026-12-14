@@ -88,6 +88,16 @@ fn allowance(allowance: &Value) -> Health {
     }
 }
 
+/// Whether an allowance that could be near its limit has no share read.
+/// The one kind that couldn't is a cap in dollars with no amount
+/// allowed: it says only what was spent, limits nothing, and so never
+/// has a share. Any other with none, one of a unit this doesn't know
+/// among them, isn't known to be short of its limit.
+fn unweighed(allowance: &Value) -> bool {
+    let limitless = allowance["unit"] == "dollars" && !allowance["allowance"].is_number();
+    !limitless && !allowance["nearest"].is_number()
+}
+
 /// What an ill allowance's row says, in spend-watch's file's own words:
 /// its budget's label, how it stands, and what its feed says of it. How
 /// it stands is the budget's own where this is the allowance the budget
@@ -115,8 +125,8 @@ fn said_of(budget: &Value, ill: &Value, sharing: bool) -> String {
 /// allowance's budget. No reading where the file is of another
 /// version, stamped other than with a time, older than
 /// [`BUDGETS_STALE_MS`] or ahead of the clock, or where no allowance is
-/// ill and one declared has no share read: that one isn't known to be
-/// short of its own, and a well not known isn't said.
+/// ill and one with a limit has no share read: that one isn't known to
+/// be short of its own, and a well not known isn't said.
 #[must_use]
 pub fn budgets(spoken: &Spoken, budgets: &Value, sharing: bool, now_ms: i64) -> Option<Reading> {
     if budgets["v"].as_u64() != Some(BUDGETS_VERSION) {
@@ -142,7 +152,7 @@ pub fn budgets(spoken: &Spoken, budgets: &Value, sharing: bool, now_ms: i64) -> 
         return Some(Reading::new(Health::Good, spoken.none()));
     };
     if worst == Health::Good {
-        let read = all.iter().all(|(_, one)| one["nearest"].is_number());
+        let read = !all.iter().any(|(_, one)| unweighed(one));
         let said = spoken.word("agents:health:budgets/good");
         return read.then(|| Reading::new(Health::Good, said));
     }
@@ -328,10 +338,29 @@ mod tests {
             "one reached is bad though its feed refuses nothing, as the row draws it"
         );
         assert_eq!(
-            read(&plan(&json!({"warn": 0.8}))),
+            read(&plan(&json!({"unit": "share", "warn": 0.8}))),
             None,
             "an allowance with no reading isn't known to be short of its own, so the one \
              read and well beside it doesn't say all are"
+        );
+        let spent = json!({"unit": "dollars", "standing": "$40 spent", "warn": 0.9});
+        assert_eq!(
+            read(&plan(&spent)),
+            Some(Reading::new(Health::Good, "none near its allowance")),
+            "a cap with no amount allowed limits nothing, so it never has a share and \
+             holds nothing back"
+        );
+        let allowed = json!({"unit": "dollars", "allowance": 200.0, "warn": 0.9});
+        assert_eq!(
+            read(&plan(&allowed)),
+            None,
+            "dollars against an amount allowed, with no share read"
+        );
+        assert_eq!(
+            [json!({"unit": "tokens", "warn": 0.9}), json!({"warn": 0.9})]
+                .map(|unknown| read(&plan(&unknown))),
+            [None, None],
+            "one of a unit this doesn't know, or that says none, isn't known to limit nothing"
         );
         assert_eq!(
             read(&plan(&json!({"nearest": 0.5, "warn": 0.8}))),
@@ -392,13 +421,12 @@ mod tests {
     #[test]
     fn budgets_with_nothing_weighed_are_not_read_as_well() {
         let unread = json!([{"name": "plan", "label": "Your plan", "standing": "",
-            "allowances": [{"warn": 0.8, "said": {"state": ""}}]}]);
+            "allowances": [{"unit": "share", "warn": 0.8, "said": {"state": ""}}]}]);
         assert_eq!(
             read(&unread),
             None,
             "no allowance has a share read, so none is known to be short of its own"
         );
-
         assert_eq!(
             read(&json!([{"name": "plan", "label": "Your plan", "allowances": []}])),
             Some(Reading::new(Health::Good, "none")),
@@ -471,7 +499,7 @@ mod tests {
             Some(Reading::new(Health::Good, "all in spec"))
         );
         assert_eq!(
-            spec(json!({"out": 2, "unread": false, "said": "2 out of spec"})),
+            spec(json!({"out": 2, "unread": false, "said": "2 out"})),
             Some(Reading::new(Health::Watch, "2 out of spec")),
             "worth a look, in the launcher's words and never the headline's"
         );

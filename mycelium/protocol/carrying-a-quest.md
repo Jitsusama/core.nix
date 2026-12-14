@@ -466,7 +466,20 @@ in order and says each step:
    hasn't written it, since the session may yet write it afresh over
    what an earlier carry left or what was read half written; a carry
    whose patience ends then says, beside which sessions didn't carry
-   in time, why nothing starts from that file. At the carry's last
+   in time, why nothing starts from that file. A done file dated
+   before the carry was ordered is waited on the same, as one an
+   earlier carry left; a carry whose patience ends then says so of
+   its session where that file is not yet started from, and that
+   it may be this carry's where this machine's clock went back
+   since: written after a clock was set back, the session's own
+   done file is dated so. Where a node carried the carry on and
+   that session rests on its machine, seen running nowhere, its
+   done file not started from, the node tells whoever it tells of
+   the failure how the file is dated and the call that starts the
+   session, or, on a worker machine, that no call from another
+   machine does yet while no other session of the quest runs or is
+   parked there. Of one its sessions aren't judged for in time it
+   tells nobody, and its log says so. At the carry's last
    look, taken once each session told has carried and, in a carry
    of the whole quest, `pi-carry` has carried what no session
    held, a done file passed over so fails the carry where the

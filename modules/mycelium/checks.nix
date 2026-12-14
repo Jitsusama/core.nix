@@ -14890,8 +14890,8 @@ onLinux {
         # src/node/worker/own.rs), so by the comments
         # read its seat is still told who asked it;
         # `names` and `first_of` of
-        # src/node/ended/seats.rs, which say whose the
-        # session is, were not read. What a cell is
+        # src/node/ended/sessions_held.rs, which say whose
+        # the session is, were not read. What a cell is
         # told of its quest gains the other living
         # sessions of the quest and the one that holds
         # its purpose (`forage_cells`; `doubles` of
@@ -16844,7 +16844,18 @@ onLinux {
         # A linked end asking for a quest this machine's node holds, and one
         # document its hypha names, answered only to a worker of this
         # machine or a machine its node made, reaching the quest by this
-        # machine's own marks.
+        # machine's own marks, or, for a session the asking end's node
+        # says runs in a hold this machine's own book of starts started
+        # and not strict, any quest it holds that doesn't keep its
+        # documents home. The frame's words `held` and `below` are the
+        # asking node's own reading, and `session` the id a session it
+        # lists there said of itself, which no node proves and which
+        # reads so too where the book brought that session in or back;
+        # each is weighed only against that book and by this machine's
+        # node, which is asked once: a machine beside, and a far end
+        # whose name nothing proved ahead of its hello, are read
+        # nothing by them, and a node that gives no yes reads none.
+        # Not read: how the node reads its book for that answer.
         "frame Hypha"
         "frame Hands"
         "frame Started"

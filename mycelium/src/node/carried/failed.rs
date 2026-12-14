@@ -83,8 +83,10 @@ impl<S: Store> Shared<S> {
     /// its id and address, once their carry is kept as failed at
     /// `step`, which said `why`, added to `here`: nothing but the
     /// log's line at a step by which a start may have been asked, and
-    /// else its word in the handover and each session that left
-    /// brought back. It is apart from the keeping so that a node
+    /// else its word in the handover, each session that left brought
+    /// back, and then what it reads of one at rest over a done file
+    /// dated before the carry ([`Self::dated_before`]). It is apart
+    /// from the keeping so that a node
     /// started again does it of a carry a stopped run kept as failed
     /// ([`Self::back_stopped`]).
     pub(in crate::node) async fn back_failed(
@@ -208,6 +210,10 @@ impl<S: Store> Shared<S> {
                 }
             }
         }
+        // After each that left is brought back or held as owed its
+        // start, so no bring-back waits on a look at one that didn't.
+        self.dated_before(sessions, (&handover, began), (quest, to, step), &mut here)
+            .await;
         here
     }
 

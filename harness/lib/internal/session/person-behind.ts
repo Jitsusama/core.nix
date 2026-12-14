@@ -23,8 +23,13 @@
  *   spoke in the log it left ({@link SPOKE_CARRY});
  * - its node says the person asked its start (lib/mesh/started-own.ts):
  *   at their own machine, or of a cell they were joined to as it asked
- *   for a line they typed there. Asked of a pi of its own alone: a
- *   host's node speaks of the host's start and of no conversation's.
+ *   for a line they typed there, or of a session that said they
+ *   were behind it as it asked. That last is a session's word about
+ *   itself and goes one start and no further ({@link handsOn}): a
+ *   session started for their work is one they are behind, and one
+ *   that session starts is not. Asked of a pi of its own alone: a
+ *   host's node speaks of the host's start and of no
+ *   conversation's.
  *
  * Never where the session runs for another's, as a subagent does, or
  * where its node says its start has no person (no-person.ts).
@@ -47,7 +52,11 @@ import {
 	sessionSlot,
 } from "../../core/session/index.ts";
 import { drivenBeforeRoll } from "../../mesh/own-window.ts";
-import { type PersonAsked, personAskedStart } from "../../mesh/started-own.ts";
+import {
+	behindStart,
+	type PersonAsked,
+	type SaidBehind,
+} from "../../mesh/started-own.ts";
 import { workerSocket } from "../../mesh/worker-socket.ts";
 import { isRecord } from "../record.ts";
 import { isPersonsOwnText, userTextOf } from "./driven.ts";
@@ -72,17 +81,35 @@ export type Behind =
 			readonly by: "start";
 			/** The machine whose node said so. */
 			readonly from: string;
-			/** The cell that asked the start for them, where one did. */
+			/**
+			 * The cell that asked the start for them, or said they were
+			 * behind it as it asked, where one did.
+			 */
 			readonly cell?: string;
 	  };
+
+/**
+ * Whether who is behind a session is its own to say with a start it
+ * asks: its log holds a line of theirs, or they asked its start
+ * themselves. Where a cell stands between them and its start, by
+ * asking it for them or by saying they were behind it, the word ends
+ * here. Nothing counts the starts between a session and a line of
+ * theirs, so a word that passed from each to the next would let
+ * every session grown from one line act in their name.
+ */
+export function handsOn(behind: Behind | undefined): boolean {
+	return (
+		behind !== undefined && (behind.by === "line" || behind.cell === undefined)
+	);
+}
 
 /** How long a session's node gets to say who asked its start. */
 const NODE_WITHIN_MS = 3_000;
 
 /** What a session keeps of its node's word, for its life in this process. */
 interface Kept {
-	/** The node's word that the person asked the start, once it said so. */
-	start?: PersonAsked;
+	/** The node's word of who is behind the start, once it said one. */
+	start?: PersonAsked | SaidBehind;
 }
 
 function kept(session: SessionRef): Kept {
@@ -152,34 +179,75 @@ export function startHandedFor(
 }
 
 /**
+ * The person's own lines in the log `branch`, oldest first. A line
+ * `args`, pi's command line, handed it is whoever started pi's and is
+ * none of theirs, nor is one an earlier start wrote down as handed.
+ * With `doubted`, said where a node can be asked of the start, a log
+ * that keeps no start has its first line left out.
+ */
+function personsLines(
+	branch: readonly unknown[],
+	args: readonly string[],
+	doubted: boolean,
+): string[] {
+	const kept = handedIn(branch);
+	const starts = [startWords(args), ...kept];
+	let unread = doubted && kept.length === 0;
+	return branch.flatMap((entry) => {
+		const text = userTextOf(entry);
+		if (text === undefined || !isPersonsOwnText(text)) return [];
+		const first = unread;
+		unread = false;
+		return first ||
+			starts.some((start) =>
+				takeStartWords({ ...start, later: [...start.later] }, text),
+			)
+			? []
+			: [text];
+	});
+}
+
+/**
+ * The newest line of the person's own in the log `branch`, read as
+ * {@link personSpokeIn} reads one; none where it holds none, as in a
+ * session only its node vouches for.
+ */
+export function personsNewestLine(
+	branch: readonly unknown[],
+	args: readonly string[] = commandLine(),
+	doubted: boolean = nodeToAsk(process.env) !== undefined,
+): string | undefined {
+	return personsLines(branch, args, doubted).at(-1);
+}
+
+/**
+ * Whether the person wrote a line of their own in the log `branch`
+ * after its first `place` entries, read as {@link personSpokeIn} reads
+ * the whole of it.
+ */
+export function personSpokeAfter(
+	branch: readonly unknown[],
+	place: number,
+	args: readonly string[] = commandLine(),
+	doubted: boolean = nodeToAsk(process.env) !== undefined,
+): boolean {
+	return (
+		personsLines(branch, args, doubted).length >
+		personsLines(branch.slice(0, place), args, doubted).length
+	);
+}
+
+/**
  * Whether the log `branch` holds a line of the person's own, or rolled
- * from one that did. A line `args`, pi's command line, handed it is
- * whoever started pi's and is none of theirs, nor is one an earlier
- * start wrote down as handed. With `doubted`, said where a node can
- * be asked of the start, a log that keeps no start has its first line
- * left out, and a roll that said no word of its own says nothing.
+ * from one that did. With `doubted`, a roll that said no word of its
+ * own says nothing.
  */
 export function personSpokeIn(
 	branch: readonly unknown[],
 	args: readonly string[] = commandLine(),
 	doubted: boolean = nodeToAsk(process.env) !== undefined,
 ): boolean {
-	const kept = handedIn(branch);
-	const starts = [startWords(args), ...kept];
-	let unread = doubted && kept.length === 0;
-	const spoke = branch.some((entry) => {
-		const text = userTextOf(entry);
-		if (text === undefined || !isPersonsOwnText(text)) return false;
-		const first = unread;
-		unread = false;
-		return !(
-			first ||
-			starts.some((start) =>
-				takeStartWords({ ...start, later: [...start.later] }, text),
-			)
-		);
-	});
-	if (spoke) return true;
+	if (personsLines(branch, args, doubted).length > 0) return true;
 	const rolled = rolledFrom(branch)?.carried[SPOKE_CARRY];
 	if (typeof rolled === "boolean") return rolled;
 	return !doubted && drivenBeforeRoll(branch);
@@ -193,8 +261,10 @@ export interface BehindReads {
 	readonly env?: NodeJS.ProcessEnv;
 	/** Pi's command line. */
 	readonly args?: readonly string[];
-	/** Ask a node who asked this process's start. */
-	readonly ask?: (socket: string) => Promise<PersonAsked | undefined>;
+	/** Ask a node who is behind this process's start. */
+	readonly ask?: (
+		socket: string,
+	) => Promise<PersonAsked | SaidBehind | undefined>;
 }
 
 /**
@@ -215,8 +285,7 @@ export async function personBehind(
 	}
 	const state = kept(session);
 	if (state.start === undefined) {
-		const ask =
-			reads.ask ?? ((at: string) => personAskedStart(at, NODE_WITHIN_MS));
+		const ask = reads.ask ?? ((at: string) => behindStart(at, NODE_WITHIN_MS));
 		try {
 			const said = socket === undefined ? undefined : await ask(socket);
 			if (said !== undefined) state.start = said;
@@ -226,9 +295,10 @@ export async function personBehind(
 	}
 	const start = state.start;
 	if (start === undefined) return undefined;
+	const cell = "cell" in start ? start.cell : start.typed?.cell;
 	return {
 		by: "start",
 		from: start.from,
-		...(start.typed === undefined ? {} : { cell: start.typed.cell }),
+		...(cell === undefined ? {} : { cell }),
 	};
 }

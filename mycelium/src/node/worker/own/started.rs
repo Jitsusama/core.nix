@@ -31,7 +31,7 @@ pub(in crate::node::worker) struct Started {
     #[serde(skip_serializing_if = "Option::is_none")]
     relayed_from: Option<String>,
     /// Who the node that relayed it says asked it, where the book
-    /// keeps that of it.
+    /// keeps that of it with the hash of a seed.
     #[serde(skip_serializing_if = "Option::is_none")]
     asked: Option<SaidAsked>,
     /// What the book keeps of its asking ([`super::super::sprout::told`]).
@@ -43,7 +43,10 @@ pub(in crate::node::worker) struct Started {
 /// that node said relaying it here and this node's book keeps
 /// ([`crate::node::starts::Kept::asked`]): only of a start this node
 /// took as its maker's, so on the word of the machine that made this
-/// one, over a link whose key proved it.
+/// one, over a link whose key proved it. It is there for a session
+/// to tell the seed it was handed by, so none is said of a start
+/// whose line keeps no hash of one: how its asker's hold stood says
+/// who asked that one ([`super::super::sprout::told`]).
 #[derive(Debug, serde::Serialize)]
 struct SaidAsked {
     /// Who asked: `"person"`, or `{"cell": ADDRESS}`.
@@ -117,7 +120,7 @@ pub(in crate::node::worker) fn started<S: Store>(
         Some(SaidAsked {
             by: said.by,
             at: said.at,
-            words: said.words,
+            words: said.words?,
             from: one.relayed_from.clone()?,
         })
     });

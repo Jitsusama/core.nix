@@ -112,6 +112,7 @@ describe("bus names are declared by a library, not an extension", () => {
 			"review:line-notice:v1",
 			"review:ready:v1",
 			"review:request:v1",
+			"session:approval-withdraw:v1",
 			"session:change-authored-ask:v1",
 			"session:change-closed:v1",
 			"session:changes-proposed:v1",

@@ -21,9 +21,13 @@
 //! writes under, so the lines themselves are paced, whatever sessions
 //! they are of: [`WHYS_MOST`] in any [`ANEW_AFTER`], the rest held
 //! back, counted in a line of their own and said as that pace lets
-//! them be, the one held back longest first, so no id picked to sort
-//! before another's keeps its line from it. Each of these bounds is
-//! said in RETRIES.md too.
+//! them be, the one held back longest first, so among the sessions
+//! that hold a place no id picked to sort before another's keeps its
+//! line from it. A session that went unsaid for want of a place has
+//! no such turn: a place that frees goes to whichever unsaid session
+//! the reading holds first, so ids picked to sort first can keep that
+//! session's line from it still, through the [`TOLD_MOST`] places.
+//! Each of these bounds is said in RETRIES.md too.
 
 use std::collections::{BTreeMap, HashSet, VecDeque};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -93,7 +97,7 @@ const WHYS_MOST: usize = 512;
 /// The log is told [`WHYS_MOST`] whys in any [`ANEW_AFTER`] and no
 /// more. One past them is held back: its session takes its place as
 /// any does, the way kept as owed, and the log is told how many were
-/// held back, once in [`ANEW_AFTER`], each counted in one such line.
+/// held back, once in [`ANEW_AFTER`], each holding counted in one such line.
 /// A why held back is said at the first judgement at which it may be,
 /// where its session's presence stands then and fails that way still;
 /// of a session that left first, the count is all the log holds. Of
@@ -295,7 +299,7 @@ impl Table {
     /// and of two owed it as long the one whose session's id sorts
     /// first; and each that is owed none at one turn, after them.
     ///
-    /// A reading holds its presences by their sessions' ids, which
+    /// A reading holds its presences by ids or by files' names, which
     /// their writers pick, and the pace's lines go to those told of
     /// first. In the reading's order alone, a writer of more ids than
     /// the pace has lines, each sorting before a session that stands,
@@ -304,6 +308,15 @@ impl Table {
     /// for the whys held back before it, which are no more than the
     /// sessions kept hold: [`TOLD_MOST`] held and as many that left,
     /// each owed as many ways as a mission has words for.
+    ///
+    /// That wait is bounded and may be long. A way stays owed from
+    /// when it was held back for as long as its session is kept,
+    /// whether or not its mission fails that way still, and a mission
+    /// fails in 37 ways. So a writer that turns each of the 1,023
+    /// other sessions held through every way while the pace is spent
+    /// has 37,851 whys held back before a session's that fails after
+    /// them, 74 times the [`WHYS_MOST`] of an [`ANEW_AFTER`]: some
+    /// twelve hours.
     fn turn<'read>(&self, presence: &'read Presence) -> (bool, Option<(Instant, &'read str)>) {
         let session = presence.session.as_str();
         let said = (self.of.get(session)).or_else(|| self.gone.get(session));
@@ -329,7 +342,9 @@ impl Table {
     /// fails in no way. A way the log may not be told yet
     /// ([`Self::may_say`]) is kept as owed from `now` and counted
     /// once as held back, and is said at the first look at its
-    /// session at which it may be.
+    /// session at which it may be. What is counted is that holding,
+    /// kept for as long as its session is: a session forgotten
+    /// ([`Self::forgets`]) and back is held anew and counted again.
     fn says(&mut self, presence: &Presence, now: Instant) -> Says {
         let said = presence.body.get("mission");
         let place = self.of.contains_key(&presence.session) || self.of.len() < TOLD_MOST;
@@ -380,12 +395,15 @@ impl Table {
     /// Tells the log at `now` that whys are held back and how many
     /// were that no such line counted before, where any were and
     /// [`ANEW_AFTER`] has passed since the last such line, if there
-    /// was one: so each why held back is counted in one line, said
+    /// was one: so each holding back is counted in one line, said
     /// at the judgement that held it back or at the first one
     /// [`ANEW_AFTER`] or more from the last such line. It is the last
     /// line of its judgement, after each why said there, and no order
     /// is given past that: a why counted in a line that waited may be
-    /// said at a judgement before that line.
+    /// said at a judgement before that line. The count is of holdings
+    /// and not of sessions and ways: a session and a way held anew
+    /// ([`Self::says`]) are counted again, and a holding that waits
+    /// for its line as its node stops is counted in none.
     fn tells_held(&mut self, now: Instant) {
         let waited =
             (self.held_at).is_none_or(|at| now.saturating_duration_since(at) >= ANEW_AFTER);
