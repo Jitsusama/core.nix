@@ -45,11 +45,12 @@
 //! the gate kept in a file of its own, which the gate reads from
 //! main as it reads the rule and names in a line `watched BLOB`.
 //! That blob is held to main's copies of the part by the same term.
-//! Where main at the head's merge base holds the part, a log with
-//! no such line is no pass, since a gate that read none of main's
-//! ran it. Where that base is older than the part, a log without
-//! the line is told as holding none, so a run from before the part
-//! stands for a head cut before it.
+//! Where main at the head's merge base holds the part and holds it
+//! still, a log with no such line is no pass, since a gate that read
+//! none of main's ran it. Where that base is older than the part, or
+//! main has taken the part back, a log without the line is told as
+//! owing none, so a run from before the part stands for a head cut
+//! before it.
 //!
 //! changed-checks leaves to this gate the checks that build the
 //! crate again to run its tests (`left-to-the-gate.txt`, read at the
