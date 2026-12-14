@@ -681,6 +681,10 @@ address it goes by, or that inbox can't be read, since only there are
 its presences and inboxes at hand. A parked session still bars it by
 its unread steers and its question to the person, since its holder
 starts it again on either; one whose pi quit bars it by its steers.
+A node wakes no parked session for a `park` dated no later than its
+own clock (The Socket), so one waiting unread is not counted among
+those steers, nor among a standing session's; a file there that
+can't be read is.
 The jobs are read between two looks at the sessions: the earlier as
 the node last judged them before the read, the later of a judgement
 begun once the jobs were read. A session in the hold that came

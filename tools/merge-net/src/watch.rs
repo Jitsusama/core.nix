@@ -141,8 +141,8 @@ const AT_MOST: usize = 48;
 /// run opens a connection to the machine's nix store, a sandbox's door
 /// to it takes 256 callers (`modules/nix-daemon/nixos.nix`), and a run
 /// the door shuts out ends a search with nobody blamed. Searches at 32
-/// would have made the most a machine may see 276, and at 48, 454;
-/// held to this, it is 218 and 250.
+/// would make the most a machine may see 280, and at 48, 458;
+/// held to this, it is 222 and 254.
 const SEARCHED: usize = 24;
 
 /// The room the searches take of a net that runs `count` at once.
@@ -243,7 +243,7 @@ fn counted(said: Option<&std::ffi::OsStr>) -> (usize, Option<String>) {
 /// tests that run behind their rounds `trailing::AT_ONCE`, which a
 /// round of more tests than `count` has beside it from its start. On
 /// 5 December the count was said to buy four times itself, which holds
-/// for no count: three buys 24.
+/// for no count: three buys 28.
 fn most(count: usize) -> usize {
     let room = searched(count);
     let searches = searches_in(count);
@@ -4460,26 +4460,26 @@ mod tests {
         // What a machine may see is worked out here by hand for each count:
         // the round, the quick look, each search's merges twice over with
         // its ask of main's newest head, the six that settle alone and
-        // the four behind their rounds.
+        // the eight behind their rounds.
         let log =
             |state: &State| fs::read_to_string(state.root.join("logs/net.log")).unwrap_or_default();
         for (count, at_most) in [
-            (3, 3 + 3 + 2 * (3 + 1) + 6 + 4),
-            (6, 6 + 6 + 2 * (6 + 3 + 2) + 6 + 4),
-            (12, 12 + 12 + 2 * (12 + 6 + 4 + 3 + 4) + 6 + 4),
+            (3, 3 + 3 + 2 * (3 + 1) + 6 + 8),
+            (6, 6 + 6 + 2 * (6 + 3 + 2) + 6 + 8),
+            (12, 12 + 12 + 2 * (12 + 6 + 4 + 3 + 4) + 6 + 8),
             (
                 24,
-                24 + 24 + 2 * (24 + 12 + 8 + 6 + 4 + 4 + 3 + 3 + 8) + 6 + 4,
+                24 + 24 + 2 * (24 + 12 + 8 + 6 + 4 + 4 + 3 + 3 + 8) + 6 + 8,
             ),
             // Past 24 the searches take no more, so only the round and
             // the quick look grow.
             (
                 32,
-                32 + 32 + 2 * (24 + 12 + 8 + 6 + 4 + 4 + 3 + 3 + 8) + 6 + 4,
+                32 + 32 + 2 * (24 + 12 + 8 + 6 + 4 + 4 + 3 + 3 + 8) + 6 + 8,
             ),
             (
                 48,
-                48 + 48 + 2 * (24 + 12 + 8 + 6 + 4 + 4 + 3 + 3 + 8) + 6 + 4,
+                48 + 48 + 2 * (24 + 12 + 8 + 6 + 4 + 4 + 3 + 3 + 8) + 6 + 8,
             ),
         ] {
             assert_eq!(most(count), at_most, "the most at once at {count}");
@@ -4494,12 +4494,14 @@ mod tests {
             );
             assert_eq!(state.count(), Some((count as u64, None)), "kept for status");
         }
-        assert!(
-            most(AT_MOST) <= 256,
-            "the most a machine may see at the highest count passes the 256 callers \
-             a sandbox's door to the nix store takes: {}",
-            most(AT_MOST)
-        );
+        for count in 3..=AT_MOST {
+            assert!(
+                most(count) <= 256,
+                "the most a machine may see at {count} passes the 256 callers a \
+                 sandbox's door to the nix store takes: {}",
+                most(count)
+            );
+        }
         let (count, why) = counted(Some(std::ffi::OsStr::new("2")));
         let wrong = state("count-wrong").at_once(count);
         count_told(&wrong, why.as_deref());
@@ -6823,8 +6825,8 @@ mod tests {
         );
         assert!(
             told.contains(
-                "running long with no place behind the round, where 5 tests' runs wait or \
-                 go and 4 go at once, these run in it: vm-further"
+                "running long with no place behind the round, where 9 tests' runs wait or \
+                 go and 8 go at once, these run in it: vm-further"
             ),
             "a round didn't say how many runs wait or go where they are over the bound: \
              {told}"
@@ -6916,15 +6918,15 @@ mod tests {
                     ("h".into(), "vm-long-0".into()),
                     ("h".into(), "vm-long-1".into())
                 ],
-                vec![false, false, true, true, true, true]
+                [vec![false; 2], vec![true; trailing::AT_ONCE]].concat()
             ),
             "a round left more tests behind it than run there at once, or not its longest"
         );
         let told = said(&state);
         assert!(
             told.contains(
-                "running long with no place behind the round, where 4 tests' runs wait or \
-                 go and 4 go at once, these run in it: vm-long-0, vm-long-1"
+                "running long with no place behind the round, where 8 tests' runs wait or \
+                 go and 8 go at once, these run in it: vm-long-0, vm-long-1"
             ),
             "a round that ran its long tests with no place didn't say which: {told}"
         );

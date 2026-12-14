@@ -544,11 +544,9 @@ mod tests {
         let cells: Vec<Cell> = names
             .iter()
             .map(|machine| Cell {
-                address: "CELL01",
-                name: "A Cell",
-                session: "s-cell01",
                 machine,
                 standing: Standing::Moving,
+                ..survey::fixture::CELLS[0]
             })
             .collect();
         let survey = Survey {

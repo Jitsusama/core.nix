@@ -905,9 +905,9 @@ to 48. The count is a round's. The quick look beside it runs as many
 again. Each search for what broke a test tries up to the count of merges a
 step, 24 at most, two runs to a merge, and searches that start one after
 another each keep what they took. A few runs more settle beside them, and
-up to four tests that run long go on behind their rounds. So a machine
+up to eight tests that run long go on behind their rounds. So a machine
 sizing against a limit allows the most the net may run at once, which is
-24 at three, 44 at six, 92 at twelve, 202 at 24, 218 at 32 and 250 at 48,
+28 at three, 48 at six, 96 at twelve, 206 at 24, 222 at 32 and 254 at 48,
 under the 256 callers a sandbox's door to the nix store takes. The net
 reads the count as it starts and says it, with that
 most, in its log, and `merge-net status` says the count after. A count the
@@ -917,6 +917,18 @@ net); one over 48 runs 48; what is no number runs three; and a count set
 to nothing runs twelve. The log and status say which and why. A switch
 leaves a running net be, so a changed count takes a restart of the unit,
 which loses the runs under way; the round starts again.
+
+A check whose passes took under a minute is asked for with
+`NIX_OFFLOAD_CORES=2` in its run's environment. nix-offload doesn't read
+the word. A machine that puts a door before it, counting the cores its
+callers ask the store for, reads it there, and so lets more of a round's
+quick checks by at once: on 2026-12-14 a round built 318 checks, 164 of
+them in under a minute, each asking for eight. A longer check, and one no
+pass says the length of, says nothing and gets the door's own count, or
+what the net's own environment says. A VM test says nothing however quick,
+whole or narrowed to its subtests, since it boots a machine that takes the
+cores it was made with. The lengths are read from the results again every
+five minutes, not for each check.
 
 A branch built before its rebase, or that built only some of
 what it named, merges a red check main never ran; on 2026-11-08 four were
@@ -1130,7 +1142,7 @@ ahead of them all: such a test waits on that machine and on none of the net's
 builders. No more start at once for it, and a listed test that is built on the
 net's machine after all keeps the early place.
 
-Up to four such tests run at once, over the count a round runs at, and a round
+Up to eight such tests run at once, over the count a round runs at, and a round
 leaves no more than have a place there, the longest first of those new to it.
 A test with a run already behind a round keeps its place, and a further long
 test runs in its round, which says so: it is judged sooner there than it would

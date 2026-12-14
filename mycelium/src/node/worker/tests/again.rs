@@ -10,7 +10,7 @@ use std::fs;
 use serde_json::{Value, json};
 
 use super::presence;
-use super::reads::{client_of, room_below};
+use super::reads::{client_of, worker_below};
 use crate::node::tests::P4242;
 
 // On a room the held folder is the node's alone, so a session could
@@ -102,7 +102,7 @@ async fn a_session_names_its_own_holds_next_program_and_none_others() {
 #[tokio::test]
 async fn a_session_run_as_its_nodes_own_account_names_no_next_program() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let mut beside = room_below(dir.path(), Some("\"fence\""), Some(P4242));
+    let mut beside = worker_below(dir.path(), Some("\"fence\""), Some(P4242));
     beside.starts_apart = false;
     let held = beside.held.clone();
     tokio::task::spawn_blocking(move || {
@@ -141,7 +141,7 @@ async fn a_hold_its_node_said_no_agent_fence_of_names_no_next_program() {
         ),
     ] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let machine = room_below(dir.path(), said, Some(P4242));
+        let machine = worker_below(dir.path(), said, Some(P4242));
         let held = machine.held.clone();
         tokio::task::spawn_blocking(move || {
             let mut within = client_of(&machine);
@@ -168,7 +168,7 @@ async fn a_hold_its_node_said_no_agent_fence_of_names_no_next_program() {
 #[tokio::test]
 async fn a_process_whose_start_cant_be_read_names_no_next_program() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let machine = room_below(dir.path(), Some("\"fence\""), Some(P4242));
+    let machine = worker_below(dir.path(), Some("\"fence\""), Some(P4242));
     let pid = std::process::id().to_string();
     fs::remove_file(dir.path().join("proc").join(pid).join("stat"))
         .expect("when it started is said no more");
@@ -187,7 +187,7 @@ async fn a_process_whose_start_cant_be_read_names_no_next_program() {
 #[tokio::test]
 async fn a_process_below_no_hold_names_no_next_program() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let machine = room_below(dir.path(), None, None);
+    let machine = worker_below(dir.path(), None, None);
     let held = machine.held.clone();
     tokio::task::spawn_blocking(move || {
         let mut below = client_of(&machine);
@@ -232,7 +232,7 @@ const PATHS_OF_NO_RECORD: [&str; 11] = [
 /// The node of a machine laid under `dir` that says the agent fence
 /// of its hold 5e551011, this process below that hold's program.
 fn fenced(dir: &std::path::Path) -> crate::node::Shared<crate::store::memory::Memory> {
-    room_below(dir, Some("\"fence\""), Some(P4242))
+    worker_below(dir, Some("\"fence\""), Some(P4242))
 }
 
 /// What a model's flag may not be given after the session `id`: each
@@ -276,7 +276,7 @@ fn words_that_name_no_model(id: &str) -> Vec<Value> {
 #[tokio::test]
 async fn a_command_that_isnt_pi_reopening_a_session_is_named_for_none() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let machine = room_below(dir.path(), Some("\"fence\""), Some(P4242));
+    let machine = worker_below(dir.path(), Some("\"fence\""), Some(P4242));
     let held = machine.held.clone();
     tokio::task::spawn_blocking(move || {
         // The hold is a sprout's, as a room's lanes are.
@@ -395,7 +395,7 @@ async fn a_session_is_named_again_by_its_records_whole_path() {
 #[tokio::test]
 async fn a_session_takes_back_the_program_it_named_and_no_others_word() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let machine = room_below(dir.path(), Some("\"fence\""), Some(P4242));
+    let machine = worker_below(dir.path(), Some("\"fence\""), Some(P4242));
     let held = machine.held.clone();
     tokio::task::spawn_blocking(move || {
         let said = |file: &str| fs::read_to_string(held.join(file)).ok();
@@ -468,7 +468,7 @@ async fn a_session_takes_back_the_program_it_named_and_no_others_word() {
 #[tokio::test]
 async fn a_taking_back_leaves_each_word_that_is_anothers() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let machine = room_below(dir.path(), Some("\"fence\""), Some(P4242));
+    let machine = worker_below(dir.path(), Some("\"fence\""), Some(P4242));
     let held = machine.held.clone();
     tokio::task::spawn_blocking(move || {
         let said = |file: &str| fs::read_to_string(held.join(file)).ok();
@@ -568,7 +568,7 @@ async fn a_taking_back_leaves_each_word_that_is_anothers() {
 #[tokio::test]
 async fn a_naming_that_fails_leaves_none_half_made() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let machine = room_below(dir.path(), Some("\"fence\""), Some(P4242));
+    let machine = worker_below(dir.path(), Some("\"fence\""), Some(P4242));
     let held = machine.held.clone();
     tokio::task::spawn_blocking(move || {
         let said = |file: &str| fs::read_to_string(held.join(file)).ok();
@@ -675,7 +675,7 @@ async fn a_naming_is_taken_back_only_for_a_process_its_node_places_in_a_hold() {
         ),
     ] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let mut machine = room_below(dir.path(), said, program);
+        let mut machine = worker_below(dir.path(), said, program);
         machine.starts_apart = apart;
         if unread {
             let pid = std::process::id().to_string();

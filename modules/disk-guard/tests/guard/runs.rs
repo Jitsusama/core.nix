@@ -94,6 +94,27 @@ fn runs_that_arent_whole_blocks_are_kept_to_the_byte() {
     );
 }
 
+// A length is kept beside one bit that says whether stretches follow,
+// so the longest a file keeps is half what a number holds. Only a
+// damaged item says a run longer, and one such run mustn't cost the
+// disk its count, nor be kept as a short one.
+#[test]
+fn a_run_too_long_to_keep_is_kept_as_the_longest_there_is_a_number_for() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("long.runs");
+    let longest = (1 << 63) - 1;
+    write(&path, None, &mut vec![run(1, longest, 0)], &mut Vec::new()).unwrap();
+    assert_eq!(read(&path), [run(1, longest, 0)], "the longest is kept");
+    for longer in [1 << 63, u64::MAX] {
+        write(&path, None, &mut vec![run(1, longer, 0)], &mut Vec::new()).unwrap();
+        assert_eq!(
+            read(&path),
+            [run(1, longest, 0)],
+            "a run of {longer} bytes is kept as other than the longest"
+        );
+    }
+}
+
 #[test]
 fn a_file_cut_short_within_a_run_is_damage_rather_than_fewer_runs() {
     let dir = tempfile::tempdir().unwrap();

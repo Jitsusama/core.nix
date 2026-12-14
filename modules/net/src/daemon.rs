@@ -39,7 +39,7 @@ use crate::awake;
 use crate::collect::{self, Said};
 use crate::history::{self, Moment};
 use crate::homekit::heard;
-use crate::model::{self, Kept};
+use crate::model::{self, Kept, Network};
 use crate::record::{self, Record};
 use crate::room;
 use crate::serve as served;
@@ -123,16 +123,11 @@ pub fn run() -> Result<(), String> {
     // Said once its socket is served, so health times each restart by it.
     eprintln!("net: ready in {} ms", started.elapsed().as_millis());
     let (agent, at_home) = agents();
-    // Each TV's last answer, so a minute it's silent keeps its name, kept
-    // between runs so a TV asleep through an update keeps it too.
-    let (mut tv_file, mut tvs) = KeptTvs::recalled(&state);
-    // What each TV's screen showed at the last look, and the agent its
-    // apps are asked through.
-    let mut screens = apps::Screens::default();
-    let screen_agent = apps::agent();
-    // Whether the last minute's record took this machine as away, when
-    // whatever answers at a TV's address is a stranger's.
-    let mut away = false;
+    let mut tvs = Televisions::recalled(&state);
+    // Whether the last record took this machine as away, when whatever
+    // answers at a TV's address is a stranger's: at the start, the one a
+    // daemon before this one wrote, while it's fresh.
+    let mut away = away_at_start(&record);
     // Each paired accessory's pairing and last reading, so a minute it's
     // silent keeps what it said.
     let mut accessories = heard::Heard::default();
@@ -153,16 +148,7 @@ pub fn run() -> Result<(), String> {
         let receivers = each(&heard, sony::listed, |at| read_receiver(&at_home, at));
         let printers = each(&heard, hp::listed, |at| read_printer(&at_home, at));
         let apple_tvs = each(&heard, airplay::listed, |at| read_apple_tv(&at_home, at));
-        let mut televisions = samsung::ask(&mut tvs, &heard, |address| {
-            read_television(&at_home, address)
-        });
-        tv_file.keep(&tvs);
-        let looks = screens.look(&mut televisions, away, |address, last| {
-            apps::look(&screen_agent, address, last)
-        });
-        for said in looks {
-            eprintln!("{said}");
-        }
+        let televisions = tvs.ask(&heard, &at_home, away);
         let thermostats = heard::ask(
             &mut accessories,
             heard.as_ref().ok(),
@@ -233,10 +219,25 @@ fn each<T>(
         .collect()
 }
 
+/// Whether the record a daemon before this one left at `record` took
+/// this machine as away: none, or one too old to say where it is now,
+/// or one this net can't read, doesn't.
+fn away_at_start(record: &Path) -> bool {
+    // A record that won't read only starts this daemon at home, where
+    // its first rounds judge away for themselves within two minutes;
+    // last_sources, reading the same file just after, says nothing more.
+    fs::read_to_string(record)
+        .ok()
+        .and_then(|text| serde_json::from_str::<Network>(&text).ok())
+        .is_some_and(|network| television::off_home(&network, time::now()))
+}
+
 /// Each source as the record a daemon before this one wrote said it, so a
 /// restart doesn't make an outage begin again; `model::kept_from` says
 /// which records count.
 fn last_sources(record: &Path) -> Vec<Kept> {
+    // No record, or one that won't read, is a first start: every outage
+    // then begins at the first round, which is all it costs.
     fs::read_to_string(record)
         .map(|text| model::kept_from(&text))
         .unwrap_or_default()
@@ -323,6 +324,55 @@ fn read_printer(agent: &Agent, address: &str) -> Result<hp::Answers, String> {
     Ok(answers)
 }
 
+/// The TVs: each one's last answer, so a minute it's silent keeps its
+/// name, kept between runs so a TV asleep through an update keeps it
+/// too, and what each screen showed at its last look, with the agent its
+/// apps are asked through.
+struct Televisions {
+    kept: KeptTvs,
+    heard: samsung::Heard,
+    screens: apps::Screens,
+    agent: Agent,
+}
+
+impl Televisions {
+    /// The TVs a daemon before this one kept in `state`.
+    fn recalled(state: &Path) -> Televisions {
+        let (kept, heard) = KeptTvs::recalled(state);
+        Televisions {
+            kept,
+            heard,
+            screens: apps::Screens::default(),
+            agent: apps::agent(),
+        }
+    }
+
+    /// This minute's ask of each Samsung TV eero's record `eero` lists,
+    /// through `at_home`, and of the screen of each that answers on,
+    /// keeping what's heard; while the last record took this machine as
+    /// `away`, nothing is kept, and a page not giving eero's hardware
+    /// address for its box is a stranger's.
+    fn ask(
+        &mut self,
+        eero: &Result<Value, String>,
+        at_home: &Agent,
+        away: bool,
+    ) -> Vec<samsung::Asked> {
+        let mut asked = samsung::ask(&mut self.heard, eero, away, |address| {
+            read_television(at_home, address)
+        });
+        self.kept.keep(&self.heard);
+        let agent = &self.agent;
+        let looks = self.screens.look(&mut asked, away, |address, last| {
+            apps::look(agent, address, last)
+        });
+        for said in looks {
+            eprintln!("{said}");
+        }
+        asked
+    }
+}
+
 /// The TVs heard, kept in the state folder between runs, and what was
 /// last written there.
 struct KeptTvs {
@@ -339,19 +389,44 @@ impl KeptTvs {
             "a TV asleep at the next start waits to wake for its name",
         );
         // No file holds no TV: none heard yet. One that can't be read
-        // costs only the names of TVs asleep at this start, and is
-        // written anew, or said as failing, at the next TV heard.
-        let text = fs::read_to_string(file.file()).ok();
+        // costs only the names of TVs asleep at this start, is said, and
+        // is written anew, or said as failing, at the next TV heard.
+        let text = match fs::read_to_string(file.file()) {
+            Ok(text) => Some(text),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+            Err(error) => {
+                eprintln!(
+                    "net: {} can't be read, so no TV is recalled from it: {error}",
+                    file.file().display()
+                );
+                None
+            }
+        };
         let tvs = samsung::recalled(text.as_deref().unwrap_or_default());
         let entries = text
             .as_deref()
             .and_then(|text| serde_json::from_str::<BTreeMap<String, String>>(text).ok());
-        if let Some(entries) = &entries
-            && entries.len() > tvs.len()
-        {
+        // Said by the addresses dropped, since the first keep rewrites
+        // the file and the journal is then all that names them.
+        let dropped: Vec<&str> = entries
+            .iter()
+            .flat_map(BTreeMap::keys)
+            .filter(|mac| !tvs.contains_key(*mac))
+            .map(String::as_str)
+            .collect();
+        if !dropped.is_empty() {
             eprintln!(
-                "net: {} of the TVs kept in {} aren't a TV's answer, so they're dropped",
-                entries.len() - tvs.len(),
+                "net: the TVs kept in {} as {} aren't a TV's answer giving the address \
+                 they're kept by, so they're dropped, each to be kept again once it \
+                 answers so",
+                file.file().display(),
+                listed_short(&dropped)
+            );
+        }
+        if text.is_some() && entries.is_none() {
+            eprintln!(
+                "net: {} isn't net's map of TVs, so no TV is recalled from it; it's \
+                 written over once a TV is heard",
                 file.file().display()
             );
         }
@@ -359,8 +434,10 @@ impl KeptTvs {
         // holding what recalled refused is written anew at the first keep
         // rather than kept as it was. Otherwise, as where there's none or
         // one a later net kept in another shape, the TVs as they'd be
-        // written, so nothing is written until a TV says something, and
-        // a step back to this net doesn't empty a later one's file.
+        // written, so nothing is written until a TV says something. So a
+        // step back to this net spares a later one's file only until a
+        // TV is heard, and one still a map of strings not even that: it
+        // is taken for this net's, and what this net refuses in it goes.
         let kept = match (text, entries) {
             (Some(text), Some(_)) => text,
             _ => serde_json::to_string(&tvs).unwrap_or_default(),
@@ -385,6 +462,19 @@ impl KeptTvs {
         if let Some(said) = self.file.heard(&written) {
             eprintln!("{said}");
         }
+    }
+}
+
+/// The most hardware addresses a line names, so a file of strangers'
+/// entries can't fill the journal.
+const NAMED: usize = 8;
+
+/// `macs` joined, at most `NAMED` of them, with how many more there are.
+fn listed_short(macs: &[&str]) -> String {
+    let named = macs[..macs.len().min(NAMED)].join(", ");
+    match macs.len().saturating_sub(NAMED) {
+        0 => named,
+        more => format!("{named} and {more} more"),
     }
 }
 
