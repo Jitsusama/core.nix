@@ -214,10 +214,14 @@ the service to look at, and eero's devices stay as last read.
   it first says it has none, so a TV that owns to its apps only once
   awake is found within minutes and one that never does costs seven
   sweeps an hour, the hourly one among them; a doubling sweep that
-  finds apps starts the hour over. A failed look at a TV keeping apps
+  finds apps starts the hour over, as does a list of apps it owned to
+  coming back empty, but not asks a sweep left to make again answered
+  later. A failed look at a TV keeping apps
   as its own counts toward the hour, so one that says nothing of those
   few is swept within it; at a TV owning to none it isn't counted,
-  since that count is when it's next swept. Each look between asks
+  since that count is when it's next swept, so one whose sweeps keep
+  failing is swept each minute until one answers, at most a second or
+  two of asks, as a TV never looked at is. Each look between asks
   after only those not answered already,
   so a minute on an input costs one ask an app it has, and an app
   installed while it stays on is found within the hour. A look asks
@@ -259,13 +263,16 @@ the service to look at, and eero's devices stay as last read.
   rename it even for the minute; that makes the source unreachable
   while no other TV answers as itself. While the last record took this
   machine as away (at its start, the record a daemon before it left,
-  while fresh), such a page is refused whether the TV was heard as
-  itself or not, said as met away, so a cabled TV is taken as it
-  answers only at home, and nothing a round away hears is kept. Away
-  is judged by the modem and the switch, so a network elsewhere that
-  answers JSON at the modem's address reads as home, and in the minute
-  or two after arriving, before both have gone unheard for a minute,
-  a never-heard page is still taken.
+  as far as its sources carry an outage: five minutes, past a restart
+  after a failed round), or while neither the modem nor the switch
+  answers this round, as at a boot away before any record says so,
+  such a page is refused whether the TV was heard as itself or not,
+  said as met away, so a cabled TV is taken as it answers only at
+  home, and nothing such a round hears is kept. Away is judged by the
+  modem and the switch, so a network elsewhere that answers JSON at
+  the modem's address, or a switch report still saying it answers,
+  reads as home. A record dated ahead of the clock says nothing at
+  the start, as it carries nothing.
   The address is the answer's own word for itself, so this stops a
   bystander, not a box that copies the TV's address, which is kept as
   the TV for as long as it answers. A TV

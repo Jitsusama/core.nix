@@ -39,7 +39,7 @@ use crate::awake;
 use crate::collect::{self, Said};
 use crate::history::{self, Moment};
 use crate::homekit::heard;
-use crate::model::{self, Kept, Network};
+use crate::model::{self, Kept, Source, SourceState};
 use crate::record::{self, Record};
 use crate::room;
 use crate::serve as served;
@@ -124,15 +124,15 @@ pub fn run() -> Result<(), String> {
     eprintln!("net: ready in {} ms", started.elapsed().as_millis());
     let (agent, at_home) = agents();
     let mut tvs = Televisions::recalled(&state);
+    // Each source as the last minute that named it said it.
+    let mut kept = last_sources(&record);
     // Whether the last record took this machine as away, when whatever
     // answers at a TV's address is a stranger's: at the start, the one a
-    // daemon before this one wrote, while it's fresh.
-    let mut away = away_at_start(&record);
+    // daemon before this one wrote, as far as its sources carry.
+    let mut away = away_at_start(&kept, time::now());
     // Each paired accessory's pairing and last reading, so a minute it's
     // silent keeps what it said.
     let mut accessories = heard::Heard::default();
-    // Each source as the last minute that named it said it.
-    let mut kept = last_sources(&record);
     let mut record = Record::at(record);
     let mut figures = Record::named(
         day,
@@ -148,15 +148,15 @@ pub fn run() -> Result<(), String> {
         let receivers = each(&heard, sony::listed, |at| read_receiver(&at_home, at));
         let printers = each(&heard, hp::listed, |at| read_printer(&at_home, at));
         let apple_tvs = each(&heard, airplay::listed, |at| read_apple_tv(&at_home, at));
-        let televisions = tvs.ask(&heard, &at_home, away);
+        let modem = read_modem(&agent);
+        let switch = read_switch(Path::new(switch::REPORT));
+        let televisions = tvs.ask(&heard, &at_home, met_as_away(away, &modem, &switch));
         let thermostats = heard::ask(
             &mut accessories,
             heard.as_ref().ok(),
             heard::paired,
             |kept, mac, at| heard::read_now(kept, mac, at, time::now()),
         );
-        let modem = read_modem(&agent);
-        let switch = read_switch(Path::new(switch::REPORT));
         // Taken once every read is in, so the round's time and the ages it
         // judges never lead what they stamp, however long a read waited.
         let now = time::now();
@@ -219,17 +219,37 @@ fn each<T>(
         .collect()
 }
 
-/// Whether the record a daemon before this one left at `record` took
-/// this machine as away: none, or one too old to say where it is now,
-/// or one this net can't read, doesn't.
-fn away_at_start(record: &Path) -> bool {
-    // A record that won't read only starts this daemon at home, where
-    // its first rounds judge away for themselves within two minutes;
-    // last_sources, reading the same file just after, says nothing more.
-    fs::read_to_string(record)
-        .ok()
-        .and_then(|text| serde_json::from_str::<Network>(&text).ok())
-        .is_some_and(|network| television::off_home(&network, time::now()))
+/// Whether the record a daemon before this one left took this machine
+/// as away, at `now`, from the sources `kept` from it: as far as they
+/// carry an outage (`model::LATELY`), which reaches past a restart after
+/// a failed round and the minute systemd waits, with neither the modem
+/// nor the switch heard. No record, one of another schema, one older,
+/// or one dated ahead of the clock, which `carry_over` drops too, says
+/// nothing; so a record this net reads the sources of says the same to
+/// the start as to the carried outages, whatever its devices are.
+fn away_at_start(kept: &[Kept], now: u64) -> bool {
+    let Some(&(at, _)) = kept.first() else {
+        return false;
+    };
+    let sources: Vec<Source> = kept.iter().map(|(_, source)| source.clone()).collect();
+    at <= now && now - at <= model::LATELY && television::unheard(&sources, at)
+}
+
+/// Whether this round's TVs are met as away's are, with `away` what the
+/// last record said: also where neither the `modem` nor the `switch`
+/// answers this round, so a round no record has judged yet, such as the
+/// first after a boot away from home, takes no stranger's page for a TV
+/// and keeps nothing it hears. At home that costs only the rounds both
+/// are out, in which a TV's own page still stands.
+fn met_as_away(
+    away: bool,
+    modem: &Result<modem::Pages, String>,
+    switch: &Result<switch::Report, String>,
+) -> bool {
+    let switch_heard = switch
+        .as_ref()
+        .is_ok_and(|report| report.state == SourceState::Answering);
+    away || (modem.is_err() && !switch_heard)
 }
 
 /// Each source as the record a daemon before this one wrote said it, so a
@@ -396,7 +416,8 @@ impl KeptTvs {
             Err(error) if error.kind() == io::ErrorKind::NotFound => None,
             Err(error) => {
                 eprintln!(
-                    "net: {} can't be read, so no TV is recalled from it: {error}",
+                    "net: {} can't be read, so no TV is recalled from it, and it's written \
+                     over once a TV is heard: {error}",
                     file.file().display()
                 );
                 None
@@ -469,13 +490,35 @@ impl KeptTvs {
 /// entries can't fill the journal.
 const NAMED: usize = 8;
 
-/// `macs` joined, at most `NAMED` of them, with how many more there are.
+/// `macs` joined, at most `NAMED` of them and only those shaped as a
+/// hardware address, with how many more there are, so a key of any
+/// length or with a line break in it never reaches the journal.
 fn listed_short(macs: &[&str]) -> String {
-    let named = macs[..macs.len().min(NAMED)].join(", ");
-    match macs.len().saturating_sub(NAMED) {
+    let shaped: Vec<&str> = macs
+        .iter()
+        .copied()
+        .filter(|mac| an_address(mac))
+        .take(NAMED)
+        .collect();
+    let named = shaped.join(", ");
+    match macs.len() - shaped.len() {
         0 => named,
+        more if shaped.is_empty() => format!("{more} entries"),
         more => format!("{named} and {more} more"),
     }
+}
+
+/// Whether `key` is written as a hardware address is: six pairs of hex
+/// digits between colons.
+fn an_address(key: &str) -> bool {
+    key.len() == 17
+        && key.bytes().enumerate().all(|(at, byte)| {
+            if at % 3 == 2 {
+                byte == b':'
+            } else {
+                byte.is_ascii_hexdigit()
+            }
+        })
 }
 
 /// What an Apple TV says of itself, as its bytes: a property list, which
