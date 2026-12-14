@@ -25,7 +25,7 @@ use tokio::net::unix::OwnedWriteHalf;
 
 use super::super::{Shared, write};
 use super::own;
-use crate::share::exchange::{How, SeatShared};
+use crate::share::exchange::{How, SessionShared};
 use crate::store::Store;
 
 /// A seat's share of a quest made on its room as the worker socket
@@ -145,7 +145,7 @@ async fn judged<S: Store>(
         }
     };
     let said = stands.said(&quest, &maker);
-    if matches!(stands, SeatShared::Now(_)) {
+    if matches!(stands, SessionShared::Now(_)) {
         said!("a seat in {hold} asked this node to share a quest made here: {said}");
     }
     let how = stands.how();
