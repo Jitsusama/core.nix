@@ -1124,7 +1124,7 @@ impl<Out: Write> Window<Out> {
         let at = self.modes.caret();
         let typing = line::typed(&mut frame, row + 1, mode, at, &self.theme);
         if let Some(note) = under {
-            line::noted(&mut frame, row + 1, note, verbs.is_some(), &self.theme);
+            named::noted(&mut frame, row + 1, note, verbs.is_some(), &self.theme);
         }
         frame.caret = match self.modes.mode {
             // The cell's own cursor while the keys are its, and the
