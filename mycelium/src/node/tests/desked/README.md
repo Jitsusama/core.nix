@@ -13,3 +13,6 @@ module of it that shares its helpers:
   held; a desk with a cell running wakes none; a parked cell with no
   mark of its own, or on no desk's quest, is fed nothing; and a
   question said to a cell that couldn't be woken isn't said again.
+- `words.rs`: the words each case wants a cell fed, a claiming
+  cell's and a desk's, under the line saying the ground each is fed
+  on.
