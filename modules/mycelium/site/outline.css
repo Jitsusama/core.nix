@@ -263,15 +263,6 @@
   rotate: 90deg;
 }
 
-/* A machine's share of the work holds nothing to open, so there is no step
-   in for it: what it says takes the rest of its row, in as many lines as
-   it needs. */
-.kid.share > .says {
-  grid-column: 2 / -1;
-  white-space: normal;
-  color: var(--text);
-}
-
 /* The sprig is the kit's drawing, a file beside its sheets, cut out of the
    tint by a mask. The kit's walk marks the row once it's drawn, so a drawing
    replays nothing: the sprig comes in only when a key or the pointer moved

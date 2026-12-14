@@ -10,6 +10,7 @@
 // title, is marked as its own words (the web-design skill's data-said-by),
 // so it is drawn as written and never judged as the page's.
 
+import { loadsDrawn } from "./loads.ts";
 import type { Aside, Opened, Row, Way } from "./opened.ts";
 import type { Line } from "./outline.ts";
 import type { Drawn } from "./web.ts";
@@ -56,7 +57,6 @@ const LINE_MARKS: Readonly<Record<Exclude<Line["kind"], "cell">, string>> = {
   fold: sketch('<path d="M5 3l5 5-5 5"/>'),
   machine: sketch('<rect x="2.5" y="3.5" width="11" height="7.5" rx="1"/><path d="M5.5 13.5h5"/>'),
   builder: sketch('<path d="M3 13V6l5-3 5 3v7M6.5 13V9.5h3V13"/>'),
-  share: sketch('<rect x="2.5" y="3.5" width="11" height="7.5" rx="1"/><path d="M5.5 13.5h5"/>'),
   balance: sketch('<path d="M8 3v10M3 6h10M3 6l-1.5 4h3zM13 6l-1.5 4h3z"/>'),
   spend: sketch('<circle cx="8" cy="8" r="5.5"/><path d="M8 5v6"/>'),
 };
@@ -350,17 +350,14 @@ function node(row: Line, level: number, drawing: Drawing): string {
   const toned = row.kind === "cell" ? lined : escaped;
   const asked = plain || row.tone === "" ? said : toned;
   const says = `<span class="says${tone}">${asked(row.says)}</span>`;
-  // What holds nothing to open, as a machine's share of the work, only says: it is no row of
-  // the tree, so the keys step past it and a press opens nothing, as on a row inside a cell.
-  if (row.open === null && row.kind !== "fold") {
-    return `<p class="kid ${row.kind}"><span class="g">${mark}</span>${name}${says}${when}</p>`;
-  }
   const detail = row.cell === null || !holds ? undefined : drawing.opened(row.cell);
   // An opened cell says what it says under its name, whole (inside), so its own line is its
   // name, across the row, and its age.
   const whole = detail !== undefined;
   const cells = `<span class="g">${mark}</span>${name}${whole ? "" : says}${when}`;
   const deepest = drawing.deepest === row.id;
+  // The balance's figure, where the row draws one, stands before its line of facts.
+  const figure = row.figure === null ? "" : loadsDrawn(row.figure, escaped);
   // A fold heads the cells it stands for; the row that counts the rest of a long list is one
   // more row of that list, and is marked so the sheet sets it as one.
   const classes = [
@@ -377,7 +374,7 @@ function node(row: Line, level: number, drawing: Drawing): string {
   const held = holds
     ? `<div class="${level === 1 ? "in" : "deep"}" role="group">${row.kids
         .map((each) => node(each, level + 1, drawing))
-        .join("")}${detail === undefined ? fact(row.facts) : inside(detail)}</div>`
+        .join("")}${detail === undefined ? `${figure}${fact(row.facts)}` : inside(detail)}</div>`
     : "";
   // A fold that counts what a find left out stands for no rows, so it says neither.
   const expanded = row.open === null ? "" : ` aria-expanded="${row.open}"`;
