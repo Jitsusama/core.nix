@@ -228,6 +228,46 @@ pub fn found<'a>(places: &'a [Place], name: &str) -> Result<&'a Place, Unfound> 
     Err(Unfound::Several(several))
 }
 
+/// The place the zone's path `name` names though no manifest in
+/// `places` lists it: a path zones lie under, as `//areas/kit` holds
+/// `//areas/kit/wren`, or one a folder stands at on `disk` in a
+/// checkout that names zones; where exactly one checkout has it, since
+/// which of two was meant can't be told. It is a zone in all but its
+/// manifest's word, not checked out where no folder stands at it, but
+/// that it says no command that checks it out, which only a listing
+/// shows. A path in a checkout naming no zone is none: a path from the
+/// top names a place only where a manifest names places so.
+#[must_use]
+pub fn unlisted(places: &[Place], name: &str, disk: &impl Disk) -> Option<Place> {
+    let path = zone_path(name)?;
+    let under = format!("{name}/");
+    let mut held = places
+        .iter()
+        .filter(|place| place.kind == Kind::Checkout)
+        .filter_map(|checkout| {
+            let mut zones = places.iter().filter(|zone| {
+                zone.kind == Kind::Zone && zone.folder.starts_with(&checkout.folder)
+            });
+            let folder = checkout.folder.join(path);
+            let out = !disk.is_folder(&folder);
+            let has = if out {
+                zones.any(|zone| zone.name.starts_with(&under))
+            } else {
+                zones.next().is_some()
+            };
+            has.then(|| Place {
+                check_out: None,
+                folder,
+                name: name.to_owned(),
+                kind: Kind::Zone,
+                out,
+                origin: None,
+            })
+        });
+    let one = held.next()?;
+    held.next().is_none().then_some(one)
+}
+
 /// The places in `places` nearest the zone's path `name`, which names
 /// none of them: those whose names end in the most of its last steps,
 /// one at least, as `//system/tools/reef` ends as `//areas/tools/reef`
