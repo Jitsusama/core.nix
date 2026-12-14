@@ -54,7 +54,10 @@ CONTROL = (
 )
 # The control over a card, as craft.md writes it since 14 December 2026: the browser shows
 # the popover it names, and puts it away on a real Escape.
-CARD_CONTROL = '<button type="button" class="help" aria-label="? Keys and look" popovertarget="keys">?</button>'
+CARD_CONTROL = (
+    '<button type="button" class="help" aria-label="? Keys and look" '
+    'popovertarget="keys">?</button>'
+)
 # The same control left to the page's script.
 PLAIN_CONTROL = '<button type="button" class="help" aria-label="? Keys and look">?</button>'
 HELP = (
@@ -113,7 +116,8 @@ def carded(popover: str = "") -> str:
     """Give the Keys list as a card, a popover of the kind `popover` says, holding the switch."""
     return (
         f'<div class="keylist" id="keys" popover{popover}><h2>Keys</h2><dl><div>'
-        f"<dt><kbd>j</kbd> <kbd>k</kbd></dt><dd>Next part, previous part</dd></div></dl>{SWITCH}</div>"
+        "<dt><kbd>j</kbd> <kbd>k</kbd></dt><dd>Next part, previous part</dd></div></dl>"
+        f"{SWITCH}</div>"
     )
 
 
