@@ -222,7 +222,7 @@ fn a_pages_headline_says_what_its_cells_row_does_how_full_first() {
     let head = contract::made("cell/KELP01", &[])["head:cell/KELP01"]["head"]["said"].clone();
     assert_eq!(
         head,
-        json!("84% full \u{b7} answered \u{b7} quiet"),
+        json!("84% full \u{b7} answered \u{b7} quiet \u{b7} $3.00"),
         "the words its row says at its right wherever it is listed, in their order"
     );
 }
@@ -313,7 +313,7 @@ fn what_holds_a_cell_stuck_is_said_on_its_row_its_page_and_its_drawer() {
         (
             &json!([{"said": "past its time"}, {"as": "lasted", "at": until}]),
             &json!([{"said": "stuck", "hue": "warning", "keep": 2},
-                {"as": "lasted", "at": until}])
+                {"as": "lasted", "at": until}, {"said": "$7.88", "keep": 1}])
         ),
         "its row says so and since when, in words that stand, and never the job's label"
     );

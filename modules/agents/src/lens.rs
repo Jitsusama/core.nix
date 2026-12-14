@@ -75,19 +75,17 @@ impl By {
     /// What `cell` has of this figure: how much, as the lens orders by
     /// it and then by what breaks a tie, and what its row says of it
     /// after how it stands. None where nothing reads it: what it spent
-    /// where spend-watch says none of it or the screen is shared, when
-    /// no amount is served, and what it holds where no reading is of it.
+    /// where its row says none ([`cell_row::spent`]), and what it
+    /// holds where no reading is of it.
     fn figure(self, realm: &Realm, cell: &Cell) -> Option<((f64, u64), Vec<Value>)> {
         let inputs = realm.inputs;
         match self {
             Self::Spent => {
-                let watch = inputs.spend.as_ref().filter(|_| !inputs.sharing)?;
-                let today = &watch["sessionsOver"][cell.session.id()]["today"];
-                // The watch says a day under a cent as no words, which
-                // is no amount to say or order by.
-                let said = today["said"].as_str().filter(|said| !said.is_empty())?;
-                let said = json!({"said": said, "keep": 3});
-                Some(((today["dollars"].as_f64()?, 0), vec![said]))
+                // The money every row ends with, held longer here, where
+                // the lens is ordered by it.
+                let (dollars, mut said) = cell_row::spent(realm, cell)?;
+                said["keep"] = json!(3);
+                Some(((dollars, 0), vec![said]))
             }
             Self::Held => {
                 let hold = realm.hold(cell)?;
@@ -106,12 +104,16 @@ impl By {
 }
 
 /// A cell's row in a lens: as every list says it, and where the lens
-/// orders by a figure, that after how it stands.
+/// orders by a figure, that after how it stands and ahead of what the
+/// cell spent today, which a row ends with. Where the figure is that
+/// money, it stands in the row's own place and is said once.
 fn listed(realm: &Realm, cell: &Cell, place: &str, by: Option<By>) -> Value {
     let mut row = cell_row::row(realm, cell, place, None);
     let figure = by.and_then(|by| by.figure(realm, cell));
     if let (Some((_, said)), Some(side)) = (figure, row["side"].as_array_mut()) {
+        let spent = cell_row::spent(realm, cell).and_then(|_| side.pop());
         side.extend(said);
+        side.extend(spent.filter(|_| matches!(by, Some(By::Held))));
     }
     row
 }
@@ -611,6 +613,79 @@ mod tests {
             side(Standing::Quiet, "SKIF01")[0]["said"],
             "quiet",
             "nor does one with room left"
+        );
+    }
+
+    #[test]
+    fn a_cells_row_ends_with_what_it_spent_today_where_spend_watch_says_so() {
+        let spent = |inputs: &crate::inputs::Inputs, place: &str, address: &str| {
+            let made = contract::made_of(inputs, place, &[]);
+            let side = made[&format!("row:{place}:cell:{address}")]["row"]["side"].clone();
+            let money =
+                |item: &&Value| item["said"].as_str().is_some_and(|said| said.contains('$'));
+            let said: Vec<Value> = side
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(money)
+                .cloned()
+                .collect();
+            (
+                json!(said),
+                side.as_array().and_then(|side| side.last().cloned()),
+            )
+        };
+        let inputs = contract::inputs_but(|realm| {
+            let over = &mut realm["spend"]["sessionsOver"];
+            over["s-oldc01"] = over["s-tide01"].clone();
+            over["s-skif01"] = json!({"today": {"dollars": 0.004, "said": ""}});
+        });
+        let moving = crate::cells_place::lens(Standing::Moving);
+        let last = json!({"said": "$7.88", "keep": 1});
+        assert_eq!(
+            spent(&inputs, &moving, "TIDE01"),
+            (json!([last]), Some(last.clone())),
+            "spend-watch's own figure, last on the side at the lowest keep"
+        );
+        let none = (
+            json!([]),
+            Some(json!({"as": "lasted", "at": 1_797_246_000_000_i64})),
+        );
+        let quiet = crate::cells_place::lens(Standing::Quiet);
+        assert_eq!(
+            (
+                spent(&inputs, &quiet, "SKIF01").0,
+                spent(&inputs, &quiet, "VOID01").0,
+                spent(
+                    &inputs,
+                    &crate::cells_place::lens(Standing::Ended),
+                    "OLDC01"
+                )
+                .0,
+            ),
+            (none.0.clone(), none.0.clone(), none.0),
+            "none of a day under a cent, of one spend-watch says nothing of, or of one ended"
+        );
+        assert_eq!(
+            (
+                spent(&inputs, "lens/costliest", "TIDE01"),
+                spent(&inputs, "lens/heaviest", "TIDE01"),
+            ),
+            (
+                (
+                    json!([{"said": "$7.88", "keep": 3}]),
+                    Some(json!({"said": "$7.88", "keep": 3}))
+                ),
+                (json!([last]), Some(last)),
+            ),
+            "the costliest lens says it once, held longer; the heaviest after what it holds"
+        );
+        let mut shared = contract::inputs();
+        shared.sharing = true;
+        assert_eq!(
+            spent(&shared, &moving, "TIDE01").0,
+            json!([]),
+            "and no amount while the screen is shared"
         );
     }
 

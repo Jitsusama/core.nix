@@ -179,7 +179,7 @@ step in to those places.
 - **One order for cells**, in every list: needs you by longest wait, stuck,
   paused, moving by newest turn, quiet, dormant, out of reach, ended. A lens with a
   figure (costliest, heaviest) orders by the figure and says it after the
-  standing.
+  standing, ahead of what the cell spent today.
 - **One row for a thing.** A cell's row has the same `thing`,
   `cell:<ADDRESS>`, in every place, and likewise `network:<name>` and
   `machine:<name>`. A row of a thing found outside its own place is a
@@ -258,7 +258,14 @@ it: `github:joel/kelp`, so the place reads `repository/github%3Ajoel%2Fkelp`.
   far that has come, in Talks' words ("delivered", "reading",
   "replying"), so what he said is seen to have landed. An ended cell
   that went by a live one's address says neither. In a lens with a
-  figure, the figure follows.
+  figure, the figure follows. Last of all, every cell's row says what
+  it spent today, wherever it is listed or found, in spend-watch's
+  own figure as its drawer's Spent Today says it ("$7.88", `keep` 1,
+  the first to give way): none where spend-watch says none of it or
+  a day under a cent, none on an ended cell, and none while the
+  screen is shared. In the costliest lens that figure is the lens's
+  own, said once at `keep` 3. A cell page's headline, being its
+  row's words, ends with it too.
 - No graph: a title is long and the graph's column would cut it.
 - `held`: `address`, `session`, `machine`, `standing`, `favourite`.
 - `acts`, as its standing allows, in the order every kind keeps: its ask
@@ -582,7 +589,9 @@ On a cell's page as the daemon makes it today:
   and "…" where it wasn't; its other figures say "…".
 - Context Rebuilt, Since and A Turn say "…".
 - The cell's drawer (`drawer:cell:TIDE01`) is its session's drawer as
-  today's rows make it, each fact as `name` and `said`. Where the cell
+  today's rows make it, each fact as `name` and `said`. Its eyebrow is
+  its address, then its machine ("TIDE01 · heron"), and the address
+  alone where no machine is known. Where the cell
   answered his newest talk to it the drawer leads with You Asked and Its
   Answer, read or not, and while he hasn't read it names the talk as
   `reads`: a stay on the drawer reads it, said by the ask the shell

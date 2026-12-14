@@ -912,10 +912,12 @@ pub fn drawer(realm: &Realm, address: &str) -> Option<Value> {
     {
         facts.push(json!({"name": waits, "said": held}));
     }
-    let machine = cell.session.machine();
-    if !machine.is_empty() {
-        drawn["eyebrow"] = json!(words.cells.fill("cell", &[("machine", machine)]));
-    }
+    // The eyebrow is the word he calls the cell by, then where it runs:
+    // its address alone where no machine is known.
+    let (address, machine) = (cell.session.address(), cell.session.machine());
+    let eyebrow = [address, machine].map(|said| json!({"said": said}));
+    let eyebrow = eyebrow.iter().filter(|part| part["said"] != "");
+    drawn["eyebrow"] = json!(Tally::said(&eyebrow.cloned().collect::<Vec<_>>()));
     let key = format!("{DRAWER}{}", cell.session.address());
     Some(json!({"key": key, "kind": "drawer", "drawer": drawn}))
 }
