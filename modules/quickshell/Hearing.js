@@ -156,6 +156,12 @@ function linesTook(ms) {
     share.spent += Math.max(0, ms);
 }
 
+// The opening's own work ran on the thread from `from` to `now`: charged
+// nothing yet, and says so.
+function workTook(from, now) {
+    return false;
+}
+
 // Listens beside the opening, for a drawer waiting on its frame, which
 // may come while an opening is felt or long after: the lines heard from
 // now are noted in the list given, its own, whether or not an opening
