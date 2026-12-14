@@ -132,6 +132,8 @@ QtObject {
         // What comes, comes at once (Joel, 2026-12-14: "I really don't
         // want my typing stopping anything"): the rule is told nothing of
         // his keys, so typed through, a letter lies and the puppy comes.
+        expect("the rule is handed what lay, what's held and the corner's letter, and no more",
+            Marks.settled.length, 3);
         const lies = Marks.settled(nothing, [post]);
         expect("a letter lies as soon as it's asked for, nobody waiting",
             shows(lies), [[], [], 1, false]);
@@ -176,14 +178,14 @@ QtObject {
         // as one letter, however many press; a calm one stands nowhere, and
         // the corner's letter goes once one can lie again. That's about
         // where a letter can lie, not about his keys.
-        const inCorner = fact("post", "thing", { drawn: "letter" });
+        // Its drawing is its own, as the margin's is, so one stood
+        // wrongly reads as a second thing whichever picture is kept.
+        const inCorner = fact("post", "thing", { drawn: "letter", rows: wide });
         const posted = Marks.settled(nothing, [urgent, rung], inCorner);
         expect("where no letter can lie, what presses stands in the corner as one thing",
             [shows(posted), shows(Marks.settled(nothing, [asks], inCorner)),
-                shows(Marks.settled(nothing, [urgent], null)),
                 shows(Marks.settled(posted, [urgent, rung], null))],
-            [[["post"], [], 4, true], [[], [], 2, true], [[], [], 3, true],
-                [[], ["post"], 4, true]]);
+            [[["post"], [], 4, true], [[], [], 2, true], [[], ["post"], 4, true]]);
         // A critical notice whose program says it at the top itself is no
         // letter of For You's, so it presses nothing there, and no more
         // presses than lies, whatever a piece counts.
@@ -206,6 +208,13 @@ QtObject {
         const now = Marks.settled(up, [fact("low", "thing", { tone: "alert" })]);
         expect("its shade alone changing draws it again, as one that already stood",
             [now.things !== up.things, now.things[0].tone, now.stood], [true, "alert", ["low"]]);
+        // Only what came true by itself and has just come rises: one his
+        // own keys turned on stands where it is, and so does one drawn
+        // again for its shade.
+        expect("a thing that has just come by itself rises, and no other",
+            [Marks.rises(up.stood, low), Marks.rises(now.stood, low),
+                Marks.rises(up.stood, fact("mute", "thing", { arrives: false }))],
+            [true, false, false]);
         expect("a letter whose program stands as a thing itself is that thing alone",
             shows(Marks.settled(nothing, [fact("low", "thing", { app: "Battery" }),
                 fact("forYou", "letter", { letters: 1, noticed: ["battery"] })])),

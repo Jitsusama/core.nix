@@ -1,8 +1,10 @@
 ''
   a fact the theme draws as a made thing stands in the corner as that thing, one that wants Joel
   with no picture lies as a letter, as many as it says, and any other isn't shown; every letter
-  asked for lies and every thing held stands at once, told nothing of his keys, which neither
-  the margin, what it says nor its rule names anything to hear, and where no
+  asked for lies and every thing held stands at once, the rule handed nothing of his keys, and
+  none of the margin, what it says, its rule, the ledge or the ledge's script names the idle
+  monitor, what it says, the keys' times or the two singletons that wrap one; only a thing that
+  has just come by itself rises; and where no
   letter can lie what needs him now stands in the corner as one; each picture stands once, lit
   before lingering, read
   from the corner by kind, its lamp out once it lingers and its charge in the alert once it needs
