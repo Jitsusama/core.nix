@@ -1,6 +1,6 @@
-//! The wait for a machine's room to be handed what a session there
+//! The wait for a machine to be handed what a session there
 //! would lack, where that alone keeps a start off it, what a refusal
-//! says of that wait, and a start had wait beside the one a room
+//! says of that wait, and a start had wait beside the one a machine
 //! linked for, placed on another machine where one would take it.
 
 use std::time::Duration;
@@ -21,7 +21,7 @@ use crate::{facts, placement};
 
 impl<S: Store> Shared<S> {
     /// What a refusal says of the wait where `machine`, linked with
-    /// its room saying a session there would lack `lacks`, was given
+    /// its own record saying a session there would lack `lacks`, was given
     /// its time within [`UNFED_STANDS`] and handed nothing of what it
     /// lacked then ([`Inner::unfed`]): it says each name kept still,
     /// whatever it lacks beside, and `there` minds one of them, which
@@ -63,23 +63,23 @@ impl<S: Store> Shared<S> {
         ))
     }
 
-    /// Waits for `made`, linked, to be handed what its room says a
+    /// Waits for `made`, linked, to be handed what its own record says a
     /// session there would lack, where that alone keeps `there`, the
     /// start's work pinned to it, off it
     /// ([`placement::kept_off_by_its_lacks_alone`]): a start something
     /// else refuses too waits for nothing, since no feed mends that. It
     /// waits [`FED_WITHIN`] at most, through a link that drops or a
-    /// record that can't be read, neither of which says whether the
-    /// room was fed; no longer once the machine is stopped or its
-    /// record says it left the realm, which no feed reaches, and it
-    /// wakes for a leaving as the time the record names comes due; and
-    /// not at all for a room given its time within [`UNFED_STANDS`] that
+    /// look that finds no record of the machine, neither of which says
+    /// whether it was fed; no longer once the machine is stopped or has
+    /// left the realm by what it declares, which no feed reaches, and it
+    /// wakes for a leaving as the time it declares comes due; and
+    /// not at all for a machine given its time within [`UNFED_STANDS`] that
     /// was handed nothing of what it lacked ([`Self::unfed_still`]).
     /// The log is told as the wait begins and as it ends, and once
     /// where it goes on with no record of the machine, since the
     /// start's asker has left long before a quarter of an hour is up.
     /// Answers what a refusal
-    /// says of the wait, nothing where there was none or the room no
+    /// says of the wait, nothing where there was none or the machine no
     /// longer says it lacks the thing; or where the machine went, the
     /// wait ended by that.
     pub(in crate::node) async fn once_fed(
@@ -112,9 +112,9 @@ impl<S: Store> Shared<S> {
         drop(fed);
         let after = began.elapsed().as_secs_f64();
         match waited {
-            // What the room says now, not that it was handed a thing:
+            // What the machine says now, not that it was handed a thing:
             // one that stops saying what it lacks reads the same, and
-            // takes the start as a room that says none of it does.
+            // takes the start as a machine that says none of it does.
             Some(Waited::Fed) => {
                 said!(
                     "{machine}'s own record no longer says a session there would lack \
@@ -135,16 +135,16 @@ impl<S: Store> Shared<S> {
         }
     }
 
-    /// Waits `within` at most for `machine`'s room to say no longer a
+    /// Waits `within` at most for `machine`'s own record to say no longer a
     /// thing a session there would lack that `there` minds, through a
-    /// link that drops or a record that can't be read, neither of
-    /// which says whether the room was fed. Answers how the wait
+    /// link that drops or a look that finds no record of the machine,
+    /// neither of which says whether it was fed. Answers how the wait
     /// ended: fed, or the machine stopped or left, where no feed
-    /// reaches it; nothing where the time ran out with the room
-    /// lacking it still, out of reach or unread. It wakes as the
-    /// node's machines move (`changed`) and as a leaving the record
-    /// names comes due, and looks once more as the time runs out. The
-    /// log is told once where it goes on with no record of the
+    /// reaches it; nothing where the time ran out with the machine
+    /// lacking it still, out of reach or with no record found. It wakes
+    /// as the node's machines move (`changed`) and as a leaving the
+    /// machine declares comes due, and looks once more as the time runs
+    /// out. The log is told once where it goes on with no record of the
     /// machine, naming what waits by `said`, the names lacked and who
     /// waits.
     async fn until_fed(
@@ -160,7 +160,7 @@ impl<S: Store> Shared<S> {
         // Read of the realm's other machines alone, which this one is
         // never among: each wake would else measure this machine too.
         let seen = || (self.others().into_iter()).find(|one| one.name == *machine);
-        // One out of reach says nothing of whether its room was fed,
+        // One out of reach says nothing of whether it was fed,
         // and neither does one with no record, which a read that failed
         // leaves as one that left does, so the wait goes on; one
         // stopped, or whose record says it left, is fed by nothing.
@@ -213,7 +213,7 @@ impl<S: Store> Shared<S> {
             // Nothing woke the wait for what moved since its last wake
             // with the node told nothing, as a record kept just as the
             // time ran out: looked at once more, so a machine stopped
-            // or gone by then, or a room fed, ends the wait as it would
+            // or gone by then, or a machine fed, ends the wait as it would
             // have, and none is said to have been out of reach, or to
             // have a record that couldn't be read.
             Err(_) => stands(&seen()),
@@ -221,16 +221,17 @@ impl<S: Store> Shared<S> {
     }
 
     /// The place another machine gives `work` as the realm's machines
-    /// move, for a start that waits beside the one a room linked for
+    /// move, for a start that waits beside the one a machine linked for
     /// ([`Self::waits_beside`]); it ends on nothing else. A look that
     /// counts nothing finds the place, so a wait is written to no log
     /// as the realm moves, and the place is counted in the turn that
     /// finds it, so one place takes one of the starts beside and the
     /// rest wait on. Counted only once the wait was over, every
     /// start beside left for the one place, and all but one went on
-    /// to a make with the room's time still running. That weighing
-    /// is kept in the placements' log only where it places: one that
-    /// ends no wait is no start refused, since the start waits on.
+    /// to a make with the time of the machine they waited on still
+    /// running. That weighing is kept in the placements' log only
+    /// where it places: one that ends no wait is no start refused,
+    /// since the start waits on.
     /// Both looks hold the start to the machines booked for `who`,
     /// its asker as read before the wait and as the start's own
     /// weighing after holds it, among those booked as each look is
@@ -265,20 +266,20 @@ impl<S: Store> Shared<S> {
         }
     }
 
-    /// Has `asked` wait beside the start a room linked for, where that
-    /// room is in the time it was given to be fed ([`Inner::feeding`])
+    /// Has `asked` wait beside the start a machine linked for, where that
+    /// machine is in the time it was given to be fed ([`Inner::feeding`])
     /// and what it says a session there would lack is all that keeps
     /// `asked` off it, placed nowhere else, as an agent in the fence
     /// `fence` asks through `screen`. Such a start went on to a make
-    /// at once: one machine for each, beside a room minutes from
-    /// being fed. It waits no longer than is left of the room's time,
+    /// at once: one machine for each, beside a machine minutes from
+    /// being fed. It waits no longer than is left of the machine's time,
     /// and not at all where the start would be placed, or where
-    /// anything else keeps it off the room too, which no feed mends.
-    /// It holds nothing back for good: once the room is fed, its
-    /// machine stopped or left, another machine would take the start,
+    /// anything else keeps it off the machine too, which no feed mends.
+    /// It holds nothing back for good: once the machine is fed, is
+    /// stopped or has left, another machine would take the start,
     /// weighed again each time the realm's machines move, or the time
     /// is out, the start goes on as any does, to a make where it may
-    /// cost. A start that may not cost waits the same, since the room
+    /// cost. A start that may not cost waits the same, since the machine
     /// is the one place it has. Answers what the start goes on with:
     /// the place another machine gave it, counted as the wait ended;
     /// what a refusal after says of the wait, whatever ended it; and
@@ -289,7 +290,7 @@ impl<S: Store> Shared<S> {
     /// it was though it ends meanwhile. A grant read then holds the
     /// same, for a wait as for a make begun under it. The log is
     /// told as the wait begins and ends. The look that finds the
-    /// room weighs the start as its placing will (`by`: its count,
+    /// machine weighs the start as its placing will (`by`: its count,
     /// by [`Counts::ahead`], and the bookings a carry's line lends
     /// it, by [`Self::admits_ahead`]); the one that finds another
     /// machine weighs and counts it as any start still, by its
@@ -309,7 +310,7 @@ impl<S: Store> Shared<S> {
         let whoever = self.asker_of_a_make().await;
         let admits = self.admits_ahead(asked, by, self.admits_as(&whoever));
         let work = placed_as(asked);
-        // Heard from before the room is judged, so no move is missed.
+        // Heard from before the machine is judged, so no move is missed.
         let mut changed = self.said.machines.subscribe();
         let moved = self.said.machines.subscribe();
         let (record, _) = self.weigh(&work, by.counts.ahead(), (fence, screen, &admits), &[]);
@@ -347,11 +348,11 @@ impl<S: Store> Shared<S> {
         let began = tokio::time::Instant::now();
         let who = "the start that waits beside the one it linked for";
         // Weighed again as the realm's machines move, so a machine
-        // that comes to take the start ends the wait: the room it
+        // that comes to take the start ends the wait: the machine it
         // waits on is one place among those it may go.
         let elsewhere = self.taken_elsewhere(&work, (fence, screen, &whoever), moved);
-        // The room first: fed, the start is placed there by the same
-        // move that would say so of the weighing.
+        // The machine it waits on first: fed, the start is placed there
+        // by the same move that would say so of the weighing.
         let waited = tokio::select! {
             biased;
             waited = self.until_fed(&work, &machine, (&lacked, who), left, &mut changed) => {
@@ -406,8 +407,8 @@ impl<S: Store> Shared<S> {
         (ended, Some(whoever))
     }
 
-    /// Whether `machine`'s own record says it left the realm, which
-    /// tells one that left from one whose record can't be read now:
+    /// Whether `machine` has left the realm by what it declares, which
+    /// tells one that left from one no record is found of now:
     /// neither is among the realm's other machines ([`Self::others`]).
     fn has_left(&self, machine: &str) -> bool {
         let now = jiff::Timestamp::now();
@@ -416,13 +417,13 @@ impl<S: Store> Shared<S> {
             .any(|one| one.declared.is_some_and(|said| said.has_left(now)))
     }
 
-    /// What a refusal says of `machine`, whose room was given `within`
+    /// What a refusal says of `machine`, which was given `within`
     /// to be handed what it lacks and wasn't seen to be: kept as unfed
-    /// ([`Inner::unfed`]) where its room says so still, and watched
+    /// ([`Inner::unfed`]) where its own record says so still, and watched
     /// ([`Self::watch_unfed`]) by one task, however many starts waited
     /// on it: what watches one kept already takes up what is kept in
     /// its place. Nothing is kept of one out of reach as the time ran
-    /// out, nor of one whose record couldn't be read then, either of
+    /// out, nor of one this node found no record of then, either of
     /// which may have been fed since. The log is told which.
     fn unfed_after(&self, machine: &str, within: Duration) -> String {
         let given = within.as_secs();
@@ -467,11 +468,11 @@ impl<S: Store> Shared<S> {
         format!("; {machine} was given {given}s to be handed what it lacks")
     }
 
-    /// Watches `machine`, kept as unfed ([`Inner::unfed`]), until its
-    /// room is seen to say no longer a thing it lacked as its time ran
+    /// Watches `machine`, kept as unfed ([`Inner::unfed`]), until it
+    /// is seen to say no longer a thing it lacked as its time ran
     /// out, and takes it out then: handed any of it, its feed works and
     /// was late, so the next start it links for is given its time
-    /// again. A room's first word at a link is always that it lacks
+    /// again. A machine's first word at a link is always that it lacks
     /// what it has not yet been handed, so only what is seen between
     /// links tells a late feed from an account that will never hold
     /// the thing. One that lacks more beside, says the same in another
@@ -533,7 +534,7 @@ impl<S: Store> Shared<S> {
         });
     }
 
-    /// What `machine`'s room says a session there would lack, where
+    /// What `machine`'s own record says a session there would lack, where
     /// that alone keeps `there` off it, in the fence `fence`: judged
     /// once, as the start will be placed, and keeping nothing. None
     /// where it would be placed, where anything else refuses it too,
