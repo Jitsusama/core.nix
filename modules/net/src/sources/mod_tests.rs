@@ -31,8 +31,9 @@ const UNSET: [&str; 7] = [
 /// What begins an agent or names a proxy, however ureq's names were
 /// brought in, called or handed on as a function: anywhere but
 /// `unproxied`, each is a stray.
-const BEGINNINGS: [&str; 8] = [
+const BEGINNINGS: [&str; 9] = [
     "config_builder",
+    "Config::builder",
     "new_with_config",
     "new_with_defaults",
     "with_default_agent",
@@ -45,8 +46,13 @@ const BEGINNINGS: [&str; 8] = [
 /// What asks an agent's settings for its proxy, which names none.
 const GETTER: &str = ".proxy()";
 
-/// The crate's own name, which may be followed only by a path into it.
+/// The crate's own name, which may be followed only by a path into it,
+/// in code, a string or a trailing comment alike.
 const CRATE: &str = "ureq";
+
+/// The one line of net's manifest that names ureq: by its own name, so
+/// the scan's word for it holds.
+const MANIFEST: &str = r#"ureq = { version = "3", default-features = false }"#;
 
 /// What a path into ureq begins with.
 const UREQ: &str = "ureq::";
@@ -142,10 +148,29 @@ fn every_agent_net_builds_begins_unproxied() {
     assert_eq!(
         strays,
         Vec::<String>::new(),
-        "these begin an agent, name a proxy, or name ureq otherwise than by a type at its root, \
-         an error or http: begin each agent at sources::unproxied and turn it with .into(), and \
-         name each of ureq's types by a path from its root; where the line isn't ureq's, spell \
-         it so it holds none of BEGINNINGS"
+        "these begin an agent, name a proxy, or name ureq otherwise than by a path to a type at \
+         its root, an error or http, one name a line: begin each agent at sources::unproxied and \
+         turn it with .into(), name each of ureq's types by its own path from the root, and \
+         bring one ureq keeps only in a module in through sources/mod.rs and OWN; where the \
+         line isn't ureq's, spell it so it holds none of BEGINNINGS, and the word ureq only \
+         in a comment on a line of its own"
+    );
+}
+
+#[test]
+fn net_names_ureq_in_its_manifest_by_its_own_name_alone() {
+    let manifest = Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");
+    let text = std::fs::read_to_string(&manifest)
+        .unwrap_or_else(|error| panic!("{} can't be read: {error}", manifest.display()));
+    let named: Vec<&str> = text
+        .lines()
+        .filter(|line| line.contains(CRATE))
+        .map(str::trim)
+        .collect();
+    assert_eq!(
+        named,
+        [MANIFEST],
+        "net's manifest should name ureq once, by its own name, as the scan knows it"
     );
 }
 
@@ -156,6 +181,11 @@ fn the_scan_finds_each_way_to_ureqs_default_and_nothing_else() {
         ("ureq::head(&url).call()", true),
         ("ureq::run(request)", true),
         ("use ureq::{agent, get};", true),
+        ("use ureq::{Agent, Error};", true),
+        ("use ureq::{", true),
+        ("use ureq::{Error, http::{Request, Response}, post};", true),
+        ("let agent: Agent = Config::builder().build().into();", true),
+        ("let sent = body; // ureq would send it twice", true),
         ("use ureq::config::Config as Settings;", true),
         ("let agent: Agent = Config::default().into();", true),
         ("Agent::new_with_config(settings)", true),
@@ -171,7 +201,9 @@ fn the_scan_finds_each_way_to_ureqs_default_and_nothing_else() {
         ("use ureq::RequestExt;", true),
         ("use ureq as web;", true),
         ("extern crate ureq;", true),
-        ("use ureq::{Agent, Error};", false),
+        ("use ureq::http;", false),
+        ("let ureqs = 2;", false),
+        ("fn what_ureq_said_is_kept() {}", false),
         ("assert!(agent.config().proxy().is_none());", false),
         ("my_config_builder(settings)", false),
         ("self.new_with_defaults_kept()", false),
@@ -256,17 +288,9 @@ fn alone(line: &str, at: usize, word: &str) -> bool {
 }
 
 /// Whether `rest`, what follows `ureq::`, is a type at ureq's root, an
-/// error or `http`, or a group of such.
+/// error or `http`. A group is never, as a line can't show it whole.
 fn named_safely(rest: &str) -> bool {
-    if let Some(group) = rest.strip_prefix('{') {
-        let inside = group.split('}').next().unwrap_or_default();
-        return inside
-            .split(',')
-            .map(str::trim)
-            .filter(|name| !name.is_empty())
-            .all(named_safely);
-    }
-    rest.starts_with("http::")
+    (rest.starts_with("http") && alone(rest, 0, "http"))
         || (rest.starts_with(|first: char| first.is_ascii_uppercase())
             && !UNSAFE.iter().any(|name| rest.starts_with(name)))
 }

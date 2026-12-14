@@ -150,8 +150,8 @@ enum Unacted {
     /// ids the name may be net didn't learn either way of (`unsure_of`).
     Unnamed(usize),
     /// The app of this name the TV said is neither running nor on screen,
-    /// and the TV didn't say of this many more of the ids `apps.txt` lists
-    /// under its name, so one of them may be the one that is.
+    /// and net didn't learn either way of this many more of the ids
+    /// `apps.txt` lists under its name, so one of them may be the one that is.
     Unsure(String, usize),
     /// Several apps, not one app's ids, go by the name: their ids.
     Several(Vec<String>),
@@ -725,7 +725,8 @@ fn unacted_as(device: &Device, act: Act, word: &str, unacted: Unacted) -> Failur
             format!("net can't tell yet whether {app} is running on {name}"),
         )
         .because(format!(
-            "{name} says it isn't by one of its ids, and didn't say of {others} more of them"
+            "{name} says it isn't by one of its ids, and net didn't learn either way of \
+             {others} more of them"
         ))
         .try_this(format!("net devices {here} apps")),
         Unacted::Several(ids) => Failure::new(
