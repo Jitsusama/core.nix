@@ -147,11 +147,11 @@ enum Unacted {
     /// The TV doesn't say it's on: its page gives no power, or another.
     Unpowered,
     /// No app the TV says it has goes by the name, with how many of the
-    /// ids the name may be the TV didn't say either way of.
+    /// ids the name may be went unheard.
     Unnamed(usize),
     /// The app of this name the TV said is neither running nor on screen,
-    /// and this many more of the ids `apps.txt` lists under its name went
-    /// unanswered, so one of them may be the one that is.
+    /// and the TV didn't say of this many more of the ids `apps.txt` lists
+    /// under its name, so one of them may be the one that is.
     Unsure(String, usize),
     /// Several apps, not one app's ids, go by the name: their ids.
     Several(Vec<String>),
@@ -216,28 +216,34 @@ fn one_app(several: &[&App]) -> Result<App, Vec<String>> {
     }
 }
 
-/// The ids `sweep` didn't hear of: those left unasked, and those whose
-/// ask failed or was put off. One the TV refused to say of by a 4xx, bar
-/// a 429, or answered with a page no app's, is answered so at each ask,
-/// so it isn't waited on; a 5xx or a 429 is a TV busy, as one just woken
-/// may be, and is.
-fn unheard(sweep: &Sweep) -> impl Iterator<Item = &str> {
+/// The ids `sweep` didn't hear of, for a word not found: those left
+/// unasked, and those whose ask failed or was put off. One the TV refused
+/// to say of by a 4xx, bar one meaning later, or answered with a page no
+/// app's, may be answered so at each ask, so a word not found isn't
+/// waited on for it; a 5xx, a 408, a 425 or a 429 is a TV busy, as one
+/// just woken may be, and is.
+fn ids_unheard(sweep: &Sweep) -> impl Iterator<Item = &str> {
     sweep
         .unsure
         .iter()
-        .filter(|(_, why)| !said_alike(why))
+        .filter(|(_, why)| !said_for_good(why))
         .map(|(id, _)| id.as_str())
         .chain(sweep.unasked.iter().map(String::as_str))
 }
 
-/// Whether `why`, a sweep's reason for an id unsaid, is an answer the TV
-/// gives at each ask: a page no app's, or a 4xx other than a 429.
-fn said_alike(why: &str) -> bool {
+/// The statuses of 4xx that mean later: the request timed out, came too
+/// early, or came too often.
+const LATER: [u16; 3] = [408, 425, 429];
+
+/// Whether `why`, a sweep's reason for an id unsaid, may be an answer
+/// the TV gives at each ask: a page no app's, or a 4xx not meaning later.
+fn said_for_good(why: &str) -> bool {
     let status = why
         .strip_prefix(REFUSED)
         .and_then(|rest| rest.strip_prefix(": "))
         .and_then(|status| status.parse::<u16>().ok());
-    why == OTHERWISE || status.is_some_and(|status| (400..500).contains(&status) && status != 429)
+    why == OTHERWISE
+        || status.is_some_and(|status| (400..500).contains(&status) && !LATER.contains(&status))
 }
 
 /// How many of the ids `sweep` didn't hear of `word` may name. A word
@@ -251,16 +257,19 @@ fn unsure_of(sweep: &Sweep, word: &str) -> usize {
     let theirs: Vec<&str> = known()
         .filter(|id| *id == word || listed_as(id).is_some_and(|name| name.to_lowercase() == lower))
         .collect();
-    unheard(sweep)
+    ids_unheard(sweep)
         .filter(|id| theirs.is_empty() || theirs.contains(id))
         .count()
 }
 
-/// How many ids `apps.txt` lists under the name it lists `id` under went
-/// unheard in `sweep`: the app's other ids, the TV's year's among them.
-fn alike_unheard(sweep: &Sweep, id: &str) -> usize {
+/// How many ids `apps.txt` lists under the name it lists `id` under the
+/// TV didn't say of in `sweep`, for any reason: the app's other ids, the
+/// TV's year's among them. A refusal or a page no app's says nothing of
+/// whether the app runs by that id, so a close isn't said done beside one.
+fn alike_unsaid(sweep: &Sweep, id: &str) -> usize {
     listed_as(id).map_or(0, |name| {
-        unheard(sweep)
+        sweep
+            .unsaid()
             .filter(|other| listed_as(other) == Some(name))
             .count()
     })
@@ -321,7 +330,7 @@ fn acted(
         [app] => app.clone(),
         ref several => one_app(several).map_err(Unacted::Several)?,
     };
-    let siblings = alike_unheard(&sweep, &app.id);
+    let siblings = alike_unsaid(&sweep, &app.id);
     let idle = !app.running && !app.on_screen;
     if asking.act == Act::Close && idle && app.id != spaced_out(asking.app) && siblings > 0 {
         return Err(Unacted::Unsure(app.name, siblings));
@@ -716,7 +725,7 @@ fn unacted_as(device: &Device, act: Act, word: &str, unacted: Unacted) -> Failur
             format!("net can't tell yet whether {app} is running on {name}"),
         )
         .because(format!(
-            "{name} says it isn't by one of its ids, and {others} more of them went unanswered"
+            "{name} says it isn't by one of its ids, and didn't say of {others} more of them"
         ))
         .try_this(format!("net devices {here} apps")),
         Unacted::Several(ids) => Failure::new(
@@ -734,9 +743,8 @@ fn unacted_as(device: &Device, act: Act, word: &str, unacted: Unacted) -> Failur
 }
 
 /// Why nothing was sent when no app the TV says it has goes by `word`,
-/// with how many ids the word may be that the TV didn't say either way
-/// of: with any, the app may be among them, as on a TV just woken, so
-/// it's worth trying again.
+/// with how many ids the word may be went unheard: with any, the app may
+/// be among them, as on a TV just woken, so it's worth trying again.
 fn unnamed(device: &Device, word: &str, unsure: usize) -> Failure {
     let looked = "net looks among the apps the TV says it has, by name or id";
     let (exit, why) = if unsure > 0 {

@@ -377,6 +377,37 @@ fn an_app_the_tv_doesnt_say_it_has_is_sent_nothing_and_worth_trying_again_only_i
 }
 
 #[test]
+fn a_word_not_found_waits_on_an_id_put_off_alone() {
+    for (status, unheard) in [
+        (400, 0),
+        (408, 1),
+        (425, 1),
+        (429, 1),
+        (499, 0),
+        (500, 1),
+        (503, 1),
+    ] {
+        let sweep = Sweep {
+            unsure: vec![(DISNEY.to_owned(), format!("it refused to say: {status}"))],
+            missing: 1,
+            ..sweep_of(apps())
+        };
+        let acted = acting(
+            &asking(Act::Open, "Tubi"),
+            vec![],
+            sweep,
+            Ok(()),
+            Stood::Yes,
+        );
+        assert_eq!(
+            acted.ended,
+            Err(Unacted::Unnamed(unheard)),
+            "a {status} was waited on otherwise than as a put-off"
+        );
+    }
+}
+
+#[test]
 fn one_apps_ids_of_one_name_are_one_app_and_the_one_standing_is_taken() {
     let netflix = |id: &str, running: bool, on_screen: bool| app(id, "Netflix", running, on_screen);
     for (case, apps, sent, ended) in [
@@ -418,7 +449,7 @@ fn one_apps_ids_of_one_name_are_one_app_and_the_one_standing_is_taken() {
 }
 
 #[test]
-fn a_close_of_an_app_found_idle_waits_only_on_its_other_ids_unheard() {
+fn a_close_of_an_app_found_idle_waits_on_its_other_ids_unsaid() {
     let idle = |unsure: &str, why: &str, unasked: &[&str]| Sweep {
         unsure: vec![(unsure.to_owned(), why.to_owned())],
         unasked: unasked.iter().map(|id| (*id).to_owned()).collect(),
@@ -439,15 +470,15 @@ fn a_close_of_an_app_found_idle_waits_only_on_its_other_ids_unheard() {
             untold(),
         ),
         (
-            "one refused, as at each ask",
+            "one refused, saying nothing of whether it runs",
             "netflix",
             idle(NETFLIX, "it refused to say: 403", &[]),
-            Ok(Ended::Already),
+            untold(),
         ),
         (
             "one put off by a busy TV",
             "netflix",
-            idle(NETFLIX, "it refused to say: 503", &[]),
+            idle(NETFLIX, "it refused to say: 500", &[]),
             untold(),
         ),
         (
@@ -463,10 +494,10 @@ fn a_close_of_an_app_found_idle_waits_only_on_its_other_ids_unheard() {
             Ok(Ended::Already),
         ),
         (
-            "one answered with no app's page",
+            "one answered with no app's page, as a TV just woken may",
             "netflix",
             idle(NETFLIX, "it answered otherwise than a TV does", &[]),
-            Ok(Ended::Already),
+            untold(),
         ),
         (
             "another app's timed out",
