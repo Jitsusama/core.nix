@@ -347,6 +347,11 @@ mod tests {
         let carry = &made[1];
         assert_eq!(carry["parent"], "row:agents-top:carried");
         assert_eq!(
+            (&carry["depth"], &carry["place"]),
+            (&json!(1), &json!("agents-top")),
+            "a step under the group, in the old place still"
+        );
+        assert_eq!(
             carry["name"], "Chart the Harbour",
             "its session's title, never its id"
         );

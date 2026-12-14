@@ -3864,6 +3864,7 @@ fn a_disk_mounted_by_a_name_that_isnt_utf8_is_told_by_its_text() {
         unmeasured: 0,
         failing: None,
         gave_way: None,
+        way: None,
     };
     let status = Status {
         filesystems: vec![FilesystemStatus {

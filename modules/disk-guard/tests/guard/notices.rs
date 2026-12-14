@@ -45,6 +45,7 @@ pub(crate) fn pass(at: f64, band: Band, end: &str, freed: u64) -> LastPass {
         unmeasured: 0,
         failing: None,
         gave_way: None,
+        way: None,
     }
 }
 
@@ -691,7 +692,7 @@ fn a_pass_that_gave_way_is_told_as_one_and_asks_nothing() {
     // As the guard words each, so a stop or a capital put on one there
     // is read here in the sentence it ends.
     let ways = [
-        Way::Hold(PathBuf::from("/run/user/1000/calls-heard")),
+        Way::Call(PathBuf::from("/run/user/1000/calls-heard")),
         Way::Thaw {
             path: PathBuf::from("/builds"),
             writer: "\"cargo\" (app.scope)".to_owned(),

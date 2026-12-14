@@ -63,7 +63,7 @@ const CHECKS: [(&str, &str); 9] = [
 const OUT_OF_REACH: &str = "out of reach";
 
 /// How long a carry may be on its way before it is worth a look.
-const CARRY_LATE_MS: i64 = 10 * 60 * 1000;
+pub const CARRY_LATE_MS: i64 = 10 * 60 * 1000;
 
 /// How one check reads, as its source judged it: how it stands, what its
 /// row says, and the place it steps in to where that isn't its usual.

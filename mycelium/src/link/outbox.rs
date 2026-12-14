@@ -952,8 +952,7 @@ mod tests {
             key: crate::lend::Key("a key".to_owned()),
             feeds: Vec::new(),
         };
-        let asked = serde_json::json!({"session": "heron"});
-        let asked = serde_json::from_value(asked).expect("entries asked");
+        let asked = serde_json::from_str(r#"{"session":"heron"}"#).expect("entries asked");
         vec![
             run(1, None),
             Frame::Unrun { ask: 1 },
@@ -981,6 +980,7 @@ mod tests {
                 quest: QUEST.to_owned(),
                 document: Some("README.md".to_owned()),
                 by: "5e551011".to_owned(),
+                reader: crate::link::hyphae::reader::Reader::default(),
             },
             Frame::Hands(hands),
         ]

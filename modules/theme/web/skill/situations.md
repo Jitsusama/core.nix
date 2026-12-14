@@ -93,11 +93,12 @@ people will only read the first page." (2026-12-13)
   has hurt, with one true count; the idea; how it works; what it costs;
   the order it comes in; what it asks of each group; and where to say it's
   wrong. Each part leads to the page that goes deeper.
-- **A part is a claim, a few sentences, one drawing and one rule.** Its
-  heading is a sentence that can be true or false. Two or three sentences
-  open it, the drawing carries it, and one rule a reader could apply is set
-  apart. The Rehearsal's first page is about 1,600 words in eight parts, 130 to
-  280 each.
+- **A part is a claim, a few sentences, one drawing, and a rule where it
+  has one.** Its heading is a sentence that can be true or false. Three or
+  four sentences open it, the drawing carries it, and a rule a reader
+  could apply is set apart only where the part has one: The Rehearsal set
+  one on three of its eight parts. Its first page is about 1,600 words in
+  eight parts, 130 to 280 each.
 - **The forest before the trees.** Of another shared proposal: "the website
   needs to be easier to see the forest for the trees, it needs to start by
   simplying the parts and making them understandable, and then give

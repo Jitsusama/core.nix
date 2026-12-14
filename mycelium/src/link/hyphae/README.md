@@ -34,3 +34,20 @@ documents home: the same whichever machine is asked of, so one look
 reads each once for every machine it judges, and keeps none of it
 past the round its node's links judge in. What differs by machine,
 and each judgement, is asked every time.
+
+`reach.rs` holds by which of this machine's records an end reaches
+a quest, and the one that is no mark of a quest given: for a session
+the asking end's node says runs in a hold, this machine's own book of
+starts, asked of its node once. A hold the book started, and not
+strict, is read any quest that doesn't keep its documents home, as
+the same session would be here; any other answer of the node's is no
+yes, a node that gives none is one to ask again, and an end whose
+name was only said has its word of a hold taken for nothing. It
+holds too what an end refused a quest is told and how the log says
+it went (`Reach::refused`).
+
+`reader.rs` holds where a session that asks for a quest runs on its
+machine, the hold, the hold that one grew below and the session held
+there, as those words cross with the ask: from a node to the link it
+hands the ask, and over the link in the frame. The hold below is
+read here and said by no worker's node yet.
