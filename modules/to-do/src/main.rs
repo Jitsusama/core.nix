@@ -784,6 +784,17 @@ impl Daemon {
         }
     }
 
+    /// Takes an answer of the node's watches (far.rs), telling the
+    /// journal what there is to tell of it, and says whether the to-dos
+    /// read otherwise by it.
+    fn heard_afar(&mut self, heard: &far::Heard) -> bool {
+        let moved = self.far.took(heard);
+        for line in self.far.told() {
+            eprintln!("<4>{line}");
+        }
+        moved
+    }
+
     /// Tells the shell every record as it stands, where a socket is
     /// served; only those that changed reach a watch. History's rows are
     /// told only where the launcher's words are, which say them.
@@ -1024,6 +1035,20 @@ struct Sockets {
     node: Option<PathBuf>,
 }
 
+/// Follows the realm's node at `node` for the to-dos sessions on other
+/// machines say (far.rs): its sessions, and its machines.
+fn follow_node(node: PathBuf, tell: &Sender<Woken>) {
+    let sessions = |answer| Woken::Far(far::Heard::Sessions(answer));
+    watch::follow(node.clone(), "session", sessions, tell.clone());
+    // Its machines are said whole once and then only as one comes,
+    // goes or is named otherwise, which is all that says which of
+    // them this one is: a machine's measures move each few seconds,
+    // and none of them is read here.
+    let machines = |answer| Woken::Far(far::Heard::Machines(answer));
+    let named = json!({"kind": "machine", "when": ["name"]});
+    watch::follow_asking(node, named, machines, tell.clone());
+}
+
 /// What wakes the loop to tell the shell Joel's word again, for one
 /// that no file's watch tells (acts.rs).
 fn waking(tell: &Sender<Woken>) -> acts::Wake {
@@ -1077,15 +1102,7 @@ fn run(
         follow_journal(tools.journalctl, unit, tell.clone());
     }
     if let Some(node) = sockets.node {
-        let sessions = |answer| Woken::Far(far::Heard::Sessions(answer));
-        watch::follow(node.clone(), "session", sessions, tell.clone());
-        // Its machines are said whole once and then only as one comes,
-        // goes or is named otherwise, which is all that says which of
-        // them this one is: a machine's measures move each few seconds,
-        // and none of them is read here.
-        let machines = |answer| Woken::Far(far::Heard::Machines(answer));
-        let named = json!({"kind": "machine", "when": ["name"]});
-        watch::follow_asking(node, named, machines, tell.clone());
+        follow_node(node, &tell);
     }
     let heard = caught::Caught::default().opening_reviews_at(paths.reviews_at.clone());
     if let Some(folder) = &paths.caught {
@@ -1215,10 +1232,7 @@ fn wake(daemon: &mut Daemon, woken: &Receiver<Woken>) -> io::Result<()> {
         for woke in first.into_iter().chain(woken.try_iter()) {
             let woke = match woke {
                 Woken::Far(heard) => {
-                    judge |= daemon.far.took(&heard);
-                    for line in daemon.far.told() {
-                        eprintln!("<4>{line}");
-                    }
+                    judge |= daemon.heard_afar(&heard);
                     continue;
                 }
                 other => other,
