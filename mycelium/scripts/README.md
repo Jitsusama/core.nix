@@ -472,7 +472,11 @@ Programs run beside the repository rather than built into the command:
   of them too, and an address not said whole. The log says that
   `WRITERS_GATE_FROM` named the address where it did, what
   `RED_FIRST_CARGO` names
-  where it names a program, red-first's word of why a head
+  where it names a program, what each name cargo takes a compiler
+  by, or what it runs one through, holds where it names a program
+  (`RUSTC`, `RUSTC_WRAPPER`, `RUSTC_WORKSPACE_WRAPPER` and the
+  three under `CARGO_BUILD_`), each left set, since a machine may
+  build truly through one, red-first's word of why a head
   wasn't read as one that only takes main back, and each line of
   red-first's that says a name the plain reading alone has or a
   file its reader lost its place in. Each case red-first says only
@@ -510,7 +514,11 @@ Programs run beside the repository rather than built into the command:
   build that made some of a half's programs and held others fresh
   passes; and a head that moves no file of the crate over the last
   one built in that tree and target, a second run of one head among
-  them, builds nothing and is red, its line saying how to ask again.
+  them, builds nothing and is red, its line saying how to ask again;
+  and a program named to cargo as its compiler that builds nothing
+  has cargo say the line all the same, which the log's line of that
+  name alone shows, a compiler named in a cargo config file not
+  even so.
   It lays the head
   in the checkout it stands in, so it refuses one standing on a
   branch at another commit. Run main's copy; its opening comment
