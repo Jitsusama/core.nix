@@ -1,12 +1,14 @@
-//! What a place's newest line in a realm's book says was released
-//! there: the machine a release named, and none where a make stands
-//! at the place, where the book keeps no line of it, and where the
-//! line is another realm's.
+//! What a realm's book says was last released at a place: the
+//! machine a release named, and none where a make stands at the
+//! place, where a line cut short may hide one there, where the
+//! book keeps no line of it, and where the line is another realm's.
 
 use std::path::Path;
 
-use super::made_at;
-use crate::made::Book;
+use serde_json::json;
+
+use super::{cut_short, made_at};
+use crate::made::{Book, Made};
 
 /// The machine `book` says was released at `place`, none where its
 /// newest line of the place is no release.
@@ -23,6 +25,63 @@ fn book_with_tern_released(dir: &Path) -> Book {
     book.released(&tern, "its time is up")
         .expect("its release is kept");
     book
+}
+
+/// Writes `made` to `book` cut short straight after the first
+/// `until` its line holds, as a crash leaves a line.
+fn made_cut_short(book: &Book, made: &Made, until: &str) {
+    let whole = serde_json::to_string(&json!({ "at": made.until, "made": made })).expect("a line");
+    let cut = whole.find(until).expect("the line holds it") + until.len();
+    cut_short(&book.path, &whole[..cut]);
+}
+
+// A crash can cut a make's line short, and the book then doubts a
+// make where that line may have been of one: a release read under
+// such a doubt doesn't say the place's make is released.
+#[test]
+fn a_make_cut_short_that_may_be_at_the_place_says_none_released() {
+    for (until, why) in [
+        ("\"tern-place\"", "a make cut short names the place"),
+        (
+            "\"gull\",\"pl",
+            "one cut short before its place may be there",
+        ),
+        ("\"made\":{", "one cut short before its machine may be any"),
+    ] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let book = book_with_tern_released(dir.path());
+        let gull = made_at("gull", "tern-place", jiff::Timestamp::now());
+        made_cut_short(&book, &gull, until);
+        assert_eq!(released_at(&book, "tern-place"), None, "{why}");
+    }
+}
+
+// A place is made at again while the older make there is still
+// being let go, so the older one's release can be written under a
+// make that stands.
+#[test]
+fn a_make_standing_at_the_place_under_an_older_ones_release_says_none_released() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let book = Book::at(dir.path().join("made.jsonl")).of_realm("work");
+    let tern = made_at("tern", "tern-place", jiff::Timestamp::now());
+    let gull = made_at("gull", "tern-place", jiff::Timestamp::now());
+    book.made(&tern).expect("the older make is kept");
+    book.made(&gull).expect("the newer make is kept");
+    book.released(&tern, "its time is up")
+        .expect("the older one's release is kept");
+    assert_eq!(
+        released_at(&book, "tern-place"),
+        None,
+        "gull stands at the place, whatever was released under it"
+    );
+
+    book.released(&gull, "its time is up")
+        .expect("the newer one's release is kept");
+    assert_eq!(
+        released_at(&book, "tern-place").as_deref(),
+        Some("gull"),
+        "none stands there now, and gull's release is the newest"
+    );
 }
 
 #[test]
