@@ -275,14 +275,10 @@ impl<'a> Page<'_, 'a> {
         let repository = tree.and_then(|tree| tree["repo"].as_str()).unwrap_or("");
         // A tree names its repository by the harness's key
         // (`github:owner/name`, or `local:` and a folder's name), which
-        // the step keeps whole. Its short name is what follows the last
-        // slash of what follows the key's place, as a network of a
-        // repository is matched to one (network_repository.rs), so a
-        // folder's name keeps a colon in it.
-        let path = repository
-            .split_once(':')
-            .map_or(repository, |(_, path)| path);
-        let short = path.rsplit('/').next().unwrap_or("");
+        // the step keeps whole. Its short name is cut by the one rule a
+        // network of a repository is matched to one by, so a folder's
+        // name keeps a colon in it.
+        let short = crate::network_repository::named(repository);
         let branch = tree.and_then(|tree| tree["branch"].as_str()).unwrap_or("");
         let jobs: Vec<&Value> = (self.realm.known.jobs.iter())
             .filter(|job| {
