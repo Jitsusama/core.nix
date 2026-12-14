@@ -13,11 +13,24 @@
 //! holds up no other ask of its caller's.
 
 use std::os::unix::net::UnixStream;
-use std::time::Duration;
+use std::sync::mpsc;
+use std::time::{Duration, Instant};
 
-use serde_json::Value;
+use daemon_serve::asks::error;
+use serde_json::{Value, json};
 
-use crate::door::{Asked, Code};
+use super::KIND;
+use crate::door::{self, Asked, Came, Code};
+use crate::node;
+
+/// The most letters of an address a refusal says back: a cell's
+/// is a few, and one far longer is said by its start, so the words
+/// stay short whatever was asked.
+const NAMED: usize = 24;
+
+/// What an ask that names no one address is told an address is.
+const NO_ADDRESS: &str = "show takes one cell's address, of letters, figures, - and _ alone; \
+    `mycelium sessions` lists them";
 
 /// The asks of a window's own.
 pub(super) const ASKS: &[&str] = &["show"];
@@ -36,18 +49,63 @@ pub(super) struct Window {
 /// whoever reads the answer: the socket's own words, which end on
 /// a way its asker can take and stay short however long the
 /// address, said by its start where it is long.
-pub(super) fn words(_code: Code, _address: &str) -> String {
-    String::new()
+pub(super) fn words(code: Code, address: &str) -> String {
+    // A plain address is letters of one byte each.
+    let cell = match address.get(..NAMED) {
+        Some(start) if address.len() > NAMED => format!("{start}\u{2026}"),
+        _ => address.to_owned(),
+    };
+    match code {
+        Code::NoCell => format!(
+            "this window's node holds no cell at {cell}; `mycelium sessions` lists the cells it \
+             holds"
+        ),
+        Code::NodeSilent => format!(
+            "this window's node isn't answering, and the window holds no cell at {cell}; ask \
+             again once it answers"
+        ),
+        // The window's five seconds, as its door gives it them.
+        Code::TooLate => format!(
+            "this window said nothing in five seconds, which is no word on {cell}: list the \
+             kind \"window\" to read what it shows, or ask again"
+        ),
+    }
 }
 
 /// What `said`, a show `caller` asked, is answered, without its
 /// id: the window is told of it through `tell` where it names one
 /// cell's address, and what the window says came of it is said.
 pub(super) fn answer(
-    _said: &Value,
-    _caller: &UnixStream,
-    _window: Window,
-    _tell: &dyn Fn(Asked),
+    said: &Value,
+    caller: &UnixStream,
+    window: Window,
+    tell: &dyn Fn(Asked),
 ) -> Value {
-    Value::Null
+    let refused = |code: &str, why: &str| error(&Value::Null, code, why);
+    let named = said["address"].as_str();
+    let Some(address) = named.filter(|address| node::plain(address)) else {
+        return refused("bad-address", NO_ADDRESS);
+    };
+    let (answer, answered) = mpsc::channel();
+    tell(Asked {
+        address: address.to_owned(),
+        by: door::peer(caller),
+        at: Instant::now(),
+        answer,
+    });
+    // A window that ends before it says anything says nothing in
+    // time either: what asked is told the same.
+    let came = match answered.recv_timeout(window.patience) {
+        Ok(Ok(came)) => came,
+        Ok(Err(refusal)) => {
+            return refused(refusal.code.word(), &words(refusal.code, address));
+        }
+        Err(_) => return refused(Code::TooLate.word(), &words(Code::TooLate, address)),
+    };
+    let state = match came {
+        Came::Shown => "shown",
+        Came::Opening => "opening",
+    };
+    let key = format!("{KIND}:{}", std::process::id());
+    json!({"shown": {"window": key, "terminal": window.terminal, "state": state}})
 }
