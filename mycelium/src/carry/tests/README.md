@@ -7,6 +7,11 @@ Tests of `../mod.rs` kept apart from its own, each a module of them:
   refused, says `told`, and the look before any is told does not,
   in a carry an orchestrator orders and in the person's own. The
   hands that ask a node write a look said `told` as it was made.
+- `failed_here.rs`: what whoever ordered a carry that failed is
+  told of a start that may have been asked where it went, held
+  whole. The node that starts nothing again is said by the name of
+  the machine the carry is handed as where it runs, alone and
+  behind the sessions that run again.
 - `framed.rs`: what a node asked to carry for the person answers
   once the carry failed, its hands asking a node on a socket. A
   last line that only quotes how a find's own line opens is
