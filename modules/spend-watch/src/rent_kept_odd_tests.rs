@@ -387,13 +387,13 @@ fn under_a_mark_ahead(steps: &[(bool, String, u64)]) -> Vec<Result<usize, String
 }
 
 /// The samples read so many `minutes` before `NOW`, a line each, as one.
-fn lines(minutes: &[f64]) -> String {
+pub(super) fn lines(minutes: &[f64]) -> String {
     let line = |minutes: &f64| line(*minutes, "RUNNING");
     minutes.iter().map(line).collect()
 }
 
 /// A line's length, which every line of [`lines`] has.
-fn a_line() -> u64 {
+pub(super) fn a_line() -> u64 {
     u64::try_from(lines(&[70.0]).len()).expect("a line's length is a count of bytes")
 }
 
@@ -507,10 +507,10 @@ fn a_kept_last_sample_that_does_not_read_is_no_mark() {
 }
 
 // A file that gained nothing is written of never, whether read whole or
-// cut at its tail and met again: the kept length is lowered once, by
-// the pass that finds the file shorter. It guards against a lowering
-// that writes for a file at its kept length, as every file read from
-// its start and not grown since is, every pass.
+// cut behind its reading, read again from its start and met again. It
+// guards against a lowering that writes for a file at its kept length,
+// as every file read from its start and not grown since is, every
+// pass; the lowering as a pass's one row has a case of its own.
 #[test]
 fn a_file_that_gained_nothing_is_written_of_never() {
     let dir = tempfile::tempdir().expect("a folder is made");
@@ -526,8 +526,8 @@ fn a_file_that_gained_nothing_is_written_of_never() {
     std::fs::write(&renting.samples, lines(&[70.0])).expect("the samples are cut");
     let (cut, after) = (pass(), pass());
     assert_eq!(
-        (said, idle - whole, cut > idle, after - cut),
-        (vec![Ok(2), Ok(0), Ok(0), Ok(0)], 0, true, 0),
+        (said, idle - whole, after - cut),
+        (vec![Ok(2), Ok(0), Ok(0), Ok(0)], 0, 0),
         "a pass over a file that gained nothing wrote of it"
     );
 }
@@ -598,9 +598,9 @@ fn a_kept_last_sample_ahead_is_let_go_once_the_file_read_again_is_passed() {
 }
 
 // A last sample kept ahead of the clock is said as that, with its
-// stamp and the clock's reading whole and in one form, year and all and
-// both in UTC whatever the zone, so how far apart they are shows at a
-// glance, since which of the two is wrong isn't known; where the notes
+// stamp and the clock's reading in one form, year and all and both in
+// UTC whatever the zone, so how far apart they are shows at a glance,
+// since which of the two is wrong isn't known; where the notes
 // said no sample had been read yet, which sent a reader to the sampler
 // and not to the clock.
 #[test]
@@ -613,8 +613,8 @@ fn a_kept_last_sample_ahead_of_the_clock_is_said_and_not_as_no_sample() {
     let early = take(&history, &renting, NOW + 36_000.0, MOST);
     let rent = rent(&history, &renting, &zone, NOW).expect("the hours read");
     let ahead = "The last sample counted is stamped 2026-10-15T00:30:00Z, ahead of the clock, \
-                 which reads 2026-10-14T14:30:00Z: nothing is said of now, and a file read \
-                 from its start counts nothing older than that.";
+                 which reads 2026-10-14T14:30:00Z to the minute: nothing is said of now, and \
+                 a file read from its start counts nothing older than that stamp.";
     let none = "No sample has been read yet, so nothing is counted.";
     assert_eq!(
         (
