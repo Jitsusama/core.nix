@@ -70,6 +70,80 @@ fn only_a_pairing_that_wont_open_as_one_is_offered_forgetting() {
     );
 }
 
+fn unreached() -> Unverified {
+    Unverified::Unreached(Failure::new(
+        Exit::Unavailable,
+        "living-room can't be reached",
+    ))
+}
+
+#[test]
+fn forget_forgets_here_only_where_the_accessory_cant_still_hold_the_pairing() {
+    let forgets = |asked, here| forgets_here("living-room", asked, here);
+    assert_eq!(
+        forgets(Ok(()), false).expect("it forgets"),
+        None,
+        "an accessory that forgot this machine leaves nothing to say"
+    );
+    let refused = forgets(
+        Err(Unverified::Missed(Missed::Said(Missed::AUTHENTICATION))),
+        false,
+    )
+    .expect("it forgets here");
+    assert!(
+        refused
+            .as_deref()
+            .is_some_and(|why| why.contains("no longer knows this machine")),
+        "one refusing verify's proof holds nothing net can use: {refused:?}"
+    );
+    for (unasked, what) in [
+        (unreached(), "one that can't be reached"),
+        (
+            Unverified::Missed(Missed::Unreached(io::Error::from(
+                io::ErrorKind::ConnectionReset,
+            ))),
+            "one that broke off",
+        ),
+        (
+            Unverified::Missed(Missed::Forged),
+            "an impostor at its address",
+        ),
+    ] {
+        let kept = forgets(Err(unasked), false);
+        assert!(kept.is_err(), "{what} made net forget: {kept:?}");
+    }
+    let here = forgets(Err(unreached()), true).expect("told to forget here");
+    assert!(
+        here.as_deref()
+            .is_some_and(|why| why.contains("can't be reached")),
+        "forget here says why the accessory wasn't asked: {here:?}"
+    );
+}
+
+#[test]
+fn a_pairing_is_removed_inside_the_session() {
+    let removed = tlv::Items::new().with(tlv::kind::STATE, &[2]).bytes();
+    let mut answer = format!(
+        "HTTP/1.1 200 OK\r\nContent-Type: application/pairing+tlv8\r\n\
+         Content-Length: {}\r\n\r\n",
+        removed.len()
+    )
+    .into_bytes();
+    answer.extend(removed);
+    let mut session = scripted(&[answer]);
+    let controller = Controller::new(&SystemRandom::new()).expect("a controller");
+    pairing::remove(&mut session, &controller).expect("removed");
+    let heard = session.heard();
+    assert!(
+        heard.starts_with("POST /pairings HTTP/1.1\r\n"),
+        "remove-pairing went sealed to /pairings: {heard}"
+    );
+    assert!(
+        heard.contains(&controller.id),
+        "it named this machine to forget: {heard}"
+    );
+}
+
 #[test]
 fn a_set_point_must_be_one_a_home_is_kept_at() {
     assert!(
