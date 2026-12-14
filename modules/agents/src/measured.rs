@@ -2,7 +2,8 @@
 //! take of this one, for the places of Machines, Health and Footprint:
 //! the node's `machine` records, how its watch of them stands, each
 //! held session's hold of this machine (holds.rs) and the busy share of
-//! the whole's processors over its last readings.
+//! the whole's processors over its last readings. The node's receptors
+//! are held beside them, for Health's check of them (signs.rs).
 //!
 //! The node's machines are followed by daemon-serve, asking only for
 //! the fields a row shows, so a measure that moves none of them is not
@@ -19,7 +20,7 @@ use std::sync::mpsc::{Sender, channel};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use daemon_serve::watch::{Held, Stood, follow_standing};
+use daemon_serve::watch::{Held, Stood, follow_asking, follow_standing};
 use serde_json::{Value, json};
 
 use crate::clock;
@@ -87,6 +88,8 @@ pub enum Told {
     /// How that watch stands, and the wall's milliseconds it was
     /// said at.
     Stands(Stood, i64),
+    /// An answer to the node's watch of its receptors.
+    Receptors(Value),
     /// A reading of the agents' slice of this machine.
     Holds(Reading),
     /// What the slice's reader waits on, said once as it starts, so a
@@ -165,6 +168,9 @@ pub struct Measured {
     /// No node carries either yet, so both stay empty but in the cases.
     pub told_holds: HashMap<String, Hold>,
     pub told_slices: HashMap<String, Hold>,
+    /// The node's `receptor` records, none until its watch of them
+    /// first answers.
+    pub receptors: Option<Held>,
     shared_at: Option<Instant>,
     heard: Tellings,
     read: Option<Reading>,
@@ -191,6 +197,9 @@ impl Measured {
             // again (daemon-serve's standing), so this is since when.
             Told::Stands(Stood::Away(_), at) => self.away = Some(at),
             Told::Stands(Stood::Answers, _) => self.away = None,
+            Told::Receptors(answer) => {
+                self.receptors.get_or_insert_default().took(&answer);
+            }
             Told::Holds(reading) => self.read(reading),
             Told::Reads(wanted) => self.wanted = wanted,
         }
@@ -327,6 +336,11 @@ pub fn follow(node: &Path, to: &Sender<Heard>) {
         |stood| Told::Stands(stood, i64::try_from(clock::now_ms()).unwrap_or(i64::MAX)),
         told.clone(),
     );
+    // Told a receptor that comes, goes or stands another way, and none
+    // of what it took in, which moves at every reading: a few tellings a
+    // day, so it is followed whether or not Health is on screen.
+    let receptors = json!({"kind": "receptor", "when": ["state"]});
+    follow_asking(node.to_owned(), receptors, Told::Receptors, told.clone());
     // A file not there holds nothing: a machine without control groups
     // has no slice to read, and its holds stay unread.
     let slice = std::fs::read_to_string(OWN_CGROUP)

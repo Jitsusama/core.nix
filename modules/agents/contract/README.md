@@ -101,8 +101,7 @@ leads its `side` with the same two items, its line as it last stood.
 | `machine/<name>`        | one machine's page                                              | while stepped in      |
 | `machine/<name>/networks` | the networks it feeds                                         | while stepped in      |
 | `machine/<name>/machines` | the machines it links to                                      | while stepped in      |
-| `health`                | the ten checks, in order                                        | while Health shows    |
-| `health/links`          | each link between machines                                      | while stepped in      |
+| `health`                | the nine checks, in order                                       | while Health shows    |
 | `footprint`             | the whole's footprint                                           | while Footprint shows |
 | `footprint/machines`    | the footprint by machine                                        | while stepped in      |
 | `footprint/disk`        | what holds disk                                                 | while stepped in      |
@@ -586,18 +585,27 @@ back is made then though nothing more is heard.
 
 ## Health
 
-Ten rows of kind `check`, in this order always: Cells, Machines, Links,
-Queue, Receptors, Starts, Carried, Budgets, Spec, Asked For, each by the
-name of the place it opens. Each has
-`held.health`, one of `good`, `watch` or `bad`, by `system status`'s
-judgement, and steps in to the place that holds what it judges. A machine
+Nine rows of kind `check`, in this order always: Cells, Machines, Queue,
+Receptors, Starts, Carried, Budgets, Spec, Asked For, each by the name
+of the place it opens. Each has `held.health`, one of `good`, `watch` or
+`bad`, by the judgement of the program that already judges it and never
+a second rule, and steps in to the place that holds what it judges. A
+machine
 out of reach that holds no cell is not ill health; one that holds a cell
 is bad, and stays in Machines' list rather than its fold. One stopped is
 said as one out of reach wherever a machine is said, so it is judged as
 one.
 
-A check nothing has read yet has `held.health` `unread`, says "…" in
-`muted`, and is no ill. Machines is judged by `system status`'s own
+Links is no check. The node says a link's state by its machine's
+readiness and nothing else, so a link down is a machine out of reach,
+which Machines judges, and a check of links could never be ill; a
+machine's links are read on its page. It returns as a check the day a
+link has a fact of its own on its machine's record: how often it ended
+in the last day, and why its last was refused.
+
+A check whose source is silent, too old to be a reading of now, or not
+on this machine has `held.health` `unread`, says "…" in `muted`, and is
+no ill. Machines is judged by `system status`'s own
 code over the node's machines. It and Queue are unread while the node's
 watch of its machines is away, or has said no machine yet, and Queue
 while no machine's queue is read: what a node last said is no reading
@@ -606,15 +614,40 @@ stuck. Queue sums the heavy work the reached machines have in hand and
 is worth a look while work waits on a machine short of memory. Starts is
 worth a look while Joel has them stopped. Carried is bad while a carry
 was refused or is stuck, and worth a look while one has been on its way
-over ten minutes. Links, Receptors, Budgets, Spec and Asked For have no
-source the daemon follows yet and are unread; each takes a reading of
-`{health, said, to?}` once its owner serves one.
+over ten minutes.
+
+Receptors is read from the node's `receptor` records, followed for
+their `state` alone, which is the whole of the node's judgement: bad
+while one is `failing`, worth a look while one is `off`, saying how many
+are not taking in, and well while each is `reading` or `quiet`. It is
+unread while the node is away, before its watch first answers, and
+while nothing is ill and one stands in a way this doesn't know.
+
+Budgets is read from spend-watch's `budgets.json`, by the two lines its
+own Budgets row is judged by: bad while an allowance is refused or its
+share (`nearest`) has reached the whole, worth a look while one's share
+is at its `warn` or beyond or a budget's feed reads other than `fine`.
+It says the worst budget in the file's own words, its `label`, its
+`standing` and what its nearest allowance's feed says (`said.state`),
+and no `standing` while the screen is shared, since it may be an
+amount. It is unread while the file is absent, of a version other than
+1, or stamped (`at`) over eleven minutes ago or ahead of the clock,
+which is how spend-watch trusts its own file.
+
+Spec and Asked For are unread until cadence's heads say their
+judgement as figures rather than words: how many readings are out of
+spec, and how many asks have no one on them. Each is then worth a look
+and never bad. Open work joins Asked For the day its count says how
+many are of quests driving or active with no live session on them, and
+only that figure is ever judged.
 
 The last row is the act Pause All Agents, after a gap, which asks first.
 `head:health` says "all well", else the two worst checks and how many
 more, with a strip of a stroke a check where not all is well. While
 Machines is unread, the node away or yet to say a machine, and no check
-is ill, it says "…": nothing ill is then not all well.
+is ill, it says "…": nothing ill is then not all well. Another check
+unread holds nothing back, since its source may not be on this machine
+at all.
 
 ## What the Shell Does
 

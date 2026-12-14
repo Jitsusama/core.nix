@@ -6,7 +6,7 @@
 //! A place is named by its parts: `networks` and a heading's fold
 //! `networks/rest/<shape>`; `network/<name>` with its two lists;
 //! `machines` with its folds; `machine/<name>` with its two lists;
-//! `health` and `health/links`; `footprint` with its two lists.
+//! `health`; `footprint` with its two lists.
 
 use std::cell::OnceCell;
 use std::collections::HashMap;
@@ -21,7 +21,7 @@ use crate::realm::Realm;
 use crate::session::Session;
 use crate::survey::{Cell, Hold, Rent, Survey};
 use crate::{
-    cell_row, clock, footprint, machine_page, machines_place, network_page, networks_place,
+    cell_row, clock, footprint, machine_page, machines_place, network_page, networks_place, signs,
 };
 
 /// A cell's name, as its row is named everywhere: what the harness
@@ -125,14 +125,27 @@ fn surveying_with<R>(realm: &Realm, closed: &[Value], read: impl FnOnce(&Survey)
         .records()
         .map(|(_, one)| one.clone())
         .collect();
+    let spoken = &inputs.words.places;
+    // What a node away last said of its receptors is no reading of now.
+    let receptors = measured
+        .receptors
+        .as_ref()
+        .filter(|_| measured.away.is_none());
+    let receptors = receptors
+        .and_then(|held| signs::receptors(spoken, held.records().map(|(_, receptor)| receptor)));
+    let budgets = inputs.budgets.as_ref();
+    let budgets =
+        budgets.and_then(|said| signs::budgets(spoken, said, inputs.sharing, realm.now_ms));
     let signs = Signs {
         node_away: measured.away.is_some(),
         starts_stopped: inputs.stood.as_ref().map(|stood| stood.stopped),
         carries: Some(&carries),
+        receptors,
+        budgets,
         ..Signs::default()
     };
     let survey = Survey {
-        spoken: &inputs.words.places,
+        spoken,
         words: &inputs.words.agents,
         machines: measured
             .machines
@@ -241,14 +254,13 @@ pub fn machine_drawer(realm: &Realm, name: &str) -> Option<Value> {
     })
 }
 
-/// `health`, and the links it steps in to.
+/// `health`, which has no place under it.
 #[must_use]
 pub fn health(realm: &Realm, rest: &[String]) -> Option<Made> {
-    surveying(realm, |survey| match parts(rest).as_slice() {
-        [] => Some(health::place(survey)),
-        ["links"] => Some(health::links(survey)),
-        _ => None,
-    })
+    if !rest.is_empty() {
+        return None;
+    }
+    surveying(realm, |survey| Some(health::place(survey)))
 }
 
 /// `footprint`, and what each machine takes and holds on disk, all of
@@ -411,6 +423,41 @@ mod tests {
             stepped_in["row:health:machines"]["row"]["held"],
             json!({"health": "unread"}),
             "Health is told the node is away, and reads its machines no more"
+        );
+        assert_eq!(
+            stepped_in["row:health:receptors"]["row"]["held"],
+            json!({"health": "unread"}),
+            "nor its receptors: how each stood when it went is no reading of now"
+        );
+    }
+
+    #[test]
+    fn receptors_and_budgets_are_unread_until_their_sources_speak() {
+        let held = |inputs: &crate::inputs::Inputs, id: &str| {
+            let records = made(inputs, &["health"]);
+            let key = format!("row:health:{id}");
+            let row = records.iter().find(|record| record["key"] == key.as_str());
+            row.expect("the check has its row")["row"]["held"]["health"].clone()
+        };
+        let mut inputs = contract::inputs();
+        assert_eq!(
+            (held(&inputs, "receptors"), held(&inputs, "budgets")),
+            (json!("good"), json!("watch")),
+            "the contract's receptors take in, and its plan is past its warning"
+        );
+        inputs.measured.receptors = None;
+        inputs.budgets = None;
+        assert_eq!(
+            (held(&inputs, "receptors"), held(&inputs, "budgets")),
+            (json!("unread"), json!("unread")),
+            "a node's watch yet to answer and a machine with no spend-watch say nothing"
+        );
+        let none = json!({"records": []});
+        inputs.measured.hear(Told::Receptors(none), Instant::now());
+        assert_eq!(
+            held(&inputs, "receptors"),
+            json!("good"),
+            "a node that answers with no receptor has none to be ill"
         );
     }
 

@@ -23,8 +23,8 @@ use crate::spoken::Spoken;
 use crate::standing::{STANDINGS, Standing};
 use crate::tally::Tally;
 
-/// A cell as these places read it: its address, in the capitals the mesh
-/// writes it in, pi's id for its session, the machine it runs on and how
+/// A cell as these places read it: its address, as its presence wrote
+/// it and so compared by its capitals alone, pi's id for its session, the machine it runs on and how
 /// it stands, by the one judgement.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Cell<'a> {
@@ -570,11 +570,6 @@ pub(crate) mod fixture {
                     .expect("the launcher's words read"),
                 records,
             }
-        }
-
-        /// This machine's links, as its node's health says them.
-        pub(crate) fn links(&self) -> Vec<Value> {
-            self.records["link"].as_array().cloned().unwrap_or_default()
         }
 
         /// The realm as the places read it, at the fixture's moment.
