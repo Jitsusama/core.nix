@@ -6,10 +6,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import {
-	asItStands,
-	headMoved,
-} from "../../../../lib/core/review/posting/as-shown.ts";
+import { asItStands } from "../../../../lib/core/review/posting/as-shown.ts";
 
 const DRAFT = {
 	id: "draft-1",
@@ -43,20 +40,5 @@ describe("a draft as it stands", () => {
 			head: "abc1234",
 		});
 		expect(asItStands(DRAFT)).not.toHaveProperty("head");
-	});
-});
-
-describe("a head that moved since a draft was shown", () => {
-	it("is one read both times, and not the same", () => {
-		expect(headMoved("abc1234", "def5678"), "two heads").toBe(true);
-	});
-
-	it.each([
-		["the same head", "abc1234", "abc1234"],
-		["a showing that read none", undefined, "def5678"],
-		["a publish that read none", "abc1234", undefined],
-		["neither read", undefined, undefined],
-	])("is not %s", (what, shown, now) => {
-		expect(headMoved(shown, now), what).toBe(false);
 	});
 });

@@ -24,7 +24,7 @@ read a cell's records. Each module beside it keeps one part apart:
   again or has waited long enough.
 - `aside.rs`: records set aside while no cell holds their sense.
 - `rekeyed.rs`: records found under a key no sense stands at now.
-- `rooms.rs`: what a room is told of the units its own cells sense.
+- `machines.rs`: what a room is told of the units its own cells sense.
 - `lanes.rs`: the tray on a room, where a reader running as the lanes'
   account says what it found, and every record is marked as their word.
 - `tied.rs`: the ties a find makes, from a receptor to each cell it

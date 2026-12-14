@@ -24,6 +24,8 @@ and its browser and tab from probe_browser.py, loaded as a plugin.
 """
 
 import json
+import os
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
@@ -125,6 +127,16 @@ IN_A_SHEET = 'at("outer").showModal(); at("keys").showPopover();'
 SHEET = 'at("outer").showModal(); '
 POP = 'at("outer").showPopover(); '
 THEN_A_TIP = ' at("tip").showPopover();'
+# A layer a component keeps in its shadow root, made and shown once the list is up.
+IN_A_SHADOW = (
+    ' const kept = {}.attachShadow({{ mode: "open" }});'
+    ' kept.innerHTML = "{}"; kept.firstChild.{}();'
+)
+HOST = 'at("host")'
+# A component within a component: the host of that layer, itself in a shadow root.
+DEEPER = (
+    ' const outer = at("host").attachShadow({ mode: "open" }); outer.innerHTML = "<div></div>";'
+)
 REFUSED = "event.preventDefault();"
 BY_THE_PAGE = "the page's own keydown refused the key"
 MANUAL = "its popover is manual"
@@ -250,6 +262,64 @@ LEFT = {
         "",
         CANCELLED,
     ),
+    "a modal dialog in a modal dialog": (
+        WITHIN.format("", DIALOG.format("")),
+        SHEET + AS_A_SHEET,
+        "",
+        "",
+    ),
+    "a modal dialog in a dialog closed by none": (
+        WITHIN.format(' closedby="none"', DIALOG.format("")),
+        SHEET + AS_A_SHEET,
+        "",
+        "",
+    ),
+    "a modal dialog in a dialog that isn't modal": (
+        WITHIN.format("", DIALOG.format("")),
+        'at("outer").show(); ' + AS_A_SHEET,
+        "",
+        "",
+    ),
+    "a dialog closed by any in a dialog closed by none": (
+        WITHIN.format(' closedby="none"', DIALOG.format(' closedby="any"')),
+        SHEET + BESIDE,
+        "",
+        "",
+    ),
+    "a dialog shown by its open attribute": (
+        DIALOG.format(""),
+        'at("keys").open = true;',
+        "",
+        NOT_MODAL,
+    ),
+    "a dialog closed by any, shown by its open attribute": (
+        DIALOG.format(' closedby="any"'),
+        'at("keys").setAttribute("open", "");',
+        "",
+        "",
+    ),
+    "a popover and a tip in a shadow root shown after it": (
+        '<div id="keys" popover><h2>Keys</h2><div id="host"></div></div>',
+        AS_A_CARD + IN_A_SHADOW.format(HOST, "<div popover><p>A tip</p></div>", "showPopover"),
+        "",
+        ANOTHER,
+    ),
+    "a modal dialog and a sheet in a shadow root shown after it": (
+        DIALOG.format("") + '<div id="host"></div>',
+        AS_A_SHEET + IN_A_SHADOW.format(HOST, "<dialog><p>Another sheet</p></dialog>", "showModal"),
+        "",
+        ANOTHER,
+    ),
+    "a modal dialog and a sheet two shadow roots down shown after it": (
+        DIALOG.format("") + '<div id="host"></div>',
+        AS_A_SHEET
+        + DEEPER
+        + IN_A_SHADOW.format(
+            "outer.firstChild", "<dialog><p>Another sheet</p></dialog>", "showModal"
+        ),
+        "",
+        ANOTHER,
+    ),
     "a modal dialog and a tip shown after it": (
         f'<dialog id="keys"><h2>Keys</h2>{TIP}</dialog>',
         AS_A_SHEET + THEN_A_TIP,
@@ -271,7 +341,13 @@ LEFT = {
 }
 # The rows whose list a real Escape closes while the sheet round it stays up and keeps
 # focus, so the probe gets as far as asking for focus back and rightly says it isn't.
-SHEET_STAYS = {"a popover in a dialog closed by none"}
+SHEET_STAYS = {
+    "a popover in a dialog closed by none",
+    "a modal dialog in a modal dialog",
+    "a modal dialog in a dialog closed by none",
+    "a modal dialog in a dialog that isn't modal",
+    "a dialog closed by any in a dialog closed by none",
+}
 # Whether the page's Keys list is up: its heading drawn, within whatever holds it.
 UP = '(() => document.querySelector("#keys h2")?.checkVisibility() === true)()'
 
@@ -378,9 +454,20 @@ def test_a_browser_that_doesnt_say_how_a_dialog_closes_is_read_by_whether_its_mo
     assert stays(probe(tab, old + left("a modal dialog"))) is None
 
 
+def test_the_probe_run_before_what_it_shares_says_so_and_opens_nothing(tab: Page) -> None:
+    """Without seen.js it has no Escape to press, so it opens no list it couldn't close."""
+    drawn(tab, left("a popover"))
+    alone = (Path(os.environ["WEB_SKILL"]) / "gate.js").read_text()
+    answer = list(tab.evaluate(alone))
+    assert len(answer) == 1, answer
+    assert answer[0].startswith("this probe run after seen.js"), answer
+    assert not tab.evaluate(UP), "it opened the list"
+
+
 def test_a_page_that_tells_the_ask_by_its_old_number_is_shown_its_list(tab: Page) -> None:
     """A page's script may still tell ? by its old number, as it may Escape."""
     by_number = left("a popover").replace('event.key === "?"', "event.keyCode === 191")
+    assert "keyCode === 191" in by_number, "the page still tells ? by its name"
     drawn(tab, by_number)
     tab.keyboard.press("?")
     assert tab.evaluate(UP), "a real ? doesn't carry its old number"

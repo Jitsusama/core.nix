@@ -3669,10 +3669,14 @@ Provider {
     // host in his name: asked from outside it is refused to the walk and
     // said in the journal alone. Sent, the row says how it went once its
     // session answers; refused, he is told why on the foot. Where no
-    // daemon is connected nothing is written, and the journal says it
-    // wasn't sent; where one was and it went before answering, or
-    // answered neither that it was sent nor why not, the journal says it
-    // isn't known. Neither has a sentence for the foot.
+    // daemon is connected nothing is written, and the foot and the
+    // journal say it wasn't sent; where one was and it went before
+    // answering, or answered neither that it was sent nor why not, the
+    // foot says no answer came and the journal that it isn't known; where
+    // the daemon sent it and its node gave no answer, the foot says the
+    // same and the journal the daemon's words and the way on. Which line
+    // the journal gets, and the name both say the landing by, are
+    // Landed.js's (journalled, named).
     function withdrawReview(one) {
         const launcher = provider.launcher ?? null;
         const doing = Landed.withdrawal(one, Sprouting.fromJoel(launcher),
@@ -3685,21 +3689,20 @@ Provider {
             return;
         }
         const said = Words.of("agents:landed").said ?? {};
-        const told = answer => {
-            const unsent = Landed.unsentOf(answer, said);
-            if (unsent === null)
-                console.info("launcher: a Withdraw got no answer from the agents daemon that "
-                    + "says it was sent or why not, so whether the review was taken back "
-                    + "isn't known: its row in Landed says how it stands once its session "
-                    + "answers");
-            else if (unsent !== "")
-                launcher.tellOnOpen([[one.name ?? one.what, unsent, Theme.alert]]);
+        const name = Landed.named(one, Words.name("verb:agents:landed:withdraw"));
+        const told = (wrote, answer) => {
+            const line = Landed.journalled(name, wrote, answer, said);
+            if (line !== "")
+                console.info(line);
+            const foot = Landed.footOf(wrote, answer, said);
+            if (foot !== "")
+                launcher?.tellOnOpen([[name, foot, Theme.alert]]);
         };
-        if (Landed.written(rowsKind))
-            rowsKind.ask(doing.ask, told);
-        else
-            console.info("launcher: a Withdraw wasn't sent, the agents daemon not being "
-                + "connected: Withdraw on its row sends it once that daemon answers again");
+        if (!Landed.written(rowsKind)) {
+            told(false, null);
+            return;
+        }
+        rowsKind.ask(doing.ask, answer => told(true, answer));
     }
     // Joel's words on a landing go to the quest that landed it, or its
     // session, as a finding the agents daemon sends and keeps

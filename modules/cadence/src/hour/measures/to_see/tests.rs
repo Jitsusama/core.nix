@@ -13,11 +13,11 @@ pub(crate) const TEN: i64 = 1_796_551_200_000;
 
 /// A minute and an hour, in milliseconds.
 pub(crate) const MINUTE: i64 = 60_000;
-const HOUR: i64 = 60 * MINUTE;
+pub(crate) const HOUR: i64 = 60 * MINUTE;
 
 /// A note as the mesh says it for `by`, passed on from a room where
 /// `room` says so, with what it gave him where `gave` says so.
-fn mesh(by: &str, change: &str, gave: Option<&str>, room: bool) -> String {
+pub(crate) fn mesh(by: &str, change: &str, gave: Option<&str>, room: bool) -> String {
     let opens = if room {
         "[said on a-room-1796419672, a worker machine] "
     } else {
@@ -31,7 +31,7 @@ fn mesh(by: &str, change: &str, gave: Option<&str>, room: bool) -> String {
 }
 
 /// A note `from` sent so many `minutes` after ten.
-fn note<'a>(minutes: i64, from: &'a str, text: &'a str) -> Note<'a> {
+pub(crate) fn note<'a>(minutes: i64, from: &'a str, text: &'a str) -> Note<'a> {
     Note {
         at: TEN + minutes * MINUTE,
         from,
@@ -60,7 +60,7 @@ pub(crate) fn unsaid(minutes: i64, by: &str, change: &str) -> Landing {
 }
 
 /// Every landing of `notes`, whenever it landed.
-fn all<'a>(notes: impl IntoIterator<Item = Note<'a>>) -> Vec<Landing> {
+pub(crate) fn all<'a>(notes: impl IntoIterator<Item = Note<'a>>) -> Vec<Landing> {
     landings(notes, i64::MIN)
 }
 
@@ -630,7 +630,7 @@ fn a_run_counts_back_from_the_newest_to_the_last_that_gave_him_something() {
 
 /// Writes a message `from` sent at `at_ms` into `folder` under the
 /// messages folder of the mesh at `root`, or into that folder itself.
-fn put(root: &Path, folder: &str, at_ms: i64, from: &str, text: &str) {
+pub(crate) fn put(root: &Path, folder: &str, at_ms: i64, from: &str, text: &str) {
     let folder = root.join("mesh-workflow/messages").join(folder);
     fs::create_dir_all(&folder).expect("the messages folder couldn't be made");
     let id = format!("{at_ms}-{from}-1-aa");
@@ -688,13 +688,25 @@ fn the_days_landings_are_read_from_the_mesh_on_disk_and_a_mesh_unread_is_said() 
     let file = root.join("named.json");
     fs::write(&file, r#"{"WRITER1": "a page of rooms"}"#)
         .expect("the file of named work couldn't be written");
-    let named = Named::read(file.to_str());
-    let [ruled, _, on_named] = measured(&there, now, "OWNER", &named);
+    let named = Named::read(&file.to_string_lossy()).unwrap_or_default();
+    let [ruled, unsaid_named, on_named] = measured(&there, now, "OWNER", &named);
     assert_eq!(
         (ruled.now, ruled.target, on_named.now, on_named.target),
         (0.0, Some(2.0), 1.0, None),
         "a session with work named in the file was still held to his rule, or its run \
          wasn't counted apart, unjudged"
+    );
+    // Its landing that didn't say is still counted with the others': a
+    // run passes it over, so left out here it would be on no line.
+    assert_eq!(
+        (unsaid_named.now, unsaid_named.behind, on_named.behind),
+        (
+            1.0,
+            vec!["1 by WRITER1".to_owned()],
+            vec!["1 in a row by WRITER1, on a page of rooms: core.nix#3".to_owned()]
+        ),
+        "a named session's landing that didn't say left the count of those that didn't, \
+         or its run wasn't said with its work"
     );
     assert_eq!(
         (
@@ -718,8 +730,11 @@ fn the_days_landings_are_read_from_the_mesh_on_disk_and_a_mesh_unread_is_said() 
     let [rule, passed, on_named] = measured(&gone, now, "OWNER", &named);
     for unread in [&rule, &passed, &on_named] {
         assert!(
-            unread.target.is_none() && unread.says.contains("(unread: "),
-            "a mesh unread was judged as no landings, or as none that didn't say: {}",
+            unread.target.is_none()
+                && unread.says.contains("(unread: ")
+                && unread.behind.is_empty(),
+            "a mesh unread was judged as no landings, or as none that didn't say, or said \
+             none in a row of a session named: {}",
             unread.says
         );
     }

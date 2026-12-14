@@ -457,17 +457,27 @@ mod tests {
     /// asks through it.
     type Hears = Lines<BufReader<ReadHalf<DuplexStream>>>;
 
+    /// Skiff's node with a link carried to it reaching wren.
+    struct Carried {
+        skiff: Shared<Memory>,
+        /// What the link's end hears the node ask of wren.
+        hears: Hears,
+        /// Where the link's end answers it.
+        answering: WriteHalf<DuplexStream>,
+        /// The node's end of the link, which ends once the link's end
+        /// says no more.
+        carrying: JoinHandle<()>,
+    }
+
     /// Skiff's node in `folder`, with a link another process carries to
-    /// it reaching wren, which carries what a machine senses: the node, and
-    /// the link's end, which hears what the node asks of wren and
-    /// answers it.
-    async fn carrying_wren(folder: &Path) -> (Shared<Memory>, Hears, WriteHalf<DuplexStream>) {
+    /// it reaching wren, which carries what a machine senses.
+    async fn carrying_wren(folder: &Path) -> Carried {
         let processes = Processes::Folder("/nowhere/proc".into());
         let skiff = holding_skiff(folder, Memory::default(), None, processes);
         let (node_end, link_end) = tokio::io::duplex(4096);
         let (reading, writing) = tokio::io::split(node_end);
         let asks = skiff.asks.clone();
-        tokio::spawn(async move {
+        let carrying = tokio::spawn(async move {
             let taking = |_| Err("this node takes nothing handed".to_owned());
             let carries = Carries::of([(Newer::Senses, true)]);
             let lines = BufReader::new(reading).lines();
@@ -475,9 +485,14 @@ mod tests {
         });
         let (hearing, answering) = tokio::io::split(link_end);
         let mut hears = BufReader::new(hearing).lines();
-        let said = heard(&mut hears).await;
-        assert!(said.contains("Carrying"), "the node carries it: {said}");
-        (skiff, hears, answering)
+        let said: Value = serde_json::from_str(&heard(&mut hears).await).expect("it reads");
+        assert_eq!(said, json!({"Ok": "Carrying"}), "the node carries it");
+        Carried {
+            skiff,
+            hears,
+            answering,
+            carrying,
+        }
     }
 
     /// The next line the link's end hears from the node.
@@ -526,17 +541,27 @@ mod tests {
     #[tokio::test]
     async fn a_source_let_go_is_asked_of_its_maker_as_none_of_it_and_a_failure_let_be() {
         let dir = tempfile::tempdir().expect("a folder");
-        let (skiff, mut hears, mut answering) = carrying_wren(dir.path()).await;
+        let Carried {
+            skiff,
+            mut hears,
+            mut answering,
+            carrying,
+        } = carrying_wren(dir.path()).await;
         let (wren, changes) = ("wren".to_owned(), "changes".to_owned());
         let letting = tokio::spawn(skiff.clone().let_maker_go(wren, changes));
 
         let asked: Value = serde_json::from_str(&heard(&mut hears).await).expect("it reads");
+        let ask = asked
+            .get("ask")
+            .and_then(Value::as_u64)
+            .expect("the ask's number");
+        let none = json!({"Senses": {"source": "changes", "units": [], "after": 0}});
         assert_eq!(
-            asked["asked"],
-            json!({"Senses": {"source": "changes", "units": [], "after": 0}}),
-            "wren is asked of none of the source's units, from the count 0: {asked}"
+            asked,
+            json!({"ask": ask, "asked": none}),
+            "wren is asked of none of the source's units, from the count 0"
         );
-        let refused = json!({"ask": asked["ask"], "reply": {"Err": "wren holds no ask"}});
+        let refused = json!({"ask": ask, "reply": {"Err": "wren holds no ask"}});
         let line = format!("{refused}\n");
         answering
             .write_all(line.as_bytes())
@@ -545,8 +570,20 @@ mod tests {
 
         let ended = tokio::time::timeout(PATIENCE, letting).await;
         ended
-            .expect("an ask wren refuses ends the letting go in time, asked no more")
+            .expect("an ask wren refuses ends the letting go in time")
             .expect("and ends it whole");
+        answering.shutdown().await.expect("the link says no more");
+        let rest = tokio::time::timeout(PATIENCE, hears.next_line()).await;
+        let rest = rest.expect("the node's end hangs up in time");
+        assert_eq!(
+            rest.expect("its end is read"),
+            None,
+            "wren is asked no more"
+        );
+        let carried = tokio::time::timeout(PATIENCE, carrying).await;
+        carried
+            .expect("the node's end ends in time")
+            .expect("and ends whole");
     }
 
     #[test]

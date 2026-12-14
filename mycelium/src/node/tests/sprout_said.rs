@@ -6,6 +6,8 @@
 
 use super::*;
 
+mod surface;
+
 /// Keeps what `skiff` logs from here on in memory, and answers what
 /// reads it whole.
 fn logged_by(skiff: &mut Shared<Memory>) -> impl Fn() -> String + use<> {

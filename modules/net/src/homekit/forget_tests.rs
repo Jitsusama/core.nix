@@ -103,6 +103,7 @@ fn holds(rows: Vec<(Unverified, Exit, Offer, &str, &str)>) {
     let device = device("mac:02:00:00:00:a0:00", "living-room");
     for (unasked, exit, offer, did, because) in rows {
         let row = format!("{unasked:?}");
+        let again = matches!(offer, Offer::Again);
         let kept = kept_because(&device, unasked);
         let offered = match offer {
             Offer::Again => Some("net devices mac:02:00:00:00:a0:00 forget"),
@@ -120,6 +121,27 @@ fn holds(rows: Vec<(Unverified, Exit, Offer, &str, &str)>) {
         );
         let why = kept.why.expect("a kept pairing says why");
         assert!(why.contains(because), "{row} says why as {why:?}");
+        // A reason given as the accessory's own word opens the why, so
+        // no hedge put before it passes.
+        assert!(
+            !because.starts_with("living-room ") || why.starts_with(because),
+            "{row} says the accessory's word after something: {why:?}"
+        );
+        // Offered the same ask again, it's told the way out where the
+        // accessory keeps on, which no other offer needs, in words: the
+        // only command to type is the try line, which the kit draws
+        // whole.
+        let named = why.ends_with(
+            "; if it keeps on, the same ask with the word \"here\" added forgets it here alone",
+        );
+        assert!(
+            !why.contains("net devices"),
+            "{row} names a command outside the try line: {why:?}"
+        );
+        assert_eq!(
+            named, again,
+            "{row} names forget here otherwise than where forget is offered again: {why:?}"
+        );
     }
 }
 
@@ -183,12 +205,13 @@ fn a_pairing_kept_where_verify_was_refused_offers_forget_here() {
             "wouldn't be asked to forget this machine",
             "before proving it's the accessory",
         ),
+        // At verify nothing has proved itself, so each is what answered.
         (
             Unverified::Missed(Missed::Said(Missed::UNAVAILABLE)),
             Exit::Refused,
             Offer::Here,
             "wouldn't be asked to forget this machine",
-            "another HomeKit home",
+            "what answered at living-room's address says it's paired with another HomeKit home",
         ),
         // It takes no more tries until it's reset, so a second ask can't
         // land.
@@ -197,7 +220,8 @@ fn a_pairing_kept_where_verify_was_refused_offers_forget_here() {
             Exit::Refused,
             Offer::Here,
             "wouldn't be asked to forget this machine",
-            "takes no more",
+            "what answered at living-room's address says it takes no more tries: \
+             the accessory takes them again once it's reset on its own screen",
         ),
         (
             Unverified::Missed(answered("/pair-verify", 470)),
@@ -205,6 +229,38 @@ fn a_pairing_kept_where_verify_was_refused_offers_forget_here() {
             Offer::Here,
             "wouldn't be asked to forget this machine",
             "refused /pair-verify, answering HTTP 470",
+        ),
+        (
+            Unverified::Missed(Missed::Said(Missed::MAX_PEERS)),
+            Exit::Refused,
+            Offer::Here,
+            "wouldn't be asked to forget this machine",
+            "what answered at living-room's address says it holds as many pairings as it takes",
+        ),
+        // Inside the session each is the proven accessory's own word, said
+        // as the code it said, since pair's reading of it can't be true of
+        // one that has just taken this machine's pairing.
+        (
+            Unverified::Removing(Missed::Said(Missed::MAX_TRIES)),
+            Exit::Refused,
+            Offer::Here,
+            "refused to forget this machine",
+            "living-room refused, with HomeKit's error 5: HomeKit gives that error when \
+             pairing anew",
+        ),
+        (
+            Unverified::Removing(Missed::Said(Missed::UNAVAILABLE)),
+            Exit::Refused,
+            Offer::Here,
+            "refused to forget this machine",
+            "living-room refused, with HomeKit's error 6: HomeKit gives that error",
+        ),
+        (
+            Unverified::Removing(Missed::Said(Missed::MAX_PEERS)),
+            Exit::Refused,
+            Offer::Here,
+            "refused to forget this machine",
+            "living-room refused, with HomeKit's error 4: HomeKit gives that error",
         ),
     ]);
 }
@@ -219,6 +275,19 @@ fn a_pairing_kept_where_the_accessory_broke_off_or_put_it_off_offers_forget_agai
             Offer::Again,
             "broke off before being asked",
             "broke off",
+        ),
+        // An answer that isn't HTTP is a connection broken as far as
+        // forget can tell, and why tells of forgetting it here for one
+        // that keeps on.
+        (
+            Unverified::Missed(Missed::Unreached(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "it doesn't start with an HTTP status",
+            ))),
+            Exit::TryAgain,
+            Offer::Again,
+            "broke off before being asked",
+            "doesn't start with an HTTP status",
         ),
         (
             Unverified::Missed(Missed::Said(Missed::BUSY)),
@@ -255,6 +324,18 @@ fn a_pairing_kept_where_the_accessory_broke_off_or_put_it_off_offers_forget_agai
             Offer::Again,
             "was asked to forget this machine, but its answer was lost",
             "broke off",
+        ),
+        // A sealed answer that opened yet isn't HTTP came, so it isn't
+        // lost, and may follow a forgetting.
+        (
+            Unverified::Removing(Missed::Unreached(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "it doesn't start with an HTTP status",
+            ))),
+            Exit::TryAgain,
+            Offer::Again,
+            "was asked to forget this machine, but its answer can't be read",
+            "it doesn't start with an HTTP status;",
         ),
         (
             Unverified::Removing(Missed::Said(Missed::BUSY)),

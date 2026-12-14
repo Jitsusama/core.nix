@@ -2934,8 +2934,28 @@ or launchd, and [`home.nix`][2] the account's.
   kept folder. `src/clears.rs` holds the asks.
 - **Holds.** `writer_holds` in the config names marks another program
   leaves while the disk's writes must wait for what Joel is using, as one
-  did on 24 November while Chrome stalled for seconds at a time. While any
-  of them exists, a daemon starts no pass, listing of Nix's garbage, delete
+  did on 24 November while Chrome stalled for seconds at a time. A mark
+  holds for four hours from its file's own modification time, the longest
+  a call holds for (`calls::LONGEST`), and past that holds nothing: a
+  holder that died before taking its mark down left it for good, the one
+  hold with no end. So a holder at work for longer touches its mark. Its
+  file's time is read against the clock once, as the guard finds the mark
+  or finds it touched, and its age runs on the guard's own time from
+  there, as a call's does: no setting of the clock moves it, and a mark
+  holds through a night asleep. A mark that is a link is as old as the
+  link and never as what it names, which something else may keep fresh,
+  so a holder that links lays its link again. The log says once, by the
+  mark's file and its age, that one holds nothing more, and again only
+  after it was touched to a time that holds, or gone and back. A mark
+  whose time is ahead of the clock holds four hours from when the guard
+  first saw it. Four things are known and left: a guard started again
+  reads a mark's age off the clock afresh, sleep and all, and says a
+  mark too old again; a mark dated ahead of the clock holds four hours
+  again after each such start; a file moved or linked into place with an
+  old time holds nothing from its first second; and whoever can write a
+  mark's file can hold the guard's tidying short of nearly full for as
+  long as it keeps touching it, which is what a mark is for. While any
+  of them holds, a daemon starts no pass, listing of Nix's garbage, delete
   batch or store dedupe short of nearly full, and runs no producer, whose
   news keeps for the hold's end, since each writes the disk for minutes.
   A pass a hold would have kept from starting gives way to one begun
@@ -3016,7 +3036,7 @@ or launchd, and [`home.nix`][2] the account's.
   seventeen both ran inside one call. A
   user daemon's ask to collect is answered as waiting, as the deletes'
   rest is, so its pass waits with the store's garbage rather than counting
-  a failure. Only a mark's presence counts, never what it says. A nearly
+  a failure. What a mark says counts for nothing. A nearly
   full disk is answered as ever, as is a clear Joel asked for, and what is
   already running goes on, a dedupe included. The log says when a hold
   begins and ends, and of each pass that goes though one stands, that its

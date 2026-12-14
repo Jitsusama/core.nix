@@ -239,7 +239,8 @@ fn noted(realm: &Realm, cell: &Cell, title: &str) -> String {
     }
 }
 
-/// How a cell's row says it stands, first on its side: its standing's
+/// How a cell's row says it stands, on its side after how full it is
+/// and what it answered: its standing's
 /// word, in the standing's role where that says something is wrong. One
 /// waiting its turn in the machine's queue says its place in line where
 /// another says it is moving, as today's row of it does: how long it
@@ -263,7 +264,7 @@ fn stood(realm: &Realm, cell: &Cell) -> Value {
 }
 
 /// How full a cell's context is, for its row's side to lead with: only
-/// past four-fifths, where its row may wear the warning for it, since
+/// at or past four-fifths, where its row may wear the warning for it, since
 /// ink with no word can't be read. Said at the highest keep, so it is
 /// the last to go from a narrow row. Not of one ended, whose context
 /// is gone, nor of one out of reach, whose record is from before.
@@ -385,8 +386,9 @@ pub fn row(realm: &Realm, cell: &Cell, place: &str, parent: Option<&str>) -> Val
         Form::Lasted
     };
     let lasted = since(cell, realm).map(|at| time::at(at, form));
-    // An answer he hasn't read leads, as today's row of it says first,
-    // wherever the cell is listed: it is his to read. Else how far a
+    // An answer he hasn't read comes ahead of how the cell stands, as
+    // today's row of it says, wherever the cell is listed: it is his to
+    // read. Else how far a
     // talk of his has come, so what he said is seen to have landed.
     // Only of a live cell: one ended that went by the same address
     // answered nothing.

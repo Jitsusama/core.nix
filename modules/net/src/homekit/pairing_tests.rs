@@ -37,6 +37,9 @@ struct Accessory {
     keys: Option<Keys>,
     /// A step to answer with an error in place of its answer.
     erring: Option<(u8, u8)>,
+    /// A step to answer with an HTTP status other than 200, and the body
+    /// it comes with, in place of its answer.
+    refusing: Option<(u8, u16, Vec<u8>)>,
     /// What it forges, to stand in for an impostor: one at a time, so
     /// each check that catches one is proven on its own.
     forging: Option<Forge>,
@@ -72,6 +75,7 @@ impl Accessory {
             verifying: None,
             keys: None,
             erring: None,
+            refusing: None,
             forging: None,
         }
     }
@@ -266,6 +270,15 @@ impl Exchange for Accessory {
     fn post(&mut self, path: &str, body: &[u8]) -> io::Result<Vec<u8>> {
         let asked = Items::read(body).expect("the controller writes TLV8");
         let state = asked.byte(kind::STATE).expect("a state");
+        if let Some((at, status, body)) = &self.refusing
+            && *at == state
+        {
+            return Err(io::Error::other(Refusal {
+                path: path.to_owned(),
+                status: *status,
+                body: body.clone(),
+            }));
+        }
         if let Some((at, code)) = self.erring
             && at == state
         {
@@ -500,6 +513,74 @@ fn a_wrong_code_is_refused_with_haps_error_2() {
         matches!(missed, Err(Missed::Said(Missed::AUTHENTICATION))),
         "a wrong code: {missed:?}"
     );
+}
+
+#[test]
+fn an_accessory_reset_on_its_own_screen_signs_as_another() {
+    // A reset draws it a new long-term key, so the key net kept no
+    // longer checks its signature, and it reads as forged: the case
+    // forget's offer of `forget here` to an unproven answer rests on.
+    let (ours, another_homes) = (controller(), controller());
+    let (_, kept) = paired(&ours);
+    let mut reset = Accessory::new(CODE);
+    setup(&mut reset, CODE, &another_homes, &SystemRandom::new()).expect("paired anew");
+    let missed = verify(&mut reset, &ours, &kept, &SystemRandom::new());
+    assert!(
+        matches!(missed, Err(Missed::Forged)),
+        "a reset accessory: {missed:?}"
+    );
+}
+
+#[test]
+fn a_verify_refused_in_another_status_reads_as_its_body_says_at_its_step() {
+    // Refused at the state its step answers, 2 for M1 and 4 for M3, as
+    // an accessory sends it. Only the error is read from a refusal, so
+    // no row holds an accessory to its state.
+    let error = |state, code| {
+        Items::new()
+            .with(kind::STATE, &[state])
+            .with(kind::ERROR, &[code])
+            .bytes()
+    };
+    let said = |missed: &Missed| format!("{missed:?}");
+    let answered = |status| Missed::Answered {
+        path: "/pair-verify".to_owned(),
+        status,
+    };
+    for (step, status, body, want) in [
+        // Before M2's proof anything at its address can say error 2.
+        (
+            1,
+            470,
+            error(2, Missed::AUTHENTICATION),
+            Missed::Said(Missed::AUTHENTICATION),
+        ),
+        // After it, the accessory that proved itself forgot this machine,
+        // as in a 200.
+        (3, 470, error(4, Missed::AUTHENTICATION), Missed::Forgotten),
+        // Its error comes before its status: too many tries in a 503 is
+        // too many tries, not a put-off.
+        (
+            3,
+            503,
+            error(4, Missed::MAX_TRIES),
+            Missed::Said(Missed::MAX_TRIES),
+        ),
+        (3, 470, Vec::new(), answered(470)),
+        (3, 503, Vec::new(), answered(503)),
+        // A body that isn't TLV8 leaves the status to say it.
+        (3, 470, br#"{"status":-70411}"#.to_vec(), answered(470)),
+    ] {
+        let controller = controller();
+        let (mut accessory, kept) = paired(&controller);
+        accessory.refusing = Some((step, status, body));
+        let missed = verify(&mut accessory, &controller, &kept, &SystemRandom::new());
+        assert_eq!(
+            missed.as_ref().map(|_| ()).map_err(said),
+            Err(said(&want)),
+            "HTTP {status} at step {step} reads otherwise"
+        );
+    }
 }
 
 #[test]

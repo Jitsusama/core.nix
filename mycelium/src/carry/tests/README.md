@@ -55,8 +55,15 @@ Tests of `../mod.rs` kept apart from its own, each a module of them:
   in the line said ahead of it where the command carries the rest
   on itself, held as one of those said.
 - `steps_said.rs`: what a carry says, step by step, of the machine
-  it carries from, each line held whole from osprey: where it finds
-  sessions, where none runs or ran, where others stay as a session
-  carries itself, where a session doesn't run the quest, where
-  sessions are waited on, have ended or still run, and where nothing
-  was to carry.
+  it carries from; every case carries from osprey with its line
+  held whole: where it finds sessions, where none runs or ran, where
+  others stay as a session carries itself, where a session doesn't
+  run the quest, where sessions are waited on, have ended or still
+  run, and where nothing was to carry. Where the other machine
+  never said it holds a done file, couldn't be asked, or was no
+  longer given the quest: where the file stands, where nothing
+  started and in whose handover each session waits, with where a
+  person takes one up again. Where a parked session is passed over,
+  where a start's done file couldn't be marked or may run again,
+  where a session ended whose done file starts nothing, and, of a
+  carry to kite, where no session started.

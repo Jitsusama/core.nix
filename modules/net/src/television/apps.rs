@@ -10,6 +10,7 @@
 
 use std::collections::BTreeMap;
 use std::net::{IpAddr, Ipv4Addr};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -78,14 +79,16 @@ pub struct Screen {
     /// is looked at afresh once it wakes, and every `RESWEEP` looks while
     /// it stays on, so an app installed since is found then.
     pub installed: Option<Vec<String>>,
-    /// How many looks since every app net knows was asked after.
+    /// How many looks, failed ones too, since every app net knows was
+    /// asked after, or since the TV first said it has none.
     pub since_swept: u32,
 }
 
 /// What one round of asks heard: the apps the TV has, how many it said it
 /// hasn't, and the ids it didn't say either way, with why, or that no ask
-/// reached in time. Only a 404 says it hasn't one, so an id unsaid is
-/// asked again rather than taken for an app it hasn't.
+/// reached in time. Only a 404, or a whole app's page naming another or
+/// a name net won't say, says it hasn't one, so an id unsaid is asked
+/// again rather than taken for an app it hasn't.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Sweep {
     pub apps: Vec<App>,
@@ -121,6 +124,14 @@ impl Sweep {
         }
     }
 
+    /// This, but what it didn't say of `ids`, which a later round asks
+    /// again, so the later round's answer is the one each is said by.
+    fn but(mut self, ids: &[&str]) -> Sweep {
+        self.unsure.retain(|(id, _)| !ids.contains(&id.as_str()));
+        self.unasked.retain(|id| !ids.contains(&id.as_str()));
+        self
+    }
+
     /// This and `other`'s, in that order.
     fn and(mut self, other: Sweep) -> Sweep {
         self.apps.extend(other.apps);
@@ -151,46 +162,66 @@ pub fn plain_id(id: &str) -> bool {
 
 /// Whether `c` is drawn as nothing, or turns or hides the text around it:
 /// a control, or one of Unicode's format characters, such as the marks
-/// that reverse a line's direction and the spaces of no width.
+/// that reverse a line's direction, the spaces of no width and the tags,
+/// or a Hangul filler, a letter drawn blank.
 fn hidden(c: char) -> bool {
     c.is_control()
         || matches!(
             c,
             '\u{00AD}'
                 | '\u{061C}'
+                | '\u{115F}'..='\u{1160}'
                 | '\u{180E}'
                 | '\u{200B}'..='\u{200F}'
                 | '\u{202A}'..='\u{202E}'
                 | '\u{2060}'..='\u{2064}'
                 | '\u{2066}'..='\u{206F}'
+                | '\u{3164}'
                 | '\u{FEFF}'
+                | '\u{FFA0}'
                 | '\u{FFF9}'..='\u{FFFB}'
+                | '\u{E0000}'..='\u{E007F}'
         )
 }
 
-/// The app the TV's answer `text` about `id` says, where it says one: its
-/// name with its spaces collapsed, and how it stands. A name with a
+/// What a TV's page about an app says of the one asked after.
+#[derive(Debug, PartialEq, Eq)]
+enum Page {
+    /// It's the app asked after, said as net says it.
+    App(App),
+    /// A whole app's page, but another app's, or with a name net won't
+    /// say, which the TV gives again at every ask.
+    NotIt,
+    /// No whole app's page: not its id, name and how it stands.
+    Otherwise,
+}
+
+/// What the page `said` says of the app `id`: the app, with its name's
+/// spaces collapsed, where it's a whole app's page of it. A name with a
 /// control in it could steer the terminal it's said in, one with a format
 /// character could turn or hide the words beside it in a row, the drawer
-/// or the page, and one past `LONGEST_NAME` is no app's, so each is none.
-pub fn app_in(id: &str, text: &str) -> Option<App> {
-    let said: Value = serde_json::from_str(text).ok()?;
-    if said["id"].as_str() != Some(id) {
-        return None;
+/// or the page, and one past `LONGEST_NAME` is no app's, so each is
+/// another app's.
+fn page(id: &str, said: &Value) -> Page {
+    let (Some(its_id), Some(name), Some(running), Some(on_screen)) = (
+        said["id"].as_str(),
+        said["name"].as_str(),
+        said["running"].as_bool(),
+        said["visible"].as_bool(),
+    ) else {
+        return Page::Otherwise;
+    };
+    let name = name.split_whitespace().collect::<Vec<_>>().join(" ");
+    let unsayable =
+        name.is_empty() || name.chars().count() > LONGEST_NAME || name.chars().any(hidden);
+    if its_id != id || unsayable {
+        return Page::NotIt;
     }
-    let name = said["name"]
-        .as_str()?
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ");
-    if name.is_empty() || name.chars().count() > LONGEST_NAME || name.chars().any(hidden) {
-        return None;
-    }
-    Some(App {
+    Page::App(App {
         id: id.to_owned(),
         name,
-        running: said["running"].as_bool()?,
-        on_screen: said["visible"].as_bool()?,
+        running,
+        on_screen,
     })
 }
 
@@ -203,9 +234,10 @@ pub fn url(address: IpAddr, id: &str) -> String {
 }
 
 /// What the TV at `address` says of the app `id`: the app, or none where
-/// it says it hasn't it (404); why, where it didn't answer, refused to
-/// say, or said it otherwise than a TV does, so a TV that won't say its
-/// apps isn't taken for one showing an input.
+/// it says it hasn't it (404) or answers with a page `page` won't say;
+/// why, where it didn't answer, refused to say, or answered with what
+/// isn't a TV's page about an app, so a TV that won't say its apps isn't
+/// taken for one showing an input.
 fn asked(agent: &ureq::Agent, address: IpAddr, id: &str) -> Result<Option<App>, String> {
     let answer = agent.get(&url(address, id)).call().and_then(|mut answer| {
         answer
@@ -218,35 +250,70 @@ fn asked(agent: &ureq::Agent, address: IpAddr, id: &str) -> Result<Option<App>, 
 }
 
 /// What `answer`, the TV's page about the app `id` or why it gave none,
-/// says of it, as `asked` says. A page cut short, past `LONGEST`, or not
-/// the app's (a redirect's, say, which the agent doesn't follow) is the
-/// TV not saying, not saying it hasn't the app.
+/// says of it, as `asked` says. A page cut short, past `LONGEST`, or no
+/// whole app's (a redirect's, the TV's own description, or an app's
+/// lacking how it stands) is the TV not saying, not saying it hasn't the
+/// app, so it's asked again. A whole app's page that is another app's,
+/// or with a name net won't say, says no app of the id asked: the TV
+/// gives the same page at each ask, so asking again would never say more.
 fn app_answered(id: &str, answer: Result<String, ureq::Error>) -> Result<Option<App>, String> {
     match answer {
-        Ok(text) => app_in(id, &text)
-            .map(Some)
-            .ok_or_else(|| "it answered otherwise than a TV does".to_owned()),
+        Ok(text) => match serde_json::from_str::<Value>(&text).map(|said| page(id, &said)) {
+            Ok(Page::App(app)) => Ok(Some(app)),
+            Ok(Page::NotIt) => Ok(None),
+            Ok(Page::Otherwise) | Err(_) => Err("it answered otherwise than a TV does".to_owned()),
+        },
         Err(ureq::Error::StatusCode(404)) => Ok(None),
         Err(ureq::Error::StatusCode(status)) => Err(format!("it refused to say: {status}")),
         Err(error) => Err(error.to_string()),
     }
 }
 
+/// How a sweep's asks stand between its shares: whether the TV has
+/// answered any, how many shares' asks failed before it did, and how
+/// many shares there are.
+struct Hearing {
+    answered: AtomicBool,
+    failed: AtomicUsize,
+    shares: usize,
+}
+
+impl Hearing {
+    /// Whether to ask no more: every share's ask has failed and the TV
+    /// has answered none, as a TV in standby answers nothing, so the rest
+    /// would each wait out their `ASKED` too. One ask failing among
+    /// answers is the TV missing one, and the rest are asked.
+    fn silent(&self) -> bool {
+        !self.answered.load(Ordering::Relaxed) && self.failed.load(Ordering::Relaxed) >= self.shares
+    }
+}
+
 /// Asks `ask` after each of `ids`, `AT_ONCE` at a time, answering what it
 /// heard, the apps in `ids`' order. No ask starts once `by` has passed,
-/// so the ids it would have asked are left unasked.
+/// or once each share's first ask failed with nothing answered, so the
+/// ids it would have asked are left unasked: a TV that answers nothing
+/// costs this round one ask's `ASKED`, or two where shares failing
+/// together each start one more, not the whole bound.
 pub fn found<'a>(
     ids: &[&'a str],
     by: Instant,
     ask: impl Fn(&'a str) -> Result<Option<App>, String> + Sync,
 ) -> Sweep {
     let share = ids.len().div_ceil(AT_ONCE).max(1);
+    let hearing = Hearing {
+        answered: AtomicBool::new(false),
+        failed: AtomicUsize::new(0),
+        shares: ids.chunks(share).len(),
+    };
     let shares: Vec<Sweep> = thread::scope(|scope| {
         let asking: Vec<_> = ids
             .chunks(share)
             .map(|some| {
-                let ask = &ask;
-                (some, scope.spawn(move || asked_in_turn(some, by, ask)))
+                let (ask, hearing) = (&ask, &hearing);
+                (
+                    some,
+                    scope.spawn(move || asked_in_turn(some, by, hearing, ask)),
+                )
             })
             .collect();
         asking
@@ -265,22 +332,37 @@ pub fn found<'a>(
     shares.into_iter().fold(Sweep::default(), Sweep::and)
 }
 
-/// `found`'s asks after `some`, one after another until `by`.
+/// `found`'s asks after `some`, one after another until `by`, or until
+/// `hearing` says the TV is silent.
 fn asked_in_turn<'a>(
     some: &[&'a str],
     by: Instant,
+    hearing: &Hearing,
     ask: &impl Fn(&'a str) -> Result<Option<App>, String>,
 ) -> Sweep {
     let mut sweep = Sweep::default();
+    let mut failed = false;
     for id in some {
-        if Instant::now() >= by {
+        if Instant::now() >= by || hearing.silent() {
             sweep.unasked.push((*id).to_owned());
             continue;
         }
-        match ask(id) {
+        let answer = ask(id);
+        if answer.is_ok() {
+            hearing.answered.store(true, Ordering::Relaxed);
+        }
+        match answer {
             Ok(Some(app)) => sweep.apps.push(app),
             Ok(None) => sweep.missing += 1,
-            Err(why) => sweep.unsure.push(((*id).to_owned(), why)),
+            Err(why) => {
+                // Counted once a share, so the whole sweep stops only
+                // where every share found the TV silent.
+                if !failed {
+                    failed = true;
+                    hearing.failed.fetch_add(1, Ordering::Relaxed);
+                }
+                sweep.unsure.push(((*id).to_owned(), why));
+            }
         }
     }
     sweep
@@ -290,58 +372,90 @@ fn asked_in_turn<'a>(
 /// The apps on screen or running at the `last` look are asked first, and
 /// while one of them is still on screen nothing more is, so most minutes'
 /// looks are a few asks. Otherwise the apps the TV said it has are asked,
-/// or, at the first look and every `RESWEEP` looks, every one net knows,
-/// which says which it has; so a TV showing an input asks after its own
-/// apps each minute, not after every app net knows. An app the TV didn't
-/// say either way, in time or at all, is kept among its own and asked
-/// again, so a sweep cut short carries on at the next look. The look
-/// fails only where the TV said nothing of any app asked after.
+/// but those the first round heard of; or, at the first look and the
+/// `RESWEEP`th since, every one net knows, which says which it has, as
+/// at each look a power of two since the TV first said it has none.
+/// So a TV showing an input asks after its own apps each minute, not
+/// after every app net knows. An app the TV didn't say either way, in
+/// time or at all, is kept among its own and asked again, in the second
+/// round and at the next look, so a sweep cut short carries on. The look
+/// fails only where the TV said nothing of any app asked after in either
+/// round, each round of a silent TV costing its own `ASKED`.
 pub fn looked<'a>(
     ids: &[&'a str],
     last: &Screen,
     within: Duration,
     ask: impl Fn(&'a str) -> Result<Option<App>, String> + Sync,
 ) -> Result<Screen, String> {
-    let by = Instant::now() + within;
-    let heard = |asking: &[&'a str]| {
-        let sweep = found(asking, by, &ask);
-        sweep.silence(within).map_or(Ok(sweep), Err)
-    };
+    looked_by(ids, last, Instant::now() + within, within, ask)
+}
+
+/// `looked`, its rounds of asks all starting before `by`, and a TV that
+/// says nothing said not to within `within`, the whole look's bound.
+fn looked_by<'a>(
+    ids: &[&'a str],
+    last: &Screen,
+    by: Instant,
+    within: Duration,
+    ask: impl Fn(&'a str) -> Result<Option<App>, String> + Sync,
+) -> Result<Screen, String> {
     let seen = |id: &&str| {
         last.showing.as_ref().is_some_and(|app| app.id == *id)
             || last.running.iter().any(|running| running == id)
     };
     let likeliest: Vec<&'a str> = ids.iter().copied().filter(seen).collect();
-    if !likeliest.is_empty() {
-        let sweep = heard(&likeliest)?;
-        if sweep.apps.iter().any(|app| app.on_screen) {
-            let mut screen = screen_of(&sweep.apps, last.installed.clone());
-            screen.since_swept = last.since_swept + 1;
-            return Ok(screen);
-        }
+    let first = found(&likeliest, by, &ask);
+    if first.apps.iter().any(|app| app.on_screen) {
+        let mut screen = screen_of(&first.apps, last.installed.clone());
+        screen.since_swept = last.since_swept + 1;
+        return Ok(screen);
     }
+    let next = last.since_swept + 1;
     let (asking, since_swept) = match &last.installed {
-        Some(installed) if last.since_swept < RESWEEP => {
+        // A TV that said it has none may have said so just after it
+        // woke, so it's asked again at gaps that double from when it
+        // first said so, which finds its apps within minutes and costs
+        // one that has none of net's seven sweeps an hour, the hourly
+        // one among them, not one a minute.
+        Some(installed) if installed.is_empty() && next < RESWEEP => {
+            let again = if next.is_power_of_two() {
+                ids.to_vec()
+            } else {
+                Vec::new()
+            };
+            (again, next)
+        }
+        Some(installed) if next < RESWEEP => {
             let has = |id: &&str| installed.iter().any(|one| one == id);
-            (
-                ids.iter().copied().filter(has).collect(),
-                last.since_swept + 1,
-            )
+            (ids.iter().copied().filter(has).collect::<Vec<_>>(), next)
         }
         _ => (ids.to_vec(), 0),
     };
-    let sweep = heard(&asking)?;
+    // What the first round didn't hear of, a failed ask's or one it left
+    // unasked, is asked again: a dropped ask for the app on screen would
+    // otherwise read as an input for the minute.
+    let heard_of = |id: &&str| likeliest.contains(id) && !first.unsaid().any(|one| one == *id);
+    let rest: Vec<&'a str> = asking.iter().copied().filter(|id| !heard_of(id)).collect();
+    let sweep = first.but(&rest).and(found(&rest, by, &ask));
+    if let Some(why) = sweep.silence(within) {
+        return Err(why);
+    }
     let kept = |id: &&str| {
         sweep.apps.iter().any(|app| app.id == *id) || sweep.unsaid().any(|unsaid| unsaid == *id)
     };
-    let installed = asking
+    let installed: Vec<String> = asking
         .iter()
         .copied()
         .filter(kept)
         .map(str::to_owned)
         .collect();
+    // A doubling sweep that finds apps was as whole as the hourly one,
+    // and a list first coming back empty starts the doubling over.
+    let swept = asking.len() == ids.len() && !installed.is_empty();
+    let emptied =
+        installed.is_empty() && last.installed.as_ref().is_some_and(|had| !had.is_empty());
     let mut screen = screen_of(&sweep.apps, Some(installed));
-    screen.since_swept = since_swept;
+    screen.since_swept = if swept || emptied { 0 } else { since_swept };
     Ok(screen)
 }
 
@@ -388,7 +502,10 @@ impl Screens {
     /// another's hardware address is asked nothing and forgotten, so the
     /// look once it's back starts afresh. One whose look fails says no app
     /// this minute, since an old look's app isn't on its screen now, and
-    /// keeps its last look, so the next asks after the same apps first.
+    /// keeps its last look, so the next asks after the same apps first,
+    /// but counts the look toward the hourly sweep, so a TV that says
+    /// nothing of the few apps kept as its own is asked after every one
+    /// within the hour.
     pub fn look(
         &mut self,
         televisions: &mut [samsung::Asked],
@@ -426,6 +543,9 @@ impl Screens {
                     }
                 }
                 Err(why) => {
+                    if let Some(last) = self.shown.get_mut(&tv.mac) {
+                        last.since_swept = last.since_swept.saturating_add(1);
+                    }
                     if self.failing.get(&tv.mac) != Some(&why) {
                         said.push(format!(
                             "net: the TV {}'s screen couldn't be looked at: {why}",
@@ -570,3 +690,7 @@ fn rows_of(apps: &[App]) -> Vec<Vec<String>> {
 #[cfg(test)]
 #[path = "apps_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "screen_tests.rs"]
+mod screen_tests;

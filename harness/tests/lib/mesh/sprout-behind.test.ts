@@ -55,31 +55,65 @@ describe("a sprout's word that the person is behind its asker", () => {
 		expect(asked[1]?.args.at(-1)).toBe("review it");
 	});
 
-	// An older mycelium names the first flag it doesn't know, so a
-	// start that says both words is asked until neither is left.
-	it("is asked again without either word, where mycelium takes neither", async () => {
-		const typed = { line: "c".repeat(64), at: 1_797_000_000_000, changes: [] };
+	// Only the parser's own line counts: the same words quoted further
+	// in, as a node's refusal might, say nothing of where the ask got.
+	it("is asked once where the flag's refusal is not the head of a line", async () => {
 		const { run, asked } = inTurn([
-			unknown("--typed"),
-			unknown("--behind"),
+			{
+				code: 2,
+				stdout: "",
+				stderr: "the node said: error: unexpected argument '--behind' found\n",
+			},
 			started,
 		]);
 
-		const answer = await sprout({ ...BEHIND, typed }, "/", run);
+		const answer = await sprout(BEHIND, "/", run);
 
-		expect(answer).toMatchObject({
-			ok: true,
-			unclaimed: true,
-			behindUnsaid: true,
-		});
-		expect(asked).toHaveLength(3);
-		expect(
-			asked[2]?.args.filter((arg) => /^--(?:typed|behind)/u.test(arg)),
-		).toEqual([]);
+		expect(answer.ok, "the first answer stands").toBe(false);
+		expect(asked).toHaveLength(1);
 	});
 
-	// Mycelium asks a node from before the word once more by itself,
-	// and says so where only the session can read it.
+	it.each([
+		[
+			"the node refused",
+			{
+				code: 1,
+				stdout: '{"Err":"no room takes --behind work"}\n',
+				stderr: "",
+			},
+		],
+		[
+			"it ended on another flag",
+			{
+				code: 2,
+				stdout: "",
+				stderr: "error: unexpected argument '--need' found",
+			},
+		],
+		[
+			"it ran past its patience",
+			{ code: null, stdout: "", stderr: "", timedOut: true },
+		],
+	] as const)(
+		"is asked once where %s, since the ask may be with the node",
+		async (_what, ran) => {
+			const { run, asked } = inTurn([ran, started]);
+
+			const answer = await sprout(BEHIND, "/", run);
+
+			expect(answer.ok, "the first answer stands").toBe(false);
+			expect(asked).toHaveLength(1);
+		},
+	);
+
+	it("is asked once where the word was never said, whatever mycelium says of the flag", async () => {
+		const { run, asked } = inTurn([unknown("--behind"), started]);
+
+		await sprout({ words: "tea" }, "/", run);
+
+		expect(asked).toHaveLength(1);
+	});
+
 	it("is said as left out where mycelium says its node took none of it", async () => {
 		const { run, asked } = inTurn([{ ...started, stderr: NODE_BEFORE }]);
 

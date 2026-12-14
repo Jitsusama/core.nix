@@ -78,9 +78,10 @@ fn line(m: &Measure) -> String {
 /// first, never judged: his rule on landings passes those over, so here
 /// is where a session none of whose landings say is seen. Its measure
 /// sums the rest in a line of its own, so every line it holds is shown.
-/// So is each run past the bound by a session on work named for it,
-/// with the work's name, never judged: it is left out of his rule's
-/// count, so here is where it is seen.
+/// So is every session with work named for it, each on a line of its
+/// own with the work's name and its run, never judged: it is left out
+/// of his rule's count, so here is where it is seen, and a line each
+/// since a run's own line holds commas.
 /// So is what is
 /// behind his open pains once their count
 /// is judged, each on a line of its own and none counted away, since
@@ -93,11 +94,12 @@ fn line(m: &Measure) -> String {
 /// its own kind: counting the last away would hide the slices that wrote
 /// most behind who dirtied its pages.
 fn behind(m: &Measure) -> Vec<String> {
-    if m.key == spent::KEY || m.key == SAID_NONE || m.key == SAID_FIXED {
+    let each = [spent::KEY, SAID_NONE, SAID_FIXED, to_see::named::KEY];
+    if each.contains(&m.key.as_str()) {
         return m.behind.iter().map(|line| format!("  {line}")).collect();
     }
     let pains = m.key == PAINS_OPEN && m.target.is_some();
-    if [to_see::UNSAID, to_see::named::KEY].contains(&m.key.as_str()) && !m.behind.is_empty() {
+    if m.key == to_see::UNSAID && !m.behind.is_empty() {
         return vec![format!("  {}", m.behind.join("; "))];
     }
     let named_within =
@@ -425,9 +427,16 @@ mod tests {
             "the sessions whose landings his rule passed over went off the card, or \
              the sum of the rest was counted away as one more"
         );
-        // A run on named work is said so too, with the work's name.
-        let run = ["4 in a row by NAMED01, on the words split: a#4, a#3, a#2 and 1 more"];
-        let mut named = measure(Class::Ship, 4.0, &run);
+        // Every session on named work is said so too, each on a line of
+        // its own with the work's name, however many there are.
+        let runs = [
+            "4 in a row by NAMED01, on the words split: a#4, a#3, a#2 and 1 more",
+            "3 in a row by OTHER1, on a page: b#3, b#2, b#1",
+            "1 in a row by THIRD01, on a rename: c#1",
+            "none in a row by IDLE01, on a move",
+            "none in a row by IDLE02, on a sweep",
+        ];
+        let mut named = measure(Class::Ship, 4.0, &runs);
         named.key = to_see::named::KEY.to_owned();
         named.says = "landings in a row on named work".to_owned();
         named.target = None;
@@ -436,8 +445,13 @@ mod tests {
             [
                 "· landings in a row on named work: 4, unjudged",
                 "  4 in a row by NAMED01, on the words split: a#4, a#3, a#2 and 1 more",
+                "  3 in a row by OTHER1, on a page: b#3, b#2, b#1",
+                "  1 in a row by THIRD01, on a rename: c#1",
+                "  none in a row by IDLE01, on a move",
+                "  none in a row by IDLE02, on a sweep",
             ],
-            "the run of a session on named work went off the card, or without its work"
+            "a session on named work went off the card, was counted away, or was joined \
+             onto another's line"
         );
         // Unread, it counts none and holds nothing behind it.
         let mut unread = crate::hour::measures::unread(unsaid, "no folder");
@@ -448,6 +462,32 @@ mod tests {
             ["· landings that didn't say (unread: no folder)"],
             "a count of landings that didn't say, unread, showed a nought as a count read"
         );
+    }
+
+    /// His rule's line in an hour that sends and read no named work is
+    /// left unjudged over a count that was read, of sessions named and
+    /// not alike: a figure beside it read as a session to steer. It says
+    /// why in words alone, and names no run, as no line within its
+    /// target does.
+    #[test]
+    fn his_rule_left_unjudged_for_no_named_work_shows_words_and_no_figure() {
+        let run = "3 in a row by WRITER1: a#3, a#2, a#1";
+        for why in [
+            "this hour was handed no named work",
+            "this hour's file of named work couldn't be read",
+        ] {
+            let mut ruled = measure(Class::Ship, 3.0, &[run]);
+            ruled.key = to_see::KEY.to_owned();
+            ruled.says = "landings in a row that gave him nothing".to_owned();
+            let ruled = crate::hour::measures::unread(ruled, why);
+            assert_eq!(
+                shown_lines(Class::Ship, &[&ruled]),
+                [format!(
+                    "· landings in a row that gave him nothing (unread: {why})"
+                )],
+                "his rule, left unjudged for no named work, showed its count as one judged"
+            );
+        }
     }
 
     #[test]

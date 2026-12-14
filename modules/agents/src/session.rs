@@ -56,11 +56,12 @@ impl<'a> Session<'a> {
         )
     }
 
-    /// Its own address, the first its presence names, or none: none too
-    /// where that first has no address's shape, since one it only lists
-    /// after is a weaker claim (cells.rs) and may be another session's
-    /// own, which it would then be keyed, shown and closed as. The first
-    /// of the same list `addresses` reads, so it's always one of those.
+    /// The address it goes by, the first its presence names: its quest's
+    /// where one is loaded, which sessions of one quest share, so only
+    /// `id` tells those apart. None where that first has no address's
+    /// shape: one listed after is a weaker claim (cells.rs) and may be
+    /// another's own, which it would be keyed, shown and closed as. The
+    /// first of the list `addresses` reads, so always one of those.
     pub fn address(self) -> &'a str {
         self.listing()
             .first()
@@ -274,7 +275,7 @@ impl<'a> Session<'a> {
             .presence()
             .and_then(|presence| presence.get("hosted"))
             .is_some_and(|hosted| !matches!(hosted, Value::Null | Value::Bool(false)));
-        let id = self.said("session").unwrap_or("");
+        let id = self.id();
         let plain = !id.is_empty() && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-');
         if hosted && plain {
             format!("pi-hosted.{id}")
@@ -407,13 +408,15 @@ pub fn in_line(jobs: &[Value], session: &str) -> Option<u64> {
     waiting(jobs, session).next().map(place)
 }
 
-/// The place of a session's first waiting job that says one: a waiting
-/// job that says none waits all the same, and has no place in line to
-/// put in to words.
+/// The nearest place a session's waiting jobs say, however they are
+/// listed, since that is the turn it comes to first: a waiting job that
+/// says none, or says 0, waits all the same, and has no place in line
+/// to put in to words.
 pub fn place_in_line(jobs: &[Value], session: &str) -> Option<u64> {
     waiting(jobs, session)
         .filter_map(|job| job.get("place").and_then(Value::as_u64))
-        .find(|place| *place > 0)
+        .filter(|place| *place > 0)
+        .min()
 }
 
 /// A session's jobs waiting their turn, by pi's id for the session.
@@ -716,13 +719,21 @@ mod tests {
             json!({"owner": {"session": "s-1"}, "state": "running", "place": 0}),
             json!({"owner": {"session": "s-1"}, "state": "waiting", "place": 3}),
             json!({"owner": {"session": "s-2"}, "state": "waiting", "place": 1}),
+            json!({"owner": {"session": ""}, "state": "waiting", "place": 4}),
+            json!({"owner": {"session": "s-1"}, "state": "waiting", "place": 2}),
+            json!({"owner": {"session": "s-4"}, "state": "waiting", "place": 0}),
         ];
+        assert_eq!(
+            (place_in_line(&jobs, "s-1"), place_in_line(&jobs, "s-4")),
+            (Some(2), None),
+            "the nearest place its waiting jobs say, wherever listed; a place of 0 is none"
+        );
         assert_eq!(in_line(&jobs, "s-1"), Some(3));
         assert_eq!(in_line(&jobs, "s-3"), None);
         assert_eq!(
-            in_line(&jobs, ""),
-            None,
-            "a session pi hasn't named waits for nothing"
+            (in_line(&jobs, ""), place_in_line(&jobs, "")),
+            (None, None),
+            "a session pi hasn't named waits for nothing, though a job names none either"
         );
         let record = json!({"presence": {"session": "s-1", "addresses": ["P"]}});
         assert_eq!(

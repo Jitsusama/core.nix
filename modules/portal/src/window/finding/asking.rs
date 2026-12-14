@@ -14,11 +14,15 @@
 //! yet said the question of, is opened by Return as any cell is:
 //! nothing waits on the node.
 //!
-//! A question he answered is his no more (`Settled`), though the
+//! A question he answered is his no more (`Answers`), though the
 //! node list it a moment longer, its session not having taken the
 //! answer yet: after a pick he is back on the cell he answered,
 //! and a Return that went in to the same answers would send a
-//! second pick. And Return goes in only by what the node listed
+//! second pick. It is his again a minute on, where the node lists
+//! it still, since an answer may reach no session and no record
+//! say so; and at once where the pick that answered it went
+//! nowhere or was refused, which gives back no other session's.
+//! And Return goes in only by what the node listed
 //! since he came to a list it keeps listed: lines an earlier list
 //! was told may be of a question asked no more.
 //!
@@ -45,30 +49,70 @@ use crate::reach::Asked;
 /// never says another gives way to those answered after it.
 const MOST: usize = 32;
 
+/// How long a question he answered is kept as answered, in
+/// seconds. Its session takes an answer in a moment and the node
+/// lists the question no more; one listed still by then had an
+/// answer that reached nobody, which no record may ever say.
+const KEPT: i64 = 60;
+
+/// One question he answered.
+#[derive(Debug)]
+struct Kept {
+    /// The question as he read it.
+    read: Look,
+    /// What its session is called, as the tell that answers it
+    /// says when it comes back.
+    by: String,
+    /// When he answered it, in seconds since 1970.
+    at: i64,
+}
+
+impl Kept {
+    /// Whether it is kept still at `now`.
+    fn stands(&self, now: i64) -> bool {
+        now.saturating_sub(self.at) < KEPT
+    }
+}
+
 /// What he picked an answer of from here whose session was told,
 /// each as he read it, so a question the node still lists is his
 /// no more and another its session asks is.
 #[derive(Debug, Default)]
-pub(in crate::window) struct Settled(Vec<Look>);
+pub(in crate::window) struct Answers(Vec<Kept>);
 
-impl Settled {
-    /// Keeps `asked` as answered.
-    pub(super) fn settles(&mut self, asked: &Look) {
+impl Answers {
+    /// Keeps `asked` as answered at `now`, where it is a session's
+    /// own question: a look's pick is answered among the looks,
+    /// and nothing asks of one here. Those kept their time are let
+    /// go first, so none takes a place it has no use of.
+    pub(super) fn keeps(&mut self, asked: &Look, now: i64) {
+        if asked.kind != Kind::Asked {
+            return;
+        }
+        self.0.retain(|kept| kept.stands(now));
         if self.0.len() == MOST {
             self.0.remove(0);
         }
-        self.0.push(answer::read(asked));
+        self.0.push(Kept {
+            read: answer::read(asked),
+            by: asked.by.clone(),
+            at: now,
+        });
     }
 
-    /// Whether `asked` is a question he answered, as he read it.
-    fn holds(&self, asked: &Look) -> bool {
-        self.0.contains(&answer::read(asked))
+    /// Whether `asked` is a question he answered, as he read it,
+    /// and is kept so still at `now`.
+    fn holds(&self, asked: &Look, now: i64) -> bool {
+        let read = answer::read(asked);
+        let same = |kept: &&Kept| kept.read == read;
+        self.0.iter().filter(same).any(|kept| kept.stands(now))
     }
 
-    /// Forgets them all: an answer went nowhere or was refused, and
-    /// nothing says which, so each is his again where it stands.
-    pub(super) fn forgets(&mut self) {
-        self.0.clear();
+    /// Gives back what the session called `by` asked: his pick
+    /// went nowhere or was refused, so its question is his again
+    /// where it stands, and no other session's is.
+    pub(super) fn gives_back(&mut self, by: &str) {
+        self.0.retain(|kept| kept.by != by);
     }
 }
 
@@ -106,8 +150,9 @@ impl<Out: Write> Window<Out> {
             let cell = all.iter().find(|cell| cell.session == id)?;
             Some((cell.address.clone(), cell.name.clone()))
         };
-        let mut asked = looks::asked::among(sessions, cells::now(), by);
-        asked.retain(|asked| !self.beheld.settled.holds(asked));
+        let now = (self.clock)();
+        let mut asked = looks::asked::among(sessions, now, by);
+        asked.retain(|asked| !self.beheld.answers.holds(asked, now));
         asked
     }
 
@@ -197,31 +242,52 @@ mod tests {
     }
 
     #[test]
-    fn a_question_answered_is_held_as_he_read_it_until_all_are_forgotten() {
-        let mut settled = Settled::default();
-        assert!(!settled.holds(&asked(1, NOW)), "held before any was");
-        settled.settles(&asked(1, NOW));
-        // However long it has stood since, it is the one he read.
-        let later = asked(1, NOW + 600);
+    fn a_question_answered_is_held_as_he_read_it_until_its_session_s_are_given_back() {
+        let mut answers = Answers::default();
+        assert!(!answers.holds(&asked(1, NOW), NOW), "held before any was");
+        answers.keeps(&asked(1, NOW), NOW);
+        // However long it has stood by then, it is the one he read.
+        let later = asked(1, NOW + 59);
         assert_ne!(later.ago, asked(1, NOW).ago, "it stood no longer");
-        assert!(settled.holds(&later), "the one he answered isn't held");
-        assert!(!settled.holds(&asked(2, NOW)), "one raised again is held");
-        settled.forgets();
-        assert!(!settled.holds(&later), "held once all were forgotten");
+        assert!(
+            answers.holds(&later, NOW + 59),
+            "what he answered isn't held"
+        );
+        assert!(!answers.holds(&later, NOW + 60), "held a minute on");
+        let again = asked(2, NOW);
+        assert!(!answers.holds(&again, NOW), "one raised again is held");
+        answers.gives_back("Another");
+        assert!(answers.holds(&later, NOW), "given back for another's");
+        answers.gives_back("The Mirror Builds");
+        assert!(!answers.holds(&later, NOW), "held once given back");
+    }
+
+    #[test]
+    fn a_pick_of_a_look_takes_no_place_among_the_questions_he_answered() {
+        let mut answers = Answers::default();
+        let mut look = asked(1, NOW);
+        look.kind = Kind::Page;
+        answers.keeps(&look, NOW);
+        assert!(answers.0.is_empty(), "a look's pick took a place");
     }
 
     #[test]
     fn the_oldest_answered_gives_way_once_the_most_are_kept() {
-        let mut settled = Settled::default();
+        let mut answers = Answers::default();
         let most = u64::try_from(MOST).expect("a count");
         for raised in 1..=most {
-            settled.settles(&asked(raised, NOW));
+            answers.keeps(&asked(raised, NOW), NOW);
         }
-        assert!(settled.holds(&asked(1, NOW)), "the first went too soon");
-        settled.settles(&asked(most + 1, NOW));
-        assert_eq!(settled.0.len(), MOST, "more are kept than the most");
-        assert!(!settled.holds(&asked(1, NOW)), "the oldest was kept");
-        assert!(settled.holds(&asked(2, NOW)), "the next oldest went");
-        assert!(settled.holds(&asked(most + 1, NOW)), "the newest went");
+        let held = |answers: &Answers, raised| answers.holds(&asked(raised, NOW), NOW);
+        assert!(held(&answers, 1), "the first went too soon");
+        answers.keeps(&asked(most + 1, NOW), NOW);
+        assert_eq!(answers.0.len(), MOST, "more are kept than the most");
+        assert!(!held(&answers, 1), "the oldest was kept");
+        assert!(held(&answers, 2), "the next oldest went");
+        assert!(held(&answers, most + 1), "the newest went");
+        // One answered a minute on finds the places empty: those
+        // kept their time are let go as it is kept.
+        answers.keeps(&asked(1, NOW), NOW + 60);
+        assert_eq!(answers.0.len(), 1, "those kept their time stayed");
     }
 }

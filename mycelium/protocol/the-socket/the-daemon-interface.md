@@ -127,8 +127,10 @@ Its `worst` is the worst of its own and of every team within it,
 `paused` after `stuck` and before `moving`. Its `bridges` are
 repositories another team's sessions work in too, its `liaisons` its
 sessions hearing another team's `orchestration.<address>` group, and
-`landed` its newest landing. A session answering to nobody and leading
-nothing is in no team.
+`landed` the newest landing of its sessions that bears neither an
+`approval` nor a `posted`, so a review one approved or a post one made
+is never what its team landed, and null where no other stands. A
+session answering to nobody and leading nothing is in no team.
 
 The `network` kind holds each network of the realm, keyed by its name
 as the mesh names its group, such as `repo.skiff` or `machines`, made

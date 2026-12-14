@@ -640,7 +640,7 @@ mod by_night {
             // the lock free, and only a look made under the lock finds
             // its mark. The lock goes with this, and the next step says
             // the hold.
-            if crate::daemon::holds::standing(&self.config.writer_holds).is_some() {
+            if self.a_mark_holds() {
                 return;
             }
             let places = (self.processes.join("swaps"), self.state().to_owned());

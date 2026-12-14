@@ -184,7 +184,7 @@ import {
 	systemProgram,
 } from "./system-program.ts";
 import { type GitRules, real, worktreeRepository } from "./tree-git.ts";
-import { unfencedFolder } from "./unfenced-folder.ts";
+import { emptiedFolder, unfencedFolder } from "./unfenced-folder.ts";
 
 /** The variable that asks for the sandbox, and the strict profile's value. */
 export const SANDBOX_VARIABLE = "PI_SANDBOX";
@@ -927,7 +927,9 @@ export function makeFoldersFirst(
  * naming the session but never the command. `hidden` reads what the
  * machine hides of its own, from `home`'s own config unless a test
  * hands its own: a fence or a strict sandbox whose machine's rows
- * can't be read runs nothing, and says which file and how.
+ * can't be read runs nothing, and says which file and how. A fence
+ * runs nothing either in a working folder that lies in a folder it
+ * empties, and says which.
  */
 export function wrapFor(
 	sandbox: Sandbox,
@@ -976,6 +978,10 @@ export function wrapFor(
 			const machine = hidden();
 			if ("refused" in machine) return () => refused(machine.refused);
 			const hides = hiddenHome(machine);
+			// Said here, in words: the fence would start the command in the
+			// folder it emptied, or fail to enter it and say only that.
+			const emptied = emptiedFolder(place.cwd, home, hides);
+			if (emptied) return () => refused(emptied);
 			const worktrees = sessionWorktrees(place.cwd, session);
 			const watched = guardedFolders(worktrees, session, (root) =>
 				guardsGitFolder(root, real(home)),

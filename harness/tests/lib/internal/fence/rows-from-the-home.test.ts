@@ -155,6 +155,32 @@ describe("a command a sandbox wraps, handed no reading", () => {
 		);
 	});
 
+	// A command whose working folder lies in a place the fence hides
+	// would start in the folder the fence emptied and find nothing of
+	// its work, with no word of why. A folder that only holds such a
+	// place is the ordinary one: the place is emptied within it.
+	it("doesn't run in a working folder that lies in a place its home's config hides, and runs in one that holds it", () => {
+		lay(ROWS);
+		const inside = join(tool, "skiff");
+		const wrapIn = (cwd: string) =>
+			wrapFor(FENCE, { cwd, env: { PATH: "/bin" } }, home)?.("true") ?? "";
+
+		const text = wrapIn(inside);
+
+		expect(text, "it ends refused").toMatch(/exit 126$/);
+		expect(text, "in words").toContain(
+			`The fence runs no command in ${inside}, which lies in ${tool}, a place it hides: the command would find that folder empty. Start the session in the folder it works on.`,
+		);
+		expect(text, "no fence is laid").not.toContain("/bin/bwrap");
+		expect(wrapIn(join(home, "work")), "a folder beside it").toContain(
+			"/bin/bwrap",
+		);
+		expect(
+			wrapIn(join(home, ".local/state")),
+			"the folder holding it",
+		).toContain("/bin/bwrap");
+	});
+
 	it("doesn't run where that config can't be read", () => {
 		lay(BROKEN);
 		const text = wrapped();

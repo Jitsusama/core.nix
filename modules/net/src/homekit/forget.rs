@@ -1,6 +1,8 @@
 //! `net devices NAME forget [here]`: unpairing an accessory, and what
 //! net forgets here by what the accessory answered.
 
+use std::io;
+
 use serde_json::json;
 use terminal_kit::layout::spaced;
 use terminal_kit::{Context, Exit, Failure};
@@ -118,18 +120,23 @@ fn forgetting(
 /// where what answered couldn't prove itself too, since an accessory
 /// reset on its own screen signs with a new key and reads so, and
 /// withholding it stops no impostor, which is offered it by going
-/// silent; it's Joel's own word, and costs only pairing anew.
+/// silent; it's Joel's own word, and costs only pairing anew. Where
+/// `forget` again is offered, why says in words that adding `here`
+/// forgets it here alone, since an accessory that keeps putting it off
+/// or breaking off would otherwise be offered the same ask for ever.
+/// It names no command, which only the try line does, drawn whole.
 fn kept_because(device: &Device, unasked: Unverified) -> Failure {
     let word = word_for(device);
+    let ask_again = format!("net devices {word} forget");
     let here = Some(format!("net devices {word} forget here"));
-    let again = Some(format!("net devices {word} forget"));
+    let again = Some(ask_again.clone());
     let (what, offered) = match &unasked {
         Unverified::Missed(why) if why.passing() => {
             ("wasn't asked to forget this machine yet", again)
         }
         Unverified::Removing(why) if why.passing() => ("put off forgetting this machine", again),
         // Its exit already says a second ask may land; one that never
-        // does is still forgotten here at Joel's word.
+        // does is still forgotten here at Joel's word, as why says.
         Unverified::Missed(Missed::Unreached(_)) => ("broke off before being asked", again),
         // The kept key is mended only by pairing anew, which forgetting
         // here begins.
@@ -152,7 +159,17 @@ fn kept_because(device: &Device, unasked: Unverified) -> Failure {
         }
         Unverified::Missed(_) => ("wouldn't be asked to forget this machine", here),
         // The next ask finds out: one that forgot refuses verify's proof,
-        // which forgets it here; one that didn't is asked again.
+        // which forgets it here; one that didn't is asked again. An
+        // answer that came but can't be read may follow a forgetting as
+        // well as not, so it's asked again too.
+        Unverified::Removing(Missed::Unreached(error))
+            if error.kind() == io::ErrorKind::InvalidData =>
+        {
+            (
+                "was asked to forget this machine, but its answer can't be read",
+                again,
+            )
+        }
         Unverified::Removing(Missed::Unreached(_)) => (
             "was asked to forget this machine, but its answer was lost",
             again,
@@ -167,11 +184,18 @@ fn kept_because(device: &Device, unasked: Unverified) -> Failure {
     // An answer unlike HAP's is what answered, not net, so it's a
     // refusal by forget's exits rather than a fault here.
     let exit = if unlike { Exit::Refused } else { why.exit };
+    let because = if offered.as_deref() == Some(ask_again.as_str()) {
+        format!(
+            "{why}; if it keeps on, the same ask with the word \"here\" added forgets it here alone"
+        )
+    } else {
+        why.to_string()
+    };
     let kept = Failure::new(
         exit,
         format!("{} {what}, so its pairing is kept", device.name),
     )
-    .because(why.to_string());
+    .because(because);
     match offered {
         Some(command) => kept.try_this(command),
         None => kept,
@@ -214,6 +238,28 @@ impl Unverified {
                 format!("{name} won't take remove-pairing from this machine"),
             )
             .because("it takes it only from a controller it holds as its admin"),
+            // Inside the session the accessory has proved itself, so these
+            // are its own word. HAP gives them for pairing anew, and has
+            // remove-pairing answer error 2 alone, so pair's reading of
+            // them (another home, a full list, too many tries) can't be
+            // true of one that has just taken this machine's pairing:
+            // each is said as the code it said.
+            Unverified::Removing(Missed::Said(
+                code @ (Missed::MAX_TRIES | Missed::UNAVAILABLE | Missed::MAX_PEERS),
+            )) => Failure::new(
+                Exit::Refused,
+                format!("{name} refused, with HomeKit's error {code}"),
+            )
+            .because(
+                "HomeKit gives that error when pairing anew, so it says no more of forgetting",
+            ),
+            // A sealed answer that opened yet isn't HTTP is the proven
+            // accessory's, not a break, so it's said as unreadable.
+            Unverified::Removing(Missed::Unreached(error))
+                if error.kind() == io::ErrorKind::InvalidData =>
+            {
+                Failure::new(Exit::TryAgain, error.to_string())
+            }
             Unverified::Missed(why) | Unverified::Removing(why) => missed(name, why),
         }
     }

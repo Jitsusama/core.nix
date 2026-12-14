@@ -10,6 +10,11 @@
 // semicolon, since an eval asked for one expression answers nothing for a
 // statement.
 (async () => {
+  // Said before anything is pressed, since without that rule a list this
+  // opened would be left up over the page.
+  if (typeof globalThis.webSkill?.escaped !== "function") {
+    return ["this probe run after seen.js, whose rule presses its Escape: nothing was pressed"];
+  }
   const missing = [];
   const page = document;
   const root = page.documentElement;

@@ -9,20 +9,18 @@
 //!
 //! A page's lines are made from what each entry holds
 //! (`talk::Entry`), which is read once for whatever shows the talk.
-//! A session whose log is here is read as the window's own buffer
-//! of a session reads it (`talk::Talk`): its newest stretch, the
+//! A session is read as the window's own buffer of a session reads
+//! it (`talk::Talk`), from its log here or from the realm's node
+//! where its log is on another machine: its newest stretch, the
 //! talk before it and what it gains, each said to the page
-//! (`Page::says`). The log is found and opened as the search
-//! across cells finds and opens one (wrote.rs): by the session its
-//! name ends in, as a plain file, no link followed. A record a
-//! node says of another machine's session is still given one entry
-//! at a time, each as the line of JSON pi's log keeps it as
-//! (`Page::take`).
+//! (`Page::says`). A log is found and opened as the search across
+//! cells finds and opens one (wrote.rs): by the session its name
+//! ends in, as a plain file, no link followed.
 //!
 //! A record is no straight line: each entry names the one it
 //! follows, and he may go back in a talk and carry on from there.
-//! The page is the one branch the newest entry ends, from the
-//! record's first, which is the talk the cell's screen shows.
+//! A talk says the one branch its newest entry ends, which is the
+//! talk the cell's screen shows, and the page is that.
 //!
 //! What he typed is his own alone, as the search across cells tells
 //! it (`wrote::own`): what a peer, a job or the harness said to the
@@ -38,8 +36,6 @@
 //! log that wasn't read, the page's first line says that, so a
 //! page that starts later than the talk did never reads as whole.
 //! Each line is one printable line, shown as text and never acted on.
-
-use std::collections::HashMap;
 
 use serde_json::Value;
 use terminal_kit::layout::one_line;
@@ -59,7 +55,6 @@ pub mod talk;
 mod told;
 mod when;
 
-pub use far::Far;
 pub use notes::Notes;
 pub use shown::{Inks, Shown};
 
@@ -81,15 +76,6 @@ const COMING: &str = "The talk before this is still being read.";
 
 /// What it says first where the node went on giving none of it.
 const UNREAD: &str = "The talk before this couldn't be read, and is asked for again.";
-
-/// What it says under its last line while a record is said from
-/// its start: a node or a reader from before the words that ask
-/// for the newest says the whole log, and he waits on all of it
-/// for where the session is, so the page says why rather than only
-/// being slow. He reads such a page at its newest rows as they
-/// come, so it is said there and not over the talk's first word.
-const WHOLE: &str = "This talk is still being read, oldest first: a machine it comes through \
-    can't give its newest first yet.";
 
 /// What a line of the page is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -126,134 +112,15 @@ pub struct Line {
     pub text: String,
 }
 
-/// One entry of a record, as a page holds it.
-#[derive(Debug)]
-struct Entry {
-    /// The entry it follows, by its id: none for a record's first.
-    follows: Option<String>,
-    /// The lines it holds, none for most.
-    lines: Vec<(Kind, String)>,
-}
-
-impl Entry {
-    /// Its lines as the page's, each naming it by `id`.
-    fn lines<'a>(&'a self, id: &'a str) -> impl Iterator<Item = Line> + 'a {
-        self.lines.iter().map(move |(kind, text)| Line {
-            kind: *kind,
-            at: id.to_owned(),
-            text: text.clone(),
-        })
-    }
-}
-
-/// A session's record, as far as it was given, the oldest line first.
+/// A session's record, as far as its talk was said (`says`), the
+/// oldest line first.
 #[derive(Debug, Default)]
 pub struct Page {
-    /// Every entry given, by its id, on the branch shown or off it.
-    entries: HashMap<String, Entry>,
-    /// The entry given last, which the branch shown ends at.
-    newest: Option<String>,
-    /// The lines of the branch shown.
+    /// The lines of the branch its talk says.
     lines: Vec<Line>,
-    /// Whether the talk began before the first entry given.
-    later: bool,
-    /// What the page says of the talk before the first entry given,
-    /// while that is being read.
-    coming: Option<&'static str>,
-    /// Whether the record is still being said from its start.
-    whole: bool,
 }
 
 impl Page {
-    /// Takes one entry of the record, as the line of JSON pi's log
-    /// keeps it as, and says whether the page's lines changed.
-    ///
-    /// The page is the branch the entry given last ends: each entry
-    /// names the one it follows, and where he went back in a talk and
-    /// carried on from there, what he left is no line any more, as it
-    /// is none on the cell's screen. An entry is taken once, as it
-    /// was first given, so the logs a session rolled over through
-    /// read as one record, the oldest given first: each holds the
-    /// newest entries of the one before again.
-    pub fn take(&mut self, entry: &str) -> bool {
-        let Some(entry) = talk::Entry::of(entry, self.newest.as_deref()) else {
-            return false;
-        };
-        if self.entries.contains_key(&entry.id) {
-            return false;
-        }
-        let carries_on = entry.follows == self.newest;
-        let lines = held(&entry);
-        let (id, follows) = (entry.id, entry.follows);
-        let entry = Entry { follows, lines };
-        let adds = !entry.lines.is_empty();
-        if carries_on {
-            self.lines.extend(entry.lines(&id));
-        }
-        self.entries.insert(id.clone(), entry);
-        self.newest = Some(id);
-        if !carries_on {
-            self.lines = self.branch();
-        }
-        adds || !carries_on
-    }
-
-    /// Says that the talk began before the first entry given, in a
-    /// log nobody could give: the page's first line says so from
-    /// here on, whichever branch it shows.
-    pub fn starts_later(&mut self) {
-        self.later = true;
-        self.lines = self.branch();
-    }
-
-    /// Says that the talk before the first entry given is being read
-    /// still, or where `stalled` that it couldn't be: the page's
-    /// first line says so, until a page made from all of it takes
-    /// this one's place.
-    pub fn starts_unread(&mut self, stalled: bool) {
-        self.coming = Some(if stalled { UNREAD } else { COMING });
-        self.lines = self.branch();
-    }
-
-    /// Says that the record is being said from its start, its newest
-    /// last, or that it no longer is.
-    pub fn comes_whole(&mut self, still: bool) {
-        self.whole = still;
-    }
-
-    /// What the page says of itself under its last line, which is
-    /// no line of the talk's: that it is `still` being read whole,
-    /// while it is.
-    pub fn foot(&self) -> Option<&'static str> {
-        self.whole.then_some(WHOLE)
-    }
-
-    /// The lines of the branch the newest entry ends, from the first
-    /// entry it leads back to: the record's first, or one that
-    /// follows an entry never given.
-    fn branch(&self) -> Vec<Line> {
-        let mut back = Vec::new();
-        let mut at = self.newest.as_deref();
-        // No further back than there are entries, should two ever
-        // each name the other.
-        while let Some((id, entry)) = at.and_then(|id| Some((id, self.entries.get(id)?))) {
-            if back.len() == self.entries.len() {
-                break;
-            }
-            back.push((id, entry));
-            at = entry.follows.as_deref();
-        }
-        let said = self.coming.or(self.later.then_some(MISSING));
-        let missing = said.map(|said| Line {
-            kind: Kind::Missing,
-            at: String::new(),
-            text: said.to_owned(),
-        });
-        let back = back.iter().rev();
-        let held = back.flat_map(|(id, entry)| entry.lines(id));
-        missing.into_iter().chain(held).collect()
-    }
-
     pub fn lines(&self) -> &[Line] {
         &self.lines
     }
@@ -376,16 +243,27 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::record::talk::Said;
     use crate::wrote::{replied, typed};
+
+    /// The entries a talk says of a log's `lines`, each after the
+    /// one before it.
+    pub(super) fn entries(lines: &[Value]) -> Vec<talk::Entry> {
+        let entry = |line: &Value| talk::Entry::of(&line.to_string(), None);
+        lines.iter().filter_map(entry).collect()
+    }
+
+    /// The page of a talk that gained the `entries` of a log.
+    pub(super) fn gained(lines: &[Value]) -> Page {
+        let mut page = Page::default();
+        page.says(Said::Gained(entries(lines)));
+        page
+    }
 
     /// The page of a record's `entries`, each line as its kind, the
     /// entry it is of and its text.
     fn page(entries: &[Value]) -> Vec<String> {
-        let mut page = Page::default();
-        for entry in entries {
-            page.take(&entry.to_string());
-        }
-        said(&page)
+        said(&gained(entries))
     }
 
     /// A page's lines, each as its kind, the entry it is of and its
@@ -499,65 +377,6 @@ mod tests {
             "Model e4:   Nothing is left to do.",
         ];
         assert_eq!(page(&entries), read, "the page of a made log");
-    }
-
-    /// A message of a record that names the entry it follows, as
-    /// pi's log keeps every one: none for the record's first.
-    fn follows(id: &str, parent: Option<&str>, role: &str, text: &str) -> Value {
-        json!({"type": "message", "id": id, "parentId": parent,
-            "message": {"role": role, "content": [{"type": "text", "text": text}]}})
-    }
-
-    #[test]
-    fn a_page_is_the_branch_its_newest_entry_ends_from_the_record_s_first() {
-        let mut page = Page::default();
-        let mut take = |entry: Value| page.take(&entry.to_string());
-        let mut changed = vec![
-            take(json!({"type": "session", "version": 3, "id": "s1", "cwd": "/src"})),
-            take(follows("e1", None, "user", "Run the gate")),
-            take(follows("e2", Some("e1"), "assistant", "It failed.")),
-            take(follows("e3", Some("e2"), "user", "Mend it")),
-            take(follows("e4", Some("e3"), "assistant", "Mended.")),
-        ];
-        assert_eq!(changed, [false, true, true, true, true], "what each added");
-        // He went back to before he asked for the mend, and asked
-        // for something else: what was left is no line any more.
-        changed = vec![
-            take(follows("e5", Some("e2"), "user", "Leave it, and say why")),
-            // What an extension keeps is a link of the branch too.
-            take(json!({"type": "custom", "id": "e6", "parentId": "e5", "customType": "x"})),
-            take(follows("e7", Some("e6"), "assistant", "A test is wrong.")),
-        ];
-        assert_eq!(changed, [true, false, true], "what each changed");
-        let held = [
-            "Person e1: Run the gate",
-            "Model e2: It failed.",
-            "Person e5: Leave it, and say why",
-            "Model e7: A test is wrong.",
-        ];
-        assert_eq!(said(&page), held, "the branch he is on");
-        // An entry is taken once, as it was first given: a log that
-        // rolled over holds the newest of the one before again, each
-        // following the one written before it there.
-        let again = page.take(&follows("e7", None, "assistant", "Twice.").to_string());
-        assert!(!again, "an entry given twice changed the page");
-        assert_eq!(said(&page), held, "an entry given twice");
-        // One that follows an entry never given starts the page.
-        page.take(&follows("e9", Some("e8"), "user", "After what is gone").to_string());
-        assert_eq!(said(&page), ["Person e9: After what is gone"]);
-    }
-
-    #[test]
-    fn a_page_that_starts_later_than_the_talk_says_so_first_on_any_branch() {
-        let mut page = Page::default();
-        page.take(&follows("e1", None, "user", "One").to_string());
-        page.starts_later();
-        let missing = format!("Missing : {MISSING}");
-        assert_eq!(said(&page), [&missing, "Person e1: One"], "once said");
-        page.take(&follows("e2", Some("e1"), "assistant", "Two").to_string());
-        page.take(&follows("e3", Some("e1"), "assistant", "Three").to_string());
-        let held = [&missing, "Person e1: One", "Model e3: Three"];
-        assert_eq!(said(&page), held, "after he went back and carried on");
     }
 
     #[test]
@@ -725,8 +544,7 @@ mod tests {
         ];
         assert_eq!(page(&entries), [""; 0], "entries that are nobody's words");
         // A line a log is still being written, or was cut short in.
-        let mut page = Page::default();
-        page.take(r#"{"type":"message","id":"e6","message":{"role":"user","content":"Run"#);
-        assert_eq!(page.lines(), [], "half an entry");
+        let half = r#"{"type":"message","id":"e6","message":{"role":"user","content":"Run"#;
+        assert_eq!(talk::Entry::of(half, None), None, "half an entry");
     }
 }

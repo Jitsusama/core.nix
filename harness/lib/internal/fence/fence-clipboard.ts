@@ -8,7 +8,7 @@
  * with the fence's other doors (`LET_THROUGH` in fence.ts).
  *
  * The shims live in the home folder, read-only inside
- * (`READ_ONLY` in fence-home.ts), so no command plants a program there
+ * (`READ_ONLY` in fence-read-only.ts), so no command plants a program there
  * for another session's to run.
  */
 

@@ -46,10 +46,13 @@ pub(crate) const MAP: &str = "verb:eero:map";
 pub(crate) const DEVICE_ON_MAP: &str = "verb:eero:device:map";
 
 /// The map of the network: its page, and the worst of what net finds
-/// worth a look (modules/net), in net's words, while there is any.
+/// worth a look (modules/net), in net's words, while there is any, and
+/// whether net has gone quiet: its record stood unwritten so long that
+/// what it found is no longer drawn.
 pub struct Map<'a> {
     pub page: &'a str,
     pub worst: Option<&'a str>,
+    pub quiet: bool,
 }
 
 /// How the items a row's side or note gives way whole are joined, where
@@ -307,17 +310,25 @@ fn acts_inside(model: &HomeNetwork, words: &Words) -> Vec<Value> {
 /// says the worst in net's words and its mark warns, so the place says
 /// how the network stands as a row does by its mark, the words carrying
 /// it rather than the colour alone; the foot says it whole, where the
-/// note runs out of room (VKCF3Z, 2026-11-15).
+/// note runs out of room (VKCF3Z, 2026-11-15). While net has gone quiet
+/// the note, mark and foot say so the same way, since a net that
+/// stopped, or can't write its record, would otherwise read as one that
+/// finds nothing wrong, and nobody knows how the network stands.
 fn map_row(map: &Map, words: &Words) -> Value {
+    let note = match map.worst {
+        Some(worst) => Some(worst),
+        None if map.quiet => Some(words.say(MAP, "quiet")),
+        None => None,
+    };
     let mut row = json!({
         "key": key("map"), "thing": MAP, "place": PLACE, "kind": "act", "depth": 0,
         "name": words.name(MAP), "glyph": words.glyph(MAP), "hue": "action",
-        "side": [], "note": items([item(map.worst.unwrap_or(words.say(MAP, "note")))]),
+        "side": [], "note": items([item(note.unwrap_or_else(|| words.say(MAP, "note")))]),
         "acts": [{"key": MAP, "open": map.page}],
     });
-    if let Some(worst) = map.worst {
+    if let Some(warning) = note {
         row["hue"] = json!("warning");
-        row["state"] = json!(worst);
+        row["state"] = json!(warning);
     }
     row
 }

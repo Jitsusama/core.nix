@@ -44,6 +44,17 @@ impl Said {
     pub const fn new() -> Self {
         Self(Mutex::new(BTreeSet::new()))
     }
+
+    /// How many machines `kind` was said of before `name`, where the
+    /// log is to say this one too, which it then holds: none where
+    /// it has said `name` of that kind or has closed the kind. The
+    /// list is held only to decide, so a log slow to write keeps no
+    /// other refusal waiting on it.
+    fn said_before(&self, kind: Unmatched, name: &str) -> Option<usize> {
+        let mut said = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let of_this = said.iter().filter(|(of, _)| *of == kind).count();
+        (of_this <= MACHINES_SAID && said.insert((kind, name.to_owned()))).then_some(of_this)
+    }
 }
 
 /// What this process's log has said, kept until the process ends.
@@ -77,7 +88,8 @@ impl Unmatched {
     /// one of that name, so the log is bounded by more than once a
     /// machine: a name is said by its first [`NAME_SAID`] bytes,
     /// [`MACHINES_SAID`] machines a kind are said by name, the next
-    /// by one closing line, and those after it by nothing.
+    /// by one closing line that says its kind, and those after it by
+    /// nothing.
     #[must_use]
     pub fn refused_as(self, said: &Said, machine: &str) -> String {
         let mut name = crate::take::told::plain(machine);
@@ -85,27 +97,24 @@ impl Unmatched {
             .rev()
             .find(|at| name.is_char_boundary(*at));
         name.truncate(cut.unwrap_or(0));
-        let mut said = said.0.lock().unwrap_or_else(PoisonError::into_inner);
-        let of_this = said.iter().filter(|(kind, _)| *kind == self).count();
-        if of_this <= MACHINES_SAID && said.insert((self, name.clone())) {
+        if let Some(of_this) = said.said_before(self, &name) {
+            let how = match self {
+                Self::NoInput => "says it is fed and came with no input",
+                Self::NotFed => "does not say it is fed and came with input",
+            };
             if of_this == MACHINES_SAID {
                 said!(
-                    "runs asked of more machines were refused here so; no more is said of \
-                     them while this process runs"
+                    "runs asked of more machines were refused here so, each as one that {how}; \
+                     no more is said of them while this process runs"
                 );
             } else {
-                let how = match self {
-                    Self::NoInput => "it says it is fed and came with no input",
-                    Self::NotFed => "it does not say it is fed and came with input",
-                };
                 said!(
                     "a run to be asked of {name} was refused here and nothing was asked of \
-                     it: {how}, which only this node's own code can make; said once of {name} \
-                     while this process runs"
+                     it: it {how}, which only this node's own code can make; said once of \
+                     {name} while this process runs"
                 );
             }
         }
-        drop(said);
         match self {
             Self::NoInput => asked_with_no_input(machine),
             Self::NotFed => asked_with_input_unfed(machine),

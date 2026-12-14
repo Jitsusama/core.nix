@@ -4,12 +4,13 @@
 
 use std::sync::Arc;
 
+use super::pieces::At;
 use super::{NAMED_MOST, open};
 use crate::forage;
 use crate::node::{Processes, Shared, link_end};
 use crate::record::Session;
 use crate::store::Store;
-use crate::wire::{AskedBy, Document, Hypha, Reply, Response, View};
+use crate::wire::{AskedBy, Document, Hypha, HyphaPiece, Reply, Response, View};
 
 impl<S: Store> Shared<S> {
     /// The answer to a client of this node's own socket asking for the
@@ -30,6 +31,37 @@ impl<S: Store> Shared<S> {
         quest: String,
         name: Option<String>,
         asked_by: Option<AskedBy>,
+    ) -> Reply {
+        self.hypha_at(quest, name, asked_by, None).await
+    }
+
+    /// The answer to a client of this node's own socket asking for
+    /// one piece of a document ([`crate::wire::Request::HyphaPiece`]):
+    /// as [`Self::hypha`] answers and logs an ask for the document, its
+    /// document the piece that begins where the ask says, or whole
+    /// where it is short enough by now and its first piece is asked.
+    pub(in crate::node) async fn hypha_piece(&self, asked: HyphaPiece) -> Reply {
+        let HyphaPiece {
+            quest,
+            document,
+            begins,
+            hash,
+            asked_by,
+        } = asked;
+        let at = At { begins, hash };
+        self.hypha_at(quest, Some(document), asked_by, Some(at))
+            .await
+    }
+
+    /// [`Self::hypha`], and with `at` the piece of the document that
+    /// begins there: a view's word names no document a piece is of,
+    /// so one asked a piece of is held to a document's rules.
+    async fn hypha_at(
+        &self,
+        quest: String,
+        name: Option<String>,
+        asked_by: Option<AskedBy>,
+        at: Option<At>,
     ) -> Reply {
         let procs = match self.processes.kernel() {
             Processes::Folder(procs) => Some(procs.as_path()),
@@ -55,13 +87,14 @@ impl<S: Store> Shared<S> {
             });
         // A cell's view is of no quest, and the store isn't read for
         // it.
-        if let Some(view @ (View::Cell | View::Cells)) = name.as_deref().and_then(View::named) {
+        let viewed = name.as_deref().and_then(View::named);
+        if let (Some(view @ (View::Cell | View::Cells)), None) = (viewed, &at) {
             let who = (asker.as_str(), named.as_ref());
             return self.cells_asked(who, view, &quest).await;
         }
         let holding = quest.clone();
         Arc::clone(&self.documents)
-            .asked_for_one((asker, named), quest, name)
+            .asked_for_one((asker, named), quest, name, at)
             .await
             .map(|hypha| Response::Hypha(Box::new(self.held_by(&holding, hypha))))
     }
