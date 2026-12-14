@@ -39,9 +39,9 @@ async fn a_change_its_reader_ended_while_open_is_told_in_a_line_that_reader_take
          field whole"
     );
     // The room's node, a cell of which senses the change.
-    let room = tray();
-    room.stand(&one(&[&change]), 4_000);
-    let taken = found(&room, &lines, 5);
+    let machine = tray();
+    machine.stand(&one(&[&change]), 4_000);
+    let taken = found(&machine, &lines, 5);
     assert_eq!(
         (taken.moved, taken.refused),
         (1, 0),
@@ -50,7 +50,7 @@ async fn a_change_its_reader_ended_while_open_is_told_in_a_line_that_reader_take
         taken.why
     );
     assert_eq!(
-        read(&room, 0)[0]["state"],
+        read(&machine, 0)[0]["state"],
         "ended",
         "and the room's node holds the change as ended, as the node that told it does"
     );
@@ -79,9 +79,9 @@ async fn a_change_a_file_at_rest_held_merged_and_going_on_is_told_in_a_line_its_
         "its reader says no change merged and going on, so it is told without the \
          state its ending disagrees with"
     );
-    let room = tray();
-    room.stand(&one(&[&change]), 4_000);
-    let taken = found(&room, &lines, 5);
+    let machine = tray();
+    machine.stand(&one(&[&change]), 4_000);
+    let taken = found(&machine, &lines, 5);
     assert_eq!(
         (taken.moved, taken.refused),
         (1, 0),
