@@ -1,0 +1,205 @@
+/**
+ * What the merge gate reads of main's own tree, rather than of the
+ * head it judges, is named in `scripts/judged-by-main.txt`.
+ *
+ * A gate judges a head by main's copy of its own scripts, of the two
+ * rules that count, of their lists and of the helper they import, and
+ * names what main's Biome configs and plugins would fault. So a pass
+ * made against one main is a pass against a later one only where none
+ * of those moved between the two, which is what the repository's own
+ * gate asks of the list before it lets a pass made early stand: a
+ * path left off is a judge main changed that the pass never met. This
+ * holds the list to the scripts as they stand. Every path
+ * merge-gate.sh names for main's copy is on it, every script a kept
+ * run lays as main's gate is on it, and a gate script that comes to
+ * read main's tree another way fails here until the list is weighed
+ * against that read.
+ *
+ * The list is read as git reads glob pathspecs from the top of the
+ * repository the package is a folder of, one a line, `#` opening a
+ * comment, and is asked of a repository made here, so what a line
+ * covers is git's word and not this file's.
+ *
+ * Two reads of main are weighed and left off, since no path names
+ * them: host-gate.sh walks main's whole tree for what a host reaches,
+ * and lent-check-run.sh runs main's own checkout to excuse what main
+ * fails too. The list's opening says what each means for a pass made
+ * early.
+ */
+
+import {
+	existsSync,
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	writeFileSync,
+} from "node:fs";
+import { dirname, join } from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { wordIn } from "../../scripts/support/gate-folder.ts";
+import {
+	disposeRepo,
+	freshRepo,
+	git,
+	REAL_GIT_MS,
+} from "../../support/git-fixture.ts";
+// Imported only to be named, so `--changed` runs this file when a
+// script it reads changes alone.
+import "../../../scripts/gate-there-run.sh";
+import "../../../scripts/hgate-run.sh";
+import "../../../scripts/host-gate.sh";
+import "../../../scripts/merge-gate.sh";
+
+const SCRIPTS = join(import.meta.dirname, "..", "..", "..", "scripts");
+const LIST = join(SCRIPTS, "judged-by-main.txt");
+
+/** A gate script's text, as it stands. */
+const script = (name: string): string =>
+	readFileSync(join(SCRIPTS, name), "utf8");
+
+/** The list's lines that name a path, or none where no list is there. */
+function listed(): string[] {
+	if (!existsSync(LIST)) return [];
+	return readFileSync(LIST, "utf8")
+		.split("\n")
+		.filter((line) => line !== "" && !line.startsWith("#"));
+}
+
+/** `path` of the package as the repository's top names it. */
+function fromTop(path: string): string {
+	const folder = wordIn();
+	return folder === "" ? path : `${folder}/${path}`;
+}
+
+/** The words between `NAME=(` and its `)` in `text`, quotes taken off. */
+function array(text: string, name: string): string[] {
+	const body = new RegExp(`^${name}=\\(([^)]*)\\)`, "m").exec(text)?.[1];
+	if (body === undefined) throw new Error(`no array ${name} was found`);
+	return body
+		.split(/\s+/)
+		.map((word) => word.replace(/^['"]|['"]$/g, ""))
+		.filter((word) => word !== "");
+}
+
+/** The rules merge-gate.sh swaps for main's, each with its list. */
+function counted(): string[] {
+	const gate = script("merge-gate.sh");
+	const code = /^code=(\S+)$/m.exec(gate)?.[1];
+	if (code === undefined) throw new Error("merge-gate.sh names no code=");
+	return [
+		...gate.matchAll(/^ {2}"\$code\/(\S+) \$code\/(\S+) \w+"$/gm),
+	].flatMap((found) => [`${code}/${found[1]}`, `${code}/${found[2]}`]);
+}
+
+/**
+ * The lines of code in the folder's shell scripts that read main's
+ * tree, each after its script's name and up to where it says which
+ * paths (` -- `) or where its errors go.
+ */
+function readsOfMain(): string[] {
+	const reads =
+		/main_id:|read-tree "\$main_id"|main_index |\$laying:|archive "\$laying"|\$main:/;
+	return readdirSync(SCRIPTS)
+		.filter((name) => name.endsWith(".sh"))
+		.flatMap((name) =>
+			script(name)
+				.split("\n")
+				.map((line) => line.trim())
+				.filter((line) => !line.startsWith("#") && reads.test(line))
+				.map((line) => `${name}: ${line.replace(/\s+(2>|-- ).*$/, "")}`),
+		)
+		.sort();
+}
+
+/** Paths the list must cover, by what reads each of main. */
+const samples = (): string[] =>
+	[
+		...counted(),
+		...array(script("merge-gate.sh"), "helpers"),
+		...array(script("merge-gate.sh"), "config_names").map((name) =>
+			name.replace(/^\*\//, "lib/deep/"),
+		),
+		"plugin.grit",
+		"lib/deep/plugin.grit",
+		"scripts/merge-gate.sh",
+		"scripts/deep/helper.ts",
+		"scripts/judged-by-main.txt",
+	].map(fromTop);
+
+/** Paths no line may cover: the package's code, and the top's own. */
+const others = (): string[] => [
+	fromTop("lib/internal/other.ts"),
+	fromTop("tests/package/code/another.test.ts"),
+	fromTop("notes/biome.json.md"),
+	"scripts-beside/merge-gate.sh",
+];
+
+describe("the list of what main's gate reads of main", () => {
+	let repo = "";
+	let covered = new Set<string>();
+
+	beforeAll(async () => {
+		repo = await freshRepo("judged-by-main");
+		for (const path of [...samples(), ...others()]) {
+			mkdirSync(dirname(join(repo, path)), { recursive: true });
+			writeFileSync(join(repo, path), "held\n");
+		}
+		await git(repo, "add", "-A");
+		const lines = listed();
+		if (lines.length === 0) return;
+		const said = await git(
+			repo,
+			"ls-files",
+			"--",
+			...lines.map((line) => `:(top,glob)${line}`),
+		);
+		covered = new Set(said.split("\n"));
+	}, REAL_GIT_MS);
+
+	afterAll(() => {
+		disposeRepo(repo);
+	});
+
+	it("holds a path, and every line names one under the package's folder", () => {
+		const lines = listed();
+
+		expect(lines.length, "the list holds no path").toBeGreaterThan(0);
+		expect(
+			lines.filter((line) => !line.startsWith(fromTop("")) || /\s/.test(line)),
+		).toEqual([]);
+	});
+
+	it("names every rule, list and helper merge-gate.sh takes from main", () => {
+		expect(counted().length, "merge-gate.sh's rules").toBeGreaterThan(3);
+
+		expect(samples().filter((path) => !covered.has(path))).toEqual([]);
+	});
+
+	it("names nothing of the package's code or of the repository beside it", () => {
+		expect(others().filter((path) => covered.has(path))).toEqual([]);
+	});
+
+	it("is weighed against every read of main's tree the gate's scripts make", () => {
+		expect(readsOfMain()).toEqual([
+			'gate-there-run.sh: elif ! git cat-file -e "$main:scripts/merge-gate.sh"',
+			"gate-there-run.sh: from=$main:$folder",
+			'gate-there-run.sh: if ! git cat-file -e "$main:$folder/scripts/merge-gate.sh"',
+			'hgate-run.sh: [[ -z $laying ]] || ! git cat-file -e "$laying:scripts/lent-check.sh"',
+			'hgate-run.sh: git archive "$laying" scripts',
+			'hgate-run.sh: if word=$(git cat-file blob "$laying:scripts/gate-objects.sh"',
+			'hgate-run.sh: ruled_by=$(git rev-parse --verify --quiet "$laying:scripts/merged-rules.sh"',
+			'host-gate.sh: if walking read-tree "$main_id"',
+			'merge-gate.sh: elif ! unattributed cat-file -e "$main_id:$rule"',
+			'merge-gate.sh: if unattributed cat-file -e "$main_id:$list"',
+			'merge-gate.sh: if unattributed cat-file -e "$main_id:$name"',
+			'merge-gate.sh: if unattributed cat-file -e "$main_id:$rule"',
+			'merge-gate.sh: main_index checkout-index --prefix="$before/"',
+			'merge-gate.sh: main_index checkout-index --prefix="$before/"',
+			"merge-gate.sh: main_index ls-files -z",
+			"merge-gate.sh: main_index ls-files -z",
+			'merge-gate.sh: main_index read-tree "$main_id"',
+			'merge-gate.sh: main_list=$(unattributed cat-file blob "$main_id:$list")',
+			'merge-gate.sh: unattributed cat-file blob "$main_id:$rule" > "$whole/$rule"',
+		]);
+	});
+});
