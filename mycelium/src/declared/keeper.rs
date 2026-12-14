@@ -235,8 +235,9 @@ pub fn kept(file: &Path) -> Option<Declared> {
 
 /// That what a file declares isn't known: the reading of it was
 /// given up on, or ended with no answer, and none of it is kept. A
-/// file that isn't there, or that says nothing a reader takes, is
-/// known to declare nothing, and is never said so.
+/// file that isn't there, that can't be read, or that says nothing
+/// a reader takes, is known to declare nothing, and is never said
+/// so.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NotKnown;
 
