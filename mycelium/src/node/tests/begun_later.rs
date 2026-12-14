@@ -344,7 +344,7 @@ async fn a_long_reason_no_return_is_begun_is_said_by_its_opening_and_a_count() {
 // lacks nothing begins the session, on a room marked to take no new
 // seat.
 #[tokio::test]
-async fn a_return_waits_for_the_record_its_room_has_not_written_yet() {
+async fn a_return_waits_for_the_record_its_queue_has_not_written_yet() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let mut skiff = booted(dir.path());
     let told = feels_its_room(&mut skiff, dir.path());
