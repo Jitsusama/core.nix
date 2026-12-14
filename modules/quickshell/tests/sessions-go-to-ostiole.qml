@@ -17,6 +17,7 @@ import Quickshell
 import Quickshell.Io
 import QtQuick
 import "Expect.js" as Expect
+import "go-to-cases.js" as GoToCases
 import "Ostioles.js" as Ostioles
 
 ShellRoot {
@@ -50,35 +51,18 @@ ShellRoot {
     function find(address) {
         return Sessions.running.find(session => session.address === address);
     }
-    function record(id, fields) {
-        return Object.assign({ key: `session:${id}`, kind: "session", heard: Date.now(), id,
-            state: "idle", standing: "running", here: true, machine: Sessions.machine,
-            at: new Date().toISOString(), window: null, held: null }, fields);
+    // The sessions the node holds, none with a window here, each named for
+    // how the Ostiole's stand-in ends when asked to turn a window to it.
+    readonly property var sessions: {
+        const here = Sessions.machine;
+        return [GoToCases.held(here, "s-turned", "TURNSHOWN"),
+            GoToCases.away(here, "s-lately", "LATELY"),
+            GoToCases.held(here, "s-held", "HELDNONE"),
+            GoToCases.hosted(here, "s-hosted", "HOSTREFUSED"),
+            GoToCases.away(here, "s-away", "AWAYNONE"),
+            GoToCases.held(here, "s-untied", "UNTIEDSHOWN"),
+            GoToCases.away(here, "s-bare", "BARESHOWN")];
     }
-    // A session pi's host runs here, as the node tells of it.
-    function hosted(id, address) {
-        return record(id, {
-            attach: ["mycelium", "--realm", "harbour", "attach", "--host",
-                "harbour-background", "--session", id],
-            presence: { session: id, addresses: [address],
-                owner: { pid: 4100, startedAt: 17, bootId: "b1", startTicks: 7,
-                    session: id, host: "harbour-background" },
-                hosted: { host: "harbour-background", conversation: id } } });
-    }
-    // A session running on another machine, joined by the node's words.
-    function away(id, address) {
-        return record(id, { state: "busy", here: false, machine: "elsewhere",
-            reachable: true, attach: ["ssh", "-t", "--", "elsewhere", "mycelium", "attach", id],
-            presence: { session: id, addresses: [address] } });
-    }
-    // A session here that the realm's holder keeps, with no window.
-    function held(id, address) {
-        return record(id, { held: id, presence: { session: id, addresses: [address] } });
-    }
-    readonly property var sessions: [held("s-turned", "TURNSHOWN"), away("s-lately", "LATELY"),
-        held("s-held", "HELDNONE"), hosted("s-hosted", "HOSTREFUSED"),
-        away("s-away", "AWAYNONE"), held("s-untied", "UNTIEDSHOWN"),
-        away("s-bare", "BARESHOWN")]
 
     function raises(since) {
         return Niri.acts.slice(since).filter(act => act.FocusWindow)
@@ -231,38 +215,25 @@ ShellRoot {
         }
     }
 
-    Timer {
-        running: true
-        repeat: true
-        interval: 100
-        onTriggered: root.check()
+    // The machine's node, stood in, holding the cells Go To is pressed on.
+    GoToNode {
+        sessions: root.sessions
     }
 
-    // A stand-in for the machine's node, over the daemon interface, holding
-    // the sessions with no window here.
-    SocketServer {
-        active: true
-        path: `${Quickshell.env("XDG_RUNTIME_DIR")}/mycelium/harbour.sock`
-        handler: Socket {
-            id: asked
-            parser: SplitParser {
-                onRead: line => {
-                    const ask = JSON.parse(line);
-                    let answer = { id: ask.id, version: 1, domain: "node", state: "running" };
-                    if (ask.ask === "watch" && ask.kind === "session")
-                        answer = { id: ask.id, records: root.sessions };
-                    else if (ask.ask === "watch")
-                        answer = { id: ask.id, records: [] };
-                    asked.write(`${JSON.stringify(answer)}\n`);
-                    asked.flush();
-                }
-            }
+    // A Go To that never ends is said by the path it was pressed on.
+    Timer {
+        running: true
+        interval: 50000
+        onTriggered: {
+            const at = root.steps[root.step]?.path ?? "the node's sessions";
+            Expect.fail(`${at} never came: ${JSON.stringify([Niri.acts, Niri.spawns])}`);
         }
     }
 
     Timer {
         running: true
-        interval: 50000
-        onTriggered: Expect.fail(`still at step ${root.step}: ${JSON.stringify(Niri.acts)}`)
+        repeat: true
+        interval: 100
+        onTriggered: root.check()
     }
 }

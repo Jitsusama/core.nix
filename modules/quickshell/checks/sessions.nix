@@ -73,6 +73,43 @@ let
       timeout 60 ${qs} -p shell.qml
       touch $out
     '';
+  # A case of Go To, run under Quickshell as `name` beside Sessions.qml and
+  # the stand-ins above, with the machine's node stood in
+  # (modules/quickshell/tests/stand-ins/go-to-node.qml) holding the sessions
+  # such cases share (modules/quickshell/tests/go-to-cases.js). `laid` is
+  # what the case needs under the runtime folder or in its environment
+  # before it runs.
+  goToCase =
+    name: case: laid:
+    # Kept in Nix because each line copies a file Nix gives it beside the
+    # case, or sets what Quickshell runs it with.
+    pkgs.runCommandLocal name { } ''
+      export HOME=$TMPDIR XDG_STATE_HOME=$PWD/state XDG_DATA_HOME=$PWD/data
+      ${lib.getExe pkgs.bash} ${../tests/stand-ins/sessions-behind-the-lock-state.sh} $XDG_STATE_HOME
+      ${copied [
+        "Daemon.qml"
+        "PiSource.qml"
+        "Sessions.qml"
+      ]}
+      cp ${reopenStandIns.waiting} WaitingOnYou.qml
+      cp ${reopenStandIns.report} Report.qml
+      cp ${case} shell.qml
+      cp ${../../../tests/lib/Expect.js} Expect.js
+      cp ${../tests/go-to-cases.js} go-to-cases.js
+      cp ${../tests/stand-ins/go-to-node.qml} GoToNode.qml
+      cp ${reopenStandIns.niri} Niri.qml
+      cp ${reopenStandIns.options} Options.qml
+      cp ${reopenStandIns.quiet} Quiet.qml
+      cp ${away} Away.qml
+      cp ${reopenStandIns.notices} Notices.qml
+      export XDG_RUNTIME_DIR=$TMPDIR/runtime LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen
+      mkdir -m 700 $XDG_RUNTIME_DIR $XDG_RUNTIME_DIR/mycelium
+      ${laid}
+      export FONTCONFIG_FILE=${noFonts}
+      ${shellFolderLint}
+      timeout 60 ${qs} -p shell.qml
+      touch $out
+    '';
 in
 {
   # Every connection the shell holds to a realm's node says who reads it, or
@@ -552,42 +589,8 @@ in
   # (modules/quickshell/tests/sessions-go-to-focuses.qml), with the node and
   # niri stood in.
   go-to-brings-a-windowless-session-forward =
-    let
-      inherit (reopenStandIns)
-        niri
-        options
-        quiet
-        notices
-        waiting
-        report
-        ;
-    in
-    # Kept in Nix because each line copies a file Nix gives it beside the
-    # cases, or sets what Quickshell runs them with.
-    pkgs.runCommandLocal "go-to-brings-a-windowless-session-forward" { } ''
-      export HOME=$TMPDIR XDG_STATE_HOME=$PWD/state XDG_DATA_HOME=$PWD/data
-      ${lib.getExe pkgs.bash} ${../tests/stand-ins/sessions-behind-the-lock-state.sh} $XDG_STATE_HOME
-      ${copied [
-        "Daemon.qml"
-        "PiSource.qml"
-        "Sessions.qml"
-      ]}
-      cp ${waiting} WaitingOnYou.qml
-      cp ${report} Report.qml
-      cp ${../tests/sessions-go-to-focuses.qml} shell.qml
-      cp ${../../../tests/lib/Expect.js} Expect.js
-      cp ${niri} Niri.qml
-      cp ${options} Options.qml
-      cp ${quiet} Quiet.qml
-      cp ${away} Away.qml
-      cp ${notices} Notices.qml
-      export XDG_RUNTIME_DIR=$TMPDIR/runtime LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen
-      mkdir -m 700 $XDG_RUNTIME_DIR $XDG_RUNTIME_DIR/mycelium
-      export FONTCONFIG_FILE=${noFonts}
-      ${shellFolderLint}
-      timeout 60 ${qs} -p shell.qml
-      touch $out
-    '';
+    goToCase "go-to-brings-a-windowless-session-forward" ../tests/sessions-go-to-focuses.qml
+      "";
 
   # Go To ends in the cell's own window, else in the ostiole Joel used last,
   # else in the window it opened before, a new ostiole for a cell on another
@@ -595,39 +598,11 @@ in
   # node and niri stood in and a program standing in for the Ostiole's own.
   go-to-ends-in-the-ostiole-used-last =
     let
-      inherit (reopenStandIns)
-        niri
-        options
-        quiet
-        notices
-        waiting
-        report
-        ;
       # What the Ostiole's entry runs, asked to turn a window to a cell: it
       # ends as the cell's name says a window answered.
       ostiole = pkgs.writeShellScript "ostiole" (builtins.readFile ../tests/stand-ins/ostiole-asked.sh);
     in
-    # Kept in Nix because each line copies a file Nix gives it beside the
-    # cases, or sets what Quickshell runs them with.
-    pkgs.runCommandLocal "go-to-ends-in-the-ostiole-used-last" { } ''
-      export HOME=$TMPDIR XDG_STATE_HOME=$PWD/state XDG_DATA_HOME=$PWD/data
-      ${lib.getExe pkgs.bash} ${../tests/stand-ins/sessions-behind-the-lock-state.sh} $XDG_STATE_HOME
-      ${copied [
-        "Daemon.qml"
-        "PiSource.qml"
-        "Sessions.qml"
-      ]}
-      cp ${waiting} WaitingOnYou.qml
-      cp ${report} Report.qml
-      cp ${../tests/sessions-go-to-ostiole.qml} shell.qml
-      cp ${../../../tests/lib/Expect.js} Expect.js
-      cp ${niri} Niri.qml
-      cp ${options} Options.qml
-      cp ${quiet} Quiet.qml
-      cp ${away} Away.qml
-      cp ${notices} Notices.qml
-      export XDG_RUNTIME_DIR=$TMPDIR/runtime LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen
-      mkdir -m 700 $XDG_RUNTIME_DIR $XDG_RUNTIME_DIR/mycelium
+    goToCase "go-to-ends-in-the-ostiole-used-last" ../tests/sessions-go-to-ostiole.qml ''
       # Two ostioles that run, each saying its terminal and its cell, the
       # second on none yet and the one used last; and what is no ostiole's
       # file beside them: a line of another shape, a link to the second's,
@@ -643,10 +618,6 @@ in
       mkfifo $open/9005
       echo "700 LATELY" > $open/notes
       export OSTIOLE_STANDS_IN=${ostiole} OSTIOLE_USED_LAST=9002
-      export FONTCONFIG_FILE=${noFonts}
-      ${shellFolderLint}
-      timeout 60 ${qs} -p shell.qml
-      touch $out
     '';
 
   # A fresh session the harness hands over is asked of its spawn decider before

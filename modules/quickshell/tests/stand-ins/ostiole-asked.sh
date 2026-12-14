@@ -11,7 +11,7 @@
 # nothing of.
 #
 # usage: ostiole --to PID ADDRESS
-if [ "$#" -ne 3 ] || [ "$1" != --to ] || [ "$2" != "$OSTIOLE_USED_LAST" ]; then
+if [ "$#" -ne 3 ] || [ "$1" != --to ] || [ "$2" != "${OSTIOLE_USED_LAST:?}" ]; then
   exit 64
 fi
 case "$3" in
