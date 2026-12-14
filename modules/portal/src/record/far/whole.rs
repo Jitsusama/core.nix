@@ -10,8 +10,10 @@ use std::collections::VecDeque;
 
 /// The most of what a node says of a record's newest that is
 /// kept, in bytes: more than the one log of a long session of
-/// his weighed so far, some ninety megabytes, and little enough
-/// to hold twice, once as lines and once as the entries they are.
+/// his weighed so far, some ninety megabytes. The lines kept and
+/// the entries made of them are held at once, so a read holds
+/// nearer twice this and what the parse adds: room his machines
+/// have, and more than a small worker machine may.
 pub(super) const ROOM: usize = 128 << 20;
 
 /// The lines a node said, the newest of them within the room.
