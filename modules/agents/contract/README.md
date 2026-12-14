@@ -973,6 +973,24 @@ finds itself doing one of those asks for the row instead.
 - **Clocks.** A time served as an instant is worded by the shell as the
   launcher words every clock, and re-worded as it ages; nothing else on a
   row changes without the daemon saying so.
+- **A node away is said where he stands.** A place's headline is watched
+  beside its rows, and while it has a `side` the launcher's field says it
+  in its ask's place, words only: "tide not answering · 12 min". Agents'
+  own top says `head:mycelium`'s the same way. A headline with no `side`
+  leaves the field as it was, and nothing else of a headline is drawn.
+  Shut, the launcher watches `summary:mycelium` alone, so the daemon is
+  never kept at its on-screen pace by a launcher nobody sees.
+- **Two older places are still read**, beside these and not in their
+  stead, so neither is retired blind:
+  - `agents`, a record for each session: its standing, what it wants of
+    him, its talks, its landings and the starts that stopped. Now's and
+    For You's rows are made of it, an ask is answered through it, and
+    Talk, Go To and a carry read their session from it. It stays.
+  - `agents-top`, for two things only: its Carried row, which Health's
+    Carried steps to, and whether a name a `mycelium:` link gives is a
+    network's, read before Networks is watched. Both go once the daemon
+    serves Carried as a place of its own and the shell asks
+    `network/<name>` instead.
 
 ## Where Today's Acts Go
 
