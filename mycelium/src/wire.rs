@@ -30,6 +30,8 @@ mod asked;
 pub use asked::{Asked, Asker, Behind};
 mod bid;
 pub use bid::Bid;
+mod fork;
+pub use fork::{Fork, Forked};
 mod hypha;
 pub use hypha::{AskedBy, Document, FROM_ITS_START, Hypha, HyphaPiece, Kept, Piece};
 mod joined;
@@ -1873,29 +1875,6 @@ impl std::fmt::Display for By {
             By::Agent(kind) => write!(f, "a {kind} agent"),
         }
     }
-}
-
-/// A session to fork, for [`Request::Fork`].
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Fork {
-    /// The session forked, by its address or its id.
-    pub session: String,
-    /// What the new session is told first, as a prompt, where anything.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub words: Option<String>,
-}
-
-/// A session forked, as [`Response::Forked`] says it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Forked {
-    /// The new session's id.
-    pub session: String,
-    /// The new session's address, as its presence says it.
-    pub address: String,
-    /// The session it was forked from, by its id.
-    pub from: String,
-    /// Its start, held.
-    pub started: Started,
 }
 
 /// Reads who asked ([`AskedBy`]), or nobody where it is said as JSON

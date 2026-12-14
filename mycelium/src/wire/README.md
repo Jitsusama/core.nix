@@ -10,6 +10,8 @@ What `../wire.rs` keeps apart from itself for its length:
   it, and how those words are read.
 - `bid.rs`: what the person bids on a change, as a surface asks the
   node to keep it.
+- `fork.rs`: a session to fork and the session forked, as a socket
+  is asked for one and answers it.
 - `hypha.rs`: a quest as the node that holds it answers an ask for
   it, one document of it as that answer says it, whole, kept or a
   piece, the ask for a piece, and who asked over a link.
