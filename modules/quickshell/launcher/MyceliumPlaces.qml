@@ -6,7 +6,9 @@ pragma ComponentBehavior: Bound
 // one thing chosen is where a step goes, which Mycelium.js says: under its row, through a door
 // to another thing's page, or to a place of the launcher's own, whose row Agents lends. Apart
 // from Agents.qml so tests/mycelium-places.qml holds it over the seam's fixture with the
-// provider stood in.
+// provider stood in. Long because a step, a door, a row lent and a cell found all read the
+// one set of watches held and the rows made of them: split, each part would be handed the
+// others' state, and a watch let go would have to be told to them all.
 import QtQuick
 import Quickshell
 import qs

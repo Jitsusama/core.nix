@@ -23,8 +23,12 @@
 // hue is kept, and a figure marked wears its mark, so a row says how it
 // stands by its mark as a budget's do. A row with a
 // graph draws it between its words and what it is, in one column down the
-// list, its name giving way to it first.
+// list, a side of items giving way to it first and its name after.
 // Not Row, which is QtQuick's own and would silently win.
+//
+// Long because a row is one line laid whole: its name, its words, its graph
+// and what it says at its right each give way to the others, so each one's
+// room is a binding that reads the rest's, and apart they'd be handed them.
 pragma ComponentBehavior: Bound
 import QtQuick
 import "Measures.js" as Measures

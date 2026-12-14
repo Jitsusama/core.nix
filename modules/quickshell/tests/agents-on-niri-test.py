@@ -1236,7 +1236,7 @@ def shown_after_return(shell: Shell, since: int) -> None:
 
 
 def acts_named(drawer: Json) -> list[str]:
-    """The acts a cell's drawer names: Return's first by its mark, and never a step."""
+    """Give the acts a cell's drawer names, Return's first by its mark and never a step."""
     acts = [str(act) for act in drawer["acts"]]
     assert acts[:1] == ["\u21b5 Go To"], f"a cell's drawer doesn't lead with Return's act: {drawer}"
     assert "Talk" in acts, f"a cell's drawer names no Talk: {drawer}"
@@ -1298,9 +1298,33 @@ def test_za_shows_a_cells_fold_above_its_more_line_its_prose_giving_way(shell: S
     A cell's prose runs past its card, so opened, the fold would stand under it, out of
     sight, and z a would change nothing seen. The prose gives up whole lines from its end for
     the fold instead, its rest counted under the more line (VKCF3Z, bfdad751).
+
+    Its session says no usage here, so its drawer leads with no facts of a turn: under those
+    and the two lines of a cell's acts the card kept none of the prose, which the drawer
+    allows, and the fade of the last line kept had nothing to stand on.
     """
+    record = laid_record("LISTEN")
+    laid_whole(
+        "LISTEN",
+        {
+            **{key: value for key, value in record.items() if key != "usage"},
+            "at": datetime.now(UTC).isoformat(),
+        },
+    )
+    try:
+        the_fold_opens_above_the_more_line(shell)
+    finally:
+        laid_whole("LISTEN", {**record, "at": datetime.now(UTC).isoformat()})
+
+
+def the_fold_opens_above_the_more_line(shell: Shell) -> None:
+    """Open Listening Quest's fold by z a and hold where its prose and its bits stand."""
     found(shell, "listening quest", "Listening Quest")
-    shell.launcher_until(lambda shown: shown["drawer"]["shown"] and shown["drawer"]["nerd"])
+    shell.launcher_until(
+        lambda shown: (
+            shown["drawer"]["shown"] and shown["drawer"]["nerd"] and not shown["drawer"]["facts"]
+        )
+    )
     shell.normal()
     shell.send_chars("za")
 
@@ -5903,7 +5927,9 @@ def test_the_voids_drawer_names_its_acts_and_nothing_said_to_it(
         drawer = shell.showing()["drawer"]
         assert drawer["title"] == "The Void", drawer
         acts = [str(act) for act in drawer["acts"]]
-        assert acts[:1] == ["\u21b5 Talk"], f"the Void's drawer doesn't lead with its Talk: {drawer}"
+        assert acts[:1] == ["\u21b5 Talk"], (
+            f"the Void's drawer doesn't lead with its Talk: {drawer}"
+        )
         assert len(acts) < len(inside) + 3, f"the Void's drawer names more than its acts: {drawer}"
         assert said not in json.dumps(drawer), f"the Void's drawer says a line of his: {drawer}"
         shoot("void-drawer")
@@ -8062,9 +8088,11 @@ def test_an_answer_come_late_takes_the_place_of_the_cells_that_stood_for_it(shel
         since = shell.mark()
         shell.type_in(words, selecting=last)
         shell.launcher_until(lambda shown: shown["typed"] == words and shown["rows"] == [last])
-        # Come inside the key's wait, the answer was listed by the key itself, and this
-        # held nothing of what a late one does.
-        journal_says(shell, since, f'agents answered "{words}"')
+        # Come inside the key's wait, an answer was listed by the key itself, and this
+        # held nothing of what a late one does. Some letter's answer came late, then, not
+        # the last's by name: the whole name finds one cell, which a builder at rest answers
+        # inside the eight milliseconds its list waits, while its first letters find fifty.
+        journal_says(shell, since, f'agents answered "{words[:2]}')
         shell.close_launcher()
         # A key at a time, so each letter's answer finds the last one's best standing.
         shell.as_account(shell.ipc("toggle"))
@@ -8079,7 +8107,7 @@ def test_an_answer_come_late_takes_the_place_of_the_cells_that_stood_for_it(shel
                 and shown["selected"]["name"] == last
             )
         )
-        journal_says(shell, since, f'agents answered "{words}"')
+        journal_says(shell, since, f'agents answered "{words[:2]}')
     finally:
         for at in range(MANY_CELLS):
             (PRESENCE / f"lat{at:04d}.json").unlink(missing_ok=True)

@@ -82,7 +82,7 @@ ShellRoot {
             // run past the list's column, and a name no row could hold.
             Choice {
                 id: machine
-                name: "v2s-gcp-provider-pur3w9-1796442698"
+                name: "harbour-light-keeper-north-1796442"
                 side: "3 cells \u00b7 11% of 96 cores"
                 sideItems: [{ said: "3 cells", keep: 2 }, { said: "11% of 96 cores", keep: 1 }]
                 glyph: "$"
@@ -113,7 +113,7 @@ ShellRoot {
             }
             Choice {
                 id: endless
-                name: "v2s-gcp-provider-pur3w9-1796442698-".repeat(4)
+                name: "harbour-light-keeper-north-1796442-".repeat(4)
                 side: "3 cells \u00b7 11% of 96 cores"
                 sideItems: [{ said: "3 cells", keep: 2 }, { said: "11% of 96 cores", keep: 1 }]
                 glyph: "$"
