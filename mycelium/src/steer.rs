@@ -276,7 +276,11 @@ impl Steer {
 /// How many steers wait unread in `address`'s inbox in `inboxes`, by the
 /// name [`Steer::deliver`] gives it whatever case `address` is spelled
 /// in: each JSON file there, but one still being written under a dotted
-/// name or as `.tmp`. A missing inbox holds none.
+/// name or as `.tmp`, and but a pause or a park with no words beside
+/// it, which a node wakes no parked session for: a pause is read at a
+/// session's next start, and a park asks what is already so. A file
+/// that can't be read, or holds no JSON object, counts
+/// ([`waking::waits`]). A missing inbox holds none.
 ///
 /// # Errors
 ///
@@ -299,17 +303,7 @@ pub fn unread(inboxes: &Path, address: &str) -> io::Result<usize> {
     for entry in entries {
         paths.push(entry?.path());
     }
-    Ok(paths
-        .into_iter()
-        .filter(|path| {
-            path.is_file()
-                && path.extension().is_some_and(|ext| ext == "json")
-                && path
-                    .file_name()
-                    .and_then(|name| name.to_str())
-                    .is_some_and(|name| !name.starts_with('.'))
-        })
-        .count())
+    Ok(paths.iter().filter(|path| waking::waits(path)).count())
 }
 
 /// Whether `said` claims to be from the person, as the harness reads a

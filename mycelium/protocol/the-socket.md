@@ -7178,7 +7178,8 @@ steer inbox of the session going by `address` on the machine it runs on:
 `--steer` names, under a temporary name renamed to end in `.json`. A
 `park` says when it was asked as `at` and carries only `at` and `from`
 beside its act, or is refused; the session parks itself as it reads
-it. A steer whose `from` is `machine`, in those letters, may say `by`,
+it. One steered to a session already parked wakes nothing (below).
+A steer whose `from` is `machine`, in those letters, may say `by`,
 the program of the machine's that wrote it: a lower-case letter, then
 at most 39 lower-case letters, digits or dashes, as the harness keeps
 it of such a steer and of no other. It is written with the rest
@@ -7220,7 +7221,14 @@ inbox as it wakes, so what is said is there before it is woken. The node
 there then wakes it, when it parked this boot, by writing its holder's
 `<id>.wake`: the holder's it knows, else the one the session's presence
 names as `wake`, taken only as a holder's in a realm's `.held` folder
-beside its own. An ended session whose presence never said parked
+beside its own. A `pause` and a `park` that carry no words as `text`
+wake none: a pause is read at the session's next start and a park
+asks what is already so, so each is put in its inbox as any steer is
+and waits there. A `pause` with words wakes as words do, and so does
+a `stop`, which may say no time for a later start to judge it by.
+A node from before this word (14 December 2026) wakes for both, and
+no order of nodes is owed. An ended session whose
+presence never said parked
 counts too where a park marker of this boot names a running holder
 whose own record says its program is parked, and is woken through it.
 So is one whose presence said parked but names no such file, where a

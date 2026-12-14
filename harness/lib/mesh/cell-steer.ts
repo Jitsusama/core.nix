@@ -1,8 +1,8 @@
 /**
  * Holding or waking another cell from a session, as the launcher's hold
  * and wake do, through the node's steer: a `pause` or `resume` put in
- * that cell's inbox on whichever machine runs it, which wakes it too
- * where it is parked on this machine (Joel, 24 November: "any interface
+ * that cell's inbox on whichever machine runs it, the resume waking it
+ * too where it is parked on this machine (Joel, 24 November: "any interface
  * i'm in should be directly engagable to a meaningful level").
  *
  * Each steer is signed by the session sending it, never as the person:
