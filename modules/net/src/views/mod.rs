@@ -487,7 +487,7 @@ mod tests {
             assert!(
                 words.contains(
                     "24 devices: a modem, a router, 3 access points, a switch, a receiver, a \
-                     printer, a television and 16 clients"
+                     printer, a television, a thermostat and 15 clients"
                 ),
                 "{text}"
             );
