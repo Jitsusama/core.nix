@@ -205,11 +205,13 @@ function joining(notices, held, wanting, among) {
 // `heard` once, one naming a cell isn't lone, since a session not yet
 // heard would read as one gone; one naming no cell is, whatever was
 // heard, since no session will ever list it: that a pi host is down is
-// said so, and said while the node may never answer.
+// said so, and said while the node may never answer. Only `heard` said
+// true counts, so a caller that forgets it lists too little, not a
+// session's notice as a gone one's.
 function lone(held, toReopen, heard) {
     const here = raisedBy(held);
     const back = raisedBy(toReopen);
-    return notice => (heard !== false || cellNamed(notice) === "")
+    return notice => (heard === true || cellNamed(notice) === "")
         && here(notice) === null && back(notice) === null;
 }
 

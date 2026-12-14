@@ -130,15 +130,24 @@ Singleton {
     // only while one such is kept. One naming a cell isn't lone until the
     // node's sessions were heard once (Sessions.heard), since a session
     // not yet heard would read as one gone, and its notice would lie as a
-    // letter and be listed in Desktop only until they came.
+    // letter and be listed in Desktop only until they came. A node that
+    // hasn't answered a minute on isn't waited for longer: its sessions'
+    // notices are then nobody's to list, and one that's critical would
+    // reach him nowhere for as long as it stayed down.
     function lone(notice) {
         return forYou.alone(notice);
+    }
+    property bool unheard: false
+    Timer {
+        interval: 60000
+        running: !Sessions.heard
+        onTriggered: forYou.unheard = true
     }
     // Made as the sessions change and asked of each notice, so the
     // sessions are indexed once for them all (ForYouCells.js's raisedBy).
     readonly property var alone: ForYouCells.lone(
         [].concat(Sessions.running ?? [], Sessions.parked ?? []), Sessions.toReopen,
-        Sessions.heard)
+        Sessions.heard || forYou.unheard)
     // Run as the notices' history is set while an opening listens, it says
     // what it took, so a stall keeping a line from notices names it
     // (Hearing.js's telling).
