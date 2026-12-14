@@ -22,7 +22,8 @@
  * model wrote whole, as a string or as `text` parts; what a model
  * thought whole, as `thinking` parts of its words alone, and none
  * that its provider withheld or that has no words; of a picture
- * that it stood there and its `mimeType`, never its `data`; of a
+ * that it stood there and its `mimeType` where that is shaped as a
+ * kind, never its `data`; of a
  * call its `id`, its `name` and the start of each argument that is
  * a string; of a model's turn why it ended (`stopReason`) and the
  * start of its `errorMessage`; of a tool's answer the call it
@@ -155,13 +156,23 @@ function startsOf(
 	);
 }
 
+/**
+ * A picture's kind as a log says one: a short word, a slash and a
+ * short word. The log's writer chose it, so any other string is left
+ * out rather than carried whole.
+ */
+const KIND = /^[a-z]{1,16}\/[a-z0-9.+-]{1,48}$/u;
+
 /** Where a picture stood, and of what kind: never the picture. */
 function pictured(part: unknown): Record<string, unknown>[] {
 	if (!isRecord(part) || part.type !== "image") return [];
+	const kind = part.mimeType;
 	return [
 		{
 			type: "image",
-			...(typeof part.mimeType === "string" ? { mimeType: part.mimeType } : {}),
+			...(typeof kind === "string" && KIND.test(kind)
+				? { mimeType: kind }
+				: {}),
 		},
 	];
 }
