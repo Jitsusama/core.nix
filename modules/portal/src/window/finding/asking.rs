@@ -45,14 +45,14 @@ use crate::reach::Asked;
 /// never says another gives way to those answered after it.
 const MOST: usize = 32;
 
-/// The questions he answered from here whose sessions were told,
-/// each as he read it, so one the node still lists is his no more
-/// and another its session asks is.
+/// What he picked an answer of from here whose session was told,
+/// each as he read it, so a question the node still lists is his
+/// no more and another its session asks is.
 #[derive(Debug, Default)]
 pub(in crate::window) struct Settled(Vec<Look>);
 
 impl Settled {
-    /// Keeps the question `asked` as answered.
+    /// Keeps `asked` as answered.
     pub(super) fn settles(&mut self, asked: &Look) {
         if self.0.len() == MOST {
             self.0.remove(0);

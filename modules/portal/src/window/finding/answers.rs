@@ -26,10 +26,11 @@ use crate::reach::{Answered, Asked};
 use crate::wrote::{self, Written};
 
 /// Whether the node is asked what every session keeps above its
-/// prompt while a finder shows `lists`: a list that searches them,
-/// one of what cells point him at, and the cells that need him,
-/// which are gone in to by what their sessions ask (asking.rs).
-/// In any other the lines it last said only grow older.
+/// prompt while a finder shows `lists`: one that searches them or
+/// counts what such a search lists, one of what cells point him
+/// at, and the cells that need him, which are gone in to by what
+/// their sessions ask (asking.rs). In any other, the list of
+/// every cell among them, the lines it last said only grow older.
 pub(super) fn listed(lists: Lists) -> bool {
     use Lists::{All, Look, Looks, Needing, Quest, Search};
     matches!(lists, Search | All | Quest | Looks | Look | Needing)

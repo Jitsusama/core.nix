@@ -103,7 +103,8 @@ pub(in crate::window) struct Beheld {
     /// What the sessions of the last looks he saw were told, so a
     /// look the node still lists as he comes again is told once.
     told: Vec<answer::Answer>,
-    /// The questions he answered whose sessions were told
+    /// What he picked an answer of whose session was told, which
+    /// keeps a question he answered from being his again
     /// (asking.rs).
     pub(super) settled: Settled,
     /// Where the line that tells a session his press opened nothing
@@ -372,9 +373,7 @@ impl<Out: Write> Window<Out> {
         // A thread that has gone tells nobody: the look stays.
         let said = match tell.map(|tell| self.lowers.send(tell)) {
             Ok(Ok(())) => {
-                if drawn.kind == Kind::Asked {
-                    self.beheld.settled.settles(drawn);
-                }
+                self.beheld.settled.settles(drawn);
                 format!("telling {by} you picked \"{label}\"")
             }
             Ok(Err(_)) => format!("couldn't tell {by} you picked \"{label}\""),
