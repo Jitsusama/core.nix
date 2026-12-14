@@ -546,6 +546,8 @@ mod refused_early;
 mod shown;
 mod sprouted_own;
 #[cfg(target_os = "linux")]
+mod start_behind;
+#[cfg(target_os = "linux")]
 mod started_again;
 mod tolerated;
 mod typed;

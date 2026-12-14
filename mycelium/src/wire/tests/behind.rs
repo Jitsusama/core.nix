@@ -149,3 +149,53 @@ fn that_the_person_is_behind_is_never_kept_without_how_the_asking_hold_stood() {
         "who asked stands: {written}"
     );
 }
+
+/// Who asked a start, a cell saying `said` after when it was
+/// counted, each key as written.
+fn a_cell_saying(said: &str) -> String {
+    format!(r#"{{"by":{{"cell":"OSPREY"}},"at":1{said}}}"#)
+}
+
+// A start's `asked` that says no hash of a seed says nothing of who
+// asked it, unless its asker said the person is behind it beside
+// how its hold stood; and a hash said as nothing, as no hash or
+// twice costs it the whole, whatever else it says.
+#[test]
+fn who_asked_a_start_is_unsaid_without_its_seeds_hash_where_nobody_is_said_behind_its_asker() {
+    let words = words();
+    let twice = format!(r#","words":"{words}","words":"{words}","joined":1,"behind":true"#);
+    for (how, asked) in [
+        (
+            "a cell's, its hold counted, nobody behind it",
+            a_cell_saying(r#","joined":1"#),
+        ),
+        (
+            "a cell's, said behind it, no hold counted",
+            a_cell_saying(r#","behind":true"#),
+        ),
+        ("the person's", r#"{"by":"person","at":1}"#.to_owned()),
+        (
+            "the person's, said as a cell's is",
+            r#"{"by":"person","at":1,"joined":1,"behind":true}"#.to_owned(),
+        ),
+        (
+            "a hash said as nothing",
+            a_cell_saying(r#","words":null,"joined":1,"behind":true"#),
+        ),
+        (
+            "a hash said empty",
+            a_cell_saying(r#","words":"","joined":1,"behind":true"#),
+        ),
+        (
+            "a hash said as a number",
+            a_cell_saying(r#","words":7,"joined":1,"behind":true"#),
+        ),
+        ("a hash said twice", a_cell_saying(&twice)),
+    ] {
+        assert_eq!(
+            written_of(&asked),
+            Value::Null,
+            "{how}: nothing is said of who asked: {asked}"
+        );
+    }
+}

@@ -177,6 +177,9 @@ to an area, each a module of `tests.rs` that shares its helpers:
   presence. It holds the helper that asks one connection several
   asks in turn, each answer waited for ten minutes, past the five
   a sprout's asker is kept.
+- `start_behind.rs`: what the line of a plain start a cell's session
+  asks at the node's own socket keeps of who asked it. Nothing, of
+  one that says nothing of the person, the log told nothing.
 - `started_again.rs`: what a hosted session's sprout keeps of its
   asking where its node can't count every join of its conversation.
   A node that owes a join told the node before it counts a join
