@@ -8,6 +8,9 @@ import {
 	personSaid,
 	personToSay,
 	seatsSaying,
+	spokeKept,
+	spokeNow,
+	spokenSaid,
 } from "../../../lib/mesh/presence-person.ts";
 
 const LEFT = "2026-12-11T08:00:00.000Z";
@@ -93,5 +96,34 @@ describe("the seats on other machines that say the person's word", () => {
 				{ session: "seat-1", machine: "room-a" },
 			]),
 		).toEqual([]);
+	});
+});
+
+describe("when a presence says its person last wrote", () => {
+	const EARLY = Date.parse("2026-12-11T08:00:00.000Z");
+	const LATER = "2026-12-11T09:30:00.000Z";
+
+	it("moves to a later time alone, and says they wrote with no time known", () => {
+		const wrote = spokeNow(spokeKept(undefined));
+		expect(wrote).toEqual({ driven: true });
+		const dated = spokeNow(wrote, Date.parse(LATER));
+		expect(dated).toEqual({ driven: true, spoken_at: LATER });
+		expect(spokeNow(dated, EARLY), "an earlier line").toBe(dated);
+		expect(spokeNow(dated), "a line with no time").toBe(dated);
+		expect(spokeNow(dated, Number.NaN), "a time that is none").toBe(dated);
+		expect(spokeNow(dated, 9e15), "a time no date holds").toBe(dated);
+	});
+
+	it("carries on from the presence before it, held to its shape", () => {
+		expect(spokeKept({ driven: true, spoken_at: LATER })).toEqual({
+			driven: true,
+			spoken_at: LATER,
+		});
+		expect(spokeKept({ spoken_at: "this morning" })).toEqual({
+			driven: false,
+		});
+		expect(spokenSaid(LATER)).toEqual({ spoken_at: LATER });
+		expect(spokenSaid("2026-12-11T09:30:00"), "no zone").toEqual({});
+		expect(spokenSaid(Date.parse(LATER)), "a number").toEqual({});
 	});
 });

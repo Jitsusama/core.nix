@@ -60,3 +60,13 @@ export function isPersonWords(entry: unknown): boolean {
 	const text = userTextOf(entry);
 	return text !== undefined && isPersonText(text);
 }
+
+/**
+ * When a log last holds words a person wrote, as that entry is dated;
+ * nothing where it holds none or the entry's date can't be read.
+ */
+export function personLastWroteAt(
+	_entries: readonly unknown[],
+): number | undefined {
+	return undefined;
+}

@@ -146,7 +146,7 @@ export function onRuns(
 	m.pi.on("input", async (event) => {
 		// As the log is read at start: a launcher talk or an RPC client's
 		// prompt is a person's too.
-		if (isPersonText(event.text)) m.peer?.setDriven();
+		if (isPersonText(event.text)) m.peer?.setDriven(Date.now());
 		// His first line may make the window his own (own-window.ts).
 		ownWindowNow(m);
 		if (event.source === "interactive") {

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { automatedText } from "../../../../lib/internal/automated.ts";
 import {
 	isPersonWords,
+	personLastWroteAt,
 	userTextOf,
 } from "../../../../lib/internal/session/driven.ts";
 
@@ -67,5 +68,30 @@ describe("isPersonWords", () => {
 			}),
 			"a peer's message",
 		).toBe(false);
+	});
+});
+
+describe("personLastWroteAt", () => {
+	const dated = (content: unknown, timestamp: unknown) => ({
+		...user(content),
+		timestamp,
+	});
+
+	it("is the date of the last line a person wrote, and nothing where none is dated", () => {
+		const harness = automatedText("background work", "j1 exited 0");
+		expect(
+			personLastWroteAt([
+				dated("first", "2026-12-11T08:00:00.000Z"),
+				dated("second", "2026-12-11T09:30:00.000Z"),
+				dated(harness, "2026-12-11T10:00:00.000Z"),
+			]),
+		).toBe(Date.parse("2026-12-11T09:30:00.000Z"));
+		expect(
+			personLastWroteAt([dated(harness, "2026-12-11T10:00:00.000Z")]),
+		).toBe(undefined);
+		expect(personLastWroteAt([user("undated")]), "no date").toBe(undefined);
+		expect(personLastWroteAt([dated("odd", "noon")]), "no date read").toBe(
+			undefined,
+		);
 	});
 });
