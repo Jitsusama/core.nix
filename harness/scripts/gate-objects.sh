@@ -62,8 +62,9 @@ gate_store=$gate_home/objects.git
 # gate's environment and write the folder, so the account is the
 # boundary, as for everything a gate keeps.
 # HARNESS_GATE_HELD goes the same way, from lent-check-gate.sh on: the
-# word `nothing` where the check it ran never ran the base's own
-# checkout, and no word anywhere else.
+# word `nothing` where the check it ran ended saying it never ran the
+# base's own checkout, `run` where saying it had, and no word anywhere
+# else.
 gate_out=${HARNESS_GATE_OUT:-}
 gate_whole=${HARNESS_GATE_WHOLE:-}
 gate_held=${HARNESS_GATE_HELD:-}
@@ -540,16 +541,18 @@ gate_next() {
 # gate's reader, whose third says what was held against the base, and
 # whose last says how the run ended as rc.txt does, then rc.txt, last,
 # so the two are never there with the log half-written. The third is
-# «held against the base: nothing» where the check ran here and never
-# ran the base's own checkout (lent-check-gate.sh), so nothing the
-# head showed was excused by what the base shows too, and «held
-# against the base: its own checkout was run» everywhere else: where
-# it was, where a kept pass stood in for a run, where the head changed
-# nothing and no check ran, and where nothing says. That gate lets a
-# pass made against an older main stand only on the first, letter for
-# letter, so both are reworded only with its reader. It writes only
-# for the commit
-# merge-gate.sh began at. Each gate asks origin for its main anew. A
+# «held against the base: nothing» where the check ran here and ended
+# saying it never ran the base's own checkout (lent-check-gate.sh),
+# so nothing the head showed was excused by what the base shows too,
+# «held against the base: its own checkout was run» where it ended
+# saying it had, and «held against the base: not said» everywhere
+# else: where the head changed nothing of the package and no check
+# ran, and where the check's last lines say neither. The word is the
+# head's own check's, as its pass is. That gate is to let a pass made
+# against an older main stand only on the first, letter for letter,
+# and reads none of them yet; the first is reworded only with its
+# reader. It writes only for the commit merge-gate.sh began at. Each
+# gate asks origin for its main anew. A
 # main that moved only outside the folder is the same main to every
 # gate (gate_folder), and the pass names the newest; where main moved
 # the package between the first gate and the last, no one main is what
@@ -559,8 +562,12 @@ gate_next() {
 # begins (gate_pass_begun), so a run that refuses leaves none.
 gate_passed() {
   local gate=$1 log began=${gate_whole%% *} against=${gate_whole#* }
-  local held="its own checkout was run"
-  [[ $gate_held != nothing ]] || held=nothing
+  local held="not said"
+  case $gate_held in
+    nothing) held=nothing ;;
+    run) held="its own checkout was run" ;;
+    *) ;;
+  esac
   [[ -n $GATE_FOLDER ]] || return 0
   if [[ $began != "$asked_id" ]]; then
     echo "$gate: no pass is written for $asked_id, since it was asked alone: only the whole gate's run is one (merge-gate.sh)."

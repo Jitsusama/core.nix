@@ -7,40 +7,48 @@
 # A gate's pass names the main it was made against. The list answers
 # for a later main only for a head that holds all that later main has
 # of this package, so that git's merge of the two leaves the package
-# as the head has it. There the pass is a pass against the later main
-# too where nothing here moved between the two: these are the judges,
-# and one main changed since is a judge the pass never met. The
-# repository's own gate (`merge-net ready`) is to read main's copy of
-# this list, never a head's, before it lets a pass made against an
-# older main stand. Until it does, nothing reads the list but its
-# case.
+# as the head has it, and whose pass says on its third line that
+# nothing was held against the base. There the pass is a pass against
+# the later main too where nothing here moved between the two: these
+# are the judges, and one main changed since is a judge the pass
+# never met.
 #
-# The case tests/package/code/the-gate-lists-what-main-judges.test.ts
-# holds the list to the scripts as they stand, and fails where a line
-# of a gate script that names main changes or a new one comes: weigh
-# that read here before the case is taught it.
+# The third line is asked because one judge has no path.
+# lent-check-run.sh runs the checkout of the commit the head left main
+# at, to excuse a failure or an error outside a test that the commit
+# shares, and for such a head that commit moves as main takes in what
+# the head holds: what the older one excused, the newer may not. The
+# line is the head's own check's word, as its pass is.
+#
+# The repository's own gate (`merge-net ready`) is to read main's copy
+# of this list, never a head's, before it lets a pass made against an
+# older main stand. Until it does, nothing reads the list but its
+# case, tests/package/code/the-gate-lists-what-main-judges.test.ts,
+# which holds the list to the scripts as they stand. It fails where a
+# line of a gate script that names main by one of the names it knows
+# changes, or a new one comes: weigh that read here before the case is
+# taught it. It is a guard against forgetting and no fence: a read of
+# main under a name it doesn't know passes it.
 #
 # For a head BESIDE a change main made to the package the list answers
-# nothing. Three reads take in main's whole tree, no path names them,
+# nothing. Two reads take in main's whole tree, no path names them,
 # and each can turn on any file main changed:
 #
-# - merge-gate.sh judges Biome and the counts over what git makes of
-#   main and the head (`merge-tree`), and gate-objects.sh refuses a
-#   head by that same merge, so a file main changed is judged beside
-#   the head's own.
+# - merge-gate.sh judges the counts over what git makes of main and
+#   the head (`merge-tree`), and gate-objects.sh refuses a head by
+#   that same merge, so a file main changed is counted beside the
+#   head's own. Biome is judged over the head's own files, and reads
+#   of main only the configs and plugins named below.
 # - host-gate.sh walks main's whole tree for what a host's program
 #   reaches, where no changed path matches its patterns, to tell
 #   whether test:host is owed. A head that changes a module no host
 #   loads at the older main passes without that run, and a landing
 #   since that makes a host load the module leaves it unrun.
-# - lent-check-run.sh runs the checkout of the commit the head was cut
-#   from, to excuse a failure or an error outside a test that the
-#   commit shares. That is the tree's whole content, so a pass says
-#   for itself, on its third line, whether that checkout was run.
 #
-# Such a head wants a run over what git makes of the two, which a kept
-# run makes when it is asked for a merged run, or to be made again on
-# main and run whole.
+# Such a head is made again on main and run whole. A run over what
+# git makes of the two, which a kept run makes when it is asked for a
+# merged run, weighs the first of these alone: it runs the rules that
+# read the package whole, and no test:host.
 
 # The gate itself: a kept run lays main's copy of this folder and runs
 # the head by it (hgate-run.sh, `git archive "$laying" scripts`), and
