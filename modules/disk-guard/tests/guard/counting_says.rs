@@ -26,6 +26,21 @@ fn lock_in(home: &Home) -> std::path::PathBuf {
     home.root.canonicalize().unwrap().join("walk.lock")
 }
 
+/// A guard of `home` that counts under its lock, the mark its writers'
+/// hold goes by, laid, and how many times its count was asked for.
+fn counting_beside_a_mark(home: &Home) -> (Guard, std::path::PathBuf, Arc<AtomicUsize>) {
+    let mark = home.root.join("hold");
+    let asked = Arc::new(AtomicUsize::new(0));
+    let mut config = declaring(home);
+    config.account.reads_lock = Some(lock_in(home));
+    config.writer_holds = vec![mark.clone()];
+    let mut guard = home.guard(config);
+    counting(&mut guard, &asked, false);
+    lying(&mut guard, true);
+    fs::write(&mark, "").unwrap();
+    (guard, mark, asked)
+}
+
 /// What a pass begun at `NIGHT` says as it begins, up to what it reads.
 fn begins() -> String {
     let at = disk_guard::clock::stamp(NIGHT);
@@ -352,15 +367,7 @@ fn a_count_holds_its_lock_while_it_reads_and_lets_it_go_as_its_pass_ends() {
 #[test]
 fn a_count_begins_under_its_lock_beside_a_mark_too_old_to_hold() {
     let home = Home::new();
-    let mark = home.root.join("hold");
-    let asked = Arc::new(AtomicUsize::new(0));
-    let mut config = declaring(&home);
-    config.account.reads_lock = Some(lock_in(&home));
-    config.writer_holds = vec![mark.clone()];
-    let mut guard = home.guard(config);
-    counting(&mut guard, &asked, false);
-    lying(&mut guard, true);
-    fs::write(&mark, "").unwrap();
+    let (mut guard, mark, asked) = counting_beside_a_mark(&home);
     crate::writers_marks::touched(&mark, 5 * 3600);
     let unmet = || "a count to begin beside a mark last touched five hours ago".to_owned();
     let begun = || asked.load(Ordering::Relaxed) > 0;
@@ -374,15 +381,7 @@ fn a_count_begins_under_its_lock_beside_a_mark_too_old_to_hold() {
 #[test]
 fn a_count_begins_beside_a_mark_its_steps_saw_stand_past_four_hours() {
     let home = Home::new();
-    let mark = home.root.join("hold");
-    let asked = Arc::new(AtomicUsize::new(0));
-    let mut config = declaring(&home);
-    config.account.reads_lock = Some(lock_in(&home));
-    config.writer_holds = vec![mark.clone()];
-    let mut guard = home.guard(config);
-    counting(&mut guard, &asked, false);
-    lying(&mut guard, true);
-    fs::write(&mark, "").unwrap();
+    let (mut guard, mark, asked) = counting_beside_a_mark(&home);
     crate::writers_marks::dated_ahead(&mark);
     for step in 1..4 {
         guard.step(&tick(NIGHT, step), &CALM).unwrap();
