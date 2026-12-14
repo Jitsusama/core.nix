@@ -391,13 +391,15 @@ pub fn in_line(jobs: &[Value], session: &str) -> Option<u64> {
     waiting(jobs, session).next().map(place)
 }
 
-/// The place of a session's first waiting job that says one: a waiting
-/// job that says none waits all the same, and has no place in line to
-/// put in to words.
+/// The nearest place a session's waiting jobs say, however they are
+/// listed, since that is the turn it comes to first: a waiting job that
+/// says none, or says 0, waits all the same, and has no place in line
+/// to put in to words.
 pub fn place_in_line(jobs: &[Value], session: &str) -> Option<u64> {
     waiting(jobs, session)
         .filter_map(|job| job.get("place").and_then(Value::as_u64))
-        .find(|place| *place > 0)
+        .filter(|place| *place > 0)
+        .min()
 }
 
 /// A session's jobs waiting their turn, by pi's id for the session.
@@ -695,18 +697,41 @@ mod tests {
     }
 
     #[test]
+    fn a_place_in_line_is_the_nearest_a_waiting_job_says() {
+        let mine = json!({"session": "s-1"});
+        let job = |state: &str, place: u64| json!({"owner": mine, "state": state, "place": place});
+        let jobs = [
+            job("waiting", 0),
+            job("waiting", 5),
+            job("running", 1),
+            job("waiting", 2),
+        ];
+        assert_eq!(
+            place_in_line(&jobs, "s-1"),
+            Some(2),
+            "the nearest of those waiting that say a place, wherever it is listed"
+        );
+        assert_eq!(
+            place_in_line(&jobs[..1], "s-1"),
+            None,
+            "a place of 0 is no place in line"
+        );
+    }
+
+    #[test]
     fn a_session_waits_where_its_first_waiting_job_stands() {
         let jobs = [
             json!({"owner": {"session": "s-1"}, "state": "running", "place": 0}),
             json!({"owner": {"session": "s-1"}, "state": "waiting", "place": 3}),
             json!({"owner": {"session": "s-2"}, "state": "waiting", "place": 1}),
+            json!({"owner": {"session": ""}, "state": "waiting", "place": 4}),
         ];
         assert_eq!(in_line(&jobs, "s-1"), Some(3));
         assert_eq!(in_line(&jobs, "s-3"), None);
         assert_eq!(
-            in_line(&jobs, ""),
-            None,
-            "a session pi hasn't named waits for nothing"
+            (in_line(&jobs, ""), place_in_line(&jobs, "")),
+            (None, None),
+            "a session pi hasn't named waits for nothing, though a job names none either"
         );
         let record = json!({"presence": {"session": "s-1", "addresses": ["P"]}});
         assert_eq!(
