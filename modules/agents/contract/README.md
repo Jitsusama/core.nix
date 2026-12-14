@@ -203,8 +203,11 @@ step in to those places.
 Every row has `key`, `place`, `kind`, `name`, `order`, `depth`, and where
 it has them `thing`, `note`, `side`, `graph`, `glyph`, `hue`, `drawer`,
 `acts`, `parent` and `held`. `side` and `note` are lists of
-`{said, hue?, keep?}`, or a time as `{as, at}` for the shell to word. The
-first act is Return's.
+`{said, hue?, keep?, path?}`, or a time as `{as, at}` for the shell to
+word. An item whose words hold a folder may name it as `path`, letter
+for letter as `said` holds it: short of room the shell folds that
+folder from its middle and keeps the words around it, where an item
+with none is cut from its right. The first act is Return's.
 
 | `kind`    | Is                                           | Return                                    |
 | --------- | -------------------------------------------- | ----------------------------------------- |
@@ -795,12 +798,12 @@ is gone too. Those words wear `hue` `text`, plain ink, so they read on
 a muted row, the row's own mark staying muted since one at rest needs
 nothing of him; they keep their place longest (`keep` 4), that it is
 closed giving way before them (`keep` 3) and the spend before both
-(`keep` 2). One with nowhere to start, which the shell gives no act of
-its own, carries its own `drawer`, titled by its name, its one fact
-Folder saying the same words: why it can be neither reopened nor
-started afresh. The shell still lists what he said to it a step in, as
-it does for any closed one. The row a search finds by name is the same
-row.
+(`keep` 2). The item names the folder the session ran in as its `path`,
+so a row short of room folds the folder and still says it gone. One
+with nowhere to start, which the shell gives no act of its own, has no
+drawer: its row says why, and a drawer would say the row over again.
+The shell still lists what he said to it a step in, as it does for any
+closed one. The row a search finds by name is the same row.
 
 A network's `held` is the `name` the node calls it by and its `shape`,
 and for a repository's network `repository` too: the key its cells'
