@@ -92,7 +92,7 @@ pub(super) fn status(env: &Env, context: &Context, out: &mut dyn Write) -> Resul
 }
 
 /// How far in a guard's status is set under its name.
-const INSET: usize = 2;
+pub(super) const INSET: usize = 2;
 
 /// One guard's status in words, as blocks: its name and when it was
 /// heard from; what it says; each disk and its last pass, as facts; what
@@ -173,6 +173,7 @@ pub(super) fn said_status(
         block.extend(set(&wont_run));
         blocks.push(block);
     }
+    blocks.extend(super::unread::writers(status, now, pen, prose));
     let holders: Vec<&str> = status["holders"]
         .as_array()
         .into_iter()
@@ -261,6 +262,7 @@ fn disk_facts(status: &Value, now: f64) -> Vec<(String, String)> {
             // Writing to a String can't fail.
             _ = write!(said, "{}{next} in {}", layout::ITEMS, span(forecast));
         }
+        said.extend(super::unread::unmeasured(filesystem, now));
         disks.push((filesystem["path"].as_str().unwrap_or("?").to_owned(), said));
     }
     for disk in status["disks"].as_array().into_iter().flatten() {

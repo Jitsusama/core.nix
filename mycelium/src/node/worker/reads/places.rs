@@ -77,21 +77,21 @@ impl Drop for Place {
     }
 }
 
-/// Why an ask of how a room's take went has no place.
+/// Why an ask of how a machine's take went has no place.
 #[derive(Debug, PartialEq, Eq)]
 enum Full {
     /// The hold that asks has [`STOOD_OF_A_HOLD`] in hand already.
     Hold,
-    /// The room has [`STOOD_IN_HAND`] in hand already, for the holds
+    /// The machine has [`STOOD_IN_HAND`] in hand already, for the holds
     /// named, each with how many are its.
-    Room(String),
+    Machine(String),
 }
 
-/// A place among the asks of how `machine`'s take went, a room a
+/// A place among the asks of how `machine`'s take went, a machine a
 /// link here reaches, for the hold `held`, kept for as long as what
 /// is returned is; or why it has none: the hold's own share being in
 /// hand, which is looked at first so a hold is told of its own asks
-/// before it is told of a room's, or the room's.
+/// before it is told of a machine's, or the machine's.
 fn place(machine: &str, held: &str) -> Result<Place, Full> {
     let mut machines = STOOD_TURNS.lock().unwrap_or_else(PoisonError::into_inner);
     let asked = machines.get(machine);
@@ -105,7 +105,7 @@ fn place(machine: &str, held: &str) -> Result<Place, Full> {
         let holds: Vec<String> = (in_hand.holds.iter())
             .map(|(hold, asks)| format!("{asks} of {hold}'s"))
             .collect();
-        return Err(Full::Room(holds.join(", ")));
+        return Err(Full::Machine(holds.join(", ")));
     }
     let in_hand = machines
         .entry(machine.to_owned())
@@ -145,7 +145,7 @@ pub(super) fn taken(machine: &str, held: &str) -> Result<Place, String> {
                  answered"
             )
         }
-        Full::Room(holds) => {
+        Full::Machine(holds) => {
             told_of(
                 held,
                 format!("{refused}, {STOOD_IN_HAND} asks of it being in hand: {holds}"),

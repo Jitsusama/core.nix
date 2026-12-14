@@ -77,29 +77,10 @@ QtObject {
                 Marks.letters([{ letters: 2, noticed: ["mail"] }], [])],
             [2, 0, 2]);
 
-        // Nothing comes while he types: more is said only once the keys
-        // are still, and fewer at once.
-        expect("a letter more waits for the keys to rest", Marks.rested(1, 2, false), 1);
-        expect("then comes", Marks.rested(1, 2, true), 2);
-        expect("and one answered goes at once", Marks.rested(2, 1, false), 1);
-        const comes = (mark, kind, arrives) => ({ mark: mark, kind: kind, arrives: arrives });
-        const battery = comes("low", "wants", true);
-        const quiet = comes("quiet", "leftOn", false);
-        const seen = comes("camera", "onAir", true);
-        expect("while he types, what's on air and what his keys turned on come, a battery waits",
-            Marks.arrived([], [battery, quiet, seen], false).map(one => one.mark),
-            ["quiet", "camera"]);
-        expect("the keys still, it comes",
-            Marks.arrived([], [battery, quiet, seen], true).map(one => one.mark),
-            ["low", "quiet", "camera"]);
-        expect("and once it stands it stays as he types again",
-            Marks.arrived(["low"], [battery], false).map(one => one.mark), ["low"]);
-        // What needs him now never waits (2026-12-14: "i need to have some
-        // indication that something needs me and the importance of that
-        // something"), since no card says it any more.
-        expect("a battery about to go comes as he types",
-            Marks.arrived([], [Object.assign({ now: true }, battery)], false)
-                .map(one => one.mark), ["low"]);
+        // What needs him now is what stands in the corner where no letter
+        // can lie (2026-12-14: "i need to have some indication that
+        // something needs me and the importance of that something"),
+        // since no card says it any more: a session's ask isn't among it.
         expect("a thing that needs him now presses with each letter, a critical notice with one",
             [Marks.pressing([{ now: true }, { now: true, letters: 2 }, { letters: 3 }]),
                 Marks.pressing([{ letters: 3, noticed: ["mail"] }]),
@@ -107,16 +88,16 @@ QtObject {
                 Marks.pressing([{ letters: 4, waited: true }])],
             [3, 1, 0, 0]);
 
-        // A drawing 24 square whose ink stands 22 rows on the ground line,
-        // from one column to another.
-        const drawing = (left, right) => Array.from({ length: 24 }, (_, y) => y < 2
-            ? ".".repeat(24)
-            : ".".repeat(left) + "#".repeat(right - left + 1) + ".".repeat(23 - right));
-        const wide = drawing(2, 21);
-        const slim = drawing(6, 17);
+        // A drawing in the animals' square of 32 whose ink stands 22 rows
+        // on the ground line, from one column to another.
+        const drawing = (left, right) => Array.from({ length: 32 }, (_, y) => y < 10
+            ? ".".repeat(32)
+            : ".".repeat(left) + "#".repeat(right - left + 1) + ".".repeat(31 - right));
+        const wide = drawing(6, 25);
+        const slim = drawing(10, 21);
         expect("a drawing's ink is from its first inked column to its last",
             [Marks.inked(wide), Marks.inked(slim), Marks.inked(["....", "...."])],
-            [{ left: 2, right: 21 }, { left: 6, right: 17 }, { left: -1, right: -1 }]);
+            [{ left: 6, right: 25 }, { left: 10, right: 21 }, { left: -1, right: -1 }]);
         const stood = (mark, kind, order, rows, tone) => ({ mark: mark, kind: kind, order: order,
             rows: rows, tone: tone ?? "strong" });
         // Two facts drawn as one thing stand once: a share and a recording
@@ -143,114 +124,119 @@ QtObject {
         // What the top shows next, from what it showed and what's held.
         const fact = (mark, as, more) => Object.assign({ mark: mark, as: as, kind: "wants",
             order: 1, tone: "strong", rows: slim, arrives: true, app: "" }, more);
-        const nothing = { things: [], stood: [], letters: 0, waited: false };
+        const nothing = { things: [], stood: [] };
         const post = fact("forYou", "letter", { letters: 1 });
         const asks = fact("forYou", "letter", { letters: 2, waited: true });
-        const lies = Marks.settled(nothing, [post], true);
         const shows = next => [next.things.map(one => one.mark), next.stood, next.letters,
             next.waited];
-        expect("a letter comes once the keys are still, nobody waiting",
-            [shows(Marks.settled(nothing, [post], false)), shows(lies)],
-            [[[], [], 0, false], [[], [], 1, false]]);
-        expect("an ask arriving as he types leaves the letters and the puppy as they were",
-            shows(Marks.settled(lies, [asks], false)), [[], [], 1, false]);
-        const puppied = Marks.settled(lies, [asks], true);
-        expect("and both come together once the keys rest", shows(puppied), [[], [], 2, true]);
-        expect("an ask answered as he types sends the puppy off at once, a letter still lying",
-            shows(Marks.settled(puppied, [post], false)), [[], [], 1, false]);
+        // What comes, comes at once (Joel, 2026-12-14: "I really don't
+        // want my typing stopping anything"): the rule is told nothing of
+        // his keys, so typed through, a letter lies and the puppy comes.
+        const lies = Marks.settled(nothing, [post]);
+        expect("a letter lies as soon as it's asked for, nobody waiting",
+            shows(lies), [[], [], 1, false]);
+        const puppied = Marks.settled(nothing, [asks]);
+        expect("an ask lays its letters and brings the puppy at once",
+            shows(puppied), [[], [], 2, true]);
+        // Nothing of the letters is kept from one change to the next, so
+        // there's nothing for a hold to keep back: what lay before an ask
+        // came, or before it was answered, changes nothing of what lies.
+        expect("what lay before changes nothing of what lies now",
+            [shows(Marks.settled(lies, [asks])), shows(Marks.settled(puppied, [post]))],
+            [shows(puppied), shows(lies)]);
         expect("the last letter gone, nobody is waited on, whatever its piece still says",
-            shows(Marks.settled(puppied, [fact("forYou", "letter", { letters: 0, waited: true })],
-                false)), [[], [], 0, false]);
-        // A critical notice among For You's lies at once, the rest of its
-        // letters and its puppy with the keys' rest; so does a timer rung.
+            shows(Marks.settled(puppied, [fact("forYou", "letter", { letters: 0, waited: true })])),
+            [[], [], 0, false]);
+        // A critical notice among For You's lies with the rest of its
+        // letters and its puppy, none before another; so does a timer rung.
         const urgent = fact("forYou", "letter", { letters: 3, noticed: ["mail"], waited: true });
-        expect("a critical notice's letter lies as he types, a session's ask and its puppy wait",
-            [shows(Marks.settled(nothing, [urgent], false)),
-                shows(Marks.settled(nothing, [urgent], true))],
-            [[[], [], 1, false], [[], [], 3, true]]);
-        expect("a timer rung lies at once beside a letter that already lay",
-            shows(Marks.settled(lies, [post, fact("timers", "letter", { now: true })], false)),
+        expect("a critical notice, a session's ask and its puppy come together, from nothing",
+            shows(Marks.settled(nothing, [urgent])), [[], [], 3, true]);
+        expect("a timer rung lies at once beside a calm letter",
+            shows(Marks.settled(nothing, [post, fact("timers", "letter", { now: true })])),
             [[], [], 2, false]);
-        // What lay at once is known from what waited, from one change to
-        // the next: read as he types, it hands its place to no ask held
-        // back behind it, and the asks come with the keys' rest.
-        const pressed = Marks.settled(nothing, [urgent], false);
-        const read = Marks.settled(pressed, [asks], false);
-        expect("a critical notice read as he types leaves no letter for the asks behind it",
-            [[pressed.pressed, pressed.calm], shows(read),
-                shows(Marks.settled(read, [asks], true))],
-            [[1, 2], [[], [], 0, false], [[], [], 2, true]]);
         // What a piece says reaches the rule as the margin hands it on:
-        // one that needs him now presses, a session's ask doesn't.
+        // one that needs him now and a session's ask both lie at once.
         const held = piece => Marks.heldAs({ mark: "tokens", kind: "wants", hushed: false,
             order: 1, tone: "strong", app: "", piece: piece }, null, true);
         const out = held({ now: true, arrives: true, letters: 1 });
         const asking = held({ arrives: true, letters: 2, waited: true, noticed: ["mail"] });
         const drawn = Marks.heldAs({ mark: "moon", kind: "wants", piece: {} }, ["ab"], true);
-        expect("a piece that needs him now lies through his typing, as the margin hands it on",
+        expect("a piece's letters lie as it says them, as the margin hands it on",
             [[out.as, out.now, out.arrives, out.letters],
-                shows(Marks.settled(nothing, [out], false)),
+                shows(Marks.settled(nothing, [out])),
                 [asking.now, asking.waited, asking.noticed, asking.letters],
-                shows(Marks.settled(nothing, [asking], false)),
+                shows(Marks.settled(nothing, [asking])),
                 Marks.heldAs({ kind: "wants", piece: {} }, null, false).as,
                 [drawn.as, drawn.rows, drawn.now]],
             [["letter", true, true, 1], [[], [], 1, false], [false, true, ["mail"], 2],
-                [[], [], 1, false], "", ["thing", ["ab"], false]]);
+                [[], [], 2, true], "", ["thing", ["ab"], false]]);
         const rung = fact("tokens", "letter", { now: true });
-        const eased = fact("tokens", "letter");
-        expect("one that stops pressing and is a letter still stays where it lies",
-            shows(Marks.settled(Marks.settled(nothing, [rung], false), [eased], false)),
-            [[], [], 1, false]);
-        // Where no letter can lie, what can't wait stands in the corner as
-        // one letter, however many press; what can wait stands nowhere, and
-        // the corner's letter goes once one can lie again.
-        const inCorner = fact("post", "thing", { drawn: "letter", now: true });
-        const posted = Marks.settled(nothing, [urgent, rung], false, inCorner);
+        // Where no letter can lie, what needs him now stands in the corner
+        // as one letter, however many press; a calm one stands nowhere, and
+        // the corner's letter goes once one can lie again. That's about
+        // where a letter can lie, not about his keys.
+        const inCorner = fact("post", "thing", { drawn: "letter" });
+        const posted = Marks.settled(nothing, [urgent, rung], inCorner);
         expect("where no letter can lie, what presses stands in the corner as one thing",
-            [shows(posted), shows(Marks.settled(nothing, [asks], true, inCorner)),
-                shows(Marks.settled(nothing, [urgent], false, null)),
-                shows(Marks.settled(posted, [urgent, rung], false, null))],
-            [[["post"], [], 2, false], [[], [], 2, true], [[], [], 1, false],
-                [[], ["post"], 2, false]]);
+            [shows(posted), shows(Marks.settled(nothing, [asks], inCorner)),
+                shows(Marks.settled(nothing, [urgent], null)),
+                shows(Marks.settled(posted, [urgent, rung], null))],
+            [[["post"], [], 4, true], [[], [], 2, true], [[], [], 3, true],
+                [[], ["post"], 4, true]]);
+        // A critical notice whose program says it at the top itself is no
+        // letter of For You's, so it presses nothing there, and no more
+        // presses than lies, whatever a piece counts.
+        const mail = fact("mail", "thing", { app: "Mail" });
+        expect("a notice its own program shows posts nothing, nor do more than lie",
+            [shows(Marks.settled(nothing,
+                [fact("forYou", "letter", { letters: 2, noticed: ["mail"] }), mail], inCorner)),
+                shows(Marks.settled(nothing,
+                    [fact("forYou", "letter", { letters: 1, noticed: ["mail", "chat"] }), mail],
+                    inCorner))],
+            [[["mail"], [], 1, false], [["mail"], [], 0, false]]);
+        // A thing that came true by itself stands as soon as it's held, as
+        // what's on air and what his keys turned on always did.
         const low = fact("low", "thing");
-        const up = Marks.settled(nothing, [low], true);
-        const again = Marks.settled(up, [low], false);
+        const up = Marks.settled(nothing, [low]);
+        const again = Marks.settled(up, [low]);
         expect("a thing that came stands, and the same thing in the same shade is left as it was",
             [shows(up), again.things === up.things, again.stood === up.stood],
             [[["low"], [], 0, false], true, true]);
-        const now = Marks.settled(up, [fact("low", "thing", { tone: "alert" })], false);
+        const now = Marks.settled(up, [fact("low", "thing", { tone: "alert" })]);
         expect("its shade alone changing draws it again, as one that already stood",
             [now.things !== up.things, now.things[0].tone, now.stood], [true, "alert", ["low"]]);
         expect("a letter whose program stands as a thing itself is that thing alone",
             shows(Marks.settled(nothing, [fact("low", "thing", { app: "Battery" }),
-                fact("forYou", "letter", { letters: 1, noticed: ["battery"] })], true)),
+                fact("forYou", "letter", { letters: 1, noticed: ["battery"] })])),
             [["low"], [], 0, false]);
 
-        // Where they stand: a whole screen pixel to each of a drawing's at
-        // 1.5 and at 2, the last one's ink a step inside the windows' edge,
-        // each before it four pixels off, ink to ink, all on one ground
-        // line two pixels above the windows' top.
+        // Where they stand, at the cat's own size in the theme's gap of
+        // 32: a whole screen pixel to each of a drawing's at 1.5 and two
+        // at 2, the last one's ink a step inside the windows' edge, each
+        // before it four pixels off, ink to ink, all on one ground line,
+        // two pixels above the windows' top where the gap has them.
         const row = [stood("quiet", "leftOn", 57, slim), stood("camera", "onAir", 85, wide)];
-        const at = ratio => ({ across: 1000, gap: 24, inside: 8, ratio: ratio });
+        const at = ratio => ({ across: 1000, gap: 32, inside: 8, ratio: ratio });
         const places = laid => laid.placed.map(one => [one.thing.mark, one.x, one.y]);
         let laid = Marks.laid(row, at(1.5));
         expect("at 1.5 a drawing's pixel is one of the screen's", laid.pixel, 1 / 1.5);
         expect("at 1.5 the camera's ink ends 8 inside the edge, and the moon 4 pixels before it",
-            places(laid), [["quiet", 1410 / 1.5, 10 / 1.5], ["camera", 1430 / 1.5, 10 / 1.5]]);
-        expect("at 1.5 the row reaches 56 from the screen's right", laid.reaches, 56);
+            places(laid), [["quiet", 1394 / 1.5, 14 / 1.5], ["camera", 1414 / 1.5, 14 / 1.5]]);
+        expect("at 1.5 the row reaches 64 from the screen's right", laid.reaches, 64);
         laid = Marks.laid(row, at(2));
-        expect("at 2 a drawing's pixel is one of the screen's", laid.pixel, 0.5);
-        expect("at 2 they stand on the same ground, whole pixels",
-            places(laid), [["quiet", 947, 11], ["camera", 957, 11]]);
-        expect("at 2 the row reaches 50", laid.reaches, 50);
+        expect("at 2 a drawing's pixel is two of the screen's", laid.pixel, 1);
+        expect("at 2 they stand on the windows' top, the square as tall as the gap",
+            places(laid), [["quiet", 914, 0], ["camera", 934, 0]]);
+        expect("at 2 the row reaches 76", laid.reaches, 76);
         laid = Marks.laid(row, at(1));
         expect("at 1 a thing is as tall as the gap, with no air to stand on",
             [laid.pixel, laid.placed[1].y], [1, 0]);
         expect("nothing stands, nothing is placed and nothing reached",
-            Marks.laid([], at(2)), { pixel: 0.5, placed: [], reaches: 0 });
+            Marks.laid([], at(2)), { pixel: 1, placed: [], reaches: 0 });
         expect("a screen with no width yet has nothing placed on it, so none is said drawn",
             Marks.laid(row, Object.assign(at(2), { across: 0 })),
-            { pixel: 0.5, placed: [], reaches: 0 });
+            { pixel: 1, placed: [], reaches: 0 });
         expect("the row is as wide as its inks and the four pixels between each",
             [Marks.across(row), Marks.across([row[0]]), Marks.across([])], [36, 12, 0]);
 

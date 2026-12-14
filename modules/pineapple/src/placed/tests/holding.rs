@@ -22,6 +22,17 @@ fn held_now(folder: &Path) -> bool {
 #[test]
 fn a_folder_let_go_is_free_though_a_copy_of_the_file_it_was_held_by_stays_open() {
     let folder = scratch("hold-copied");
+    let first = File::open(&folder).expect("the folder opens");
+    first.try_lock().expect("the folder is free");
+    let left = first.try_clone().expect("a copy of the first open's file");
+    drop(first);
+    let stays = held_now(&folder);
+    left.unlock().expect("the copy lets go");
+    assert!(
+        stays && !held_now(&folder),
+        "a copy left open of a file that took the hold keeps it past that \
+         file's close, as a child's copy does, until an unlock: {stays}"
+    );
     let looked = File::open(&folder).expect("the folder opens");
     let copy = looked.try_clone().expect("a copy of the look's file");
     let found = hold::tests::held_by_another(&looked);

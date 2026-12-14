@@ -3,9 +3,16 @@
   each under its heading with the lines that carry it on and cut where it runs long, lists an
   ended quest by its id alone and each one that ended in the last three weeks with when it
   ended and every line it left unticked, puts that end at what a pass first found so a README
-  written again with no word changed ends none again and one that names a later day ends anew,
-  puts one that names another day no later than that day and one dated ahead at when the
-  system last changed its file,
+  written again saying what it said, as one laid again, sat on, left, noted in or put under
+  another is, ends none again and one that leaves another line or whose documents were written
+  since ends anew, at the next pass while its README was written in those weeks and at its
+  README's next write where not, counts a document as written by its name and when the
+  system last changed it, asking no clock, and no file that is none, says which ends
+  it let go with no README written, weighs an end an earlier program kept by when its pass
+  ran, takes nothing anew of what a quest held under a clock behind the last pass's,
+  puts one that names
+  another day no later than that day and one dated ahead at when the system last changed
+  its file, keeps no end found under a clock set behind,
   says of a quest that keeps its documents home only
   how much it
   leaves open, withholds a title, heading or line shaped like a secret, holding more of a

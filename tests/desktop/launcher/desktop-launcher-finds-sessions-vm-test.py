@@ -176,7 +176,7 @@ def test_the_launcher_finds_a_pi_session_by_its_quest_and_goes_to_its_window(
     assert "Binding loop" not in log, "a session's title is read inside a binding"
 
     # It comes to want Joel, its presence replaced by rename as pi's
-    # is: For You lies as a letter in the margin once the keys rest, and
+    # is: For You lies as a letter in the margin at once, and
     # goes once answered. From another window, since none comes while he's in its
     # own; there a session stopped on his keys is a notice too, so Super+N
     # reaches it, and a run ended blocked, which For You lists, isn't

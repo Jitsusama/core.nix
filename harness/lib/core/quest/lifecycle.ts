@@ -170,6 +170,7 @@ export function unloadQuest(state: QuestState): void {
 	state.questKind = null;
 	state.questStatus = null;
 	state.questPriority = null;
+	delete state.sealedHere;
 	state.questVerify = null;
 	state.scratchDir = null;
 	state.documentPath = null;

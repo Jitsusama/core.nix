@@ -22,7 +22,6 @@ use serde_json::Value;
 use crate::answered::{self, Answer, Waiting};
 use crate::arrangement::{self, Arrangement, Desk};
 use crate::carried::Carried;
-use crate::carries;
 use crate::cells;
 use crate::clock;
 use crate::closed;
@@ -32,8 +31,6 @@ use crate::inboxes;
 use crate::joels::JoelCan;
 use crate::kept_places::KeptPlaces;
 use crate::landed::{self, Reading};
-use crate::network_drawer;
-use crate::networks;
 use crate::portals;
 use crate::receipts;
 use crate::recent;
@@ -44,12 +41,9 @@ use crate::served;
 use crate::session::{self, Lives, Session};
 use crate::shape;
 use crate::shut;
-use crate::standing::Stands;
 use crate::starts;
-use crate::starts_stopped::{self, Stood};
-use crate::summary;
+use crate::starts_stopped::Stood;
 use crate::talks::{self, Talk};
-use crate::top;
 use crate::unjoined;
 use crate::wants;
 use crate::windows;
@@ -937,19 +931,6 @@ impl Inputs {
         closed::closed(&listed, &quests, &live, &known)
     }
 
-    /// What the sessions spent today as spend-watch says, or nothing while
-    /// the screen is shared.
-    fn today_spent(&self) -> &str {
-        if self.sharing {
-            return "";
-        }
-        self.spend
-            .as_ref()
-            .and_then(|spend| spend.get("agentsToday"))
-            .and_then(Value::as_str)
-            .unwrap_or("")
-    }
-
     /// The boot the sessions to reopen are of, and where the sessions'
     /// windows sat, kept for the shell to put them back by.
     fn placed(&self) -> [Value; 3] {
@@ -1006,7 +987,7 @@ impl Inputs {
 
     /// Every record served, made knowing `known` at `now_ms`.
     fn made_knowing(&self, known: &Known, now_ms: u128) -> served::Made {
-        let (joel_can, jobs, put_off) = (known.joel_can, known.jobs, known.put_off);
+        let joel_can = known.joel_can;
         let mut reopens = self.reopens();
         let recent = self.recent(&reopens);
         // With them, the boot they're of, and the places kept.
@@ -1017,16 +998,6 @@ impl Inputs {
             self.sessions.records().map(|(_, one)| Session(one)),
             &last_used,
         );
-        // One whose want Joel put off needs him nowhere for its hour, so
-        // Home's summary counts it as it would stand wanting nothing, as
-        // its row's hue and the networks' counts do.
-        let states: Vec<_> = sessions
-            .iter()
-            .map(|one| match one.stands_to_joel(joel_can, jobs) {
-                Stands::Needs if put_off(*one) => one.stands_wanting_nothing(jobs),
-                stands => stands,
-            })
-            .collect();
         let mut rows = row::rows(&sessions, known, &self.words);
         let answers = self.answers();
         let answering: HashSet<&str> = answers
@@ -1047,39 +1018,27 @@ impl Inputs {
         });
         let mut orchestrating = HashSet::new();
         orchestrators(&rows, &mut orchestrating);
-        let mut drawers = self.drawers(&sessions, &orchestrating, (&answers, &waiting));
+        let drawers = self.drawers(&sessions, &orchestrating, (&answers, &waiting));
         let closed = self.closed();
-        let top = self.top(&sessions, &rows, &closed);
-        drawers.extend(self.network_drawers(&sessions, &top));
-        drawers.extend(starts_stopped::drawers(self.stood.as_ref(), &self.words));
-        served::made(
-            &rows,
-            &summary::summary(
-                &states,
-                answering.len(),
-                self.today_spent(),
-                &self.words.agents,
-            ),
-        )
-        .with_top(top)
-        .with_drawers(drawers)
-        .with_recent(recent)
-        .with_reopens(reopens)
-        .with_landed(self.landed().0)
-        .with_closed(closed)
-        .with_windows(windows::records(&sessions, &self.windows, &orchestrating))
-        // Every session, ended ones too, since a look's cell has most
-        // often ended; in_order keeps only those running or parked.
-        .with_cells(cells::records(
-            &self
-                .sessions
-                .records()
-                .map(|(_, one)| Session(one))
-                .collect::<Vec<_>>(),
-        ))
-        .with_wants(wants::records(&sessions, joel_can, (&self.put_off, now_ms)))
-        .with_talks(self.talks_served())
-        .with_starts(self.starts.records())
+        served::made(&rows)
+            .with_drawers(drawers)
+            .with_recent(recent)
+            .with_reopens(reopens)
+            .with_landed(self.landed().0)
+            .with_closed(closed)
+            .with_windows(windows::records(&sessions, &self.windows, &orchestrating))
+            // Every session, ended ones too, since a look's cell has most
+            // often ended; in_order keeps only those running or parked.
+            .with_cells(cells::records(
+                &self
+                    .sessions
+                    .records()
+                    .map(|(_, one)| Session(one))
+                    .collect::<Vec<_>>(),
+            ))
+            .with_wants(wants::records(&sessions, joel_can, (&self.put_off, now_ms)))
+            .with_talks(self.talks_served())
+            .with_starts(self.starts.records())
     }
 
     /// Each session's talks as served, with how its answers went beside
@@ -1097,8 +1056,7 @@ impl Inputs {
 
     /// Each session's drawer, the facts of a talk it answered, or of one
     /// on its way, first in its glance, or in its fold where it asks
-    /// him at length (`drawer::talked`), and the top level's drawers
-    /// made of them.
+    /// him at length (`drawer::talked`).
     fn drawers(
         &self,
         sessions: &[Session],
@@ -1115,7 +1073,7 @@ impl Inputs {
             today: &today,
         };
         let called = |name: &str| session::called(sessions, name);
-        let mut drawers: Vec<Value> = sessions
+        sessions
             .iter()
             .map(|one| {
                 let orchestrates = orchestrating.contains(one.address());
@@ -1138,80 +1096,7 @@ impl Inputs {
                 drawer::talked(&mut drawn, first, unread);
                 drawn
             })
-            .collect();
-        drawers.extend(top::drawers(&drawers));
-        drawers
-    }
-
-    /// Each network's drawer, what its sessions spent today added up from
-    /// what spend-watch serves of each as figures, none while the screen
-    /// is shared.
-    fn network_drawers(&self, sessions: &[Session], top: &[Value]) -> Vec<Value> {
-        let ids: HashMap<String, &str> = sessions
-            .iter()
-            .map(|one| (one.address().to_lowercase(), one.id()))
-            .collect();
-        let figures = self
-            .spend
-            .as_ref()
-            .and_then(|spend| spend.get("sessionsSpent"))
-            .filter(|_| !self.sharing);
-        let spent = |address: &str| {
-            let figure = figures?.get(*ids.get(address)?)?;
-            Some((
-                figure.get("dollars")?.as_f64()?,
-                figure.get("estimated")?.as_bool()?,
-            ))
-        };
-        let networks: Vec<&Value> = self.networks.records().map(|(_, one)| one).collect();
-        network_drawer::drawers(&networks, top, &self.words, &spent)
-    }
-
-    /// Agents' top level made of the `rows` laid out, with what each
-    /// orchestration spent in all, the `closed` orchestrators, and Joel's
-    /// talks with each session.
-    fn top(&self, sessions: &[Session<'_>], rows: &[Shown], closed: &[Value]) -> Vec<Value> {
-        let quests: HashMap<&str, &str> = sessions
-            .iter()
-            .map(|one| (one.address(), one.quest()))
-            .collect();
-        let all_spent = |address: &str| {
-            let quest = quests
-                .get(address)
-                .copied()
-                .filter(|quest| !quest.is_empty())?;
-            if self.sharing {
-                None
-            } else {
-                self.family(quest)
-            }
-        };
-        let talks = talks::by_address(self.talks.records().map(|(_, one)| one));
-        let known = top::Known {
-            spent: &all_spent,
-            closed,
-            talks: &talks,
-        };
-        // Stopped starts first, above every orchestration, so a stop is
-        // never silent.
-        let mut made = starts_stopped::rows(self.stood.as_ref(), &self.words);
-        made.extend(top::rows(rows, &known, &self.words));
-        let networks: Vec<&Value> = self.networks.records().map(|(_, one)| one).collect();
-        let after = networks::rows(&networks, &made, &self.words);
-        let kept: Vec<&Value> = self.carries.records().map(|(_, one)| one).collect();
-        // A carried session runs elsewhere under another id, so its carry
-        // goes by its quest's title, as a landing's ended session does;
-        // walked only on a day the node keeps a carry, which on a machine
-        // that carries is nearly every make.
-        let titles = if kept.is_empty() {
-            HashMap::new()
-        } else {
-            self.quest_titles()
-        };
-        let carried = carries::rows(&kept, &made, &titles, &self.words);
-        made.extend(after);
-        made.extend(carried);
-        made
+            .collect()
     }
 }
 
@@ -1251,7 +1136,7 @@ mod tests {
         let mut inputs = Inputs {
             words: Words::from_vocabulary(crate::said::LAUNCHERS)
                 .expect("the launcher's words read"),
-            spend: Some(json!({"agentsToday": "$214", "sessions": {"s-p": "$4"},
+            spend: Some(json!({"sessions": {"s-p": "$4"},
                 "families": {"QEST-O": {"all": "$9"}}})),
             orchestrators: Some(json!({"orchestrators": [
                 {"address": "O", "short": "kelp", "title": "Kelp", "quest": "QEST-O"}]})),
@@ -1812,18 +1697,14 @@ mod tests {
         let keys: Vec<_> = moved.changed.iter().map(|one| one["key"].clone()).collect();
         assert_eq!(
             keys,
-            [json!("row:agents-top:O"), json!("row:agents:O")],
-            "the orchestrator's rows move, and no one else's"
+            [json!("row:agents:O")],
+            "the orchestrator's row moves, and no one else's"
         );
         let glyph = |key: &str| shown.get(key).expect("its row")["row"]["glyph"].clone();
         assert_eq!(
-            [
-                glyph("row:agents-top:O"),
-                glyph("row:agents:O"),
-                glyph("row:agents:P")
-            ],
-            [json!("shapeHexagon"), json!("shapeHexagon"), json!("agent")],
-            "its team's shape on both its rows; one orchestrating no one keeps the agent's mark"
+            [glyph("row:agents:O"), glyph("row:agents:P")],
+            [json!("shapeHexagon"), json!("agent")],
+            "its team's shape on its row; one orchestrating no one keeps the agent's mark"
         );
     }
 
@@ -2095,10 +1976,6 @@ mod tests {
         said.join(" \u{b7} ")
     }
 
-    fn summary_of(served: &served::Served) -> Value {
-        served.get(served::SUMMARY).expect("the summary")["summary"]["said"].clone()
-    }
-
     #[test]
     fn every_record_is_made_from_what_each_source_said() {
         let served = served(&inputs());
@@ -2117,7 +1994,6 @@ mod tests {
         let also = &served.get("row:agents:O").expect("its row")["row"]["held"]["also"];
         assert_eq!(also, "O  QEST-O kelp Kelp");
         assert_eq!(side(&served, "P"), "working \u{b7} $4");
-        assert_eq!(summary_of(&served), "1 working \u{b7} $214 today");
         assert!(
             served.get("row:agents:X").is_none(),
             "one closed is Recent's"
@@ -2168,7 +2044,6 @@ mod tests {
         };
         inputs.talks.took(&lines(false));
         let served = served(&inputs);
-        assert_eq!(summary_of(&served), "1 answer · 1 working · $214 today");
         assert_eq!(side(&served, "P"), "answered · working · $4");
         let facts = |served: &served::Served| {
             let drawer = &served.get("drawer:agents:P").expect("P's drawer")["drawer"];
@@ -2191,11 +2066,10 @@ mod tests {
         inputs.talks.took(&lines(true));
         let served = served_of(&inputs);
         assert_eq!(
-            summary_of(&served),
-            "1 working · $214 today",
-            "read, it's not counted"
+            side(&served, "P"),
+            "working · $4",
+            "read, it's not said on its row"
         );
-        assert_eq!(side(&served, "P"), "working · $4", "nor said on its row");
         assert_eq!(
             facts(&served),
             [json!("still lit?"), json!("Yes.")],
@@ -2245,7 +2119,7 @@ mod tests {
     }
 
     #[test]
-    fn a_talk_on_its_way_is_said_on_its_row_and_its_drawer_uncounted() {
+    fn a_talk_on_its_way_is_said_on_its_row_and_its_drawer() {
         let mut inputs = inputs();
         inputs
             .talks
@@ -2256,17 +2130,10 @@ mod tests {
                 {"stage": "replying", "text": "Ye"}
             ]}]}));
         let served = served(&inputs);
-        assert_eq!(
-            summary_of(&served),
-            "1 working · $214 today",
-            "nothing waits on Joel"
-        );
         assert_eq!(side(&served, "P"), "replying · working · $4");
         let talk = json!({"id": "talk-1", "stage": "replying"});
-        for key in ["row:agents:P", "row:agents-top:P"] {
-            let record = served.get(key).expect("its row");
-            assert_eq!(record["row"]["talk"], talk, "{key} holds which talk waits");
-        }
+        let record = served.get("row:agents:P").expect("its row");
+        assert_eq!(record["row"]["talk"], talk, "it holds which talk waits");
         let drawer = &served.get("drawer:agents:P").expect("P's drawer")["drawer"];
         let first: Vec<_> = drawer["facts"]
             .as_array()
@@ -3097,11 +2964,10 @@ mod tests {
         inputs.sharing = true;
         let served = served(&inputs);
         assert_eq!(side(&served, "P"), "working");
-        assert_eq!(summary_of(&served), "1 working");
     }
 
     #[test]
-    fn a_question_to_joel_counts_him_needed_and_only_that_session_moves() {
+    fn a_question_to_joel_is_his_and_only_that_session_moves() {
         let mut inputs = inputs();
         let mut shown = served(&inputs);
         inputs
@@ -3114,21 +2980,12 @@ mod tests {
         assert_eq!(
             keys,
             [
-                json!("drawer:agents-top:O"),
                 json!("drawer:agents:O"),
-                json!("row:agents-top:O"),
-                json!("row:agents-top:O:close"),
                 json!("row:agents:O"),
-                json!(served::SUMMARY),
                 json!("want:agents:O")
             ],
-            "an orchestrator's own question is Joel's, and moves its drawers, whose name is \
-             whole while it asks, its rows, its Close, which costs now that a turn waits on \
-             him, the summary and its want"
-        );
-        assert_eq!(
-            summary_of(&shown),
-            "1 needs you \u{b7} 1 working \u{b7} $214 today"
+            "an orchestrator's own question is Joel's, and moves its drawer, whose name is \
+             whole while it asks, its row and its want"
         );
     }
 
@@ -3145,275 +3002,10 @@ mod tests {
         let want = shown
             .get("want:agents:P")
             .expect("its want is served, though O orchestrates it");
-        let lead = &shown
-            .get("row:agents-top:O")
-            .expect("its orchestrator's row")["row"];
         assert_eq!(
-            (
-                &want["asked"],
-                &want["rings"],
-                &lead["held"]["anyWaitsOnJoel"]
-            ),
-            (&json!("which tide?"), &json!(true), &json!(true)),
-            "its question is asked of Joel and rings, and its orchestrator's row wears his mark \
-             for it"
-        );
-        let summary = summary_of(&shown);
-        let said = summary.as_str().unwrap_or_default();
-        assert!(
-            said.starts_with("1 needs you"),
-            "the summary counts the one its orchestrator leads as needing him: {said}"
-        );
-    }
-
-    #[test]
-    fn a_session_parked_with_joels_want_open_counts_him_needed_in_the_summary() {
-        let mut inputs = inputs();
-        inputs
-            .sessions
-            .took(&json!({"changed": [{"key": "session:o",
-            "presence": {"addresses": ["O"], "session": "s-o", "quest": "QEST-O",
-                "state": "parked", "wants": {"kind": "question"}}}]}));
-        let summary = summary_of(&served(&inputs));
-        let said = summary.as_str().unwrap_or_default();
-        assert!(
-            said.starts_with("1 needs you"),
-            "parked, its open question is still Joel's: {said}"
-        );
-    }
-
-    #[test]
-    fn a_carry_the_node_kept_is_served_under_carried_named_as_its_session() {
-        let mut inputs = inputs();
-        assert!(
-            served(&inputs).get("row:agents-top:carried").is_none(),
-            "no Carried row while the node keeps no carry"
-        );
-        inputs.carries.took(&json!({"records": [
-            {"key": "carry:s-p:2026-11-16T01:00:00Z", "kind": "carry",
-             "at": "2026-11-16T01:00:00Z", "by": "O", "session": "s-p", "address": "P",
-             "quest": "QEST-P", "from": "skiff", "to": "tern", "why": "it needs the camera",
-             "state": "carrying"}]}));
-        let shown = served(&inputs);
-        let row = |key: &str| shown.get(key).expect("its row")["row"].clone();
-        let carry = row("row:agents-top:carried:s-p:2026-11-16T01:00:00Z");
-        assert_eq!(carry["parent"], "row:agents-top:carried");
-        assert_eq!(
-            carry["name"],
-            row("row:agents-top:P")["name"],
-            "named as its session's row is"
-        );
-        assert_eq!(row("row:agents-top:carried")["name"], "Carried");
-    }
-
-    #[test]
-    fn a_carry_whose_session_runs_elsewhere_goes_by_its_quests_title() {
-        let mut inputs = inputs();
-        inputs.quests.took(&json!({"records": [
-            {"key": "quest:QEST-AWAY", "id": "QEST-AWAY", "title": "Spikes 6 and 7"}]}));
-        inputs.carries.took(&json!({"records": [
-            {"key": "carry:s-away:2026-11-23T22:23:55Z", "kind": "carry",
-             "at": "2026-11-23T22:23:55Z", "by": "O", "session": "s-away",
-             "address": "AWAY01", "quest": "QEST-AWAY", "from": "skiff", "to": "tern",
-             "why": "spreading load", "state": "carrying"}]}));
-        let shown = served(&inputs);
-        let carry = &shown
-            .get("row:agents-top:carried:s-away:2026-11-23T22:23:55Z")
-            .expect("its row")["row"];
-        assert_eq!(
-            carry["name"], "Spikes 6 and 7",
-            "no row of the tree's names a session gone elsewhere; the node's quest record does"
-        );
-    }
-
-    #[test]
-    fn starts_stopped_stands_first_in_agents_top_level_while_the_node_says_so() {
-        let mut inputs = inputs();
-        // The first of Agents' top-level rows, by the order they're served in.
-        let first = |inputs: &Inputs| {
-            let moved = served::Served::default().take(inputs.made());
-            moved
-                .changed
-                .iter()
-                .filter(|one| {
-                    one["key"]
-                        .as_str()
-                        .is_some_and(|key| key.starts_with("row:agents-top:"))
-                        && one["row"]["parent"].is_null()
-                })
-                .min_by_key(|one| one["row"]["order"].as_i64())
-                .map(|one| one["key"].clone())
-        };
-        assert_eq!(
-            first(&inputs),
-            Some(json!("row:agents-top:O")),
-            "no Starts Stopped before the node has said"
-        );
-        inputs.stood = Some(Stood {
-            stopped: true,
-            newest: Vec::new(),
-        });
-        assert_eq!(
-            first(&inputs),
-            Some(json!("row:agents-top:starts-stopped")),
-            "Starts Stopped first, above every orchestration"
-        );
-        assert!(
-            served(&inputs)
-                .get("drawer:agents-top:starts-stopped")
-                .is_some(),
-            "its drawer served with it"
-        );
-        inputs.stood = Some(Stood::default());
-        assert_eq!(
-            first(&inputs),
-            Some(json!("row:agents-top:O")),
-            "and gone once starts are let start"
-        );
-    }
-
-    #[test]
-    fn a_networks_drawer_adds_up_what_spend_watch_says_its_sessions_spent() {
-        let mut inputs = inputs();
-        inputs.spend.as_mut().expect("its spend")["sessionsSpent"] = json!({
-            "s-o": {"dollars": 5.0, "estimated": false},
-            "s-p": {"dollars": 4.0, "estimated": false}});
-        inputs.networks.took(&json!({"records": [
-            {"key": "network:repo.kelp", "kind": "network", "name": "repo.kelp",
-             "shape": "repository", "short": "kelp", "title": "kelp", "heard": 0,
-             "cells": ["o", "p"], "machines": [], "counts": {}}]}));
-        let spent = |inputs: &Inputs| {
-            served(inputs)
-                .get("drawer:agents-top:network:repo.kelp")
-                .expect("its drawer")["drawer"]["facts"]
-                .as_array()
-                .expect("its facts")
-                .iter()
-                .find(|fact| fact["name"] == "Spent Today")
-                .map(|fact| fact["said"].clone())
-        };
-        assert_eq!(
-            spent(&inputs),
-            Some(json!(ready_rows::money::dollars(9.0))),
-            "each of its sessions' figures, added up"
-        );
-        inputs.sharing = true;
-        assert_eq!(spent(&inputs), None, "no amount while the screen is shared");
-    }
-
-    #[test]
-    fn a_networks_cells_sort_and_say_as_the_tree_marks_them() {
-        let mut inputs = inputs();
-        // Q, in P's team under O, asks Joel; T works; R is parked with his want open.
-        inputs.sessions.took(&json!({"changed": [
-            {"key": "session:q", "standing": "running", "here": true,
-             "presence": {"addresses": ["Q"], "session": "s-q", "orchestratedBy": "P",
-                          "wants": {"kind": "approval", "said": "May I push?"}}},
-            {"key": "session:t", "standing": "running", "here": true,
-             "presence": {"addresses": ["T"], "session": "s-t", "busy": true}},
-            {"key": "session:r", "standing": "running", "here": true,
-             "presence": {"addresses": ["R"], "session": "s-r", "state": "parked",
-                          "wants": {"kind": "approval", "said": "Run it?"}}}]}));
-        // The node counts each cell by its own standing, any with a want as
-        // needing Joel: R in reef, but P, wanting nothing itself, moving.
-        let network = |name: &str, cells: [&str; 2], counts: Value| {
-            json!({"key": format!("network:{name}"), "kind": "network", "name": name,
-                   "shape": "repository", "short": name, "title": name, "heard": 0,
-                   "cells": cells, "machines": [], "counts": counts})
-        };
-        inputs.networks.took(&json!({"records": [
-            network("repo.kelp", ["t", "p"], json!({"needs-you": 0, "moving": 2})),
-            network("repo.reef", ["t", "r"], json!({"needs-you": 1, "moving": 1}))]}));
-        let shown = served(&inputs);
-        let row = |key: &str| {
-            shown
-                .get(&format!("row:agents-top:network:{key}"))
-                .expect(key)["row"]
-                .clone()
-        };
-        let worn = |key: &str| format!("{}:{}", row(key)["glyph"], row(key)["hue"]);
-        let first = |name: &str| {
-            let parent = format!("row:agents-top:network:{name}");
-            shown
-                .all()
-                .filter(|one| one["row"]["parent"] == parent.as_str())
-                .min_by_key(|one| one["row"]["order"].as_i64())
-                .and_then(|one| one["row"]["key"].as_str())
-                .unwrap_or_default()
-                .to_owned()
-        };
-        assert_eq!(
-            [
-                worn("repo.kelp:p"),
-                worn("repo.kelp:t"),
-                worn("repo.reef:r")
-            ],
-            [
-                "\"waitsOnJoel\":\"alert\"",
-                "\"agent\":\"program\"",
-                "\"waitsOnJoel\":\"alert\""
-            ],
-            "P wears Joel's mark for Q under it, R for its own open want, T none"
-        );
-        assert_eq!(
-            [first("repo.kelp"), first("repo.reef")],
-            [
-                "row:agents-top:network:repo.kelp:p",
-                "row:agents-top:network:repo.reef:r"
-            ],
-            "each network sorts first the cell wearing the mark, as the tree served it"
-        );
-        assert_eq!(
-            [sides(&row("repo.kelp")), sides(&row("repo.reef"))],
-            ["1 needs you, 1 moving", "1 needs you, 1 moving"],
-            "kelp's lead counts once for the want under it, which isn't a cell of kelp; reef's \
-             R the node counted already, so it counts once"
-        );
-    }
-
-    /// What a served row says at its right, its items in order.
-    fn sides(row: &Value) -> String {
-        row["side"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|item| item["said"].as_str())
-            .collect::<Vec<_>>()
-            .join(", ")
-    }
-
-    #[test]
-    fn a_want_joel_put_off_lights_nothing_above_it_nor_home() {
-        let mut inputs = inputs();
-        // Q, in P's team under O, asks Joel, who put it off for the hour,
-        // and works on meanwhile.
-        inputs.sessions.took(&json!({"changed": [
-            {"key": "session:q", "standing": "running", "here": true,
-             "presence": {"addresses": ["Q"], "session": "s-q", "orchestratedBy": "P",
-                          "busy": true,
-                          "wants": {"kind": "approval", "said": "May I push?"}}}]}));
-        let _ = inputs
-            .put_off
-            .put("Q approval May I push?", "", clock::now_ms());
-        inputs.networks.took(&json!({"records": [
-            {"key": "network:repo.kelp", "kind": "network", "name": "repo.kelp",
-             "shape": "repository", "short": "kelp", "title": "kelp", "heard": 0,
-             "cells": ["q", "p"], "machines": [],
-             "counts": {"needs-you": 1, "moving": 1, "quiet": 0}}]}));
-        let shown = served(&inputs);
-        let row = |key: &str| shown.get(key).expect(key)["row"].clone();
-        let p = row("row:agents-top:network:repo.kelp:p");
-        assert_ne!(p["glyph"], "waitsOnJoel", "P wears no mark for Q: {p}");
-        assert_eq!(
-            sides(&row("row:agents-top:network:repo.kelp")),
-            "2 moving",
-            "the node counted Q needing Joel; put off, it counts as working, as it is"
-        );
-        assert_eq!(
-            summary_of(&shown),
-            "2 working \u{b7} $214 today",
-            "Home's summary says nobody needs him, and counts Q working, as it would stand \
-             wanting nothing"
+            (&want["asked"], &want["rings"]),
+            (&json!("which tide?"), &json!(true)),
+            "its question is asked of Joel and rings"
         );
     }
 

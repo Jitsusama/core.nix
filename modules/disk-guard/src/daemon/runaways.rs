@@ -1,6 +1,7 @@
 //! Writers that run away with a disk: freezing a runaway and thawing it
 //! once there is room.
 
+use super::outage::{Told, lasted};
 use super::put_off::{Silences, Turn, forget, owed_since, turn_for};
 use super::quest_trees::{held_trees, pinned_trees, spent_trees};
 use super::steps::save_memory;
@@ -62,7 +63,7 @@ pub(super) fn thaw(
         watched
             .values()
             .find(|watched| watched.path == path)
-            .map(|watched| watched.band)
+            .map(Watched::known_band)
     };
     let mut still = Vec::new();
     let mut silences = Silences::new(memory, tick);
@@ -71,7 +72,10 @@ pub(super) fn thaw(
     // whole, so returning mid-way would forget every writer still frozen,
     // and the record saved next would leave them frozen for good.
     for frozen in std::mem::take(&mut memory.frozen) {
-        let roomy = band_of(&frozen.path).is_none_or(|band| band < Band::NearlyFull);
+        // A disk watched no longer has nobody frozen for it; one
+        // nothing has measured yet isn't known to have room.
+        let roomy = band_of(&frozen.path)
+            .is_none_or(|band| band.is_some_and(|band| band < Band::NearlyFull));
         // A question left unanswered is asked again a minute on, as a
         // failing freeze is, rather than at every five-second step, room
         // or not: each call to a manager that's away waits out its
@@ -151,7 +155,7 @@ pub(super) fn thaw(
         if !kept || roomy {
             let line = Line::Action {
                 at: tick.wall,
-                band: band_of(&frozen.path).unwrap_or(Band::Healthy),
+                band: band_of(&frozen.path).flatten().unwrap_or(Band::Healthy),
                 path: named(&frozen.path, &format!("{}:{}", frozen.name, frozen.pid)),
                 kind: crate::journal::THAW.to_owned(),
                 size: 0,
@@ -189,64 +193,6 @@ fn answered(memory: &mut Memory, unit: &str, answer: &Result<bool, String>, tick
             }
         }
     }
-}
-
-/// Takes as frozen each writer a freeze left behind whose unit systemd
-/// calls frozen, a minute after the try: a guard stopped at a switch in
-/// the middle of a freeze, or a give-up whose thaw failed, leaves one
-/// stopped, writing nothing, so no look for a runaway would ever see it
-/// and nothing would ever thaw it. Taken as frozen, it's thawed once its
-/// disk has room, as any other. One gone is forgotten. Says whether any
-/// was due a look.
-///
-/// # Errors
-///
-/// Why who runs couldn't be read, with one due a look. None of them is
-/// then taken for gone: each waits for the next look, as long on as
-/// this one was due.
-fn adopt_the_frozen(
-    freeze: &mut dyn crate::freeze::Freeze,
-    memory: &mut Memory,
-    processes: &Path,
-    watched: &BTreeMap<u64, Watched>,
-    wall: f64,
-) -> Result<bool, String> {
-    let due = |at: f64| wall - at >= REFREEZE_AFTER;
-    if !memory.unfrozen.iter().any(|&(_, _, at)| due(at)) {
-        return Ok(false);
-    }
-    let samples = writers::sample(processes).map_err(|error| error.to_string())?;
-    let mut still = Vec::new();
-    for (pid, start, at) in std::mem::take(&mut memory.unfrozen) {
-        let this = |seen: &&writers::Sample| (seen.pid, seen.start) == (pid, start);
-        let Some(sample) = samples.iter().find(this) else {
-            continue;
-        };
-        let unit = crate::freeze::unit_for(pid);
-        if !due(at) || freeze.frozen(&unit) != Ok(true) {
-            still.push((pid, start, at));
-            continue;
-        }
-        say!("disk-guard: {unit} is frozen with no record of it, so it's taken as frozen");
-        memory
-            .frozen
-            .push(taken_as_frozen(processes, watched, unit, sample, wall));
-    }
-    memory.unfrozen = still;
-    Ok(true)
-}
-
-/// The look at the writers a freeze left behind, as the guard's steps
-/// keep it.
-#[derive(Default)]
-pub(super) struct LeftBehind {
-    /// When it was last made, a minute apart, as each look asks systemd.
-    at: Option<f64>,
-    /// Whether the last couldn't read who runs: said once, until who
-    /// runs reads again at a look or at a step's own sample. Its reason
-    /// is no part of it, since with descriptors short the file that
-    /// fails is another at each look.
-    unread: bool,
 }
 
 /// How long after a first failed look at the guard's own scopes it's tried
@@ -319,7 +265,7 @@ fn adopt_the_unrecorded(
 
 /// The record of `sample`, frozen in `unit`: its disk the fullest it has a
 /// file open on, which says when it's thawed, or on none thawed at once.
-fn taken_as_frozen(
+pub(super) fn taken_as_frozen(
     processes: &Path,
     watched: &BTreeMap<u64, Watched>,
     unit: String,
@@ -405,32 +351,51 @@ fn freezable(writer: &writers::Writer, memory: &Memory, me: u32, wall: f64) -> O
 /// a minute keeps what an owner leaves from outliving it by much more.
 pub(super) const OWNERS_EVERY: f64 = 60.0;
 
+/// The look at the guard's own scopes for one frozen that nothing
+/// remembers, as the guard's steps keep it.
+pub(super) struct OwnScopes {
+    /// When they are next looked at, on the monotonic clock, and the
+    /// wait that led there: at once, then after a failed look alone.
+    due: Option<(f64, f64)>,
+    /// Why the last look failed, as told.
+    refused: Option<String>,
+}
+
+impl Default for OwnScopes {
+    fn default() -> Self {
+        Self {
+            due: Some((f64::NEG_INFINITY, 0.0)),
+            refused: None,
+        }
+    }
+}
+
 impl Guard {
     /// Looks at the guard's own scopes for one frozen that nothing
     /// remembers, once a guard is first able to freeze, and again after a
     /// look that failed, telling of a failure once until its reason
     /// changes.
     pub(super) fn adopt_own_scopes(&mut self, tick: &Tick) {
-        let due = self.scopes_due.is_some_and(|(at, _)| tick.monotonic >= at);
+        let due = (self.own_scopes.due).is_some_and(|(at, _)| tick.monotonic >= at);
         let Some(freeze) = self.freeze.as_mut().filter(|_| due) else {
             return;
         };
         let (memory, watched, processes) = (&mut self.memory, &self.watched, &self.processes);
         let adopted = adopt_the_unrecorded(freeze.as_mut(), memory, processes, watched, tick.wall);
         let Err(error) = adopted else {
-            self.scopes_due = None;
-            if self.scopes_refused.take().is_some() {
+            self.own_scopes.due = None;
+            if self.own_scopes.refused.take().is_some() {
                 say!("disk-guard: looked at its own frozen scopes after failures");
             }
             return;
         };
-        let waited = self.scopes_due.map_or(0.0, |(_, wait)| wait);
+        let waited = self.own_scopes.due.map_or(0.0, |(_, wait)| wait);
         let wait = (2.0 * waited).clamp(RELIST_FIRST, RELIST_LONGEST);
-        if self.scopes_refused.as_ref() != Some(&error) {
+        if self.own_scopes.refused.as_ref() != Some(&error) {
             say!("disk-guard: looking for its own frozen scopes: {error}; again in {wait:.0} s");
         }
-        self.scopes_refused = Some(error);
-        self.scopes_due = Some((tick.monotonic + wait, wait));
+        self.own_scopes.refused = Some(error);
+        self.own_scopes.due = Some((tick.monotonic + wait, wait));
     }
 
     /// Thaws what was frozen once its disk has room again, or lets it go
@@ -476,39 +441,22 @@ impl Guard {
             self.sampled(tick)
         } else {
             self.writers = Writers::default();
+            // Nobody is sampled with every disk healthy, so nothing
+            // would say the outage ended: it ends as the sampling does.
+            if let Some(over) = self.writers_unread.ends() {
+                say!(
+                    "disk-guard: who writes is read no longer, with every disk healthy: {}",
+                    lasted(&over, "step")
+                );
+            }
             None
         };
         let Some(freeze) = self.freeze.as_mut() else {
             return;
         };
         let (memory, watched) = (&mut self.memory, &self.watched);
-        let left = &mut self.left_behind;
-        // Who runs read at this step's own sample: a look that fails
-        // after it is another outage, and is said.
-        left.unread &= samples.is_none();
-        if !left.at.is_some_and(|at| tick.wall - at < REFREEZE_AFTER) {
-            match adopt_the_frozen(freeze.as_mut(), memory, &self.processes, watched, tick.wall) {
-                Ok(false) => {}
-                Ok(true) => {
-                    *left = LeftBehind {
-                        at: Some(tick.wall),
-                        unread: false,
-                    }
-                }
-                Err(error) => {
-                    if !left.unread {
-                        say!(
-                            "{WARNING_LEVEL}disk-guard: reading who runs: {error}; what a \
-                             freeze left behind waits"
-                        );
-                    }
-                    *left = LeftBehind {
-                        at: Some(tick.wall),
-                        unread: true,
-                    };
-                }
-            }
-        }
+        let by = (self.processes.as_path(), watched);
+        (self.left_behind).look(freeze.as_mut(), memory, by, tick, samples.is_some());
         let Some(samples) = samples else {
             return;
         };
@@ -523,12 +471,16 @@ impl Guard {
         };
         let unit = crate::freeze::unit_for(writer.pid);
         // A critically full disk whose last pass found nothing left, and that
-        // the writer has a file open on.
+        // the writer has a file open on. Not one the last pass to
+        // measure it left out of critically full: the step's band is
+        // from before that pass, whether its own or an earlier
+        // step's that no step has measured the disk since.
         let Some((path, band)) = self
             .watched
             .iter()
             .filter(|(_, watched)| {
                 watched.band == Band::CriticallyFull
+                    && !watched.left_eased()
                     && watched
                         .rest
                         .is_some_and(|rest| rest.band == Band::CriticallyFull)
@@ -578,22 +530,46 @@ impl Guard {
     /// The account's own processes as this step finds them, taken into
     /// who writes how much. None where one that is there wouldn't read:
     /// what was seen before stands, nobody is forgotten as gone and none
-    /// is frozen at this step, said once until a sample reads again.
+    /// is frozen at this step, said as the outage begins, a day on and
+    /// once who writes has read on for a minute. Only a guard that
+    /// freezes says a writer goes unfrozen.
     fn sampled(&mut self, tick: &Tick) -> Option<Vec<writers::Sample>> {
         // SAFETY: geteuid only reads the process's own credentials.
         let me = unsafe { libc::geteuid() };
+        let freezes = self.freeze.is_some();
         match writers::sample(&self.processes) {
             Ok(all) => {
                 let samples: Vec<_> = all.into_iter().filter(|one| one.uid == me).collect();
                 self.writers.observe(samples.clone(), tick.wall);
+                if let Some(over) = self.writers_unread.read(tick) {
+                    let frozen = if freezes {
+                        ", and a runaway writer is frozen as before"
+                    } else {
+                        ""
+                    };
+                    say!(
+                        "disk-guard: who writes reads again{frozen}: {}",
+                        lasted(&over, "step")
+                    );
+                }
                 Some(samples)
             }
             Err(error) => {
-                if self.writers.went_unread() {
-                    say!(
-                        "{WARNING_LEVEL}disk-guard: reading who writes: {error}; the writers \
-                         seen before stand, and none is frozen until they read"
-                    );
+                let stand = if freezes {
+                    "the writers seen before stand, and none is frozen until they read"
+                } else {
+                    "the writers seen before stand"
+                };
+                match self.writers_unread.failed(tick, &error.to_string()) {
+                    None => {}
+                    Some(Told::Begins) => {
+                        say!("{WARNING_LEVEL}disk-guard: reading who writes: {error}; {stand}");
+                    }
+                    Some(Told::Lasts { since, failed }) => say!(
+                        "{WARNING_LEVEL}disk-guard: reading who writes: {error}; {stand}, \
+                         {failed} steps unread since {}",
+                        crate::clock::stamp(since)
+                    ),
                 }
                 None
             }

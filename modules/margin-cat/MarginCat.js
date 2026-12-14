@@ -2,23 +2,27 @@
 // column Joel is in, in the gap the windows leave above them, so it covers nothing of his and moves
 // only where he already looks; the beats and paces of its walk, which MarginCatPaths.js lays its
 // ways with; how niri's motion moves the windows it holds through or rides; and how it's drawn
-// turned. How its walks reached the screen is MarginCatShown.js's.
+// turned. How its walks reached the screen is MarginCatShown.js's, and which drawing a moment of
+// a walk or a leap is, MarginCatPosed.js's.
 .pragma library
 
-// The share of the gap the cat stands in, so a little of it is left above.
-const STANDS = 2 / 3;
+// The share of the gap the cat stands in as she sits, so a little of it is left over her ears:
+// a good part of the margin and never all of it (Joel, 2026-12-14: "i don't want her to
+// completely take up the margin, but i don want her to take up a good portion of it").
+const STANDS = 7 / 8;
 // How many cells it is across and down. A cell is what its ways, paces and plays are counted in.
-const CELLS = 12;
-// How many of its drawing's pixels stand along a cell: its drawings are finer than its steps, 24
-// pixels across its 12 cells (the theme's `pixels`), so it has a face and shades where a pixel a
+const CELLS = 16;
+// How many of its drawing's pixels stand along a cell: its drawings are finer than its steps, 32
+// pixels across its 16 cells (the theme's `pixels`), so it has a face and shades where a pixel a
 // cell had neither (Joel, 2026-12-14: "higher fidelity pixel art").
 const FINE = 2;
 
 // How many of the screen's pixels each of its drawing's pixels takes, in a gap `gap` logical
-// pixels deep at `ratio` device pixels to one: whole ones, so it's as sharp at 1.5 as at 2, about
-// two thirds of the gap all told, and never none. In the theme's gap of 24 that's one at 1.5,
-// where it stands 24 of the gap's 36, and one at 2, where it stands 24 of 48; at 1 it can be no
-// smaller than the gap itself.
+// pixels deep at `ratio` device pixels to one: whole ones, so it's as sharp at 1.5 as at 2, and
+// never none. In the theme's gap of 32 that's two at 2, on his laptop, where its square is the
+// gap's 64 and she sits 56 of them, each of her pixels big enough to be seen as one (at one
+// she stood two and a half millimetres tall there and her shades couldn't be told apart); and
+// one at 1.5, where she sits 28 of the gap's 48; at 1 it can be no smaller than the gap itself.
 function pixel(gap, ratio) {
     return Math.max(1, Math.round((gap * STANDS * ratio) / (CELLS * FINE)));
 }
@@ -111,21 +115,27 @@ const SETTLES = 180;
 const LANDS = 120;
 // How far, in its own cells, it draws back.
 const DRAWS_BACK = 1;
-// Its pace, in cells a second: an amble over a short way, each walk taking about `CRUISES` ms
-// where it can, and never over `HURRIES`, so a long way is a gentle long walk, several seconds
-// across a column, rather than a dash (VKCF3Z, 2026-11-12: fast motion at the edge of his eye
-// pulls focus, and a walk blocks nothing of his). Each stride, one drawing, covers
-// `STRIDE_SECONDS` at its pace: never under two cells, so four drawings walk its own length, nor
-// over three at a run, so its paws are always seen moving (Joel, 2026-11-14 17:19:
-// "i always want to see its paws moving when it is walking or running"; VKCF3Z d1d1ead2). Three
-// cells a drawing held two frames at 60 Hz is about 90 cells a second, so a hurry is capped under
-// it, rather than its stride stretched.
-const AMBLES = 40;
-const HURRIES = 80;
+// Its pace, in cells a second: an amble over a short way, a length and a half of its own a
+// second, as a cat walks; each walk taking about `CRUISES` ms where it can; and never over
+// `HURRIES`, three and three quarter lengths a second, a trot, so a long way is a gentle long walk,
+// several seconds across a column, rather than a dash (VKCF3Z, 2026-11-12: fast motion at
+// the edge of his eye pulls focus, and a walk blocks nothing of his; Joel, 2026-12-14: "i
+// don't want her running at an insane pace unless she is chasing somethiyng"). Each stride
+// covers `STRIDE_SECONDS` at its pace and is STEPS drawings, the stride's and the one between
+// it and the next (Posed.stepsOn): never under four cells, so its walk's eight drawings cover its
+// own length, nor over six at a trot, three a drawing, so its paws are always seen moving
+// (Joel, 2026-11-14 17:19: "i always want to see its paws moving when it is walking or
+// running"; VKCF3Z d1d1ead2). Three cells a drawing at a trot shows each over 50 ms, three
+// frames at 60 Hz, so none flashes.
+const AMBLES = 24;
+const HURRIES = 60;
 const CRUISES = 2000;
-const STRIDE_SECONDS = 0.0375;
-const SHORTEST_STRIDE = 2;
-const LONGEST_STRIDE = 3;
+const STRIDE_SECONDS = 0.1;
+const SHORTEST_STRIDE = 4;
+const LONGEST_STRIDE = 6;
+// How many drawings a stride of hers is shown in. An animal drawn once a stride, as the
+// puppy is, strides as far a drawing as she does: a stride of its own is one of her steps.
+const STEPS = 2;
 const MS = 1000;
 
 // The theme's one ease-out curve (docs/design.md's Motion), for the crouch
@@ -270,8 +280,10 @@ function inFront(now) {
 const LIFTS = 4;
 
 // The cell of its scruffed drawing Joel's hand holds it by, between its
-// ears over the back of its neck, so it hangs below the pointer.
-const SCRUFF = { x: 3, y: 0 };
+// ears at the top of its head, so it hangs below the pointer: half a cell
+// in, since its head is an even count of pixels wide and its middle falls
+// between two cells.
+const SCRUFF = { x: 7.5, y: 3 };
 
 // Where its box is as Joel's `hand` holds it, { x, y } in the screen's logical pixels: its scruff
 // cell's middle under the pointer, kept wholly on a screen `across` by `height`, its art's `cell`
@@ -295,12 +307,14 @@ function fromHand(holding, dropping, stepped) {
 // while it's on its way to another column or workspace, `going` (unless a scene's walk
 // `handsBack`), `moving` or `resting` before it sets off, and while it's `holding` in Joel's hand,
 // since it falls onto whichever is under where he lets go (the GPU rig, 2026-11-16: knowing only
-// its own, it fell past a lower top to the floor). At rest, and on a scene's wander, which stays
-// over its own window, only the tile under it is, so the shut shell hears no other (2026-11-12:
-// watching every tile made it hear each of 20 resizes).
+// its own, it fell past a lower top to the floor); and while a trip next door has it `ranging`,
+// from its asking where the tops beside its own are until it's home again, since the top it
+// crosses to and sits on is another window's to move or close. At rest, and on a scene's wander,
+// which stays over its own window, only the tile under it is, so the shut shell hears no other
+// (2026-11-12: watching every tile made it hear each of 20 resizes).
 function travels(cat) {
     return (!!cat.going && !cat.handsBack) || !!cat.moving || !!cat.resting
-        || !!cat.holding;
+        || !!cat.holding || !!cat.ranging;
 }
 
 // A drawing given a quarter turn, clockwise for `turn` 1 and back for -1,
@@ -311,73 +325,6 @@ function quartered(drawing, turn) {
     return turn === 0 ? drawing : cells[0].map((_column, c) => cells.map((_row, r) => turn > 0
         ? cells[n - 1 - r][c]
         : cells[r][cells[0].length - 1 - c]).join(""));
-}
-
-// How far `beat` has walked at `spot`, by the ground drawn, from the start of the beats it
-// strides on through, up a side as along a top (Joel, 2026-11-14 22:40: "the kitten when
-// crawling up or across window edges still often does not look like its paws are moving").
-function went(beat, spot) {
-    return (beat.walked ?? 0) + Math.abs(spot.x - beat.from.x) + Math.abs(spot.y - beat.from.y);
-}
-
-// How many strides of `beat` it's taken at `spot`, a whole one counted
-// where floating point leaves it a hair short.
-function strode(beat, spot) {
-    return Math.floor(went(beat, spot) / beat.stride + 1e-6);
-}
-
-// Set off in `drawnIn`, one of `strides`, into holds on the spot, as a turn then a think, it
-// holds that stride through the first of `beats`, then steps on to each next stand a pair of
-// feet at a time, the stride between drawn `shown` ms, or all of a hold too short for both,
-// rather than both pairs jumping to it. Each notes as `kept` the stride it holds, not a stand.
-function standsFrom(beats, drawnIn, strides, shown) {
-    const many = strides.length;
-    for (const [i, beat] of beats.entries()) {
-        const [drawn, pose] = [i === 0 ? drawnIn : beats[i - 1].pose, beat.pose];
-        if (beat.kind !== "holds" || !strides.includes(drawn) || !strides.includes(pose)) {
-            return;
-        }
-        const apart = (strides.indexOf(pose) - strides.indexOf(drawn) + many) % many === many / 2;
-        const between = strides[(strides.indexOf(drawn) + 1) % many];
-        if (i === 0) {
-            Object.assign(beat, { pose: drawn, kept: drawn === pose ? null : drawn });
-        } else if (apart && beat.ends - beat.begins < 2 * shown) {
-            Object.assign(beat, { pose: between, kept: between });
-        } else if (apart) {
-            Object.assign(beat, { kept: between, posed: ms => (ms < shown ? between : pose) });
-        }
-    }
-}
-
-// Which of `strides` a walk is drawn in `t` ms in, each step from the last moving one pair of
-// feet (Joel, 2026-11-14 17:19: "i never want the kitty to skid into place"). `walk.count`
-// says how many strides it's taken by a time from `walk.since`, held from `walk.last` on;
-// `walk.stand` is the one it stood in then, so it starts a pair on from that, and `walk.stops`
-// the one it stops into, its stand unless said. One about to stop in the stride both pairs
-// away from that steps on to the one between for its last `walk.shown` ms, or, when it shows
-// that stride for less and wasn't set off in it, steps into it that much early, when the one
-// before has been seen as long by then, or else, too short to show all three, stops in the one
-// before (WCJQSG b1034f36); an odd number has none both pairs away. One that `joins` strides on.
-function striding(strides, walk, t) {
-    const many = strides.length;
-    const stand = strides.indexOf(walk.stand);
-    const rest = strides.indexOf(walk.stops ?? walk.stand);
-    const at = time => (walk.count(Math.min(time, walk.last)) + stand + 1) % many;
-    // Every way of stopping draws its count until its last `walk.shown` ms, so none is read.
-    const end = t < walk.last - walk.shown || walk.joins ? null : at(walk.last);
-    if (end === null || (end - rest + many) % many !== many / 2) {
-        return strides[at(t)];
-    }
-    const seen = Math.max(walk.since, walk.last - walk.shown);
-    if (at(seen) === end && (walk.last - walk.shown >= walk.since || end === stand)) {
-        return strides[t < walk.last ? at(t) : (end + 1) % many];
-    }
-    const [before, early] = [(end - 1 + many) % many, walk.last - 2 * walk.shown];
-    if (early >= walk.since && at(early) === before) {
-        return strides[t < walk.last ? end : (end + 1) % many];
-    }
-    const stopping = t >= walk.last - walk.shown && at(t) === end;
-    return strides[stopping ? before : at(t)];
 }
 
 // How far along a walk it is at `p` of its time, from 0 to 1: speeding up evenly over its first
@@ -470,8 +417,8 @@ function swats(crossed, since, asleep, roll) {
 }
 
 // The cat swatting `way` (leansTo), toward the side the pointer left by, in the theme's `pixels`:
-// batting's raised paw, beside its head on its tail's side, or the same paw on its other side,
-// in the columns sitting keeps clear there, so only the paw moves.
+// batting's raised paw, by its ear on its tail's side, or a low reach from its chest on its
+// other side, where no tail is in the way, so only the paw moves.
 function swatting(way, pixels) {
     return way > 0 ? pixels.batting : pixels.battingLeft;
 }

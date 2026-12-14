@@ -28,6 +28,12 @@ mod agent_machines;
 pub use agent_machines::{AgentMachines, AgentMachinesAct, AgentMachinesNamed};
 mod asked;
 pub use asked::{Asked, Asker, Behind};
+mod bid;
+pub use bid::Bid;
+mod entries;
+pub use entries::{Entered, Entries, EntriesFor, RecallFor};
+mod fork;
+pub use fork::{Fork, Forked};
 mod hypha;
 pub use hypha::{AskedBy, Document, FROM_ITS_START, Hypha, HyphaPiece, Kept, Piece};
 mod joined;
@@ -48,6 +54,8 @@ mod starts_act;
 pub use starts_act::StartsAct;
 mod taking;
 pub use taking::Taking;
+mod tell;
+pub use tell::Tell;
 mod typed;
 pub use typed::Typed;
 mod unattended;
@@ -374,27 +382,8 @@ pub enum Request {
         hands: crate::lend::Hands,
     },
     /// Put what the person says into a session's steer inbox, on the one
-    /// machine running the session that goes by `address`, in the
-    /// harness's own shape: text, act, at, from and id.
-    Steer {
-        /// The session's address.
-        address: String,
-        /// What is said, as the launcher writes it.
-        steer: serde_json::Value,
-        /// Whether the end of a link says it for the person, as the
-        /// tell of a carry that end runs: the link's key proved the
-        /// other end the machine that made this one, and that
-        /// machine's node said it checked the person asked. Only a
-        /// link's end is to say it, and a node believes it only of
-        /// an asker that speaks for a link, reading it here and
-        /// never in what `steer` holds: a node where no person
-        /// works, whose sessions run as an account of their own,
-        /// of a bare carry bound for the machine that made it. Left
-        /// out when not, so a node built before it reads the steer as
-        /// before, and one that says it as one that doesn't.
-        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-        proven: bool,
-    },
+    /// machine running the session that goes by its address ([`Tell`]).
+    Steer(Tell),
     /// End the session held as `held` for good, on the machine holding
     /// it: here, or through the link reaching that machine. Only the
     /// person's own login ends one, or, on the machine where both run,
@@ -644,6 +633,10 @@ pub enum Request {
         /// What to do.
         act: StartsAct,
     },
+    /// Keep what the person bids of a post in their name on a change,
+    /// as a surface the node proves asks it; answered the bidding as
+    /// kept ([`Response::Bidding`]), and refused where none is proved.
+    Bid(Bid),
     /// The machines named rooms for agents to share, after naming
     /// `machine` one or taking it out, as `act` asks: the node writes
     /// `agent-rooms` so, and names only a machine its own book holds as
@@ -1371,166 +1364,6 @@ pub fn title_refused(title: &str) -> Option<String> {
     }
 }
 
-/// A recall the end of a link asks its node for the machine at the
-/// link's other end, for [`Request::Recall`].
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct RecallFor {
-    /// The machine whose node asks.
-    pub from: String,
-    /// The recall, as the daemon interface's `recall` names its
-    /// `sessions`, `most` and `within`. The node that answers holds
-    /// it to a recall's bounds itself, whatever the node that asked
-    /// read of it.
-    pub asked: serde_json::Value,
-    /// Whether the link's key proved `from` the machine asking, said
-    /// by the link's end. Left out when not.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub proven: bool,
-    /// Whether `from` is the machine kept as having made this one,
-    /// said by the link's end. Left out when not.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub made: bool,
-}
-
-/// The entries the end of a link asks its node for the machine at
-/// the link's other end, for [`Request::EntriesFor`].
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct EntriesFor {
-    /// The machine whose node asks.
-    pub from: String,
-    /// The entries asked, as [`Request::Entries`] names them. The
-    /// node that answers holds them to an ask's shape itself,
-    /// whatever the node that asked read of them.
-    pub asked: Entries,
-    /// Whether the link's key proved `from` the machine asking, said
-    /// by the link's end. Left out when not.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub proven: bool,
-    /// Whether `from` is the machine kept as having made this one,
-    /// said by the link's end. Left out when not.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub made: bool,
-}
-
-/// The entries asked of a session's log, for [`Request::Entries`].
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Entries {
-    /// The session, by its id.
-    pub session: String,
-    /// The entry its asker holds the log up to, by its id, so only
-    /// what was written after it is said. Left out for the whole.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub after: Option<String>,
-    /// Whether its asker stays for each entry written after those
-    /// the log holds, for as long as one ask is answered. The
-    /// reader is handed the word and is what stays. Left out when
-    /// not, so a node from before the word reads an ask that
-    /// follows nothing.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub follow: bool,
-    /// How many of the last entries its asker wants of those the
-    /// ask would be said, so a long log is read from its end back, a
-    /// page at a time. The reader is handed the word and is what
-    /// counts. Left out for all of them, so a node from before the
-    /// word reads an ask for the whole. Any whole number is read
-    /// ([`Self::count`]).
-    #[serde(
-        default,
-        deserialize_with = "Entries::count",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub last: Option<u32>,
-    /// The entry its asker wants only what was written before, by
-    /// its id: the page before the one that began with it. Left out
-    /// for what the log holds to its end.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub before: Option<String>,
-    /// Whether its asker wants each entry in the reader's lighter
-    /// form, which the reader alone knows. Left out when not.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub lean: bool,
-}
-
-impl Entries {
-    /// How many `said` says, any whole number of it held to what the
-    /// field holds: one below nought as nought and one past its most
-    /// as its most. Neither is a count a node takes, so a count out
-    /// of range is refused in the range's own words whatever its
-    /// size, and never as a line that couldn't be read.
-    ///
-    /// # Errors
-    ///
-    /// Where what is said is no number, or one written with a
-    /// fraction, an exponent or a sign that is neither below
-    /// nought nor past the field's most.
-    fn count<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<u32>, D::Error> {
-        let Some(said) = Option::<serde_json::Number>::deserialize(said)? else {
-            return Ok(None);
-        };
-        if let Some(count) = said.as_u64() {
-            return Ok(Some(u32::try_from(count).unwrap_or(u32::MAX)));
-        }
-        if said.as_i64().is_some() {
-            return Ok(Some(0));
-        }
-        // What is left is written with a fraction or an exponent,
-        // or is past what a whole number's own reading holds.
-        let most = f64::from(u32::MAX);
-        match said.as_f64() {
-            Some(count) if count < 0.0 => Ok(Some(0)),
-            Some(count) if count > most => Ok(Some(u32::MAX)),
-            _ => Err(serde::de::Error::custom("a count is a whole number")),
-        }
-    }
-}
-
-/// What a node says of a session's entries as its reader says them,
-/// and then how that ended.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub enum Entered {
-    /// Bytes the reader wrote, in base64: a line it wrote goes over
-    /// as many of these as hold it. Before a [`Self::Cut`] or a
-    /// [`Self::Failed`], what was sent after the last line break is
-    /// no line.
-    Out(String),
-    /// Nothing was sent for a while to an ask that follows
-    /// ([`Entries::follow`]), said by the node that runs the
-    /// reader, and nothing ended: more may follow. An ask that
-    /// follows nothing is never said it.
-    Quiet,
-    /// The reader ended well, having said all it had to. To an ask
-    /// that follows, it says the entries were not followed: a
-    /// reader that follows doesn't end of itself, and a node or
-    /// a reader from before the word reads none of it.
-    Ended,
-    /// The node ended the reader at a bound of its own, and why:
-    /// `after` is the id of the entry to ask again after, the last
-    /// it sent whole or, of an ask that follows to which it sent
-    /// none, the one that ask named.
-    Cut {
-        /// The entry to ask again after, by its id. Left out of an
-        /// ask that follows which named none and was sent none:
-        /// the whole is asked again.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        after: Option<String>,
-        /// Which bound, in a line that says to ask again.
-        why: String,
-    },
-    /// The reader couldn't be run, said a line past what the node
-    /// holds, ended badly or, of an ask that follows nothing, was
-    /// ended at a bound before the node had sent an entry whole,
-    /// and why.
-    Failed(String),
-}
-
-impl Entered {
-    /// Whether nothing follows it.
-    #[must_use]
-    pub fn ends(&self) -> bool {
-        !matches!(self, Self::Out(_) | Self::Quiet)
-    }
-}
-
 /// The model a sprout's session runs on, as pi names one: a provider's
 /// and its own name, of letters, digits, `-`, `_`, `.`, `/` and `:`,
 /// never a flag or a path, as a reopened session's is judged. So no word
@@ -1867,29 +1700,6 @@ impl std::fmt::Display for By {
             By::Agent(kind) => write!(f, "a {kind} agent"),
         }
     }
-}
-
-/// A session to fork, for [`Request::Fork`].
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Fork {
-    /// The session forked, by its address or its id.
-    pub session: String,
-    /// What the new session is told first, as a prompt, where anything.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub words: Option<String>,
-}
-
-/// A session forked, as [`Response::Forked`] says it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Forked {
-    /// The new session's id.
-    pub session: String,
-    /// The new session's address, as its presence says it.
-    pub address: String,
-    /// The session it was forked from, by its id.
-    pub from: String,
-    /// Its start, held.
-    pub started: Started,
 }
 
 /// Reads who asked ([`AskedBy`]), or nobody where it is said as JSON
@@ -2392,6 +2202,10 @@ pub enum Response {
         /// say carries on this one alone, as `carries_on` says.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         carries_with: bool,
+        /// The surface the node proved asks it and laid on its line,
+        /// where it did. A node too old to say lays none.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        surface: Option<String>,
     },
     /// The held session asked for, ended on `machine`.
     Ended {
@@ -2471,6 +2285,9 @@ pub enum Response {
         #[serde(flatten)]
         named: crate::starts_of::Named,
     },
+    /// The bidding the node keeps of a [`Request::Bid`], its person and
+    /// its instant with it.
+    Bidding(crate::record::bidding::Bidding),
     /// The machines named rooms for agents to share, after the act asked.
     Rooms {
         /// Each, by name, in order.
@@ -2951,10 +2768,13 @@ pub enum Event {
 mod tests {
     use super::*;
 
+    mod asker;
     mod behind;
+    mod bid;
     mod folders;
     mod made_said;
     mod senses;
+    mod steer;
     mod watch;
 
     // Our council 000102: a document's kinds had no catch-all, so an
@@ -3079,10 +2899,14 @@ mod tests {
     // says the word and a node reads it.
     #[test]
     fn a_steer_and_a_carrys_takes_say_a_link_proved_them_only_where_one_did() {
-        let steer = |proven| Request::Steer {
-            address: "@20KSI7".to_owned(),
-            steer: serde_json::json!({"act": "carry", "from": "person"}),
-            proven,
+        let steer = |proven| {
+            Request::Steer(
+                Tell::to(
+                    "@20KSI7",
+                    serde_json::json!({"act": "carry", "from": "person"}),
+                )
+                .proven(proven),
+            )
         };
         let takes = |proven| {
             Request::Takes(Taking {

@@ -3,8 +3,9 @@
 // draws her part and keeps clear of the rest without working out again
 // what the margin shows. `letters` is how many lie beside her, one for
 // each thing that's for Joel, and `waited` whether somebody waits on his
-// answer to any of them, which the puppy stands for; both are already
-// held back while he types, so what they say is what's drawn. `corner` is
+// answer to any of them, which the puppy stands for; both are said as
+// soon as they're true, whether he's typing or not, so the cat adds no
+// wait of her own and what they say is what's drawn. `corner` is
 // how wide the made things stand in a row at the top right of each screen,
 // in their drawings' pixels, which are the cat's own, their last ink the
 // mark rung inside the windows' right edge: her room ends before them.
@@ -14,8 +15,8 @@
 // wants Joel is counted here and drawn nowhere. `laid` is whether she's
 // drawn on any screen now, and so whether the letters have anywhere to
 // lie: she's gone over a fullscreen window, in the overview and while
-// the screen is shared, and what can't wait stands in the corner then
-// (Margin.qml's post).
+// the screen is shared, and what needs him now stands in the corner
+// then (Margin.qml's post).
 pragma Singleton
 import Quickshell
 import QtQuick

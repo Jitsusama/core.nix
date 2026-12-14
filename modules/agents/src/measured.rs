@@ -188,9 +188,10 @@ pub struct Measured {
     /// held as it went is no reading of now.
     pub receptors: Option<Held>,
     /// Cadence's headline of Spec and of Asked For, each as last served
-    /// while its watch is held, and none otherwise.
-    pub spec: Option<Value>,
-    pub asked: Option<Value>,
+    /// while its watch is held, with how long it stands as a reading of
+    /// now, and none otherwise.
+    pub spec: Option<heads::Headline>,
+    pub asked: Option<heads::Headline>,
     /// Open work's count, as its file holds it, none while it has none.
     pub open_work: Option<Value>,
     shown: Arc<Wanted>,

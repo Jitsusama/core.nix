@@ -43,6 +43,7 @@ src/carry/easing/tests/refused.rs refusesRooms a key a harness says, read while 
 src/carry/kept.rs room when there is space for a carry's start
 src/carry/kept/untold.rs room when there is space for a carry's start
 src/carry/refusal.rs room how much more a line can take
+src/carry/through.rs room how much more a line can take
 src/disk.rs room the space a disk has free
 src/facts.rs Room how much more a machine can take
 src/facts.rs room how much more a machine can take
@@ -69,6 +70,7 @@ src/link/presence/heard/elsewhere.rs room how much more a list can take
 src/link/presence/heard/kept.rs room how much more a list can take
 src/link/presence/heard/refusals.rs room how much more a list can take
 src/link/presence/heard/unkept.rs room how much more a list can take
+src/link/stubs.rs room how much more a list can take
 src/machines.rs room how much more a machine can take, or the width a row has left
 src/main.rs room how much more a buffer can take
 src/networks/kept.rs room how much more a machine can take
@@ -110,13 +112,16 @@ src/node/stops.rs ROOM how much more a list can take
 src/node/stops.rs room how much more a list can take
 src/node/tests/agent_machines.rs Rooms the request's earlier word, still answered
 src/node/tests/agent_machines.rs rooms an answer's earlier key and a file's earlier name
+src/node/tests/begun_later.rs room how much more a machine can take
 src/node/tests/cordoned.rs room how much more a machine can take
 src/node/tests/eased_where.rs room how much more a machine can take
+src/node/tests/fed_wait/unfed.rs room how much more a machine can take
 src/node/tests/from_demand.rs NoRoom how much more a budget can take
 src/node/tests/from_demand.rs room how much more a machine or a budget can take
 src/node/tests/keeps_the_word.rs room how much more a machine can take
 src/node/tests/machines_gone.rs rooms a key of the answer to a stop, as the wire says it
 src/node/tests/machines_stopped.rs rooms a key of the answer to a stop, as the wire says it
+src/node/tests/paced_asked_again.rs room when there is space for a start
 src/node/tests/paced_asked_again/told.rs room when there is space for a start
 src/node/tests/rests.rs room how much more a machine can take
 src/node/tests/rests_more.rs room how much more a machine can take

@@ -171,6 +171,7 @@ fn a_pass_s_row_says_each_figure_of_its_report_and_its_seconds_as_its_own() {
         end: End::Stopped,
         band: Band::Filling,
         measured: Some(Band::NearlyFull),
+        space: None,
         freed: 11,
         unmeasured: 12,
         settles: 3,

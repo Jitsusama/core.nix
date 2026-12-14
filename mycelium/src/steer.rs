@@ -13,6 +13,7 @@
 //! their order, each end knowing how far it has by the file's length.
 
 mod answering;
+mod asked;
 mod waking;
 
 use std::fs::{self, OpenOptions};
@@ -27,6 +28,7 @@ use crate::carry::ordered;
 use crate::hold;
 use crate::record::{Session, State};
 
+pub use asked::claims_the_person;
 pub use waking::wake;
 
 /// The fields of a steer the harness reads, which are all that is written:
@@ -36,7 +38,8 @@ pub use waking::wake;
 /// ([`MACHINE`]), and `takes` what the machine an ordered carry goes to
 /// says the program laying its work down there takes, as the node that
 /// tells it read it. An answer's `raised` is written beside them
-/// ([`answering::keep_showing`]).
+/// ([`answering::keep_showing`]), and who asked, which only the node
+/// lays, once it proved it ([`Steer::asked_by`]).
 const FIELDS: [&str; 14] = [
     "text", "act", "to", "at", "from", "id", "want", "look", "value", "other", "now", "by", "why",
     TAKES,
@@ -306,14 +309,6 @@ pub fn unread(inboxes: &Path, address: &str) -> io::Result<usize> {
     Ok(paths.iter().filter(|path| waking::waits(path, now)).count())
 }
 
-/// Whether `said` claims to be from the person, as the harness reads a
-/// steer's `from`: naming nobody, Joel, or the person, in any case.
-#[must_use]
-pub fn claims_the_person(said: &Value) -> bool {
-    let from = said.get("from").and_then(Value::as_str).unwrap_or("");
-    from.is_empty() || from.eq_ignore_ascii_case("joel") || from.eq_ignore_ascii_case("person")
-}
-
 /// The file whose appearing wakes `session`, where it is parked this
 /// `boot`: a steer left in a parked session's inbox is read only as it
 /// wakes, and nothing else may wake it soon. Its holder's own wake file
@@ -440,7 +435,7 @@ fn is_program(name: &str) -> bool {
 
 /// Whether `name` can be a machine's, as a hostname is: letters, digits,
 /// dots and dashes, never starting with a dash.
-fn is_machine(name: &str) -> bool {
+pub(crate) fn is_machine(name: &str) -> bool {
     !name.is_empty()
         && !name.starts_with('-')
         && name

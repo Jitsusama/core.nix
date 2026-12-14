@@ -81,10 +81,12 @@ pub const REFUSED: &str = "only the launcher starts new work here";
 /// daemon, which is what [`the_shell`] proves of its peer, and the node
 /// keeps it only where it proves the asker is this daemon, in the unit
 /// and of the program the machine declares for it (mycelium's
-/// declared.rs). It says nothing an asker's own line says. Whether the
-/// ask was the person's own Return is the shell's to hold (the launcher's
-/// Sprouting.js refuses a walk from outside), and a start the shell's
-/// talk line or a link's offer began is the shell's as well.
+/// declared.rs). Of a sprout it says nothing an asker's own line says:
+/// whether the ask was the person's own Return is the shell's to hold
+/// (the launcher's Sprouting.js refuses a walk from outside), and a
+/// start the shell's talk line or a link's offer began is the shell's as
+/// well. Of a press of a row's it is said only where the shell's own
+/// line says a key of the person's made it (peered.rs's `pressed_on`).
 pub const LAUNCHER: &str = "launcher";
 
 /// The surface a sprout a portal asked comes from: what the word says is

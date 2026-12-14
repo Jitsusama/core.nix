@@ -6,7 +6,7 @@ timer does, and reads the index and the parts it wrote.
 Long because its check runs it as one file against the one program, and every case shares
 the same few helpers that lay quests down and read what a pass wrote.
 
-usage: open-quests-test.py OPEN-QUESTS
+usage: open-quests-test.py OPEN-QUESTS FAKETIME
 """
 
 from __future__ import annotations
@@ -55,9 +55,18 @@ VALUED_PLACES = 30
 # spaces counted afresh at each flag took thirty times as long.
 FLAG_LINES = 2000
 FLAG_PLANS = 2
-# The seconds a pass may take here, which is what the timer gives it: the costly case's
-# first pass takes about a minute with the machine to itself, and several under a full one.
-LONGEST = 300
+# The seconds a pass may take here, under the five minutes the timer gives one, and how far
+# into it the costly case's passes read afresh: short of that, so a pass that reads on
+# stops itself and says what it left. The case holds what its documents cost in seconds
+# of the machine's time, which a full machine stretches on the clock and little in the
+# count: three times the minute they cost a machine to itself, where a pass under its
+# timer reads afresh for two. A machine half as fast still passes, and documents grown
+# threefold as dear do not.
+LONGEST = 270
+READS_HERE = LONGEST - 30
+MOST_COST = 180
+# How a README names a session that sits on its quest.
+SITTING = "\n  - id: one\n    status: parked"
 # Each word a token is told by, where it opens one.
 OPENERS = ["sk", "rk", "gh" + "p", "gho", "ghs", "ghu", "ghr", "github" + "_pat", "glpat"]
 OPENERS += ["shpat", "shpss", "shpca", "shppa", "xapp", *[f"xox{of}" for of in "abeprs"]]
@@ -79,6 +88,8 @@ class Kept:
 
     program: str
     root: Path
+    # The command that runs another under a clock set to another time.
+    faketime: str = ""
 
     @property
     def quests(self) -> Path:
@@ -379,17 +390,34 @@ def day_of(at: float) -> str:
     return time.strftime("%Y-%m-%d", time.gmtime(at))
 
 
-def ended_at(kept: Kept, name: str, at: float, **fields: str) -> Path:
-    """Lay a quest that ended with a line left, its README written at a time."""
-    folder = kept.quest(name, readme(name, "Over", "- [ ] Left", status="concluded", **fields))
+def ended_at(kept: Kept, name: str, at: float, *left: str, **fields: str) -> Path:
+    """Lay a quest that ended with a line left, or those given, its README written at a time."""
+    body = left or ("- [ ] Left",)
+    folder = kept.quest(name, readme(name, "Over", *body, status="concluded", **fields))
     os.utime(folder / "README.md", (at, at))
     return folder
+
+
+def clock_off(kept: Kept, by: str) -> tuple[str, ...]:
+    """Give what a pass runs through to read a clock off by so much, and files as they are."""
+    return ("env", "NO_FAKE_STAT=1", "DONT_FAKE_MONOTONIC=1", kept.faketime, "-f", by)
 
 
 def left_after(kept: Kept, *more: str) -> dict[str, Json]:
     ran = kept.run(*more)
     assert ran.returncode == 0, ran.stderr
     return kept.left()
+
+
+def ends_after(kept: Kept, record: Path, *, told: bool = False) -> dict[str, Json]:
+    """Run a pass and give what it kept of each ended quest's end, by the quest's id.
+
+    It says that it let an end go with its README as it was only where that is looked for.
+    """
+    ran = kept.run("--seen", str(record))
+    assert (ran.returncode, "since told" in ran.stderr) == (0, told), ran.stderr
+    ends = json.loads(record.read_text())["ended"]
+    return {Path(folder).name: end for folder, end in ends.items()}
 
 
 def a_quest_ended_when_a_pass_first_found_it_ended(kept: Kept) -> None:
@@ -405,11 +433,12 @@ def a_quest_ended_when_a_pass_first_found_it_ended(kept: Kept) -> None:
     # One dated ahead of the clock ended when the system last changed its file, which is
     # kept as any end is.
     assert list(left) == [ahead, ENDED]
+    changed = (kept.quests / ahead / "README.md").lstat().st_ctime
     found = left[ahead]["moved"]
-    assert minute(now) <= found <= minute(time.time())
-    assert left[ENDED]["moved"] == minute(now - HOUR)
-    folders = sorted(str(kept.quests / name) for name in (long_ago, ENDED, ahead))
-    assert sorted(json.loads(record.read_text())["ended"]) == folders
+    assert (found, left[ENDED]["moved"]) == (minute(changed), minute(now - HOUR))
+    ends = json.loads(record.read_text())["ended"]
+    assert sorted(ends) == sorted(str(kept.quests / name) for name in (long_ago, ENDED, ahead))
+    assert ends[str(kept.quests / ahead)]["at"] == changed
     # A README written again with no word changed, as a copy laid again is, ends no quest
     # again, and moves none back into the weeks what one left goes out for.
     for folder in (old, late):
@@ -442,12 +471,14 @@ def a_quest_that_ended_again_ended_the_second_time(kept: Kept) -> None:
     ended_at(kept, ENDED, now - HOUR)
     assert list(left_after(kept, *seen)) == [ENDED]
     # A quest opened again and ended again ended the second time: one a pass saw open, and
-    # one no pass did, whose README names a later day than it did, as the harness stamps it.
+    # one no pass did, whose README names a later day than it did, as the harness stamps
+    # it, and leaves a line it didn't.
     kept.quest(ENDED, readme(ENDED, "Open Again"))
     assert kept.run(*seen).returncode == 0
     assert list(kept.listed()) == [ENDED]
     ended_at(kept, ENDED, now - HOUR / 2)
-    ended_at(kept, long_ago, now - HOUR / 4 * 3, updated=day_of(now))
+    again = ("- [ ] Left", "- [ ] Left the second time")
+    ended_at(kept, long_ago, now - HOUR / 4 * 3, *again, updated=day_of(now))
     # Where no pass kept when a quest ended, or saw it open, the day its README names bounds
     # its end, to that day's last hour anywhere: a file dated ahead ends by it too.
     ended_at(kept, swept, now, updated=day_of(now - 30 * DAY))
@@ -468,16 +499,30 @@ def a_quest_that_ended_again_ended_the_second_time(kept: Kept) -> None:
     assert list(left) == [ENDED, long_ago, since, today, near]
     assert left[since]["moved"] == minute(now - HOUR)
     assert left[today]["moved"] == minute(now - 2 * HOUR)
-    # What a record holds of an end that is no time and day costs a pass nothing: a time
-    # past any, and a bare time as the program before kept. It lets go of an end kept for a
+    # What a record holds of an end that is no time and day costs a pass nothing, and is
+    # read as nothing kept: a time past any, and a bare time as the program before kept,
+    # days before the README it stands for was written. It lets go of an end kept for a
     # name no folder can have, and of one whose folder is gone.
     damaged = json.loads(record.read_text())
     unsound = {"at": 10**400, "day": day_of(now - 30 * DAY)}
     sound = {"at": now, "day": ""}
-    damaged["ended"] |= {str(kept.quests / swept): unsound, str(kept.quests / today): now}
+    bare = now - 5 * DAY
+    damaged["ended"] |= {str(kept.quests / swept): unsound, str(kept.quests / ENDED): bare}
     damaged["ended"] |= {"no\x00name": sound, str(kept.quests / "QEST-20261107-GONE00"): sound}
+    # An end kept as a time and a day, with no word of what the README said, stands under
+    # that day and under no other.
+    earlier = {"at": now - 3 * HOUR, "day": day_of(now - 30 * DAY)}
+    other = {"at": now - 10 * DAY, "day": day_of(now - 10 * DAY)}
+    damaged["ended"] |= {str(kept.quests / since): earlier, str(kept.quests / today): other}
+    # One kept with a word of it and none of the README's times, as the program before
+    # this one kept, is let go under its own day too: its word is no mark of this one's.
+    marked = {"day": day_of(now - 5 * DAY), "said": "another's mark", "seen": now - DAY}
+    damaged["ended"][str(kept.quests / near)] = {"at": now - 20 * DAY} | marked
     record.write_text(json.dumps(damaged))
-    assert list(left_after(kept, *seen)) == [ENDED, long_ago, since, today, near]
+    left = left_after(kept, *seen)
+    assert list(left) == [ENDED, long_ago, today, since, near]
+    assert left[ENDED]["moved"] == minute(now - HOUR / 2)
+    assert (left[since]["moved"], left[near]["moved"]) == (minute(now - 3 * HOUR), minute(over))
     names = [Path(folder).name for folder in json.loads(record.read_text())["ended"]]
     assert sorted(names) == sorted([ENDED, long_ago, since, today, near, swept, ahead])
 
@@ -485,30 +530,408 @@ def a_quest_that_ended_again_ended_the_second_time(kept: Kept) -> None:
 def an_end_let_go_is_bounded_by_the_day_its_readme_names(kept: Kept) -> None:
     seen = ["--seen", str(kept.root / "state" / "seen.json")]
     now = time.time()
-    back, ahead, noted = "QEST-20261108-BACK00", "QEST-20261109-AHEAD2", "QEST-20261110-NOTED0"
+    back, ahead, near = "QEST-20261108-BACK00", "QEST-20261109-AHEAD2", "QEST-20261110-NEAR01"
     unsaid = "QEST-20261111-UNSAID"
-    for name in (back, ahead, noted):
+    for name in (back, ahead, near):
         ended_at(kept, name, now - 2 * HOUR, updated=day_of(now - DAY))
     # One whose README names no status is listed as open, as any the harness can't place is.
     front = ["---", f"id: {unsaid}", "kind: quest", f"updated: {day_of(now - 30 * DAY)}", "---"]
     kept.quest(unsaid, "\n".join([*front, "# No Status", "", "- [ ] Left", ""]))
-    assert sorted(left_after(kept, *seen)) == sorted([back, ahead, noted])
+    assert sorted(left_after(kept, *seen)) == sorted([back, ahead, near])
     assert list(kept.listed()) == [unsaid]
-    # An older copy laid back names an earlier day, and one of the two is dated ahead of the
-    # clock besides: each ended by the day it names, however lately a pass kept its end.
+    # An older copy laid back names an earlier day, with the words it had or with others,
+    # and one is dated ahead of the clock besides: each ended by the day it names, however
+    # lately a pass kept its end.
     ended_at(kept, back, now, updated=day_of(now - 30 * DAY))
-    ended_at(kept, ahead, now + 10 * DAY, updated=day_of(now - 30 * DAY))
-    # One a session wrote in since names today: it ended then, as far as a pass can say.
-    ended_at(kept, noted, now - HOUR, updated=day_of(now))
+    ended_at(kept, ahead, now + 10 * DAY, "- [ ] Left then", updated=day_of(now - 30 * DAY))
+    ended_at(kept, near, now, "- [ ] Left then", updated=day_of(now - 5 * DAY))
     # And one the last pass saw open, with no status, ended since under the day it named,
     # in a file dated ahead: it ended when the system last changed that file.
     ended_at(kept, unsaid, now + 10 * DAY, updated=day_of(now - 30 * DAY))
     left = left_after(kept, *seen)
-    assert list(left) == [unsaid, noted]
-    assert minute(now) <= left[unsaid]["moved"] <= minute(time.time())
-    assert left[noted]["moved"] == minute(now - HOUR)
+    assert list(left) == [unsaid, near]
+    assert left[unsaid]["moved"] == minute((kept.quests / unsaid / "README.md").lstat().st_ctime)
+    over = calendar.timegm(time.strptime(day_of(now - 5 * DAY), "%Y-%m-%d")) + 36 * HOUR
+    assert left[near]["moved"] == minute(over)
+    # Each was read, and is named as ended.
+    index = kept.index()
+    ended = json.loads((kept.into / index["ended_list"]["name"]).read_bytes())
+    assert (ended, index["unread"]) == (sorted([back, ahead, near, unsaid]), [])
     # The pass after, which saw it open no more, holds each where it was put.
     assert left_after(kept, *seen) == left
+
+
+def a_quest_sat_on_or_noted_in_ended_no_second_time(kept: Kept) -> None:
+    seen = ["--seen", str(kept.root / "state" / "seen.json")]
+    now = time.time()
+    sat, noted, worked = "QEST-20261112-SATON0", "QEST-20261113-NOTED0", "QEST-20261114-WORKED"
+    ticked, undated, moved = "QEST-20261115-TICKED", "QEST-20261116-UNDATE", "QEST-20261117-MOVED0"
+    stray, retired = "QEST-20261109-STRAY0", "QEST-20261110-RETIRD"
+    retitled, moded = "QEST-20261111-RETITL", "QEST-20261118-MODED0"
+    names = [stray, retired, retitled, sat, noted, worked, ticked, undated, moved, moded]
+    # Each ended a day ago, under that day, four of them with a plan, and one of those
+    # with a file beside it that goes by no document's name.
+    for name in names:
+        ended_at(kept, name, now - DAY, updated=day_of(now - DAY))
+    with_plan = (sat, worked, stray, moded)
+    plans = {name: kept.quests / name / "plans" / "PLAN_1.md" for name in with_plan}
+    for planned in plans.values():
+        planned.parent.mkdir()
+        planned.write_text(plan("build", "- [ ] 1. Left in a plan"))
+    (plans[stray].parent / "a plan.md").write_text(plan("build", "- [ ] 1. Not listed"))
+    assert list(left_after(kept, *seen)) == names[::-1]
+    # A session that sits down on an ended quest at home, or leaves it, has the harness
+    # write its README under that day: who sits on it and the day, and no other word. One
+    # that writes in its Journey lays a note beside it too. Neither ended it again, nor
+    # did putting it under another quest, nor a README laid again with no day.
+    ended_at(kept, sat, now - HOUR, updated=day_of(now), sessions=SITTING)
+    ended_at(kept, stray, now - HOUR, updated=day_of(now), sessions=SITTING)
+    ended_at(kept, noted, now - HOUR, updated=day_of(now))
+    (kept.quests / noted / "attachments" / "journey").mkdir(parents=True)
+    (kept.quests / noted / "attachments" / "journey" / "today.md").write_text("Read again.")
+    ended_at(kept, moved, now - HOUR, updated=day_of(now), parent="QEST-20261101-ABOVE0", rank="3")
+    ended_at(kept, undated, now - HOUR)
+    # One whose plan was written since, though to the very size and date it had, one
+    # whose plan was given another mode and no other word, and one whose README leaves
+    # another line, under no day at that, ended anew as far as a pass can say. So did
+    # one that ended another way, and one under another title.
+    ended_at(kept, worked, now - HOUR, updated=day_of(now))
+    dated = plans[worked].lstat()
+    plans[worked].write_text(plan("build", "- [ ] 1. Left in a PLAN"))
+    os.utime(plans[worked], ns=(dated.st_atime_ns, dated.st_mtime_ns))
+    assert plans[worked].lstat().st_size == dated.st_size
+    ended_at(kept, moded, now - HOUR, updated=day_of(now), sessions=SITTING)
+    plans[moded].chmod(0o640)
+    ended_at(kept, ticked, now - HOUR / 2, "- [ ] Left", "- [ ] Left since")
+    others = ((retired, "Over", "retired"), (retitled, "Over and Out", "concluded"))
+    for name, title, status in others:
+        again = readme(name, title, "- [ ] Left", status=status, updated=day_of(now))
+        os.utime(kept.quest(name, again) / "README.md", (now - HOUR, now - HOUR))
+    left = left_after(kept, *seen)
+    let_go = [ticked, moded, worked, retitled, retired]
+    assert list(left) == [*let_go, moved, undated, noted, sat, stray]
+    anew = [left[name]["moved"] for name in let_go]
+    assert anew == [minute(now - HOUR / 2)] + [minute(now - HOUR)] * 4
+    held = {left[name]["moved"] for name in (moved, undated, noted, sat, stray)}
+    assert held == {minute(now - DAY)}
+    assert left[worked]["open"] == len(("left", "planned"))
+    # The pass after holds each where it was put, though a file that is no document was
+    # put beside a plan since: its folder changed, and no document in it.
+    (plans[stray].parent / "notes.txt").write_text("Read again.")
+    assert left_after(kept, *seen) == left
+    # Nor did a plan taken away end the quest it was in, as its session left.
+    plans[sat].unlink()
+    ended_at(kept, sat, now - HOUR / 2, updated=day_of(now))
+    assert left_after(kept, *seen)[sat]["moved"] == minute(now - DAY)
+
+
+def an_end_held_through_a_sitting_is_weighed_at_every_pass(kept: Kept) -> None:
+    seen = ["--seen", str(kept.root / "state" / "seen.json")]
+    now = time.time()
+    lined, planned, still = "QEST-20261118-LINED0", "QEST-20261119-PLANND", "QEST-20261120-STILL0"
+    penned, drafted = "QEST-20261121-PENNED", "QEST-20261122-DRAFTD"
+    shifted, inked, typed = "QEST-20261123-SHIFTD", "QEST-20261124-INKED0", "QEST-20261125-TYPED0"
+    names = (lined, planned, still, penned, drafted, shifted, inked, typed)
+    # Each ended a month ago, and goes by its id alone: one of them with a plan somebody
+    # dated a day ahead, which tells nothing of when it was written.
+    for name in names:
+        ended_at(kept, name, now - 30 * DAY, updated=day_of(now - 30 * DAY))
+    (kept.quests / still / "plans").mkdir()
+    (kept.quests / still / "plans" / "PLAN_1.md").write_text(plan("build", "- [ ] 1. Ahead"))
+    os.utime(kept.quests / still / "plans" / "PLAN_1.md", (now + DAY, now + DAY))
+    # A folder of plans written now and kept elsewhere, for one of them.
+    (kept.root / "aside" / "plans").mkdir(parents=True)
+    (kept.root / "aside" / "plans" / "PLAN_1.md").write_text(plan("build", "- [ ] 1. Moved in"))
+    assert left_after(kept, *seen) == {}
+    # A plan written by hand, with no README written after, moves no end by itself.
+    (kept.quests / penned / "plans").mkdir()
+    (kept.quests / penned / "plans" / "PLAN_1.md").write_text(plan("build", "- [ ] 1. Penned"))
+    assert left_after(kept, *seen) == {}
+    # A session sat down on each today. The one with a plan written since a pass first
+    # kept its end ended then, however many passes ran between.
+    for name in names:
+        ended_at(kept, name, now - HOUR, updated=day_of(now), sessions=SITTING)
+    assert {name: line["moved"] for name, line in left_after(kept, *seen).items()} == {
+        penned: minute(now - HOUR)
+    }
+    # What the session did after, the same day, ended the quest anew: a line it left in the
+    # README, or a plan it wrote. Leaving ended none.
+    after = ("- [ ] Left", "- [ ] Left by the one who sat")
+    ended_at(kept, lined, now - HOUR / 4, *after, updated=day_of(now), sessions=SITTING)
+    (kept.quests / planned / "plans").mkdir()
+    (kept.quests / planned / "plans" / "PLAN_1.md").write_text(plan("build", "- [ ] 1. New"))
+    ended_at(kept, planned, now - HOUR / 8, updated=day_of(now), sessions=SITTING)
+    ended_at(kept, still, now - HOUR / 8, updated=day_of(now))
+    # A plan the harness writes the same day comes with no README written after: its day
+    # is stamped already. Written so, or moved in as a folder whose files keep their
+    # times, with a file that is no document put in it after, it ended the quest when its
+    # README was last written. The pass says so of each, with the plan that told, however
+    # many they are.
+    for name in (drafted, inked, typed):
+        (kept.quests / name / "plans").mkdir()
+        (kept.quests / name / "plans" / "PLAN_1.md").write_text(plan("build", "- [ ] 1. New"))
+    (kept.root / "aside" / "plans").rename(kept.quests / shifted / "plans")
+    (kept.quests / shifted / "plans" / "notes.txt").write_text("Read again.")
+    ran = kept.run(*seen)
+    assert ran.returncode == 0, ran.stderr
+    (told,) = [line for line in ran.stderr.splitlines() if "since told" in line]
+    let_go = (drafted, shifted, inked, typed)
+    for_each = [f"{name} for plans/PLAN_1.md" for name in let_go]
+    assert told.endswith(": 4 of them, " + ", ".join(for_each)), told
+    left = kept.left()
+    assert list(left) == [planned, lined, *let_go[::-1], penned]
+    found = [left[name]["moved"] for name in (planned, lined, *let_go)]
+    assert found == [minute(now - HOUR / 8), minute(now - HOUR / 4)] + [minute(now - HOUR)] * 4
+    assert [left[name]["open"] for name in (planned, lined, *let_go)] == [2] * 6
+    # The pass after holds each where it was put, and so does one after a session left.
+    assert left_after(kept, *seen) == left
+    ended_at(kept, drafted, now - HOUR / 16, updated=day_of(now))
+    assert left_after(kept, *seen)[drafted]["moved"] == minute(now - HOUR)
+
+
+def a_document_no_pass_could_show_waits_for_the_next_write(kept: Kept) -> None:
+    seen = ["--seen", str(kept.root / "state" / "seen.json")]
+    now = time.time()
+    long_sat, bounded = "QEST-20261124-LNGSAT", "QEST-20261125-BOUNDD"
+    laid_back, relined = "QEST-20261126-LAIDBK", "QEST-20261127-RELIND"
+    names = (long_sat, bounded, laid_back, relined)
+    then = day_of(now - 60 * DAY)
+    # Three ended two months ago, and a session sat down on one of them over three weeks
+    # ago. The other's README was written an hour ago under a day five days gone, which
+    # it ended by.
+    for name in (long_sat, laid_back, relined):
+        ended_at(kept, name, now - 60 * DAY, updated=then)
+    assert left_after(kept, *seen) == {}
+    ended_at(kept, long_sat, now - 22 * DAY, updated=day_of(now - 22 * DAY), sessions=SITTING)
+    ended_at(kept, bounded, now - HOUR, updated=day_of(now - 5 * DAY))
+    over = calendar.timegm(time.strptime(day_of(now - 5 * DAY), "%Y-%m-%d")) + 36 * HOUR
+    assert [line["moved"] for line in left_after(kept, *seen).values()] == [minute(over)]
+    # A plan written in each by hand, with no README written after, moves no end: three
+    # would still be past the three weeks, and the other is where its day puts it.
+    for name in names:
+        (kept.quests / name / "plans").mkdir()
+        (kept.quests / name / "plans" / "PLAN_1.md").write_text(plan("build", "- [ ] 1. New"))
+    ran = kept.run(*seen)
+    assert (ran.returncode, "since told" in ran.stderr) == (0, False), ran.stderr
+    assert [line["moved"] for line in kept.left().values()] == [minute(over)]
+    # Nor does a README laid again under the day it named, with the words it had or with
+    # a line more: it ended by that day still, and no pass lists it.
+    relined_left = ("- [ ] Left", "- [ ] Left then")
+    ended_at(kept, laid_back, now - HOUR, updated=then)
+    ended_at(kept, relined, now - HOUR, *relined_left, updated=then)
+    assert [line["moved"] for line in left_after(kept, *seen).values()] == [minute(over)]
+    # None of those passes spent the plan: the next session to sit down on each ended it.
+    for name in (long_sat, bounded, laid_back):
+        ended_at(kept, name, now - HOUR / 2, updated=day_of(now), sessions=SITTING)
+    ended_at(kept, relined, now - HOUR / 2, *relined_left, updated=day_of(now), sessions=SITTING)
+    left = left_after(kept, *seen)
+    assert {name: line["moved"] for name, line in left.items()} == dict.fromkeys(
+        sorted(names, reverse=True), minute(now - HOUR / 2)
+    )
+
+
+def a_folder_of_documents_unlisted_holds_no_end(kept: Kept) -> None:
+    record = kept.root / "state" / "seen.json"
+    now = time.time()
+    unsearched = "QEST-20261128-UNSRCH"
+    # Two quests that ended a month ago with a plan, which a session sat down on today.
+    modes = {ENDED: 0, unsearched: 0o444}
+    for name in modes:
+        ended_at(kept, name, now - 30 * DAY, updated=day_of(now - 30 * DAY))
+        (kept.quests / name / "plans").mkdir()
+        (kept.quests / name / "plans" / "PLAN_1.md").write_text(plan("build", "- [ ] 1. Left"))
+    ends_after(kept, record)
+    for name in modes:
+        ended_at(kept, name, now - HOUR, updated=day_of(now), sessions=SITTING)
+    ends_after(kept, record)
+    assert kept.left() == {}
+    # Plans in a folder a pass can't list may be others than it held, and one it can list
+    # and not search holds a plan it can't ask after, so each quest ended when its README
+    # was last written. An account that may list any folder, as a build's may be, has
+    # none to be refused.
+    if not os.geteuid():
+        print("not run as this account: a folder of documents it may not list")
+        return
+    for name, mode in modes.items():
+        (kept.quests / name / "plans").chmod(mode)
+    shut = kept.quests / unsearched / "plans"
+    try:
+        found = [ends_after(kept, record, told=True)]
+        listed = (sorted(kept.left()), kept.index()["unread"])
+        # Each ended so once: the session leaving, with the folder as it was, ends it no more.
+        for name in modes:
+            ended_at(kept, name, now - HOUR / 2, updated=day_of(now))
+        found.append(ends_after(kept, record))
+        # A plan written while its folder stood open between two passes can't be asked
+        # after still, and goes by when its folder changed: its quest ended as that
+        # session left. So did the other's, once its folder opened and showed its plan.
+        shut.chmod(0o755)
+        (shut / "PLAN_1.md").write_text(plan("build", "- [ ] 1. Left"))
+        shut.chmod(0o444)
+        found.append(ends_after(kept, record, told=True))
+        (kept.quests / ENDED / "plans").chmod(0o755)
+        found.append(ends_after(kept, record, told=True))
+    finally:
+        for name in modes:
+            (kept.quests / name / "plans").chmod(0o755)
+    put = [{name: minute(end["at"]) for name, end in each.items()} for each in found]
+    first, last = (dict.fromkeys(modes, minute(now - at)) for at in (HOUR, HOUR / 2))
+    assert put == [first, first, first | {unsearched: last[unsearched]}, last]
+    # Each is listed with what its README leaves, and neither as unread.
+    assert listed == (sorted(modes), []), listed
+
+
+def a_clock_set_behind_keeps_no_end_and_says_so_once(kept: Kept) -> None:
+    record = kept.root / "state" / "seen.json"
+    seen = ["--seen", str(record)]
+    now = time.time()
+    names = [ENDED, *(f"QEST-2026112{more}-BEHIND" for more in range(4))]
+    for name in names:
+        ended_at(kept, name, now - HOUR)
+    # Under a clock a month behind, each README's date and the system's own are both ahead.
+    # Each quest is put at that pass's time, which is not kept: kept, it would hold the
+    # quest a month back under every clock after. It is said on one line however many
+    # they are, with how many and the first of them.
+    ran = kept.run(*seen, through=clock_off(kept, "-30d"))
+    assert ran.returncode == 0, ran.stderr
+    said = "whose README is dated ahead of the clock, by the system too"
+    (told,) = [line for line in ran.stderr.splitlines() if said in line]
+    count, _, first = told.rpartition(": ")[2].partition(" of them, ")
+    named = first.removesuffix(" and others").split(", ")
+    assert (count, first.endswith(" and others"), len(named)) == (str(len(names)), True, 3)
+    assert set(named) < set(names)
+    assert kept.left()[ENDED]["moved"] < minute(now - 29 * DAY)
+    assert json.loads(record.read_text())["ended"] == {}
+    # A pass under a clock that is right puts each where its README was written, and keeps that.
+    assert left_after(kept, *seen)[ENDED]["moved"] == minute(now - HOUR)
+    ends = json.loads(record.read_text())["ended"]
+    assert sorted(ends) == sorted(str(kept.quests / name) for name in names)
+
+
+def an_end_kept_under_another_clock_is_weighed_as_any(kept: Kept) -> None:
+    record = kept.root / "state" / "seen.json"
+    seen = ["--seen", str(record)]
+    now = time.time()
+    late, between = "QEST-20261122-LATE00", "QEST-20261124-BETWEN"
+    # An end first kept under a clock a month ahead is kept as found, with a time for that
+    # pass that hasn't come, and with what the quest held.
+    for name in (late, between):
+        ended_at(kept, name, now - HOUR)
+    assert kept.run(*seen, through=clock_off(kept, "+30d")).returncode == 0
+    ends = json.loads(record.read_text())["ended"]
+    kept_so = [ends[str(kept.quests / name)] for name in (late, between)]
+    assert [(end["seen"] > now + 29 * DAY, end["holds"]) for end in kept_so] == [(True, {})] * 2
+    # No clock is asked whether a document was written since: a session sitting down on
+    # each ended the one a plan was written in after that pass, and not the other.
+    (kept.quests / between / "plans").mkdir()
+    (kept.quests / between / "plans" / "PLAN_1.md").write_text(plan("build", "- [ ] 1. New"))
+    for name in (late, between):
+        ended_at(kept, name, now - HOUR / 4, sessions=SITTING)
+    left = left_after(kept, *seen)
+    put = (minute(now - HOUR), minute(now - HOUR / 4))
+    assert (left[late]["moved"], left[between]["moved"]) == put
+    # That pass ran under a clock behind the last pass's, so it took nothing anew of what
+    # either held, and neither did one set five minutes behind it, no further back than
+    # each README's date, which kept each end as it was. The plan those listed ended its
+    # quest once more as the session left, and no more as another sat down.
+    ran = kept.run(*seen, through=clock_off(kept, "-5m"))
+    assert (ran.returncode, "dated ahead" in ran.stderr) == (0, False), ran.stderr
+    for name in (late, between):
+        ended_at(kept, name, now - HOUR / 16)
+    put = (put[0], minute(now - HOUR / 16))
+    left = left_after(kept, *seen)
+    assert (left[late]["moved"], left[between]["moved"]) == put
+    for name in (late, between):
+        ended_at(kept, name, now - HOUR / 32, sessions=SITTING)
+    left = left_after(kept, *seen)
+    assert (left[late]["moved"], left[between]["moved"]) == put
+
+
+def a_pass_under_a_clock_behind_the_last_takes_nothing_anew(kept: Kept) -> None:
+    seen = ["--seen", str(kept.root / "state" / "seen.json")]
+    now = time.time()
+    # A quest ended two months ago, and a session sat down on it 25 days ago: past the
+    # three weeks by a clock that is right, and inside them by one five days behind.
+    ended_at(kept, ENDED, now - 60 * DAY, updated=day_of(now - 60 * DAY))
+    assert left_after(kept, *seen) == {}
+    ended_at(kept, ENDED, now - 25 * DAY, updated=day_of(now - 25 * DAY), sessions=SITTING)
+    assert left_after(kept, *seen) == {}
+    # A plan written by hand since is one no pass could show, and none spends it.
+    (kept.quests / ENDED / "plans").mkdir()
+    (kept.quests / ENDED / "plans" / "PLAN_1.md").write_text(plan("build", "- [ ] 1. New"))
+    assert left_after(kept, *seen) == {}
+    # A pass under a clock five days behind lists the quest, and no pass after it does.
+    ran = kept.run(*seen, through=clock_off(kept, "-5d"))
+    assert (ran.returncode, "since told" in ran.stderr) == (0, True), ran.stderr
+    assert kept.left()[ENDED]["moved"] == minute(now - 25 * DAY)
+    assert left_after(kept, *seen) == {}
+    # It took nothing anew of what the quest held, so the next session to sit down ended it.
+    ended_at(kept, ENDED, now - HOUR, updated=day_of(now), sessions=SITTING)
+    assert left_after(kept, *seen)[ENDED]["moved"] == minute(now - HOUR)
+
+
+def an_end_an_earlier_program_kept_is_weighed_by_its_pass(kept: Kept) -> None:
+    record = kept.root / "state" / "seen.json"
+    now = time.time()
+    quiet, gapped, garbled = "QEST-20261129-QUIET0", "QEST-20261130-GAPPED", "QEST-20261201-GARBLD"
+    clocked, resat = "QEST-20261202-CLOCKD", "QEST-20261203-RESAT0"
+    shifted, noted = "QEST-20261204-SHIFTD", "QEST-20261205-NOTED0"
+    names, sat = (quiet, gapped, garbled, clocked), (resat, shifted, noted)
+    # Each ended a month ago with a plan, and a pass kept its end. A session sat down on
+    # three of them today, which a pass kept too, and research was written and kept
+    # elsewhere.
+    for name in (*names, *sat):
+        ended_at(kept, name, now - 30 * DAY, updated=day_of(now - 30 * DAY))
+        (kept.quests / name / "plans").mkdir()
+        (kept.quests / name / "plans" / "PLAN_1.md").write_text(plan("build", "- [ ] 1. Left"))
+    (kept.root / "aside" / "research").mkdir(parents=True)
+    (kept.root / "aside" / "research" / "RESEARCH_1.md").write_text(plan("build", "- [ ] 1. In"))
+    ends_after(kept, record)
+    for name in sat:
+        ended_at(kept, name, now - HOUR, updated=day_of(now), sessions=SITTING)
+    ends = ends_after(kept, record)
+    assert [sorted(ends[name]["holds"]) for name in (*names, *sat)] == [["plans/PLAN_1.md"]] * 7
+    assert kept.left() == {}
+    # An earlier program kept when its pass ran and nothing of what the quest held, or
+    # the record holds no time for a plan, or that pass ran under a clock a day ahead.
+    was = json.loads(record.read_text())
+    for name in (*names, *sat):
+        del was["ended"][str(kept.quests / name)]["holds"]
+    was["ended"][str(kept.quests / garbled)]["holds"] = {"plans/PLAN_1.md": "soon"}
+    was["ended"][str(kept.quests / clocked)]["seen"] = now + DAY
+    record.write_text(json.dumps(was))
+    # A plan written again by hand since that pass, in a folder that didn't change, with
+    # no README written after, moves no end past the three weeks. Of those sat on inside
+    # them, the folder of research moved in, whose file bears the time it was written
+    # at, ended its quest as that README was written, and so did a file that is no
+    # document put beside a plan: by a time alone a folder that changed may hold any
+    # document anew. The pass says so of each.
+    (kept.quests / gapped / "plans" / "PLAN_1.md").write_text(plan("build", "- [ ] 1. Since"))
+    (kept.root / "aside" / "research").rename(kept.quests / shifted / "research")
+    (kept.quests / noted / "plans" / "notes.txt").write_text("Read again.")
+    ran = kept.run("--seen", str(record))
+    assert ran.returncode == 0, ran.stderr
+    (told,) = [line for line in ran.stderr.splitlines() if "since told" in line]
+    for_each = (f"{shifted} for research/RESEARCH_1.md", f"{noted} for plans/PLAN_1.md")
+    assert told.endswith(": 2 of them, " + ", ".join(for_each)), told
+    put = dict.fromkeys((noted, shifted), minute(now - HOUR))
+    assert {name: line["moved"] for name, line in kept.left().items()} == put
+    # What its pass's time can say a quest held is kept as held from here on: all of it
+    # where nothing changed since, and nothing of a folder that changed or where that
+    # time is ahead of the clock. What the two listed hold is taken anew.
+    ends = ends_after(kept, record)
+    held = [sorted(ends[name]["holds"]) for name in (*names, *sat)]
+    one = ["plans/PLAN_1.md"]
+    assert held == [one, [], one, [], one, [*one, "research/RESEARCH_1.md"], one]
+    # A session sitting down on each of the first four ended the two with something no
+    # time vouched for, and neither of the others.
+    for name in names:
+        ended_at(kept, name, now - HOUR, updated=day_of(now), sessions=SITTING)
+    ends_after(kept, record)
+    left = kept.left()
+    assert {name: line["moved"] for name, line in left.items()} == put | dict.fromkeys(
+        (clocked, gapped), minute(now - HOUR)
+    )
 
 
 def a_dear_ended_quest_costs_no_open_quest_its_place(kept: Kept) -> None:
@@ -1039,6 +1462,12 @@ def what_no_page_shows_is_left_out_or_withheld_with_why(kept: Kept) -> None:
     assert written.count(token[1:10].encode()) == 0, "part of a token went out"
 
 
+def spent(before: os.times_result, after: os.times_result) -> float:
+    """Give the seconds of the machine's time the programs run between two readings took."""
+    began = before.children_user + before.children_system
+    return after.children_user + after.children_system - began
+
+
 def a_document_no_person_wrote_costs_a_pass_little(kept: Kept) -> None:
     # Each of these once took a pass longer than its hour: a line of one long run of marks,
     # a plan of fences nothing closes, and a plan of nothing but boxes.
@@ -1067,8 +1496,17 @@ def a_document_no_person_wrote_costs_a_pass_little(kept: Kept) -> None:
         **{f"plans__PLAN_8{more}": plan("build", *flags) for more in range(FLAG_PLANS)},
     )
     seen = kept.root / "state" / "seen.json"
-    ran = kept.run("--seen", str(seen))
+    reads = ["--reads-for", str(READS_HERE), "--weighs-for", str(READS_HERE)]
+    before = os.times()
+    ran = kept.run("--seen", str(seen), *reads)
+    after = os.times()
     assert ran.returncode == 0
+    # A pass that stopped reading afresh would fail what follows as if it read wrongly.
+    slow = "the machine is too full or too slow for this case: the pass stopped reading afresh"
+    assert "gone on too long" not in ran.stderr, slow
+    cost = spent(before, after)
+    dear = f"the pass took {cost:.0f} seconds of the machine's time: its documents cost "
+    assert cost < MOST_COST, dear + f"more than the {MOST_COST} they may, on this machine"
     # A document turned away for what it holds is kept as that, and not gone through again.
     settled = {
         Path(name).name: file["refused"]
@@ -1647,6 +2085,14 @@ def main() -> None:
         a_quest_ended_when_a_pass_first_found_it_ended,
         a_quest_that_ended_again_ended_the_second_time,
         an_end_let_go_is_bounded_by_the_day_its_readme_names,
+        a_quest_sat_on_or_noted_in_ended_no_second_time,
+        an_end_held_through_a_sitting_is_weighed_at_every_pass,
+        a_document_no_pass_could_show_waits_for_the_next_write,
+        a_folder_of_documents_unlisted_holds_no_end,
+        a_clock_set_behind_keeps_no_end_and_says_so_once,
+        an_end_kept_under_another_clock_is_weighed_as_any,
+        a_pass_under_a_clock_behind_the_last_takes_nothing_anew,
+        an_end_an_earlier_program_kept_is_weighed_by_its_pass,
         a_late_pass_counts_what_it_didnt_read_of_a_quest_that_ended,
         a_quest_is_its_folder_whatever_its_readme_claims,
         an_ended_documents_lines_are_counted_apart,
@@ -1678,7 +2124,7 @@ def main() -> None:
     ]
     for case in cases:
         with tempfile.TemporaryDirectory() as root:
-            case(Kept(sys.argv[1], Path(root)))
+            case(Kept(sys.argv[1], Path(root), sys.argv[2]))
         print(f"ok  {case.__name__}")
 
 

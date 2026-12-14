@@ -124,9 +124,9 @@ impl Guard {
             disks: None,
             stop: Box::new(|| false),
             writers: Writers::default(),
-            left_behind: super::runaways::LeftBehind::default(),
-            scopes_due: Some((f64::NEG_INFINITY, 0.0)),
-            scopes_refused: None,
+            writers_unread: super::outage::Outage::default(),
+            left_behind: super::left_behind::LeftBehind::default(),
+            own_scopes: super::runaways::OwnScopes::default(),
             unread: (0, None),
             damaged: kept.damaged,
             kept: Vec::new(),
@@ -274,15 +274,14 @@ impl Guard {
         let spaced = self.surveys_spaced(tick.wall);
         let store = self.store().map(|(_, store)| store);
         for (&device, watched) in &mut self.watched {
-            let Ok(space) = (self.measure)(&watched.path) else {
-                watched.space = None;
+            let Some(space) = watched.measured(tick, (self.measure)(&watched.path)) else {
                 continue;
             };
             let thresholds = Thresholds::new(&self.config.bands, space.total);
-            watched.band = thresholds.band(&space, watched.band);
+            watched.band = thresholds.band(&space, watched.spend_left());
             self.delete_rest.measured(store, device, watched.band);
             watched.fill.observe(tick.monotonic, space.free);
-            (watched.space, watched.passed_since) = (Some(space), false);
+            (watched.space, watched.measured_since) = (Some(space), true);
             forgot |= healthy_ends_rest(watched, &mut self.memory);
             let decision = decide(&Situation {
                 band: watched.band,

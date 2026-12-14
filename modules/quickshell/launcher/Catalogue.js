@@ -43,7 +43,7 @@ const LOOKUPS = "keyboard:key:";
 // a window or a program closed, a call left, a session locked or ended, a radio or a device
 // turned off or forgotten, the screen shared, firmware installed, a security setting fwupd
 // fixes or puts back, or a review a session approved for him taken back. The catalogue's run
-// from outside offers these and never does them; a terminal's do asks first unless told --yes.
+// from outside never does these (launcher/Reached.js); a terminal's do asks unless told --yes.
 const DISRUPTIVE = new Set(["close", "quit", "leave", "lock", "sleep", "reboot", "stop", "off",
     "turn off", "forget", "disconnect", "share", "install", "fix", "undo", "withdraw"]);
 

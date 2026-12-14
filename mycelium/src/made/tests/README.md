@@ -12,3 +12,8 @@ earlier, and takes one out of each that stands.
 machine: the book keeps one that reads as a name, and one that
 doesn't leaves the machine made and kept with none, the log told
 which machine's.
+
+`released.rs` holds the cases of what a place's newest line says
+was released there: the machine a release named, and none where a
+make stands at the place, where the book keeps no line of it, and
+where the line is another realm's.

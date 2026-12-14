@@ -117,6 +117,9 @@ let
     # both the hind half's.
     foreFoot.pixels = flipped "walkingA" 7 3;
     hindFoot.pixels = flipped "walkingA" 7 4;
+    # Stride A with that foot moved and a pixel of its body too, as a
+    # walk drawn whole moves from one drawing to the next.
+    strode.pixels = lib.imap0 (y: row: if y == 3 then flip 1 row else row) (flipped "walkingA" 7 3);
     # Stride A's feet stepping fore, hind, fore, hind and fore again,
     # back to A, so the walk shuffles only across its end.
     wrapB.pixels = feet "#.###.#.";
@@ -286,6 +289,32 @@ let
   finerFoot = finer [ "walkingA" "foreFoot" ] [ "nothingHere" ];
   finerTailed = finer [ "walkingA" "tailed" "walkingB" "walkingD" ] [ "nothingHere" ];
   finerShrunk = finer drawnWalk [ "shrunk" ];
+  # The rule a walk drawn whole is held to, on the same copies: each
+  # drawing moves its feet and what's above them from the one before.
+  wholly =
+    strides:
+    poseFaults {
+      sitting = "nothingHere";
+      poses = [ "nothingHere" ];
+      walkedFrom = null;
+      meant = null;
+      glyphs = planted;
+      whole = true;
+      inherit strides;
+    };
+  whollyStrode = wholly [
+    "walkingA"
+    "strode"
+  ];
+  whollyStiff = wholly [
+    "walkingA"
+    "foreFoot"
+  ];
+  whollySkidding = wholly [
+    "walkingC"
+    "shifted"
+  ];
+  whollyPairs = wholly drawnWalk;
   # The words the planted strides mean unless a plant says otherwise.
   ownPose = "its own pose";
   meantAs =
@@ -352,6 +381,27 @@ let
             "walkingC"
             "raised"
           ]).said;
+    }
+    {
+      faults = whollyStrode;
+      reason = "a walk drawn whole, its feet and its body moved each drawing, held";
+      holds = whollyStrode.ok;
+    }
+    {
+      faults = whollyStiff;
+      reason = "a walk drawn whole with only a foot moved, refused as stiff";
+      holds =
+        !whollyStiff.ok && lib.hasInfix "walkingA to foreFoot, nothing but its feet moved" whollyStiff.said;
+    }
+    {
+      faults = whollySkidding;
+      reason = "a walk drawn whole with only its body moved, refused as no foot moved";
+      holds = !whollySkidding.ok && lib.hasInfix "walkingC to shifted, no foot moved" whollySkidding.said;
+    }
+    {
+      faults = whollyPairs;
+      reason = "the pairs' walk, its body still, refused where a walk is drawn whole";
+      holds = !whollyPairs.ok && lib.hasInfix "nothing but its feet moved" whollyPairs.said;
     }
     {
       faults = finerFoot;

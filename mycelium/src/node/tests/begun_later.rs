@@ -248,7 +248,7 @@ async fn thirty_returns_held_back_are_all_begun_at_the_look_that_finds_the_cause
 async fn a_return_no_machine_takes_now_is_asked_again_at_the_pace_its_line_keeps() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let skiff = booted(dir.path());
-    let far = placement::tests::machine("far-room", "linux", 8, &[]);
+    let far = placement::tests::machine("far-rook", "linux", 8, &[]);
     skiff.store.put_machine(&far).expect("a machine is kept");
     declares(&skiff, |said| said.sessions_at_most = Some(0));
     let before = crate::lines::said().len();
@@ -344,7 +344,7 @@ async fn a_long_reason_no_return_is_begun_is_said_by_its_opening_and_a_count() {
 // lacks nothing begins the session, on a room marked to take no new
 // seat.
 #[tokio::test]
-async fn a_return_waits_for_the_record_its_room_has_not_written_yet() {
+async fn a_return_waits_for_the_record_its_queue_has_not_written_yet() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let mut skiff = booted(dir.path());
     let told = feels_its_room(&mut skiff, dir.path());

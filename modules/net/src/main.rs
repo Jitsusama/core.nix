@@ -100,6 +100,12 @@ fn run(context: &Context) -> Result<(), Failure> {
             let network = record()?;
             television::apps::apps(context, &network, named(&network, name)?)
         }
+        // An app's name of two words is taken unquoted as well.
+        ["devices" | "device", name, "apps", act, app @ ..] => {
+            let network = record()?;
+            let app = app.join(" ");
+            television::apps::open::act(context, &network, named(&network, name)?, act, &app)
+        }
         ["devices" | "device", name, "wake"] => {
             let network = record()?;
             television::wake(context, &network, named(&network, name)?)

@@ -16,9 +16,9 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 use terminal_kit::layout::{self, Align, Room};
-use terminal_kit::{Context, Exit, Failure, Pen};
+use terminal_kit::{Context, Failure, Pen};
 
-use super::{allowed_before, away, off_home_now, reached, said, television, word_for};
+use super::{allowed_before, away, off_home_now, reached, said, television, unanswered};
 use crate::model::{Device, Network, ScreenApp};
 use crate::sources::samsung;
 
@@ -53,6 +53,11 @@ const LONGEST: u64 = 4 * 1024;
 
 /// The longest name an app is said with: a TV's are a few words.
 const LONGEST_NAME: usize = 100;
+
+/// Why an id is unsaid where the TV refused to say of it, before its status.
+const REFUSED: &str = "it refused to say";
+/// Why an id is unsaid where the TV's page about it is no whole app's.
+const OTHERWISE: &str = "it answered otherwise than a TV does";
 
 /// An app the TV has installed, and how it stands.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -310,10 +315,10 @@ fn app_answered(id: &str, answer: Result<String, ureq::Error>) -> Result<Option<
         Ok(text) => match serde_json::from_str::<Value>(&text).map(|said| page(id, &said)) {
             Ok(Page::App(app)) => Ok(Some(app)),
             Ok(Page::NotIt) => Ok(None),
-            Ok(Page::Otherwise) | Err(_) => Err("it answered otherwise than a TV does".to_owned()),
+            Ok(Page::Otherwise) | Err(_) => Err(OTHERWISE.to_owned()),
         },
         Err(ureq::Error::StatusCode(404)) => Ok(None),
-        Err(ureq::Error::StatusCode(status)) => Err(format!("it refused to say: {status}")),
+        Err(ureq::Error::StatusCode(status)) => Err(format!("{REFUSED}: {status}")),
         Err(error) => Err(error.to_string()),
     }
 }
@@ -510,14 +515,18 @@ fn looked_by<'a>(
     if let Some(why) = sweep.silence(within) {
         return Err(why);
     }
-    // At a doubling, the TV said it hasn't each app not held since the sweep began.
+    // At a doubling, the TV said it hasn't each app not held since the sweep began, so one
+    // left unasked isn't held again; but one is where the look finds an app, since a TV
+    // awake now may have said it just as it woke, and an ask failed now always is.
     let said = |id: &&str| match &last.installed {
         Some(held) if last.doubling() && !held.is_empty() => !held.iter().any(|one| one == id),
         _ => false,
     };
     let kept = |id: &&str| {
-        let unsaid = sweep.unsaid().any(|unsaid| unsaid == *id) && !said(id);
-        sweep.apps.iter().any(|app| app.id == *id) || unsaid
+        let unsure = sweep.unsure.iter().any(|(one, _)| one == id);
+        let unasked = sweep.unasked.iter().any(|one| one == id);
+        let dropped = said(id) && sweep.apps.is_empty();
+        sweep.apps.iter().any(|app| app.id == *id) || unsure || (unasked && !dropped)
     };
     // In the TV's own order, whatever order they were asked in.
     let installed: Vec<String> = ids
@@ -527,12 +536,11 @@ fn looked_by<'a>(
         .filter(kept)
         .map(str::to_owned)
         .collect();
-    // A doubling sweep that finds apps was as whole as the hourly one,
-    // and a list of apps the TV owned to coming back empty starts the
-    // doubling over. One that heard of none, only asks to make again,
-    // found nothing to start the hour from, nor do those asks answered
-    // at a later look.
-    let swept = asking.len() == ids.len() && !sweep.apps.is_empty();
+    // A doubling sweep that finds apps and hears of each was as whole as the hourly one, and
+    // a list of apps the TV owned to coming back empty starts the doubling over; one that
+    // heard of none, or left asks to make again, or those asks answered later, start none.
+    let heard = sweep.unsaid().next().is_none();
+    let swept = asking.len() == ids.len() && !sweep.apps.is_empty() && heard;
     let emptied = installed.is_empty()
         && last.owned
         && last.installed.as_ref().is_some_and(|had| !had.is_empty());
@@ -631,14 +639,9 @@ impl Screens {
                     }
                 }
                 Err(why) => {
-                    // A TV owning to apps, or holding a cut-short
-                    // sweep's asks to make again, counts it, so asks
-                    // that keep failing still reach the hour's sweep of
-                    // every app. Only a look at a doubling sweep of one
-                    // owning to none doesn't: its count is when it's next
-                    // swept, and a look failing there would spend that
-                    // sweep until the next, where uncounted it's swept
-                    // again the next minute.
+                    // Counted where the doc says, so asks that keep failing
+                    // still reach the hour's sweep; one at a doubling isn't,
+                    // so it's swept again the next minute.
                     let counting = |last: &&mut Screen| {
                         let holds = last.installed.as_ref().is_some_and(|had| !had.is_empty());
                         !last.doubling() && (last.owned || holds)
@@ -678,7 +681,7 @@ fn lookable(tv: &samsung::Asked) -> Option<IpAddr> {
 /// once it has answered on it, so one kept for the next ask would be found
 /// closed: each ask opens its own.
 pub fn agent() -> ureq::Agent {
-    ureq::Agent::config_builder()
+    crate::sources::at_home()
         .timeout_global(Some(ASKED))
         .max_redirects(0)
         .max_idle_connections(0)
@@ -720,14 +723,6 @@ pub fn apps(context: &Context, network: &Network, device: &Device) -> Result<(),
         &answer(device, &apps, unsaid),
         &view(device, &apps, unsaid, &context.out, context.room),
     )
-}
-
-/// Why the apps weren't listed when the TV didn't answer: likely in
-/// standby, which waking ends.
-fn unanswered(device: &Device, why: &str) -> Failure {
-    Failure::new(Exit::Unavailable, format!("{} didn't answer", device.name))
-        .because(format!("{why}; a TV in standby answers nothing"))
-        .try_this(format!("net devices {} wake", word_for(device)))
 }
 
 /// `net.apps/1`: the apps a TV has installed, in `order`'s order, each
@@ -786,6 +781,9 @@ fn rows_of(apps: &[App]) -> Vec<Vec<String>> {
         })
         .collect()
 }
+
+#[path = "open.rs"]
+pub mod open;
 
 #[cfg(test)]
 #[path = "apps_tests.rs"]

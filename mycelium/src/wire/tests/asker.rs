@@ -1,0 +1,84 @@
+//! Which session asked a start: the id of the asking session, as its
+//! own machine's node proved it, said as `asker` among who asked the
+//! start, as the socket reads it and writes it back.
+
+use serde_json::json;
+
+use super::behind::{words, written_of};
+
+/// Who asked a start, the cell OSPREY, saying `more` after the hash
+/// of its seed, each key as written.
+fn asked_by_osprey(more: &str) -> String {
+    let words = words();
+    format!(r#"{{"by":{{"cell":"OSPREY"}},"at":1,"words":"{words}"{more}}}"#)
+}
+
+// An agent may read the entries of a session it started itself, so
+// a start carries, among who asked it, which session did: an id of
+// 1 to 64 lowercase letters, digits and dashes, written back as it
+// was read.
+#[test]
+fn a_start_says_which_session_asked_it_and_writes_it_back() {
+    let longest = "a".repeat(64);
+    for id in ["s-osprey-01", "7", longest.as_str()] {
+        let written = written_of(&asked_by_osprey(&format!(r#","asker":"{id}""#)));
+        assert_eq!(
+            written.get("asker"),
+            Some(&json!(id)),
+            "wanted the asking session written back as it was read: {written}"
+        );
+        assert_eq!(
+            written.get("by"),
+            Some(&json!({"cell": "OSPREY"})),
+            "wanted who asked to stand beside it: {written}"
+        );
+    }
+}
+
+// The person's own login runs in no session, so a start the person
+// asked says none, whatever its line says.
+#[test]
+fn a_start_the_person_asked_says_no_asking_session() {
+    let words = words();
+    let persons = format!(r#"{{"by":"person","at":1,"words":"{words}","asker":"s-osprey-01"}}"#);
+    let written = written_of(&persons);
+    assert_eq!(
+        written.get("asker"),
+        None,
+        "wanted no asking session of the person's own ask: {written}"
+    );
+    assert_eq!(
+        written.get("by"),
+        Some(&json!("person")),
+        "wanted who asked to stand: {written}"
+    );
+}
+
+// A word a later build writes in another shape, or a line that says
+// it twice, costs a start that word alone: who asked it is read all
+// the same, and no session is read as the one that asked.
+#[test]
+fn an_asking_session_said_as_no_id_or_twice_costs_a_start_that_word_alone() {
+    let long = format!(r#","asker":"{}""#, "a".repeat(65));
+    for (how, more) in [
+        ("twice", r#","asker":"s-1","asker":"s-1""#),
+        ("as a number", r#","asker":7"#),
+        ("as nothing", r#","asker":null"#),
+        ("as no characters", r#","asker":"""#),
+        ("in capitals", r#","asker":"S-OSPREY""#),
+        ("with a blank", r#","asker":"s osprey""#),
+        ("in 65 characters", long.as_str()),
+    ] {
+        let written = written_of(&asked_by_osprey(more));
+        assert_eq!(
+            written.get("asker"),
+            None,
+            "said {how}, wanted it unsaid: {written}"
+        );
+        assert_eq!(
+            written.get("by"),
+            Some(&json!({"cell": "OSPREY"})),
+            "said {how}, wanted who asked to stand: {written}"
+        );
+    }
+}

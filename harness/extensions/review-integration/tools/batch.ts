@@ -460,6 +460,15 @@ function threadWhere(thread: Thread): string {
 }
 
 /**
+ * Whether an item posts under the change itself, on no line and in no
+ * thread: what `say.ts` refuses on a change the person did not write,
+ * where such words go as a review.
+ */
+export function saysUnderTheChange(item: SayItem): boolean {
+	return item.action === "comment";
+}
+
+/**
  * The exchange so far, for the gate to quote.
  *
  * What is being answered is as much a part of the decision as what is

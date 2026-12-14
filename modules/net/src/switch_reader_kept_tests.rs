@@ -3,11 +3,17 @@
 //! round, so removing it learns the switch anew without a restart, and a
 //! keep that failed made again before the file is read.
 
-use super::tests::{ANOTHER, MAC, PASSWORD, round, switch_on_loopback};
+use super::tests::{ANOTHER, MAC, PASSWORD, round, signed_in_by_now, switch_on_loopback};
 use super::*;
 
 /// Where a test's switch is said to be, in what's journalled.
 const ADDRESS: &str = "10.0.0.2";
+
+/// What the journal says of removing the kept file, before naming it:
+/// the warning first, so a line cut short drops the name before it.
+const REMOVING_SAID: &str = "removing the file that keeps it anywhere but at home sends its \
+                             password to whatever answers there, and removing it at home \
+                             learns the switch anew";
 
 fn folder(name: &str) -> PathBuf {
     let folder =
@@ -49,11 +55,13 @@ fn a_kept_file_removed_learns_the_switch_anew_without_a_restart() {
     fs::write(&file, format!("{MAC}\n")).expect("the kept file");
     let mut keeping = kept_at(&file);
     let start = keeping.told(ADDRESS);
-    assert!(
-        start.as_deref().is_some_and(|said| {
-            said.contains(MAC) && said.contains("removing that file learns it anew")
-        }),
-        "the start doesn't say which box is kept and the way out: {start:?}"
+    let path = file.display();
+    assert_eq!(
+        start,
+        Some(format!(
+            "the switch is kept as the box answering from {MAC}; {REMOVING_SAID}: {path}"
+        )),
+        "the start doesn't say which box is kept, the warning, the way out, then where"
     );
     assert_eq!(
         keeping.reread(ADDRESS),
@@ -62,11 +70,14 @@ fn a_kept_file_removed_learns_the_switch_anew_without_a_restart() {
     );
     fs::remove_file(&file).expect("the file removed");
     let removed = keeping.reread(ADDRESS);
-    assert!(
-        removed
-            .as_deref()
-            .is_some_and(|said| said.starts_with("no hardware address is kept")),
-        "a file removed wasn't said: {removed:?}"
+    assert_eq!(
+        removed.as_deref(),
+        Some(
+            "no hardware address is kept for the switch yet: the first box the neighbour table \
+             lists at 10.0.0.2 to serve its status is kept as it, and until one does every box \
+             listed there is sent its password"
+        ),
+        "a file removed wasn't said, or not which boxes are sent the password"
     );
     let journal = keeping.after(&answering(), Some(ANOTHER.to_owned()));
     assert_eq!(
@@ -112,11 +123,14 @@ fn a_kept_file_changed_or_emptied_is_taken_at_the_next_round() {
     );
     fs::write(&file, "").expect("the file emptied");
     let emptied = keeping.reread(ADDRESS);
-    assert!(
-        emptied
-            .as_deref()
-            .is_some_and(|said| said.contains("is empty: no box is sent its password")),
-        "a file emptied wasn't said: {emptied:?}"
+    assert_eq!(
+        emptied,
+        Some(format!(
+            "the switch's kept hardware address is empty, so no box is sent its password; \
+             {REMOVING_SAID}: {}",
+            file.display()
+        )),
+        "a file emptied wasn't said, or not the warning before the way out and the file"
     );
     assert_eq!(
         keeping.after(&answering(), Some(MAC.to_owned())),
@@ -179,6 +193,27 @@ fn a_keep_that_failed_is_made_again_and_the_file_isnt_read_meanwhile() {
 }
 
 #[test]
+fn an_unread_neighbour_tables_line_says_why_and_what_follows_and_a_read_one_has_none() {
+    // The line is said once, as `run` asks before its first round.
+    assert_eq!(
+        (
+            unread(Ok(String::new())),
+            unread(Err(io::ErrorKind::PermissionDenied.into()))
+        ),
+        (
+            None,
+            Some(
+                "the neighbour table can't be read (permission denied), so no box is sent the \
+                 switch's password and no status is read as its, and the report says only that \
+                 none is listed"
+                    .to_owned()
+            )
+        ),
+        "a table read was said, or one unread was said otherwise"
+    );
+}
+
+#[test]
 fn the_table_is_asked_only_once_a_sign_in_has_connected() {
     // Port 0 is one nothing can listen on, so the kernel refuses it.
     let sent = sign_in("127.0.0.1:0", PASSWORD, || {
@@ -194,10 +229,9 @@ fn the_table_is_asked_only_once_a_sign_in_has_connected() {
         matches!(&sent, Sent::Withheld(why) if why == "not the switch"),
         "a sign-in the table withheld went"
     );
-    let posted = heard
-        .lock()
-        .expect("the log")
-        .iter()
-        .any(|request| request.contains("POST"));
-    assert!(!posted, "the password went once the table withheld it");
+    assert_eq!(
+        signed_in_by_now(&address, &heard),
+        0,
+        "the password went once the table withheld it"
+    );
 }

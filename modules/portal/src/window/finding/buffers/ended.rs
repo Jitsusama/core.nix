@@ -20,6 +20,11 @@ const ENDED: &str = "its session ended";
 /// What the journal is told of a buffer taken off the list.
 const UNLISTED: &str = "taken off the list";
 
+/// How many seconds ahead of this machine's clock a node's may run
+/// and the end it says still be the one he watched. Chosen, not
+/// measured.
+const AHEAD: i64 = 30;
+
 impl<Out: Write> Window<Out> {
     /// The buffers whose sessions the node says ended, by their
     /// addresses. One whose cell the node holds again is none: what
@@ -36,24 +41,45 @@ impl<Out: Write> Window<Out> {
         listed.map(str::to_owned).collect()
     }
 
+    /// Whether he watched the session of the buffer at `address`
+    /// end: its join ended under this window, which turned from it
+    /// since or shows it still, waiting for it to begin again. The
+    /// node's word of the end comes on either side of that turn.
+    /// An end the node puts later than the join the window turned
+    /// from is another: its session began again after, held by
+    /// the node though the window had given it up. And while a
+    /// join lost is made again the row says that the join ended
+    /// and of the session nothing, so that is no end watched.
+    fn watched(&self, address: &str) -> bool {
+        let became = self.buffers.was(address).and_then(|was| was.became);
+        let Some(Became::Ended(at)) = became else {
+            return false;
+        };
+        let waits = self.cell.address == address && !self.rejoins.joins_lost(address);
+        let turned = self.rejoins.fell(address);
+        waits || turned.is_some_and(|fell| at <= fell + AHEAD)
+    }
+
     /// Says the buffers that ended since those `before` did: each
     /// to the journal, and on the row under the line where no note
     /// stands there, one by its name and the number that says what
-    /// it was, more by how many. One whose join ended under this
-    /// window was said as the window turned from it, which was his
-    /// look at it; a look at one that ended `before` and stands so
-    /// no more is forgotten.
+    /// it was, more by how many. One he watched end ([`watched`])
+    /// was said as its join ended, which was his look at it; a
+    /// look at one that ended `before` and stands so no more is
+    /// forgotten.
+    ///
+    /// [`watched`]: Self::watched
     pub(in crate::window::finding) fn says_ended(&mut self, before: &[String]) {
         self.rejoins.looked.keeps(before);
         let since = |address: &String| !before.contains(address);
         let ended: Vec<String> = self.ended().into_iter().filter(since).collect();
         for address in &ended {
             self.tells_of_buffer(address, ENDED);
-            if self.rejoins.lapsed.contains(address) {
+            if self.watched(address) {
                 self.rejoins.looked.looks(address);
             }
         }
-        let unsaid = |address: &&String| !self.rejoins.lapsed.contains(address);
+        let unsaid = |address: &&String| !self.watched(address);
         let unsaid: Vec<&String> = ended.iter().filter(unsaid).collect();
         if self.modes.note.is_some() {
             return;

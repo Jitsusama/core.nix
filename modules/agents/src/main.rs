@@ -53,7 +53,6 @@ use terminal_kit::{Exit, Failure, Help};
 
 use agents::acts;
 use agents::arrangement::{Arrangement, Still};
-use agents::asker;
 use agents::asks;
 use agents::cells;
 use agents::clock;
@@ -63,18 +62,14 @@ use agents::inputs::Inputs;
 use agents::kept_places::KeptPlaces;
 use agents::landed::Reading;
 use agents::makings::Makings;
-use agents::named;
-use agents::offers;
-use agents::places;
+use agents::peered::{Answers, Presses, sprouts_for_the_shell};
 use agents::reopen::Kept;
 use agents::row::Words;
-use agents::said::Said;
 use agents::seen::Seen;
 use agents::served::Served;
 use agents::session::Session;
 use agents::sources::{self, Heard, Paths};
-use agents::sprout;
-use agents::starts::{self, Keeping, Starts};
+use agents::starts::{self, Keeping};
 use agents::starts_stopped;
 use agents::tell::{self, Routes};
 use agents::wants::{self, PUT_OFF_FOR_MS, PutOff, Wants};
@@ -83,8 +78,8 @@ use daemon_serve::asks::Domain;
 use daemon_serve::serve::{self, Own, Shared};
 use serde_json::{Value, json};
 
-/// The daemon as the launcher knows it: Agents' ready rows, how its
-/// sessions stand together, each session's drawer, and the sessions
+/// The daemon as the launcher knows it: Agents' ready rows, how the
+/// mycelium stands together, each session's drawer, and the sessions
 /// there are to reopen, with Sessions to Reopen's own words. A landing's
 /// drawer is told only to a watch naming it, as the shell does for the
 /// few it's about to draw (landed.rs), and a place of the mycelium's,
@@ -250,15 +245,17 @@ fn by_address(said: &Value, now: i64, told: &mpsc::Sender<Heard>) -> Option<Valu
 /// asking the node at `node`, refused where there's none, and a line Joel
 /// tells whoever `routes` says hears it. Joel's feedback on one of
 /// `landings` is kept in the file at `kept`. An answer goes to the one
-/// of `wants` its session asks.
+/// of `wants` its session asks. `pressed` is the surface the shell,
+/// proved the sender of an ask, says a key pressed it on (peered.rs),
+/// which an act steered says the node.
 fn own(
     told: mpsc::Sender<Heard>,
     node: Option<PathBuf>,
     routes: Routes,
     (landings, wants): (Landings, Wants),
     kept: PathBuf,
-) -> Own {
-    Box::new(move |said| {
+) -> Answers {
+    Arc::new(move |said, pressed| {
         // The shell says whether the screen is shared, as Quiet.qml knows
         // it from niri's casts, so no amount is served while it is.
         if said["ask"] == "sharing" {
@@ -353,7 +350,7 @@ fn own(
         if said["ask"] == "answer" {
             let _ = told.send(Heard::Asked);
         }
-        if let Some(answered) = wants.answer(said, node.as_deref(), now) {
+        if let Some(answered) = wants.answer_by(said, node.as_deref(), now, pressed) {
             if node_took(&answered) {
                 let _ = told.send(Heard::Asked);
             }
@@ -362,7 +359,7 @@ fn own(
         acts::steer_for(said, (&landings, &routes), now).map(|steer| {
             let _ = told.send(Heard::Asked);
             let answer = match &node {
-                Some(node) => acts::done(steer, node),
+                Some(node) => acts::done_by(steer, node, pressed),
                 None => acts::nodeless(steer),
             };
             if node_took(&answer) {
@@ -380,111 +377,6 @@ fn node_took(answer: &Value) -> bool {
     answer
         .get("error")
         .is_none_or(|error| error["code"] == "unanswered")
-}
-
-/// Start New Work, asked of `node` for the shell or a portal, and where
-/// it can begin, whether the cloud can take it and Let Them Start, asked
-/// only for the shell, each told apart by the connection it came on,
-/// so no agent lifts the stop Joel put on their starts or reads his
-/// places; what the node says of the starts once they're let start is
-/// `stood` at once, rather than at the next poll. Feedback, a sprout,
-/// the places and letting them start wait on the node, so none holds up
-/// an ask after it. Each start the shell names by a
-/// token is kept on disk before the node is asked, its end before the
-/// shell hears it, and its told before that's answered, until the shell
-/// says it told Joel its end (starts.rs), so neither a restart of the
-/// shell nor one of this daemon ends it untold or tells it twice. The
-/// loop is told each change, to serve the starts' records anew.
-fn sprouts_for_the_shell(
-    shared: &Shared,
-    node: Option<PathBuf>,
-    keeping: Keeping,
-    told: mpsc::Sender<Heard>,
-    (stood, words): (Arc<starts_stopped::Told>, Said),
-) {
-    shared.peered(
-        &[
-            sprout::ASK,
-            places::ASK,
-            offers::ASK,
-            starts::TOLD,
-            starts::KEPT,
-            starts_stopped::ASK,
-        ],
-        Box::new(move |said, stream| {
-            if said["ask"] == places::ASK {
-                return Some(places::answer(|| asker::the_shell(stream), node.as_deref()));
-            }
-            if said["ask"] == offers::ASK {
-                return Some(offers::answer(|| asker::the_shell(stream), node.as_deref()));
-            }
-            if said["ask"] == starts_stopped::ASK {
-                let (answer, now) =
-                    starts_stopped::answer(asker::the_shell(stream), node.as_deref(), &words);
-                if let Some(now) = now {
-                    stood.tell(now);
-                }
-                return Some(answer);
-            }
-            // Whether the change reached the disk: a start or its end is
-            // answered either way, the shell being told as it would be with
-            // no file, but a told isn't taken, so the shell sends it again
-            // rather than a restart serving it a second time.
-            let keep = |change: &dyn Fn(&mut Starts)| {
-                let kept = keeping.change(change);
-                if let Err(why) = &kept {
-                    eprintln!("agents: can't keep {}: {why}", starts::FILE);
-                }
-                let _ = told.send(Heard::StartsMoved);
-                kept
-            };
-            if said["ask"] == starts::KEPT {
-                return Some(json!({"kept": keeping.kept(&starts::told_of(said))}));
-            }
-            let asker = asker::the_shell(stream);
-            if said["ask"] == starts::TOLD {
-                return Some(match asker {
-                    Ok(()) => {
-                        let tokens = starts::told_of(said);
-                        match keep(&|kept: &mut Starts| kept.told(&tokens)) {
-                            Ok(()) => json!({"told": tokens.len()}),
-                            Err(why) => json!({"error": {"code": "unkept",
-                                "message": format!("can't keep {}: {why}", starts::FILE)}}),
-                        }
-                    }
-                    Err(why) => json!({"error": {"code": "untold", "message": why}}),
-                });
-            }
-            // Only the shell's are kept, so no other program fills the file.
-            let token = asker.as_ref().ok().and_then(|()| starts::token_of(said));
-            if let Some(token) = &token {
-                let at = clock::now_ms();
-                let _ = keep(&|kept: &mut Starts| kept.begun(token, at));
-            }
-            let answer = sprout::answer(said, asker::surface(asker, stream), node.as_deref());
-            if let Some(token) = &token {
-                let _ = keep(&|kept: &mut Starts| kept.ended(token, &answer));
-            }
-            Some(answer)
-        }),
-    );
-    // Told asks the shell's systemd who the shell is, as a sprout does.
-    // An answer waits on the node up to acts.rs's PATIENCE, so queued
-    // behind the shell's other acts it could come back after the Talk lets
-    // a second go (TalkAnswers.js's SENT_STANDS_MS). A search of the
-    // mycelium's places waits on the loop (asks.rs), and would hold the
-    // next letter's search and a star behind it.
-    shared.slow(&[
-        "answer",
-        "feedback",
-        "search",
-        named::ASK,
-        sprout::ASK,
-        places::ASK,
-        offers::ASK,
-        starts::TOLD,
-        starts_stopped::ASK,
-    ]);
 }
 
 /// The launcher opening on Agents asks the daemon nothing: its watch,
@@ -655,6 +547,22 @@ fn follow_files(paths: &Paths, to: mpsc::Sender<Heard>) -> Result<(), Failure> {
     })
 }
 
+/// What the daemon's socket answers by, as `serve` wires `answers`: what
+/// serves its own asks, unpressed, with the places' among them, what
+/// keeps the places' own (asks.rs), and the answers a press is given,
+/// each keeping whom he spoke to.
+fn answered_by(
+    answers: Answers,
+    (kept, node): (&Path, Option<&Path>),
+    to: &mpsc::Sender<Heard>,
+) -> (Arc<Shared>, Arc<asks::Asks>, Answers) {
+    let unpressed = Arc::clone(&answers);
+    let own: Own = Box::new(move |said| unpressed(said, None));
+    let (shared, asks) = asks::shared(DOMAIN, own, (kept, node), to);
+    let pressed = asks.pressing(answers);
+    (shared, asks, pressed)
+}
+
 /// Serves the rows until the sources it hears from are gone.
 ///
 /// # Errors
@@ -677,14 +585,14 @@ fn serve(args: Args) -> Result<(), Failure> {
     // Kept beside what Joel has read, never rewritten, for the daily loop
     // that reads on from where it left off (80ECO2, 2026-11-11).
     let kept = args.landed.with_file_name(FEEDBACK);
-    let own = own(
+    let answers = own(
         to.clone(),
         args.node.clone(),
         routes.clone(),
         (landings.clone(), wants.clone()),
         kept,
     );
-    let (shared, asks) = asks::shared(DOMAIN, own, (&args.kept, args.node.as_deref()), &to);
+    let (shared, asks, pressed) = answered_by(answers, (&args.kept, args.node.as_deref()), &to);
     // Read before the socket listens, so a shell's first ask of which are
     // kept is answered from them, though no record is served yet.
     let keeping = Keeping::read(&args.kept.with_file_name(starts::FILE), clock::now_ms());
@@ -694,6 +602,7 @@ fn serve(args: Args) -> Result<(), Failure> {
         keeping.clone(),
         to.clone(),
         (Arc::clone(&starts_told), starts_said),
+        Presses::by_the_shell(pressed),
     );
     openings_for_the_shell(&shared, to.clone());
     let mut mycelium = watching::follow(&shared, to.clone(), asks, &args.steer);
@@ -790,3 +699,7 @@ fn serve(args: Args) -> Result<(), Failure> {
 #[cfg(test)]
 #[path = "main_tests.rs"]
 mod sprouts;
+
+#[cfg(test)]
+#[path = "main_pressed_tests.rs"]
+mod pressed;

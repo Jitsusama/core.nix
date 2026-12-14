@@ -1773,9 +1773,12 @@ Scope {
     }
 
     // Does what an id names, as asked from outside, saying what it did: a
-    // place opens, an action is done, and one that ends something is shown
-    // ready, selected, for Joel's own Return. Said in the journal too, as
-    // the launcher's picks are.
+    // place opens, an action is done, and one that is his own Return's
+    // alone is shown ready, selected, for it, only while a question of
+    // his to Ask waits and he stands on it still (offerWithheld), its
+    // answer saying what Return then asks and that any words given were
+    // not kept (launcher/Reached.js's offeredSaid). Said in the journal
+    // too, as the launcher's picks are.
     function catalogueRun(id, words) {
         cataloguing = true;
         // A walk from outside is an ask from outside, so no key of Joel's
@@ -2133,6 +2136,34 @@ Scope {
     function inUse() {
         return open || opening || talkLine.up;
     }
+    // Which ground keeps a walk's offer back now, or "" where one may come: "unasked",
+    // his own Ask not asked and not yet answered (launcher/Ask.qml's stage), or "gone",
+    // he no longer on the question: at home, the line holding it as he put it, Ask's
+    // reply to it the row under his Return, and his keys the launcher's, not his talk
+    // line's over it (launcher/Reached.js's awaited and stoodOnAsked, which say what
+    // each doesn't hold). A key held for answers is searched first, as Return does
+    // before it acts, so a letter just typed counts as typed on: `typed` is what was
+    // last searched, and inside that hold the offer came over a line he had typed on
+    // from (a council, 2026-12-14).
+    //
+    // It holds a caller confined to the catalogue's run, as pi-ask's tool is, and his
+    // place on screen. It is no bound on a program of his account, which can ask a
+    // terminal's do, sure, and have the act done with no Return of his.
+    function offerWithheld() {
+        const ask = sources.find(one => one.settings.name === "ask");
+        if (!Reached.awaited(ask?.stage ?? ""))
+            return "unasked";
+        searchNow();
+        const onReply = answer !== null && answer.asker === ask && selected !== null
+            && (selected === headline || selected.answered === true);
+        return !talkLine.up && Reached.stoodOnAsked(ask.posed, typed, held.length, onReply)
+            ? "" : "gone";
+    }
+    // What the journal says of each ground.
+    readonly property var offerWithheldSaid: ({
+            unasked: "no question of his to Ask waits",
+            gone: "he has gone from the question he put to Ask"
+        })
     readonly property var inUseSaid: ({
             done: false,
             said: "the launcher is in use, so the link opened nothing"
@@ -2465,9 +2496,32 @@ Scope {
             return { done: true, said: `opened ${said}` };
         }
         if (onlyHis(target)) {
+            // Offered only while a question of his to Ask waits, whose tool makes the run
+            // he asked for from the launcher he asked in, and only where he stands on it
+            // still. Any other run has no caller of his: from shut the offer opened his
+            // launcher by itself on a row a program chose, and over one he was in, or had
+            // gone on in since he asked, it took his place and stood under a Return he
+            // meant for the row he had selected (three councils, 2026-12-14).
+            const withheld = offerWithheld();
+            if (withheld !== "") {
+                console.info(`launcher: ${asked}, asked from outside, wasn't offered: `
+                    + offerWithheldSaid[withheld]);
+                return { done: false, said: Reached.offeredUnasked(said, withheld === "gone") };
+            }
+            const trail = ids.slice(0, -1);
+            const spot = ids[ids.length - 1];
             open = true;
-            goTo({ trail: ids.slice(0, -1), spot: ids[ids.length - 1] });
-            return { done: false, offered: true, said: `${said}, ready for Return` };
+            goTo({ trail: trail, spot: spot });
+            // His keys on their way as it came are dropped, as a link's are.
+            prompt.quieted();
+            // Said offered only where the walk got and its row is the one under his Return
+            // (launcher/Reached.js's offeredAt), read as everything else reads it and as
+            // `showing` says it, no row there said "".
+            const under = selected === null ? "" : steadyId(selected);
+            if (!Reached.offeredAt(held.map(step => steadyId(step.row)), trail, under, spot))
+                return { done: false, said: `${said} didn't open` };
+            return { done: false, offered: true, said: Reached.offeredSaid(said,
+                typeof returnOf(target).given === "function", (words ?? "") !== "") };
         }
         // What Return does with it, as it does from the rows.
         const act = returnOf(target);
@@ -2878,8 +2932,8 @@ Scope {
         // costly or not, since what types there is as often an agent as
         // Joel, and --yes says it's sure; the launcher's own keys ask only
         // before what costs a lot (Operators.asks). It asks before what is
-        // his own Return's alone too (onlyHis), where the catalogue's run
-        // offers it: held by an older rule of its own, it did an act whose
+        // his own Return's alone too (onlyHis), which the catalogue's run
+        // never does: held by an older rule of its own, it did an act whose
         // source says it costs, under a command that changes nothing,
         // unasked (a council, 2026-12-14). The two walks don't hold such an
         // act alike: sure, a terminal's do does it, with no Return of his,
@@ -3820,8 +3874,9 @@ Scope {
     }
 
     // Whether a row is done only with his own Return, so the catalogue
-    // says so, its run from outside offers it and never does it, and a
-    // terminal's do asks first and does it once sure: the one rule both
+    // says so, its run from outside never does it, offering it only where
+    // he waits on Ask for it (offerWithheld), and a terminal's do asks
+    // first and does it once sure: the one rule both
     // walks ask (Reached.hisAlone), read of Return's own act by the
     // command it's named by.
     function onlyHis(row) {
@@ -10781,8 +10836,9 @@ Scope {
             return JSON.stringify(root.catalogue());
         }
 
-        // Does what an id names, or shows it ready when it ends something,
-        // saying what it did as JSON.
+        // Does what an id names, saying what it did as JSON; one that is
+        // his own Return's alone is never done, and shown ready only where
+        // he waits on Ask for it (catalogueRunWalked).
         function run(id: string): string {
             return JSON.stringify(root.catalogueRun(id, ""));
         }
@@ -12597,6 +12653,10 @@ Scope {
             // How many keys a link's quiet dropped since it opened the field
             // (Prompt.qml), so a check knows which of its keys came inside it.
             quietDropped: prompt.quietDropped,
+            // Whether a quiet set as the field opened still stands, which it
+            // does until the first key past it, so a check sees that an
+            // opening set one without typing against its clock.
+            quietStands: prompt.quietClock !== null,
             // What the list says in place of rows, where it has none.
             nothing: nothingShown.visible ? nothingShown.name : "",
             // The cat drawn beside it, if any: which mark's, a cell in the
@@ -13940,7 +14000,8 @@ Scope {
             // walks every thing's verbs.
             openVerbsWeighed = footVerbsWeigh();
             lap("verbs");
-            // The foot's room once the line is back on the find: set
+            // The foot's room once the line is back on the find, or
+            // stays in the normal a kept card landed in (takenIn): set
             // before, the rows noted their keys while it was still in
             // the normal it closed in, and the find opened with normal's
             // room, cutting the glance's date and charge.
@@ -15196,6 +15257,8 @@ Scope {
         fillStepped = stepsSet.times - setBefore;
         wakeBegan = KeyTimes.now();
         feltSpan("filling", began);
+        wakeCharged = [];
+        feltWorked(began, "fill");
         wakeLater();
         // Said as it ends, but its record takes it, and home's rows, once
         // home is found again after it, so a check reading them, as the
@@ -15222,6 +15285,20 @@ Scope {
     property bool waking: false
     property var wakeQueue: []
     property var wakeSlices: []
+    // Which pieces of the opening's own work, its fill, its find and each
+    // slice of its waking, were charged to the daemons' lines' share of
+    // the thread (feltWorked), in order, for a check to read which were.
+    property var wakeCharged: []
+    // The opening's own work on the thread since `from` takes the lines'
+    // share of it as a line heard does (Hearing.workTook), so a line read
+    // behind a slice or the fill waits for the thread to rest rather than
+    // running back to back with it: a slice's sources, then lines, then
+    // one long line, in three turns with nothing let in between, were the
+    // 36 ms stall of his opening of 19:29:32, 14 Dec 2026.
+    function feltWorked(from, what) {
+        if (Hearing.workTook(from, KeyTimes.now()))
+            wakeCharged = wakeCharged.concat([what]);
+    }
     // Whether a slice's rows, or the find's, still wait for the frame that
     // draws them, or its fallback, and how many refreshes the last opening
     // to wake its sources made meanwhile, but for a key's or an act's own,
@@ -15320,7 +15397,9 @@ Scope {
                 return;
             }
             fillFoundAfter = after;
+            const finding = KeyTimes.now();
             fillFound("slice");
+            feltWorked(finding, "find");
             wakeDrawing = true;
             wakeLater();
             return;
@@ -15347,6 +15426,7 @@ Scope {
                 wakeSlices = wakeSlices.concat([{ from: began - wakeBegan,
                     took: KeyTimes.now() - began, woke: [], refreshed: true, after }]);
                 feltSpan("a held refresh", began);
+                feltWorked(began, "refresh");
                 if (turn.ends)
                     wakeEnds(round);
             }
@@ -15381,6 +15461,7 @@ Scope {
         wakeSlices = wakeSlices.concat([{ from, took: KeyTimes.now() - began, woke: slice,
             after, spent, round }]);
         feltSpan("waking", began);
+        feltWorked(began, "slice");
         wakeRefreshedLast = false;
         wakeDrawing = true;
         // The last slice's sources say what they changed once it ends, so
@@ -15596,7 +15677,7 @@ Scope {
         const found = fillFoundBy === "" ? null : { from: fillFoundFrom, took: fillFoundTook };
         const { longest, waited } = Wanted.wakeTimes(found, wakeSlices);
         const woke = Object.assign({ slices, longestSlice: longest, longestWake: waited,
-            endedApart: wakeEndedApart, foundBy: fillFoundBy },
+            endedApart: wakeEndedApart, foundBy: fillFoundBy, charged: wakeCharged },
             found ? { foundFrom: Math.round(found.from), foundTook: Math.round(found.took),
                 foundJoined: fillFoundJoined } : {},
             // Only a slice's find waits behind a frame; a key's, a click's

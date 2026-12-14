@@ -197,8 +197,9 @@ pub(super) fn listed(folder: &Path) -> Option<Vec<String>> {
 }
 
 /// Whether `name` is one a record is kept under (src/record.rs), so it
-/// stands in the script as it is; a file named otherwise wasn't kept by a
-/// reader.
+/// names one file in the stops folder, and never a path, where a
+/// machine's script puts it in one (`copies`); a file named otherwise
+/// wasn't kept by a reader.
 fn plain(name: &str) -> bool {
     !name.is_empty()
         && name

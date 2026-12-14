@@ -47,15 +47,16 @@ const THING: &str = "agents:health";
 /// vocabulary that names it, since a check goes by the name of the place
 /// it opens, and the thing whose mark it wears unread: the place it
 /// judges, as the words mark that place. A tick says well, and a well
-/// not known isn't said (B3QV1X, 2026-12-14). Starts judges whether a
-/// cell may start, and what is carried is a cell, so Carried wears the
-/// agents' own.
+/// not known isn't said (B3QV1X, 2026-12-14). Starts judges whether new
+/// work may start, so it wears the mark of Start New Work, the place
+/// the top's Start opens, and what is carried is a cell, so Carried
+/// wears the agents' own.
 const CHECKS: [(&str, &str, &str); 9] = [
     ("cells", "agents:health:cells", "agents:cells"),
     ("machines", "agents:health:machines", "agents:machines"),
     ("queue", "agents:health:queue", "jobs"),
     ("receptors", "agents:health:receptors", "receptors"),
-    ("starts", "agents:health:starts", "agents:start"),
+    ("starts", "agents:health:starts", "agents:start-new-work"),
     ("carries", "agents:health:carried", "agents"),
     ("budgets", "agents:health:budgets", "agents:budgets"),
     ("spec", "agents:health:spec", "agents:spec"),
@@ -141,6 +142,9 @@ struct Check {
     reading: Option<Reading>,
     /// What the headline says of it where that is shorter than its row.
     brief: Option<String>,
+    /// Whether a row stands under it, for one that steps in to no
+    /// place of its own: with nothing under it, it has no step.
+    holds: bool,
 }
 
 impl Check {
@@ -151,6 +155,7 @@ impl Check {
             to: own.or_else(|| Some(to.to_owned())),
             reading,
             brief: None,
+            holds: false,
         }
     }
 
@@ -180,8 +185,11 @@ fn checks(survey: &Survey) -> Vec<Check> {
         },
         Check::of("queue", "queue", queue(survey)),
         Check::of("receptors", "receptors", signs.receptors.clone()),
+        // The row that lifts a stop stands under Starts only while
+        // starts are stopped (`starts_stopped.rs`).
         Check {
             to: None,
+            holds: signs.starts_stopped == Some(true),
             ..Check::of(
                 "starts",
                 "",
@@ -330,16 +338,21 @@ fn row(spoken: &Spoken, check: &Check) -> Row {
         Some(hue) => hued(words, hue, None),
         None => said(words),
     };
-    let step = check.to.as_deref().map_or_else(page::step, page::step_to);
     let held = match health {
         Health::Unread => "unread",
         read => read.word(),
     };
-    Row::new(PLACE, check.id, "check", &name(spoken, check.id))
+    let row = Row::new(PLACE, check.id, "check", &name(spoken, check.id))
         .marked(mark, hue)
         .side(vec![side])
-        .acts(vec![step])
-        .with("held", json!({"health": held}))
+        .with("held", json!({"health": held}));
+    // A step that lands on no row is a Return that does nothing, so a
+    // check with no place of its own and nothing under it has no act.
+    match check.to.as_deref() {
+        Some(place) => row.acts(vec![page::step_to(place)]),
+        None if check.holds => row.acts(vec![page::step()]),
+        None => row,
+    }
 }
 
 /// Cells: worth a look while one is stuck.
@@ -858,6 +871,33 @@ mod tests {
         assert_eq!(
             starts(survey.spoken, true),
             Reading::new(Health::Watch, "stopped")
+        );
+    }
+
+    #[test]
+    fn starts_steps_in_only_while_the_row_that_lifts_a_stop_stands_under_it() {
+        let read = Read::new();
+        let acts = |starts_stopped: Option<bool>| {
+            let signs = Signs {
+                starts_stopped,
+                ..signs()
+            };
+            let survey = Survey {
+                signs: &signs,
+                ..read.survey()
+            };
+            check(&place(&survey), "starts").get("acts").cloned()
+        };
+        assert_eq!(
+            acts(Some(true)),
+            Some(json!([{"key": "verb:more", "step": "rows"}])),
+            "stopped, it steps in to the row under it"
+        );
+        assert_eq!(
+            [acts(Some(false)), acts(None)],
+            [None, None],
+            "while agents may start, or before the node has said, nothing stands under \
+             it and a step would land on no row"
         );
     }
 

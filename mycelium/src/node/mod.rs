@@ -59,7 +59,7 @@ use crate::steer::{self, Steer};
 use crate::store::{self, Change, Store};
 use crate::wire::{
     Answer, By, Draft, Event, Fork, Forked, Offers, Ran, Reply, Request, Response, Run, Sprout,
-    Start, Started,
+    Start, Started, Tell,
 };
 use crate::within;
 use crate::{unanswered, words};
@@ -94,6 +94,7 @@ mod line_kept;
 pub use kept_told::AfterBoot;
 mod made_again;
 mod made_said;
+use made_said::unlinked;
 mod placed;
 use placed::{placed_as, rather_a_cutter};
 mod returning;
@@ -124,6 +125,7 @@ pub mod entries_bounds {
         LAST_WITHIN, LINE_LONGEST, LONGEST, QUIET_EVERY, SAID_MOST, unasked,
     };
 }
+mod bidding;
 mod entries_shape;
 mod feeding;
 mod fences;
@@ -150,6 +152,7 @@ mod link_end;
 mod maker_reads;
 mod missions;
 mod network;
+mod network_made;
 mod no_repository;
 mod nowhere;
 mod once;
@@ -182,6 +185,7 @@ pub use spares::{Trees, records_believed};
 pub(crate) mod standing;
 mod start_behind;
 mod start_unread;
+mod steer_surface;
 use start_unread::start_taken;
 mod start_refused;
 use start_refused::{
@@ -3015,7 +3019,7 @@ impl<S: Store> Shared<S> {
 
 /// The kinds the node holds itself in the daemon interface, which no
 /// served file may take.
-pub const HOLDS: [&str; 23] = [
+pub const HOLDS: [&str; 24] = [
     "session",
     "machine",
     "message",
@@ -3032,6 +3036,7 @@ pub const HOLDS: [&str; 23] = [
     murmur::KIND,
     tie::KIND,
     formed::KIND,
+    bidding::KIND,
     ended::KIND,
     feed::KIND,
     hub::KIND,
@@ -4680,7 +4685,7 @@ struct Keeping {
     /// Says, whole, that the machine is stopped since the time given, on
     /// its provider's words, unless a make of its name was booked since.
     stops: SaysStopped,
-    unbook: Box<dyn FnOnce() + Send>,
+    unbook: Box<dyn FnOnce() -> bool + Send>,
     /// Run as what keeps the machine linked ends, however it ends.
     ended: made_said::AtEnd,
     /// How it is used now, so a room made for agents is let go once it
@@ -4702,14 +4707,14 @@ struct Keeping {
 /// named the same, or else the same program built again into the Nix
 /// store, as an upgrade moves its path; one whose provider the node no
 /// longer asks is left to end at its time, since the node runs only the
-/// programs it was given. Answers the place of each it told of,
+/// programs it was given. Answers the mark of each it told of,
 /// which the node takes as on its way until it is booked.
 fn redial_standing(
     book: &Book,
     providers: &[String],
     store: &impl Store,
     to_dial: &mpsc::UnboundedSender<(Made, Arc<Notify>)>,
-) -> Vec<String> {
+) -> Vec<made_said::Mark> {
     let standing = match book.standing() {
         Ok(standing) => standing,
         Err(error) => {
@@ -4760,7 +4765,7 @@ fn redial_standing(
             // Nothing is told on this Notify: no start waits on a machine
             // made before the node did, so none finds it unwanted, and it is
             // let go at its time or once its work hands over.
-            sent.push(made.place.clone());
+            sent.push(made_said::mark(&made));
             let _ = to_dial.send((made, Arc::new(Notify::new())));
         } else {
             said!(
@@ -4930,26 +4935,6 @@ async fn keep_made(
             made.machine
         );
     }
-}
-
-/// Lets go of the link of `made`, for `why`, without releasing it, as one
-/// its provider says is stopped, which keeps what lanes left there: it
-/// is said as `ends` says, reading stopped or leaving the realm's
-/// machines, and takes no start, but the book keeps it standing, so a
-/// node started again before its time dials it again.
-fn unlinked(
-    made: &Made,
-    why: &str,
-    ends: Box<dyn FnOnce(jiff::Timestamp) + Send>,
-    unbook: Box<dyn FnOnce() + Send>,
-) {
-    ends(jiff::Timestamp::now());
-    unbook();
-    said!(
-        "{} isn't dialled again until the node starts again, nor released, so what it \
-         holds is kept: {why}",
-        made.machine
-    );
 }
 
 /// How long releasing a machine is given in all, its asks again and their
@@ -7179,6 +7164,8 @@ struct Shared<S> {
     holders: Arc<fences::Holds>,
     /// The tree and files networks formed, kept across restarts.
     formed: Arc<Formed>,
+    /// What the person bid on each change, kept across restarts.
+    biddings: Arc<bidding::Biddings>,
     /// The networks of ties as last woven, and how often a weaving
     /// wove others than the one before it.
     weaving: Arc<woven::Weaving>,
@@ -7671,6 +7658,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             murmurs,
             ties,
             formed,
+            biddings,
             ended,
             fed,
             hubs,
@@ -7726,6 +7714,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             (murmurs, vec!["text", "tied_to", "purpose", "settled"]),
             (ties, tie::LIVE.to_vec()),
             (formed, vec!["left"]),
+            (biddings, vec!["mode", "by", "surface", "at"]),
             (ended, ended::LIVE.to_vec()),
             // A cell fed again is fed later, and of another kind maybe.
             (fed, vec!["at", "kind"]),
@@ -7808,6 +7797,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
                 let now = jiff::Timestamp::now().as_millisecond();
                 return Some(self.formed.records(now));
             }
+            bidding::KIND => return Some(self.biddings.records(jiff::Timestamp::now())),
             cell::KIND => return Some(self.cell_records()),
             "session" => return Some(self.session_records()),
             "machine" => Some(self.machine_records()),
@@ -7858,6 +7848,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             // which the minute's pass makes too, so one fading on time
             // alone is told.
             formed::KIND => Some(self.formed.told()),
+            bidding::KIND => Some(self.biddings.told()),
             "machine" => Some(self.said.machines.subscribe()),
             // A cell is a session's, a machine's or a receptor's, so is
             // told as any of them changes, and a machine's shows at once.
@@ -7950,7 +7941,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
 impl<S: Store + Clone + Send + Sync + 'static> daemon::Steers for Shared<S> {
     async fn steer(&self, address: &str, said: &serde_json::Value) -> Result<String, String> {
         // The daemon interface's client says no link proved it.
-        match Shared::steer(self, address, said, false).await? {
+        match Shared::steer(self, &Tell::to(address, said.clone())).await? {
             Response::Steered { machine, .. } => Ok(machine),
             other => Err(format!(
                 "its machine answered {other:?}, not that it was steered"
@@ -10656,6 +10647,7 @@ impl<S: Store> Shared<S> {
             holders: Arc::new(fences::Holds::beside(&carries, &hello.realm)),
             // Beside the carries too, its realm's own in the machine's state.
             formed: Arc::new(Formed::beside(&carries, &hello.realm)),
+            biddings: Arc::new(bidding::Biddings::beside(&carries, &hello.realm)),
             // Beside the carries too, as `mycelium timings` reads them.
             timings: Arc::new(crate::timings::Log::at(
                 carries.with_file_name(crate::timings::FOLDER),
@@ -12530,7 +12522,7 @@ impl<S: Store> Shared<S> {
         // The person was shown the machine it asked from, so its
         // answer is for the session there and no other.
         let there = Some(&ask.machine[..]);
-        match self.steer_where(&ask.address, &answer, there).await {
+        match self.steer_where(&ask.address, &answer, there, None).await {
             Ok(_) => said!("{sent}"),
             Err(error) => said!("{unsent}: {error}"),
         }
@@ -12613,7 +12605,7 @@ impl<S: Store> Shared<S> {
             // The person was shown the machine it asked from, so its
             // answer is for the session there and no other.
             let there = Some(&ask.machine[..]);
-            let Err(error) = self.steer_where(&ask.address, &answer, there).await else {
+            let Err(error) = self.steer_where(&ask.address, &answer, there, None).await else {
                 said!("{sent}");
                 return;
             };
@@ -13741,41 +13733,6 @@ impl<S: Store> Shared<S> {
             sessions,
             teams,
         }
-    }
-
-    /// The records `making` makes of what the node holds, as the networks
-    /// view reads it, with the networks of ties `woven`, each session
-    /// standing as it does here, made anew: for the making the networks
-    /// formed are kept up by, which weaves none and keeps nothing.
-    fn made_records(
-        &self,
-        making: fn(&Holding<'_>, &Standing<'_>) -> BTreeMap<String, daemon::Record>,
-        woven: &[crate::networks::woven::Woven],
-    ) -> BTreeMap<String, daemon::Record> {
-        let teams = self.team_records();
-        let machines = self.machine_records();
-        let receptors = self.receptor_records();
-        let builders = self.builder_records();
-        let parked = worker::stands::parked_here(&self.parked, &self.held);
-        let mut sessions = self.lock().state.sessions();
-        self.arrivals.named(&mut sessions);
-        let standing = |session: &Session| {
-            let here = session.machine == self.machine;
-            standing::standing(session, here, &parked, &self.boot)
-        };
-        let holding = Holding {
-            machine: &self.machine,
-            teams: &teams,
-            sessions: &sessions,
-            machines: &machines,
-            receptors: &receptors,
-            builders: &builders,
-            formed: &self.formed,
-            woven,
-        };
-        #[cfg(test)]
-        MODELS_MADE.set(MODELS_MADE.get() + 1);
-        making(&holding, &standing)
     }
 
     /// This machine's receptors as the daemon interface holds them:
@@ -15399,9 +15356,7 @@ impl<S: Store> Shared<S> {
             Request::Recall(_) => {
                 Err("a recall asked over a link is answered by `recall_for`".to_owned())
             }
-            Request::Entries(_) => {
-                Err("a session's entries are answered by `entries::hand_on`".to_owned())
-            }
+            Request::Entries(_) => Err("entries are answered by `entries::hand_on`".to_owned()),
             Request::EntriesFor(_) => Err(
                 "a session's entries asked over a link are answered by `entries::Asked`".to_owned(),
             ),
@@ -15418,7 +15373,7 @@ impl<S: Store> Shared<S> {
             }
             Request::Hands { from, hands } => self.take_hands_asked(&from, hands),
             Request::Offers => Err("offers are answered by `offers`".to_owned()),
-            Request::Steer { .. } => Err("a steer is answered by `steer`".to_owned()),
+            Request::Steer(_) => Err("a steer is answered by `steer`".to_owned()),
             Request::End { .. } => Err("an end is answered by `end`".to_owned()),
             Request::EndStart { .. } | Request::EndOrphan { .. } => {
                 Err("a starter's end is answered by `end_start`".to_owned())
@@ -15431,6 +15386,7 @@ impl<S: Store> Shared<S> {
             }
             Request::Free { .. } => Err("freeing a quest is answered by `frees`".to_owned()),
             Request::Starts { .. } => Err("starts are answered by `starts_asked`".to_owned()),
+            Request::Bid(_) => Err("a bid is answered by `bid_asked`".to_owned()),
             Request::Rooms { .. } => Err("rooms are answered by `machines_asked`".to_owned()),
             Request::AgentMachines(_) | Request::MadeSaid(_) => Err(made_said::ANSWERED_BY.into()),
             Request::Spawned { .. } => Err("a spawner is answered by `spawned`".to_owned()),
@@ -16552,11 +16508,17 @@ impl<S: Store> Shared<S> {
     /// and then only to a session here, as the carry that tells it
     /// found it. The log says so once it is told, or that it wasn't:
     /// it is the one record that this node took a link's word for the
-    /// person.
-    async fn steer(&self, address: &str, said: &serde_json::Value, proven: bool) -> Reply {
-        if self.told_by_its_link(said, proven).await? {
+    /// person. The surface it says asks it is proved first
+    /// ([`Self::surface_asking`]), so the log says its line whether the
+    /// steer is then told or refused.
+    async fn steer(&self, told: &Tell) -> Reply {
+        let (address, said) = (told.address.as_str(), &told.steer);
+        let asked = self.surface_asking(told.surface.as_deref()).await;
+        if self.told_by_its_link(said, told.proven).await? {
             let here = self.machine.clone();
-            let told = self.steer_seen(address, said, Some(&here), true).await;
+            let told = self
+                .steer_seen(address, said, Some(&here), true, asked)
+                .await;
             // Quoted, since its asker names it.
             match &told {
                 Ok(_) => said!(
@@ -16570,7 +16532,7 @@ impl<S: Store> Shared<S> {
             }
             return told;
         }
-        self.steer_where(address, said, None).await
+        self.steer_where(address, said, None, asked).await
     }
 
     /// Whether `said` is told as the person's on the word of the link's
@@ -16701,12 +16663,14 @@ impl<S: Store> Shared<S> {
     /// goes by `address` there, whoever else goes by it elsewhere: once
     /// none does, it is refused, as what is said was meant for `only`
     /// alone. A carry is routed by its own rules, which `only` binds
-    /// none of.
+    /// none of, and the node writes its line itself, so it bears no
+    /// word of `asked`, the surface the node proved asks the steer.
     async fn steer_where(
         &self,
         address: &str,
         said: &serde_json::Value,
         only: Option<&str>,
+        asked: Option<String>,
     ) -> Reply {
         match said.get("act").and_then(serde_json::Value::as_str) {
             Some(ordered::ACT) => return self.ordered_carry(address, said).await,
@@ -16714,19 +16678,24 @@ impl<S: Store> Shared<S> {
             _ => {}
         }
         let checked = self.may_say(said).await?;
-        self.steer_seen(address, said, only, checked).await
+        self.steer_seen(address, said, only, checked, asked).await
     }
 
     /// Steers as [`Self::steer_where`] does what isn't a carry of the
     /// node's own routing, once who asks is judged: `checked` where the
     /// node saw the person's own login ask, or took a link's end's word
-    /// that the person did ([`Self::told_by_its_link`]).
+    /// that the person did ([`Self::told_by_its_link`]). Where the
+    /// node proved which surface `asked` it, the line it writes into
+    /// an inbox here bears who asked ([`Steer::asked_by`]) and the
+    /// answer names the surface; a steer a link takes to another
+    /// machine bears none, since no link carries the word.
     async fn steer_seen(
         &self,
         address: &str,
         said: &serde_json::Value,
         only: Option<&str>,
         checked: bool,
+        asked: Option<String>,
     ) -> Reply {
         let mut steer = Steer::new(address, said)?;
         steer.checked = checked;
@@ -16812,6 +16781,8 @@ impl<S: Store> Shared<S> {
         let beside = self.carries_beside(&steer, &sessions).await?;
         let claimed = beside.as_ref().map(CarriedBeside::claimed);
         self.keep_persons_carry(&steer, &sessions, claimed).await?;
+        let at = jiff::Timestamp::now().as_millisecond();
+        let surface = asked.filter(|surface| steer.asked_by(surface, at));
         self.steer_here(&steer, &sessions)?;
         self.keep_told(&steer, &machine, None, person);
         let carries_on = beside.is_some();
@@ -16823,6 +16794,7 @@ impl<S: Store> Shared<S> {
             by: None,
             carries_on,
             carries_with: false,
+            surface,
         })
     }
 
@@ -25059,7 +25031,7 @@ impl<S: Store> Shared<S> {
         let (looking, machine) = (self.clone(), made.machine.clone());
         let (leaving, left) = (self.clone(), made.clone());
         let (stopping, stopped) = (self.clone(), made.clone());
-        let (ending, place) = (self.clone(), left.place.clone());
+        let (ending, its) = (self.clone(), made_said::mark(&left));
         Keeping {
             book: self.book.clone(),
             leaves: Box::new(move |at, ends| {
@@ -25067,7 +25039,7 @@ impl<S: Store> Shared<S> {
             }),
             stops: Box::new(move |at, by| stopping.stops(&stopped, at, by)),
             unbook: Box::new(move || shared.unbook(&made)),
-            ended: made_said::AtEnd::of(move || ending.keeper_ended(&place)),
+            ended: made_said::AtEnd::of(move || ending.keeper_ended(&its)),
             used: Box::new(move || looking.used(&machine, jiff::Timestamp::now())),
         }
     }
@@ -25177,7 +25149,7 @@ impl<S: Store> Shared<S> {
             None => inner.promised.remove(&made.machine),
         };
         inner.ends.insert(made.machine.clone(), made.until);
-        inner.makers.dialling.remove(&made.place);
+        inner.makers.dialling.remove(&made_said::mark(made));
         drop(inner);
         self.demand.booked(made);
         // A machine made again under a left one's name is a new machine,
@@ -26027,11 +25999,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
             asked_by,
         }) => shared.hypha(quest, document, asked_by).await.into(),
         Ok(Request::HyphaPiece(asked)) => shared.hypha_piece(asked).await.into(),
-        Ok(Request::Steer {
-            address,
-            steer,
-            proven,
-        }) => shared.steer(&address, &steer, proven).await.into(),
+        Ok(Request::Steer(told)) => shared.steer(&told).await.into(),
         Ok(Request::End { held, tree }) => shared.end(&held, tree).await.into(),
         Ok(Request::EndStart { held, from, cell }) => {
             shared.end_start(&held, &from, &cell, None).await.into()
@@ -26050,6 +26018,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(Request::Orchestrating) => shared.orchestrating().await.into(),
         Ok(Request::Free { quest }) => shared.frees(quest).await.into(),
         Ok(Request::Starts { act }) => shared.starts_asked(act).await.into(),
+        Ok(Request::Bid(bid)) => shared.bid_asked(bid).await.into(),
         Ok(Request::Rooms { act, machine }) => shared.machines_asked(act, machine).await.into(),
         Ok(Request::AgentMachines(asked)) => shared.machines_asked_later(asked).await.into(),
         Ok(Request::MadeSaid(asked)) => shared.made_said(asked).await.into(),
@@ -27769,6 +27738,10 @@ mod tests {
     mod no_task;
     // And what the log says of a sprout, each line by its id.
     mod sprout_said;
+    // And a bid a surface asks, kept only where the surface is proved.
+    mod bid_asked;
+    // And what a steer bears of the surface that asks it.
+    mod steer_asked;
     // And a sprout asked again under its asker's name for it.
     mod sprout_named;
     // And a secret's value handed to a node.
@@ -28894,11 +28867,10 @@ mod tests {
         near_steers: &Path,
         far_steers: &Path,
     ) {
-        let asked = Request::Steer {
-            address: "sak9fz".to_owned(),
-            steer: json!({"text": "how goes it?", "from": "joel", "id": "t1"}),
-            proven: false,
-        };
+        let asked = Request::Steer(Tell::to(
+            "sak9fz",
+            json!({"text": "how goes it?", "from": "joel", "id": "t1"}),
+        ));
         // Nothing the near node can read tells it who asks, so it lets
         // the steer go but can't say it saw the person ask, and the far
         // end takes nothing as the person on its word.
@@ -28927,6 +28899,7 @@ mod tests {
                 by: None,
                 carries_on: false,
                 carries_with: false,
+                surface: None,
             }),
             "a session on another machine is steered there"
         );
@@ -28951,11 +28924,7 @@ mod tests {
         })
         .await
         .expect("the talk's answer comes back to where it was asked");
-        let nobody = Request::Steer {
-            address: "NOPE".to_owned(),
-            steer: json!({"text": "hello"}),
-            proven: false,
-        };
+        let nobody = Request::Steer(Tell::to("NOPE", json!({"text": "hello"})));
         assert_eq!(
             ask(near_socket.to_owned(), nobody).await,
             Err("no session goes by NOPE now".to_owned()),
@@ -32690,11 +32659,10 @@ esac
 
         let paused = ask(
             socket.clone(),
-            Request::Steer {
-                address: "HERE12".to_owned(),
-                steer: json!({"act": "pause", "from": "person"}),
-                proven: false,
-            },
+            Request::Steer(Tell::to(
+                "HERE12",
+                json!({"act": "pause", "from": "person"}),
+            )),
         )
         .await;
         assert_eq!(
@@ -33178,12 +33146,11 @@ esac
         assert_eq!(
             ask(
                 socket.clone(),
-                Request::Steer {
-                    address: "ospht4".to_owned(),
-                    steer: json!({"act": "ordered-carry", "to": "tern",
-                                  "why": "it needs the camera"}),
-                    proven: false,
-                },
+                Request::Steer(Tell::to(
+                    "ospht4",
+                    json!({"act": "ordered-carry", "to": "tern",
+                                  "why": "it needs the camera"})
+                )),
             )
             .await,
             Err(
@@ -35758,12 +35725,11 @@ esac
         asks_below(socket, asker);
         ask(
             socket.to_owned(),
-            Request::Steer {
-                address: "harbor".to_owned(),
-                steer: json!({"act": "ordered-carry", "to": "tern",
+            Request::Steer(Tell::to(
+                "harbor",
+                json!({"act": "ordered-carry", "to": "tern",
                               "why": "it needs the camera"}),
-                proven: false,
-            },
+            )),
         )
         .await
     }
@@ -36863,7 +36829,7 @@ esac
         shared.client = i32::try_from(std::process::id()).ok();
         asks_as_person(&socket);
         let words = json!({"text": "how goes it?", "from": "joel", "id": "t1"});
-        let told = shared.steer("HARBOR", &words, false).await;
+        let told = shared.steer(&Tell::to("HARBOR", words)).await;
         assert!(
             matches!(told, Ok(Response::Steered { .. })),
             "it is told: {told:?}"
@@ -39675,12 +39641,11 @@ esac
                 asks_below(&socket, P7001);
                 ask(
                     socket,
-                    Request::Steer {
-                        address: "harbor".to_owned(),
-                        steer: json!({"act": "ordered-carry", "to": machine,
+                    Request::Steer(Tell::to(
+                        "harbor",
+                        json!({"act": "ordered-carry", "to": machine,
                                       "why": "it needs the camera"}),
-                        proven: false,
-                    },
+                    )),
                 )
                 .await
             }
@@ -40182,12 +40147,11 @@ esac
         asks_below(&socket, P7003);
         let itself = ask(
             socket.clone(),
-            Request::Steer {
-                address: "harbor".to_owned(),
-                steer: json!({"act": "self-carry", "to": "tern",
+            Request::Steer(Tell::to(
+                "harbor",
+                json!({"act": "self-carry", "to": "tern",
                               "why": "skiff is short of memory"}),
-                proven: false,
-            },
+            )),
         )
         .await;
         assert_eq!(
@@ -40239,12 +40203,11 @@ esac
             asks_below(&socket, P7001);
             ask(
                 socket.clone(),
-                Request::Steer {
-                    address: "harbor".to_owned(),
-                    steer: json!({"act": "ordered-carry", "to": "tern",
+                Request::Steer(Tell::to(
+                    "harbor",
+                    json!({"act": "ordered-carry", "to": "tern",
                                   "why": "skiff is short of memory"}),
-                    proven: false,
-                },
+                )),
             )
         };
         tern_says(&store, Some("macos"));
@@ -40300,12 +40263,11 @@ esac
         assert_eq!(
             ask(
                 socket.clone(),
-                Request::Steer {
-                    address: "harbor".to_owned(),
-                    steer: json!({"act": "self-carry", "to": "tern",
-                                  "why": "skiff is short of memory"}),
-                    proven: false,
-                },
+                Request::Steer(Tell::to(
+                    "harbor",
+                    json!({"act": "self-carry", "to": "tern",
+                                  "why": "skiff is short of memory"})
+                )),
             )
             .await,
             Err(ACROSS.to_owned()),
@@ -41405,16 +41367,7 @@ esac
         .await;
         let inbox = inboxes(&socket).join("HARBOR");
         let kept = socket.with_file_name("carries.jsonl");
-        let carry = |said: Value| {
-            ask(
-                socket.clone(),
-                Request::Steer {
-                    address: "harbor".to_owned(),
-                    steer: said,
-                    proven: false,
-                },
-            )
-        };
+        let carry = |said: Value| ask(socket.clone(), Request::Steer(Tell::to("harbor", said)));
         let itself = json!({"act": "self-carry", "to": "tern",
                             "why": "skiff is short of memory", "by": "WCJQSG"});
 
@@ -41439,6 +41392,7 @@ esac
                 by: Some("HARBOR".to_owned()),
                 carries_on: true,
                 carries_with: false,
+                surface: None,
             }),
             "HARBOR's own session carries itself, needing no quest's record or orchestrator"
         );
@@ -41501,15 +41455,7 @@ esac
         asks_below(&socket, P7003);
         let itself = json!({"act": "self-carry", "to": "tern",
                             "why": "skiff is short of memory"});
-        let carried = ask(
-            socket.clone(),
-            Request::Steer {
-                address: "harbor".to_owned(),
-                steer: itself,
-                proven: false,
-            },
-        )
-        .await;
+        let carried = ask(socket.clone(), Request::Steer(Tell::to("harbor", itself))).await;
         assert!(
             matches!(
                 carried,
@@ -41612,15 +41558,7 @@ esac
         asks_below(&socket, P7001);
         let ordered = json!({"act": "ordered-carry", "to": "tern",
                              "why": "skiff is short of memory"});
-        let carried = ask(
-            socket.clone(),
-            Request::Steer {
-                address: "harbor".to_owned(),
-                steer: ordered,
-                proven: false,
-            },
-        )
-        .await;
+        let carried = ask(socket.clone(), Request::Steer(Tell::to("harbor", ordered))).await;
         assert_eq!(
             carried,
             Ok(Response::Steered {
@@ -41628,6 +41566,7 @@ esac
                 by: Some("WCJQSG".to_owned()),
                 carries_on: true,
                 carries_with: false,
+                surface: None,
             }),
             "ordered as the claim's address, and carried on by this node"
         );
@@ -41976,11 +41915,10 @@ esac
         asks_below(&socket, P7003);
         let asked = ask(
             socket.clone(),
-            Request::Steer {
-                address: "harbor".to_owned(),
-                steer: json!({"act": "self-carry", "to": "tern", "why": "memory"}),
-                proven: false,
-            },
+            Request::Steer(Tell::to(
+                "harbor",
+                json!({"act": "self-carry", "to": "tern", "why": "memory"}),
+            )),
         )
         .await;
         assert_eq!(
@@ -42004,11 +41942,7 @@ esac
         let inbox = inboxes(&socket).join("HARBOR");
         let held = || held_in(&inbox);
         let kept = socket.with_file_name("carries.jsonl");
-        let harbor = |steer: Value| Request::Steer {
-            address: "harbor".to_owned(),
-            steer,
-            proven: false,
-        };
+        let harbor = |steer: Value| Request::Steer(Tell::to("harbor", steer));
         let order = |said: Value| ask(socket.clone(), harbor(said));
         let ordered = json!({"act": "ordered-carry", "to": "tern",
                              "why": "it needs the camera", "from": "person", "by": "OSPHT4"});
@@ -42047,6 +41981,7 @@ esac
                 by: Some("WCJQSG".to_owned()),
                 carries_on: false,
                 carries_with: false,
+                surface: None,
             }),
             "its orchestrator, by the record, orders the carry"
         );
@@ -42144,11 +42079,7 @@ esac
         let order = |address: &str, said: Value| {
             ask(
                 socket.clone(),
-                Request::Steer {
-                    address: address.to_owned(),
-                    steer: said,
-                    proven: false,
-                },
+                Request::Steer(Tell::to(address.to_owned(), said)),
             )
         };
         let steered = |carries_on, carries_with| {
@@ -42157,6 +42088,7 @@ esac
                 by: Some("WCJQSG".to_owned()),
                 carries_on,
                 carries_with,
+                surface: None,
             })
         };
         let to = |machine: &str| {
@@ -42223,11 +42155,10 @@ esac
         assert_eq!(
             ask(
                 socket.clone(),
-                Request::Steer {
-                    address: "harbor".to_owned(),
-                    steer: json!({"act": "carry", "to": "tern", "from": "person"}),
-                    proven: false,
-                },
+                Request::Steer(Tell::to(
+                    "harbor",
+                    json!({"act": "carry", "to": "tern", "from": "person"})
+                )),
             )
             .await,
             Ok(Response::Steered {
@@ -42235,6 +42166,7 @@ esac
                 by: None,
                 carries_on: false,
                 carries_with: false,
+                surface: None,
             }),
             "the person carries it"
         );
@@ -42260,11 +42192,7 @@ esac
         let address = "harbor".to_owned();
         let told = ask(
             socket.clone(),
-            Request::Steer {
-                address: address.clone(),
-                steer: steer.clone(),
-                proven: false,
-            },
+            Request::Steer(Tell::to(address.clone(), steer.clone())),
         )
         .await;
         assert!(told.is_ok(), "it is told all the same: {told:?}");
@@ -42277,11 +42205,7 @@ esac
         let proven = true;
         let marked = ask(
             socket.clone(),
-            Request::Steer {
-                address,
-                steer,
-                proven,
-            },
+            Request::Steer(Tell::to(address, steer).proven(proven)),
         )
         .await;
         assert!(
@@ -42311,11 +42235,10 @@ esac
         let carry = || {
             ask(
                 socket.clone(),
-                Request::Steer {
-                    address: "harbor".to_owned(),
-                    steer: json!({"act": "carry", "to": "tern", "from": "person"}),
-                    proven: false,
-                },
+                Request::Steer(Tell::to(
+                    "harbor",
+                    json!({"act": "carry", "to": "tern", "from": "person"}),
+                )),
             )
         };
 
@@ -42327,11 +42250,10 @@ esac
         assert!(
             ask(
                 socket.clone(),
-                Request::Steer {
-                    address: "harbor".to_owned(),
-                    steer: json!({"act": "carry", "to": "skiff", "from": "person"}),
-                    proven: false,
-                },
+                Request::Steer(Tell::to(
+                    "harbor",
+                    json!({"act": "carry", "to": "skiff", "from": "person"})
+                )),
             )
             .await
             .is_ok(),
@@ -42348,6 +42270,7 @@ esac
                 by: None,
                 carries_on: false,
                 carries_with: false,
+                surface: None,
             }),
             "the person carries it"
         );
@@ -42384,11 +42307,10 @@ esac
         assert!(
             ask(
                 socket.clone(),
-                Request::Steer {
-                    address: "harbor".to_owned(),
-                    steer: json!({"act": "pause", "from": "person"}),
-                    proven: false,
-                },
+                Request::Steer(Tell::to(
+                    "harbor",
+                    json!({"act": "pause", "from": "person"})
+                )),
             )
             .await
             .is_ok(),
@@ -44213,12 +44135,11 @@ esac
         assert_eq!(
             ask(
                 socket.clone(),
-                Request::Steer {
-                    address: "harbor".to_owned(),
-                    steer: json!({"act": "ordered-carry", "to": "tern",
-                                  "why": "it needs the camera"}),
-                    proven: false,
-                },
+                Request::Steer(Tell::to(
+                    "harbor",
+                    json!({"act": "ordered-carry", "to": "tern",
+                                  "why": "it needs the camera"})
+                )),
             )
             .await,
             Err(
@@ -47526,10 +47447,11 @@ exec sleep 30 >/dev/null 2>&1
         }
         let _near = node(&near_store, "skiff", vec![dial], None, &near_socket);
         listed(near_socket.clone(), "0e50").await;
-        let said = |address: &str| Request::Steer {
-            address: address.to_owned(),
-            steer: json!({"text": "how goes it?", "from": "joel", "id": "t1"}),
-            proven: false,
+        let said = |address: &str| {
+            Request::Steer(Tell::to(
+                address.to_owned(),
+                json!({"text": "how goes it?", "from": "joel", "id": "t1"}),
+            ))
         };
         let unopened = || -> Vec<String> {
             let said = crate::lines::said().into_iter();
@@ -47558,6 +47480,7 @@ exec sleep 30 >/dev/null 2>&1
                 by: None,
                 carries_on: false,
                 carries_with: false,
+                surface: None,
             }),
             "its words go to it there all the same"
         );
@@ -47604,6 +47527,7 @@ exec sleep 30 >/dev/null 2>&1
                 by: None,
                 carries_on: false,
                 carries_with: false,
+                surface: None,
             }),
         };
         says(&mut tern.writing, &[took]).await;
@@ -47739,11 +47663,10 @@ exec sleep 30 >/dev/null 2>&1
         let _node = alone(&store, "skiff", &socket);
         listed(socket.clone(), "1e51").await;
         asks_as_person(&socket);
-        let said = Request::Steer {
-            address: "OAR002".to_owned(),
-            steer: json!({"text": "how goes it?", "from": "joel", "id": "t2"}),
-            proven: false,
-        };
+        let said = Request::Steer(Tell::to(
+            "OAR002",
+            json!({"text": "how goes it?", "from": "joel", "id": "t2"}),
+        ));
         let told = ask(socket.clone(), said).await;
         assert!(
             matches!(told, Ok(Response::Steered { .. })),
@@ -68306,15 +68229,7 @@ esac
         // (round 000059, F10).
         let steer = json!({"act": "carry", "to": "wren", "from": "person"});
         let address = "dory".to_owned();
-        let told = ask(
-            socket.clone(),
-            Request::Steer {
-                address,
-                steer,
-                proven: false,
-            },
-        )
-        .await;
+        let told = ask(socket.clone(), Request::Steer(Tell::to(address, steer))).await;
         assert!(told.is_ok(), "the person carries it: {told:?}");
         store.start_elsewhere("also-0", "wren", json!({"session": "s-dory"}));
         store
@@ -68491,11 +68406,7 @@ esac
     /// marked `proven` or not.
     async fn steered(socket: &Path, address: &str, steer: Value, proven: bool) -> Reply {
         let address = address.to_owned();
-        let asked = Request::Steer {
-            address,
-            steer,
-            proven,
-        };
+        let asked = Request::Steer(Tell::to(address, steer).proven(proven));
         ask(socket.to_path_buf(), asked).await
     }
 
@@ -69465,11 +69376,10 @@ esac
         assert!(first.is_ok(), "not in the one kept before: {first:?}");
         let told = ask(
             socket.clone(),
-            Request::Steer {
-                address: "harbor".to_owned(),
-                steer: json!({"act": "carry", "to": "wren", "from": "person"}),
-                proven: false,
-            },
+            Request::Steer(Tell::to(
+                "harbor",
+                json!({"act": "carry", "to": "wren", "from": "person"}),
+            )),
         )
         .await;
         assert!(told.is_ok(), "the person carries it: {told:?}");
@@ -69505,15 +69415,7 @@ esac
         // held where HARBOR's record holds `s-ended`.
         let steer = json!({"act": "carry", "to": "wren", "from": "person"});
         let address = "harbor".to_owned();
-        let untold = ask(
-            socket.clone(),
-            Request::Steer {
-                address,
-                steer,
-                proven: false,
-            },
-        )
-        .await;
+        let untold = ask(socket.clone(), Request::Steer(Tell::to(address, steer))).await;
         assert!(
             matches!(&untold, Err(why) if why.contains("no session goes by")),
             "an address no session runs under is steered nowhere: {untold:?}"
@@ -69617,11 +69519,10 @@ esac
         assert!(before.is_ok(), "it is taken as it runs: {before:?}");
         let told = ask(
             socket.clone(),
-            Request::Steer {
-                address: "harbor".to_owned(),
-                steer: json!({"act": "carry", "to": "wren", "from": "person"}),
-                proven: false,
-            },
+            Request::Steer(Tell::to(
+                "harbor",
+                json!({"act": "carry", "to": "wren", "from": "person"}),
+            )),
         )
         .await;
         assert!(told.is_ok(), "the person carries it: {told:?}");
@@ -72425,9 +72326,11 @@ esac
     }
 
     /// Osprey as its provider stopped it, whatever asking to start it
-    /// again stands.
+    /// again stands: no dial of it is on its way, the node's loop having
+    /// booked what it was sent and its keeper ended on the stop.
     fn osprey_is_stopped(skiff: &Shared<Memory>) {
         osprey_reads(skiff, reads_stopped);
+        skiff.lock().makers.dialling.clear();
     }
 
     /// `osprey` as it reads once its provider stopped it.
@@ -74579,10 +74482,9 @@ esac
             "to the claiming cell alone"
         );
         assert_eq!(said["intent"], "fyi");
-        assert_eq!(
-            said["text"],
-            "github: your person's review is asked on jsama/tern#12"
-        );
+        let claimed = "ground: claimed by QEST-20261118-KESTRL\ngithub: your person's review is \
+                       asked on jsama/tern#12";
+        assert_eq!(said["text"], claimed, "fed without its ground");
         assert!(
             fed.has_changed().expect("still kept"),
             "the map's watchers are told"
@@ -74722,10 +74624,10 @@ esac
             json!(["@KESTRL1"]),
             "to the claiming work cell alone"
         );
-        assert_eq!(
-            said["text"],
-            format!("calls: a summary is written of your person's call for calendar event {EVENT}")
-        );
+        let grounded = "ground: claimed by QEST-20261118-KESTRL\ncalls: a summary is written of \
+                        your person's call for calendar event";
+        let fed = format!("{grounded} {EVENT}");
+        assert_eq!(said["text"], fed, "fed without its ground");
         let records = shared.fed_records();
         assert_eq!(
             records.keys().collect::<Vec<_>>(),

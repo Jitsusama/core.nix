@@ -812,9 +812,32 @@ let
       }
       touch $out
     '';
+
+  # The key language's commands by their whole names, each with whether it
+  # changes things, ends something or starts something, and whether it is
+  # asked before it's done, as the shell's Options.commands holds them.
+  languageCommands = pkgs.writeText "commands.json" (
+    builtins.toJSON (
+      lib.mapAttrs'
+        (
+          _: about:
+          lib.nameValuePair about.command {
+            changes = about.changes or false;
+            ends = about.ends or false;
+            starts = about.starts or false;
+            costly = about.costly or false;
+          }
+        )
+        (
+          lib.filterAttrs (_: about: about ? command)
+            (builtins.fromTOML (builtins.readFile ../../keys/language.toml)).acts
+        )
+    )
+  );
 in
 {
   inherit
+    languageCommands
     copied
     copiedWith
     wrongWith

@@ -1,0 +1,94 @@
+### Biddings
+
+A bidding is what the person bids of a post in their name on a change:
+`post`, it goes; `show`, the review is done whole and held for one
+press of theirs; `decline`, not this one, which is how an earlier
+bidding is taken back too. The node keeps one for each change, and
+posts nothing itself: a bidding is the person's say, kept for whatever
+writes a review to read.
+
+A surface of theirs asks the node to keep one with
+`{"Bid": {"change", "mode", "by", "surface"}}`, each field required
+and no other read:
+
+| Field | What it is |
+| --- | --- |
+| `change` | the change bid on, by its page's address, or its label where its host gives none: 1 to 300 letters, none of them one that draws nothing, and no blank at either end |
+| `mode` | `post`, `show` or `decline` |
+| `by` | what made it, in the surface's own word, such as `press`: 1 to 64 letters |
+| `surface` | which of the person's surfaces asks, as `"Sprout"`'s `surface` says one: a word of 1 to 32 lowercase letters |
+
+A surface bids on the address as the row it was pressed on gave it,
+never one it composed: a bidding is kept by its `change` whole, with
+nothing folded or cut, so two spellings of one page are two changes.
+
+The ask names no person and no instant. The node writes `person` as
+`person`, its realm having the one, and `at` by its own clock, or the
+millisecond past the bidding it holds for that change where that one
+says it was bid later: the person bid here after this node held it,
+so theirs is the later. It answers
+`{"Bidding": {"change", "person", "mode", "by", "surface", "at"}}`,
+the bidding as kept, `at` as an RFC 3339 instant.
+
+A bidding is the person's proved say, so the node keeps one only of
+an ask whose `surface` it proves, as it proves a sprout's
+(`"Sprout"`'s `surface`, [The Socket](../the-socket.md#the-socket)).
+Every other ask is refused, each refusal opening `no bidding is kept`
+where the ask was read, and nothing is kept:
+
+- of an asker that isn't the person's own login, as any ask of theirs
+  alone is refused, ending `so it can't bid on a change: only the
+  person's own login does`;
+- `no bidding is kept: the surface launcher isn't proved: WHY; a
+  bidding is kept only of a press at a surface this node proves`, WHY
+  being why a sprout's word would be dropped;
+- `no bidding is kept: a bid names the surface that asks it in one
+  word of lowercase letters, 32 at most`;
+- ``no bidding is kept: `change` is 1 to 300 letters``, and so for
+  `by` and its 64;
+- ``no bidding is kept: `change` holds a letter that doesn't show``,
+  or ``… `change` begins or ends with a blank``;
+- `no bidding is kept: 4096 stand, each bid later than this one`;
+- `no bidding is kept: this node's file of biddings couldn't be
+  written (WHY), so what it held stands; ask again once it can be`;
+- `no bidding is kept: this node couldn't read its file of biddings
+  when it started and has left it as it is; its log says why, and it
+  keeps a bid once the file is put right and it starts again`.
+
+The record reads a `surface` of up to 64 letters where the ask takes
+32 lowercase: the ask's bound is the surface word's own, and the
+record's is wider, so one written where that word is longer still
+reads here.
+
+The node keeps its biddings in `biddings-<realm>.json` beside
+`carries.jsonl`, written whole before the ask is answered. A bid the
+file can't take is refused and what the node held stands, in memory
+as in the file, so what it answers as kept is what its next start
+reads. Each stands 30 days from its `at`, and at most 4096 stand, the
+one bid longest ago going first; a bidding gone is a review held for
+the person, never one posted. A file that doesn't parse is moved
+aside as the node starts, as `biddings-<realm>.json.bad.<millis>`;
+one that can't be opened, or moved, is left as it is and never
+written, and every bid is refused until it is put right and the node
+starts again. An entry that reads as no bidding is left out by
+itself, and the log says how many were.
+
+Of two biddings for one change the later `at` stands. Of two bid at
+the same instant the one that holds more back stands, a `decline`
+over a `show` over a `post`, and of two with one mode the greater
+`by`, then the greater `surface`, by their bytes: whatever order they
+reach a node in, it ends holding the same one. A decline stands as a
+record, which is how it holds off an earlier bidding that reaches the
+node after it.
+
+A reader lists or watches the kind `bidding`
+([The Daemon Interface](the-daemon-interface.md#the-daemon-interface)):
+one record for each bidding standing, the bidding's six fields beside
+the interface's own, heard at `at`. A reader finds a change's by the
+`change` and `person` fields and parses no key. No record for a
+change, and a node that knows no such kind, both read as no bidding:
+the review is held for the person.
+
+A bidding is written at a socket alone. No link carries one, and a
+worker machine's node keeps none of its own asking: nothing an agent
+runs is a surface the node proves.

@@ -79,6 +79,30 @@ written by an account the person calls their own
 (`review.posting.own`), as one their agents open changes under,
 is their own here and for every act below, whoever is signed in.
 
+A comment under a change the person did not write is refused
+wherever the rest would go, by a listed author's too
+(`tools/say.ts`): what a session says of another's change goes as
+a review, its remarks on their lines and its other words as the
+verdict's body, and the refusal names that way. An answer in a
+thread that is there, a resolution and a reaction stay, and so
+does a comment on the person's own change. The command that
+queues a merge, alone in its comment with nothing after it but
+its options, is no remark and is judged as a merge; with lines
+or words after it, it is the comment those are, and refused.
+Where the change can't be told from the person's own (its host
+didn't say who is signed in), the comment is refused too, and
+the refusal says that, not that they did not write it, and to
+call again once it can be told. A list of their own accounts
+that didn't read is said with the refusal, since one of theirs
+then reads as another's. Three roads still put words under
+another's change: the comment a close they typed for carries
+(`review_offer close`); a review on a host that takes none,
+which is published as the one message such a host has; and a
+shell command that posts, which none of this reads (below).
+Marking another's change ready says its size and asks no why
+for it, since that why is its writer's and would be such a
+comment.
+
 Reading such a change and drafting a review of it stay as they
 were, and `review_draft render` shows the draft as a document
 for the person alone. So that no review is written toward a
@@ -109,8 +133,9 @@ The word goes that one start and no further: a session started on
 it says nothing with a start of its own. It is the asking
 session's word about itself, and the record of a post names the
 cell that said it. Then a
-review, a remark, a reply and a reaction all go, on any author's
-change, with no draft shown first and no word typed for it: what
+review, a remark on a line, a reply and a reaction all go, on any
+author's change, though no comment under it, with no draft shown
+first and no word typed for it: what
 they asked for is the session's to read, as it reads everything
 else they say. A turn the harness began, what pi's command line
 handed it and a subagent's log are no line of theirs. A start
@@ -323,8 +348,9 @@ they asked, for an act that lands and posts nothing. A merge and
 a close they ask for there are held for a yes typed in the
 window: a start is theirs on a node's word, and on a machine
 where a command can borrow that word it would otherwise land a
-change on words nobody said. A comment goes where they are behind
-the session, as a review does. Not read at all where a cell
+change on words nobody said. An answer in a thread goes where
+they are behind the session, as a review does. Not read at all
+where a cell
 asked the start: the start's words are then the cell's.
 
 Not told apart: a thing pasted with no fence or quote mark reads
@@ -350,16 +376,24 @@ the package config, nothing here stops it adding an author or
 calling an account the person's own, so keep the config where
 sessions can't write it.
 
-## Every Write Asks First
+## What Holds a Write
 
-Anything that changes someone else's change opens a confirmation
-gate showing what is about to happen. This is what lets the
-authoring flows eventually stop leaning on the shell guardians:
-the gate lives where the action is, instead of downstream of a
-command line that has to be parsed back into intent.
+Anything that changes someone else's change comes to a
+confirmation gate showing what is about to happen, which asks
+only where its guard is set to (below); by default the write
+goes ahead, held by the posting rule above alone. This is what
+lets the authoring flows eventually stop leaning on the shell
+guardians: the gate lives where the action is, instead of
+downstream of a command line that has to be parsed back into
+intent.
 
-Without a UI the gate approves. A tool running inside a subagent
-has nobody to ask.
+Where a guard asks and the session has no person, the call is
+refused with its reason; where the person is away it is kept for
+their return and refused until then, a remark, a review and an act
+alike. Otherwise, where the session has no screen to ask on, as
+inside a subagent, a remark or a review is refused, never sent,
+since it goes out in the person's name (`confirmBatch`), and an act
+of `review_offer` goes ahead (`confirmWrite`).
 
 Each gate belongs to a guard: `review-offer` for proposing,
 editing and merging a change, `review-say` for replies, comments

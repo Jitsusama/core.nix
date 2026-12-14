@@ -195,3 +195,70 @@ fn only_a_bidding_bid_later_replaces_the_one_held() {
         );
     }
 }
+
+/// The one of `heard` a node ends holding, taking each in order as it
+/// takes any: kept where nothing is held, or where it replaces the one
+/// that is.
+fn held_after(heard: &[&Bidding]) -> Bidding {
+    let mut held: Option<&Bidding> = None;
+    for bid in heard {
+        if held.is_none_or(|held| bid.replaces(held)) {
+            held = Some(bid);
+        }
+    }
+    held.expect("something was heard").clone()
+}
+
+#[test]
+fn of_two_bid_at_one_instant_the_same_one_stands_whichever_is_heard_first() {
+    let bid = |key: &str, word: &str| read(&saying(key, json!(word))).expect("it reads");
+    let (post, show, decline) = (
+        bid("mode", "post"),
+        bid("mode", "show"),
+        bid("mode", "decline"),
+    );
+    let (typed, panel) = (bid("by", "typed"), bid("surface", "panel"));
+    // Each pair with the one that stands last: the one that holds more
+    // back, then the greater `by`, then the greater `surface`.
+    for (one, stands) in [
+        (&post, &show),
+        (&show, &decline),
+        (&post, &decline),
+        (&post, &typed),
+        (&post, &panel),
+        (&typed, &show),
+    ] {
+        assert_eq!(
+            &held_after(&[one, stands]),
+            stands,
+            "heard after it: {one:?}"
+        );
+        assert_eq!(
+            &held_after(&[stands, one]),
+            stands,
+            "heard before {one:?}, it was written over: two nodes hearing the two in turn would \
+             hold one each"
+        );
+    }
+}
+
+#[test]
+fn a_field_refused_is_named_with_its_bound() {
+    let refused = |said: &Value| {
+        serde_json::from_str::<Bidding>(&said.to_string())
+            .expect_err("it is no bidding")
+            .to_string()
+    };
+    for (key, most) in [
+        ("change", 300),
+        ("person", 100),
+        ("by", 64),
+        ("surface", 64),
+    ] {
+        let why = refused(&saying(key, json!("")));
+        assert!(
+            why.starts_with(&format!("`{key}` is 1 to {most} letters")),
+            "an empty {key} is refused in other words: {why}"
+        );
+    }
+}

@@ -391,7 +391,7 @@ impl<Out: Write> Window<Out> {
                 let gone = cut(&cell.address, NAMED);
                 let gone = vec![format!("nothing to open: {gone} is gone")];
                 // By what it was called, where that's remembered.
-                let was = self.no_cell(&cell.address);
+                let was = self.asked_for(&cell.address);
                 self.modes.note = Some(was.unwrap_or(gone));
                 return;
             }
@@ -685,10 +685,7 @@ impl<Out: Write> Window<Out> {
                 match ended {
                     Some((_, says)) => self.modes.note = Some(says),
                     // One he opened himself is as any other again.
-                    None => self
-                        .rejoins
-                        .lapsed
-                        .retain(|ended| *ended != self.cell.address),
+                    None => self.rejoins.opens(&self.cell.address),
                 }
                 self.says_its_ask();
                 self.says_it_came_from_outside();

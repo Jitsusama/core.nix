@@ -10,7 +10,7 @@
 //! No other line is under it: each says a name as its own doc
 //! gives, Joel's row among them.
 
-use super::{SAID_MOST, closed, cut, one_line, typed};
+use super::{SAID_MOST, closed, cut, one_line, quoted, typed};
 
 /// A machine's `name` as a line that names no words to type says
 /// it: as [`near`] says a name, and in words, as one of no name,
@@ -56,6 +56,134 @@ const PERHAPS: &str = "(perhaps not to the letter)";
 /// quote and a backtick, which each shell reads rightly there and
 /// an eye may not.
 const UNTYPED: &str = "\\'`";
+
+/// One-word names that are words English says where a name would
+/// stand, or between two names: those that stand for a thing or a
+/// person, or for none, without naming it, that ask which, that
+/// count things, that point, and that join or deny. A line says
+/// such a name in quotes ([`unnamed`]). It holds none for a place,
+/// no article, none that joins a line's own verb, as `up` does
+/// `gave`, and none of another language: a machine so called is
+/// said bare.
+const UNNAMING: &[&str] = &[
+    "nothing",
+    "none",
+    "nobody",
+    "no-one",
+    "noone",
+    "no",
+    "not",
+    "everything",
+    "everyone",
+    "everybody",
+    "all",
+    "each",
+    "every",
+    "both",
+    "either",
+    "neither",
+    "any",
+    "anything",
+    "anyone",
+    "anybody",
+    "some",
+    "something",
+    "someone",
+    "somebody",
+    "several",
+    "many",
+    "most",
+    "few",
+    "more",
+    "much",
+    "less",
+    "fewer",
+    "enough",
+    "half",
+    "rest",
+    "else",
+    "zero",
+    "one",
+    "two",
+    "three",
+    "four",
+    "five",
+    "six",
+    "seven",
+    "eight",
+    "nine",
+    "ten",
+    "eleven",
+    "twelve",
+    "dozen",
+    "twenty",
+    "hundred",
+    "thousand",
+    "another",
+    "other",
+    "others",
+    "it",
+    "its",
+    "itself",
+    "they",
+    "them",
+    "their",
+    "theirs",
+    "themselves",
+    "he",
+    "she",
+    "we",
+    "i",
+    "us",
+    "you",
+    "me",
+    "him",
+    "her",
+    "his",
+    "hers",
+    "our",
+    "ours",
+    "your",
+    "yours",
+    "my",
+    "mine",
+    "himself",
+    "herself",
+    "myself",
+    "yourself",
+    "ourselves",
+    "who",
+    "whom",
+    "whose",
+    "what",
+    "which",
+    "whoever",
+    "whatever",
+    "whichever",
+    "this",
+    "that",
+    "these",
+    "those",
+    "and",
+    "or",
+    "nor",
+    "but",
+];
+
+/// Whether `word`, a whole name, reads on a line as no name,
+/// which matters of one bare word alone, any other being in
+/// quotes already: as one of English's words for a thing unnamed
+/// ([`UNNAMING`]), in any case, so that `gave nothing the stop`
+/// would say no machine was given it; or, holding no letter, as
+/// something other than a name, a count or a mark, so that
+/// `left 3 out` would say three were and `on room and ...` that
+/// the line was cut there, and an address or a date of digits
+/// is quoted with them. A word of no character, which no caller
+/// asks of, holds no letter either.
+fn unnamed(word: &str) -> bool {
+    !word.chars().any(|one| one.is_ascii_alphabetic())
+        || UNNAMING.iter().any(|one| one.eq_ignore_ascii_case(word))
+}
 
 /// `word` as a line shows a name: plain and on one line, each run of
 /// blanks and of what is never drawn closed ([`closed`]) before it
@@ -103,9 +231,11 @@ fn unchanged(word: &str) -> bool {
 
 /// `word` as a line says a name: as a shell takes it where it is
 /// [`whole`], bare where it is one word of letters, digits, dots,
-/// dashes and underscores, whatever word it is, and in quotes where
-/// it is anything more, so a name of more than a word can't pass
-/// for the line's own words. Any other is said cut where it is
+/// dashes and underscores, and in quotes where it is anything
+/// more, so a name of more than a word can't pass for the line's
+/// own words; and in quotes too where it is one word that reads
+/// as no name ([`unnamed`]), so a machine that calls itself
+/// `nothing` isn't read as none. Any other is said cut where it is
 /// long, with a blank where what isn't drawn stood and its blanks
 /// closed ([`shown`]),
 /// always in quotes ([`worded`]), so what it holds is typed as a
@@ -119,7 +249,11 @@ fn unchanged(word: &str) -> bool {
 /// whole and are shown alike are said alike.
 pub(in crate::pause) fn near(word: &str) -> String {
     if whole(word) {
-        return typed(word);
+        return if unnamed(word) {
+            quoted(word)
+        } else {
+            typed(word)
+        };
     }
     let shown = shown(word);
     let mark = if shown == word { PERHAPS } else { NOT };

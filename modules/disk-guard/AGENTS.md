@@ -611,11 +611,20 @@ or launchd, and [`home.nix`][2] the account's.
   from nearly full taking the disk up at its next pass, since no
   hold keeps a reach off there; by the disk as measured, and not
   the band a forecast aimed the pass in. That is the worse of the
-  step's measure, which the status holds and a hold is judged by,
-  and the worst the pass's own measures found, which the status
-  keeps with its last pass (`measured`) and the journal with the
-  pass's row, since the step's is from before the pass and a disk
-  can fill under one. A pass counts among its measures the one it
+  band the status holds the disk in and the worst the pass's own
+  measures found, which the status keeps with its last pass
+  (`measured`) and the journal with the pass's row. A step measures
+  its disk before any pass of it, and every pass of the step is
+  judged, rested and gives way by that one measure, as a hold is.
+  Once a pass ends the status says its disk as the last measure the
+  pass made found it, since a disk can fill or be cleared under
+  one: said as the step found it, a disk had the room it had before
+  its pass cleared it, and a writer was frozen at the step whose
+  pass had brought its disk out of critically full, which that
+  measure now spares it. The next step's measure moves from the
+  band the pass left, and a step that can't measure the disk keeps
+  what the pass left until one can, so the writer stays spared. A
+  pass counts among its measures the one it
   begins by and the one after its last batch, so a pass that takes
   nothing still says what it found; a pass that is stopped, as one
   that gives way is, makes no measure after its last batch, since a
@@ -623,7 +632,10 @@ or launchd, and [`home.nix`][2] the account's.
   pass's stands only until a
   step measures that disk again (`remeasured` in the status), since
   from then it is the older and a disk that eased under a hold was
-  told for hours as the pass had found it. The notice's
+  told for hours as the pass had found it. A step that can't measure
+  the disk after one that did leaves the pass's the older, and a disk
+  watched no longer counts as looked at, so nothing more is told of
+  one unmounted nearly full. The notice's
   summary and urgency go by the same band, and so does whether the
   desktop is told of the pass at all: a reach a forecast aimed at
   nearly full on a disk that measures filling is the launcher's to
@@ -1232,10 +1244,25 @@ or launchd, and [`home.nix`][2] the account's.
   who runs, or can't read a file that is there of one that does (its
   stat or what it wrote), takes nobody for gone, since its
   process may write still: who was seen stands, none is frozen at that
-  step, and the guard says so once, as a warning, until a sample
-  reads; the look for what a freeze left behind says its own failure
-  once, as a warning, until who runs reads again at a look or at a
-  step's sample, whatever file fails meanwhile, since with descriptors
+  step, and the guard says so as a warning: as the outage begins,
+  again a day on by the wall's clock with how many steps went unread,
+  and once, plainly, when who writes has read on for a minute from the
+  first read after a failure, with how many did and since when. A
+  read between two failures ends no outage, since with descriptors
+  short a read fails at one step and not at the next, and neither does
+  one read long after a failure, since tries come a minute apart where
+  only a look reads. The status says since when who writes is unread,
+  why as the journal last said it, and whether this guard freezes
+  (`writers_unread`), for as long as the outage lasts, and
+  `disk-guard status` says it as a warning: a step that can't read
+  them freezes no writer, or on a guard that freezes nobody names the
+  writers it last saw. A guard only starting drops what the last one
+  said of it. With every disk healthy
+  nobody is sampled, so an outage ends there and says so. The look
+  for what a freeze left behind tells its own failure the same way,
+  until who runs has read on for a minute at its looks and the steps'
+  samples, or nothing is left behind to look for,
+  whatever file fails meanwhile, since with descriptors
   short that is another at each look. A group that won't read fails no
   sample: a process can nest its own group until the kernel refuses
   to tell a path that long, and would so end every freeze while it
@@ -2513,7 +2540,21 @@ or launchd, and [`home.nix`][2] the account's.
   either moment once it has passed, a restarted guard's first beats on
   the status the last one left included. A disk whose last pass, in its
   band or a worse one, found nothing more to clear is `exhausted`, and its
-  sentence says so rather than that the guard is clearing. A pass is
+  sentence says so rather than that the guard is clearing. A disk a
+  step can't measure stays in it as last measured, or as the pass
+  after that measure left it, with since when no step could and why
+  (`unmeasured`) and with no fill or forecast, and its sentence
+  says it can't be measured and what it was: dropped, a nearly full
+  disk read to the bar and the page as one fewer and to the notices
+  as healthy. No reach is due for it at such a step, and a writer
+  is frozen for it, spared or thawed as it last stood, and stays
+  frozen for one nothing has measured yet. Its `since` is the first
+  failure after the last measure that read and its `why` the last
+  failure's; the room said is from before then, or as a pass asked
+  for since left it. The guard says the failure as a warning
+  as it begins and a day on, and plainly once the disk has measured
+  on for a minute; a disk no step ever measured is told by that
+  line alone. A pass is
   `passing` from its start, the survey before it included, with its
   disk, band and why, since one reaching for room runs up to two hours,
   and on a fuller disk to its last offer; it's cleared in what the beats
@@ -3135,10 +3176,18 @@ or launchd, and [`home.nix`][2] the account's.
   between: what a pass took and never measured ends no failure, since
   that is the survey's figure and not a measure; that pass takes
   the notice away, a frozen writer's or a nearly full disk's notice going
-  back in its place, so it says how the guard stands now. A folder its owner wrote again
+  back in its place, so it says how the guard stands now. The other
+  way about holds too: once no disk is nearly full any longer and a
+  failing still stands, the failing is told again in place of the
+  notice withdrawn, by the disk as it measures then, after a writer
+  still frozen. Only a pass on its own disk ends a failing, so one on
+  a disk since gone or healthy again is told no more, and what was
+  told of it goes. A folder its owner wrote again
   while the guard emptied it is kept, not failed. A notice the
   desktop didn't take, as when the notification server is still starting,
-  is told again each step until it is. What stands to be told now, once
+  is told again each step until it is or a newer change takes its
+  place, a writer still frozen told before that change, since a
+  freeze is told only at the step that makes it. What stands to be told now, once
   a disk is filling, is the status file's `notice` too, for whoever looks after
   the machine. A notice is plain text on one line: a writer's name
   and a tool's last words are another process's to choose, and a
@@ -3154,14 +3203,27 @@ or launchd, and [`home.nix`][2] the account's.
   a run is one across what is drawn in no room between its marks (a
   joiner, a variation selector, a soft hyphen) and across a space
   narrower than a letter, since those leave them side by side. An
-  accent that sits upon a space is drawn as a mark by itself, which
+  accent that sits upon a space, or that opens the name and so sits
+  upon the quotation mark, is drawn as a mark by itself, which
   is how Unicode spells the acute and the double acute, and one upon
-  a mark is drawn with it, so each is of the run it stands in.
+  a mark is drawn with it, so each is of the run it stands in. The
+  accents are Unicode's combining diacritical marks, the Cyrillic and
+  the Hebrew accents and the kana's voiced sound marks, and which of
+  them it is isn't read: a tilde upon a space is a mark as an acute
+  is, though the small tilde, one character, is said as written. A
+  blank Unicode calls no space, the blank braille cell or a Hangul
+  filler, is a space to an accent after it. The half-width voiced
+  sound mark is no mark: half-width kana spell a voiced syllable
+  with it, so a name written in them is said as written.
   The list holds each character Unicode says is the same as one
   listed, or as one with a mark upon it, since a server that makes
   its text of one form turns it into the mark after the guard let it
   by, and the one letter it spells as an apostrophe and an n is said
-  as those two; what only a font draws alike is known and left.
+  as those two; what only a font draws alike is known and left, as
+  is a sign of another script upon a space, an Arabic or an Indic
+  one. The lists are kept by hand: nothing derives them from
+  Unicode's own tables, so a character left out of both a list and
+  its case is found only by reading.
   The bar's disk piece says a frozen writer's name the same way, by
   a copy of the three lists that the check
   `the-disk-piece-says-a-writer-as-the-guard-does` reads out of
@@ -3274,7 +3336,9 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon/measuring/says.rs` | what the log says as a measure begins, stands down and ends |
 | `src/daemon/measuring/waits.rs` | what is said of a measure kept waiting, and when it warns |
 | `src/daemon/measuring/again.rs` | what the next measure goes by, and what starts its thread |
+| `src/daemon/left_behind.rs` | the look for the writers a freeze left behind in their scopes |
 | `src/daemon/nix_garbage.rs` | Nix's garbage, generations and linking as the guard runs them |
+| `src/daemon/outage.rs`    | what won't read, said as it begins, a day on and as it ends |
 | `src/daemon/passes.rs`    | which passes are due, how each runs, and a disk's rest after one |
 | `src/daemon/passes/last_pass.rs` | what the status keeps of a pass, and which ends a failure |
 | `src/daemon/quest_trees.rs` | the trees the workspaces sources say are spent, held or pinned |
@@ -3282,11 +3346,14 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon/short.rs`     | which disks a survey walks as for one short of room, and which are calm |
 | `src/daemon/spacing.rs`   | how a long survey spaces the next, and when a held pass could go |
 | `src/daemon/status.rs`    | the status file, its heartbeat, and the previews it answers |
+| `src/daemon/status/filesystem.rs` | what the status file says of one disk, and the room it is told from |
 | `src/daemon/steps.rs`     | the guard's making and its step, and what it resumes after a sleep |
 | `src/daemon/survey_says.rs` | what a daemon's own survey says once it ends, in the journal and the log |
 | `src/daemon/surveying.rs` | walking a disk's sources for offers, and learning from a pass |
 | `src/daemon/swapping.rs`  | what the heartbeat's thread does besides: swap's most, disks' least |
 | `src/daemon/tests.rs`     | the cases of what a guard decides that need no guard     |
+| `src/daemon/unmeasured.rs` | a disk a step can't measure: what is kept of it, and what is said |
+| `src/daemon/who_writes.rs` | what the status says of who writes: who most, and unread |
 | `src/daemon/wont_run.rs`  | what the status tells of the commands that won't run     |
 | `src/socket.rs`, `vouch.rs` | what the two daemons say to each other                 |
 | `src/garbage.rs`, `generations.rs`, `dedupe.rs` | Nix's garbage, generations and linking |

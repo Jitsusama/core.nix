@@ -9,8 +9,8 @@ use std::path::Path;
 use serde_json::{Value, json};
 
 use super::system::Runs;
-use super::words::{self, says};
-use super::{Plan, couldnt, file_of, one_line, quoted};
+use super::words::{self, assigned, says};
+use super::{Plan, couldnt, file_of, one_line};
 
 /// A machine in a realm, as a stop asks it: `realm` none for mycelium's
 /// own default.
@@ -44,10 +44,12 @@ impl Reached {
     /// As [`Reached::named`], its machine said as a line says a
     /// name beside words of its own (`words::machine`), and its
     /// realm too (`words::near`): each closed and kept short, in
-    /// quotes where it is more than one bare word, marked ahead of them
+    /// quotes where it is more than one bare word or reads as no
+    /// name, marked ahead of them
     /// where it isn't shown as it is or an eye may misread it, and
     /// the machine as nameless where nothing of it is drawn, so
-    /// neither a name nor a realm of more than one bare word passes for
+    /// neither a name nor a realm of more than one bare word, nor
+    /// one the rule holds to read as none, passes for
     /// any of the line's words, and a marked one reads as no whole
     /// name's, though two marked and shown alike are said alike. A
     /// marked name is spelled for a shell as the rule spells it
@@ -648,11 +650,7 @@ pub fn script(said: &Value, act: &str, realm: Option<&str>, sent: u64) -> String
         ("told", ANSWER_TOLD.to_string()),
         ("within", TURN.to_string()),
     ];
-    let named: Vec<String> = named
-        .iter()
-        .map(|(name, value)| format!("{name}={}", quoted(value)))
-        .collect();
-    format!("{}\n{SCRIPT}", named.join("\n"))
+    assigned(&named, SCRIPT)
 }
 
 /// The moment now, in milliseconds: as this machine's clock reads,

@@ -9,9 +9,12 @@ use super::passes::pressed;
 use super::revived::{GaveUp, held_at, judged, revived_hold};
 use super::surveying::{heeds, upkept_after};
 use super::{Band, Decision, Goal, LastPass, Walked, Watched, Why, aim};
+use crate::band::Space;
 use crate::collected::Deletes;
+use crate::config::Bands;
 use crate::decide::Fill;
 use crate::pass::End;
+use crate::units::Size;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
@@ -284,34 +287,26 @@ fn a_pass_heeds_a_hold_begun_since_where_one_that_stood_kept_it_from_starting() 
     }
 }
 
-// A step measures every disk it watches and a pass ends on one of
-// them: what the pass's own measures found stands until a step
-// measures that disk again, whatever it has measured of the others
-// since.
-#[test]
-fn a_pass_is_measured_again_only_by_a_measure_of_its_own_disk() {
-    let room = crate::band::Space {
-        total: 100,
-        free: 50,
-        btrfs: None,
-    };
-    let watching_as = |passed: [bool; 2], space: Option<crate::band::Space>| {
-        let disk = |(path, passed_since): (&str, bool)| Watched {
-            path: PathBuf::from(path),
-            band: Band::Healthy,
-            fill: Fill::default(),
-            space,
-            rest: None,
-            backing: None,
-            reach: None,
-            passed_since,
-        };
-        (1..)
-            .zip([("/", passed[0]), ("/other", passed[1])].map(disk))
-            .collect::<BTreeMap<u64, Watched>>()
-    };
-    let watching = |passed| watching_as(passed, Some(room));
-    let last = LastPass {
+/// The disk at `path` as a step measured it in `band` with `space`,
+/// with no pass ended on it since.
+fn watched_at(path: &str, band: Band, space: Option<Space>) -> Watched {
+    Watched {
+        path: PathBuf::from(path),
+        band,
+        fill: Fill::default(),
+        space,
+        rest: None,
+        backing: None,
+        reach: None,
+        measured_since: true,
+        left: None,
+        unmeasured: super::unmeasured::Failing::default(),
+    }
+}
+
+/// A pass that ended on `/` with nothing left to take.
+fn ended_on_root() -> LastPass {
+    LastPass {
         at: 0.0,
         path: PathBuf::from("/"),
         band: Band::Filling,
@@ -321,18 +316,159 @@ fn a_pass_is_measured_again_only_by_a_measure_of_its_own_disk() {
         failing: None,
         gave_way: None,
         measured: None,
+    }
+}
+
+// A step measures every disk it watches and a pass ends on one of
+// them: what the pass's own measures found stands until a step
+// measures that disk again, whatever it has measured of the others
+// since.
+#[test]
+fn a_pass_is_measured_again_only_by_a_measure_of_its_own_disk() {
+    let room = Space {
+        total: 100,
+        free: 50,
+        btrfs: None,
     };
-    let again = [[true, false], [false, true], [true, true], [false, false]]
-        .map(|passed| last.remeasured(&watching(passed)));
+    let watching_as = |measured: [bool; 2], space: Option<Space>| {
+        let disk = |(path, measured_since)| Watched {
+            measured_since,
+            ..watched_at(path, Band::Healthy, space)
+        };
+        (1..)
+            .zip([("/", measured[0]), ("/other", measured[1])].map(disk))
+            .collect::<BTreeMap<u64, Watched>>()
+    };
+    let watching = |measured| watching_as(measured, Some(room));
+    let last = ended_on_root();
+    let again = [[false, true], [true, false], [false, false], [true, true]]
+        .map(|measured| last.remeasured(&watching(measured)));
     assert_eq!(
         again,
         [false, true, false, true],
-        "a pass on / was taken as measured again, or not, by whether a pass ended on \
-         /other since a step measured that"
+        "a pass on / was taken as measured again, or not, by whether a step measured \
+         /other since a pass ended on that"
     );
-    // A disk watched anew has had no pass since, and no measure.
-    assert!(
-        !last.remeasured(&watching_as([false, false], None)),
-        "a pass on / was taken as measured again by a disk no step holds a measure of"
+    // A disk watched anew has no measure yet, and one a step measured
+    // since the pass stays measured through a step that couldn't.
+    assert_eq!(
+        [[false, false], [true, false]]
+            .map(|measured| last.remeasured(&watching_as(measured, None))),
+        [false, true],
+        "a pass on / was taken as measured again by a disk watched anew, or as not by one \
+         a later step couldn't measure"
+    );
+    // A disk watched no longer is looked at: nothing more is told of
+    // it, whatever else is watched and whether a step measured that.
+    let other_alone = |measured: bool| {
+        let mut watched = watching([false, measured]);
+        watched.retain(|_, disk| disk.path.as_os_str() != "/");
+        watched
+    };
+    assert_eq!(
+        [BTreeMap::new(), other_alone(false), other_alone(true)]
+            .map(|watched| last.remeasured(&watched)),
+        [true, true, true],
+        "a pass on a disk watched no longer still stood by its own measure, with nothing \
+         watched, or with /other watched, measured since or not"
+    );
+}
+
+// What a pass leaves is beside what the step measured, never in its
+// place: the passes after it in the step are judged, rested and give
+// way by the step's one measure. It is left on the pass's own disk
+// alone, in a band that leaves the one before only past the margin,
+// and the next step to measure the disk moves from it once.
+#[test]
+fn a_pass_leaves_its_last_measure_beside_the_steps_on_its_own_disk_alone() {
+    let bands = Bands {
+        filling: Size::Percent(30.0),
+        nearly_full: Size::Percent(16.0),
+        critically_full: Size::Percent(5.0),
+        target: Size::Percent(40.0),
+    };
+    let room = |free| Space {
+        total: 1000,
+        free,
+        btrfs: None,
+    };
+    let short = |path| watched_at(path, Band::CriticallyFull, Some(room(40)));
+    let mut watched: BTreeMap<u64, Watched> = (1..).zip(["/", "/", "/other"].map(short)).collect();
+    let last = ended_on_root();
+    let left = |watched: &BTreeMap<u64, Watched>| {
+        let left = |disk: &Watched| disk.left.map(|(space, band)| (space.free, band));
+        watched.values().map(left).collect::<Vec<_>>()
+    };
+    last.leaves_its_disk(&mut watched, &bands, None);
+    let since: Vec<_> = watched.values().map(|disk| disk.measured_since).collect();
+    assert_eq!(
+        (left(&watched), since),
+        (vec![None; 3], vec![false, false, true]),
+        "a pass that measured nothing left a measure, or a step is taken to have measured \
+         its disk since, or not to have measured another"
+    );
+    // Ten of a thousand is the margin: fifty-five free is past the
+    // start of critically full and short of leaving it.
+    last.leaves_its_disk(&mut watched, &bands, Some(room(55)));
+    let within = Some((55, Band::CriticallyFull));
+    assert_eq!(
+        (left(&watched), watched[&1].left_eased()),
+        (vec![within, within, None], false),
+        "a last measure inside the margin left its disk out of critically full, or was \
+         left on another disk, or not on each entry of its own"
+    );
+    last.leaves_its_disk(&mut watched, &bands, Some(room(65)));
+    // A later pass of the step moves from what the earlier left: from
+    // the step's critically full, fifty-five free is inside the margin.
+    last.leaves_its_disk(&mut watched, &bands, Some(room(55)));
+    let eased = Some((55, Band::NearlyFull));
+    let stepped = |disk: &Watched| (disk.band, disk.space.map(|space| space.free));
+    assert_eq!(
+        (
+            left(&watched),
+            watched[&1].left_eased(),
+            stepped(&watched[&1])
+        ),
+        (
+            vec![eased, eased, None],
+            true,
+            (Band::CriticallyFull, Some(40))
+        ),
+        "a pass after one that eased the disk didn't move from the band that one left, or \
+         what the step measured was written over"
+    );
+    let told = |disk: &Watched| disk.as_left().map(|(space, band)| (space.free, band));
+    let first = watched.get_mut(&1).unwrap();
+    let said = told(first);
+    // A step that can't measure it has no room to say, and keeps
+    // what the pass left for the freeze and the next to measure.
+    let (stepped, failed) = (first.space, std::io::Error::other("no room read"));
+    let now = crate::clock::Tick {
+        wall: 0.0,
+        monotonic: 0.0,
+        suspended: 0.0,
+        boot: String::new(),
+    };
+    first.measured(&now, Err(failed));
+    let unmeasured = (told(first), first.left_eased());
+    first.space = stepped;
+    let moved = [first.spend_left(), first.spend_left()];
+    assert_eq!(
+        (said, unmeasured, moved, told(first)),
+        (
+            eased,
+            (None, true),
+            [Band::NearlyFull, Band::CriticallyFull],
+            Some((40, Band::CriticallyFull))
+        ),
+        "the status isn't told the disk as its pass left it, or a disk no step can \
+         measure is told with a room or loses what its pass left, or the next step's \
+         measure doesn't move from that band once and from the step's after"
+    );
+    first.space = None;
+    assert_eq!(
+        told(first),
+        None,
+        "a disk nothing measured is told with a room"
     );
 }

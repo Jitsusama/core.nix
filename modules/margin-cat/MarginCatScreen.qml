@@ -133,6 +133,13 @@ PanelWindow {
     property var strolled: null
     property bool handsBack: false
     property var roams: null
+    // A trip next door's (Joel, 2026-12-14: "she needs to jump over window
+    // bridges"): whether it wants every tile for it, from its asking where
+    // the tops beside its own are until it's home again, since the top it
+    // crosses to is another window's to move or close; and the wander
+    // waiting on those tiles, or null.
+    property bool ranging: false
+    property var ranged: null
     property var place: null
     // The column it last sat over or set off for, so its window grown,
     // shrunk or moved up or down under it walks it rather than carries
@@ -162,6 +169,9 @@ PanelWindow {
     // every frame, which dropped five of a walk's frames on a
     // builder.
     property string pose: ""
+    // What that pose is drawn as: itself, or, for a stride of its walk,
+    // the drawing a step on from it or its stand (Ways.frame's drawing).
+    property string drawing: ""
     property int facing: 0
     // Whether it's sitting still, neither going, moving, riding its
     // window's scroll, at play nor stretching, so a pointer may pet it and
@@ -342,7 +352,8 @@ PanelWindow {
         : swatting !== 0 ? MarginCat.swatting(swatting, Theme.pixels)
         : leaning !== 0 ? MarginCat.leaning(leaning, Theme.pixels)
         : pose ? MarginCat.quartered(
-            MarginCat.turned(Theme.pixels[pose] ?? window.scene.drawing, facing), turn)
+            MarginCat.turned(Theme.pixels[drawing] ?? Theme.pixels[pose]
+                ?? window.scene.drawing, facing), turn)
         : window.scene.drawing
     // Whether it wants every tile it crosses (MarginCat.travels), and as
     // which it wants them.
@@ -351,7 +362,8 @@ PanelWindow {
         handsBack,
         moving: moving !== null,
         resting: resting.running,
-        holding
+        holding,
+        ranging
     })
     property string wantsAs: ""
     // Wanted once the change is done: niri's windows notify as they're
@@ -674,6 +686,11 @@ PanelWindow {
         function onRevisionChanged() {
             window.scrolling();
             window.columnsHeard();
+            window.rangesStill();
+        }
+
+        function onTilesReadyChanged() {
+            window.rangesOnceHeard();
         }
     }
     readonly property var spring: Object.assign({}, Theme.motion.spring,
@@ -868,9 +885,6 @@ PanelWindow {
             pause: 150 + Math.random() * 300,
             slowdown: Theme.motion.slowdown,
             hurried,
-            // After the keys it runs a long level way (MarginCatRuns.js);
-            // a scene's stroll, a wander or its walk back, ambles.
-            runs: !handsBack,
             height: modelData.height,
             cols: Paths.columns(tiles, 0),
             before: heard.before ? Paths.columns(heard.before, 0) : null,
@@ -1195,6 +1209,7 @@ PanelWindow {
         heldShortOn = null;
         stepped = null;
         pose = "";
+        drawing = "";
     }
 
     // A step of a walk or a move, `now` (Paths.frame), taken: its pose,
@@ -1205,6 +1220,8 @@ PanelWindow {
             facing = now.facing;
         if ((now.pose ?? "") !== pose)
             pose = now.pose ?? "";
+        if ((now.drawing ?? now.pose ?? "") !== drawing)
+            drawing = now.drawing ?? now.pose ?? "";
         if ((now.turn ?? 0) !== turn)
             turn = now.turn ?? 0;
         stepped = now;
@@ -1214,6 +1231,9 @@ PanelWindow {
 
     // A scene's walk done, handing the scene its next beat.
     function sits(): void {
+        // Home from next door, or never gone, it wants no tile but its own.
+        if (strolled === null && ranged === null)
+            ranging = false;
         if (!handsBack)
             return;
         handsBack = false;
@@ -1224,6 +1244,9 @@ PanelWindow {
     // keys: its wander is forgotten, and the scene moves on rather
     // than waiting on a walk that's gone.
     function endStroll(): void {
+        rangesAnyway.stop();
+        ranged = null;
+        ranging = false;
         strolled = null;
         roams = null;
         sits();
@@ -1262,6 +1285,13 @@ PanelWindow {
     // straight back over its column, hurried.
     function stroll(to: string): void {
         if (to === "") {
+            // A trip next door still asking where the tops are goes nowhere;
+            // one already there keeps every tile until it's home.
+            if (ranged !== null) {
+                rangesAnyway.stop();
+                ranged = null;
+                ranging = false;
+            }
             handsBack = false;
             visitEnds(false);
             if (strolled !== null) {
@@ -1289,22 +1319,95 @@ PanelWindow {
             play(window.scene.playing);
             return;
         }
-        const spot = Plays.wander({
-            seat: seat(column),
-            column,
-            across: modelData.width,
-            keeps: ledge.keeps,
-            wide: size,
-            step: cell,
-            cells: window.scene.wandering?.cells ?? 0,
-            way: window.scene.wandering?.way ?? 1
-        });
+        const wandering = window.scene.wandering;
+        if (wandering?.across === true) {
+            // Next door: it asks for every tile first, since at rest it
+            // hears only its own, and sets off once they're heard
+            // (rangesOnceHeard), or along its own top if they never are
+            // (rangesAnyway). The scene's beat is taken now, and handed
+            // back as it sits or as the trip comes to nothing (endStroll).
+            window.scene.strollTaken = true;
+            handsBack = true;
+            ranged = wandering;
+            ranging = true;
+            rangesAnyway.restart();
+            Qt.callLater(rangesOnceHeard);
+            return;
+        }
+        const spot = wandersTo(wandering, null);
         if (spot === null)
             return;
         window.scene.strollTaken = true;
         handsBack = true;
         roams = false;
         strolled = spot;
+    }
+
+    // Where a wander goes (Plays.wander): along its own window's top, or,
+    // given the columns' `tops`, onto the one beside its own.
+    function wandersTo(wandering: var, tops: var): var {
+        return Plays.wander({
+            seat: seat(column),
+            column,
+            across: modelData.width,
+            keeps: ledge.keeps,
+            wide: size,
+            step: cell,
+            cells: wandering?.cells ?? 0,
+            way: wandering?.way ?? 1,
+            tops
+        });
+    }
+
+    // A trip next door sets off once every tile it asked for is heard: its
+    // want is said a turn after it's made (wantsTiles), and niri's answer
+    // comes later still.
+    function rangesOnceHeard(): void {
+        if (ranged !== null && wantsAs !== "" && Niri.tilesReady)
+            ranges(true);
+    }
+
+    // The trip waiting on its tiles, taken: onto the top beside its own
+    // where the tiles were `heard` and one is there, else along its own;
+    // or nowhere, the scene moving on, where it may no longer stroll or
+    // has no room. On its own top after all, it needs no tile but its own.
+    function ranges(heard: bool): void {
+        const wandering = ranged;
+        rangesAnyway.stop();
+        ranged = null;
+        if (wandering === null)
+            return;
+        const spot = strollsNot("wander") !== "" ? null
+            : wandersTo(wandering, heard ? Paths.columns(tilesOf(space?.id), 0) : null);
+        if (spot === null) {
+            endStroll();
+            return;
+        }
+        roams = false;
+        strolled = spot;
+        ranging = !Plays.stands(spot, { wide: size, column, tops: [] });
+    }
+
+    // Next door, the top it's on or bound for moved, shrank, rose, fell or
+    // went, as niri lays the windows out again: it comes home, walking,
+    // rather than sitting on the air where a window was.
+    function rangesStill(): void {
+        if (!ranging || strolled === null || column === null || !Niri.tilesReady)
+            return;
+        const tops = Paths.columns(tilesOf(space?.id), 0);
+        if (Plays.stands(strolled, { wide: size, column, tops }))
+            return;
+        roams = false;
+        strolled = null;
+    }
+
+    // How long a trip next door waits to hear every tile before it goes
+    // along its own top instead: a moment, so a daemon slow to answer
+    // leaves it a wander rather than a cat sat waiting.
+    Timer {
+        id: rangesAnyway
+        interval: 1000
+        onTriggered: window.ranges(false)
     }
 
     // Why a stroll `to` there is turned down, by the name a turned-down

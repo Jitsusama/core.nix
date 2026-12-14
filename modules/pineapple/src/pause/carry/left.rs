@@ -146,7 +146,9 @@ pub(super) fn named_in(
 
 /// After `stands`, the drop a person ends by hand the copy `machine`
 /// holds of the stop kept here under `name`, asked in the realm
-/// `asked`: each word as a shell takes it and where it is typed, or,
+/// `asked`: each word as a shell takes it and where it is typed, a
+/// whole name that reads as no name bare here, though in quotes
+/// where the line opens ([`near`]), the same word to a shell; or,
 /// where a name isn't [`whole`], the drop without them
 /// ([`LeftOut::line`] says why). It is the one place the drop is
 /// worded: the line of a resume or an end a machine's node refused

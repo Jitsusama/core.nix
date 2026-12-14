@@ -54,9 +54,11 @@ mod passed_by;
 mod quest_looked;
 mod session_shared;
 mod spent;
+mod taken_up;
 
 use quest_looked::shares_said;
 pub use session_shared::{How, SessionShared};
+use taken_up::{here_now, waits};
 
 /// Where this machine keeps quests, and mycelium's own folder.
 #[derive(Debug, Clone)]
@@ -2716,7 +2718,9 @@ impl Places {
             // It starts again from the ledger the stop kept, less what
             // was taken away here since, but its README from what its
             // share last stopped at: shared since as a quest above, its
-            // README moved on past what the mark holds. The mark is
+            // README moved on past what the mark holds. Every other
+            // file the mark holds nothing of starts from what that
+            // stop, or the end before it, kept of it. The mark is
             // lifted only once that ledger is kept, under the same hold:
             // a keep that fails leaves the mark and what it holds, and
             // one cut short between the two leaves both, which a link's
@@ -2726,12 +2730,12 @@ impl Places {
             ledgers.start_from_stopped(quest, &mut held.ledger, self.has_readme(quest));
             if let Some(kept) = kept {
                 let was = self.quest(quest, &kept);
-                let here = |key: &str| {
-                    let seen = shared_of(key).map(|shared| was.seen_of(&shared));
-                    matches!(seen, Some(Ok(Some(_))))
-                };
-                held.ledger.resume(kept, here);
+                held.ledger.resume(kept, here_now(&was));
             }
+            // Whether it ended tells of its scratch alone, and what was
+            // kept names files of its record: no README is read for it.
+            let now = self.quest_as(quest, &held.ledger, false);
+            ledgers.start_others_from_stopped(quest, &mut held.ledger, here_now(&now));
             held.ledger.above = false;
             held.keep_anew()?;
             ledgers.lift_stop(quest)?;
@@ -2837,11 +2841,7 @@ impl Places {
         if ledgers.shares_surely(id)? {
             let ledger = ledgers.read(id)?;
             if let Err(waiting) = waits(id, &ledger) {
-                let from = awaited(&ledger);
-                return Ok(Err(format!(
-                    "{waiting}. Where none comes while {from} is linked, tell your \
-                     orchestrator, as a finding, that {id} here waits for {from}'s copy"
-                )));
+                return Ok(Err(waiting.to_string()));
             }
             let held = ledger.theirs.get(maker).map(|files| {
                 let kept = |file: &&State| file.hash.is_some();
@@ -11240,7 +11240,9 @@ impl Exchange {
     /// and says whether it shares it. This end's own record of it stays
     /// where it is, neither read nor said, until the other end's copy
     /// first comes, and only then moves aside ([`Self::aside_first`]), so
-    /// a link that drops before leaves it as it was. One the other end
+    /// a link that drops before leaves it as it was; one reopened here
+    /// where it ended waits for none ([`Self::begins_taken_up`]). One the
+    /// other end
     /// shares only as a quest above others is shared so here too, and
     /// isn't taken up once no shared quest is under it. None of its
     /// scratch is shared until a folder of it is named. One that has ended
@@ -11317,11 +11319,11 @@ impl Exchange {
             return Ok(true);
         }
         held.ledger.above = above;
-        // A worker beside this one sends nothing of the record, so this
-        // machine's own never waits to move aside for its copy.
-        held.ledger.aside = !self.sibling() && self.places.record(id).exists();
-        held.ledger.waits_for = held.ledger.aside.then(|| self.other.clone());
+        let said = self.begins_taken_up(id, &mut held.ledger);
         held.keep()?;
+        if let Some(said) = said {
+            said!("{said}");
+        }
         Ok(true)
     }
 
@@ -15882,27 +15884,6 @@ fn only_behind(ledger: &Ledger, other: &str, key: &str, theirs: &State) -> bool 
     ours.hash.is_some() && (Some(hash) == ledger.built_on(other, key) || sent_unwritten())
 }
 
-/// Refuses sharing `quest` from here while `ledger` says its record waits
-/// for the copy of the machine it was heard from, naming it, since a
-/// share or carry from here would be one of a record about to move aside.
-fn waits(quest: &str, ledger: &Ledger) -> io::Result<()> {
-    if !ledger.aside {
-        return Ok(());
-    }
-    let from = awaited(ledger);
-    Err(io::Error::other(format!(
-        "{quest} is shared from {from}, so the copy here moves aside as {from}'s comes, and \
-         nothing shares or carries it from here until then: ask the same again once the \
-         first file of {from}'s copy of its record is written here"
-    )))
-}
-
-/// The machine whose copy `ledger`'s record waits for, as a refusal
-/// names it.
-fn awaited(ledger: &Ledger) -> &str {
-    ledger.waits_for.as_deref().unwrap_or("another machine")
-}
-
 /// What the log said on one link of the quests the other end, a
 /// worker, spoke of that aren't taken from it ([`Exchange::takes`]),
 /// and what the link keeps of the READMEs it sent of quests that
@@ -16285,6 +16266,8 @@ mod tests {
     mod passed_by_no_longer;
     mod readme_refused;
     mod refused_once;
+    mod reopened_files;
+    mod reopened_here;
     mod watcher_asked;
     mod watcher_failed;
 
@@ -17282,8 +17265,12 @@ mod tests {
             "the refusal says why, naming the machine: {refused}"
         );
         assert!(
-            (refused.to_string()).ends_with("of skiff's copy of its record is written here"),
-            "and it ends by when to ask the same again: {refused}"
+            (refused.to_string()).contains("of skiff's copy of its record is written here. "),
+            "it says when to ask the same again: {refused}"
+        );
+        assert!(
+            (refused.to_string()).ends_with(&format!("that {QUEST} here waits for skiff's copy")),
+            "and it ends with the finding to tell: {refused}"
         );
         assert!(
             kestrel
@@ -29175,7 +29162,7 @@ mod tests {
         skiff
             .places
             .session_for_a_carry("osprey", QUEST)
-            .expect("seated");
+            .expect("a session");
         let beside = skiff.exchange(&osprey).for_worker();
         assert!(
             beside.writes(QUEST) && !beside.gives(QUEST) && near.gives(QUEST),
@@ -32041,12 +32028,12 @@ mod tests {
         // A program here writes one, and the worker's next is its text.
         let here = ended(&[old.clone(), session_of("here", "skiff")], b"\xff\n");
         fs::write(&readme, here).expect("written");
-        let text = ended(&[old, session_of("room", "tern")], "\u{fffd}\n".as_bytes());
+        let text = ended(&[old, session_of("there", "tern")], "\u{fffd}\n".as_bytes());
         near.take_file(QUEST, README, &said(&text, 2), Some(&text), None)
             .expect("the worker's README is heard");
         let merged = skiff.read("README.md").expect("text now");
         assert!(
-            merged.contains("id: room") && merged.contains("id: here"),
+            merged.contains("id: there") && merged.contains("id: here"),
             "the two are merged: {merged}"
         );
         // The worker says the quest ended there, as its README says.
@@ -32096,7 +32083,7 @@ mod tests {
         let readme = records.join(QUEST).join("README.md");
         let here = ended(&[old.clone(), session_of("here", "skiff")], b"\xff\n");
         fs::write(&readme, here).expect("written");
-        let text = ended(&[old, session_of("room", "tern")], "\u{fffd}\n".as_bytes());
+        let text = ended(&[old, session_of("there", "tern")], "\u{fffd}\n".as_bytes());
         let said = State {
             hash: Some(content(&text).hash),
             version: terns("", 1).version,
@@ -32105,7 +32092,7 @@ mod tests {
             .expect("the worker's README is heard");
         let merged = skiff.read("README.md").expect("text now");
         assert!(
-            merged.contains("id: room") && merged.contains("id: here"),
+            merged.contains("id: there") && merged.contains("id: here"),
             "the two are merged: {merged}"
         );
         // The worker says the quest ended there, as its README says.
@@ -33143,10 +33130,10 @@ mod tests {
             "README.md",
             &readme_of(&[old.clone(), session_of("here", "skiff")]),
         );
-        takes(&readme_of(&[old.clone(), session_of("room", "tern")]), 1);
+        takes(&readme_of(&[old.clone(), session_of("there", "tern")]), 1);
         let short = skiff.read("README.md").expect("a README");
         assert!(
-            short.contains("id: room") && none_beside(&skiff, "README.md", "tern"),
+            short.contains("id: there") && none_beside(&skiff, "README.md", "tern"),
             "the control: a worker's short README is merged, with no copy: {short}"
         );
 
@@ -36144,7 +36131,7 @@ mod tests {
         let skiff = Machine::new("skiff");
         let tern = Machine::new("tern");
         let ids: Vec<String> = (0..65)
-            .map(|n| format!("QEST-20261204-ROOM{n:02}"))
+            .map(|n| format!("QEST-20261204-ROOK{n:02}"))
             .collect();
         for id in &ids {
             shared(&tern, id, "# Begun there\n");
@@ -36473,7 +36460,7 @@ mod tests {
         // One worker's name sorts before skiff's and one after.
         for worker in ["kestrel", "tern"] {
             let skiff = Machine::new("skiff");
-            let room = Machine::new(worker);
+            let there = Machine::new(worker);
             shared(&skiff, QUEST, "# Given\n");
             skiff.write(RUN, "#!/bin/sh\necho skiff\n");
             run(&skiff, RUN, 0o750);
@@ -36481,19 +36468,19 @@ mod tests {
                 .places
                 .give_to_write(worker, QUEST)
                 .expect("the quest given to write");
-            let mut near = skiff.exchange(&room).for_worker();
-            let mut far = room.exchange(&skiff);
+            let mut near = skiff.exchange(&there).for_worker();
+            let mut far = there.exchange(&skiff);
             talk(&mut near, &mut far);
-            assert_eq!(mode(&room, RUN), Some(0o750), "{worker} holds it as skiff");
+            assert_eq!(mode(&there, RUN), Some(0o750), "{worker} holds it as skiff");
 
-            room.write(RUN, "#!/bin/sh\necho room\n");
-            room.write(NEW, "#!/bin/sh\necho new\n");
-            run(&room, NEW, 0o755);
+            there.write(RUN, "#!/bin/sh\necho worker\n");
+            there.write(NEW, "#!/bin/sh\necho new\n");
+            run(&there, NEW, 0o755);
             talk(&mut near, &mut far);
             assert_eq!(
                 (skiff.read(RUN).as_deref(), skiff.read(NEW).as_deref()),
                 (
-                    Some("#!/bin/sh\necho room\n"),
+                    Some("#!/bin/sh\necho worker\n"),
                     Some("#!/bin/sh\necho new\n")
                 ),
                 "what {worker} wrote comes home"
@@ -36509,11 +36496,11 @@ mod tests {
                 "and the mode {worker} says for a new file isn't taken"
             );
 
-            fs::remove_file(at(&room, RUN)).expect("deleted by the worker");
+            fs::remove_file(at(&there, RUN)).expect("deleted by the worker");
             talk(&mut near, &mut far);
             assert_eq!(
                 skiff.read(RUN).as_deref(),
-                Some("#!/bin/sh\necho room\n"),
+                Some("#!/bin/sh\necho worker\n"),
                 "nor is the deletion {worker} says"
             );
         }
@@ -36710,7 +36697,7 @@ mod tests {
         let (skiff, _tern) = given_to_tern();
         let places = &skiff.places;
         fs::write(places.state.join(MADE_BY), "kestrel").expect("a maker kept");
-        places.session_for_a_carry("wren", QUEST).expect("seated");
+        places.session_for_a_carry("wren", QUEST).expect("given");
         places.take_for_a_carry("wren", QUEST).expect("marked");
         assert!(
             places.take_back_a_carrys("wren", QUEST).expect("looked at"),
@@ -40196,10 +40183,10 @@ mod tests {
         talk(&mut near, &mut far);
 
         let home = "- **2026-12-04**: written at home\n";
-        let room = "- **2026-12-04**: written in the room\n";
+        let away = "- **2026-12-04**: written on the worker\n";
         skiff.write("JOURNEY.md", &format!("{HEADING}{home}{began}"));
         // The worker takes out what this end began with, which it may not.
-        kestrel.write("JOURNEY.md", &format!("{HEADING}{room}"));
+        kestrel.write("JOURNEY.md", &format!("{HEADING}{away}"));
         skiff.write(NOTES, "one\ntwo\n");
         kestrel.write(NOTES, "one\ntwo\nthree\n");
         for _ in 0..4 {
@@ -40207,7 +40194,7 @@ mod tests {
         }
         assert_eq!(
             skiff.read("JOURNEY.md"),
-            Some(format!("{HEADING}{room}{home}{began}")),
+            Some(format!("{HEADING}{away}{home}{began}")),
             "the worker's entry is added, and none of skiff's taken out"
         );
         assert_eq!(
@@ -40352,15 +40339,15 @@ mod tests {
     fn a_workers_readme_merged_by_session_takes_no_home_mark_off() {
         for worker in ["kestrel", "tern"] {
             let old = session_of("old", "skiff");
-            let room = session_of("room", worker);
-            let marking = format!("{room}    documents: home\n");
+            let theirs = session_of("there", worker);
+            let marking = format!("{theirs}    documents: home\n");
             let (skiff, far_machine, mut near, mut far) =
                 lent_marked_to(worker, &readme_of(&[old.clone(), marking.clone()]));
             skiff.write(
                 "README.md",
                 &readme_of(&[old.clone(), session_of("here", "skiff"), marking]),
             );
-            far_machine.write("README.md", &readme_of(&[old, room]));
+            far_machine.write("README.md", &readme_of(&[old, theirs]));
             talked_out(&mut near, &mut far);
             let read = skiff.read("README.md").expect("a README");
             assert!(
@@ -42055,7 +42042,7 @@ mod tests {
         );
         kestrel.write(
             "README.md",
-            &front("", &[old, session_of("room", "kestrel")]),
+            &front("", &[old, session_of("there", "kestrel")]),
         );
         talked_out(&mut near, &mut far);
         let read = skiff.read("README.md").expect("a README");
@@ -42369,7 +42356,7 @@ mod tests {
         skiff.write("README.md", &here);
         kestrel.write(
             "README.md",
-            &front("", &[old, session_of("room", "kestrel")]),
+            &front("", &[old, session_of("there", "kestrel")]),
         );
         talked_out(&mut near, &mut far);
         assert_eq!(
@@ -42468,7 +42455,7 @@ mod tests {
         );
         kestrel.write(
             "README.md",
-            &front("status: paused\n", &[old, session_of("room", "kestrel")]),
+            &front("status: paused\n", &[old, session_of("there", "kestrel")]),
         );
         let mut told = Vec::new();
         for _ in 0..4 {
@@ -42646,11 +42633,11 @@ mod tests {
                 "README.md",
                 &front(&[old.clone(), session_of("here", "skiff")]),
             );
-            far_machine.write("README.md", &front(&[old, session_of("room", worker)]));
+            far_machine.write("README.md", &front(&[old, session_of("there", worker)]));
             talked_out(&mut near, &mut far);
             let read = skiff.read("README.md").expect("a README");
             assert!(
-                ["id: old", "id: here", "id: room", "documents: home"]
+                ["id: old", "id: here", "id: there", "documents: home"]
                     .iter()
                     .all(|held| read.contains(held)),
                 "each machine's sessions stand, and the mark, the worker {worker}: {read}"
@@ -43017,14 +43004,14 @@ mod tests {
         );
         kestrel.write(
             "README.md",
-            &readme(&[session("old", "skiff"), session("room", "kestrel")].concat()),
+            &readme(&[session("old", "skiff"), session("there", "kestrel")].concat()),
         );
         for _ in 0..4 {
             talk(&mut near, &mut far);
         }
         let read = skiff.read("README.md").expect("a README");
         assert!(
-            ["id: old", "id: here", "id: room"]
+            ["id: old", "id: here", "id: there"]
                 .iter()
                 .all(|id| read.contains(id)),
             "each machine's sessions stand: {read}"
@@ -43183,23 +43170,23 @@ mod tests {
             (journey_of(&[&r, &a, &b]), journey_of(&[&r, &h, &a, &b])),
         ];
         for worker in ["kestrel", "tern"] {
-            for (room, both) in &written {
+            for (away, both) in &written {
                 let (skiff, far_machine, mut near, mut far) =
                     lent(worker, "# A Quest\n", &journey_of(&[&a, &b]));
                 skiff.write("JOURNEY.md", &home);
-                far_machine.write("JOURNEY.md", room);
+                far_machine.write("JOURNEY.md", away);
                 for _ in 0..4 {
                     talk(&mut near, &mut far);
                 }
                 assert_eq!(
                     (skiff.read("JOURNEY.md"), far_machine.read("JOURNEY.md")),
                     (Some(both.clone()), Some(both.clone())),
-                    "skiff and {worker} hold one journey, {worker} having written {room:?}"
+                    "skiff and {worker} hold one journey, {worker} having written {away:?}"
                 );
                 assert!(
                     none_beside(&skiff, "JOURNEY.md", worker)
                         && none_beside(&far_machine, "JOURNEY.md", "skiff"),
-                    "with no copy beside on either end, {worker} having written {room:?}"
+                    "with no copy beside on either end, {worker} having written {away:?}"
                 );
             }
         }
@@ -43216,14 +43203,14 @@ mod tests {
         let old = session_of("old", "skiff");
         let here = readme_of(&[old.clone(), session_of("here", "skiff")]);
         for worker in ["kestrel", "tern"] {
-            let room = readme_of(&[old.clone(), session_of("room", worker)]);
+            let theirs = readme_of(&[old.clone(), session_of("there", worker)]);
             for stays in [true, false] {
                 let (skiff, far_machine, mut near, mut far) = lent(
                     worker,
                     &readme_of(std::slice::from_ref(&old)),
                     &journey_of(&[]),
                 );
-                far_machine.write("README.md", &room);
+                far_machine.write("README.md", &theirs);
                 if !stays {
                     // Said to a link that drops before it is heard, and
                     // its session gone again before the next.
@@ -43242,7 +43229,7 @@ mod tests {
                     "{worker} holds the README as skiff does, its session staying: {stays}"
                 );
                 assert_eq!(
-                    ["id: old", "id: here", "id: room"].map(|id| read.matches(id).count()),
+                    ["id: old", "id: here", "id: there"].map(|id| read.matches(id).count()),
                     [1, 1, usize::from(stays)],
                     "with each machine's sessions as that machine has them: {read}"
                 );
@@ -43331,13 +43318,13 @@ mod tests {
             ("", "one\ntwo\n", ""),
         ];
         for (worker, path) in [("kestrel", NOTES), ("tern", NOTES), ("tern", "README.md")] {
-            for (home, room, both) in written {
+            for (home, away, both) in written {
                 let (skiff, far_machine, mut near, mut far) =
                     lent(worker, "# A Quest\n", &journey_of(&[]));
                 skiff.write(path, "one\n");
                 talk(&mut near, &mut far);
                 skiff.write(path, home);
-                far_machine.write(path, room);
+                far_machine.write(path, away);
                 for _ in 0..4 {
                     talk(&mut near, &mut far);
                 }
@@ -43347,19 +43334,19 @@ mod tests {
                         far_machine.read(path).as_deref()
                     ),
                     (Some(both), Some(both)),
-                    "skiff and {worker} hold one {path}, {worker} having written {room:?}"
+                    "skiff and {worker} hold one {path}, {worker} having written {away:?}"
                 );
-                let emptied = home.is_empty() || room.is_empty();
+                let emptied = home.is_empty() || away.is_empty();
                 assert_eq!(
                     skiff.read(&theirs_beside(path, worker)).as_deref(),
-                    emptied.then_some(room),
+                    emptied.then_some(away),
                     "only where either copy was emptied is {worker}'s kept beside skiff's"
                 );
                 // A worker whose name sorts first settles its own end as
                 // any node does, and keeps skiff's beside what it wrote.
                 assert!(
                     worker == "kestrel" || none_beside(&far_machine, path, "skiff"),
-                    "and none beside the worker's, having written {room:?}"
+                    "and none beside the worker's, having written {away:?}"
                 );
             }
         }
@@ -43918,11 +43905,11 @@ mod tests {
             (noted, false),
             (short, false),
         ];
-        for (room, merged) in &written {
+        for (away, merged) in &written {
             let (skiff, tern, mut near, mut far) =
                 lent("tern", "# A Quest\n", &journey_of(&[&a, &b]));
             skiff.write("JOURNEY.md", &home);
-            tern.write("JOURNEY.md", room);
+            tern.write("JOURNEY.md", away);
             for _ in 0..4 {
                 talk(&mut near, &mut far);
             }
@@ -43934,12 +43921,12 @@ mod tests {
             assert_eq!(
                 skiff.read("JOURNEY.md").as_deref(),
                 Some(both.as_str()),
-                "skiff's journey, tern having written {room:?}"
+                "skiff's journey, tern having written {away:?}"
             );
             assert_eq!(
                 skiff.read(&theirs_beside("JOURNEY.md", "tern")),
-                (!merged).then(|| room.clone()),
-                "one not merged is kept beside, whole: {room:?}"
+                (!merged).then(|| away.clone()),
+                "one not merged is kept beside, whole: {away:?}"
             );
         }
 
@@ -44767,10 +44754,10 @@ mod tests {
             "README.md",
             &readme_of(&[old.clone(), session_of("here", "skiff")]),
         );
-        takes(&readme_of(&[old.clone(), session_of("room", "tern")]), 1);
+        takes(&readme_of(&[old.clone(), session_of("there", "tern")]), 1);
         let short = skiff.read("README.md").expect("a README");
         assert!(
-            short.contains("id: room") && none_beside(&skiff, "README.md", "tern"),
+            short.contains("id: there") && none_beside(&skiff, "README.md", "tern"),
             "a worker's short README is merged, with no copy: {short}"
         );
 
@@ -44792,12 +44779,12 @@ mod tests {
 
         // And a short one against a long one of skiff's own.
         skiff.write("README.md", &ours);
-        let room = readme_of(&[old.clone(), session_of("late", "tern")]);
-        takes(&room, 3);
+        let theirs = readme_of(&[old.clone(), session_of("late", "tern")]);
+        takes(&theirs, 3);
         let second = format!("{first}.2");
         assert_eq!(
             (beside("README.md"), beside(&second), beside(&first)),
-            (Some(ours.len()), Some(room.len()), Some(long.len())),
+            (Some(ours.len()), Some(theirs.len()), Some(long.len())),
             "nor is a short one merged into a long README of skiff's: it goes beside too"
         );
     }
@@ -45694,7 +45681,7 @@ mod tests {
     /// Where skiff `carried` a session there first, its own folder of
     /// the quest's handover stands and is shared; where it did not,
     /// as with a quest a lane on the room took up, skiff holds none.
-    fn given_to_a_room(carried: bool) -> (Machine, Machine, Exchange, Exchange) {
+    fn given_to_a_worker(carried: bool) -> (Machine, Machine, Exchange, Exchange) {
         let skiff = Machine::new("skiff");
         let tern = Machine::new("tern");
         shared(&skiff, QUEST, "# Carried\n");
@@ -45729,13 +45716,13 @@ mod tests {
     /// The key of that session's talk, beside its done file.
     const TALK_BACK: &str = "scratch/handover/tern/s-harbour.jsonl";
 
-    /// Leaves on `room` what a session it carries back does, its talk
+    /// Leaves on `tern` what a session it carries back does, its talk
     /// as `talk` and a done file, and shares the quest's handover as
     /// the room's carry does.
-    fn handed_back(room: &Machine, talk: &[u8]) {
-        left_in_scratch(room, QUEST, "handover/tern/s-harbour.jsonl", talk);
-        left_in_scratch(room, QUEST, "handover/tern/s-harbour.done.json", b"{}\n");
-        room.places
+    fn handed_back(tern: &Machine, talk: &[u8]) {
+        left_in_scratch(tern, QUEST, "handover/tern/s-harbour.jsonl", talk);
+        left_in_scratch(tern, QUEST, "handover/tern/s-harbour.done.json", b"{}\n");
+        tern.places
             .offer(QUEST, &[HANDOVER.to_owned()])
             .expect("shared, as the room's carry shares it");
     }
@@ -45748,7 +45735,7 @@ mod tests {
     #[test]
     fn a_worker_machines_handover_of_a_carry_asked_back_is_taken_by_the_end_that_made_it() {
         for carried in [true, false] {
-            let (skiff, tern, mut near, mut far) = given_to_a_room(carried);
+            let (skiff, tern, mut near, mut far) = given_to_a_worker(carried);
             // Longer than one piece, as a session's talk is.
             let long = vec![b'a'; 3 * usize::try_from(PIECE).expect("a piece fits")];
             handed_back(&tern, &long);
@@ -45822,7 +45809,7 @@ mod tests {
                 .expect("skiff hears what tern holds");
             asked(&wants).len()
         };
-        let (skiff, _tern, mut near, _far) = given_to_a_room(true);
+        let (skiff, _tern, mut near, _far) = given_to_a_worker(true);
         assert_eq!(
             said(&mut near, &[DONE_BACK]),
             0,
@@ -45886,7 +45873,7 @@ mod tests {
     // the room then answers as gone.
     #[test]
     fn a_file_asked_of_a_worker_machine_and_answered_as_gone_takes_nothing_away_here() {
-        let (skiff, tern, mut near, mut far) = given_to_a_room(true);
+        let (skiff, tern, mut near, mut far) = given_to_a_worker(true);
         handed_back(&tern, b"its talk\n");
         asked_back(&skiff, "tern");
         talk(&mut near, &mut far);
@@ -45927,7 +45914,7 @@ mod tests {
     #[test]
     fn a_file_handed_back_is_held_to_what_a_handover_takes_not_what_a_record_does() {
         const BULK: &str = "scratch/handover/tern/bulk.bin";
-        let (skiff, _tern, mut near, _far) = given_to_a_room(true);
+        let (skiff, _tern, mut near, _far) = given_to_a_worker(true);
         asked_back(&skiff, "tern");
         let state = holding(b"a long talk\n");
         let files = BTreeMap::from([
@@ -45979,7 +45966,7 @@ mod tests {
     #[test]
     fn a_file_handed_back_is_never_written_through_a_link_laid_in_the_handover() {
         for linked in ["handover/tern", "handover"] {
-            let (skiff, _tern, mut near, _far) = given_to_a_room(true);
+            let (skiff, _tern, mut near, _far) = given_to_a_worker(true);
             asked_back(&skiff, "tern");
             let outside = tempfile::tempdir().expect("a folder outside the quest");
             let scratch = skiff.places.scratch.join(QUEST);
@@ -46017,7 +46004,7 @@ mod tests {
     // with all that stands in the quest's handover here.
     #[test]
     fn a_file_handed_back_is_taken_only_while_the_handover_here_has_room() {
-        let (skiff, _tern, mut near, _far) = given_to_a_room(true);
+        let (skiff, _tern, mut near, _far) = given_to_a_worker(true);
         asked_back(&skiff, "tern");
         let handover = skiff.places.scratch.join(QUEST).join(HANDOVER);
         let bulk = handover.join("kestrel").join("bulk.bin");
@@ -46062,7 +46049,7 @@ mod tests {
     // session's next carry back never landed.
     #[test]
     fn a_file_the_worker_machine_hands_back_again_is_taken_whatever_version_it_says() {
-        let (skiff, tern, mut near, mut far) = given_to_a_room(true);
+        let (skiff, tern, mut near, mut far) = given_to_a_worker(true);
         handed_back(&tern, b"its talk\n");
         asked_back(&skiff, "tern");
         talk(&mut near, &mut far);
@@ -46801,7 +46788,7 @@ mod tests {
     // kept out, and the arrival waited.
     #[test]
     fn a_done_file_handed_again_after_this_end_forgot_the_first_is_taken() {
-        let (skiff, tern, mut near, mut far) = given_to_a_room(true);
+        let (skiff, tern, mut near, mut far) = given_to_a_worker(true);
         handed_back(&tern, b"its talk\n");
         asked_back(&skiff, "tern");
         talk(&mut near, &mut far);
@@ -48430,7 +48417,7 @@ mod tests {
     // the machine that made a room, asked to carry back.
     #[test]
     fn a_done_file_another_machine_took_over_its_link_is_told_as_held_there() {
-        let (skiff, tern, mut near, mut far) = given_to_a_room(true);
+        let (skiff, tern, mut near, mut far) = given_to_a_worker(true);
         left_in_scratch(&skiff, QUEST, "handover/skiff/s-harbour.done.json", b"{}\n");
         let going = format!("s-harbour\ntern\n{}\n", content(b"{}\n").hash);
         let mark = "handover/skiff/s-harbour.going";

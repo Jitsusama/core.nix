@@ -25,7 +25,9 @@ let
   # and posesOf ask for theirs too, so dropping one on the way fails the
   # same. Its shape is asked for as well (`legs`, `fore`, `tail` and
   # `within`, as poseFaults reads them), so an animal redrawn says where
-  # its feet and tail now are rather than being read as 8 cells.
+  # its feet and tail now are rather than being read as 8 cells, and
+  # whether its walk is drawn `whole`, every part of it moving, or a
+  # pair of feet a stride.
   readsAsOne =
     {
       check,
@@ -40,6 +42,7 @@ let
       fore,
       tail,
       within,
+      whole,
     }:
     assert lib.assertMsg (lib.isString meant) "${check}: meant must be the words its poses mean";
     let
@@ -53,6 +56,7 @@ let
           fore
           tail
           within
+          whole
           ;
         poses = lib.unique (
           posesOf {
@@ -80,19 +84,58 @@ let
     + lib.optionalString (catWays.faults != [ ]) (
       ", which wanted " + lib.concatStringsSep ", " catWays.faults
     );
-  # Where the margin's animals' feet and tails are in their drawings
-  # (animals.nix), for the walk's rule: their legs and the outline under
-  # them are the bottom 7 rows of 24, the fore pair and its outline keep
-  # to the 15 columns at the left and the hind pair to the rest, and a tail
-  # sways within the top 5 rows' last 6 columns.
-  animalShape = {
+  # Where the puppy's feet and tail are in its drawings (animals.nix), for
+  # the pairs' walk's rule: it's drawn 24 square in the middle of a square
+  # of 32, eight rows clear above it and four columns either side, so its
+  # legs and the outline under them are the bottom 7 rows, the fore pair
+  # and its outline keep to the 19 columns at the left, 15 of its own, and
+  # the hind pair to the rest, and its tail sways within the top 13 rows'
+  # last 10 columns, 5 by 6 of its own.
+  puppyShape = {
     legs = 7;
-    fore = 15;
+    fore = 19;
     tail = {
-      rows = 5;
-      columns = 6;
+      rows = 13;
+      columns = 10;
     };
   };
+  # And the cat's, whose walk is drawn whole: her legs and the outline
+  # under them are the bottom 6 rows of her 32. Nothing of her is asked to
+  # hold still, so her fore pair's columns and her tail's box are unread.
+  catShape = {
+    legs = 6;
+    fore = null;
+    tail = {
+      rows = 0;
+      columns = 0;
+    };
+  };
+  # Her walk as it's drawn, eight drawings: each stride her code steps by
+  # and, after it, the drawing between it and the next, named for it
+  # (modules/margin-cat/MarginCatPosed.js's ON and stepsOn).
+  catWalkDrawn = lib.concatMap (stride: [
+    stride
+    "${stride}On"
+  ]) catWalk;
+  # Her gallop as her code turns it: the drawings RUNNING lists in
+  # modules/margin-cat/MarginCatRuns.js, read from its one line there, so
+  # the gallop's check holds the drawings she runs in rather than a copy.
+  # Only that line as it's written is read, quoted words with a comma and
+  # a space between; written any other way, or twice, it reads as no
+  # gallop, which the check refuses as it would one undrawn.
+  catGallop =
+    let
+      listed = lib.concatMap (
+        line:
+        let
+          found = builtins.match ''const RUNNING = \[(("[A-Za-z]+"(, )?)+)];'' line;
+        in
+        lib.optional (found != null) (lib.head found)
+      ) (lib.splitString "\n" (builtins.readFile ../margin-cat/MarginCatRuns.js));
+    in
+    lib.optionals (lib.length listed == 1) (
+      map (lib.replaceStrings [ "\"" ] [ "" ]) (lib.splitString ", " (lib.head listed))
+    );
   # The pose rules, and the reader of the cat's walk, each shown refusing
   # what it's for as well as passing, for the two checks that say so.
   refusals = import ./pose-refusals.nix { inherit lib poseFaults posesOf; };
@@ -124,21 +167,29 @@ let
     "scratchingB"
     "scruffed"
     "sitting"
+    "standing"
     "stretching"
+    "stretchingA"
+    "stretchingB"
+    "stretchingDeep"
     "tailSwish"
     "tucked"
     "walkingA"
+    "walkingAOn"
     "walkingB"
+    "walkingBOn"
     "walkingC"
+    "walkingCOn"
     "walkingD"
+    "walkingDOn"
     "washing"
     "yawning"
   ];
   puppyPoses = [
     "puppyBowing"
     "puppyCarrying"
-    "puppyPawsUp"
     "puppySitting"
+    "puppyWaiting"
     "puppyWalkingA"
     "puppyWalkingB"
     "puppyWalkingC"
@@ -264,9 +315,9 @@ in
     );
 
   # What stands in the gap's corner stands one height (docs/design.md,
-  # Marks one height): each thing's ink begins on its third row and it
+  # Marks one height): each thing's ink begins on its eleventh row and it
   # stands on its last (every-pixel-mark-stands-level), 22 rows of the
-  # animals' 24, so a row of them is level whichever are true. And every
+  # animals' 32, so a row of them is level whichever are true. And every
   # made thing, the letter too, is drawn only in letters the shell has a
   # shade for (modules/quickshell/home.nix's `made`), since one it has
   # none for would be drawn in the voice, as an animal. Read from the
@@ -279,7 +330,7 @@ in
       known = cells ".#=@+'o!vw";
       clear = row: lib.all (cell: cell == ".") (cells row);
       above = rows: lib.lists.findFirstIndex (row: !clear row) null rows;
-      uneven = lib.attrNames (lib.filterAttrs (name: rows: name != "letter" && above rows != 2) things);
+      uneven = lib.attrNames (lib.filterAttrs (name: rows: name != "letter" && above rows != 10) things);
       unknown = lib.attrNames (
         lib.filterAttrs (
           _: rows: !lib.all (row: lib.all (cell: lib.elem cell known) (cells row)) rows
@@ -302,7 +353,7 @@ in
     check = "every-cat-pose-reads-as-one-cat";
     animal = "cat";
     sitting = "sitting";
-    strides = catWalk;
+    strides = catWalkDrawn;
     walkedFrom = catWalkedFrom;
     meant = "the margin's cat, in one of its own poses";
     named = null;
@@ -311,12 +362,39 @@ in
       "tucked"
       "falling"
     ];
-    inherit (animalShape) legs fore tail;
+    inherit (catShape) legs fore tail;
+    whole = true;
     # Its sitting faces him, lit across its whole face and chest, where a
-    # leap is the same cat stretched thin in profile: 263 pixels to
-    # sitting's 372.
-    within = 30;
+    # leap is the same cat stretched thin in profile, and tucked in the
+    # air it's smaller still: 385 pixels to sitting's 598.
+    within = 40;
   };
+
+  # Every drawing of the cat's gallop moves all of her, as her walk's must
+  # (Joel, 2026-12-14: "i don't want any part of her to look stiff when
+  # she is moving", and of her run, "even then i want it to look nicer"):
+  # round the four her code turns (catGallop) and back to the first, each
+  # moves her feet from the one before and what's above them too, by the
+  # rule a walk drawn whole is held to (pose-rules.nix), which the pose
+  # faults' check shows refusing a drawing that moves only its feet or
+  # none. It says nothing of how far each part moves, nor that a run
+  # looks nice, which his eye says.
+  every-drawing-of-the-cats-gallop-moves-her =
+    let
+      found = poseFaults {
+        sitting = "sitting";
+        poses = [ ];
+        strides = catGallop;
+        walkedFrom = "RUNNING in modules/margin-cat/MarginCatRuns.js";
+        meant = "the margin's cat, in one of its own poses";
+        inherit (catShape) legs fore tail;
+        within = 40;
+        whole = true;
+      };
+    in
+    holds "every-drawing-of-the-cats-gallop-moves-her"
+      "The cat's gallop must move all of her in each drawing: ${found.said}."
+      found.ok;
 
   # Every pose of the margin's puppy reads as the same puppy (readsAsOne),
   # held to its own sitting, as the cat's are to the cat's, its poses every
@@ -342,7 +420,8 @@ in
       meant = "the margin's puppy, in one of its own poses";
       named = "puppy";
       also = [ "puppyBowing" ];
-      inherit (animalShape) legs fore tail;
+      inherit (puppyShape) legs fore tail;
+      whole = false;
       within = 15;
     };
 

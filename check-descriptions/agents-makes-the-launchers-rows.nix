@@ -1,15 +1,15 @@
 ''
   the agents daemon says how each pi session stands, its acts and what Return does, its place
   on the realm's map among them only where it was told of a map, as a link whole that asks
-  the daemon nothing, an orchestration's a row inside it, and the carry that brings its quest
+  the daemon nothing, and the carry that brings its quest
   home only where it runs on another machine in reach with a session here to name this one,
   as the node's own ask for the shell to send, lays
   sessions under their orchestrators with the waiting folded, and words each row's side, each
   drawer, what matters first, where it stands leading in the three lines it pins, each with
   when it said it, on one line and cut where its writer cut none, a landing newer than its
   own line said in its place, the step and the landing its own words took the place of
-  folded, a landing with no words taking no place, and the sessions
-  together as the launcher's vocabulary says them; a post a session made in his name is
+  folded and a landing with no words taking no place, each as the launcher's
+  vocabulary says it; a post a session made in his name is
   listed as one for all it posted on a change, as it was said last, never waits in To Try
   and opens the change where that names a page; a review a session approved for him
   is listed with the one ask that takes it back, never waits in To Try, is taken back by
@@ -88,7 +88,9 @@
   late answer dropped once its asker gave up, waking the loop as nobody's doing and
   answered as the loop weighs what it heard, ahead of the making it owes, and at five
   thousand cells costing under half of one making of the rows, Cells' headline saying
-  when something heard last moved what it is made from, and not when a time came due,
+  when something heard, or a star given or taken, last moved what it is made from,
+  each time later than the last, and not when a time came due or a search woke the
+  loop, a standing that changes by the clock alone moving a row of Cells instead,
   so a search that stands is asked again; and the top
   of the mycelium is eight rows
   however many cells there are, made as the contract writes them but for the parts
@@ -143,7 +145,9 @@
   in one order each judged as its own source judges, the machines as `system status`
   does, the node's receptors by the state it says of each, the budgets as
   spend-watch's own row does, and Spec and Asked For by the counts cadence's own
-  headlines say, watched only while Health or Agents' top is on screen, with open
+  headlines say, watched only while Health or Agents' top is on screen, the row
+  that lets starts begin again standing under Starts with its drawer while they are
+  stopped and at no other time, a look its first act, with open
   work's count of what should be moving summed into Asked For, one whose source is
   silent or too old or that a node away last said saying so in its row, all well
   said of none whose every part wasn't read, a hold or a measure summed only where

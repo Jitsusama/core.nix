@@ -3,7 +3,8 @@
 //! which are each near 800 lines.
 
 use super::super::Watched;
-use crate::band::Band;
+use crate::band::{Band, Space, Thresholds};
+use crate::config::Bands;
 use crate::giving_way::Way;
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -36,12 +37,51 @@ pub struct LastPass {
     #[serde(flatten)]
     pub gave_way: Option<Way>,
     /// The worst band a measure of the pass's own found its disk in,
-    /// where it measured. The status's band of the disk is the step's,
-    /// from before the pass, and a disk can fill under one; `band`
-    /// holds the pass's aim as well. So a notice tells a pass by the
-    /// worse of this and the status's.
+    /// where it measured. The status's band of the disk is by the last
+    /// of those measures once the pass ends, and a disk can fill and
+    /// ease under one; `band` holds the pass's aim as well. So a
+    /// notice tells a pass by the worse of this and the status's.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub measured: Option<Band>,
+}
+
+impl Watched {
+    /// Its room and its band as the status says them: as a pass of
+    /// this step left them where one measured, and as the step
+    /// measured them otherwise. None of a disk the step couldn't
+    /// measure, which is said as last measured (`told_by`).
+    pub(in crate::daemon) fn as_left(&self) -> Option<(Space, Band)> {
+        let stepped = (self.space?, self.band);
+        Some(self.left.unwrap_or(stepped))
+    }
+
+    /// Spends what a pass left for the band a step's measure moves
+    /// from: the one that pass left, the newer and the one the status
+    /// said, or the last step's own where none left one.
+    pub(in crate::daemon) fn spend_left(&mut self) -> Band {
+        self.left.take().map_or(self.band, |(_, band)| band)
+    }
+
+    /// Its band as last known before any pass of a step, which a thaw
+    /// judges by: the step's own where it measured, which spent what
+    /// was left, and what the status last said of it where the step
+    /// couldn't, whose own band is from before the last pass. None
+    /// where nothing has measured it yet, as a guard just started
+    /// finds a disk it can't measure: the band it starts in stands
+    /// for no measure, and thawed by it a writer would fill a disk
+    /// that may be full.
+    pub(in crate::daemon) fn known_band(&self) -> Option<Band> {
+        self.as_left().or(self.left).map(|(_, band)| band)
+    }
+
+    /// Whether the last pass to measure it left it out of critically
+    /// full, so that nobody is frozen for it: at that pass's step, and
+    /// at each after it that can't measure the disk, whose band is
+    /// from before the pass.
+    pub(in crate::daemon) fn left_eased(&self) -> bool {
+        self.left
+            .is_some_and(|(_, band)| band < Band::CriticallyFull)
+    }
 }
 
 impl LastPass {
@@ -77,13 +117,41 @@ impl LastPass {
         self
     }
 
-    /// Whether a step has measured this pass's disk, among `watched`,
-    /// since the pass ended, and holds that measure: a disk watched
-    /// anew has had no pass since and no measure either.
+    /// Whether a step has looked at this pass's disk, among `watched`,
+    /// since the pass ended: measured it, whatever a later step could,
+    /// or found it watched no longer. A disk watched anew has no
+    /// measure yet.
     pub(in crate::daemon) fn remeasured(&self, watched: &BTreeMap<u64, Watched>) -> bool {
-        let here =
-            |disk: &Watched| disk.path == self.path && !disk.passed_since && disk.space.is_some();
-        watched.values().any(here)
+        let mut here = watched
+            .values()
+            .filter(|disk| disk.path == self.path)
+            .peekable();
+        here.peek().is_none() || here.any(|disk| disk.measured_since)
+    }
+
+    /// Leaves this pass's disk, among `watched`, as the pass ended: no
+    /// step has measured it since, and it is left as `left`, the last
+    /// measure the pass made of it, found it by `bands`. A step
+    /// measures its disk before any pass of it, so without this the
+    /// status said, until the next step, the room a disk had before a
+    /// pass cleared it, and a writer was frozen at the very step whose
+    /// pass had brought its disk out of critically full. Its band
+    /// moves from the one an earlier pass of the step left, where one
+    /// did. A pass that measured nothing leaves what was there.
+    pub(in crate::daemon) fn leaves_its_disk(
+        &self,
+        watched: &mut BTreeMap<u64, Watched>,
+        bands: &Bands,
+        left: Option<Space>,
+    ) {
+        for disk in watched.values_mut().filter(|disk| disk.path == self.path) {
+            disk.measured_since = false;
+            if let Some(space) = left {
+                let was = disk.left.map_or(disk.band, |(_, band)| band);
+                let band = Thresholds::new(bands, space.total).band(&space, was);
+                disk.left = Some((space, band));
+            }
+        }
     }
 
     /// Whether this pass ends what `failed` told of its disk: it freed

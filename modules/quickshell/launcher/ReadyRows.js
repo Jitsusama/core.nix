@@ -134,16 +134,16 @@ function timeSaid(time, now, said) {
 }
 
 // An item of a side, a fact's value or a note: its words, or its time
-// worded, put in its words' {time} where they hold one, as "since {time}".
+// worded, put in its words' last {time} where they hold one, as "since
+// {time}": the daemon's own comes after words that may be a cell's.
 function itemSaid(item, now, said) {
     if (!timed(item)) {
         return String(item?.said ?? "");
     }
     const time = timeSaid(item, now, said);
     const words = item.said;
-    return typeof words === "string" && words.includes("{time}") && time !== ""
-        ? words.replace("{time}", time)
-        : time;
+    const at = typeof words === "string" && time !== "" ? words.lastIndexOf("{time}") : -1;
+    return at < 0 ? time : words.slice(0, at) + time + words.slice(at + "{time}".length);
 }
 
 // A row's note as the shell says it: words of the daemon's, or one item or

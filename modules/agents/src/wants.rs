@@ -80,12 +80,25 @@ impl Wants {
     /// Answers a want, steered through the node at `node`, refused where
     /// there's none; None for any ask but an answer.
     pub fn answer(&self, said: &Value, node: Option<&Path>, now_ms: u128) -> Option<Value> {
+        self.answer_by(said, node, now_ms, None)
+    }
+
+    /// [`Self::answer`] for an answer pressed on `surface`, the surface
+    /// the shell, proved the sender, says a key pressed it on, none where
+    /// none, which the node is told with the steer (acts.rs's `done_by`).
+    pub fn answer_by(
+        &self,
+        said: &Value,
+        node: Option<&Path>,
+        now_ms: u128,
+        surface: Option<&str>,
+    ) -> Option<Value> {
         let held = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let steer = answer_of(said, &held.records, now_ms)?;
         drop(held);
         Some(match (steer, node) {
             (Err(why), _) => json!({"error": {"code": "not-an-ask", "message": why}}),
-            (Ok(steer), Some(node)) => acts::done(Ok(steer), node),
+            (Ok(steer), Some(node)) => acts::done_by(Ok(steer), node, surface),
             (Ok(_), None) => json!({"error": {"code": "unsteered",
                 "message": "this machine runs no node to steer it through"}}),
         })
@@ -2256,7 +2269,7 @@ mod tests {
     }
 
     /// A making asks of every session that needs him whether its want
-    /// is put off, for its row and for Home's summary, and the sum of
+    /// is put off, for its row and for how it counts, and the sum of
     /// an ask reads all of it, a look's carried text too: summed before
     /// its name was looked up, each of those summed every ask for an
     /// answer thrown away, with nothing put off (a council,

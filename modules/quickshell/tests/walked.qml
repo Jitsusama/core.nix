@@ -234,6 +234,77 @@ QtObject {
         expect("one only told late isn't refused", Reached.refused([""]), "");
         expect("two refusals say the first", Reached.refused(["", "couldn't", "no answer"]),
             "couldn't");
+        // What a walk is answered of an act offered for his own Return.
+        // Return on one taking words only asks him for them, and the
+        // walk's own are not kept: said ready for Return and no more, an
+        // asker read a reply it drafted as waiting on one key (a council,
+        // 2026-12-14).
+        expect("an act offered is said ready for his Return",
+            Reached.offeredSaid("Home \u203a Speed Test", false, false),
+            "Home \u203a Speed Test, ready for Return");
+        expect("one taking words says Return asks him for them",
+            Reached.offeredSaid("Mail \u203a Reply", true, false),
+            "Mail \u203a Reply, ready for Return, which asks him for its words");
+        expect("and that the words a walk gave were not kept",
+            Reached.offeredSaid("Mail \u203a Reply", true, true),
+            "Mail \u203a Reply, ready for Return, which asks him for its words; "
+                + "the words given were not kept");
+        expect("words given to one that takes none are said not kept too",
+            Reached.offeredSaid("Home \u203a Speed Test", false, true),
+            "Home \u203a Speed Test, ready for Return; the words given were not kept");
+        // Where his own Ask doesn't wait on it, an act is not offered, shut
+        // or open, and the walk is told the call that works, as every
+        // refusal of a walk ends. Neither half says his Return alone does
+        // it or that he is the one asked: a terminal's do asks whoever
+        // types there, and does it once sure (HBZALA, 2026-12-14).
+        const unasked = Reached.offeredUnasked("Home \u203a Speed Test");
+        expect("an act his Ask didn't ask for names its act and why it wasn't offered",
+            unasked.split(" \u00b7 ")[0],
+            "Home \u203a Speed Test: a run never does it, and offers it only where "
+                + "he waits on Ask for it, so it wasn't offered");
+        expect("and ends, after a middle dot, by the call that works",
+            unasked.split(" \u00b7 ").slice(1),
+            ["from a terminal, `launcher do` asks before it"]);
+        // Where his Ask does wait and he has gone on from the question,
+        // the walk is told that instead: told he doesn't wait on Ask,
+        // Ask's own tool passed on a cause untrue of the one caller that
+        // meets this ground (a council, 2026-12-14).
+        expect("an act asked for and gone on from says he has gone on",
+            Reached.offeredUnasked("Home \u203a Speed Test", true),
+            "Home \u203a Speed Test: a run offers it only on the question he put to Ask, and he"
+            + " has gone on from it, so it wasn't offered"
+            + " \u00b7 from a terminal, `launcher do` asks before it");
+        // While his own Ask answers, an offer comes over the launcher he
+        // asked in and waits in, Ask's tool making the walk for him; at
+        // any other stage of Ask's nothing is offered.
+        expect("an offer comes only while Ask answers",
+            ["", "asking", "answering", "answered", "stopped", "failed"]
+                .map(stage => Reached.awaited(stage)),
+            [false, true, true, false, false, false]);
+        // And only where he still stands on what he asked: at home, the
+        // line holding the question as he put it, Ask's reply to it the
+        // row under his Return. Gone from it, by a letter more, a step
+        // into anything or a move to another row his words found, an
+        // offer took his place while the question he had left still
+        // answered (two councils, 2026-12-14).
+        expect("an offer comes only where he stands on the question he put",
+            [["why so?", "why so?", 0, true], ["why so?", " why so? ", 0, true],
+                ["why so?", "why so? x", 0, true], ["why so?", "", 0, true],
+                ["why so?", "why so?", 1, true], ["", "", 0, true],
+                ["why so?", "why so?", 0, false]]
+                .map(one => Reached.stoodOnAsked(one[0], one[1], one[2], one[3])),
+            [true, true, false, false, false, false, false]);
+        // Said offered only where the walk got and the act's row is the
+        // one under his Return: a place reached whose rows lack it leaves
+        // another selected, or none, which the answer would have him
+        // press Return on. No row there is said "".
+        expect("an offer stands where the walk got with its row under his Return",
+            [[["home", "net"], ["home", "net"], "speed", "speed"],
+                [["home", "net"], ["home", "net"], "other", "speed"],
+                [["home", "net"], ["home", "net"], "", "speed"],
+                [["home"], ["home", "net"], "speed", "speed"]]
+                .map(one => Reached.offeredAt(one[0], one[1], one[2], one[3])),
+            [true, false, false, false]);
         // Who hears that an act did nothing: a walk before what is up, a
         // launcher up or opening before his talk line, and shut last.
         const standing = flags => Reached.heard(Object.assign({ walking: false, late: false,

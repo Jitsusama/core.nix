@@ -137,7 +137,7 @@ impl<Out: Write> Window<Out> {
     /// What a node that answers last said of bringing back the
     /// session of the buffer at `address`. A silent node's last
     /// word is no word on what it does now.
-    fn brings_back(&self, address: &str) -> Option<&Returns> {
+    pub(super) fn brings_back(&self, address: &str) -> Option<&Returns> {
         self.buffers.returns(address).filter(|_| self.answering)
     }
 

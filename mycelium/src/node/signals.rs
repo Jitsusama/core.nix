@@ -110,7 +110,8 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// Says each receptor's climb the person's table names, as the
     /// receptors are judged again, until the node ends.
     pub(super) async fn signal_receptors(self) {
-        let (table, why) = Table::read(self.stimuli.as_deref(), &self.runs.declarers);
+        let (table, why) =
+            Table::read(self.stimuli.as_deref(), &self.runs.declarers, &self.machine);
         if let Some(why) = why {
             said!("mycelium: {why}");
         }

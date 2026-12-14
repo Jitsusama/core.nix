@@ -240,6 +240,7 @@ impl<S: Store> Shared<S> {
             by: Some(order.by),
             carries_on,
             carries_with,
+            surface: None,
         })
     }
 
@@ -310,6 +311,7 @@ impl<S: Store> Shared<S> {
             by: Some(address),
             carries_on: true,
             carries_with: false,
+            surface: None,
         })
     }
 
