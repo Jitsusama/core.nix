@@ -1,0 +1,445 @@
+//! The asks the mycelium's places answer of their own, beside the
+//! daemon's: Favourite and its taking back, the shell saying he went to
+//! a cell, and Cells' search. With them it keeps the desk (desk.rs): a
+//! star as it's given, and whom he was with as he speaks to a cell,
+//! answers one, goes to one or has a portal show one, each written to
+//! its file as it changes so a daemon started again says them as they
+//! were.
+//!
+//! An ask comes on its connection's own thread, and a search reads the
+//! realm, which only the daemon's loop holds. So a search is handed to
+//! the loop, which is woken as an ask of his own wakes it and answers it
+//! at its next turn, and the connection waits for that, a moment at the
+//! most: no list of every cell is kept ready for a search nobody types.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::Sender;
+use std::sync::{Arc, Condvar, Mutex, PoisonError};
+use std::time::{Duration, Instant};
+
+use daemon_serve::asks::Domain;
+use daemon_serve::serve::{Own, Shared};
+use serde_json::{Value, json};
+
+use crate::address;
+use crate::desk::{self, Desk};
+use crate::sources::Heard;
+
+/// How long a search waits for the loop to answer it. The loop makes
+/// the rows in well under this, and a search answered later would land
+/// under words he has typed past.
+const SEARCH_WAITS: Duration = Duration::from_secs(2);
+
+/// The searches asked and not yet answered, and the answers not yet
+/// taken, by the number each was given.
+#[derive(Default)]
+struct Searching {
+    next: u64,
+    asked: Vec<(u64, Value)>,
+    answered: BTreeMap<u64, Value>,
+}
+
+/// What the places' own asks keep: the desk and where it's written, the
+/// cells the portals showed when last looked, and the searches under
+/// way.
+pub struct Asks {
+    desk: Mutex<Desk>,
+    path: PathBuf,
+    shown: Mutex<Vec<String>>,
+    searching: Mutex<Searching>,
+    found: Condvar,
+    /// Whether something the places read of this moved since the loop
+    /// last made them.
+    moved: AtomicBool,
+    wake: Box<dyn Fn() + Send + Sync>,
+    /// The realm's name, which nothing but its node's socket says here.
+    realm: String,
+}
+
+impl Asks {
+    /// The asks of the realm `realm`, with the desk as `path` keeps it,
+    /// `wake` waking the loop to make what an ask moved.
+    pub fn kept(
+        path: PathBuf,
+        realm: String,
+        wake: impl Fn() + Send + Sync + 'static,
+    ) -> Arc<Self> {
+        Arc::new(Self {
+            desk: Mutex::new(Desk::read(&path)),
+            path,
+            shown: Mutex::default(),
+            searching: Mutex::default(),
+            found: Condvar::new(),
+            moved: AtomicBool::new(false),
+            wake: Box::new(wake),
+            realm,
+        })
+    }
+
+    /// The realm's name, "" on a machine that runs no node.
+    pub fn realm(&self) -> &str {
+        &self.realm
+    }
+
+    /// The desk as it stands, for a making to read.
+    pub fn desk(&self) -> Desk {
+        self.desk
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    /// Whether an ask moved something since this was last asked, which
+    /// the loop makes the places for though nothing else moved.
+    pub fn moved(&self) -> bool {
+        self.moved.swap(false, Ordering::SeqCst)
+    }
+
+    /// Says something moved, and wakes the loop to make it.
+    fn moves(&self) {
+        self.moved.store(true, Ordering::SeqCst);
+        (self.wake)();
+    }
+
+    /// Changes the desk by `change`, writing it where that changed it and
+    /// saying so where it can't be written; whether it changed.
+    fn keeps(&self, change: impl FnOnce(&mut Desk) -> bool) -> bool {
+        let mut desk = self.desk.lock().unwrap_or_else(PoisonError::into_inner);
+        let changed = change(&mut desk);
+        if changed && let Err(why) = desk.write(&self.path) {
+            eprintln!("agents: can't keep {}: {why}", self.path.display());
+        }
+        changed
+    }
+
+    /// The portals show `cells` at `at_ms`: he is with each one that
+    /// none showed when this was last said, as a portal turns to it. One
+    /// still shown isn't said again, or a portal left open would hold
+    /// its cell the newest for as long as it stood.
+    pub fn shows(&self, cells: Vec<String>, at_ms: i64) {
+        let mut shown = self.shown.lock().unwrap_or_else(PoisonError::into_inner);
+        let turned: Vec<&String> = cells.iter().filter(|cell| !shown.contains(cell)).collect();
+        if !turned.is_empty() {
+            self.keeps(|desk| {
+                // Each of them, so none is skipped once one has moved.
+                let moved = turned.iter().filter(|cell| desk.was_with(cell, at_ms));
+                moved.count() > 0
+            });
+        }
+        *shown = cells;
+    }
+
+    /// He wrote in each of `cells` at the moment beside it, as the
+    /// harness's record of his lines and a presence's own word say:
+    /// he was with each then, or now where it says a moment yet to
+    /// come. Read again and again, so only a later moment than the one
+    /// kept moves anything.
+    pub fn wrote(&self, cells: &[(String, i64)], now_ms: i64) {
+        if cells.is_empty() {
+            return;
+        }
+        self.keeps(|desk| {
+            // Each of them, so none is skipped once one has moved.
+            let moved = cells
+                .iter()
+                .filter(|(cell, at)| desk.was_with(cell, (*at).min(now_ms)));
+            moved.count() > 0
+        });
+    }
+
+    /// The searches asked since they were last taken, each with the
+    /// number its answer goes by. The loop's.
+    pub fn searched(&self) -> Vec<(u64, Value)> {
+        let mut searching = self
+            .searching
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        std::mem::take(&mut searching.asked)
+    }
+
+    /// The answer to the search numbered `number`, for whoever waits on
+    /// it. The loop's.
+    pub fn found(&self, number: u64, answer: Value) {
+        self.searching
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .answered
+            .insert(number, answer);
+        self.found.notify_all();
+    }
+
+    /// Hands the search `said` to the loop and waits for its answer,
+    /// `at_most`; an error saying so where none came.
+    fn search(&self, said: &Value, at_most: Duration) -> Value {
+        let mut searching = self
+            .searching
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let number = searching.next;
+        searching.next += 1;
+        searching.asked.push((number, said.clone()));
+        drop(searching);
+        self.moves();
+        let until = Instant::now() + at_most;
+        let mut searching = self
+            .searching
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        loop {
+            if let Some(answer) = searching.answered.remove(&number) {
+                return answer;
+            }
+            let left = until.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                // Never answered now, so it isn't kept to be.
+                searching.asked.retain(|(asked, _)| *asked != number);
+                return json!({"words": said["words"], "error": {"code": "unanswered",
+                    "message": "the search wasn't answered in time"}});
+            }
+            searching = self
+                .found
+                .wait_timeout(searching, left)
+                .unwrap_or_else(PoisonError::into_inner)
+                .0;
+        }
+    }
+
+    /// The answer to one of the places' own asks; none for any other.
+    fn answer(&self, said: &Value, now_ms: i64) -> Option<Value> {
+        let ask = said["ask"].as_str()?;
+        if ask == "search" {
+            return Some(self.search(said, SEARCH_WAITS));
+        }
+        if !matches!(ask, "favourite" | "unfavourite" | "went") {
+            return None;
+        }
+        // Only by an address of an address's shape, as an act is asked.
+        let Some(address) = said["address"].as_str().filter(|one| address::shaped(one)) else {
+            return Some(json!({"error": {"code": "not-an-ask",
+                "message": format!("a {ask} names no `address`")}}));
+        };
+        let changed = match ask {
+            "favourite" => self.keeps(|desk| desk.favourite(address)),
+            "unfavourite" => self.keeps(|desk| desk.unfavourite(address)),
+            _ => self.keeps(|desk| desk.was_with(address, now_ms)),
+        };
+        if changed {
+            self.moves();
+        }
+        Some(json!({ask: address}))
+    }
+
+    /// Keeps that he spoke to a cell or answered one, by the daemon's
+    /// own `answer` to his ask: a talk or an answer the node took, and a
+    /// line told to whoever hears it. One refused was with nobody.
+    fn spoke(&self, said: &Value, answer: &Value, now_ms: i64) {
+        if answer.get("error").is_some() {
+            return;
+        }
+        let with = match said["ask"].as_str() {
+            Some("talk" | "answer") => said["address"].as_str(),
+            Some("tell") if answer.get("sent").is_some() => answer["to"].as_str(),
+            _ => None,
+        };
+        if with.is_some_and(|address| self.keeps(|desk| desk.was_with(address, now_ms))) {
+            self.moves();
+        }
+    }
+
+    /// What answers the daemon's own asks with the places' among them:
+    /// these first, then `own`, whose answer says whom he spoke to.
+    fn answering(self: &Arc<Self>, own: Own) -> Own {
+        let asks = Arc::clone(self);
+        Box::new(move |said| {
+            let now_ms = i64::try_from(crate::clock::now_ms()).unwrap_or(i64::MAX);
+            if let Some(answer) = asks.answer(said, now_ms) {
+                return Some(answer);
+            }
+            let answer = own(said)?;
+            asks.spoke(said, &answer, now_ms);
+            Some(answer)
+        })
+    }
+}
+
+/// What serves `domain`, its own asks answered by the places' and then
+/// by `own`, with what the places' asks keep: the desk in a file beside
+/// `kept`, and the loop that hears `to` woken as an ask of Joel's own
+/// wakes it, since each of these is his doing. The realm goes by the
+/// name its node's socket has at `node`, `tide.sock` being tide's.
+pub fn shared(
+    domain: Domain,
+    own: Own,
+    (kept, node): (&Path, Option<&Path>),
+    to: &Sender<Heard>,
+) -> (Arc<Shared>, Arc<Asks>) {
+    let to = to.clone();
+    let realm = node
+        .and_then(Path::file_stem)
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let asks = Asks::kept(kept.with_file_name(desk::FILE), realm, move || {
+        let _ = to.send(Heard::Asked);
+    });
+    (Shared::new(domain, asks.answering(own)), asks)
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use std::sync::atomic::AtomicUsize;
+    use std::thread;
+
+    use super::*;
+
+    /// Asks kept in a folder of this case's own, with where, counting
+    /// each waking of the loop.
+    pub fn asks(case: &str) -> (Arc<Asks>, PathBuf, Arc<AtomicUsize>) {
+        let folder =
+            std::env::temp_dir().join(format!("agents-asks-{case}-{}", std::process::id()));
+        let path = folder.join(desk::FILE);
+        let woken = Arc::new(AtomicUsize::new(0));
+        let count = Arc::clone(&woken);
+        let asks = Asks::kept(path.clone(), "tide".to_owned(), move || {
+            count.fetch_add(1, Ordering::SeqCst);
+        });
+        (asks, path, woken)
+    }
+
+    #[test]
+    fn a_star_and_a_going_to_are_kept_and_wake_the_loop_only_where_they_change() {
+        let (asks, path, woken) = asks("star");
+        let ask =
+            |ask: &str, address: &str| asks.answer(&json!({"ask": ask, "address": address}), 5);
+        assert_eq!(
+            ask("favourite", "TIDE01"),
+            Some(json!({"favourite": "TIDE01"}))
+        );
+        assert_eq!(
+            ask("favourite", "TIDE01"),
+            Some(json!({"favourite": "TIDE01"})),
+            "a star given twice is answered the same"
+        );
+        assert_eq!(woken.load(Ordering::SeqCst), 1, "and wakes the loop once");
+        assert!(asks.moved(), "the loop is told the desk moved");
+        assert!(!asks.moved(), "once");
+        assert_eq!(ask("went", "REEF02"), Some(json!({"went": "REEF02"})));
+        let kept = Desk::read(&path);
+        assert_eq!(kept.favourites(), ["TIDE01"], "the star is written");
+        assert_eq!(
+            kept.lately(10).collect::<Vec<_>>(),
+            [("REEF02", 5)],
+            "and so is where he went"
+        );
+        assert_eq!(
+            ask("unfavourite", "TIDE01"),
+            Some(json!({"unfavourite": "TIDE01"}))
+        );
+        assert!(asks.desk().favourites().is_empty(), "a star is taken back");
+        let refused = ask("favourite", "not an address").expect("it's the places' ask");
+        assert_eq!(refused["error"]["code"], "not-an-ask");
+        assert_eq!(ask("pause", "TIDE01"), None, "another ask is another's");
+        std::fs::remove_dir_all(path.parent().expect("the file has a folder"))
+            .expect("the folder goes");
+    }
+
+    #[test]
+    fn whom_he_spoke_to_is_read_from_the_daemons_own_answer() {
+        let (asks, path, _) = asks("spoke");
+        let own: Own = Box::new(|said| match said["ask"].as_str()? {
+            "talk" => Some(json!({"steered": true})),
+            "answer" => Some(json!({"error": {"code": "not-an-ask"}})),
+            "tell" => Some(json!({"to": "VOID01", "sent": {"ok": true}})),
+            _ => None,
+        });
+        let answers = asks.answering(own);
+        assert_eq!(
+            answers(&json!({"ask": "talk", "address": "TIDE01", "text": "hello"})),
+            Some(json!({"steered": true})),
+            "the daemon's own answer comes back as it was"
+        );
+        answers(&json!({"ask": "answer", "address": "REEF01"}));
+        answers(&json!({"ask": "tell", "quest": "", "words": "hello"}));
+        assert_eq!(answers(&json!({"ask": "sharing"})), None);
+        let now = i64::try_from(crate::clock::now_ms()).unwrap_or(i64::MAX);
+        let mut with: Vec<String> = asks
+            .desk()
+            .lately(now)
+            .map(|(address, _)| address.to_owned())
+            .collect();
+        with.sort();
+        assert_eq!(
+            with,
+            ["TIDE01", "VOID01"],
+            "a talk taken and a line told were with a cell; an answer refused was with none"
+        );
+        std::fs::remove_dir_all(path.parent().expect("the file has a folder"))
+            .expect("the folder goes");
+    }
+
+    #[test]
+    fn a_portal_turning_to_a_cell_is_with_it_once() {
+        let (asks, path, _) = asks("portal");
+        asks.shows(vec!["TIDE01".to_owned()], 10);
+        asks.shows(vec!["TIDE01".to_owned(), "REEF02".to_owned()], 20);
+        asks.shows(vec!["REEF02".to_owned()], 30);
+        asks.shows(vec!["TIDE01".to_owned()], 40);
+        assert_eq!(
+            asks.desk().lately(50).collect::<Vec<_>>(),
+            [("TIDE01", 40), ("REEF02", 20)],
+            "each as a portal turned to it, and not while one stayed on it"
+        );
+        std::fs::remove_dir_all(path.parent().expect("the file has a folder"))
+            .expect("the folder goes");
+    }
+
+    #[test]
+    fn a_cell_he_wrote_in_is_with_him_when_he_did_and_never_after_now() {
+        let (asks, path, _) = asks("wrote");
+        let wrote = |cell: &str, at: i64| (cell.to_owned(), at);
+        asks.wrote(&[wrote("TIDE01", 10), wrote("REEF02", 90)], 50);
+        asks.wrote(&[wrote("TIDE01", 10)], 60);
+        assert_eq!(
+            asks.desk().lately(70).collect::<Vec<_>>(),
+            [("REEF02", 50), ("TIDE01", 10)],
+            "each when he wrote, one read again unmoved, and none ahead of now"
+        );
+        assert!(
+            !asks.moved(),
+            "reading what he wrote wakes no making of its own"
+        );
+        std::fs::remove_dir_all(path.parent().expect("the file has a folder"))
+            .expect("the folder goes");
+    }
+
+    #[test]
+    fn a_search_is_answered_by_the_loop_or_says_it_was_not() {
+        let (asks, _, woken) = asks("search");
+        let said = json!({"ask": "search", "place": "cells", "words": "reef"});
+        let unanswered = asks.search(&said, Duration::from_millis(20));
+        assert_eq!(unanswered["error"]["code"], "unanswered");
+        assert!(
+            asks.searched().is_empty(),
+            "one given up on isn't kept to answer"
+        );
+        assert_eq!(woken.load(Ordering::SeqCst), 1, "it woke the loop");
+        let looping = Arc::clone(&asks);
+        let the_loop = thread::spawn(move || {
+            let until = Instant::now() + Duration::from_secs(10);
+            while Instant::now() < until {
+                let searched = looping.searched();
+                if !searched.is_empty() {
+                    for (number, said) in searched {
+                        looping.found(number, json!({"words": said["words"], "found": 2}));
+                    }
+                    return;
+                }
+                thread::yield_now();
+            }
+        });
+        let answer = asks.search(&said, Duration::from_secs(10));
+        assert_eq!(answer, json!({"words": "reef", "found": 2}));
+        the_loop.join().expect("the loop ends");
+    }
+}

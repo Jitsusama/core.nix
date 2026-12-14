@@ -395,7 +395,7 @@ impl Inputs {
     /// The titles of what a quest waits on Joel for, as For You says them:
     /// what he can do now, then what he can't yet, each in the to-do
     /// daemon's order, and nothing done.
-    fn needs(&self, quest: &str) -> Vec<String> {
+    pub(crate) fn needs(&self, quest: &str) -> Vec<String> {
         let mut waiting: Vec<(bool, i64, String)> = self
             .to_dos
             .records()
@@ -940,6 +940,13 @@ impl Inputs {
 
     /// The same, judged at `now_ms`, which the cases pass in.
     pub fn made_as(&self, now_ms: u128) -> served::Made {
+        self.knowing(now_ms, |known| self.made_knowing(known, now_ms))
+    }
+
+    /// Hands `read` what every row is made knowing at `now_ms`, beyond a
+    /// session's own record, so the mycelium's places (ready.rs) judge a
+    /// cell by what these rows do.
+    pub fn knowing<R>(&self, now_ms: u128, read: impl FnOnce(&Known) -> R) -> R {
         let joel_can = JoelCan::from_to_dos(self.to_dos.records().map(|(_, record)| record))
             .at(i64::try_from(now_ms).unwrap_or(i64::MAX))
             .joining(&self.joined)
@@ -967,6 +974,12 @@ impl Inputs {
             map: self.map.as_deref(),
             home: self.home(),
         };
+        read(&known)
+    }
+
+    /// Every record served, made knowing `known` at `now_ms`.
+    fn made_knowing(&self, known: &Known, now_ms: u128) -> served::Made {
+        let (joel_can, jobs, put_off) = (known.joel_can, known.jobs, known.put_off);
         let mut reopens = self.reopens();
         let recent = self.recent(&reopens);
         // With them, the boot they're of, and the places kept.
@@ -982,12 +995,12 @@ impl Inputs {
         // its row's hue and the networks' counts do.
         let states: Vec<_> = sessions
             .iter()
-            .map(|one| match one.stands_to_joel(&joel_can, &jobs) {
-                Stands::Needs if put_off(*one) => one.stands_wanting_nothing(&jobs),
+            .map(|one| match one.stands_to_joel(joel_can, jobs) {
+                Stands::Needs if put_off(*one) => one.stands_wanting_nothing(jobs),
                 stands => stands,
             })
             .collect();
-        let mut rows = row::rows(&sessions, &known, &self.words);
+        let mut rows = row::rows(&sessions, known, &self.words);
         let answers = self.answers();
         let answering: HashSet<&str> = answers
             .iter()
@@ -1037,11 +1050,7 @@ impl Inputs {
                 .map(|(_, one)| Session(one))
                 .collect::<Vec<_>>(),
         ))
-        .with_wants(wants::records(
-            &sessions,
-            &joel_can,
-            (&self.put_off, now_ms),
-        ))
+        .with_wants(wants::records(&sessions, joel_can, (&self.put_off, now_ms)))
         .with_talks(self.talks_served())
         .with_starts(self.starts.records())
     }
