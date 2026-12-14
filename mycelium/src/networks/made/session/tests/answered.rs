@@ -36,10 +36,9 @@ fn answered_by(cell: &Value) -> Value {
     Value::Object(said.collect())
 }
 
-// A page that draws the map reads the `cell` kind, which said what a
-// session asks and nothing an answer names: an answer is a steer
-// naming the want's id, its raising and one of its choices or the
-// person's own words, and the launcher alone could make one.
+// A page that draws the map reads the `cell` kind and makes an answer
+// of it: a steer naming the want's id, its raising and one of its
+// choices or the person's own words. So a cell says each.
 #[test]
 fn a_cell_says_what_its_session_is_answered_by_as_the_launcher_offers_it() {
     let mut question = asking(

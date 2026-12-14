@@ -59,9 +59,9 @@ fn choices(many: usize) -> Vec<Value> {
 }
 
 // A session says its want's id, the answers its ask offers and two
-// marks in its presence, and a record read four of the want's words and
-// dropped the rest: nothing that reads a node could say what a session
-// is answered by.
+// marks in its presence, and what reads a node learns what a session
+// is answered by from its record alone, so a record keeps each as it
+// was said.
 #[test]
 fn a_record_keeps_its_wants_id_its_ask_and_its_marks_as_its_session_says_them() {
     let offers = "\"choices\":[{\"value\":\"ebb\",\"label\":\"The ebb\",\
