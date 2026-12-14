@@ -328,7 +328,7 @@ fn acted(
 /// as the TV closes each once it has answered, so each ask, the second
 /// proof's too, is a fresh one to whatever holds the address then.
 fn paging(within: Duration) -> ureq::Agent {
-    crate::sources::at_home()
+    crate::sources::unproxied()
         .timeout_global(Some(within))
         .max_redirects(0)
         .max_idle_connections(0)
@@ -410,7 +410,7 @@ fn unsent(error: &ureq::Error) -> bool {
 /// The agent an act is sent through: reached as a page is, within a
 /// second, then given `answering` to answer, following no redirect.
 fn sending(answering: Duration) -> ureq::Agent {
-    crate::sources::at_home()
+    crate::sources::unproxied()
         .timeout_connect(Some(ASKED))
         .timeout_send_request(Some(ASKED))
         .timeout_recv_response(Some(answering))

@@ -13,13 +13,13 @@ pub mod samsung;
 pub mod sony;
 pub mod switch;
 
-/// Where every agent net asks a box at home through begins: one taking no
-/// proxy from the environment. ureq takes one from `HTTP_PROXY` and the
-/// like by default, and every box net asks is on the home network, so a
-/// proxy would only carry the switch's password, the TV's proof and its
-/// act to a third box, which would answer for the one whose address the
-/// check read.
-pub fn at_home() -> ConfigBuilder<AgentScope> {
+/// Where every ureq agent net builds begins: one taking no proxy from the
+/// environment, as ureq's own default takes one from `HTTP_PROXY` and the
+/// like. Every box net asks is on the home network, so a proxy would
+/// only answer in its place: the switch's status pages, and the TV's
+/// proof, its apps and an act sent to one, while the checks judged the
+/// box at the address. Redirects and timeouts are each caller's to set.
+pub fn unproxied() -> ConfigBuilder<AgentScope> {
     ureq::Agent::config_builder().proxy(None)
 }
 

@@ -144,9 +144,12 @@ the service to look at, and eero's devices stay as last read.
 
 Every box net and the switch's reader ask is on the home network, so
 none is asked through a proxy, whatever `HTTP_PROXY` and the like name:
-each agent begins at `sources::at_home`. A proxy would carry the
-switch's password, and the TV's proof and act, to a third box answering
-for the one whose address was checked.
+each ureq agent begins at `sources::unproxied`, and a test fails on one
+begun at ureq's own default. A proxy would answer in the box's place,
+while the checks judged the box at the address: the switch's status
+pages, and the TV's proof, its apps and an act sent to one. The
+switch's password, the TV's remote and HomeKit go over sockets net
+opens itself, which never took a proxy.
 
 - eero: the eero daemon's record, `$XDG_RUNTIME_DIR/eero/home-network.json`,
   never eero's cloud, which keeps one reader. `src/sources/eero.rs` maps
