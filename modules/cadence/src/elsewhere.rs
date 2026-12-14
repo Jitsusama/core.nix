@@ -113,10 +113,13 @@ impl Crowded {
 
 /// The machines a session sits on, busy or between turns, from each
 /// realm's `mycelium sessions` answer beside its name; `None` where no
-/// realm was asked or one's answer names no sessions, so a machine isn't
-/// taken for empty on a list that went unread. A session ended or parked
-/// sits nowhere, having let go what it held; one in a state not known
-/// here sits where it says.
+/// realm was asked or one's answer holds no list of sessions, so a
+/// machine isn't taken for empty on a list that went unread; a list
+/// read that names none is read, and says no machine has one. A session
+/// the node calls ended sits nowhere, having let go what it held, and a
+/// node calls a parked one ended (mycelium's `mesh::session`). One out
+/// of reach, whose machine may yet run it, or in a state not known
+/// here, sits where it says.
 #[must_use]
 pub fn with_sessions(sessions: &[(String, String)]) -> Option<BTreeSet<String>> {
     if sessions.is_empty() {
@@ -131,7 +134,7 @@ pub fn with_sessions(sessions: &[(String, String)]) -> Option<BTreeSet<String>> 
         on.extend(
             listed
                 .iter()
-                .filter(|session| !matches!(session["state"].as_str(), Some("ended" | "parked")))
+                .filter(|session| session["state"].as_str() != Some("ended"))
                 .filter_map(|session| session["machine"].as_str())
                 .filter(|machine| !machine.is_empty())
                 .map(str::to_owned),
@@ -312,38 +315,66 @@ mod tests {
     /// `holds` counts the programs a node holds running, and a session in
     /// a pi host has no holder, so a machine full of such sessions says it
     /// holds none: only one no listed session sits on either is empty.
+    /// The sessions are in the shape a node serves them: a state of busy,
+    /// idle, ended or unreachable, a parked one ended with its presence
+    /// saying parked. Two realms that both answer are read together.
     #[test]
     fn a_machine_is_empty_only_where_its_node_holds_none_and_no_session_sits_on_it() {
-        let sessions = |listed: &str| {
-            vec![(
-                "personal".to_owned(),
-                format!(r#"{{"Ok":{{"Sessions":[{listed}]}}}}"#),
-            )]
+        let realm = |name: &str, listed: &str| {
+            let answer = format!(r#"{{"Ok":{{"Sessions":[{listed}]}}}}"#);
+            (name.to_owned(), answer)
         };
-        let read = sessions(
-            r#"{"machine":"hosted","state":"idle"},{"machine":"working","state":"busy"},
-               {"machine":"left","state":"ended"},{"machine":"asleep","state":"parked"},
-               {"machine":"odd","state":"waking"},{"machine":"stateless"},
-               {"machine":"","state":"busy"},{"state":"busy"}"#,
-        );
+        let read = vec![
+            realm(
+                "personal",
+                r#"{"machine":"hosted","state":"idle"},{"machine":"working","state":"busy"},
+                   {"machine":"left","state":"ended"},
+                   {"machine":"asleep","state":"ended","presence":{"state":"parked"}},
+                   {"machine":"far","state":"unreachable"},
+                   {"machine":"odd","state":"waking"},{"machine":"stateless"},
+                   {"machine":"","state":"busy"},{"state":"busy"}"#,
+            ),
+            realm("work", r#"{"machine":"at-work","state":"idle"}"#),
+        ];
         let on = with_sessions(&read);
         assert_eq!(
             on.clone().map(|on| on.into_iter().collect::<Vec<_>>()),
             Some(vec![
+                "at-work".to_owned(),
+                "far".to_owned(),
                 "hosted".to_owned(),
                 "odd".to_owned(),
                 "stateless".to_owned(),
                 "working".to_owned(),
             ]),
-            "a session busy, between turns or in a state not known here wasn't read as on \
-             its machine, or one ended, parked or naming no machine was"
+            "a session busy, between turns, out of reach or in a state not known here \
+             wasn't read as on its machine, in whichever realm lists it, or one ended, \
+             parked or naming no machine was"
         );
-        let mut unread = read.clone();
-        unread.push(("work".to_owned(), "not json".to_owned()));
+        let with = |answer: &str| {
+            let mut realms = read.clone();
+            realms.push(("third".to_owned(), answer.to_owned()));
+            with_sessions(&realms).map(|on| on.len())
+        };
         assert_eq!(
-            (with_sessions(&unread), with_sessions(&[])),
-            (None, None),
-            "a realm whose sessions went unread, or no realm asked, was read as naming none"
+            [
+                with("not json"),
+                with(""),
+                with(r#"{"Err":"no node"}"#),
+                with(r#"{"Ok":{"Machines":[]}}"#),
+                with_sessions(&[]).map(|on| on.len()),
+            ],
+            [None; 5],
+            "a realm whose sessions went unread, refused or unsaid, or no realm asked, was \
+             read as naming none"
+        );
+        assert_eq!(
+            (
+                with(r#"{"Ok":{"Sessions":[]}}"#),
+                with_sessions(&[realm("personal", "")]),
+            ),
+            (Some(6), Some(BTreeSet::new())),
+            "a realm read as listing no session was taken for one unread"
         );
         let over = |machine: &str, holds: Option<u64>| Crowded {
             machine: machine.to_owned(),
