@@ -26,3 +26,7 @@ its length:
 - `quests.rs`: a quest's ask as the node hands it to such a link.
   Where the session that asked runs crosses with it, each word the
   node said and no other.
+  A session's entries as it hands them: which session asks crosses
+  with them, and an ask that names one is put to no end whose
+  hello says no `entries_as` and handed to no link whose `Carry`
+  said none.

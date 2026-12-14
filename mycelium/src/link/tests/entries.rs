@@ -63,7 +63,7 @@ fn reading_node(
                     return;
                 };
                 let asked: Value = serde_json::from_str(&line).expect("a request is JSON");
-                if asked.get("EntriesFor").is_none() {
+                if asked.get("EntriesFor").is_none() && asked.get("EntriesAs").is_none() {
                     let refused = b"{\"Err\":\"it answers entries alone\"}\n";
                     let _ = writing.write_all(refused).await;
                     return;
@@ -680,6 +680,69 @@ async fn entries_another_than_its_maker_asks_are_handed_its_node_unvouched_which
             [for_machine(from, false)],
             "{carrier:?}: its node is told which machine asked, never that it made skiff"
         );
+    }
+}
+
+// Which session asks is its node's to judge, so an end hands the
+// ask on as that session's over any link a key proved, a worker's
+// too, and never as the machine's own, which the person's is. What
+// a node with no judge of sessions refuses goes back whole. The ask
+// and its refusal are the text a node's own case answers by.
+#[tokio::test]
+async fn entries_a_session_asks_are_handed_its_node_as_that_sessions() {
+    let kept = include_str!("../../wire/tests/entries_as.jsonl").trim_end();
+    let (ask, refusal) = kept.split_once('\n').expect("an ask, then its refusal");
+    let ask: Value = serde_json::from_str(ask).expect("the kept ask is JSON");
+    let unjudged: Value = serde_json::from_str(refusal).expect("the kept refusal is JSON");
+    let unjudged = unjudged["Err"].as_str().expect("a refusal's words");
+    let refused = format!("skiff refused the entries: {unjudged}");
+    let (entries, by) = (&ask["EntriesAs"]["asked"], &ask["EntriesAs"]["asker"]);
+    let said = json!({"ask": 1, "asked": entries, "asker": by});
+    for (carrier, from, made) in [
+        (Carrier::Maker, "kestrel", true),
+        (Carrier::Peer, "osprey", false),
+        (Carrier::Sibling, "tern", false),
+    ] {
+        let mut skiff = skiff_reading(carrier, vec![refusal.to_owned()], false).await;
+        skiff.hears(&json!({ "Entries": said })).await;
+        let ended = skiff.entered_to_the_end(1).await;
+        assert_eq!(ended, [json!({ "Failed": refused })], "{carrier:?}");
+        let mut handed = ask.clone();
+        handed["EntriesAs"]["from"] = json!(from);
+        if !made {
+            let said = handed["EntriesAs"].as_object_mut().expect("an ask's keys");
+            said.remove("made");
+        }
+        assert_eq!(skiff.node_asked(), [handed], "{carrier:?}: its node, once");
+    }
+}
+
+// An asker that is no id a session is said by is read as nobody
+// only by losing it, and the ask would be answered as the person's.
+#[tokio::test]
+async fn entries_asked_as_what_is_no_sessions_id_are_refused_and_no_node_is_asked() {
+    let no_id = "skiff reads no session in who asks: an id is 1 to 64 lowercase letters, \
+                 digits and `-`";
+    let unproved = "skiff says a session's entries only when asked over a link its key proved, \
+                    which this one isn't";
+    let long = "a".repeat(65);
+    for (carrier, asker, why) in [
+        (Carrier::Maker, json!(""), no_id),
+        (Carrier::Maker, Value::Null, no_id),
+        (Carrier::Maker, json!("AB12"), no_id),
+        (Carrier::Sibling, json!("ab 12"), no_id),
+        (Carrier::Maker, json!(long), no_id),
+        (Carrier::Unkeyed, json!("ab12"), unproved),
+        (Carrier::Unkeyed, json!("AB12"), unproved),
+    ] {
+        let says = vec![ENTERING.to_owned(), "\"Ended\"".to_owned()];
+        let mut skiff = skiff_reading(carrier, says, false).await;
+        let said = json!({"ask": 1, "asked": {"session": "s1"}, "asker": asker});
+        skiff.hears(&json!({ "Entries": said })).await;
+        let ended = skiff.entered().await;
+        assert_eq!(ended, (1, json!({ "Failed": why })), "{carrier:?}, {asker}");
+        let asked = skiff.node_asked();
+        assert_eq!(asked, [Value::Null; 0], "{carrier:?}, {asker}: its node");
     }
 }
 
