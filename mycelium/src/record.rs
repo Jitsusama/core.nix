@@ -613,6 +613,8 @@ mod tests {
 
     use super::Session;
 
+    mod want;
+
     // A record is read as a socket's client reads it, from its text: a
     // word read out of a value already held proves less, as a value keeps
     // the last of a key said twice.
