@@ -98,11 +98,13 @@ fn a_head_that_meets_main_at_two_commits_and_lands_no_pin_goes_on() {
     );
     assert!(
         matches!(&goes, Ok(Some(said)) if said.contains(
-            "meets main at more than one commit and lands nothing that pins or judges; it \
-             merges on its green gate all the same"
+            "meets main at more than one commit and lands nothing that pins or judges; \
+             the host has refused such a head as a conflict where git merges it with \
+             none, so if it refuses this one, take origin's main in by a merge, push, \
+             and ask ready of that head; it merges on its green gate all the same"
         )),
         "a head of ours that meets main at two commits and lands no pin didn't merge on \
-         its gate with its round beside it, told why: {goes:?}"
+         its gate with its round beside it, told why and what the host may do: {goes:?}"
     );
     assert_eq!(read, Ok(None), "a round that read such a head didn't count");
     assert!(

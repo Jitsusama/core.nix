@@ -503,6 +503,35 @@ fn newest_round_files_of_another_shape_are_said_so() {
     assert!(said.contains("record shape"), "{said}");
 }
 
+// A round run on another machine is read here only through a mirror, so
+// where none was asked a head unread is told that too: its writer knows
+// the round he ran elsewhere wasn't looked for, not that it read nothing.
+#[test]
+fn a_head_unread_with_no_mirror_asked_is_told_rounds_run_elsewhere_arent_read() {
+    let why = || "no round read it".to_owned();
+    let alone = unread_with_mirrors(why(), &Mirrored::default());
+    let asked = unread_with_mirrors(
+        why(),
+        &Mirrored {
+            asked: vec!["peer".to_owned()],
+            trouble: vec!["the mirror from far can't be read".to_owned()],
+            ..Mirrored::default()
+        },
+    );
+    assert_eq!(
+        alone,
+        "no round read it; this machine mirrors no other's rounds, so a round run on \
+         another machine isn't read here",
+        "a head unread where no mirror was asked"
+    );
+    assert_eq!(
+        asked,
+        "no round read it; the rounds mirrored from peer were asked too, and a round run \
+         there counts here once its mirror holds it; the mirror from far can't be read",
+        "a head unread where a mirror was asked"
+    );
+}
+
 // A mirrored range's base stands here only as a full commit id in git's
 // own spelling, 40 or 64 lowercase hex: a ref, an uppercase id or a short
 // one is no base, and a change's round, with no base, keeps none.
