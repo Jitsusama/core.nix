@@ -9,13 +9,17 @@
 //! another module's.
 //!
 //! Traffic has no source yet, and neither has what holds a disk beyond
-//! how full it is: each says "…" and holds its place.
+//! how full it is: each says "…" and holds its place. Disk says last
+//! what the disks no machine uses cost an hour, where spend-watch's
+//! rent says they cost anything (rent.rs): they hold nothing of his
+//! and are paid for all the same.
 
 use serde_json::{Value, json};
 
 use crate::machines_place::{busy_said, cores_said};
 use crate::page::{self, Glance, Row, figure, hued, kept, said};
 use crate::ready::{self, Made};
+use crate::rent;
 use crate::spoken::Spoken;
 use crate::survey::{self, Survey, share};
 
@@ -273,7 +277,14 @@ fn disk(survey: &Survey, whole: &Whole) -> Vec<Row> {
     } else {
         hued(spoken.count("short", whole.short), "warning", Some(1))
     };
-    let row = named(spoken, "disk").side(vec![kept(whole.held_said(spoken), 2), short]);
+    let mut side = vec![kept(whole.held_said(spoken), 2), short];
+    let loose = survey
+        .rent
+        .and_then(|rent| rent::an_hour(spoken, rent.loose()?));
+    side.extend(
+        loose.map(|rate| kept(spoken.say("agents:footprint/loose", &[("rate", &rate)]), 0)),
+    );
+    let row = named(spoken, "disk").side(side);
     // The fullest first, since a disk is short by its share, not its size.
     let fullness = |machine: &Value| {
         let (held, total) = survey::disk(machine)?;
@@ -452,7 +463,8 @@ pub fn holds(survey: &Survey) -> Made {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::survey::fixture::Read;
+    use crate::rent::Rent;
+    use crate::survey::fixture::{NOW, Read};
 
     fn row<'a>(place: &'a Made, id: &str) -> &'a Value {
         let key = format!("row:footprint:{id}");
@@ -582,6 +594,42 @@ mod tests {
                 {"said": "\u{2026}", "keep": 1},
             ]),
             "what holds it has no source yet"
+        );
+    }
+
+    #[test]
+    fn disk_says_last_what_the_disks_no_machine_uses_cost_where_they_cost_anything() {
+        let read = Read::new();
+        assert_eq!(
+            row(&place(&read.survey()), "disk")["side"],
+            json!([
+                {"said": "1.40 TB held", "keep": 2},
+                {"said": "none short", "keep": 1},
+                {"said": "loose disks about $0.80 an hour", "keep": 0},
+            ]),
+            "they hold nothing of his and are paid for, said last and first to give way"
+        );
+        let mut spend = read.spend().clone();
+        spend["rent"]["loose"] = json!(0.0);
+        let none = Survey {
+            rent: Rent::read(Some(&spend), NOW),
+            ..read.survey()
+        };
+        assert_eq!(
+            row(&place(&none), "disk")["side"],
+            json!([{"said": "1.40 TB held", "keep": 2}, {"said": "none short", "keep": 1}]),
+            "no loose disk is no line, never one of nothing"
+        );
+        let unread = Survey {
+            rent: None,
+            ..read.survey()
+        };
+        assert_eq!(
+            row(&place(&unread), "disk")["side"]
+                .as_array()
+                .map(Vec::len),
+            Some(2),
+            "and where no rent is read nothing is said of them"
         );
     }
 

@@ -45,11 +45,10 @@ src/main/tests/share_flags.rs 6
 src/node/agent_machines.rs 2
 src/node/asked_carry.rs 2
 src/node/braked.rs 8
-src/node/demand/mod.rs 2
 src/node/end_how.rs 2
 src/node/ended/every.rs 2
 src/node/ended/every/how.rs 2
-src/node/mod.rs 239
+src/node/mod.rs 188
 src/node/run_beside.rs 13
 src/node/secret_asks.rs 6
 src/node/sensed/found.rs 2
@@ -90,7 +89,6 @@ src/node/worker/tests/park/its_own.rs 1
 src/node/worker/tests/stands.rs 1
 src/node/worker/tests/stands/outlived.rs 9
 src/node/worker/tests/stands/seated.rs 5
-src/placement.rs 262
 src/placement/said.rs 2
 src/rejoin.rs 20
 src/rejoin/windows.rs 3

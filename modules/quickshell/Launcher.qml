@@ -19392,6 +19392,7 @@ Scope {
                                     depth: entry.modelData.depth ?? 0
                                     heading: entry.modelData.heading === true
                                     sort: entry.sort
+                                    idle: entry.modelData.idle === true
                                     graph: entry.modelData.graph ?? null
                                     warns: !!entry.modelData.warns
                                     marked: entry.modelData.marked === true

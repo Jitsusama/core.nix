@@ -475,6 +475,9 @@ ShellRoot {
             named(rows, "Go To").returns?.key, "verb:agent:switch");
         Expect.same("Landed on a page is Agents' own too", named(rows, "Landed").key,
             "agents:landed");
+        const footprint = named(rows, "Footprint");
+        Expect.same("a figure nothing reads yet does nothing, where the part holding it does",
+            [named(footprint.verbs(), "Traffic")?.idle, footprint.idle], [true, undefined]);
         const quest = named(named(rows, "Work").verbs(), "Quest");
         Expect.same("a figure whose place the launcher holds none for copies",
             [quest.figure, quest.watches === undefined], [true, true]);

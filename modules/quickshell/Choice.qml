@@ -18,7 +18,8 @@
 // Its glyph says what sort of row it is, so a thing to do never reads like
 // a figure (docs/design.md, Shape and Kinds): an act wears its glyph in its
 // hue, a row that holds more, an answer's parts or a collection, wears it
-// muted, and a figure, a value an answer's part only says, wears none, its
+// muted, as does one that does nothing, a part nothing reads yet, and a
+// figure, a value an answer's part only says, wears none, its
 // name keeping the column the glyphs leave; but a warning's or an alert's
 // hue is kept, and a figure marked wears its mark, so a row says how it
 // stands by its mark as a budget's do. A row with a
@@ -184,6 +185,10 @@ Rectangle {
     property bool voiced: false
     // What sort of row it is: "act", "holds" or "figure".
     property string sort: "act"
+    // Whether it does nothing and holds nothing, as a part of Agents whose
+    // figure nothing reads yet: no act, so its mark is as quiet as a
+    // holder's beside it rather than the one colour on the page.
+    property bool idle: false
     // Its glyph wears what it says, as a colour's swatch does, so it's
     // never dimmed or left off.
     property bool swatch: false
@@ -282,7 +287,8 @@ Rectangle {
         // cursor's ground all but hides (VKCF3Z, 2026-11-06); but for a
         // warning or an alert, which it keeps.
         color: row.flashed && !row.swatch ? row.flashInk
-            : row.sort === "holds" && !row.swatch && !row.standing ? Theme.muted : row.hue
+            : (row.sort === "holds" || row.idle) && !row.swatch && !row.standing
+                ? Theme.muted : row.hue
     }
 
     // Selected, a name too long for its room reads on (ReadsOn.qml), and
