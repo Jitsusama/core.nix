@@ -28,6 +28,6 @@ by people and the dates cell, since the check has no clock.
 
 A has proves its words are where it says, not that the surface's code
 offers the act, which the surfaces' own tests prove, nor that an act is
-worded alike on each surface. A pi tool is taken by its name, with a note
-saying how it does the act, since the harness that holds the tools isn't
-an input of core.nix.
+worded alike on each surface. A pi tool, or a command he types in a pi
+window, is taken by its name, with a note saying how it does the act,
+since the harness that holds both isn't an input of core.nix.
