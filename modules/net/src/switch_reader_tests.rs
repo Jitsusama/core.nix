@@ -10,14 +10,14 @@ use std::net::TcpListener;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
-const PASSWORD: &str = "a test password & more";
+pub(super) const PASSWORD: &str = "a test password & more";
 
 /// The hardware address the stand-in switch answers from, with a letter
 /// in it, so its case can differ.
-const MAC: &str = "02:00:00:00:00:3a";
+pub(super) const MAC: &str = "02:00:00:00:00:3a";
 
 /// The hardware address of a box at the switch's address that isn't it.
-const ANOTHER: &str = "02:00:00:00:00:99";
+pub(super) const ANOTHER: &str = "02:00:00:00:00:99";
 
 /// At home: the switch's address answers from the hardware address the
 /// switch last served its status from.
@@ -32,7 +32,7 @@ const HOME: Here<'static> = Here {
 /// it reads a request in one read and hangs up on one whose body hasn't
 /// come with it: the reader's sign-in, sent as headers then body, was
 /// closed without a reply every time on 15 Nov.
-fn switch_on_loopback(signed_in: bool) -> (String, Arc<Mutex<Vec<String>>>) {
+pub(super) fn switch_on_loopback(signed_in: bool) -> (String, Arc<Mutex<Vec<String>>>) {
     stand_in(signed_in, Behaves::Well)
 }
 
@@ -201,7 +201,7 @@ fn signed_in(heard: &Arc<Mutex<Vec<String>>>) -> usize {
 }
 
 /// A round with the reader's own patience, as most tests read one.
-fn round(agent: &Agent, address: &str, password: Option<&str>, now: u64) -> Report {
+pub(super) fn round(agent: &Agent, address: &str, password: Option<&str>, now: u64) -> Report {
     super::round(agent, address, password, now, &PATIENCE, &HOME)
 }
 
@@ -532,7 +532,8 @@ fn a_box_at_the_address_that_isnt_the_switch_is_never_sent_the_password() {
             Kept::Is(MAC),
             (|_: &str| Some(ANOTHER.to_owned())) as fn(&str) -> Option<String>,
             "its address answers from 02:00:00:00:00:99, not the switch's \
-             02:00:00:00:00:3a, so its password wasn't sent",
+             02:00:00:00:00:3a, so its password wasn't sent; a switch that was replaced is \
+             learned anew once the hardware address kept for it is removed",
         ),
         (Kept::Is(MAC), |_| None, unlisted),
         (Kept::Unlearned, |_| None, unlisted),
@@ -588,7 +589,12 @@ fn a_box_elsewhere_serving_a_status_then_its_form_is_never_sent_the_password() {
         &PATIENCE,
         &elsewhere,
     );
-    assert_eq!(status.state, SourceState::Answering, "{:?}", status.reason);
+    assert_eq!(
+        (status.state, status.status.is_some()),
+        (SourceState::Unreachable, false),
+        "another box's status was read as the switch's: {:?}",
+        status.reason
+    );
     let kept = learned(&status, known, Some(ANOTHER.to_owned()));
     assert_eq!(
         kept, None,
@@ -665,22 +671,42 @@ fn a_switch_never_read_before_is_trusted_and_its_address_in_any_case_is_it() {
 }
 
 #[test]
-fn a_live_session_is_read_whatever_box_the_address_answers_from() {
-    let (address, heard) = switch_on_loopback(true);
-    let elsewhere = Here {
-        known: Kept::Is(MAC),
-        there: |_| Some(ANOTHER.to_owned()),
-    };
-    let report = super::round(
-        &agent(),
-        &address,
-        Some(PASSWORD),
-        10,
-        &PATIENCE,
-        &elsewhere,
-    );
-    assert_eq!(report.state, SourceState::Answering, "{:?}", report.reason);
-    assert_eq!(signed_in(&heard), 0, "it signed in over a live session");
+fn a_status_is_read_unless_its_box_is_known_to_be_another() {
+    let another = "its address answers from 02:00:00:00:00:99, not the switch's \
+                   02:00:00:00:00:3a, so what it serves isn't read as the switch's; a switch \
+                   that was replaced is learned anew once the hardware address kept for it is \
+                   removed";
+    for (known, there, state, why) in [
+        (
+            Kept::Is(MAC),
+            (|_: &str| Some(ANOTHER.to_owned())) as fn(&str) -> Option<String>,
+            SourceState::Unreachable,
+            Some(another),
+        ),
+        (
+            Kept::Unlearned,
+            |_| Some(ANOTHER.to_owned()),
+            SourceState::Answering,
+            None,
+        ),
+        (Kept::Is(MAC), |_| None, SourceState::Answering, None),
+        (
+            Kept::Is(MAC),
+            |_| Some(MAC.to_owned()),
+            SourceState::Answering,
+            None,
+        ),
+    ] {
+        let (address, heard) = switch_on_loopback(true);
+        let here = Here { known, there };
+        let report = super::round(&agent(), &address, Some(PASSWORD), 10, &PATIENCE, &here);
+        assert_eq!(
+            (report.state, report.reason.as_deref()),
+            (state, why),
+            "a live session's status was read otherwise, with {known:?} kept"
+        );
+        assert_eq!(signed_in(&heard), 0, "it signed in over a live session");
+    }
 }
 
 #[test]
