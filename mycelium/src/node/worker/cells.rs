@@ -110,7 +110,12 @@ pub(super) fn here<S: Store>(
         "the worker's session in {held} read this machine's cells: {} sessions",
         sessions.len()
     ));
-    let alone = reads::reader(shared, asker).err();
+    // This read is answered, so it says why its hold reads no further
+    // without what ends that line where a read is refused.
+    let alone = (reads::reader(shared, asker).err()).map(|why| {
+        why.strip_suffix(reads::STRICT_ENDS)
+            .map_or(why.clone(), str::to_owned)
+    });
     Ok(Said::Cells {
         realm: shared.realm.clone(),
         sessions,

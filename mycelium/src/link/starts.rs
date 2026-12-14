@@ -24,6 +24,7 @@ use crate::hold::end::Asker;
 use crate::lend::{Lend, Lent};
 use crate::link::at_rest::AtRest;
 use crate::link::dial::{Dial, Ssh};
+pub use crate::link::hyphae::reader::{AskedFor, Reader};
 use crate::placement::Need;
 use crate::run::fed::Pieces;
 use crate::share::exchange::Places;
@@ -268,11 +269,13 @@ pub(super) enum Asked {
     /// this machine's node judged.
     End { held: String, by: Asker },
     /// Answer the quest `quest` that machine's node holds, its record
-    /// and its `document` where one is named, for `by`, in its words.
+    /// and its `document` where one is named, for `by`, in its words,
+    /// who runs where `reader` says.
     Hypha {
         quest: String,
         document: Option<String>,
         by: String,
+        reader: Reader,
     },
     /// Tell this machine, a room, what `units` hold of the outside
     /// `source` that machine reads, after the count `after`, each at
@@ -1142,17 +1145,13 @@ impl Asks {
     ///
     /// When `machine` answered nothing: no link reaches it, its link
     /// dropped, or it didn't answer `within`.
-    pub async fn hypha_within(
+    pub async fn hypha_within<'by>(
         &self,
         machine: &str,
-        (quest, document, by): (&str, Option<&str>, &str),
+        (quest, document, by): (&str, Option<&str>, impl Into<AskedFor<'by>>),
         within: Duration,
     ) -> Result<Reply, Unsent> {
-        let asked = Asked::Hypha {
-            quest: quest.to_owned(),
-            document: document.map(str::to_owned),
-            by: by.to_owned(),
-        };
+        let asked = Asked::hypha(quest, document, by.into());
         let said = self.send(machine, asked, Some(within)).await?;
         Ok(hypha_said(machine, (quest, document), said))
     }
@@ -1177,11 +1176,7 @@ impl Asks {
         (quest, document, by): (&str, Option<&str>, &str),
         within: Duration,
     ) -> Result<Reply, Unsent> {
-        let asked = Asked::Hypha {
-            quest: quest.to_owned(),
-            document: document.map(str::to_owned),
-            by: by.to_owned(),
-        };
+        let asked = Asked::hypha(quest, document, by.into());
         let unsent = |why: String| Unsent { why, sent: false };
         let answered = {
             let links = self.lock();

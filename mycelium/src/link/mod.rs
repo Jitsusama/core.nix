@@ -4245,14 +4245,8 @@ impl<S: Store> End<S> {
                 quest,
                 document,
                 by,
-            } => {
-                let asked = hyphae::Asked {
-                    quest,
-                    document,
-                    by,
-                };
-                self.hypha_here(ask, asked);
-            }
+                reader,
+            } => self.hypha_here(ask, (quest, document, by), reader),
             Frame::Senses(asked) => self.senses_here(asked),
             Frame::Lent { ask, lent } => self.runs.lent(ask, lent),
             // Dropping it lets the lender's answer go.
@@ -8179,6 +8173,7 @@ mod tests {
     mod other_words;
     mod parks_ended;
     mod person_ends;
+    mod read_as_here;
     mod refused_ids;
     mod refused_roads;
     mod room_starter;
@@ -44622,6 +44617,7 @@ mod tests {
             quest: quest.to_owned(),
             document: None,
             by: "5e551011".to_owned(),
+            reader: hyphae::reader::Reader::default(),
         }
     }
 
@@ -44732,6 +44728,7 @@ mod tests {
             quest: quest.to_owned(),
             document: Some("open".to_owned()),
             by: "5e551011".to_owned(),
+            reader: hyphae::reader::Reader::default(),
         }
     }
 
@@ -44818,6 +44815,7 @@ mod tests {
             quest: "QEST-20261124-SKIFF1".to_owned(),
             document: document.map(str::to_owned),
             by: "5e551011".to_owned(),
+            reader: hyphae::reader::Reader::default(),
         };
         let newer = realm("kestrel").hello();
         let older = before_views(realm("kestrel").hello());
@@ -45677,6 +45675,7 @@ mod tests {
             quest: "QEST-20261124-SKIFF1".to_owned(),
             document: None,
             by: "5e551011".to_owned(),
+            reader: hyphae::reader::Reader::default(),
         };
         assert_eq!(
             serde_json::to_string(&alone).expect("a frame is written"),
@@ -46423,6 +46422,7 @@ mod tests {
                 quest: named,
                 document: of,
                 by,
+                ..
             }) = asked.last()
             else {
                 panic!("the ask crosses as a quest's: {asked:?}");

@@ -1,6 +1,6 @@
 # A Fed Run's Input Across a Link, Past One File
 
-The cases of `../fed_runs.rs` that file has no room for, each a
+The cases of `mod.rs` that file is too long to hold, each a
 module of it that shares its helpers:
 
 - `let_go.rs`: where a fed run's input came is let go once nothing
