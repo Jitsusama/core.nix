@@ -616,6 +616,7 @@ mod tests {
         spend["rent"]["seen"] = json!("2026-12-14T10:59:00Z");
         let stale = Survey {
             rent: Rent::read(Some(&spend), fixture::NOW),
+            rent_lapsed: Rent::lapsed(Some(&spend), fixture::NOW),
             ..read.survey()
         };
         let made = place(&stale);

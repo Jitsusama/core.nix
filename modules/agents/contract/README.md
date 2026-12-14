@@ -726,9 +726,12 @@ an hour of the daemon's clock, or up to five minutes ahead of it: the
 file bears no stamp of spend-watch's pass, and a watch that stopped
 leaves its last rate standing. Where rent is older than that, no
 figure of it is said anywhere, and never a zero: Machines on the top
-then gives the fact Rent saying "…", to its drawer and to Home's, over
-spend-watch's notes as `nerd`, which say why. Where the collection
-holds no rent, or the screen is shared, nothing of it is said at all.
+then gives the fact Rent saying "…", to its drawer and to Home's, and
+folds spend-watch's notes under it in its own drawer as `nerd`; they
+say why while spend-watch still runs. Where the collection holds no
+rent, or the screen is shared, nothing of it is said at all; a
+spend-watch on hold, or one whose sum of rent failed that pass, writes
+none, and so reads as holding none.
 Every amount is said as about, to the cent under ten dollars, and one
 under half a cent is not said.
 

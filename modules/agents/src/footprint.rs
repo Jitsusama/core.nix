@@ -629,7 +629,7 @@ mod tests {
                 .as_array()
                 .map(Vec::len),
             Some(2),
-            "and where rent is no reading of now nothing is said of them"
+            "and where no rent is read nothing is said of them"
         );
     }
 

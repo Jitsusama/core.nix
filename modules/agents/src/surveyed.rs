@@ -351,8 +351,9 @@ pub fn networks_part(realm: &Realm) -> Part {
 /// today's rent and this month's after, each in spend-watch's own
 /// words, and folds away the notes of what those figures leave out.
 /// Where the rent it holds is no reading of now, Rent is a fact that
-/// says so, Home's too, over the same notes, which say why (B3QV1X's
-/// ruling, 2026-12-14: an ill known is said where he looks for it).
+/// says so, Home's too, and its own drawer folds the same notes under
+/// it, which say why while spend-watch still runs (B3QV1X's ruling,
+/// 2026-12-14: an ill known is said where he looks for it).
 #[must_use]
 pub fn machines_part(realm: &Realm) -> Part {
     surveying(realm, |survey| {
@@ -824,8 +825,18 @@ mod tests {
 
     #[test]
     fn rent_held_that_is_no_reading_of_now_says_so_over_its_notes() {
+        // As spend-watch writes it once its sampler has been quiet an hour: no rate of the
+        // whole, and a last note of when the machines were listed.
+        const LAST: &str = "The machines were last listed at 10:59, \
+                            so what they cost an hour now isn't said.";
         let stale = contract::inputs_but(|realm| {
-            realm["spend"]["rent"]["seen"] = json!("2026-12-14T10:59:59Z");
+            let rent = &mut realm["spend"]["rent"];
+            rent["seen"] = json!("2026-12-14T10:59:59Z");
+            rent["rate"] = Value::Null;
+            rent["said"]["rate"] = json!("");
+            if let Some(notes) = rent["notes"].as_array_mut() {
+                notes.push(json!(LAST));
+            }
         });
         let records = made(&stale, &["mycelium", "drawer:mycelium:machines"]);
         let row = &keyed(&records, "row:mycelium:machines")["row"];
@@ -846,15 +857,26 @@ mod tests {
         );
         assert_eq!(
             drawer["nerd"].as_array().map(Vec::len),
-            Some(2),
-            "over spend-watch's notes, which say why"
+            Some(3),
+            "over spend-watch's notes, each of them: {drawer}"
+        );
+        assert_eq!(
+            drawer["nerd"][2],
+            json!({"name": "Note", "said": LAST, "words": true}),
+            "the last of which says why, as spend-watch wrote it"
         );
         let homes = made(&stale, &["summary:mycelium"]);
-        let facts = &keyed(&homes, "summary:mycelium")["summary"]["drawer"]["facts"];
+        let home = &keyed(&homes, "summary:mycelium")["summary"]["drawer"];
         let rent = json!({"name": "Rent", "said": "\u{2026}"});
         assert!(
-            facts.as_array().is_some_and(|facts| facts.contains(&rent)),
-            "and Home's says the same: {facts}"
+            home["facts"]
+                .as_array()
+                .is_some_and(|facts| facts.contains(&rent)),
+            "and Home's says the same fact: {home}"
+        );
+        assert!(
+            home.get("nerd").is_none(),
+            "the notes are Machines' drawer's alone: {home}"
         );
     }
 
@@ -884,8 +906,13 @@ mod tests {
         });
         let mut shared = contract::inputs();
         shared.sharing = true;
-        let lapsed = said(&stale, &places);
+        // Stale, Machines' drawer is made, and is where a figure would hide.
+        let lapsed = said(
+            &stale,
+            &[&places[..], &["drawer:mycelium:machines"]].concat(),
+        );
         let figures = [
+            "about $",
             "an hour",
             "Rent Today",
             "Rent This Month",

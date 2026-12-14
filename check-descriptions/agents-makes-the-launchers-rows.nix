@@ -115,8 +115,9 @@
   rented machines cost said in spend-watch's own figures on Machines, a machine's
   page and Footprint's disk, each amount as about, a machine's by its name alone,
   the idle's summed over those still running, its notes only in Machines' drawer,
-  and none of it, nor ever a zero, where its last sample is over an hour old or
-  missing or the screen is shared, nine checks
+  no figure of it, nor ever a zero, where its last sample is over an hour old or
+  unread, Rent said there as unread over those notes, and nothing of it where
+  spend-watch holds none or the screen is shared, nine checks
   in one order each judged as its own source judges, the machines as `system status`
   does, the node's receptors by the state it says of each, the budgets as
   spend-watch's own row does, and Spec and Asked For by the counts cadence's own

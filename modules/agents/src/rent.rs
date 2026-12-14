@@ -10,7 +10,7 @@
 //! the last sample of the cloud's list (`seen`) is within the hour
 //! spend-watch itself holds a rate to; past that, or with no sample
 //! read, no figure of rent is said anywhere, and never a zero: only
-//! its notes are kept, for Machines to say why with. Every
+//! its notes are kept, for Machines to fold under the mark. Every
 //! figure is priced by a table and read from no bill, so each is said
 //! as about, and one under half a cent is not said, as spend-watch
 //! says its own.
@@ -70,8 +70,9 @@ impl<'a> Rent<'a> {
     }
 
     /// What spend-watch says its figures leave out, where it holds
-    /// rent that is no reading of now: the notes alone, which say why,
-    /// and none where it holds no rent at all.
+    /// rent that is no reading of now: the notes alone, which say why
+    /// while spend-watch still runs, and none where it holds no rent
+    /// at all.
     #[must_use]
     pub fn lapsed(spend: Option<&Value>, now_ms: i64) -> Option<Vec<String>> {
         let rent = held(spend)?;
@@ -227,8 +228,25 @@ mod tests {
             Some(vec![
                 "Priced by a table of rates, so every figure is about.".to_owned()
             ]),
-            "over an hour old, its notes still say why no figure is said"
+            "over an hour old, its notes are kept though no figure is said"
         );
+        let all = [
+            "2026-12-14T11:48:10Z",
+            "2026-12-14T11:00:00Z",
+            "2026-12-14T12:05:00Z",
+            "2026-12-14T10:59:59Z",
+            "2026-12-14T12:05:01Z",
+            "",
+            "lately",
+        ];
+        for seen in all {
+            let spend = spend(seen);
+            assert_ne!(
+                Rent::read(Some(&spend), NOW).is_some(),
+                lapsed(&spend).is_some(),
+                "rent held is read or lapsed, never both and never neither, seen {seen:?}"
+            );
+        }
         assert_eq!(
             lapsed(&json!({"rent": {"seen": ""}})),
             Some(Vec::new()),

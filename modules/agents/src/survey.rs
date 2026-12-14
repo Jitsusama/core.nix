@@ -77,8 +77,8 @@ pub struct Survey<'a> {
     /// spend-watch says none, or none that is a reading of now.
     pub rent: Option<Rent<'a>>,
     /// Spend-watch's notes on rent it holds that is no reading of now,
-    /// which say why no figure of it is said; none where it holds no
-    /// rent, or holds a reading of now.
+    /// which say why no figure of it is said while spend-watch still
+    /// runs; none where it holds no rent, or holds a reading of now.
     pub rent_lapsed: Option<Vec<String>>,
     /// What a session spent today, in dollars, by pi's id for it, and
     /// whether that is an estimate; none where spend-watch says none.
