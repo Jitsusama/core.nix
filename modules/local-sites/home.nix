@@ -705,7 +705,8 @@ in
   # what is in a file's way never does, so the command is the remedy said.
   # Any other failure of the builder's is the machine's own, its disk's or
   # its limits' among them (home/laying.py), and ends the switch here, the
-  # builder's own line for it the last said (home/at-a-switch.py).
+  # builder's own line for it said and, last, that the switch is to be run
+  # again once that is mended (home/at-a-switch.py).
   config.home.activation.localSitesHome = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     run ${atASwitch}
   '';
@@ -716,10 +717,10 @@ in
       Service = {
         Type = "oneshot";
         ExecStart = build;
-        # A build that TERM or HUP stops takes its copy away and ends by
-        # that signal (home/laying.py's stopped), which is the unit stopped
-        # and no failure of the build's. A oneshot counts no signal as a
-        # clean end unless the unit names it.
+        # A build that TERM or HUP stops takes its copy away, says in one
+        # line that it was stopped and ends by that signal (home/laying.py's
+        # stopped), which is the unit stopped and no failure of the build's.
+        # A oneshot counts no signal as a clean end unless the unit names it.
         SuccessExitStatus = "SIGTERM SIGHUP";
         Slice = "background.slice";
       };
