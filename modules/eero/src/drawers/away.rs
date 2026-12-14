@@ -23,7 +23,7 @@ pub fn key(mac: &str) -> String {
 /// The drawer of each console `away` lists, as a record beside the rows.
 pub fn records<'a>(
     model: &'a HomeNetwork,
-    away: impl Iterator<Item = &'a DeviceOff>,
+    away: impl Iterator<Item = &'a DeviceOff> + 'a,
     words: &'a Words,
 ) -> impl Iterator<Item = Value> + 'a {
     away.map(move |device| {
