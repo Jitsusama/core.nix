@@ -7,7 +7,7 @@
 //! room names it any more, as ground runs short, and after an hour.
 
 use super::rests::{itself, machines, others};
-use super::rests_more::{ROOMS, linking, row};
+use super::rests_more::{MACHINES, linking, row};
 use super::shown_alone::{Home, home_given, tells};
 use super::*;
 use crate::link::at_rest::{AtRest, DIALLED_FOR, Pace, SAID};
@@ -53,10 +53,10 @@ async fn stands(skiff: &Home, machine: &str, settled: impl Fn(&Value) -> bool) -
     said
 }
 
-/// Skiff's node linking each of [`ROOMS`] ([`linking`]), each claim
+/// Skiff's node linking each of [`MACHINES`] ([`linking`]), each claim
 /// held in the place of its room, so one can be let go.
 fn linking_machines(dir: &Path) -> (Shared<Memory>, Vec<Option<store::Claim>>) {
-    let (shared, claims) = linking(dir, &ROOMS);
+    let (shared, claims) = linking(dir, &MACHINES);
     (shared, claims.into_iter().map(Some).collect())
 }
 
@@ -64,7 +64,7 @@ fn linking_machines(dir: &Path) -> (Shared<Memory>, Vec<Option<store::Claim>>) {
 /// as its way in would: the claim among `claims` is dropped, the
 /// machine marked out of reach, and its rest asked and taken.
 fn rested(shared: &Shared<Memory>, claims: &mut [Option<store::Claim>], machine: &str, since: i64) {
-    let place = (ROOMS.iter().position(|one| *one == machine)).expect("a room of the kit");
+    let place = (MACHINES.iter().position(|one| *one == machine)).expect("a machine of the kit");
     drop(claims[place].take().expect("its link is kept"));
     let marked = rest_marked(&shared.store, machine, since * 1000);
     assert_eq!(marked, "it reads out of reach, with no ending counted");
@@ -98,10 +98,11 @@ async fn a_machine_let_rest_is_dialled_again_as_a_machine_beside_tells_of_a_sess
         ..Pace::USUAL
     };
     let resting = |given: &mut Given| given.rests = Some(pace);
-    let (skiff, mut rooms) = home_given(dir.path(), &store, &workers, &names, resting);
-    for (room, name) in rooms.iter_mut().zip(names) {
-        room.opens(&others(&names, name)).await;
-        room.says(&[linking_each(name, &others(&names, name), 0)])
+    let (skiff, mut played) = home_given(dir.path(), &store, &workers, &names, resting);
+    for (played_machine, name) in played.iter_mut().zip(names) {
+        played_machine.opens(&others(&names, name)).await;
+        played_machine
+            .says(&[linking_each(name, &others(&names, name), 0)])
             .await;
     }
 
@@ -126,9 +127,9 @@ async fn a_machine_let_rest_is_dialled_again_as_a_machine_beside_tells_of_a_sess
     )
     .await;
 
-    rooms[0].says(&[tells("s-wren", "WRENAA", "wren")]).await;
+    played[0].says(&[tells("s-wren", "WRENAA", "wren")]).await;
 
-    let wren = &mut rooms[5];
+    let wren = &mut played[5];
     wren.opens(&others(&names, "wren")).await;
     wren.says(&[linking_each("wren", &others(&names, "wren"), 1)])
         .await;
@@ -258,7 +259,7 @@ async fn a_row_counted_before_its_link_was_awaited_is_counted_anew_from_the_minu
 #[tokio::test]
 async fn a_row_kept_before_its_rest_is_due_isnt_let_rest_and_the_log_says_what_keeps_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (skiff, _claims) = linking(dir.path(), &ROOMS);
+    let (skiff, _claims) = linking(dir.path(), &MACHINES);
     let pace = Pace {
         apart: 60,
         ..Pace::USUAL

@@ -9,14 +9,14 @@
 //! once it was mended; the rest held before each mend and hold what
 //! neither must lend.
 
-use super::shown_alone::{Home, Room, home, names, said_of, tells};
+use super::shown_alone::{Home, PlayedMachine, home, names, said_of, tells};
 use super::*;
 use crate::share::exchange::Say;
 
 /// Skiff's node linking tern, with wren, gull and heron workers in
 /// its book, and tern, its link open and its first facts heard:
 /// they say it links wren, and a word of wren's session is listed.
-async fn tern_heard(dir: &Path, store: &Memory) -> (Home, Room) {
+async fn tern_heard(dir: &Path, store: &Memory) -> (Home, PlayedMachine) {
     let (skiff, mut machines) = home(dir, store, &["tern"], &["wren", "gull", "heron"]);
     let mut tern = machines.remove(0);
     tern.opens(&["wren"]).await;
@@ -38,7 +38,7 @@ fn share() -> link::Frame {
 /// Returns once the store keeps tern's machine as linking `links`
 /// and no others: at once where it is kept so already, and else
 /// once facts that say `links` and no others are heard. Each facts
-/// a [`Room`] says are measured anew (`Room::links`) and say when,
+/// a [`PlayedMachine`] says are measured anew (`PlayedMachine::links`) and say when,
 /// so those measured at another instant differ from the last kept
 /// and the record is written whole, as said
 /// (`link::stubs::Written::more`): it holds the links of the last
@@ -65,7 +65,7 @@ async fn terns_links_kept(store: &Memory, links: &[&str]) {
 /// since it opened, and returns once skiff lists it: an end's words
 /// of its sessions are heard in the order it said them, so each
 /// said before this one was weighed by then.
-async fn marked(skiff: &Home, tern: &mut Room) {
+async fn marked(skiff: &Home, tern: &mut PlayedMachine) {
     tern.says(&[tells("s-mark", "MARKAA", "wren")]).await;
     skiff.lists_one("s-mark").await;
 }
@@ -472,7 +472,7 @@ const SAID_PAST_THE_TURN: usize = 20;
 
 /// A breath of «links wren», [`SAID_PAST_THE_TURN`] words of
 /// sessions on gull, a share and «links wren and gull».
-fn those_said_before_facts_that_wait(tern: &Room) -> Vec<link::Frame> {
+fn those_said_before_facts_that_wait(tern: &PlayedMachine) -> Vec<link::Frame> {
     let words = (0..SAID_PAST_THE_TURN).map(|nth| {
         tells(
             &format!("s-gull-{nth:02}"),

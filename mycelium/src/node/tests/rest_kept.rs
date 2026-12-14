@@ -4,7 +4,7 @@
 //! its link also ended lately. VTE40Q's rows on the head that lets
 //! links rest (b3aa3ba7).
 
-use super::rests_more::{ROOMS, linking};
+use super::rests_more::{MACHINES, linking};
 use super::*;
 
 /// Why the node lets a link rest, as the row's rest is asked.
@@ -139,9 +139,9 @@ async fn a_rest_asked_as_something_is_asked_of_the_machine_drops_no_link() {
 #[tokio::test]
 async fn a_start_dials_a_machine_at_rest_though_its_link_also_ended_lately() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (shared, mut claims) = linking(dir.path(), &ROOMS);
+    let (shared, mut claims) = linking(dir.path(), &MACHINES);
     let now = jiff::Timestamp::now();
-    let wren = (ROOMS.iter().position(|one| *one == "wren")).expect("a room of the kit");
+    let wren = (MACHINES.iter().position(|one| *one == "wren")).expect("a machine of the kit");
     drop(claims.remove(wren));
     (shared.store.mark_ended("wren", now.as_millisecond())).expect("its ending is kept");
     (shared.store.mark_ended("tern", now.as_millisecond())).expect("its ending is kept");

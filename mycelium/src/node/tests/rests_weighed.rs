@@ -18,16 +18,17 @@ async fn a_machine_named_only_by_machines_whose_links_would_rest_is_kept() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let names = ["gull", "heron", "kestrel", "tern", "wren"];
-    let (skiff, mut rooms) = home(dir.path(), &store, &names, &[]);
+    let (skiff, mut played) = home(dir.path(), &store, &names, &[]);
     let ground = ["gull", "heron", "kestrel"];
-    for (room, name) in rooms.iter_mut().zip(names) {
-        room.opens(&[]).await;
+    for (machine, name) in played.iter_mut().zip(names) {
+        machine.opens(&[]).await;
         let stands = match name {
             "tern" => vec!["wren"],
             "wren" => vec!["tern"],
             _ => others(&ground, name),
         };
-        room.says(&[itself(name, &stands, Some(0), Duration::ZERO)])
+        machine
+            .says(&[itself(name, &stands, Some(0), Duration::ZERO)])
             .await;
     }
 
@@ -48,15 +49,16 @@ async fn a_machine_that_no_worker_machine_names_is_kept_beside_one_that_would_re
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let names = ["gull", "heron", "kestrel", "tern", "wren"];
-    let (skiff, mut rooms) = home(dir.path(), &store, &names, &[]);
+    let (skiff, mut played) = home(dir.path(), &store, &names, &[]);
     let ring = ["gull", "heron", "kestrel", "tern"];
-    for (room, name) in rooms.iter_mut().zip(names) {
-        room.opens(&[]).await;
+    for (machine, name) in played.iter_mut().zip(names) {
+        machine.opens(&[]).await;
         let stands = match name {
             "tern" | "wren" => Vec::new(),
             _ => others(&ring, name),
         };
-        room.says(&[itself(name, &stands, Some(0), Duration::ZERO)])
+        machine
+            .says(&[itself(name, &stands, Some(0), Duration::ZERO)])
             .await;
     }
 
@@ -86,17 +88,18 @@ async fn a_machine_that_is_no_worker_is_kept_and_its_word_names_no_worker_machin
         ("tern", true),
         ("wren", true),
     ];
-    let (skiff, mut rooms) = home_of(dir.path(), &store, &machines_played, &[]);
+    let (skiff, mut played) = home_of(dir.path(), &store, &machines_played, &[]);
     let ring = ["gull", "heron", "kestrel", "wren"];
-    for (room, (name, _)) in rooms.iter_mut().zip(machines_played) {
-        room.opens(&[]).await;
+    for (machine, (name, _)) in played.iter_mut().zip(machines_played) {
+        machine.opens(&[]).await;
         let stands = match name {
             "osprey" => vec!["tern", "wren"],
             "tern" => vec!["osprey"],
             "wren" => Vec::new(),
             _ => others(&ring, name),
         };
-        room.says(&[itself(name, &stands, Some(0), Duration::ZERO)])
+        machine
+            .says(&[itself(name, &stands, Some(0), Duration::ZERO)])
             .await;
     }
 
@@ -120,17 +123,17 @@ async fn a_machine_that_is_no_worker_is_kept_and_its_word_names_no_worker_machin
 async fn a_machine_whose_word_is_far_ahead_of_this_nodes_clock_is_unheard() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (skiff, mut rooms) = home(dir.path(), &store, &["tern", "wren"], &[]);
-    rooms[0].opens(&[]).await;
-    rooms[1].opens(&[]).await;
+    let (skiff, mut played) = home(dir.path(), &store, &["tern", "wren"], &[]);
+    played[0].opens(&[]).await;
+    played[1].opens(&[]).await;
     let link::Frame::Machine(mut tern) = itself("tern", &["wren"], Some(0), Duration::ZERO) else {
         panic!("a machine's word of itself");
     };
     let ahead = jiff::Timestamp::now() + jiff::SignedDuration::from_secs(90);
     tern.measured_at = ahead.to_string();
-    rooms[0].says(&[link::Frame::Machine(tern)]).await;
+    played[0].says(&[link::Frame::Machine(tern)]).await;
     let wren = itself("wren", &["tern"], Some(0), Duration::ZERO);
-    rooms[1].says(&[wren]).await;
+    played[1].says(&[wren]).await;
 
     let whole = json!([
         {"machine": "tern", "keeps": ["unheard"], "named_by": 1},
@@ -146,18 +149,21 @@ async fn a_machine_whose_word_is_far_ahead_of_this_nodes_clock_is_unheard() {
 async fn a_machine_with_a_heavy_run_waiting_by_its_own_word_is_kept() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (skiff, mut rooms) = home(dir.path(), &store, &["tern", "wren"], &[]);
-    rooms[0].opens(&[]).await;
-    rooms[1].opens(&[]).await;
+    let (skiff, mut played) = home(dir.path(), &store, &["tern", "wren"], &[]);
+    played[0].opens(&[]).await;
+    played[1].opens(&[]).await;
     let tern = itself("tern", &["wren"], Some(0), Duration::ZERO);
     let link::Frame::Machine(mut tern) = with_room(tern, 1 << 30, 0, false) else {
         panic!("a machine's word of itself");
     };
-    let in_hand = tern.room.as_mut().and_then(|room| room.in_hand.as_mut());
+    let in_hand = tern
+        .room
+        .as_mut()
+        .and_then(|machine| machine.in_hand.as_mut());
     in_hand.expect("a room that says its runs").waiting = 1;
-    rooms[0].says(&[link::Frame::Machine(tern)]).await;
+    played[0].says(&[link::Frame::Machine(tern)]).await;
     let wren = itself("wren", &["tern"], Some(0), Duration::ZERO);
-    rooms[1].says(&[wren]).await;
+    played[1].says(&[wren]).await;
 
     let whole = json!([
         {"machine": "tern", "keeps": ["runs"], "named_by": 1},
@@ -173,15 +179,15 @@ async fn a_machine_with_a_heavy_run_waiting_by_its_own_word_is_kept() {
 async fn a_machine_that_declares_its_leaving_is_kept() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (skiff, mut rooms) = home(dir.path(), &store, &["tern", "wren"], &[]);
-    rooms[0].opens(&[]).await;
-    rooms[1].opens(&[]).await;
+    let (skiff, mut played) = home(dir.path(), &store, &["tern", "wren"], &[]);
+    played[0].opens(&[]).await;
+    played[1].opens(&[]).await;
     let tomorrow = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(24);
     let tern = itself("tern", &["wren"], Some(0), Duration::ZERO);
     let tern = leaving(tern, &tomorrow.to_string());
-    rooms[0].says(&[tern]).await;
+    played[0].says(&[tern]).await;
     let wren = itself("wren", &["tern"], Some(0), Duration::ZERO);
-    rooms[1].says(&[wren]).await;
+    played[1].says(&[wren]).await;
 
     let whole = json!([
         {"machine": "tern", "keeps": ["leaving"], "named_by": 1},
@@ -198,23 +204,23 @@ async fn a_machine_that_declares_its_leaving_is_kept() {
 async fn a_machine_that_tells_of_a_session_on_a_machine_beside_it_is_kept() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (skiff, mut rooms) = home(dir.path(), &store, &["tern", "wren"], &["heron"]);
-    rooms[0].opens(&["heron"]).await;
-    rooms[1].opens(&[]).await;
+    let (skiff, mut played) = home(dir.path(), &store, &["tern", "wren"], &["heron"]);
+    played[0].opens(&["heron"]).await;
+    played[1].opens(&[]).await;
     // Its word of itself says each machine it links, as a room's does:
     // what it told of one it links no longer would leave the list.
     let link::Frame::Machine(mut tern) = itself("tern", &["wren"], Some(0), Duration::ZERO) else {
         panic!("a machine's word of itself");
     };
     tern.links = vec!["heron".to_owned()];
-    rooms[0]
+    played[0]
         .says(&[
             link::Frame::Machine(tern),
             tells("s-heron", "HERONA", "heron"),
         ])
         .await;
     let wren = itself("wren", &["tern"], Some(0), Duration::ZERO);
-    rooms[1].says(&[wren]).await;
+    played[1].says(&[wren]).await;
     skiff.lists_one("s-heron").await;
 
     let whole = json!([
@@ -232,17 +238,18 @@ async fn the_machines_kept_as_ground_are_those_that_say_the_most_room() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let names = ["gull", "heron", "kestrel", "tern", "wren"];
-    let (skiff, mut rooms) = home(dir.path(), &store, &names, &[]);
-    for (room, (name, gigabytes, saturated)) in rooms.iter_mut().zip([
+    let (skiff, mut played) = home(dir.path(), &store, &names, &[]);
+    for (machine, (name, gigabytes, saturated)) in played.iter_mut().zip([
         ("gull", 1, false),
         ("heron", 8, false),
         ("kestrel", 4, false),
         ("tern", 16, true),
         ("wren", 2, false),
     ]) {
-        room.opens(&[]).await;
+        machine.opens(&[]).await;
         let said = itself(name, &others(&names, name), Some(0), Duration::ZERO);
-        room.says(&[with_room(said, gigabytes << 30, 0, saturated)])
+        machine
+            .says(&[with_room(said, gigabytes << 30, 0, saturated)])
             .await;
     }
 
@@ -282,13 +289,13 @@ async fn the_whole_in_a_line_counts_each_machine_by_what_keeps_it_first() {
         ("wren", true),
     ];
     let ring = ["gull", "heron", "kestrel", "tern"];
-    let (skiff, mut rooms) = home_of(dir.path(), &store, &machines_played, &[]);
-    for (room, (name, _)) in rooms.iter_mut().zip(machines_played) {
-        room.opens(&[]).await;
+    let (skiff, mut played) = home_of(dir.path(), &store, &machines_played, &[]);
+    for (machine, (name, _)) in played.iter_mut().zip(machines_played) {
+        machine.opens(&[]).await;
         let said = itself(name, &others(&ring, name), Some(0), Duration::ZERO);
-        room.says(&[said]).await;
+        machine.says(&[said]).await;
     }
-    rooms[4].says(&[runs("s-one", "ONEAAA")]).await;
+    played[4].says(&[runs("s-one", "ONEAAA")]).await;
 
     let whole = json!([
         {"machine": "gull", "keeps": ["ground"], "named_by": 3},
@@ -319,16 +326,16 @@ async fn a_machine_this_node_has_not_heard_for_minutes_names_no_worker_machine()
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let names = ["gull", "heron", "kestrel", "tern", "wren"];
-    let (skiff, mut rooms) = home(dir.path(), &store, &names, &[]);
+    let (skiff, mut played) = home(dir.path(), &store, &names, &[]);
     let ring = ["gull", "heron", "kestrel", "tern"];
-    for (room, name) in rooms.iter_mut().zip(names) {
-        room.opens(&[]).await;
+    for (machine, name) in played.iter_mut().zip(names) {
+        machine.opens(&[]).await;
         let (stands, ago) = match name {
             "tern" => (vec!["wren"], Duration::from_secs(210)),
             "wren" => (Vec::new(), Duration::ZERO),
             _ => (others(&ring, name), Duration::ZERO),
         };
-        room.says(&[itself(name, &stands, Some(0), ago)]).await;
+        machine.says(&[itself(name, &stands, Some(0), ago)]).await;
     }
 
     let whole = json!([
@@ -350,16 +357,16 @@ async fn a_machine_whose_own_word_is_old_is_kept_and_its_word_names_no_worker_ma
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let names = ["gull", "heron", "kestrel", "tern", "wren"];
-    let (skiff, mut rooms) = home(dir.path(), &store, &names, &[]);
+    let (skiff, mut played) = home(dir.path(), &store, &names, &[]);
     let ring = ["gull", "heron", "kestrel", "tern"];
-    for (room, name) in rooms.iter_mut().zip(names) {
-        room.opens(&[]).await;
+    for (machine, name) in played.iter_mut().zip(names) {
+        machine.opens(&[]).await;
         let (stands, ago) = match name {
             "tern" => (vec!["wren"], Duration::from_secs(10 * 60)),
             "wren" => (Vec::new(), Duration::ZERO),
             _ => (others(&ring, name), Duration::ZERO),
         };
-        room.says(&[itself(name, &stands, Some(0), ago)]).await;
+        machine.says(&[itself(name, &stands, Some(0), ago)]).await;
     }
 
     let whole = json!([
@@ -378,13 +385,13 @@ async fn a_machine_whose_own_word_is_old_is_kept_and_its_word_names_no_worker_ma
 async fn a_machine_heard_within_three_minutes_is_heard_and_names_a_machine() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (skiff, mut rooms) = home(dir.path(), &store, &["gull", "tern"], &[]);
-    rooms[0].opens(&[]).await;
-    rooms[1].opens(&[]).await;
+    let (skiff, mut played) = home(dir.path(), &store, &["gull", "tern"], &[]);
+    played[0].opens(&[]).await;
+    played[1].opens(&[]).await;
     let gull = itself("gull", &["tern"], Some(0), Duration::from_secs(150));
-    rooms[0].says(&[gull]).await;
+    played[0].says(&[gull]).await;
     let tern = itself("tern", &["gull"], Some(0), Duration::ZERO);
-    rooms[1].says(&[tern]).await;
+    played[1].says(&[tern]).await;
 
     let whole = json!([
         {"machine": "gull", "keeps": ["ground"], "named_by": 1},
@@ -400,17 +407,17 @@ async fn a_machine_heard_within_three_minutes_is_heard_and_names_a_machine() {
 async fn a_machine_whose_word_is_a_little_ahead_of_this_nodes_clock_is_heard() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (skiff, mut rooms) = home(dir.path(), &store, &["tern", "wren"], &[]);
-    rooms[0].opens(&[]).await;
-    rooms[1].opens(&[]).await;
+    let (skiff, mut played) = home(dir.path(), &store, &["tern", "wren"], &[]);
+    played[0].opens(&[]).await;
+    played[1].opens(&[]).await;
     let link::Frame::Machine(mut tern) = itself("tern", &["wren"], Some(0), Duration::ZERO) else {
         panic!("a machine's word of itself");
     };
     let ahead = jiff::Timestamp::now() + jiff::SignedDuration::from_secs(30);
     tern.measured_at = ahead.to_string();
-    rooms[0].says(&[link::Frame::Machine(tern)]).await;
+    played[0].says(&[link::Frame::Machine(tern)]).await;
     let wren = itself("wren", &["tern"], Some(0), Duration::ZERO);
-    rooms[1].says(&[wren]).await;
+    played[1].says(&[wren]).await;
 
     let whole = json!([
         {"machine": "tern", "keeps": ["ground"], "named_by": 1},
@@ -427,15 +434,15 @@ async fn a_machine_whose_word_is_a_little_ahead_of_this_nodes_clock_is_heard() {
 async fn a_machine_its_provider_keeps_for_good_is_not_kept_as_leaving() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (skiff, mut rooms) = home(dir.path(), &store, &["tern", "wren"], &[]);
-    rooms[0].opens(&[]).await;
-    rooms[1].opens(&[]).await;
+    let (skiff, mut played) = home(dir.path(), &store, &["tern", "wren"], &[]);
+    played[0].opens(&[]).await;
+    played[1].opens(&[]).await;
     let tern = itself("tern", &["wren"], Some(0), Duration::ZERO);
-    rooms[0]
+    played[0]
         .says(&[leaving(tern, "9999-01-01T00:00:00Z")])
         .await;
     let wren = itself("wren", &["tern"], Some(0), Duration::ZERO);
-    rooms[1].says(&[wren]).await;
+    played[1].says(&[wren]).await;
 
     let whole = json!([
         {"machine": "tern", "keeps": ["ground"], "named_by": 1},
@@ -453,27 +460,27 @@ async fn a_worker_machine_that_tells_only_of_a_machine_this_node_links_is_not_ke
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let names = ["heron", "tern", "wren"];
-    let (skiff, mut rooms) = home(dir.path(), &store, &names, &["heron"]);
-    rooms[1].opens(&["heron"]).await;
+    let (skiff, mut played) = home(dir.path(), &store, &names, &["heron"]);
+    played[1].opens(&["heron"]).await;
     let link::Frame::Machine(mut tern) =
         itself("tern", &["heron", "wren"], Some(0), Duration::ZERO)
     else {
         panic!("a machine's word of itself");
     };
     tern.links = vec!["heron".to_owned()];
-    rooms[1]
+    played[1]
         .says(&[
             link::Frame::Machine(tern),
             tells("s-heron", "HERONA", "heron"),
         ])
         .await;
     skiff.lists_one("s-heron").await;
-    rooms[0].opens(&[]).await;
+    played[0].opens(&[]).await;
     let heron = itself("heron", &["tern", "wren"], Some(0), Duration::ZERO);
-    rooms[0].says(&[heron]).await;
-    rooms[2].opens(&[]).await;
+    played[0].says(&[heron]).await;
+    played[2].opens(&[]).await;
     let wren = itself("wren", &["heron", "tern"], Some(0), Duration::ZERO);
-    rooms[2].says(&[wren]).await;
+    played[2].says(&[wren]).await;
 
     let whole = json!([
         {"machine": "heron", "keeps": ["ground"], "named_by": 2},
@@ -490,17 +497,17 @@ async fn a_worker_machine_that_tells_only_of_a_machine_this_node_links_is_not_ke
 async fn a_machine_with_a_parked_session_alone_is_kept() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (skiff, mut rooms) = home(dir.path(), &store, &["tern", "wren"], &[]);
-    rooms[0].opens(&[]).await;
-    rooms[1].opens(&[]).await;
+    let (skiff, mut played) = home(dir.path(), &store, &["tern", "wren"], &[]);
+    played[0].opens(&[]).await;
+    played[1].opens(&[]).await;
     let parked = told(json!({
         "session": "s-two", "addresses": ["TWOAAA"], "groups": [], "state": "parked",
         "at": jiff::Timestamp::now().to_string(),
     }));
     let tern = itself("tern", &["wren"], Some(0), Duration::ZERO);
-    rooms[0].says(&[tern, parked]).await;
+    played[0].says(&[tern, parked]).await;
     let wren = itself("wren", &["tern"], Some(0), Duration::ZERO);
-    rooms[1].says(&[wren]).await;
+    played[1].says(&[wren]).await;
 
     let whole = json!([
         {"machine": "tern", "keeps": ["parked"], "named_by": 1},
@@ -516,19 +523,19 @@ async fn a_machine_with_a_parked_session_alone_is_kept() {
 async fn a_row_says_each_thing_that_keeps_its_link_in_the_order_weighed() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let (skiff, mut rooms) = home(dir.path(), &store, &["tern", "wren"], &[]);
-    rooms[0].opens(&[]).await;
-    rooms[1].opens(&[]).await;
+    let (skiff, mut played) = home(dir.path(), &store, &["tern", "wren"], &[]);
+    played[0].opens(&[]).await;
+    played[1].opens(&[]).await;
     let parked = told(json!({
         "session": "s-two", "addresses": ["TWOAAA"], "groups": [], "state": "parked",
         "at": jiff::Timestamp::now().to_string(),
     }));
     let tern = itself("tern", &["wren"], None, Duration::ZERO);
-    rooms[0]
+    played[0]
         .says(&[tern, runs("s-one", "ONEAAA"), parked])
         .await;
     let wren = itself("wren", &[], Some(0), Duration::ZERO);
-    rooms[1].says(&[wren]).await;
+    played[1].says(&[wren]).await;
 
     let whole = json!([
         {"machine": "tern", "keeps": ["sessions", "parked", "holds", "unnamed"]},
