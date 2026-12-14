@@ -578,11 +578,11 @@ if [[ -n $MERGED ]]; then
     worst=90
   fi
   if [[ $worst == 0 ]]; then
-    # Written under a name of its own and moved over the line's, so a
-    # link the tree's code laid there since is never written through.
-    rm -f "$line"
+    # Written under a name of its own and moved over the line's (-T:
+    # into no folder), so a link the tree's code laid there since is
+    # replaced, to a file or a folder, and never written through.
     new=$(mktemp ../out/merged.XXXXXX) || new=
-    if [[ -n $new ]] && printf 'head %s main %s merged %s\nrules %s\nrc=0\n' "$HEAD_SHA" "$main" "$judging" "$ruled_by" > "$new" && mv -f "$new" "$line" && [[ -f $line && ! -L $line ]]; then
+    if [[ -n $new ]] && printf 'head %s main %s merged %s\nrules %s\nrc=0\n' "$HEAD_SHA" "$main" "$judging" "$ruled_by" > "$new" && mv -fT "$new" "$line" && [[ -f $line && ! -L $line ]]; then
       say "merged-${HEAD_SHA:0:8}.log: head $HEAD_SHA main $main merged $judging rules $ruled_by"
     else
       [[ -z $new ]] || rm -f "$new"
