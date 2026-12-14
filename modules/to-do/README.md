@@ -66,8 +66,8 @@ these that holds:
    the record gives them. The journal is told of the first in a run.
 3. `changed`, of an act with `of`: another says the to-do under the key
    by now, the folder among them, or its row shows another saying or
-   other words than the act names. The act wants pressing again on the
-   row as it reads now.
+   other words than the act names. The act is asked again from the row
+   as it reads now, where that row still offers it.
 4. `refused`, of an act with no `of`: the daemon was given no file to
    keep his word in.
 5. `bad-act`: the act is neither `done` nor `notNow`, or is a `done` on

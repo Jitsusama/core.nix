@@ -253,8 +253,8 @@ impl Acts {
         let says = told.afar.get(item).filter(|says| &says.of == of);
         let Some(says) = says.filter(|says| says.shown() == shown) else {
             let changed = format!(
-                "{item} is no longer the to-do that was shown, so nothing was kept: press it \
-                 again on the row as it reads now"
+                "{item} is no longer the to-do that was shown, so nothing was kept: its row \
+                 as it reads now shows what can be done with it"
             );
             return error(&Value::Null, "changed", &changed);
         };
