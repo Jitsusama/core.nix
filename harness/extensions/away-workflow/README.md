@@ -212,7 +212,10 @@ is and that nothing was sent; it is never a `Needs you:` line, a
 whether you sent it. Work that needs its answer stays undone, and
 the reply says so; an away run then ends `Done:`, naming what is
 left, the one ending it rests on without asking you. A review's
-draft is left out by name: it waits on your word to post. It is
+draft is left out by name, and the line ends on its rule: one you
+asked for is published once its session is confident, unless your
+own line, said to it or passed on word for word, asked to see it before
+it is posted; one you did not ask for is said to you first. It is
 taught, not refused: whether a reply's only ask is sending a draft
 is a reading of prose, and a wrong reading would drop an ask you do
 need to see.

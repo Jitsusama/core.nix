@@ -11,7 +11,8 @@
  * for its own sake.
  *
  * Reading the conversation belongs to `review_see`. This tool
- * only writes, so every action here asks first.
+ * only writes, so every action here goes through the gate, which
+ * asks where its guard blocks.
  *
  * What a call does, loaded on its first call; the registration is
  * `say-tool.ts`. What each action does, and what its gate shows,
@@ -87,7 +88,7 @@ const COMMAND_ALONE =
 
 /** The way either refusal names, and that nobody is waited on. */
 const AS_A_REVIEW =
-	"Put these words in one with review_draft (action verdict with verdict comment and the words as its body, an answer to a top-level message among them; a remark on a line is action finding), then plan and publish it. A verdict replaces the one its draft holds, so where a draft is open, say its verdict again with these words added to its body. An answer in a thread that is there ([T#]) is review_say reply. Nothing was sent, and nothing here waits on the person.";
+	"Put these words in a review with review_draft (action verdict with verdict comment and the words as its body, an answer to a top-level message among them; a remark on a line is action finding), then plan and publish it. A verdict replaces the one its draft holds, so where a draft is open, say its verdict again with these words added to its body. An answer in a thread that is there ([T#]) is review_say reply. Nothing was sent, and nothing here waits on the person.";
 
 /**
  * What a loose comment is refused with, by what was read of whose the

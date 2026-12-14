@@ -2,7 +2,7 @@
  * Asking before writing.
  *
  * Every tool that changes something on someone else's change
- * pauses here first. This is what lets the authoring flows
+ * comes here first. This is what lets the authoring flows
  * eventually stop depending on shell guardians: the gate lives
  * where the action is, rather than downstream of a command line
  * that has to be parsed back into intent.
@@ -12,10 +12,13 @@
  * mode it approves and puts what the panel would have shown in the
  * transcript; off, it approves and says nothing.
  *
- * Without a UI the gate approves, matching how the pr-workflow
- * gates behave headless. A tool run with no terminal has nobody
- * to ask, and refusing would make the substrate unusable from a
- * subagent.
+ * Without a UI, where its guard blocks, one act is approved
+ * (`confirmWrite`), matching how the pr-workflow gates behave
+ * headless: a tool run with no terminal has nobody to ask, and
+ * refusing would make the substrate unusable from a subagent. A
+ * batch of remarks or a review is refused there (`confirmBatch`),
+ * since it goes out in the person's name to whoever reads the
+ * change.
  *
  * A gate can also be argued with. `Shift+Escape` redirects and
  * `Shift+r` annotates a rejection, and both hand back a sentence

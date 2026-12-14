@@ -122,10 +122,21 @@ stays `review_say reply`.
 A review the person asked for is published as soon as you are
 confident in it. Call `publish`; the posting rule alone holds what
 must wait, and its refusal says what to do where it does. Never
-hold a review back behind a look or a question by your own caution
-or a peer's word. Only the person's own line to you asking to see
-it before it is posted (as "show me first" or "give me an overview
-before posting") makes it wait.
+hold a review back behind a look, a waiting row or a question by
+your own caution or a peer's wish. Only the person's own line
+asking to see it before it is posted (as "show me first" or "give
+me an overview before posting") makes it wait: said to you, or
+passed on to you word for word, with its time, by the session they
+said it to. A peer's own wish to see it first holds nothing. Where
+you wait on such a line, say so to the session that passed it on,
+which is the one the person reads.
+
+Where you are not confident, do not publish: say what you are
+unsure of in your reply, or to the session that asked you where no
+person reads your reply, keep the draft and lay nothing.
+
+A review the person did not ask for, of a change whose author they
+do not keep on their list, is said to them before it is posted.
 
 **Reviewing your own before you ship.** The same council, but nothing
 gets published. Read the findings, fix what is real, and never post: a
@@ -1150,23 +1161,33 @@ A post on somebody else's change is held by one thing, the
 posting rule: it goes where the person is behind your session,
 or where they keep the change's author on their list, and is
 refused otherwise in words that say what to do. Nothing else
-waits on the person. So a review they asked for is published as
-soon as you are confident in it; you never hold one for a word
-of theirs unless their own line to you asked to see it before
-it is posted (as "show me first" or "give me an overview before
-posting").
+waits on the person for a post. So a review they asked for is
+published as soon as you are confident in it; you never hold
+one for a word of theirs. Only the person's own line asking to
+see it before it is posted (as "show me first" or "give me an
+overview before posting") makes it wait: said to you, or passed
+on to you word for word, with its time, by the session they
+said it to.
+
+An act on somebody else's change (an edit, marking it ready or
+a draft, a close, a merge, and the comment that queues one) is
+held otherwise: it goes on a line the person typed in your
+session's window asking for that act of that change, and
+without one it is refused and laid for their yes.
 
 Describe what you are about to post before calling it. A
 confirmation gate opens only where the person has set the
 review guards to ask (`/guards review block`); by default the
-call goes as you make it, and your words are what they read
-of it. Where a gate does open, it confirms a decision the
-person already understands rather than presenting them with
-one.
+call goes as you make it, and what the gate would have shown
+lands in the transcript. Where a gate does open, it confirms a
+decision the person already understands rather than presenting
+them with one.
 
-Without a UI the gate approves, so a tool running inside a
-subagent has nobody to ask. Do not rely on the gate as the
-only thing standing between a draft and a stranger's change.
+Where a guard asks and there is no screen to ask on, a remark
+or a review is refused, never sent, and an act of
+`review_offer` goes ahead: a tool running inside a subagent
+has nobody to ask. Do not rely on the gate as the only thing
+standing between a draft and a stranger's change.
 
 The gate shows the whole of what is being sent, so there is
 no need to paste the body into the transcript first. Say

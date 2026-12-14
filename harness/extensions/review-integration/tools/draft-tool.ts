@@ -192,7 +192,7 @@ export function registerDraftTool(pi: ExtensionAPI): void {
 			"A draft persists, so a review can be built up across a session and picked back up by id.",
 			"When the target has nowhere to post, render the draft as a document instead of reporting failure.",
 			"Publishing keeps whatever did not land, so a retry sends only the remainder. Say so if something fails.",
-			'A review the person asked for is published as soon as you are confident in it: call publish, and let the posting rule alone hold what must wait, whose refusal says what to do. Never hold one back behind a look or a question by your own caution or a peer\'s word; only the person\'s own line to you asking to see it before it is posted (as "show me first" or "give me an overview before posting") makes it wait.',
+			'A review the person asked for is published as soon as you are confident in it: call publish, and let the posting rule alone hold what must wait, whose refusal says what to do. Never hold one back behind a look, a waiting row or a question by your own caution or a peer\'s wish. Only the person\'s own line asking to see it before it is posted (as "show me first" or "give me an overview before posting") makes it wait: said to you, or passed on to you word for word, with its time, by the session they said it to. Where you are not confident, say what you are unsure of in your reply, keep the draft and lay nothing.',
 		],
 		parameters: DRAFT_PARAMETERS,
 
