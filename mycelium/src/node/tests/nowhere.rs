@@ -2020,18 +2020,18 @@ async fn lines_wait_out_a_first_turn(named: bool) {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let provider = told_provider(dir.path());
     let store = Memory::default();
-    let room = |number: usize| format!("room-{number:02}");
+    let name = |number: usize| format!("room-{number:02}");
     let machines = 1..=21;
     let dials: Vec<Program> = (machines.clone())
         .map(|number| Program {
             program: provider.display().to_string(),
-            place: room(number),
+            place: name(number),
             named: Arc::new(if named {
-                std::sync::OnceLock::from(room(number))
+                std::sync::OnceLock::from(name(number))
             } else {
                 std::sync::OnceLock::new()
             }),
-            booked: named.then(|| room(number)),
+            booked: named.then(|| name(number)),
             heard: Arc::default(),
             worker: true,
         })
@@ -2042,7 +2042,7 @@ async fn lines_wait_out_a_first_turn(named: bool) {
     }
     for number in machines.clone() {
         let (session, address) = (format!("s-{number:02}"), format!("ROOM{number:02}"));
-        store.start_elsewhere(&session, &room(number), answers_to(&session, &address));
+        store.start_elsewhere(&session, &name(number), answers_to(&session, &address));
     }
     let _node = node(
         &store,
@@ -2057,7 +2057,7 @@ async fn lines_wait_out_a_first_turn(named: bool) {
     // program says hello, so each holds its turn as long as one may.
     let waits = |number: &usize| {
         !dir.path()
-            .join(format!("started-{}", room(*number)))
+            .join(format!("started-{}", name(*number)))
             .exists()
     };
     let waiting: Vec<(usize, String)> = (machines.filter(waits))
@@ -2077,7 +2077,7 @@ async fn lines_wait_out_a_first_turn(named: bool) {
             told.is_empty(),
             "a line for {}, whose way waited its first turn, is told of to nobody a minute on: \
              {told:?}",
-            room(*number)
+            name(*number)
         );
     }
     // No link came up, so each is told of once its way's turn is over.
@@ -2085,7 +2085,7 @@ async fn lines_wait_out_a_first_turn(named: bool) {
         let words = tokio::time::timeout(Duration::from_secs(900), told_once(&store, id))
             .await
             .expect("a line whose way's first turn is long over is told of");
-        let why = format!("its session's machine, {}, is out of reach", room(*number));
+        let why = format!("its session's machine, {}, is out of reach", name(*number));
         assert!(words.contains(&why), "and told why: {words}");
     }
 }

@@ -47,8 +47,8 @@ async fn a_window_asking_in_a_stretch_drawn_after_a_drop_has_its_link_dialled_tw
     let mut node = keeping(0, Fails::Dialling(Duration::ZERO), bringing.clone());
     let wren = Reached::at("wren", &node.tells);
     node.keep(wren.clone());
-    for room in 0..54 {
-        let reached = Reached::at(&format!("room-{room:02}"), &node.tells);
+    for number in 0..54 {
+        let reached = Reached::at(&format!("room-{number:02}"), &node.tells);
         node.keep(reached);
     }
     tokio::time::timeout(PATIENCE, async {
@@ -66,7 +66,7 @@ async fn a_window_asking_in_a_stretch_drawn_after_a_drop_has_its_link_dialled_tw
     bringing.budget().watch("wren");
     tokio::time::sleep(Duration::from_secs(20)).await;
     let again = (node.dialled(dropped).into_iter())
-        .find(|(room, _)| *room == WREN)
+        .find(|(machine, _)| *machine == WREN)
         .map(|(_, at)| at);
     assert_eq!(
         again,
@@ -95,13 +95,13 @@ async fn a_node_of_many_ways_lays_its_window_on_two_seconds_and_not_on_half_the_
     let wren = Reached::at("wren", &node.tells);
     wren.up.store(false, Ordering::Relaxed);
     node.keep(wren);
-    for room in 0..54 {
-        let reached = Reached::at(&format!("room-{room:02}"), &node.tells);
+    for number in 0..54 {
+        let reached = Reached::at(&format!("room-{number:02}"), &node.tells);
         node.keep(reached);
     }
     tokio::time::sleep(Duration::from_secs(110)).await;
     let at: Vec<Duration> = (node.dialled(began).into_iter())
-        .filter(|(room, _)| *room == WREN)
+        .filter(|(machine, _)| *machine == WREN)
         .map(|(_, at)| at)
         .collect();
     let waited: Vec<u128> = (at.windows(2))

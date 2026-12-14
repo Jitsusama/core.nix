@@ -93,11 +93,11 @@ pub(super) async fn starts(person: &Shared<Memory>, act: &str) -> Value {
     answer
 }
 
-/// Holds that the node's list comes to name `rooms`, each as its
+/// Holds that the node's list comes to name `machines`, each as its
 /// stop stands with it: asked until it does, since a room's answer
 /// is taken on a task of its own, and failing at once where the
 /// list names no room at all.
-pub(super) async fn lists(person: &Shared<Memory>, rooms: &Value) {
+pub(super) async fn lists(person: &Shared<Memory>, machines: &Value) {
     let until = tokio::time::Instant::now() + PATIENCE;
     loop {
         let answer = answered(person, "list").await;
@@ -106,12 +106,12 @@ pub(super) async fn lists(person: &Shared<Memory>, rooms: &Value) {
             !named.is_null(),
             "the list names each room the stop has to do with: {answer}"
         );
-        if named == rooms {
+        if named == machines {
             return;
         }
         assert!(
             tokio::time::Instant::now() < until,
-            "the list names each room as it stands: {named}, not {rooms}"
+            "the list names each room as it stands: {named}, not {machines}"
         );
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
