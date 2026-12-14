@@ -1369,7 +1369,7 @@ type SessionsAsked = Arc<Mutex<HashMap<(String, String), SessionAsked>>>;
 
 /// One ask of a carry this node makes of another machine's node,
 /// counted among those of the same quest to the same machine that are
-/// out ([`Shared::asking_seat`]). The seat given for the carry is one
+/// out ([`Shared::ask_counted`]). The seat given for the carry is one
 /// seat whichever of them gave it, and each that follows finds it
 /// standing, so what becomes of it is settled by the last of them
 /// answered, on what they all found ([`Self::over`]). Dropped with no
@@ -1381,7 +1381,7 @@ type SessionsAsked = Arc<Mutex<HashMap<(String, String), SessionAsked>>>;
 /// settles it or takes that mark.
 struct AskingSession {
     /// The asks out, this one among them.
-    seats: SessionsAsked,
+    asks: SessionsAsked,
     /// The quest it carries, and the machine it carries to.
     carry: (String, String),
     /// Whether it was answered, and so counted out already.
@@ -1404,17 +1404,17 @@ impl AskingSession {
     ) -> T {
         use through::Owed;
         self.over = true;
-        let seats = Arc::clone(&self.seats);
-        let seats = seats.lock();
-        let mut seats = seats.unwrap_or_else(std::sync::PoisonError::into_inner);
-        let found = seats.get_mut(&self.carry).map(|asked| {
+        let asks = Arc::clone(&self.asks);
+        let asks = asks.lock();
+        let mut asks = asks.unwrap_or_else(std::sync::PoisonError::into_inner);
+        let found = asks.get_mut(&self.carry).map(|asked| {
             asked.gave |= gave;
             asked.landed |= landed;
             asked.out = asked.out.saturating_sub(1);
             (asked.gave, asked.out, asked.landed)
         });
         if matches!(found, Some((_, 0, _))) {
-            seats.remove(&self.carry);
+            asks.remove(&self.carry);
         }
         settle(found.and_then(|found| match found {
             (false, ..) => None,
@@ -1430,13 +1430,13 @@ impl Drop for AskingSession {
         if self.over {
             return;
         }
-        let seats = self.seats.lock();
-        let mut seats = seats.unwrap_or_else(std::sync::PoisonError::into_inner);
-        if let Some(asked) = seats.get_mut(&self.carry) {
+        let asks = self.asks.lock();
+        let mut asks = asks.unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(asked) = asks.get_mut(&self.carry) {
             asked.landed = true;
             asked.out = asked.out.saturating_sub(1);
             if asked.out == 0 {
-                seats.remove(&self.carry);
+                asks.remove(&self.carry);
             }
         }
     }
@@ -6684,8 +6684,8 @@ impl From<Unmade> for String {
 }
 
 /// The fence each of a room's seats is carried in, by its id
-/// ([`Shared::seats_fences`]).
-type SeatsFences = BTreeMap<String, crate::declared::Kind>;
+/// ([`Shared::sessions_fences`]).
+type FencesById = BTreeMap<String, crate::declared::Kind>;
 
 /// A carry this node made to ease its machine, kept and told, as what
 /// carries it on needs it ([`Shared::carry_eased_on`]).
@@ -7149,7 +7149,7 @@ struct Shared<S> {
     /// that it didn't carry on ([`Self::beside_left_said`]).
     beside_left: Arc<Mutex<BesideLeftSaid>>,
     /// The asks among them that may have given a machine a seat on the
-    /// quest carried, counted by carry ([`Self::asking_seat`]).
+    /// quest carried, counted by carry ([`Self::ask_counted`]).
     sessions_asked: SessionsAsked,
     /// The holds carried sessions left parked that are being let go, or
     /// couldn't be, by their ids: a look starts no second end of one.
@@ -10288,7 +10288,7 @@ enum ForWhom {
     /// ([`worker`]): asked as [`Self::AnAgent`] with the first, and
     /// judged in the second, the fence this node itself said it
     /// started that hold in, never by what a process shows.
-    ASeat(Option<crate::declared::Kind>, crate::declared::Kind),
+    AHold(Option<crate::declared::Kind>, crate::declared::Kind),
 }
 
 /// The fence an asker `by` runs in: an agent's at least the agent fence,
@@ -11239,8 +11239,8 @@ impl<S: Store> Shared<S> {
         let lines = {
             let made = judged.iter().filter_map(|(one, _)| one.session.as_ref());
             let made: HashSet<&str> = made.map(easing::id).collect();
-            let seated = |session: &str| made.contains(session);
-            (self.returns).unseated(&returns.0, seated, &self.machine, &held)
+            let is_made = |session: &str| made.contains(session);
+            (self.returns).with_no_session(&returns.0, is_made, &self.machine, &held)
         };
         let twice = self.asks.twice();
         let mut inner = self.lock();
@@ -11271,7 +11271,7 @@ impl<S: Store> Shared<S> {
         self.rouse_judged();
         // A seat or a hold found anew has its line kept now, and not
         // at the minute's look.
-        self.keep_seated(&held);
+        self.keep_sessions_lines(&held);
     }
 
     /// The questions waiting and holds standing on the mesh as the daemon
@@ -11690,7 +11690,7 @@ impl<S: Store> Shared<S> {
     /// The hold the presence of `one` here is in, by the wake file
     /// it names: the node's own word of a presence said on its worker
     /// socket, which keeps none a session said of itself.
-    fn seat_of(one: &Session) -> Option<&str> {
+    fn hold_by_wake(one: &Session) -> Option<&str> {
         let wake = one.presence.get("wake")?.as_str()?;
         Path::new(wake).file_stem()?.to_str()
     }
@@ -11704,7 +11704,7 @@ impl<S: Store> Shared<S> {
     /// hold that lives here, and those it sees running here in no
     /// hold at all. Seats that can't be written are kept for this
     /// node's life, which the log says once.
-    fn seated(
+    fn out_of_hold(
         &self,
         sessions: &[Session],
         over: &[hold::outcome::Outcome],
@@ -11725,7 +11725,7 @@ impl<S: Store> Shared<S> {
             .filter_map(|one| {
                 Some(ended::sessions_held::Found {
                     session: &one.id,
-                    hold: Self::seat_of(one)?,
+                    hold: Self::hold_by_wake(one)?,
                     hosted: one
                         .presence
                         .get("hosted")
@@ -11749,7 +11749,7 @@ impl<S: Store> Shared<S> {
             .filter(|one| !self.in_holds.sits(one.session, one.hold))
             .map(|one| one.session.to_owned());
         let unlisted = |one: &Session| {
-            Self::seat_of(one).is_none_or(|hold| !live.iter().any(|each| each.id == hold))
+            Self::hold_by_wake(one).is_none_or(|hold| !live.iter().any(|each| each.id == hold))
         };
         let unheld = (sessions.iter())
             .filter(|one| one.machine == self.machine && unlisted(one))
@@ -11865,8 +11865,8 @@ impl<S: Store> Shared<S> {
     /// once the node sees it in the hold that start made its seat.
     /// Nor does a turn let one stand that the record keeps as having
     /// left, whose line a standing would forget.
-    fn comes_back(&self, session: &str, seated: bool, now: jiff::Timestamp) -> bool {
-        !seated || (self.in_holds.hold_lives(session) && !self.kept_left(session, now))
+    fn comes_back(&self, session: &str, have_holds: bool, now: jiff::Timestamp) -> bool {
+        !have_holds || (self.in_holds.hold_lives(session) && !self.kept_left(session, now))
     }
 
     /// Marks `hold` as one whose program asked to name the command
@@ -11954,7 +11954,7 @@ impl<S: Store> Shared<S> {
 
     /// Whether `one`, a session here, is in the hold that is its seat.
     fn sits(&self, one: &Session) -> bool {
-        Self::seat_of(one).is_some_and(|hold| self.in_holds.sits(&one.id, hold))
+        Self::hold_by_wake(one).is_some_and(|hold| self.in_holds.sits(&one.id, hold))
     }
 
     /// The latest a session a hold's end names could have spoken
@@ -11975,9 +11975,9 @@ impl<S: Store> Shared<S> {
         &'a self,
         sessions: &'a [Session],
     ) -> impl Iterator<Item = &'a str> + Clone {
-        let unseated = self.launches_as.is_none();
+        let have_no_holds = self.launches_as.is_none();
         (sessions.iter())
-            .filter(move |one| unseated && one.machine == self.machine)
+            .filter(move |one| have_no_holds && one.machine == self.machine)
             .filter(|one| matches!(one.state, SessionState::Busy | SessionState::Idle))
             .map(|one| one.id.as_str())
     }
@@ -12055,7 +12055,7 @@ impl<S: Store> Shared<S> {
         &self,
         sessions: &[Session],
         over: &[hold::outcome::Outcome],
-        seated: bool,
+        have_holds: bool,
         now: jiff::Timestamp,
     ) -> BTreeMap<String, String> {
         let mut ran: BTreeMap<String, String> = BTreeMap::new();
@@ -12065,7 +12065,7 @@ impl<S: Store> Shared<S> {
                 latest.clone_from(at);
             }
         };
-        if seated {
+        if have_holds {
             for outcome in over {
                 for session in self.in_holds.of(&outcome.id) {
                     note(session, &outcome.at);
@@ -12180,7 +12180,7 @@ impl<S: Store> Shared<S> {
         // session is seen as it begins only for so long, and the
         // first look of all takes what it finds, once.
         let over = hold::outcome::kept(&self.held);
-        let seated = self.seated(sessions, &over, now);
+        let living = self.out_of_hold(sessions, &over, now);
         let parked = match every::parked(&self.parked, &self.held) {
             Ok(parked) => parked,
             Err(error) => {
@@ -12203,13 +12203,13 @@ impl<S: Store> Shared<S> {
         let here = || {
             (sessions.iter())
                 .filter(|one| one.machine == self.machine)
-                .filter(|one| seated.is_none() || self.sits(one))
+                .filter(|one| living.is_none() || self.sits(one))
         };
         let mut stand: HashSet<String> = here()
             .filter(|one| matches!(stands(one), Some("running" | "parked")))
             .map(|one| one.id.clone())
             .collect();
-        let has_sessions = seated.is_some();
+        let has_sessions = living.is_some();
         let waits: Vec<String> = (self.lock().turns.waiting().map(str::to_owned)).collect();
         stand.extend((waits.into_iter()).filter(|one| self.comes_back(one, has_sessions, now)));
         let seen = |one: &every::Gone, refused: Option<jiff::Timestamp>| {
@@ -12228,7 +12228,7 @@ impl<S: Store> Shared<S> {
         let leaving = |one: &every::Gone| left(one, self.ends.refused_of(&one.session));
         // One another machine says anything of went on.
         let away = every::away(sessions, &self.machine, now);
-        stand.extend(self.lives_on(seated.as_ref(), (&ran, &away), &leaving, now));
+        stand.extend(self.lives_on(living.as_ref(), (&ran, &away), &leaving, now));
         let mut gone = Self::gone_here(here(), &stand);
         self.ran_gone(ran, &stand, &mut gone);
         // One coming back through a turn, waiting for it or let
@@ -13511,13 +13511,13 @@ impl<S: Store> Shared<S> {
         let holds = |session: &&Session| hub::holds(session);
         let (own, far): Two = inner.state.each_session().partition(here);
         let (holders, others): Two = own.iter().copied().partition(holds);
-        let (seated, unseated): Two = far.iter().copied().partition(holds);
+        let (far_holders, far_others): Two = far.iter().copied().partition(holds);
         let mut aliases = woven::Who::new();
         tie::lay_own(&mut aliases, own.iter().copied());
         tie::fold_listed(&mut aliases, holders.iter().copied());
-        tie::lay_own(&mut aliases, seated.iter().copied());
+        tie::lay_own(&mut aliases, far_holders.iter().copied());
         tie::fold_listed(&mut aliases, others);
-        tie::lay_own(&mut aliases, unseated);
+        tie::lay_own(&mut aliases, far_others);
         tie::fold_listed(&mut aliases, far);
         let mut held_here: HashMap<String, usize> = HashMap::new();
         for holder in &holders {
@@ -13525,7 +13525,7 @@ impl<S: Store> Shared<S> {
                 .entry(holder.address.to_ascii_uppercase())
                 .or_default() += 1;
         }
-        let held_far: HashSet<String> = seated
+        let held_far: HashSet<String> = far_holders
             .iter()
             .map(|session| session.address.to_ascii_uppercase())
             .collect();
@@ -16250,8 +16250,8 @@ impl<S: Store> Shared<S> {
             }
             // Counted before the seat is looked at, so no ask of the
             // carry answered meanwhile takes back the seat this finds.
-            let asked = self.asking_seat(quest, to);
-            let seated = self.session_for_asked(quest, &from, to).await?;
+            let asked = self.ask_counted(quest, to);
+            let gave = self.session_for_asked(quest, &from, to).await?;
             let asking = self.tell_asking((quest, &from, to));
             let carried = if to == self.machine {
                 let back = self.homing(&sessions, quest, &from).await;
@@ -16288,10 +16288,10 @@ impl<S: Store> Shared<S> {
             if home && carried.is_ok() {
                 self.takes_home_no_more(quest, &from).await;
             }
-            let found = (seated, landed, carried.is_err());
-            let seat = self.session_after(asked, (quest, &from, to), found).await;
-            return match (carried, seat) {
-                (Err(why), Some(seat)) => Err(format!("{why}; {seat}")),
+            let found = (gave, landed, carried.is_err());
+            let settled = self.session_after(asked, (quest, &from, to), found).await;
+            return match (carried, settled) {
+                (Err(why), Some(settled)) => Err(format!("{why}; {settled}")),
                 (carried, _) => carried,
             };
         }
@@ -16475,14 +16475,14 @@ impl<S: Store> Shared<S> {
 
     /// Counts an ask of a carry of `quest` to `to` that this node is
     /// about to make among those of that carry out ([`AskingSession`]).
-    fn asking_seat(&self, quest: &str, to: &str) -> AskingSession {
+    fn ask_counted(&self, quest: &str, to: &str) -> AskingSession {
         let carry = (quest.to_owned(), to.to_owned());
-        let seats = self.sessions_asked.lock();
-        let mut seats = seats.unwrap_or_else(std::sync::PoisonError::into_inner);
-        seats.entry(carry.clone()).or_default().out += 1;
-        drop(seats);
+        let asks = self.sessions_asked.lock();
+        let mut asks = asks.unwrap_or_else(std::sync::PoisonError::into_inner);
+        asks.entry(carry.clone()).or_default().out += 1;
+        drop(asks);
         AskingSession {
-            seats: Arc::clone(&self.sessions_asked),
+            asks: Arc::clone(&self.sessions_asked),
             carry,
             over: false,
         }
@@ -19386,7 +19386,7 @@ impl<S: Store> Shared<S> {
         let (orchestrations, carries) = (self.orchestrations.clone(), self.carries.clone());
         // What tells who orchestrates is read off the node's thread
         // ([`Self::looks_by`]), with each seat's fence on a room.
-        let seats: Vec<Session> = here.iter().copied().cloned().collect();
+        let here_cloned: Vec<Session> = here.iter().copied().cloned().collect();
         let machine = self.machine.clone();
         let node = self.clone();
         // A park says a session is off the person's screen only while
@@ -19395,7 +19395,7 @@ impl<S: Store> Shared<S> {
         let bound = self.eased_bound(&here, &machines);
         let read = tokio::task::spawn_blocking(move || {
             let unparked = unparked_among(&parks, &hold::held(&node.held));
-            let (quests, seated) = node.looks_by(&seats);
+            let (quests, by_hold) = node.looks_by(&here_cloned);
             let easing::Records {
                 orchestrators,
                 kept_eases,
@@ -19418,8 +19418,8 @@ impl<S: Store> Shared<S> {
             // Here too, off the node's thread, as it reads the carries and
             // their handovers.
             let on_way = node.easing_on_way(now);
-            let kept_from = node.eased_to_no_more(&bound, &full, seated.is_some());
-            let looked = (holdings, queued, sizes, (orchestrators, seated), unparked);
+            let kept_from = node.eased_to_no_more(&bound, &full, by_hold.is_some());
+            let looked = (holdings, queued, sizes, (orchestrators, by_hold), unparked);
             let kept = (kept_eases, kept_from, failed);
             (looked, holds, kept, on_way, sampler)
         })
@@ -19427,9 +19427,9 @@ impl<S: Store> Shared<S> {
         let Ok((looked, holds, (kept_eases, kept_from, failed), on_way, sampler)) = read else {
             return (None, easing::Sampler::default());
         };
-        let (holdings, queued, sizes, (orchestrators, seated), unparked) = looked;
-        easing.by_claims(seated.is_some());
-        let fences = seated.unwrap_or(fences);
+        let (holdings, queued, sizes, (orchestrators, by_hold), unparked) = looked;
+        easing.by_claims(by_hold.is_some());
+        let fences = by_hold.unwrap_or(fences);
         let looked = easing::Looked {
             sessions: &sessions,
             fences: &fences,
@@ -19514,7 +19514,7 @@ impl<S: Store> Shared<S> {
     /// orchestrations and its lanes' words alone
     /// ([`easing::BY_CLAIMS`]), so by no quest's record, and with
     /// that comes the fence each of `seats`, its sessions here, is
-    /// carried in ([`Self::seats_fences`]), in place of what a
+    /// carried in ([`Self::sessions_fences`]), in place of what a
     /// process shows. What it costs: a seat only the quests' record
     /// at home names as orchestrating is chosen on a room as any
     /// seat is, to be carried, and so a room's look puts no seat to
@@ -19523,12 +19523,12 @@ impl<S: Store> Shared<S> {
     fn looks_by(
         &self,
         sessions: &[Session],
-    ) -> (Result<Vec<serde_json::Value>, String>, Option<SeatsFences>) {
+    ) -> (Result<Vec<serde_json::Value>, String>, Option<FencesById>) {
         if let Some(read) = self.served.records_whole("quest") {
             return (read.map(|quests| quests.into_values().collect()), None);
         }
         match self.made_serving_none() {
-            Ok(true) => (Ok(Vec::new()), Some(self.seats_fences(sessions))),
+            Ok(true) => (Ok(Vec::new()), Some(self.sessions_fences(sessions))),
             Ok(false) => (Err("this node serves no quests' record".to_owned()), None),
             Err(why) => (Err(why), None),
         }
@@ -19540,12 +19540,12 @@ impl<S: Store> Shared<S> {
     /// chooses one the carry refuses for its hold or its fence: one
     /// whose hold isn't this node's own word, or runs strict, has
     /// none.
-    fn seats_fences(&self, sessions: &[Session]) -> SeatsFences {
+    fn sessions_fences(&self, sessions: &[Session]) -> FencesById {
         sessions
             .iter()
             .filter_map(|session| {
                 let id = easing::id(session);
-                let started = self.seats_fence(session, &session.address).ok()?;
+                let started = self.fence_of_hold(session, &session.address).ok()?;
                 let seen = self.fences.strictest(id).ok()?;
                 Some((id.to_owned(), session_runs_in(session, started, seen)))
             })
@@ -20169,7 +20169,7 @@ impl<S: Store> Shared<S> {
         // The floor above, a room another's make booked sets, is the
         // room's and stands for both.
         let (kind, asks) = match for_whom {
-            ForWhom::AnAgent(asks) | ForWhom::ASeat(asks, _) => {
+            ForWhom::AnAgent(asks) | ForWhom::AHold(asks, _) => {
                 (ground::arrives_declaring(kind, there.as_ref()), asks)
             }
             // Its start is this node's own to ask, as an agent that
@@ -20206,7 +20206,7 @@ impl<S: Store> Shared<S> {
                         "{why}: {by}, which asks it, shows no session unfenced, and starts \
                          it {raised} at the least"
                     ),
-                    ForWhom::AnAgent(_) | ForWhom::ASeat(..) => format!(
+                    ForWhom::AnAgent(_) | ForWhom::AHold(..) => format!(
                         "{why}: {by}, which asks it, runs {raised}, and starts nothing looser"
                     ),
                 })
@@ -20350,10 +20350,10 @@ impl<S: Store> Shared<S> {
             return Err(format!("{address} is in a turn, so it isn't carried").into());
         }
         self.kept_parked(target, &address)?;
-        let (quest, seated) = self.eases_by(target, (session, &address, &chosen.to))?;
+        let (quest, hold_fence) = self.eases_by(target, (session, &address, &chosen.to))?;
         let kept_back = self
             .taken_back_from(&quest, &chosen.to)
-            .or_else(|| self.never_given(seated.as_ref().map(|_| quest.as_str())?, &chosen.to));
+            .or_else(|| self.never_given(hold_fence.as_ref().map(|_| quest.as_str())?, &chosen.to));
         if let Some(why) = kept_back {
             return Err(why.into());
         }
@@ -20403,14 +20403,14 @@ impl<S: Store> Shared<S> {
             "reading": reading,
         });
         let whole = carries_whole(
-            seated.is_none(),
+            hold_fence.is_none(),
             (&quest, &[session.as_str()], &self.machine),
             &sessions,
         );
         // A room's seat is judged in the fence this node started its
         // hold in, and asked as the node, an agent in the agent fence.
-        let for_whom = seated.map_or(ForWhom::Itself, |started| {
-            ForWhom::ASeat(Some(crate::declared::Kind::Fence), started)
+        let for_whom = hold_fence.map_or(ForWhom::Itself, |started| {
+            ForWhom::AHold(Some(crate::declared::Kind::Fence), started)
         });
         // Before it is told, so a refusal its session writes at once is
         // read as this carry's.
@@ -20462,7 +20462,7 @@ impl<S: Store> Shared<S> {
     /// seat says it runs, a plain name, as a carry a program asks of
     /// that seat takes it ([`Self::carry_session_asked`]): only of a
     /// seat whose hold is this node's own word
-    /// ([`Self::seats_fence`]), and only to a room with room for it
+    /// ([`Self::fence_of_hold`]), and only to a room with room for it
     /// ([`Self::has_room`]), which a carry so judged is otherwise
     /// not asked. A quest a seat only says it runs could be
     /// another's, so none of that quest's own trees ride with it,
@@ -20487,7 +20487,7 @@ impl<S: Store> Shared<S> {
                 "this node serves no quests' record, so {address} isn't carried"
             ));
         }
-        let started = self.seats_fence(target, address)?;
+        let started = self.fence_of_hold(target, address)?;
         let quest = target.quest.clone().filter(|quest| plain_quest(quest));
         let quest = quest.ok_or_else(|| {
             format!(
@@ -22088,7 +22088,7 @@ impl<S: Store> Shared<S> {
     /// that names none, as a presence that says a host holds it
     /// does, and this node launches its machine's sessions, the
     /// hold this node's own word sees that presence in
-    /// ([`Self::seat_of`]), if its record seats the session there
+    /// ([`Self::hold_by_wake`]), if its record seats the session there
     /// and keeps no other session's seat of that hold: a presence
     /// is the session's word, and by saying a host holds it a seat
     /// left with no starter kept. None where the record keeps
@@ -22099,7 +22099,7 @@ impl<S: Store> Shared<S> {
         if let Some(held) = own_hold(leaving) {
             return Some(held);
         }
-        let session = Self::seat_of(leaving).filter(|_| self.launches_as.is_some())?;
+        let session = Self::hold_by_wake(leaving).filter(|_| self.launches_as.is_some())?;
         if !self.in_holds.sits(&leaving.id, session) {
             return None;
         }
@@ -22531,7 +22531,7 @@ impl<S: Store> Shared<S> {
         if self.launches_as.is_some() && !self.sits(one) {
             return Some("it is seen out of its seat");
         }
-        let Some(hold) = Self::seat_of(one) else {
+        let Some(hold) = Self::hold_by_wake(one) else {
             return Some("its presence names no hold");
         };
         if self.kept_says_one_joined(&one.id).await {
@@ -24388,7 +24388,7 @@ impl<S: Store> Shared<S> {
         else {
             return false;
         };
-        let Some(hold) = Self::seat_of(one) else {
+        let Some(hold) = Self::hold_by_wake(one) else {
             return false;
         };
         self.ended_none_joined(hold, &one.id).await
@@ -39247,7 +39247,7 @@ esac
         let said = json!({"act": ordered::ACT, "to": "tern", "why": "its orchestrator asks"});
         for (who, for_whom) in [
             ("QUAY", ForWhom::AnAgent(Some(Kind::Fence))),
-            ("HARBOR", ForWhom::ASeat(Some(Kind::Fence), Kind::Fence)),
+            ("HARBOR", ForWhom::AHold(Some(Kind::Fence), Kind::Fence)),
         ] {
             let judged = shared
                 .carry_judged_from_here(&target, "HARBOR", &said, (who, for_whom), json!({}))
@@ -42734,8 +42734,8 @@ esac
         };
 
         // By hand: seated only once tern has answered, this leg fails.
-        let (seated, answered) = tern.answers_carry(2, &shares, failed(QUEST, "share")).await;
-        assert!(seated, "the seat is given before tern is asked: {answered}");
+        let (gave, answered) = tern.answers_carry(2, &shares, failed(QUEST, "share")).await;
+        assert!(gave, "the seat is given before tern is asked: {answered}");
         assert!(
             !shares.given("osprey", QUEST) && message(&answered).contains("is taken back"),
             "a carry refused before any session started there landed nowhere, so the \
@@ -42743,10 +42743,9 @@ esac
         );
 
         // By hand: taken back whichever step failed, this leg fails.
-        let (seated, answered) = tern.answers_carry(3, &shares, failed(QUEST, "start")).await;
+        let (gave, answered) = tern.answers_carry(3, &shares, failed(QUEST, "start")).await;
         assert!(
-            seated
-                && shares.given_a_session("osprey", QUEST)
+            gave && shares.given_a_session("osprey", QUEST)
                 && message(&answered).contains("unshare QEST-20261115-HARBOR --from osprey"),
             "one refused once a start was asked may have landed a session there, so \
              its seat is left, and the person is told how to take it back: {answered}"
@@ -43618,9 +43617,9 @@ esac
             let link::Frame::Carry { ask, .. } = self.asked().await else {
                 panic!("skiff asks tern to carry it");
             };
-            let seated = shares.given_a_session("osprey", QUEST);
+            let gave = shares.given_a_session("osprey", QUEST);
             says(&mut self.writing, &[link::Frame::Started { ask, reply }]).await;
-            (seated, self.client.next().await)
+            (gave, self.client.next().await)
         }
 
         /// Has the person ask skiff, as its ask `id`, to carry HARBOR's
