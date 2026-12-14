@@ -299,14 +299,13 @@ fn a_refusal_says_each_of_a_quiet_source_and_an_old_record_that_holds() {
         ),
     ] {
         let mut network = golden.clone();
-        if let Some(source) = network
+        let source = network
             .sources
             .iter_mut()
             .find(|source| source.name == quiet)
-        {
-            source.state = state;
-            source.read_at = read_at;
-        }
+            .expect("the golden record reads each source a case quiets");
+        source.state = state;
+        source.read_at = read_at;
         let failure = find_at(&network, "game console 2", at + after).expect_err("it's off");
         assert_eq!(
             failure.why,
@@ -360,17 +359,17 @@ fn a_record_written_before_consoles_off_were_kept_reads_with_none() {
 }
 
 #[test]
-fn two_consoles_off_by_one_name_are_refused_as_the_one_eero_lists_first() {
-    // The second last on an hour after the first, so it reads otherwise
-    // and the refusal is held to eero's order, the last on first, not to
-    // the times net reads.
+fn two_consoles_off_by_one_name_are_refused_as_the_one_listed_first() {
+    // The second last on an hour after the first, a list net's reading
+    // of eero never makes, so the refusal is held to the record's order,
+    // which that reading makes last on first, not to the times in it.
     let later = network().offline[0].since.map(|since| since + 3600);
     let network = with_another_off("game console 2", later);
     let failure = find(&network, "game console 2").expect_err("both are off");
     assert_eq!(
         failure.why,
         Some(format!("eero last saw it on the network {LAST_ON}")),
-        "two off by one name aren't refused as the one eero lists first"
+        "two off by one name aren't refused as the one listed first"
     );
 }
 
@@ -387,11 +386,30 @@ fn a_device_on_is_found_by_its_hardware_address_in_any_case() {
     network.devices[at].macs.push("02:00:00:00:00:1f".into());
     let console = &network.devices[at];
     let mac = console.macs[0].to_uppercase();
-    for word in [mac.as_str(), "02:00:00:00:00:1F", "mac:02:00:00:00:00:1f"] {
+    for word in [
+        mac.as_str(),
+        "02:00:00:00:00:1F",
+        "mac:02:00:00:00:00:1f",
+        "MAC:02:00:00:00:00:1F",
+    ] {
         assert_eq!(
             find(&network, word).map(|device| &device.name).ok(),
             Some(&console.name),
             "a device on isn't found by its hardware address {word}"
+        );
+    }
+}
+
+#[test]
+fn a_name_shorter_than_the_ids_start_or_cut_inside_a_character_there_is_found() {
+    let mut network = network();
+    // "abcé" ends with a character of two bytes, the fourth and fifth.
+    for word in ["tv", "abcé"] {
+        network.devices[0].name = word.to_owned();
+        assert_eq!(
+            find(&network, word).map(|device| device.name.as_str()).ok(),
+            Some(word),
+            "a device named {word} isn't found by it"
         );
     }
 }

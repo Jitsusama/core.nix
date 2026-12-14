@@ -422,9 +422,10 @@ fn a_look_failing_whole_at_a_doubling_spends_none_of_its_sweeps() {
 #[test]
 fn a_slow_tv_carries_a_cut_short_sweep_on_at_the_next_doubling() {
     // A TV so slow each share starts one ask before the bound: the first
-    // sweep reaches a to d and holds e to h, and the doubling sweep the
-    // next minute asks those first in time, so two looks ask every app.
-    let ids = ["a", "b", "c", "d", "e", "f", "g", "h"];
+    // sweep reaches a to d and holds e to l, each doubling sweep after
+    // asks what's held first, and those it said it hasn't aren't held
+    // again, so three looks ask every app once.
+    let ids = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l"];
     let asked = Mutex::new(Vec::new());
     // Each ask answers only once the look's bound has passed. Two seconds
     // is the margin for a builder slow to start a share's first ask: one
@@ -435,7 +436,7 @@ fn a_slow_tv_carries_a_cut_short_sweep_on_at_the_next_doubling() {
         asked.lock().expect("held").push(id);
         let by = *bound.lock().expect("held");
         thread::sleep(by.saturating_duration_since(Instant::now()) + Duration::from_millis(1));
-        Ok((id == "h").then(|| app(id, "H", false, false)))
+        Ok((id == "k").then(|| app(id, "K", false, false)))
     };
     let look = |last: &Screen| {
         let by = Instant::now() + within;
@@ -444,18 +445,26 @@ fn a_slow_tv_carries_a_cut_short_sweep_on_at_the_next_doubling() {
     };
     let first = look(&Screen::default());
     let first_asked = taken(&asked);
-    let then = look(&first);
+    let second = look(&first);
+    let second_asked = taken(&asked);
+    let third = look(&second);
     assert_eq!(
-        (first_asked, taken(&asked)),
-        (vec!["a", "b", "c", "d"], vec!["e", "f", "g", "h"]),
-        "the doubling sweep didn't ask what the first left first"
+        [first_asked, second_asked, taken(&asked)],
+        [
+            ["a", "b", "c", "d"],
+            ["e", "f", "g", "h"],
+            ["i", "j", "k", "l"]
+        ],
+        "a doubling sweep didn't ask what no look had reached first"
     );
-    // What it keeps is in the TV's order, though h was asked before a.
-    let kept: Vec<String> = ["a", "b", "c", "d", "h"].map(str::to_owned).into();
+    let held = |screen: &Screen| screen.installed.clone().unwrap_or_default();
     assert_eq!(
-        then.installed,
-        Some(kept),
-        "what the sweep found wasn't kept in the TV's order"
+        (held(&second), held(&third)),
+        (
+            ["i", "j", "k", "l"].map(str::to_owned).into(),
+            vec!["k".to_owned()]
+        ),
+        "apps the TV said it hasn't were held to ask again, or the one found wasn't kept"
     );
 }
 

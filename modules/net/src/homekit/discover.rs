@@ -397,12 +397,15 @@ fn read_until(
         socket.set_read_timeout(Some(left))?;
         match socket.recv_from(buffer) {
             Ok((length, from)) => return Ok(Some((buffer[..length].to_vec(), from.ip()))),
-            // A read timing out says nothing went wrong: the loop's head
+            // A read timing out, or broken off by a signal, as a stop and
+            // resume breaks one, says nothing went wrong: the loop's head
             // ends the round at `until`, or waits out what's left of it.
             Err(error)
                 if matches!(
                     error.kind(),
-                    io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut
+                    io::ErrorKind::WouldBlock
+                        | io::ErrorKind::TimedOut
+                        | io::ErrorKind::Interrupted
                 ) => {}
             Err(error) => return Err(error),
         }
