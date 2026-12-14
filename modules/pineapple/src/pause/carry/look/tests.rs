@@ -177,6 +177,29 @@ fn a_refused_resume_marks_a_name_that_isnt_whole_ahead_of_its_drop() {
          it holds a blank: {}",
         carried_line(&spaced, AGAIN_MS)
     );
+    let broken = Carried {
+        name: "joel\n<3>1".to_owned(),
+        ..spaced
+    };
+    assert!(
+        carried_line(&broken, AGAIN_MS)
+            .contains(" the resume of (not to the letter) 'joel <3>1', tried again "),
+        "and one that isn't whole is marked ahead of it and made plain, so it \
+         writes no line of its own ahead of words to type: {}",
+        carried_line(&broken, AGAIN_MS)
+    );
+    let given = Carried {
+        machine: "room".to_owned(),
+        failed: None,
+        by_hand: None,
+        ..broken
+    };
+    assert_eq!(
+        carried_line(&given, 0),
+        "gave room (in personal) the resume of joel <3>1",
+        "and where the line names no words to type, a stop's name is made plain \
+         on the one line, as it comes otherwise"
+    );
 }
 
 #[test]
@@ -617,8 +640,13 @@ fn a_machine_of_no_name_is_said_as_one_that_failed_and_never_as_a_give_unnoted()
             machine: name.to_owned(),
             ..nameless.clone()
         };
+        let listed = Reached {
+            machine: name.to_owned(),
+            realm: None,
+            asked: false,
+        };
         assert_eq!(
-            (carried_line(&unseen, AGAIN_MS), bare(name, None)),
+            (carried_line(&unseen, AGAIN_MS), listed.said()),
             (format!("<4>couldn't give {who} {tail}"), who.to_owned()),
             "a name of blanks, or of what is never drawn, is no name either, and \
              the list of machines a resume owes says it in the same words: {name:?}"
