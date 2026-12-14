@@ -763,4 +763,16 @@ fn a_give_marks_a_name_an_eye_may_misread_whether_or_not_it_names_words_to_type(
          its backslash doubled outside the quotes, under its mark, on a line \
          nobody types from too: one spelling of a marked name on every line"
     );
+    let unnaming = Carried {
+        machine: "nothing".to_owned(),
+        realm: Some("All".to_owned()),
+        ..escaped
+    };
+    assert_eq!(
+        carried_line(&unnaming, 0),
+        "gave 'nothing' (in 'All') the stop joel-1",
+        "and a machine or a realm that calls itself by a word for no name is \
+         said in quotes, so the line isn't read as saying no machine was given \
+         the stop, or that it was given in every realm"
+    );
 }

@@ -44,7 +44,7 @@ fn a_name_that_isnt_whole_is_marked_ahead_of_its_quotes_and_a_whole_one_is_not()
             "'(perhaps not to the letter) x'".to_owned(),
             "'a room'".to_owned(),
             "room".to_owned(),
-            "nothing".to_owned(),
+            "'nothing'".to_owned(),
             "'room:1'".to_owned(),
         ],
         "a name holding a single quote, or a backtick or a character from outside \
@@ -59,9 +59,40 @@ fn a_name_that_isnt_whole_is_marked_ahead_of_its_quotes_and_a_whole_one_is_not()
          not to the letter, so it reads as no whole name's, though two such are \
          said alike here; a name holding a mark's words has them inside its \
          quotes, and a whole one is said unmarked, bare where it is one word \
-         of letters, digits, dots, dashes and underscores, whatever word it \
-         is, one of a line's own among them, and in quotes where it is one \
-         word holding any other mark"
+         of letters, digits, dots, dashes and underscores that reads as a \
+         name, and in quotes where it is one that reads as none or one word \
+         holding any other mark"
+    );
+}
+
+#[test]
+fn a_whole_one_word_name_that_reads_as_no_name_is_said_in_quotes() {
+    assert_eq!(
+        [
+            "nothing", "All", "THEM", "and", "more", "3", "007", "nothings", "allen", "r2", "3rd",
+            "1.5",
+        ]
+        .map(near),
+        [
+            "'nothing'",
+            "'All'",
+            "'THEM'",
+            "'and'",
+            "'more'",
+            "'3'",
+            "'007'",
+            "nothings",
+            "allen",
+            "r2",
+            "3rd",
+            "1.5"
+        ],
+        "a machine may call itself by a word English says where a name would \
+         stand, so `gave nothing the stop` would say no machine was given it \
+         and `on room and more` that others were: such a word stands in \
+         quotes, in any case, as a name some machine chose, and so does one \
+         of digits alone, which reads as a count; a name that only starts as \
+         such a word, or holds a digit among other characters, is said bare"
     );
 }
 
