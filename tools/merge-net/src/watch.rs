@@ -6592,7 +6592,21 @@ mod tests {
         let world = long_at("h").exits("h", "vm-a", &[UNSENT; SENDS as usize]);
         let settler = Settler::new(&world, &state);
         let first = round_beside(&world, &state, "s", &settler);
+        // What `green.json` keeps of the tests a head still waits on.
+        let left = || {
+            let kept = fs::read_to_string(state.root.join("green.json")).unwrap_or_default();
+            let kept: serde_json::Value = serde_json::from_str(&kept).unwrap_or_default();
+            json!([kept["waits"][0]["head"], kept["waits"][0]["left"]])
+        };
+        let handed = left();
         settled(&settler);
+        assert_eq!(
+            (handed, left()),
+            (json!(["h", ["vm-long"]]), json!(["h", []])),
+            "a head didn't wait on the test behind its round from the hand, or didn't hear \
+             it pass before a round there had: {}",
+            said(&state)
+        );
         let world = long_at("h");
         let settler = Settler::new(&world, &state);
         let second = round_beside(&world, &state, "s", &settler);
