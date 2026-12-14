@@ -13,6 +13,8 @@ use super::*;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt};
 use tokio::net::UnixStream;
 
+mod as_session;
+
 /// What a node says on one connection, a line at a time.
 type Said = tokio::io::Lines<BufReader<UnixStream>>;
 

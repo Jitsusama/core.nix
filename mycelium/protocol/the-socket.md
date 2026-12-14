@@ -61,6 +61,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Recall": {"from", "asked", "proven", "made"}}` | `{"Recalled": {"recalled", "unread", "unread_why"}}`, what this machine's reader found of a recall the machine that made this one asked, as the end of its link says (A `recall` searches what sessions wrote); every other asker is refused |
 | `{"Entries": {"session", "after", "follow", "last", "before", "lean"}}` | `{"Entering": {"machine"}}`, then an `Entered` a line: what a reader says of the log a session writes, or of a page of it, this machine's for a session here and, over a link this node dialled, the reader of the machine that runs it, which `machine` names (A session's entries are said as data); only the person's own login is answered |
 | `{"EntriesFor": {"from", "asked", "proven", "made"}}` | `{"Entering": {"machine"}}`, then an `Entered` a line, as `Entries` is answered: what this machine's reader says of the log a session here writes, asked by this machine's end of a link for the machine at its other end; only the machine this one reads as its maker is answered |
+| `{"EntriesAs": {"from", "asker", "asked", "proven", "made"}}` | an `Err`: what `EntriesFor` asks, asked by this machine's end of a link for the session `asker` on the machine at its other end, an ask of its own so that none is answered as the person's; a node that judges no such ask refuses it, naming whose quest to ask (The Daemon Interface) |
 | `{"Fork": {"session", "words"}}` | `{"Forked": {"session", "address", "from", "started"}}`, the new session, once present, and its start as `"Started"` says it |
 | `{"Steer": {"address", "steer", "proven", "surface"}}` | `{"Steered": {"machine", "by", "carries_on", "carries_with", "surface"}}`, where it was put, who ordered a carry, whether the node carries it on, whether with those it named, and the surface the node laid on its line |
 | `{"Orchestrates": {"heads", "quests"}}` | `"Orchestrated"`, recorded (A Carry an Orchestrator Orders) |
@@ -98,7 +99,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `"Present"` | `"Present"`, then held open while its process runs |
 | `{"Joined": {"on", "held"?, "host"?, "conversation"?, "window"}}` | `"Joined"`, then held open while the join runs, from the person's own login |
 | `{"Spawned": {"pid", "started", "session"}}` | `"Spawned"`, from a pi host, of its own spawner (A Hosted Session's Spawner) |
-| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands", "starts_of", "entries", "feeds"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
+| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands", "starts_of", "entries", "feeds", "entries_as"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
 | `"Health"` | `{"Health": health}`, then another each time it moves |
 | `{"Turn": {"session"}}` | `"Turn"`, once a holder may resume `session` (A Held Session) |
 | `{"TurnTold": {"session"}}` | `"Waits"` each second while the turn waits, then `"Turn"` |

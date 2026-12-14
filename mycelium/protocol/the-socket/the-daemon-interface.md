@@ -1838,6 +1838,27 @@ node from before this word answers the error it has for a line it
 can't read. The end of a link asks it of its node for each `Entries`
 frame it hands on (frame 33).
 
+The end of a link asks its machine's node a session's entries for a
+session on the machine at the link's other end as `{"EntriesAs":
+{"from", "asker", "asked", "proven", "made"}}`: `EntriesFor`'s words
+and `asker`, the id of the session that asks, 1 to 64 lowercase
+letters, digits and `-`. It is an ask of its own and no key of
+`EntriesFor`, which a node answers as the person's: left out, said
+twice or in any other shape, `asker` makes the line no request, and
+a node from before the ask answers the error it has for a line it
+can't read, so where the word is lost nothing is answered as the
+person. The request proves nothing of who asks: a node judges
+`asker` only with the machine the link proved, `from` and `proven`,
+and never by itself. A node that judges no such ask holds `asked`
+to an ask's shape, refused in that shape's words, and refuses every
+other as
+`entries asked as session ASKER aren't judged by MACHINE's node, so
+none were read; ask session SESSION's quest for them`,
+MACHINE its own machine's name and SESSION the session asked for,
+and runs no reader. A link says `entries_as` as it connects where it
+carries such an ask, since one older would hand it on as the
+person's; a link that doesn't say is handed none.
+
 Before the node asks another machine to carry the quest to its own,
 it marks the quest's handover as taken from that machine, and names
 `handover` among what the quest shares of its scratch where it

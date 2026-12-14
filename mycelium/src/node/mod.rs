@@ -15357,7 +15357,7 @@ impl<S: Store> Shared<S> {
                 Err("a recall asked over a link is answered by `recall_for`".to_owned())
             }
             Request::Entries(_) => Err("entries are answered by `entries::hand_on`".to_owned()),
-            Request::EntriesFor(_) => Err(
+            Request::EntriesFor(_) | Request::EntriesAs(_) => Err(
                 "a session's entries asked over a link are answered by `entries::Asked`".to_owned(),
             ),
             Request::Sprout(_) => Err("a sprout is answered by `sprout`".to_owned()),

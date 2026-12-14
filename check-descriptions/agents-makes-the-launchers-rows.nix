@@ -138,11 +138,12 @@
   folded and each machine saying how many cells it holds as a number, what the
   rented machines cost said in spend-watch's own figures on Machines, a machine's
   page and Footprint's disk, each amount as about, a machine's by its name alone,
-  the idle's summed over those still running, its notes only in Machines' drawer,
+  the idle's summed over those still running and unsaid short of a lent one rent
+  doesn't list or lists as stopped, its notes only in Machines' drawer,
   no figure of it, nor ever a zero, where its last sample is over an hour old or
-  unread or it holds no hour or a watch on hold wrote none, Rent said there as unread
+  unread or it holds no hour, Rent said there as unread
   over those notes, and nothing of it where
-  spend-watch holds none or the screen is shared, nine checks
+  spend-watch holds none, on hold too, or the screen is shared, nine checks
   in one order each judged as its own source judges, the machines as `system status`
   does, the node's receptors by the state it says of each, the budgets as
   spend-watch's own row does, and Spec and Asked For by the counts cadence's own
