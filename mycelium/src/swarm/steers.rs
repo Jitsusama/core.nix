@@ -19,6 +19,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
+use super::standing::{paused, paused_already};
 use super::{
     Standing, Swarm, address, asked, drawn_form, either, listed, names, shorts_of, title,
     title_holds, title_holds_unaccented, told_apart, unmarked,
@@ -72,12 +73,8 @@ enum Named<'a> {
     Session(&'a Value),
 }
 
-/// Whether a session says it is paused.
-fn paused(session: &Value) -> bool {
-    session["presence"]["paused"] == json!(true)
-}
-
-/// The living session `asked` names by its address, unless a team goes
+/// The living session `asked` names by its address, one the swarm's
+/// acts reach ([`Standing::of_member`]), unless a team goes
 /// by that address and the session leads it, as an orchestrator's team
 /// goes by its lead's. A team is keyed by what its members say
 /// orchestrates them, so a peer could otherwise key one by a working
@@ -87,7 +84,7 @@ fn paused(session: &Value) -> bool {
 /// address it is ([`says_its_own`]), as each says its own address, the
 /// end of its id, for its whole life while the one it is listed by
 /// follows its quest. Two that say it so are neither.
-fn session_by_address<'a>(swarm: &'a Swarm, asked: &str) -> Option<&'a Value> {
+pub(super) fn session_by_address<'a>(swarm: &'a Swarm, asked: &str) -> Option<&'a Value> {
     let leads = |team: &Value, session: &Value| {
         team["lead"]
             .as_str()
@@ -97,7 +94,7 @@ fn session_by_address<'a>(swarm: &'a Swarm, asked: &str) -> Option<&'a Value> {
         swarm
             .sessions
             .iter()
-            .filter(|session| Standing::of(session).is_some())
+            .filter(|session| Standing::of_member(session).is_some())
     };
     living()
         .find(|session| session["address"].as_str() == Some(asked))
@@ -168,7 +165,7 @@ fn holding(swarm: &Swarm, hold: impl Fn(&str) -> bool) -> Vec<Named<'_>> {
         swarm
             .sessions
             .iter()
-            .filter(|session| Standing::of(session).is_some())
+            .filter(|session| Standing::of_member(session).is_some())
             .filter(matches)
             .map(Named::Session)
             .collect()
@@ -333,7 +330,7 @@ fn team_sessions<'a>(swarm: &'a Swarm, team: &Value) -> Vec<&'a Value> {
                 .iter()
                 .find(|session| session["id"] == json!(id))
         })
-        .filter(|session| Standing::of(session).is_some())
+        .filter(|session| Standing::of_member(session).is_some())
         .collect()
 }
 
@@ -387,8 +384,8 @@ pub fn aim(swarm: &Swarm, act: Act, asked: &str) -> Result<Aim, String> {
     };
     let changes = |session: &Value| match act {
         Act::Say { .. } => true,
-        Act::Pause => !paused(session),
-        Act::Resume => paused(session),
+        Act::Pause => !paused(&session["presence"]),
+        Act::Resume => paused(&session["presence"]),
     };
     let (team, sessions) = match named(swarm, asked)? {
         Named::Session(session) if changes(session) => {
@@ -398,7 +395,7 @@ pub fn aim(swarm: &Swarm, act: Act, asked: &str) -> Result<Aim, String> {
             let name = unmarked(title(session));
             return Err(match act {
                 Act::Resume => format!("{name} isn't paused"),
-                Act::Pause | Act::Say { .. } => format!("{name} is paused already"),
+                Act::Pause | Act::Say { .. } => paused_already(swarm, session, &name),
             });
         }
         Named::Team(team) => {
@@ -407,7 +404,7 @@ pub fn aim(swarm: &Swarm, act: Act, asked: &str) -> Result<Aim, String> {
                 Act::Say { .. } => team["lead"]
                     .as_str()
                     .and_then(|lead| swarm.sessions.iter().find(|one| one["id"] == json!(lead)))
-                    .filter(|lead| Standing::of(lead).is_some())
+                    .filter(|lead| Standing::of_member(lead).is_some())
                     .map(|lead| aimed(lead, &steer))
                     .into_iter()
                     .collect(),

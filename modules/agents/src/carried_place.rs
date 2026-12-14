@@ -337,15 +337,16 @@ mod tests {
 
     #[test]
     fn past_fifty_carries_the_last_row_says_how_many_more_and_promises_no_search() {
-        // The oldest of them all is stuck, so a cut made before the
-        // ranking would hide it.
+        // The oldest of the seventy is stuck, older than all but one
+        // of the seventy-three, so a cut made before the ranking
+        // would hide it.
         let inputs = with_more(70, "stuck");
         let rows = keys(&inputs);
         assert_eq!(rows.len(), 50, "an answer holds fifty rows at the most");
         assert_eq!(
             (rows[0].0.as_str(), &rows[0].1["hue"]),
             ("s-many00:2026-12-14T07:00:00.000Z", &json!("alert")),
-            "the ill one leads though it is the oldest of seventy-three"
+            "the ill one leads though all but one of seventy-three are newer"
         );
         assert_eq!(
             rows[48].0, "s-many24:2026-12-14T07:00:24.000Z",
@@ -409,6 +410,26 @@ mod tests {
             (&rows[49].1["name"], &rows[49].1["hue"]),
             (&json!("14 More"), &json!("alert")),
             "eleven refused are among those it stands for, so it isn't muted"
+        );
+    }
+
+    #[test]
+    fn where_only_the_late_are_past_the_cut_the_last_row_wears_the_warning() {
+        let inputs = contract::inputs_but(|realm| {
+            realm["carry"] = json!({});
+            for at in 0..60 {
+                let when = format!("2026-12-14T07:00:{at:02}.000Z");
+                realm["carry"][format!("s-many{at:02}:{when}")] = json!({"kind": "carry",
+                    "at": when, "by": "person", "session": format!("s-many{at:02}"),
+                    "address": format!("MANY{at:02}"), "quest": "", "from": "harbour",
+                    "to": "tern", "state": "carrying"});
+            }
+        });
+        let rows = keys(&inputs);
+        assert_eq!(
+            (&rows[49].1["name"], &rows[49].1["hue"]),
+            (&json!("11 More"), &json!("warning")),
+            "eleven five hours on their way are under it, and none ill"
         );
     }
 }

@@ -103,7 +103,8 @@
   eight rows, Cells with nothing typed is within fifty and at a full desk is exactly
   fifty, a lens shows twelve and its fold, a fold's place and a
   search list fifty, a search finding a closed orchestrator by its name as it
-  rests, and a cell's page holds the same rows, twelve of whom it talks with;
+  rests, after a cell found as well and never one the realm holds a cell for, and a
+  cell's page holds the same rows, twelve of whom it talks with;
   and each line he typed to a cell is read once from the harness's record, whole, of
   the last two days' plain files named for their day, the last thirty-two by name and
   a megabyte a look, never a link, a fifo or a line handed over at a start, only where
@@ -133,7 +134,7 @@
   headline counting them by how they stand and saying none on a day of none; a name
   asked on the socket is answered from the loop's realm with its network's place,
   letter for letter, or as no network's, or as not to be told until the node has
-  said anything, one by no name answered at once, and says so by that name where no loop
+  answered for its networks, one by no name answered at once, and says so by that name where no loop
   answers in time; and a cell whose ask he put off keeps the ask as its row's note
   while it stands as it would wanting nothing, but where it is stuck or out of
   reach; a talk of his still on its way says

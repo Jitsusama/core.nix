@@ -1904,8 +1904,8 @@ fn json_lines_say_each_network_then_each_cell() {
                "title_by": "given", "lead": "ASKS01", "lead_by": "standing", "glyph": "triangle",
                "within": "orchestration.harbor", "cells": ["ASKS01"],
                "machines": ["skiff"],
-               "counts": {"needs-you": 1, "stuck": 0, "moving": 0, "quiet": 0, "dormant": 0,
-                          "unreachable": 0}}),
+               "counts": {"needs-you": 1, "stuck": 0, "paused": 0, "moving": 0, "quiet": 0,
+                          "dormant": 0, "unreachable": 0}}),
         "a network whole"
     );
     assert_eq!(
