@@ -67,9 +67,10 @@ harness/tests/package/code/package-files.ts
 # Biome's configs at any depth and the plugins they load: merge-gate.sh
 # lays main's over a head that changes one and names what main's would
 # fault (its `config_names` and `*.grit`). It refuses nothing by them
-# today, and they are listed all the same.
-harness/**/biome.json
-harness/**/biome.jsonc
-harness/**/.biome.json
-harness/**/.biome.jsonc
+# today, and they are listed all the same. The four names a config
+# goes by are one line: the repository's gate lets no pass stand by a
+# list with a line that names no file main holds, and main holds a
+# config by one name alone. The line takes in any file whose name
+# holds a config's, which costs a pass and judges nothing wrongly.
+harness/**/*biome.json*
 harness/**/*.grit
