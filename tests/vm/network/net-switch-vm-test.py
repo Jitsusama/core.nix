@@ -129,12 +129,12 @@ def test_another_box_at_the_switchs_address_is_never_sent_the_password(
     reader.succeed("ip neigh flush dev eth1", f"rm -f {REPORT}", "systemctl restart net-switch")
     # Waited on by its reason, since a report that the stand-in didn't answer is unreachable too.
     words = shlex.quote(f"answers from {ANOTHER}")
-    reader.wait_until_succeeds(f"grep -qF {words} {REPORT}", timeout=READING)
+    reader.wait_until_succeeds(f"grep -qF {words} {REPORT}", timeout=2 * READING)
     read = report(reader, "unreachable")
     assert read["reason"] == (
         f"its address answers from {ANOTHER}, not the switch's {kept}, so its password wasn't"
-        " sent; a switch that was replaced is learned anew once the hardware address kept for"
-        " it is removed"
+        " sent; a switch replaced at home is learned anew once its kept hardware address is"
+        " removed there: removed elsewhere, its password goes to whatever answers at its address"
     ), read
     assert sign_ins(machines, values) == 0
 

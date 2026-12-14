@@ -4,6 +4,8 @@ use std::collections::HashSet;
 use std::io;
 use std::sync::Mutex;
 
+use terminal_kit::Exit;
+
 use super::super::tests::device;
 use super::*;
 use crate::sources::samsung::tests as tv;

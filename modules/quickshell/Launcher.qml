@@ -13974,7 +13974,8 @@ Scope {
             // walks every thing's verbs.
             openVerbsWeighed = footVerbsWeigh();
             lap("verbs");
-            // The foot's room once the line is back on the find: set
+            // The foot's room once the line is back on the find, or
+            // stays in the normal a kept card landed in (takenIn): set
             // before, the rows noted their keys while it was still in
             // the normal it closed in, and the find opened with normal's
             // room, cutting the glance's date and charge.

@@ -10,7 +10,7 @@
 //! ask would hear them.
 
 use super::carried::{carried, heard};
-use super::carried_beside::{as_its_links_end, tells_its_session};
+use super::carried_beside::{as_its_links_end, tells_its_session, told_carrying};
 use super::carries_itself::{
     PlayedSession, asks as session_asks, carry_to, listed, skiff_given_a_session_alone,
     told_its_session,
@@ -757,11 +757,7 @@ async fn the_persons_carry_home_from_a_machine_that_cant_read_its_machines_besid
     let told = tells_its_session(&end, "kestrel").await;
     stopped(&skiff);
     assert!(
-        matches!(
-            &told,
-            Answer::Ok(Response::Steered { machine, by: None, carries_on: false, carries_with: false })
-                if machine == "skiff"
-        ),
+        told_carrying(&told, false),
         "its seat is told, and its node carries nothing on: {told:?}"
     );
 }

@@ -91,10 +91,17 @@ const NEIGHBOURS: &str = "/proc/self/net/arp";
 /// switch anew without a restart.
 const KNOWN: &str = "hardware-address";
 
-/// The way out where the box at the address isn't the one kept, said with
-/// why the password wasn't sent.
-const RELEARN: &str =
-    "a switch that was replaced is learned anew once the hardware address kept for it is removed";
+/// The way out where the box at the address isn't the one kept, said after
+/// why the password wasn't sent or its status read, with where it's safe:
+/// the box there is most often another network's, not a new switch.
+const RELEARN: &str = "; a switch replaced at home is learned anew once its kept hardware \
+     address is removed there: removed elsewhere, its password goes to whatever answers at its \
+     address";
+
+/// Why no box at the address is known to be the switch where one is kept
+/// and the table lists none: an address off this network, which a gateway
+/// may answer, is never listed, and at home the switch just answered.
+const UNLISTED: &str = "no hardware address is listed for its address";
 
 /// Whether the box at the switch's address is one a round may send the
 /// password to. Another network may use the home's range, another eero
@@ -103,11 +110,13 @@ const RELEARN: &str =
 /// anyone on that network to read. So a round signs in only where the
 /// neighbour table lists, for the address, the hardware address the switch
 /// first served its status from. Before it ever has, every box at the
-/// address is sent it until one serves a status, so a reader's first start
-/// must be at home, as a machine is set up; and where the kept address is
-/// lost, no box is. The hardware address is no secret on the network the
-/// switch is on, so a box there claiming it is still sent the password,
-/// which goes in the clear for as long as the switch signs in by HTTP.
+/// address is sent it each round until one serves a status, so the reader
+/// must first run at home, as a machine is set up, and its kept file be
+/// removed only there; and where the kept address is lost, no box is. A
+/// status is read only from the box kept, as the table lists it now. The
+/// hardware address is no secret on the network the switch is on, so a
+/// box there claiming it is still sent the password, which goes in the
+/// clear for as long as the switch signs in by HTTP.
 struct Here<'a> {
     known: Kept<&'a str>,
     /// What the neighbour table lists for an address. It's asked once each
@@ -168,19 +177,27 @@ impl Here<'_> {
             ));
         }
         let Some(there) = there else {
-            return Some(
-                "no hardware address is listed for its address, so its password wasn't sent".into(),
-            );
+            return Some(format!("{UNLISTED}, so its password wasn't sent"));
         };
         self.other(&there)
-            .map(|other| format!("{other}, so its password wasn't sent; {RELEARN}"))
+            .map(|other| format!("{other}, so its password wasn't sent{RELEARN}"))
     }
 
-    /// What the box at `address` is, where the table lists one other than
-    /// the switch kept: a box elsewhere, whatever it serves. Where nothing
-    /// is kept or listed, no box is known to be another.
-    fn stranger(&self, address: &str) -> Option<String> {
-        (self.there)(address).and_then(|there| self.other(&there))
+    /// Why what the box at `address` serves isn't the switch's, where it
+    /// isn't known to be: the table lists another than the one kept, or
+    /// none while one is kept, or what's kept is lost; with what to say
+    /// after. Only before the switch is learned is a status read from any
+    /// box, as it must be to learn it.
+    fn stranger(&self, address: &str) -> Option<(String, &'static str)> {
+        match (self.known, (self.there)(address)) {
+            (Kept::Unlearned, _) => None,
+            (Kept::Lost(why), _) => Some((
+                format!("the hardware address kept for it {why}"),
+                " until that file is removed",
+            )),
+            (Kept::Is(_), None) => Some((UNLISTED.to_owned(), "")),
+            (Kept::Is(_), Some(there)) => self.other(&there).map(|other| (other, RELEARN)),
+        }
     }
 
     fn other(&self, there: &str) -> Option<String> {
@@ -262,11 +279,13 @@ impl Keeping {
         match (&self.known, file) {
             (Kept::Unlearned, _) => Some(format!(
                 "no hardware address is kept for the switch yet: the first box at {address} to \
-                 serve its status is kept as it"
+                 serve its status is kept as it, and until one does every box there is sent its \
+                 password"
             )),
             (Kept::Is(known), Some(file)) => Some(format!(
                 "the switch is kept as the box answering from {known}, at {file}: removing that \
-                 file learns it anew"
+                 file at home learns it anew, and removing it elsewhere sends its password to \
+                 whatever answers there"
             )),
             (Kept::Lost(why), Some(file)) => Some(format!(
                 "the switch's hardware address at {file} {why}: no box is sent its password until \
@@ -411,8 +430,8 @@ fn password() -> Option<String> {
 /// still hold no status was refused, so the password isn't sent again; one
 /// it didn't answer may still have started the session, so only the read
 /// after it says whether to send it again. The password goes only to the
-/// box `here` lets it go to, and a status is read only from a box it
-/// doesn't know to be another.
+/// box `here` lets it go to, and a status is read only from the box it
+/// keeps as the switch, or from any before it keeps one.
 fn round(
     agent: &Agent,
     address: &str,
@@ -429,24 +448,26 @@ fn round(
         reason,
         status,
     };
+    // A status takes no secret to serve, so a box elsewhere holding the
+    // switch's address may serve one, from a session of its own or none:
+    // said as the switch's, it would read as home. So each status read,
+    // the first or one after a sign-in, asks the table first.
+    let read = |status| match here.stranger(address) {
+        Some((what, then)) => report(
+            SourceState::Unreachable,
+            Some(format!(
+                "{what}, so what it serves isn't read as the switch's{then}"
+            )),
+            None,
+        ),
+        None => report(SourceState::Answering, None, Some(status)),
+    };
     let first = match pages(agent, address, patience, until) {
         Ok(first) => first,
         Err(why) => return report(SourceState::Unreachable, Some(why), None),
     };
     if let Ok(status) = switch::parse(&first) {
-        // A status takes no secret to serve, so a box elsewhere holding
-        // the switch's address may serve one, from a session of its own
-        // or none: said as the switch's, it would read as home.
-        if let Some(other) = here.stranger(address) {
-            return report(
-                SourceState::Unreachable,
-                Some(format!(
-                    "{other}, so what it serves isn't read as the switch's; {RELEARN}"
-                )),
-                None,
-            );
-        }
-        return report(SourceState::Answering, None, Some(status));
+        return read(status);
     }
     let Some(password) = password else {
         return report(
@@ -466,7 +487,7 @@ fn round(
             Sent::Unanswered(why) => Some(why),
         };
         match pages(agent, address, patience, until).map(|pages| switch::parse(&pages)) {
-            Ok(Ok(status)) => return report(SourceState::Answering, None, Some(status)),
+            Ok(Ok(status)) => return read(status),
             Ok(Err(why)) if unanswered_by.is_none() => {
                 return report(
                     SourceState::SignedOut,
@@ -671,3 +692,7 @@ mod tests;
 #[cfg(test)]
 #[path = "switch_reader_kept_tests.rs"]
 mod kept_tests;
+
+#[cfg(test)]
+#[path = "switch_reader_here_tests.rs"]
+mod here_tests;

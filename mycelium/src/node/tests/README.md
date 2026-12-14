@@ -1053,6 +1053,17 @@ areas sharing one would hide one from a reader:
   as moved by no rule the machine declares, and neither said of
   one judged where that is known. What it says of the surface a
   sprout says asks it is kept apart, in `sprout_said/`.
+- `steer_asked.rs`: what a steer bears of the surface that asks it.
+  One that names none lays no word of who asked, is answered none
+  and has the log say nothing of a surface; and who asked, handed
+  in a steer's own words, is left off its line. One the declared
+  program says a surface asks lays who asked on its line, the
+  person, the surface and when, and is answered the surface, the
+  log saying the proof; a word an agent's asker says, or one in no
+  plain word, is dropped, the log saying why, and the steer told
+  without it; a wake, which leaves no line, is answered none; and
+  a steer that is refused has the line of its surface said all the
+  same.
 - `business.rs`: what a node says it has on each machine it links
   itself. How many sessions it holds there, none whose end was heard;
   how many parked ones, said apart, so their room is none with
@@ -1515,8 +1526,12 @@ areas sharing one would hide one from a reader:
   anything began it. The node begins no holder for it and asks it
   of no other machine, keeps it as refused and says so in its log;
   one whose asker only ended its own saying, and one asked under a
-  name, are begun as they were. Linux's alone: a Mac's kernel
-  names no process of an asker wholly gone.
+  name, are begun as they were. And one asked under a name whose
+  asker hung up while the node still read its store: let go with
+  nothing begun and nothing booked, begun by its asker's next ask
+  under the name, and begun once however often it is asked.
+  Linux's alone: a Mac's kernel names no process of an asker
+  wholly gone.
 - `asker_untold.rs`: a start whose asker nothing tells the node
   of, as a Mac's kernel tells it nothing of one wholly gone. It is
   judged an agent fenced strictly, never looser, and begins

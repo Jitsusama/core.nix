@@ -48,9 +48,10 @@ async fn a_piece_refused_the_count_shuts_the_feed_so_the_send_after_it_fails() {
     );
 }
 
-// A feed holds one piece and no more, which bounds how much of a
-// run's input waits where nothing takes it: with one piece let in,
-// a send beside it finds the feed full.
+// A feed holds one piece and no more: with one piece let in, a
+// send beside it finds the feed full. That bounds what waits in
+// the feed alone; what reads a run's input ahead of its feed keeps
+// a bound of its own.
 #[tokio::test]
 async fn a_feed_holds_one_piece_so_a_send_beside_it_finds_it_full() {
     let (feeder, _pieces, _taken) = counted_with_a_piece_waiting().await;
@@ -62,21 +63,39 @@ async fn a_feed_holds_one_piece_so_a_send_beside_it_finds_it_full() {
 }
 
 // A feed holds one piece, so more sends may wait behind the piece
-// that is refused. Taking that piece lets one of them in before
-// the feed is shut, and no more: of two that wait one at most is
-// let in, which is handed to nobody and is none of the count, and
-// the other fails as any send after does.
+// that is refused. On a runtime of one thread, the only kind this
+// crate builds and the kind this case runs on, the feed is shut in
+// the turn that piece is taken, before a send that waits runs
+// again. The case holds what stands whichever send the runtime
+// wakes: of two that wait one at most is let in, nothing more is
+// handed on, nothing is counted, and a send after them fails.
 #[tokio::test]
 async fn of_the_sends_that_wait_behind_a_refused_piece_one_at_most_is_let_in() {
     let (feeder, mut pieces, taken) = counted_with_a_piece_waiting().await;
+    let begun = Arc::new(AtomicU64::new(0));
     let behind = [b"efgh", b"ijkl"].map(|piece| {
-        let feeder = feeder.clone();
-        tokio::spawn(async move { feeder.send(Some(piece.to_vec())).await.is_ok() })
+        let (feeder, begun) = (feeder.clone(), begun.clone());
+        tokio::spawn(async move {
+            begun.fetch_add(1, Ordering::AcqRel);
+            feeder.send(Some(piece.to_vec())).await.is_ok()
+        })
     });
     // The case's thread is the only one that runs its tasks, so this
     // lets both sends start and find the feed full before a piece is
     // taken.
     tokio::task::yield_now().await;
+    assert_eq!(
+        begun.load(Ordering::Acquire),
+        2,
+        "wanted both sends begun before a piece is taken"
+    );
+    let ended = behind.iter().filter(|sent| sent.is_finished()).count();
+    assert_eq!(
+        ended, 0,
+        "wanted both sends waiting on the full feed before a piece is taken"
+    );
+    // Each answers without a wait: the refused piece is in the feed,
+    // and past it the feed is shut.
     for what in ["the piece refused", "what was let in behind it"] {
         assert_eq!(
             tokio::time::timeout(PATIENCE, pieces.recv()).await,
