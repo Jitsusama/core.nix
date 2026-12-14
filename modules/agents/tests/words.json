@@ -408,10 +408,12 @@
       "in": "agents",
       "name": "Landed",
       "said": {
+        "approvedOn": "on your words: {words}",
         "count": "{count} landed",
         "kind": "landing",
         "noMesh": "not sent: the mesh isn't running",
         "none": "none today",
+        "notWithdrawn": "not withdrawn",
         "read": "read",
         "sending": "sending",
         "sent": "sent to {to}",
@@ -419,6 +421,7 @@
         "toNoOne": "no one to tell: the landing names no quest or session",
         "today": "{count} today",
         "unsent": "not sent: {why}",
+        "withdrawn": "session says withdrawn",
         "yesterday": "yesterday"
       },
       "tells": {
