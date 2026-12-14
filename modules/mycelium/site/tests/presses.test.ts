@@ -189,6 +189,10 @@ it("counts no press spent on letting go as half of a double press", () => {
   assert.equal(presses.twice, false, "the first let go of what was held");
   press();
   assert.equal(presses.twice, true, "the two after it are a double press");
+  presses.spent();
+  assert.equal(presses.twice, false, "the second of a pair let go of what was held");
+  press();
+  assert.equal(presses.twice, false, "one press after it is alone");
 });
 
 it("counts a second finger as no press of a double press", () => {

@@ -275,15 +275,16 @@ function press(): void {
 
 /**
  * Lets go of the cell the keys hold, and says so: nothing is ringed, named whole or lit.
- * With no cell held it lets go of the network held, a layer a press.
+ * With no cell held it lets go of the network held, a layer a press, and says it did.
  */
-function letGo(): void {
+function letGo(): boolean {
   if (cursor === null && network !== null) {
     dropNetwork();
-    return;
+    return true;
   }
   [cursor, last, note] = [null, undefined, LET_GO];
   draw();
+  return false;
 }
 
 /** Steps back out of the cell that is open. */
@@ -419,13 +420,12 @@ map.addEventListener("click", (event) => {
   const id = markAt(event.target);
   // A press on a mark goes in to it, or back out of the one open; one on open ground shuts
   // what is open, and with nothing open lets go of the cell the keys hold, then of the
-  // network. That last fits the whole web, so its press is half of no double press, which
-  // would step closer about a place that just moved.
+  // network. That last clears and leaves the view as it is, so its press is half of no
+  // double press: a step closer as well is more than a press that clears asks.
   if (id === undefined && open === null) {
-    if (cursor === null && network !== null) {
+    if (letGo()) {
       hands.spent();
     }
-    letGo();
   } else {
     openCell(id === undefined || id === open ? null : id);
   }
