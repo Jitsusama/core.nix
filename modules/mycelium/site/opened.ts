@@ -129,6 +129,8 @@ function saysOf(cell: Cell): string {
       return cell.wants ?? "needs you";
     case "stuck":
       return "stuck, waiting to be resumed";
+    case "unreached":
+      return STANDING_WORD.unreached;
     case "moving":
       return cell.doing ?? (cell.receptor ? "reading" : "in a turn");
     case "dormant":
@@ -392,24 +394,36 @@ function cellRows(web: Web, ids: readonly string[]): Row[] {
 }
 
 /**
- * Since when a session's last turn ended, by the clock, or nothing where
- * it had none, or its record says one that is no time: the clock's
- * formatter throws on that, and a record's word is whatever was told.
+ * Since `when`, by the clock, or nothing where a record says none, or one
+ * that is no time: the clock's formatter throws on that, and a record's
+ * word is whatever was told.
  */
-function sinceOf(cell: Cell, at: string): string {
-  const last = cell.usage?.last_turn ?? null;
-  return last === null || Number.isNaN(Date.parse(last)) ? "" : `since ${dayClock(last, at)}`;
+function sinceWords(when: string | null, at: string): string {
+  return when === null || Number.isNaN(Date.parse(when)) ? "" : `since ${dayClock(when, at)}`;
 }
+
+/** Since when a session's last turn ended, by the clock, or nothing where it had none. */
+function sinceOf(cell: Cell, at: string): string {
+  return sinceWords(cell.usage?.last_turn ?? null, at);
+}
+
+/** What a cell out of reach says after since when, where it had parked before. */
+const HAD_PARKED = "it had parked";
 
 /**
  * How a session that asks nothing stands, the line over its facts: one
- * that waits says since when, where it has ended a turn, and any other
- * what it says of itself. One that asks, or is stuck, says so under its
- * name, with since when, so here it says nothing.
+ * that waits says since when, where it has ended a turn, one out of reach
+ * since when its machine has been, and that it had parked where it had,
+ * and any other what it says of itself. One that asks, or is stuck, says
+ * so under its name, with since when, so here it says nothing.
  */
 function standsOf(cell: Cell, at: string): string {
   if (toneOf(cell) !== "") {
     return "";
+  }
+  if (cell.out !== undefined) {
+    const reach = [saysOf(cell), sinceWords(cell.out.since, at)].filter(Boolean).join(" ");
+    return cell.out.parked ? `${reach}; ${HAD_PARKED}` : reach;
   }
   const since = sinceOf(cell, at);
   return cell.standing === "quiet" && since !== "" ? `waiting ${since}` : saysOf(cell);

@@ -38,6 +38,21 @@
   opacity: 0.55;
 }
 
+/* Out of reach: a ring cut in two, as the line to its machine is cut, in
+   the soft ink, since nothing is known of it until that machine answers.
+   It never wears the alert's ink: its machine's row does, once. The cuts
+   are shares of the ring, which says its length as 100 (web.ts), so they
+   are as plain on the smallest mark as on the largest, and lie on the
+   one slant at every size. */
+.cell.unreached {
+  fill: var(--background);
+  stroke: var(--muted);
+  stroke-width: 1.5;
+  stroke-dasharray: 32 18;
+  stroke-dashoffset: 3.5;
+  stroke-linecap: butt;
+}
+
 .cell.husk {
   fill: var(--background);
   stroke: var(--gold);
@@ -111,6 +126,20 @@
 .ol .cells .silent::before {
   border: 1px solid var(--muted);
   opacity: 0.55;
+}
+
+/* Out of reach: the same ring in the soft ink, cut in two on the same
+   slant by a mask, as the mark at work is cut to a disc; dashed where a
+   browser has no mask. */
+.ol .cells .unreached::before {
+  border: 1.25px dashed var(--muted);
+}
+
+@supports (mask: none) {
+  .ol .cells .unreached::before {
+    border-style: solid;
+    mask: conic-gradient(from 77.4deg, black 32%, transparent 0 50%, black 0 82%, transparent 0);
+  }
 }
 
 .ol .cells .receptor::before {

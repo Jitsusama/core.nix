@@ -13,7 +13,7 @@
 import { loadsDrawn } from "./loads.ts";
 import { type Aside, cellAddress, type Opened, type Row, type Way } from "./opened.ts";
 import type { Line } from "./outline.ts";
-import type { Drawn } from "./web.ts";
+import { type Drawn, RING_LENGTH } from "./web.ts";
 
 /** `words` made safe to put in markup. */
 function escaped(words: string): string {
@@ -43,13 +43,17 @@ const ASIDE_MARKS: Readonly<Record<Aside["kind"], string>> = {
   place: sketch('<path d="M3 13C3 7 7 3 13 3c0 6-4 10-10 10zM3 13 9 7"/>'),
 };
 
-/** A cell's mark as the map draws it, small: filled at work, hollow waiting, square a receptor. */
+/**
+ * A cell's mark as the map draws it, small: filled at work, hollow waiting, square a
+ * receptor, and for one out of reach a ring the sheet cuts in two, by shares of its length.
+ */
 function cellMark(drawn: Drawn, tone: Line["tone"]): string {
   const ring = tone === "" ? "" : `<circle class="ring ${tone}" cx="8" cy="8" r="6.6"/>`;
+  const cut = drawn === "unreached" ? ` pathLength="${RING_LENGTH}"` : "";
   const shape =
     drawn === "receptor"
       ? '<rect class="cell receptor" x="4.5" y="4.5" width="7" height="7" rx="1.2"/>'
-      : `<circle class="cell ${drawn}" cx="8" cy="8" r="4"/>`;
+      : `<circle class="cell ${drawn}" cx="8" cy="8" r="4"${cut}/>`;
   return sketch(`${shape}${ring}`);
 }
 
