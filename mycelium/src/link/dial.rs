@@ -1361,6 +1361,8 @@ mod tests {
 
     use super::*;
 
+    mod path_moves;
+
     // Council 000164 (F3, F9), 7 December 2026: a hello's name is
     // shaped by nothing before it is weighed against the way dialled,
     // so a far end may say one that holds a space. Cut at its first
