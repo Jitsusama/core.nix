@@ -22,6 +22,11 @@ the one both probes share (skill/seen.js), so this holds the keys probe to
 it too.
 The probe's path comes from WEB_SKILL, as the check running this sets it,
 and its browser and tab from probe_browser.py, loaded as a plugin.
+
+Long because the forms of a list left to the browser are one table that one
+test walks, and they and the focus cases share one probe, one way of drawing
+a page and the words the probe answers with, which splitting them would copy
+into each.
 """
 
 import json
@@ -364,6 +369,14 @@ LEFT = {
         "",
         "",
     ),
+    "a popover slotted in a component slotted into a sheet in a shadow root": (
+        f'<div id="shell"><div id="host">{CARD.format("")}</div></div>',
+        'at("host").attachShadow({ mode: "open" }).innerHTML = "<slot></slot>";'
+        + IN_A_SHADOW.format('at("shell")', "<dialog><slot></slot></dialog>", "showModal")
+        + f" {AS_A_CARD}",
+        "",
+        "",
+    ),
     "a modal dialog with a modal dialog up at rest beside it": (
         DIALOG.format("") + '<dialog id="tip"><p>A note</p></dialog>',
         AS_A_SHEET,
@@ -437,6 +450,7 @@ SHEET_STAYS = {
     "a dialog closed by any in a dialog closed by none",
     "a popover slotted into a sheet in a shadow root",
     "a popover slotted in a component in a dialog closed by none",
+    "a popover slotted in a component slotted into a sheet in a shadow root",
 }
 # Two sheets up as the page loads, the list to come up bare in the first: with no key between
 # the two a browser closes both on one Escape, and the list goes with its sheet.
