@@ -187,7 +187,7 @@ function personsLines(
  */
 export function personsNewestLine(
 	branch: readonly unknown[],
-	args: readonly string[] = process.argv.slice(2),
+	args: readonly string[] = commandLine(),
 	doubted: boolean = nodeToAsk(process.env) !== undefined,
 ): string | undefined {
 	return personsLines(branch, args, doubted).at(-1);
@@ -201,7 +201,7 @@ export function personsNewestLine(
 export function personSpokeAfter(
 	branch: readonly unknown[],
 	place: number,
-	args: readonly string[] = process.argv.slice(2),
+	args: readonly string[] = commandLine(),
 	doubted: boolean = nodeToAsk(process.env) !== undefined,
 ): boolean {
 	return (
