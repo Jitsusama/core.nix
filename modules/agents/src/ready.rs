@@ -55,7 +55,7 @@ pub const MAKERS: Makers = Makers {
         ("network", crate::surveyed::network),
         ("machines", crate::surveyed::machines),
         ("machine", crate::surveyed::machine),
-        ("health", crate::surveyed::health),
+        ("health", crate::starts_stopped::health),
         ("footprint", crate::surveyed::footprint),
         (crate::carried_place::PLACE, crate::carried_place::made),
     ],
@@ -65,6 +65,7 @@ pub const MAKERS: Makers = Makers {
         (crate::cell_page::DRAWER, crate::cell_page::drawer),
         (crate::network_page::DRAWER, crate::surveyed::network_drawer),
         (crate::machine_page::DRAWER, crate::surveyed::machine_drawer),
+        (crate::starts_stopped::DRAWER, crate::starts_stopped::drawer),
     ],
 };
 
