@@ -235,31 +235,44 @@ fn answer(answered: &str, erred: &str, place: Option<&str>) -> Result<Started, V
         let wrote = erred.lines().map(str::trim).find(|line| !line.is_empty());
         return Err(unsprouted(wrote.unwrap_or("mycelium said nothing")));
     };
-    let started = &said["Ok"]["Started"];
+    if let Some(begun) = begun(&said["Ok"]["Started"]) {
+        return Ok(begun);
+    }
+    let plainly = || said["Err"].as_str().map(unsprouted);
+    let why = judged(&said["Refused"], place).or_else(plainly);
+    Err(why.unwrap_or_else(|| unsprouted("the node answered no start")))
+}
+
+/// The start a node's `Started` says, which is one only where it
+/// names the hold it runs under.
+fn begun(started: &Value) -> Option<Started> {
     let text = |field: &str| {
         let said = started[field].as_str().map(one_line)?;
         Some(said.trim().to_owned()).filter(|said| !said.is_empty())
     };
-    if let Some(held) = text("held") {
-        // An address is letters and figures, and is read as one only
-        // where it is: it's typed back at a command line.
-        let lettered = |word: &String| word.bytes().all(|byte| byte.is_ascii_alphanumeric());
-        return Ok(Started {
-            machine: text("machine").unwrap_or_default(),
-            held,
-            address: text("address").filter(lettered),
-        });
-    }
-    let refused = &said["Refused"];
+    // An address is letters and figures, and is read as one only
+    // where it is: it's typed back at a command line.
+    let lettered = |word: &String| word.bytes().all(|byte| byte.is_ascii_alphanumeric());
+    Some(Started {
+        held: text("held")?,
+        machine: text("machine").unwrap_or_default(),
+        address: text("address").filter(lettered),
+    })
+}
+
+/// The line's parts for what a node's `Refused` says of work asked
+/// into `place`: the window's words for one that wants a place and
+/// for a zone or folder that names none, else the node's own, and
+/// none where it says no why.
+fn judged(refused: &Value, place: Option<&str>) -> Option<Vec<String>> {
     if refused["code"].as_str() == Some(NEEDS_FOLDER) {
-        return Err(UNPLACED.map(str::to_owned).to_vec());
+        return Some(UNPLACED.map(str::to_owned).to_vec());
     }
     let named = place.is_some_and(|place| !hosted(place));
     if named && refused["code"].as_str() == Some(NO_SUCH_PLACE) {
-        return Err(unnamed(&refused["nearest"]));
+        return Some(unnamed(&refused["nearest"]));
     }
-    let why = refused["why"].as_str().or_else(|| said["Err"].as_str());
-    Err(unsprouted(why.unwrap_or("the node answered no start")))
+    refused["why"].as_str().map(unsprouted)
 }
 
 /// The session that holds what was started, by the id the node keys
