@@ -488,28 +488,30 @@ fn only_haps_error_2_at_m4_is_a_forgetting() {
 }
 
 #[test]
-fn an_accessory_reset_on_its_own_screen_signs_as_another() {
-    // A reset draws it a new long-term key, so the key net kept no
-    // longer checks its signature, and it reads as forged.
-    let (ours, another_homes) = (controller(), controller());
-    let (_, kept) = paired(&ours);
-    let mut reset = Accessory::new(CODE);
-    setup(&mut reset, CODE, &another_homes, &SystemRandom::new()).expect("paired anew");
-    let missed = verify(&mut reset, &ours, &kept, &SystemRandom::new());
+fn a_wrong_code_is_refused_with_haps_error_2() {
+    let mut accessory = Accessory::new(CODE);
+    let missed = setup(
+        &mut accessory,
+        "123-45-679",
+        &controller(),
+        &SystemRandom::new(),
+    );
     assert!(
-        matches!(missed, Err(Missed::Forged)),
-        "a reset accessory: {missed:?}"
+        matches!(missed, Err(Missed::Said(Missed::AUTHENTICATION))),
+        "a wrong code: {missed:?}"
     );
 }
 
 #[test]
 fn an_http_refusal_is_the_accessorys_answer_not_a_lost_one() {
-    struct Refusing;
+    /// Answers each ask with `status` and `body`.
+    struct Refusing(u16, Vec<u8>);
     impl Exchange for Refusing {
         fn post(&mut self, path: &str, _: &[u8]) -> io::Result<Vec<u8>> {
             Err(io::Error::other(Refusal {
                 path: path.to_owned(),
-                status: 470,
+                status: self.0,
+                body: self.1.clone(),
             }))
         }
     }
@@ -520,10 +522,20 @@ fn an_http_refusal_is_the_accessorys_answer_not_a_lost_one() {
         }
     }
     let controller = controller();
-    let refused = remove(&mut Refusing, &controller);
+    let refused = remove(&mut Refusing(470, Vec::new()), &controller);
     assert!(
-        matches!(refused, Err(Missed::Answered(470))),
+        matches!(&refused, Err(Missed::Answered { path, status: 470 }) if path == "/pairings"),
         "an HTTP refusal: {refused:?}"
+    );
+    // HAP's error in the refusal's body says why, as in a 200's.
+    let busy = Items::new()
+        .with(kind::STATE, &[2])
+        .with(kind::ERROR, &[Missed::BUSY])
+        .bytes();
+    let put_off = remove(&mut Refusing(400, busy), &controller);
+    assert!(
+        matches!(put_off, Err(Missed::Said(Missed::BUSY))),
+        "a refusal saying HAP's busy: {put_off:?}"
     );
     let lost = remove(&mut Lost, &controller);
     assert!(
