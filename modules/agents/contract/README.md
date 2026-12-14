@@ -1228,7 +1228,9 @@ finds itself doing one of those asks for the row instead.
   bare join. A cell its holder keeps parked here is woken by the press, and
   once the node says it took the wake a new ostiole opens on it, as (3),
   and waits for the cell to run; its wake opens no window of its own, and a
-  wake refused, or answered after thirty seconds, opens none. One no holder
+  wake refused opens none. Where the focus moved since the press, or the
+  node answered after thirty seconds, the ostiole opens without the focus,
+  and one already on the cell isn't raised. One no holder
   keeps this boot is reopened where it left off, in a pi window of its own.
   An ostiole is asked only for a cell (3) has a way to open: one with no
   hold here, or no words to view or join it by, is refused as it's pressed.
