@@ -806,7 +806,6 @@
       "in": "agents",
       "name": "Cells",
       "said": {
-        "cell": "on {machine} · cell",
         "eyebrow": "on {realm} · cells",
         "lastAsked": "last asked: {ask}",
         "toFind": "{count} more · type to find",
@@ -1274,6 +1273,18 @@
       "id": "agents:shape",
       "in": "agents",
       "name": "Shape"
+    },
+    {
+      "command": "new",
+      "glyph": "resume",
+      "id": "verb:orchestrator:afresh",
+      "in": "agents",
+      "name": "Start Afresh",
+      "said": {
+        "gone": "{cwd} is gone · starts in {folder}",
+        "nowhere": "{cwd} is gone"
+      },
+      "verb": "start afresh"
     },
     {
       "command": "yank",

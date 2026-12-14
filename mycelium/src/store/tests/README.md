@@ -31,3 +31,13 @@ module of its `tests` that shares its helpers:
   machines, read as stopped since when and on whose word, rather than
   leaving or reading as lost, until a link to it comes up or its way in
   says anything else of it.
+- `stuck.rs`: what a store keeps of a session said to be stuck. The
+  word its machine's node said is read whole beside the session's
+  presence, from the folders as from the fake by one body of asserts,
+  and nowhere else: a put that says none clears it, a put refused
+  leaves the one that stood, none outlasts its presence or is read
+  beside a presence another says, one past the most kept is left out
+  and said in the log once, and this node's own word is told only
+  where it moved. The folders are read with their watch standing;
+  of them alone, none is read beside a file laid by another hand
+  that says another machine, or laid since its presence was let go.

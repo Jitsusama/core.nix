@@ -928,7 +928,10 @@ impl Inputs {
             family: &family,
             there: &there,
         };
-        closed::closed(&listed, &quests, &live, &known)
+        let closed = closed::closed(&listed, &quests, &live, &known);
+        // Each says its folders from home where the one it ran in is gone.
+        let homely = |record| crate::closed_row::homely(record, &self.home);
+        closed.into_iter().map(homely).collect()
     }
 
     /// The boot the sessions to reopen are of, and where the sessions'

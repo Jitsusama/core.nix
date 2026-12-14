@@ -14,10 +14,27 @@
 //! named every hour, and there was nothing of his to move off it. Its
 //! node's `holds` alone doesn't say so. That counts the programs the
 //! node holds running (`mycelium/src/hold/mod.rs`, `running`), and a
-//! session in a pi host has no holder, as one on a node that can't read
-//! its hold folder seems to have none. So a machine is empty only where
+//! session in a pi host has no holder. So a machine is empty only where
 //! its node holds none and no session a realm lists sits on it either,
 //! as mycelium's own placement weighs the two together.
+//!
+//! Empty is a reading and not a measured fact, and every doubt in it
+//! counts the machine. A row of now (`state` is `ready`) says what it
+//! holds now. One whose link rests or dropped keeps the room and the
+//! count its link last carried, and the sessions told of it since are
+//! answered only to `mycelium shown` (`mycelium/src/link/shown.rs`),
+//! which this doesn't read. It is judged by what it last said all the
+//! same ([`Crowded::lost`]), as every row was before a row's state was
+//! read: its machine may run on, and the hour a machine is most crowded
+//! is a likely one for its link to drop. Only a machine that is off
+//! isn't judged at all ([`Crowded::away`]): it has nothing to move.
+//! Every realm's list of sessions must have been read, and every
+//! session in it not ended must name its machine. Two things it can't
+//! see: a node that can't search its hold folder says it holds none
+//! (`hold::running`), and a fenced pi on a worker has no presence, so
+//! such a worker reads empty with sessions on it; and a session's state
+//! is its own word, so one that says it ended while it runs is not
+//! counted on its machine.
 
 use std::collections::BTreeSet;
 
@@ -98,56 +115,97 @@ pub struct Crowded {
     /// doesn't say so as a whole number, as a node from before `holds`
     /// doesn't.
     pub holds: Option<u64>,
+    /// Whether its row is of now: its node answers for it, or a link
+    /// carries what it says (its `state` is `ready`).
+    pub ready: bool,
+    /// Whether its machine is off: its `state` is `stopped`, as
+    /// mycelium's `Readiness` says it, on a word other than the two
+    /// mycelium says of a machine that runs still (`RUNS_STILL`), so
+    /// on its provider's. Nothing of now can be said of it, and
+    /// nothing is on it to move.
+    pub away: bool,
+    /// Whether its row is what a link last carried of a machine that
+    /// may run on: its `state` is `unreachable`, or `stopped` while it
+    /// runs still or with no word by whom. A row saying no state, or
+    /// one not known here, is none of the three: over as it says, and
+    /// holding nothing by no word of its.
+    pub lost: bool,
 }
 
 impl Crowded {
-    /// Whether nothing of Joel's is on it to move: its node holds none
-    /// running, and of the machines `with_sessions`, those a session
-    /// listed sits on, it is none. With the sessions unread it isn't
-    /// taken for empty.
+    /// Whether its node says it holds nothing running, of now or as a
+    /// link last carried it. Nothing of Joel's is on it to move where
+    /// it says so and no session listed sits on it either
+    /// ([`with_sessions`]), which the hour's measure asks.
     #[must_use]
-    pub fn empty(&self, with_sessions: Option<&BTreeSet<String>>) -> bool {
-        self.holds == Some(0) && with_sessions.is_some_and(|on| !on.contains(&self.machine))
+    pub fn bare(&self) -> bool {
+        (self.ready || self.lost) && self.holds == Some(0)
     }
 }
 
+/// What ends the words a machine is said stopped by while it runs
+/// still: it holds the node off for a while
+/// (`mycelium/src/link/membership.rs`, `HOLD_OFF`), or the node let its
+/// link rest (`mycelium/src/link/at_rest.rs`, `SAID`), as mycelium's
+/// own `facts::Stopped::runs_still` reads them.
+const RUNS_STILL: [&str; 2] = ["(mycelium hold-off)", "its link is let rest"];
+
+/// Whether a machine's row says it is off, and whether it is what a
+/// link last carried of one that may run on.
+fn not_of_now(machine: &serde_json::Value) -> (bool, bool) {
+    let state = machine["state"].as_str();
+    let off = state == Some("stopped")
+        && machine["stopped"]["by"]
+            .as_str()
+            .is_some_and(|by| !RUNS_STILL.iter().any(|still| by.ends_with(still)));
+    (
+        off,
+        !off && matches!(state, Some("stopped" | "unreachable")),
+    )
+}
+
 /// The machines a session sits on, busy or between turns, from each
-/// realm's `mycelium sessions` answer beside its name; `None` where no
-/// realm was asked or one's answer holds no list of sessions, so a
-/// machine isn't taken for empty on a list that went unread; a list
-/// read that names none is read, and says no machine has one. A session
-/// the node calls ended sits nowhere, having let go what it held, and a
-/// node calls a parked one ended (mycelium's `mesh::session`). One out
-/// of reach, whose machine may yet run it, or in a state not known
-/// here, sits where it says.
-#[must_use]
-pub fn with_sessions(sessions: &[(String, String)]) -> Option<BTreeSet<String>> {
+/// realm's `mycelium sessions` answer beside its name; else why they
+/// can't be said, so no machine is taken for empty on a doubt: no realm
+/// was asked, a realm's answer isn't a list of sessions, or a session
+/// not ended names no machine and may sit on any. An answer is read as
+/// the hour's other readers of it read one (`measures::cells_since`,
+/// `carried`): whole, as one document. A list read that names none is
+/// read, and says no machine has one. A session the node calls ended
+/// sits nowhere, having let go what it held, and a node calls a parked
+/// one ended (mycelium's `mesh::session`). One out of reach, whose
+/// machine may yet run it, or in a state not known here, sits where it
+/// says.
+pub fn with_sessions(sessions: &[(String, String)]) -> Result<BTreeSet<String>, String> {
     if sessions.is_empty() {
-        return None;
+        return Err("no realm's sessions read".to_owned());
     }
     let mut on = BTreeSet::new();
-    for (_, answer) in sessions {
-        let listed = serde_json::Deserializer::from_str(answer)
-            .into_iter::<serde_json::Value>()
-            .map_while(Result::ok)
-            .find_map(|said| said["Ok"]["Sessions"].as_array().cloned())?;
-        on.extend(
-            listed
-                .iter()
-                .filter(|session| session["state"].as_str() != Some("ended"))
-                .filter_map(|session| session["machine"].as_str())
-                .filter(|machine| !machine.is_empty())
-                .map(str::to_owned),
-        );
+    for (realm, answer) in sessions {
+        let read: serde_json::Value = serde_json::from_str(answer).unwrap_or_default();
+        let listed = read["Ok"]["Sessions"]
+            .as_array()
+            .ok_or_else(|| format!("{realm}'s sessions unread"))?;
+        for session in listed {
+            if session["state"].as_str() == Some("ended") {
+                continue;
+            }
+            let machine = session["machine"].as_str().unwrap_or_default();
+            if machine.is_empty() {
+                return Err(format!("a session of {realm} names no machine"));
+            }
+            on.insert(machine.to_owned());
+        }
     }
-    Some(on)
+    Ok(on)
 }
 
 /// The machines in a `mycelium machines` answer over their room while
 /// another has room; `None` when no document in it names the machines,
 /// so an answer that went unread isn't taken for an hour none was crowded.
 /// Each is named whatever it holds, a machine with room among them: which
-/// are empty is the caller's to say, by [`Crowded::empty`].
+/// are empty is the caller's to say, by [`Crowded::bare`] and the machines
+/// sessions sit on ([`with_sessions`]).
 #[must_use]
 pub fn crowded(answer: &str) -> Option<Vec<Crowded>> {
     let machines = machines(answer)?;
@@ -180,11 +238,15 @@ pub fn crowded(answer: &str) -> Option<Vec<Crowded>> {
             .iter()
             .filter_map(|m| {
                 let over = words(&m["room"]["over"]);
+                let (away, lost) = not_of_now(m);
                 (!over.is_empty()).then(|| Crowded {
                     machine: m["name"].as_str().unwrap_or_default().to_owned(),
                     over,
                     roomy: roomy.clone(),
                     holds: m["holds"].as_u64(),
+                    ready: m["state"].as_str() == Some("ready"),
+                    away,
+                    lost,
                 })
             })
             .collect(),
@@ -230,12 +292,18 @@ mod tests {
                     over: vec!["memory".into(), "cpu".into()],
                     roomy: vec!["mac".into()],
                     holds: None,
+                    ready: false,
+                    away: false,
+                    lost: false,
                 },
                 Crowded {
                     machine: "also-over".into(),
                     over: vec!["io".into()],
                     roomy: vec!["mac".into()],
                     holds: None,
+                    ready: false,
+                    away: false,
+                    lost: false,
                 },
             ],
             "a machine over its room beside one with room wasn't named, or one that takes \
@@ -273,58 +341,122 @@ mod tests {
     /// What its node holds is read only as a whole number, so each other
     /// shape is unsaid and the machine named as before; and a machine
     /// holding nothing is the commonest one with room, so it still counts
-    /// as room.
+    /// as room. A row saying no state says nothing of when it is of,
+    /// and is bare of nothing.
     #[test]
     fn what_a_crowded_machines_node_holds_is_read_and_one_holding_none_is_still_room() {
         let over = |name: &str, holds: &str| holding(&machine(name, r#""cpu""#, 0), holds);
         let answer = format!(
             r#"{{"Ok":{{"Machines":[{},{},{},{},{},{},{},{}]}}}}"#,
-            over("laid-on", r#""holds":0,"#),
-            over("held", r#""holds":3,"#),
-            over("unsaid", ""),
-            over("in-words", r#""holds":"0","#),
-            over("in-a-float", r#""holds":0.0,"#),
-            over("under-none", r#""holds":-1,"#),
-            over("null", r#""holds":null,"#),
+            over("laid-on", r#""holds":0,"state":"ready","#),
+            over("held", r#""holds":3,"state":"ready","#),
+            over("unsaid", r#""state":"ready","#),
+            over("in-words", r#""holds":"0","state":"ready","#),
+            over("in-a-float", r#""holds":0.0,"state":"ready","#),
+            over("under-none", r#""holds":-1,"state":"ready","#),
+            over("null", r#""holds":null,"state":"ready","#),
             holding(&machine("mac", "", 10), r#""holds":0,"#),
         );
         let read = crowded(&answer).unwrap_or_default();
         assert_eq!(
-            read.iter()
-                .map(|c| (c.machine.as_str(), c.holds))
-                .collect::<Vec<_>>(),
-            [
-                ("laid-on", Some(0)),
-                ("held", Some(3)),
-                ("unsaid", None),
-                ("in-words", None),
-                ("in-a-float", None),
-                ("under-none", None),
-                ("null", None),
-            ],
-            "what a machine over its room holds wasn't read as its node says it, or one was \
-             left unnamed"
-        );
-        assert!(
-            read.iter().all(|c| c.roomy == ["mac"]),
+            read.first().map(|c| c.roomy.clone()),
+            Some(vec!["mac".to_owned()]),
             "a machine holding nothing, over nothing and taking builds wasn't counted as \
              room: {read:?}"
         );
+        assert_eq!(
+            read.iter()
+                .map(|c| (c.machine.as_str(), c.holds, c.bare()))
+                .collect::<Vec<_>>(),
+            [
+                ("laid-on", Some(0), true),
+                ("held", Some(3), false),
+                ("unsaid", None, false),
+                ("in-words", None, false),
+                ("in-a-float", None, false),
+                ("under-none", None, false),
+                ("null", None, false),
+            ],
+            "what a machine over its room holds wasn't read as its node says it, or one \
+             was left unnamed"
+        );
+        let stateless = crowded(&format!(
+            r#"{{"Ok":{{"Machines":[{},{}]}}}}"#,
+            over("old-node", r#""holds":0,"#),
+            machine("mac", "", 10),
+        ));
+        assert_eq!(
+            stateless.map(|read| {
+                read.iter()
+                    .map(|c| (c.bare(), c.away, c.lost))
+                    .collect::<Vec<_>>()
+            }),
+            Some(vec![(false, false, false)]),
+            "a row that says no state was read as of now, or as one its node says isn't"
+        );
     }
 
-    /// `holds` counts the programs a node holds running, and a session in
-    /// a pi host has no holder, so a machine full of such sessions says it
-    /// holds none: only one no listed session sits on either is empty.
-    /// The sessions are in the shape a node serves them: a state of busy,
-    /// idle, ended or unreachable, a parked one ended with its presence
-    /// saying parked. Two realms that both answer are read together.
+    /// A row not of now says what a link last carried. One out of
+    /// reach, or stopped while its machine runs still, by either word
+    /// mycelium ends such a stop's with, or stopped with no word by
+    /// whom, is judged by it all the same, since its machine may run
+    /// on. Only one stopped on another word, its provider's, is off.
     #[test]
-    fn a_machine_is_empty_only_where_its_node_holds_none_and_no_session_sits_on_it() {
-        let realm = |name: &str, listed: &str| {
-            let answer = format!(r#"{{"Ok":{{"Sessions":[{listed}]}}}}"#);
-            (name.to_owned(), answer)
+    fn a_row_not_of_now_is_off_only_on_a_word_that_is_no_running_machines() {
+        let row = |name: &str, more: &str| holding(&machine(name, r#""cpu""#, 0), more);
+        let stopped = |by: &str| {
+            let record = format!(r#""stopped":{{"since":1,"said":1,"by":{by}}},"#);
+            format!(r#""holds":0,"state":"stopped",{record}"#)
         };
-        let read = vec![
+        let answer = format!(
+            r#"{{"Ok":{{"Machines":[{},{},{},{},{},{},{},{},{}]}}}}"#,
+            row("dropped", r#""holds":0,"state":"unreachable","#),
+            row("dropped-held", r#""holds":3,"state":"unreachable","#),
+            row(
+                "held-off",
+                &stopped(r#""refused until 19:10 (mycelium hold-off)""#)
+            ),
+            row("resting", &stopped(r#""its link is let rest""#)),
+            row("unsaid-why", r#""holds":0,"state":"stopped","#),
+            row("by-no-words", &stopped("7")),
+            row("halted", &stopped(r#""halted is TERMINATED""#)),
+            row("said-inside", &stopped(r#""its link is let rest no more""#)),
+            machine("mac", "", 10),
+        );
+        let read = crowded(&answer).unwrap_or_default();
+        let (lost, off) = ((false, true), (true, false));
+        assert_eq!(
+            read.iter()
+                .map(|c| (c.machine.as_str(), (c.away, c.lost), c.bare()))
+                .collect::<Vec<_>>(),
+            [
+                ("dropped", lost, true),
+                ("dropped-held", lost, false),
+                ("held-off", lost, true),
+                ("resting", lost, true),
+                ("unsaid-why", lost, true),
+                ("by-no-words", lost, true),
+                ("halted", off, false),
+                ("said-inside", off, false),
+            ],
+            "a row out of reach, or stopped while its machine runs still or by no word, \
+             wasn't read as what a link last carried, or one stopped on another word \
+             wasn't read as off and bare of nothing"
+        );
+    }
+
+    /// A realm's `mycelium sessions` answer listing `listed`, by its name.
+    fn realm(name: &str, listed: &str) -> (String, String) {
+        let answer = format!(r#"{{"Ok":{{"Sessions":[{listed}]}}}}"#);
+        (name.to_owned(), answer)
+    }
+
+    /// Two realms that both answer, their sessions in the shape a node
+    /// serves them: a state of busy, idle, ended or unreachable, a parked
+    /// one ended with its presence saying parked. An ended one that names
+    /// no machine sits nowhere, as any ended one.
+    fn two_realms() -> Vec<(String, String)> {
+        vec![
             realm(
                 "personal",
                 r#"{"machine":"hosted","state":"idle"},{"machine":"working","state":"busy"},
@@ -332,69 +464,80 @@ mod tests {
                    {"machine":"asleep","state":"ended","presence":{"state":"parked"}},
                    {"machine":"far","state":"unreachable"},
                    {"machine":"odd","state":"waking"},{"machine":"stateless"},
-                   {"machine":"","state":"busy"},{"state":"busy"}"#,
+                   {"machine":"","state":"ended"},{"state":"ended"}"#,
             ),
             realm("work", r#"{"machine":"at-work","state":"idle"}"#),
-        ];
-        let on = with_sessions(&read);
+        ]
+    }
+
+    /// The machines sessions sit on are said only where every realm's
+    /// list was read and every session not ended names its machine: each
+    /// doubt says why, so no machine is taken for empty on it. An answer
+    /// holding more than its one document is unread, as the hour's other
+    /// readers of the same answer take it.
+    #[test]
+    fn the_machines_sessions_sit_on_are_said_or_why_they_cannot_be() {
+        let sat_on = with_sessions(&two_realms()).map(|on| on.into_iter().collect::<Vec<_>>());
+        let names = |names: &[&str]| names.iter().map(|&name| name.to_owned()).collect();
         assert_eq!(
-            on.clone().map(|on| on.into_iter().collect::<Vec<_>>()),
-            Some(vec![
-                "at-work".to_owned(),
-                "far".to_owned(),
-                "hosted".to_owned(),
-                "odd".to_owned(),
-                "stateless".to_owned(),
-                "working".to_owned(),
-            ]),
+            sat_on,
+            Ok(names(&[
+                "at-work",
+                "far",
+                "hosted",
+                "odd",
+                "stateless",
+                "working"
+            ])),
             "a session busy, between turns, out of reach or in a state not known here \
-             wasn't read as on its machine, in whichever realm lists it, or one ended, \
-             parked or naming no machine was"
+             wasn't read as on its machine, in whichever realm lists it, or one ended or \
+             parked was"
         );
         let with = |answer: &str| {
-            let mut realms = read.clone();
+            let mut realms = two_realms();
             realms.push(("third".to_owned(), answer.to_owned()));
             with_sessions(&realms).map(|on| on.len())
         };
+        let unread = || Err("third's sessions unread".to_owned());
         assert_eq!(
             [
                 with("not json"),
                 with(""),
                 with(r#"{"Err":"no node"}"#),
                 with(r#"{"Ok":{"Machines":[]}}"#),
+                with("{\"Ok\":{\"Sessions\":[]}}\n{\"Ok\":{\"Builders\":[]}}"),
                 with_sessions(&[]).map(|on| on.len()),
             ],
-            [None; 5],
+            [
+                unread(),
+                unread(),
+                unread(),
+                unread(),
+                unread(),
+                Err("no realm's sessions read".to_owned())
+            ],
             "a realm whose sessions went unread, refused or unsaid, or no realm asked, was \
-             read as naming none"
+             read as naming none, or didn't say which realm"
+        );
+        let nameless = |session: &str| with(&realm("third", session).1);
+        assert_eq!(
+            [
+                nameless(r#"{"state":"busy"}"#),
+                nameless(r#"{"machine":"","state":"idle"}"#),
+                nameless(r#"{"machine":7,"state":"unreachable"}"#),
+            ]
+            .map(Result::err),
+            [(); 3].map(|()| Some("a session of third names no machine".to_owned())),
+            "a session not ended that names no machine, and may sit on any, left the \
+             machines sessions sit on said"
         );
         assert_eq!(
             (
                 with(r#"{"Ok":{"Sessions":[]}}"#),
                 with_sessions(&[realm("personal", "")]),
             ),
-            (Some(6), Some(BTreeSet::new())),
+            (Ok(6), Ok(BTreeSet::new())),
             "a realm read as listing no session was taken for one unread"
-        );
-        let over = |machine: &str, holds: Option<u64>| Crowded {
-            machine: machine.to_owned(),
-            over: vec!["cpu".to_owned()],
-            roomy: vec!["mac".to_owned()],
-            holds,
-        };
-        assert_eq!(
-            [
-                over("laid-on", Some(0)).empty(on.as_ref()),
-                over("left", Some(0)).empty(on.as_ref()),
-                over("asleep", Some(0)).empty(on.as_ref()),
-                over("hosted", Some(0)).empty(on.as_ref()),
-                over("laid-on", Some(1)).empty(on.as_ref()),
-                over("laid-on", None).empty(on.as_ref()),
-                over("laid-on", Some(0)).empty(None),
-            ],
-            [true, true, true, false, false, false, false],
-            "a machine was taken for empty with a session on it, with its node holding one \
-             or not saying, or with the sessions unread; or one with none wasn't"
         );
     }
 

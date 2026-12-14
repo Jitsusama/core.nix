@@ -604,20 +604,23 @@ in
     in
     goToCase "go-to-ends-in-the-ostiole-used-last" ../tests/sessions-go-to-ostiole.qml ''
       # Two ostioles that run, each saying its terminal and its cell, the
-      # second on none yet and the one used last; and what is no ostiole's
+      # second on none yet and the one used last, and the file of a third
+      # killed outright, which answers nothing; and what is no ostiole's
       # file beside them: a line of another shape, a link to the second's,
       # which read would give its terminal two, a pipe, which read would
       # never end, and a name that is no process's, which read would put an
       # ostiole in the window used after both.
       open=$XDG_RUNTIME_DIR/portal/open
       mkdir -p $open
-      echo "500 LATELY" > $open/9001
+      echo "500 LATELYSHOWN" > $open/9001
       echo "600 -" > $open/9002
+      echo "650 STALENONE" > $open/9008
       echo "a line of no ostiole" > $open/9003
       ln -s 9002 $open/9004
       mkfifo $open/9005
-      echo "700 LATELY" > $open/notes
+      echo "700 LATELYSHOWN" > $open/notes
       export OSTIOLE_STANDS_IN=${ostiole} OSTIOLE_USED_LAST=9002
+      export OSTIOLES_ON="9001 LATELYSHOWN,9008 STALENONE"
     '';
 
   # A fresh session the harness hands over is asked of its spawn decider before

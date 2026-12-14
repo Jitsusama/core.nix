@@ -15,7 +15,9 @@
 //! before it is made.
 //!
 //! A caller says one line, `show ADDRESS`, a plain address, and is
-//! answered one: `shown`, or `refused: ` and why. One caller is
+//! answered one: `shown`, or `refused: ` and why, or `unanswered: `
+//! and why where its window was too slow to say: that is no word on
+//! the cell, so its caller may ask another window. One caller is
 //! heard at a time, on a thread of the door's own, and each is
 //! given a few seconds whole to say its line, so one that connects
 //! and says nothing holds the next caller that long and the window
@@ -43,6 +45,12 @@ const FOLDER: &str = "portal/door";
 /// The word a caller's line begins with.
 const SHOW: &str = "show ";
 
+/// What an answer begins with where the window wouldn't show the cell.
+const REFUSED: &str = "refused: ";
+
+/// What one begins with where the window said nothing in time.
+const UNANSWERED: &str = "unanswered: ";
+
 /// The most bytes of a caller's line: an address is a few letters.
 const MOST: usize = 256;
 
@@ -62,7 +70,50 @@ pub struct Asked {
     /// then shows nothing for it.
     pub at: Instant,
     /// Where the window says what came of it: shown, or why not.
-    pub answer: Sender<Result<(), String>>,
+    pub answer: Sender<Result<Came, Refusal>>,
+}
+
+/// What came of an ask the window took.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Came {
+    /// The window shows the cell as it answers.
+    Shown,
+    /// It has begun to open the cell, and the join isn't made.
+    Opening,
+}
+
+/// Why a window wouldn't show a cell: a word for a program to
+/// read, and the words for whoever reads what it said.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Refusal {
+    /// Which refusal it is.
+    pub code: Code,
+    /// Why, as the door's line and the journal say it.
+    pub words: String,
+}
+
+/// The refusals a window makes of a cell it was asked to show.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Code {
+    /// Its node holds no cell at the address.
+    NoCell,
+    /// Its node isn't answering, and it holds no cell there.
+    NodeSilent,
+    /// It heard the ask once its caller had been told it was slow.
+    TooLate,
+}
+
+impl Code {
+    /// The code as an interface spells it: an ask heard too late
+    /// is one the window was too slow for, as its caller was told.
+    #[must_use]
+    pub const fn word(self) -> &'static str {
+        match self {
+            Self::NoCell => "no-cell",
+            Self::NodeSilent => "node-silent",
+            Self::TooLate => "too-slow",
+        }
+    }
 }
 
 /// The door of this portal, there until the portal ends.
@@ -133,10 +184,11 @@ fn bound(folder: &Path) -> io::Result<(UnixListener, PathBuf)> {
 
 /// Hears one caller's line and answers it: what it asked is said to
 /// `tell`, and what the window says came of it is said back. A line
-/// that asks nothing the door takes is refused with nothing told,
-/// and so is a window that says nothing in `patience`.
+/// that asks nothing the door takes is refused with nothing told.
+/// A window that says nothing in `patience` is said as unanswered,
+/// which refuses nothing: it may hold the cell and be busy.
 fn answer(mut caller: UnixStream, tell: &impl Fn(Asked), patience: Duration) {
-    let came = heard(&caller, Instant::now() + patience).and_then(|address| {
+    let came = heard(&caller, Instant::now() + patience).map(|address| {
         let (answer, answered) = mpsc::channel();
         let by = peer(&caller);
         tell(Asked {
@@ -145,12 +197,14 @@ fn answer(mut caller: UnixStream, tell: &impl Fn(Asked), patience: Duration) {
             at: Instant::now(),
             answer,
         });
-        let unanswered = |_| Err("its window didn't answer in time".to_owned());
-        answered.recv_timeout(patience).unwrap_or_else(unanswered)
+        answered.recv_timeout(patience)
     });
     let line = match came {
-        Ok(()) => "shown\n".to_owned(),
-        Err(why) => format!("refused: {why}\n"),
+        // A cell being opened is shown to this door's callers, who
+        // were built before the two were told apart.
+        Ok(Ok(Ok(Came::Shown | Came::Opening))) => "shown\n".to_owned(),
+        Ok(Ok(Err(Refusal { words: why, .. }))) | Err(why) => format!("{REFUSED}{why}\n"),
+        Ok(Err(_)) => format!("{UNANSWERED}its window didn't answer in time\n"),
     };
     // A caller that has gone is told nothing.
     let _ = caller.set_write_timeout(Some(patience));
@@ -231,7 +285,8 @@ pub enum Reply {
     Shown,
     /// Its window, or its door, refused, and says why.
     Refused(String),
-    /// No portal answered at that door, and why is said.
+    /// No portal answered at that door, or its window was too slow
+    /// to, and why is said: the cell may be shown by another.
     Unanswered(String),
 }
 
@@ -251,9 +306,11 @@ pub fn ask(folder: &Path, pid: u32, address: &str, patience: Duration) -> Reply 
     });
     match said.as_deref().map(str::trim_end) {
         Ok("shown") => Reply::Shown,
-        Ok(said) => match said.strip_prefix("refused: ") {
-            Some(why) => Reply::Refused(why.to_owned()),
-            None => Reply::Unanswered("it said nothing this understands".to_owned()),
+        Ok(said) => match (said.strip_prefix(REFUSED), said.strip_prefix(UNANSWERED)) {
+            (Some(why), _) => Reply::Refused(why.to_owned()),
+            (_, Some(why)) => Reply::Unanswered(why.to_owned()),
+            // A word a door of a later day says is no refusal either.
+            _ => Reply::Unanswered("it said nothing this understands".to_owned()),
         },
         Err(why) => Reply::Unanswered(why.to_string()),
     }

@@ -36,14 +36,19 @@ impl Drop for Runtime {
 /// What a window was asked: the address, and by which process.
 type Told = (String, Option<u32>);
 
-/// A window that shows the gate and holds no other cell: what it
-/// answers each ask, and where each ask it was told is read.
+/// A window that shows the gate, opens the mirror and holds no
+/// other cell: what it answers each ask, and where each ask it
+/// was told is read.
 fn window() -> (impl Fn(Asked) + Send + 'static, Receiver<Told>) {
     let (tells, told) = mpsc::channel();
     let window = move |asked: Asked| {
         let came = match asked.address.as_str() {
-            "GATE01" => Ok(()),
-            other => Err(format!("no cell at {other} is held here")),
+            "GATE01" => Ok(Came::Shown),
+            "MIRROR" => Ok(Came::Opening),
+            other => Err(Refusal {
+                code: Code::NoCell,
+                words: format!("no cell at {other} is held here"),
+            }),
         };
         let _ = tells.send((asked.address, asked.by));
         let _ = asked.answer.send(came);
@@ -82,11 +87,14 @@ fn a_caller_is_told_what_the_window_says_came_of_the_cell_it_asked_for() {
     let refused = ask(&runtime.0, own, "NOPE01", PATIENCE);
     let why = "no cell at NOPE01 is held here".to_owned();
     assert_eq!(refused, Reply::Refused(why), "one it holds none for");
+    // A cell the window has begun to open is shown, to this door.
+    let opening = ask(&runtime.0, own, "MIRROR", PATIENCE);
+    assert_eq!(opening, Reply::Shown, "a cell the window is opening");
     // A line the door itself refuses reads as a refusal too.
     let unplain = ask(&runtime.0, own, "../GATE01", PATIENCE);
     let takes = "it takes one line, show and a cell's address".to_owned();
     assert_eq!(unplain, Reply::Refused(takes), "an address that is a path");
-    assert_eq!(told.try_iter().count(), 1, "what the window heard after");
+    assert_eq!(told.try_iter().count(), 2, "what the window heard after");
 }
 
 #[test]
@@ -117,6 +125,19 @@ fn a_line_that_asks_nothing_the_door_takes_is_refused_and_the_window_told_nothin
 }
 
 #[test]
+fn each_refusal_of_a_window_has_the_code_an_interface_spells_it_by() {
+    let spelt = [
+        (Code::NoCell, "no-cell"),
+        (Code::NodeSilent, "node-silent"),
+        // Its caller was told the window was too slow before it heard.
+        (Code::TooLate, "too-slow"),
+    ];
+    for (code, word) in spelt {
+        assert_eq!(code.word(), word, "how {code:?} is spelt");
+    }
+}
+
+#[test]
 fn an_end_that_says_nothing_is_given_up_on_in_the_time_it_is_given() {
     let brief = Duration::from_millis(60);
     // A caller that connects and says no whole line.
@@ -144,7 +165,37 @@ fn an_end_that_says_nothing_is_given_up_on_in_the_time_it_is_given() {
     assert!(began.elapsed() < PATIENCE, "a silent window held the door");
     let mut said = String::new();
     ours.read_to_string(&mut said).expect("an answer");
-    assert_eq!(said, "refused: its window didn't answer in time\n");
+    let slow = "unanswered: its window didn't answer in time\n";
+    assert_eq!(said, slow, "what a window too slow is said as");
+}
+
+#[test]
+fn a_window_too_slow_to_answer_is_no_refusal_to_the_one_who_asked() {
+    let runtime = Runtime::of("d");
+    fs::create_dir_all(runtime.0.join(FOLDER)).expect("the folder");
+    let door = UnixListener::bind(runtime.socket()).expect("a door stood in for");
+    // What a door says to one caller and then the next: that its
+    // window was too slow, and a word no caller knows yet.
+    let says = [
+        "unanswered: its window didn't answer in time\n",
+        "later: a word to come\n",
+    ];
+    let stood_in = std::thread::spawn(move || {
+        for said in says {
+            let (mut caller, _) = door.accept().expect("a caller");
+            let mut line = [0_u8; 64];
+            let _ = caller.read(&mut line).expect("its line");
+            caller.write_all(said.as_bytes()).expect("it is answered");
+        }
+    });
+    let own = std::process::id();
+    let slow = ask(&runtime.0, own, "GATE01", PATIENCE);
+    let why = "its window didn't answer in time".to_owned();
+    assert_eq!(slow, Reply::Unanswered(why), "a window too slow to answer");
+    let unknown = ask(&runtime.0, own, "GATE01", PATIENCE);
+    let unread = "it said nothing this understands".to_owned();
+    assert_eq!(unknown, Reply::Unanswered(unread), "a word no caller knows");
+    stood_in.join().expect("the door stood in to its end");
 }
 
 #[test]

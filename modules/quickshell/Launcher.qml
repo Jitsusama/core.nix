@@ -2140,8 +2140,8 @@ Scope {
     // his own Ask not asked and not yet answered (launcher/Ask.qml's stage), or "gone",
     // he no longer on the question: at home, the line holding it as he put it, Ask's
     // reply to it the row under his Return, and his keys the launcher's, not his talk
-    // line's over it (launcher/Reached.js's awaited and stoodOnAsked, which say what
-    // each doesn't hold). A key held for answers is searched first, as Return does
+    // line's over it (launcher/Reached.js's awaited, onAsksReply and stoodOnAsked,
+    // which say what each doesn't hold). A key held for answers is searched first, as Return does
     // before it acts, so a letter just typed counts as typed on: `typed` is what was
     // last searched, and inside that hold the offer came over a line he had typed on
     // from (a council, 2026-12-14).
@@ -2154,10 +2154,9 @@ Scope {
         if (!Reached.awaited(ask?.stage ?? ""))
             return "unasked";
         searchNow();
-        const onReply = answer !== null && answer.asker === ask && selected !== null
-            && (selected === headline || selected.answered === true);
-        return !talkLine.up && Reached.stoodOnAsked(ask.posed, typed, held.length, onReply)
-            ? "" : "gone";
+        const onReply = Reached.onAsksReply(answer, ask, selected, headline);
+        const stood = { posed: ask.posed, typed, deep: held.length, onReply, talking: talkLine.up };
+        return Reached.stoodOnAsked(stood) ? "" : "gone";
     }
     // What the journal says of each ground.
     readonly property var offerWithheldSaid: ({
@@ -2248,16 +2247,19 @@ Scope {
     // own, on its row where it's listed, selected (Agents' placeWalk). A place is stepped
     // into as Return would step, so - climbs back out the same way. Says what it did as
     // JSON, as talkTo does, a place nothing here has as an id the catalogue hasn't, opening
-    // nothing; like every link, it opens nothing over a launcher in use.
+    // nothing; like every link, it opens nothing over a launcher in use. That is asked
+    // before the walk is, since a cell's walk makes its page's door under Cells: made
+    // first, a link refused as in use still left that row in Cells, and took the place of
+    // the page he stood on where that was a door too (a council, 2026-12-14).
     function showPlace(said) {
         const agents = collections.find(one => one.settings.name === "agents") ?? null;
-        const walk = agents ? agents.placeWalk(said) : null;
         console.info("launcher: asked from outside to show the place "
             + Presented.typedShown(String(said ?? ""), Options.reports));
+        if (agents !== null && inUse())
+            return inUseSaid;
+        const walk = agents ? agents.placeWalk(said) : null;
         if (walk === null)
             return { error: `the launcher has nothing called ${String(said ?? "")}` };
-        if (inUse())
-            return inUseSaid;
         if (walk.lands !== null) {
             const spot = steadyId(walk.lands);
             intoOn(walk.collection, row => steadyId(row) === spot);

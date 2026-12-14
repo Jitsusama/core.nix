@@ -147,10 +147,13 @@ function lined(key) {
     return key !== `${AGENT}map` && key !== `${AGENT}carry`;
 }
 
-// A served row with only the session's acts this shell can say: one of a
-// session's that the daemon didn't name and the words don't know, which
-// they say back as its key (Words.qml's of), is left out, as a tree's
-// step inside passes it over (`madeOf`). A served act is done as it was
+// A served row with only the acts this shell can say: one that the daemon
+// didn't name and the words don't know, which they say back as its key
+// (Words.qml's of), is left out, as a tree's step inside passes it over
+// (`madeOf`). That is any of a session's, and any other that sends, opens
+// or copies, since the places serve a machine's acts, a carry's and a
+// reopening's beside a session's (a council, 2026-12-14); a step of
+// another's key stays, as `verb:more` has no words and only steps in. A served act is done as it was
 // served, whatever it is, so left in it was a row named by a raw key that
 // Return did, on the rows Joel looks at most, from a newer daemon's
 // restart until the shell's hand-over; left out here it's off the row's
@@ -173,7 +176,8 @@ function lined(key) {
 // daemon named the row: it would read right and do nothing. The row
 // itself is given back where none is left out, as nearly every one is.
 function worded(row, nameOf, kept) {
-    const unsaid = one => typeof one?.key === "string" && one.key.startsWith(AGENT)
+    const unsaid = one => typeof one?.key === "string"
+        && (one.key.startsWith(AGENT) || one.step === undefined)
         && !(typeof one.name === "string" && one.name !== "") && nameOf(one.key) === one.key;
     if (!(Array.isArray(row?.acts) && row.acts.some(unsaid))) {
         return row;

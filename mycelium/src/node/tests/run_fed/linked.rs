@@ -227,6 +227,24 @@ async fn linked_to_a_kestrel_the_case_answers(dir: &Path) -> (PathBuf, Running, 
     (near_socket, near, kestrels)
 }
 
+/// The next line kestrel's end of the link says to the node the case
+/// stands in for, `what` the case wants of it. A hang-up, a read that
+/// failed and an end that says nothing in a test's patience each
+/// fail in their own words.
+async fn line_said(
+    lines: &mut tokio::io::Lines<BufReader<tokio::net::UnixStream>>,
+    what: &str,
+) -> String {
+    let Ok(read) = tokio::time::timeout(PATIENCE, lines.next_line()).await else {
+        panic!("wanted {what}, and kestrel's end said nothing in {PATIENCE:?}");
+    };
+    match read {
+        Ok(Some(line)) => line,
+        Ok(None) => panic!("wanted {what}, and kestrel's end hung up"),
+        Err(why) => panic!("wanted {what}, and the read of it failed: {why}"),
+    }
+}
+
 /// What kestrel's end of the link says to the node the case stands
 /// in for at `kestrels`, once it asked that node a fed run: the lines
 /// after its ask and, by the socket under them, where the case
@@ -241,12 +259,9 @@ async fn asked_a_fed_run(
         .expect("kestrel's end reaches its node in time")
         .expect("it connects");
     let mut lines = BufReader::new(asked).lines();
-    let line = tokio::time::timeout(PATIENCE, lines.next_line()).await;
-    let line = line
-        .expect("kestrel's end asks in time")
-        .expect("a line is read")
-        .unwrap_or_default();
-    let run: Value = serde_json::from_str(&line).expect("an ask in JSON");
+    let line = line_said(&mut lines, "the run's ask").await;
+    let run: Value = serde_json::from_str(&line)
+        .unwrap_or_else(|why| panic!("wanted the run's ask in JSON, and {line:?} is none: {why}"));
     assert!(
         run["Run"]["fed"].is_object(),
         "kestrel's node is asked the fed run: {run}"
@@ -269,8 +284,11 @@ async fn a_piece_no_far_end_said_it_takes_is_none_of_the_count_a_record_ends_wit
     let (handed, hands) = std::sync::mpsc::channel::<()>();
     let said = said_of(&near_socket, (ask, "kestrel"), move |asker| {
         // Only once kestrel's node was handed the run, so its end
-        // of the link could have said it takes a piece.
-        (hands.recv_timeout(PATIENCE)).expect("kestrel's node is handed the run");
+        // of the link could have said it takes a piece. This waits
+        // longer than either wait of the far end, so where the run
+        // never reaches kestrel's node the far end, which knows
+        // which wait ran out, is the one that says so.
+        (hands.recv_timeout(PATIENCE * 2)).expect("kestrel's node is handed the run");
         asker.feeds(b"four");
         (asker.says.shutdown(std::net::Shutdown::Write)).expect("it hangs up");
     });
@@ -329,16 +347,19 @@ async fn each_piece_the_far_end_said_it_takes_is_counted_as_it_goes_on_to_the_li
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (near_socket, near, kestrels) = linked_to_a_kestrel_the_case_answers(dir.path()).await;
     let ask = json!({"Run": fed_run_of("kestrel", "cat", 10)});
-    let (handed, hands) = std::sync::mpsc::channel::<()>();
+    let (went_on, goes_on) = std::sync::mpsc::channel::<()>();
     let said = said_of(&near_socket, (ask, "kestrel"), move |asker| {
         for (which, piece) in [("first", b"four"), ("second", b"more")] {
             asker.feeds(piece);
             // Only once kestrel's node was handed the piece, so it had
-            // gone on from skiff's node to the link.
-            let handed = hands.recv_timeout(PATIENCE);
+            // gone on from skiff's node to the link. This waits twice
+            // as long as the far end does for a piece, so where one
+            // never goes on the far end, which read what came in its
+            // place, is the one that says so.
+            let heard = goes_on.recv_timeout(PATIENCE * 2);
             assert!(
-                handed.is_ok(),
-                "wanted kestrel's node handed the {which} piece: {handed:?}"
+                heard.is_ok(),
+                "wanted kestrel's node handed the {which} piece: {heard:?}"
             );
         }
         (asker.says.shutdown(std::net::Shutdown::Write)).expect("it hangs up");
@@ -353,17 +374,20 @@ async fn each_piece_the_far_end_said_it_takes_is_counted_as_it_goes_on_to_the_li
             "wanted the run answered as running: {answered:?}"
         );
         for (which, given) in [("first", b"four"), ("second", b"more")] {
-            let line = tokio::time::timeout(PATIENCE, lines.next_line()).await;
-            let Ok(Ok(Some(line))) = line else {
-                panic!("wanted kestrel's end to hand the {which} piece on in time: {line:?}")
-            };
-            let piece: Value = serde_json::from_str(&line).expect("a piece in JSON");
+            let line = line_said(&mut lines, &format!("the {which} piece handed on")).await;
+            let piece: Value = serde_json::from_str(&line).unwrap_or_else(|why| {
+                panic!("wanted the {which} piece in JSON, and {line:?} is none: {why}")
+            });
             assert_eq!(
                 piece,
                 json!({"Piece": STANDARD.encode(given)}),
                 "wanted the {which} piece its asker gave handed to kestrel's node, in its turn"
             );
-            handed.send(()).expect("the asker waits on this");
+            let told = went_on.send(());
+            assert!(
+                told.is_ok(),
+                "wanted the asker waiting to hear the {which} piece went on, and it is gone"
+            );
         }
         // Held open, with no piece more read, until the case ends.
         lines

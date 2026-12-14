@@ -6,7 +6,7 @@ use std::io;
 
 use serde_json::json;
 
-use super::{AGENTS, Book, Made, agent_machines, kept, named};
+use super::{AGENTS, Book, Made, Torn, agent_machines, kept, named, pieces, torn};
 
 impl Book {
     /// Keeps that `made` was released, or let end, and why.
@@ -40,12 +40,18 @@ impl Book {
         }
     }
 
-    /// The machine this realm's node released at `place`, where the
-    /// newest line the book keeps of that place in this realm is a
-    /// release: none where a make stands there, where the book keeps
-    /// no line of the place, and where there is no book. A line cut
-    /// short by a crash is read by the last line kept within it, and
-    /// what is left of it before that is no line.
+    /// The machine this realm's node last released at `place`,
+    /// where the book says none of the realm's makes stands there
+    /// and none may: none where a make stands at the place,
+    /// whatever was released there under it, where a line cut short
+    /// may hide a make there, where the book keeps no release of
+    /// the place, and where there is no book. A line cut short may
+    /// hide one there where it names the place, where it was cut
+    /// before its place, till that machine's release at the place
+    /// is kept whole, and where it was cut before its machine,
+    /// from then on. The doubt is of the place: a make or a
+    /// release of the machine elsewhere leaves it, where
+    /// [`Book::standing`]'s, of when a machine ends, lets go.
     ///
     /// # Errors
     ///
@@ -56,20 +62,35 @@ impl Book {
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
             Err(error) => return Err(error),
         };
-        let mut last = None;
+        // Each machine that stands at the place or, its make cut
+        // short, may; and whether a make of any machine may.
+        let (mut standing, mut any, mut last) = (Vec::new(), false, None);
         for line in String::from_utf8_lossy(&bytes).lines() {
-            let (Some(kept), _) = kept(line) else {
+            let (kept, left) = kept(line);
+            for piece in left.into_iter().flat_map(pieces) {
+                match torn(piece, self.realm.as_deref()) {
+                    Torn::Any => any = true,
+                    Torn::Machine {
+                        machine,
+                        place: cut,
+                    } if cut.as_deref().is_none_or(|cut| cut == place) => standing.push(machine),
+                    Torn::Machine { .. } | Torn::Nothing => {}
+                }
+            }
+            let Some(kept) = kept.filter(|kept| kept.realm == self.realm) else {
                 continue;
             };
-            if kept.realm != self.realm {
-                continue;
-            }
-            if kept.made.is_some_and(|made| made.place == place) {
-                last = None;
-            } else if let Some(let_go) = kept.released.filter(|let_go| let_go.place == place) {
+            if let Some(made) = kept.made {
+                if made.place == place {
+                    standing.push(made.machine);
+                }
+            } else if let Some(let_go) = kept.released
+                && let_go.place == place
+            {
+                standing.retain(|machine| *machine != let_go.machine);
                 last = Some(let_go.machine);
             }
         }
-        Ok(last)
+        Ok(last.filter(|_| !any && standing.is_empty()))
     }
 }

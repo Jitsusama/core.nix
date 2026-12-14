@@ -123,8 +123,8 @@ async fn the_holds_a_far_session_stood_in_before_are_kept_as_its_frame_says_them
 // of a starter is no book's and is kept of no session this machine
 // shows as its own, as the one here is: whom it may name is held in
 // `lent_machine_starter.rs`. Its word of its own holds grants nothing
-// a join of them doesn't meet a judge for, and a room is where the
-// person's sessions run, so it is kept as its held id is.
+// a join of them doesn't meet a judge for, and a worker machine is
+// where the person's sessions run, so it is kept as its held id is.
 #[tokio::test]
 async fn a_workers_word_of_its_sessions_holds_is_kept_as_its_held_id_is() {
     let skiff = Memory::default();

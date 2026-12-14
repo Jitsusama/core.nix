@@ -47,6 +47,16 @@ function same(one, other) {
     );
 }
 
+// The keys of the rows `one` found that `other`, an answer to the same words, writes
+// otherwise or doesn't hold: the rows made of the first that are made again as the second
+// takes its place (ReadyRows.qml's `foundAfresh`). The rest stand as made, since a row is
+// made of its record alone, so one cell's change no longer makes every found row again.
+function rewritten(one, other) {
+    return Object.keys(one.rows).filter(
+        (key) => JSON.stringify(one.rows[key]) !== JSON.stringify(other.rows[key]),
+    );
+}
+
 // What the find's head says it found among `matches`, the rows shown, in `field`'s words
 // (words.json's field.found and field.foundOf): "2 found", or "2 of 7 found" where the held
 // place's daemon found `past` more than it listed. A row a steadying refresh kept dimmed where it

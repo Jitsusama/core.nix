@@ -251,7 +251,7 @@ pub(super) enum Asked {
     /// machine's reader says to the sender as it comes; answered once
     /// they are asked of the other end. Dropping the receiver lets
     /// the ask go there.
-    Entries(Entries, mpsc::Sender<Entered>),
+    Entries(super::entries::Wanted, mpsc::Sender<Entered>),
     /// Carry `quest`'s sessions off that machine to the machine `to`, as
     /// the person asks, once this machine's node `checked` the person
     /// asked. `back` is what that node says to this machine's end
@@ -782,14 +782,12 @@ impl Asks {
         &self,
         machine: &str,
         asked: Entries,
+        by: Option<String>,
     ) -> Result<mpsc::Receiver<Entered>, String> {
         let (entered, said) = mpsc::channel(crate::run::BACKLOG);
-        self.send(
-            machine,
-            Asked::Entries(asked, entered),
-            Some(ANSWERED_WITHIN),
-        )
-        .await??;
+        let entries = super::entries::Wanted::by(by, asked);
+        let asked = Asked::Entries(entries, entered);
+        self.send(machine, asked, Some(ANSWERED_WITHIN)).await??;
         Ok(said)
     }
 

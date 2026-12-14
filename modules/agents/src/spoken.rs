@@ -21,7 +21,7 @@ use crate::said;
 /// what it says of a realm that doesn't answer, Asked For's row's for
 /// what it says of a time gone by, and the launcher's Queue for the mark
 /// Health's Queue wears unread.
-const READ: [&str; 9] = [
+const READ: [&str; 10] = [
     "agents",
     "asked:row",
     "jobs",
@@ -31,6 +31,7 @@ const READ: [&str; 9] = [
     "verb:agent",
     "verb:agents",
     "verb:machines",
+    "verb:orchestrator",
 ];
 
 /// The keys that count a thing, the one for one of it and the one for

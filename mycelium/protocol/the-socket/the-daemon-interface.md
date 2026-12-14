@@ -76,10 +76,16 @@ again. `carry-stuck` is a session whose carry this node ordered and
 judges stuck: `since` is the moment the carry counted so, `of` is
 how it stands, as the carry's own record says it, and it stands
 over `gone`. The key is in `told`, and `hello` names it among a
-session's `live` fields. It is laid on the record alone: no field of
-`Sessions`'s answer and no frame of a link carries it, so another
-machine's record of the session says none, and a node from before
-this word says none of any.
+session's `live` fields. A record of a session another machine runs
+says `stuck` as that machine's node said it, whole, words this node
+doesn't know among them, where the store keeps that word beside the
+session's presence; what this node itself finds of the session
+stands over it. No field of `Sessions`'s answer carries the key and
+no frame of a link carries it, so another machine's record of the
+session says none; a node from before this word says none of any. A
+word of more than 1024 bytes from another machine is not kept: the
+session's presence stands without it, and the log says so once while
+it stays so.
 Its `told` is a digest of what a shut launcher reads of the record, so
 a change whose records carry no new `told` tells a shut one nothing it
 reads. Of its `presence` the digest holds these fields and no other:
@@ -1836,7 +1842,28 @@ line a recall asked over a link has there too, said once between
 them. None names a session. A
 node from before this word answers the error it has for a line it
 can't read. The end of a link asks it of its node for each `Entries`
-frame it hands on (frame 33).
+frame it hands on that names no asker (frame 33).
+
+The end of a link asks its machine's node a session's entries for a
+session on the machine at the link's other end as `{"EntriesAs":
+{"from", "asker", "asked", "proven", "made"}}`: `EntriesFor`'s words
+and `asker`, the id of the session that asks, 1 to 64 lowercase
+letters, digits and `-`. It is an ask of its own and no key of
+`EntriesFor`, which a node answers as the person's: left out, said
+twice or in any other shape, `asker` makes the line no request, and
+a node from before the ask answers the error it has for a line it
+can't read, so where the word is lost nothing is answered as the
+person. The request proves nothing of who asks: a node judges
+`asker` only with the machine the link proved, `from` and `proven`,
+and never by itself. A node that judges no such ask holds `asked`
+to an ask's shape, refused in that shape's words, and refuses every
+other as
+`entries asked as session ASKER aren't judged by MACHINE's node, so
+none were read; ask session SESSION's quest for them`,
+MACHINE its own machine's name and SESSION the session asked for,
+and runs no reader. A link says `entries_as` as it connects where it
+carries such an ask, since one older would hand it on as the
+person's; a link that doesn't say is handed none.
 
 Before the node asks another machine to carry the quest to its own,
 it marks the quest's handover as taken from that machine, and names
