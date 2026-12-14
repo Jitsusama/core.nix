@@ -341,7 +341,11 @@ local function save(frame, file, tries)
     table.concat({
       'failed() {',
       '    rm -f "$1"',
-      '    notify-send --app-name=Camera "The photo could not be saved" "$2"',
+      -- A failure's category, so it counts as missed though the camera
+      -- says what's done with by itself (modules/notices' judged.rs):
+      -- where no card is drawn it would otherwise reach nobody.
+      '    notify-send --app-name=Camera --category=device.error \\',
+      '        "The photo could not be saved" "$2"',
       '    exit 1',
       '}',
       'folder=$(dirname "$2")',
@@ -416,7 +420,8 @@ local function start()
         'rm -f "$feed"',
         '[ -e "$stop" ] && exit',
         'failed() {',
-        '    notify-send --app-name=Camera "The video could not be recorded" "$1"',
+        '    notify-send --app-name=Camera --category=device.error \\',
+        '        "The video could not be recorded" "$1"',
         '    exit 1',
         '}',
         'folder=$(dirname "$file")',
