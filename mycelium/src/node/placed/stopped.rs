@@ -213,6 +213,7 @@ impl<S: Store> Shared<S> {
         inner
             .starting_again
             .insert(made.machine.clone(), going.clone());
+        (inner.makers.asking).insert(made.machine.clone(), made.place.clone());
         let mut made = made.clone();
         let (node, its) = (self.clone(), going.clone());
         tokio::spawn(async move {
@@ -222,7 +223,7 @@ impl<S: Store> Shared<S> {
                  asked to start it again for {asker}"
             );
             let answer = made::start_again(&provider, &made.place, &asker).await;
-            let said = node.started_meanwhile(&made.place);
+            let said = node.started_meanwhile(&made);
             match &answer {
                 Ok(()) => {
                     said!("{machine} was started again by its provider");
@@ -294,6 +295,7 @@ impl<S: Store> Shared<S> {
         let stands = inner.starting_again.get(machine);
         if stands.is_some_and(|stands| stands.same_channel(rode)) {
             inner.starting_again.remove(machine);
+            inner.makers.asking.remove(machine);
         }
     }
 }

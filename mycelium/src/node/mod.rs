@@ -4704,14 +4704,14 @@ struct Keeping {
 /// named the same, or else the same program built again into the Nix
 /// store, as an upgrade moves its path; one whose provider the node no
 /// longer asks is left to end at its time, since the node runs only the
-/// programs it was given. Answers the place of each it told of,
+/// programs it was given. Answers the mark of each it told of,
 /// which the node takes as on its way until it is booked.
 fn redial_standing(
     book: &Book,
     providers: &[String],
     store: &impl Store,
     to_dial: &mpsc::UnboundedSender<(Made, Arc<Notify>)>,
-) -> Vec<String> {
+) -> Vec<made_said::Mark> {
     let standing = match book.standing() {
         Ok(standing) => standing,
         Err(error) => {
@@ -4762,7 +4762,7 @@ fn redial_standing(
             // Nothing is told on this Notify: no start waits on a machine
             // made before the node did, so none finds it unwanted, and it is
             // let go at its time or once its work hands over.
-            sent.push(made.place.clone());
+            sent.push(made_said::mark(&made));
             let _ = to_dial.send((made, Arc::new(Notify::new())));
         } else {
             said!(
@@ -25057,7 +25057,7 @@ impl<S: Store> Shared<S> {
         let (looking, machine) = (self.clone(), made.machine.clone());
         let (leaving, left) = (self.clone(), made.clone());
         let (stopping, stopped) = (self.clone(), made.clone());
-        let (ending, place) = (self.clone(), left.place.clone());
+        let (ending, its) = (self.clone(), made_said::mark(&left));
         Keeping {
             book: self.book.clone(),
             leaves: Box::new(move |at, ends| {
@@ -25065,7 +25065,7 @@ impl<S: Store> Shared<S> {
             }),
             stops: Box::new(move |at, by| stopping.stops(&stopped, at, by)),
             unbook: Box::new(move || shared.unbook(&made)),
-            ended: made_said::AtEnd::of(move || ending.keeper_ended(&place)),
+            ended: made_said::AtEnd::of(move || ending.keeper_ended(&its)),
             used: Box::new(move || looking.used(&machine, jiff::Timestamp::now())),
         }
     }
@@ -25175,7 +25175,7 @@ impl<S: Store> Shared<S> {
             None => inner.promised.remove(&made.machine),
         };
         inner.ends.insert(made.machine.clone(), made.until);
-        inner.makers.dialling.remove(&made.place);
+        inner.makers.dialling.remove(&made_said::mark(made));
         drop(inner);
         self.demand.booked(made);
         // A machine made again under a left one's name is a new machine,
