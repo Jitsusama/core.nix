@@ -189,6 +189,21 @@ let
           }) syntax
         )
     ++ on [ (term "background") ] (map term (lib.subtractLists background ansi ++ [ "foreground" ]))
+    # The page another machine is drawn on, and the words on it.
+    ++
+      on
+        [
+          {
+            name = "another machine's page";
+            value = cfg.elsewhere.background;
+          }
+        ]
+        [
+          {
+            name = "terminal foreground";
+            value = cfg.elsewhere.foreground;
+          }
+        ]
     ++ on [ (term "selection_background") ] [ (term "selection_foreground") ];
 
   # The ANSI colours at the background's own end, which programs don't draw
@@ -225,10 +240,11 @@ let
   # over any part of it is no lighter than over the one and no darker than
   # over the other, and a check reads the picture to see that it's so
   # (checks.nix, the-picture-is-within-its-ends). The page another machine
-  # is drawn on is held the same way, whole and through, with the words it
-  # draws (elsewhere, below). Nothing else is: a program's own colours and
-  # muted are made to just hold on the page itself (home.nix,
-  # window.opacity, says what each gives up and what bounds it).
+  # is drawn on is held the same way, with the words it draws (elsewhere,
+  # below). Whole, WCAG's ratio holds each page's words (readable, above), and
+  # nothing else is held through a page: a program's own colours and muted
+  # are made to just hold on the page itself (home.nix, window.opacity,
+  # says what each gives up and what bounds it).
   dim =
     let
       grounds = [
@@ -292,14 +308,6 @@ let
           bg = through page behind;
         }) pictures
       ) pages
-      ++ [
-        {
-          least = 75;
-          name = "terminal foreground on another machine's page";
-          fg = cfg.elsewhere.foreground;
-          bg = cfg.elsewhere.background;
-        }
-      ]
       ++
         lib.concatMap
           (

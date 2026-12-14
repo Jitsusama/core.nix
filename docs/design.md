@@ -799,7 +799,7 @@ through the page over both, so they read over every part of it. A theme
 that doesn't say is held over white and black, and by default clears 8%,
 the most that holds there. The page another machine is drawn on, the
 terminal's own a little towards the machine's hue and so lighter, is held
-the same way, whole and through: its words are drawn a little towards the
+the same way: its words are drawn a little towards the
 strong text, which keeps them at Lc 75.1 over the lightest the woods get,
 where the terminal's own read 73.2. What is made to just hold on the page
 itself gives a little up over the picture's brightest part and isn't held
