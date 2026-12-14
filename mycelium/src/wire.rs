@@ -2957,6 +2957,7 @@ mod tests {
     mod behind;
     mod folders;
     mod senses;
+    mod steer;
     mod watch;
 
     // Our council 000102: a document's kinds had no catch-all, so an

@@ -27845,6 +27845,8 @@ mod tests {
     mod no_task;
     // And what the log says of a sprout, each line by its id.
     mod sprout_said;
+    // And what a steer bears of the surface that asks it.
+    mod steer_asked;
     // And a sprout asked again under its asker's name for it.
     mod sprout_named;
     // And a secret's value handed to a node.

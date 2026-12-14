@@ -1,12 +1,12 @@
 //! A start whose asker hung up before anything began it.
 //!
-//! A lead's row of 10 December 2026: the shell ends a start's asker
-//! after half a minute and then starts a holder of its own, so a
-//! node that still began that start, as a slow node did in the first
-//! minute after a boot, left two programs on one session's log. The
-//! node looks at the asker's end of the connection once more, last
-//! of all before a holder is begun here or the start is asked of
-//! another machine, and begins nothing for one that hung up. One
+//! The shell ends a start's asker after half a minute and then
+//! starts a holder of its own, so a node that still began that
+//! start, as a slow node does in the first minute after a boot,
+//! would leave two programs on one session's log. The node looks
+//! at the asker's end of the connection once more, last of all
+//! before a holder is begun here or the start is asked of another
+//! machine, and begins nothing for one that hung up. One
 //! that only ended its own saying still reads, so it is begun and
 //! answered; and one asked under a name is begun all the same, since
 //! its asker may ask again under that name and is answered the one
@@ -15,16 +15,18 @@
 //! Each asker here writes its ask whole and hangs up before this
 //! thread, the node's too, runs anything else, so the node reads an
 //! ask whose asker is gone already, however the machine is loaded.
-//! Each hangs up only once the node has read what its store held as
-//! it started, which a node says by listing its sessions
-//! ([`store_read`]; the played link lists them as it opens): while
-//! that read runs the node lets such an ask go before it looks at
-//! what it asks, and books nothing for it, a start asked under a
-//! name among them. It hangs up by ending both its ways on the
-//! socket itself ([`hung_up`]), since letting its end go is a
-//! hang-up only once every copy of that end is gone, and a program
-//! another test's thread starts holds one from its fork until its
-//! exec.
+//! Each but the last hangs up only once the node has read what its
+//! store held as it started, which a node says by listing its
+//! sessions ([`store_read`]; the played link lists them as it
+//! opens): while that read runs the node lets such an ask go before
+//! it looks at what it asks, and books nothing for it, a start
+//! asked under a name among them. The last case holds that much:
+//! its asker hangs up while the read is held ([`read_for_long`])
+//! and asks again once it is over. Each hangs up by ending both its
+//! ways on the socket itself ([`hung_up`]), since letting its end
+//! go is a hang-up only once every copy of that end is gone, and a
+//! program another test's thread starts holds one from its fork
+//! until its exec.
 //!
 //! These cases are Linux's alone, as the line that mounts this file
 //! says: each needs its gone asker read as the person's shell, and
@@ -32,6 +34,7 @@
 //! node there judges it the strictest where it asked too late
 //! (`asker_untold` pins that bound on every machine).
 
+use super::before_the_read::{LET_GO, logged, read_for_long};
 use super::*;
 use tokio::io::AsyncWriteExt;
 use tokio::net::UnixStream;
@@ -41,6 +44,11 @@ use tokio::net::UnixStream;
 /// writes a line for each it began in the file answered second. Its
 /// asker is this process, read as the person's shell.
 fn skiff_holding(dir: &Path, socket: &Path) -> (impl Sized, PathBuf) {
+    skiff_holding_on(&Memory::default(), dir, socket)
+}
+
+/// Skiff's node as [`skiff_holding`] runs it, on `store`.
+fn skiff_holding_on(store: &Memory, dir: &Path, socket: &Path) -> (impl Sized + use<>, PathBuf) {
     let (holder, began_in, gate) = gated_holder(dir);
     fs::write(&gate, "").expect("each start may land at once");
     let holds = Starter {
@@ -49,13 +57,7 @@ fn skiff_holding(dir: &Path, socket: &Path) -> (impl Sized, PathBuf) {
         kit: None,
         worker_socket: None,
     };
-    let running = node(
-        &Memory::default(),
-        "skiff",
-        Vec::<Piped>::new(),
-        Some(holds),
-        socket,
-    );
+    let running = node(store, "skiff", Vec::<Piped>::new(), Some(holds), socket);
     asks_as_person(socket);
     (running, began_in)
 }
@@ -92,15 +94,14 @@ async fn said_to(socket: &Path, request: &Request) -> UnixStream {
 }
 
 /// Hangs `asking` up whole, as an asker that ended does: both its
-/// ways end on the socket itself, and then its end is let go. Until
-/// 10 December 2026 these cases only let the end go, which the
-/// node's end is told of once no copy of it is left anywhere; a
-/// child of this process holds a copy of every end from its fork
-/// until its exec, so beside tests that start programs the node at
-/// times looked before the hang-up was whole and began the start (4
-/// of 240 runs of this file beside `hold::holder`, `hold::start` and
-/// `run::tests`, none of 1440 alone). What ends on the socket waits
-/// for no copy.
+/// ways end on the socket itself, and then its end is let go.
+/// Letting the end go alone is told to the node's end only once no
+/// copy of it is left anywhere, and a child of this process holds a
+/// copy of every end from its fork until its exec: beside tests
+/// that start programs the node then looks, at times, before the
+/// hang-up is whole and begins the start (4 of 240 runs of this
+/// file beside `hold::holder`, `hold::start` and `run::tests`, none
+/// of 1440 alone). What ends on the socket waits for no copy.
 fn hung_up(asking: UnixStream) {
     let asking = asking
         .into_std()
@@ -255,4 +256,44 @@ async fn a_start_asked_under_a_name_is_begun_though_its_asker_hung_up() {
     let again = ask(socket.clone(), once_here(Some(NAME))).await;
     assert_eq!(held_by(&again), held, "asked again, it is that one");
     assert_eq!(began(&began_in), 1, "and one holder is begun in all");
+}
+
+// While the node still reads what its store held as it started, a
+// start asked under a name is let go as any ask is then, where its
+// asker hung up: nothing is begun and the book keeps no line of it.
+// Its asker's next ask under the name, once the read is over, begins
+// it, and one more is answered that same start.
+#[tokio::test]
+async fn a_named_start_let_go_in_the_stores_read_is_begun_by_its_askers_next_ask() {
+    const NAME: &str = "01J-asked-in-the-read";
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    let (store, held) = read_for_long();
+    let (_running, began_in) = skiff_holding_on(&store, dir.path(), &socket);
+    let before = crate::lines::said().len();
+
+    hung_up(said_to(&socket, &once_here(Some(NAME))).await);
+
+    logged(before, LET_GO).await;
+    assert_eq!(
+        began(&began_in),
+        0,
+        "wanted no holder begun for an ask let go while the store is read"
+    );
+    let book = fs::read_to_string(socket.with_file_name("starts.jsonl")).unwrap_or_default();
+    assert_eq!(book, "", "wanted no line booked for an ask let go");
+    held.let_go();
+    let next = held_by(&ask(socket.clone(), once_here(Some(NAME))).await);
+    assert_eq!(
+        began(&began_in),
+        1,
+        "wanted its asker's next ask under the name to begin it"
+    );
+    let again = held_by(&ask(socket.clone(), once_here(Some(NAME))).await);
+    assert_eq!(again, next, "wanted one more ask answered that same start");
+    assert_eq!(
+        began(&began_in),
+        1,
+        "wanted one holder begun in all, however often it is asked"
+    );
 }
