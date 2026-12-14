@@ -373,7 +373,7 @@ impl Inputs {
         // Only what was heard changes what a place is made from: windows
         // gone still and a time come due, weighed below, change none of it.
         if moved {
-            self.heard_at = ms;
+            self.stamp(ms);
         }
         moved |= self.keep_when_still(still, paths, now);
         // The wait's clock stops in a sleep, but the sessions said again
@@ -384,6 +384,15 @@ impl Inputs {
             self.made_at = ms;
         }
         (moved, lift)
+    }
+
+    /// Says that what a place is made from changed at `ms`, the wall's
+    /// milliseconds: later than the stamp held, whatever the clock says.
+    /// It is read only for whether it differs, and two changes in one
+    /// millisecond, or a clock stepped back onto a moment already said,
+    /// would otherwise leave it as it was.
+    pub(crate) fn stamp(&mut self, ms: i64) {
+        self.heard_at = ms.max(self.heard_at.saturating_add(1));
     }
 
     /// Takes the node's answer of its sessions, heard at `ms`, the wall's

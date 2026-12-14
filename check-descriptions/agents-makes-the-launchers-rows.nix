@@ -88,7 +88,9 @@
   late answer dropped once its asker gave up, waking the loop as nobody's doing and
   answered as the loop weighs what it heard, ahead of the making it owes, and at five
   thousand cells costing under half of one making of the rows, Cells' headline saying
-  when something heard last moved what it is made from, and not when a time came due,
+  when something heard, or a star given or taken, last moved what it is made from,
+  each time later than the last, and not when a time came due or a search woke the
+  loop, a standing that changes by the clock alone moving a row of Cells instead,
   so a search that stands is asked again; and the top
   of the mycelium is eight rows
   however many cells there are, made as the contract writes them but for the parts

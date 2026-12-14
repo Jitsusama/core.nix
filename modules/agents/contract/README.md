@@ -527,12 +527,22 @@ The asks Cells answers, each on the daemon's socket:
   no word and is never drawn. The shell reads it only for whether it
   differs from the one it held, and asks a search that stands again
   when it does: never as more or less, since a daemon begun again may
-  say an earlier one. It moves for all a found row says (a standing,
-  how full, an answer unread, a talk's stage, a name), and for a thing
-  heard that no found row says too, which costs one ask answered as
-  before. A minute passing or the day turning with nothing heard does
-  not move it. It is said as often as the rows are made, once a second
-  at the most but for what he asks, and only while Cells is watched.
+  say an earlier one. It moves for all a found row says that was heard
+  (how full, an answer unread, a talk's stage, a name, a standing the
+  node or a session said) and as a star is given or taken, which the
+  desk keeps and nothing heard tells. It moves for a thing heard that
+  no found row says too, and for an ask of his that changed nothing,
+  each of which costs one search answered as before. Each stamp is
+  later than the last, whatever the clock says. A search's own wake
+  moves none, or the shell's asking again would move it without end. A
+  minute passing or the day turning with nothing heard does not move
+  it, so it tells nothing of a standing that changes by the clock
+  alone: an ask he put off needing him again, a job five minutes past
+  its time, a machine's ride ending. Such a change moves a count of
+  Cells, and the row of one that needs him, and the shell asks a
+  standing search again when a row of the place moves, as it did before
+  the stamp. It is said as often as the rows are made, once a second at
+  the most but for what he asks, and only while Cells is watched.
   Absent before anything was heard, which reads as not moved. No other
   headline says it.
 - `{"ask": "favourite", "address": "TIDE01"}` and `"unfavourite"` give

@@ -299,6 +299,11 @@ impl Places {
         at: (Instant, i64),
     ) -> Option<bool> {
         let made = inputs.weighed(said, heard, paths, at);
+        // A star is kept on the desk, so nothing heard says that the
+        // row of the cell it was given to reads otherwise now.
+        if self.asks.starred() {
+            inputs.stamp(at.1);
+        }
         self.answer(inputs);
         made
     }

@@ -60,6 +60,9 @@ pub struct Asks {
     /// Whether something the places read of this moved since the loop
     /// last made them.
     moved: AtomicBool,
+    /// Whether a star was given or taken since the loop last weighed
+    /// what it heard.
+    starred: AtomicBool,
     /// Wakes the loop, told whether what wakes it is his doing.
     wake: Box<dyn Fn(bool) + Send + Sync>,
     /// The realm's name, which nothing but its node's socket says here.
@@ -82,6 +85,7 @@ impl Asks {
             searching: Mutex::default(),
             found: Condvar::new(),
             moved: AtomicBool::new(false),
+            starred: AtomicBool::new(false),
             wake: Box::new(wake),
             realm,
         })
@@ -104,6 +108,15 @@ impl Asks {
     /// the loop makes the places for though nothing else moved.
     pub fn moved(&self) -> bool {
         self.moved.swap(false, Ordering::SeqCst)
+    }
+
+    /// Whether a star was given or taken since this was last asked. A
+    /// cell's row says its star wherever it is listed or found, and the
+    /// desk keeps it, so nothing heard tells that such a row reads
+    /// otherwise now: the loop stamps what it holds by this
+    /// (`watching.rs`'s `weighed`).
+    pub fn starred(&self) -> bool {
+        self.starred.swap(false, Ordering::SeqCst)
     }
 
     /// Says something moved, and wakes the loop to make it.
@@ -285,6 +298,10 @@ impl Asks {
             _ => self.keeps(|desk| desk.was_with(address, now_ms)),
         };
         if changed {
+            // Where he went is said by no row; a star by its cell's.
+            if ask != "went" {
+                self.starred.store(true, Ordering::SeqCst);
+            }
             self.moves();
         }
         Some(json!({ask: address}))
@@ -419,7 +436,12 @@ pub(crate) mod tests {
         assert_eq!(woken.load(Ordering::SeqCst), 1, "and wakes the loop once");
         assert!(asks.moved(), "the loop is told the desk moved");
         assert!(!asks.moved(), "once");
+        assert!(
+            asks.starred() && !asks.starred(),
+            "and that a star moved, once"
+        );
         assert_eq!(ask("went", "REEF02"), Some(json!({"went": "REEF02"})));
+        assert!(!asks.starred(), "where he went is no star");
         let kept = Desk::read(&path);
         assert_eq!(kept.favourites(), ["TIDE01"], "the star is written");
         assert_eq!(
