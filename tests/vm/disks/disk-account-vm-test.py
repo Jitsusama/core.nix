@@ -240,6 +240,49 @@ def test_a_subvolume_nothing_changed_isnt_read_again_and_one_written_to_is(
     as_account(laid_out, "rm trees/b/more && cp --reflink=always trees/a/big trees/b/copy")
 
 
+def unread(said: dict[str, Any], name: str, thing: str) -> int:
+    """Give what one thing of a class keeps that nothing reads."""
+    found: int = next(
+        item["kept_unread_bytes"] for item in held(said, name)["items"] if item["name"] == thing
+    )
+    return found
+
+
+def test_a_file_rewritten_in_part_keeps_what_nothing_reads_and_a_fresh_one_none(
+    laid_out: BaseMachine,
+) -> None:
+    """A page rewritten in place leaves its old bytes kept and unread until the file is new."""
+    quest = "scratch/quest-3"
+    as_account(laid_out, f"mkdir {quest} && head -c 1M /dev/urandom > {quest}/file")
+    said = counted(laid_out)
+    assert item(said, "quests' scratch", "quest-3") == (MIB, 0), said
+    assert unread(said, "quests' scratch", "quest-3") == 0, said
+    assert held(said, "quests' scratch")["kept_unread_bytes"] == 0, said
+    # One page, well inside the file's first run: the disk writes the page somewhere new and
+    # keeps the run whole for the two stretches of it the file still reads.
+    page = 4096
+    rewrite = f"dd if=/dev/urandom of={quest}/file bs={page} seek=8 count=1"
+    as_account(laid_out, f"{rewrite} conv=notrunc,fsync status=none")
+    said = counted(laid_out)
+    assert unread(said, "quests' scratch", "quest-3") == page, said
+    # The run and the page written beside it are both the quest's own.
+    assert item(said, "quests' scratch", "quest-3") == (MIB + page, 0), said
+    assert held(said, "quests' scratch")["kept_unread_bytes"] == page, said
+    assert unread(said, "quests' scratch", "quest-1") == 0, said
+    # The disk's is each run's once: the quest's page, and whatever the home's own state keeps.
+    assert said["kept_unread_bytes"] >= page, said
+    words = as_account(laid_out, f"{GUARD} account /home")
+    assert "is kept and read by nothing" in words, words
+    # Written anew, the file reads all of the runs it is kept in.
+    anew = f"cp --reflink=never {quest}/file {quest}/new && mv {quest}/new {quest}/file"
+    as_account(laid_out, anew)
+    said = counted(laid_out)
+    assert unread(said, "quests' scratch", "quest-3") == 0, said
+    assert item(said, "quests' scratch", "quest-3") == (MIB, 0), said
+    # Taken away again, for whichever test runs next.
+    as_account(laid_out, f"rm -r {quest}")
+
+
 def test_only_root_counts_a_disk_and_reads_the_runs_kept(laid_out: BaseMachine) -> None:
     """An account may neither count the disk nor read the runs the count keeps."""
     counted(laid_out)

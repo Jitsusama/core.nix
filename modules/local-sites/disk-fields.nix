@@ -65,5 +65,8 @@
     # room in no chunk, where writes fail as full with room showing
     # free: the page draws nothing from it yet.
     "chunks_short"
+    # What the disk keeps that nothing reads, of runs held whole for the
+    # parts of them still read: the page draws nothing from it yet.
+    "kept_unread_bytes"
   ];
 }

@@ -11,6 +11,7 @@
 //! little-endian. The searches themselves are proved by the VM test; the
 //! parsing by buffers built as the kernel builds them.
 
+use crate::runs::Part;
 use std::ffi::OsString;
 
 /// What a count takes of the commit it asked for before its stamp: a
@@ -202,6 +203,28 @@ impl Item<'_> {
         }
         let (at, bytes) = (le64(self.body, 21)?, le64(self.body, 29)?);
         (at != 0).then_some((at, bytes))
+    }
+
+    /// What this part of a file reads of its run, where that is less
+    /// than all of it: a part of a file rewritten leaves the rest of its
+    /// run read and the whole of it held. None where it reads the whole
+    /// run, or the item says a length this guard keeps no number for,
+    /// which no run a file is written in has.
+    #[must_use]
+    pub fn part(&self) -> Option<Part> {
+        let (of, from, bytes) = (
+            le64(self.body, 8)?,
+            le64(self.body, 37)?,
+            le64(self.body, 45)?,
+        );
+        if from == 0 && bytes >= of {
+            return None;
+        }
+        Some(Part {
+            from: u32::try_from(from).ok()?,
+            bytes: u32::try_from(bytes).ok()?,
+            of: u32::try_from(of).ok()?,
+        })
     }
 
     /// The folder a name of this item's file lies in, and the name: the
@@ -485,7 +508,13 @@ mod search {
                         name,
                     })
                 } else if let Some((at, bytes)) = item.run() {
-                    each(Entry::Run { inode, at, bytes })
+                    let part = item.part();
+                    each(Entry::Run {
+                        inode,
+                        at,
+                        bytes,
+                        part,
+                    })
                 } else {
                     Ok(true)
                 }

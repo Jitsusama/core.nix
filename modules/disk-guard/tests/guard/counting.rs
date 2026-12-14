@@ -21,7 +21,7 @@ const BLOCK: u64 = 4096;
 /// The made-up filesystem with files in it: one of the account's own,
 /// one deep in a quest's scratch, the swap file, and a file in each work
 /// tree, the two sharing a run as a copy by reference does.
-fn disk() -> Disk {
+pub(super) fn disk() -> Disk {
     let mut disk = Disk::new();
     disk.file(HOME, 500, ACCOUNT, "notes", &[(10 * BLOCK, 2 * BLOCK)]);
     disk.file(HOME, 501, DEEP, "log", &[(20 * BLOCK, 3 * BLOCK)]);
@@ -50,7 +50,7 @@ fn disk() -> Disk {
     disk
 }
 
-fn classes() -> Vec<String> {
+pub(super) fn classes() -> Vec<String> {
     CLASSES.iter().map(|&class| class.to_owned()).collect()
 }
 
@@ -72,7 +72,7 @@ fn counted_by(
     count(disk, &asked).unwrap()
 }
 
-fn counted(disk: &Disk, folder: &Path) -> Count {
+pub(super) fn counted(disk: &Disk, folder: &Path) -> Count {
     counted_by(disk, folder, Disk::marks(), 1).expect("nothing stopped it")
 }
 
@@ -92,7 +92,7 @@ fn blocks(own: u64, shared: u64) -> Held {
 }
 
 /// The subvolumes searched whole since the last asking.
-fn scanned(disk: &Disk) -> Vec<u64> {
+pub(super) fn scanned(disk: &Disk) -> Vec<u64> {
     std::mem::take(&mut *disk.scans.borrow_mut())
 }
 

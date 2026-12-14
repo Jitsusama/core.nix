@@ -3,6 +3,7 @@
 //! item as the disk keeps it. The searches themselves, which ask the
 //! kernel, are the VM test's to prove.
 
+use disk_guard::runs::Part;
 use disk_guard::tree_search::{
     EXTENT_DATA, INODE_EXTREF, INODE_REF, Item, Key, Lies, MOVES, ROOT_BACKREF, ROOT_ITEM, Root,
     commit_ended, items, late_commit,
@@ -39,6 +40,16 @@ fn part(kind: u8, at: u64, bytes: u64) -> Vec<u8> {
     // What the part reads of its run: less than the run, as after a
     // rewrite in part.
     body[45..53].copy_from_slice(&4096u64.to_le_bytes());
+    body
+}
+
+/// A file's part kept in a run of `kept` bytes that is `of` long once
+/// read, of which the part reads `bytes` from `from`.
+fn reading(kept: u64, of: u64, from: u64, bytes: u64) -> Vec<u8> {
+    let mut body = part(1, 13 << 30, kept);
+    body[8..16].copy_from_slice(&of.to_le_bytes());
+    body[37..45].copy_from_slice(&from.to_le_bytes());
+    body[45..53].copy_from_slice(&bytes.to_le_bytes());
     body
 }
 
@@ -110,6 +121,53 @@ fn a_files_part_gives_the_whole_run_it_names_and_data_kept_in_the_tree_gives_non
     assert_eq!(only(&other).run(), None, "only a file's part names a run");
     let short = result(at, &part(1, 13 << 30, 4096)[..30]);
     assert_eq!(only(&short).run(), None, "nor one that ends before it does");
+}
+
+#[test]
+fn a_files_part_says_what_it_reads_of_its_run_only_where_that_is_less_than_all_of_it() {
+    let at = key(300, EXTENT_DATA, 4096);
+    let read = |body: &[u8]| only(&result(at, body)).part();
+    let block = 4096;
+    assert_eq!(
+        read(&reading(32 * 4096, 32 * 4096, 0, 32 * 4096)),
+        None,
+        "a fresh file's part reads its whole run"
+    );
+    let middle = Part {
+        from: 8 * block,
+        bytes: 4 * block,
+        of: 32 * block,
+    };
+    assert_eq!(
+        read(&reading(32 * 4096, 32 * 4096, 8 * 4096, 4 * 4096)),
+        Some(middle),
+        "one left by a rewrite around it reads a stretch of the run"
+    );
+    let head = Part {
+        from: 0,
+        bytes: 4 * block,
+        of: 32 * block,
+    };
+    assert_eq!(
+        read(&reading(3 * 4096, 32 * 4096, 0, 4 * 4096)),
+        Some(head),
+        "from its start too, and of a run kept compressed in the bytes it is once read"
+    );
+    assert_eq!(
+        read(&reading(3 * 4096, 32 * 4096, 0, 32 * 4096)),
+        None,
+        "a compressed run read whole is read whole, however short it is kept"
+    );
+    assert_eq!(
+        read(&reading(1 << 33, 1 << 33, 4096, 4096)),
+        None,
+        "a run longer than any a file is written in is taken as read whole"
+    );
+    assert_eq!(
+        read(&part(1, 13 << 30, 4096)[..50]),
+        None,
+        "as is one cut short"
+    );
 }
 
 #[test]

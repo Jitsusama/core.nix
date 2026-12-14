@@ -82,7 +82,8 @@ in
     # measured what holds the disks and since when it has owed such a
     # measure (`holders_owed_since`), whether a quest has long been
     # unread (`quests_unread_long`), the word of a night's balance that
-    # left the disk short (`chunks_short`), none of which the page draws, and
+    # left the disk short (`chunks_short`), what the disk keeps that no
+    # file reads (`kept_unread_bytes`), none of which the page draws, and
     # whatever a daemon comes to tell at a record's top that nobody has
     # decided: the answer's `schema`, the `path` asked of, or a field
     # added there tomorrow. Two checks hold the lists, to every field the daemon's

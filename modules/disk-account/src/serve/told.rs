@@ -63,16 +63,24 @@ const CHUNKS: Told = Fields(&[
 /// A class: its name and who makes it and what for are the machine's
 /// own declared words. Its roots are paths, and each folder counted
 /// apart is told by its sizes, largest first as the answer has them,
-/// without its name.
+/// without its name. What a class or a folder keeps that nothing reads
+/// is a size as the others are, and is told where the answer says it:
+/// a count from before a guard read it says none, and neither does the
+/// record.
 const CLASS: Told = Fields(&[
     ("name", Word),
     ("own_bytes", Figure),
     ("shared_bytes", Figure),
+    ("kept_unread_bytes", Figure),
     ("made_by", Word),
     ("for", Word),
     (
         "items",
-        Each(&Fields(&[("own_bytes", Figure), ("shared_bytes", Figure)])),
+        Each(&Fields(&[
+            ("own_bytes", Figure),
+            ("shared_bytes", Figure),
+            ("kept_unread_bytes", Figure),
+        ])),
     ),
 ]);
 
@@ -186,6 +194,7 @@ pub(super) const ACCOUNT: Told = Fields(&[
     ("counted_at", Figure),
     ("count_notes", Count),
     ("shared_between_classes_bytes", Figure),
+    ("kept_unread_bytes", Figure),
     ("uncounted_bytes", Figure),
     (
         "swap_files",

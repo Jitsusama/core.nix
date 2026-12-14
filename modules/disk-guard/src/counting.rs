@@ -19,20 +19,18 @@
 //! or the subvolume comes to lie in another place, whose its files under
 //! no root of its own are.
 
+mod reading;
 pub mod said;
 
 use crate::places::{Entry, Mark, Placing, Subvolume, Trees};
-use crate::runs::{self, Kept, Place, Run, Source, Tally};
+use crate::runs::{self, Kept, Partly, Run, Source, Tally};
+use reading::Reading;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
 use std::ffi::OsString;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
-
-/// How many runs of one subvolume are held before they're written as a
-/// file of their own: 24 MB of them.
-const FILE_RUNS: usize = 1 << 20;
 
 /// The note of what was read, in the folder the runs are kept in.
 const READ: &str = "read.json";
@@ -146,66 +144,6 @@ fn named(name: &str) -> Option<(u64, u32)> {
     parts.next().is_none().then_some(found)
 }
 
-/// One subvolume being read: its runs gathered, and written a file at a
-/// time under a name that marks them unfinished.
-struct Reading<'a> {
-    folder: &'a Path,
-    tree: u64,
-    marked: bool,
-    runs: Vec<Run>,
-    files: u32,
-}
-
-impl Reading<'_> {
-    fn unfinished(&self, index: u32) -> PathBuf {
-        file(self.folder, self.tree, index).with_extension("new")
-    }
-
-    /// Writes the runs gathered as the next file. A marked subvolume's
-    /// names, by `named`, the places its own runs lie in and no other,
-    /// each run numbered among them: a file that named every place the
-    /// count had met would number a thing again after it was deleted,
-    /// for as long as the file stood.
-    fn write(&mut self, named: &dyn Fn(u32) -> Place) -> io::Result<()> {
-        let path = self.unfinished(self.files);
-        let places = self.marked.then(|| {
-            let mut lain_in: Vec<u32> = self.runs.iter().map(|run| run.place).collect();
-            lain_in.sort_unstable();
-            lain_in.dedup();
-            for run in &mut self.runs {
-                let among = lain_in.binary_search(&run.place).unwrap_or_default();
-                run.place = u32::try_from(among).unwrap_or(u32::MAX);
-            }
-            lain_in.into_iter().map(named).collect::<Vec<Place>>()
-        });
-        runs::write(&path, places.as_deref(), &mut self.runs)?;
-        self.runs.clear();
-        self.files += 1;
-        Ok(())
-    }
-
-    /// Lets go of what was written, the read having stopped or failed.
-    fn abandon(&self) {
-        for index in 0..=self.files {
-            // One that isn't there was never written.
-            let _ = fs::remove_file(self.unfinished(index));
-        }
-    }
-
-    /// Puts what was written in place of the files kept before, of
-    /// which there were `before`.
-    fn keep(&self, before: u32) -> io::Result<()> {
-        for index in 0..self.files {
-            fs::rename(self.unfinished(index), file(self.folder, self.tree, index))?;
-        }
-        for index in self.files..before {
-            // One already gone leaves nothing to remove.
-            let _ = fs::remove_file(file(self.folder, self.tree, index));
-        }
-        Ok(())
-    }
-}
-
 /// Reads the subvolume `tree` into files of runs. Gives how many files,
 /// or none where `asked.stop` said to stop.
 fn read<T: Trees>(
@@ -216,13 +154,7 @@ fn read<T: Trees>(
     before: u32,
 ) -> io::Result<Option<u32>> {
     let marked = placing.marked(tree);
-    let mut reading = Reading {
-        folder: asked.folder,
-        tree,
-        marked,
-        runs: Vec::new(),
-        files: 0,
-    };
+    let mut reading = Reading::of(asked.folder, tree, marked);
     // The file being read: its inode, the folder its first name lies in
     // and that name, and its place once a run of it asked.
     let mut current: (u64, u64, OsString) = (0, 0, OsString::new());
@@ -242,7 +174,12 @@ fn read<T: Trees>(
                     current.2.push(name);
                 }
             }
-            Entry::Run { inode, at, bytes } => {
+            Entry::Run {
+                inode,
+                at,
+                bytes,
+                part,
+            } => {
                 let place = match last {
                     _ if !marked => 0,
                     Some((of, place)) if of == inode => place,
@@ -252,8 +189,12 @@ fn read<T: Trees>(
                     _ => placing.of_file(tree, inode, current.1, &current.2)?,
                 };
                 last = Some((inode, place));
-                reading.runs.push(Run { at, bytes, place });
-                if reading.runs.len() >= FILE_RUNS {
+                let run = Run { at, bytes, place };
+                match part {
+                    Some(part) => reading.partly.push(Partly { run, part }),
+                    None => reading.runs.push(run),
+                }
+                if reading.full() {
                     let named = |place| placing.named(place, asked.classes);
                     reading.write(&named).map_err(|error| keeping(&error))?;
                 }
@@ -485,7 +426,8 @@ pub fn by_class(
     let mut classes: Vec<Class> = names
         .iter()
         .zip(&count.tally.classes)
-        .map(|(name, held)| {
+        .zip(&count.tally.unread.classes)
+        .map(|((name, held), unread)| {
             let declared = declared.get(name);
             let roots = match declared {
                 Some(class) => class.roots.clone(),
@@ -497,6 +439,7 @@ pub fn by_class(
                 name: name.to_owned(),
                 own: held.own,
                 shared: held.shared,
+                unread: Some(*unread),
                 roots,
                 made_by: declared.map_or_else(String::new, |class| class.made_by.clone()),
                 what_for: declared.map_or_else(String::new, |class| class.what_for.clone()),
@@ -504,12 +447,14 @@ pub fn by_class(
             }
         })
         .collect();
-    for ((class, item), held) in count.places.iter().zip(&count.tally.places) {
+    let held = count.tally.places.iter().zip(&count.tally.unread.places);
+    for ((class, item), (held, unread)) in count.places.iter().zip(held) {
         if let (Some(name), Some(class)) = (item, classes.get_mut(*class as usize)) {
             class.items.push(Item {
                 name: name.clone(),
                 own: held.own,
                 shared: held.shared,
+                unread: Some(*unread),
             });
         }
     }
@@ -778,6 +723,7 @@ pub fn disk(
             .map_or(0.0, |since| since.as_secs_f64()),
         classes,
         between: count.tally.between,
+        unread: Some(count.tally.unread.disk),
         runs: count.tally.runs,
         subvolumes: count.subvolumes,
         read: count.read,
