@@ -41,7 +41,9 @@ What the theme module gives a website, on every machine:
   a drawing marked an image; `help.js` a
   page whose keys take room, beyond one quiet "?" that opens its
   Keys list; `first.js` a first screen that doesn't reach what
-  explains the page, or spends room on a reader's way around it; and
+  explains the page, or spends room on a reader's way around it;
+  `walls.js` each stretch of a page to read that runs past 400 words, or
+  900 with its rows counted, with nothing drawn among them; and
   `rest.js` what an interface shows at rest that it shouldn't: a legend
   on its working surface, which a foot that only wraps its status is
   not, a thing said twice in one window, a head past
@@ -60,6 +62,9 @@ What the theme module gives a website, on every machine:
   `help-probe-keeps-the-keys-off-the-page` runs it.
 - `first-test.py` holds `first.js` to a first screen at a desk's window and
   a phone's, as `first-probe-measures-the-first-screen` runs it.
+- `walls-test.py` holds `walls.js` to both sides of its two bounds, to
+  what counts as drawn and to what is no word of a run, as
+  `walls-probe-names-words-with-nothing-drawn` runs it.
 - `rest-test.py` holds `rest.js` to an interface at rest at the same two
   windows, as `rest-probe-holds-an-interface-at-rest` runs it. Both take
   those windows, and the page they open, from `probe_browser.py`.

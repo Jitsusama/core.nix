@@ -156,6 +156,8 @@ rule below exists.
   without visuals" and "there is a lot of text and tables on that"
   (2026-12-13). No screen of a page to read is words alone, and a new
   point joins the part it belongs to before it earns one of its own.
+  `walls.js` names the stretches that run too long with nothing drawn
+  (`checks.md`).
 - **A part opens by saying what it's about.** "each section needs some
   short text that introduces them to the concept of that section, right
   now they get dropped in to an image and a list which are not super

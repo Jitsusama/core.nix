@@ -79,7 +79,22 @@ through axe-core and its own console.
    row spans half the window or more, measured as drawn: a drawing or a
    table by its own box, the page's words by the lines they set, things
    side by side together, and a head's lines not at all. An interface's
-   runs aren't counted and its rows keep their measure. Run `rest.js`
+   runs aren't counted and its rows keep their measure. Run `walls.js`
+   on every page to read, the pages behind the first among them, at any
+   one width: it names each stretch of the page's sentences that runs
+   past 400 words between one thing drawn and the next, and each that
+   runs past 900 with its rows and tables counted, by the heading it
+   started under. Drawn is a figure, a drawing, a picture or a `pre`,
+   96 px or more each way; a table is rows, and breaks no run; a closed
+   fold's words, a drawing's own, a heading's, and words not drawn
+   aren't counted. Both bounds are measured: the proposal he loved never
+   passes 236 and 819 on any of its pages; the forms of it he called "a
+   lot of text and tables" and "too many large blocks of text without
+   visuals" ran to 609 and 1,657, and 604 and 2,130; and the page he
+   turned down as "a lot of words" runs 704 (`rulings.md`, A Page to
+   Read). So passing says only that a page isn't a wall; a part still
+   wants a few sentences and its drawing (`situations.md`). Run
+   `rest.js`
    on an interface, at the same two windows, the page at its top and
    nothing pressed, hovered or opened yet (`interface.md`, What Every
    Interface Holds): no paragraph or caption of eight words or more
