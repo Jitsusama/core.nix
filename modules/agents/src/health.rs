@@ -44,18 +44,22 @@ pub const PLACE: &str = "health";
 const THING: &str = "agents:health";
 
 /// The nine checks, in their order, each with the thing of the
-/// vocabulary that names it: a check goes by the name of the place it
-/// opens.
-const CHECKS: [(&str, &str); 9] = [
-    ("cells", "agents:health:cells"),
-    ("machines", "agents:health:machines"),
-    ("queue", "agents:health:queue"),
-    ("receptors", "agents:health:receptors"),
-    ("starts", "agents:health:starts"),
-    ("carries", "agents:health:carried"),
-    ("budgets", "agents:health:budgets"),
-    ("spec", "agents:health:spec"),
-    ("asked", "agents:health:asked-for"),
+/// vocabulary that names it, since a check goes by the name of the place
+/// it opens, and the thing whose mark it wears unread: the place it
+/// judges, as the words mark that place. A tick says well, and a well
+/// not known isn't said (B3QV1X, 2026-12-14). Starts judges whether a
+/// cell may start, and what is carried is a cell, so Carried wears the
+/// agents' own.
+const CHECKS: [(&str, &str, &str); 9] = [
+    ("cells", "agents:health:cells", "agents:cells"),
+    ("machines", "agents:health:machines", "agents:machines"),
+    ("queue", "agents:health:queue", "jobs"),
+    ("receptors", "agents:health:receptors", "receptors"),
+    ("starts", "agents:health:starts", "agents:start"),
+    ("carries", "agents:health:carried", "agents"),
+    ("budgets", "agents:health:budgets", "agents:budgets"),
+    ("spec", "agents:health:spec", "agents:spec"),
+    ("asked", "agents:health:asked-for", "agents:asked-for"),
 ];
 
 /// What `system status` says at the side of a machine it can't reach
@@ -293,8 +297,21 @@ fn glance_of(spoken: &Spoken, checks: &[Check]) -> Glance {
 }
 
 fn name(spoken: &Spoken, id: &str) -> String {
-    let known = CHECKS.iter().find(|(check, _)| *check == id);
-    known.map_or_else(String::new, |(_, thing)| spoken.name(thing))
+    let known = CHECKS.iter().find(|(check, ..)| *check == id);
+    known.map_or_else(String::new, |(_, thing, _)| spoken.name(thing))
+}
+
+/// The mark a check wears: caution while it is worth a look or bad,
+/// Health's own tick while it is well, and unread the mark of the place
+/// it judges, which says only what it is a check of.
+fn mark<'a>(spoken: &'a Spoken, check: &Check) -> &'a str {
+    let judged = CHECKS.iter().find(|(id, ..)| *id == check.id);
+    let thing = match (check.health(), judged) {
+        (Health::Watch | Health::Bad, _) => return page::CAUTION,
+        (Health::Unread, Some((.., place))) => place,
+        _ => THING,
+    };
+    spoken.glyph(thing).unwrap_or_default()
 }
 
 /// A check's row.
@@ -308,11 +325,7 @@ fn row(spoken: &Spoken, check: &Check) -> Row {
     };
     let reading = check.reading.as_ref();
     let words = reading.map_or_else(|| spoken.unread(), |reading| reading.said.clone());
-    let mark = if check.ill() {
-        page::CAUTION
-    } else {
-        spoken.glyph(THING).unwrap_or_default()
-    };
+    let mark = mark(spoken, check);
     let side = match side_hue {
         Some(hue) => hued(words, hue, None),
         None => said(words),
@@ -593,6 +606,64 @@ mod tests {
             made.beside[0]["head"]["said"],
             json!("Machines 1 out of reach \u{b7} Cells 1 stuck"),
             "a check not read is not among the ill"
+        );
+    }
+
+    #[test]
+    fn a_check_unread_wears_the_mark_of_the_place_it_judges_and_never_the_tick() {
+        let read = Read::new();
+        let survey = Survey {
+            machines: Vec::new(),
+            signs: &UNREAD_SIGNS,
+            ..read.survey()
+        };
+        let made = place(&survey);
+        let worn = |id: &str| {
+            let check = check(&made, id);
+            (check["glyph"].clone(), check["hue"].clone())
+        };
+        let unread = [
+            ("machines", "computer"),
+            ("queue", "timed"),
+            ("receptors", "receptor"),
+            ("starts", "agent"),
+            ("carries", "agent"),
+            ("budgets", "agent"),
+            ("spec", "agent"),
+            ("asked", "agent"),
+        ];
+        for (id, mark) in unread {
+            assert_eq!(
+                check(&made, id)["held"],
+                json!({"health": "unread"}),
+                "{id}"
+            );
+            assert_eq!(
+                worn(id),
+                (json!(mark), json!("muted")),
+                "{id} unread wears its place's mark in muted: a well not known isn't said"
+            );
+        }
+        assert_eq!(
+            worn("queue").0,
+            json!(survey.spoken.glyph("jobs")),
+            "Queue wears the launcher's Queue's own mark, as the row the shell lends does"
+        );
+        assert_eq!(
+            worn("cells"),
+            (json!("caution"), json!("warning")),
+            "a check that is read keeps the mark of how it stands"
+        );
+        let unstuck = |cell: &&survey::Cell| cell.standing != Standing::Stuck;
+        let moving: Vec<_> = survey.cells.iter().filter(unstuck).copied().collect();
+        let well = Survey {
+            cells: &moving,
+            ..read.survey()
+        };
+        assert_eq!(
+            check(&place(&well), "cells")["glyph"],
+            json!("fine"),
+            "and one that is well the tick"
         );
     }
 

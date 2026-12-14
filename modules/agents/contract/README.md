@@ -507,6 +507,22 @@ The asks Cells answers, each on the daemon's socket:
   dropped. Typing changes no row, so a search wakes the loop as
   nobody's doing and is answered before anything is made: it waits
   for no making of the rows but one already under way.
+  A found cell is in none of Cells' rows unless it needs him, is
+  starred or was lately with him, so nothing the watch says would tell
+  that such a cell reads otherwise now. Cells' headline therefore says
+  `moved`: a whole number, the daemon's clock in milliseconds when
+  something it heard last changed what the realm is made from. It is
+  no word and is never drawn. The shell reads it only for whether it
+  differs from the one it held, and asks a search that stands again
+  when it does: never as more or less, since a daemon begun again may
+  say an earlier one. It moves for all a found row says (a standing,
+  how full, an answer unread, a talk's stage, a name), and for a thing
+  heard that no found row says too, which costs one ask answered as
+  before. A minute passing or the day turning with nothing heard does
+  not move it. It is said as often as the rows are made, once a second
+  at the most but for what he asks, and only while Cells is watched.
+  Absent before anything was heard, which reads as not moved. No other
+  headline says it.
 - `{"ask": "favourite", "address": "TIDE01"}` and `"unfavourite"` give
   and take a star, answered `{"favourite": "TIDE01"}`. A star is kept by
   address on this desk, through a restart. A desk file that cannot be
@@ -636,7 +652,11 @@ network's Health.
 
 A network's page: AI Spend says what its cells spent today, summed over
 those spend-watch has a figure for, with its five costliest cells under
-it, each a figure `spend:cell:<ADDRESS>`; Footprint sums what its cells
+it, each a figure `spend:cell:<ADDRESS>`, none where spend-watch was
+read and says none of them, "…" where its collection wasn't read
+at all, as the top's AI Spend says it, and nothing while the screen is
+shared, where the row keeps its place with an empty side and its
+drawer leaves the fact out; Footprint sums what its cells
 hold, as figures `footprint:processor` and `footprint:memory`, and
 says "…" while one of them is unread; Health says how many of its cells are stuck and how
 many of its machines are out of reach; its names are Name, Shape and
@@ -645,7 +665,11 @@ Last Changed; its one act is Map.
 A machine's page: AI Spend says its rent by the hour and today, as
 spend-watch's `rent` says them, then its cells' sum; a machine lent
 that rent doesn't list, or while rent is no reading of now, says "…",
-and one of Joel's own none. Under it stand rent's figures first, each
+and one of Joel's own none, or "…" too where spend-watch's collection
+wasn't read at all: none is a figure, said only of a day that was
+read. While the screen is shared it says nothing, the row keeping its
+place with an empty side and its drawer leaving the fact out, since
+none is an amount and a false one there. Under it stand rent's figures first, each
 only where rent says it: Rent (`spend:rent`, the rate an hour), Rent
 Today (`spend:rent-today`), Rent This Month (`spend:rent-month`),
 Rented Since (`spend:rented-since`, the cloud's making time as a
@@ -898,7 +922,14 @@ in the last day, and why its last was refused.
 
 A check whose source is silent, too old to be a reading of now, or not
 on this machine has `held.health` `unread`, says "…" in `muted`, and is
-no ill. Machines is judged by `system status`'s own
+no ill. Unread it wears neither the tick nor caution, since a well not
+known isn't said, but the mark of the place it judges as the words mark
+that place: Cells `agents:cells`, Machines `agents:machines`, Queue the
+launcher's Queue (`jobs`), Receptors `receptors`, Starts
+`agents:start`, since it judges whether a cell may start, Carried the
+agents' own, since what is carried is a cell, and Budgets, Spec and
+Asked For their places' (`agents:budgets`, `agents:spec`,
+`agents:asked-for`). Machines is judged by `system status`'s own
 code over the node's machines. It and Queue are unread while the node's
 watch of its machines is away, or has said no machine yet, and Queue
 while no machine's queue is read: what a node last said is no reading

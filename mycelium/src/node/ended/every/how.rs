@@ -85,6 +85,13 @@ pub(super) fn told(how: Option<&Ending>, fields: &mut Value) {
 }
 
 impl Ends {
+    /// How the hold `session` ended in ended, where its end is kept
+    /// and says.
+    #[must_use]
+    pub fn how_of(&self, session: &str) -> Option<Ending> {
+        (self.lock().lines.get(session)).and_then(|line| line.how.clone())
+    }
+
     /// Gives each session kept as ended with no how, and noted no
     /// longer before `now` than a hold's outcome is kept
     /// ([`outcome::KEPT_FOR`]), what `how` says of it and of when

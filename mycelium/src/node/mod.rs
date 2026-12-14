@@ -174,6 +174,7 @@ mod secret;
 mod secret_asks;
 mod sensed;
 mod sensing;
+mod session_made;
 mod signals;
 mod spares;
 mod sprouted;
@@ -189,6 +190,7 @@ use start_refused::{
 mod starts;
 mod starts_of;
 mod stops;
+mod stuck;
 mod team;
 mod tie;
 mod woven;
@@ -7185,7 +7187,7 @@ struct Shared<S> {
     folded: Arc<tie::folded::Folded>,
     /// Each session's record as last made, kept until what it says
     /// moves.
-    sessions_made: Arc<daemon::Made<Shown>>,
+    sessions_made: Arc<daemon::Made<session_made::Shown>>,
     /// Each of the latest messages' record as first made, kept while
     /// the message is among them.
     messages_made: Arc<daemon::Made<Arc<Message>>>,
@@ -7387,6 +7389,8 @@ struct Shared<S> {
     /// Every session this node saw end for good, kept past its life
     /// ([`ended::every`]).
     ends: Arc<ended::every::Ends>,
+    /// Which sessions the last look found stuck ([`stuck`]).
+    stuck: Arc<stuck::Book>,
     /// Which session each hold here is for, where sessions run as
     /// another account than this node ([`ended::sessions_held`]).
     in_holds: Arc<ended::sessions_held::SessionsHeld>,
@@ -7616,7 +7620,7 @@ enum Relays {
 /// and its mission is judged anew each time its presence states one.
 /// It is no whole list: what else follows a hold joined later (`held`,
 /// `window`, `attach`) and `since` move too and aren't among them yet.
-const SESSION_LIVE: [&str; 20] = [
+const SESSION_LIVE: [&str; 21] = [
     "state",
     "step",
     "title",
@@ -7636,6 +7640,7 @@ const SESSION_LIVE: [&str; 20] = [
     "standing",
     "told",
     "fence_shown",
+    "stuck",
     "mission",
 ];
 
@@ -8053,23 +8058,6 @@ fn steered_to(
     }
 }
 
-/// What a session's record is made of, and all of it: a record made of
-/// the same says the same.
-#[derive(PartialEq)]
-struct Shown {
-    /// The session, as its presence says it.
-    session: Session,
-    /// When it was heard: now, where its time reads as none, so such a
-    /// record is made again at each ask, as it always was.
-    heard: i64,
-    /// Whether it runs on this machine.
-    here: bool,
-    /// How it stands ([`standing::standing`]), where it's shown at all.
-    standing: Option<&'static str>,
-    /// The strictest fence the node has seen it in, for one fenced here.
-    fence: Option<crate::declared::Kind>,
-}
-
 /// All one making of the networks and the cells is made of, by which
 /// the next ask knows whether that making stands: one made of the same
 /// says the same, and one made of the same but for when its sessions
@@ -8317,32 +8305,6 @@ fn message_record(message: &Arc<Message>) -> (String, serde_json::Value) {
     let heard = millis_at(&message.at);
     let record = daemon::record(kind, &message.id, heard, json_of(&**message));
     (daemon::key(kind, &message.id), record)
-}
-
-/// A session as the daemon interface holds it: its fields, whether it
-/// runs here, how it stands (`standing`) where it's shown at all, the
-/// fence it was seen in (`fence_shown`), and the digest of what a shut
-/// launcher reads of it (`told`).
-fn session_record(shown: &Shown) -> (String, serde_json::Value) {
-    #[cfg(test)]
-    SESSIONS_MADE.set(SESSIONS_MADE.get() + 1);
-    let kind = "session";
-    let mut fields = json_of(&shown.session);
-    if let Some(fields) = fields.as_object_mut() {
-        fields.insert("here".to_owned(), shown.here.into());
-        if let Some(stands) = shown.standing {
-            fields.insert("standing".to_owned(), stands.into());
-        }
-        if let Some(fence) = shown.fence {
-            fields.insert("fence_shown".to_owned(), serde_json::json!(fence));
-        }
-    }
-    let told = standing::told(&fields);
-    if let Some(fields) = fields.as_object_mut() {
-        fields.insert("told".to_owned(), told.into());
-    }
-    let record = daemon::record(kind, &shown.session.id, shown.heard, fields);
-    (daemon::key(kind, &shown.session.id), record)
 }
 
 /// `value` as JSON, or null for what can't be, which a node's own records
@@ -10716,6 +10678,7 @@ impl<S: Store> Shared<S> {
             kept_sessions: Arc::default(),
             returns: Arc::default(),
             held_before: Arc::default(),
+            stuck: Arc::default(),
             carries_asking: Arc::default(),
             turns: Arc::default(),
             carries_handed: Arc::default(),
@@ -11578,6 +11541,7 @@ impl<S: Store> Shared<S> {
         let now = jiff::Timestamp::now();
         self.tell_lost(&sessions, now);
         self.note_ends(&sessions, now);
+        self.note_stuck(&sessions, now);
         self.keep_holds(&sessions, now);
         self.returns_read(true);
         let waiting = self.waiting_here(now);
@@ -13831,33 +13795,6 @@ impl<S: Store> Shared<S> {
         receptor::records(&held, &self.machine, |source| {
             self.sensing.wanted_of(source)
         })
-    }
-
-    /// The realm's sessions as the daemon interface holds them, each
-    /// record the one last made of it ([`daemon::Made`]) while all it
-    /// says stands: its presence, how it stands given the sessions
-    /// parked here, and the fence the node has seen it in. What each
-    /// is made of is read first, so nothing is asked of the node
-    /// while the records are made.
-    fn session_records(&self) -> BTreeMap<String, daemon::Record> {
-        let parked = worker::stands::parked_here(&self.parked, &self.held);
-        let sessions = self.lock().state.sessions();
-        let shown: Vec<(String, Shown)> = sessions
-            .into_iter()
-            .map(|session| {
-                let here = session.machine == self.machine;
-                let shown = Shown {
-                    heard: millis_at(&session.at),
-                    here,
-                    standing: standing::standing(&session, here, &parked, &self.boot),
-                    fence: (self.fences.strictest(&session.id).ok())
-                        .filter(|kind| here && *kind > crate::declared::Kind::None),
-                    session,
-                };
-                (shown.session.id.clone(), shown)
-            })
-            .collect();
-        self.sessions_made.records(shown, session_record)
     }
 
     /// Each of the latest messages of every group as a record: the one
@@ -27698,6 +27635,8 @@ mod tests {
     mod every_end_known;
     // And how the hold each ended in ended, said with its end.
     mod end_how;
+    // And that one is stuck, said in its record with why.
+    mod said_stuck;
     // And how one session stands, answered by its id.
     mod stands_asked;
     // And a machine that holds this one off for a while.

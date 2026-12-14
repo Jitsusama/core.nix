@@ -60,6 +60,26 @@ once the hold it parked in has ended and its session has written
 nothing since, so a link that stands tells such a park as `parked`
 to no end; `closed` here, ended this boot unparked; and no
 `standing` for one passed over.
+A session's record says `stuck` where the node's look each minute
+found it so, and no such key where it didn't: `why`, a word a reader
+draws by name; `since`, in milliseconds since the epoch; `by`, whose
+word it is, `node` here; and `of`, what it is stuck on, in one line
+of 120 characters at most, where the node knows more than the word.
+A node says two words. `gone` is a session of its own machine whose
+process went while its presence said neither that it ended nor that
+it parked, once the record of every end tells it as ended
+(`ended:<session>`), which is ten minutes after: `since` is when
+that record first saw it so, and `of` is `killed by signal N` or
+`exited with code N` where the end says how its hold ended. None is
+said of one whose hold was ended as asked, and none once it runs
+again. `carry-stuck` is a session whose carry this node ordered and
+judges stuck: `since` is the moment the carry counted so, `of` is
+how it stands, as the carry's own record says it, and it stands
+over `gone`. The key is in `told`, and `hello` names it among a
+session's `live` fields. It is laid on the record alone: no field of
+`Sessions`'s answer and no frame of a link carries it, so another
+machine's record of the session says none, and a node from before
+this word says none of any.
 Its `told` is a digest of what a shut launcher reads of the record, so
 a change whose records carry no new `told` tells a shut one nothing it
 reads. Of its `presence` the digest holds these fields and no other:
