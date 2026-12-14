@@ -41,11 +41,15 @@ ShellRoot {
             key: "row:cells:cell:WRCK01",
             thing: "cell:WRCK01",
             name: "Reef Wreck",
+            drawer: "drawer:cell:WRCK01",
             acts: [{ key: "verb:details", step: "drawer" },
                 { key: "verb:more", step: "rows", to: "cell/WRCK01" }]
         });
         return { key: row.key, kind: "row", row: row };
     }
+    // Its drawer, served apart as every cell's is, and only once it's asked for by its key.
+    readonly property var wreckDrawer: ({ key: "drawer:cell:WRCK01", kind: "drawer",
+        drawer: { title: "Reef Wreck", eyebrow: "on harbour \u00b7 cell" } })
 
     // Whether the node doesn't answer, so each headline watched from then is served with
     // the side the daemon gives one: the realm gone silent, and since when. Away as the
@@ -95,8 +99,8 @@ ShellRoot {
                     if (ask.ask === "hello") {
                         answer = { id: ask.id, version: 1, domain: "agents", state: "running" };
                     } else if (ask.ask === "watch" && ask.keys) {
-                        answer = { id: ask.id, records: root.records.filter(one => ask.keys
-                                .includes(one.key)) };
+                        answer = { id: ask.id, records: root.records.concat([root.wreckDrawer])
+                                .filter(one => ask.keys.includes(one.key)) };
                     } else if (ask.ask === "watch") {
                         line.unwatched();
                         line.watched = `${ask.kind.join("+")} of ${ask.place}`
@@ -277,6 +281,8 @@ ShellRoot {
             door();
         else if (waiting === "the search's answer")
             search();
+        else if (waiting === "the found cell's drawer")
+            foundDrawer();
         else if (waiting === "the ended's rows")
             ended();
         else if (waiting === "Health's rows")
@@ -488,6 +494,20 @@ ShellRoot {
             [true, "cell/WRCK01", true, "verb:agent:switch"]);
         Expect.expect("found again, it is the row it was",
             named(places.search("reef").rows, "Reef Wreck") === wreck, "another");
+        Expect.same("no watch serves its drawer, so it has none until it's drawn, which asks",
+            [wreck.drawer(), wreck.drawerUnread()], [null, true]);
+        root.waiting = "the found cell's drawer";
+    }
+
+    // A cell found says its drawer a round trip after it's first drawn, its row made again
+    // for it, and names no acts there: its page holds them.
+    function foundDrawer() {
+        const wreck = named(places.search("reef").rows, "Reef Wreck");
+        const drawer = wreck?.drawer() ?? null;
+        if (drawer === null)
+            return;
+        Expect.same("its drawer is the one served for it, with no line of acts",
+            [drawer.title, drawer.acts, wreck.drawerUnread()], ["Reef Wreck", [], false]);
         theLauncher.walked = null;
         wreck.run();
         Expect.same("it lands under Cells, from home as from Agents, and Cells offers it",

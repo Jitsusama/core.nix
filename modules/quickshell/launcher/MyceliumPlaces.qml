@@ -84,6 +84,8 @@ Scope {
                 : ({ place: "mycelium", every: places.shutPace })
             paced: places.maker.launcher
             answersWhole: true
+            ahead: places.open ? places.foundAhead : []
+            onHeard: (changed, gone) => places.foundDrawersHeard(changed.concat(gone))
         }
     }
     readonly property var summary: {
@@ -175,15 +177,18 @@ Scope {
         const asked = Fuzzy.words(typed).join(" ");
         const answer = ready?.link ? ready.search(asked) : null;
         searchedLast = asked;
-        if (answer !== null)
-            return { rows: ready.foundRows(answer).map(row => places.foundDoor(row)),
-                grade: answer.keys.length > 0 ? 0 : 3 };
+        if (answer !== null) {
+            foundLast.keys = answer.keys;
+            const rows = ready.foundKeyed(answer)
+                .map(one => places.foundDoor(one.row, one.key));
+            return { rows: rows, grade: answer.keys.length > 0 ? 0 : 3 };
+        }
         const need = Fuzzy.letters(Fuzzy.words(typed));
         const holds = item => !!item && (item.mask & need) === need;
         const last = ready && ready.found.words !== null && asked.startsWith(ready.found.words)
-            ? ready.foundRows(ready.found) : [];
-        const rows = last.filter(row => holds(row.prepared) || holds(row.also))
-            .map(row => places.foundDoor(row));
+            ? ready.foundKeyed(ready.found) : [];
+        const rows = last.filter(one => holds(one.row.prepared) || holds(one.row.also))
+            .map(one => places.foundDoor(one.row, one.key));
         return { rows: rows, grade: rows.length > 0 ? 0 : 3 };
     }
 
@@ -191,21 +196,54 @@ Scope {
     // go to its page under Cells, from home as from Agents, and Return is what its row's
     // is: its first act where Agents makes that, else the door. Each is kept by its key
     // while the row it stands for is the same one, so a list made again for the next
-    // letter holds the rows it held.
+    // letter holds the rows it held. `served` is the key its row was served by.
     readonly property var foundDoors: ({})
-    function foundDoor(row) {
+    function foundDoor(row, served) {
         if (!row.watches)
             return row;
         const kept = foundDoors[row.key];
-        if (kept?.of === row)
+        const drawn = foundDrawerHeld(served);
+        if (kept?.of === row && kept.drawn === drawn)
             return kept.door;
         const door = Object.assign({}, row, {
             lands: true,
             stays: true,
             run: () => places.through(row, cells.place, false)
+        }, cells.drawerNamed(served) === "" ? {} : {
+            drawer: () => places.foundDrawer(served),
+            drawerUnread: () => places.foundDrawerHeld(served) === null
         });
-        foundDoors[row.key] = { of: row, door: door };
+        foundDoors[row.key] = { of: row, door: door, drawn: drawn };
         return door;
+    }
+
+    // A cell found is met where no watch of Cells runs, from home as from Agents, and a
+    // drawer is served only when asked (the seam's records), so the drawer of the one drawn
+    // is asked ahead on the link the launcher keeps to the daemon throughout, with those
+    // of the cells found beside it, which an arrow reaches next. Its record changing makes
+    // its door again, so the drawer drawn is the one served now.
+    property var foundAhead: []
+    // The keys last found, in the daemon's order. Plain, so a list made again tells no
+    // drawer to be made again.
+    readonly property var foundLast: ({ keys: [] })
+    function foundDrawerHeld(key) {
+        const name = cells?.drawerNamed(key) ?? "";
+        return name === "" ? null : home?.held?.[name] ?? null;
+    }
+    function foundDrawer(key) {
+        const at = foundLast.keys.indexOf(key);
+        const near = (at < 0 ? [key] : foundLast.keys.slice(Math.max(0, at - 1), at + 2))
+            .map(one => cells.drawerNamed(one)).filter(name => name !== "");
+        if (near.join("\n") !== foundAhead.join("\n"))
+            Qt.callLater(() => {
+                places.foundAhead = near;
+            });
+        const served = foundDrawerHeld(key)?.drawer ?? null;
+        return actless(Ready.drawerOf(served, Date.now(), cells.timeWords));
+    }
+    function foundDrawersHeard(keys) {
+        if (keys.some(key => foundAhead.includes(key)))
+            maker.foundMore(false);
     }
 
     // Whether a search of these letters waits on the daemon's answer, asked now if it isn't
@@ -231,6 +269,8 @@ Scope {
     // What was found let go, as the launcher closing ends its search, and with it a page a
     // walk from outside offered and never reached.
     function searchRests() {
+        foundAhead = [];
+        foundLast.keys = [];
         for (const key of Object.keys(foundDoors))
             delete foundDoors[key];
         for (const part of Object.keys(walked)) {
@@ -359,14 +399,14 @@ Scope {
             return lentRow(ready, row, key, Mycelium.ours(to));
         const cell = row.kind === "cell" ? { operands: acted(ready, row, key) } : {};
         if (how === "under")
-            return stood(ready.thing(row, key, Object.assign(stepping(to), cell)), row);
+            return stood(paged(ready.thing(row, key, Object.assign(stepping(to), cell))), row);
         if (how !== "door")
             return stood(ready.thing(row, key, cell), row);
-        const door = ready.thing(row, key, Object.assign(stepping(to), cell, {
+        const door = paged(ready.thing(row, key, Object.assign(stepping(to), cell, {
             lands: true,
             stays: true,
             run: () => places.door(ready, key, to, false)
-        }));
+        })));
         if (door === null)
             return null;
         // Return is the first act where Agents makes it, which the row then says itself;
@@ -378,6 +418,19 @@ Scope {
             door.returns = returned(ready, row, key, to, cell.operands);
         return door;
     }
+    // A row that steps to a page names no acts on its drawer: the page holds each as a row
+    // (the seam's "Where Today's Acts Go"), and the launcher names a row's verbs there
+    // where its drawer gives none, which for a cell are its page's rows.
+    function paged(one) {
+        const drawn = one?.drawer;
+        if (typeof drawn !== "function")
+            return one;
+        return Object.assign(one, { drawer: () => places.actless(drawn()) });
+    }
+    function actless(drawer) {
+        return drawer ? Object.assign({}, drawer, { acts: [] }) : drawer;
+    }
+
     // A row whose Return act the shell can't say, and left out, steps in among the acts it
     // has, as the right arrow does, so Return does none of the acts after it. Any other
     // row is as made.

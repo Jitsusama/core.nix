@@ -310,6 +310,24 @@ QtObject {
             title: "Woman technologist",
             nerd: code
         }, now, said), { title: "Woman technologist", facts: [], body: "", nerd: code });
+        // The agents daemon's three drawers, a cell's, a network's and a
+        // machine's, fold facts: one shape wherever a fact sits, so a time
+        // behind the fold is worded as one in front is (B3QV1X, 2026-12-14).
+        const changed = new Date(2026, 10, 11, 9, 5).getTime();
+        const folds = (title, nerd) => Ready.drawerOf({ title, nerd }, now, said).nerd;
+        Expect.same("a cell's fold is its facts, one that identifies kept so",
+            folds("Tide Tables", [{ name: "Model", said: "claude-opus-5" },
+                { name: "Session", said: "s-tide01", identifies: true }]),
+            [{ label: "Model", value: "claude-opus-5" },
+                { label: "Session", value: "s-tide01", identifies: true }]);
+        Expect.same("a network's fold words when it last changed",
+            folds("Reef Survey", [{ name: "Shape", said: "working together" },
+                { name: "Last Changed", as: "moment", at: changed }]),
+            [{ label: "Shape", value: "working together" },
+                { label: "Last Changed", value: "09:05" }]);
+        Expect.same("a machine's fold is its facts",
+            folds("heron", [{ name: "Name", said: "heron" }]),
+            [{ label: "Name", value: "heron" }]);
         const items = [{ said: "in ~/Videos/Recordings", keep: 2, path: "~/Videos/Recordings" },
             { said: "video", keep: 1 }];
         const shown = Ready.drawerOf({

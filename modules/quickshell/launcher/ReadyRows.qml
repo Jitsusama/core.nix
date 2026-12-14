@@ -1239,6 +1239,11 @@ Scope {
     // A key whose row is served by neither the watch nor the answer is
     // passed over, said once.
     function foundRows(answer) {
+        return foundKeyed(answer).map(one => one.row);
+    }
+    // The same rows, each with the key it was served by, which a row keyed as its thing
+    // doesn't say itself.
+    function foundKeyed(answer) {
         const out = [];
         for (const key of answer.keys) {
             const record = Found.foundRecord(answer, held, key);
@@ -1251,7 +1256,7 @@ Scope {
                 row = foundMade[key];
             }
             if (row !== null) {
-                out.push(row);
+                out.push({ key: key, row: row });
             } else if (!(key in unserved)) {
                 unserved[key] = true;
                 // Quoted, as a drawer's row is, since a search's key is a daemon's.
@@ -1260,6 +1265,13 @@ Scope {
             }
         }
         return out;
+    }
+
+    // The key a row names its drawer by where it's served apart, the row the watch serves or
+    // one a search found; "" where it names none, or holds its own.
+    function drawerNamed(key) {
+        const drawer = Ready.rowOf(Found.foundRecord(found, held, key))?.drawer;
+        return typeof drawer === "string" ? drawer : "";
     }
 
     // The words a time is said in, the launcher's own for each form (words.json's field.times),
