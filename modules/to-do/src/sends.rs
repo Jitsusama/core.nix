@@ -7,9 +7,9 @@
 //! count of the saying he answered, as the harness takes an answer to
 //! what waits on its person. The node puts it in that session's inbox,
 //! through the link to its machine, or refuses; it keeps none it
-//! couldn't put. A thread of its own asks, since the node may take
-//! [`PATIENCE`] to say a machine can't be reached and no act's answer
-//! waits on that.
+//! couldn't put. A thread of its own asks, one done at a time, since
+//! the node may take half a minute to say a machine can't be reached
+//! ([`PATIENCE`]) and no act's answer waits on that.
 //!
 //! The harness takes such an answer only for a to-do its own session
 //! owns, of that saying: a session that says another's address has his
@@ -31,8 +31,11 @@ use crate::acts::Wake;
 use crate::looked::iso;
 use crate::owed::{BACK, Book, Done, FIRST, MOST, SLOWEST};
 
-/// How long the node is given to answer.
-const PATIENCE: Duration = Duration::from_secs(5);
+/// How long the node is given to answer: past the 30 s it gives a far
+/// machine to take a steer (mycelium's `link/starts.rs`), so a slow
+/// link's answer is heard and not taken for none, which sent the same
+/// done again while the first was still on its way.
+const PATIENCE: Duration = Duration::from_secs(35);
 
 /// The most characters of the node's own words said on to the journal.
 const WORDS: usize = 200;
@@ -43,9 +46,9 @@ pub type Hand = Box<dyn Fn(&Done) -> Result<(), String> + Send + Sync>;
 /// What reads the time.
 pub type Clock = Box<dyn Fn() -> Instant + Send + Sync>;
 
-/// What is owed; `late`, which of it stood unreached a turn ago, by key
-/// and by who says the to-do; and whether something moved since the
-/// thread last looked.
+/// What is owed; `late`, which of it stood unreached as the loop was
+/// last woken for it, by key and by who says the to-do; and whether
+/// something moved since the thread last looked.
 #[derive(Default)]
 struct Held {
     book: Book,
@@ -80,18 +83,25 @@ pub fn steer_of(done: &Done) -> Value {
 }
 
 /// Asks the node at `node` what `ask` says, after the hello every
-/// client of the interface opens with, and says whether it steered: its
-/// own words why not, or why it gave no answer.
-fn steered(node: &Path, ask: &Value) -> Result<(), String> {
-    let failed = |why: io::Error| why.to_string();
+/// client of the interface opens with, giving it `patience` for each
+/// line, and says whether it steered. Why not is said as it happened:
+/// what the node said, in its own words cut and then blanked, or that it
+/// gave no answer in time, hung up, or couldn't be asked.
+fn steered(node: &Path, ask: &Value, patience: Duration) -> Result<(), String> {
+    let failed = |why: io::Error| match why.kind() {
+        io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut => {
+            "the node gave no answer in time".to_owned()
+        }
+        _ => format!("the node couldn't be asked: {why}"),
+    };
     let mut stream = UnixStream::connect(node).map_err(failed)?;
-    stream.set_read_timeout(Some(PATIENCE)).map_err(failed)?;
+    stream.set_read_timeout(Some(patience)).map_err(failed)?;
     writeln!(stream, "{}\n{ask}", json!({"id": 1, "ask": "hello"})).map_err(failed)?;
     let mut lines = BufReader::new(stream);
     loop {
         let mut line = String::new();
         if lines.read_line(&mut line).map_err(failed)? == 0 {
-            return Err("it hung up before answering".to_owned());
+            return Err("the node hung up before answering".to_owned());
         }
         let Some(answer) = spoken(&line).map_err(failed)? else {
             continue;
@@ -103,23 +113,24 @@ fn steered(node: &Path, ask: &Value) -> Result<(), String> {
             return Ok(());
         }
         let error = &answer["error"];
-        let why = error["message"].as_str().or_else(|| error.as_str());
-        return Err(why.unwrap_or("it gave no reason").to_owned());
+        let Some(why) = error["message"].as_str().or_else(|| error.as_str()) else {
+            return Err("the node refused and gave no reason".to_owned());
+        };
+        let cut: String = why.chars().take(WORDS).collect();
+        return Err(format!("the node said {:?}", blanked(&cut)));
     }
 }
 
-/// What the journal is told of the first send of `done` the node
-/// refused, `why` in the node's own words, cut and then blanked.
+/// What the journal is told of the first send of `done` that wasn't
+/// handed over, `why` as [`steered`] says it.
 fn missed(done: &Done, why: &str) -> String {
-    let cut: String = why.chars().take(WORDS).collect();
     format!(
         "<4>a done given on {:?} hasn't reached the session {}, which says that to-do on \
-         another machine: the node said {:?}. It is sent again by itself, at once when the \
-         node says that session again and else after {} s, then twice as long each time up \
-         to {} s; its row is back after {} s while it stays unsent",
+         another machine: {why}. It is sent again by itself, at once when the node says \
+         that session again and else after {} s, then twice as long each time up to {} s; \
+         its row is back after {} s while it stays unsent",
         done.key,
         done.address,
-        blanked(&cut),
         FIRST.as_secs(),
         SLOWEST.as_secs(),
         BACK.as_secs()
@@ -147,6 +158,12 @@ pub fn let_go(done: &Done) -> String {
     )
 }
 
+/// Those of `book` owed so long at `now` that their rows are back.
+fn late_of(book: &Book, now: Instant) -> Vec<(String, String)> {
+    let late = book.unreached(now).into_iter();
+    late.map(|(done, _)| (done.key, done.of)).collect()
+}
+
 impl Sends {
     /// What sends through `hand`, reads the time by `clock`, and calls
     /// `wake` as a done turns late or stops being so.
@@ -162,7 +179,7 @@ impl Sends {
 
     /// What sends through the node at `node`, on a thread of its own.
     pub fn through(node: PathBuf, wake: Wake) -> Arc<Self> {
-        let hand: Hand = Box::new(move |done| steered(&node, &steer_of(done)));
+        let hand: Hand = Box::new(move |done| steered(&node, &steer_of(done), PATIENCE));
         let sends = Self::new(hand, wake, Box::new(Instant::now));
         let turning = Arc::clone(&sends);
         thread::spawn(move || turning.run());
@@ -198,25 +215,30 @@ impl Sends {
         }
     }
 
-    /// Keeps only what `told` says is still owed.
-    pub fn keep(&self, told: impl Fn(&Done) -> bool) {
+    /// Keeps only what `told` says is still owed, and gives those let
+    /// go, none of which reached its session.
+    pub fn keep(&self, told: impl Fn(&Done) -> bool) -> Vec<Done> {
         let mut held = self.held();
-        held.book.keep(told);
+        let let_go = held.book.keep(told);
         // One late that is owed no longer is late no longer.
         if !held.late.is_empty() {
             self.stirred(held);
         }
+        let_go
     }
 
-    /// Those owed so long that their rows are back, as of the last
-    /// turn, by key and by who says the to-do.
+    /// Those owed so long that their rows are back, by key and by who
+    /// says the to-do, as the book stands now: a done given anew on such
+    /// a row is late no longer the moment it is given, whatever send is
+    /// under way.
     pub fn late(&self) -> Vec<(String, String)> {
-        self.held().late.clone()
+        late_of(&self.held().book, (self.clock)())
     }
 
-    /// One turn: sends each that is due, and wakes the loop where one
-    /// turned late or stopped being so. Gives when to turn next, none
-    /// while nothing waits, and what to tell the journal.
+    /// One turn: sends each that is due, one at a time, weighing after
+    /// each which are late, since a send may take the node's whole
+    /// patience. Gives when to turn next, none while nothing waits, and
+    /// what to tell the journal.
     pub fn turn(&self) -> (Option<Instant>, Vec<String>) {
         let mut lines = Vec::new();
         let due = self.held().book.due((self.clock)());
@@ -228,11 +250,18 @@ impl Sends {
                 (Some(misses @ 1..), Ok(())) => lines.push(reached(&done, misses)),
                 _ => {}
             }
+            self.weighed();
         }
+        (self.weighed(), lines)
+    }
+
+    /// Takes anew which are owed so long that their rows are back, and
+    /// wakes the loop where one turned late or stopped being so. Gives
+    /// when to turn next, none while nothing waits.
+    fn weighed(&self) -> Option<Instant> {
         let now = (self.clock)();
         let mut held = self.held();
-        let late = held.book.unreached(now).into_iter();
-        let late: Vec<_> = late.map(|(done, _)| (done.key, done.of)).collect();
+        let late = late_of(&held.book, now);
         let moved = late != held.late;
         held.late = late;
         let next = held.book.next(now);
@@ -240,7 +269,7 @@ impl Sends {
         if moved {
             (self.wake)();
         }
-        (next, lines)
+        next
     }
 
     /// Turns for as long as the daemon runs, sleeping until the next is

@@ -20,13 +20,16 @@ fn done(raised: u64) -> Done {
 
 /// What a test holds of a [`Sends`]: the time it reads, which a test
 /// moves; every done its hand was given; whether its hand hands over;
-/// and how often it woke the loop.
+/// how often it woke the loop, and how often it had by each send; and
+/// how long each send takes, by the time a test reads.
 pub(crate) struct Stood {
     pub(crate) sends: Arc<Sends>,
     now: Arc<Mutex<Instant>>,
     pub(crate) given: Arc<Mutex<Vec<Done>>>,
     hands: Arc<Mutex<Result<(), String>>>,
     woken: Arc<AtomicUsize>,
+    woken_by: Arc<Mutex<Vec<usize>>>,
+    takes: Arc<Mutex<Duration>>,
 }
 
 impl Stood {
@@ -36,14 +39,24 @@ impl Stood {
         let given = Arc::new(Mutex::new(Vec::new()));
         let hands = Arc::new(Mutex::new(Err(why.to_owned())));
         let woken = Arc::new(AtomicUsize::new(0));
+        let woken_by = Arc::new(Mutex::new(Vec::new()));
+        let takes = Arc::new(Mutex::new(Duration::ZERO));
         let (seen, answer, count, read) = (
             Arc::clone(&given),
             Arc::clone(&hands),
             Arc::clone(&woken),
             Arc::clone(&now),
         );
+        let (counted, by, long, moved) = (
+            Arc::clone(&woken),
+            Arc::clone(&woken_by),
+            Arc::clone(&takes),
+            Arc::clone(&now),
+        );
         let hand: Hand = Box::new(move |done| {
             seen.lock().expect("the given").push(done.clone());
+            (by.lock().expect("the wakes")).push(counted.load(Ordering::SeqCst));
+            *moved.lock().expect("the time") += *long.lock().expect("how long");
             answer.lock().expect("the answer").clone()
         });
         let wake: Wake = Box::new(move || {
@@ -56,6 +69,8 @@ impl Stood {
             given,
             hands,
             woken,
+            woken_by,
+            takes,
         }
     }
 
@@ -97,9 +112,10 @@ fn a_node_that_steers_hands_it_over_and_one_that_refuses_or_hangs_up_says_why() 
     let answers = [
         r#"{"id": 1, "hello": {}}
 {"id": 2, "steered": {"machine": "harbour"}}"#,
-        r#"{"id": 2, "error": {"code": "unsteered", "message": "harbour is out of reach"}}"#,
+        r#"{"id": 2, "error": {"code": "unsteered", "message": "harbour is\tout of reachWORDS"}}"#,
         r#"{"id": 1, "hello": {}}"#,
-    ];
+    ]
+    .map(|answer| answer.replace("WORDS", &"x".repeat(300)));
     let node = thread::spawn(move || {
         let mut asked = Vec::new();
         for answer in answers {
@@ -109,20 +125,28 @@ fn a_node_that_steers_hands_it_over_and_one_that_refuses_or_hangs_up_says_why() 
             asked.push(lines.next().expect("an ask").expect("its line"));
             writeln!(&stream, "{answer}").expect("the answer written");
         }
-        asked
+        // The last asker is answered nothing, its line held open.
+        let silent = listener.accept().expect("the last asker");
+        (asked, silent)
     });
     let ask = steer_of(&done(1));
-    let heard: Vec<_> = (0..3).map(|_| steered(&socket, &ask)).collect();
+    let mut heard: Vec<_> = (0..3).map(|_| steered(&socket, &ask, PATIENCE)).collect();
+    heard.push(steered(&socket, &ask, Duration::from_millis(50)));
     assert_eq!(
         heard,
         [
             Ok(()),
-            Err("harbour is out of reach".to_owned()),
-            Err("it hung up before answering".to_owned())
+            Err(format!(
+                "the node said \"harbour is out of reach{}\"",
+                "x".repeat(177)
+            )),
+            Err("the node hung up before answering".to_owned()),
+            Err("the node gave no answer in time".to_owned())
         ],
-        "steered, then the node's own words, then that it said nothing"
+        "steered; the node's own words, cut at 200 and then blanked; that it hung up; \
+         and that it answered nothing in the time it was given"
     );
-    let asked = node.join().expect("the node's thread");
+    let (asked, _silent) = node.join().expect("the node's thread");
     let whole = ask.to_string();
     assert!(
         asked.iter().all(|line| *line == whole),
@@ -132,7 +156,7 @@ fn a_node_that_steers_hands_it_over_and_one_that_refuses_or_hangs_up_says_why() 
 
 #[test]
 fn a_done_refused_is_sent_again_said_late_after_a_minute_and_said_reached() {
-    let stood = Stood::refusing("harbour is\tout of reach");
+    let stood = Stood::refusing("the node said \"harbour is out of reach\"");
     assert_eq!(stood.sends.owe(done(1)), None, "the first lets none go");
     let told = stood.turned_after(0);
     assert_eq!(
@@ -144,7 +168,7 @@ fn a_done_refused_is_sent_again_said_late_after_a_minute_and_said_reached() {
           5 s, then twice as long each time up to 300 s; its row is back after 60 s while \
           it stays unsent"
         ],
-        "the journal hears of the first send refused, the node's words blanked"
+        "the journal hears of the first send refused, and why as the hand says it"
     );
     assert_eq!(
         (stood.turned_after(4), stood.counted()),
@@ -191,5 +215,38 @@ fn a_done_refused_is_sent_again_said_late_after_a_minute_and_said_reached() {
         (stood.turned_after(600), stood.counted()),
         (Vec::new(), (sent + 1, 2)),
         "and one handed over is sent no more"
+    );
+}
+
+#[test]
+fn which_are_late_is_weighed_after_each_send_and_not_once_all_are_sent() {
+    let stood = Stood::refusing("harbour is out of reach");
+    *stood.takes.lock().expect("how long a send takes") = Duration::from_secs(61);
+    let other = Done {
+        key: "Q:b".to_owned(),
+        ..done(1)
+    };
+    assert_eq!(
+        (stood.sends.owe(done(1)), stood.sends.owe(other)),
+        (None, None),
+        "two are owed and neither let go"
+    );
+    stood.turned_after(0);
+    assert_eq!(
+        *stood.woken_by.lock().expect("the wakes"),
+        [0, 1],
+        "the first send took past a minute, so the loop was woken to say both late \
+         before the second was sent"
+    );
+}
+
+#[test]
+fn the_one_let_go_past_the_most_is_told_the_journal_whole() {
+    assert_eq!(
+        let_go(&done(1)),
+        "<4>more than 64 dones wait to reach their sessions, so the one given longest ago, \
+         on \"Q:a\" for the session SKIFF1, was let go and its to-do waits again: its row \
+         is back, and a done there sends it anew",
+        "which done, whose, and what he can do about it"
     );
 }

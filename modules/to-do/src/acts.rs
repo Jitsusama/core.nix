@@ -300,12 +300,34 @@ impl Acts {
             })
             .collect();
         // A done is owed only while its session still says that saying
-        // of the to-do: one it says no longer has taken it, or is gone.
+        // of the to-do in the words he answered: one it says no longer
+        // has taken it or is gone, and one worded otherwise under the
+        // same count was never what he pressed done on.
         if let Some(sends) = self.sends.get() {
-            sends.keep(|done| {
-                let says = afar.get(&done.key);
-                says.is_some_and(|says| says.of == done.of && says.raised == done.raised)
+            // A session that has ended takes nothing: what was owed it
+            // is sent no more and stays his word, as a done given once
+            // it had ended does.
+            let ended = |done: &Done| {
+                let says = afar.get(&done.key).filter(|says| says.of == done.of);
+                says.is_some_and(|says| says.gone)
+            };
+            sends.keep(|done| !ended(done));
+            let mut far = self.far.lock().unwrap_or_else(PoisonError::into_inner);
+            let unsent = sends.keep(|done| {
+                let says = afar.get(&done.key).filter(|says| says.of == done.of);
+                let word = far.get(&(done.key.clone(), done.of.clone()));
+                says.zip(word).is_some_and(|(says, word)| {
+                    says.raised == done.raised && steady(&says.said) == steady(&word.said)
+                })
             });
+            // One that ends without reaching its session is his word no
+            // longer: were it kept, a to-do left out of one telling and
+            // said again after would be told done with nothing sent and
+            // no row to come back.
+            for done in unsent {
+                far.remove(&(done.key, done.of));
+            }
+            drop(far);
         }
         let afar = afar.clone();
         *self.told.lock().unwrap_or_else(PoisonError::into_inner) = Told { to_dos, afar };

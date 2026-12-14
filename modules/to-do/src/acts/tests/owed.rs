@@ -1,7 +1,8 @@
 //! What acts.rs holds of a done owed its session (sends.rs): owed as he
 //! gives it, his word no longer once it is late, said so on its record,
 //! owed anew by a done there, and ended by a put-off, by its session
-//! saying the to-do anew, or never begun for a session that is gone.
+//! saying the to-do anew or in other words or ending, never begun for a
+//! session that is gone, and his word no longer where it ends unsent.
 
 use super::*;
 use crate::sends::tests::Stood;
@@ -61,15 +62,36 @@ fn his_done_is_owed_its_session_and_a_minute_unsent_its_row_is_back_saying_so() 
          since when and on which machine: {owed}"
     );
     asked(&acts, "done", "Q:far", skiffs);
-    stood.turned_after(0);
     assert_eq!(
         (
             &far(&acts, &none, &afar())["said"],
-            record(&acts).get("owed"),
+            record(&acts).get("owed")
+        ),
+        (&json!("done"), None),
+        "a done on the row that came back is his word again at once, with no send yet made"
+    );
+    stood.turned_after(0);
+    assert_eq!(stood.counted().0, 3, "and it is sent anew");
+}
+
+#[test]
+fn a_done_unsent_whose_to_do_leaves_one_telling_is_his_word_no_longer_as_it_returns() {
+    let stood = Stood::refusing("harbour is out of reach");
+    let acts = sending(&stood);
+    let shown = shown();
+    asked(&acts, "done", "Q:far", Some((SKIFF, shown.as_str())));
+    stood.turned_after(0);
+    acts.tell(&mut Vec::new(), &Afar::new());
+    tell(&acts, &afar());
+    assert_eq!(
+        (
+            far(&acts, &Settled::default(), &afar()),
+            stood.turned_after(600),
             stood.counted().0
         ),
-        (&json!("done"), None, 3),
-        "a done on the row that came back sends it anew and is his word again"
+        (Value::Null, Vec::new(), 1),
+        "left out of one telling, as when the node starts again, its done is owed no \
+         longer, so it isn't told done either with nothing sent: its row waits on him"
     );
 }
 
@@ -89,17 +111,43 @@ fn a_done_is_owed_no_longer_once_put_off_or_said_anew_and_never_to_a_session_gon
     );
     asked(&acts, "done", "Q:far", skiffs);
     stood.turned_after(0);
-    tell(&acts, &afar_as(saying(SKIFF, 2)));
+    let reworded = Sayer {
+        said: r#"["Said otherwise"]"#.to_owned(),
+        ..saying(SKIFF, 1)
+    };
+    tell(&acts, &afar_as(reworded));
     assert_eq!(
         (stood.turned_after(600), stood.counted().0),
         (Vec::new(), 2),
+        "its session wording the to-do otherwise under the same count is owed nothing: \
+         those aren't the words he pressed done on"
+    );
+    tell(&acts, &afar());
+    asked(&acts, "done", "Q:far", skiffs);
+    stood.turned_after(0);
+    tell(&acts, &afar_as(saying(SKIFF, 2)));
+    assert_eq!(
+        (stood.turned_after(600), stood.counted().0),
+        (Vec::new(), 3),
         "its session saying the to-do anew is owed nothing of the saying before"
     );
     let gone = Sayer {
         gone: true,
         ..saying(SKIFF, 1)
     };
+    tell(&acts, &afar());
+    asked(&acts, "done", "Q:far", skiffs);
+    stood.turned_after(0);
     tell(&acts, &afar_as(gone.clone()));
+    assert_eq!(
+        (
+            stood.turned_after(600),
+            stood.counted().0,
+            &far(&acts, &Settled::default(), &afar_as(gone.clone()))["said"]
+        ),
+        (Vec::new(), 4, &json!("done")),
+        "its session ending while a done is owed it is sent no more, the done his word still"
+    );
     assert_eq!(
         asked(&acts, "done", "Q:far", skiffs),
         (json!(true), Value::Null),
@@ -111,7 +159,7 @@ fn a_done_is_owed_no_longer_once_put_off_or_said_anew_and_never_to_a_session_gon
             stood.counted().0,
             &far(&acts, &Settled::default(), &afar_as(gone))["said"]
         ),
-        (Vec::new(), 2, &json!("done")),
+        (Vec::new(), 4, &json!("done")),
         "and kept as his word, sent nowhere and never said late"
     );
 }

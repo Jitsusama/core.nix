@@ -93,3 +93,13 @@ fn a_far_record_served_with_no_acts_gains_none_by_being_marked() {
         "each is marked far with who says it, and bears no acts: {bare:?}"
     );
 }
+
+#[test]
+fn a_sayer_is_gone_only_where_its_to_do_says_its_session_ended() {
+    let mut item = both()[0].item.clone();
+    assert!(!sayer(&item).gone, "a session that says no state runs");
+    item["owner"]["state"] = json!("ended");
+    assert!(sayer(&item).gone, "one said ended is gone");
+    item["owner"]["state"] = json!("parked");
+    assert!(!sayer(&item).gone, "and one parked is not");
+}

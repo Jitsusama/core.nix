@@ -97,26 +97,38 @@ session by asking the node to steer it by its address, with an answer of
 the link to its machine or refuses, and keeps none it couldn't put, so
 the daemon sends again by itself:
 
-- First, at once as he gives the done; the node has 5 s to answer.
+- First, at once as he gives the done; the node has 35 s to answer,
+  past the 30 s it gives a far machine to take a steer.
+- One at a time: each is answered, or given up on at 35 s, before the
+  next is sent, so a session owed several is sent them one after
+  another and never together, and one slow answer holds back the rest.
 - After a refusal, 5 s on, then twice as long each time, 300 s at most.
 - At once when the node says that session again, which it does only
   over a link that carries, though never within 5 s of the last send.
-- Still unsent 60 s after he gave it, the to-do waits on him again, its
-  record `owed`; a done there sends it at once and counts anew.
-- At most 64 are owed. One more lets go the one given longest ago: his
-  done on it is forgotten and its to-do waits again.
+  That hurries one send: where it is refused too, the wait after it
+  runs whole, so a session said over and over is not sent to every 5 s.
+- Still unsent 60 s after he gave it, weighed after each send, the
+  to-do waits on him again, its record `owed`; a done there sends it
+  at once and counts anew.
+- At most 64 wait to be handed over. One more lets go the one given
+  longest ago: his done on it is forgotten and its to-do waits again.
 
 It ends once handed over, once that session says that saying of the
-to-do no longer, once he puts the to-do off, or as the daemon starts
-again, which forgets every done. The journal is told of the first send
-of a done that is refused, of one handed over after a refusal, and of
-one let go.
+to-do no longer or words it otherwise, once that session ends, once he
+puts the to-do off, or as the daemon starts again, which forgets every
+done. One that ends unsent is his word no longer, but for a session
+that ended: where its session says that to-do again, its row waits on
+him. The journal is
+told of the first send of a done that is refused, of one handed over
+after a refusal, and of one let go.
 
 What it does not do:
 
 - A done handed over is sent no more. A session that loses it goes on
   saying its to-do, which stays done here until the daemon starts again.
 - A send the node never answered may have been put, and is sent again.
+- A put-off given while its done is being sent doesn't call that send
+  back.
 - A done on a to-do whose session has ended is kept and sent nowhere.
 - The session's harness takes the answer only for a to-do it owns at
   that saying. A session that says another's address has his done put

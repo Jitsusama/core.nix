@@ -52,8 +52,8 @@
 //! in memory alone, apart from what is found of the folder's: it goes
 //! in no file, so a done found of one never stands for a to-do of this
 //! machine's that takes its key, and it is judged again as the daemon
-//! starts (main.rs's `tick`). Its session isn't told yet, nor of Joel's
-//! word on it.
+//! starts (main.rs's `tick`). Its session isn't told what is found,
+//! nor of his put-off; his done alone is handed to it (sends.rs).
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};

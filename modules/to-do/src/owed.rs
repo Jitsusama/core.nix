@@ -9,14 +9,15 @@
 //! again without him: after [`FIRST`], then twice as long each time up
 //! to [`SLOWEST`], and at once, though never twice within [`FIRST`],
 //! when the node says that session again, which it does only over a
-//! link that carries. One owed for [`BACK`] and still not handed over
+//! link that carries, and which hurries one send alone ([`Hurry`]).
+//! One owed for [`BACK`] and still not handed over
 //! is said back ([`Book::unreached`]), so its row returns saying so,
 //! with the one press that sends it again. At most [`MOST`] are owed:
 //! past that the one owed longest is let go, its row back at once.
 //!
-//! One handed to its session's inbox is sent no more: its session takes
-//! it as it next reads its inbox, and says the to-do no longer, which is
-//! what ends it here ([`Book::keep`]). So does a session that is gone.
+//! One handed to its session's inbox is owed no longer and kept here no
+//! more. One not handed over ends as its session says that saying of
+//! the to-do no longer, or is gone ([`Book::keep`]).
 //! sends.rs does the sending; this only keeps the times.
 
 use std::time::{Duration, Instant};
@@ -47,16 +48,29 @@ pub struct Done {
     pub at: u64,
 }
 
+/// Whether a session said again may bring one due sooner. It may once
+/// (`Free`), and the send it hurried is then awaited (`Taken`). Where
+/// that send is refused too, the wait after it runs whole (`Spent`), so
+/// a session the node says over and over, as each write of its presence
+/// does, is sent to twice in a wait at the most and never every
+/// [`FIRST`].
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Hurry {
+    Free,
+    Taken,
+    Spent,
+}
+
 /// One owed: since when, how often it was sent and refused, when it was
-/// last sent, when it is sent next, and whether its session's inbox has
-/// it.
+/// last sent, when it is sent next, and whether its session said again
+/// may hurry that.
 struct Owed {
     done: Done,
     since: Instant,
     misses: u32,
     sent: Option<Instant>,
     due: Instant,
-    handed: bool,
+    hurry: Hurry,
 }
 
 /// What is owed, the longest owed first.
@@ -84,22 +98,21 @@ impl Book {
             misses: 0,
             sent: None,
             due: now,
-            handed: false,
+            hurry: Hurry::Free,
         });
         (self.owed.len() > MOST).then(|| self.owed.remove(0).done)
     }
 
-    /// Those to send at `now`: not handed over, and due.
+    /// Those to send at `now`.
     pub fn due(&self, now: Instant) -> Vec<Done> {
-        let due = self.owed.iter().filter(|one| !one.handed && one.due <= now);
+        let due = self.owed.iter().filter(|one| one.due <= now);
         due.map(|one| one.done.clone()).collect()
     }
 
     /// When the next is due, or when the next row comes back, whichever
     /// is sooner: none while nothing waits to be handed over.
     pub fn next(&self, now: Instant) -> Option<Instant> {
-        let waiting = self.owed.iter().filter(|one| !one.handed);
-        let times = waiting.flat_map(|one| {
+        let times = self.owed.iter().flat_map(|one| {
             let back = one.since + BACK;
             [Some(one.due), (back > now).then_some(back)]
         });
@@ -107,34 +120,39 @@ impl Book {
     }
 
     /// Takes how a send of `done` at `now` went: handed to its session's
-    /// inbox, or refused, which waits longer each time. Gives how often
-    /// it has been refused by now, or none for one owed no longer.
+    /// inbox, which ends it here, or refused, which waits longer each
+    /// time. Gives how often it had been refused by then, or none for
+    /// one owed no longer.
     pub fn sent(&mut self, done: &Done, now: Instant, handed: bool) -> Option<u32> {
-        let one = self.owed.iter_mut().find(|one| &one.done == done)?;
-        one.sent = Some(now);
-        one.handed = handed;
-        if !handed {
-            one.misses = one.misses.saturating_add(1);
-            one.due = now + wait_after(one.misses);
+        let place = self.owed.iter().position(|one| &one.done == done)?;
+        if handed {
+            return Some(self.owed.remove(place).misses);
         }
+        let one = &mut self.owed[place];
+        one.sent = Some(now);
+        one.misses = one.misses.saturating_add(1);
+        one.due = now + wait_after(one.misses);
+        one.hurry = match one.hurry {
+            Hurry::Taken => Hurry::Spent,
+            Hurry::Free | Hurry::Spent => Hurry::Free,
+        };
         Some(one.misses)
     }
 
     /// Takes that the node said the session going by `address` again at
     /// `now`, so its machine is reached: what is owed it is due at once,
-    /// or [`FIRST`] after it was last sent. Says whether any came due
-    /// sooner by it.
+    /// or [`FIRST`] after it was last sent, where its hurry is free
+    /// ([`Hurry`]). Says whether any came due sooner by it.
     pub fn reached(&mut self, address: &str, now: Instant) -> bool {
         let mut sooner = false;
         for one in &mut self.owed {
-            // One handed over is never due sooner: it was due when it
-            // was sent.
-            if one.done.address != address {
+            if one.done.address != address || one.hurry != Hurry::Free {
                 continue;
             }
             let least = one.sent.map_or(now, |sent| (sent + FIRST).max(now));
             if least < one.due {
                 one.due = least;
+                one.hurry = Hurry::Taken;
                 sooner = true;
             }
         }
@@ -143,20 +161,23 @@ impl Book {
 
     /// Keeps only what `told` says is still that saying of that
     /// session's to-do: one its session says no longer, or says anew, is
-    /// owed nothing.
-    pub fn keep(&mut self, told: impl Fn(&Done) -> bool) {
-        self.owed.retain(|one| told(&one.done));
+    /// owed nothing. Gives those let go, none of which was handed over.
+    pub fn keep(&mut self, told: impl Fn(&Done) -> bool) -> Vec<Done> {
+        let owed = std::mem::take(&mut self.owed);
+        let (kept, let_go): (Vec<Owed>, Vec<Owed>) =
+            owed.into_iter().partition(|one| told(&one.done));
+        self.owed = kept;
+        let_go.into_iter().map(|one| one.done).collect()
     }
 
-    /// Those owed for [`BACK`] or longer at `now` and still not handed
-    /// over, with how long each has been owed.
+    /// Those owed for [`BACK`] or longer at `now`, with how long each
+    /// has been owed.
     pub fn unreached(&self, now: Instant) -> Vec<(Done, Duration)> {
-        let late = self.owed.iter().filter(|one| !one.handed);
-        late.filter_map(|one| {
+        let late = self.owed.iter().filter_map(|one| {
             let owed = now.saturating_duration_since(one.since);
             (owed >= BACK).then(|| (one.done.clone(), owed))
-        })
-        .collect()
+        });
+        late.collect()
     }
 }
 
@@ -248,6 +269,30 @@ mod tests {
             "one handed to its session's inbox is sent no more"
         );
         assert_eq!(book.next(after(began, 30)), None, "and nothing waits");
+    }
+
+    #[test]
+    fn a_session_said_over_and_over_hurries_one_send_and_the_wait_after_runs_whole() {
+        let began = Instant::now();
+        let mut book = Book::default();
+        book.owe(done("Q:a"), began);
+        book.sent(&done("Q:a"), began, false);
+        book.sent(&done("Q:a"), after(began, 5), false);
+        assert!(
+            book.reached("SKIFF1", after(began, 6)),
+            "refused twice and waiting ten seconds, its session said again hurries it"
+        );
+        book.sent(&done("Q:a"), after(began, 10), false);
+        assert!(
+            !book.reached("SKIFF1", after(began, 11)) && book.due(after(began, 29)).is_empty(),
+            "the hurried send refused too, its session said again hurries nothing: the \
+             twenty seconds after it run whole"
+        );
+        book.sent(&done("Q:a"), after(began, 30), false);
+        assert!(
+            book.reached("SKIFF1", after(began, 31)) && !book.due(after(began, 35)).is_empty(),
+            "and once a wait has run whole, its session said again hurries the next send"
+        );
     }
 
     #[test]
