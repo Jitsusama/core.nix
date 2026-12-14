@@ -1017,10 +1017,10 @@ impl Engine {
         let known: Vec<String> = {
             let mut held = self.held();
             held.retain(|id, one| one.state != State::Waiting || ids.contains(id));
-            // Each such row is one that ended: an answer is owed only
-            // once its row was said ended, every end saying so before
-            // it answers, and a row that waits on a file gone went
-            // in the line above.
+            // Each such row is one that ended: an answer is owed to a
+            // row said ended before it, or one said so under this
+            // lock as its answer was tried, and a row that waits on
+            // a file gone went in the line above.
             for id in &gone {
                 if let Some(one) = held.get_mut(id) {
                     one.freed = true;
@@ -1561,16 +1561,20 @@ impl Engine {
         said["started"] = json!(started);
         said["ended"] = json!(self.now());
         self.tell(6, &format!("{} {} {}", ask.id, state.name(), said["exit"]));
-        // The row is said ended before the answer is tried, as every
-        // other end does it: an answer the folder doesn't take is owed
-        // from that moment, and a look that let it go for an ask gone
-        // found the row still releasing, which it must never give up,
-        // so the row kept its id for its five minutes.
-        if let Some(one) = self.held().get_mut(&ask.id) {
+        // The answer is tried and the row said ended under the rows'
+        // one lock, the answer first: a row that no longer says
+        // releasing has its answer written, which whoever watches
+        // the row reads next; and an answer the folder doesn't take
+        // is owed from its try, so tried with the lock free, a look
+        // that let it go for an ask gone found the row still
+        // releasing and the row kept its id for its five minutes.
+        let mut held = self.held();
+        self.answer(&ask.id, &said);
+        if let Some(one) = held.get_mut(&ask.id) {
             one.state = state;
             one.since_ms = self.now();
         }
-        self.answer(&ask.id, &said);
+        drop(held);
         self.changed();
     }
 
