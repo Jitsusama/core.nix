@@ -149,6 +149,27 @@ async fn a_hold_an_agent_in_the_strict_fence_started_is_refused_as_started_stric
     );
 }
 
+// A start may declare a looser fence than the one its asker runs
+// in. What it begins is no looser than its asker: the fence it
+// declares raises the asker's own and never stands in its place.
+#[tokio::test]
+async fn a_hold_a_strict_agent_started_declaring_the_looser_fence_is_refused_as_strict() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = made_for(dir.path(), &[]);
+    let looser = json!({"started_by": "KESTRL", "declared": {"kind": "fence", "from": "spawn"}});
+    began(
+        &skiff,
+        asked_now(&json!({"Agent": "strict"}), &looser),
+        (TERN, "c86e370b"),
+    );
+
+    assert_eq!(
+        reads(&skiff, "c86e370b", None).await,
+        no(STRICT),
+        "the asker ran strict, whatever looser fence its start declared"
+    );
+}
+
 // The asker's own fence is not all a start says: the person's spawn
 // may declare the strict fence for the session it starts.
 #[tokio::test]
