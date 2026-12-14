@@ -367,6 +367,29 @@ fn a_name_that_isnt_whole_is_marked_where_it_is_said_and_its_drop_named_without_
 }
 
 #[test]
+fn a_name_that_reads_as_no_name_is_quoted_where_the_line_opens_and_typed_bare() {
+    let line = LeftOut {
+        realm: Some("all".to_owned()),
+        name: "3".to_owned(),
+        held: true,
+        ..left("nothing", Gift::Resume, None)
+    }
+    .line();
+    assert!(
+        line.starts_with("<4>left 'nothing' (in 'all') out of the resume of '3': ")
+            && line.ends_with(
+                "a person ends such a copy by mycelium --realm all stops drop -- \
+                 nothing 3, typed on the machine that made it, whose word alone \
+                 its node takes"
+            ),
+        "a machine, a realm or a stop called by a word for no name, or by a \
+         count, stands in quotes where the line opens and bare in the drop of \
+         that same line, which spells each word as a shell takes it with the \
+         fewest marks: bare or in quotes it is the same word to a shell: {line}"
+    );
+}
+
+#[test]
 fn a_whole_name_a_shell_would_split_is_quoted_unmarked_with_no_copy_held() {
     assert_eq!(
         left("a room", Gift::Stop, None).line(),

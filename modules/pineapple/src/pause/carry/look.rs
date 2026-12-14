@@ -314,13 +314,15 @@ impl Told {
 /// opened then by who said it, so nothing it says reads as this
 /// machine's word of what to type; and a line that names words to
 /// type says each name, the realm's among them, as a shell takes it,
-/// in quotes where it is more than one bare word and marked where it isn't whole
+/// in quotes where it is more than one bare word or reads as no
+/// name, and marked where it isn't whole
 /// (`words/names.rs`), so no name reads as words of the line's own
 /// ahead of them. Where the line names no words to type, a machine and the
 /// realm it was asked in are said as the list of machines a resume
 /// owes says them ([`Reached::said`]): each run of blanks closed
 /// before the name is kept short, in quotes where it is more than
-/// one bare word, marked as a line that names words to type marks it, and
+/// one bare word or reads as no name, marked as a line that names
+/// words to type marks it, and
 /// a machine of whose name nothing is drawn as one of no name, and
 /// not as nothing or as blanks. And
 /// only what `unnoted` in `note.rs` made is said as the note's own
