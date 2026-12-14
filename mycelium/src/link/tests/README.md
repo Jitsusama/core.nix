@@ -40,8 +40,9 @@ and `../README.md` says which file is its module:
   written, stops a run a piece came out of turn for, hangs up on its
   node with no end said where the link drops, and refuses a fed run
   a machine beside it asks. Its folder `fed_runs/` holds a run and the
-  input it comes with that disagree, what the log says of one, and
-  the input's end let go as its run ends or is let go.
+  input it comes with that disagree, what the log says of one,
+  the input's end let go as its run ends or is let go, and a run
+  stopped where its far end says no word that it takes a piece.
 - `guards_again.rs`: what a dialled end keeps of the networks its node
   guards. It asks as it is made and again each time a node answers
   its asking, one that refuses it among them, so a node that comes
