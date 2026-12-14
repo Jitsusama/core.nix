@@ -2531,10 +2531,10 @@ in
                 }
               }
               readonly property var glyph: ${object (lib.mapAttrs (_: mark: mark.glyph) marks)}
-              // The marks drawn in pixels, the empty places' cat and the
-              // margin's animals and the things that stand beside them: each
-              // row a string, # for ink (PixelMark.qml), and for the animals
-              // and the things a letter for each shade.
+              // The marks drawn in pixels, the margin's animals, the things
+              // that stand beside them and the empty places' cat, who is the
+              // margin's (PixelMark.qml): each row a string, a letter for
+              // each pixel's shade and . for clear.
               readonly property var pixels: ${object pixels}
               // The colour of each shade's letter in an animal's drawing
               // (Pixels.toned), and in a made thing's.

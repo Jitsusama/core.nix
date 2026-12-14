@@ -229,9 +229,9 @@
     '';
 
   # The empty places' cat is laid in whole pixels of the screen at 1, 1.5 and 2,
-  # starting on one, so it's as sharp at the laptop's fractional scale as at 2,
-  # as modules/quickshell/tests/pixels.qml holds Pixels.js to in Qt's own
-  # engine.
+  # the margin's cat's own size at each, starting on one, so it's as sharp at
+  # the laptop's fractional scale as at 2, as modules/quickshell/tests/pixels.qml
+  # holds Pixels.js to in Qt's own engine.
   the-cat-is-drawn-in-whole-pixels =
     let
       qt = pkgs.qt6.qtdeclarative;

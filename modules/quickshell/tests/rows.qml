@@ -422,6 +422,16 @@ ShellRoot {
             // markup, and one of the letter alone, to hold it drawn as typed.
             Choice { id: markupHeading; width: root.panel; name: "<b>x</b>"; heading: true }
             Choice { id: letterHeading; width: root.panel; name: "x"; heading: true }
+            // A row whose drawing is wider than a mark's column, as the empty
+            // places' cat is, and one with a mark's.
+            Choice { id: beside; width: root.panel; name: "Nothing here yet." }
+            Choice {
+                id: besideWider
+
+                width: root.panel
+                name: "Nothing here yet."
+                wider: 20
+            }
             // A row whose words after its name look like markup, as a
             // window's title or the word that found it can, and one of the
             // letters alone.
@@ -1047,6 +1057,16 @@ ShellRoot {
         expect("a place's mark heads its rows at their size", head !== null && row !== null
             && Math.abs(head.font.pointSize - row.font.pointSize) <= 0.01,
             `the head's at ${head?.font.pointSize}, the row's at ${row?.font.pointSize}`);
+    }
+
+    // A drawing wider than a mark's column, the empty places' cat, has the
+    // name start that much further in, so the sentence stands clear of her.
+    function widerHolds() {
+        const plain = textItem(beside, beside.name);
+        const moved = textItem(besideWider, besideWider.name);
+        const by = moved?.mapToItem(besideWider, 0, 0).x - plain?.mapToItem(beside, 0, 0).x;
+        expect("a drawing wider than a mark's column starts the name that much further in",
+            plain !== null && moved !== null && Math.abs(by - 20) <= 0.01, `further in by ${by}`);
     }
 
     // A heading draws its name as typed, never as markup: For You's name a
@@ -1838,6 +1858,7 @@ ShellRoot {
             root.sideItemsHold();
             root.headMarkHolds();
             root.headingPlain();
+            root.widerHolds();
             root.detailPlain();
             root.namePlain();
             root.inkLinesHold();
