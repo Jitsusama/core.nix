@@ -79,6 +79,8 @@ fn an_answer_not_about_the_app_asked_after_is_no_app() {
         r#"{"id":"1","name":"xilfteN\u202e","running":false,"visible":false}"#,
         r#"{"id":"1","name":"Net\u200bflix","running":false,"visible":false}"#,
         r#"{"id":"1","name":"\ufeffNetflix","running":false,"visible":false}"#,
+        r#"{"id":"1","name":"\u3164","running":false,"visible":false}"#,
+        r#"{"id":"1","name":"Net\udb40\udc41flix","running":false,"visible":false}"#,
         r#"{"id":"1","name":"  ","running":false,"visible":false}"#,
         r#"{"id":"1","name":"No State"}"#,
         r#"{"code":404,"message":"Not found error.","status":404}"#,
@@ -114,6 +116,9 @@ fn only_a_404_or_another_apps_page_says_a_tv_hasnt_an_app_and_the_rest_fail_the_
         r#"{"code":404,"message":"Not found error.","status":404}"#,
         r#"{"id":"1","name":"No State"}"#,
         r#"{"id":"1","name":"Netflix","running":"yes","visible":true}"#,
+        r#"{"id":"1","running":true,"visible":true}"#,
+        r#"{"id":"1","name":null,"running":true,"visible":true}"#,
+        r#"{"id":"1","name":"Netflix","running":true}"#,
         r#"{"id":"uuid:0f","name":"Den TV","type":"Samsung SmartTV"}"#,
     ] {
         assert_eq!(
@@ -615,13 +620,19 @@ fn a_failing_look_says_no_app_keeps_the_last_and_is_said_once() {
         move |_: IpAddr, _: &Screen| -> Result<Screen, String> { Err(why.to_owned()) }
     };
     let mut said = Vec::new();
-    for why in ["timed out", "timed out", "it refused to say: 403"] {
+    for (failed, why) in (1..).zip(["timed out", "timed out", "it refused to say: 403"]) {
         let mut tvs = [on()];
         said.extend(screens.look(&mut tvs, false, failing(why)));
+        // The failed look counts toward the hourly sweep, and is all
+        // that changes of the last.
+        let mut counted = kept.clone();
+        for last in counted.values_mut() {
+            last.since_swept += failed;
+        }
         assert_eq!(
             (tvs[0].app.clone(), &screens.shown),
-            (None, &kept),
-            "a failing look said an old app, or lost the last look"
+            (None, &counted),
+            "a failing look said an old app, lost the last or wasn't counted"
         );
     }
     said.extend(screens.look(&mut [on()], false, netflix(&looks)));

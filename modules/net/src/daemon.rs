@@ -153,9 +153,7 @@ pub fn run() -> Result<(), String> {
         let receivers = each(&heard, sony::listed, |at| read_receiver(&at_home, at));
         let printers = each(&heard, hp::listed, |at| read_printer(&at_home, at));
         let apple_tvs = each(&heard, airplay::listed, |at| read_apple_tv(&at_home, at));
-        let mut televisions = samsung::ask(&mut tvs, &heard, |address| {
-            read_television(&at_home, address)
-        });
+        let mut televisions = ask_televisions(&mut tvs, &heard, &at_home, away);
         tv_file.keep(&tvs);
         let looks = screens.look(&mut televisions, away, |address, last| {
             apps::look(&screen_agent, address, last)
@@ -346,12 +344,25 @@ impl KeptTvs {
         let entries = text
             .as_deref()
             .and_then(|text| serde_json::from_str::<BTreeMap<String, String>>(text).ok());
-        if let Some(entries) = &entries
-            && entries.len() > tvs.len()
-        {
+        // Said by the addresses dropped, since the first keep rewrites
+        // the file and the journal is then all that names them.
+        let dropped: Vec<&str> = entries
+            .iter()
+            .flat_map(BTreeMap::keys)
+            .filter(|mac| !tvs.contains_key(*mac))
+            .map(String::as_str)
+            .collect();
+        if !dropped.is_empty() {
             eprintln!(
-                "net: {} of the TVs kept in {} aren't a TV's answer, so they're dropped",
-                entries.len() - tvs.len(),
+                "net: the TVs kept in {} as {} aren't a TV's answer, so they're dropped",
+                file.file().display(),
+                dropped.join(", ")
+            );
+        }
+        if text.is_some() && entries.is_none() {
+            eprintln!(
+                "net: {} isn't net's map of TVs, so no TV is recalled from it; it's \
+                 written over once a TV is heard",
                 file.file().display()
             );
         }
@@ -359,8 +370,10 @@ impl KeptTvs {
         // holding what recalled refused is written anew at the first keep
         // rather than kept as it was. Otherwise, as where there's none or
         // one a later net kept in another shape, the TVs as they'd be
-        // written, so nothing is written until a TV says something, and
-        // a step back to this net doesn't empty a later one's file.
+        // written, so nothing is written until a TV says something. So a
+        // step back to this net spares a later one's file only until a
+        // TV is heard, and one still a map of strings not even that: it
+        // is taken for this net's, and what this net refuses in it goes.
         let kept = match (text, entries) {
             (Some(text), Some(_)) => text,
             _ => serde_json::to_string(&tvs).unwrap_or_default(),
@@ -402,6 +415,22 @@ fn read_apple_tv(agent: &Agent, address: &str) -> Result<airplay::Answer, String
 /// no longer than a TV's answer could be. An error status, a redirect or
 /// a page past that is the box answering with something else, so a TV
 /// that starts refusing isn't taken for one asleep.
+/// This minute's ask of each Samsung TV eero lists, remembering each in
+/// `tvs`; while the last record took this machine as `away`, a page not
+/// giving eero's hardware address for its box is refused as a stranger's.
+fn ask_televisions(
+    tvs: &mut samsung::Heard,
+    heard: &Result<Value, String>,
+    at_home: &Agent,
+    away: bool,
+) -> Vec<samsung::Asked> {
+    let mut asked = samsung::ask(tvs, heard, |address| read_television(at_home, address));
+    if away {
+        samsung::while_away(&mut asked);
+    }
+    asked
+}
+
 fn read_television(agent: &Agent, address: &str) -> samsung::Reply {
     let read = agent
         .get(&samsung::url(address))

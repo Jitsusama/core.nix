@@ -79,7 +79,8 @@ pub struct Screen {
     /// is looked at afresh once it wakes, and every `RESWEEP` looks while
     /// it stays on, so an app installed since is found then.
     pub installed: Option<Vec<String>>,
-    /// How many looks since every app net knows was asked after.
+    /// How many looks, failed ones too, since every app net knows was
+    /// asked after, or since the TV first said it has none.
     pub since_swept: u32,
 }
 
@@ -123,6 +124,14 @@ impl Sweep {
         }
     }
 
+    /// This, but what it didn't say of `ids`, which a later round asks
+    /// again, so the later round's answer is the one each is said by.
+    fn but(mut self, ids: &[&str]) -> Sweep {
+        self.unsure.retain(|(id, _)| !ids.contains(&id.as_str()));
+        self.unasked.retain(|id| !ids.contains(&id.as_str()));
+        self
+    }
+
     /// This and `other`'s, in that order.
     fn and(mut self, other: Sweep) -> Sweep {
         self.apps.extend(other.apps);
@@ -153,20 +162,25 @@ pub fn plain_id(id: &str) -> bool {
 
 /// Whether `c` is drawn as nothing, or turns or hides the text around it:
 /// a control, or one of Unicode's format characters, such as the marks
-/// that reverse a line's direction and the spaces of no width.
+/// that reverse a line's direction, the spaces of no width and the tags,
+/// or a Hangul filler, a letter drawn blank.
 fn hidden(c: char) -> bool {
     c.is_control()
         || matches!(
             c,
             '\u{00AD}'
                 | '\u{061C}'
+                | '\u{115F}'..='\u{1160}'
                 | '\u{180E}'
                 | '\u{200B}'..='\u{200F}'
                 | '\u{202A}'..='\u{202E}'
                 | '\u{2060}'..='\u{2064}'
                 | '\u{2066}'..='\u{206F}'
+                | '\u{3164}'
                 | '\u{FEFF}'
+                | '\u{FFA0}'
                 | '\u{FFF9}'..='\u{FFFB}'
+                | '\u{E0000}'..='\u{E007F}'
         )
 }
 
@@ -278,7 +292,8 @@ impl Hearing {
 /// heard, the apps in `ids`' order. No ask starts once `by` has passed,
 /// or once each share's first ask failed with nothing answered, so the
 /// ids it would have asked are left unasked: a TV that answers nothing
-/// costs this round one ask's `ASKED`, not the whole bound.
+/// costs this round one ask's `ASKED`, or two where shares failing
+/// together each start one more, not the whole bound.
 pub fn found<'a>(
     ids: &[&'a str],
     by: Instant,
@@ -359,7 +374,7 @@ fn asked_in_turn<'a>(
 /// looks are a few asks. Otherwise the apps the TV said it has are asked,
 /// but those the first round heard of; or, at the first look and the
 /// `RESWEEP`th since, every one net knows, which says which it has, as
-/// at each look a power of two since while the TV has said it has none.
+/// at each look a power of two since the TV first said it has none.
 /// So a TV showing an input asks after its own apps each minute, not
 /// after every app net knows. An app the TV didn't say either way, in
 /// time or at all, is kept among its own and asked again, in the second
@@ -398,9 +413,10 @@ fn looked_by<'a>(
     let next = last.since_swept + 1;
     let (asking, since_swept) = match &last.installed {
         // A TV that said it has none may have said so just after it
-        // woke, so it's asked again at gaps that double, which finds
-        // its apps within minutes and costs one that has none of net's
-        // a few sweeps an hour, not one a minute.
+        // woke, so it's asked again at gaps that double from when it
+        // first said so, which finds its apps within minutes and costs
+        // one that has none of net's seven sweeps an hour, the hourly
+        // one among them, not one a minute.
         Some(installed) if installed.is_empty() && next < RESWEEP => {
             let again = if next.is_power_of_two() {
                 ids.to_vec()
@@ -420,21 +436,26 @@ fn looked_by<'a>(
     // otherwise read as an input for the minute.
     let heard_of = |id: &&str| likeliest.contains(id) && !first.unsaid().any(|one| one == *id);
     let rest: Vec<&'a str> = asking.iter().copied().filter(|id| !heard_of(id)).collect();
-    let sweep = first.and(found(&rest, by, &ask));
+    let sweep = first.but(&rest).and(found(&rest, by, &ask));
     if let Some(why) = sweep.silence(within) {
         return Err(why);
     }
     let kept = |id: &&str| {
         sweep.apps.iter().any(|app| app.id == *id) || sweep.unsaid().any(|unsaid| unsaid == *id)
     };
-    let installed = asking
+    let installed: Vec<String> = asking
         .iter()
         .copied()
         .filter(kept)
         .map(str::to_owned)
         .collect();
+    // A doubling sweep that finds apps was as whole as the hourly one,
+    // and a list first coming back empty starts the doubling over.
+    let swept = asking.len() == ids.len() && !installed.is_empty();
+    let emptied =
+        installed.is_empty() && last.installed.as_ref().is_some_and(|had| !had.is_empty());
     let mut screen = screen_of(&sweep.apps, Some(installed));
-    screen.since_swept = since_swept;
+    screen.since_swept = if swept || emptied { 0 } else { since_swept };
     Ok(screen)
 }
 
@@ -481,7 +502,10 @@ impl Screens {
     /// another's hardware address is asked nothing and forgotten, so the
     /// look once it's back starts afresh. One whose look fails says no app
     /// this minute, since an old look's app isn't on its screen now, and
-    /// keeps its last look, so the next asks after the same apps first.
+    /// keeps its last look, so the next asks after the same apps first,
+    /// but counts the look toward the hourly sweep, so a TV that says
+    /// nothing of the few apps kept as its own is asked after every one
+    /// within the hour.
     pub fn look(
         &mut self,
         televisions: &mut [samsung::Asked],
@@ -519,6 +543,9 @@ impl Screens {
                     }
                 }
                 Err(why) => {
+                    if let Some(last) = self.shown.get_mut(&tv.mac) {
+                        last.since_swept = last.since_swept.saturating_add(1);
+                    }
                     if self.failing.get(&tv.mac) != Some(&why) {
                         said.push(format!(
                             "net: the TV {}'s screen couldn't be looked at: {why}",

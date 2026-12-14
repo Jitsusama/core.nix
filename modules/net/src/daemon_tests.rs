@@ -53,10 +53,11 @@ fn a_good_entry_beside_a_refused_one_is_all_the_first_keep_leaves() {
     fs::write(&file, serde_json::to_string(&both).expect("the entries")).expect("the file");
     let (mut kept, tvs) = KeptTvs::recalled(&folder);
     kept.keep(&tvs);
-    let (_, recalled): (KeptTvs, samsung::Heard) = KeptTvs::recalled(&folder);
+    let mut good = samsung::Heard::new();
+    good.insert(MAC.to_owned(), answer());
     assert_eq!(
-        recalled.keys().map(String::as_str).collect::<Vec<_>>(),
-        vec![MAC],
+        fs::read_to_string(&file).expect("the file"),
+        serde_json::to_string(&good).expect("the entry"),
         "the first keep didn't leave the good entry alone"
     );
     let _ = fs::remove_dir_all(&folder);
@@ -70,12 +71,19 @@ fn a_file_in_another_shape_is_left_until_a_tv_is_heard() {
     let file = folder.join("televisions.json");
     let later = r#"{"x":{"a":1}}"#;
     fs::write(&file, later).expect("the file");
-    let (mut kept, tvs) = KeptTvs::recalled(&folder);
+    let (mut kept, mut tvs) = KeptTvs::recalled(&folder);
     kept.keep(&tvs);
     assert_eq!(
         fs::read_to_string(&file).expect("the file"),
         later,
         "a file in another shape was written over with no TV heard"
+    );
+    tvs.insert(MAC.to_owned(), answer());
+    kept.keep(&tvs);
+    assert_eq!(
+        fs::read_to_string(&file).expect("the file"),
+        serde_json::to_string(&tvs).expect("the TV"),
+        "the first TV heard wasn't written in this net's shape"
     );
     let _ = fs::remove_dir_all(&folder);
 }
