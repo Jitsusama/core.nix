@@ -1,11 +1,11 @@
 # shellcheck shell=bash
 # Starts the shell's word on how long Joel's keys have been still (still.qml,
 # in the account's shell folder) on the niri tests/lib/nested-niri.sh runs,
-# twelve times over, the first six each from what the shell before it left
+# thirteen times over, the first six each from what the shell before it left
 # in the runtime folder: its last line, and whether someone is marked at the
-# machine. The last six start with no line and then stand in for a machine
+# machine. The last seven start with no line and then stand in for a machine
 # that slept (still.qml says how). Nothing types here, so each start's first
-# second passes with no key; where one of the six has a key come, the
+# second passes with no key; where one of the seven has a key come, the
 # check's root stands it in by calling what the shell's own monitor calls,
 # and a key the compositor tells of stays the desktop's to show
 # (docs/testing.md, The Desktop on niri). A start that owes a look is read once the shell has said
@@ -302,3 +302,18 @@ for heard in tick lock key ten used unlock; do
   reads "$slept" "$of"
   hour "not gone" "$of"
 done
+
+# A gap is found once. A stillness said before the sleep leaves the gap
+# nothing to say, so no step's write closes it: left open, a key at the
+# locked screen on waking and then the lock those keys let go were each
+# weighed as the first thing heard after the sleep, and his own
+# unlocking said nobody here.
+of="a shell whose line went unsaid eleven minutes under a lock, his keys still before it"
+ended
+rm -f "$line"
+export STILL_CHECK_SLEPT=pressed
+started asleep-pressed
+unset STILL_CHECK_SLEPT
+says "the lock let go with keys in use, so Joel is at the machine again"
+reads "^\{\"word\":\"here\",\"since\":[1-9][0-9]*,\"still_from\":[1-9][0-9]*,$ends" "$of"
+hour "not gone" "$of"
