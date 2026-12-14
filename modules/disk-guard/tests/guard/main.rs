@@ -200,6 +200,8 @@ mod workspaces_listed;
 mod writers;
 #[cfg(target_os = "linux")]
 mod writers_marks;
+#[cfg(target_os = "linux")]
+mod writers_unread;
 mod written;
 
 /// A config whose passes never rest, so a scenario never waits out a

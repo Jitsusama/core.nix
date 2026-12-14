@@ -36,7 +36,7 @@ pub struct Cell<'a> {
     pub machine: &'a str,
     pub standing: Standing,
     /// The trees it works in, as its presence lists them, each naming
-    /// its repository as Code keys it; no list where it says none.
+    /// its repository by the harness's key; no list where it says none.
     pub trees: &'a Value,
 }
 

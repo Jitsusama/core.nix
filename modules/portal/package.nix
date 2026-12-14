@@ -21,6 +21,11 @@
   stdenv,
 }:
 let
+  # Its other names, each a link to the one program: started by one, it
+  # says that name wherever it spells a line to type (src/called.rs).
+  # Said here once, so what must know every name it runs by reads them
+  # from `names` below.
+  others = [ "ostiole" ];
   # The language's waits, all the portal reads of it. Written from what's
   # left, the same whatever an act says, so its build stays as it was.
   spoken = (formats.toml { }).generate "language.toml" {
@@ -67,11 +72,10 @@ rustPlatform.buildRustPackage {
   # reads a Mac's pseudo-terminal otherwise can't stop an account's
   # switch there; said as unfinished until a Mac has run them.
   doCheck = stdenv.hostPlatform.isLinux;
-  # Its other name, the one program: started by it, it says that name
-  # wherever it spells a line to type (src/called.rs).
-  postInstall = ''
-    ln -s portal $out/bin/ostiole
-  '';
+  postInstall = lib.concatMapStrings (name: "ln -s portal $out/bin/${name}\n") others;
+  # Every name the program runs by, the kernel's name for it when it is
+  # started by that one.
+  passthru.names = [ "portal" ] ++ others;
   meta = {
     description = "Opens one cell of the mycelium in the terminal it's typed in";
     license = lib.licenses.mit;

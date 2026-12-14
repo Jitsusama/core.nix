@@ -29,7 +29,7 @@ use portal::looks::answer::{Answer, Names, Pick};
 use portal::node::machine::Here as Machine;
 use portal::node::{self, Heard, Named, Node};
 use portal::reach::{self, Reach, Sprouting};
-use portal::sprout::Started;
+use portal::sprout::{Road, Started};
 use serde_json::{Value, json};
 use support::{Folder, cell, start};
 use terminal_kit::Exit;
@@ -588,8 +588,7 @@ fn the_session_that_holds_a_start_is_found_among_the_node_s_sessions() {
         json!({"key": "session:id-GATE01", "kind": "session",
             "held": "h1", "machine": "kestrel"})
     );
-    // Asked on its thread which session holds a start, it says the
-    // one, and none for a hold no session names.
+    // Asked which session holds a start, its thread says the one, and none for a hold none names.
     let (tell, told) = mpsc::channel();
     let reach = Reach { node, socket: None };
     let asks = reach::sprouting(reach, move |answered| {
@@ -600,6 +599,7 @@ fn the_session_that_holds_a_start_is_found_among_the_node_s_sessions() {
         machine: "kestrel".to_owned(),
         held: held.to_owned(),
         address: None,
+        by: Road::Command,
     };
     for (held, holder) in [("h1", Some("id-GATE01")), ("h2", None)] {
         let find = Sprouting::Find(started(held));

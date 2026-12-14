@@ -170,7 +170,7 @@ async fn a_document_is_read_through_the_worker_socket_on_the_terms_the_node_send
     write(
         &store,
         &format!("{KESTRL}/attachments/notes.md"),
-        "never sent\n",
+        "a note\n",
     );
     let most = usize::try_from(document::MOST_SENT).expect("a length");
     write(
@@ -196,11 +196,11 @@ async fn a_document_is_read_through_the_worker_socket_on_the_terms_the_node_send
         !kept.to_string().contains(&token),
         "and nothing of it is said"
     );
-    let unnamed = answered(&machine, document("attachments/notes.md")).await;
+    let attached = answered(&machine, document("attachments/notes.md")).await;
     assert_eq!(
-        unnamed,
-        json!({"Err": "the quest's hypha names no such document"}),
-        "an attachment is no document"
+        attached["Ok"]["Hypha"]["document"],
+        json!({"Said": "a note\n"}),
+        "wanted an attachment sent by its name, as a document is: {attached}"
     );
     let long = answered(&machine, document("research/RSCH-20261116-LENGTH.md")).await;
     assert_eq!(

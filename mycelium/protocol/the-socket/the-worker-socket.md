@@ -968,7 +968,10 @@ either, nor does one for a quest whose folder its last look left out.
 Only what that machine could answer is asked for: a quest by an id
 shaped as one (`QEST-`, a date and six letters or digits), and a
 document as `README.md`, `JOURNEY.md` or a plainly named `.md` file in a
-folder of documents; any other name is refused here. It is the index
+folder of documents, or a quest's attachments as `attachments` or a
+name their list could give
+([A Quest's Attachments](hyphae.md#a-quests-attachments)); any other
+name is refused here. It is the index
 that is looked in, so a quest the store holds and the index doesn't yet
 is asked of that machine too, and the store's own answer for a document
 of one, above, is a worker machine's only for a folder named as no

@@ -4,18 +4,25 @@
 //! data in the order it happened. Whoever draws a session reads it
 //! through this and never opens a log, nor asks a node.
 //!
-//! Every ask is answered once, by the stretch asked for or by why
-//! there is none. A newest stretch said again takes the place of
-//! all that was said before it: he went back in the talk, or its
-//! log was written anew. Dropped, the read stops.
+//! An ask is made once and answered by the stretch asked for.
+//! Where the talk gives none of it, why is said and the read asks
+//! again itself, after twice as long each time, until it comes:
+//! whoever draws the talk keeps no clock for it, and two that
+//! draw one wait alike. An ask made while one is still owed is
+//! that same ask tried at once: it counts as a try, and the one
+//! stretch answers both. A newest stretch said again takes the
+//! place of all that was said before it, asks among them: he went
+//! back in the talk, or its log was written anew. Dropped, the
+//! read stops.
 //!
 //! A session on this machine is read from its log, and one on
 //! another from the realm's node, by the same loop and in the
 //! same words. They differ where they fail. A log that can't be
 //! read on was written anew, so its talk is read from its newest
 //! again. A node that gives no answer has only stopped answering:
-//! the talk said so far stands, that it failed is said once, and
-//! it is asked on, less and less often, until it answers. A node
+//! the talk said so far stands, that it stopped is said once, and
+//! it is asked on, less and less often, until it answers, which
+//! is said too. A node
 //! may also say what a talk gains as it is written, where a log
 //! is looked at each beat: whether it does is said as it comes
 //! to be so, since a talk asked for every other second stands
@@ -26,7 +33,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use super::here::{Gained, Here};
 use super::{Entry, Stretch};
@@ -90,6 +97,21 @@ struct Lacked {
     tries: u32,
 }
 
+/// A stretch asked for that the talk gave none of: how many times
+/// running, and when it is asked for again.
+#[derive(Default)]
+struct Owed {
+    tries: u32,
+    again: Option<Instant>,
+}
+
+impl Owed {
+    /// Whether it is time to ask for the stretch again.
+    fn due(&self) -> bool {
+        self.again.is_some_and(|again| Instant::now() >= again)
+    }
+}
+
 /// Where a talk is read from, once its newest stretch is.
 trait Source {
     /// Whether a talk that can't say what it gained is read anew
@@ -147,17 +169,29 @@ pub enum Said {
     Newest(Stretch),
     /// The stretch before the oldest said, as was asked for.
     Earlier(Stretch),
-    /// Entries that carry on from the newest said: none of them
-    /// where a talk that stopped being read, and was kept, is
-    /// read again.
+    /// Entries that carry on from the newest said.
     Gained(Vec<Entry>),
-    /// The talk can't be read, or the stretch asked for can't. It
-    /// is said once for each ask, and once when the talk stops
-    /// being read, which is tried again until it is.
-    Failed(Why),
+    /// The stretch asked for can't be read: said each time it is
+    /// tried, and it is tried again, less and less often, until
+    /// it comes or the talk is said anew. Of a talk that isn't
+    /// read at all it is said the once, and nothing is tried.
+    Lacked(Why),
+    /// The talk can't be read from its newest, or one that was
+    /// read no longer says what it gains. Said once, and the
+    /// talk is tried again until it is read. A stretch owed of a
+    /// talk that was read goes on being asked for meanwhile, at
+    /// its own pace.
+    Stopped(Why),
+    /// A talk that stopped, and was kept as it was read, says
+    /// what it gains again. One read anew says its newest
+    /// stretch instead.
+    Resumed,
     /// That the realm's node says what the talk gains as it is
     /// written, or that it no longer does and is asked for it.
-    /// Said as it comes to be so, and never of a log here.
+    /// Said as it comes to be so, and never of a log here. A talk
+    /// that stopped isn't thereby followed no longer: where its
+    /// follow ended, that is said here in its own turn, and
+    /// whoever shows it goes by what was last said.
     Followed(bool),
 }
 
@@ -256,16 +290,18 @@ fn read<S: Source>(
     let mut stopped = false;
     // Whether the talk was last said to be followed.
     let mut followed = false;
+    // The stretch asked for, while the talk gives none of it.
+    let mut owed = Owed::default();
     loop {
         if let Err(lacked) = &talk {
             match open() {
                 Ok((source, newest)) => {
-                    talk = Ok(source);
+                    (talk, owed) = (Ok(source), Owed::default());
                     heard(Said::Newest(newest));
                 }
                 Err(why) => {
                     if lacked.why.as_ref() != Some(&why) {
-                        heard(Said::Failed(why.clone()));
+                        heard(Said::Stopped(why.clone()));
                     }
                     let tries = lacked.tries + 1;
                     let why = Some(why);
@@ -279,32 +315,35 @@ fn read<S: Source>(
         };
         match (asked.recv_timeout(wait), &mut talk) {
             (Err(RecvTimeoutError::Disconnected), _) => return,
-            (Ok(()), Ok(source)) => match source.earlier() {
-                Ok(stretch) => heard(Said::Earlier(stretch)),
-                Err(why) => heard(Said::Failed(why)),
-            },
+            (Ok(()), Ok(source)) => owed = earlier(source, &owed, heard, pace),
             (Ok(()), Err(lacked)) => {
-                heard(Said::Failed(lacked.why.clone().unwrap_or(Why::Absent)));
+                heard(Said::Lacked(lacked.why.clone().unwrap_or(Why::Absent)));
             }
             (Err(RecvTimeoutError::Timeout), Ok(source)) => {
+                if owed.due() {
+                    owed = earlier(source, &owed, heard, pace);
+                }
                 let gained = source.gained();
                 let turned = source.followed().filter(|now| *now != followed);
                 match gained {
                     Ok(None) => {}
-                    Ok(Some(Gained::Entries(entries))) if entries.is_empty() && !stopped => {}
                     Ok(Some(Gained::Entries(entries))) => {
-                        stopped = false;
-                        heard(Said::Gained(entries));
+                        if std::mem::take(&mut stopped) {
+                            heard(Said::Resumed);
+                        }
+                        if !entries.is_empty() {
+                            heard(Said::Gained(entries));
+                        }
                     }
                     Ok(Some(Gained::Anew(newest))) => {
-                        stopped = false;
+                        (stopped, owed) = (false, Owed::default());
                         heard(Said::Newest(newest));
                     }
                     // A log cut short was written anew, and is read so.
                     Err(_) if S::ANEW => talk = Err(Lacked::default()),
                     Err(why) => {
                         if !stopped {
-                            heard(Said::Failed(why));
+                            heard(Said::Stopped(why));
                         }
                         stopped = true;
                     }
@@ -315,6 +354,25 @@ fn read<S: Source>(
                 }
             }
             (Err(RecvTimeoutError::Timeout), Err(_)) => {}
+        }
+    }
+}
+
+/// Asks `source` for the stretch before the oldest given and says
+/// it to `heard`, or why there is none: what is owed after, which
+/// is nothing once it came, and else the same stretch after twice
+/// as long as the last time, by `pace`.
+fn earlier<S: Source>(source: &mut S, owed: &Owed, heard: &impl Fn(Said), pace: Pace) -> Owed {
+    match source.earlier() {
+        Ok(stretch) => {
+            heard(Said::Earlier(stretch));
+            Owed::default()
+        }
+        Err(why) => {
+            heard(Said::Lacked(why));
+            let tries = owed.tries + 1;
+            let again = Some(Instant::now() + pace.left(tries));
+            Owed { tries, again }
         }
     }
 }
@@ -369,14 +427,19 @@ mod tests {
 
     /// A talk of another machine's, standing in: asked what it
     /// gained it answers with each of these in turn and then with
-    /// nothing, and it gives no stretch before its newest. It is
-    /// followed from the first time it says the talk anew.
-    struct Kept(VecDeque<Result<Option<Gained>, Why>>, Option<bool>);
+    /// nothing, and it gives none of the stretch before its newest
+    /// this many times, and then one of nothing. It is followed
+    /// from the first time it says the talk anew.
+    struct Kept(VecDeque<Result<Option<Gained>, Why>>, Option<bool>, u32);
 
     impl Source for Kept {
         const ANEW: bool = false;
 
         fn earlier(&mut self) -> Result<Stretch, Why> {
+            let Some(left) = self.2.checked_sub(1) else {
+                return Ok(nothing());
+            };
+            self.2 = left;
             Err(Why::Unread("no link".to_owned()))
         }
 
@@ -409,7 +472,9 @@ mod tests {
             Said::Newest(held) => ("newest", ids(&held.entries), Some(held.before)),
             Said::Earlier(held) => ("earlier", ids(&held.entries), Some(held.before)),
             Said::Gained(entries) => ("gained", ids(&entries), None),
-            Said::Failed(why) => ("failed", format!("{why:?}"), None),
+            Said::Lacked(why) => ("lacked", format!("{why:?}"), None),
+            Said::Stopped(why) => ("stopped", format!("{why:?}"), None),
+            Said::Resumed => ("resumed", String::new(), None),
             Said::Followed(now) => ("followed", now.to_string(), None),
         }
     }
@@ -469,12 +534,16 @@ mod tests {
         fs::create_dir_all(&folder.0).expect("the sessions folder");
         // A log that isn't there is looked for at a pace of its own.
         let (talk, said) = read(&folder, NEVER);
-        assert_eq!(next(&said), ("failed", "Absent".to_owned(), None), "no log");
+        let absent = |kind| (kind, "Absent".to_owned(), None);
+        assert_eq!(next(&said), absent("stopped"), "no log");
         // Looked for again and again, it is said the once.
         let quiet = said.recv_timeout(QUICK * 40);
         assert_eq!(quiet, Err(RecvTimeoutError::Timeout), "said again");
         talk.earlier();
-        assert_eq!(next(&said), ("failed", "Absent".to_owned(), None), "an ask");
+        assert_eq!(next(&said), absent("lacked"), "an ask of no talk");
+        // Nothing is tried again for a talk that isn't read.
+        let quiet = said.recv_timeout(QUICK * 40);
+        assert_eq!(quiet, Err(RecvTimeoutError::Timeout), "asked again");
         let held = |session: &str| Talk::held(&folder.0, session);
         assert!(!held("s1"), "a session with no log is held here");
         put(&folder, &[typed("e1", "One")]);
@@ -496,9 +565,119 @@ mod tests {
         talk.earlier();
         assert_eq!(
             next(&said),
-            ("failed", "Absent".to_owned(), None),
+            ("lacked", "Absent".to_owned(), None),
             "its log gone"
         );
+    }
+
+    #[test]
+    fn a_stretch_a_talk_gives_none_of_is_asked_for_again_after_twice_as_long_each_time() {
+        // How long the stretch a talk gives at the try after
+        // `lacks` took to come, asked for once, and what was said
+        // of it in that time.
+        let took = |lacks: u32, most: Duration| {
+            let mut kept = Some(Kept(VecDeque::new(), None, lacks));
+            let open = move || kept.take().map(|kept| (kept, nothing())).ok_or(Why::Absent);
+            let again = Duration::from_millis(1);
+            let beat = again;
+            let (talk, said) = paced(open, Pace { beat, again, most });
+            assert_eq!(next(&said).0, "newest", "its newest stretch");
+            let began = Instant::now();
+            talk.earlier();
+            let lacked: Vec<_> = (0..lacks).map(|_| next(&said).0).collect();
+            assert_eq!(next(&said).0, "earlier", "the stretch, once it comes");
+            let took = began.elapsed();
+            // Given, it is asked for no more.
+            let quiet = said.recv_timeout(QUICK * 40);
+            assert_eq!(quiet, Err(RecvTimeoutError::Timeout), "asked again");
+            (took, lacked)
+        };
+        // After 1 ms, then 2, 4 and so on to 128.
+        let (doubled, lacked) = took(8, NEVER);
+        assert_eq!(lacked, ["lacked"; 8], "why, at each try");
+        let least = Duration::from_millis(255);
+        assert!(doubled >= least, "twice as long each time: {doubled:?}");
+        // Left twice as long thirty times it would never come.
+        let (capped, _) = took(30, Duration::from_millis(2));
+        assert!(capped < SOON, "no longer than the most: {capped:?}");
+    }
+
+    #[test]
+    fn a_stretch_asked_for_while_it_is_owed_is_tried_at_once_and_comes_the_once() {
+        let mut kept = Some(Kept(VecDeque::new(), None, 2));
+        let open = move || kept.take().map(|kept| (kept, nothing())).ok_or(Why::Absent);
+        // Left to the read alone, it is tried after a minute.
+        let (beat, again) = (Duration::from_millis(1), Duration::from_secs(60));
+        let most = NEVER;
+        let (talk, said) = paced(open, Pace { beat, again, most });
+        assert_eq!(next(&said).0, "newest", "its newest stretch");
+        for _ in 0..3 {
+            talk.earlier();
+        }
+        let heard: Vec<_> = (0..3).map(|_| next(&said).0).collect();
+        assert_eq!(heard, ["lacked", "lacked", "earlier"], "each ask a try");
+        let quiet = said.recv_timeout(QUICK * 40);
+        assert_eq!(quiet, Err(RecvTimeoutError::Timeout), "a stretch an ask");
+    }
+
+    /// A talk that gives none of the stretch before its newest,
+    /// and at the look after that was first asked for is said
+    /// anew: by itself where it is kept, and else by saying none
+    /// of what it gained, so that it is opened again.
+    #[derive(Default)]
+    struct Turned<const OPENED: bool> {
+        asked: bool,
+        anew: bool,
+    }
+
+    impl<const OPENED: bool> Source for Turned<OPENED> {
+        const ANEW: bool = OPENED;
+
+        fn earlier(&mut self) -> Result<Stretch, Why> {
+            self.asked = true;
+            Err(Why::Unread("no link".to_owned()))
+        }
+
+        fn gained(&mut self) -> Result<Option<Gained>, Why> {
+            let anew = self.asked && !std::mem::replace(&mut self.anew, true);
+            match (anew, OPENED) {
+                (false, _) => Ok(None),
+                (true, false) => Ok(Some(Gained::Anew(nothing()))),
+                (true, true) => Err(Why::Unread("cut short".to_owned())),
+            }
+        }
+    }
+
+    #[test]
+    fn a_talk_said_anew_is_asked_for_no_stretch_it_owed_before() {
+        anew_owes_nothing::<false>();
+        anew_owes_nothing::<true>();
+    }
+
+    /// Asks a talk for the stretch before it, which it gives none
+    /// of and is then said anew, by itself or `OPENED` again, and
+    /// wants that stretch asked for no more.
+    fn anew_owes_nothing<const OPENED: bool>() {
+        let open = || Ok((Turned::<OPENED>::default(), nothing()));
+        let again = QUICK * 4;
+        let pace = Pace {
+            beat: QUICK,
+            again,
+            most: again,
+        };
+        let (talk, said) = paced(open, pace);
+        assert_eq!(next(&said).0, "newest", "its newest stretch");
+        talk.earlier();
+        assert_eq!(next(&said).0, "lacked", "none of the stretch before");
+        // A machine kept busy may be asked again before the look.
+        let mut kind = next(&said).0;
+        while kind == "lacked" {
+            kind = next(&said).0;
+        }
+        assert_eq!(kind, "newest", "the talk anew");
+        // What was asked of the talk before it is asked no more.
+        let quiet = said.recv_timeout(again * 10);
+        assert_eq!(quiet, Err(RecvTimeoutError::Timeout), "asked again");
     }
 
     #[test]
@@ -518,7 +697,7 @@ mod tests {
             gained(Vec::new()),
         ];
         // Opened a second time, it would be read anew.
-        let mut talks = vec![Kept(gains.into(), Some(false))];
+        let mut talks = vec![Kept(gains.into(), Some(false), u32::MAX)];
         let open = move || talks.pop().map(|kept| (kept, nothing())).ok_or(Why::Absent);
         let (again, most) = (QUICK, QUICK);
         let pace = Pace {
@@ -529,20 +708,22 @@ mod tests {
         let (talk, said) = paced(open, pace);
         let newest = ("newest", String::new(), Some(Before::Nothing));
         assert_eq!(next(&said), newest, "its newest stretch");
-        let failed = ("failed", "Unread(\"no link\")".to_owned(), None);
-        assert_eq!(next(&said), failed, "that it stopped, once");
-        let again = ("gained", String::new(), None);
+        let no_link = |kind| (kind, "Unread(\"no link\")".to_owned(), None);
+        let stopped = no_link("stopped");
+        assert_eq!(next(&said), stopped, "that it stopped, once");
+        let again = ("resumed", String::new(), None);
         assert_eq!(next(&said), again, "that it is read again, kept");
         assert_eq!(next(&said), ("gained", "e2".to_owned(), None), "and on");
         // Read again, it said none where it gained nothing.
-        assert_eq!(next(&said), failed, "that it stopped again");
+        assert_eq!(next(&said), stopped, "that it stopped again");
         assert_eq!(next(&said), newest, "read again, and anew");
         let follows = ("followed", "true".to_owned(), None);
         assert_eq!(next(&said), follows, "that it is followed, once it is");
         let quiet = said.recv_timeout(QUICK * 40);
         assert_eq!(quiet, Err(RecvTimeoutError::Timeout), "nothing gained");
         talk.earlier();
-        assert_eq!(next(&said), failed, "an ask's failure, each time");
+        assert_eq!(next(&said), no_link("lacked"), "an ask's stretch");
+        assert_eq!(next(&said), no_link("lacked"), "tried again");
     }
 
     #[test]
@@ -553,14 +734,14 @@ mod tests {
             let mut tries = 0;
             let open = move || {
                 tries += 1;
-                let read = (Kept(VecDeque::new(), None), nothing());
+                let read = (Kept(VecDeque::new(), None, 0), nothing());
                 (tries > fails).then_some(read).ok_or(Why::Absent)
             };
             let again = Duration::from_millis(1);
             let began = Instant::now();
             let beat = NEVER;
             let (_talk, said) = paced(open, Pace { beat, again, most });
-            assert_eq!(next(&said).0, "failed", "no talk yet");
+            assert_eq!(next(&said).0, "stopped", "no talk yet");
             assert_eq!(next(&said).0, "newest", "read once it can be");
             began.elapsed()
         };

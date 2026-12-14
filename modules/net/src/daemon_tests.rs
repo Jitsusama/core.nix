@@ -3,10 +3,13 @@ use std::path::PathBuf;
 
 use serde_json::{Value, json};
 
-use super::{KeptTvs, away_at_start, listed_short, met_as_away};
+use super::{
+    HEARD_FOR, Hearing, KeptTvs, REPORTED, away_at_start, heard_at_start, listed_short, met_said,
+    switch_heard,
+};
 use crate::model::{SCHEMA, SourceState, kept_from};
 use crate::sources::samsung::{self, tests::MAC, tests::answer};
-use crate::sources::{modem, switch};
+use crate::sources::switch;
 
 fn folder(name: &str) -> PathBuf {
     let folder = std::env::temp_dir().join(format!("net-daemon-{name}-{}", std::process::id()));
@@ -117,6 +120,7 @@ fn a_start_is_away_only_where_the_record_before_it_carries_away() {
             away(200),
             true,
         ),
+        ("one at the edge of what carries", away(300), true),
         ("one past what carries", away(301), false),
         ("one dated ahead of the clock", away(-600), false),
         (
@@ -125,8 +129,13 @@ fn a_start_is_away_only_where_the_record_before_it_carries_away() {
             false,
         ),
         (
-            "one hearing the modem",
+            "one hearing the modem and the switch",
             written(SCHEMA, 0, "answering", json!([])),
+            false,
+        ),
+        (
+            "one hearing the modem alone",
+            away(0).replacen(r#""state":"unreachable""#, r#""state":"answering""#, 1),
             false,
         ),
         (
@@ -146,31 +155,272 @@ fn a_start_is_away_only_where_the_record_before_it_carries_away() {
     );
 }
 
+/// A round's reads, as `Hearing::round` takes them: the modem answering,
+/// and the switch's report stamped `ago` seconds before the round.
+#[derive(Clone, Copy)]
+enum Read {
+    Modem,
+    Switch(u64),
+    Neither,
+}
+
+/// Whether each round of `reads` met its TVs as away, from `hearing`,
+/// the first round at `start` and each after it `apart` seconds on, with
+/// the record saying away where `away`.
+fn met(mut hearing: Hearing, reads: &[Read], start: u64, apart: u64, away: bool) -> Vec<bool> {
+    let mut now = start;
+    reads
+        .iter()
+        .map(|read| {
+            let (modem, switch) = match *read {
+                Read::Modem => (true, Err("no report".to_owned())),
+                Read::Switch(ago) => (false, Ok(answering(now - ago))),
+                Read::Neither => (false, Err("no report".to_owned())),
+            };
+            let meets_away = hearing.round(modem, &switch, away, now);
+            now += apart;
+            meets_away
+        })
+        .collect()
+}
+
+fn answering(read_at: u64) -> switch::Report {
+    switch::Report {
+        schema: switch::SCHEMA.to_owned(),
+        read_at,
+        state: SourceState::Answering,
+        reason: None,
+        status: None,
+    }
+}
+
 #[test]
-fn a_round_hearing_neither_the_modem_nor_the_switch_meets_its_tvs_as_away() {
-    let report = |state| {
+fn a_round_is_met_as_away_only_after_two_rounds_running_hear_neither() {
+    const NOW: u64 = 1_800_000_000;
+    use Read::{Modem, Neither, Switch};
+    // Rounds a minute apart, as on a quick round, and a minute and a
+    // half, as on a slow one: the count, not the time, decides.
+    for apart in [60, 90] {
+        let cases: [(&str, &[Read], &[bool]); 5] = [
+            (
+                "heard, missed, missed, heard",
+                &[Modem, Neither, Neither, Modem],
+                &[false, false, true, false],
+            ),
+            (
+                "the switch alone keeping a modem outage home",
+                &[Modem, Switch(20), Switch(50), Neither],
+                &[false, false, false, false],
+            ),
+            (
+                "a switch report left in /run as the modem goes",
+                &[Modem, Switch(REPORTED + 1), Neither],
+                &[false, false, true],
+            ),
+            (
+                "a slow reader's report, stamped as its round began",
+                &[Switch(REPORTED), Neither],
+                &[false, false],
+            ),
+            (
+                "no round ever heard home",
+                &[Neither, Neither],
+                &[true, true],
+            ),
+        ];
+        for (case, reads, want) in cases {
+            assert_eq!(
+                met(Hearing::default(), reads, NOW, apart, false),
+                want,
+                "{case}, {apart} s apart, met its rounds otherwise"
+            );
+        }
+    }
+    assert_eq!(
+        met(Hearing::default(), &[Modem, Modem], NOW, 60, true),
+        [true, true],
+        "a round heard home where the last record said away"
+    );
+}
+
+#[test]
+fn a_round_after_a_suspend_or_a_clock_set_back_is_met_as_away() {
+    const NOW: u64 = 1_800_000_000;
+    let heard = Hearing {
+        at: Some(NOW),
+        missed: 0,
+    };
+    for (case, now, want) in [
+        ("a round missed after one heard", NOW + 60, false),
+        ("the last a hearing holds", NOW + HEARD_FOR, false),
+        ("a lid closed at home opened hours on", NOW + 6 * 3600, true),
+        ("a clock set back past the hearing", NOW - 60, true),
+    ] {
+        let mut hearing = heard;
+        assert_eq!(
+            hearing.round(false, &Err("no report".to_owned()), false, now),
+            want,
+            "{case} was met otherwise"
+        );
+    }
+}
+
+#[test]
+fn a_start_meets_a_missed_read_at_home_where_its_record_heard_home_lately() {
+    const AT: u64 = 1_800_000_000;
+    let record = |modem: &str| {
+        let source = |name, state| json!({"name": name, "what": "", "state": state});
+        json!({"schema": SCHEMA, "collected_at": AT,
+               "sources": [source("modem", modem), source("switch", "unreachable")],
+               "devices": [], "links": []})
+        .to_string()
+    };
+    // A restart a moment on, and one after a failed round systemd starts
+    // a minute later still, a round's reads past it.
+    for (case, modem, ago, want) in [
+        ("a restart", "answering", 30, false),
+        ("a restart after a failed round", "answering", 125, false),
+        (
+            "a start from a record that heard neither",
+            "unreachable",
+            30,
+            true,
+        ),
+        (
+            "a start long after its record",
+            "answering",
+            HEARD_FOR + 1,
+            true,
+        ),
+    ] {
+        let hearing = Hearing::started(&kept_from(&record(modem)));
+        assert_eq!(
+            met(hearing, &[Read::Neither], AT + ago, 60, false),
+            [want],
+            "{case} met its first missed read otherwise"
+        );
+    }
+}
+
+#[test]
+fn the_journal_says_once_each_time_tvs_turn_away_or_home() {
+    let away = met_said(None, true).expect("a start away is said");
+    assert!(away.contains("met as away"), "{away}");
+    let said: Vec<Option<&str>> = [
+        (None, false),
+        (Some(false), false),
+        (Some(false), true),
+        (Some(true), true),
+        (Some(true), false),
+    ]
+    .into_iter()
+    .map(|(was, met)| met_said(was, met))
+    .collect();
+    assert_eq!(
+        said,
+        [
+            None,
+            None,
+            Some(away),
+            None,
+            Some("net: TVs are met at home again")
+        ],
+        "a turn wasn't said, or no turn was"
+    );
+}
+
+#[test]
+fn a_switch_report_is_heard_only_fresh_by_the_wall_clock_in_this_nets_shape() {
+    const NOW: u64 = 1_800_000_000;
+    let report = |schema: &str, read_at: u64, state| -> Result<switch::Report, String> {
         Ok(switch::Report {
-            schema: switch::SCHEMA.to_owned(),
-            read_at: 0,
+            schema: schema.to_owned(),
+            read_at,
             state,
             reason: None,
             status: None,
         })
     };
-    let modem_heard: Result<modem::Pages, String> = Ok(modem::Pages::new());
-    let modem_out: Result<modem::Pages, String> = Err("it didn't answer".to_owned());
-    let switch_out: Result<switch::Report, String> = Err("no report".to_owned());
-    assert_eq!(
-        [
-            met_as_away(false, &modem_heard, &switch_out),
-            met_as_away(false, &modem_out, &report(SourceState::Answering)),
-            met_as_away(false, &modem_out, &report(SourceState::SignedOut)),
-            met_as_away(false, &modem_out, &switch_out),
-            met_as_away(true, &modem_heard, &report(SourceState::Answering)),
-        ],
-        [false, false, true, true, true],
-        "a round's TVs were met as away while the modem or the switch answered, or as home \
-         while neither did or the last record said away"
+    let cases = [
+        ("written this round", Ok(answering(NOW - 20)), true),
+        (
+            "stamped as a slow reader's round began",
+            Ok(answering(NOW - REPORTED)),
+            true,
+        ),
+        (
+            "left from before a suspend",
+            Ok(answering(NOW - REPORTED - 1)),
+            false,
+        ),
+        ("written ahead of the clock", Ok(answering(NOW + 1)), false),
+        (
+            "of another schema",
+            report("net.switch/0", NOW, SourceState::Answering),
+            false,
+        ),
+        (
+            "signed out",
+            report(switch::SCHEMA, NOW, SourceState::SignedOut),
+            false,
+        ),
+        ("not there", Err("no report".to_owned()), false),
+    ];
+    let wrong: Vec<&str> = cases
+        .iter()
+        .filter(|(_, switch, want)| switch_heard(switch, NOW) != *want)
+        .map(|(case, ..)| *case)
+        .collect();
+    assert!(
+        wrong.is_empty(),
+        "the switch was heard wrongly from a report {wrong:?}"
+    );
+}
+
+#[test]
+fn a_start_takes_home_as_heard_when_the_record_before_it_heard_either() {
+    const AT: u64 = 1_800_000_000;
+    // The switch's source carries its report's own stamp, `reported`.
+    let written = |modem: &str, switch: &str, reported: u64| {
+        let source = |name, state| json!({"name": name, "what": "", "state": state});
+        let mut switch = source("switch", switch);
+        switch["read_at"] = json!(reported);
+        json!({"schema": SCHEMA, "collected_at": AT,
+               "sources": [source("eero", "answering"), source("modem", modem), switch],
+               "devices": [], "links": []})
+        .to_string()
+    };
+    let cases = [
+        (
+            "the modem alone",
+            written("answering", "unreachable", AT),
+            Some(AT),
+        ),
+        (
+            "the switch alone",
+            written("unreachable", "answering", AT - 50),
+            Some(AT),
+        ),
+        (
+            "the switch alone, its report left from before a suspend",
+            written("unreachable", "answering", AT - 6 * 3600),
+            None,
+        ),
+        (
+            "neither, eero answering",
+            written("unreachable", "signed-out", AT),
+            None,
+        ),
+        ("no record", String::new(), None),
+    ];
+    let wrong: Vec<&str> = cases
+        .iter()
+        .filter(|(_, text, want)| heard_at_start(&kept_from(text)) != *want)
+        .map(|(case, ..)| *case)
+        .collect();
+    assert!(
+        wrong.is_empty(),
+        "the start heard home wrongly from {wrong:?}"
     );
 }
 
@@ -187,16 +437,21 @@ fn a_dropped_line_names_at_most_eight_addresses_and_counts_the_rest() {
         "the dropped line named too many addresses, or lost count of them"
     );
     let long = "0".repeat(1 << 20);
+    // Too long, and of an address's seventeen bytes but a line break in a
+    // digit's place, a letter past f, or a colon a place out.
     let unshaped = [
         "02:00:00:00:00:01\nnet: forged",
         long.as_str(),
+        "02:00:00:00:00:0\n",
+        "02:00:00:00:00:0g",
+        "020:0:00:00:00:01",
         "02:00:00:00:00:02",
     ];
     assert_eq!(
-        (listed_short(&unshaped), listed_short(&unshaped[..2])),
+        (listed_short(&unshaped), listed_short(&unshaped[..5])),
         (
-            "02:00:00:00:00:02 and 2 more".to_owned(),
-            "2 entries".to_owned()
+            "02:00:00:00:00:02 and 5 more".to_owned(),
+            "5 entries".to_owned()
         ),
         "the dropped line named a key not shaped as a hardware address"
     );

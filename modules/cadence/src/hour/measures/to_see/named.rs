@@ -83,7 +83,7 @@ pub(super) fn ends_unread(says: &str, why: &str) -> bool {
 /// session with no one woken (its round, F1). This one asks cadence's
 /// keeper the hour the file stops reading. An hour told of no file
 /// makes none.
-pub(super) fn file_read(unread: bool) -> Measure {
+pub(crate) fn file_read(unread: bool) -> Measure {
     let behind = unread.then(|| IN_THE_JOURNAL.to_owned());
     Measure {
         key: FILE_UNREAD.to_owned(),
@@ -107,12 +107,22 @@ impl Named {
     ///
     /// # Errors
     ///
-    /// Why none was read, for the journal: `path` is empty, or its file
-    /// can't be read or holds anything else. A file that names nothing
-    /// reads, as the timer's hour's does where the account names none.
+    /// Why none was read, for the journal: `path` is empty or was no
+    /// Unicode, or its file can't be read or holds anything else. A
+    /// file that names nothing reads, as the timer's hour's does where
+    /// the account names none. A path that was no Unicode comes turned,
+    /// the mark of what couldn't be turned in it, and is opened
+    /// nowhere: it names another file than the hour was told of, which
+    /// read as the named work if one stood there, and went to the
+    /// journal as a path nobody gave (its round, F3).
     pub fn read(path: &str) -> Result<Self, String> {
         if path.is_empty() {
             return Err(format!("{FILE} is set and names no file"));
+        }
+        if path.contains(char::REPLACEMENT_CHARACTER) {
+            return Err(format!(
+                "{FILE} names a path that is no Unicode, so no file is opened"
+            ));
         }
         std::fs::read_to_string(path)
             .map_err(|error| error.to_string())

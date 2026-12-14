@@ -2843,9 +2843,12 @@ below the person's service manager, whole. `program` is that
 program, a whole path, which may be a link only the system writes:
 the node reads where it leads at each proof, so a switch that moves
 the program moves nothing declared. Said in any other shape, with a
-unit that is empty or opens with a slash, or with a program that is
-no whole path, it declares none and spoils nothing else; a build
-from before the word reads none and says none.
+unit that is empty or opens with a slash, with a program that is no
+whole path, or with either longer than 255 bytes or holding a
+character a log line writes as an escape (a control character, a
+line or paragraph separator, a format character), it declares none
+and spoils nothing else; a build from before the word reads none and
+says none.
 Where true, `arrives_fenced` says the launcher a worker machine declares
 for its fence makes a carry's arrival a session where a worker machine
 beside asks it, as an agent's start in that fence, so whoever sets what

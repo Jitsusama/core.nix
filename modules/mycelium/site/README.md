@@ -29,6 +29,7 @@ that day, in the look he took for Code (the web-design skill's
 | `gestures.ts`  | the wheel, a pinch, a drag and a double press on the map    |
 | `presses.ts`   | a press, a drag, a pinch and a double press told apart      |
 | `follow.ts`    | the view that follows the keys, and what a glide owes them  |
+| `seeing.ts`    | the view the map is seen in: hands, glide, follow, as drawn |
 | `held.ts`      | what holds a cell: the keys once they take one, the pointer |
 | `network.ts`   | the one network the map is opened on: its record, its cells |
 | `keymap.ts`    | which key does what, on the map and in the outline          |
@@ -306,13 +307,19 @@ that network's (`network.ts`):
   and each group, and every other cell stands back, its words in the
   quiet role and its mark at 45%, as what isn't on the way to an opened
   row does; Escape there, with nothing open, lets it go.
-- **A name no network bears is said so**, in the foot, "No network is
-  named repo.wren.", over the whole web, and so is a network held that
-  the node stops telling: it is let go, and the address names it no
-  more. The networks are watched apart
-  from the cells, so an address followed as the page loads waits for
-  them. It waits through a watch that breaks before its first answer
-  too, the web whole and the address kept, since the page can't tell a
+- **A name no network bears is waited on**, the web whole and the
+  address kept, whether the node hasn't said its networks yet, tells
+  none by the name, or told of one and stopped. Once it has said its
+  networks the foot says "No network is named repo.wren." for as long
+  as the wait stands. A network told then is held: fitted, the keys on
+  its lead, the first time, and as it stood where it was held before,
+  the view and the keys where he left them. His first act, a key, a
+  press or a turn of the wheel, ends the wait and the address goes
+  bare, since word that came later would aim again a view his hands
+  have moved; a key held with Ctrl, Alt or the command key is the
+  browser's, so loading the page again keeps the name. The networks are
+  watched apart from the cells, and the wait stands through a watch
+  that breaks before its first answer too, since the page can't tell a
   node that refuses its networks from one slow to say them.
 
 The node's feed passes four fields of a network's record, its `name`,

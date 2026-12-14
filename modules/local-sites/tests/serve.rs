@@ -300,7 +300,8 @@ fn told(page: &mut WebSocket<TcpStream>) -> Value {
 /// watch how it then stands, under the watch's own lock, and its first
 /// try may have ended before the page that opened it is added: so
 /// `connecting` comes first only where no try has ended yet, and what the
-/// watch holds, which is told first where one has, is passed over with it.
+/// watch holds, which is told first where its daemon has answered, is
+/// passed over with it.
 fn stands(page: &mut WebSocket<TcpStream>) -> Value {
     loop {
         let line: Value = match page.read() {
@@ -687,14 +688,12 @@ fn a_page_joining_an_outage_is_told_why_as_it_stands_now() {
         &mut later,
         &json!({"id": 2, "ask": "watch", "kind": "machine"}),
     );
-    assert_eq!(
-        told(&mut later),
-        json!({"id": 2, "records": []}),
-        "a later page is told what the watch holds first, which is nothing"
-    );
+    // The daemon never answered, so the watch holds nothing of its: no
+    // records are told, which whole, and none, would say it has none.
     assert_eq!(
         told(&mut later),
         json!({"id": 2, "state": "broken", "reason": HUNG_UP, "since": first["since"]}),
-        "a page joining the outage was told why it first broke, or since another time"
+        "a page joining the outage was told why it first broke, or since another time, or \
+         first of records a daemon that never answered never sent"
     );
 }

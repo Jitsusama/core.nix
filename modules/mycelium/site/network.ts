@@ -96,15 +96,16 @@ function networkWords(holding: Holding | undefined): string {
   return `${NUMBER.format(holding.own.size)} on ${brief(title || name, SAID.rest)}`;
 }
 
-/** What the foot says of an address naming a network the node tells of none by. */
+/** What the foot says of a name the node tells no network by. */
 function unknownWords(name: string): string {
   return `No network is named ${brief(name, SAID.rest)}.`;
 }
 
 /**
- * What the foot says of a network held by `name` that the node, having
- * said its networks, tells of none by. Nothing while it tells of one, with
- * none held, or before it has said them, when one may yet be told.
+ * What the foot says while the page waits on the network `name` and the
+ * node, having said its networks, tells none by it. Nothing while it tells
+ * of one, with none named, or before it has said them, when one may yet
+ * be told.
  */
 function untoldWords(
   networks: readonly Network[] | null | undefined,

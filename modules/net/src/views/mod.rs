@@ -5,10 +5,12 @@
 //! say, then its role's own figures, then what each source says that
 //! neither held, in the source's words (docs/glossary.md's Network words).
 //! One device's page is device.rs, its sources' own words said.rs, what
-//! the line carried carried.rs; the rest, and the answers, are here.
+//! the line carried carried.rs, the game consoles off it offline.rs; the
+//! rest, and the answers, are here.
 
 mod carried;
 mod device;
+mod offline;
 mod said;
 mod thermostat;
 // The uplink is read only on Linux (../uplink).
@@ -42,6 +44,7 @@ fn role_words(role: Role) -> &'static str {
         Role::Printer => "printer",
         Role::Television => "television",
         Role::Thermostat => "thermostat",
+        Role::GameConsole => "game console",
         Role::Client => "client",
     }
 }
@@ -243,6 +246,7 @@ pub fn home(network: &Network, now: u64, pen: &Pen, room: Room) -> String {
         layout::table_in(&SOURCES, &sources, pen, room, &[2]),
         vec![pen.role("text", &layout::hung(&census(&network.devices), 0, room))],
     ];
+    blocks.extend(offline::line(network, now, pen, room));
     blocks.extend(worth_a_look(network, pen, room));
     blocks.push(layout::table_in(
         &[("further", Align::Left), ("shows", Align::Left)],
@@ -281,10 +285,12 @@ pub fn devices(network: &Network, now: u64, pen: &Pen, room: Room) -> String {
             ]
         })
         .collect();
-    layout::joined(vec![
+    let mut blocks = vec![
         head(network, now, pen),
         layout::table_in(&DEVICES, &rows, pen, room, &DEVICES_GIVE_WAY),
-    ])
+    ];
+    blocks.extend(offline::table(network, now, pen, room));
+    layout::joined(blocks)
 }
 
 /// One of several devices sharing a name, told apart as a person would:
@@ -373,6 +379,9 @@ pub fn find<'a>(network: &'a Network, word: &str) -> Result<&'a Device, Failure>
         }
         [] => {}
     }
+    if let Some(off) = offline::refusal(network, word) {
+        return Err(off);
+    }
     let names: Vec<String> = network
         .devices
         .iter()
@@ -434,6 +443,7 @@ pub fn devices_json(network: &Network) -> Value {
         "schema": "net.devices/1",
         "collected_at": network.collected_at,
         "devices": network.devices,
+        "offline": network.offline,
     }))
 }
 
@@ -487,7 +497,7 @@ mod tests {
             assert!(
                 words.contains(
                     "24 devices: a modem, a router, 3 access points, a switch, a receiver, a \
-                     printer, a television, a thermostat and 15 clients"
+                     printer, a television, a thermostat, a game console and 14 clients"
                 ),
                 "{text}"
             );

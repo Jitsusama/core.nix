@@ -733,9 +733,11 @@ fn the_clock_s_allowance_is_five_minutes_from_both_sides() {
 
 // The count of lines that didn't read is of the file as it stands, so
 // it goes with a file emptied and with one taken away, where it stood
-// on from a file no longer there.
+// on from a file no longer there. It is kept in the history under
+// `rent_unread`, named here by its letters: a history kept by a watch
+// before this one holds its count there, so the key isn't to move.
 #[test]
-fn the_unread_count_goes_with_a_file_emptied_or_gone() {
+fn the_count_of_lines_unread_goes_with_a_file_emptied_or_gone() {
     let dir = tempfile::tempdir().expect("a folder is made");
     let renting = renting_at(&dir.path().join("samples.jsonl"));
     let (history, zone) = (History::memory(), Zone::utc());
@@ -745,14 +747,36 @@ fn the_unread_count_goes_with_a_file_emptied_or_gone() {
     };
     add(&renting.samples, b"not a sample\n");
     let first = said();
+    let kept = history.meta("rent_unread");
     std::fs::write(&renting.samples, "").expect("the samples are emptied");
     let emptied = said();
     add(&renting.samples, b"not a sample\n");
     let again = said();
     std::fs::remove_file(&renting.samples).expect("the samples are taken away");
     assert_eq!(
-        (first, emptied, again, said()),
-        (true, false, true, false),
-        "the count of lines that didn't read outlived a file emptied or gone"
+        (first, kept.as_deref(), emptied, again, said()),
+        (true, Some("1"), false, true, false),
+        "the count of lines that didn't read outlived a file emptied or gone, or isn't \
+         kept under the key a history before this one holds it by"
+    );
+}
+
+// A count a history before this one kept under those letters is said
+// by this one: it is seeded here and read through `rent`, which takes
+// nothing in, so the count said is the one kept and not one this
+// build wrote.
+#[test]
+fn a_count_kept_by_a_history_before_this_one_is_said() {
+    let dir = tempfile::tempdir().expect("a folder is made");
+    let renting = renting_at(&dir.path().join("samples.jsonl"));
+    let (history, zone) = (History::memory(), Zone::utc());
+    history
+        .set_meta("rent_unread", "3")
+        .expect("the count is kept");
+    let rent = rent(&history, &renting, &zone, NOW).expect("the hours read");
+    assert!(
+        rent.notes.contains(&lines_unread(3)),
+        "a count of lines unread that a history before this one kept wasn't said: {:?}",
+        rent.notes
     );
 }

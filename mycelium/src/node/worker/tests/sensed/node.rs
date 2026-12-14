@@ -33,6 +33,7 @@ const ALONE: &str = "5e115e15";
 /// that machine keeps its own two, held by [`P4949`].
 fn kept_alone(dir: &std::path::Path) {
     let held = dir.join("held");
+    std::fs::create_dir_all(&held).expect("the held folder stands");
     let keeps = json!({
         "id": ALONE, "command": ["pi"], "folder": dir, "holder": std::process::id(),
         "pid": P4949, "parked": false, "since": "2026-11-28T06:00:00Z",

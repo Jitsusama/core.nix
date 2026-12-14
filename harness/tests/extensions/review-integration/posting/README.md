@@ -11,3 +11,5 @@ of the acts `typed.ts` beside it hears a typed line for.
   start, and one nobody is behind.
 - `posts-across-a-stack.test.ts`: a review of a stack, change by
   change.
+- `says-each-post.test.ts`: every post said as a landing, one a
+  change a session, counted on at each.

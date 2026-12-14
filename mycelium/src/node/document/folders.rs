@@ -13,7 +13,7 @@ use rustix::io::Errno;
 /// be read now, which is no word on what it holds: so of a name this
 /// account may not open, which the index passes over and its hypha may
 /// still name, having only measured it.
-fn if_there<T>(found: Result<T, Errno>) -> Result<Option<T>, Errno> {
+pub(super) fn if_there<T>(found: Result<T, Errno>) -> Result<Option<T>, Errno> {
     match found {
         Ok(found) => Ok(Some(found)),
         Err(Errno::NOENT | Errno::NOTDIR | Errno::LOOP | Errno::MLINK | Errno::NAMETOOLONG) => {
@@ -24,7 +24,7 @@ fn if_there<T>(found: Result<T, Errno>) -> Result<Option<T>, Errno> {
 }
 
 /// How a folder is opened: as a folder and never through a link.
-const AS_FOLDER: OFlags = OFlags::RDONLY
+pub(super) const AS_FOLDER: OFlags = OFlags::RDONLY
     .union(OFlags::DIRECTORY)
     .union(OFlags::NOFOLLOW)
     .union(OFlags::CLOEXEC);
@@ -49,6 +49,24 @@ pub(super) fn root_at(path: &Path) -> Result<Option<fs::File>, Errno> {
 pub(super) fn folder_in(folder: &fs::File, name: &str) -> Result<Option<fs::File>, Errno> {
     let opened = rustix::fs::openat(folder, name, AS_FOLDER, Mode::empty());
     Ok(if_there(opened)?.map(fs::File::from))
+}
+
+/// The folder at `path` below `folder`, each name of the path opened
+/// from the folder holding it and never through a link; none where a
+/// name of it is no folder there, is empty, or is a folder's own `.`
+/// or `..`.
+pub(super) fn folder_below(folder: &fs::File, path: &str) -> Result<Option<fs::File>, Errno> {
+    let mut at: Option<fs::File> = None;
+    for part in path.split('/') {
+        if matches!(part, "" | "." | "..") {
+            return Ok(None);
+        }
+        let Some(next) = folder_in(at.as_ref().unwrap_or(folder), part)? else {
+            return Ok(None);
+        };
+        at = Some(next);
+    }
+    Ok(at)
 }
 
 /// The regular file named `name` in `folder`, opened never through a
