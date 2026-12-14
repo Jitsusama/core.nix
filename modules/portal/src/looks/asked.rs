@@ -269,6 +269,15 @@ mod tests {
     }
 
     #[test]
+    fn a_question_whose_cell_is_gone_says_so_and_is_handed_to_no_opener() {
+        let ask = json!({"choices": [{"value": "yes"}]});
+        let look = of(&asking(&ask), NOW, cell()).expect("it asks a question");
+        let gone = "nothing to go to: the cell that asks is gone";
+        assert_eq!(crate::looks::said(&look), gone, "what the line says");
+        assert_eq!(crate::looks::opens(&look), None, "what an opener is handed");
+    }
+
+    #[test]
     fn a_question_worded_at_more_length_than_the_harness_holds_says_its_title_alone() {
         let mut long = asking(&json!({"choices": [{"value": "yes"}]}));
         long["wants"]["asked"] = json!("a".repeat(4_001));

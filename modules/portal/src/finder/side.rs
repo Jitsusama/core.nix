@@ -374,6 +374,16 @@ mod tests {
     }
 
     #[test]
+    fn a_question_points_at_its_cell_alone_and_has_no_row_for_more() {
+        let mut asked = look(&json!({}));
+        asked.kind = Kind::Asked;
+        asked.target = String::new();
+        let side = read(&said(&asked, On::Listed, 60));
+        let last = side.last().map(String::as_str);
+        assert_eq!(last, Some("Mend the Status Bar"), "its last row");
+    }
+
+    #[test]
     fn all_a_look_says_is_wrapped_at_its_words_and_its_address_broken_whole() {
         let told = json!({"asks": true, "act": "Try the Bar", "words": true,
             "happened": "The status bar keeps the model and the branch at narrow widths.",

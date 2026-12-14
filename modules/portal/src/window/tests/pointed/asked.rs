@@ -3,25 +3,33 @@
 
 use super::super::*;
 
-/// What the node lists of the gate's session: `wants` is what it
-/// wants of him.
-fn gate_wants(wants: &Value) -> Told {
-    let session = json!({"key": "session:s1", "wants": wants});
+/// What the node lists of the session `session`: `wants` is what
+/// it wants of him.
+fn wants_of(session: &str, wants: &Value) -> Told {
+    let session = json!({"key": format!("session:{session}"), "wants": wants});
     Told::Reach(Answered::Lines(Some(vec![session])))
 }
 
-/// The gate's session asking whether to run it, as it is raised
+/// What the node lists of the gate's session.
+fn gate_wants(wants: &Value) -> Told {
+    wants_of("s1", wants)
+}
+
+/// A session's want that asks whether to run it, as it is raised
 /// the `raised`th time: two answers, the second recommended.
-fn gate_asks(raised: u64) -> Told {
+fn asks(raised: u64) -> Value {
     let choices = json!([
         {"value": "yes", "label": "Yes", "description": "It runs at once."},
         {"value": "no", "label": "No"},
     ]);
     let ask = json!({"choices": choices, "raised": raised, "recommended": "no"});
-    gate_wants(
-        &json!({"kind": "question", "since": "2026-12-08T11:00:00.250Z",
-        "said": "Run it now?", "asked": "Run it now?\n\nThe build is green.", "ask": ask}),
-    )
+    json!({"kind": "question", "since": "2026-12-08T11:00:00.250Z",
+        "said": "Run it now?", "asked": "Run it now?\n\nThe build is green.", "ask": ask})
+}
+
+/// The gate's session asking that.
+fn gate_asks(raised: u64) -> Told {
+    gate_wants(&asks(raised))
 }
 
 /// Runs `:Answer` over the gate and hears the node say `asks`.
@@ -103,6 +111,58 @@ fn answer_floats_the_answers_to_what_the_cell_shown_asks_and_a_pick_tells_its_se
     opened.returns(went + Duration::from_secs(6));
     notes(&opened, &["that question is gone: nothing was sent"]);
     assert_eq!(told(&opened), [], "a question he didn't read was answered");
+}
+
+#[test]
+fn answers_that_come_once_he_has_gone_on_float_under_nothing_he_does() {
+    let mut opened = opened_in("echo ready; sleep 30", (80, 31));
+    opened.until("ready");
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    let floats = |opened: &Opened| !opened.starting("Run it now?").is_empty();
+    let noted = |opened: &Opened| opened.window.modes.note.clone().unwrap_or_default();
+    // Typing to the cell by the time the node says: the line says
+    // they came, and no list comes up under his hands.
+    runs(&mut opened, "Answer");
+    opened.type_in("i");
+    opened.window.hear(gate_asks(1)).expect("it hears");
+    assert!(!floats(&opened), "a list floated under his typing");
+    assert_eq!(opened.window.modes.mode, Mode::Cell, "whose the keys are");
+    notes(
+        &opened,
+        &["what it asks came as you typed: :Answer floats it"],
+    );
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    // Typing a command by then: nothing comes up over it.
+    runs(&mut opened, "Answer");
+    opened.type_in(":An");
+    opened.window.hear(gate_asks(1)).expect("it hears");
+    assert!(!floats(&opened), "a list floated over a command");
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    // In a list by then, the list is his: a node that didn't say
+    // is said over none.
+    runs(&mut opened, "Answer");
+    opened.finds();
+    let unsaid = Told::Reach(Answered::Lines(None));
+    opened.window.hear(unsaid).expect("it hears");
+    let said = noted(&opened).join(" ");
+    assert!(!said.contains("didn't say what"), "over a list: {said}");
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    runs(&mut opened, "q");
+    // What another cell's session asks is not this one's.
+    answers(&mut opened, wants_of("s2", &asks(1)));
+    assert!(!floats(&opened), "another cell's question floated");
+    notes(&opened, &["Gate on a Room asks nothing to pick from here"]);
+    // On another cell by then: what the gate asks isn't floated
+    // over the mirror, nor said of it.
+    runs(&mut opened, "Answer");
+    // What the list before looked at is no part of this.
+    opened.asked();
+    runs(&mut opened, "e MIRROR");
+    asked_for_and_shown(&mut opened, "MIRROR");
+    opened.window.hear(gate_asks(1)).expect("it hears");
+    assert!(!floats(&opened), "it floated over another cell");
+    let said = noted(&opened).join(" ");
+    assert!(!said.contains("asks"), "said of another cell: {said}");
 }
 
 #[test]
