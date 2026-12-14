@@ -99,6 +99,32 @@ describe("a start the person asked from a surface a node proved", () => {
 		});
 	});
 
+	// A portal's ask for new work goes through the same daemon as the
+	// launcher's, which says which program asked and where it was put,
+	// and of neither that the words were the person's.
+	it("is theirs from a portal as from the launcher, counted here or relayed", () => {
+		const typed = { ...own, surface: "portal" };
+
+		expect(personAskedIn(counted(typed))).toEqual({
+			at: AT,
+			words: HASH,
+			from: "this machine",
+			surface: "portal",
+		});
+		expect(personAskedIn(started({ ...typed, from: "home" }))).toEqual({
+			at: AT,
+			words: HASH,
+			from: "home",
+			surface: "portal",
+		});
+	});
+
+	it("is nobody's from a portal where a machine relayed it and its ask names none", () => {
+		const typed = { ...own, surface: "portal" };
+
+		expect(personAskedIn(started(typed))).toBeUndefined();
+	});
+
 	it("keeps the surface beside the machine that relayed it", () => {
 		expect(personAskedIn(started({ ...own, from: "home" }))).toEqual({
 			at: AT,
@@ -115,9 +141,14 @@ describe("a start the person asked from a surface a node proved", () => {
 	// A surface is read by name: one this reader doesn't know is no
 	// program the person is known to drive by hand, whatever its shape.
 	it.each([
-		["is a word of another program", "portal"],
+		["is a word of another program", "terminal"],
 		["is a word no program of theirs bears", "cron"],
 		["opens with a capital", "Launcher"],
+		["is a known word with more after it", "portal "],
+		["is a known word with a blank before it", " portal"],
+		["is a known word with letters before it", "xportal"],
+		["is a known word made longer", "portals"],
+		["is a portal's with a capital", "Portal"],
 		["holds a digit", "launcher2"],
 		["holds a line feed", "launcher\nPost"],
 		["is empty", ""],
