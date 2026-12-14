@@ -54,7 +54,7 @@ impl Presses {
 
 /// The asks answered by the connection each came on: what only the
 /// shell may ask, and each press of a row's (acts.rs's `PRESSED`).
-pub const PEERED: [&str; 15] = [
+pub const PEERED: [&str; 16] = [
     sprout::ASK,
     places::ASK,
     offers::ASK,
@@ -70,6 +70,7 @@ pub const PEERED: [&str; 15] = [
     "talk",
     "answer",
     "withdraw-review",
+    SHARING,
 ];
 
 /// The ask that says whether the screen is shared, which the shell sends
@@ -82,15 +83,30 @@ pub const SHARING: &str = "sharing";
 pub const UNSHARED: &str = "only the launcher says the screen is no longer shared, so \
     what is withheld from a cast stays withheld; no ask from here changes that";
 
-/// What the screen is taken as by the ask `said`, or why it is taken
-/// as nothing new.
+/// What the screen is taken as by the ask `said`: shared where it says
+/// so, whoever sent it, and where it says nothing a boolean, since the
+/// worst a wrong «shared» does is withhold an amount; no longer shared
+/// only where `shell`, what asker.rs makes of its connection, takes it
+/// for the shell's, since that word serves again every amount withheld
+/// from a cast, and any program of the account can send it. Who sent
+/// it is asked only of that word: the kernel and the account's manager
+/// are slow or silent in a switch, and a real shell's «shared» refused
+/// then would show a cast what it withholds.
 ///
 /// # Errors
 ///
-/// None yet.
+/// Says why the screen is taken as nothing new: [`UNSHARED`] for
+/// another's word that it is no longer shared, and what kept its
+/// sender from being told where that couldn't be.
 pub fn shared_as(said: &Value, shell: impl FnOnce() -> Result<(), String>) -> Result<bool, String> {
-    let _ = shell;
-    Ok(said[SHARING].as_bool().unwrap_or(false))
+    if said[SHARING].as_bool() != Some(false) {
+        return Ok(true);
+    }
+    match shell() {
+        Ok(()) => Ok(false),
+        Err(why) if why == asker::REFUSED => Err(UNSHARED.to_string()),
+        Err(why) => Err(why),
+    }
 }
 
 /// The surface a press is said to the node as made on: the launcher's
@@ -226,7 +242,8 @@ impl Pace {
 /// loop is told each change, to serve the starts' records anew. A press
 /// of a row's is answered by `presses` whoever asked, as it was, and
 /// said to the node as the launcher's only where the shell sent it and
-/// says a key of his made it ([`pressed_on`]).
+/// says a key of his made it ([`pressed_on`]). Whether the screen is
+/// shared is taken as [`shared_as`] says, and the loop told.
 pub fn sprouts_for_the_shell(
     shared: &Shared,
     node: Option<PathBuf>,
@@ -255,6 +272,15 @@ pub fn sprouts_for_the_shell(
                     },
                 );
                 return (presses.answers)(said, surface);
+            }
+            if said["ask"] == SHARING {
+                return Some(match shared_as(said, || (presses.shell)(stream)) {
+                    Ok(sharing) => {
+                        let _ = told.send(Heard::Sharing(sharing));
+                        json!({"sharing": sharing})
+                    }
+                    Err(why) => json!({"error": {"code": "unshared", "message": why}}),
+                });
             }
             if said["ask"] == places::ASK {
                 return Some(places::answer(|| asker::the_shell(stream), node.as_deref()));
