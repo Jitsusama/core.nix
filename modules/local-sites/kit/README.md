@@ -72,12 +72,15 @@ clear above it.
 - **The look is two keys from anywhere.** Tab with the list up goes to
   the look worn, where the arrows wear another; Tab or Shift+Tab from
   there puts the list away, and focus is back where it was.
-- **Its shape follows its words.** The groups stand side by side while
-  every meaning keeps one line, and under one another once they wouldn't,
-  then sharing one column of keys in a card as wide as its widest row. It
-  is never wider than the window less an em either side, nor taller than
-  the window less an em and a half above and below: its rows then scroll
-  inside it, the look still in sight.
+- **Its shape follows its words.** The groups stand in as many columns
+  as fit with every meaning on one line (`keylist.ts`): side by side
+  where they all fit; in fewer columns where they don't, going down them
+  in the page's order and split where the card is shortest, as the map's
+  longest group stands beside its other two in half a window; and under
+  one another where no two fit, then sharing one column of keys in a card
+  as wide as its widest row. It is never wider than the window less an em
+  either side, nor taller than the window less an em and a half above and
+  below: its rows then scroll inside it, the look still in sight.
 - **It says no key every list answers.** No row is spent on `?` or F1,
   nor on Escape putting the list away (a page whose Escape does something
   of its own says that), and the card has no name drawn and no way out
