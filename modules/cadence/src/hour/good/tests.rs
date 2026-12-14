@@ -81,6 +81,7 @@ const AT_MOST: &[(&str, f64)] = &[
     ("reports-unasked", 0.0),
     ("map-cells", 0.0),
     (measures::uncarried::UNREAD, 0.0),
+    (measures::to_see::named::FILE_UNREAD, 0.0),
     ("cells-idle", 0.0),
     ("cells-parked-done", 0.0),
     ("quests-without-cells", 0.0),

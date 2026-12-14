@@ -206,6 +206,18 @@ impl Among {
     }
 }
 
+/// What the node read of the asker of a sprout at its own socket
+/// before it counted that sprout's start, for that start to say of
+/// its asking ([`said_asking`]): how the asker's hold stood, where
+/// it read one, and the surface it proved asks, where the sprout
+/// named one and the proof held ([`super::asker::surface`]).
+pub(super) struct Asking {
+    /// How its asker's hold stood.
+    pub(super) stood: Option<Stood>,
+    /// The surface the node proved asks it.
+    pub(super) surface: Option<String>,
+}
+
 /// How the asker of a sprout at the node's own socket stood, as
 /// the node read it before it counted that sprout's start, and the
 /// cell it read that for: the one session's whose hold the asker
@@ -567,26 +579,30 @@ fn is_its_own(
 /// said there is never read, so whichever this says replaces it.
 /// With them, of a cell's sprout at this node's own socket and of
 /// its start that said the person is behind it, how the hold it was
-/// asked from stood, `asker`, as this node read it ([`of_client`]);
-/// of the person's it says none. A sprout this node itself asks for
-/// a session of its own is said apart, since its command hands that
-/// session no seed ([`Shared::sprout_asked`]).
+/// asked from stood, as this node read it for `asking`
+/// ([`of_client`], [`Stood::of`]); of the person's it says none, and
+/// says in its place the surface this node proved asked the sprout,
+/// where it proved one. A sprout this node itself asks for a session
+/// of its own is said apart, since its command hands that session
+/// no seed ([`Shared::sprout_asked`]).
 pub(super) fn said_asking(
-    (by, started_by): (By, Option<&str>),
+    who: (By, Option<&str>),
     at: i64,
     command: &[String],
     relayed: Option<(&str, bool)>,
-    asker: Option<Box<Asker>>,
+    asking: Option<&Asking>,
 ) -> Option<Asked> {
+    let stood = asking.and_then(|read| read.stood.as_ref());
+    let asker = stood.and_then(|stood| stood.of(who));
     if relayed.is_some() {
         return None;
     }
-    let by = super::starts::found_asking(by, started_by)?;
-    let words = crate::sprout::seed_hash(command);
+    let by = super::starts::found_asking(who.0, who.1)?;
     Asked {
         by,
         at,
-        words,
+        words: crate::sprout::seed_hash(command),
+        surface: asking.and_then(|read| read.surface.clone()),
         asker,
     }
     .fit()

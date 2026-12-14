@@ -35,12 +35,20 @@ fn the_stretches_many_places_read_alike_are_held_once_however_many_read_them() {
 fn stretches_that_dont_meet_are_joined_again_only_once_twice_as_many_are_held() {
     let mut read = Stretches::default();
     read.clear();
-    for at in 0..GATHERED as u64 {
+    let last = 2 * GATHERED as u64 - 1;
+    for at in 0..last {
         read.push(at * 8192, 4096);
     }
     assert_eq!(
         read.join_at,
         2 * GATHERED,
-        "the next joining comes no sooner than twice what the last left"
+        "they were joined once, and not again at any stretch added since: the next joining \
+         comes no sooner than twice what the last left"
+    );
+    read.push(last * 8192, 4096);
+    assert_eq!(
+        read.join_at,
+        4 * GATHERED,
+        "and then at twice as many again"
     );
 }

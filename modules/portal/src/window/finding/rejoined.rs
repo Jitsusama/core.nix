@@ -66,7 +66,10 @@ const APART: Duration = Duration::from_secs(1);
 /// How long a join made again has to last before the session is said
 /// to have begun again: one made by what the node said of the session
 /// that ended ends in less. One made for a join lost has to run as
-/// long as a join lost has, `RAN`.
+/// long as a join lost has, `RAN`, and so has one made under a lone
+/// window: a session that falls again sooner ends a join that ran no
+/// while, which a lone window has no other buffer to wait for, and
+/// the window closed under a session that was beginning again.
 const LASTS: Duration = Duration::from_secs(2);
 
 /// How long a join has to have run for its end to be a join lost
@@ -84,6 +87,11 @@ const ROUNDS: usize = 3;
 
 /// How long a wait that began counts against its cell's next.
 const OFTEN: Duration = Duration::from_secs(300);
+
+/// What the line says besides of a lone window's wait for its
+/// session: after a session he quit himself the window stays for
+/// the while with nothing else to show, and he may not want it.
+const CLOSES: &str = ":q closes";
 
 /// One wait for the session shown.
 #[derive(Debug)]
@@ -171,7 +179,8 @@ impl Rejoins {
         waits
     }
 
-    /// When the window is to be woken to look at its wait.
+    /// When the window is to be woken to look at its wait, while it
+    /// has one.
     pub(in crate::window) fn wakes(&self) -> Option<Instant> {
         self.waited.as_ref().map(|waited| waited.next)
     }
@@ -187,10 +196,9 @@ impl<Out: Write> Window<Out> {
     /// end does, with another buffer listed or after a while and no
     /// word of his to close it, begins the wait for its session, and
     /// any other that had run a while the wait for a join lost; one
-    /// made again in
-    /// a wait is waited on with it; any other ends as it always did,
-    /// which may end the window, as does the end of a cell waited
-    /// for too often of late, the line then saying so.
+    /// made again in a wait is waited on with it; any other ends as
+    /// it always did, which may end the window, as does the end of a
+    /// cell waited for too often of late, the line then saying so.
     pub(in crate::window) fn join_ended(&mut self) -> Option<Ended> {
         let went = Ended::Went {
             code: self.went,
@@ -234,7 +242,10 @@ impl<Out: Write> Window<Out> {
             let waits = format!("waiting {} s for it to begin again", WITHIN.as_secs());
             (format!("{name} ended"), waits)
         };
-        self.notes(&[&says, &waits]);
+        let alone = !lost && self.other_buffer().is_none();
+        let closes = alone.then_some(CLOSES);
+        let parts = [Some(says.as_str()), Some(waits.as_str()), closes];
+        self.notes(&parts.into_iter().flatten().collect::<Vec<_>>());
         let how = format!("{end}: {waits}");
         self.journal.rejoined(&self.cell, &how);
         self.rejoins.waited = Some(Waited {
@@ -273,8 +284,14 @@ impl<Out: Write> Window<Out> {
         let took = at.saturating_duration_since(since);
         let (joined, lost) = (waited.joined, waited.lost);
         // A join made for one lost that ends sooner than a join lost
-        // does joined nothing, and its wait is still there to go on.
-        let lasts = if lost { RAN } else { LASTS };
+        // does joined nothing, and its wait is still there to go on;
+        // and so with one made under a lone window, whose next end
+        // would else be no end to wait for.
+        let lasts = if lost || self.other_buffer().is_none() {
+            RAN
+        } else {
+            LASTS
+        };
         let lasted = at.saturating_duration_since(self.rejoins.made) >= lasts;
         if joined {
             if lasted {

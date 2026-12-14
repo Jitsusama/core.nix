@@ -171,7 +171,10 @@ impl<Out: Write> Window<Out> {
     /// Whether the newer portal installed takes this one's place
     /// now, at a wake-up come at `now`: he has been away from it
     /// long enough, or still long enough before it, and it holds
-    /// nothing he'd find gone that he could see.
+    /// nothing he'd find gone that he could see. A window that waits
+    /// for its session stays: an update installs a newer portal and
+    /// has sessions take up newer tools together, and the portal
+    /// begun in its place would join a session not yet there.
     pub(super) fn begins_again(&mut self, now: Instant) -> bool {
         if !self.focus.away(now) || !self.newer.stands() {
             return false;
@@ -180,7 +183,8 @@ impl<Out: Write> Window<Out> {
         let his = whose && !self.modes.waits();
         let newest = !self.reads_a_record() && self.joined.back() == 0;
         let asked = self.opening.is_some() || self.buffers.wanted().is_some();
-        let coming = asked || self.counts_on().is_some();
+        let waits = self.rejoins.wakes().is_some();
+        let coming = asked || waits || self.counts_on().is_some();
         his && newest && !coming
     }
 

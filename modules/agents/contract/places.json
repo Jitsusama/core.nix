@@ -3704,14 +3704,14 @@
       "key": "row:cell/TIDE01:machine",
       "kind": "machine",
       "name": "Machine",
-      "note": [
+      "order": 35840,
+      "place": "cell/TIDE01",
+      "side": [
         {
+          "keep": 1,
           "said": "heron"
         }
       ],
-      "order": 35840,
-      "place": "cell/TIDE01",
-      "side": [],
       "thing": "machine:heron"
     }
   },

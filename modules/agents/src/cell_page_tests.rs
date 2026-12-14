@@ -171,6 +171,8 @@ fn who_started_a_cell_is_the_cell_its_record_names_else_him_else_its_orchestrato
         }
         realm["session"]["s-lamp01"]["asked_by"] = json!("person");
         realm["session"]["s-kelp01"]["made_by"] = json!("person");
+        realm["session"]["s-void01"]["asked_by"] = json!({"cell": "REEF02"});
+        realm["session"]["s-void01"]["presence"]["orchestratedBy"] = json!("TIDE01");
     });
     let by = |address: &str| {
         let page = contract::made_of(&inputs, &format!("cell/{address}"), &[]);
@@ -194,11 +196,16 @@ fn who_started_a_cell_is_the_cell_its_record_names_else_him_else_its_orchestrato
          person does; and a presence, the session's own writing, can't say he started it"
     );
     assert_eq!(
-        (by("DORY01"), by("SKIF01"), by("LAMP01")),
-        (json!("YOU"), json!("\u{2026}"), json!("you")),
+        (by("DORY01"), by("SKIF01"), by("LAMP01"), by("VOID01")),
+        (
+            json!("YOU"),
+            json!("\u{2026}"),
+            json!("you"),
+            json!("Reef Survey")
+        ),
         "an address no cell goes by is said in capitals, never as the word for him; a \
-         presence saying person names nobody; the node's reading says him over what the \
-         presence names"
+         presence saying person names nobody; and the node's reading, of him or of a cell, \
+         stands over what the presence names"
     );
     let tide = |change: &dyn Fn(&mut Value)| {
         let inputs = contract::inputs_but(|realm| change(&mut realm["session"]["s-tide01"]));
@@ -209,11 +216,18 @@ fn who_started_a_cell_is_the_cell_its_record_names_else_him_else_its_orchestrato
         (
             tide(&|one| one["presence"]["addresses"] = json!(["TIDE01", "joel"])),
             tide(&|one| one["started_by"] = json!("REEF02")),
-            tide(&|one| one["asked_by"] = json!({"cell": "REEF02"})),
+            tide(&|one| one["asked_by"] = json!({"cell": "tide01"})),
+            tide(&|one| one["asked_by"] = Value::Null),
         ),
-        (json!("you"), json!("Reef Survey"), json!("\u{2026}")),
+        (
+            json!("you"),
+            json!("Reef Survey"),
+            json!("\u{2026}"),
+            json!("\u{2026}")
+        ),
         "a presence that lists his name as its own address doesn't un-say him; a cell the \
-         book names is said over him; and the node reading a cell asking doesn't say him"
+         book names is said over him; the node reading the cell itself asking names \
+         nobody; and where the node says no asker, as of one brought back, none is said"
     );
 }
 

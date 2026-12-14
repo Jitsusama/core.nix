@@ -17,10 +17,7 @@ use std::path::Path;
 
 use super::{Processes, unit};
 use crate::declared::{Declared, NotKnown, ProvesSurfaces};
-use crate::wire::By;
-
-/// The longest word a surface is named by.
-const LONGEST: usize = 32;
+use crate::wire::{By, Sprout};
 
 /// What the node reads of the surface a sprout says asks it.
 #[derive(Debug, PartialEq, Eq)]
@@ -51,8 +48,17 @@ impl Read {
             ),
             Self::Misnamed => format!(
                 "a sprout names the surface that asks it in no word of lowercase letters, \
-                 {LONGEST} at most, and the word is dropped; {GOES_ON}"
+                 {} at most, and the word is dropped; {GOES_ON}",
+                Sprout::SURFACE_LONGEST
             ),
+        }
+    }
+
+    /// The surface it proved asks, where it proved one.
+    pub(in crate::node) fn proved(self) -> Option<String> {
+        match self {
+            Self::Proved { surface, .. } => Some(surface),
+            Self::Dropped { .. } | Self::Misnamed => None,
         }
     }
 }
@@ -70,7 +76,7 @@ pub(in crate::node) fn read(
     known: &Result<Option<Declared>, NotKnown>,
 ) -> Option<Read> {
     let surface = said?;
-    if !(1..=LONGEST).contains(&surface.len()) || !surface.bytes().all(|c| c.is_ascii_lowercase()) {
+    if !Sprout::is_a_surface(&surface) {
         return Some(Read::Misnamed);
     }
     Some(match proved(by, client, processes, known) {
