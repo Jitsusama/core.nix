@@ -986,7 +986,8 @@ areas sharing one would hide one from a reader:
   given no answer: an agent's refused in words that name the
   machine, the person's begun where he asked and said by its id
   as moved by no rule the machine declares, and neither said of
-  one judged where that is known.
+  one judged where that is known. What it says of the surface a
+  sprout says asks it is kept apart, in `sprout_said/`.
 - `business.rs`: what a node says it has on each machine it links
   itself. How many sessions it holds there, none whose end was heard;
   how many parked ones, said apart, so their room is none with
@@ -1671,8 +1672,10 @@ areas sharing one would hide one from a reader:
 - `left_asleep.rs`: a park dated before now steered to a session
   parked this boot, its holder running. It is answered as put and
   left in the inbox, and does not wake the session; a park dated
-  ahead, a pause, a stop, a resume and words steered to the same
-  session each wake it. Run where the session's presence names its
+  ahead steered to the same session wakes it, and so do a pause, a
+  stop, a resume and words, each steered once saying no time and
+  once dated as the first park is, and each is left in the inbox
+  once, as it was steered. Run where the session's presence names its
   holder's wake file, and where only its park marker does.
 - `no_task.rs`: a look of a node started again that can start no
   task to bring a session back on, as one inside no runtime. It

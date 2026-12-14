@@ -99,6 +99,7 @@ pub fn network(said: Said, now: u64) -> Network {
         links: eero.links,
         internet: eero.internet,
         concerns: Vec::new(),
+        offline: eero.offline,
     };
     room::work_out(&mut network);
     network

@@ -65,6 +65,7 @@ describe("a session whose log holds a line of the person's", () => {
 		expect(written()).toEqual([
 			{
 				change: "Harbour/world#3101",
+				url: link(3101),
 				what: "review",
 				landed: 1,
 				on: { by: "line" },
@@ -85,6 +86,7 @@ describe("a session whose log holds a line of the person's", () => {
 		expect(written()).toEqual([
 			{
 				change: "Harbour/world#3102",
+				url: link(3102),
 				what: "remark",
 				landed: 1,
 				on: { by: "line" },

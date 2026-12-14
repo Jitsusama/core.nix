@@ -3705,7 +3705,7 @@
     {
       "id": "mac:02:00:00:00:00:0f",
       "name": "game console 1",
-      "roles": ["client"],
+      "roles": ["game-console"],
       "source": "eero",
       "read_at": 1794702000,
       "vendor": "Nintendo Co.,Ltd",
@@ -7254,6 +7254,18 @@
       "device": "modem",
       "on": "up",
       "says": "The internet is the narrowest point up for every device on the eeros: 11.9 Mb/s, as eero last measured it."
+    }
+  ],
+  "offline": [
+    {
+      "id": "mac:02:00:00:00:00:18",
+      "name": "game console 2",
+      "roles": ["game-console"],
+      "source": "eero",
+      "vendor": "AzureWave Technology Inc.",
+      "model": "Steam Deck",
+      "macs": ["02:00:00:00:00:18"],
+      "since": 1794087507
     }
   ]
 }

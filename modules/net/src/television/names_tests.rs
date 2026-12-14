@@ -100,6 +100,24 @@ fn a_name_drawn_blank_or_hiding_the_words_by_it_is_no_apps() {
 }
 
 #[test]
+fn a_line_or_paragraph_separator_in_a_name_is_said_as_a_space() {
+    // `hidden` refuses neither, leaving them to the white space a name's
+    // words are joined across, so a TV can't break a row's line.
+    for separator in ['\u{2028}', '\u{2029}'] {
+        assert_eq!(
+            named(&format!("Net{separator}flix")).as_deref(),
+            Some("Net flix"),
+            "{separator:?} between words isn't said as a space"
+        );
+        assert_eq!(
+            named(&separator.to_string()),
+            None,
+            "{separator:?} alone is read as an app's name"
+        );
+    }
+}
+
+#[test]
 fn a_name_with_a_letter_drawn_is_said_whole() {
     for &name in KEPT {
         assert_eq!(

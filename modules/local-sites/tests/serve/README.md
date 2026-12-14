@@ -25,7 +25,8 @@ each as a module.
 - `waits.rs`: a try kept waiting, by a socket that takes no connection or
   a daemon that never answers, and what a page is told meanwhile.
 - `relapses.rs`: a daemon that answers and then fails, try after try,
-  however long it was away before it answered.
+  however long it was away before it answered, and what a page joining
+  its outage is told first.
 - `starts.rs`: a server that can be given no thread for its clock. It
   also says whether the limit on an account's threads holds the account
   the cases run as: it holds no root, so as root each case that stands

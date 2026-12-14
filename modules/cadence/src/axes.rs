@@ -299,11 +299,21 @@ impl Axis {
             Standing::Out
         } else if self.readings.iter().all(|r| r.figure().is_none()) {
             Standing::Unread
-        } else if self.readings.iter().all(Reading::judges) {
+        } else if self.judged() {
             Standing::InSpec
         } else {
             Standing::StandIn
         }
+    }
+
+    /// Whether every reading that could be read says the axis is in
+    /// spec: one nothing counts yet could never be read, so it is left
+    /// out, as the headline leaves it out of how many could be, where
+    /// one of his whose source failed keeps the axis from in spec. An
+    /// axis with nothing read is asked before this, and is unread.
+    fn judged(&self) -> bool {
+        let could = self.readings.iter().filter(|r| !r.uncounted);
+        could.into_iter().all(Reading::judges)
     }
 }
 

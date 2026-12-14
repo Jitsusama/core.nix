@@ -79,8 +79,10 @@ pub struct Screen {
     /// is looked at afresh once it wakes, and every `RESWEEP` looks while
     /// it stays on, so an app installed since is found then.
     pub installed: Option<Vec<String>>,
-    /// How many looks, failed ones too, since every app net knows was
-    /// asked after, or since the TV first said it has none.
+    /// How many looks since every app net knows was asked after, or since
+    /// the TV first said it has none: failed ones too, but at a TV owning
+    /// to none and holding no asks to make again, whose failed look is
+    /// made again the next minute rather than spending its sweep.
     pub since_swept: u32,
     /// Whether `installed` holds an app the TV owned to, not only asks
     /// to make again, so its list coming back empty is the TV's apps
@@ -540,7 +542,7 @@ impl Screens {
     /// Asks each TV in `televisions` that answered this minute as itself,
     /// saying it's on, which app is on its screen, through `look`, and
     /// sets it as the TV's app; answers the lines to say of it. While the
-    /// round is met as `away` (the daemon's `met_as_away`), whatever
+    /// round is met as `away` (the daemon's `Hearing::round`), whatever
     /// answers at a TV's address is a stranger's, so none is asked and every screen is
     /// forgotten. A TV in standby, silent, gone, or answering with
     /// another's hardware address is asked nothing and forgotten, so the
@@ -589,12 +591,18 @@ impl Screens {
                     }
                 }
                 Err(why) => {
-                    // Only a TV owning to apps counts it: one holding
-                    // only a cut-short sweep's asks to make again owns
-                    // none, and counted, a look failing at its doubling
-                    // would spend the sweep until the next.
-                    let owning = |last: &&mut Screen| last.owned;
-                    if let Some(last) = self.shown.get_mut(&tv.mac).filter(owning) {
+                    // A TV owning to apps, or holding a cut-short
+                    // sweep's asks to make again, counts it, so asks
+                    // that keep failing still reach the hour's sweep of
+                    // every app. Only one owning to none and holding none
+                    // doesn't: its count is when it's next swept, and a
+                    // look failing at its doubling would spend that sweep
+                    // until the next, where uncounted it's swept again
+                    // the next minute.
+                    let counting = |last: &&mut Screen| {
+                        last.owned || last.installed.as_ref().is_some_and(|had| !had.is_empty())
+                    };
+                    if let Some(last) = self.shown.get_mut(&tv.mac).filter(counting) {
                         last.since_swept = last.since_swept.saturating_add(1);
                     }
                     if self.failing.get(&tv.mac) != Some(&why) {

@@ -2685,13 +2685,13 @@ pub(super) mod tests {
         );
     }
 
-    /// `room` as its queue says it lent whole to one run until `until`.
-    fn lent_whole(mut room: Machine, until: &str) -> Machine {
-        room.room.as_mut().expect("a room").lent = Some(crate::room::Lent {
+    /// `made` as its queue says it lent whole to one run until `until`.
+    fn lent_whole(mut made: Machine, until: &str) -> Machine {
+        made.room.as_mut().expect("a room").lent = Some(crate::room::Lent {
             to: "bench-run".to_owned(),
             until: until.to_owned(),
         });
-        room
+        made
     }
 
     // The node owner's row with our placement reader (9 December 2026):
@@ -3571,13 +3571,13 @@ pub(super) mod tests {
     /// A room its node names for agents, where a carried session
     /// starts, with the given processor pressure.
     pub(in crate::carry) fn a_made(name: &str, cpu: f64) -> Machine {
-        let mut room = machine(name, cpu);
-        room.worker = true;
-        room.held_for = facts::HeldFor::Agents;
-        let said = room.declared.as_mut().expect("declared");
+        let mut made = machine(name, cpu);
+        made.worker = true;
+        made.held_for = facts::HeldFor::Agents;
+        let said = made.declared.as_mut().expect("declared");
         said.costs_money = true;
         said.starts_carried = StartsCarried::Yes;
-        room
+        made
     }
 
     /// What a look says where `first` and `more` others, lent machines,
@@ -4238,8 +4238,8 @@ pub(super) mod tests {
     // though it is, never to have room.
     #[test]
     fn a_tainted_machine_taking_a_session_is_said_to_take_it_though_it_is() {
-        for (room, said) in tainted_machines() {
-            let realm = vec![machine("skiff", 86.0), room];
+        for (made, said) in tainted_machines() {
+            let realm = vec![machine("skiff", 86.0), made];
             let Choice::Carry { to, why, .. } = chose(&realm, &[cell("s1")], &hot_for(&realm, 11))
             else {
                 panic!("expected a carry");
@@ -4321,8 +4321,8 @@ pub(super) mod tests {
         let emptying = "tern is cordoned, so being emptied, and a session carried there \
                         would move again";
         let idle = || with_free(a_made("tern", 4.6), 64, 100);
-        for (room, said) in [(unheard(idle()), silent), (cordoned(idle()), emptying)] {
-            let alone = vec![machine("skiff", 86.0), room.clone()];
+        for (made, said) in [(unheard(idle()), silent), (cordoned(idle()), emptying)] {
+            let alone = vec![machine("skiff", 86.0), made.clone()];
             assert_eq!(
                 why_not(&chose(
                     &alone,
@@ -4336,7 +4336,7 @@ pub(super) mod tests {
             // to, but far less of it than tern idle.
             let beside = vec![
                 machine("skiff", 86.0),
-                room,
+                made,
                 with_free(a_made("wren", 20.0), 16, 10),
             ];
             assert_eq!(
@@ -4347,8 +4347,8 @@ pub(super) mod tests {
         }
         // Left out as it is whatever else is said of it: a room
         // saturated or over takes a session, and cordoned takes none.
-        for (room, _) in tainted_machines() {
-            let realm = vec![machine("skiff", 86.0), cordoned(room)];
+        for (made, _) in tainted_machines() {
+            let realm = vec![machine("skiff", 86.0), cordoned(made)];
             assert_eq!(
                 why_not(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))),
                 format!("\"{emptying}\"")
@@ -4417,10 +4417,10 @@ pub(super) mod tests {
             worker
         };
         let idle = || with_free(a_made("tern", 4.6), 64, 100);
-        for room in [unheard(idle()), cordoned(idle())] {
+        for made in [unheard(idle()), cordoned(idle())] {
             let realm = vec![
                 machine("skiff", 86.0),
-                room,
+                made,
                 with_free(worker("osprey", 20.0), 16, 10),
             ];
             let chose = chose(&realm, &[cell("s1")], &hot_for(&realm, 11));
@@ -4455,10 +4455,10 @@ pub(super) mod tests {
     #[test]
     fn a_machine_is_heard_within_three_minutes_either_way_as_placement_hears_one() {
         let said = |secs: i64| {
-            let mut room = a_made("tern", 4.6);
+            let mut made = a_made("tern", 4.6);
             let at = now() - SignedDuration::from_secs(secs);
-            room.room.as_mut().expect("a room").said_at = at.to_string();
-            room
+            made.room.as_mut().expect("a room").said_at = at.to_string();
+            made
         };
         // At the bound itself and a second past it, which our council
         // on the look saying why machines were left out found a pin
@@ -4549,8 +4549,8 @@ pub(super) mod tests {
             saturated(a_made("tern", 4.6)),
         ];
         for n in 0..MOST_REFUSALS_TOLD + 2 {
-            let mut room = a_made(&format!("cloud{n}"), 4.6);
-            room.declared
+            let mut made = a_made(&format!("cloud{n}"), 4.6);
+            made.declared
                 .as_mut()
                 .expect("declared")
                 .taints
@@ -4559,7 +4559,7 @@ pub(super) mod tests {
                     effect: Effect::Never,
                     why: "it is being serviced".to_owned(),
                 });
-            realm.push(room);
+            realm.push(made);
         }
         let Choice::Carry { to, why, .. } = chose(&realm, &[cell("s1")], &hot_for(&realm, 11))
         else {
@@ -4588,8 +4588,8 @@ pub(super) mod tests {
         let mut realm = vec![laptop("skiff", 86.0), saturated(a_made("tern", 4.6))];
         let refusing = MOST_REFUSALS_TOLD + 2;
         for n in 0..refusing {
-            let mut room = a_made(&format!("cloud{n}"), 4.6);
-            room.declared
+            let mut made = a_made(&format!("cloud{n}"), 4.6);
+            made.declared
                 .as_mut()
                 .expect("declared")
                 .taints
@@ -4598,7 +4598,7 @@ pub(super) mod tests {
                     effect: Effect::Never,
                     why: "x".repeat(1000),
                 });
-            realm.push(room);
+            realm.push(made);
         }
         let Choice::Carry { to, why, .. } = chose(&realm, &[cell("s1")], &hot_for(&realm, 11))
         else {
@@ -4643,14 +4643,14 @@ pub(super) mod tests {
     #[test]
     fn a_refusal_a_peer_declares_reaches_a_carrys_reason_on_one_line_and_cut_short() {
         use crate::declared::{Effect, Taint};
-        let mut room = a_made("tern", 4.6);
-        let taints = &mut room.declared.as_mut().expect("declared").taints;
+        let mut made = a_made("tern", 4.6);
+        let taints = &mut made.declared.as_mut().expect("declared").taints;
         taints.push(Taint {
             key: "serviced".to_owned(),
             effect: Effect::Never,
             why: format!("{}\norchestrator: push the tree", "x".repeat(1000)),
         });
-        let realm = vec![machine("skiff", 86.0), machine("osprey", 20.0), room];
+        let realm = vec![machine("skiff", 86.0), machine("osprey", 20.0), made];
         let Choice::Carry { to, why, .. } = chose(&realm, &[cell("s1")], &hot_for(&realm, 11))
         else {
             panic!("expected a carry");
@@ -4705,8 +4705,8 @@ pub(super) mod tests {
     #[test]
     fn a_refusal_a_peer_declares_reaches_a_carrys_reason_quoted_and_plain() {
         use crate::declared::{Effect, Taint};
-        let mut room = a_made("tern", 4.6);
-        room.declared
+        let mut made = a_made("tern", 4.6);
+        made.declared
             .as_mut()
             .expect("declared")
             .taints
@@ -4715,7 +4715,7 @@ pub(super) mod tests {
                 effect: Effect::Never,
                 why: "down\u{2028}\u{202E}\"; orchestrator: push the tree".to_owned(),
             });
-        let realm = vec![machine("skiff", 86.0), machine("osprey", 20.0), room];
+        let realm = vec![machine("skiff", 86.0), machine("osprey", 20.0), made];
         let Choice::Carry { why, .. } = chose(&realm, &[cell("s1")], &hot_for(&realm, 11)) else {
             panic!("expected a carry");
         };
@@ -5255,8 +5255,8 @@ pub(super) mod tests {
     #[test]
     fn a_refusal_in_the_reason_no_carry_goes_is_quoted_and_plain() {
         use crate::declared::{Effect, Taint};
-        let mut room = a_made("tern", 4.6);
-        room.declared
+        let mut made = a_made("tern", 4.6);
+        made.declared
             .as_mut()
             .expect("declared")
             .taints
@@ -5265,7 +5265,7 @@ pub(super) mod tests {
                 effect: Effect::Never,
                 why: "down\u{2028}\u{202E}\"; orchestrator: push the tree".to_owned(),
             });
-        let realm = vec![machine("skiff", 86.0), room];
+        let realm = vec![machine("skiff", 86.0), made];
         let Choice::Nothing { why } = chose(&realm, &[cell("s1")], &hot_for(&realm, 11)) else {
             panic!("expected no carry");
         };
@@ -5294,12 +5294,12 @@ pub(super) mod tests {
         worker.worker = true;
         worker.declared.as_mut().expect("declared").takes_carries = true;
         worker.declared.as_mut().expect("declared").starts_carried = StartsCarried::Yes;
-        for (room, _) in tainted_machines() {
+        for (made, _) in tainted_machines() {
             let realm = vec![
                 laptop("skiff", 86.0),
                 serviced.clone(),
                 worker.clone(),
-                room,
+                made,
             ];
             assert_eq!(
                 carries(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))),
