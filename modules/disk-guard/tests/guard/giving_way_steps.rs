@@ -215,15 +215,18 @@ fn a_guard_s_reach_that_gives_way_on_a_disk_filled_under_it_is_told_by_its_own_m
         "a pass that gave way on a disk it measured critically full was told by the step's \
          measure: {status}"
     );
-    // The pass's measure stands until a step measures the disk again.
+    // The pass's measure stands until a step measures the disk again,
+    // which finds it filling still.
     assert!(status["remeasured"].is_null(), "{status}");
-    free.store(35, Ordering::Relaxed);
+    free.store(25, Ordering::Relaxed);
     guard.step(&after(start, 10.0), &saving).unwrap();
     let status = home.status();
-    assert_eq!(
-        (&status["remeasured"], &status["notice"]),
-        (&serde_json::json!(true), &serde_json::Value::Null),
-        "a disk a step measured with room after its pass is told as the pass found it: {status}"
+    let notice = &status["notice"];
+    let filling =
+        (notice["summary"].as_str()).is_some_and(|said| said.ends_with(" is still filling"));
+    assert!(
+        status["remeasured"] == true && filling && notice["urgency"] == "normal",
+        "a disk a step measured filling after its pass is told as the pass found it: {status}"
     );
 }
 

@@ -79,9 +79,11 @@ impl LastPass {
     }
 
     /// Whether a step has measured this pass's disk, among `watched`,
-    /// since the pass ended.
+    /// since the pass ended, and holds that measure: a disk watched
+    /// anew has had no pass since and no measure either.
     pub(in crate::daemon) fn remeasured(&self, watched: &BTreeMap<u64, Watched>) -> bool {
-        let here = |disk: &Watched| disk.path == self.path && !disk.passed_since;
+        let here =
+            |disk: &Watched| disk.path == self.path && !disk.passed_since && disk.space.is_some();
         watched.values().any(here)
     }
 

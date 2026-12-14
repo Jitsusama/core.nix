@@ -3,6 +3,7 @@
 //! its file so neither passes 800 lines.
 
 use crate::band::Band;
+use crate::giving_way::Way;
 use crate::pace::Paced;
 use crate::pass::{Report, SessionKept, Spent};
 use serde_json::{Value, json};
@@ -94,7 +95,9 @@ pub struct Ran {
 /// What a pass's row says that neither its report nor its seconds do:
 /// when and where it ran, how the guard words its end, what set it going, how
 /// many things it was handed, its survey's seconds, what it, its
-/// survey and the whole guard read, and what it left only for sessions.
+/// survey and the whole guard read, what it left only for sessions, and
+/// what it gave way to, which its row words as a line does: with a
+/// writer's name, which another process chose, quoted and escaped.
 pub struct Beside {
     pub ran: Ran,
     pub end: String,
@@ -105,7 +108,7 @@ pub struct Beside {
     pub survey_read: Option<u64>,
     pub whole_read: Option<u64>,
     pub left_for_sessions: Option<SessionKept>,
-    pub gave_way: Option<String>,
+    pub gave_way: Option<Way>,
 }
 
 impl Passed {
@@ -135,7 +138,7 @@ impl Passed {
             survey_read: beside.survey_read,
             whole_read: beside.whole_read,
             left_for_sessions: beside.left_for_sessions,
-            gave_way: beside.gave_way,
+            gave_way: beside.gave_way.as_ref().map(Way::to),
             measured: report.measured,
         }
     }

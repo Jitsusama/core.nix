@@ -617,7 +617,10 @@ or launchd, and [`home.nix`][2] the account's.
   pass's row, since the step's is from before the pass and a disk
   can fill under one. A pass counts among its measures the one it
   begins by and the one after its last batch, so a pass that takes
-  nothing still says what it found. The pass's stands only until a
+  nothing still says what it found; a pass that is stopped, as one
+  that gives way is, makes no measure after its last batch, since a
+  stop waits for nothing, and says the worst of those before it. The
+  pass's stands only until a
   step measures that disk again (`remeasured` in the status), since
   from then it is the older and a disk that eased under a hold was
   told for hours as the pass had found it. The notice's
@@ -3094,12 +3097,16 @@ or launchd, and [`home.nix`][2] the account's.
   one, the apostrophe, and the look-alikes `closes_a_quotation`
   lists) as one apostrophe, since two apostrophes draw as the mark;
   a run is one across what is drawn in no room between its marks (a
-  joiner, a variation selector, a mark that sits on the letter
-  before it, a soft hyphen), since those leave them side by side.
+  joiner, a variation selector, a soft hyphen) and across a space
+  narrower than a letter, since those leave them side by side. An
+  accent that sits upon a space is drawn as a mark by itself, which
+  is how Unicode spells the acute and the double acute, and one upon
+  a mark is drawn with it, so each is of the run it stands in.
   The list holds each character Unicode says is the same as one
   listed, or as one with a mark upon it, since a server that makes
   its text of one form turns it into the mark after the guard let it
-  by; what only a font draws alike is known and left.
+  by, and the one letter it spells as an apostrophe and an n is said
+  as those two; what only a font draws alike is known and left.
   Nothing in it is escaped, since a person reads it. In a name a bare
   address is broken, so
   the desktop's own server, which links an address begun `http://`

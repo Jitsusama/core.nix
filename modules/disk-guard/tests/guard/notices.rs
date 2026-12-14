@@ -57,7 +57,7 @@ fn still(mut status: Status, failed: &LastPass) -> Status {
 }
 
 /// A pass whose six deletes all failed, freeing nothing.
-fn refused(at: f64) -> LastPass {
+pub(crate) fn refused(at: f64) -> LastPass {
     LastPass {
         failing: Some(Failing {
             tried: 6,

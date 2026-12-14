@@ -13,7 +13,6 @@ use crate::config::Source;
 use crate::decide::{Decision, Fill};
 use crate::disk_reads::{Walk, Walked, read_between, whole_so_far};
 use crate::filesystem::Filesystem;
-use crate::giving_way::Way;
 use crate::host::{FRESH, Reclaim, Scan};
 use crate::journal::{Beside, Journal, Journaled, Line, Passed};
 use crate::pace::{Monotonic, Pacer, Probe};
@@ -690,8 +689,7 @@ impl Guard {
             "a pass that ended {:?} holds what it gave way to: {way:?}",
             report.end
         );
-        let gave_way = way.as_ref().map(Way::to);
-        let ended = (&report.end, gave_way.as_ref().map(|_| band));
+        let ended = (&report.end, way.as_ref().map(|_| band));
         let answer = self.after_deletes(tick, (device, measured, why), collected, ended);
         // Only `passes` hands a pass a survey of every source: a producers'
         // or a clear's walks just their own, so it judges nothing else.
@@ -719,7 +717,7 @@ impl Guard {
             survey_read: surveyed.and_then(|walked| walked.read),
             whole_read: read_between(read_before, whole_so_far()),
             left_for_sessions,
-            gave_way: gave_way.clone(),
+            gave_way: way.clone(),
         };
         let line = Line::Pass(Passed::of(&report, &spent, beside));
         if let Err(error) = self.journal.write(&line) {

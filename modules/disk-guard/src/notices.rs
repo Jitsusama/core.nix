@@ -110,13 +110,15 @@ pub fn change(before: &Status, after: &Status) -> Option<Change> {
         return Some(Change::Show(full(filesystem)));
     }
     // A pass's own measure can find nearly full a disk no step did, and
-    // its notice goes once a step measures the disk again as less.
+    // its notice goes once a step measures the disk again as less,
+    // whether or not the status held the disk as the pass ended: a
+    // step that can't measure a disk takes back nothing of it. A pass
+    // that failed is none of these, since what it told stands until a
+    // pass on its disk ends the failing, above.
     let pressed = |status: &Status| {
-        let passed = status
-            .last
-            .as_ref()
-            .filter(|last| here(last, status).is_some());
-        passed.is_some_and(|last| told_in(last, status) >= Band::NearlyFull)
+        let passed = status.last.as_ref();
+        passed
+            .is_some_and(|last| last.failing.is_none() && told_in(last, status) >= Band::NearlyFull)
             || status
                 .filesystems
                 .iter()
@@ -244,7 +246,12 @@ fn with_no_address(name: &str) -> String {
 /// would close the quotation to the eye is said as one apostrophe:
 /// those `closes_a_quotation` lists, the apostrophe and its like
 /// among them, since two of those side by side draw as the mark, and
-/// they draw side by side with only what takes no room between them.
+/// they draw side by side with only what takes no room between them,
+/// or a space narrower than a letter. An accent that sits upon a space
+/// is drawn as a mark by itself, as Unicode spells the acute and the
+/// double acute, and one upon a mark is drawn with it, so each is of
+/// the run. A letter Unicode spells as an apostrophe and an n is said
+/// as those two.
 /// A font may draw some other character alike, which this doesn't
 /// stop. Nothing is escaped, as a journal's line escapes it, since a
 /// person reads this and a name's own apostrophe or backslash told
@@ -252,20 +259,45 @@ fn with_no_address(name: &str) -> String {
 /// a name holds that isn't to be drawn, `plain` says as a space.
 fn named_by_itself(name: &str) -> String {
     let mut within = String::with_capacity(name.len());
-    // Whether a mark is the last thing in it that takes room.
-    let mut marked = false;
+    // Whether a mark is the last thing in it that takes room, and
+    // whether a space is.
+    let (mut marked, mut spaced) = (false, false);
     for c in name.chars() {
-        if closes_a_quotation(c) {
-            if !marked {
-                within.push('\'');
-            }
-            marked = true;
-        } else {
-            within.push(c);
-            marked &= takes_no_room(c);
+        let mark = closes_a_quotation(c) || (marked || spaced) && sits_upon(c);
+        let (mark, letter) = match c {
+            '\u{149}' => (true, Some('n')),
+            c => (mark, (!mark).then_some(c)),
+        };
+        if mark && !marked {
+            within.push('\'');
         }
+        marked = (marked || mark) && letter.is_none_or(parts_no_marks);
+        spaced = letter.is_some_and(|c| c.is_whitespace() || spaced && takes_no_room(c));
+        within.extend(letter);
     }
     with_no_address(&format!("\"{within}\""))
+}
+
+/// Whether two marks either side of `c` still draw as one: it takes no
+/// room, or is a space narrower than a letter, the six-per-em, the
+/// punctuation, the thin, the hair and the narrow no-break.
+fn parts_no_marks(c: char) -> bool {
+    takes_no_room(c) || matches!(c, '\u{2006}' | '\u{2008}'..='\u{200a}' | '\u{202f}')
+}
+
+/// Whether `c` is an accent drawn upon the character before it: one of
+/// Unicode's combining diacritical marks, less the joiner among them
+/// that draws nothing.
+fn sits_upon(c: char) -> bool {
+    let accents = matches!(
+        c,
+        '\u{300}'..='\u{36f}'
+            | '\u{1ab0}'..='\u{1aff}'
+            | '\u{1dc0}'..='\u{1dff}'
+            | '\u{20d0}'..='\u{20ff}'
+            | '\u{fe20}'..='\u{fe2f}'
+    );
+    accents && c != '\u{34f}'
 }
 
 /// Whether `c` is drawn in no room of its own, so the characters either
@@ -284,7 +316,8 @@ fn takes_no_room(c: char) -> bool {
 /// Armenian apostrophe, geresh and gershayim, the Greek breathings
 /// and accents that stand alone, by themselves and in pairs, the
 /// quotation marks single and double, the primes, the quotation
-/// ornaments, the ditto marks, the saltillo and the full-width forms.
+/// ornaments light and heavy, the ditto marks, the saltillo and the
+/// full-width forms.
 /// Those Unicode says are the same as one of these, or as one with a
 /// mark upon it, are among them: a server that makes its text of one
 /// form turns each into the mark after the guard let it by.
@@ -316,6 +349,7 @@ fn closes_a_quotation(c: char) -> bool {
             | '\u{2032}'..='\u{2037}'
             | '\u{2057}'
             | '\u{275b}'..='\u{275e}'
+            | '\u{1f676}'..='\u{1f678}'
             | '\u{2e42}'
             | '\u{3003}'
             | '\u{301d}'..='\u{301f}'

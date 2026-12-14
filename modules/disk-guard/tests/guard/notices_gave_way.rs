@@ -2,7 +2,7 @@
 //! measures, in its summary, its urgency and its words alike.
 
 use crate::giving_way::{BANDS, space};
-use crate::notices::{pass, status};
+use crate::notices::{pass, refused, status};
 use disk_guard::band::Band;
 use disk_guard::daemon::LastPass;
 use disk_guard::daemon::Status;
@@ -180,8 +180,11 @@ fn a_pass_s_own_measure_stands_only_until_a_step_measures_its_disk_again() {
         remeasured: true,
         ..before.clone()
     };
+    // A status that moved in nothing a step's measure of the disk
+    // moves: what else the step wrote of it takes nothing back.
+    let unmeasured = ended(&[("/", Band::Filling, 240)], filled.clone());
     assert_eq!(
-        (change(&before, &before), change(&before, &after)),
+        (change(&before, &unmeasured), change(&before, &after)),
         (None, Some(Change::Withdraw)),
         "the notice of a disk its pass found critically full stayed up once a step measured \
          it filling, or went before one did"
@@ -195,8 +198,10 @@ fn a_pass_s_own_measure_stands_only_until_a_step_measures_its_disk_again() {
         ),
         "a disk a step has measured since its pass was told by the pass's older measure"
     );
-    // A step that finds the disk nearly full still keeps the notice up,
-    // worded by its own measure.
+    // A step that finds the disk nearly full still takes nothing back.
+    // The desktop keeps the words the pass's measure gave it, since a
+    // disk that eases says nothing there, and what stands in the
+    // status is worded by the step's measure.
     let short = [("/", Band::NearlyFull, 20)];
     let (before, after) = (ended(&short, filled.clone()), ended(&short, filled));
     let after = Status {
@@ -261,4 +266,59 @@ fn a_writer_whose_thaw_a_pass_gave_way_to_is_named_as_a_notice_names_any() {
              {body}"
         );
     }
+}
+
+// The pass's measure stands, and its notice with it, on either side
+// of a step that can't measure the disk: the status holds none of a
+// disk it couldn't measure, and a notice went, or stayed for good, by
+// whether the disk was in it. A pass on a disk in no status is taken
+// back once a step measures the disk as less, and a disk that leaves
+// the status unmeasured takes nothing back.
+#[test]
+fn a_pass_s_measure_stands_across_a_step_that_holds_none_of_its_disk() {
+    let filled = LastPass {
+        measured: Some(Band::CriticallyFull),
+        ..pass(3.0, Band::CriticallyFull, "stopped", 0)
+    };
+    let eased = [("/", Band::Filling, 250)];
+    let (listed, unlisted) = (ended(&eased, filled.clone()), ended(&[], filled));
+    let measured = Status {
+        remeasured: true,
+        ..listed.clone()
+    };
+    assert_eq!(
+        (change(&listed, &unlisted), change(&unlisted, &measured)),
+        (None, Some(Change::Withdraw)),
+        "a disk its pass found critically full was taken back by a step that couldn't \
+         measure it, or not by the step that next measured it filling"
+    );
+}
+
+// «Clearing the disk is failing» is told once and stands until a pass
+// on its disk ends the failing. A pass that failed on a disk its own
+// measure found nearly full was taken back by the next step's measure
+// of the disk as less, its clearing failing still, and never told
+// again.
+#[test]
+fn a_failed_pass_s_notice_stays_once_a_step_measures_its_disk_as_less() {
+    let failed = LastPass {
+        measured: Some(Band::NearlyFull),
+        ..refused(3.0)
+    };
+    let filling = [("/", Band::Filling, 250)];
+    let before = status(&filling, Some(failed));
+    assert!(
+        matches!(change(&status(&filling, None), &before), Some(Change::Show(told))
+            if told.summary == "Clearing the disk is failing"),
+        "a pass that failed on a disk it measured nearly full wasn't told as failing"
+    );
+    let after = Status {
+        remeasured: true,
+        ..before.clone()
+    };
+    assert_eq!(
+        change(&before, &after),
+        None,
+        "a failing still standing was taken back by a step's measure of its disk"
+    );
 }
