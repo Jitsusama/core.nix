@@ -213,6 +213,8 @@ class Turns:
         self.afresh: dict[bool, int] = {True: 0, False: 0}
         # How each turn went, said with a frozen turn's rows drawn afresh (went).
         self.turned: list[str] = []
+        # How long each freeze took to be heard out, in seconds.
+        self.settled: list[float] = []
 
     def freeze(self, *, frozen: bool) -> None:
         """Freeze the stand-ins where they stand, or let them change again."""
@@ -227,16 +229,29 @@ class Turns:
 
     def settle(self) -> None:
         """Wait until the shell has heard the last of what the stand-ins wrote before freezing."""
-        heard = sorts(self.desktop)["heard"]
+
+        # The agents daemon hears the node on a watch of its own and serves its place a round
+        # trip after, so the rows it makes are waited for beside the shell's own sortings: a
+        # frozen turn in Agents made 58 rows at 2 and 42 at 1.5 in refreshes no key asked for,
+        # the shell's sortings still by then (2026-12-14).
+        def heard() -> tuple[int, int]:
+            rows = made(self.desktop)[0]["rows"]
+            return int(sorts(self.desktop)["heard"]), int(rows.get("agents", 0))
+
+        was = heard()
         began = time.monotonic()
         for _ in range(LOOKS):
             time.sleep(UNHEARD * vm_helpers.pace(vm_helpers.busyness()))
-            now = sorts(self.desktop)["heard"]
-            if now == heard:
+            now = heard()
+            if now == was:
+                self.settled.append(round(time.monotonic() - began, 1))
                 return
-            heard = now
+            was = now
         waited = round(time.monotonic() - began)
-        pytest.fail(f"the shell went on sorting pi's sessions {waited} s after a freeze")
+        pytest.fail(
+            f"the shell went on sorting pi's sessions or making Agents' rows {waited} s after"
+            " a freeze"
+        )
 
     def keys(self, rows: int) -> list[str]:
         """Give a turn's keys, down and up the band, turning before an end a key couldn't pass."""
@@ -365,7 +380,8 @@ class Turns:
             f"against {ranked(self.drawn[True], TAIL):.0f} ms; the list composed "
             f"{self.composed[False]} times in {self.refreshed[False]} refreshes changing and "
             f"{self.composed[True]} in {self.refreshed[True]} frozen, drawing "
-            f"{self.afresh[False]} and {self.afresh[True]} rows afresh; the turns went "
+            f"{self.afresh[False]} and {self.afresh[True]} rows afresh; the freezes were heard "
+            f"out in {self.settled} s; the turns went "
             f"{'; '.join(self.turned)}"
         )
         assert not any(self.unseen_made.values()), f"{at}, unseen, {self.unseen_made} rows made"
