@@ -3688,7 +3688,7 @@ pub(crate) mod tests {
     // placed on as a machine that lacks nothing, so a start naming no
     // machine could land on one no keeper had yet said a word of.
     #[test]
-    fn a_room_whose_lacks_go_unsaid_takes_a_start_only_where_no_other_will() {
+    fn a_machine_whose_lacks_go_unsaid_takes_a_start_only_where_no_other_will() {
         // As a node hears it of another: by the room's own words.
         let unsaid = |mut one: Machine, word: &str| {
             let room = one.room.as_ref().expect("a room");
@@ -3876,7 +3876,7 @@ pub(crate) mod tests {
     // nothing shows its lack is what keeps the work off, so no wait is
     // worth it.
     #[test]
-    fn a_room_the_placer_said_nothing_of_is_worth_no_wait() {
+    fn a_machine_the_placer_said_nothing_of_is_worth_no_wait() {
         let mut skiff = machine("skiff", "linux", 30, &[]);
         skiff.room.as_mut().expect("a room").lacks = Some(vec!["delta".to_owned()]);
         let work = needing(vec![Need::Machine("skiff".to_owned())]);
@@ -3903,7 +3903,7 @@ pub(crate) mod tests {
     // beside names no toleration (one that did is refused), so ten
     // machines that lost a token would otherwise go dark for builds.
     #[test]
-    fn a_run_is_kept_off_no_room_by_what_a_session_there_would_lack() {
+    fn a_run_is_kept_off_no_machine_by_what_a_session_there_would_lack() {
         type Decides =
             fn(&Work, &[Machine], &Loads, &[Miss], &Kits, jiff::Timestamp, &Guarded) -> Decision;
         let mut skiff = machine("skiff", "linux", 30, &[]);
@@ -3997,7 +3997,7 @@ pub(crate) mod tests {
     // A machine that lost its token, idled and was stopped was otherwise
     // never started again, and a restart is what gives the token back.
     #[test]
-    fn what_a_room_away_last_said_it_lacks_is_no_reason_to_pass_it_by() {
+    fn what_a_machine_away_last_said_it_lacks_is_no_reason_to_pass_it_by() {
         let lacking = |state: Readiness| {
             let mut tern = machine("tern", "linux", 12, &[]);
             tern.room.as_mut().expect("a room").lacks = Some(vec!["delta".to_owned()]);
@@ -5042,7 +5042,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_room_made_for_agents_takes_work_naming_no_worker_ahead_of_a_machine_kept_lively() {
+    fn a_machine_made_for_agents_takes_work_naming_no_worker_ahead_of_a_machine_kept_lively() {
         let kestrel = lively(
             pressed(machine("kestrel", "linux", 60, &[]), 20.0),
             28,
@@ -5701,7 +5701,7 @@ pub(crate) mod tests {
     // tighter still packed. It drew all of it once the tighter kept too
     // little to be filled further, which is when a machine is to empty.
     #[test]
-    fn a_cordoned_room_to_fill_is_passed_for_one_too_full_to_pack() {
+    fn a_cordoned_worker_machine_to_fill_is_passed_for_one_too_full_to_pack() {
         let wren = cordoned(rented("wren", 60));
         let full = pressed(rented("tern", 4), 70.0);
         assert_eq!(
@@ -5971,7 +5971,7 @@ pub(crate) mod tests {
     // never emptied and let go: as the tightest it took every start,
     // slowing under the person while machines stood idle.
     #[test]
-    fn only_a_room_held_for_agents_is_filled() {
+    fn only_a_worker_machine_held_for_agents_is_filled() {
         let own = |name: &str, free: u64| {
             let mut one = rented(name, free);
             one.held_for = HeldFor::AsBooked;
@@ -6825,7 +6825,7 @@ pub(crate) mod tests {
     // kit, which this node heard before the newer one: the kit is as old
     // as it was, though its machine was first seen today.
     #[test]
-    fn a_room_made_again_on_an_older_kit_is_no_newer_for_it() {
+    fn a_worker_machine_made_again_on_an_older_kit_is_no_newer_for_it() {
         let (older, newer) = ("/nix/store/aaaa-kit-1", "/nix/store/bbbb-kit-2");
         let before = [
             room_carrying("osprey", 30, older),
@@ -6998,7 +6998,7 @@ pub(crate) mod tests {
     // cloud machine weighed a kit, and a start that says nothing needs
     // none.
     #[test]
-    fn a_start_that_needs_nothing_fills_the_newest_kits_rooms_alone() {
+    fn a_start_that_needs_nothing_fills_the_newest_kits_worker_machines_alone() {
         let realm = [
             room_carrying("osprey", 20, "/nix/store/aaaa-kit-1"),
             room_carrying("tern", 30, "/nix/store/bbbb-kit-2"),
@@ -7048,7 +7048,7 @@ pub(crate) mod tests {
     // where no other machine will, which holds among machines alike in
     // those and no further: these cases say how far.
     #[test]
-    fn a_room_whose_lacks_go_unsaid_is_passed_only_for_machines_alike_before_headroom() {
+    fn a_machine_whose_lacks_go_unsaid_is_passed_only_for_machines_alike_before_headroom() {
         let word = "its queue's record isn't there";
         let (older, newer) = ("/nix/store/aaaa-kit-1", "/nix/store/bbbb-kit-2");
         let plain = needing(Vec::new());
@@ -7107,7 +7107,7 @@ pub(crate) mod tests {
     // by: each costs the same of its headroom, so one word is no worse
     // than another and two are worse than either.
     #[test]
-    fn a_room_whose_lacks_go_unsaid_weighs_as_any_other_word_it_would_rather_not() {
+    fn a_machine_whose_lacks_go_unsaid_weighs_as_any_other_word_it_would_rather_not() {
         let word = "its queue's record isn't there";
         let on_battery = |mut one: Machine| {
             one.power = Some(Power {
@@ -7152,7 +7152,7 @@ pub(crate) mod tests {
     // machines as it stood among all, and an older kit's machine,
     // however roomy, moves nothing between them.
     #[test]
-    fn an_older_kits_room_moves_nothing_among_the_rest() {
+    fn an_older_kits_worker_machine_moves_nothing_among_the_rest() {
         let own = machine("skiff", "linux", 30, &[]);
         let newest = room_carrying("tern", 28, "/nix/store/bbbb-kit-2");
         let older = room_carrying("osprey", 48, "/nix/store/aaaa-kit-1");
@@ -7183,7 +7183,7 @@ pub(crate) mod tests {
     // newer kit's machine that takes none of it lifts that machine
     // over none that does.
     #[test]
-    fn a_newer_kits_room_that_takes_no_such_work_lifts_no_machine() {
+    fn a_newer_kits_worker_machine_that_takes_no_such_work_lifts_no_machine() {
         let own = machine("skiff", "linux", 30, &[]);
         let older = room_carrying("osprey", 28, "/nix/store/aaaa-kit-1");
         let mut newest = room_carrying("tern", 29, "/nix/store/bbbb-kit-2");
@@ -7208,7 +7208,7 @@ pub(crate) mod tests {
     // Nor does a newer kit's machine that meets fewer of the work's
     // preferences, which ranks after both whatever its kit.
     #[test]
-    fn a_newer_kits_room_less_preferred_lifts_no_machine() {
+    fn a_newer_kits_worker_machine_less_preferred_lifts_no_machine() {
         let own = machine("skiff", "linux", 30, &["home"]);
         let mut older = room_carrying("osprey", 28, "/nix/store/aaaa-kit-1");
         older.declared.as_mut().expect("declared").reach = vec!["home".to_owned()];
