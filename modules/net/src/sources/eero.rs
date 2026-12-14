@@ -373,8 +373,13 @@ pub fn wired_holds(record: &Value) -> bool {
         })
 }
 
-/// The gateway's cable out to the modem, from its WAN port.
+/// The gateway's cable out to the modem, from its WAN port. Only the
+/// gateway's: a node wired back calls its own cable in WAN too, though
+/// it runs to a switch or the gateway, never the modem.
 fn wan(node: &Value) -> Option<Link> {
+    if node.get("gateway").and_then(Value::as_bool) != Some(true) {
+        return None;
+    }
     let port = list(node, "ports").into_iter().find(|port| {
         port.get("wan").and_then(Value::as_bool) == Some(true)
             && port.get("linked").and_then(Value::as_bool) == Some(true)
