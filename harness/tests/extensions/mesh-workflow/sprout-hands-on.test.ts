@@ -43,8 +43,6 @@ const session = (entries: readonly unknown[] = []) => {
 async function nodeSaying(more: object) {
 	const heard = await node(() => [started(more)]);
 	vi.stubEnv(WORKER_SOCKET_VARIABLE, join(dir, "worker.sock"));
-	// A subagent's shell names its run, and nobody is behind one.
-	vi.stubEnv("SUBAGENT_RUN_ID", "");
 	return heard;
 }
 
@@ -56,6 +54,9 @@ async function seatSaid(more: object) {
 
 /** They asked the start themselves, as a node says it. */
 const THEIRS = { asked: { by: "person", at: AT, words: HASH, from: "home" } };
+
+/** A start another session asked on its word alone, which says nobody is behind it. */
+const A_STARTERS = { asked_of: of, behind: true };
 
 describe("a session asking a start", () => {
 	useStandInNode();
@@ -103,13 +104,23 @@ describe("a session asking a start", () => {
 		expect(seat).not.toHaveProperty("behind");
 	});
 
+	// The node says nothing of the person here, so the line in the log
+	// is the one road, and the case after shows it is a road.
 	it("says nothing from a strict session whose log holds a line of theirs", async () => {
 		vi.stubEnv("PI_SANDBOX", "strict");
-		await nodeSaying(THEIRS);
+		await nodeSaying(A_STARTERS);
 
 		const seat = await seatOf(session(TYPED_IN));
 
 		expect(seat).not.toHaveProperty("behind");
+	});
+
+	it("says it from the same session where it does not run strict", async () => {
+		await nodeSaying(A_STARTERS);
+
+		const seat = await seatOf(session(TYPED_IN));
+
+		expect(seat).toMatchObject({ behind: true });
 	});
 
 	it("asks no node from a strict session, and says it sits strict", async () => {

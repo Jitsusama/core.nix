@@ -68,8 +68,20 @@ const logged = (id: string, entries: readonly unknown[] = []) => ({
 /** The seat of a session the person is behind. */
 const BEHIND_SEAT = { worker: false, behind: true as const };
 
-/** The seat of a session that runs strict, whoever is behind it. */
-const STRICT_SEAT = { worker: false, strict: true as const };
+/**
+ * The seat of a session that runs strict, said with the person behind
+ * it as well: no seat is read so, and a start holds to strict all the
+ * same.
+ */
+const STRICT_SEAT = {
+	worker: false,
+	behind: true as const,
+	strict: true as const,
+};
+
+/** What a strict session's answer ends with, where its start began or may have. */
+const STRICT_LINE =
+	/ This session runs strict, so the start it asked said nothing of who is behind this session: the session that start begins posts in the person's name only where their list allows, and what it would post past that it is told to tell this session\.$/u;
 
 /** A worker's seat, which names each start it asks as `name`. */
 const seat = (name = "sprout-17-4bca") => ({ worker: true, name: () => name });
@@ -234,16 +246,72 @@ describe("mesh_sprout", () => {
 
 		expect(args[0]).not.toContain("--behind");
 		expect(said(answer)).toMatch(/^Sprouted on skiff/u);
-		expect(said(answer)).toMatch(
-			/This session runs strict, so its start said nothing of who is behind it: the session this starts posts in the person's name only where their list allows/u,
+		expect(said(answer)).toMatch(STRICT_LINE);
+	});
+
+	it("says the same of a strict session's start that may have begun", async () => {
+		const { run } = answering({
+			code: null,
+			stdout: "",
+			stderr: "",
+			timedOut: true,
+		});
+
+		const answer = await sproutFrom(
+			{ words: "review it" },
+			"/",
+			"42P0R4",
+			run,
+			undefined,
+			STRICT_SEAT,
 		);
+
+		expect(answer.details).toEqual({ mayLand: true });
+		expect(said(answer)).toMatch(/^The sprout may have started; /u);
+		expect(said(answer)).toMatch(STRICT_LINE);
+	});
+
+	it("says the same of the lane a strict worker's session began", async () => {
+		const { run, args } = answering({ code: 0, stdout: SPROUTED, stderr: "" });
+
+		const answer = await sproutFrom(
+			{ words: "review it", machine: "skiff" },
+			"/work",
+			"42P0R4",
+			run,
+			undefined,
+			{ ...seat(), strict: true as const },
+		);
+
+		expect(args[0]).not.toContain("--behind");
+		expect(said(answer)).toMatch(/^Sprouted on skiff/u);
+		expect(said(answer)).toMatch(STRICT_LINE);
+	});
+
+	it("says a strict session's refusal bare, since nothing began", async () => {
+		const { run } = answering({
+			code: 1,
+			stdout: `${JSON.stringify({ Err: "no machine takes it" })}\n`,
+			stderr: "",
+		});
+
+		const answer = await sproutFrom(
+			{ words: "review it", machine: "skiff" },
+			"/",
+			"42P0R4",
+			run,
+			undefined,
+			STRICT_SEAT,
+		);
+
+		expect(said(answer)).toBe("⊘ Nothing was sprouted: no machine takes it");
 	});
 
 	it("tells every session that a strict one's start says nothing of who is behind it", async () => {
 		const started = await startSession();
 
 		expect(started.tools.get("mesh_sprout")?.description).toContain(
-			"A strict session's start says nothing of who is behind it",
+			"from before the word. A strict session's start says nothing of who is behind it, whoever is; the answer to a start that began, or may have, says that too.",
 		);
 	});
 
