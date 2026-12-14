@@ -117,6 +117,28 @@ QtObject {
         Expect.same("a step into the rows under it names none",
             Mycelium.stepTo([{ key: "verb:more", step: "rows" }]), null);
 
+        const words = { "verb:agent:switch": "Go To", "verb:agent:talk": "Talk",
+            "verb:agent:pause": "Pause", "verb:agent:answer": "Answer", "verb:details": "Peek",
+            "verb:more": "Open" };
+        const nameOf = act => (act.wordState === "paused" ? "Resume" : words[act.key] ?? act.key);
+        const page = { key: "verb:more", step: "rows", to: "cell/TIDE01" };
+        const peek = { key: "verb:details", step: "drawer" };
+        Expect.same("a cell's drawer names its row's acts, Return's first, and no step",
+            Mycelium.drawerActs([{ key: "verb:agent:switch" }, { key: "verb:agent:talk" }, peek,
+                page, { key: "verb:agent:pause", wordState: "paused" },
+                { key: "verb:agent:unknown" }], nameOf),
+            [{ name: "Go To", key: "\u21b5" }, { name: "Talk", key: "" },
+                { name: "Resume", key: "" }]);
+        Expect.same("an asking cell's Return is its answer, a step that is no page",
+            Mycelium.drawerActs([{ key: "verb:agent:answer", step: "rows" },
+                { key: "verb:agent:switch" }, page], nameOf),
+            [{ name: "Answer", key: "\u21b5" }, { name: "Go To", key: "" }]);
+        Expect.same("one whose Return is its page or its drawer marks none",
+            [Mycelium.drawerActs([page, { key: "verb:agent:switch" }], nameOf),
+                Mycelium.drawerActs([peek, page, { key: "verb:agent:talk" }], nameOf),
+                Mycelium.drawerActs([], nameOf)],
+            [[{ name: "Go To", key: "" }], [{ name: "Talk", key: "" }], []]);
+
         Expect.same("the places held open, once each, in order", Mycelium.opened([
             { key: "collection:agents", opens: "agents" }, { watches: "cells" },
             { watches: "cell/TIDE01" }, { watches: "cells" }, {}]), ["cells", "cell/TIDE01"]);

@@ -1235,16 +1235,27 @@ def shown_after_return(shell: Shell, since: int) -> None:
     logging.getLogger(__name__).info("words given were shown %s ms after Return", took[1])
 
 
-def test_a_cell_found_by_typing_draws_the_drawer_served_for_it_and_no_line_of_acts(
+def acts_named(drawer: Json) -> list[str]:
+    """The acts a cell's drawer names: Return's first by its mark, and never a step."""
+    acts = [str(act) for act in drawer["acts"]]
+    assert acts[:1] == ["\u21b5 Go To"], f"a cell's drawer doesn't lead with Return's act: {drawer}"
+    assert "Talk" in acts, f"a cell's drawer names no Talk: {drawer}"
+    steps = [act for act in acts if "verb:" in act or act == "Read the Details"]
+    assert not steps, f"a cell's drawer names a step among its acts: {drawer}"
+    return acts
+
+
+def test_a_cell_found_by_typing_draws_the_drawer_served_for_it_and_its_line_of_acts(
     shell: Shell,
 ) -> None:
-    """A cell found by typing draws the drawer the daemon serves for it, naming no acts there.
+    """A cell found by typing draws the drawer the daemon serves for it, naming its acts there.
 
     No watch serves a drawer for a cell that isn't shown, and a cell found is met where Cells
     isn't watched, from home as from Agents, so its drawer is asked as its row is first drawn
-    and comes a round trip on. Its acts are its page's rows, a Ctrl+] away, so its drawer has
-    no line of them, found by typing or listed under Cells (B3QV1X, 2026-12-14). What it
-    says is the daemon's to say (modules/agents' cell_page.rs): here only that it's drawn,
+    and comes a round trip on. Its acts are its page's rows, a Ctrl+] away, and its drawer
+    names those its row serves by their words, Return's first, as a session's did, found by
+    typing or listed under Cells (B3QV1X, 2026-12-14: nothing he could read is lost). What
+    it says is the daemon's to say (modules/agents' cell_page.rs): here only that it's drawn,
     its figure beside the fact that has one.
     """
     usage_dated_today("LISTEN")
@@ -1260,13 +1271,13 @@ def test_a_cell_found_by_typing_draws_the_drawer_served_for_it_and_no_line_of_ac
     shell.launcher_until(drawn("Listening Quest", ["Last Turn", "Context"]))
     drawer = shell.showing()["drawer"]
     assert drawer["eyebrow"].endswith(" \u00b7 cell"), drawer
-    assert drawer["acts"] == [], drawer
+    assert "Pause" in acts_named(drawer), drawer
     # Context alone draws a figure beside its value, Meter's stroke of how full.
     shell.launcher_until(lambda shown: drawn_figures(shown) == {"Context": "stroke"})
     # One that says where it stands leads with its own three lines, as the daemon orders them.
     found(shell, "paused quest", "Paused Quest")
     shell.launcher_until(drawn("Paused Quest", ["Doing", "Waiting On", "Last Landing"]))
-    assert shell.showing()["drawer"]["acts"] == [], shell.showing()["drawer"]
+    assert "Resume" in acts_named(shell.showing()["drawer"]), shell.showing()["drawer"]
     shell.close_launcher()
     opened(shell)
     shell.step_in()
@@ -1278,7 +1289,7 @@ def test_a_cell_found_by_typing_draws_the_drawer_served_for_it_and_no_line_of_ac
             and drawn("Listening Quest", ["Last Turn", "Context"])(shown)
         )
     )
-    assert shell.showing()["drawer"]["acts"] == [], shell.showing()["drawer"]
+    assert "Pause" in acts_named(shell.showing()["drawer"]), shell.showing()["drawer"]
 
 
 def test_za_shows_a_cells_fold_above_its_more_line_its_prose_giving_way(shell: Shell) -> None:
@@ -1402,8 +1413,8 @@ def test_arrows_between_two_cells_found_make_none_of_agents_rows(shell: Shell) -
 
     Listing a session's acts by making its row's verbs made its facts and acts as rows, about
     nine for each arrow resting on a session, 891 in a held arrow's turns (keeps-up,
-    2026-11-12). A cell's drawer names no acts, its page holding them, and a drawer come for
-    a cell found makes the door to its page again, never its row.
+    2026-11-12). A cell's drawer names its acts by their words, making none of them, and a
+    drawer come for a cell found makes the door to its page again, never its row.
     """
     names = two_found(shell)
     # Each drawer has come before the count: a cell found asks for its own as it's first drawn.
@@ -5867,13 +5878,13 @@ def test_super_s_line_follows_an_open_thread_by_ctrl_bracket_to_the_cell_begun_f
 def test_the_voids_drawer_names_its_acts_and_nothing_said_to_it(
     shell: Shell, shoot: Callable[[str], None]
 ) -> None:
-    """The Void's drawer names no act and none of what Joel said to it: its page holds both.
+    """The Void's drawer names its acts and none of what Joel said to it, which its page holds.
 
     A row that steps into rows has its drawer name what's inside it, and inside the Void are
     its acts and then every line he said to it, so its line of acts ran on into twenty of
     them with no gap, reading as the drawer's own words (WCJQSG's ruling [d769b455]). A
     cell's acts are rows of its page now, and what he said stands under Talk there, so the
-    drawer names neither.
+    drawer names the acts its row serves, by their words, and none of what he said.
     """
     said = "is the drawer's gap there?"
     # At a minute no other case lays a line at, so no other's answers stand under it.
@@ -5891,7 +5902,9 @@ def test_the_voids_drawer_names_its_acts_and_nothing_said_to_it(
         shell.launcher_until(lambda shown: shown["drawer"]["shown"])
         drawer = shell.showing()["drawer"]
         assert drawer["title"] == "The Void", drawer
-        assert drawer["acts"] == [], f"the Void's drawer names acts its page holds: {drawer}"
+        acts = [str(act) for act in drawer["acts"]]
+        assert acts[:1] == ["\u21b5 Talk"], f"the Void's drawer doesn't lead with its Talk: {drawer}"
+        assert len(acts) < len(inside) + 3, f"the Void's drawer names more than its acts: {drawer}"
         assert said not in json.dumps(drawer), f"the Void's drawer says a line of his: {drawer}"
         shoot("void-drawer")
         shell.close_launcher()

@@ -4,7 +4,7 @@
   Landed and Start New Work each saying what they hold in a drawer, and home's Agents row and
   the one typing finds say how its cells stand together; a cell is found by typing in Agents
   and at home, saying how it stands at its right in both, drawing the drawer served for it
-  with no line of acts, a paused one's glyph never in a live one's colour, arrows between
+  with the line of acts its row serves, a paused one's glyph never in a live one's colour, arrows between
   two found making none of Agents' rows and the drawer of the one beside the one drawn come
   with its key; a listening cell's Return goes to it and a paused one's too, and each act a
   session's row held in the tree of sessions stands on its cell's page by how it stands:

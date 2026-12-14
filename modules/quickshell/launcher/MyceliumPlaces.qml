@@ -260,7 +260,7 @@ Scope {
             run: () => places.through(row, cells.place, false)
         }, answers === null ? {} : { returns: answers },
         cells.drawerNamed(served) === "" ? {} : {
-            drawer: () => places.foundDrawer(served, row.key),
+            drawer: () => places.foundDrawer(served, row),
             drawerUnread: () => places.foundDrawerHeld(served) === null
         });
         foundDoors[row.key] = { of: row, door: door, drawn: drawn };
@@ -292,7 +292,7 @@ Scope {
         const name = cells?.drawerNamed(key) ?? "";
         return name === "" ? null : home?.held?.[name] ?? null;
     }
-    function foundDrawer(key, drawn) {
+    function foundDrawer(key, row) {
         const at = foundLast.keys.indexOf(key);
         const near = (at < 0 ? [key] : foundLast.keys.slice(Math.max(0, at - 1), at + 2))
             .map(one => cells.drawerNamed(one)).filter(name => name !== "");
@@ -301,8 +301,9 @@ Scope {
                 places.foundAhead = near;
             });
         const served = foundDrawerHeld(key)?.drawer ?? null;
-        stays(drawn, served);
-        return actless(Ready.drawerOf(served, Date.now(), cells.timeWords));
+        stays(row.key, served);
+        return naming(Ready.drawerOf(served, Date.now(), cells.timeWords),
+            typeof row.drawerActs === "function" ? row.drawerActs() : []);
     }
     function foundDrawersHeard(keys) {
         if (keys.some(key => foundAhead.includes(key)))
@@ -571,7 +572,9 @@ Scope {
 
     // A row that steps to a page names no acts on its drawer: the page holds each as a row
     // (the seam's "Where Today's Acts Go"), and the launcher names a row's verbs there
-    // where its drawer gives none, which for a cell are its page's rows.
+    // where its drawer gives none, which for such a row are its page's rows. A cell's
+    // drawer names the acts its row serves, by their words and never by making them, as a
+    // session's did: nothing he could read there is lost (Mycelium.js's drawerActs).
     function paged(one, ready, row) {
         const drawn = one?.drawer;
         if (typeof drawn !== "function")
@@ -579,13 +582,27 @@ Scope {
         // Its drawer as served, apart by its key or with its row.
         const served = () => (typeof row.drawer === "string"
             ? ready.held[row.drawer]?.drawer : row.drawer) ?? null;
+        if (row.kind !== "cell")
+            return Object.assign(one, { drawer: () => places.naming(drawn(), []) });
+        // Named as its drawer is asked for, and by a cell found too, whose drawer comes
+        // apart from its row (foundDrawer).
+        const acts = () => Mycelium.drawerActs(ready.actsOf(row), places.actNamed);
         return Object.assign(one, {
+            drawerActs: acts,
             drawer: () => {
-                if (row.kind === "cell")
-                    places.stays(one.key, served());
-                return places.actless(drawn());
+                places.stays(one.key, served());
+                return places.naming(drawn(), acts());
             }
         });
+    }
+    // An act's name as its row says it (ReadyRows.qml's actRow): the daemon's own where it
+    // serves one, else its key's words as the act stands.
+    function actNamed(act) {
+        return typeof act.name === "string" && act.name !== "" ? act.name
+            : Words.name(act.key, typeof act.wordState === "string" ? act.wordState : "");
+    }
+    function naming(drawer, acts) {
+        return drawer ? Object.assign({}, drawer, { acts: acts }) : drawer;
     }
 
     // Keeping a cell's drawer under the cursor two seconds is reading what it answered him,
@@ -641,9 +658,6 @@ Scope {
             }
         }
     }
-    function actless(drawer) {
-        return drawer ? Object.assign({}, drawer, { acts: [] }) : drawer;
-    }
 
     // A row whose Return act the shell can't say, and left out, steps in among the acts it
     // has, as the right arrow does, so Return does none of the acts after it. Any other
@@ -676,14 +690,18 @@ Scope {
             return ready.thing(row, key, { verbs: inside, targets: inside });
         }
         // Made anew rather than copied, so its name is made ready to match from the name
-        // served (Member.js).
+        // served (Member.js). It wears the mark its part is served with, as that part's
+        // row does on a page, where the launcher's own row wore its place's: the top's AI
+        // Spend wore the agent's (B3QV1X, 2026-12-14).
+        const marked = row.glyph === undefined ? {}
+            : { glyph: Ready.glyphOf(row.glyph, Theme.glyph), hue: row.hue ?? "" };
         return maker.member(Object.assign({}, own, {
             name: row.name ?? own.name,
             side: ready.sideOf(row),
             sideItems: ready.itemsOf(row),
             note: ready.noteOf(row),
             graph: row.graph ?? null
-        }, row.drawer ? { thing: true, drawer: () => ready.drawerOf(row, key) } : {}));
+        }, marked, row.drawer ? { thing: true, drawer: () => ready.drawerOf(row, key) } : {}));
     }
     // The rows lent are made again, as the launcher's own row for one changes: the top's,
     // and those of each place held, where Health and a cell's page stand on them too.

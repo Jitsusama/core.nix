@@ -43,7 +43,8 @@ ShellRoot {
             name: "Reef Wreck",
             drawer: "drawer:cell:WRCK01",
             acts: [{ key: "verb:details", step: "drawer" },
-                { key: "verb:more", step: "rows", to: "cell/WRCK01" }]
+                { key: "verb:more", step: "rows", to: "cell/WRCK01" },
+                { key: "verb:agent:wake", ask: { address: "WRCK01", ask: "wake" } }]
         });
         return { key: row.key, kind: "row", row: row };
     }
@@ -207,6 +208,7 @@ ShellRoot {
     readonly property var landed: theAgents.member({
         key: "agents:landed",
         name: "Landed",
+        glyph: Theme.glyph.agent,
         verbs: () => [theAgents.thing({ key: "landing", name: "A Landing" })]
     })
 
@@ -345,6 +347,8 @@ ShellRoot {
         Expect.same("Landed is Agents' own row, saying what the daemon serves of it",
             [landed.key, landed.side, landed.graph?.shape, names(landed.verbs())],
             ["agents:landed", "3 today", "spark", ["A Landing"]]);
+        Expect.same("wearing the mark its part is served with, not its own row's",
+            [landed.glyph, landed.hue], [Theme.glyph.done, "program"]);
         Expect.expect("a place of the launcher's is asked of Agents by what holds it",
             lends.includes("{\"collection\":\"spend\"}") && lends.includes("{\"own\":\"start\"}"),
             lends.join(" "));
@@ -417,6 +421,17 @@ ShellRoot {
             ["verb:agent:switch", "verb:agent:talk", "verb:details", "verb:more",
                 "verb:agent:favourite", "verb:agent:map", "verb:agent:pause", "verb:agent:carry",
                 "verb:agent:stop", "verb:copy"]);
+        const said = keys => keys.map((key, at) => ({
+            name: Words.name(key, key === "verb:agent:favourite" ? "favourite" : ""),
+            key: at === 0 ? "\u21b5" : ""
+        }));
+        Expect.same("its drawer names them by their words, Return's first, and no step",
+            tide.drawerActs(), said(["verb:agent:switch", "verb:agent:talk",
+                "verb:agent:favourite", "verb:agent:map", "verb:agent:pause",
+                "verb:agent:carry", "verb:agent:stop", "verb:copy"]));
+        Expect.same("one asking leads its drawer's acts with the answer Return gives",
+            named(rows, "Chart the Reef").drawerActs().slice(0, 2),
+            said(["verb:agent:answer", "verb:agent:switch"]));
         Expect.same("which landing on its row makes none of, made ahead as they were",
             theAgents.tally.rows - ahead, 0);
         Expect.same("a count steps to its lens", named(rows, "Moving").watches,
@@ -534,14 +549,16 @@ ShellRoot {
     }
 
     // A cell found says its drawer a round trip after it's first drawn, its row made again
-    // for it, and names no acts there: its page holds them.
+    // for it, and names the acts its row serves there, never its steps: its page is the
+    // step in, and Return, which leads with its drawer, marks none.
     function foundDrawer() {
         const wreck = named(places.search("reef").rows, "Reef Wreck");
         const drawer = wreck?.drawer() ?? null;
         if (drawer === null)
             return;
-        Expect.same("its drawer is the one served for it, with no line of acts",
-            [drawer.title, drawer.acts, wreck.drawerUnread()], ["Reef Wreck", [], false]);
+        Expect.same("its drawer is the one served for it, naming its row's acts",
+            [drawer.title, drawer.acts, wreck.drawerUnread()],
+            ["Reef Wreck", [{ name: Words.name("verb:agent:wake"), key: "" }], false]);
         Expect.same("a drawer just come has read him nothing", root.reads, []);
         root.waiting = "the answer read";
     }

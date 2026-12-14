@@ -189,6 +189,25 @@ function stepTo(acts) {
         && one.to !== "") ?? null;
 }
 
+// The acts a cell's drawer names on its line, of those its row serves, in
+// the order served: each by its name, Return's by ↵, as a session's
+// drawer named its own (B3QV1X, 2026-12-14, of a cell's drawer naming
+// none: "↵ Talk  Go To  Pause  Stop  Close"). The first served is
+// Return's, unless it is the step to the cell's page or its drawer, and
+// then the line marks none rather than one Return doesn't do. A step is
+// left off: the page is the step in, and the drawer is where he is. One
+// the words don't know says its key back (Words.qml's of), and is left
+// off too, so the line names none by its raw key.
+function drawerActs(acts, nameOf) {
+    const page = stepTo(acts)?.to ?? "";
+    const returned = one => one.step === undefined || (one.step === "rows" && one.to !== page);
+    return (acts ?? [])
+        .map((one, at) => ({ one, first: at === 0, name: String(nameOf(one) ?? "") }))
+        .filter(each => (each.first ? returned(each.one) : each.one.step === undefined)
+            && each.name !== "" && each.name !== each.one.key)
+        .map(each => ({ name: each.name, key: each.first ? "\u21b5" : "" }));
+}
+
 // How a row's step to `to` is taken from the place `from`, where the row
 // is of `thing`, "" for none:
 //
