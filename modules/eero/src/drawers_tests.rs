@@ -190,8 +190,9 @@ fn every_row_names_the_drawer_served_beside_it() {
         page: "http://sites.localhost:8484/network/",
         worst: None,
     };
-    let rows = crate::rows::rows(&model, &words, &numbers, Some(&map));
-    let drawers = records(&model, &words, &numbers);
+    let told = crate::rows::tests::told();
+    let rows = crate::rows::rows(&model, &words, &numbers, Some(&map), &told);
+    let drawers = records(&model, &told, &words, &numbers);
 
     // A row inside another is something to do to it, as the internet's
     // speed test is, said in that row's drawer rather than one of its own;
@@ -226,7 +227,12 @@ fn names<'a>(drawer: &'a Value, list: &str) -> Vec<&'a str> {
 #[test]
 fn every_drawer_holds_a_glance_and_its_step_lists_every_fact() {
     let model = model();
-    let drawers = records(&model, &words(), &Numbers::default());
+    let drawers = records(
+        &model,
+        &crate::rows::tests::told(),
+        &words(),
+        &Numbers::default(),
+    );
 
     for record in &drawers {
         let drawer = &record["drawer"];
@@ -260,7 +266,7 @@ fn every_drawer_holds_a_glance_and_its_step_lists_every_fact() {
 #[test]
 fn a_glance_holds_what_its_row_couldnt_fit_and_a_look_wants_next() {
     let model = model();
-    let drawers = records(&model, &words(), &Numbers::default());
+    let drawers = records(&model, &net::Said::NOTHING, &words(), &Numbers::default());
     let glance = |key: &str| {
         let record = drawers
             .iter()

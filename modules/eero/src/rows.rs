@@ -18,6 +18,8 @@ use serde_json::{Value, json};
 use crate::called;
 use crate::drawers;
 use crate::model::{BackhaulKind, CloudState, Device, HomeNetwork, Node, Profile};
+use crate::net;
+use crate::net::told;
 use crate::time::to_unix;
 pub use crate::words::Words;
 pub(crate) use crate::words::fill;
@@ -97,7 +99,9 @@ pub fn rows(
     words: &Words,
     numbers: &Numbers,
     map: Option<&Map>,
+    net: &net::Said,
 ) -> Vec<Value> {
+    let model = &*net.named(model);
     let mut rows: Vec<Value> = map.map(|map| map_row(map, words)).into_iter().collect();
     let page = map.map(|map| map.page);
     rows.push(internet_row(model, words, numbers));
@@ -107,7 +111,14 @@ pub fn rows(
             rows.push(node_row(node, words));
         }
         for device in devices {
-            rows.push(device_row(device, &model.profiles, words, numbers));
+            let told = told::row(net.of(&device.mac), words, numbers);
+            rows.push(device_row(
+                device,
+                &model.profiles,
+                told.as_ref(),
+                words,
+                numbers,
+            ));
             rows.extend(page.map(|page| on_the_map(device, page, words)));
         }
     }
@@ -474,8 +485,18 @@ fn node_row(node: &Node, words: &Words) -> Value {
 
 /// A device's row: this machine and its signal at its side, and after its
 /// name its band and channel, its rate each way, its speed now, its
-/// address and the profile it's in.
-fn device_row(device: &Device, profiles: &[Profile], words: &Words, numbers: &Numbers) -> Value {
+/// address and the profile it's in. A device net reads over its own
+/// interface wears its own mark and says what net tells first, its
+/// temperature or its power in its signal's place at its side and the
+/// rest ahead of its note, where its signal follows, so what it is for
+/// is what's left when the row is short.
+fn device_row(
+    device: &Device,
+    profiles: &[Profile],
+    told: Option<&told::Row>,
+    words: &Words,
+    numbers: &Numbers,
+) -> Value {
     let signal = if device.ethernet {
         words.say("eero:device", "ethernet").to_owned()
     } else {
@@ -518,11 +539,35 @@ fn device_row(device: &Device, profiles: &[Profile], words: &Words, numbers: &Nu
         .and_then(|profile| profile.name.clone())
         .unwrap_or_default();
     let kind = device.kind.as_deref().unwrap_or("");
-    let glyph = MARKS.iter().find(|(named, _)| *named == kind).map_or(
-        if device.ethernet { "wired" } else { "wireless" },
-        |(_, mark)| mark,
+    let glyph = told.map_or_else(
+        || {
+            MARKS.iter().find(|(named, _)| *named == kind).map_or(
+                if device.ethernet { "wired" } else { "wireless" },
+                |(_, mark)| mark,
+            )
+        },
+        |told| told.glyph,
     );
-    let keywords: Vec<String> = [
+    let this_machine = item(if device.this_machine {
+        words.say("eero:device", "thisMachine")
+    } else {
+        ""
+    });
+    let link = [
+        item(band),
+        item(rates),
+        item(speed),
+        item(device.address.clone().unwrap_or_default()),
+        item(profile),
+    ];
+    let (side, note) = match told {
+        Some(told) => (
+            items([this_machine].into_iter().chain(told.side.iter().cloned())),
+            items(told.note.iter().cloned().chain([item(signal)]).chain(link)),
+        ),
+        None => (items([this_machine, item(signal)]), items(link)),
+    };
+    let mut keywords: Vec<String> = [
         Some(device.mac.clone()),
         device.hostname.clone(),
         device.address.clone(),
@@ -532,22 +577,20 @@ fn device_row(device: &Device, profiles: &[Profile], words: &Words, numbers: &Nu
     .flatten()
     .filter(|word| !word.is_empty())
     .collect();
+    // What net reads it as finds it too, said once where eero's kind
+    // already says it.
+    if let Some(told) = told
+        && !keywords.iter().any(|word| word == told.keyword)
+    {
+        keywords.push(told.keyword.to_owned());
+    }
     json!({
         "key": key(&format!("device:{}", device.mac)),
         "thing": format!("eero:device:{}", device.mac), "place": PLACE, "kind": "device",
         "name": called::device(device, words.say("eero:device", "made")), "glyph": glyph, "hue": "machine", "depth": 1,
         "drawer": drawers::device_key(&device.mac),
-        "side": items([
-            item(if device.this_machine { words.say("eero:device", "thisMachine") } else { "" }),
-            item(signal),
-        ]),
-        "note": items([
-            item(band),
-            item(rates),
-            item(speed),
-            item(device.address.clone().unwrap_or_default()),
-            item(profile),
-        ]),
+        "side": side,
+        "note": note,
         "keywords": keywords,
         "held": {"mac": device.mac, "node": device.node},
     })
