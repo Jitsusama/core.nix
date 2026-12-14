@@ -2390,24 +2390,59 @@ mod tests {
     }
 
     #[test]
-    fn only_a_check_that_passes_inside_a_minute_asks_for_fewer_cores() {
-        assert_eq!(cores_asked(Some(59)), Some("2"));
-        assert_eq!(cores_asked(Some(0)), Some("2"));
+    fn only_a_quick_check_that_boots_nothing_asks_for_fewer_cores() {
+        assert_eq!(cores_asked("rust-a", false, Some(59)), Some("2"));
+        assert_eq!(cores_asked("rust-a", false, Some(0)), Some("2"));
         assert_eq!(
-            cores_asked(Some(60)),
+            cores_asked("rust-a", false, Some(60)),
             None,
             "a minute's check keeps the door's count"
         );
-        assert_eq!(cores_asked(Some(2275)), None);
+        assert_eq!(cores_asked("rust-a", false, Some(2275)), None);
         assert_eq!(
-            cores_asked(None),
+            cores_asked("rust-a", false, None),
             None,
             "no pass kept says nothing of how long it takes"
+        );
+        assert_eq!(
+            cores_asked("vm-a", false, Some(40)),
+            None,
+            "a VM test boots a machine, however quick its passes"
+        );
+        assert_eq!(
+            cores_asked("rust-a", true, Some(40)),
+            None,
+            "a run narrowed to subtests boots a machine too"
         );
     }
 
     #[test]
-    fn how_long_a_check_took_is_read_once_for_each_commit() {
+    fn a_run_says_its_cores_only_where_it_has_some_to_say() {
+        let said = |cores| -> Vec<(String, Option<String>)> {
+            offload(vec!["there".to_owned()], cores)
+                .get_envs()
+                .map(|(word, value)| {
+                    (
+                        word.to_string_lossy().into_owned(),
+                        value.map(|value| value.to_string_lossy().into_owned()),
+                    )
+                })
+                .collect()
+        };
+        assert_eq!(
+            said(Some("2")),
+            [("NIX_OFFLOAD_CORES".to_owned(), Some("2".to_owned()))],
+            "a quick check's run didn't say its two cores"
+        );
+        assert!(
+            said(None).is_empty(),
+            "a run with no cores to say set a word all the same: {:?}",
+            said(None)
+        );
+    }
+
+    #[test]
+    fn how_long_a_check_took_is_read_again_only_minutes_on() {
         let (net, root) = a_net("took", &json!([]));
         let state = crate::state::State::at(net.state.clone());
         let log = state.log("aaaa", "vm-a", 1);
@@ -2423,19 +2458,21 @@ mod tests {
                 )
                 .unwrap();
         };
+        let began = Instant::now();
         passed(40);
-        assert_eq!(net.took("bbbb", "vm-a"), Some(40));
-        assert_eq!(net.took("bbbb", "vm-b"), None, "vm-b never passed");
+        assert_eq!(net.took(began, "vm-a"), Some(40));
+        assert_eq!(net.took(began, "vm-b"), None, "vm-b never passed");
         passed(900);
         assert_eq!(
-            net.took("bbbb", "vm-a"),
+            net.took(began + READ_AGAIN - Duration::from_secs(1), "vm-a"),
             Some(40),
-            "a round reads its checks' lengths once, not for each of them"
+            "a round reads its checks' lengths once, not for each of them, \
+             whichever commits its runs are at"
         );
         assert_eq!(
-            net.took("cccc", "vm-a"),
+            net.took(began + READ_AGAIN, "vm-a"),
             Some(900),
-            "the next commit's round reads them again"
+            "the lengths are read again once they have stood their minutes"
         );
         let _ = fs::remove_dir_all(root);
     }

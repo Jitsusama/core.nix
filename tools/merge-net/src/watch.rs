@@ -4494,12 +4494,14 @@ mod tests {
             );
             assert_eq!(state.count(), Some((count as u64, None)), "kept for status");
         }
-        assert!(
-            most(AT_MOST) <= 256,
-            "the most a machine may see at the highest count passes the 256 callers \
-             a sandbox's door to the nix store takes: {}",
-            most(AT_MOST)
-        );
+        for count in 3..=AT_MOST {
+            assert!(
+                most(count) <= 256,
+                "the most a machine may see at {count} passes the 256 callers a \
+                 sandbox's door to the nix store takes: {}",
+                most(count)
+            );
+        }
         let (count, why) = counted(Some(std::ffi::OsStr::new("2")));
         let wrong = state("count-wrong").at_once(count);
         count_told(&wrong, why.as_deref());
