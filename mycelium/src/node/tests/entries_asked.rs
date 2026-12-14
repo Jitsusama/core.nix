@@ -39,7 +39,7 @@ enum Back {
     AsDeclared,
     /// What a room its maker reached may, a worker by its way in:
     /// tern's end carries its node's asks.
-    AsItsRoom,
+    AsItsWorker,
 }
 
 /// Where tern's node in `dir` listens.
@@ -166,9 +166,9 @@ async fn linked_as(dir: &Path, maker: Option<&str>, back: Back) -> [Node; 2] {
                               "owner": {"pid": P4242}});
         near_store.start_here(NEAR, presence, true);
     }
-    let near = if back == Back::AsItsRoom {
-        let room = vec![PipedToWorker(dial)];
-        node_sharing(&near_store, "skiff", room, None, &near_socket, None)
+    let near = if back == Back::AsItsWorker {
+        let piped = vec![PipedToWorker(dial)];
+        node_sharing(&near_store, "skiff", piped, None, &near_socket, None)
     } else {
         node_sharing(&near_store, "skiff", vec![dial], None, &near_socket, None)
     };
@@ -424,7 +424,7 @@ async fn a_session_reached_by_a_link_its_machine_dialled_is_asked_through_that_l
 #[tokio::test]
 async fn a_machine_that_asks_its_maker_is_told_its_maker_says_none_for_a_worker() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let _nodes = linked_as(dir.path(), Some("skiff"), Back::AsItsRoom).await;
+    let _nodes = linked_as(dir.path(), Some("skiff"), Back::AsItsWorker).await;
 
     let (first, mut said) = asks_tern_once_carried(dir.path(), &entries_of(NEAR)).await;
     assert_eq!(

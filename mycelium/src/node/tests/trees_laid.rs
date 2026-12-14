@@ -420,15 +420,15 @@ async fn a_machine_weighs_trees_that_name_no_quests_id_as_any_start() {
 /// placed a start a moment ago, as the session's own start is placed
 /// before its quest's trees', so tern holds all it may. It counts
 /// the starts it asks, as the clone of a node that carries a carry
-/// on does. Where `shared_room` says so, agent-rooms names tern, so
+/// on does. Where `for_agents` says so, agent-rooms names tern, so
 /// it takes any agent's start by no carry's line.
 pub(super) async fn carrying_to_tern_filled(
     dir: &Path,
-    shared_room: bool,
+    for_agents: bool,
 ) -> (Shared<Memory>, tokio::task::JoinHandle<()>) {
     let (mut shared, tern) = carrying_to_tern(dir, Some("HARBOR")).await;
     shared.carry_starts = Some(Arc::default());
-    if shared_room {
+    if for_agents {
         let socket = dir.join("skiff").join("work.sock");
         fs::write(socket.with_file_name(made::AGENTS), "tern\n").expect("named");
     }
@@ -457,9 +457,9 @@ pub(super) fn starts_counted(skiff: &Shared<Memory>) -> Arc<CarryStarts> {
 #[tokio::test]
 async fn the_trees_of_a_carry_kept_here_are_asked_of_a_machine_holding_all_it_may() {
     let agent = By::Agent(crate::declared::Kind::Fence);
-    for shared_room in [false, true] {
+    for for_agents in [false, true] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let (shared, _tern) = carrying_to_tern_filled(dir.path(), shared_room).await;
+        let (shared, _tern) = carrying_to_tern_filled(dir.path(), for_agents).await;
         let _stops = Stops(shared.stopped.clone());
         keeps_harbours_carry(&shared, "HARBOR", "tern", jiff::SignedDuration::ZERO);
         // Its session's start began there.
