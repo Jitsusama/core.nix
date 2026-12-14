@@ -5,6 +5,7 @@
   account,
   copied,
   graphical,
+  languageCommands,
   lib,
   noFonts,
   pkgs,
@@ -113,6 +114,7 @@ in
         "Options.qml"
         "Words.qml"
         "launcher/Provider.qml"
+        "launcher/Reached.js"
         "launcher/ReadyRows.qml"
         "launcher/Shared.js"
         "launcher/words.json"
@@ -123,6 +125,7 @@ in
       cp ${recorder} Recorder.qml
       cp ${(account graphical).xdg.configFile."quickshell/Theme.qml".source} Theme.qml
       cp ${../tests/asks-served.qml} shell.qml
+      cp ${languageCommands} commands.json
       cp ${../../../tests/lib/Expect.js} Expect.js
       cp ${../../../tests/lib/PlaceCase.qml} PlaceCase.qml
       cp ${../../../tests/lib/Until.qml} Until.qml

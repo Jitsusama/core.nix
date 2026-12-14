@@ -6,6 +6,7 @@
   copied,
   graphical,
   holds,
+  languageCommands,
   lib,
   noFonts,
   pkgs,
@@ -191,26 +192,6 @@
   the-launcher-catalogues-what-it-does =
     let
       qt = pkgs.qt6.qtdeclarative;
-      # The key language's commands by their whole names, each with whether
-      # it changes things, ends something or starts something, and whether
-      # it is asked before it's done, as the shell's Options.commands holds
-      # them.
-      named =
-        lib.filterAttrs (_: about: about ? command)
-          (builtins.fromTOML (builtins.readFile ../../keys/language.toml)).acts;
-      commands = pkgs.writeText "commands.json" (
-        builtins.toJSON (
-          lib.mapAttrs' (
-            _: about:
-            lib.nameValuePair about.command {
-              changes = about.changes or false;
-              ends = about.ends or false;
-              starts = about.starts or false;
-              costly = about.costly or false;
-            }
-          ) named
-        )
-      );
     in
     # Kept in Nix because each line copies a file Nix gives it beside the
     # cases, or sets what Qt's engine runs them with.
@@ -228,7 +209,7 @@
       cp ${../CommandBinding.js} CommandBinding.js
       cp ${../Commands.js} Commands.js
       cp ${../Ex.js} Ex.js
-      cp ${commands} commands.json
+      cp ${languageCommands} commands.json
       export QML_XHR_ALLOW_FILE_READ=1 HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1
       export QT_QPA_PLATFORM=offscreen FONTCONFIG_FILE=${noFonts}
       ${shellFolderLint}
