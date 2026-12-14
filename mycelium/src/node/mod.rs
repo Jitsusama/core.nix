@@ -43206,15 +43206,7 @@ esac
             "state": "working", "at": jiff::Timestamp::now().to_string(),
             "quest": "QEST-20261115-HARBOR",
         });
-        link::Frame::Presence {
-            session: session.to_owned(),
-            body: presence,
-            leases: None,
-            held: None,
-            started_by: None,
-            held_before: Vec::new(),
-            returning: None,
-        }
+        link::Frame::presence(session.to_owned(), presence)
     }
 
     /// Skiff's node linked to a tern the test plays, where HARBOR's

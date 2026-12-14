@@ -136,15 +136,7 @@ fn kept_link_saying(
                 messages: Vec::new(),
                 living: None,
             },
-            link::Frame::Presence {
-                session: lane.clone(),
-                body: json!({"session": lane}),
-                leases: None,
-                held: None,
-                started_by: None,
-                held_before: Vec::new(),
-                returning: None,
-            },
+            link::Frame::presence(lane.clone(), json!({"session": lane})),
         ];
         for word in words {
             let mut framed = serde_json::to_vec(&word).expect("a frame is written");
