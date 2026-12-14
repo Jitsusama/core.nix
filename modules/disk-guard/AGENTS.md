@@ -1788,9 +1788,7 @@ or launchd, and [`home.nix`][2] the account's.
   is inside what a class holds and never beside it: writing the file
   anew gives it back once no snapshot or copy reads the run either, and
   deleting the file gives back the whole run where nothing else names
-  it. The tally asks whether to stop by what it reads, a run and each
-  stretch read of one alike, so a run read in very many stretches keeps
-  no stop waiting. A count kept by a guard from before it
+  it. A count kept by a guard from before it
   read them says nothing of it, and no key, rather than none kept, and
   so does a class of swap files the account adds from the kernel's
   list where the count kept none, since no count read it. A file of
@@ -1798,7 +1796,13 @@ or launchd, and [`home.nix`][2] the account's.
   than all of it, and the tally takes them from the file only for a
   run no place reads whole, joining those that meet as it gathers
   them: a run a thousand snapshots read alike in ten thousand
-  stretches takes the megabyte or two one reader's would. The
+  stretches takes the megabyte or two one reader's would. The tally
+  asks whether to stop by what it reads, each file's name for a run
+  and each stretch read of one alike, gathered or read past, so a run
+  read in very many stretches or named by very many files keeps a
+  stop waiting no longer than one run takes. A run an item says longer
+  than a file of runs has a number for is kept as the longest there
+  is, so one damaged item costs no count. The
   figure moves no bar and no band, and nothing in the guard acts on it.
   The machine declares its classes as `account.classes`, each by name
   with its `roots`, who makes it (`made_by`) and what it's `for`; `each`

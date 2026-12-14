@@ -218,12 +218,11 @@ pub fn write(
         // The length's lowest bit says whether stretches follow, so a
         // run read whole, as nearly every run is, takes no byte more.
         // A length whose top bit is set has no room for it, and is
-        // refused rather than written as another: no disk keeps a run
-        // of eight exbibytes.
-        let Some(length) = (run.bytes / unit).checked_mul(2) else {
-            let long = format!("a run of {} bytes is too long to keep", run.bytes);
-            return Err(io::Error::new(io::ErrorKind::InvalidInput, long));
-        };
+        // held to the longest there is a number for rather than
+        // written as another or refused: no disk keeps a run of eight
+        // exbibytes, and an item that says one is damage to one run,
+        // which a refusal would have cost the disk its whole count.
+        let length = (run.bytes / unit).min(u64::MAX / 2) * 2;
         put(&mut body, length | u64::from(!read.is_empty()))?;
         if places.is_some() {
             put(&mut body, u64::from(run.place))?;
@@ -459,6 +458,12 @@ impl Kept {
         Ok(Some(self.of))
     }
 
+    /// How many stretches of the run last given are still in the
+    /// file, which `next_run` reads past where nobody took them.
+    pub fn unasked(&self) -> u64 {
+        self.stretches
+    }
+
     /// The next run, or none at the file's end. A run of a file that
     /// holds one place names place 0.
     pub fn next_run(&mut self) -> io::Result<Option<Run>> {
@@ -598,15 +603,16 @@ impl Tally {
 }
 
 /// How much a tally reads between asking whether to stop: a run is one
-/// and each stretch read of it one more, since a run read in very many
-/// stretches takes the tally as long as that many runs.
+/// for each file that names it and each stretch read of it one more,
+/// gathered or read past, since a run read in very many stretches or
+/// named by very many files takes the tally as long as that many runs.
 const ASKED_EVERY: u64 = 1 << 16;
 
 /// Counts every run `sources` hold once. `class_of` gives each place's
 /// class by the place's number, and there are `classes` classes. A run
 /// two files give different lengths for is as long as the longer says.
-/// None where `stop`, asked every 65,536 runs and stretches read, said
-/// to stop.
+/// None where `stop`, asked every 65,536 names of a run and stretches
+/// read, said to stop.
 pub fn tally(
     mut sources: Vec<Source>,
     class_of: &[u32],
@@ -645,8 +651,9 @@ pub fn tally(
         let mut bytes = 0;
         named.clear();
         read.clear();
-        // Whether a place reads it whole, and how long it is once read.
-        let (mut whole, mut of) = (false, 0);
+        // Whether a place reads it whole, how long it is once read,
+        // and how many stretches of it stay in their files.
+        let (mut whole, mut of, mut passed) = (false, 0, 0u64);
         while let Some(&Reverse((same, index, length, place))) = next.peek() {
             if same != at {
                 break;
@@ -662,8 +669,11 @@ pub fn tally(
                     .unwrap_or_default(),
             );
             // Read whole by one place, what another reads of it says
-            // nothing more, and stays in its file.
-            if !whole {
+            // nothing more, and stays in its file: read past all the
+            // same, which is work the next ask counts.
+            if whole {
+                passed = passed.saturating_add(source.kept.unasked());
+            } else {
                 match source.kept.stretches(&mut read)? {
                     Some(length) => of = of.max(length),
                     None => whole = true,
@@ -678,7 +688,10 @@ pub fn tally(
         } else {
             unread(bytes, of, &mut read)
         };
-        since += 1 + read.added;
+        since = since
+            .saturating_add(named.len() as u64)
+            .saturating_add(read.added)
+            .saturating_add(passed);
         tally.count(bytes, unread, &mut named, class_of);
     }
     Ok(Some(tally))

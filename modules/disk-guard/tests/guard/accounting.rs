@@ -559,6 +559,9 @@ mod said {
             let flat = words.replace('\n', " ");
             assert!(flat.contains(said), "{said:?} isn't said: {words}");
         }
+        let untrue = "until it is written anew";
+        let flat = words.replace('\n', " ");
+        assert!(!flat.contains(untrue), "{untrue:?} is said: {words}");
         // As a guard from before it read them kept its count, and as a
         // count of a disk of fresh files says.
         let mut before = super::counted(disk, 1_796_850_000.0);

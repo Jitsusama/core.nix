@@ -332,34 +332,85 @@ fn a_file_of_runs_of_another_layout_is_damage_and_one_that_says_none_is_of_the_f
     );
 }
 
-// A run read in very many stretches takes the tally as long as that
-// many runs: asked whether to stop by runs alone, a disk of a few
-// such runs would be read on for as long as they took.
-#[test]
-fn a_tally_asks_whether_to_stop_by_the_stretches_it_reads_too() {
-    let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("257.0.runs");
-    let mut parts = Vec::new();
-    for at in 0..4 {
-        let perforated = run(at * 100_000 * BLOCK, 80_000 * BLOCK, 0);
-        parts.extend((0..40_000).map(|stretch| partly(perforated, 2 * stretch, 1, 80_000)));
+/// A file of `runs` runs of eighty thousand blocks each, read whole or
+/// in forty thousand stretches each, as a tally's source.
+fn long_runs(path: &Path, runs: u64, in_stretches: bool) -> Source {
+    let (mut whole, mut parts) = (Vec::new(), Vec::new());
+    for at in 0..runs {
+        let long = run(at * 100_000 * BLOCK, 80_000 * BLOCK, 0);
+        if in_stretches {
+            parts.extend((0..40_000).map(|stretch| partly(long, 2 * stretch, 1, 80_000)));
+        } else {
+            whole.push(long);
+        }
     }
-    write(&path, None, &mut Vec::new(), &mut parts).unwrap();
+    write(path, None, &mut whole, &mut parts).unwrap();
+    Source {
+        kept: Kept::open(path).unwrap(),
+        places: vec![0],
+    }
+}
+
+/// How many runs a tally of `sources` counts, and how many times it
+/// asks whether to stop.
+fn asked_of(sources: Vec<Source>) -> (u64, u32) {
     let asked = std::cell::Cell::new(0);
     let never = || {
         asked.set(asked.get() + 1);
         false
     };
-    let source = Source {
-        kept: Kept::open(&path).unwrap(),
-        places: vec![0],
-    };
-    let whole = tally(vec![source], &[0], 1, &never).unwrap().unwrap();
-    assert_eq!(whole.runs, 4, "each run is counted: {whole:?}");
+    let whole = tally(sources, &[0], 1, &never).unwrap().unwrap();
+    (whole.runs, asked.get())
+}
+
+// A run read in very many stretches takes the tally as long as that
+// many runs, whether it gathers them or reads past them, and a run
+// very many files name as long as that many: asked whether to stop by
+// runs alone, a disk of a few such runs would be read on for as long
+// as they took.
+#[test]
+fn a_tally_asks_whether_to_stop_by_the_stretches_it_reads_too() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = |tree: u32| dir.path().join(format!("{tree}.0.runs"));
+    let one = vec![long_runs(&file(257), 4, true)];
     assert_eq!(
-        asked.get(),
-        2,
-        "four runs of forty thousand stretches each are asked of once more than four runs \
-         read whole are"
+        asked_of(one),
+        (4, 2),
+        "four runs of forty thousand stretches each are asked of other than once more than \
+         four runs read whole are"
+    );
+    // Alike, they are held once and each is still read.
+    let alike = vec![
+        long_runs(&file(257), 4, true),
+        long_runs(&file(258), 4, true),
+    ];
+    assert_eq!(
+        asked_of(alike),
+        (4, 4),
+        "eighty thousand stretches gathered of each run are asked of other than before each"
+    );
+    // The first reads each run whole, so the others' stay in their files.
+    let passed = vec![
+        long_runs(&file(257), 4, false),
+        long_runs(&file(258), 4, true),
+        long_runs(&file(259), 4, true),
+    ];
+    assert_eq!(
+        asked_of(passed),
+        (4, 4),
+        "eighty thousand stretches read past of each run are asked of other than before each"
+    );
+}
+
+#[test]
+fn a_tally_asks_whether_to_stop_by_the_files_that_name_a_run_too() {
+    let dir = tempfile::tempdir().unwrap();
+    let named = (0..8)
+        .map(|tree| long_runs(&dir.path().join(format!("{tree}.0.runs")), 10_000, false))
+        .collect();
+    assert_eq!(
+        asked_of(named),
+        (10_000, 2),
+        "ten thousand runs eight files each name are asked of as ten thousand names are"
     );
 }
