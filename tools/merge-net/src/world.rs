@@ -5,7 +5,7 @@
 //! is signed as theirs are, and they're found on the path rather than
 //! pinned.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::fs;
 use std::io::{BufRead as _, BufReader, Read as _, Seek as _, SeekFrom, Write as _};
 use std::os::unix::process::CommandExt as _;
@@ -20,7 +20,7 @@ use serde_json::{Value, json};
 use crate::elsewhere::Sent;
 use crate::holds;
 use crate::running;
-use crate::state::{now, short};
+use crate::state::{State, now, short};
 use crate::subtests;
 use crate::watch::{
     Changed, MOVED, Merged, UNCHECKED, UNCOMPARED, UNREACHED, UNSENT, World, untaken,
@@ -336,6 +336,10 @@ pub struct Real {
     pub moving: Mutex<()>,
     /// The runs nothing needs now, by commit and check, which are stopped.
     pub dropped: Mutex<BTreeSet<(String, String)>>,
+    /// How long each check's passes took, and when that was read: a
+    /// round builds hundreds of checks in minutes, and the results are
+    /// megabytes to read.
+    pub lasted: Mutex<Option<(Instant, HashMap<String, u64>)>>,
     /// Where the merge-net installed is, which the watch follows: once
     /// that's another build, this one is superseded.
     pub follow: Option<PathBuf>,
@@ -904,6 +908,50 @@ pub fn there_args(flake: &str, attribute: &str, takes: &str) -> Vec<String> {
     args
 }
 
+/// The word a door put before nix-offload reads for the cores a run asks
+/// it for, where a machine counts them before it lets a run reach the
+/// store. nix-offload itself doesn't read it, so where no such door
+/// stands it changes nothing.
+const CORES: &str = "NIX_OFFLOAD_CORES";
+
+/// Under how many seconds a check's passes say it needs few cores.
+const QUICK: u64 = 60;
+
+/// How long the lengths read from the results stand before they are read
+/// again. A pass kept meanwhile moves a check's figure by little, and a
+/// round, a search and the runs behind a round build at different
+/// commits at once, so no one commit's reading stands for them all.
+const READ_AGAIN: Duration = Duration::from_secs(300);
+
+/// The cores to ask a door for with `check`, whose passes took `took`
+/// seconds: two for one under a minute, and none said, so the door's own
+/// count or what the net's own environment says, for a longer one or
+/// one no pass says the length of. A VM test says none however quick,
+/// whole or `narrowed` to its subtests: it boots a machine, which takes
+/// the cores it was made with whatever was asked.
+///
+/// On 14 December a round built 318 checks, 164 of them in under a
+/// minute, and each asked for eight cores: 2544 in all, through a door
+/// that lets 96 cores of asks by in three minutes, so the round's length
+/// was the door's and its quick checks stood in line as long as its VM
+/// tests. With two for the quick ones the same round asks for 1560.
+pub fn cores_asked(check: &str, narrowed: bool, took: Option<u64>) -> Option<&'static str> {
+    let boots = narrowed || check.starts_with("vm-");
+    took.filter(|seconds| !boots && *seconds < QUICK)
+        .map(|_| "2")
+}
+
+/// The run of nix-offload that builds with `args`, saying `cores` to a
+/// door before it where there are some to say.
+fn offload(args: Vec<String>, cores: Option<&str>) -> Command {
+    let mut run = Command::new("nix-offload");
+    run.args(args);
+    if let Some(cores) = cores {
+        run.env(CORES, cores);
+    }
+    run
+}
+
 /// The longest an evaluation runs on a builder: one takes about 16
 /// seconds, and one past ten minutes is one that hangs.
 const EVALUATES_AT_MOST: &str = "600";
@@ -939,6 +987,27 @@ fn append_line(log: &Path, line: &str) {
 }
 
 impl Real {
+    /// How many seconds `check`'s passes took, as the state keeps them,
+    /// read anew where the last read is [`READ_AGAIN`] old at `now`; none
+    /// where it never passed.
+    fn took(&self, now: Instant, check: &str) -> Option<u64> {
+        let mut lasted = self.lasted.lock().unwrap_or_else(PoisonError::into_inner);
+        let read = lasted
+            .take()
+            .filter(|(at, _)| now.saturating_duration_since(*at) < READ_AGAIN)
+            .unwrap_or_else(|| (now, State::at(self.state.clone()).lasted()));
+        let took = read.1.get(check).copied();
+        *lasted = Some(read);
+        took
+    }
+
+    /// The run of nix-offload that builds `check` with `args`, asking a
+    /// door for the cores its passes say as of `now`; `narrowed` where it
+    /// builds only some of a VM test's subtests.
+    fn building(&self, now: Instant, check: &str, narrowed: bool, args: Vec<String>) -> Command {
+        offload(args, cores_asked(check, narrowed, self.took(now, check)))
+    }
+
     /// Build `check` at `commit` into `log`, or only the subtests `picked`
     /// names, as `run-subtests --there` builds them; none when it couldn't
     /// be started or ran past its time.
@@ -954,8 +1023,8 @@ impl Real {
         let mut clock = Clock::new(log, Instant::now());
         let takes = run(Command::new("nix-offload").args(["there", "--takes"])).unwrap_or_default();
         let args = build_args(&self.flake(commit), &self.system, check, picked, &takes);
-        let child = Command::new("nix-offload")
-            .args(args)
+        let child = self
+            .building(Instant::now(), check, !picked.is_empty(), args)
             .process_group(0)
             .stdin(Stdio::null())
             .stdout(output.try_clone().ok()?)
@@ -2350,6 +2419,151 @@ mod tests {
     }
 
     #[test]
+    fn only_a_quick_check_that_boots_nothing_asks_for_fewer_cores() {
+        assert_eq!(cores_asked("rust-a", false, Some(59)), Some("2"));
+        assert_eq!(cores_asked("rust-a", false, Some(0)), Some("2"));
+        assert_eq!(
+            cores_asked("rust-a", false, Some(60)),
+            None,
+            "a minute's check keeps the door's count"
+        );
+        assert_eq!(cores_asked("rust-a", false, Some(2275)), None);
+        assert_eq!(
+            cores_asked("rust-a", false, None),
+            None,
+            "no pass kept says nothing of how long it takes"
+        );
+        assert_eq!(
+            cores_asked("vm-a", false, Some(40)),
+            None,
+            "a VM test boots a machine, however quick its passes"
+        );
+        assert_eq!(
+            cores_asked("rust-a", true, Some(40)),
+            None,
+            "a run narrowed to subtests boots a machine too"
+        );
+    }
+
+    #[test]
+    fn a_run_says_its_cores_only_where_it_has_some_to_say() {
+        let said = |cores| -> Vec<(String, Option<String>)> {
+            offload(vec!["there".to_owned()], cores)
+                .get_envs()
+                .map(|(word, value)| {
+                    (
+                        word.to_string_lossy().into_owned(),
+                        value.map(|value| value.to_string_lossy().into_owned()),
+                    )
+                })
+                .collect()
+        };
+        assert_eq!(
+            said(Some("2")),
+            [("NIX_OFFLOAD_CORES".to_owned(), Some("2".to_owned()))],
+            "a quick check's run didn't say its two cores"
+        );
+        assert!(
+            said(None).is_empty(),
+            "a run with no cores to say set a word all the same: {:?}",
+            said(None)
+        );
+    }
+
+    #[test]
+    fn how_long_a_check_took_is_read_again_only_minutes_on() {
+        let (net, root) = a_net("took", &json!([]));
+        let state = crate::state::State::at(net.state.clone());
+        let log = state.log("aaaa", "vm-a", 1);
+        let passed = |seconds| {
+            state
+                .record(
+                    "aaaa",
+                    "vm-a",
+                    crate::state::Ran::Passed,
+                    Some(0),
+                    &log,
+                    seconds,
+                )
+                .unwrap();
+        };
+        let began = Instant::now();
+        passed(40);
+        assert_eq!(net.took(began, "vm-a"), Some(40));
+        assert_eq!(net.took(began, "vm-b"), None, "vm-b never passed");
+        passed(900);
+        assert_eq!(
+            net.took(
+                began + READ_AGAIN.saturating_sub(Duration::from_secs(1)),
+                "vm-a"
+            ),
+            Some(40),
+            "a round reads its checks' lengths once, not for each of them, \
+             whichever commits its runs are at"
+        );
+        assert_eq!(
+            net.took(began + READ_AGAIN, "vm-a"),
+            Some(900),
+            "the lengths are read again once they have stood their minutes"
+        );
+        passed(10);
+        assert_eq!(
+            net.took(began + READ_AGAIN + Duration::from_secs(1), "vm-a"),
+            Some(900),
+            "a reading made anew stands its own minutes, not read at each ask after"
+        );
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn the_run_that_builds_a_check_asks_by_what_its_passes_took() {
+        let (net, root) = a_net("building", &json!([]));
+        let state = crate::state::State::at(net.state.clone());
+        let passed = |check: &str, seconds| {
+            let log = state.log("aaaa", check, 1);
+            state
+                .record(
+                    "aaaa",
+                    check,
+                    crate::state::Ran::Passed,
+                    Some(0),
+                    &log,
+                    seconds,
+                )
+                .unwrap();
+        };
+        passed("rust-quick", 40);
+        passed("rust-slow", 900);
+        passed("vm-quick", 40);
+        let now = Instant::now();
+        let asks = |check: &str, narrowed: bool| -> Vec<Option<String>> {
+            net.building(now, check, narrowed, vec!["there".to_owned()])
+                .get_envs()
+                .filter(|(word, _)| word.to_str() == Some(CORES))
+                .map(|(_, value)| value.map(|value| value.to_string_lossy().into_owned()))
+                .collect()
+        };
+        assert_eq!(
+            asks("rust-quick", false),
+            [Some("2".to_owned())],
+            "the run of a check whose passes took 40 seconds didn't ask for two cores"
+        );
+        for (check, narrowed, why) in [
+            ("rust-slow", false, "its passes took 900 seconds"),
+            ("rust-new", false, "no pass of it is kept"),
+            ("vm-quick", false, "it boots a machine"),
+            ("rust-quick", true, "it is narrowed to subtests"),
+        ] {
+            assert!(
+                asks(check, narrowed).is_empty(),
+                "the run of {check} said cores to a door, though {why}: {:?}",
+                asks(check, narrowed)
+            );
+        }
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
     fn a_search_builds_only_the_subtests_it_was_narrowed_to() {
         let flake = "github:o/core/abc";
         assert_eq!(
@@ -2639,6 +2853,7 @@ mod tests {
             branch: "main".to_owned(),
             moving: Mutex::new(()),
             dropped: Mutex::default(),
+            lasted: Mutex::default(),
             follow: None,
         };
         fs::create_dir_all(&net.state).unwrap();
