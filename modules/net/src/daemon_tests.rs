@@ -4,8 +4,7 @@ use std::path::PathBuf;
 use serde_json::{Value, json};
 
 use super::{
-    HEARD_FOR, Hearing, KeptTvs, REPORTED, away_at_start, heard_at_start, listed_short, met_said,
-    switch_heard,
+    HEARD_FOR, Home, KeptTvs, REPORTED, away_at_start, heard_at_start, listed_short, switch_heard,
 };
 use crate::model::{SCHEMA, SourceState, kept_from};
 use crate::sources::samsung::{self, tests::MAC, tests::answer};
@@ -155,19 +154,27 @@ fn a_start_is_away_only_where_the_record_before_it_carries_away() {
     );
 }
 
-/// A round's reads, as `Hearing::round` takes them: the modem answering,
-/// and the switch's report stamped `ago` seconds before the round.
+/// A round's reads, as `Home::round` takes them: the modem answering,
+/// the switch's report stamped `ago` seconds before the round, or one
+/// stamped at `at` by the clock, which rounds after it find unchanged.
 #[derive(Clone, Copy)]
 enum Read {
     Modem,
     Switch(u64),
+    SwitchAt(u64),
     Neither,
 }
 
-/// Whether each round of `reads` met its TVs as away, from `hearing`,
-/// the first round at `start` and each after it `apart` seconds on, with
-/// the record saying away where `away`.
-fn met(mut hearing: Hearing, reads: &[Read], start: u64, apart: u64, away: bool) -> Vec<bool> {
+/// How each round of `reads` met its TVs, from `home`, the first round at
+/// `start` and each after it `apart` seconds on, with the record saying
+/// away where `away`: as away's or not, and the journal's line.
+fn rounds(
+    mut home: Home,
+    reads: &[Read],
+    start: u64,
+    apart: u64,
+    away: bool,
+) -> Vec<(bool, Option<String>)> {
     let mut now = start;
     reads
         .iter()
@@ -175,13 +182,30 @@ fn met(mut hearing: Hearing, reads: &[Read], start: u64, apart: u64, away: bool)
             let (modem, switch) = match *read {
                 Read::Modem => (true, Err("no report".to_owned())),
                 Read::Switch(ago) => (false, Ok(answering(now - ago))),
+                Read::SwitchAt(at) => (false, Ok(answering(at))),
                 Read::Neither => (false, Err("no report".to_owned())),
             };
-            let meets_away = hearing.round(modem, &switch, away, now);
+            let met = home.round(modem, &switch, away, now);
             now += apart;
-            meets_away
+            (met.away, met.said)
         })
         .collect()
+}
+
+/// Whether each round of `reads` met its TVs as away's, as `rounds` says.
+fn met(home: Home, reads: &[Read], start: u64, apart: u64, away: bool) -> Vec<bool> {
+    rounds(home, reads, start, apart, away)
+        .into_iter()
+        .map(|(away, _)| away)
+        .collect()
+}
+
+/// A hearing at `at` by the clock, of the modem, with no round missed.
+fn heard_at(at: u64) -> Home {
+    Home {
+        at: Some(at),
+        ..Home::default()
+    }
 }
 
 fn answering(read_at: u64) -> switch::Report {
@@ -197,11 +221,12 @@ fn answering(read_at: u64) -> switch::Report {
 #[test]
 fn a_round_is_met_as_away_only_after_two_rounds_running_hear_neither() {
     const NOW: u64 = 1_800_000_000;
-    use Read::{Modem, Neither, Switch};
+    use Read::{Modem, Neither, Switch, SwitchAt};
     // Rounds a minute apart, as on a quick round, and a minute and a
-    // half, as on a slow one: the count, not the time, decides.
+    // half, as on a slow one: within `HEARD_FOR` of the last that heard,
+    // the count, not the time, decides.
     for apart in [60, 90] {
-        let cases: [(&str, &[Read], &[bool]); 5] = [
+        let cases: [(&str, &[Read], &[bool]); 7] = [
             (
                 "heard, missed, missed, heard",
                 &[Modem, Neither, Neither, Modem],
@@ -223,6 +248,16 @@ fn a_round_is_met_as_away_only_after_two_rounds_running_hear_neither() {
                 &[false, false],
             ),
             (
+                "a reader's worst round, its report four minutes fifty old",
+                &[Switch(290), Neither],
+                &[false, false],
+            ),
+            (
+                "a report found unchanged, which is a miss",
+                &[Modem, SwitchAt(NOW + 30), SwitchAt(NOW + 30), Neither],
+                &[false, false, false, true],
+            ),
+            (
                 "no round ever heard home",
                 &[Neither, Neither],
                 &[true, true],
@@ -230,39 +265,145 @@ fn a_round_is_met_as_away_only_after_two_rounds_running_hear_neither() {
         ];
         for (case, reads, want) in cases {
             assert_eq!(
-                met(Hearing::default(), reads, NOW, apart, false),
+                met(Home::default(), reads, NOW, apart, false),
                 want,
                 "{case}, {apart} s apart, met its rounds otherwise"
             );
         }
     }
     assert_eq!(
-        met(Hearing::default(), &[Modem, Modem], NOW, 60, true),
+        met(Home::default(), &[Modem, Modem], NOW, 60, true),
         [true, true],
         "a round heard home where the last record said away"
     );
+    assert_eq!(
+        met(Home::default(), &[Switch(301), Neither], NOW, 60, false),
+        [true, true],
+        "a report five minutes and a second old was heard"
+    );
+    // Past three minutes the time decides: rounds whose reads took over
+    // two minutes meet a missed read after one heard as away.
+    for (apart, want) in [(179, [false, false]), (181, [false, true])] {
+        assert_eq!(
+            met(Home::default(), &[Modem, Neither], NOW, apart, false),
+            want,
+            "a missed read {apart} s after one heard was met otherwise"
+        );
+    }
+}
+
+#[test]
+fn a_report_standing_over_a_move_is_a_miss_not_a_hearing() {
+    const NOW: u64 = 1_800_000_000;
+    // The last round, a minute ago, heard the report stamped 40 s before
+    // it; the machine has moved and the reader hasn't written since.
+    let before = Home {
+        at: Some(NOW - 60),
+        reported: Some(NOW - 100),
+        ..Home::default()
+    };
+    assert_eq!(
+        met(
+            before,
+            &[Read::SwitchAt(NOW - 100), Read::Neither],
+            NOW,
+            60,
+            false
+        ),
+        [false, true],
+        "a report standing over a move held a second round home"
+    );
+}
+
+#[test]
+fn the_journal_says_once_each_time_tvs_turn_and_why() {
+    const NOW: u64 = 1_800_000_000;
+    use Read::{Modem, Neither};
+    let said: Vec<Option<String>> = rounds(
+        heard_at(NOW - 60),
+        &[Neither, Neither, Neither, Modem, Modem],
+        NOW,
+        60,
+        false,
+    )
+    .into_iter()
+    .map(|(_, said)| said)
+    .collect();
+    assert_eq!(
+        said,
+        [
+            None,
+            Some(
+                "net: TVs are met as away, as 2 rounds running heard neither the modem nor the \
+                 switch"
+                    .to_owned()
+            ),
+            None,
+            Some("net: TVs are met at home again".to_owned()),
+            None,
+        ],
+        "a turn wasn't said once, or no turn was"
+    );
+    for (home, now, away, why) in [
+        (Home::default(), NOW, true, "the last record was away"),
+        (
+            Home::default(),
+            NOW,
+            false,
+            "no round since net started has heard the modem or the switch",
+        ),
+        (
+            heard_at(NOW),
+            NOW + 6 * 3600,
+            false,
+            "no round has heard the modem or the switch in the last 3 min by the clock",
+        ),
+    ] {
+        let mut home = home;
+        let met = home.round(false, &Err("no report".to_owned()), away, now);
+        assert!(met.away, "a start away was met at home");
+        assert_eq!(
+            met.said,
+            Some(format!("net: TVs are met as away, as {why}")),
+            "a start away said otherwise why"
+        );
+    }
 }
 
 #[test]
 fn a_round_after_a_suspend_or_a_clock_set_back_is_met_as_away() {
     const NOW: u64 = 1_800_000_000;
-    let heard = Hearing {
-        at: Some(NOW),
-        missed: 0,
-    };
     for (case, now, want) in [
         ("a round missed after one heard", NOW + 60, false),
         ("the last a hearing holds", NOW + HEARD_FOR, false),
+        (
+            "a lid closed at home opened ten minutes on",
+            NOW + 600,
+            true,
+        ),
         ("a lid closed at home opened hours on", NOW + 6 * 3600, true),
         ("a clock set back past the hearing", NOW - 60, true),
     ] {
-        let mut hearing = heard;
+        let mut home = heard_at(NOW);
         assert_eq!(
-            hearing.round(false, &Err("no report".to_owned()), false, now),
+            home.round(false, &Err("no report".to_owned()), false, now)
+                .away,
             want,
             "{case} was met otherwise"
         );
     }
+    // A lid shut four minutes, under `REPORTED`, wakes to the report it
+    // left: unchanged since the round before the lid shut, it's a miss.
+    let mut home = Home {
+        at: Some(NOW),
+        reported: Some(NOW - 10),
+        ..Home::default()
+    };
+    assert!(
+        home.round(false, &Ok(answering(NOW - 10)), false, NOW + 240)
+            .away,
+        "a report left from before a suspend held the wake home"
+    );
 }
 
 #[test]
@@ -293,39 +434,33 @@ fn a_start_meets_a_missed_read_at_home_where_its_record_heard_home_lately() {
             true,
         ),
     ] {
-        let hearing = Hearing::started(&kept_from(&record(modem)));
+        let home = Home::started(&kept_from(&record(modem)));
         assert_eq!(
-            met(hearing, &[Read::Neither], AT + ago, 60, false),
+            met(home, &[Read::Neither], AT + ago, 60, false),
             [want],
             "{case} met its first missed read otherwise"
         );
     }
-}
-
-#[test]
-fn the_journal_says_once_each_time_tvs_turn_away_or_home() {
-    let away = met_said(None, true).expect("a start away is said");
-    assert!(away.contains("met as away"), "{away}");
-    let said: Vec<Option<&str>> = [
-        (None, false),
-        (Some(false), false),
-        (Some(false), true),
-        (Some(true), true),
-        (Some(true), false),
-    ]
-    .into_iter()
-    .map(|(was, met)| met_said(was, met))
-    .collect();
+    // A restart whose record heard the switch finds its report unchanged:
+    // the record's hearing holds that round home, but the stamp isn't
+    // heard anew, so a second round hearing neither is away.
+    let mut switch = json!({"name": "switch", "what": "", "state": "answering"});
+    switch["read_at"] = json!(AT - 50);
+    let modem = json!({"name": "modem", "what": "", "state": "unreachable"});
+    let written = json!({"schema": SCHEMA, "collected_at": AT,
+                         "sources": [modem, switch], "devices": [], "links": []})
+    .to_string();
+    let home = Home::started(&kept_from(&written));
     assert_eq!(
-        said,
-        [
-            None,
-            None,
-            Some(away),
-            None,
-            Some("net: TVs are met at home again")
-        ],
-        "a turn wasn't said, or no turn was"
+        met(
+            home,
+            &[Read::SwitchAt(AT - 50), Read::Neither],
+            AT + 30,
+            60,
+            false
+        ),
+        [false, true],
+        "a restart took its record's switch report as heard anew"
     );
 }
 
@@ -347,6 +482,16 @@ fn a_switch_report_is_heard_only_fresh_by_the_wall_clock_in_this_nets_shape() {
             "stamped as a slow reader's round began",
             Ok(answering(NOW - REPORTED)),
             true,
+        ),
+        (
+            "from a reader's worst round",
+            Ok(answering(NOW - 290)),
+            true,
+        ),
+        (
+            "five minutes and a second old",
+            Ok(answering(NOW - 301)),
+            false,
         ),
         (
             "left from before a suspend",
@@ -404,6 +549,26 @@ fn a_start_takes_home_as_heard_when_the_record_before_it_heard_either() {
         (
             "the switch alone, its report left from before a suspend",
             written("unreachable", "answering", AT - 6 * 3600),
+            None,
+        ),
+        (
+            "the switch alone, from a reader's worst round",
+            written("unreachable", "answering", AT - 290),
+            Some(AT),
+        ),
+        (
+            "the switch alone, its report five minutes and a second old",
+            written("unreachable", "answering", AT - 301),
+            None,
+        ),
+        (
+            "the switch alone, its report stamped after the record",
+            written("unreachable", "answering", AT + 1),
+            None,
+        ),
+        (
+            "the switch alone, with no stamp",
+            written("unreachable", "answering", AT).replacen(&format!(r#","read_at":{AT}"#), "", 1),
             None,
         ),
         (
