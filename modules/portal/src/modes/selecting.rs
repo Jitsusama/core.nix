@@ -556,6 +556,28 @@ mod tests {
         assert_eq!(modes.mode, Mode::Normal, "the w went to the cell");
     }
 
+    /// `o` and `O` open a line and type on it in his editor, and
+    /// the one line a cell has to type on is its prompt: he went
+    /// to type by `o`, was told the text can't be changed, and
+    /// typed a second later (his journal of 2026-12-14).
+    #[test]
+    fn the_keys_that_open_a_line_to_type_on_give_the_cell_the_keys() {
+        let gave = [Does::Scroll(Move::Bottom)];
+        for opens in ["o", "O", "3o"] {
+            let mut modes = normal();
+            let keys: Vec<Event> = opens.chars().map(letter).collect();
+            assert_eq!(pressed(&mut modes, &keys), gave, "{opens} from Normal");
+            assert_eq!(modes.mode, Mode::Cell, "{opens} kept the keys");
+            assert_eq!(modes.note, None, "{opens} said something");
+            let sent = pressed(&mut modes, &[letter('x')]);
+            assert_eq!(sent, [Does::Send(b"x".to_vec())], "after {opens}");
+        }
+        // Over a selection neither types: `O` says what it said.
+        let mut modes = normal();
+        pressed(&mut modes, &[letter('v'), letter('O')]);
+        assert_eq!(modes.mode, Mode::Normal, "O typed over a selection");
+    }
+
     #[test]
     fn every_key_of_vim_s_that_begins_typing_gives_the_cell_the_keys() {
         let gave = [Does::Scroll(Move::Bottom)];
