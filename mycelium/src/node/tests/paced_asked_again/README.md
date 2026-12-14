@@ -10,3 +10,7 @@ take a case more.
   return is held, the telling is held whole. Told late, once what
   held the return is gone, it is held by how it opens: what held the
   return, and on which machine, said by that machine's name.
+- `taken.rs`: what the node's log says as a look takes a carry the
+  node made itself to bring its session back: the session, as whom,
+  and when the carry's line says it was carried on, the line held
+  whole.
