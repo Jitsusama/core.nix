@@ -60,6 +60,20 @@ pub struct Hold {
     pub memory: u64,
 }
 
+/// How spend-watch's collection stands for a thing with no figure of
+/// its own to say.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SpendSeen {
+    /// Read, and shown: a thing it says nothing of spent none.
+    Read,
+    /// Not read at all: what a thing spent is unread. None is a figure,
+    /// said only of a day that was read.
+    Unread,
+    /// Read while the screen is shared: no amount is said, and none is
+    /// an amount, a false one there.
+    Hidden,
+}
+
 /// The realm, as last heard.
 pub struct Survey<'a> {
     /// The places' words.
@@ -86,10 +100,9 @@ pub struct Survey<'a> {
     /// which say why no figure of it is said while spend-watch still
     /// runs; none where it holds no rent, or holds a reading of now.
     pub rent_lapsed: Option<Vec<String>>,
-    /// Whether spend-watch's collection was read at all. Where it
-    /// wasn't, what a thing spent is unread, never none: none is a
-    /// figure, said only of a day that was read.
-    pub spend_read: bool,
+    /// How spend-watch's collection stands, which says what a thing
+    /// with no figure of its own says of what it spent.
+    pub spend_seen: SpendSeen,
     /// What a session spent today, in dollars, by pi's id for it, and
     /// whether that is an estimate; none where spend-watch says none.
     pub spent: &'a dyn Fn(&str) -> Option<(f64, bool)>,
@@ -606,7 +619,7 @@ pub(crate) mod fixture {
                 networks: of("network"),
                 cells: &CELLS,
                 holds: &self.holds,
-                spend_read: true,
+                spend_seen: super::SpendSeen::Read,
                 spent: &spent,
                 landed: &landed,
                 acts_of: &no_acts,

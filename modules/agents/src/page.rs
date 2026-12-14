@@ -15,7 +15,7 @@ use serde_json::{Map, Value, json};
 use crate::ready::{self, Made};
 use crate::realm::Realm;
 use crate::spoken::Spoken;
-use crate::survey::Cell;
+use crate::survey::{Cell, SpendSeen};
 
 /// The mark of a check, and of Health's part, that isn't well.
 pub const CAUTION: &str = "caution";
@@ -285,6 +285,19 @@ pub fn moment(place: &str, id: &str, name: &str, time: &Value) -> Row {
     Row::new(place, id, "figure", name)
         .side(vec![time.clone()])
         .acts(vec![json!({"key": "verb:copy", "copy": time})])
+}
+
+/// What a page's AI Spend says with no figure to say: none where
+/// spend-watch was read and says none, unread where it wasn't read at
+/// all, as the top's AI Spend and a cell's say it, and nothing while the
+/// screen is shared, where the row keeps its place with an empty side.
+#[must_use]
+pub fn unspent(spoken: &Spoken, seen: SpendSeen) -> Vec<Value> {
+    match seen {
+        SpendSeen::Read => vec![said(spoken.word("agents/none"))],
+        SpendSeen::Unread => vec![said(spoken.unread())],
+        SpendSeen::Hidden => Vec::new(),
+    }
 }
 
 /// AI Spend's figures on the page at `place`: the costliest of `spent`
