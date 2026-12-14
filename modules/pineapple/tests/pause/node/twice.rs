@@ -90,14 +90,14 @@ fn a_name_two_realms_list_is_given_a_stop_in_each_and_again_only_where_it_failed
     );
     let temps = ["work", "personal"].map(|realm| {
         let run = format!("run --realm {realm} --need machine=builder");
-        let own = format!("/{NAME}.new.{realm}.$$");
+        let own = format!("\nname='{NAME}'\nplace='.{realm}'\n");
         asked_with(&here, &run).iter().all(|run| run.contains(&own))
     });
     assert_eq!(
         temps,
         [true, true],
-        "and each run writes its copy under a name that holds its realm, so two \
-         at once share none, whatever their shells' numbers: {:?}",
+        "and each run is told its realm for the name it writes its copy under, so \
+         two at once share none, whatever their shells' numbers: {:?}",
         here.asked
     );
     let _ = fs::remove_dir_all(&state);

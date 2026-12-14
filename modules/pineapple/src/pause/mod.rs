@@ -58,7 +58,7 @@ pub use told::{recorded, refused_again, said};
 pub use words::{LINE_MOST, SAID_MOST, THIS_MACHINE, named, one_line, typed};
 
 pub use reach::Reached;
-use words::{couldnt, quoted};
+use words::couldnt;
 
 use crate::resume;
 
