@@ -46,7 +46,7 @@ onLinux {
         && timer.AccuracySec == "10s"
         && !(timer ? RandomizedDelaySec)
         && lib.elem "timers.target" wanted
-        && lib.hasPrefix "${lib.getExe pkgs.nodejs} --max-old-space-size=3072 " (
+        && lib.hasPrefix "${lib.getExe pkgs.nodejs} --max-old-space-size=3584 " (
           first service.Service.ExecStart
         )
         && lib.hasSuffix "/scripts/measure.ts" (first service.Unit.ConditionPathExists)
