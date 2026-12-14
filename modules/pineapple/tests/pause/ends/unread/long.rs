@@ -250,30 +250,35 @@ fn the_first_machine_owed_gives_way_where_it_has_no_room_and_every_one_is_counte
 }
 
 #[test]
-fn the_first_machine_owed_keeps_its_name_beside_stops_of_forty_characters_however_many() {
+fn a_first_machine_of_forty_characters_keeps_its_name_unless_it_or_its_realm_is_marked() {
     let forty = |of: &str| format!("{of}{}", "s".repeat(40 - of.chars().count()));
     let ids =
         |of: &str| -> Vec<String> { (1000..2100).map(|at| forty(&format!("{of}{at}"))).collect() };
-    let owed = |machine: &str, ids: &[String]| -> Vec<Took> {
+    let owed = |(machine, realm): (&str, &str), ids: &[String]| -> Vec<Took> {
         let one = |id: &String| Took {
-            realm: Some(forty("realm")),
+            realm: Some(forty(realm)),
             ..row(&forty(machine), HOLDS_ON.to_owned(), id)
         };
         ids.iter().map(one).collect()
     };
     let (ours, theirs, others) = (ids("a"), ids("b"), ids("c"));
-    // The line where the first machine owed is called by `first`.
-    let lined = |first: &str| {
-        let mut took = [owed(first, &ours), owed("2", &theirs)].concat();
+    // The line where the first machine owed and its realm open as
+    // `first` has them.
+    let lined = |first: (&str, &str)| {
+        let mut took = [owed(first, &ours), owed(("2", "realm"), &theirs)].concat();
         for (machine, other) in others.iter().enumerate().take(999) {
             took.extend(owed(
-                &(machine + 3).to_string(),
+                (&(machine + 3).to_string(), "realm"),
                 std::slice::from_ref(other),
             ));
         }
         said(2 * pause::LINE_MOST, &took)
     };
-    let (line, marked) = (lined("1"), lined("\u{e9}"));
+    let line = lined(("1", "realm"));
+    // A letter from outside ASCII, marked as perhaps not to the
+    // letter, and a character never drawn, marked as not, which is
+    // the narrower mark; and the first of them in the realm.
+    let marked = [("\u{e9}", "realm"), ("\u{ad}", "realm"), ("1", "\u{e9}")].map(lined);
     assert!(
         line.chars().count() == pause::LINE_MOST - 16
             && line.ends_with(&format!(
@@ -284,20 +289,23 @@ fn the_first_machine_owed_keeps_its_name_beside_stops_of_forty_characters_howeve
                 ours[..40].join(", "),
                 theirs[..40].join(", ")
             ))
-            && marked.chars().count() <= pause::LINE_MOST
-            && marked.ends_with(&format!(
-                "; 1001 machines (for {} and 3159 more) {HOLDS_ON}",
-                ours[..40].join(", ")
-            )),
+            && marked
+                .iter()
+                .all(|marked| marked.chars().count() <= pause::LINE_MOST
+                    && marked.ends_with(&format!(
+                        "; 1001 machines (for {} and 3159 more) {HOLDS_ON}",
+                        ours[..40].join(", ")
+                    ))),
         "a first machine whose name, realm and stops' ids are forty characters each \
          keeps its name on a line long before it, where no second machine fits \
          beside it and a thousand are counted with stops only they are owed, though \
          it and they are owed more stops than a line names and each count runs to \
          four figures; 16 characters are left of what the line may hold, which \
-         a mark on that name passes, so a first machine of forty characters \
-         with a letter from outside ASCII is counted with the rest: {} {}",
+         either mark on that name or its realm passes, so a first machine of \
+         forty characters with a letter from outside ASCII, or a character \
+         never drawn, in it or its realm is counted with the rest: {} {:?}",
         line.chars().count(),
-        marked.chars().count()
+        marked.each_ref().map(|marked| marked.chars().count())
     );
 }
 

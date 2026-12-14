@@ -68,9 +68,10 @@ pub fn typed(word: &str) -> String {
     }
 }
 
-/// What this machine is called where its kernel gives it no name:
-/// words of pineapple's own, which the line of a stop on everything
-/// says as they are, and not in quotes as a name some machine chose.
+/// What this machine is called where its name can't be read or
+/// reads as nothing: words of pineapple's own, which the line of a
+/// stop on everything says as they are of this machine, and not in
+/// quotes as a name some machine chose.
 pub const THIS_MACHINE: &str = "this machine";
 
 /// `text` as one word for sh, in single quotes.

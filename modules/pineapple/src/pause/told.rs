@@ -44,10 +44,12 @@ impl Owed<'_> {
     /// records are owed back in brackets by its name, each stop's id
     /// as [`stops_named`] says them, so one can't write a line of its
     /// own. The machine and its realm are each said as a give's line
-    /// that names no words to type says a name ([`called`],
-    /// [`near`]), so neither passes for the brackets beside it.
+    /// that names no words to type says a name ([`words::machine`],
+    /// [`near`]), so neither passes for the brackets beside it. One
+    /// owed is never this machine, so the words that stand for this
+    /// one are a name it chose, in quotes.
     fn said(&self) -> String {
-        let machine = called(self.machine);
+        let machine = words::machine(self.machine);
         let stops = stops_named(&self.stops);
         match self.realm {
             Some(realm) => format!("{machine} (in {}, for {stops})", near(realm)),
@@ -57,17 +59,28 @@ impl Owed<'_> {
 }
 
 /// A machine as this line names it: by the rule for a name
-/// ([`words::machine`]), and this machine, where its kernel gave it
-/// no name, by the words that stand for it ([`THIS_MACHINE`]), which
-/// are pineapple's own and so not in quotes. A far machine calling
-/// itself by those words reads as this one, as one calling itself
-/// by this machine's name does.
-fn called(name: &str) -> String {
-    if name == THIS_MACHINE {
+/// ([`words::machine`]), but for this machine where it goes by the
+/// words that stand for it (`ours`, as [`unnamed_here`] and the
+/// caller tell it), which are pineapple's own and so not in quotes.
+fn called(name: &str, ours: bool) -> String {
+    if ours && name == THIS_MACHINE {
         name.to_owned()
     } else {
         words::machine(name)
     }
+}
+
+/// Whether this machine goes by the words that stand for it
+/// ([`THIS_MACHINE`]) among `took`: its own is the first of them,
+/// which a stop and each undo put ahead of the machines beyond it.
+/// Only then are those words said bare, and only of a machine in
+/// no realm, as this one is. On a machine that has a name, and of
+/// one in a realm or owed a record, they are a name some far
+/// machine chose, in quotes. A far machine in no realm calling
+/// itself by them where this one goes by them reads as this one,
+/// as one calling itself by this machine's name does.
+fn unnamed_here(took: &[Took]) -> bool {
+    took.first().is_some_and(|one| one.machine == THIS_MACHINE)
 }
 
 /// The machines whose sessions park for a stop that `took`, each once.
@@ -193,7 +206,8 @@ fn said_after(act: &str, noted: bool) -> &'static str {
 /// and by a few words of the rest, and without, whole of each. A
 /// machine whose sessions park and one ahead of the steps it
 /// couldn't take are said as one owed a record is ([`Owed::said`]),
-/// and a realm beside one so too, in brackets after it.
+/// but for this one where it has no name ([`called`]), and a realm
+/// beside one so too, in brackets after it.
 fn said_as(
     act: &str,
     took: &[Took],
@@ -202,6 +216,7 @@ fn said_as(
     once: bool,
 ) -> (String, bool) {
     let reached = recorded(took);
+    let ours = unnamed_here(took);
     let count = match sessions {
         Some(1) => "1 session".to_owned(),
         Some(count) => format!("{count} sessions"),
@@ -210,7 +225,7 @@ fn said_as(
     let mut line = if reached.is_empty() {
         format!("{act} nothing fully")
     } else {
-        let on: Vec<String> = reached.iter().map(|one| called(one)).collect();
+        let on: Vec<String> = reached.iter().map(|one| called(one, ours)).collect();
         format!("{act} {count} on {}", listed(&on))
     };
     // A look undoes nothing while one stop's record is unread or
@@ -242,7 +257,7 @@ fn said_as(
             }
             continue;
         }
-        let machine = called(&one.machine);
+        let machine = called(&one.machine, ours && one.realm.is_none());
         let at = match &one.realm {
             Some(realm) => format!("{machine} (in {})", near(realm)),
             None => machine,
@@ -312,8 +327,8 @@ fn said_as(
 /// never do beside a name and a realm of forty that are each
 /// said bare, however many the stops: by under a hundred
 /// characters while those words are as long as they are, which a
-/// case holds. A mark on that name takes more than is left, so
-/// that machine is counted with the rest. There is always room
+/// case holds. A mark on that name or that realm takes more than
+/// is left, so that machine is counted with the rest. There is always room
 /// for every machine counted with their stops, since those are told
 /// in a quarter of a line (`NAMES_MOST`) and a count of the rest at
 /// most.
@@ -631,12 +646,19 @@ mod tests {
             stop: "s1".to_owned(),
         };
         let no = "couldn't resume there: no";
+        // This machine's own, the first as each undo has it: its
+        // sessions park though a step of its own failed.
+        let here = |machine: &str| Took {
+            recorded: true,
+            ..took(machine, None, &[no])
+        };
         let line = said(
             "resuming",
             &[
+                here(THIS_MACHINE),
                 took("my room", None, &[]),
                 took("\u{200b}", None, &[]),
-                took(THIS_MACHINE, None, &[no]),
+                took(THIS_MACHINE, Some("work"), &[no]),
                 took("it's", Some("wo'rk"), &[no]),
                 took(" ", Some("a realm"), &[no]),
                 took(
@@ -645,20 +667,33 @@ mod tests {
                     &[undoing::NO_RECORD],
                 ),
                 took("", None, &[undoing::NO_RECORD]),
+                took(THIS_MACHINE, None, &[undoing::NO_RECORD]),
             ],
             Some(2),
         );
+        let named = said(
+            "resuming",
+            &[here("laptop"), took(THIS_MACHINE, None, &[no])],
+            Some(2),
+        );
         assert_eq!(
-            line,
-            format!(
-                "resuming 2 sessions on 'my room' and a machine with no usable name; \
-                 this machine {no}, tried again each minute; \
+            (line, named),
+            (
+                format!(
+                    "resuming 2 sessions on this machine, 'my room' and a machine with no \
+                 usable name; this machine {no}, tried again each minute; \
+                 'this machine' (in work) {no}, tried again each minute; \
                  (perhaps not to the letter) 'it'\\''s' (in (perhaps not to the letter) \
                  'wo'\\''rk') {no}, tried again each minute; a machine with no usable \
                  name (in 'a realm') {no}, tried again each minute; 'room (for s2) and \
-                 mac' (in (not to the letter) 'work', for s1) and a machine with no \
-                 usable name (for s1) {}",
-                undoing::NO_RECORD
+                 mac' (in (not to the letter) 'work', for s1), a machine with no \
+                 usable name (for s1) and 'this machine' (for s1) {}",
+                    undoing::NO_RECORD
+                ),
+                format!(
+                    "resuming 2 sessions on laptop; laptop {no}, tried again each minute; \
+                 'this machine' {no}, tried again each minute"
+                )
             ),
             "a machine whose sessions park, one ahead of the steps it couldn't take \
              and one owed a record are each said as a give's line that names no words \
@@ -667,9 +702,11 @@ mod tests {
              own brackets or its `and` reads as one name, marked where it isn't shown \
              to the letter or an eye may misread it, and in words where nothing of it \
              is drawn; a realm stands in brackets after its machine, so a machine of \
-             no name reads as one thing ahead of it; and this machine, where its \
-             kernel gave it no name, is said by pineapple's own words for it, bare, \
-             as no name a machine chose"
+             no name reads as one thing ahead of it; and this machine, the first \
+             of those that took it, is said by pineapple's own words for it where \
+             it goes by them, bare, as no name a machine chose, while a machine \
+             in a realm or owed a record that calls itself by them, and any where \
+             this machine has a name, is said in quotes as a name it chose"
         );
     }
 

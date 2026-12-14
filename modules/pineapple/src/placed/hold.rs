@@ -335,11 +335,20 @@ pub(crate) mod tests {
 
     /// Notes whether `folder` is held as a sync in it is asked, where
     /// a case on this thread watches: another open of it is refused
-    /// the hold then, and let go at once where it isn't.
+    /// the hold then, and let go at once where it isn't, by an unlock
+    /// as a hold is ([`Hold`]'s drop): a child another case's thread
+    /// started meanwhile keeps a copy of the file until it runs its
+    /// program, and would read as holding the folder at the next sync.
     pub(in crate::placed) fn noted(folder: &Path) {
         HELD.with_borrow_mut(|watched| {
             if let Some(held) = watched {
-                let asked = File::open(folder).map(|other| other.try_lock());
+                let asked = File::open(folder).map(|other| {
+                    let asked = other.try_lock();
+                    if asked.is_ok() {
+                        let _ = other.unlock();
+                    }
+                    asked
+                });
                 held.push(matches!(asked, Ok(Err(TryLockError::WouldBlock))));
             }
         });

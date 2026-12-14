@@ -123,6 +123,8 @@ fn a_machine_owed_is_named_with_the_realm_it_is_noted_in_and_in_order() {
             room(None),
             ("attic", Some("work")),
             room(Some("home")),
+            ("", Some("work")),
+            (" ", Some("work")),
         ],
     );
     note(
@@ -145,7 +147,8 @@ fn a_machine_owed_is_named_with_the_realm_it_is_noted_in_and_in_order() {
         elsewhere(&state),
         [
             owed(
-                "attic (in work), room, room (in home) and room (in work)",
+                "2 machines with no usable name (in work), attic (in work), room, room (in \
+                 home) and room (in work)",
                 "the resume of a stop resumed here"
             ),
             owed(
@@ -157,7 +160,9 @@ fn a_machine_owed_is_named_with_the_realm_it_is_noted_in_and_in_order() {
         "a machine noted in a realm is said with it, on one line, so one name noted \
          in two realms is said as two, which it may be; each line is in order of \
          name and then of realm, so a name in a realm comes before a later name in \
-         none, and of one name the one in no realm is first, however the note has them"
+         none, and of one name the one in no realm is first, however the note has \
+         them; two of no name noted in one realm are said by their number, the \
+         realm after it"
     );
     let _ = fs::remove_dir_all(&state);
 }
