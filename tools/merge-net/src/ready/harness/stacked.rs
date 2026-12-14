@@ -24,6 +24,8 @@
 //! pass is read as one over that fork where main moved nothing under
 //! the harness's folder, nor the list nor a path it names, from the
 //! fork to the base: the gate then met what it would have met there.
+//! Only a commit of main's own line past the fork is such a base: a
+//! pull's own commit, which main holds too, was never main.
 //!
 //! The list is read from origin's main, never from the head. A main
 //! with no list lets no such pass stand and says nothing of one, and
@@ -184,7 +186,10 @@ pub(super) fn stands(
     let base = based.name;
     let left = crate::git_at(repo, &["merge-base", main, commit])
         .map_err(unread("where the head left origin's main"))?;
-    let fork = if within(repo, base, &left) {
+    let under = within(repo, base, &left).map_err(unread(
+        "whether the head left origin's main past the pass's base",
+    ))?;
+    let fork = if under {
         None
     } else {
         Some(forked(repo, base, (main, commit, &left), &paths)?)
@@ -196,7 +201,18 @@ pub(super) fn stands(
             short(base)
         )));
     }
-    judges_moved(repo, fork.as_deref().unwrap_or(base), main, &paths)?;
+    judges_moved(repo, fork.as_deref().unwrap_or(base), main, &paths).map_err(|why| {
+        // The log names the base alone, so the fork is said for what it is.
+        match (&fork, why) {
+            (Some(fork), Some(why)) => Some(format!(
+                "{why}; {} is where the head left origin's main, and the pass over {}, a \
+                 main past it, is read as one over it",
+                short(fork),
+                short(base)
+            )),
+            (_, why) => why,
+        }
+    })?;
     let rest = format!(
         "every move of {JUDGED}/ since being one the head holds; its run held nothing \
          against that base"
@@ -219,9 +235,23 @@ pub(super) fn stands(
 }
 
 /// Whether `old` is `new` or a commit under it in the repository at
-/// `repo`.
-fn within(repo: &Path, old: &str, new: &str) -> bool {
-    crate::git_at(repo, &["merge-base", "--is-ancestor", old, new]).is_ok()
+/// `repo`, by git's own word.
+fn within(repo: &Path, old: &str, new: &str) -> Result<bool, String> {
+    super::super::which::past::under(repo, old, new)
+}
+
+/// Whether `base` is a commit origin's `main` was at past `fork` in
+/// the repository at `repo`: one of main's own line, by first parents.
+fn on_line(repo: &Path, base: &str, (fork, main): (&str, &str)) -> Result<bool, String> {
+    let whole = crate::git_at(
+        repo,
+        &["rev-parse", "--verify", &format!("{base}^{{commit}}")],
+    )?;
+    let line = crate::said_at(
+        repo,
+        &["rev-list", "--first-parent", &format!("{fork}..{main}")],
+    )?;
+    Ok(line.lines().any(|at| at == whole))
 }
 
 /// Where `commit` left origin's `main` before `base`, a main past that
@@ -240,14 +270,16 @@ fn forked(
         "{} is no commit the head left origin's main at or before",
         short(base)
     );
-    let fork = if within(repo, base, main) {
-        crate::git_at(repo, &["merge-base", base, commit]).ok()
-    } else {
-        None
-    };
-    let Some(fork) = fork.filter(|fork| within(repo, fork, left)) else {
+    let fork = crate::git_at(repo, &["merge-base", base, commit])
+        .map_err(unread("where the head parts from the pass's base"))?;
+    let a_main = within(repo, &fork, left)
+        .and_then(|under| Ok(under && on_line(repo, base, (&fork, main))?))
+        .map_err(unread(
+            "whether the pass's base is a main past where the head left it",
+        ))?;
+    if !a_main {
         return Err(Some(not_left));
-    };
+    }
     let named = [format!(":(top){JUDGED}"), format!(":(top){LIST}")]
         .into_iter()
         .chain(paths.iter().map(|path| as_glob(path)));
