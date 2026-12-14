@@ -521,7 +521,7 @@ ahead of those at rest, and that fold is then named "{count} More".
 A network is named by its `title`; cells working together with none by
 their lead cell's name; else by its `short` and then its `name`. A
 title the node reckoned rather than was given (`title_by` says from
-what, and anything but "given" is reckoned) names only cells working
+what; absent or "given", it was given) names only cells working
 together, ahead of their lead's name: any other shape goes by its
 `short`, else its `name`, as if it had none. Its
 note says how many cells and machines; its side is the one a list of
@@ -612,9 +612,9 @@ source the daemon follows yet and are unread; each takes a reading of
 
 The last row is the act Pause All Agents, after a gap, which asks first.
 `head:health` says "all well", else the two worst checks and how many
-more, with a strip of a stroke a check where not all is well. With the
-node away and no check ill it says "…": its machines are unread, so
-nothing ill is not all well.
+more, with a strip of a stroke a check where not all is well. While
+Machines is unread, the node away or yet to say a machine, and no check
+is ill, it says "…": nothing ill is then not all well.
 
 ## What the Shell Does
 

@@ -15,6 +15,7 @@ use std::collections::{HashMap, HashSet};
 
 use serde_json::Value;
 
+use crate::address;
 use crate::clock;
 use crate::health::Signs;
 use crate::said::Said;
@@ -106,7 +107,7 @@ pub struct Survey<'a> {
     /// Where each of `cells` stands in that list, by its address, found
     /// once when first asked: leave it empty, and never change `cells`
     /// after asking.
-    pub found: OnceCell<HashMap<&'a str, usize>>,
+    pub found: OnceCell<HashMap<String, usize>>,
 }
 
 impl<'a> Survey<'a> {
@@ -150,7 +151,9 @@ impl<'a> Survey<'a> {
             for (at, cell) in self.cells.iter().enumerate() {
                 // The first kept: the ended stand last, so a living cell
                 // is found before an ended one that went by its address.
-                found.entry(cell.address).or_insert(at);
+                // By its capitals, as a network's record is asked: a
+                // presence writes its own address however it likes.
+                found.entry(address::capitals(cell.address)).or_insert(at);
             }
             found
         });
@@ -159,7 +162,7 @@ impl<'a> Survey<'a> {
             .into_iter()
             .flatten()
             .filter_map(Value::as_str)
-            .filter_map(|named| found.get(named.to_ascii_uppercase().as_str()).copied())
+            .filter_map(|named| found.get(&address::capitals(named)).copied())
             .collect();
         let mut at: Vec<usize> = at.into_iter().collect();
         at.sort_unstable();
@@ -397,7 +400,7 @@ pub fn in_hand_among<'a>(machines: impl IntoIterator<Item = &'a Value>) -> Optio
 /// each place's rows from it and hold them to contract/places.json.
 #[cfg(test)]
 pub(crate) mod fixture {
-    use serde_json::{Value, json};
+    use serde_json::Value;
 
     use super::{Cell, Hold, Rent, Survey};
     use crate::ready::Made;
@@ -410,8 +413,9 @@ pub(crate) mod fixture {
     /// The realm's records, by the node's kind.
     const REALM: &str = include_str!("../contract/realm.json");
 
-    /// The moment the fixture stands at: 01:00 UTC on 14 December 2026.
-    pub(crate) const NOW: i64 = 1_797_210_000_000;
+    /// The moment the fixture stands at, the realm's own `now`: noon UTC
+    /// on 14 December 2026.
+    pub(crate) const NOW: i64 = 1_797_249_600_000;
 
     /// Every cell of the realm, in the one order, as the page's table
     /// says each stands.
@@ -702,7 +706,27 @@ pub(crate) mod fixture {
                 .any(|cell| cell.address == "KELP01"),
             "a living cell is counted though an ended session went by its address"
         );
-        assert_eq!(json!(survey.now), json!(NOW));
+        let written = Cell {
+            address: "kelp01",
+            ..again
+        };
+        let lower = Survey {
+            cells: &[Cell {
+                standing: Standing::Quiet,
+                ..written
+            }],
+            ..read.survey()
+        };
+        assert_eq!(
+            lower.cells_of(kelp).len(),
+            1,
+            "a cell whose presence writes its address small is the cell its network names"
+        );
+        assert_eq!(
+            (survey.now, NOW),
+            (NOW, crate::contract::now_ms()),
+            "the fixture stands at the moment its realm says"
+        );
         for cell in &CELLS {
             let said = &read.records["spend"]["sessionsOver"][cell.session]["today"]["dollars"];
             let spent = spent(cell.session).map(|(dollars, _)| dollars);
