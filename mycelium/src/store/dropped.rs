@@ -1,10 +1,11 @@
 //! A link's drop, marked no earlier than the link was let in where
 //! that is less than a keep ahead of it, and marked for a link that
-//! did not mark its own.
+//! did not mark its own; and since when a sweep marks out of reach
+//! a machine whose link marked none.
 
 use std::io;
 
-use super::{Store, out_of_reach};
+use super::{Store, last_linked, out_of_reach};
 use crate::facts::Readiness;
 use crate::link::{KEEP_EVERY, millis};
 
@@ -35,9 +36,35 @@ pub fn ended_unmarked(store: &impl Store, machine: &str, at: i64) {
 }
 
 /// Since when a sweep at the clock `now` marks out of reach the
-/// sessions of `machine`, whose link marked no drop.
-pub(super) fn swept_since(_store: &impl Store, _machine: &str, _now: i64) -> i64 {
-    todo!("a sweep dates no mark inside a link's lead")
+/// sessions of `machine`, whose link marked no drop: since it was
+/// last linked ([`last_linked`]), or since `now` where none is kept.
+///
+/// A last link read from `now` to under a keep (`KEEP_EVERY`) ahead
+/// of it is held to `now`. That is as a rule the lead of a link let
+/// in just past a drop marked ahead of the clock
+/// (`crate::link::leaving::past_each_drop`), under which the node
+/// was stopped or killed: a mark dated from it would read ahead of
+/// the clock, and one more than a look ahead holds no stub of the
+/// machine's sessions (`crate::link::stubs`), so each would be told
+/// as ended wherever its stub stood, for the rest of the lead. A
+/// link's own mark that a clock set back since leaves under a keep
+/// ahead is held the same: its mark is dated by the clock as it
+/// reads, under a keep before that link.
+///
+/// One read a keep or more ahead is dated from that link as it
+/// reads. No link is let in that far ahead of the clock, so the
+/// clock was set back since that link: by a keep or more where the
+/// link was dated by the clock, and a mark dated by a clock wrongly
+/// set back so far would be let go that much before its day was up
+/// once the clock was put right. A sweep can't tell that from a
+/// clock that ran fast and was put right, nor from a link let in
+/// ahead and a clock set back again by the rest of a keep: there
+/// the mark reads ahead of the clock still and holds no stub.
+pub(super) fn swept_since(store: &impl Store, machine: &str, now: i64) -> i64 {
+    let lead = now..now.saturating_add(millis(KEEP_EVERY));
+    last_linked(store, machine)
+        .filter(|last| !lead.contains(last))
+        .unwrap_or(now)
 }
 
 /// Marks that the link with `machine` dropped at `at`, or when the

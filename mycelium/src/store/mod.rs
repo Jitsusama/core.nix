@@ -1565,14 +1565,14 @@ pub fn last_linked(store: &impl Store, machine: &str) -> Option<i64> {
 
 /// Marks out of reach the sessions of every machine no link carries now,
 /// as left behind by a link or node that ended without saying so, since
-/// that machine was last linked, and seen so from `seen`, when this run of
-/// the node began, or from the drop where that is later: it saw none of
-/// the time it was down. A mark an earlier run left keeps what that run
-/// saw, so a node restarted again and again doesn't see a machine gone
-/// afresh each time. A machine whose claim fails is said and passed over
-/// for the rest, and the first failure returned after them, naming its
-/// machine; one a link claims is left to it, and said where it has marks,
-/// since those then keep no sight of this run's.
+/// that machine was last linked or the sweep's clock (`dropped::swept_since`),
+/// and seen so from `seen`, when this run of the node began, or from the
+/// drop where that is later: it saw none of the time it was down. A mark an
+/// earlier run left keeps what that run saw, so a node restarted again and
+/// again doesn't see a machine gone afresh each time. A machine whose claim
+/// fails is said and passed over for the rest, and the first failure returned
+/// after them, naming its machine; one a link claims is left to it, and said
+/// where it has marks, since those then keep no sight of this run's.
 pub fn out_of_reach_of_unclaimed(store: &impl Store, seen: i64) -> io::Result<()> {
     sweep_unclaimed(store, seen, |_, _| {})
 }
@@ -1604,7 +1604,7 @@ fn sweep_unclaimed(
     for machine in machines {
         match store.claim(&machine) {
             Ok(Some(claim)) => {
-                let since = last_linked(store, &machine).unwrap_or(now);
+                let since = dropped::swept_since(store, &machine, now);
                 out_of_reach(store, &machine, since, Some(seen), now);
                 keep(machine, claim);
             }
