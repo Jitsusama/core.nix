@@ -7,7 +7,9 @@
 //! by both; one changed on the other machine alone comes; one taken
 //! away there comes back. What an end keeps names every other file
 //! of the record, and outlasts the end of a ledger that names its
-//! README alone.
+//! README alone; of a quest with no other file it names none. A
+//! deletion kept is entered as one, and a file the ledger names, or
+//! forgot as deleted, is not started again from what was kept.
 
 use super::reopened_here::{ended_at_skiff_after, linked_anew, readme, shares_another};
 use super::*;
@@ -198,5 +200,119 @@ fn what_an_end_keeps_of_a_file_outlasts_the_end_of_a_ledger_that_names_its_readm
     assert_eq!(
         after, before,
         "what was kept of the other files stands as it was"
+    );
+}
+
+#[test]
+fn what_an_end_keeps_of_a_quest_with_no_other_file_names_none() {
+    let (skiff, kestrel) = (Machine::new("skiff"), Machine::new("kestrel"));
+    skiff.write("README.md", &readme("active", ""));
+    share(&skiff, QUEST);
+    let mut near = skiff.exchange(&kestrel);
+    near.watch.hear_anything();
+    near.look().expect("skiff looks");
+    let ended = skiff.places.ledgers().end(QUEST);
+    ended.expect("skiff stops sharing it");
+    let kept = kept_whole(&skiff);
+    assert!(
+        kept["hash"].is_string(),
+        "the README's state is kept: {kept}"
+    );
+    assert_eq!(
+        kept.get("files"),
+        None,
+        "and no `files` is written where the record holds no other file: {kept}"
+    );
+}
+
+#[test]
+fn a_deletion_kept_as_a_share_stopped_is_entered_as_one_as_the_quest_is_shared_again() {
+    let (skiff, _kestrel, near, far) = ended_at_skiff_after(|skiff, _kestrel, near, far| {
+        skiff.write(CHART, "the chart\n");
+        talk(near, far);
+        fs::remove_file(skiff.places.record(QUEST).join(CHART)).expect("taken away");
+    });
+    drop((near, far));
+    let chart = format!("record/{CHART}");
+    let kept = kept_whole(&skiff);
+    let deleted = kept["files"].get(&chart);
+    let deleted = deleted.map(|chart| chart["hash"].is_null());
+    assert_eq!(
+        deleted,
+        Some(true),
+        "the chart's deletion is kept as skiff's sharing stops: {kept}"
+    );
+    let reopened = "changed on kestrel\nended at skiff\nreopened at skiff\n";
+    skiff.write("README.md", &readme("active", reopened));
+    let shared = skiff.places.offer(QUEST, &[]);
+    shared.expect("skiff shares the quest by name");
+    let ledger = skiff.places.ledgers().read(QUEST);
+    let ledger = ledger.expect("skiff shares the quest");
+    assert_eq!(
+        ledger.files.get(&chart).map(|chart| chart.hash.is_some()),
+        Some(false),
+        "the chart is entered in skiff's ledger as deleted"
+    );
+}
+
+/// Skiff sharing the quest with its map, having looked at it once,
+/// so its ledger names each file as it was seen.
+fn shared_and_looked_at() -> Machine {
+    let (skiff, kestrel) = (Machine::new("skiff"), Machine::new("kestrel"));
+    shared_with_a_map(&skiff);
+    let mut near = skiff.exchange(&kestrel);
+    near.watch.hear_anything();
+    near.look().expect("skiff looks");
+    skiff
+}
+
+#[test]
+fn a_file_the_ledger_names_is_not_started_again_from_what_was_kept() {
+    const KEY: &str = "record/attachments/map.md";
+    let skiff = shared_and_looked_at();
+    let ledgers = skiff.places.ledgers();
+    let ended = ledgers.end(QUEST);
+    ended.expect("skiff stops sharing it, its map's state kept");
+    let mut held = ledgers.hold(QUEST).expect("held");
+    ledgers.start_others_from_stopped(QUEST, &mut held.ledger, |_| true);
+    let kept = held.ledger.files.get(KEY).cloned();
+    let mut later = kept.expect("the map starts from what was kept of it");
+    later.hash = Some("a later state".to_owned());
+    held.ledger.files.insert(KEY.to_owned(), later.clone());
+    ledgers.start_others_from_stopped(QUEST, &mut held.ledger, |_| true);
+    assert_eq!(
+        held.ledger.files.get(KEY),
+        Some(&later),
+        "what the ledger names of the map stands over what was kept of it"
+    );
+}
+
+#[test]
+fn a_file_the_ledger_forgot_as_deleted_is_not_started_again_from_what_was_kept() {
+    const KEY: &str = "record/attachments/map.md";
+    let skiff = shared_and_looked_at();
+    let ledgers = skiff.places.ledgers();
+    let ended = ledgers.end(QUEST);
+    ended.expect("skiff stops sharing it, its map's state kept");
+    let shared = skiff.places.offer(QUEST, &[]);
+    shared.expect("skiff shares it again by name");
+    let mut held = ledgers.hold(QUEST).expect("held");
+    let forgot = held.ledger.files.remove(KEY);
+    let forgot = forgot.expect("the map starts from what was kept");
+    held.ledger.forgotten.insert(KEY.to_owned(), forgot.version);
+    held.keep().expect("kept, its map forgotten");
+    drop(held);
+    let stopped = ledgers.stop(QUEST);
+    stopped.expect("a person stops skiff's share of it");
+    let shared = skiff.places.offer(QUEST, &[]);
+    shared.expect("and skiff shares it by name once more");
+    let ledger = ledgers.read(QUEST).expect("skiff shares the quest");
+    assert_eq!(
+        (
+            ledger.files.contains_key(KEY),
+            ledger.forgotten.contains_key(KEY)
+        ),
+        (false, true),
+        "a map the stopped ledger forgot starts from nothing an earlier end kept of it"
     );
 }
