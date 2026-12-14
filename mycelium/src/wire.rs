@@ -26,6 +26,8 @@ mod acts;
 pub use acts::{Act, Acting};
 mod agent_machines;
 pub use agent_machines::{AgentMachines, AgentMachinesAct, AgentMachinesNamed};
+mod asked;
+pub use asked::{Asked, Asker};
 mod hypha;
 pub use hypha::{AskedBy, Hypha};
 mod joined;
@@ -43,7 +45,6 @@ pub use started::{CutTree, Started};
 mod taking;
 pub use taking::Taking;
 mod typed;
-use typed::SaidTyped;
 pub use typed::Typed;
 mod unattended;
 pub use unattended::Unattended;
@@ -1103,77 +1104,6 @@ pub struct Start {
     pub unattended: Unattended,
 }
 
-/// Who asked a [`Start`], as the node that counted it at its own socket
-/// read its asker there: `{"by": "person" | {"cell": ADDRESS}, "at":
-/// MILLISECONDS, "words": HASH}`. `by` is the person, or the cell whose
-/// session claims the asking process; `at` is when that node counted
-/// it; `words` is the SHA-256, in 64 lowercase hex digits, of the words
-/// and the link its seed carried as that node received it
-/// ([`crate::sprout::seed_hash`]), so a session told who asked can tell
-/// whether the seed it was handed is the one that was asked. Where a
-/// cell's session asked it as a sprout through its worker socket, it
-/// says beside them how that session's hold stood ([`Asker`]).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Asked {
-    /// Who asked, as the counting node read the asking process.
-    pub by: Maker,
-    /// When that node counted it, in milliseconds since the epoch.
-    pub at: i64,
-    /// The hash of its seed's words and link.
-    pub words: String,
-    /// How the asking session's hold stood as that node counted it,
-    /// written among the words above, where that node read it.
-    #[serde(flatten, skip_serializing_if = "Option::is_none")]
-    pub asker: Option<Box<Asker>>,
-}
-
-/// How the hold a start's asker ran in stood as its node counted the
-/// start: `"joined": COUNT`, how many terminals were joined to it;
-/// `"unjoined_since": TIME`, since when none was, as that hold's
-/// record says both ([`crate::hold::Held`]); `"typed"`, what the
-/// asking session said the person typed there ([`Typed`]); and
-/// `"behind": true`, where that session said the person is behind
-/// it. The first two are the node's own reading of a hold it keeps,
-/// so a session started by the ask can tell whether a terminal was on
-/// its asker when the line it is said to come of was typed. The last
-/// two are the asker's word alone and prove nothing by themselves.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Asker {
-    /// How many terminals were joined to the asking hold.
-    pub joined: u32,
-    /// Since when none was, as an RFC 3339 time, where it says one.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub unjoined_since: Option<String>,
-    /// What the asking session said the person typed.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub typed: Option<Typed>,
-    /// Whether the asking session said the person is behind it.
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub behind: bool,
-}
-
-impl Asker {
-    /// It where it could be so: a time that reads as one where it
-    /// says one, and what was typed only where that could be so
-    /// ([`Typed::fit`]), which costs it that word alone.
-    #[must_use]
-    pub fn fit(self) -> Option<Self> {
-        let timed = |since: &String| since.parse::<jiff::Timestamp>().is_ok();
-        let Self {
-            joined,
-            unjoined_since,
-            typed,
-            behind,
-        } = self;
-        unjoined_since.as_ref().is_none_or(timed).then(|| Self {
-            joined,
-            unjoined_since,
-            typed: typed.and_then(Typed::fit),
-            behind,
-        })
-    }
-}
-
 /// Whether `said` is a SHA-256 as these words write one: 64 lowercase
 /// hex digits.
 fn is_a_hash(said: &str) -> bool {
@@ -1185,62 +1115,6 @@ fn is_a_hash(said: &str) -> bool {
 
 /// How many hex digits a SHA-256 is written in.
 const HASH_DIGITS: usize = 64;
-
-impl Asked {
-    /// It where it could be so: asked by a cell whose address could be
-    /// one or by the person ([`Maker::fit`]), at no time before the
-    /// epoch, of words hashed to 64 lowercase hex digits.
-    #[must_use]
-    pub fn fit(self) -> Option<Self> {
-        let hashed = is_a_hash(&self.words);
-        let Self {
-            by,
-            at,
-            words,
-            asker,
-        } = self;
-        let by = by.fit()?;
-        // How a hold stood is said only of a cell's ask.
-        let asker = asker.filter(|_| matches!(by, Maker::Cell(_)));
-        let asker = asker.and_then(|asker| asker.fit()).map(Box::new);
-        (hashed && at >= 0).then_some(Self {
-            by,
-            at,
-            words,
-            asker,
-        })
-    }
-
-    /// What a start or its line says of who asked it: none where it
-    /// says nothing, and none too where what it says isn't one as this
-    /// build writes it ([`Self::fit`]), as a later build may write
-    /// another, so that costs the start or the line this word alone. A
-    /// key this build doesn't know is passed over, and one of its own
-    /// said twice makes it none, since two readers would keep either.
-    /// How its asker's hold stood ([`Asker`]) is read only where
-    /// `joined` is a count said once, and otherwise costs it that
-    /// alone.
-    ///
-    /// # Errors
-    ///
-    /// Only where what is said is held by no read at all, as
-    /// [`Maker::or_none`] says.
-    pub fn or_none<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<Self>, D::Error> {
-        Ok(said
-            .deserialize_any(OrNone::<AskedSaid>::default())?
-            .and_then(Self::fit))
-    }
-}
-
-/// Who a start's `asked` says asked it, read as [`Maker::or_none`]
-/// reads one.
-struct SaidBy(Option<Maker>);
-
-impl<'de> Deserialize<'de> for SaidBy {
-    fn deserialize<D: serde::Deserializer<'de>>(said: D) -> Result<Self, D::Error> {
-        Maker::or_none(said).map(Self)
-    }
-}
 
 /// The words of one thing said key by key, each kept as often as it
 /// was said, and what they make once all are read ([`OrNone`]).
@@ -1328,80 +1202,11 @@ fn once<T>(said: Vec<Option<T>>) -> Option<T> {
     }
 }
 
-/// What is said of who asked a start ([`Asked::or_none`]): one where
-/// `by`, `at` and `words` are each said once, as who asks, a whole
-/// number and text, and with them how the asker's hold stood where
-/// `joined` is said once, as a count.
-#[derive(Default)]
-struct AskedSaid {
-    by: Vec<Option<Maker>>,
-    at: Vec<Option<i64>>,
-    words: Vec<Option<String>>,
-    joined: Vec<Option<u32>>,
-    unjoined_since: Vec<Option<String>>,
-    typed: Vec<Option<Typed>>,
-    behind: Vec<Option<bool>>,
-}
-
 /// Text, where a value is text.
 fn text(said: serde_json::Value) -> Option<String> {
     match said {
         serde_json::Value::String(text) => Some(text),
         _ => None,
-    }
-}
-
-impl Keys for AskedSaid {
-    type Made = Asked;
-    const WHAT: &'static str = "who asked a start";
-
-    fn key<'de, A: serde::de::MapAccess<'de>>(
-        &mut self,
-        key: &str,
-        said: &mut A,
-    ) -> Result<(), A::Error> {
-        let value = |said: &mut A| said.next_value::<serde_json::Value>();
-        match key {
-            "by" => self.by.push(said.next_value::<SaidBy>()?.0),
-            "at" => self.at.push(value(said)?.as_i64()),
-            "words" => self.words.push(text(value(said)?)),
-            "joined" => {
-                let count = value(said)?.as_u64();
-                self.joined
-                    .push(count.and_then(|count| u32::try_from(count).ok()));
-            }
-            "unjoined_since" => self.unjoined_since.push(text(value(said)?)),
-            "typed" => self.typed.push(said.next_value::<SaidTyped>()?.0),
-            "behind" => self.behind.push(value(said)?.as_bool()),
-            _ => drop(value(said)?),
-        }
-        Ok(())
-    }
-
-    fn made(self) -> Option<Asked> {
-        let asker = || {
-            // Since when none was joined may go unsaid, and costs the
-            // hold's standing where it is said twice or as no text.
-            let since = self.unjoined_since;
-            let unjoined_since = if since.is_empty() {
-                None
-            } else {
-                Some(once(since)?)
-            };
-            Some(Box::new(Asker {
-                joined: once(self.joined)?,
-                unjoined_since,
-                // Said twice or unfit, it is none and the rest stands.
-                typed: once(self.typed),
-                behind: once(self.behind).unwrap_or(false),
-            }))
-        };
-        Some(Asked {
-            by: once(self.by)?,
-            at: once(self.at)?,
-            words: once(self.words)?,
-            asker: asker(),
-        })
     }
 }
 

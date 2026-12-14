@@ -314,7 +314,6 @@ const READS_ANOTHERS_AT: &[&str] = &[
     "steer.rs",
     "swarm/steers.rs",
     "wake.rs",
-    "wire.rs",
 ];
 
 // A lead's ruling of 10 December 2026: the places that read a
