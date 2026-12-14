@@ -19,7 +19,7 @@ import Quickshell.Io
 import Quickshell.Services.Notifications
 import Quickshell.Wayland
 import QtQuick
-import "NoticeLine.js" as NoticeLine
+import "NoticeLine.js" as Line
 import "When.js" as When
 
 Scope {
@@ -100,7 +100,7 @@ Scope {
     function spare(notification) {
         const resting = tracked
             .filter(one => one.id in Notices.resting || one.id === notification.id);
-        const closing = NoticeLine.spared(resting.map(one => ({
+        const closing = Line.spared(resting.map(one => ({
             id: one.id,
             at: root.arrivedAt(one.id),
             critical: one.urgency === NotificationUrgency.Critical,
