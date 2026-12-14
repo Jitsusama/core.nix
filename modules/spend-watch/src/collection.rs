@@ -1609,7 +1609,8 @@ mod tests {
 
     // Each pi session that spent today is there by its whole id, even two
     // whose ids start alike, as the report's names cut them, with what it
-    // spent today and nothing from before.
+    // spent today and nothing from before. One that spent under half a
+    // cent says nothing, though the sum of all holds it.
     #[test]
     fn each_session_says_what_it_spent_today() {
         let history = History::memory();
@@ -1618,6 +1619,7 @@ mod tests {
             ("01a1271f-aaaa", NOW - 1800.0, 0.5),
             ("01a1271f-bbbb", NOW - 600.0, 3.25),
             ("01a1271f-cccc", NOW - crate::time::DAY, 40.0),
+            ("01a1271f-dddd", NOW - 300.0, 0.004),
         ];
         for (session, at, total) in turns {
             super::over_tests::turn(&history, session, at, total);
@@ -1644,14 +1646,18 @@ mod tests {
                 ("01a1271f-bbbb".to_owned(), crate::money::dollars(3.25)),
             ])
         );
-        // Each as a figure is `sessionsOver`'s: none is written a second
-        // time under a key nothing reads.
+        // Each as a figure is `sessionsOver`'s, which is where a reader
+        // of figures takes a session's day from.
+        let figure = |id: &str| {
+            collected
+                .sessions_over
+                .get(id)
+                .map(|over| over.today.dollars)
+        };
         assert_eq!(
-            serde_json::to_value(&collected)
-                .unwrap()
-                .get("sessionsSpent"),
-            None,
-            "each session's spend today is written as figures nothing reads"
+            [figure("01a1271f-aaaa"), figure("01a1271f-bbbb")],
+            [Some(12.5), Some(3.25)],
+            "a session's spend today as a figure isn't what its words say"
         );
         // Every session's together, from the same sum, so it agrees.
         assert_eq!(collected.agents_today, crate::money::dollars(15.75));
