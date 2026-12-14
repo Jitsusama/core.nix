@@ -4,6 +4,7 @@
 //! press of a row's the shell made is said to the node as the
 //! launcher's.
 
+use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 use std::sync::{Arc, mpsc};
 
@@ -26,6 +27,27 @@ use crate::starts_stopped;
 /// the ask, and the surface a press of a row's was proved to be made
 /// on, none where none was or the ask is no press.
 pub type Answers = Arc<dyn Fn(&Value, Option<&'static str>) -> Option<Value> + Send + Sync>;
+
+/// What a press of a row's is answered by, and what says whether the
+/// connection it came on is the shell's.
+pub struct Presses {
+    /// What answers the press, told the surface it was made on.
+    pub answers: Answers,
+    /// Whether a connection is the shell's: asker.rs's `the_shell`, and
+    /// a stand-in's word in a case, which is no shell.
+    pub shell: fn(&UnixStream) -> Result<(), String>,
+}
+
+impl Presses {
+    /// Presses `answers` answers, proved the shell's as the daemon
+    /// proves every ask of the shell's (asker.rs).
+    pub fn by_the_shell(answers: Answers) -> Self {
+        Self {
+            answers,
+            shell: asker::the_shell,
+        }
+    }
+}
 
 /// The asks answered by the connection each came on: what only the
 /// shell may ask, and each press of a row's (acts.rs's `PRESSED`).
@@ -68,7 +90,7 @@ pub fn pressed_on(shell: Result<(), String>) -> Option<&'static str> {
 /// says it told Joel its end (starts.rs), so neither a restart of the
 /// shell nor one of this daemon ends it untold or tells it twice. The
 /// loop is told each change, to serve the starts' records anew. A press
-/// of a row's is answered by `answers` whoever asked, as it was, and
+/// of a row's is answered by `presses` whoever asked, as it was, and
 /// said to the node as the launcher's only where the shell made it.
 pub fn sprouts_for_the_shell(
     shared: &Shared,
@@ -76,13 +98,13 @@ pub fn sprouts_for_the_shell(
     keeping: Keeping,
     told: mpsc::Sender<Heard>,
     (stood, words): (Arc<starts_stopped::Told>, Said),
-    answers: Answers,
+    presses: Presses,
 ) {
     shared.peered(
         &PEERED,
         Box::new(move |said, stream| {
             if acts::PRESSED.contains(&said["ask"].as_str().unwrap_or("")) {
-                return answers(said, pressed_on(asker::the_shell(stream)));
+                return (presses.answers)(said, pressed_on((presses.shell)(stream)));
             }
             if said["ask"] == places::ASK {
                 return Some(places::answer(|| asker::the_shell(stream), node.as_deref()));

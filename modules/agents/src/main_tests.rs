@@ -94,6 +94,11 @@ fn a_watch_dropping_its_pace_is_heard_as_joels_and_its_beginning_isnt() {
     let _ = std::fs::remove_dir_all(&folder);
 }
 
+/// Presses answered nothing, for a case that makes none.
+fn no_presses() -> Presses {
+    Presses::by_the_shell(Arc::new(|_, _| None))
+}
+
 /// How many times `said` holds his ask, where it holds nothing else.
 fn his_asks(said: &[Heard]) -> Option<usize> {
     said.iter()
@@ -254,7 +259,7 @@ fn the_daemons_socket_takes_no_sprout_from_what_it_cant_prove() {
         keeping,
         told,
         (stood, Said::default()),
-        Arc::new(|_, _| None),
+        no_presses(),
     );
     let socket = folder.join("agents.sock");
     let listener = serve::listen(&socket).expect("the daemon's socket");
@@ -399,7 +404,7 @@ fn the_daemons_socket_steers_an_act_it_cant_prove_pressed_and_marks_none() {
         keeping,
         told,
         (stood, Said::default()),
-        answers,
+        Presses::by_the_shell(answers),
     );
     let socket = folder.join("agents.sock");
     let listener = serve::listen(&socket).expect("the daemon's socket");
@@ -466,7 +471,7 @@ fn the_daemons_socket_lets_no_one_but_the_shell_lift_the_stop() {
         keeping,
         told,
         (stood, words.starts),
-        Arc::new(|_, _| None),
+        no_presses(),
     );
     let socket = folder.join("agents.sock");
     let listener = serve::listen(&socket).expect("the daemon's socket");
@@ -518,7 +523,7 @@ fn the_daemons_socket_lists_no_places_for_anyone_but_the_shell() {
         keeping,
         told,
         (stood, Said::default()),
-        Arc::new(|_, _| None),
+        no_presses(),
     );
     let socket = folder.join("agents.sock");
     let listener = serve::listen(&socket).expect("the daemon's socket");

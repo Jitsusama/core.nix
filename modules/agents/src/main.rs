@@ -62,7 +62,7 @@ use agents::inputs::Inputs;
 use agents::kept_places::KeptPlaces;
 use agents::landed::Reading;
 use agents::makings::Makings;
-use agents::peered::{Answers, sprouts_for_the_shell};
+use agents::peered::{Answers, Presses, sprouts_for_the_shell};
 use agents::reopen::Kept;
 use agents::row::Words;
 use agents::seen::Seen;
@@ -588,7 +588,7 @@ fn serve(args: Args) -> Result<(), Failure> {
         keeping.clone(),
         to.clone(),
         (Arc::clone(&starts_told), starts_said),
-        answers,
+        Presses::by_the_shell(answers),
     );
     openings_for_the_shell(&shared, to.clone());
     let mut mycelium = watching::follow(&shared, to.clone(), asks, &args.steer);
