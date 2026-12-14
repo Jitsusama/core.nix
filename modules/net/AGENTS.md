@@ -142,6 +142,12 @@ the machine was awake (`src/awake.rs`), since both daemons pace their
 reads on a clock a suspend stops. Either then reads as unreachable, naming
 the service to look at, and eero's devices stay as last read.
 
+Every box net and the switch's reader ask is on the home network, so
+none is asked through a proxy, whatever `HTTP_PROXY` and the like name:
+each agent begins at `sources::at_home`. A proxy would carry the
+switch's password, and the TV's proof and act, to a third box answering
+for the one whose address was checked.
+
 - eero: the eero daemon's record, `$XDG_RUNTIME_DIR/eero/home-network.json`,
   never eero's cloud, which keeps one reader. `src/sources/eero.rs` maps
   each node and device; its whole entry stays as `detail.eero`.

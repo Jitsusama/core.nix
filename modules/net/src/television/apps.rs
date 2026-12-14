@@ -676,7 +676,7 @@ fn lookable(tv: &samsung::Asked) -> Option<IpAddr> {
 /// once it has answered on it, so one kept for the next ask would be found
 /// closed: each ask opens its own.
 pub fn agent() -> ureq::Agent {
-    ureq::Agent::config_builder()
+    crate::sources::at_home()
         .timeout_global(Some(ASKED))
         .max_redirects(0)
         .max_idle_connections(0)
