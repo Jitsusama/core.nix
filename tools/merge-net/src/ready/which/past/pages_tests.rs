@@ -188,6 +188,26 @@ fn the_list_is_passed_whole_and_a_pages_rows_by_their_own_where_both_moved() {
 }
 
 #[test]
+fn a_name_the_head_takes_out_of_a_file_outside_the_folder_is_no_name_of_the_folders() {
+    let repo = scratch("past-names-taken-outside");
+    let base = laid(&repo, &[(BOTH, &code(0)), (OUTSIDE, "fn gone() {}\n")]);
+    let head = laid(&repo, &[(BOTH, &code(30)), (OUTSIDE, "fn stays() {}\n")]);
+    git_in(&repo, &["checkout", "-q", &base]);
+    let names = code(0).replace("// line 5\n", "// line 5 calls gone\n");
+    let main = laid(&repo, &[(BOTH, &names)]);
+    let said = told(&repo, &head, &main, None, &[BOTH]);
+    fs::remove_dir_all(&repo).unwrap();
+    assert!(
+        said.contains(
+            "; (3) passed: none of the 0 names and 0 quoted strings the head takes out \
+             under mycelium/ is in one of the 1 line main added there since"
+        ),
+        "a name the head takes out of a file outside the folder, which main names in a \
+         line it added inside, was counted as one the head takes out of the folder: {said}"
+    );
+}
+
+#[test]
 fn a_name_the_head_takes_out_is_looked_for_only_in_lines_main_added_under_the_folder() {
     let stood = [(30, "fn gone() {}")];
     let cut = cut("past-names-outside", &stood, &[(30, "fn stays() {}")]);
