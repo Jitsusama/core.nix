@@ -93,7 +93,11 @@ through axe-core and its own console.
    visuals" ran to 609 and 1,657, and 604 and 2,130; and the page he
    turned down as "a lot of words" runs 704 (`rulings.md`, A Page to
    Read). So passing says only that a page isn't a wall; a part still
-   wants a few sentences and its drawing (`situations.md`). Run
+   wants a few sentences and its drawing (`situations.md`). A page of
+   2,358 words that passed, its drawings spread among them, was
+   followed by a longer one he asked to "use less walls of cryptic
+   text" (2026-12-14): the probe counts runs between drawings, never
+   whether the words speak to anyone or how many a page holds. Run
    `rest.js`
    on an interface, at the same two windows, the page at its top and
    nothing pressed, hovered or opened yet (`interface.md`, What Every
