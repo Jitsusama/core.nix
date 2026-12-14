@@ -62,6 +62,8 @@
   and no sooner, the look for a door gone asked at once, and a machine that tells his keys
   it keeps no mark is asked no more by them and offered no press; the minute's tick
   reads keys in use with no key newly come and counts the minute a second before it stood
-  in, once, and none at a locked screen or with no key come, each such ask written in the
-  journal in words of its own; that the shell hears a key is not run here
+  in, once, and none at a locked screen or with no key come, nor at a tick that finds the
+  machine slept, where the piece has the shell weigh the gap first and keys in use from
+  before it are forgotten, each such ask written in the journal in words of its own; that
+  the shell hears a key is not run here
 ''
