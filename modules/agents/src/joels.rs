@@ -85,7 +85,12 @@ impl JoelCan {
     /// quest made every session of that quest read as waiting on him
     /// (0AC8C136, 2026-12-14). Such a record counts only for its
     /// sayer's address, and for its quest where the quest's address is
-    /// the sayer's; one nobody can be named for counts for nothing. A
+    /// the sayer's; one nobody can be named for counts for nothing, and
+    /// so does one whose sayer goes by no address's shape, a quest's
+    /// name among them. The sayer's address is taken as said: a
+    /// presence's addresses are matched to these names letter for
+    /// letter (`asks_joel`), so one in small letters keeps no quest
+    /// that capitals name. A
     /// record that bears `of` and no `far` is read the same, as a to-do
     /// daemon from before it laid `far` writes one.
     pub fn from_to_dos<'a>(records: impl IntoIterator<Item = &'a Value>) -> Self {
@@ -100,11 +105,11 @@ impl JoelCan {
             let sayer = said("/of").map(|of| of.split('/').next().unwrap_or_default());
             let far = sayer.is_some() || record.get("far").and_then(Value::as_bool) == Some(true);
             if far {
-                let Some(sayer) = sayer.filter(|sayer| !sayer.is_empty()) else {
+                let Some(sayer) = sayer.filter(|sayer| shaped(sayer)) else {
                     continue;
                 };
                 names.insert(sayer.to_owned());
-                if let Some(quest) = quest.filter(|quest| kept_by(quest) == sayer.to_uppercase()) {
+                if let Some(quest) = quest.filter(|quest| kept_by(quest) == sayer) {
                     names.insert(quest.to_owned());
                     names.insert(kept_by(quest));
                 }
@@ -360,6 +365,7 @@ mod tests {
             far("QEST-20261110-SHOAL1", "SHOAL1", "SHOAL1"),
             far("QEST-20261113-KELP02", "kelp02/s", "kelp02"),
             far("QEST-20261114-ROCK01", "QEST-20261107-HARBOR/s", "ROCK01"),
+            far("QEST-20261115-EBB001", "DRIFT1/", "DRIFT1"),
         ];
         let can = JoelCan::from_to_dos(&records);
         for name in [
@@ -368,6 +374,7 @@ mod tests {
             "SKIFF1",
             "TERN01",
             "LAVER1",
+            "DRIFT1",
         ] {
             assert!(
                 can.contains(name),
