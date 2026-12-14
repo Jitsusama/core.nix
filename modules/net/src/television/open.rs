@@ -750,7 +750,7 @@ fn unnamed(device: &Device, word: &str, unsure: usize) -> Failure {
     let (exit, why) = if unsure > 0 {
         (
             Exit::TryAgain,
-            format!("{looked}, and {unsure} of the ids it may be went unanswered"),
+            format!("{looked}, and the TV didn't say of {unsure} of the ids it may be"),
         )
     } else {
         (Exit::NotFound, looked.to_owned())
