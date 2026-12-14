@@ -24,6 +24,7 @@ use crate::link::refused;
 use crate::rejoin;
 
 mod any;
+pub mod runs;
 
 /// A link's byte streams, and whatever must live as long as they do.
 pub struct Connection {
@@ -855,7 +856,7 @@ pub(crate) fn quoted(word: &str) -> String {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Program {
     /// The program, by its path or as found on `PATH`.
-    pub program: String,
+    pub program: runs::Runs,
     /// Which machine it reaches, in the program's own words.
     pub place: String,
     /// The name the machine it reaches says for itself: the one its
@@ -894,7 +895,7 @@ impl Program {
     pub fn parse(via: &str) -> Result<Self, String> {
         match via.split_once(':') {
             Some((program, place)) if !program.is_empty() && !place.is_empty() => Ok(Self {
-                program: program.to_owned(),
+                program: program.into(),
                 place: place.to_owned(),
                 named: Arc::default(),
                 booked: None,
@@ -910,7 +911,7 @@ impl Program {
     /// Releases the machine it reaches, its words waited on for `within`
     /// once its program ends.
     async fn release_within(&self, within: Duration) -> io::Result<()> {
-        let mut release = tokio::process::Command::new(&self.program);
+        let mut release = tokio::process::Command::new(self.program.now());
         release
             .args(["release", self.place.as_str()])
             .stdin(Stdio::null())
@@ -939,7 +940,7 @@ impl Dial for Program {
     }
 
     fn dial(&self, realm: &str) -> impl Future<Output = io::Result<Connection>> + Send {
-        let mut program = tokio::process::Command::new(&self.program);
+        let mut program = tokio::process::Command::new(self.program.now());
         program.args(["link", "--realm", realm, self.place.as_str()]);
         // As with SSH, the link's first line is the wait, but a longer
         // one while nothing is heard over the way in this run: its
@@ -973,7 +974,7 @@ impl Dial for Program {
     }
 
     fn there(&self, words: &[String]) -> Vec<String> {
-        [self.program.as_str(), "run", self.place.as_str(), "--"]
+        [&*self.program.now(), "run", self.place.as_str(), "--"]
             .map(str::to_owned)
             .into_iter()
             .chain(words.iter().cloned())
@@ -1000,12 +1001,7 @@ impl Dial for Program {
     }
 
     fn lasting(&self) -> Option<String> {
-        // Its file name alone, as an update moves the rest of its path.
-        let program = std::path::Path::new(&self.program)
-            .file_name()
-            .and_then(std::ffi::OsStr::to_str)
-            .unwrap_or(&self.program);
-        Some(format!("{program} {}", self.place))
+        Some(format!("{} {}", self.program.file_name(), self.place))
     }
 
     async fn release(&self) -> Option<io::Result<()>> {
@@ -1556,7 +1552,7 @@ mod tests {
         assert_eq!(
             Program::parse("moorage-link:sandbox-1:2"),
             Ok(Program {
-                program: "moorage-link".to_owned(),
+                program: "moorage-link".into(),
                 place: "sandbox-1:2".to_owned(),
                 named: Arc::default(),
                 booked: None,
@@ -1684,7 +1680,7 @@ mod tests {
             ),
         );
         let way = Way::Program(Program {
-            program,
+            program: program.into(),
             place: "sandbox-1".to_owned(),
             named: Arc::default(),
             booked: None,
@@ -1742,7 +1738,7 @@ mod tests {
     /// `body`.
     fn through(dir: &std::path::Path, body: &str) -> Way {
         Way::Program(Program {
-            program: provider(dir, body),
+            program: provider(dir, body).into(),
             place: "sandbox-1".to_owned(),
             named: Arc::default(),
             booked: None,
@@ -2162,7 +2158,7 @@ mod tests {
             &format!("printf '%s\\n' \"$@\" > '{}'\n", asked.display()),
         );
         let way = Way::Program(Program {
-            program,
+            program: program.into(),
             place: "sandbox-1".to_owned(),
             named: Arc::default(),
             booked: None,
@@ -2198,7 +2194,7 @@ mod tests {
     async fn a_way_is_booked_only_where_a_make_booked_the_name_it_holds() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let way = |booked: Option<&str>| Program {
-            program: provider(dir.path(), "exec cat\n"),
+            program: provider(dir.path(), "exec cat\n").into(),
             place: "sandbox-1".to_owned(),
             named: Arc::new(
                 booked.map_or_else(OnceLock::new, |name| OnceLock::from(name.to_owned())),
@@ -2267,7 +2263,7 @@ mod tests {
     #[test]
     fn a_program_s_join_is_served_as_one_here_that_joins_again() {
         let program = Program {
-            program: "skiff-link".to_owned(),
+            program: "skiff-link".into(),
             place: "sandbox-1".to_owned(),
             named: Arc::default(),
             booked: None,
@@ -2323,7 +2319,7 @@ mod tests {
     async fn a_program_bounds_the_hello_of_a_machine_not_yet_heard_and_sooner_once_it_is() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let mut program = Program::parse("link:sandbox-1").expect("a program and a place");
-        program.program = provider(dir.path(), "exec cat\n");
+        program.program = provider(dir.path(), "exec cat\n").into();
 
         let mut making = program.dial("work").await.expect("the program starts");
         assert_eq!(
@@ -2356,7 +2352,7 @@ mod tests {
     async fn a_way_named_ahead_has_the_long_hello_until_its_far_end_is_heard() {
         let named_ahead = |dir: &std::path::Path, body: &str| {
             let mut way = Program::parse("link:sandbox-1").expect("a program and a place");
-            way.program = provider(dir, body);
+            way.program = provider(dir, body).into();
             way.named = Arc::new(OnceLock::from("skiff".to_owned()));
             way.booked = Some("skiff".to_owned());
             way
@@ -2424,7 +2420,7 @@ mod tests {
         for (body, told, what) in cases {
             let dir = tempfile::tempdir().expect("a temporary folder");
             let mut way = Program::parse("link:sandbox-1").expect("a program and a place");
-            way.program = provider(dir.path(), body);
+            way.program = provider(dir.path(), body).into();
             let mut silent = way.dial("work").await.expect("the program starts");
             if told {
                 let written = silent.writing.write_all(b"hello\n").await;
@@ -2450,7 +2446,7 @@ mod tests {
     async fn a_release_that_fails_says_so() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let way = Way::Program(Program {
-            program: provider(dir.path(), "echo 'no such sandbox' >&2\nexit 3\n"),
+            program: provider(dir.path(), "echo 'no such sandbox' >&2\nexit 3\n").into(),
             place: "sandbox-1".to_owned(),
             named: Arc::default(),
             booked: None,
@@ -2473,7 +2469,7 @@ mod tests {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let go = dir.path().join("go");
         let way = Program {
-            program: provider(dir.path(), &child_saying_once_let_go(&go, "after")),
+            program: provider(dir.path(), &child_saying_once_let_go(&go, "after")).into(),
             place: "sandbox-1".to_owned(),
             named: Arc::default(),
             booked: None,
@@ -2505,7 +2501,7 @@ mod tests {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let go = dir.path().join("go");
         let way = Program {
-            program: provider(dir.path(), &child_saying_once_let_go(&go, "after")),
+            program: provider(dir.path(), &child_saying_once_let_go(&go, "after")).into(),
             place: "sandbox-1".to_owned(),
             named: Arc::default(),
             booked: None,
@@ -2597,7 +2593,8 @@ mod tests {
                     "echo $$ > '{}'\necho 'freeing'\nexec sleep 600\n",
                     pid.display()
                 ),
-            ),
+            )
+            .into(),
             place: "sandbox-1".to_owned(),
             named: Arc::default(),
             booked: None,
@@ -2651,7 +2648,8 @@ mod tests {
             program: provider(
                 dir.path(),
                 "printf 'wren\\342\\200\\256 freed\\n'\nprintf 'gone\\r\\n' >&2\n",
-            ),
+            )
+            .into(),
             place: "sandbox-1".to_owned(),
             named: Arc::default(),
             booked: None,

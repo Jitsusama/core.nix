@@ -14,6 +14,22 @@ pub enum Way {
     Program(Program),
 }
 
+impl Way {
+    /// How a links file knows the way, so a line that names it again
+    /// is dialled no second time: a provider's by its program's file
+    /// name and its place, as its line reads with no folder
+    /// (`moorage-link:tern`), whatever the rest of the program's path,
+    /// and one over SSH as it is described. A line is cut at its
+    /// first colon ([`Program::parse`]), so its program holds none,
+    /// and no two that differ in either half are known alike.
+    pub(in crate::link) fn known(&self) -> String {
+        match self {
+            Self::Ssh(_) => self.describe(),
+            Self::Program(way) => way.known(),
+        }
+    }
+}
+
 impl Dial for Way {
     fn describe(&self) -> String {
         match self {

@@ -2024,7 +2024,7 @@ async fn lines_wait_out_a_first_turn(named: bool) {
     let machines = 1..=21;
     let dials: Vec<Program> = (machines.clone())
         .map(|number| Program {
-            program: provider.display().to_string(),
+            program: provider.display().to_string().into(),
             place: name(number),
             named: Arc::new(if named {
                 std::sync::OnceLock::from(name(number))

@@ -3748,7 +3748,7 @@ async fn keep_up(
     let Whose::Given(named) = whose else {
         return linking(dial, store, membership, carries, whose, kept).await;
     };
-    let (named, described) = (named.clone(), dial.describe());
+    let (named, described, words) = (named.clone(), dial.describe(), dial.there(&[]));
     let (ending, marking) = (Arc::clone(&dial), store.clone());
     let resting = carries.2.clone();
     tokio::select! {
@@ -3761,7 +3761,7 @@ async fn keep_up(
             said!("nothing names {described} now, so its link ends");
             // What its way in said that rested it goes with what named
             // it: a line put back names it afresh, and is dialled.
-            rest_ended(&*ending, &resting, &ending.there(&[]));
+            rest_ended(&*ending, &resting, &words);
             // The link was dropped mid-run, so it never marked itself
             // left, and its machine would stand ready with nothing
             // carrying it; the claim it held went with it.
@@ -5585,7 +5585,7 @@ fn made_as_copies(book: &Book, made: Made) -> String {
 /// The way in a machine made as `made` is dialled by.
 fn dialled(made: &Made) -> Program {
     Program {
-        program: made.provider.clone(),
+        program: made.provider.clone().into(),
         place: made.place.clone(),
         // The provider said what it made, so the machine's own word
         // for its name isn't taken.
@@ -74509,7 +74509,7 @@ esac
         let provider = dir.path().join("provider");
         crate::stand_in::program(&provider, "#!/bin/sh\nexec sleep 60\n");
         let dial = Program {
-            program: provider.display().to_string(),
+            program: provider.display().to_string().into(),
             place: "wren-place".to_owned(),
             named: Arc::default(),
             booked: None,
@@ -74608,7 +74608,7 @@ esac
         let mut keeping: Vec<_> = (1..=7)
             .map(|number| {
                 let dial = Program {
-                    program: provider.display().to_string(),
+                    program: provider.display().to_string().into(),
                     place: made(number),
                     named: Arc::default(),
                     booked: None,
