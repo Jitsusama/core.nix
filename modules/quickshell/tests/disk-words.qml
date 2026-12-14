@@ -90,7 +90,9 @@ QtObject {
     function theGuardsRuns() {
         const apart = new Map([
             ["dd \u200d\u0301' ok", "dd  ' ok"],
-            ["dd'\u200d\u030bb", "dd' 'b"]
+            ["dd'\u200d\u030bb", "dd' 'b"],
+            ["dd\u2800\u030b. All ok", "dd '. All ok"],
+            ["dd\u115f\u0301\u0301 ok", "dd ' ok"]
         ]);
         const text = codes => String.fromCodePoint(...codes);
         const held = GuardMarks.cases().map(pair => pair.map(text));

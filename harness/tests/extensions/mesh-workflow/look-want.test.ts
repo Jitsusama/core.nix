@@ -4,7 +4,6 @@
  * and the person's pick from away is told to the session and lowers it.
  */
 
-import { createEventBus } from "@earendil-works/pi-coding-agent";
 import { afterEach, describe, expect, it } from "vitest";
 import {
 	crossingRefusal,
@@ -16,45 +15,15 @@ import {
 	tellLooksThrough,
 } from "../../../extensions/mesh-workflow/look-want.ts";
 import {
-	createWants,
 	LOOK_PART_CHARS,
 	lookFrom,
-	onWants,
 	SEEN,
 	type WantEvent,
 	wantId,
 } from "../../../lib/internal/session/wants.ts";
 import type { Look } from "../../../lib/mesh/looks/looks.ts";
 import { wantFrom } from "../../../lib/mesh/want.ts";
-
-/** A look at a page, with what it says set by `over`. */
-function lookAt(target: string, over: Partial<Look> = {}): Look {
-	return {
-		v: 1,
-		id: `look-${target}`,
-		at: "2026-12-02T16:30:00.000Z",
-		session: "s1",
-		kind: "page",
-		target,
-		title: "The room's page",
-		why: "",
-		state: "waiting",
-		happened: "The room drew its page.",
-		matters: "You can see what it found.",
-		...over,
-	};
-}
-
-/** Wants bound to a bus, everything said on it, and what was told. */
-function bound() {
-	const bus = createEventBus();
-	const heard: WantEvent[] = [];
-	onWants(bus, (want) => heard.push(want));
-	const wants = createWants();
-	wants.bind(bus);
-	const told: string[] = [];
-	return { heard, wants, told, tell: (text: string) => told.push(text) };
-}
+import { bound, lookAt } from "./support/looks.ts";
 
 /** The id of the newest approval said standing. */
 function standingId(heard: readonly WantEvent[]): string {
@@ -568,5 +537,156 @@ describe("a pick on a look said as a want", () => {
 		expect(() => wants.answer?.(standingId(heard), { value: SEEN })).toThrow();
 
 		expect(ended).toEqual([]);
+	});
+});
+
+/** Which raising of its want the newest approval said standing is. */
+function raisingOf(heard: readonly WantEvent[]): number | undefined {
+	const said = heard.at(-1);
+	return said && "ask" in said ? said.ask?.raised : undefined;
+}
+
+// Y2YBTS and K205V7, 14 December: a launcher rings for each new raising,
+// and two looks laid again in other words rang five times in twenty-two
+// minutes for nothing new to answer.
+describe("a look laid again where one of its session's stands", () => {
+	const go = { value: "go", label: "Go Ahead", follows: "It merges." };
+	const wait = { value: "wait", label: "Not Yet" };
+	const choices = [go, wait];
+
+	it("keeps its raising where it offers the same, and says its new words", () => {
+		const { heard, wants, tell } = bound();
+		raiseLook(lookAt("https://example.test/w1", { choices }), tell, wants);
+		const first = raisingOf(heard);
+
+		raiseLook(
+			lookAt("https://example.test/w1", {
+				choices,
+				title: "Said better",
+				happened: "The room drew its page again.",
+			}),
+			tell,
+			wants,
+		);
+
+		const said = heard.at(-1);
+		expect(said).toMatchObject({
+			said: "Look: Said better",
+			ask: { look: { title: "Said better" } },
+		});
+		expect(said && "asked" in said ? said.asked : "").toContain(
+			"drew its page again",
+		);
+		expect(first).toEqual(expect.any(Number));
+		expect(raisingOf(heard), "a new raising rings them again").toBe(first);
+	});
+
+	// What it opens is what they read: «Go Ahead» on one is no word on
+	// the next (our round on the first cut).
+	it("is a new raising on the same thread where it opens something else", () => {
+		const { heard, wants, tell } = bound();
+		raiseLook(
+			lookAt("https://example.test/w5", { choices, thread: "t" }),
+			tell,
+			wants,
+		);
+		const first = raisingOf(heard);
+
+		raiseLook(
+			lookAt("https://example.test/w6", { choices, thread: "t" }),
+			tell,
+			wants,
+		);
+
+		expect(heard.at(-1)).toMatchObject({
+			ask: { look: { target: "https://example.test/w6" } },
+		});
+		expect(first).toEqual(expect.any(Number));
+		expect(raisingOf(heard), "the raising they read was kept").not.toBe(first);
+	});
+
+	it("stays beneath a look raised after it, which goes on being said", () => {
+		const { heard, wants, tell } = bound();
+		raiseLook(lookAt("https://example.test/w2", { choices }), tell, wants);
+		raiseLook(
+			lookAt("https://example.test/w3", { choices, title: "The other" }),
+			tell,
+			wants,
+		);
+		const over = raisingOf(heard);
+		const count = heard.length;
+
+		const listed = raiseLook(
+			lookAt("https://example.test/w2", { choices, title: "Said better" }),
+			tell,
+			wants,
+		);
+
+		expect(listed, "it is said now, over the other").toBe(false);
+		expect(heard.at(-1)).toMatchObject({ said: "Look: The other" });
+		expect(raisingOf(heard)).toBe(over);
+		expect(heard, "something was said to their list").toHaveLength(count);
+	});
+
+	it("tells a pick of the look as it reads now, and ends that one", () => {
+		const { heard, wants, told, tell } = bound();
+		const ended: string[] = [];
+		endLooksThrough((look) => ended.push(look.id));
+		raiseLook(lookAt("https://example.test/w4", { choices }), tell, wants);
+		raiseLook(
+			lookAt("https://example.test/w4", {
+				choices,
+				id: "look-again",
+				title: "Said better",
+			}),
+			tell,
+			wants,
+		);
+
+		expect(
+			wants.answer?.(standingId(heard), { value: "Go Ahead" }),
+			"the pick was taken",
+		).toBe(true);
+
+		expect(told).toEqual([
+			'The person picked "Go Ahead" on the look "Said better" (https://example.test/w4).',
+		]);
+		expect(ended).toEqual(["look-again"]);
+		expect(heard.at(-1)).toEqual({ kind: "approval", said: null });
+	});
+
+	it("is lowered by the ending of the showing it was laid again as", () => {
+		const { heard, wants, tell } = bound();
+		const target = "https://example.test/w7";
+		raiseLook(lookAt(target, { choices, raised: 3 }), tell, wants);
+		raiseLook(lookAt(target, { choices, raised: 4 }), tell, wants);
+
+		lowerLook("page", target, wants, 3);
+		expect(heard.at(-1), "an older showing's ending lowered it").toMatchObject({
+			said: "Look: The room's page",
+		});
+
+		lowerLook("page", target, wants, 4);
+		expect(heard.at(-1)).toEqual({ kind: "approval", said: null });
+	});
+
+	// What they can answer with is what a raising counts: a pick made
+	// for the choices as they stood is not one for those that stand now.
+	it.each<[string, Partial<Look>]>([
+		["a choice went", { choices: [go] }],
+		[
+			"what follows a choice changed",
+			{ choices: [{ ...go, follows: "It waits." }, wait] },
+		],
+		["it takes their own words now", { choices, wants: { words: true } }],
+	])("is a new raising where %s", (_what, over) => {
+		const { heard, wants, tell } = bound();
+		raiseLook(lookAt("https://example.test/w8", { choices }), tell, wants);
+		const first = raisingOf(heard);
+
+		raiseLook(lookAt("https://example.test/w8", over), tell, wants);
+
+		expect(first).toEqual(expect.any(Number));
+		expect(raisingOf(heard)).not.toBe(first);
 	});
 });

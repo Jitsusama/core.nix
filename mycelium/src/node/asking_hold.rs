@@ -603,6 +603,7 @@ pub(super) fn said_asking(
         at,
         words: crate::sprout::seed_hash(command),
         surface: asking.and_then(|read| read.surface.clone()),
+        asking_session: None,
         asker,
     }
     .fit()

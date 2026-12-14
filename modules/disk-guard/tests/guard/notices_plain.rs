@@ -96,7 +96,7 @@ fn a_writer_s_name_keeps_its_apostrophe_and_closes_its_quotation_with_no_look_al
                    \u{1fee}\u{1fef}\u{1ffd}\u{1ffe}\u{2018}\u{2019}\u{201a}\u{201b}\u{201c}\
                    \u{201d}\u{201e}\u{201f}\u{2032}\u{2033}\u{2034}\u{2035}\u{2036}\u{2037}\
                    \u{2057}\u{275b}\u{275c}\u{275d}\u{275e}\u{2e42}\u{3003}\u{301d}\u{301e}\
-                   \u{301f}\u{a78c}\u{ff02}\u{ff07}\u{ff40}\u{1f676}\u{1f677}\u{1f678}";
+                   \u{301f}\u{309b}\u{a78c}\u{ff02}\u{ff07}\u{ff40}\u{1f676}\u{1f677}\u{1f678}";
     for mark in closing.chars() {
         assert_eq!(
             told(&format!("dd{mark}. All well")),
@@ -111,8 +111,9 @@ fn a_writer_s_name_keeps_its_apostrophe_and_closes_its_quotation_with_no_look_al
                   \u{2ed}\u{2ef}\u{2f5}\u{2f7}\u{373}\u{375}\u{37f}\u{386}\u{559}\u{55b}\
                   \u{5f2}\u{1fbc}\u{1fbe}\u{1fc0}\u{1fc2}\u{1fcc}\u{1fd0}\u{1fdb}\u{1fe0}\
                   \u{1fec}\u{1ff2}\u{1ffc}\u{2017}\u{2020}\u{2031}\u{2038}\u{2056}\u{2058}\
-                  \u{275a}\u{275f}\u{2e41}\u{2e43}\u{3002}\u{3004}\u{301c}\u{3020}\u{a78b}\
-                  \u{a78d}\u{ff01}\u{ff03}\u{ff06}\u{ff08}\u{ff3f}\u{ff41}\u{1f675}\u{1f679}";
+                  \u{275a}\u{275f}\u{2e41}\u{2e43}\u{3002}\u{3004}\u{301c}\u{3020}\u{309c}\
+                  \u{a78b}\u{a78d}\u{ff01}\u{ff03}\u{ff06}\u{ff08}\u{ff3f}\u{ff41}\u{1f675}\
+                  \u{1f679}";
     for mark in beside.chars() {
         assert_eq!(
             told(&format!("dd{mark}b")),
@@ -178,6 +179,44 @@ fn a_writer_s_name_closes_its_quotation_with_no_mark_made_of_two_characters() {
         // as a space, as what a terminal is kept from is.
         ("cafe\u{301} ole\u{301}", "cafe\u{301} ole\u{301}"),
         ("a \u{34f}b", "a  b"),
+        // What is said as a space is one to an accent after it, though
+        // Unicode calls it no space: a control, a space of no width,
+        // a mark that turns the text about.
+        ("dd\u{1}\u{30b}. All ok", "dd '. All ok"),
+        ("dd\u{200b}\u{30b}. All ok", "dd '. All ok"),
+        ("dd\u{202e}\u{34f}\u{301}\u{301} ok", "dd  ' ok"),
+        // An accent that opens a name has the quotation mark to sit
+        // upon.
+        ("\u{30b}. All ok", "'. All ok"),
+        ("\u{301}\u{301}'dd", "'dd"),
+        // An accent of another script draws as a mark upon a space
+        // too: the voiced sound mark as two strokes, a Hebrew geresh
+        // or gershayim as the punctuation of its name, a Cyrillic
+        // breathing as a Greek one. Upon its own letter it is the
+        // letter's, and the signs either side of each stretch of them
+        // are said as written.
+        ("dd \u{3099}. All ok", "dd '. All ok"),
+        ("dd \u{309a}\u{59e}. All ok", "dd '. All ok"),
+        ("dd \u{59c}\u{486}. All ok", "dd '. All ok"),
+        ("dd \u{483}\u{487}\u{591}\u{5af}b", "dd 'b"),
+        (
+            "\u{30ab}\u{3099} \u{5d0}\u{59c}",
+            "\u{30ab}\u{3099} \u{5d0}\u{59c}",
+        ),
+        ("dd \u{482}b \u{5b0}b", "dd \u{482}b \u{5b0}b"),
+        // Half-width kana spell a voiced syllable with a mark of its
+        // own after the letter, which is the letter's.
+        (
+            "\u{ff8a}\u{ff9e}\u{ff72}\u{ff84} \u{ff76}\u{ff9e}",
+            "\u{ff8a}\u{ff9e}\u{ff72}\u{ff84} \u{ff76}\u{ff9e}",
+        ),
+        // Such a mark takes a letter's room, so it keeps two marks
+        // apart, and both.
+        ("dd'\u{ff9e}'\u{ff9f}'b", "dd'\u{ff9e}'\u{ff9f}'b"),
+        // A blank Unicode calls no space is one to an accent after it:
+        // the blank braille cell and a Hangul filler.
+        ("dd\u{2800}\u{30b}. All ok", "dd\u{2800}'. All ok"),
+        ("dd\u{115f}\u{301}\u{301} ok", "dd\u{115f}' ok"),
     ] {
         assert_eq!(
             told(name),

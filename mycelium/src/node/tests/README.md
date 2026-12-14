@@ -465,6 +465,12 @@ areas sharing one would hide one from a reader:
   command takes the session up, its times unmoved, and keeps it; one
   noted longer ago than an outcome is kept is given none. On a room
   it is how the session's own seat's hold ended and no other's.
+  `end_how/said_itself.rs` holds how the session itself said it
+  ended, as its record carries it: the `ending` in its last
+  presence reads whole under `presence` in its record, for this
+  machine's session and for one another machine's word was carried
+  here of, in words no node knows as in those it does; one that
+  said nothing of its end has none.
 - `said_stuck.rs`: that a session is stuck, said in its record by
   the node that finds it so. One of this machine's whose process
   went with nothing said of its end is said gone, since its end was
