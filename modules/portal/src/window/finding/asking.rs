@@ -212,6 +212,15 @@ mod tests {
     }
 
     #[test]
+    fn a_pick_of_a_look_takes_no_place_among_the_questions_he_answered() {
+        let mut answers = Answers::default();
+        let mut look = asked(1, NOW);
+        look.kind = Kind::Page;
+        answers.keeps(&look);
+        assert!(answers.0.is_empty(), "a look's pick took a place");
+    }
+
+    #[test]
     fn the_oldest_answered_gives_way_once_the_most_are_kept() {
         let mut answers = Answers::default();
         let most = u64::try_from(MOST).expect("a count");

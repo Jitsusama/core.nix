@@ -414,6 +414,94 @@ fn a_question_he_answered_is_answered_still_a_second_short_of_a_minute() {
 }
 
 #[test]
+fn a_question_he_answered_is_his_again_a_minute_on_where_the_node_lists_it_still() {
+    let mut opened = opened_in("echo ready; sleep 30", (80, 31));
+    opened.until("ready");
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    opened.window.clock = || NOW;
+    let at = answers_the_mirror(&mut opened);
+    // An answer the node handed on may reach no session, with no
+    // record to say so: listed still a minute on, the question
+    // is his to answer from here again.
+    opened.window.clock = || NOW + 60;
+    opened
+        .window
+        .hear(wants_of("s2", &asks(2)))
+        .expect("it hears");
+    opened.returns(at + Duration::from_secs(2));
+    let titled = opened.starting("Run it now?");
+    assert!(!titled.is_empty(), "a minute on: {:#?}", opened.rows());
+}
+
+/// How telling the session called `by` went, as the thread that
+/// tells says it: that he saw its look, or picked `picked` of it.
+fn lowered(by: &str, went: Result<&str, &str>, picked: Option<&str>) -> Told {
+    Told::Opened(Pointed::Seen(answer::Lowered {
+        by: by.to_owned(),
+        went: went.map(str::to_owned).map_err(str::to_owned),
+        picked: picked.map(str::to_owned),
+    }))
+}
+
+#[test]
+fn a_tell_that_failed_gives_back_no_question_but_the_one_it_answered() {
+    let gone = Err("the node is gone");
+    // Another session's look he only saw, the mirror's own look
+    // he only saw, and a pick of another session's: none of them
+    // is the answer to what the mirror asks.
+    let others = [
+        ("Gate on a Room", None),
+        ("The Mirror Builds", None),
+        ("Gate on a Room", Some("Yes")),
+    ];
+    for (by, picked) in others {
+        let mut opened = opened_in("echo ready; sleep 30", (80, 31));
+        opened.until("ready");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        let at = answers_the_mirror(&mut opened);
+        let failed = lowered(by, gone, picked);
+        opened.window.hear(failed).expect("it hears");
+        opened.asked();
+        opened.returns(at + Duration::from_secs(2));
+        let asked = opened.asked();
+        let joins = ["look away", "join MIRROR"];
+        assert_eq!(asked, joins, "his again, {by} untold of {picked:?}");
+    }
+}
+
+#[test]
+fn an_answer_refused_gives_back_no_question_but_the_one_it_answered() {
+    // Handed on by the node and then refused by its session:
+    // another session's pick, and that the mirror's own look was
+    // seen.
+    let others = [
+        ("Gate on a Room", Some("Yes"), "picked \"Yes\""),
+        ("The Mirror Builds", None, "saw it"),
+    ];
+    for (by, picked, did) in others {
+        let mut opened = opened_in("echo ready; sleep 30", (80, 31));
+        opened.until("ready");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        let at = answers_the_mirror(&mut opened);
+        let handed = lowered(by, Ok("t-9"), picked);
+        opened.window.hear(handed).expect("it hears");
+        let failed = json!({"at": "2026-12-08T11:00:01Z", "why": "it is gone"});
+        let refused = json!({"key": "said:t-9", "kind": "said", "id": "t-9",
+            "address": "GATE01", "act": "answer", "at": "2026-12-08T11:00:00Z",
+            "failed": failed});
+        let heard = Told::Node(Heard::Said(json!({"changed": [refused]})));
+        opened.window.hear(heard).expect("it hears");
+        let said = format!("{by} didn't take that you {did}: it is gone");
+        notes(&opened, &[&said]);
+        opened.asked();
+        opened.returns(at + Duration::from_secs(2));
+        let asked = opened.asked();
+        let joins = ["look away", "join MIRROR"];
+        assert_eq!(asked, joins, "his again, {by} refusing");
+    }
+}
+
+#[test]
 fn return_on_a_cell_that_asks_nothing_to_pick_from_opens_it_as_it_did() {
     // A reply that ended on a question carries no answers; another
     // cell's question is not this one's; and a node that hasn't
