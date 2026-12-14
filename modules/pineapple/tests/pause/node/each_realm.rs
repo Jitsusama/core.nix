@@ -205,6 +205,8 @@ fn a_machine_failing_in_one_realm_and_taking_the_stop_in_its_other_is_journalled
 
     let realms = in_two_realms();
     let first = of_builder(journalled(&mut looking, &realms, &state, 1_000, &mut here));
+    let soon = of_builder(journalled(&mut looking, &realms, &state, 2_000, &mut here));
+    let waited = runs_in(&here, "work");
     let due = 1_000 + AGAIN_MS;
     let again = of_builder(journalled(&mut looking, &realms, &state, due, &mut here));
 
@@ -223,6 +225,13 @@ fn a_machine_failing_in_one_realm_and_taking_the_stop_in_its_other_is_journalled
          its node, asked in each, left it out in each, and where its run then \
          failed says that realm beside its name and not in why, and where it took \
          the stop says the other: {first:#?}"
+    );
+    assert_eq!(
+        (soon, waited),
+        (Vec::new(), 1),
+        "the minute its line says is one the failed realm waits, though its other \
+         realm took the stop after it failed: a look before the minute is out \
+         runs nothing more there, and has no line of the machine in either realm"
     );
     assert_eq!(
         (again, runs_in(&here, "work")),
