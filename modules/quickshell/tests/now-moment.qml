@@ -5745,14 +5745,16 @@ ShellRoot {
             JSON.stringify(alone));
         // Each count he reads counts that row as the list does: what needs him now, which
         // his bar says, what For You's head says, and what For You's own row is marked by
-        // (WCJQSG, 2026-12-12: the tray and the head say the list's count).
-        const countedWith = [now.needsNow, now.toDoCount, now.waitsNow];
+        // (WCJQSG, 2026-12-12: the tray and the head say the list's count). It is somebody
+        // waiting on his answer too, which the puppy on the ledge stands for
+        // (ForYouHolds.asks).
+        const countedWith = [now.needsNow, now.toDoCount, now.waitsNow, ForYouHolds.asks];
         Sessions.beside = {};
-        const countedBare = [now.needsNow, now.toDoCount, now.waitsNow];
+        const countedBare = [now.needsNow, now.toDoCount, now.waitsNow, ForYouHolds.asks];
         Sessions.beside = { WANTB: [pushIt] };
         root.same("the row for what stands beside counts as one in what needs him now, at "
-            + "For You's head and in what For You holds",
-            countedWith.map((count, at) => count - countedBare[at]), [1, 1, 1]);
+            + "For You's head, in what For You holds and in who waits on his answer",
+            countedWith.map((count, at) => count - countedBare[at]), [1, 1, 1, 1]);
         // Where it leads what needs him, home's line says the kind of ask it is, not the
         // kind its session leads with.
         Sessions.wantedAs = { approval: "needs your yes" };

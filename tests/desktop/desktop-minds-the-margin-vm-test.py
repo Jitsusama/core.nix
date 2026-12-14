@@ -743,6 +743,40 @@ def test_whats_playing_is_held_for_the_launcher_and_a_media_key_shows_what_it_is
     desktop.as_account("systemctl --user stop player")
 
 
+def lying(letters: int) -> Callable[[str], bool]:
+    """Give whether the cat's report says this many letters lie whole beside her, no puppy up."""
+
+    def lie(rest: str) -> bool:
+        _, _, said = rest.partition(" ")
+        at, _, _ = said.rpartition(" over ")
+        if not at.startswith("{"):
+            return False
+        ledge = json.loads(at)["ledge"]
+        return ledge["letters"] == letters and ledge["puppy"] is None
+
+    return lie
+
+
+def test_something_for_joel_lies_as_a_letter_beside_the_cat(desktop: Desktop) -> None:
+    """Something for Joel lies as a letter beside the cat on his window's edge, and goes read.
+
+    The margin counts what's for him and the cat lays it (MarginSays.qml), two modules only a
+    shell running both joins: without it nothing at the top says something is for him (Joel,
+    2026-12-14: "i need to have some indication that something needs me"). A notice put away
+    unread is nobody waiting on his answer, so no puppy stands by it.
+    """
+    under = desktop.opened("Under the Ledge")
+    try:
+        since = desktop.mark()
+        for_you_lit(desktop, "Lena")
+        desktop.reported("sits cat ", lying(1), since)
+        since = desktop.mark()
+        for_you_read(desktop)
+        desktop.reported("sits cat ", lying(0), since)
+    finally:
+        desktop.close(under)
+
+
 def test_the_corners_things_are_shot_together_and_beside_a_letter(desktop: Desktop) -> None:
     """The moon and a camera are shot in the corner, then with something for Joel beside them.
 
