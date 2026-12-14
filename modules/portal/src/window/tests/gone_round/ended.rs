@@ -303,7 +303,7 @@ fn what_the_window_says_late_of_a_buffer_he_asked_for_is_no_look_of_his() {
     lets_go(&mut opened, &["ROOMS1"]);
     says_ended(&mut opened, &["ROOMS1"]);
     let gate = says("GATE01", "Gate on a Room", "quiet");
-    let mut back = |opened: &mut Opened| {
+    let back = |opened: &mut Opened| {
         let holds = Heard::Answer(json!({"records": [&gate]}));
         opened.window.hear(Told::Node(holds)).expect("it hears");
     };
@@ -322,6 +322,28 @@ fn what_the_window_says_late_of_a_buffer_he_asked_for_is_no_look_of_his() {
     assert_eq!(counted(&mut opened), "# 1", "a row at no key of his");
     runs(&mut opened, "b 3");
     assert_eq!(counted(&mut opened), "", "his asking, answered");
+}
+
+/// A step to the next buffer asks for it as its number does, and
+/// is answered with what it was where the node says it let it go,
+/// though the node is just back and the rest are waited for.
+#[test]
+fn a_step_to_a_buffer_the_node_let_go_is_his_look_at_it() {
+    let (mut opened, _heard) = on_the_gate_of_three("buffer-stepped-to");
+    opened.window.theme = marked();
+    lets_go(&mut opened, &["NEARBY", "ROOMS1"]);
+    let silent = Told::Node(Heard::Silent);
+    opened.window.hear(silent).expect("it hears");
+    let gate = says("GATE01", "Gate on a Room", "quiet");
+    let holds = Heard::Answer(json!({"records": [&gate]}));
+    opened.window.hear(Told::Node(holds)).expect("it hears");
+    says_returning(&mut opened, "NEARBY", "let-go");
+    assert_eq!(counted(&mut opened), "# 1", "one the node let go");
+    opened.type_in("]b");
+    let said = opened.window.modes.note.clone().unwrap_or_default();
+    let was = ["no cell: lanes Are Woven", "let go"];
+    assert_eq!(said[..2], was, "what the step is answered");
+    assert_eq!(counted(&mut opened), "", "his step to one let go");
 }
 
 #[test]
