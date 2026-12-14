@@ -164,14 +164,9 @@
       "name": "Session Says Not Withdrawn"
     },
     {
-      "id": "agents:posted-author",
-      "in": "agents",
-      "name": "Change's Author"
-    },
-    {
       "id": "agents:posted-on",
       "in": "agents",
-      "name": "Allowed By"
+      "name": "Session Says It Went On"
     },
     {
       "id": "agents:posted-count",
@@ -456,9 +451,12 @@
         "none": "none today",
         "notWithdrawn": "session says not withdrawn: {why}",
         "notWithdrawnUnsaid": "session says not withdrawn, and not why",
-        "postedLine": "a line in its log read as yours",
-        "postedList": "your list of authors a session may post on",
-        "postedStart": "its start, which its node says you were behind",
+        "postedLine": "a line in its log taken as yours",
+        "postedList": "the change being yours, or its author on your posting list",
+        "postedOwn": "your own change",
+        "postedStart": "its start, which its node says you asked for",
+        "postedUnknown": "{word}, which this launcher has no words for",
+        "postedWord": "words it heard from you that its log doesn't hold",
         "read": "read",
         "sending": "sending",
         "sessionEnded": "its session ended: dismiss the review on the change, which Return opens",
