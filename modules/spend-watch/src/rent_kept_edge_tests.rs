@@ -309,11 +309,12 @@ fn rent_unread_says_too_that_the_samples_were_not_taken_in() {
 }
 
 // Samples that weren't taken in this pass leave the hours kept before
-// saying their rent: read, so not marked, with its twenty hours, its
-// month and its rate as the pass before said them, and why the
-// samples weren't taken in beside them. Marked unread there, a month
-// of kept hours went unsaid the moment the samples' path couldn't be
-// read.
+// saying their rent: read, so not marked, and whole as the pass before
+// said it, every figure, hour, machine and note of it, with why the
+// samples weren't taken in as its one note more. Marked unread there,
+// a month of kept hours went unsaid the moment the samples' path
+// couldn't be read. Held by the hours' count and two figures alone,
+// twenty zeros or a sample no longer seen passed for the rent kept.
 #[test]
 fn samples_not_taken_in_leave_the_kept_hours_saying_their_rent_unmarked() {
     let dir = tempfile::tempdir().expect("a folder is made");
@@ -323,22 +324,26 @@ fn samples_not_taken_in_leave_the_kept_hours_saying_their_rent_unmarked() {
         add(&renting.samples, line(minutes, "RUNNING").as_bytes());
     }
     let opens = "The samples weren't taken in this pass, so nothing new is counted: ";
-    let said = |renting: &Renting| {
-        let rent = pass(&history, Some(renting), &zone, NOW).expect("rent is said");
-        let untaken = rent.notes.iter().filter(|note| note.starts_with(opens));
-        (
-            (rent.unread, rent.hours.len(), untaken.count()),
-            (round(rent.month), rent.rate.map(round)),
-        )
-    };
+    let said = |renting: &Renting| pass(&history, Some(renting), &zone, NOW).expect("rent is said");
+    let (taken, mut untaken) = (said(&renting), said(&renting_at(dir.path())));
+    let why = untaken.notes.pop().unwrap_or_default();
     assert_eq!(
-        (said(&renting), said(&renting_at(dir.path()))),
         (
-            ((false, 20, 0), (1.75, Some(3.5))),
-            ((false, 20, 1), (1.75, Some(3.5)))
+            (taken.unread, taken.hours.len(), taken.seen.is_empty()),
+            (round(taken.month), taken.rate.map(round)),
+            (
+                why.starts_with(opens),
+                why.ends_with(" isn't a plain file.")
+            ),
         ),
-        "rent over samples not taken in was marked unread, lost the hours kept before, \
-         or didn't say why beside them"
+        ((false, 20, false), (1.75, Some(3.5)), (true, true)),
+        "rent read wasn't said with its hours and figures, or rent over samples not \
+         taken in didn't say why as its last note: {why}"
+    );
+    assert_eq!(
+        untaken, taken,
+        "rent over samples not taken in wasn't, but for why, the rent the pass before \
+         said: marked unread, or a figure, an hour, a machine or a note of it lost"
     );
 }
 
