@@ -201,11 +201,16 @@ function joining(notices, held, wanting, among) {
 // or one naming no cell. Where the machine draws no card, Desktop lists a
 // critical one of pi's that this holds of (Lately.js's ours), and For You
 // counts it (pieces/Holding.js). The sessions are read as the first
-// notice asks, as raisedBy reads them.
-function lone(held, toReopen) {
+// notice asks, as raisedBy reads them. Until the node's sessions were
+// `heard` once, one naming a cell isn't lone, since a session not yet
+// heard would read as one gone; one naming no cell is, whatever was
+// heard, since no session will ever list it: that a pi host is down is
+// said so, and said while the node may never answer.
+function lone(held, toReopen, heard) {
     const here = raisedBy(held);
     const back = raisedBy(toReopen);
-    return notice => here(notice) === null && back(notice) === null;
+    return notice => (heard !== false || cellNamed(notice) === "")
+        && here(notice) === null && back(notice) === null;
 }
 
 // Whether a notice is one of pi's still Joel's to read, which is all a

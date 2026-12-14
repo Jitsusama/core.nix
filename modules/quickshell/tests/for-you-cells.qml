@@ -166,6 +166,11 @@ QtObject {
             [lone({ cell: "mycelium:cell/GONE0001" }), lone({ cell: null }),
                 lone({ cell: "mycelium:cell/BBBBBB" }), lone({ cell: "mycelium:cell/BACK01" })],
             [true, true, false, false]);
+        const unheard = Cells.lone(held, [], false);
+        expect("until the node's sessions were heard, only one naming no cell is lone",
+            [unheard({ cell: "mycelium:cell/GONE0001" }), unheard({ cell: null }),
+                unheard({ cell: "mycelium:cell/BBBBBB" })],
+            [false, true, false]);
         expect("the address a notice names, whatever is held",
             [Cells.cellNamed({ cell: "mycelium:cell/9F3A2B1C#notice-4" }),
                 Cells.cellNamed({ cell: "https://x/BBBBBB" }), Cells.cellNamed({})],

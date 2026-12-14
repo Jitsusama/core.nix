@@ -127,17 +127,18 @@ Singleton {
     // (ForYouCells.js's lone), which Holding.js and Lately.js ask only of
     // a critical notice of pi's, unread, that never had a card: the
     // sessions are read only then, so what reads this moves with them
-    // only while one such is kept. None is lone until the node's sessions
-    // were heard once (Sessions.heard), since a session not yet heard
-    // would read as one gone, and its notice would lie as a letter and
-    // be listed in Desktop only until they came.
+    // only while one such is kept. One naming a cell isn't lone until the
+    // node's sessions were heard once (Sessions.heard), since a session
+    // not yet heard would read as one gone, and its notice would lie as a
+    // letter and be listed in Desktop only until they came.
     function lone(notice) {
-        return Sessions.heard && forYou.alone(notice);
+        return forYou.alone(notice);
     }
     // Made as the sessions change and asked of each notice, so the
     // sessions are indexed once for them all (ForYouCells.js's raisedBy).
     readonly property var alone: ForYouCells.lone(
-        [].concat(Sessions.running ?? [], Sessions.parked ?? []), Sessions.toReopen)
+        [].concat(Sessions.running ?? [], Sessions.parked ?? []), Sessions.toReopen,
+        Sessions.heard)
     // Run as the notices' history is set while an opening listens, it says
     // what it took, so a stall keeping a line from notices names it
     // (Hearing.js's telling).
