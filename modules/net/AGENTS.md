@@ -208,19 +208,27 @@ the service to look at, and eero's devices stay as last read.
   network, or one given its address since, is asked nothing; a cabled
   TV that says only its Wi-Fi address isn't looked at. Those on screen
   or running at the last look go first, so a minute showing the same
-  app costs an ask or two. The first look after it wakes asks after
-  every app net knows, which says the apps it has; each look after asks
-  after only those, so a minute on an input costs one ask an app it
-  has, and an app installed while it stays on is found once it next
-  wakes. A look asks four at a time and starts no ask past five
-  seconds. A 404 says it hasn't the app; any other status is a refusal,
-  which fails the look rather than reading as an input. Its block then
+  app costs an ask or two. The first look after it wakes, and every
+  sixtieth while it stays on, asks after every app net knows, which
+  says the apps it has; each look between asks after only those, so a
+  minute on an input costs one ask an app it has, and an app installed
+  while it stays on is found within the hour. A look asks four at a
+  time and starts no ask past five seconds, its two rounds of asks
+  sharing them. Only a 404 says it hasn't the app: an ask refused by
+  another status, cut short, unread, answered otherwise than a TV does
+  or not reached in time leaves the app among those it has, asked
+  again, so a sweep cut short carries on at the next look. The look
+  fails, rather than reading as an input, only where the TV said
+  nothing of any app asked after. Its block then
   carries `app`, the app's id and name; none while it shows an input or
   its home screen, while it's silent or in standby, while the last
   record took this machine as away, or in a minute its look failed,
   which keeps the last look for the next and is said once a cause. A TV
   heard once is remembered, in `$XDG_STATE_HOME/net/televisions.json`
-  across restarts, written only when a TV says something new: a minute
+  across restarts, written only when a TV says something new, and only
+  where its answer gives eero's hardware address for it, so a stranger
+  at its address is never kept in its place (a cabled TV saying only
+  its Wi-Fi address is then not remembered while it's silent): a minute
   it's silent, or answers as something else, keeps its name, role and
   model and says it isn't answering as a TV. A TV
   asleep stays on eero's list but goes silent, so silence leaves the
@@ -272,7 +280,9 @@ They run from the command rather than the daemon, since only a person or
 an agent asked to presses a key. A key goes to the TV's first IPv4
 address in the record. They answer `net.pressed/1` (`device`, `key`,
 `allowed_now`), `net.apps/1` (`device`, `apps` with `id`, `name`,
-`running` and `on_screen`) and `net.woken/1` (`device`, `heard`) under
+`running` and `on_screen`, and `unsaid`, how many of the apps net
+knows the TV didn't say either way of) and `net.woken/1` (`device`,
+`heard`) under
 `--json`.
 
 - Keys go over `wss://` on 8002 to `samsung.remote.control`, the only way
@@ -306,9 +316,11 @@ address in the record. They answer `net.pressed/1` (`device`, `key`,
   `television/apps.txt`, the community's list, four at a time, each at
   most a second, following no redirect and read to 4 KiB, which takes
   about a second on the home network. A name with a control in it, or
-  past 100 characters, is no app's, since it's said on a terminal. Any
-  ask that isn't answered at all fails the list as a TV in standby,
-  offering `wake`; away from home nothing is asked. They're said with
+  past 100 characters, is no app's, since it's said on a terminal. A
+  TV that says nothing of any app within ten seconds fails the list as
+  a TV in standby, offering `wake`; one that says some lists them, and
+  says how many it didn't say either way of, refused, cut short or not
+  reached in time. Away from home nothing is asked. They're said with
   the app on screen first, then those running, then the rest by name.
   An app not in the list isn't found, and opening or closing one isn't
   offered yet.
