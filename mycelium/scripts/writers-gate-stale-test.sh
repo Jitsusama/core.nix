@@ -13,9 +13,10 @@
 # of the same name in another folder is another tree's. A program
 # named to cargo as its compiler, or as what runs one, can have cargo
 # say that line over an earlier build's programs, so each such name
-# is left set and said in the log, and a value or an address said
-# there holds its one line, read byte by byte. The rest of the gate's
-# cases are in writers-gate-test.sh, which is long.
+# is left set and said in the log, a value or an address said there
+# holds its one line, read byte by byte, and each line git says of a
+# fetch is said as git's. The rest of the gate's cases are in
+# writers-gate-test.sh, which is long.
 #
 #   writers-gate-stale-test.sh RUN
 set -euo pipefail
@@ -230,15 +231,15 @@ logged holds "RED_FIRST_CARGO names \$'cargo\\rcargo-rc=7': red-first runs that 
   "a cargo named with a carriage return in it is said with none"
 shown="RUSTC_WRAPPER is set where this was asked, to «\$'/a/wrap\\nwrap-rc=7'», and is left"
 logged holds "${shown} set: cargo compiles by it" "a wrapper named over two lines is said on one"
-# A value is read byte by byte, whatever tongue the shell that asked
-# speaks: a mark past ASCII that turns the letters after it, which
-# one such tongue reads as a letter, is said as its bytes from each.
+# A value is read byte by byte, whatever locale the shell that asked
+# holds: a mark past ASCII that turns the letters after it, which
+# one such locale reads as a letter, is said as its bytes from each.
 shown="RUSTC_WRAPPER is set where this was asked, to «\$'/a/wrap\\342\\200\\2567=cr-parw'»"
-for tongue in C C.UTF-8; do
+for locale in C C.UTF-8; do
   orders
-  LC_ALL=${tongue} RUSTC_WRAPPER=$'/a/wrap\xe2\x80\xae7=cr-parw' ran
+  LC_ALL=${locale} RUSTC_WRAPPER=$'/a/wrap\xe2\x80\xae7=cr-parw' ran
   logged holds "${shown}, and is left set: cargo compiles by it" \
-    "a wrapper named with a mark that turns its letters is said as its bytes under ${tongue}"
+    "a wrapper named with a mark that turns its letters is said as its bytes under ${locale}"
 done
 
 # So with the address main is fetched from, a folder here whose name
@@ -253,4 +254,30 @@ logged holds "WRITERS_GATE_FROM names ${shown}: main is fetched from there" \
   "a place named over two lines is said on one"
 line="main is fetched from ${shown}, as git reads ${shown} by this checkout's"
 logged holds "${line} and this account's settings" "and so as git reads it"
+
+# What git says of a place it can't fetch from names the place as it
+# was handed, so each line of git's is said as git's: the second line
+# of a place named over two would read as the gate's own. Git writes
+# a carriage return there as a question mark and a byte past ASCII
+# as it is, so a line that holds one is said as bash writes it, read
+# byte by byte whatever locale the asking shell holds. An empty line
+# of git's is left out.
+orders
+WRITERS_GATE_FROM=${work}/nowhere$'\n'from-rc=7 ran
+if [[ "${code} ${ended}" != "1 rc=no-main" || -n ${steps} ]]; then
+  echo "FAIL a run that can't fetch main from a place named over two lines says no step of" \
+    "its: it ended ${code} and ${ended}, its steps ${steps}, and its log: ${log}" >&2
+  failed=1
+fi
+logged holds "git said: fatal: '${work}/nowhere" "what git says of such a place is said as git's"
+logged holds "git said: from-rc=7' does not appear to be a git repository" "each line of it"
+logged holds "git said: fatal: Could not read from remote repository." "to its last"
+logged lacks "git said: " "an empty line of git's is left out"
+shown="'${work}/nowhere?\\342\\200\\2567=cr-morf\\' does not appear to be a git repository'"
+for locale in C C.UTF-8; do
+  orders
+  LC_ALL=${locale} WRITERS_GATE_FROM=${work}/nowhere$'\r\xe2\x80\xae'7=cr-morf ran
+  logged holds "git said: \$'fatal: \\${shown}" \
+    "a line of git's with a mark that turns it is said as its bytes under ${locale}"
+done
 finish
