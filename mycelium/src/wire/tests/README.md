@@ -6,7 +6,8 @@ What `../../wire.rs`'s cases keep apart from themselves for its length:
   says it among who asked it, written back as it was read. And that
   a start the person asked says none, whether its line says an id,
   no id or one twice; and that one said as no id, or twice, costs
-  a cell's start that word alone.
+  a cell's start that word alone. And that the node that counted a
+  start keeps what says which session asked it.
 - `behind.rs`: that the person is behind the session that asks a
   start, as a start and a sprout say it and the socket reads it and
   writes it back. And that who asked a start goes unsaid without
