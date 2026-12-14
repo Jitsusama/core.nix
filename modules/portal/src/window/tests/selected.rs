@@ -347,3 +347,29 @@ fn y_and_a_motion_copies_what_the_key_crosses_and_capital_y_the_lines_selected()
     assert!(!wrote.contains("\u{1b}]52;"), "y k wrote {wrote:?}");
     assert_eq!(under(&opened), "nothing there to yank");
 }
+
+/// A selection the cell drew over is before him once his terminal
+/// has taken a frame drawn since, and not while one is only drawn:
+/// a key pressed for it until then types nothing.
+#[test]
+fn a_key_for_a_selection_the_screen_ended_types_once_his_terminal_took_a_frame_of_it() {
+    let script = "printf 'one two\\nthree'; read -r go; printf '\\033[2J\\033[Hnew'; sleep 30";
+    let mut opened = opened(script);
+    opened.until("three");
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    opened.type_in("v");
+    opened.window.joined.write(b"\n".to_vec());
+    opened.until("changed under");
+    // A frame is drawn, and his terminal is slow to take it.
+    opened.window.draw().expect("it draws");
+    let long = Instant::now() + Duration::from_secs(9);
+    opened.pressed_at(KeyCode::Char('o'), long);
+    assert!(in_normal(&opened), "o typed for a frame not yet taken");
+    let spent = "o not here \u{b7} the screen changed under what was selected";
+    assert_eq!(under(&opened), spent, "o wasn't named beside why");
+    // It takes the frame, and he has read it well before the next.
+    opened.window.hear(Told::Took(Ok(()))).expect("it hears");
+    opened.pressed_at(KeyCode::Char('o'), long + Duration::from_secs(9));
+    let mode = &opened.window.modes.mode;
+    assert_eq!(*mode, Mode::Cell, "o for what he has seen go didn't type");
+}

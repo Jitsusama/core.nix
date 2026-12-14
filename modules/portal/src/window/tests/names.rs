@@ -259,7 +259,8 @@ fn a_selection_the_cell_draws_over_ends_and_the_line_says_why() {
     // A key on its way to the selection as it went types nothing.
     opened.press(KeyCode::Char('o'), KeyModifiers::NONE);
     assert!(in_normal(&opened), "o for a selection gone took the keys");
-    assert_eq!(under(&opened), changed, "why it went wasn't said again");
+    let spent = format!("o not here \u{b7} {changed}");
+    assert_eq!(under(&opened), spent, "o wasn't named beside why it went");
     // A window made narrower takes one too, with the same word.
     opened.type_in("k0v");
     assert_eq!(lit(&opened), [(0, 0)]);

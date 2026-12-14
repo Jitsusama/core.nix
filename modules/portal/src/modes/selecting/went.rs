@@ -60,54 +60,195 @@ impl Modes {
             self.read = self.note.clone().map(|note| (note, now));
         }
     }
+
+    /// Hears at `now` that his terminal took the frame last drawn.
+    /// Nothing is made of it yet.
+    pub fn took(&mut self, _now: Instant) {}
 }
 
 #[cfg(test)]
 mod tests {
     use alacritty_terminal::term::TermMode;
-    use crossterm::event::KeyCode;
+    use crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 
     use super::*;
     use crate::modes::tests::{letter, normal, noted};
-    use crate::modes::{Mode, Move};
-    use crate::pressed::{NONE, key, pressed};
+    use crate::modes::{Mode, Motion, Move};
+    use crate::pressed::{CONTROL, NONE, key, pressed};
 
-    /// A key that begins typing, pressed before he can have seen
-    /// the line say that the screen ended his selection, was
-    /// pressed for the selection: `o` for its other end, `i` for
-    /// an object. It types nothing and the line says again why;
-    /// half a second after a frame first drew that, it types.
+    /// What the line says of a selection the screen ended.
+    const WHY: &str = "the screen changed under what was selected";
+
+    /// The modes with a selection the screen has just ended, and
+    /// the moment it went.
+    fn gone() -> (Modes, Instant) {
+        let mut modes = normal();
+        pressed(&mut modes, &[letter('v')]);
+        modes.unselected();
+        (modes, Instant::now())
+    }
+
+    /// The same once his terminal took a frame drawn since, and
+    /// the moment it took it.
+    fn shown() -> (Modes, Instant) {
+        let (mut modes, went) = gone();
+        modes.drawn(went);
+        let took = went + Duration::from_millis(40);
+        modes.took(took);
+        (modes, took)
+    }
+
+    /// A key that types with no selection, pressed before his
+    /// terminal has shown him that the screen ended his, was
+    /// pressed for the selection: `o` for its other end, Return.
+    /// It types nothing, and the line names it beside why. Half
+    /// a second after his terminal took a frame drawn since, it
+    /// types.
     #[test]
     fn a_key_pressed_for_a_selection_he_has_not_seen_go_types_nothing() {
-        let changed = ["the screen changed under what was selected"];
         let (quiet, gave) = (TermMode::empty(), [Does::Scroll(Move::Bottom)]);
-        for typed in [
-            letter('o'),
-            letter('O'),
-            letter('i'),
-            key(KeyCode::Enter, NONE),
+        for (typed, said) in [
+            (letter('o'), "o not here"),
+            (letter('O'), "O not here"),
+            (key(KeyCode::Enter, NONE), "Return not here"),
+            (key(KeyCode::Insert, NONE), "Insert not here"),
         ] {
-            let (mut modes, old) = (normal(), Instant::now());
-            // Another word of the line's was read long before.
-            modes.note = Some(vec!["Gate on a Room ended".to_owned()]);
-            modes.drawn(old);
-            let now = old + Duration::from_secs(9);
-            pressed(&mut modes, &[letter('v')]);
-            modes.unselected();
-            // No frame has drawn the line's word of this yet.
-            let did = modes.take(&typed, quiet, now);
-            assert_eq!(did, [], "{typed:?} with the word undrawn");
-            assert_eq!(modes.mode, Mode::Normal, "{typed:?} got the keys");
-            assert_eq!(noted(&modes), changed, "{typed:?}, word undrawn");
-            // Nor has he read it in the half second after one has.
-            modes.drawn(now);
-            let (drawn, soon) = (now, now + Duration::from_millis(500));
-            assert_eq!(modes.take(&typed, quiet, soon), [], "{typed:?} soon");
-            assert_eq!(noted(&modes), changed, "{typed:?} soon after");
+            let (mut modes, went) = gone();
+            // No frame has been drawn since it went.
+            let did = modes.take(&typed, quiet, went);
+            assert_eq!(did, [], "{said}, no frame drawn");
+            assert_eq!(modes.mode, Mode::Normal, "{said} got the keys");
+            assert_eq!(noted(&modes), [said, WHY], "{said}, no frame drawn");
+            // One drawn that his terminal hasn't taken shows him
+            // nothing, however long ago it was drawn.
+            modes.drawn(went);
+            let later = went + Duration::from_secs(9);
+            assert_eq!(modes.take(&typed, quiet, later), [], "{said}, untaken");
+            assert_eq!(noted(&modes), [said, WHY], "{said}, untaken");
+            // Nor has he read it in the half second after it took
+            // one.
+            modes.took(later);
+            let soon = later + Duration::from_millis(500);
+            assert_eq!(modes.take(&typed, quiet, soon), [], "{said} soon");
+            assert_eq!(modes.mode, Mode::Normal, "{said} soon got the keys");
             // Past that the key is pressed for what it does.
-            let seen = drawn + Duration::from_millis(501);
-            assert_eq!(modes.take(&typed, quiet, seen), gave, "{typed:?} seen");
-            assert_eq!(modes.mode, Mode::Cell, "{typed:?} kept the keys");
+            let seen = later + Duration::from_millis(501);
+            assert_eq!(modes.take(&typed, quiet, seen), gave, "{said} seen");
+            assert_eq!(modes.mode, Mode::Cell, "{said} kept the keys");
         }
+    }
+
+    /// `p`, `P` and Ctrl+V say the text can't be changed over a
+    /// selection, and with none put what he copied into the
+    /// session.
+    #[test]
+    fn a_put_pressed_for_a_selection_he_has_not_seen_go_puts_nothing() {
+        let quiet = TermMode::empty();
+        for (put, said) in [
+            (letter('p'), "p not here"),
+            (letter('P'), "P not here"),
+            (key(KeyCode::Char('v'), CONTROL), "Ctrl+v not here"),
+        ] {
+            let (mut modes, took) = shown();
+            let soon = took + Duration::from_millis(400);
+            assert_eq!(modes.take(&put, quiet, soon), [], "{said} was put");
+            assert_eq!(noted(&modes), [said, WHY], "what {said} says");
+            let seen = took + Duration::from_millis(501);
+            let did = modes.take(&put, quiet, seen);
+            assert_eq!(did, [Does::Puts(1)], "{said} once he has seen it go");
+        }
+    }
+
+    /// `i` and `a` begin an object over a selection, so one spent
+    /// waits for the key after it as it would have: `ip` for a
+    /// paragraph puts nothing, and both keys are said not here,
+    /// as they are of an object where nothing is selected.
+    #[test]
+    fn an_object_s_key_spent_waits_for_its_second_which_is_spent_with_it() {
+        let quiet = TermMode::empty();
+        for (way, said) in [('i', "i p not here"), ('a', "a p not here")] {
+            let (mut modes, took) = shown();
+            let soon = took + Duration::from_millis(100);
+            assert_eq!(modes.take(&letter(way), quiet, soon), [], "{way} typed");
+            assert_eq!(modes.mode, Mode::Normal, "{way} got the keys");
+            assert_eq!(noted(&modes), [WHY], "what {way} says alone");
+            let did = modes.take(&letter('p'), quiet, soon);
+            assert_eq!(did, [], "the p after {way} was put");
+            assert_eq!(noted(&modes), [said], "what the pair says");
+        }
+        // After `g` it is `gi`, which a selection doesn't take.
+        let (mut modes, took) = shown();
+        let soon = took + Duration::from_millis(100);
+        let typed = [letter('g'), letter('i')].map(|key| modes.take(&key, quiet, soon));
+        assert_eq!(typed, [vec![], vec![]], "g i typed");
+        assert_eq!(modes.mode, Mode::Normal, "g i got the keys");
+        assert_eq!(noted(&modes), ["g i not here", WHY], "what g i says");
+    }
+
+    /// No key of his ends it: one that moves the cursor moves it,
+    /// the line still says why the selection went, and the key
+    /// after it that would type is spent as the first would be.
+    #[test]
+    fn a_key_that_types_is_spent_after_other_keys_too_until_he_has_seen_it_go() {
+        let (mut modes, took) = shown();
+        let (quiet, soon) = (TermMode::empty(), took + Duration::from_millis(100));
+        let moved = modes.take(&letter('j'), quiet, soon);
+        assert_eq!(moved, [Does::Go(Motion::Down, 1)], "j moved nothing");
+        assert_eq!(noted(&modes), [WHY], "j took the word unseen");
+        assert_eq!(modes.take(&letter('o'), quiet, soon), [], "o after j typed");
+        assert_eq!(modes.mode, Mode::Normal, "o after j got the keys");
+        // Seen, the word goes at his next key as any note does.
+        let seen = took + Duration::from_millis(501);
+        modes.take(&letter('j'), quiet, seen);
+        assert_eq!(noted(&modes), [] as [&str; 0], "the word stood past a key");
+    }
+
+    /// A selection that goes a second time is unseen from its own
+    /// going, whatever was shown of the first.
+    #[test]
+    fn a_second_going_is_unseen_though_the_first_was_seen() {
+        let (mut modes, took) = shown();
+        let (quiet, later) = (TermMode::empty(), took + Duration::from_secs(2));
+        modes.take(&letter('v'), quiet, later);
+        modes.unselected();
+        let did = modes.take(&letter('o'), quiet, later + Duration::from_secs(1));
+        assert_eq!(did, [], "o typed for a selection just gone again");
+        assert_eq!(modes.mode, Mode::Normal, "o got the keys");
+    }
+
+    /// `I` and `A` end a selection and type, so pressed for one
+    /// that went they type as they were meant to.
+    #[test]
+    fn the_keys_that_type_over_a_selection_type_though_it_went_unseen() {
+        for types in ['I', 'A'] {
+            let (mut modes, went) = gone();
+            let did = modes.take(&letter(types), TermMode::empty(), went);
+            assert_eq!(did, [Does::Scroll(Move::Bottom)], "{types}");
+            assert_eq!(modes.mode, Mode::Cell, "{types} kept the keys");
+        }
+    }
+
+    /// A key spent is held as the key that asked: its repeats are
+    /// nobody's for as long as it is held, past the half second
+    /// too, and pressed anew once he has seen it go it types.
+    #[test]
+    fn a_key_spent_and_held_types_nothing_however_long_it_is_held() {
+        let (mut modes, took) = shown();
+        let (quiet, soon) = (TermMode::empty(), took + Duration::from_millis(100));
+        assert_eq!(modes.take(&letter('o'), quiet, soon), [], "o typed");
+        let kind = |kind| {
+            let mut held = KeyEvent::new(KeyCode::Char('o'), KeyModifiers::NONE);
+            held.kind = kind;
+            Event::Key(held)
+        };
+        let long = took + Duration::from_secs(3);
+        let repeat = kind(KeyEventKind::Repeat);
+        assert!(modes.still_held(&repeat, long), "a repeat of it typed");
+        let let_go = kind(KeyEventKind::Release);
+        assert!(modes.still_held(&let_go, long), "its release was a key");
+        let anew = kind(KeyEventKind::Press);
+        assert!(!modes.still_held(&anew, long), "pressed anew it's held");
+        let gave = [Does::Scroll(Move::Bottom)];
+        assert_eq!(modes.take(&anew, quiet, long), gave, "o anew, seen");
     }
 }
