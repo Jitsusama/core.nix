@@ -23,8 +23,12 @@
  *   spoke in the log it left ({@link SPOKE_CARRY});
  * - its node says the person asked its start (lib/mesh/started-own.ts):
  *   at their own machine, or of a cell they were joined to as it asked
- *   for a line they typed there. Asked of a pi of its own alone: a
- *   host's node speaks of the host's start and of no conversation's.
+ *   for a line they typed there, or of a session that said they
+ *   were behind it as it asked. That last is a session's word about
+ *   itself and passes from each start to the next, so a session
+ *   started for their work may start another for it. Asked of a pi
+ *   of its own alone: a host's node speaks of the host's start and
+ *   of no conversation's.
  *
  * Never where the session runs for another's, as a subagent does, or
  * where its node says its start has no person (no-person.ts).
@@ -47,7 +51,11 @@ import {
 	sessionSlot,
 } from "../../core/session/index.ts";
 import { drivenBeforeRoll } from "../../mesh/own-window.ts";
-import { type PersonAsked, personAskedStart } from "../../mesh/started-own.ts";
+import {
+	behindStart,
+	type PersonAsked,
+	type SaidBehind,
+} from "../../mesh/started-own.ts";
 import { workerSocket } from "../../mesh/worker-socket.ts";
 import { isRecord } from "../record.ts";
 import { isPersonsOwnText, userTextOf } from "./driven.ts";
@@ -72,7 +80,10 @@ export type Behind =
 			readonly by: "start";
 			/** The machine whose node said so. */
 			readonly from: string;
-			/** The cell that asked the start for them, where one did. */
+			/**
+			 * The cell that asked the start for them, or said they were
+			 * behind it as it asked, where one did.
+			 */
 			readonly cell?: string;
 	  };
 
@@ -81,8 +92,8 @@ const NODE_WITHIN_MS = 3_000;
 
 /** What a session keeps of its node's word, for its life in this process. */
 interface Kept {
-	/** The node's word that the person asked the start, once it said so. */
-	start?: PersonAsked;
+	/** The node's word of who is behind the start, once it said one. */
+	start?: PersonAsked | SaidBehind;
 }
 
 function kept(session: SessionRef): Kept {
@@ -234,8 +245,10 @@ export interface BehindReads {
 	readonly env?: NodeJS.ProcessEnv;
 	/** Pi's command line. */
 	readonly args?: readonly string[];
-	/** Ask a node who asked this process's start. */
-	readonly ask?: (socket: string) => Promise<PersonAsked | undefined>;
+	/** Ask a node who is behind this process's start. */
+	readonly ask?: (
+		socket: string,
+	) => Promise<PersonAsked | SaidBehind | undefined>;
 }
 
 /**
@@ -256,8 +269,7 @@ export async function personBehind(
 	}
 	const state = kept(session);
 	if (state.start === undefined) {
-		const ask =
-			reads.ask ?? ((at: string) => personAskedStart(at, NODE_WITHIN_MS));
+		const ask = reads.ask ?? ((at: string) => behindStart(at, NODE_WITHIN_MS));
 		try {
 			const said = socket === undefined ? undefined : await ask(socket);
 			if (said !== undefined) state.start = said;
@@ -267,9 +279,10 @@ export async function personBehind(
 	}
 	const start = state.start;
 	if (start === undefined) return undefined;
+	const cell = "cell" in start ? start.cell : start.typed?.cell;
 	return {
 		by: "start",
 		from: start.from,
-		...(start.typed === undefined ? {} : { cell: start.typed.cell }),
+		...(cell === undefined ? {} : { cell }),
 	};
 }

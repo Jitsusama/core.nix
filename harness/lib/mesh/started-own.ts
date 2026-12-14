@@ -35,6 +35,14 @@
  * theirs to speak of. What that is worth is less again: the cell's
  * word about its own window, beside the node's word about who asked
  * and who was joined. A start taken this way says both.
+ *
+ * A third, for a start a session asked while the person was behind
+ * it: the asking session says so (`behind`), and the node keeps
+ * that beside the hold that asked. How many of the person's windows
+ * were joined to that hold is not asked here: a session they are
+ * behind works on for them after they have left it. It is worth
+ * least: a session's word about itself, read from its own log, and
+ * one started on it may say the same of a start it asks.
  */
 
 import { setTimeout as delay } from "node:timers/promises";
@@ -72,6 +80,19 @@ export interface TypedBy {
 	readonly at: number;
 	/** The changes the cell's harness read out of that line. */
 	readonly changes: readonly string[];
+}
+
+/**
+ * A start whose asking session said the person is behind it, as the
+ * started session's node says it.
+ */
+export interface SaidBehind {
+	/** The cell whose session asked, as the counting node stamped it. */
+	readonly cell: string;
+	/** When the node that counted the start counted it, in milliseconds. */
+	readonly at: number;
+	/** The machine whose node read the hold that asked. */
+	readonly from: string;
 }
 
 /**
@@ -122,17 +143,34 @@ const THIS_MACHINE = "this machine";
  * or out of shape, or nobody was joined.
  */
 function typedBy(started: Record<string, unknown>): PersonAsked | undefined {
-	const of = started.asked_of;
+	const hold = askingHold(started);
 	const claim = typedClaimIn(started.typed);
-	if (!isRecord(of) || claim === undefined) return undefined;
-	const { address, at, words, joined } = of;
+	if (hold === undefined || claim === undefined) return undefined;
+	const { words, joined } = hold.of;
+	if (typeof words !== "string" || !HASH.test(words)) return undefined;
+	if (typeof joined !== "number" || !Number.isInteger(joined) || joined < 1) {
+		return undefined;
+	}
+	const { cell, at, from } = hold;
+	return { at, words, from, typed: { cell, ...claim } };
+}
+
+/**
+ * The hold a start was asked from, as a `StartedOwn` answer says a
+ * node read it (`asked_of`): the cell whose session asked, when the
+ * start was counted and which machine's node read the hold, with
+ * the rest of what it says. Nothing where one is absent or out of
+ * shape.
+ */
+function askingHold(
+	started: Record<string, unknown>,
+): (SaidBehind & { readonly of: Record<string, unknown> }) | undefined {
+	const of = started.asked_of;
+	if (!isRecord(of)) return undefined;
+	const { address, at } = of;
 	const from = of.from ?? THIS_MACHINE;
 	if (typeof address !== "string" || !isAddress(address)) return undefined;
 	if (typeof at !== "number" || !Number.isFinite(at) || at <= 0) {
-		return undefined;
-	}
-	if (typeof words !== "string" || !HASH.test(words)) return undefined;
-	if (typeof joined !== "number" || !Number.isInteger(joined) || joined < 1) {
 		return undefined;
 	}
 	if (
@@ -141,7 +179,23 @@ function typedBy(started: Record<string, unknown>): PersonAsked | undefined {
 	) {
 		return undefined;
 	}
-	return { at, words, from, typed: { cell: address, ...claim } };
+	return { cell: address, at, from, of };
+}
+
+/**
+ * The asking session's word that the person is behind it, in what a
+ * node answered `StartedOwn`: `behind`, said only as `true`, beside
+ * the hold that asked. Nothing where either is absent or out of
+ * shape.
+ */
+function saidBehindIn(answer: unknown): SaidBehind | undefined {
+	const done = isRecord(answer) ? answer.Ok : undefined;
+	const started = isRecord(done) ? done.StartedOwn : undefined;
+	if (!isRecord(started) || started.behind !== true) return undefined;
+	const hold = askingHold(started);
+	if (hold === undefined) return undefined;
+	const { cell, at, from } = hold;
+	return { cell, at, from };
 }
 
 /** A hash as a node says one: 64 small hex letters. */
@@ -184,11 +238,40 @@ export async function personAskedStart(
 	againMs: number = STARTED_AGAIN_MS,
 	goingMs: number = STARTED_GOING_MS,
 ): Promise<PersonAsked | undefined> {
+	return personAskedIn(await attended(socket, withinMs, againMs, goingMs));
+}
+
+/**
+ * Ask the node at `socket` who is behind the start of the hold this
+ * process runs in: the person's ask where it says one, as
+ * {@link personAskedStart} reads it and waits for it, else its
+ * asking session's word that the person is behind it.
+ */
+export async function behindStart(
+	socket: string,
+	withinMs: number = STARTED_WITHIN_MS,
+	againMs: number = STARTED_AGAIN_MS,
+	goingMs: number = STARTED_GOING_MS,
+): Promise<PersonAsked | SaidBehind | undefined> {
+	const said = await attended(socket, withinMs, againMs, goingMs);
+	return personAskedIn(said) ?? saidBehindIn(said);
+}
+
+/**
+ * What the node at `socket` says of this process's start once its
+ * line is kept, where the start has a person. One with none is
+ * nobody's, whoever the node says asked it or stood behind it: the
+ * words can stand side by side.
+ */
+async function attended(
+	socket: string,
+	withinMs: number,
+	againMs: number,
+	goingMs: number,
+): Promise<unknown> {
 	const kept = await keptStart(socket, withinMs, againMs, goingMs);
 	const said = typeof kept === "string" ? undefined : kept.said;
-	// A start with no person is nobody's ask, whoever the node says
-	// asked it: the two words can stand side by side.
-	return unattendedIn(said) ? undefined : personAskedIn(said);
+	return unattendedIn(said) ? undefined : said;
 }
 
 /**
