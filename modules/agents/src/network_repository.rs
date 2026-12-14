@@ -1,13 +1,23 @@
 //! The repository a repository's network is of, by the key Code keys its
-//! row by (`github:owner/name`, or `local:` and a folder), so a row of
-//! Code can find the network its cells stand in without a rule of its
-//! own. The node names such a network `repo.` and the repository's name
-//! as the mesh spells a group's part, and its record holds no key, so the
-//! key is read from where a cell says one: the trees its cells work in.
-//! It is the one key those trees name whose name the mesh spells as the
-//! network is named. A network none of whose cells holds a tree of it,
-//! and one two repositories spelled alike both have trees in, says none:
-//! no key is better than one guessed.
+//! row by (`github:owner/name`), so a row of Code can find the network
+//! its cells stand in without a rule of its own. The node names such a
+//! network `repo.` and the repository's name as the mesh spells a group's
+//! part, and its record holds no key, so the key is read from where a
+//! cell says one: the trees its cells work in. It is the one key those
+//! trees name whose name the mesh spells as the network is named. A
+//! network none of whose cells holds a tree of it, and one two
+//! repositories spelled alike both have trees in, says none: no key is
+//! better than one guessed.
+//!
+//! So the key says what the trees in view agree on, and no more. A cell
+//! in a repository's main checkout lists no tree, so where a fork and
+//! its upstream share a name and only one has a tree in view, the
+//! network says that one's key though cells of both stand in it; only
+//! Code, which lists every repository, could tell. And a repository with
+//! no remote is keyed here `local:` and its folder's name, as the
+//! harness writes a tree's, which is no key of Code's (`local:` and the
+//! folder from home), so it finds no row there. A key is a cell's own
+//! word: it is to be matched against Code's keys, never built from.
 
 use crate::survey::Cell;
 
@@ -18,7 +28,7 @@ const NAMED: &str = "repo.";
 /// lower-cased, each run of anything but letters and digits one hyphen,
 /// none at either end. The harness's `part()` (lib/mesh/scope.ts) is the
 /// rule itself, which the repositories' page spells by too
-/// (modules/repos/site/joins.ts).
+/// (modules/repos/site/joins.ts): the three change together.
 fn spelled(name: &str) -> String {
     let mut spelling = String::with_capacity(name.len());
     for letter in name.to_lowercase().chars() {
@@ -31,6 +41,14 @@ fn spelled(name: &str) -> String {
     spelling.trim_matches('-').to_owned()
 }
 
+/// A repository's name as its `key` holds it: what follows the last
+/// slash of what follows the key's place, as Code names one
+/// (modules/repos/src/keys.rs), so a folder's name keeps a colon in it.
+fn named(key: &str) -> &str {
+    let path = key.split_once(':').map_or(key, |(_, path)| path);
+    path.rsplit('/').next().unwrap_or(path)
+}
+
 /// The key of the repository the network `name` is of, read from the
 /// trees of its `cells`, or none where they name none or more than one.
 #[must_use]
@@ -41,7 +59,7 @@ pub fn key<'a>(name: &str, cells: &[&'a Cell<'a>]) -> Option<&'a str> {
         .flat_map(|cell| cell.trees.as_array().into_iter().flatten());
     let mut keys = trees
         .filter_map(|tree| tree["repo"].as_str())
-        .filter(|key| spelled(key.rsplit(['/', ':']).next().unwrap_or("")) == spelling);
+        .filter(|key| spelled(named(key)) == spelling);
     let first = keys.next()?;
     keys.all(|key| key == first).then_some(first)
 }
@@ -66,6 +84,7 @@ mod tests {
             ("Agentic_Harness.pi", "agentic-harness-pi"),
             (".tide.tables.", "tide-tables"),
             ("a -- b", "a-b"),
+            ("Tide2 Tables", "tide2-tables"),
         ] {
             assert_eq!(spelled(name), spelling, "{name} is spelled {spelling}");
         }
@@ -76,7 +95,17 @@ mod tests {
         let kelp = json!([{"repo": "github:joel/kelp", "branch": "tide-tables"}]);
         let both = json!([{"repo": "github:joel/charts"}, {"repo": "github:joel/kelp"}]);
         let none = Value::Null;
-        let cells = [working(&none), working(&both), working(&kelp)];
+        // What no harness writes names nothing: trees that are no list, a
+        // tree that is no record, a key that is no string or spells none.
+        let unread = json!({"repo": "github:joel/lamps"});
+        let odd = json!(["github:joel/lamps", {"repo": 7}, {"repo": "github:joel/--"}]);
+        let cells = [
+            working(&none),
+            working(&both),
+            working(&kelp),
+            working(&unread),
+            working(&odd),
+        ];
         let cells: Vec<&Cell> = cells.iter().collect();
         assert_eq!(
             key("repo.kelp", &cells),
@@ -106,15 +135,16 @@ mod tests {
         assert_eq!(
             key("repo.", &cells),
             None,
-            "a network of no name is of none"
+            "a network of no name is of none, though a tree's name spells nothing too"
         );
     }
 
     #[test]
     fn two_repositories_spelled_alike_name_none() {
         let dotted = json!([{"repo": "github:joel/core.nix"}]);
-        let dashed = json!([{"repo": "local:/home/joel/src/core-nix"}]);
-        let cells = [working(&dotted), working(&dashed)];
+        let dashed = json!([{"repo": "local:core-nix"}]);
+        let forked = json!([{"repo": "github:reef/core.nix"}]);
+        let cells = [working(&dotted), working(&dashed), working(&forked)];
         let cells: Vec<&Cell> = cells.iter().collect();
         assert_eq!(
             key("repo.core-nix", &cells),
@@ -125,6 +155,19 @@ mod tests {
             key("repo.core-nix", &cells[..1]),
             Some("github:joel/core.nix"),
             "one alone is the one it is of"
+        );
+        let owners = [cells[0], cells[2]];
+        assert_eq!(
+            key("repo.core-nix", &owners),
+            None,
+            "one name under two owners is two repositories"
+        );
+        let colon = json!([{"repo": "local:tide:tables"}]);
+        let colon = [&working(&colon)];
+        assert_eq!(
+            [key("repo.tide-tables", &colon), key("repo.tables", &colon)],
+            [Some("local:tide:tables"), None],
+            "a folder's name keeps its colon, as Code names it"
         );
     }
 }

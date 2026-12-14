@@ -442,7 +442,7 @@ pub fn row(survey: &Survey, place: &str, stood: &Stood) -> Row {
     // A repository's network says which repository, by the key Code
     // keys its row by, so that row can find how its cells stand here.
     let mut held = json!({"name": name, "shape": stood.shape()});
-    if let ("repository", Some(key)) = (stood.shape(), network_repository::key(name, &cells)) {
+    if let Some(key) = network_repository::key(name, &cells) {
         held["repository"] = json!(key);
     }
     Row::new(

@@ -679,6 +679,12 @@ trees the network's cells work in, the one key they name whose name the
 mesh spells as the network is named. Where no cell of it holds a tree
 of the repository, or two repositories spelled alike both have trees
 there, the row says none, in Networks and in its heading's fold alike.
+None is not known, never no cells. The key says what the trees in view
+agree on: where a fork and its upstream share a name and only one has a
+tree in view, the row says that one's key though cells of both stand in
+the network, and it comes and goes with the cells that hold trees. It
+is a cell's own word, to be matched against Code's keys and never built
+from, and a repository with no remote has none Code would know.
 
 A list of networks elsewhere (a cell's, those a network bridges to,
 those a machine feeds) holds the same rows in the same order, by shape
