@@ -5,7 +5,7 @@
 //! the table opens it to every cell, as every unit was before a
 //! room said any.
 
-use super::rooms::{OSPREY, SKIFF, asked_by_its_link};
+use super::machines::{OSPREY, SKIFF, asked_by_its_link};
 use super::*;
 use crate::wire::Request;
 

@@ -27681,11 +27681,11 @@ mod tests {
     // And a room saying how the take of the build it runs went.
     mod starts_of;
     // And the person's stop of agents' starts reaching the rooms.
-    mod rooms_stopped;
+    mod machines_stopped;
     // And which rooms the answer to that stop names.
-    mod rooms_named;
+    mod stop_reached;
     // And what that stop keeps of a room whose machine is gone.
-    mod rooms_gone;
+    mod machines_gone;
     mod stood_asked;
     mod stop_names;
     // And a carry's start asked under a name left unanswered before.

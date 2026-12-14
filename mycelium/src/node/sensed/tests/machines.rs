@@ -38,17 +38,17 @@ pub(super) fn asked_by_its_link(dir: &Path) -> Shared<Memory> {
 }
 
 /// The rooms a link in the node's process reaches, in these tests.
-const ROOMS: [&str; 5] = ["wren", "heron", "dipper", "plover", "siskin"];
+const MACHINES: [&str; 5] = ["wren", "heron", "dipper", "plover", "siskin"];
 
 /// A node under `dir` asked by its own process, as a link it keeps
 /// asks it, whose table says `table` and whose links reach each of
-/// [`ROOMS`]. It stands in for those links, so it is made in a
+/// [`MACHINES`]. It stands in for those links, so it is made in a
 /// runtime.
 pub(super) fn asked_under(dir: &Path, table: &Value) -> Shared<Memory> {
     let mut shared = node(dir);
     shared.client = i32::try_from(std::process::id()).ok();
     shared.sensing.tray.opened(&opening(dir, table));
-    for machine in ROOMS {
+    for machine in MACHINES {
         drop(shared.asks.taking_a_run(machine));
     }
     shared

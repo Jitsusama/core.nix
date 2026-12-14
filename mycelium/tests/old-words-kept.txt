@@ -53,6 +53,9 @@ src/node/sensed/machines.rs room how many more bytes an answer can take
 src/node/sensing/tests/waited.rs room how many more a line of sensing can take
 src/node/tests/agent_machines.rs Rooms the request's earlier word, still answered
 src/node/tests/agent_machines.rs rooms an answer's earlier key and a file's earlier name
+src/node/tests/machines_gone.rs rooms a key of the answer to a stop, as the wire says it
+src/node/tests/machines_stopped.rs rooms a key of the answer to a stop, as the wire says it
+src/node/tests/stop_reached.rs rooms a key of the answer to a stop, as the wire says it
 src/placement.rs headroom how far a machine is from full, which placement ranks by
 src/placement.rs roomier of a machine: with more space for more work
 src/placement.rs roomiest of a machine: with the most space for more work
