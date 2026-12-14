@@ -34,6 +34,7 @@ use serde_json::Value;
 use tokio::io::{BufReader, Lines};
 use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
 
+use super::super::sensed::{Reads, Through};
 use super::super::{Shared, started_at, write};
 use super::{Asked, own, reads};
 use crate::declared::Kind;
@@ -149,6 +150,55 @@ pub(super) async fn keep<S: Store>(
     };
     let _ = write(&mut writing, &reply).await;
 }
+
+/// Tells the process `asker` names how each unit beneath `senses`
+/// stands, past the count it read up to, of what the node reads of
+/// itself, then each move, as the node's own socket tells a place
+/// ([`Shared::keep_sensing_through`]), where it runs in a hold here;
+/// or why not, on the log too. Nothing of the node's start line is
+/// weighed, so a session on a worker machine, which reaches the node
+/// through this socket alone, is told what one at home is where it
+/// reads the realm. One the realm's reads keep to its own machine is
+/// told only that machine's units, since what the node says of its
+/// cells names every session's title and quest across the realm.
+pub(super) async fn sense<S: Store>(
+    senses: (Vec<String>, u64),
+    shared: &Shared<S>,
+    asker: reads::Asker,
+    (lines, mut writing): (Lines<BufReader<OwnedReadHalf>>, OwnedWriteHalf),
+) {
+    match hold_of(shared, asker) {
+        Ok((hold, _)) => {
+            // Judged as the realm's reads judge it, which say why on the
+            // node's log where it reads its own machine alone.
+            let realm = reads::reader(shared, asker).ok();
+            let what = if realm.is_some() { ITSELF } else { HERE };
+            reads::told(format!("{hold}, held here, senses {what}"));
+            let still = |(held, kind): &(String, Kind)| {
+                let since = || reads::strict_since(held);
+                reads::still(shared, held, *kind)
+                    .then_some(())
+                    .ok_or_else(since)
+            };
+            let judge = realm.map(|realm| move || still(&realm));
+            let reads = judge
+                .as_ref()
+                .map_or(Reads::Here, |judge| Reads::Realm(judge));
+            let through = (Through::Worker, reads);
+            (shared.keep_sensing_through(senses, through, (lines, writing))).await;
+        }
+        Err((hold, why)) => {
+            refused(hold.as_deref(), &format!("{ITSELF}: {why}"));
+            let _ = write(&mut writing, &Reply::Err(why)).await;
+        }
+    }
+}
+
+/// What a `Sense` through this socket is said to sense ([`sense`]).
+const ITSELF: &str = "what the node reads of itself";
+
+/// What one held to its own machine is said to sense ([`sense`]).
+const HERE: &str = "what the node reads of its own machine";
 
 /// What a wait refused is said as having been refused ([`refused`]).
 const WAIT: &str = "a wait for what a cell senses";
