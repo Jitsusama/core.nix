@@ -5,5 +5,6 @@
   kept in a folder of its own, and a switch restarts it; and it's told where the reviews
   receptor's changes open only where the account says a place, which the account may say only
   as https and a host's name; and it follows a mycelium node only in an account of a machine
-  in a realm, that realm's
+  in a realm, that realm's, at the very socket the agents daemon of that account follows it
+  at, and none in an account with no mycelium or with mycelium and no realm
 ''

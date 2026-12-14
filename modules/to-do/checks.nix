@@ -10,6 +10,7 @@
   pkgs,
   self,
   shellFolderLint,
+  workstation,
   ...
 }:
 # The daemon reads Linux's inotify, /proc and sysfs, and builds only there.
@@ -70,8 +71,9 @@ onLinux {
   # machine, by the name the node's watch of machines gives the one
   # here, and a file, a device or a switch to a commit never looked
   # for here, its owner said with its machine, what is found
-  # of one in no file and never standing for the folder's to-do that
-  # takes its key, its check worded as its session's with no
+  # of one and Joel's word on one in no file, neither standing for the
+  # folder's to-do that takes its key nor the file's word for one, his
+  # word gone as it goes, its check worded as its session's with no
   # command read whatever the item says, a key the folder says left the
   # folder's, one said twice heard from the session that still runs,
   # and gone once its session says it no more.
@@ -87,7 +89,9 @@ onLinux {
   # the account may say only as the daemon takes one, https and a host's
   # name, since a place the daemon refused would stop it whole; and it
   # follows a mycelium node only in an account of a machine in a realm,
-  # that realm's, at the socket the agents daemon follows it at.
+  # that realm's, at the very socket the agents daemon of that account
+  # follows it at, and none in an account with no mycelium or with
+  # mycelium and no realm.
   to-do-runs-in-each-account =
     let
       home = account (bareNixos [ { home-manager.sharedModules = [ self.homeModules.to-do ]; } ]);
@@ -106,15 +110,25 @@ onLinux {
         in
         lib.concatStringsSep " " (lib.toList placed.systemd.user.services.to-do.Service.ExecStart);
       startedPlaced = startedAt "https://changes.example";
-      # What it is started with in an account of a machine in a realm.
-      startedInRealm = lib.concatStringsSep " " (
-        lib.toList
-          (account (bareNixos [
-            self.nixosModules.workstation
-            self.nixosModules.graphical
-            { home-manager.users.someone.jitsusama.mycelium.realm = "harbour"; }
-          ])).systemd.user.services.to-do.Service.ExecStart
-      );
+      # An account of a machine in a realm, graphical so that it holds the
+      # agents daemon, whose socket for the node this one's is held to.
+      inRealm = account (bareNixos [
+        self.nixosModules.workstation
+        self.nixosModules.graphical
+        { home-manager.users.someone.jitsusama.mycelium.realm = "harbour"; }
+      ]);
+      # The node the unit `name` of the account `of` is started to follow,
+      # the word after its --node, or null where it passes none.
+      nodeOf =
+        of: name:
+        let
+          words = lib.splitString " " (
+            lib.concatStringsSep " " (lib.toList of.systemd.user.services.${name}.Service.ExecStart)
+          );
+          at = lib.lists.findFirstIndex (word: word == "--node") null words;
+          next = if at == null then null else at + 1;
+        in
+        if next == null || next >= builtins.length words then null else builtins.elemAt words next;
       # Whether the account may not say `place`, as the daemon wouldn't
       # take it (tests/caught.rs).
       refused = place: !(builtins.tryEval (startedAt place)).success;
@@ -143,8 +157,10 @@ onLinux {
           "https://changes.example:8443"
           "https://Changes.example"
         ]
-        && !lib.hasInfix "--node" started
-        && lib.hasInfix "--node %t/mycelium/harbour.sock " startedInRealm
+        && nodeOf home "to-do" == null
+        && nodeOf (account workstation) "to-do" == null
+        && nodeOf inRealm "to-do" == "%t/mycelium/harbour.sock"
+        && nodeOf inRealm "agents" == nodeOf inRealm "to-do"
         && lib.hasInfix "--own " started
         && lib.hasInfix "/mission/verdicts " started
         && socket.Socket.ListenStream == "%t/daemons/to-do.sock"
