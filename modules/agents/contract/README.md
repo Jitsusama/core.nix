@@ -1105,7 +1105,8 @@ its last second, which it judges each five seconds too while the
 watch is held, has no reading until cadence-spec serves it another
 that stands, or one it served ahead of the clock comes to stand, so
 a clock that then comes back into the old one's span brings no old
-count back. A reading that ran out while no
+count back; one served ahead that the clock then passes whole ran out
+too, though no pace fell inside its span. A reading that ran out while no
 watch was held is judged by its span alone.
 
 Why the watch isn't read is said in the daemon's journal, once for
@@ -1114,7 +1115,8 @@ refusal in its own words, or a cadence-spec that took the watch and
 hasn't answered it two waits on. A place cadence-spec says it has
 read whose reading ran out on a watch that is answered, or came
 with none, is said there too, once, with the two seconds, and once
-as cadence-spec reads it again. Its socket and open work's file are
+as it has a reading again, whether cadence-spec read it again or the
+clock reached one served ahead. Its socket and open work's file are
 found where systemd puts them for the units that write them, the
 runtime folder's `daemons/cadence-spec.sock` and the state folder's
 `open-work-page/count.json`, read from the daemon's environment; one
