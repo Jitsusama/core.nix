@@ -49,7 +49,7 @@ describe("a quest's tree given back with `tree-release`", () => {
 		const blocked = refused(await act({ action: "tree-release", cwd: path }));
 
 		expect(blocked.guidance).toContain(
-			"Tree release blocked: It holds work. Mend what it names and release the tree again, or pass force:true, which discards whatever the tree holds that its provider doesn't say it kept: the quest cut this tree, so that is yours to judge, with no word from the person.",
+			"Tree release blocked: It holds work. Mend what it names and release the tree again, or pass force:true, which discards whatever the tree holds that its provider doesn't say it kept: the quest cut this tree, so that is yours to judge and needs no word from the person first.",
 		);
 	});
 
@@ -67,6 +67,74 @@ describe("a quest's tree given back with `tree-release`", () => {
 		);
 		expect(blocked.guidance).not.toContain("pass force:true");
 		expect(blocked.guidance).not.toContain("the person");
+	});
+
+	/** Another live quest that tracks the tree at `path` too, by adopting it. */
+	async function trackedByAnother(path: string) {
+		// Adopting asks for a git tree.
+		execFileSync("git", ["init", "--quiet", path]);
+		const other = sessionState();
+		const elsewhere = fakeCtx(fixture.root, "sess-other");
+		for (const params of [
+			{ action: "create", title: "Another Quest on the Tree" },
+			{ action: "tree-adopt", cwd: path, force: true },
+		] as const) {
+			succeeded(await handle(other, fakePi(), elsewhere, params));
+		}
+		return other;
+	}
+
+	it("is sent to the person for force where another live quest tracks the tree its provider refuses", async () => {
+		const { path, act } = await questWithTrees(() => {
+			throw new Error("It holds work.");
+		});
+		const other = await trackedByAnother(path);
+
+		const blocked = refused(await act({ action: "tree-release", cwd: path }));
+
+		expect(blocked.guidance).toContain(
+			`Tree release blocked: It holds work. Mend what it names and release the tree again, or pass force:true after confirming with the person. The tree isn't this quest's alone: another live quest, ${other.questId}, tracks the tree.`,
+		);
+	});
+
+	it("is told its release was stopped, and offered no force, where a stop reaches its provider", async () => {
+		const stop = new AbortController();
+		const { path, act } = await questWithTrees(() => {
+			stop.abort();
+			throw new Error("The operation was aborted.");
+		});
+
+		const blocked = refused(
+			await act({ action: "tree-release", cwd: path }, stop.signal),
+		);
+
+		expect(blocked.guidance).toContain(
+			"was stopped as its provider worked on it: The operation was aborted. Release it again.",
+		);
+		expect(blocked.guidance).not.toContain("force:true");
+	});
+
+	it("has what its provider said in the refusal where a live quest's release fails", async () => {
+		const { path, act } = await questWithTrees((input) => {
+			input.say?.(KEPT);
+			throw new Error("the tree is there still");
+		});
+
+		const held = refused(await act({ action: "tree-release", cwd: path }));
+
+		expect(held.guidance).toContain(`Pruning the tree at ${path}: ${KEPT}.`);
+	});
+
+	it("hears nothing its provider says once a live quest's release has settled", async () => {
+		const later: Parameters<Releasing>[0]["say"][] = [];
+		const { path, act, journey } = await questWithTrees((input) => {
+			later.push(input.say);
+		});
+		succeeded(await act({ action: "tree-release", cwd: path }));
+
+		later[0]?.(KEPT);
+
+		expect(times(journey(), KEPT), "times the Journey says it").toBe(0);
 	});
 
 	/** A sealed quest whose one tree its sealing left standing, for a session attached within it since detached. */
@@ -113,16 +181,7 @@ describe("a quest's tree given back with `tree-release`", () => {
 		const { path, act } = await sealedWithATreeLeft(() => {
 			throw new Error("It holds work.");
 		});
-		// Adopting asks for a git tree.
-		execFileSync("git", ["init", "--quiet", path]);
-		const other = sessionState();
-		const elsewhere = fakeCtx(fixture.root, "sess-other");
-		for (const params of [
-			{ action: "create", title: "Another Quest on the Tree" },
-			{ action: "tree-adopt", cwd: path, force: true },
-		] as const) {
-			succeeded(await handle(other, fakePi(), elsewhere, params));
-		}
+		const other = await trackedByAnother(path);
 		const askedOf: string[] = [];
 		machine.stands = (tree) => {
 			askedOf.push(tree);
@@ -132,7 +191,7 @@ describe("a quest's tree given back with `tree-release`", () => {
 		const blocked = refused(await act({ action: "tree-release", cwd: path }));
 
 		expect(blocked.guidance).toContain(
-			`Tree release blocked: It holds work. Mend what it names and release the tree again, or pass force:true, which discards whatever the tree holds that its provider doesn't say it kept: the quest cut this tree, so that is yours to judge, with no word from the person. Its provider wasn't told that the tree's work has ended, so it kept nothing of it aside: another live quest, ${other.questId}, tracks the tree.`,
+			`Tree release blocked: It holds work. Mend what it names and release the tree again, or pass force:true after confirming with the person. Its provider wasn't told that the tree's work has ended, so it kept nothing of it aside: another live quest, ${other.questId}, tracks the tree.`,
 		);
 		expect(askedOf, "the trees the machine was asked of").toEqual([]);
 	});
