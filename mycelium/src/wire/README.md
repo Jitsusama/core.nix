@@ -8,6 +8,8 @@ What `../wire.rs` keeps apart from itself for its length:
   socket is asked of them and answers by the word they are to have.
 - `asked.rs`: who asked a start, as the node that counted it says
   it, and how those words are read.
+- `bid.rs`: what the person bids on a change, as a surface asks the
+  node to keep it.
 - `hypha.rs`: a quest as the node that holds it answers an ask for
   it, one document of it as that answer says it, whole, kept or a
   piece, the ask for a piece, and who asked over a link.

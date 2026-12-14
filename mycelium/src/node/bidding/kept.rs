@@ -1,0 +1,544 @@
+//! The biddings the node keeps: what the person bid of a post in their
+//! name on each change, across the node's restarts.
+//!
+//! One bidding stands for a change and a person. One bid here takes
+//! the place of the one held and is stamped later than it, and a
+//! decline is kept as any other, so it stands where the bidding it
+//! took back stood. Each stands 30 days from when it was bid, and at
+//! most 4096 stand, the one bid longest ago going first: a bidding
+//! gone is a review held for the person, never one posted.
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard, PoisonError};
+
+use jiff::{SignedDuration, Timestamp};
+use serde_json::Value;
+use tokio::sync::watch;
+
+use crate::daemon;
+use crate::record::bidding::Bidding;
+
+/// The kind its records are listed and watched by.
+pub const KIND: &str = "bidding";
+
+/// How long a bidding stands from when it was bid.
+pub const STANDS: SignedDuration = SignedDuration::from_hours(30 * 24);
+
+/// The most biddings kept. Past it the one bid longest ago goes.
+pub const MOST: usize = 4096;
+
+/// The change and the person a bidding is kept by.
+type Key = (String, String);
+
+/// The biddings standing, by change and person, as kept in their file.
+pub struct Biddings {
+    file: PathBuf,
+    /// Whether what is bid is written to `file`: not where what stood
+    /// there couldn't be read or moved aside, so it is left for the next
+    /// start.
+    keeps: bool,
+    held: Mutex<BTreeMap<Key, Bidding>>,
+    /// Told each time what stands changes.
+    said: watch::Sender<u64>,
+}
+
+impl Biddings {
+    /// What `realm`'s own file beside `file` says was bid, as
+    /// [`Biddings::at`] reads it: one realm's node never reads another's.
+    pub fn beside(file: &Path, realm: &str) -> Self {
+        Self::at(file.with_file_name(format!("biddings-{realm}.json")))
+    }
+
+    /// What `file` says was bid, nothing where it doesn't exist yet. One
+    /// that is no list is moved aside first, so what it held can still
+    /// be seen once it is written anew; one that can't be opened, or
+    /// moved aside, is left where it is and never written, and what is
+    /// bid is then kept only while the node runs. An entry that reads as
+    /// no bidding is left out by itself, the log saying how many were.
+    pub fn at(file: PathBuf) -> Self {
+        let (held, keeps) = match fs::read(&file) {
+            Ok(bytes) => read(&file, &bytes),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => (BTreeMap::new(), true),
+            Err(error) => {
+                said!(
+                    "{} can't be read ({error}); no bidding is held from it, and it is left \
+                     as it is, so what is bid is kept only while the node runs",
+                    file.display()
+                );
+                (BTreeMap::new(), false)
+            }
+        };
+        Self {
+            file,
+            keeps,
+            held: Mutex::new(held),
+            said: watch::Sender::new(0),
+        }
+    }
+
+    /// A watch told each time a bidding is kept or one goes.
+    pub fn told(&self) -> watch::Receiver<u64> {
+        self.said.subscribe()
+    }
+
+    /// Keeps `bid` as bid at this node at `now`, whatever instant it
+    /// names, and answers it as kept, written to the file before this
+    /// answers. Where the one held for its change says it was bid
+    /// later, as one written by a clock ahead of this one may, it is
+    /// stamped the instant past that one: the person bid here after
+    /// this node held it, so theirs is the later wherever both are
+    /// read. None where [`MOST`] stand, each bid later.
+    pub fn bid_here(&self, _bid: Bidding, _now: Timestamp) -> Option<Bidding> {
+        todo!()
+    }
+
+    /// Each bidding standing at `now` as the daemon interface holds it,
+    /// heard when it was bid. Its id is its change and its person as one
+    /// list's text, which no two share.
+    pub fn records(&self, _now: Timestamp) -> BTreeMap<String, daemon::Record> {
+        todo!()
+    }
+
+    /// Writes `held` to the file, where it is kept there, saying so
+    /// where it can't be.
+    fn keep(&self, held: &BTreeMap<Key, Bidding>) {
+        if !self.keeps {
+            return;
+        }
+        if let Err(error) = written(&self.file, held) {
+            said!(
+                "{} can't be kept ({error}); a restart forgets what was bid since",
+                self.file.display()
+            );
+        }
+    }
+
+    fn lock(&self) -> MutexGuard<'_, BTreeMap<Key, Bidding>> {
+        // A panic while holding it leaves what stood as it was before
+        // the bidding that panicked, so carrying on with it is sound.
+        self.held.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+/// Whether `bid` stands at `now`: bid less than [`STANDS`] before.
+fn stands(bid: &Bidding, now: Timestamp) -> bool {
+    now.duration_since(bid.at) < STANDS
+}
+
+/// Holds `held` to its bounds at `now`: none that lapsed, and no more
+/// than [`MOST`], the one bid longest ago going first.
+fn bound(held: &mut BTreeMap<Key, Bidding>, now: Timestamp) {
+    held.retain(|_, bid| stands(bid, now));
+    while held.len() > MOST {
+        let oldest = held
+            .iter()
+            .min_by_key(|(_, bid)| bid.at)
+            .map(|(key, _)| key.clone());
+        let Some(oldest) = oldest else { return };
+        held.remove(&oldest);
+    }
+}
+
+/// What `bytes`, read from `file`, say was bid, and whether `file` may
+/// be written.
+fn read(file: &Path, bytes: &[u8]) -> (BTreeMap<Key, Bidding>, bool) {
+    let said: Vec<Value> = match serde_json::from_slice(bytes) {
+        Ok(said) => said,
+        Err(error) => return (BTreeMap::new(), set_aside(file, &error.to_string())),
+    };
+    let entries = said.len();
+    let mut held = BTreeMap::new();
+    for bid in said
+        .into_iter()
+        .filter_map(|one| serde_json::from_value::<Bidding>(one).ok())
+    {
+        let key = (bid.change.clone(), bid.person.clone());
+        if held.get(&key).is_none_or(|held| bid.replaces(held)) {
+            held.insert(key, bid);
+        }
+    }
+    if held.len() < entries {
+        said!(
+            "{} holds {} entries that read as no bidding of a change and a person of their \
+             own; each is left out, and the review it was for is held for the person",
+            file.display(),
+            entries - held.len()
+        );
+    }
+    (held, true)
+}
+
+/// Moves `file`, which is no list for `why`, aside beside it as
+/// `<file>.bad.<millis>`, saying so, since the next bidding would write
+/// over it. Says whether it moved, and so whether `file` may be written.
+fn set_aside(file: &Path, why: &str) -> bool {
+    let mut aside = file.as_os_str().to_owned();
+    aside.push(format!(".bad.{}", Timestamp::now().as_millisecond()));
+    let aside = PathBuf::from(aside);
+    let moved = if aside.exists() {
+        Err(io::Error::other(
+            "a file set aside this millisecond holds its name",
+        ))
+    } else {
+        fs::rename(file, &aside)
+    };
+    match moved {
+        Ok(()) => {
+            said!(
+                "{} can't be read ({why}); no bidding is held from it, and it is kept as {}",
+                file.display(),
+                aside.display()
+            );
+        }
+        Err(error) => {
+            said!(
+                "{} can't be read ({why}); no bidding is held from it, and it can't be \
+                 kept aside ({error}), so it is left as it is and what is bid is kept only \
+                 while the node runs",
+                file.display()
+            );
+        }
+    }
+    !file.exists()
+}
+
+/// Writes `held` to `file` whole, beside it first, flushed to the disk
+/// and renamed into place, so a reader never finds it half written.
+fn written(file: &Path, held: &BTreeMap<Key, Bidding>) -> io::Result<()> {
+    let beside = file.with_extension("json.new");
+    let mut new = fs::File::create(&beside)?;
+    let list: Vec<&Bidding> = held.values().collect();
+    io::Write::write_all(&mut new, &serde_json::to_vec(&list)?)?;
+    new.sync_all()?;
+    fs::rename(&beside, file)
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+    use crate::record::bidding::Mode;
+
+    const TIDE: &str = "https://harbour.example/tide/pull/12";
+    const OARS: &str = "https://harbour.example/oars/pull/7";
+
+    fn at(said: &str) -> Timestamp {
+        said.parse().expect("an instant")
+    }
+
+    /// The person's bidding of `mode` on `change`, bid at `at`.
+    fn bid(change: &str, mode: Mode, at: Timestamp) -> Bidding {
+        Bidding {
+            change: change.to_owned(),
+            person: "person".to_owned(),
+            mode,
+            by: "press".to_owned(),
+            surface: "launcher".to_owned(),
+            at,
+        }
+    }
+
+    fn biddings(dir: &Path) -> Biddings {
+        Biddings::at(dir.join("biddings.json"))
+    }
+
+    /// The biddings a node holds as it starts where `dir`'s file lists
+    /// `said`: how one bid at an instant of a case's choosing is held.
+    fn holding(dir: &Path, said: &[Bidding]) -> Biddings {
+        let bytes = serde_json::to_vec(said).expect("it writes");
+        fs::write(dir.join("biddings.json"), bytes).expect("a file");
+        biddings(dir)
+    }
+
+    /// What `dir`'s file lists, as it is on the disk.
+    fn listed(dir: &Path) -> Vec<Value> {
+        let bytes = fs::read(dir.join("biddings.json")).expect("the file reads");
+        serde_json::from_slice(&bytes).expect("it is a list")
+    }
+
+    /// What `kept` says stands for `change` at `now`, as a reader of its
+    /// records finds it: by the change its fields say, the interface's
+    /// own three taken off.
+    fn of(kept: &Biddings, change: &str, now: Timestamp) -> Option<Bidding> {
+        kept.records(now)
+            .into_values()
+            .filter_map(|record| {
+                let mut fields = record.value();
+                let said = fields.as_object_mut()?;
+                said.retain(|name, _| !["key", "kind", "heard"].contains(&name.as_str()));
+                serde_json::from_value::<Bidding>(fields).ok()
+            })
+            .find(|bid| bid.change == change)
+    }
+
+    #[test]
+    fn a_bidding_is_kept_across_a_restart_by_its_change() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let now = at("2026-12-14T15:00:01Z");
+        let kept = biddings(dir.path());
+        assert_eq!(of(&kept, TIDE, now), None, "nothing is bid at first");
+        let post = kept.bid_here(bid(TIDE, Mode::Post, now), now);
+        let post = post.expect("it is kept");
+        assert_eq!(of(&kept, TIDE, now), Some(post.clone()));
+        assert_eq!(of(&kept, OARS, now), None, "he bid on another change");
+        drop(kept);
+        assert_eq!(
+            of(&biddings(dir.path()), TIDE, now),
+            Some(post),
+            "a restart forgot what he bid"
+        );
+    }
+
+    #[test]
+    fn a_decline_bid_here_stands_where_the_bidding_it_took_back_stood() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let now = at("2026-12-14T15:01:00Z");
+        let post = bid(TIDE, Mode::Post, at("2026-12-14T15:00:00Z"));
+        let kept = holding(dir.path(), &[post]);
+        let decline = kept.bid_here(bid(TIDE, Mode::Decline, now), now);
+        let decline = decline.expect("it is kept");
+        assert_eq!(listed(dir.path()).len(), 1, "one stands for a change");
+        drop(kept);
+        assert_eq!(
+            of(&biddings(dir.path()), TIDE, now),
+            Some(decline),
+            "a decline didn't take the place of the bidding it took back, across a restart"
+        );
+    }
+
+    #[test]
+    fn one_bid_here_is_stamped_by_this_node_and_is_later_than_the_one_held() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let now = at("2026-12-14T15:00:00Z");
+        let kept = biddings(dir.path());
+        let said = bid(OARS, Mode::Post, at("2031-01-01T00:00:00Z"));
+        let post = kept.bid_here(said, now).expect("it is kept");
+        assert_eq!(post.at, now, "the node's clock stamps it, not its asker");
+        drop(kept);
+        // One written by a clock four minutes ahead of this node's.
+        let ahead = bid(TIDE, Mode::Show, at("2026-12-14T15:04:00Z"));
+        let kept = holding(dir.path(), &[ahead]);
+        let decline = kept
+            .bid_here(bid(TIDE, Mode::Decline, now), now)
+            .expect("it is kept");
+        assert_eq!(
+            decline.at,
+            at("2026-12-14T15:04:00.001Z"),
+            "he bid here after the node held one from a clock ahead, so his is the later"
+        );
+        assert_eq!(of(&kept, TIDE, now), Some(decline.clone()));
+        assert_eq!(
+            of(&biddings(dir.path()), TIDE, now),
+            Some(decline),
+            "a restart forgot what he bid here"
+        );
+    }
+
+    #[test]
+    fn a_bidding_stands_30_days_from_when_it_was_bid_and_is_none_after() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let bidden = at("2026-12-14T15:00:00Z");
+        let post = bid(TIDE, Mode::Post, bidden);
+        let kept = holding(dir.path(), std::slice::from_ref(&post));
+        let last = bidden + STANDS - SignedDuration::from_millis(1);
+        assert_eq!(of(&kept, TIDE, last), Some(post), "a millisecond short");
+        let lapsed = bidden + STANDS;
+        assert!(
+            kept.records(lapsed).is_empty(),
+            "it still stands 30 days on"
+        );
+        let show = kept.bid_here(bid(OARS, Mode::Show, lapsed), lapsed);
+        assert!(show.is_some(), "one bid as another lapsed is kept");
+        let changes: Vec<Value> = listed(dir.path())
+            .iter()
+            .map(|one| one["change"].clone())
+            .collect();
+        assert_eq!(changes, vec![json!(OARS)], "the file keeps one that lapsed");
+    }
+
+    /// A full file under `dir`: 4096 changes, the first bid at `first`
+    /// and each after it a second later, and how each is named.
+    fn full(dir: &Path, first: Timestamp) -> (Biddings, impl Fn(i64) -> String) {
+        let change = |n: i64| format!("https://harbour.example/tide/pull/{n}");
+        let full: Vec<Bidding> = (0..4096)
+            .map(|n| bid(&change(n), Mode::Post, first + SignedDuration::from_secs(n)))
+            .collect();
+        (holding(dir, &full), change)
+    }
+
+    #[test]
+    fn past_4096_the_one_bid_longest_ago_goes() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let first = at("2026-12-14T15:00:00Z");
+        let (kept, change) = full(dir.path(), first);
+        let now = first + SignedDuration::from_hours(2);
+        assert_eq!(kept.records(now).len(), 4096, "a full file is held whole");
+        let show = kept.bid_here(bid(OARS, Mode::Show, now), now);
+        assert!(show.is_some(), "one bid later than each kept");
+        assert_eq!(
+            of(&kept, &change(0), now),
+            None,
+            "the one bid longest ago stays"
+        );
+        assert!(of(&kept, &change(1), now).is_some(), "more than one went");
+        assert_eq!(
+            listed(dir.path()).len(),
+            4096,
+            "the file holds more than 4096"
+        );
+    }
+
+    #[test]
+    fn one_bid_here_while_4096_stand_each_bid_later_is_not_kept() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let first = at("2026-12-14T15:00:00Z");
+        let (kept, change) = full(dir.path(), first);
+        // A node whose clock reads behind each one its file holds.
+        let now = first - SignedDuration::from_secs(1);
+        assert_eq!(
+            kept.bid_here(bid(OARS, Mode::Post, now), now),
+            None,
+            "one older than each kept"
+        );
+        assert_eq!(of(&kept, OARS, now), None);
+        assert!(
+            of(&kept, &change(0), now).is_some(),
+            "it cost the oldest its place"
+        );
+    }
+
+    #[test]
+    fn a_file_that_is_no_list_is_kept_aside_before_anything_writes() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let file = dir.path().join("biddings.json");
+        let torn = br#"[{"change":"https://harbour.example/tide/pu"#;
+        fs::write(&file, torn).expect("a torn file");
+        let now = at("2026-12-14T15:00:00Z");
+        let kept = biddings(dir.path());
+        let post = kept.bid_here(bid(TIDE, Mode::Post, now), now);
+        assert!(post.is_some(), "one bid over a torn file is kept");
+        let aside: Vec<Vec<u8>> = fs::read_dir(dir.path())
+            .expect("it reads")
+            .map(|entry| entry.expect("an entry").path())
+            .filter(|path| path.to_string_lossy().contains("biddings.json.bad."))
+            .map(|path| fs::read(path).expect("it reads"))
+            .collect();
+        assert_eq!(
+            aside,
+            vec![torn.to_vec()],
+            "what was lost can still be seen"
+        );
+        assert!(
+            of(&biddings(dir.path()), TIDE, now).is_some(),
+            "and the file holds what was bid since"
+        );
+    }
+
+    #[test]
+    fn a_file_that_cant_be_opened_is_left_where_it_is_and_never_written() {
+        let dir = tempfile::tempdir().expect("a folder");
+        // A folder where the file belongs: the read fails, and not as a file missing.
+        fs::create_dir(dir.path().join("biddings.json")).expect("a folder in its place");
+        let now = at("2026-12-14T15:00:00Z");
+        let kept = biddings(dir.path());
+        let post = kept.bid_here(bid(TIDE, Mode::Post, now), now);
+        assert!(post.is_some(), "one bid beside a file that can't be read");
+        assert!(
+            of(&kept, TIDE, now).is_some(),
+            "it is held while the node runs"
+        );
+        assert!(
+            dir.path().join("biddings.json").is_dir(),
+            "what stood there was moved"
+        );
+        assert!(
+            !dir.path().join("biddings.json.new").exists(),
+            "something was written"
+        );
+    }
+
+    #[test]
+    fn an_entry_that_reads_as_no_bidding_is_left_out_and_the_rest_held() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let now = at("2026-12-14T15:00:00Z");
+        let good = serde_json::to_value(bid(TIDE, Mode::Show, now)).expect("it writes");
+        let mut unproved = serde_json::to_value(bid(OARS, Mode::Post, now)).expect("it writes");
+        unproved
+            .as_object_mut()
+            .expect("an object")
+            .remove("surface");
+        let earlier = bid(TIDE, Mode::Post, now - SignedDuration::from_secs(1));
+        let said = json!([good, unproved, 7, earlier]);
+        fs::write(dir.path().join("biddings.json"), said.to_string()).expect("a file");
+        let kept = biddings(dir.path());
+        assert_eq!(
+            of(&kept, TIDE, now).map(|bid| bid.mode),
+            Some(Mode::Show),
+            "the later of two for one change and person is the one held"
+        );
+        assert_eq!(
+            of(&kept, OARS, now),
+            None,
+            "one no surface was proved for was read from the file"
+        );
+        assert!(
+            !dir.path().join("biddings.json.new").exists(),
+            "reading a file wrote one"
+        );
+    }
+
+    #[test]
+    fn a_watch_is_told_as_a_bidding_is_kept() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let now = at("2026-12-14T15:00:00Z");
+        let kept = biddings(dir.path());
+        let told = kept.told();
+        assert!(
+            !told.has_changed().expect("it stands"),
+            "a watch is told before anything is bid"
+        );
+        let post = kept.bid_here(bid(TIDE, Mode::Post, now), now);
+        assert!(post.is_some(), "it is kept");
+        assert!(
+            told.has_changed().expect("it stands"),
+            "a bidding kept was not told"
+        );
+    }
+
+    #[test]
+    fn each_bidding_standing_is_a_record_by_its_change_and_its_person() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let now = at("2026-12-14T15:00:00Z");
+        let kept = biddings(dir.path());
+        let post = kept.bid_here(bid(TIDE, Mode::Post, now), now);
+        assert!(post.is_some(), "it is kept");
+        let keys: Vec<String> = kept.records(now).into_keys().collect();
+        assert_eq!(
+            keys,
+            vec![format!(r#"bidding:["{TIDE}","person"]"#)],
+            "a record's key is its kind, then its change and person as one list"
+        );
+    }
+
+    #[test]
+    fn each_realm_keeps_its_biddings_in_a_file_of_its_own() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let now = at("2026-12-14T15:00:00Z");
+        let work = Biddings::beside(&dir.path().join("carries.json"), "work");
+        let post = work.bid_here(bid(TIDE, Mode::Post, now), now);
+        assert!(post.is_some(), "it is kept");
+        assert!(
+            dir.path().join("biddings-work.json").exists(),
+            "work's file"
+        );
+        let home = Biddings::beside(&dir.path().join("carries.json"), "home");
+        assert!(
+            home.records(now).is_empty(),
+            "home's node read work's biddings"
+        );
+    }
+}
