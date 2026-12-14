@@ -1,0 +1,66 @@
+//! Which of the person's surfaces asked a hold's start, as the
+//! session that runs in it is told beside who started the hold:
+//! what a node proved and its book of starts keeps, and nothing of a
+//! start whose line says a surface no node could have proved.
+
+use serde_json::{Value, json};
+
+use super::super::reads::worker_machine;
+use super::{AT, booked, told};
+
+/// When the node that counted the starts below says it did, in
+/// milliseconds since the epoch.
+const ASKED_AT: i64 = AT - 40;
+
+/// Who asked a start, the person, as its counting node says it,
+/// with `surface` beside it where it says one.
+fn the_persons(surface: Option<Value>) -> Value {
+    let mut asked = json!({"by": "person", "at": ASKED_AT, "words": "c0".repeat(32)});
+    if let (Some(surface), Some(asked)) = (surface, asked.as_object_mut()) {
+        asked.insert("surface".to_owned(), surface);
+    }
+    asked
+}
+
+/// The line a book keeps of the person's start that says `asked` of
+/// who asked it, relayed from `from` where a machine relayed it.
+fn kept_saying(asked: &Value, from: Option<&str>) -> Value {
+    json!({"at": AT, "by": "Person", "started_by": null, "relayed_from": from, "asked": asked})
+}
+
+/// What a session in the hold of a start booked as `line` is told
+/// of who asked it: null where it is told nothing.
+async fn told_asked(line: Value) -> Value {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let machine = worker_machine(dir.path(), None);
+    booked(&machine, line, "skiff", "5e551011");
+    let told = told(&machine).await;
+    let own = told.get("Ok").and_then(|said| said.get("StartedOwn"));
+    own.and_then(|own| own.get("asked"))
+        .cloned()
+        .unwrap_or(Value::Null)
+}
+
+// Who asked alone is its asker's word, so a start this node counted
+// tells its session of no asker for it. Nor does a surface no node
+// could have proved change that: one in no word a surface is named
+// by, or one said of a cell's ask.
+#[tokio::test]
+async fn a_start_its_own_node_counted_tells_of_no_asker_without_a_surface_it_proved() {
+    let mut a_cells = the_persons(Some(json!("launcher")));
+    if let Some(asked) = a_cells.as_object_mut() {
+        asked.insert("by".to_owned(), json!({"cell": "OSPREY"}));
+    }
+    for asked in [
+        the_persons(None),
+        the_persons(Some(json!("Launcher"))),
+        the_persons(Some(json!(true))),
+        a_cells,
+    ] {
+        assert_eq!(
+            told_asked(kept_saying(&asked, None)).await,
+            Value::Null,
+            "wanted no asker told of a line saying {asked}"
+        );
+    }
+}

@@ -1,6 +1,7 @@
 //! That the person is behind the session that asks a start, that
 //! session's word alone, as a start and a sprout say it and the
-//! socket reads it and writes it back.
+//! socket reads it and writes it back. And which of the person's
+//! surfaces asked a start, as its `asked` says it.
 
 use serde_json::{Value, json};
 
@@ -247,4 +248,42 @@ fn who_asked_a_start_that_hands_no_seed_is_said_with_no_hash_where_its_asker_sai
         None,
         "and no hash of a seed it never had: {written}"
     );
+}
+
+/// Who asked a start, the person, saying `more` after the hash of
+/// its seed, each key as written.
+fn the_persons(more: &str) -> String {
+    let words = words();
+    format!(r#"{{"by":"person","at":1,"words":"{words}"{more}}}"#)
+}
+
+// A surface is said of the person's ask alone and as the one word a
+// surface is named by. Said of a cell's, in another shape, twice or
+// under a key no build knows, it is unsaid and who asked stands
+// without it, so no reader keeps a word that node could not have
+// proved.
+#[test]
+fn a_surface_said_of_a_cells_ask_in_no_word_twice_or_misnamed_is_unsaid_and_the_rest_stands() {
+    let long = format!(r#","surface":"{}""#, "a".repeat(33));
+    for said in [
+        a_cells(r#","surface":"launcher""#),
+        the_persons(r#","surface":"Launcher""#),
+        the_persons(r#","surface":"""#),
+        the_persons(r#","surface":true"#),
+        the_persons(&long),
+        the_persons(r#","surface":"launcher","surface":"portal""#),
+        the_persons(r#","surfaced":"launcher""#),
+    ] {
+        let written = written_of(&said);
+        assert_eq!(
+            written.get("surface"),
+            None,
+            "wanted no surface kept of {said}"
+        );
+        assert_eq!(
+            written.get("words"),
+            Some(&json!(words())),
+            "wanted the rest to stand of {said}"
+        );
+    }
 }

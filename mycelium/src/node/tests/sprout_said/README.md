@@ -13,4 +13,6 @@ each a module of it:
   that declares none, where the kernel names no unit or nothing
   names the asker, is dropped, each saying why;
   one named in no word of lowercase letters is dropped and never
-  said back; and a sprout that names none says nothing of one.
+  said back; and a sprout that names none says nothing of one. And what the
+  book of starts keeps of a surface: nothing more of who asked for
+  a sprout that names none or has its word dropped.

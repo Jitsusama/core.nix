@@ -3,7 +3,10 @@
 //! surfaces, in the unit declared for it, and dropped of any other,
 //! saying why. The kernel's folder of processes, the program and
 //! what the machine declares are stand-ins under a temporary folder,
-//! and each sprout names a machine no link reaches, so none starts.
+//! and each sprout whose line is read names a machine no link
+//! reaches, so none starts. And what the book of starts keeps of a
+//! surface: the word beside who asked, of a sprout begun here whose
+//! surface was proved, and of no other.
 
 use std::os::unix::fs::symlink;
 
@@ -367,6 +370,55 @@ async fn a_surface_named_in_no_lowercase_word_is_dropped_and_never_said_back() {
                 )][..]
             ),
             "wanted one line that says none of {misnamed:?}"
+        );
+    }
+}
+
+/// What skiff's book of starts under `dir` keeps of who asked, of
+/// each line that keeps it, once skiff has begun there, by a holder
+/// that runs for real, a sprout that says `surface` asks it, and has
+/// waited one second for a session of it, which is never present.
+async fn kept_of(skiff: &Shared<Memory>, dir: &Path, surface: Option<&str>) -> Vec<Value> {
+    let asked = Sprout {
+        surface: surface.map(str::to_owned),
+        ..sprout_on_skiff(dir)
+    };
+    let sprouting = skiff.sprouted_within(asked, Duration::from_secs(1));
+    tokio::pin!(sprouting);
+    let given = holder_given(dir, &mut sprouting).await;
+    let mut let_go = LetGo::default();
+    let (holder, program) = holds_for_real(&dir.join("held"), given_after(&given, "--id"));
+    let_go.0.extend([holder, program]);
+    let _never_present = tokio::time::timeout(PATIENCE, sprouting)
+        .await
+        .expect("it answers once its patience is spent");
+    let book = fs::read_to_string(dir.join("starts.jsonl")).expect("a book of starts");
+    book.lines()
+        .map(|line| serde_json::from_str::<Value>(line).expect("the book's line"))
+        .filter_map(|line| line.get("asked").filter(|asked| !asked.is_null()).cloned())
+        .collect()
+}
+
+// Who asked alone is on the line already, so the book keeps nothing
+// more of the person's sprout that names no surface, nor of one
+// whose word was dropped: a dropped word goes on as none.
+#[tokio::test]
+async fn a_sprout_that_names_no_surface_or_has_it_dropped_keeps_nothing_more_of_who_asked() {
+    for (surface, unit) in [
+        (None, UNIT),
+        (Some("launcher"), "app.slice/app-kitty-2830.scope"),
+    ] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let dir = fs::canonicalize(dir.path()).expect("its whole path");
+        let skiff = skiff_proving(&dir, By::Person);
+        grouped(
+            &dir,
+            &format!("/user.slice/user-1000.slice/user@1000.service/{unit}"),
+        );
+        assert_eq!(
+            kept_of(&skiff, &dir, surface).await,
+            Vec::<Value>::new(),
+            "wanted no line keeping who asked of {surface:?} said from {unit}"
         );
     }
 }
