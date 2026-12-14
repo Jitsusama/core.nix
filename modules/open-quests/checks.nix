@@ -53,16 +53,23 @@ onLinux {
   # line, another status or title, or whose documents were written
   # since, ends anew, on the day of a sitting as on another; weighs an
   # end held through a sitting for a document written since at every
-  # pass, a folder of them moved in whole and one that can't be listed
-  # among them, and no file that goes by no document's name or is dated
-  # ahead by hand; puts one
+  # pass while that sitting is inside the three weeks, and at the
+  # README's next write where it is not; counts a document as written
+  # when the system last changed it, a folder of them where it was moved
+  # in whole, and one that can't be listed where it changed, once; counts
+  # no file that goes by no document's name, put beside them after or
+  # before, and none for the date it was given; says once a pass which
+  # ends it let go with their README as it was, each with the file that
+  # told; puts one
   # that names another day, or that no pass kept, no later than that day
   # unless the last pass saw it open, with a status or with none; puts
   # one dated ahead at when the system last changed its file, and keeps
   # that, keeps no end found under a clock set behind its file's
-  # times and says so once a pass, and lets go at the next write of one
-  # kept under a clock set ahead unless a pass under a right clock ran
-  # between; lets go of the end of a quest whose folder is gone; reads the
+  # times and says so once a pass, lets go at the next write of one
+  # kept under a clock set ahead, weighs one a right clock found since
+  # from when its README was last changed, and holds one through a pass
+  # under a clock behind the pass that kept it; lets go of the end of a
+  # quest whose folder is gone; reads the
   # documents of every quest that ended lately; reads every open quest before
   # a dear document of one that ended; counts what a late pass didn't read
   # of one that ended;
