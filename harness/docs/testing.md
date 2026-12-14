@@ -371,8 +371,9 @@ saying it never ran the base's own checkout to excuse what the head
 showed, `held against the base: its own checkout was run` where it
 ended saying it had, and `held against the base: not said` everywhere
 else. The word is the head's own check's, as its pass is. That gate
-is to let a pass made against an older main stand only on the first,
-and reads none of the three yet. The folder is one run's:
+lets a pass made against an older main stand only on the first, and
+only where main has since moved nothing the gate judges by main's own
+copy (`scripts/judged-by-main.txt`). The folder is one run's:
 a run takes away what an earlier one left there under those names as
 it begins, another commit's log with it, and finds there whether the
 folder can be written, so one that refuses leaves nothing. A gate
@@ -384,14 +385,18 @@ main to every gate, and the pass names the newest. One such run
 writes its pass: that of a head cut on another, gated while that one
 lands. Main then moved the package only to what the head holds: the
 folder on main was the folder where the head left it as the whole
-gate began and is so again, main doesn't hold the head itself, and
-the check held nothing against the base. The pass names the main
-the whole gate began on, and its second line says the folder's
-commits the first gate judged, then those each gate that began
-after main moved did, which judged the narrower change the head
-then makes. The repository's own gate reads it as it reads any pass
-made early, and lets it stand only where main has since moved
-nothing the gate judges by. And
+gate began and is so again, main holds neither the head itself nor
+all of its package, the check held nothing against the base, and
+what landed moved nothing the gate judges by main's own copy. The
+pass names the main the whole gate began on, and its second line
+says the folder's commits the first gate judged, then those the
+last gate did, which began after main moved and judged the narrower
+change the head then makes; a gate between the two judged one or
+the other, or a change between them. The repository's own gate
+reads it as it reads any pass made early, so it stands only while
+main goes on moving nothing the gate judges by. On a main put back
+behind what landed, which nothing here refuses, the later gates
+judged less than the pass's first line says. And
 off a cloud room a named folder is refused before a room is asked,
 since a room's run writes no pass. A kept run (`scripts/hgate-run.sh`)
 names its own `out` folder there for a head in a folder, so the pass

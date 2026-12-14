@@ -53,8 +53,8 @@ gate_store=$gate_home/objects.git
 # there. HARNESS_GATE_WHOLE is the commit merge-gate.sh judged, the
 # folder's own commit of the main it judged it against and that main,
 # handed on, so a gate asked alone, which judged less, writes none, and
-# neither does a run during which main moved the package by anything
-# the commit doesn't hold.
+# neither does a run during which main moved the package, but for the
+# one judged_from, below, tells.
 # Both are taken out of the environment here and handed to the next
 # gate by gate_next. That keeps a gate's own tests, which a gate runs at the
 # head and which start gates with the environment they were given, from
@@ -532,6 +532,28 @@ gate_next() {
     HARNESS_GATE_HELD=$gate_held exec bash "$@"
 }
 
+# Whether origin's main, between the commits FROM and TO, moved
+# nothing its gate judges by main's own copy: neither the list TO
+# keeps of those paths nor a file a line of it names, each line asked
+# of git as the repository's own gate asks it, as a glob from the
+# repository's top. It ends 1 where TO keeps no list, or one that
+# names no path, since that gate lets no early pass stand by such a
+# main either.
+judges_unmoved() {
+  local from=$1 to=$2 list=$GATE_FOLDER/scripts/judged-by-main.txt text line moved
+  local named=(":(top,literal)$list")
+  text=$(stored cat-file blob "$to:$list" 2> /dev/null) || return 1
+  while IFS= read -r line; do
+    line=${line#"${line%%[![:space:]]*}"}
+    line=${line%"${line##*[![:space:]]}"}
+    if [[ -n $line && $line != \#* ]]; then named+=(":(top,glob)$line"); fi
+  done <<< "$text"
+  [[ ${#named[@]} -gt 1 ]] || return 1
+  moved=$(stored diff --name-only --no-renames "$from" "$to" -- "${named[@]}" 2> /dev/null) ||
+    return 1
+  [[ -z $moved ]]
+}
+
 # gate_first SCRIPT ARGS...: the gate the whole gate begins at becomes
 # the next, handing down what it judged as WHOLE: the commit asked,
 # the main it was judged against as this gate read it, and origin's
@@ -549,11 +571,17 @@ gate_first() {
 # nothing, unless every one of these holds:
 #
 # - a main was handed down, whole as an id, and origin's main holds
-#   it, and doesn't hold the commit asked: a head that itself landed
-#   while its gates ran left the gates after nothing to judge;
+#   it, and doesn't hold the commit asked, whose folder isn't main's
+#   own either: a head that itself landed while its gates ran, or
+#   whose commits past what landed lie outside the folder, left the
+#   gates after nothing to judge;
 # - the check held nothing against the base (gate_held): what an
 #   older main's checkout excused, the commit that landed may have
 #   mended;
+# - origin's main has moved nothing since then that the gate judges
+#   by main's own copy (judges_unmoved): the repository's own gate
+#   lets no pass made early stand otherwise, and a run that ends 0
+#   with a pass it is sure to refuse tells its asker nothing;
 # - the folder on main was the folder where the head left main, both
 #   as the whole gate began and now. main_id's one parent is the
 #   commit gate_folder made of where the head leaves main, so the
@@ -564,21 +592,23 @@ gate_first() {
 #   so no such move;
 # - the folder's commit made here of BEGAN_ON is AGAINST.
 #
-# merge-gate.sh alone judged the head beside the main of before. Each
-# gate that began after main moved judged it beside the newer main,
-# by the narrower change the head then makes: what a whole gate begun
-# on the newer main would judge, where that main has moved nothing
-# the gate judges by, which the repository's own gate asks of a pass
-# made early (judged-by-main.txt).
+# A gate that began before main moved judged the head beside the main
+# of before, as merge-gate.sh always did. One that began after judged
+# it beside the newer main, by the narrower change the head then
+# makes: what a whole gate begun on the newer main would judge, since
+# that main moved nothing the gate judges by. The repository's own
+# gate asks the same again of whatever main has moved by the time it
+# reads the pass (judged-by-main.txt).
 judged_from() {
-  local against=$1 began_on=$2 cut on_main at_cut
+  local against=$1 began_on=$2 cut on_main at_cut landed=0
   [[ $began_on =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]] || return 1
   [[ $gate_held == nothing ]] || return 1
   stored -c core.commitGraph=false merge-base --is-ancestor "$began_on" "$asked_main" 2> /dev/null ||
     return 1
-  if stored -c core.commitGraph=false merge-base --is-ancestor "$asked_id" "$asked_main" 2> /dev/null; then
-    return 1
-  fi
+  stored -c core.commitGraph=false merge-base --is-ancestor "$asked_id" "$asked_main" 2> /dev/null ||
+    landed=$?
+  [[ $landed == 1 && $head_id != "$main_id" ]] || return 1
+  judges_unmoved "$began_on" "$asked_main" || return 1
   on_main=$(stored rev-parse --verify --quiet "$main_id^{tree}") || return 1
   at_cut=$(stored rev-parse --verify --quiet "$main_id^^{tree}") || return 1
   [[ $on_main == "$at_cut" ]] || return 1
@@ -610,17 +640,19 @@ judged_from() {
 # saying it had, and «held against the base: not said» everywhere
 # else: where the head changed nothing of the package and no check
 # ran, and where the check's last lines say neither. The word is the
-# head's own check's, as its pass is. That gate is to let a pass made
+# head's own check's, as its pass is. That gate lets a pass made
 # against an older main stand only on the first, letter for letter,
-# and reads none of them yet; the first is reworded only with its
-# reader. It writes only for the commit merge-gate.sh began at. Each
+# so it too is reworded only with its reader. It writes only for the
+# commit merge-gate.sh began at. Each
 # gate asks origin for its main anew. A
 # main that moved only outside the folder is the same main to every
 # gate (gate_folder), and the pass names the newest. Where main moved
 # the package between the first gate and the last only to what the
 # commit holds, the pass names the main the whole gate began on, and
 # its second line says the folder's commits that gate judged, then
-# the ones this gate did (judged_from). Where main moved it
+# the ones this last gate did (judged_from), and the gate says, on a
+# line of its own that a kept run's result keeps whole, what the
+# pass stands by. Where main moved it
 # otherwise, no one main is what
 # the commit passed against, and the run ends 1, as it does where it
 # can't write, since whoever named the folder was promised an answer
@@ -652,9 +684,10 @@ gate_passed() {
       echo "Ask again: $(gate_pass_again "$asked_id")" >&2
       exit 1
     fi
-    echo "$gate: origin's main moved under $GATE_FOLDER while the gates ran, to $asked_main, and only to what $asked_id holds there, so its pass is against the main the whole gate began on. The repository's own gate lets it stand where origin's main has moved nothing the gate judges by since then."
+    echo "$gate: origin's main moved under $GATE_FOLDER while the gates ran, to $asked_main, and only to what $asked_id holds there, so its pass is against the main the whole gate began on."
+    echo "$gate: that pass stands at the repository's own gate only while origin's main has moved nothing the gate judges by since the whole gate began."
     base=$began_on
-    judged="$judged against $against as the whole gate began, and as $head_id against $main_id by each gate that began after origin's main moved to $asked_main"
+    judged="$judged against $against as the whole gate began, and as $head_id against $main_id by the last gate, which began after origin's main moved to $asked_main"
   fi
   log=$gate_out/gate-${asked_id:0:8}.log
   if ! {
