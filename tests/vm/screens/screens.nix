@@ -282,6 +282,9 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
       home-manager.users.${account} = {
         home.stateVersion = "26.05";
         jitsusama.quickshell.reports = true;
+        # Its cases hold the arrival line's surface as screens come and
+        # go, so it runs with cards, as a machine set to show them does.
+        jitsusama.quickshell.notices.reach = "urgent";
         # A caret that holds still, so a still launcher draws nothing.
         jitsusama.quickshell.caret.fade = 0;
         systemd.user.services.dictation.Service.ExecStart = lib.mkForce "${standInDictation}";

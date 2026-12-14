@@ -1209,6 +1209,19 @@ import ../lib/pytest-vm-test.nix { inherit pkgs; } {
         # journal, so it never counts as away, and its notices go by
         # themselves when they're meant to.
         jitsusama.quickshell.notices.away = 3600;
+        # The areas whose cases still wait on a notice's card run with
+        # cards, as a machine set to show them does (`notices.reach`); each
+        # leaves this list as its cases are turned to what the card
+        # became. Every other runs as Joel's does, with none drawn.
+        jitsusama.quickshell.notices.reach = lib.mkIf (lib.elem area [
+          "captures"
+          "launcher-draws-still"
+          "launcher-finds-sessions"
+          "launcher-waits-on-joel"
+          "opens-and-sets"
+          "says-what-happens"
+          "takes-calls"
+        ]) "urgent";
         # Nor does the screen lock by itself. A loaded builder let five
         # minutes pass with no key from the test, typing by wtype counting
         # for none, and the idle lock fell mid-run, failing every subtest

@@ -367,6 +367,10 @@ let
             {
               reports = true;
               notices.away = away;
+              # The cases on niri hold the arrival line's cards, which a
+              # machine set to show them still draws (`notices.reach`), so
+              # their shells are set so unless a check says otherwise.
+              notices.reach = lib.mkDefault "urgent";
               # A caret that holds still, as the desktop test's does, so a
               # launcher left still draws nothing.
               caret.fade = 0;
