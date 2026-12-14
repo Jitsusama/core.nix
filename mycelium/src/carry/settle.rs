@@ -2094,42 +2094,7 @@ mod tests {
 
     #[test]
     fn a_held_answer_kept_once_its_session_came_back_is_kept_for_good() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let gate = dir.path().join("gate");
-        let made = std::process::Command::new("mkfifo")
-            .arg(&gate)
-            .status()
-            .expect("mkfifo runs");
-        assert!(made.success(), "the gate is made");
-        // It answers only once the test opens the gate, so its session is
-        // seen back here while it is asked.
-        let (program, _given) = stand_in(
-            dir.path(),
-            &format!(
-                "cat {} > /dev/null\necho '{{\"kind\":\"failed\",\"why\":\"a tree holds work\"}}'\nexit 1",
-                gate.display()
-            ),
-        );
-        let settler = settler(dir.path(), program, PATIENCE);
-        let carry = carried(25);
-        let (told, kept) = mpsc::channel();
-        assert!(
-            settler.settle(&carry, move |_| told.send(()).expect("the test waits")),
-            "it begins"
-        );
-        assert_eq!(settler.stands(&carry, State::Back, None), State::Back);
-        // Opened off the test's thread, so a pi-carry that never reads the
-        // gate fails the test in time rather than hanging it.
-        std::thread::spawn(move || {
-            drop(fs::OpenOptions::new().write(true).open(&gate));
-        });
-        // The settler waits on past its patience, so waiting no longer
-        // than it would fail a loaded machine just as the answer comes
-        // (a Mac's build, 21 November); ten times it fails only one that
-        // never answers.
-        kept.recv_timeout(PATIENCE * 10)
-            .expect("it is kept in time");
-        let said = settler.settled().expect("it reads")[&carry.id].clone();
+        let said = back::held_while_seen_back(&carried(25));
         assert_eq!(
             (&said["did"], &said["why"], &said["again"]),
             (

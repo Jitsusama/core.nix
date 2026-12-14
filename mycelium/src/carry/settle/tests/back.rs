@@ -10,6 +10,50 @@ pub(super) fn carried_from(from: &str, hours: i64) -> Kept {
     carry
 }
 
+/// What is kept of `carry` once `pi-carry`, asked to settle it, answers
+/// that it held a tree, where the carry's session was seen back on the
+/// machine it was carried from while `pi-carry` was asked.
+pub(super) fn held_while_seen_back(carry: &Kept) -> Value {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let gate = dir.path().join("gate");
+    let made = std::process::Command::new("mkfifo")
+        .arg(&gate)
+        .status()
+        .expect("mkfifo runs");
+    assert!(made.success(), "the gate is made");
+    // It answers only once the gate is opened, so the carry's session
+    // is seen back while it is asked.
+    let (program, _given) = stand_in(
+        dir.path(),
+        &format!(
+            "cat {} > /dev/null\necho '{{\"kind\":\"failed\",\"why\":\"a tree holds work\"}}'\nexit 1",
+            gate.display()
+        ),
+    );
+    let settler = settler(dir.path(), program, PATIENCE);
+    let (told, kept) = mpsc::channel();
+    assert!(
+        settler.settle(carry, move |_| told.send(()).expect("the test waits")),
+        "it begins"
+    );
+    assert_eq!(
+        settler.stands(carry, State::Back, None),
+        State::Back,
+        "its session is seen back while pi-carry is asked"
+    );
+    // Opened off the test's thread, so a pi-carry that never reads the
+    // gate fails the test in time rather than hanging it.
+    std::thread::spawn(move || {
+        drop(fs::OpenOptions::new().write(true).open(&gate));
+    });
+    // The settler waits on past its patience, so waiting no longer
+    // than it would fail a loaded machine just as the answer comes;
+    // ten times it fails only one that never answers.
+    kept.recv_timeout(PATIENCE * 10)
+        .expect("it is kept in time");
+    settler.settled().expect("it reads")[&carry.id].clone()
+}
+
 // A carry whose trees pi-carry held is kept for good once its session
 // is seen back, by a why that names the machine it came back to: the
 // one the carry itself says it was carried from.
@@ -86,4 +130,21 @@ fn trees_kept_by_a_why_that_only_opens_as_a_return_does_are_told_as_kept_for_goo
             "a session is told its trees stay for good, and why as pi-carry said it"
         );
     }
+}
+
+// An answer that pi-carry held a tree, kept once the carry's session
+// was seen back while it was asked, is kept for good by a why that
+// names the machine the carry itself says it was carried from.
+#[test]
+fn a_held_answer_kept_once_its_session_came_back_names_where_it_came_back_to() {
+    let said = held_while_seen_back(&carried_from("osprey", 25));
+    assert_eq!(
+        (&said["did"], &said["why"], &said["again"]),
+        (
+            &json!("kept"),
+            &json!("its session came back to osprey"),
+            &Value::Null
+        ),
+        "kept for good, saying where its session came back to: {said}"
+    );
 }
