@@ -900,6 +900,8 @@ mod tests {
 
     // The list of the machines made for agents, by either of its names.
     mod agent_machines;
+    // And the name a make's line gives its machine.
+    mod called;
 
     /// A program at `dir`'s `provider` running `body`.
     fn provider(dir: &Path, body: &str) -> String {
