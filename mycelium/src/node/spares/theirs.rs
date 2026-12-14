@@ -70,16 +70,25 @@ struct Folder {
     owner: u32,
 }
 
+impl Folder {
+    /// `opened`, with the account that owns it and the mode it has,
+    /// each asked of the folder opened. No name is in reach here, so
+    /// none can be asked in its place: asked by its name a second
+    /// time, a folder is whatever was laid there since.
+    fn asked(opened: OwnedFd) -> rustix::io::Result<(Self, Mode)> {
+        let stat = rustix::fs::fstat(&opened)?;
+        let (owner, mode) = (stat.st_uid, Mode::from_raw_mode(stat.st_mode));
+        Ok((Self { opened, owner }, mode))
+    }
+}
+
 /// `folder`, opened once as `how` with no link followed at its name,
 /// and the mode the opened folder has.
 fn once(folder: &Path, how: OFlags) -> rustix::io::Result<(Folder, Mode)> {
     // A slash left at the end of a name has a link there followed.
     let folder: PathBuf = folder.components().collect();
     let flags = how | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::NOCTTY | OFlags::CLOEXEC;
-    let opened = rustix::fs::open(folder.as_path(), flags, Mode::empty())?;
-    let stat = rustix::fs::fstat(&opened)?;
-    let (owner, mode) = (stat.st_uid, Mode::from_raw_mode(stat.st_mode));
-    Ok((Folder { opened, owner }, mode))
+    Folder::asked(rustix::fs::open(folder.as_path(), flags, Mode::empty())?)
 }
 
 /// Whether `folder` didn't open, for `fault`, since a name above it
