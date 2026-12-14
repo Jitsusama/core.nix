@@ -2218,8 +2218,22 @@ def test_a_closed_orchestrator_stands_dimmed_among_the_orchestrations_at_rest(
     """The closed stand after every live orchestration at rest, dimmed, the last live first.
 
     Return on one reopens it (VKCF3Z, 3a742b67: "Closed is one row at the end"): they are
-    networks nothing moves in, so Orchestrations' At Rest holds them.
+    networks nothing moves in, so Orchestrations' At Rest holds them. A step into one shows
+    its act and then what he said to it, each talk read whole in its drawer as one picked
+    under Talk's field is, so nothing he said to one closed waits on reopening it (B3QV1X,
+    3eb1d1e1).
     """
+    asked, answer = "is the lamp trimmed?", "Trimmed at dusk, and the oil is topped up."
+    replies = STEER / "LAMPLT" / "replies"
+    replies.mkdir(parents=True, exist_ok=True)
+    talk = replies / "talk-1794414593809.jsonl"
+    lines = [
+        {"stage": "delivered", "at": "2026-11-11T21:00:00.000Z", "session": "s-lamplt",
+         "from": "joel", "text": asked},
+        {"stage": "replied", "at": "2026-11-11T21:01:00.000Z", "text": answer},
+        {"stage": "read", "at": "2026-11-11T21:02:00.000Z"},
+    ]  # fmt: skip
+    talk.write_text("".join(json.dumps(line) + "\n" for line in lines))
     # Lamplight's orchestration spent today; Beacon's spent nothing.
     family = {"all": "$14.20", "own": "$3.10", "under": "$11.10"}
     SPEND.write_text(
@@ -2237,10 +2251,23 @@ def test_a_closed_orchestrator_stands_dimmed_among_the_orchestrations_at_rest(
     )
     assert row["told"][:1] == ["\u21b5 reopen"], row
     shell.down_to("Beacon")
-    assert shell.showing()["selected"]["side"] == "closed", shell.showing()["selected"]
-    # Its acts: Reopen, then its talks, of which it has none.
-    shell.step_in("ctrl-bracketright")
-    shell.launcher_until(lambda shown: shown["rows"] == ["Reopen"])
+    beacon = shell.showing()["selected"]
+    assert (beacon["side"], beacon["told"][:1]) == ("closed", ["\u21b5 reopen"]), beacon
+    try:
+        shell.down_to("Lamplight")
+        shell.step_in("ctrl-bracketright")
+        shell.launcher_until(lambda shown: shown["rows"] == ["Reopen", asked])
+        shell.down_to(asked)
+        shell.launcher_until(
+            lambda shown: (
+                (shown["drawer"] or {}).get("shown")
+                and shown["drawer"]["facts"] == ["You Said", "How It Went"]
+            )
+        )
+        read = shell.showing()["drawer"]
+        assert [asked, answer] == [value for value in read["values"] if value], read
+    finally:
+        talk.unlink(missing_ok=True)
 
 
 def presented_after(shell: Shell, key: str) -> int:
@@ -2304,9 +2331,12 @@ def test_networks_lists_each_shape_under_its_heading_never_selected_those_at_res
             and shown["rows"] == NETWORK_PAGE
         )
     )
-    # Its Cells lists each cell of it, its session's own row.
+    # Its Cells lists each cell of it that stands some way, those at rest behind their fold.
     shell.step_in()
-    shell.launcher_until(lambda shown: {"Listening Quest", "Paused Quest"} <= set(shown["rows"]))
+    shell.launcher_until(lambda shown: shown["rows"] == ["Paused Quest", "At Rest"])
+    shell.down_to("At Rest")
+    shell.step_in()
+    shell.launcher_until(lambda shown: "Listening Quest" in shown["rows"])
     shell.close_launcher()
 
 
@@ -6542,43 +6572,53 @@ def test_a_landing_read_finds_each_landings_session_in_one_look(shell: Shell) ->
     )
 
 
-def test_a_parked_sessions_return_lands_on_wake_and_a_second_asks_the_wake(shell: Shell) -> None:
-    """A parked session's Return lands on Wake, its drawer marking it; a second asks the wake.
+def on_wake(shell: Shell, name: str) -> int:
+    """Find a parked cell, step into its page and land on its Wake, and give a mark of then.
 
-    Joel answers a session in any state with one Return (his ask of 19 November). A parked
-    session stands apart from the fixture's, so it's laid here and taken away after, leaving
-    every other case's rows as they were. It's parked as pi parks one, its process gone and
-    its mark laid, so the node holds it parked and the launcher waits for it to wake. Only its
-    holder wakes it, and no holder keeps this one, so the node refuses the wake. It's fenced,
-    and the shell brings no fenced session back by itself, so the launcher says why on its
-    foot at once, its row reading parked again rather than woken.
+    Found by typing, it stands dormant and its Return goes to it. Its page's last row is Wake,
+    which changes what runs, so Return from the find only lands on it (Launcher.qml's lands).
+    """
+    row = found(shell, name.lower(), name)
+    assert (row["verb"], row["side"]) == ("go to", "dormant"), row
+    shell.step_in("ctrl-bracketright")
+    shell.launcher_until(
+        lambda shown: shown["held"] == ["agents", "Cells", name] and shown["rows"][-1:] == ["Wake"]
+    )
+    # Park stands on a cell that listens, and never beside Wake.
+    assert "Park" not in shell.showing()["rows"], shell.showing()["rows"]
+    shell.down_to("Wake")
+    assert shell.showing()["selected"]["told"][:1] == ["\u21b5 wake"], shell.showing()["selected"]
+    first = shell.mark()
+    shell.send_key("ret")
+    shell.launcher_until(
+        lambda shown: (
+            shown["mode"] == "normal"
+            and (shown["selected"] or {}).get("told", [])[:1] == ["\u21b5 wake"]
+            and not shown["landedFresh"]
+        )
+    )
+    return first
+
+
+def test_a_parked_cells_page_holds_wake_which_a_return_lands_on_and_a_second_asks(
+    shell: Shell,
+) -> None:
+    """Wake is a row of a parked cell's page: a Return lands on it, and a second asks the wake.
+
+    A parked cell stands dormant and is gone to by Return, which wakes one asleep in its
+    window; Wake is its page's last row, where Park stands on one that listens (the seam's
+    "Where Today's Acts Go"). A parked session stands apart from the fixture's, so it's laid
+    here and taken away after, leaving every other case's rows as they were. It's parked as
+    pi parks one, its process gone and its mark laid, so the node holds it parked and the
+    launcher waits for it to wake. Only its holder wakes it, and no holder keeps this one, so
+    the node refuses the wake. It's fenced, and the shell brings no fenced session back by
+    itself, so the launcher says why on its foot at once, Wake still its page's row.
     """
     PARKS.mkdir(parents=True, exist_ok=True)
     (PARKS / "s-parked.json").write_text("{}")
     lay("PARKED", "Parked Quest", {"state": "parked", "fence": "fence"}, closed=True)
     try:
-        # It's listed beside the fixture's rows, so Agents is opened on it here, not by opened.
-        shell.as_account(shell.ipc("collection", "agents"))
-        shell.launcher_ready()
-        shell.launcher_until(lambda shown: "Parked Quest" in shown["rows"])
-        shell.type_in("parked quest", selecting="Parked Quest")
-        row = cast("Json", shell.showing()["selected"])
-        assert row["verb"] == "wake", row
-        assert row["told"][:1] == ["\u21b5 wake"], row
-        asleep = row["side"]
-        shell.launcher_until(rested_on("Parked Quest"))
-        acts = shell.showing()["drawer"]["acts"]
-        marked = [one for one in acts if one.startswith("\u21b5 ")]
-        assert marked == ["\u21b5 Wake"], acts
-        first = shell.mark()
-        shell.send_key("ret")
-        shell.launcher_until(
-            lambda shown: (
-                shown["mode"] == "normal"
-                and (shown["selected"] or {}).get("told", [])[:1] == ["\u21b5 wake"]
-                and not shown["landedFresh"]
-            )
-        )
+        first = on_wake(shell, "Parked Quest")
         # A wake asked is said as becoming in the same call that asks it, before anything is
         # drawn (Agents' wakeNow), so none said by now shows the first Return only landed.
         landed, second = shell.said_since(first)
@@ -6606,7 +6646,7 @@ def test_a_parked_sessions_return_lands_on_wake_and_a_second_asks_the_wake(shell
             lambda shown: (
                 any(unheld in said.replace("\u00a0", " ") for said in shown["saying"])
                 and not any("PARKED" in said for said in shown["saying"])
-                and (shown["selected"] or {}).get("side") == asleep
+                and (shown["selected"] or {}).get("name") == "Wake"
             )
         )
         # The second Return asked the one wake: one becoming, one refusal.
@@ -6635,23 +6675,7 @@ def test_a_wake_left_asleep_for_its_fence_is_taken_back_at_once_by_its_name(
     (PARKS / "s-unsaid.json").write_text("{}")
     lay("UNSAID", "Unsaid Quest", {"state": "parked"}, closed=True)
     try:
-        shell.as_account(shell.ipc("collection", "agents"))
-        shell.launcher_ready()
-        shell.launcher_until(lambda shown: "Unsaid Quest" in shown["rows"])
-        shell.type_in("unsaid quest", selecting="Unsaid Quest")
-        row = cast("Json", shell.showing()["selected"])
-        assert row["verb"] == "wake", row
-        asleep = row["side"]
-        shell.launcher_until(rested_on("Unsaid Quest"))
-        first = shell.mark()
-        shell.send_key("ret")
-        shell.launcher_until(
-            lambda shown: (
-                shown["mode"] == "normal"
-                and (shown["selected"] or {}).get("told", [])[:1] == ["\u21b5 wake"]
-                and not shown["landedFresh"]
-            )
-        )
+        first = on_wake(shell, "Unsaid Quest")
         shell.send_key("ret")
         shell.reported(
             "left UNSAID asleep, ",
@@ -6670,7 +6694,7 @@ def test_a_wake_left_asleep_for_its_fence_is_taken_back_at_once_by_its_name(
                 any("Unsaid Quest" in said.replace("\u00a0", " ") for said in shown["saying"])
                 and any(sandbox in said.replace("\u00a0", " ") for said in shown["saying"])
                 and not any("UNSAID" in said for said in shown["saying"])
-                and (shown["selected"] or {}).get("side") == asleep
+                and (shown["selected"] or {}).get("name") == "Wake"
             )
         )
     finally:
@@ -6760,8 +6784,10 @@ def test_an_asking_sessions_return_goes_to_it_with_its_question_in_sight(
 ) -> None:
     """A session asking Joel a question is gone to, where it asks, on one Return.
 
-    Its Return is Go To, marked so in its drawer, and what it asked is its row's note, in sight
-    before he presses it, so he knows what he's going to answer. This one runs in no window the
+    Its Return is Go To, said so on its foot, and what it asked is its row's note, in sight
+    before he presses it, so he knows what he's going to answer: found by typing, and listed
+    in Cells among those that need him. Its drawer leads with what it needs him for, no fact
+    between that and its ask. This one runs in no window the
     sandbox can reach, so Go To says so on the next opening, which shows Return did go to it;
     raising a window is the desktop VM tests'. What it says is drawn inside the room the
     foot has for it: by a long name it ran over the facts at its left and past the card's
@@ -6770,18 +6796,25 @@ def test_an_asking_sessions_return_goes_to_it_with_its_question_in_sight(
     wants = {"kind": "question", "since": datetime.now(UTC).isoformat(), "said": "Which way?"}
     lay("ASKING", "Asking Quest", {"state": "listening", "busy": False, "wants": wants})
     try:
-        shell.as_account(shell.ipc("collection", "agents"))
-        shell.launcher_ready()
+        # Listed in Cells, where those that need him stand under how the rest stand.
+        opened(shell)
+        shell.step_in()
         shell.launcher_until(lambda shown: "Asking Quest" in shown["rows"])
-        shell.type_in("asking quest", selecting="Asking Quest")
-        row = cast("Json", shell.showing()["selected"])
+        shell.down_to("Asking Quest")
+        listed = cast("Json", shell.showing()["selected"])
+        assert (listed["verb"], listed["note"], listed["hue"]) == (
+            "go to",
+            "Which way?",
+            "alert",
+        ), listed
+        shell.close_launcher()
+        row = found(shell, "asking quest", "Asking Quest")
         assert row["verb"] == "go to", row
         assert row["told"][:1] == ["\u21b5 go to"], row
         assert row["note"] == "Which way?", f"the question is out of sight: {row}"
         shell.launcher_until(rested_on("Asking Quest"))
         shown = shell.showing()
-        marked = [one for one in shown["drawer"]["acts"] if one.startswith("\u21b5 ")]
-        assert marked == ["\u21b5 Go To"], shown["drawer"]
+        assert shown["drawer"]["facts"][:1] == ["Needs You For"], shown["drawer"]
         assert shown["selected"]["note"] == "Which way?", shown["selected"]
         # In sight: drawn on its row, whole, not only held in the row's data.
         laid = json.loads(shell.as_account(shell.ipc("laidOut")))["rows"]
@@ -6874,11 +6907,8 @@ def test_a_session_asking_at_length_says_all_of_it_in_its_drawer(shell: Shell) -
         )
 
     try:
-        shell.as_account(shell.ipc("collection", "agents"))
-        shell.launcher_ready()
-        shell.launcher_until(lambda shown: LONG_NAME in shown["rows"])
-        # By its address, so whatever else the run left in Agents, the row is this session's.
-        shell.type_in("atlength", selecting=LONG_NAME)
+        # By its name's first words, which no other cell the run left in Agents begins with.
+        found(shell, "a quest of its own whose name", LONG_NAME)
         shell.launcher_until(asks_at_rest)
         drawer = shell.showing()["drawer"]
         drawn = str(drawer["bodyDrawn"])
@@ -7019,17 +7049,13 @@ def test_dd_on_a_sessions_ask_in_for_you_puts_it_off_until_it_asks_anew(shell: S
             lambda shown: shown["held"] == ["now", "For You"] and gone_from(shown, fold)
         )
         shell.close_launcher()
-        # The same ask laid again, its quest only named anew, stays out: Agents lists the
+        # The same ask laid again, its quest only named anew, stays out: Agents finds the
         # new name, so the shell has heard it, and For You holds no Agents.
         lay("LEAVES", "Leaving Still Quest", {"state": "listening", "busy": False, "wants": wants})
-        shell.as_account(shell.ipc("collection", "agents"))
-        shell.launcher_ready()
-        shell.launcher_until(lambda shown: "Leaving Still Quest" in shown["rows"])
         # A put-off has no undo, so one put off by a slip is still found: typing finds its
         # session in Agents, whose row still says what it asks, its Return going to it as
         # an asking session's does, though it shouts for him no longer.
-        shell.type_in("leaving still", selecting="Leaving Still Quest")
-        slipped = cast("Json", shell.showing()["selected"])
+        slipped = found(shell, "leaving still", "Leaving Still Quest")
         assert (slipped["note"], slipped["verb"]) == ("May I ship it?", "go to"), slipped
         shell.close_launcher()
         in_for_you(shell)
