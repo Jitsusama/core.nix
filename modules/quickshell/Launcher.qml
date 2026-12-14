@@ -6810,9 +6810,13 @@ Scope {
         // A step into a place opens it as an opening does, the place made
         // then too: its frame is the opening's while one is awaited, and
         // otherwise taken as now, a step drawing in the frame after.
-        if (row.from) {
+        // A step into a row that watches a place only while it's held opens
+        // that place of its source's the same way, since its watch answers
+        // a frame later with what changed since it was last held.
+        const opener = row.from ?? (row.watches ? Steady.sourceOver(held) : null);
+        if (opener) {
             const steppedAt = Steady.unawaited(openAsked, KeyTimes.now());
-            placeOpened = Steady.opened(prompt.keysTaken, steppedAt, row.from.settings.name,
+            placeOpened = Steady.opened(prompt.keysTaken, steppedAt, opener.settings.name,
                 steppedAt);
         }
         // A row that marks what it holds once Joel's looked inside, as
@@ -7934,7 +7938,11 @@ Scope {
     // heldAgain does, with one of Held.answer's three answers.
     function remade(steps, from, above, source) {
         const rows = above ?? (from > 0 && from <= steps.length ? steps[from - 1].rows : []);
-        return heldAgain(steps, Held.remade(steps, from, rows, heldWays()), source);
+        // The steps below a source's own are found by their rows alone, and their rows keep
+        // their order as that source's do: held still, or as offered while a place of its
+        // watched as it's stepped into is still being made (Steady.shownPlace).
+        const ways = Object.assign(heldWays(), { keep: heldWays(source).keep });
+        return heldAgain(steps, Held.remade(steps, from, rows, ways), source);
     }
 
     // What's shown searched again under what's held now, `count` steps,

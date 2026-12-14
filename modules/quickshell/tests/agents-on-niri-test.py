@@ -6664,9 +6664,13 @@ def test_a_carry_asks_nothing_so_it_stays_out_of_for_you_and_goes_by_its_quest(
         # Served first, so a For You holding them is For You's own miss: these two, not the
         # case before's, which the node may not yet have read gone.
         on_carried(shell, "2 today")
+        # Carried still holds the case before's two, and is watched again only as it's stepped
+        # into, so the answer a frame after the step is the place being made, as it ships: the
+        # bound, off for every other case, is set far out, and theirs never stand dimmed above.
+        shell.as_account(shell.ipc("makingWithin", "600000"))
         shell.step_in()
         # Afloat Quest's session runs nowhere yet, so only its quest names its carry.
-        shell.launcher_until(lambda shown: shown["rows"][:2] == ["Paused Quest", "Afloat Quest"])
+        shell.launcher_until(lambda shown: shown["rows"] == ["Paused Quest", "Afloat Quest"])
         shell.close_launcher()
         in_for_you(shell)
         rows = for_you_made(shell)
@@ -6678,6 +6682,7 @@ def test_a_carry_asks_nothing_so_it_stays_out_of_for_you_and_goes_by_its_quest(
         carries = {"Afloat Quest", "A Session on Its Way"} & set(rows)
         assert not carries, f"a carry stood in For You: {rows}"
     finally:
+        shell.as_account(shell.ipc("makingWithin", "0"))
         CARRIES.unlink(missing_ok=True)
         laid = (WORKFLOW / "quests.json").with_suffix(".tmp")
         laid.write_text(before)
