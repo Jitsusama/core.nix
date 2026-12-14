@@ -545,6 +545,18 @@ ShellRoot {
         typed("here", since, 0, 3);
         return typed("here", since, -1, 1);
     }
+    // The same over a shell's own start that found no line kept: it
+    // says him here since `since` with no stillness beside it
+    // (Stillness.js's `started`), which `keysAt` never stands in.
+    function startSetBack(name, since) {
+        console.info(`marked-away: a clock read behind, ${name}`);
+        for (const at of [0, 1, 2, -1]) {
+            Still.all = { state: { word: "here", since: since, stillFrom: 0 } };
+            Still.locked = false;
+            piece.keyedAt = () => since + at * root.minute;
+            key();
+        }
+    }
 
     // Nothing is asked of the door until his keys have been back in use
     // ten minutes after a stillness that ended once the mark was said,
@@ -630,6 +642,20 @@ ShellRoot {
         piece.stoodAt = Number.NaN;
         console.info("marked-away: a clock read behind, found by a key");
         asked.push(typed("here", touched, 10, 1));
+        // Once for a drop, not once for a coming back: five minutes
+        // heard anew are hands at the keys again, and a clock set back
+        // over those drops what his keys gathered since the line. Kept
+        // for good, the coming back the line was told of withheld it
+        // at every later set back (a council, 2026-12-14).
+        const twice = root.saidAway + 600 * root.minute;
+        console.info("marked-away: a clock read behind, a first time in a coming back");
+        typed("here", twice, 2, 3);
+        typed("here", twice, 1, 1);
+        typed("here", twice, 2, 5);
+        console.info("marked-away: a clock read behind, again after five minutes heard anew");
+        typed("here", twice, 5, 1);
+        console.info("marked-away: a clock read behind, and again with one minute heard");
+        typed("here", twice, 4, 1);
         // Keys at a locked screen are nobody known to be him, so the nine
         // minutes of them count for nothing once it is unlocked.
         const shut = root.saidAway + 300 * root.minute;
@@ -648,6 +674,41 @@ ShellRoot {
         piece.never = true;
         setBack("a machine that keeps no mark", root.saidAway + 340 * root.minute);
         piece.never = false;
+        // A shell that found no line kept says him here from its own
+        // start, a coming back only ten minutes or more after the mark:
+        // one sooner never counts, so no minutes of it are asked for
+        // anew (a council, 2026-12-14).
+        startSetBack("a start that found no line kept, five minutes after the mark",
+            root.saidAway + 5 * root.minute);
+        startSetBack("a start that found no line kept, ten minutes after the mark",
+            root.saidAway + 10 * root.minute);
+        // A drop is weighed again once the door is found: judged only
+        // as it happened, minutes dropped while the door was looked for
+        // went unsaid, and his keys then waited on them (a council,
+        // 2026-12-14).
+        const found = root.saidAway + 360 * root.minute;
+        piece.there = false;
+        setBack("a door found after the minutes were dropped", found);
+        piece.there = true;
+        typed("here", found, 0, 1);
+        // The mark off and its time left standing: here only that no
+        // mark stands withholds the line, where the first lay is held
+        // by the mark's time being none as well (a council,
+        // 2026-12-14).
+        marked(false, root.saidAway, answers);
+        setBack("with the mark off and its time left standing",
+            root.saidAway + 380 * root.minute);
+        marked(true, root.saidAway, answers);
+        // A mark said again is another mark: the line told under the
+        // one before withholds none under it (a council, 2026-12-14).
+        const remarked = root.saidAway + 420 * root.minute;
+        console.info("marked-away: a clock read behind, under one mark");
+        typed("here", remarked, 2, 3);
+        typed("here", remarked, 1, 1);
+        marked(true, root.saidAway + 410 * root.minute, answers);
+        console.info("marked-away: a clock read behind, then under a mark said again");
+        typed("here", remarked, 0, 1);
+        marked(true, root.saidAway, answers);
         // The key that does ask, further down, is the fifth keyed minute,
         // each two after the last: the widest five that follow one
         // another, where a step of one alone finds a gap in each.
@@ -717,6 +778,11 @@ ShellRoot {
             console.info("marked-away: a clock read behind, a coming back the door refused");
             typed("here", second, 9, 1);
             const later = root.came + 90 * root.minute;
+            // The next coming back is one the door hasn't answered for,
+            // though it answered the one before: read as "none asked
+            // for yet", the line was withheld from his keys' first ask
+            // on, and every case passed (a council, 2026-12-14).
+            setBack("the coming back after one the door refused", later);
             const soon = typed("here", later, 6, 4);
             keysAt("here", later, later + 10 * root.minute);
             Expect.same("a door that refused his keys leaves the row as it was, the press "
@@ -1053,6 +1119,14 @@ ShellRoot {
         typed("here", left, 6, 4);
         keysAt("here", left, left + 10 * root.minute);
         const first = key();
+        // The clock read behind while the door runs for his keys: no
+        // minutes are waited for yet, so nothing is said until the door
+        // fails and the same coming back is left to ask again. Judged
+        // only as it happened, the drop went unsaid and his keys waited
+        // (a council, 2026-12-14). The four keys after it gather the
+        // five minutes the next ask needs.
+        console.info("marked-away: a clock read behind, while his keys' ask was in flight");
+        typed("here", left, 6, 5);
         const readBehind = second => {
             console.info("marked-away: a clock read behind, a coming back left to "
                 + "ask again");
