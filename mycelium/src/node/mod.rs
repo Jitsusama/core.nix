@@ -27806,6 +27806,8 @@ mod tests {
     mod past_time;
     // And who a link's end says asked for a quest.
     mod named;
+    // And the sessions that name a hold, as its book keeps them.
+    mod names_a_hold;
     // And a presence that names the machine reading it, as listed.
     mod names_here;
     // And who a room keeps as having asked a start relayed to it.
