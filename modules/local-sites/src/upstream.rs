@@ -321,7 +321,8 @@ fn follow(
 ) {
     thread::spawn(move || {
         let clock = &upstreams.clock;
-        let waits = |waiting| timed(clock, number, &followed, waiting, silent);
+        let of = format!("the watch of {} on the feed {}", name.1, name.0);
+        let waits = |waiting| timed(clock, (number, &of), &followed, waiting, silent);
         for tried in 0_u64.. {
             // The client connects and asks in one step that says nothing
             // until both are done, so the try is timed from before it.
@@ -372,14 +373,15 @@ fn follow(
 }
 
 /// Notes that a try of `followed` now waits, as `waiting` says by the
-/// try's number and what it waits for, and sets the watch's timer
-/// `number` on `clock` for it: once `silent` has passed with the try
-/// still waiting for the same, the watch's pages are told so. The try
-/// itself is never ended, since the daemon may take it or answer yet,
-/// and only what its pages are told changes.
+/// try's number and what it waits for, and sets the watch's timer on
+/// `clock`, by its `number` and what the watch is `of`, for it: once
+/// `silent` has passed with the try still waiting for the same, the
+/// watch's pages are told so. The try itself is never ended, since the
+/// daemon may take it or answer yet, and only what its pages are told
+/// changes.
 fn timed(
     clock: &Clock,
-    number: u64,
+    (number, of): (u64, &str),
     followed: &Arc<Mutex<Followed>>,
     waiting: (u64, Waits),
     silent: Duration,
@@ -389,7 +391,7 @@ fn timed(
         .unwrap_or_else(PoisonError::into_inner)
         .waiting = Some(waiting);
     let followed = Arc::clone(followed);
-    clock.set(number, silent, move || {
+    clock.set(number, of, silent, move || {
         let mut now = followed.lock().unwrap_or_else(PoisonError::into_inner);
         if now.waiting != Some(waiting) {
             return None;
@@ -469,7 +471,7 @@ mod tests {
         // The clock is held in a ring due first, so however the machine
         // stalls, the try's timer rings only once the try has moved on.
         let (go, held) = mpsc::channel::<()>();
-        clock.set(0, Duration::ZERO, move || {
+        clock.set(0, "the case's hold", Duration::ZERO, move || {
             let _ = held.recv();
             None
         });
@@ -478,13 +480,14 @@ mod tests {
         // noted what the try waits for now, and the timer for what it
         // waited for before finds that it speaks for nothing.
         let soon = Duration::from_millis(100);
-        timed(&clock, 1, &followed, (0, Waits::ToConnect), soon);
+        let of = (1, "the case's watch");
+        timed(&clock, of, &followed, (0, Waits::ToConnect), soon);
         let mut now = followed.lock().expect("the watch");
         now.waiting = Some((0, Waits::ToBeAnswered));
         drop(now);
         // One more timer, due after the try's: by its ring that has rung.
         let (after, passed) = mpsc::channel();
-        clock.set(2, 2 * soon, move || {
+        clock.set(2, "the case's last", 2 * soon, move || {
             let _ = after.send(());
             None
         });

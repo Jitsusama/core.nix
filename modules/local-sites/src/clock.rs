@@ -8,10 +8,15 @@
 //! makes nothing that could fail, and setting or stopping a timer is a
 //! lock taken and let go, so nothing here can end the thread that follows
 //! a daemon. A timer stopped while it rings stays stopped, and one set
-//! anew while it rings stands, whatever that ring then asks.
+//! anew while it rings stands, whatever that ring then asks. Nor can a
+//! ring end the clock: one that panics is caught and said once on
+//! standard error, by what its timer is of, and that timer is dropped
+//! while every other goes on being timed.
 
+use std::any::Any;
 use std::collections::BTreeMap;
-use std::io;
+use std::io::{self, Write};
+use std::panic::{self, AssertUnwindSafe};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -20,8 +25,10 @@ use std::time::{Duration, Instant};
 /// then it is to be rung again, or none where it has nothing more to say.
 type Rings = Box<dyn FnMut() -> Option<Duration> + Send>;
 
-/// One timer: when it is due, and what it then rings.
+/// One timer: what it is of, in words a person can find it by, when it
+/// is due, and what it then rings.
 struct Timer {
+    of: Box<str>,
     due: Instant,
     rings: Rings,
 }
@@ -36,11 +43,15 @@ struct Timers {
     ringing: Option<u64>,
 }
 
-/// The clock: its timers, and the word that one was set.
-#[derive(Default)]
+/// Where the clock says what a person is to read, a line at a time.
+type Says = Box<dyn Fn(&str) + Send + Sync>;
+
+/// The clock: its timers, the word that one was set, and where it says
+/// what it has to.
 pub struct Clock {
     timers: Mutex<Timers>,
     set: Condvar,
+    says: Says,
 }
 
 impl std::fmt::Debug for Clock {
@@ -56,7 +67,19 @@ impl Clock {
     ///
     /// The machine gave it no thread.
     pub fn start() -> io::Result<Arc<Self>> {
-        let clock = Arc::new(Self::default());
+        Self::saying(|said| {
+            // Nothing is left to say it to once standard error has closed.
+            let _ = writeln!(io::stderr(), "{said}");
+        })
+    }
+
+    /// Starts the clock, saying what it has to through `says`.
+    fn saying(says: impl Fn(&str) + Send + Sync + 'static) -> io::Result<Arc<Self>> {
+        let clock = Arc::new(Self {
+            timers: Mutex::default(),
+            set: Condvar::new(),
+            says: Box::new(says),
+        });
         let running = Arc::clone(&clock);
         thread::Builder::new()
             .name("clock".to_owned())
@@ -64,16 +87,19 @@ impl Clock {
         Ok(clock)
     }
 
-    /// Sets the timer `number` to ring `rings` once `wait` has passed, in
-    /// place of whatever it was set to. Set while it rings, it stands as
-    /// set here, whatever that ring asks.
+    /// Sets the timer `number`, which is `of` something a person knows by
+    /// those words, to ring `rings` once `wait` has passed, in place of
+    /// whatever it was set to. Set while it rings, it stands as set here,
+    /// whatever that ring asks.
     pub fn set(
         &self,
         number: u64,
+        of: &str,
         wait: Duration,
         rings: impl FnMut() -> Option<Duration> + Send + 'static,
     ) {
         let timer = Timer {
+            of: of.into(),
             due: after(wait),
             rings: Box::new(rings),
         };
@@ -128,11 +154,7 @@ impl Clock {
                     // Rung with the timers let go: what it rings takes its
                     // watch's lock, which a follower may hold as it sets one.
                     drop(timers);
-                    let again = rung.and_then(|mut timer| {
-                        let wait = (timer.rings)()?;
-                        timer.due = after(wait);
-                        Some(timer)
-                    });
+                    let again = rung.and_then(|timer| self.rung(timer));
                     let mut timers = self.timers();
                     // A stop or a set under this number while it rang took
                     // the mark, and stands: its follower has moved on from
@@ -147,6 +169,45 @@ impl Clock {
             };
         }
     }
+
+    /// Rings `timer`, and answers it due again where its ring asks to be.
+    /// A ring that panics is said, by what its timer is of, and its timer
+    /// dropped, so that the clock goes on timing every other.
+    fn rung(&self, mut timer: Timer) -> Option<Timer> {
+        // Nothing says a ring is safe to unwind through, since it holds
+        // whatever its setter gave it. What it held alone goes with its
+        // timer, dropped here and never rung again, so no ring reads
+        // that half-made. What it shares is its setter's to keep whole
+        // across a panic, and a watch's rings (upstream.rs) do: they
+        // touch the watch, and the list of watches, only under each
+        // one's own lock, which every taker reads past poison, and by
+        // steps each whole in itself, how the watch stands put in one
+        // assignment and then a line sent to each page. So a panic
+        // part-way leaves a watch that stands whole and, at worst, pages
+        // not yet told, which read their last line until it next moves.
+        match panic::catch_unwind(AssertUnwindSafe(|| (timer.rings)())) {
+            Ok(again) => {
+                timer.due = after(again?);
+                Some(timer)
+            }
+            Err(panicked) => {
+                (self.says)(&dropped(&timer.of, words(panicked.as_ref())));
+                None
+            }
+        }
+    }
+}
+
+/// What the clock says of a timer of `of` whose ring panicked, saying `why`.
+fn dropped(of: &str, why: &str) -> String {
+    format!("local-sites dropped the timer of {of}, whose ring panicked: {why}")
+}
+
+/// What a panic said, where it said it in words.
+fn words(panicked: &(dyn Any + Send)) -> &str {
+    let said = panicked.downcast_ref::<&str>().copied();
+    said.or_else(|| panicked.downcast_ref::<String>().map(String::as_str))
+        .unwrap_or("it said nothing of why")
 }
 
 /// The moment `wait` from now. A wait past what the clock can count, which
@@ -174,6 +235,9 @@ mod tests {
     const LATER: Duration = Duration::from_millis(400);
     const NEVER: Duration = Duration::from_hours(1);
 
+    /// What a case's timer is of, where the case reads nothing by it.
+    const OF: &str = "a case";
+
     fn clock() -> Arc<Clock> {
         Clock::start().expect("a thread for the clock")
     }
@@ -194,7 +258,7 @@ mod tests {
         let clock = clock();
         let (rang, heard) = mpsc::channel();
         let set = Instant::now();
-        clock.set(1, LATER, move || {
+        clock.set(1, OF, LATER, move || {
             let _ = rang.send(Instant::now());
             None
         });
@@ -216,7 +280,7 @@ mod tests {
         let (rang, heard) = mpsc::channel();
         for (number, wait, said) in [(2, SOON, "the sooner"), (1, LATER, "the later")] {
             let rang = rang.clone();
-            clock.set(number, wait, move || {
+            clock.set(number, OF, wait, move || {
                 let _ = rang.send(said);
                 None
             });
@@ -239,13 +303,13 @@ mod tests {
         // the machine stalls the one is stopped before its time, and by
         // the other's ring that time has passed.
         let (go, held) = mpsc::channel::<()>();
-        clock.set(0, Duration::ZERO, move || {
+        clock.set(0, OF, Duration::ZERO, move || {
             let _ = held.recv();
             None
         });
         for (number, wait, said) in [(1, SOON, "the stopped"), (2, LATER, "the other")] {
             let rang = rang.clone();
-            clock.set(number, wait, move || {
+            clock.set(number, OF, wait, move || {
                 let _ = rang.send(said);
                 None
             });
@@ -262,7 +326,7 @@ mod tests {
         let (rang, heard) = mpsc::channel();
         for (wait, said) in [(NEVER, "as first set"), (SOON, "as last set")] {
             let rang = rang.clone();
-            clock.set(1, wait, move || {
+            clock.set(1, OF, wait, move || {
                 let _ = rang.send(said);
                 None
             });
@@ -283,7 +347,7 @@ mod tests {
         // Set for one wait and asking a longer one, so a ring that came
         // again after the first, or after none, is told from one that
         // waited what it was asked.
-        clock.set(1, SOON, move || {
+        clock.set(1, OF, SOON, move || {
             rings += 1;
             let _ = rang.send(Instant::now());
             (rings < 3).then_some(LATER)
@@ -311,7 +375,7 @@ mod tests {
     fn held_in_its_ring(clock: &Clock, rang: Sender<&'static str>) -> Sender<()> {
         let (go, held) = mpsc::channel::<()>();
         let mut rings = 0;
-        clock.set(1, Duration::ZERO, move || {
+        clock.set(1, OF, Duration::ZERO, move || {
             rings += 1;
             let _ = rang.send("the older");
             if rings == 1 {
@@ -345,7 +409,7 @@ mod tests {
         let go = held_in_its_ring(&clock, rang.clone());
         let began = heard.recv_timeout(PATIENCE);
         assert_eq!(began, Ok("the older"), "the timer's first ring");
-        clock.set(1, SOON, move || {
+        clock.set(1, OF, SOON, move || {
             let _ = rang.send("the newer");
             None
         });
@@ -359,10 +423,14 @@ mod tests {
 
     #[test]
     fn a_ring_that_panics_ends_no_clock() {
-        let clock = clock();
+        let (says, said) = mpsc::channel();
+        let says = move |line: &str| {
+            let _ = says.send(line.to_owned());
+        };
+        let clock = Clock::saying(says).expect("a thread for the clock");
         let (rang, heard) = mpsc::channel();
-        clock.set(1, SOON, || panic!("its own words"));
-        clock.set(2, LATER, move || {
+        clock.set(1, "the watch of cells", SOON, || panic!("its own words"));
+        clock.set(2, OF, LATER, move || {
             let _ = rang.send("the other");
             None
         });
@@ -370,6 +438,15 @@ mod tests {
             all(&heard),
             ["the other"],
             "a ring that panicked ended the clock, and a timer due after it never rang"
+        );
+        // The clock is one thread, so by the later timer's ring it has
+        // said all it will of the sooner one's.
+        let said: Vec<String> = said.try_iter().collect();
+        let dropped = "local-sites dropped the timer of the watch of cells, whose ring panicked";
+        assert_eq!(
+            said,
+            [format!("{dropped}: its own words")],
+            "a ring that panicked wasn't said once, by what its timer is of and in its words"
         );
     }
 }
