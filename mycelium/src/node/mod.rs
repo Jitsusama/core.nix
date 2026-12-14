@@ -67415,16 +67415,7 @@ exec sleep 30 >/dev/null 2>&1
     async fn a_sprout_never_present_says_so_and_is_ended() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let skiff = forking_skiff(dir.path(), &[], By::Person);
-        let sprouting = skiff.sprouted_within(sprout_on_skiff(dir.path()), Duration::from_secs(1));
-        tokio::pin!(sprouting);
-        let given = holder_given(dir.path(), &mut sprouting).await;
-        let held = given_after(&given, "--id").to_owned();
-        let mut let_go = LetGo::default();
-        let (holder, program) = holds_for_real(&dir.path().join("held"), &held);
-        let_go.0.extend([holder, program]);
-        let sprouted = tokio::time::timeout(PATIENCE, sprouting)
-            .await
-            .expect("it answers once its patience is spent");
+        let (held, started, sprouted) = sprout_said::never_present(&skiff, dir.path()).await;
         assert_eq!(
             sprouted,
             Answer::Err(format!(
@@ -67432,6 +67423,9 @@ exec sleep 30 >/dev/null 2>&1
                  seconds, so it was ended"
             ))
         );
+        let [holder, program] = started.0[..] else {
+            panic!("a holder and its program were started: {:?}", started.0);
+        };
         assert!(!runs(holder) && !runs(program), "nothing left running");
     }
 
