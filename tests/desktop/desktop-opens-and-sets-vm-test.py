@@ -1134,27 +1134,20 @@ def stands(thing: Json, side: str) -> bool:
 
 
 def forgetting_is_refused_from_outside(desktop: Desktop) -> None:
-    """Ask Lantern's Forget It run from outside, over the launcher he is in: Lantern stays.
+    """Ask Lantern's Forget It run from outside, over his launcher: refused, and Lantern stays.
 
-    Forgetting a network costs its password, so d asks once before it, yet its row shows no
-    verb the catalogue's guess holds, so a run from outside did it (a council, 2026-12-14).
-    It's neither done nor offered there, and the row he was on stays his: offered over a
-    launcher in use, the act took his place and stood under his Return (a later council, the
-    same day).
+    Its row shows no verb the catalogue's guess holds, so a run did it; then, offered over a
+    launcher in use, it took his place under his Return (two councils, 2026-12-14).
     """
     forget = "Forget It"
     entries = json.loads(desktop.as_account("qs ipc call launcher list"))
     found = [one for one in entries if one["words"] == forget and one["in"].endswith("Lantern")]
     assert len(found) == 1, f"the catalogue lists Lantern's {forget} {len(found)} times"
     assert found[0]["disruptive"] is True, f"the catalogue says a run does it: {found[0]}"
-    stood = (desktop.showing()["selected"] or {}).get("name")
+    stood = desktop.showing()["selected"]["name"]
     said = json.loads(desktop.as_account(f"qs ipc call launcher run {shlex.quote(found[0]['id'])}"))
-    told = (said.get("done"), said.get("offered"))
-    assert told == (False, None), f"a run from outside over his launcher wasn't refused: {said}"
-    # The run answers once the launcher has done all it does of it, so one read is enough.
-    now = desktop.showing()
-    on = (now["open"], (now["selected"] or {}).get("name"))
-    assert on == (True, stood), f"the run moved him from {stood} in his launcher: {on}"
+    told = (said.get("done"), said.get("offered"), desktop.showing()["selected"]["name"])
+    assert told == (False, None, stood), f"a run over his launcher moved him or was offered: {said}"
     desktop.held_still(timedelta(seconds=2))
     desktop.machine.succeed("networkctl status wlan1 | grep -q 10.42.0.")
 
