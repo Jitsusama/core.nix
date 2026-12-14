@@ -141,8 +141,8 @@ const AT_MOST: usize = 48;
 /// run opens a connection to the machine's nix store, a sandbox's door
 /// to it takes 256 callers (`modules/nix-daemon/nixos.nix`), and a run
 /// the door shuts out ends a search with nobody blamed. Searches at 32
-/// would have made the most a machine may see 276, and at 48, 454;
-/// held to this, it is 218 and 250.
+/// would make the most a machine may see 280, and at 48, 458;
+/// held to this, it is 222 and 254.
 const SEARCHED: usize = 24;
 
 /// The room the searches take of a net that runs `count` at once.
