@@ -15609,14 +15609,14 @@ mod tests {
         let skiff = Memory::default();
         skiff.mark_worker("wren", true);
         skiff.mark_worker("tern", true);
-        let seat = |session: &str| json!({"session": session, "addresses": [], "groups": []});
+        let presence = |session: &str| json!({"session": session, "addresses": [], "groups": []});
         skiff
-            .put_presence("tern01", "tern", &seat("tern01"))
+            .put_presence("tern01", "tern", &presence("tern01"))
             .expect("tern's session kept");
         for nth in 0..=stubs::MOST_FROM {
             let session = format!("wren{nth:03}");
             skiff
-                .put_presence(&session, "wren", &seat(&session))
+                .put_presence(&session, "wren", &presence(&session))
                 .expect("wren's session kept");
         }
         let (_skiff_end, far_reading, mut far_writing) = home_over(skiff.clone(), true, dir.path());
@@ -15670,9 +15670,9 @@ mod tests {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let skiff = Memory::default();
         skiff.mark_worker("tern", true);
-        let seat = json!({"session": "tern01", "addresses": [], "groups": []});
+        let presence = json!({"session": "tern01", "addresses": [], "groups": []});
         skiff
-            .put_presence("tern01", "tern", &seat)
+            .put_presence("tern01", "tern", &presence)
             .expect("tern's session kept");
         let (_skiff_end, far_reading, mut far_writing) = home_over(skiff.clone(), true, dir.path());
         says(
@@ -15750,17 +15750,17 @@ mod tests {
         for worker in ["wren", "tern", "gull"] {
             skiff.mark_worker(worker, true);
         }
-        seated(&skiff, "tern01", "tern");
+        given_a_session(&skiff, "tern01", "tern");
         for nth in 0..sessions {
-            seated(&skiff, &format!("wren{nth:03}"), "wren");
+            given_a_session(&skiff, &format!("wren{nth:03}"), "wren");
         }
         skiff
     }
 
     /// Keeps `session` in `store` as living on `machine`.
-    fn seated(store: &Memory, session: &str, machine: &str) {
-        let seat = json!({"session": session, "addresses": [], "groups": []});
-        (store.put_presence(session, machine, &seat)).expect("a session kept");
+    fn given_a_session(store: &Memory, session: &str, machine: &str) {
+        let presence = json!({"session": session, "addresses": [], "groups": []});
+        (store.put_presence(session, machine, &presence)).expect("a session kept");
     }
 
     /// Has tern01, living on tern, tick in `store` for the `nth` time:
@@ -15785,7 +15785,7 @@ mod tests {
         built::taken("chosen");
         let (_skiff_end, _far_writing, mut lines) =
             home_with_a_room(&skiff, dir.path(), "wren007").await;
-        seated(&skiff, "gull01", "gull");
+        given_a_session(&skiff, "gull01", "gull");
         heard_until(&mut lines, |frame| presence_of(frame, "gull01")).await;
         // A session living elsewhere ticks once. A link forgets what
         // it chose as it tells of a session new to the room, and
@@ -15816,7 +15816,7 @@ mod tests {
             "no stub moved, so none was chosen again, however often the link passed"
         );
 
-        seated(&skiff, "gull02", "gull");
+        given_a_session(&skiff, "gull02", "gull");
         heard_until(&mut lines, |frame| presence_of(frame, "gull02")).await;
         assert!(
             built::taken("chosen") >= 1,
@@ -15871,7 +15871,7 @@ mod tests {
             says(&mut far_writing, &[linking(&kestrel, &["tern"])]).await;
             time_passes(Duration::from_secs(1)).await;
         }
-        seated(&skiff, "gull01", "gull");
+        given_a_session(&skiff, "gull01", "gull");
         let heard = heard_until(&mut lines, |frame| presence_of(frame, "gull01")).await;
 
         assert_eq!(
@@ -15902,10 +15902,10 @@ mod tests {
 
         says(&mut far_writing, &[linking(&kestrel, &[])]).await;
         time_passes(Duration::from_secs(15)).await;
-        seated(&skiff, "gull01", "gull");
+        given_a_session(&skiff, "gull01", "gull");
         let held = heard_until(&mut lines, |frame| presence_of(frame, "gull01")).await;
         time_passes(Duration::from_secs(10)).await;
-        seated(&skiff, "gull02", "gull");
+        given_a_session(&skiff, "gull02", "gull");
         let told = heard_until(&mut lines, |frame| presence_of(frame, "gull02")).await;
 
         assert_eq!(
@@ -15928,9 +15928,9 @@ mod tests {
             home_with_a_room(&skiff, dir.path(), "wren063").await;
         wren_falls_to_its_most(&skiff, &mut far_writing, &mut lines).await;
 
-        seated(&skiff, "wren065", "wren");
+        given_a_session(&skiff, "wren065", "wren");
         time_passes(Duration::from_secs(4)).await;
-        seated(&skiff, "gull01", "gull");
+        given_a_session(&skiff, "gull01", "gull");
         let heard = heard_until(&mut lines, |frame| presence_of(frame, "gull01")).await;
 
         assert_eq!(
@@ -15988,7 +15988,7 @@ mod tests {
             home_with_a_room(&skiff, dir.path(), "wren063").await;
         wren_falls_to_its_most(&skiff, &mut far_writing, &mut lines).await;
 
-        seated(&skiff, "wren065", "wren");
+        given_a_session(&skiff, "wren065", "wren");
         let over = tokio::time::Instant::now();
         time_passes(stubs::SPARED_FOR.saturating_sub(LOOK_EVERY)).await;
         let (first, told) = (Cell::new(None), Cell::new(0));
@@ -16045,12 +16045,12 @@ mod tests {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let skiff = home_of_workers(stubs::MOST_FROM + 3);
         for nth in 0..=stubs::MOST_FROM {
-            seated(&skiff, &format!("gull{nth:03}"), "gull");
+            given_a_session(&skiff, &format!("gull{nth:03}"), "gull");
         }
         let (_skiff_end, _far_writing, mut lines) =
             home_with_a_room(&skiff, dir.path(), "wren063").await;
-        seated(&skiff, "wren067", "wren");
-        seated(&skiff, "heron01", "heron");
+        given_a_session(&skiff, "wren067", "wren");
+        given_a_session(&skiff, "heron01", "heron");
         heard_until(&mut lines, |frame| presence_of(frame, "heron01")).await;
         let early = said_past(before, "living elsewhere");
         assert_eq!(early.len(), 0, "no pass says those it left out: {early:?}");
@@ -16078,7 +16078,7 @@ mod tests {
         for (worker, over) in [("gull", 1), ("heron", 1), ("osprey", 3)] {
             skiff.mark_worker(worker, true);
             for nth in 0..stubs::MOST_FROM + over {
-                seated(&skiff, &format!("{worker}{nth:03}"), worker);
+                given_a_session(&skiff, &format!("{worker}{nth:03}"), worker);
             }
         }
         let (_skiff_end, _far_writing, mut lines) =
@@ -16121,8 +16121,8 @@ mod tests {
 
         for (nth, more) in ["wren065", "wren066"].into_iter().enumerate() {
             let marks = format!("gull{nth:02}");
-            seated(&skiff, more, "wren");
-            seated(&skiff, &marks, "gull");
+            given_a_session(&skiff, more, "wren");
+            given_a_session(&skiff, &marks, "gull");
             heard_until(&mut lines, |frame| presence_of(frame, &marks)).await;
             through_keeps(&mut lines, 9).await;
             let early = said_past(before, "living elsewhere");
@@ -16159,8 +16159,8 @@ mod tests {
         // Its keeps are timed once it has opened, as it turns again.
         time_passes(Duration::from_millis(1)).await;
         through_keeps(&mut lines, 1).await;
-        seated(&skiff, "wren065", "wren");
-        seated(&skiff, "gull01", "gull");
+        given_a_session(&skiff, "wren065", "wren");
+        given_a_session(&skiff, "gull01", "gull");
         heard_until(&mut lines, |frame| presence_of(frame, "gull01")).await;
         let early = said_past(before, "living elsewhere");
         assert_eq!(early.len(), 1, "the one left out since waits: {early:?}");
@@ -16259,8 +16259,8 @@ mod tests {
             "a link at its most leaves none out: {quiet:?}"
         );
 
-        seated(&skiff, "wren064", "wren");
-        seated(&skiff, "gull01", "gull");
+        given_a_session(&skiff, "wren064", "wren");
+        given_a_session(&skiff, "gull01", "gull");
         heard_until(&mut lines, |frame| presence_of(frame, "gull01")).await;
         through_keeps(&mut lines, 1).await;
         let said = said_past(before, "living elsewhere");
@@ -16312,10 +16312,10 @@ mod tests {
         .await;
         says(&mut far_writing, &[linking(&kestrel, &[])]).await;
 
-        seated(&skiff, "tern02", "tern");
-        let seated_at = tokio::time::Instant::now();
+        given_a_session(&skiff, "tern02", "tern");
+        let given_at = tokio::time::Instant::now();
         heard_until(&mut osprey_lines, |frame| presence_of(frame, "tern02")).await;
-        let took = seated_at.elapsed();
+        let took = given_at.elapsed();
 
         assert!(
             took < stubs::SPARED_FOR / 2,
@@ -16326,7 +16326,7 @@ mod tests {
         // it hears of that session only once its hold is past.
         time_passes(stubs::SPARED_FOR.saturating_sub(2 * LOOK_EVERY)).await;
         heard_until(&mut lines, |frame| presence_of(frame, "tern02")).await;
-        let held = seated_at.elapsed();
+        let held = given_at.elapsed();
         assert!(
             held >= stubs::SPARED_FOR,
             "the room whose hold it is was told the session inside the hold: {held:?}"
@@ -26799,7 +26799,7 @@ mod tests {
             "it was let go at its time, kept nowhere: {gone}"
         );
 
-        let seat = Frame::Presence {
+        let presence = Frame::Presence {
             session: "seat".to_owned(),
             body: json!({"session": "seat", "addresses": ["LOOKED"]}),
             leases: None,
@@ -26808,7 +26808,7 @@ mod tests {
             held_before: Vec::new(),
             returning: None,
         };
-        says(&mut far_writing, &[seat, signed(&looked, "LOOKED")]).await;
+        says(&mut far_writing, &[presence, signed(&looked, "LOOKED")]).await;
         until(&skiff, |store| store.message(&looked).is_some()).await;
         let kept = skiff.message(&looked).expect("it is kept");
         assert_eq!(
@@ -37799,14 +37799,14 @@ mod tests {
     /// of the machines kestrel said it links, gull and wren, its own
     /// links reach too.
     async fn skiff_saying_back(skiff: &Memory, dir: &std::path::Path) -> SkiffEnding {
-        let seat = |session: &str| json!({"session": session, "addresses": [], "groups": []});
+        let presence = |session: &str| json!({"session": session, "addresses": [], "groups": []});
         for (session, machine) in [("wren01", "wren"), ("tern01", "tern")] {
             skiff.mark_worker(machine, true);
             skiff
                 .mark_admitted(machine, now() - 1_000)
                 .expect("its link let in");
             skiff
-                .put_presence(session, machine, &seat(session))
+                .put_presence(session, machine, &presence(session))
                 .expect("its session kept");
         }
         let (skiff_end, far_reading, mut far) = home_over(skiff.clone(), true, dir);
@@ -49268,7 +49268,7 @@ mod tests {
         ends: (Proof, bool),
         starts: Vec<Start>,
     ) -> (Vec<Reply>, Vec<crate::wire::Request>, bool) {
-        arrivals_asked_seated(made_by, machines, told, ends, (starts, Seats::UNSAID)).await
+        arrivals_asked_own(made_by, machines, told, ends, (starts, SessionOwn::UNSAID)).await
     }
 
     /// What skiff's own ledger holds of [`CARRIED`].
@@ -49331,8 +49331,8 @@ mod tests {
         /// and nothing beside the time.
         Carried,
         /// It took the quest back from tern, and a carry then gave
-        /// tern a seat on it.
-        Seated,
+        /// tern a session on it.
+        CarriedASession,
         /// As [`Self::GivenBack`], and a carry out of skiff then gave
         /// tern the quest to write.
         GivenBackCarried,
@@ -49401,7 +49401,7 @@ mod tests {
                 back();
                 (shares.give_to_write("tern", CARRIED)).expect("given to write for a carry");
             }
-            Took::Seated => {
+            Took::CarriedASession => {
                 back();
                 (shares.session_for_a_carry("tern", CARRIED)).expect("seated for a carry");
             }
@@ -49440,9 +49440,9 @@ mod tests {
         }
     }
 
-    /// What stands between tern and skiff of a seat's own arrival.
+    /// What stands between tern and skiff of a session's own arrival.
     #[derive(Debug, Clone, Copy)]
-    struct Seats<'a> {
+    struct SessionOwn<'a> {
         /// Whether tern's end says in its hello that it carries one.
         said: bool,
         /// The quests skiff keeps its maker's word that tern was given.
@@ -49469,9 +49469,9 @@ mod tests {
         bids: Bids,
     }
 
-    impl Seats<'_> {
+    impl SessionOwn<'_> {
         /// Tern's end says nothing of seats, and no word is kept.
-        const UNSAID: Self = Seats {
+        const UNSAID: Self = SessionOwn {
             said: false,
             given: &[],
             unread: false,
@@ -49485,7 +49485,7 @@ mod tests {
         /// Tern's end says it carries a seat's own arrival, and skiff
         /// keeps its maker's word that tern was given [`CARRIED`],
         /// which skiff shares too.
-        const GIVEN: Self = Seats {
+        const GIVEN: Self = SessionOwn {
             said: true,
             given: &[CARRIED],
             own: Own::Shares,
@@ -49496,7 +49496,7 @@ mod tests {
     /// Lays in `shares` what skiff keeps of the machine that made it,
     /// and that machine's word of what tern was given, as its own
     /// keeping lays each.
-    fn keeps_of_its_maker(shares: &Places, made_by: MadeBy<'_>, sessions: Seats<'_>) {
+    fn keeps_of_its_maker(shares: &Places, made_by: MadeBy<'_>, sessions: SessionOwn<'_>) {
         match made_by {
             MadeBy::Kept(maker) => {
                 std::fs::create_dir_all(&shares.state).expect("its state");
@@ -49589,9 +49589,9 @@ mod tests {
     async fn an_arrivals_mark_waits_out_a_hold_of_the_gifts_away_from_the_links_work() {
         // The gifts are another's until skiff answers tern's second
         // ask, which it refuses whatever is held.
-        let held = Seats {
+        let held = SessionOwn {
             gifts_held_until: Some(2),
-            ..Seats::UNSAID
+            ..SessionOwn::UNSAID
         };
         let told = [("kestrel", told_to_skiff(jiff::SignedDuration::from_mins(1)))];
         let asked = vec![
@@ -49600,7 +49600,7 @@ mod tests {
         ];
         let keyed = (Proof::Key, false);
         let (answers, handed, marked) =
-            arrivals_asked_seated(MadeBy::Kept("kestrel"), true, &told, keyed, (asked, held)).await;
+            arrivals_asked_own(MadeBy::Kept("kestrel"), true, &told, keyed, (asked, held)).await;
         assert!(
             matches!(answers.as_slice(), [Ok(_), Err(_)]),
             "the first is let once the gifts are free, the second answered while it waited: \
@@ -49623,9 +49623,9 @@ mod tests {
     async fn an_end_keeps_16_arrivals_of_a_machines_in_hand_and_refuses_the_next() {
         // The gifts are another's until skiff answers tern's 17th
         // ask, which it refuses while those before it wait.
-        let held = Seats {
+        let held = SessionOwn {
             gifts_held_until: Some(17),
-            ..Seats::UNSAID
+            ..SessionOwn::UNSAID
         };
         let told = [("kestrel", told_to_skiff(jiff::SignedDuration::from_mins(1)))];
         let asked: Vec<Start> = (1..=17)
@@ -49633,7 +49633,7 @@ mod tests {
             .collect();
         let keyed = (Proof::Key, false);
         let (answers, handed, marked) =
-            arrivals_asked_seated(MadeBy::Kept("kestrel"), true, &told, keyed, (asked, held)).await;
+            arrivals_asked_own(MadeBy::Kept("kestrel"), true, &told, keyed, (asked, held)).await;
         let (let_in, refused) = answers.split_at(16);
         assert!(
             let_in.iter().all(Result::is_ok),
@@ -49675,9 +49675,9 @@ mod tests {
         // The gifts are another's until skiff answers wren's ask,
         // which it refuses whatever is held: by then tern's five are
         // each asked, four making their marks and one waiting.
-        let held = Seats {
+        let held = SessionOwn {
             gifts_held_until: Some(6),
-            ..Seats::UNSAID
+            ..SessionOwn::UNSAID
         };
         let told = [("kestrel", told_to_skiff(jiff::SignedDuration::from_mins(1)))];
         let mut asked: Vec<Start> = (1..=5)
@@ -49686,7 +49686,7 @@ mod tests {
         asked.push(arrival("wren", "skiff", "s6"));
         let keyed = (Proof::Key, false);
         let (answers, handed, marked) =
-            arrivals_asked_seated(MadeBy::Kept("kestrel"), true, &told, keyed, (asked, held)).await;
+            arrivals_asked_own(MadeBy::Kept("kestrel"), true, &told, keyed, (asked, held)).await;
         assert!(
             matches!(
                 answers.as_slice(),
@@ -49701,20 +49701,20 @@ mod tests {
     }
 
     /// As [`arrivals_asked_proven`], with what stands between tern
-    /// and skiff of a seat's own arrival as `seats` says.
-    async fn arrivals_asked_seated(
+    /// and skiff of a session's own arrival as `own` says.
+    async fn arrivals_asked_own(
         made_by: MadeBy<'_>,
         machines: bool,
         told: &[(&str, Value)],
         (by, worker): (Proof, bool),
-        (starts, seats): (Vec<Start>, Seats<'_>),
+        (starts, own): (Vec<Start>, SessionOwn<'_>),
     ) -> (Vec<Reply>, Vec<crate::wire::Request>, bool) {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let kept = dir.path().join("room");
         std::fs::create_dir_all(&kept).expect("its folder");
         let declared = serde_json::to_vec(&declares(machines)).expect("a declaration");
         std::fs::write(kept.join("declared.json"), declared).expect("what it declares");
-        let mut handed = match seats.node_fails {
+        let mut handed = match own.node_fails {
             None => relays_node(&kept.join("node.sock")),
             Some(why) => failing_node(&kept.join("node.sock"), why),
         };
@@ -49736,7 +49736,7 @@ mod tests {
             ..steering(&kept)
         };
         let shares = places_in(&kept);
-        keeps_of_its_maker(&shares, made_by, seats);
+        keeps_of_its_maker(&shares, made_by, own);
         let unshared = matches!(made_by, MadeBy::Unshared);
         let marks = shares.clone();
         let (near, far) = tokio::io::duplex(1 << 16);
@@ -49766,7 +49766,7 @@ mod tests {
         let mut lines = BufReader::new(far_reading).lines();
         let mut opening = tern_opening(Some(declares(machines)));
         if let Some(Frame::Hello(hello)) = opening.first_mut() {
-            hello.seats = seats.said;
+            hello.seats = own.said;
         }
         says(&mut far_writing, &opening).await;
         heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
@@ -49775,7 +49775,7 @@ mod tests {
         let frames: Vec<Value> = (1..)
             .zip(starts)
             .map(|(ask, start): (u64, Start)| {
-                if seats.bids == Bids::Weighed {
+                if own.bids == Bids::Weighed {
                     json!({"Weigh": {"ask": ask, "start": start}})
                 } else {
                     let start = Frame::Start {
@@ -49787,7 +49787,7 @@ mod tests {
                 }
             })
             .collect();
-        let mut gifts = seats
+        let mut gifts = own
             .gifts_held_until
             .map(|until| (until, gifts_held(&marks)));
         for frame in &frames {
@@ -49815,15 +49815,15 @@ mod tests {
     #[tokio::test]
     async fn a_told_carry_ordered_before_its_quest_was_taken_back_lets_no_arrival() {
         let keyed = (Proof::Key, false);
-        let taken = Seats {
+        let taken = SessionOwn {
             took: Took::Back,
-            ..Seats::UNSAID
+            ..SessionOwn::UNSAID
         };
         let made = || MadeBy::Kept("kestrel");
         let asked = || vec![arrival("tern", "skiff", "s1")];
         let before = [("kestrel", told_to_skiff(jiff::SignedDuration::from_mins(5)))];
         let (answers, handed, marked) =
-            arrivals_asked_seated(made(), true, &before, keyed, (asked(), taken)).await;
+            arrivals_asked_own(made(), true, &before, keyed, (asked(), taken)).await;
         let [Err(why)] = answers.as_slice() else {
             panic!("a carry ordered before its quest was taken back lets no arrival: {answers:?}");
         };
@@ -49848,12 +49848,12 @@ mod tests {
             "kestrel",
             told_to_skiff(jiff::SignedDuration::from_secs(30)),
         )];
-        let earlier = Seats {
+        let earlier = SessionOwn {
             took: Took::Ago(60),
-            ..Seats::UNSAID
+            ..SessionOwn::UNSAID
         };
         let (answers, handed, marked) =
-            arrivals_asked_seated(made(), true, &after, keyed, (asked(), earlier)).await;
+            arrivals_asked_own(made(), true, &after, keyed, (asked(), earlier)).await;
         assert!(
             matches!(answers.as_slice(), [Ok(Response::Started(_))]) && handed.len() == 1,
             "a carry ordered after it lets its arrival as before: {answers:?}"
@@ -49866,13 +49866,13 @@ mod tests {
     // left no time, so the room's ask made the mark and started.
     #[tokio::test]
     async fn a_quest_taken_back_before_its_machines_first_ask_outranks_a_carry_told_before_it() {
-        let unmarked = Seats {
+        let unmarked = SessionOwn {
             took: Took::Unmarked,
-            ..Seats::UNSAID
+            ..SessionOwn::UNSAID
         };
         let told = [("kestrel", told_to_skiff(jiff::SignedDuration::from_mins(5)))];
         let asked = vec![arrival("tern", "skiff", "s1")];
-        let (answers, handed, marked) = arrivals_asked_seated(
+        let (answers, handed, marked) = arrivals_asked_own(
             MadeBy::Kept("kestrel"),
             true,
             &told,
@@ -49895,16 +49895,16 @@ mod tests {
     // carry missed, so the room never heard why that one let nothing.
     #[tokio::test]
     async fn what_a_newer_carry_missed_is_said_beside_the_one_passed_over() {
-        let earlier = Seats {
+        let earlier = SessionOwn {
             took: Took::Ago(60),
-            ..Seats::UNSAID
+            ..SessionOwn::UNSAID
         };
         let mut cells = told_to_skiff(jiff::SignedDuration::from_secs(30));
         cells["by"] = json!("wcjqsg");
         let older = told_to_skiff(jiff::SignedDuration::from_mins(5));
         let told = [("kestrel", older), ("kestrel", cells)];
         let asked = vec![arrival("tern", "skiff", "s1")];
-        let (answers, handed, marked) = arrivals_asked_seated(
+        let (answers, handed, marked) = arrivals_asked_own(
             MadeBy::Kept("kestrel"),
             true,
             &told,
@@ -49931,14 +49931,14 @@ mod tests {
     async fn a_taking_back_leaves_these_as_they_were() {
         let keyed = (Proof::Key, false);
         let made = || MadeBy::Kept("kestrel");
-        let took = |took: Took, seats: Seats<'static>| Seats { took, ..seats };
+        let took = |took: Took, own: SessionOwn<'static>| SessionOwn { took, ..own };
         let recent = || told_to_skiff(jiff::SignedDuration::from_secs(30));
         let asked = || vec![arrival("tern", "skiff", "s1")];
 
-        let unread = took(Took::Unread, Seats::UNSAID);
+        let unread = took(Took::Unread, SessionOwn::UNSAID);
         let told = [("kestrel", recent())];
         let (answers, handed, marked) =
-            arrivals_asked_seated(made(), true, &told, keyed, (asked(), unread)).await;
+            arrivals_asked_own(made(), true, &told, keyed, (asked(), unread)).await;
         let cant = "when skiff last took QEST-20261124-SKIFF1 back from tern can't be read";
         let mend = "taking QEST-20261124-SKIFF1 back from tern again on skiff (`mycelium unshare \
                     QEST-20261124-SKIFF1 --from tern`) writes it anew, and passes over each \
@@ -49953,9 +49953,9 @@ mod tests {
         let mut undated = recent();
         undated.as_object_mut().expect("a line").remove("at");
         let told = [("kestrel", undated)];
-        let back = took(Took::Back, Seats::UNSAID);
+        let back = took(Took::Back, SessionOwn::UNSAID);
         let (answers, handed, marked) =
-            arrivals_asked_seated(made(), true, &told, keyed, (asked(), back)).await;
+            arrivals_asked_own(made(), true, &told, keyed, (asked(), back)).await;
         let untold = "nothing read here says the end that made skiff told of a carry";
         assert!(
             matches!(answers.as_slice(), [Err(why)] if why.contains(untold)),
@@ -50268,7 +50268,7 @@ mod tests {
     /// The arrival of `session`, a seat that carried itself from tern
     /// to skiff with [`CARRIED`] by the order of the cell `by`, for
     /// `why`: no carry of the person's, so it bears no mark of one.
-    fn seats_own(session: &str, by: &str, why: &str) -> Start {
+    fn own_arrival(session: &str, by: &str, why: &str) -> Start {
         let one = crate::carry::Done {
             session: session.to_owned(),
             started_before: None,
@@ -50303,7 +50303,7 @@ mod tests {
         let made = || MadeBy::Kept("kestrel");
         // It says it may cost, which no agent's start a room asks may.
         let asked = || {
-            let mut start = seats_own("s1", "ORCH01", "its room is full");
+            let mut start = own_arrival("s1", "ORCH01", "its room is full");
             start.may_cost = true;
             vec![start]
         };
@@ -50314,7 +50314,7 @@ mod tests {
         // dial of its line, with gates to answer or none.
         for by in [Proof::Key, Proof::Line, Proof::GatedLine] {
             let (answers, handed, marked) =
-                arrivals_asked_seated(made(), true, &[], (by, false), (asked(), Seats::GIVEN))
+                arrivals_asked_own(made(), true, &[], (by, false), (asked(), SessionOwn::GIVEN))
                     .await;
             assert!(
                 answers.len() == 1 && answers.iter().all(started),
@@ -50356,12 +50356,12 @@ mod tests {
         // An end that says nothing of seats is one from before this
         // word: it parks no seat toward skiff, and is answered as
         // it was, word for word.
-        let older = Seats {
+        let older = SessionOwn {
             said: false,
-            ..Seats::GIVEN
+            ..SessionOwn::GIVEN
         };
         let (answers, handed, marked) =
-            arrivals_asked_seated(made(), true, &[], keyed, (asked(), older)).await;
+            arrivals_asked_own(made(), true, &[], keyed, (asked(), older)).await;
         assert_eq!(
             answers,
             vec![Err(format!("skiff starts no arrival for tern: {UNTOLD}"))],
@@ -50384,10 +50384,10 @@ mod tests {
     #[tokio::test]
     async fn an_arrival_a_machines_node_carried_to_ease_it_starts_as_a_sessions_own_does() {
         let made = || MadeBy::Kept("kestrel");
-        let asked = |by: &str| vec![seats_own("s1", by, "to spread load")];
-        let seated = (asked("node@tern"), Seats::GIVEN);
+        let asked = |by: &str| vec![own_arrival("s1", by, "to spread load")];
+        let asked_own = (asked("node@tern"), SessionOwn::GIVEN);
         let (answers, handed, marked) =
-            arrivals_asked_seated(made(), true, &[], (Proof::Key, false), seated).await;
+            arrivals_asked_own(made(), true, &[], (Proof::Key, false), asked_own).await;
         assert!(
             matches!(answers.as_slice(), [Ok(Response::Started(started))]
                 if started.held == "arrived"),
@@ -50426,9 +50426,9 @@ mod tests {
         );
         // Wren's node orders no seat of tern's, though wren is a
         // machine and its node's name is shaped the same.
-        let other = (asked("node@wren"), Seats::GIVEN);
+        let other = (asked("node@wren"), SessionOwn::GIVEN);
         let (answers, handed, marked) =
-            arrivals_asked_seated(made(), true, &[], (Proof::Key, false), other).await;
+            arrivals_asked_own(made(), true, &[], (Proof::Key, false), other).await;
         assert!(
             matches!(answers.as_slice(), [Err(why)]
                 if why.contains("nor the node of the room that asks")),
@@ -50451,12 +50451,12 @@ mod tests {
         };
         let mut left_wren = crate::carry::arriving(CARRIED, "wren", "skiff", &one, Some(&ordered));
         left_wren.once = Some("wren-0123456789abcdef".to_owned());
-        let (answers, handed, marked) = arrivals_asked_seated(
+        let (answers, handed, marked) = arrivals_asked_own(
             made(),
             true,
             &[],
             (Proof::Key, false),
-            (vec![left_wren], Seats::GIVEN),
+            (vec![left_wren], SessionOwn::GIVEN),
         )
         .await;
         assert!(
@@ -50475,7 +50475,7 @@ mod tests {
         let made = || MadeBy::Kept("kestrel");
         let keyed = (Proof::Key, false);
         let most = 1024;
-        let mut marked_persons = seats_own("s1", "ORCH01", "its room is full");
+        let mut marked_persons = own_arrival("s1", "ORCH01", "its room is full");
         marked_persons.carries = true;
         let long = "y".repeat(most + 1);
         let cases = [
@@ -50488,31 +50488,31 @@ mod tests {
                 "it is marked the person's carry, which no seat's own arrival is",
             ),
             (
-                seats_own("s1", "a cell", "its room is full"),
+                own_arrival("s1", "a cell", "its room is full"),
                 "who it says ordered it is neither a cell's address, letters and digits, 32 at \
                  most and never the person, nor the node of the room that asks",
             ),
             (
-                seats_own("s1", "person", "its room is full"),
+                own_arrival("s1", "person", "its room is full"),
                 "who it says ordered it is neither a cell's address, letters and digits, 32 at \
                  most and never the person, nor the node of the room that asks",
             ),
             (
-                seats_own("s1", "ORCH01", &long),
+                own_arrival("s1", "ORCH01", &long),
                 "its reason is more than 1024 bytes or holds a control or format character",
             ),
             (
-                seats_own("s1", "ORCH01", "its room\nis full"),
+                own_arrival("s1", "ORCH01", "its room\nis full"),
                 "its reason is more than 1024 bytes or holds a control or format character",
             ),
             (
-                seats_own("s1", "ORCH01", "its room \u{202e}is full"),
+                own_arrival("s1", "ORCH01", "its room \u{202e}is full"),
                 "its reason is more than 1024 bytes or holds a control or format character",
             ),
         ];
         let (starts, whys): (Vec<_>, Vec<_>) = cases.into_iter().unzip();
         let (answers, handed, marked) =
-            arrivals_asked_seated(made(), true, &[], keyed, (starts, Seats::GIVEN)).await;
+            arrivals_asked_own(made(), true, &[], keyed, (starts, SessionOwn::GIVEN)).await;
         let refused: Vec<Reply> = whys
             .iter()
             .map(|why| nothing_started(&format!("{UNTOLD}, and {why}")))
@@ -50526,9 +50526,9 @@ mod tests {
             "none is handed to skiff's node or marked: {handed:?}"
         );
         // A reason of the most bytes one may have is let.
-        let full = vec![seats_own("s1", "ORCH01", &"y".repeat(most))];
+        let full = vec![own_arrival("s1", "ORCH01", &"y".repeat(most))];
         let (answers, handed, _) =
-            arrivals_asked_seated(made(), true, &[], keyed, (full, Seats::GIVEN)).await;
+            arrivals_asked_own(made(), true, &[], keyed, (full, SessionOwn::GIVEN)).await;
         assert!(
             matches!(answers.as_slice(), [Ok(Response::Started(_))]) && handed.len() == 1,
             "a reason of {most} bytes is no more than that: {answers:?}"
@@ -50538,9 +50538,9 @@ mod tests {
     #[tokio::test]
     async fn a_sessions_own_arrival_skiff_keeps_no_word_for_is_refused_as_nothing_started() {
         let keyed = (Proof::Key, false);
-        let said = Seats {
+        let said = SessionOwn {
             given: &[],
-            ..Seats::GIVEN
+            ..SessionOwn::GIVEN
         };
         // What skiff keeps is its log's alone: tern is told the same
         // whether it was given the quest, given another or the word
@@ -50549,17 +50549,17 @@ mod tests {
                        QEST-20261124-SKIFF1";
         let unread = "what the machine that made skiff said tern was given can't be read: \
                       siblings/tern: is a link, where the record keeps a folder";
-        let another = Seats {
+        let another = SessionOwn {
             given: &["QEST-20261124-OTHER1"],
             ..said
         };
         // The last keeps the word where a link stands in its record's
         // way, which a reader that followed the link would find.
-        let linked = Seats {
+        let linked = SessionOwn {
             unread: true,
-            ..Seats::GIVEN
+            ..SessionOwn::GIVEN
         };
-        for (made, by, seats, told, kept) in [
+        for (made, by, own, told, kept) in [
             (MadeBy::Kept("kestrel"), keyed, said, UNTOLD, Some(ungiven)),
             (
                 MadeBy::Kept("kestrel"),
@@ -50571,14 +50571,14 @@ mod tests {
             (
                 MadeBy::Unkept,
                 keyed,
-                Seats::GIVEN,
+                SessionOwn::GIVEN,
                 "skiff keeps no end as the one that made it",
                 None,
             ),
             (
                 MadeBy::Kept("kestrel"),
                 (Proof::None, false),
-                Seats::GIVEN,
+                SessionOwn::GIVEN,
                 "nothing proved it is tern, neither the key this link came in by nor this \
                  node's dial of a line of its SSH file",
                 None,
@@ -50586,13 +50586,13 @@ mod tests {
             (MadeBy::Kept("kestrel"), keyed, linked, UNTOLD, Some(unread)),
         ] {
             let before = crate::lines::said().len();
-            let asked = vec![seats_own("s1", "ORCH01", "its room is full")];
+            let asked = vec![own_arrival("s1", "ORCH01", "its room is full")];
             let (answers, handed, marked) =
-                arrivals_asked_seated(made, true, &[], by, (asked, seats)).await;
+                arrivals_asked_own(made, true, &[], by, (asked, own)).await;
             assert_eq!(
                 answers,
                 vec![nothing_started(told)],
-                "refused by what skiff keeps, which tern isn't told: {seats:?}"
+                "refused by what skiff keeps, which tern isn't told: {own:?}"
             );
             assert!(
                 handed.is_empty() && !marked,
@@ -50616,13 +50616,13 @@ mod tests {
     // room its maker never gave the quest.
     #[tokio::test]
     async fn a_sessions_arrival_of_a_quest_skiff_shares_none_of_is_refused_as_nothing_started() {
-        let reaches = Seats {
+        let reaches = SessionOwn {
             own: Own::Reaches,
-            ..Seats::GIVEN
+            ..SessionOwn::GIVEN
         };
-        let stopped = Seats {
+        let stopped = SessionOwn {
             own: Own::Stopped,
-            ..Seats::GIVEN
+            ..SessionOwn::GIVEN
         };
         for sessions in [reaches, stopped] {
             starts_no_session_untold(sessions, SHARES_NONE).await;
@@ -50635,21 +50635,21 @@ mod tests {
         "skiff shares none of QEST-20261124-SKIFF1 itself, so it starts no seat of it";
 
     /// Has tern, given the quest by skiff's maker, ask skiff a seat's
-    /// own arrival where skiff keeps of the quest what `seats` says,
+    /// own arrival where skiff keeps of the quest what `own` says,
     /// and holds that none starts, that tern is told only that no
     /// carry was told for it, and that skiff's log keeps why besides,
     /// opening with `kept`.
-    async fn starts_no_session_untold(seats: Seats<'_>, kept: &str) {
+    async fn starts_no_session_untold(own: SessionOwn<'_>, kept: &str) {
         let before = crate::lines::said().len();
-        let asked = vec![seats_own("s1", "ORCH01", "its room is full")];
+        let asked = vec![own_arrival("s1", "ORCH01", "its room is full")];
         let made = MadeBy::Kept("kestrel");
         let (answers, handed, marked) =
-            arrivals_asked_seated(made, true, &[], (Proof::Key, false), (asked, seats)).await;
+            arrivals_asked_own(made, true, &[], (Proof::Key, false), (asked, own)).await;
         assert_eq!(
             answers,
             vec![nothing_started(UNTOLD)],
             "its maker's word that tern was given the quest starts none where skiff \
-             shares none of it in its own right, and tern isn't told which: {seats:?}"
+             shares none of it in its own right, and tern isn't told which: {own:?}"
         );
         assert!(
             handed.is_empty() && !marked,
@@ -50672,9 +50672,9 @@ mod tests {
     // ledger was laid by no case.
     #[tokio::test]
     async fn a_sessions_arrival_of_a_quest_skiff_shares_not_in_its_own_right_starts_no_session() {
-        let own = |own| Seats {
+        let own = |own| SessionOwn {
             own,
-            ..Seats::GIVEN
+            ..SessionOwn::GIVEN
         };
         starts_no_session_untold(own(Own::Marked), SHARES_NONE).await;
         starts_no_session_untold(own(Own::Above), SHARES_NONE).await;
@@ -50695,11 +50695,11 @@ mod tests {
         stale["by"] = json!("ORCH01");
         stale["why"] = json!("its room is full");
         let told = [("kestrel", stale)];
-        let asked = || vec![seats_own("s1", "ORCH01", "its room is full")];
+        let asked = || vec![own_arrival("s1", "ORCH01", "its room is full")];
         let missed = "the carry of QEST-20261124-SKIFF1 from tern that the end that made skiff told of was \
                       ordered more than an hour before now";
         let (answers, handed, marked) =
-            arrivals_asked_seated(made(), true, &told, keyed, (asked(), Seats::GIVEN)).await;
+            arrivals_asked_own(made(), true, &told, keyed, (asked(), SessionOwn::GIVEN)).await;
         assert!(
             matches!(answers.as_slice(), [Ok(Response::Started(_))]) && handed.len() == 1,
             "the word that tern was given the quest has no hour: {answers:?}"
@@ -50717,12 +50717,12 @@ mod tests {
         );
         // Given nothing, it is refused for both: told what the carry
         // missed, the rest kept to skiff's log.
-        let ungiven = Seats {
+        let ungiven = SessionOwn {
             given: &[],
-            ..Seats::GIVEN
+            ..SessionOwn::GIVEN
         };
         let (answers, handed, marked) =
-            arrivals_asked_seated(made(), true, &told, keyed, (asked(), ungiven)).await;
+            arrivals_asked_own(made(), true, &told, keyed, (asked(), ungiven)).await;
         assert_eq!(answers, vec![nothing_started(missed)]);
         assert!(handed.is_empty() && !marked, "nothing started: {handed:?}");
         let neither = format!(
@@ -50751,14 +50751,14 @@ mod tests {
         let keyed = (Proof::Key, false);
         // Tern says the word and was given nothing, as a room is that
         // only the person's carry goes to.
-        let said = Seats {
+        let said = SessionOwn {
             given: &[],
-            ..Seats::GIVEN
+            ..SessionOwn::GIVEN
         };
         let told = [("kestrel", told_to_skiff(jiff::SignedDuration::from_mins(5)))];
         let asked = vec![arrival("tern", "skiff", "s1")];
         let (answers, handed, marked) =
-            arrivals_asked_seated(made(), true, &told, keyed, (asked.clone(), said)).await;
+            arrivals_asked_own(made(), true, &told, keyed, (asked.clone(), said)).await;
         assert!(
             matches!(answers.as_slice(), [Ok(Response::Started(_))]),
             "started on its maker's told word: {answers:?}"
@@ -50791,7 +50791,7 @@ mod tests {
             told_to_skiff(jiff::SignedDuration::from_mins(61)),
         )];
         let (answers, handed, marked) =
-            arrivals_asked_seated(made(), true, &told, keyed, (asked, said)).await;
+            arrivals_asked_own(made(), true, &told, keyed, (asked, said)).await;
         let stale = "the carry of QEST-20261124-SKIFF1 from tern that the end that made skiff told of was \
                      ordered more than an hour before now, and it names no cell that ordered \
                      it, as a seat's own arrival does";
@@ -50800,14 +50800,14 @@ mod tests {
         // Nor is the person's carry held to skiff sharing the quest
         // already, as a seat's own arrival is: the carry is what
         // brings it (council 000076).
-        let reaches = Seats {
+        let reaches = SessionOwn {
             own: Own::Reaches,
             ..said
         };
         let told = [("kestrel", told_to_skiff(jiff::SignedDuration::from_mins(5)))];
         let asked = vec![arrival("tern", "skiff", "s1")];
         let (answers, handed, marked) =
-            arrivals_asked_seated(made(), true, &told, keyed, (asked, reaches)).await;
+            arrivals_asked_own(made(), true, &told, keyed, (asked, reaches)).await;
         assert!(
             matches!(answers.as_slice(), [Ok(Response::Started(_))]) && handed.len() == 1,
             "started on its maker's told word where skiff shares none yet: {answers:?}"
@@ -50824,10 +50824,10 @@ mod tests {
     async fn a_quest_taken_back_by_hand_starts_no_sessions_own_arrival_until_given_again() {
         let made = || MadeBy::Kept("kestrel");
         let keyed = (Proof::Key, false);
-        let asked = || vec![seats_own("s1", "ORCH01", "its room is full")];
-        let took = |took: Took| Seats {
+        let asked = || vec![own_arrival("s1", "ORCH01", "its room is full")];
+        let took = |took: Took| SessionOwn {
             took,
-            ..Seats::GIVEN
+            ..SessionOwn::GIVEN
         };
         let opens = format!(
             "{}skiff starts no arrival for tern: {UNTOLD}, and skiff took \
@@ -50848,14 +50848,14 @@ mod tests {
             Took::Unmarked,
             Took::Ago(3600),
             Took::Carried,
-            Took::Seated,
+            Took::CarriedASession,
             Took::GivenBack,
             Took::Spoilt,
         ];
         for how in lifts_none {
             let before = jiff::Timestamp::now();
             let (answers, handed, marked) =
-                arrivals_asked_seated(made(), true, &[], keyed, (asked(), took(how))).await;
+                arrivals_asked_own(made(), true, &[], keyed, (asked(), took(how))).await;
             let after = jiff::Timestamp::now();
             let [Err(why)] = answers.as_slice() else {
                 panic!("a quest taken back by hand starts no seat's own: {how:?} {answers:?}");
@@ -50890,7 +50890,7 @@ mod tests {
         // A person's gift of the quest to that room on this machine is
         // the newer word, and lets its seats arrive again.
         let (answers, handed, marked) =
-            arrivals_asked_seated(made(), true, &[], keyed, (asked(), took(Took::Given))).await;
+            arrivals_asked_own(made(), true, &[], keyed, (asked(), took(Took::Given))).await;
         assert!(
             matches!(answers.as_slice(), [Ok(Response::Started(_))]) && handed.len() == 1,
             "given again by hand, its seat's own arrival starts: {answers:?}"
@@ -50906,12 +50906,12 @@ mod tests {
     async fn what_was_kept_of_an_older_taking_back_starts_no_sessions_own_arrival() {
         let since = "no person has given tern that quest on skiff since";
         for how in [Took::Outlived, Took::GivenUntimed] {
-            let took = Seats {
+            let took = SessionOwn {
                 took: how,
-                ..Seats::GIVEN
+                ..SessionOwn::GIVEN
             };
-            let asked = vec![seats_own("s1", "ORCH01", "its room is full")];
-            let (answers, handed, marked) = arrivals_asked_seated(
+            let asked = vec![own_arrival("s1", "ORCH01", "its room is full")];
+            let (answers, handed, marked) = arrivals_asked_own(
                 MadeBy::Kept("kestrel"),
                 true,
                 &[],
@@ -50936,13 +50936,13 @@ mod tests {
     #[tokio::test]
     async fn a_persons_gift_of_any_kind_lifts_a_taking_back_and_a_carrys_after_one_lifts_none() {
         let arrives = async |how: Took| {
-            let took = Seats {
+            let took = SessionOwn {
                 took: how,
-                ..Seats::GIVEN
+                ..SessionOwn::GIVEN
             };
-            let asked = vec![seats_own("s1", "ORCH01", "its room is full")];
+            let asked = vec![own_arrival("s1", "ORCH01", "its room is full")];
             let made = MadeBy::Kept("kestrel");
-            arrivals_asked_seated(made, true, &[], (Proof::Key, false), (asked, took)).await
+            arrivals_asked_own(made, true, &[], (Proof::Key, false), (asked, took)).await
         };
         for how in [Took::GivenToWrite, Took::GivenASession, Took::GivenCarried] {
             let (answers, handed, marked) = arrives(how).await;
@@ -50970,28 +50970,28 @@ mod tests {
     async fn a_taking_back_is_told_a_machine_only_where_all_else_let_its_session_arrive() {
         let made = || MadeBy::Kept("kestrel");
         let keyed = (Proof::Key, false);
-        let asked = || vec![seats_own("s1", "ORCH01", "its room is full")];
-        let back = Seats {
+        let asked = || vec![own_arrival("s1", "ORCH01", "its room is full")];
+        let back = SessionOwn {
             took: Took::Back,
-            ..Seats::GIVEN
+            ..SessionOwn::GIVEN
         };
-        let ungiven = Seats { given: &[], ..back };
-        let reaches = Seats {
+        let ungiven = SessionOwn { given: &[], ..back };
+        let reaches = SessionOwn {
             own: Own::Reaches,
             ..back
         };
         for kept in [ungiven, reaches] {
             let (answers, handed, marked) =
-                arrivals_asked_seated(made(), true, &[], keyed, (asked(), kept)).await;
+                arrivals_asked_own(made(), true, &[], keyed, (asked(), kept)).await;
             assert_eq!(answers, vec![nothing_started(UNTOLD)], "{kept:?}");
             assert!(handed.is_empty() && !marked, "nothing started: {handed:?}");
         }
-        let unread = Seats {
+        let unread = SessionOwn {
             took: Took::Unread,
-            ..Seats::GIVEN
+            ..SessionOwn::GIVEN
         };
         let (answers, handed, marked) =
-            arrivals_asked_seated(made(), true, &[], keyed, (asked(), unread)).await;
+            arrivals_asked_own(made(), true, &[], keyed, (asked(), unread)).await;
         let why = "nothing started: skiff starts no arrival for tern: when skiff last took \
                    QEST-20261124-SKIFF1 back from tern can't be read: ";
         assert!(
@@ -51005,13 +51005,13 @@ mod tests {
     // failure was never reached on the word that lets a seat's own.
     #[tokio::test]
     async fn a_sessions_own_arrival_whose_handover_cant_be_marked_is_refused_as_nothing_started() {
-        let unmarkable = Seats {
+        let unmarkable = SessionOwn {
             unmarkable: true,
-            ..Seats::GIVEN
+            ..SessionOwn::GIVEN
         };
-        let asked = vec![seats_own("s1", "ORCH01", "its room is full")];
+        let asked = vec![own_arrival("s1", "ORCH01", "its room is full")];
         let keyed = (Proof::Key, false);
-        let (answers, handed, _) = arrivals_asked_seated(
+        let (answers, handed, _) = arrivals_asked_own(
             MadeBy::Kept("kestrel"),
             true,
             &[],
@@ -51063,16 +51063,16 @@ mod tests {
                 "it started already under that name",
             ),
         ] {
-            let sessions = Seats {
+            let sessions = SessionOwn {
                 node_fails: Some(node_fails),
-                ..Seats::GIVEN
+                ..SessionOwn::GIVEN
             };
             let asked = vec![
                 arrival("tern", "skiff", "s1"),
-                seats_own("s2", "ORCH01", "its room is full"),
+                own_arrival("s2", "ORCH01", "its room is full"),
             ];
             let (answers, handed, _) =
-                arrivals_asked_seated(made(), true, &told, keyed, (asked, sessions)).await;
+                arrivals_asked_own(made(), true, &told, keyed, (asked, sessions)).await;
             assert_eq!(
                 answers,
                 vec![Err(answered.to_owned()), Err(answered.to_owned())],
@@ -52818,7 +52818,7 @@ mod tests {
 
     /// A session of skiff's own, `session`, answering to `address`,
     /// living with `state` said of it.
-    fn seat_of(session: &str, address: &str, state: &str) -> Value {
+    fn session_of(session: &str, address: &str, state: &str) -> Value {
         json!({"session": session, "addresses": [address], "state": state})
     }
 
@@ -52845,7 +52845,7 @@ mod tests {
             "a line whose sayer lives nowhere here goes as it did: {heard:?}"
         );
 
-        skiff.start_here("ebb002", seat_of("ebb002", "EBB002", "listening"), true);
+        skiff.start_here("ebb002", session_of("ebb002", "EBB002", "listening"), true);
         let heard = through_keeps(&mut lines, 2).await;
         let came = heard.iter().position(|frame| presence_of(frame, "ebb002"));
         let again = heard.iter().position(|frame| message_of(frame, &ahead));
@@ -52865,7 +52865,7 @@ mod tests {
 
         // Its sayer's presence moves after: the line is the far end's
         // by now, and goes no more.
-        skiff.start_here("ebb002", seat_of("ebb002", "EBB002", "busy"), true);
+        skiff.start_here("ebb002", session_of("ebb002", "EBB002", "busy"), true);
         let heard = through_keeps(&mut lines, 2).await;
         assert!(
             heard.iter().any(|frame| presence_of(frame, "ebb002")),
@@ -52881,12 +52881,12 @@ mod tests {
         // ended says it again a moment later: its presence is said
         // for the first time once more, and brings back no line that
         // went again already.
-        skiff.start_here("ebb002", seat_of("ebb002", "EBB002", "busy"), false);
+        skiff.start_here("ebb002", session_of("ebb002", "EBB002", "busy"), false);
         let heard = through_keeps(&mut lines, 2).await;
         let ended =
             |frame: &Frame| matches!(frame, Frame::Ended { session } if session == "ebb002");
         assert!(heard.iter().any(ended), "it was said ended: {heard:?}");
-        skiff.start_here("ebb002", seat_of("ebb002", "EBB002", "listening"), true);
+        skiff.start_here("ebb002", session_of("ebb002", "EBB002", "listening"), true);
         let heard = through_keeps(&mut lines, 2).await;
         assert!(
             heard.iter().any(|frame| presence_of(frame, "ebb002")),
@@ -52928,7 +52928,7 @@ mod tests {
         let heard = keeps_until_went(&mut lines, &ahead, 201).await;
         assert_eq!(times_in_all(&heard, &ahead), 201, "each went once");
 
-        skiff.start_here("ebb002", seat_of("ebb002", "EBB002", "listening"), true);
+        skiff.start_here("ebb002", session_of("ebb002", "EBB002", "listening"), true);
         let mut heard = keeps_until_went(&mut lines, &ahead, 201).await;
         heard.extend(through_keeps(&mut lines, 1).await);
         assert_eq!(times_in_all(&heard, &ahead), 201, "each went again, once");
@@ -52964,7 +52964,7 @@ mod tests {
              one sent ahead past these goes once and is said again behind no presence",
         );
 
-        skiff.start_here("ebb002", seat_of("ebb002", "EBB002", "listening"), true);
+        skiff.start_here("ebb002", session_of("ebb002", "EBB002", "listening"), true);
         let mut heard = keeps_until_went(&mut lines, &ahead, 4096).await;
         heard.extend(through_keeps(&mut lines, 2).await);
         assert_eq!(
@@ -53092,7 +53092,7 @@ mod tests {
         skiff.send_here(&young, said);
         heard_until(&mut lines, |frame| message_of(frame, &young)).await;
 
-        skiff.start_here("ebb002", seat_of("ebb002", "EBB002", "listening"), true);
+        skiff.start_here("ebb002", session_of("ebb002", "EBB002", "listening"), true);
         let heard = through_keeps(&mut lines, 2).await;
         assert_eq!(
             times(&heard, &young),
@@ -53134,9 +53134,9 @@ mod tests {
         let heard = keeps_until_went(&mut lines, &ahead, 401).await;
         assert_eq!(times_in_all(&heard, &ahead), 401, "each went once");
 
-        skiff.start_here("ebb002", seat_of("ebb002", "EBB002", "listening"), true);
+        skiff.start_here("ebb002", session_of("ebb002", "EBB002", "listening"), true);
         let mut lived = until_went(&mut lines, &ahead, 200).await;
-        skiff.start_here("ebb002", seat_of("ebb002", "EBB002", "listening"), false);
+        skiff.start_here("ebb002", session_of("ebb002", "EBB002", "listening"), false);
         let ended =
             |frame: &Frame| matches!(frame, Frame::Ended { session } if session == "ebb002");
         lived.extend(heard_until(&mut lines, ended).await);
@@ -53152,7 +53152,7 @@ mod tests {
             "a line still owed went behind no presence, its sayer ended: {heard:?}"
         );
 
-        skiff.start_here("ebb002", seat_of("ebb002", "EBB002", "listening"), true);
+        skiff.start_here("ebb002", session_of("ebb002", "EBB002", "listening"), true);
         let mut heard = keeps_until_went(&mut lines, &ahead, 401 - went).await;
         heard.extend(through_keeps(&mut lines, 1).await);
         assert_eq!(
@@ -53184,7 +53184,7 @@ mod tests {
         heard_until(&mut lines, |frame| message_of(frame, &gone)).await;
         let ahead = lines_of_ebb(&skiff, 401);
         keeps_until_went(&mut lines, &ahead, 401).await;
-        skiff.start_here("ebb002", seat_of("ebb002", "EBB002", "listening"), true);
+        skiff.start_here("ebb002", session_of("ebb002", "EBB002", "listening"), true);
         until_went(&mut lines, &ahead, 200).await;
 
         drop((lines, writing));
@@ -53272,7 +53272,7 @@ mod tests {
         assert_eq!(times_in_all(&heard, &ahead), 60, "each went once");
 
         // Its seat comes back, and the far end reads no more.
-        skiff.start_here("ebb002", seat_of("ebb002", "EBB002", "listening"), true);
+        skiff.start_here("ebb002", session_of("ebb002", "EBB002", "listening"), true);
         let ended = tokio::time::timeout(SILENT_AFTER + PATIENCE, end).await;
         assert!(ended.is_ok(), "the link ended on a write nothing took");
         let went = said_holding("of its own sessions' lines to tern again").await;
@@ -53315,9 +53315,9 @@ mod tests {
         let heard = keeps_until_went(&mut lines, &ahead, 2).await;
         assert_eq!(times_in_all(&heard, &ahead), 2, "each went once");
 
-        skiff.start_here("ebb002", seat_of("ebb002", "EBB002", "listening"), true);
+        skiff.start_here("ebb002", session_of("ebb002", "EBB002", "listening"), true);
         let mut heard = through_keeps(&mut lines, 2).await;
-        skiff.start_here("ebb002", seat_of("ebb002", "EBB002", "busy"), true);
+        skiff.start_here("ebb002", session_of("ebb002", "EBB002", "busy"), true);
         heard.extend(through_keeps(&mut lines, 2).await);
         assert!(
             heard.iter().any(|frame| presence_of(frame, "ebb002")),
@@ -53416,11 +53416,11 @@ mod tests {
         let heard = keeps_until_went(&mut lines, &ahead, 201).await;
         assert_eq!(times_in_all(&heard, &ahead), 201, "each went once");
 
-        skiff.start_here("ebb002", seat_of("ebb002", "EBB002", "listening"), true);
+        skiff.start_here("ebb002", session_of("ebb002", "EBB002", "listening"), true);
         until_went(&mut lines, &ahead, 200).await;
         let mut between = Vec::new();
         for other in ["ebb003", "ebb004"] {
-            let session = seat_of(other, &other.to_ascii_uppercase(), "listening");
+            let session = session_of(other, &other.to_ascii_uppercase(), "listening");
             skiff.start_here(other, session, true);
             between.extend(heard_until(&mut lines, |frame| presence_of(frame, other)).await);
         }
@@ -53457,7 +53457,7 @@ mod tests {
         let heard = keeps_until_went(&mut lines, std::slice::from_ref(&ahead), 1).await;
         assert_eq!(times(&heard, &ahead), 1, "it went once: {heard:?}");
 
-        skiff.start_here("ebb002", seat_of("ebb002", "EBB002", "listening"), true);
+        skiff.start_here("ebb002", session_of("ebb002", "EBB002", "listening"), true);
         let heard = through_keeps(&mut lines, 2).await;
         assert!(
             heard.iter().any(|frame| presence_of(frame, "ebb002")),
@@ -53523,7 +53523,7 @@ mod tests {
         let heard = keeps_until_went(&mut lines, std::slice::from_ref(&old), 1).await;
         assert_eq!(times(&heard, &old), 1, "it went once: {heard:?}");
 
-        skiff.start_here("ebb002", seat_of("ebb002", "EBB002", "listening"), true);
+        skiff.start_here("ebb002", session_of("ebb002", "EBB002", "listening"), true);
         let heard = through_keeps(&mut lines, 2).await;
         assert_eq!(
             times(&heard, &old),
@@ -53549,7 +53549,7 @@ mod tests {
         filed[FILED] = json!(true);
         skiff.send_here(&ahead, filed);
         let mut heard = through_keeps(&mut lines, 2).await;
-        skiff.start_here("ebb002", seat_of("ebb002", "EBB002", "listening"), true);
+        skiff.start_here("ebb002", session_of("ebb002", "EBB002", "listening"), true);
         heard.extend(through_keeps(&mut lines, 2).await);
         assert!(
             heard.iter().any(|frame| presence_of(frame, "ebb002")),
