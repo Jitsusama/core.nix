@@ -18,6 +18,20 @@ const said = (text: string) => ({
 	message: { role: "user", content: text },
 });
 
+/** A log entry keeping what a command line handed the session. */
+const handed = (first: string) => ({
+	type: "custom",
+	customType: "session-start-handed",
+	data: { first, files: false, later: [] },
+});
+
+/** The record a rolled log opens with, carrying `carried` across. */
+const rolled = (carried: Record<string, unknown>) => ({
+	type: "custom",
+	customType: "session-rollover",
+	data: { parentSession: "/logs/old.jsonl", parentLeaf: "leaf-1", carried },
+});
+
 /** A session of its own, so no case reads what another kept. */
 let sessions = 0;
 const session = () => {
@@ -52,6 +66,36 @@ describe("a line of the person's in a session's log", () => {
 				personSpokeIn(log, [words]),
 			),
 		).toEqual([false, true]);
+	});
+
+	// A room that lays a harness starts its seat again by its log
+	// alone, and the words that began it stand there as a user's.
+	it("is none a start handed it, read by a pi started again without those words", () => {
+		const words = "review the pool change";
+		const again = ["--session", "seat-1"];
+
+		expect(
+			[
+				[handed(words), said(words)],
+				[handed(words), said(words), said("and the build")],
+				[said(words)],
+			].map((log) => personSpokeIn(log, again)),
+		).toEqual([false, true, true]);
+	});
+
+	// A log rolled before a roll said its own word carries the mesh's
+	// alone, which is read in its place.
+	it("is the rolled log's by that roll's own word, and by the mesh's only where it said none", () => {
+		const driven = { mesh: { driven: true } };
+
+		expect(
+			[
+				[rolled({ "person-spoke": true })],
+				[rolled({ "person-spoke": false, ...driven })],
+				[rolled({})],
+				[rolled(driven)],
+			].map((log) => personSpokeIn(log, [])),
+		).toEqual([true, false, false, true]);
 	});
 });
 

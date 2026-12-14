@@ -197,6 +197,31 @@ describe("a session nobody is behind", () => {
 		}
 	});
 
+	// A room that lays a harness starts its seat again as `pi --session`,
+	// with the words that began it standing in its log as a user's.
+	it("takes those words as no line of theirs once pi is started again without them", async () => {
+		const words = `review ${link(3125)}`;
+		const ctx = windowHolding(words);
+		const { stub, reviews, posts } = over(3125, ctx);
+		const argv = process.argv;
+		process.argv = [...argv.slice(0, 2), words];
+		try {
+			await stub.lifecycle.get("session_start")?.(
+				{ type: "session_start", reason: "startup" },
+				ctx,
+			);
+		} finally {
+			process.argv = argv;
+		}
+		// pi writes to the log what the session asked it to.
+		for (const { customType, data } of stub.entries) {
+			ctx.sessionManager.appendCustomEntry(customType, data);
+		}
+
+		expect(await reviews()).toMatch(REFUSED);
+		expect(posts()).toBe(0);
+	});
+
 	it("takes a turn the harness began as no line of the person's", async () => {
 		const { reviews, posts } = over(
 			3123,
