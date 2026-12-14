@@ -63,7 +63,7 @@ pub(super) fn thaw(
         watched
             .values()
             .find(|watched| watched.path == path)
-            .map(|watched| watched.band)
+            .map(Watched::known_band)
     };
     let mut still = Vec::new();
     let mut silences = Silences::new(memory, tick);
@@ -468,8 +468,10 @@ impl Guard {
         };
         let unit = crate::freeze::unit_for(writer.pid);
         // A critically full disk whose last pass found nothing left, and that
-        // the writer has a file open on. Not one a pass of this step
-        // left out of critically full: the step measured it before.
+        // the writer has a file open on. Not one the last pass to
+        // measure it left out of critically full: the step's band is
+        // from before that pass, whether its own or an earlier
+        // step's that no step has measured the disk since.
         let Some((path, band)) = self
             .watched
             .iter()

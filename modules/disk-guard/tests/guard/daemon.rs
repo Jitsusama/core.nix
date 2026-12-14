@@ -4383,8 +4383,20 @@ fn a_fresh_measure_moves_the_band_a_status_shows() {
         free,
         btrfs: None,
     };
-    let mut status = filling_disk();
+    // A beat measures during a long pass, and what it measures is
+    // unmeasured no longer, whatever the step before the pass found.
+    let mut status = disk_guard::daemon::FilesystemStatus {
+        unmeasured: Some(disk_guard::daemon::Unmeasured {
+            since: 1800.0,
+            why: "no room read".to_owned(),
+        }),
+        ..filling_disk()
+    };
     status.measured(&space(210), &bands, 1900.0, None);
+    assert_eq!(
+        status.unmeasured, None,
+        "a disk a beat measured is still said as unmeasured"
+    );
     assert_eq!(status.band, Band::Filling);
     assert_eq!(status.free, 210);
     assert_eq!(status.used, 790);

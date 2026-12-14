@@ -48,17 +48,18 @@ fn a_disk_that_cant_be_measured_is_said_as_it_was_last_measured() {
         ],
         "a disk that can't be measured is said to be clearing, or to fill, or as measured now"
     );
-    let roomy = room("/data", Band::Healthy, 500 * GIB, None);
+    // As a status says one: with no forecast, which alone would lead
+    // the machine's sentence over a healthy disk with none. So the
+    // healthy disk beside it has one, and still doesn't lead.
+    let held = Room {
+        full_in: None,
+        ..blind(Band::Healthy)
+    };
+    let roomy = room("/data", Band::Healthy, 500 * GIB, Some(3600.0));
     let short = room("/data", Band::NearlyFull, 50 * GIB, None);
     assert_eq!(
-        (
-            machine(&[roomy, blind(Band::Healthy)], None),
-            machine(&[short, blind(Band::Healthy)], None)
-        ),
-        (
-            filesystem(&blind(Band::Healthy), None),
-            filesystem(&short, None)
-        ),
+        (machine(&[roomy, held], None), machine(&[short, held], None)),
+        (filesystem(&held, None), filesystem(&short, None)),
         "the machine's sentence passed over a disk that can't be measured for a healthy \
          disk's room, or told it before a disk short of room"
     );

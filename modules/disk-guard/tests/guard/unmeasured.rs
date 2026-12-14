@@ -61,15 +61,13 @@ fn a_disk_a_step_cant_measure_stays_in_the_status_as_it_was_last_measured() {
             disk["free"].as_u64(),
             disk["unmeasured"]["since"].as_f64(),
             disk["unmeasured"]["why"].as_str(),
-            ends(&disk["says"]) && ends(&status["says"]),
-            disk["fill_per_hour"].is_null() && disk["full_at"].is_null()
+            ends(&disk["says"]) && ends(&status["says"])
         ),
         (
             Some("nearly-full"),
             Some(room(10).free),
             Some(start + 5.0),
             Some("no room read"),
-            true,
             true
         ),
         "a nearly full disk two steps couldn't measure isn't in the status as it was last \
@@ -88,6 +86,56 @@ fn a_disk_a_step_cant_measure_stays_in_the_status_as_it_was_last_measured() {
         (Some("healthy"), Some(room(60).free), true),
         "a disk a step measured again is in the status other than as that step found it: \
          {status}"
+    );
+}
+
+// How fast a disk filled says nothing of it once no step can measure
+// it: a forecast kept would count down on a disk nobody can see.
+#[test]
+fn a_disk_a_step_cant_measure_is_said_with_no_fill_or_forecast() {
+    let (home, start) = (Home::new(), wall());
+    let (mut guard, free) = watching(&home);
+    // Filling for long enough to have a trend to tell.
+    for (seconds, found) in [(0.0, 25), (400.0, 24), (800.0, 23)] {
+        free.store(found, Ordering::Relaxed);
+        guard.step(&at(start, seconds), &CALM).unwrap();
+    }
+    let told = |status: &serde_json::Value| {
+        let disk = &status["filesystems"][0];
+        ["fill_per_hour", "full_at", "forecast"].map(|key| disk[key].is_number())
+    };
+    let measured = home.status();
+    free.store(0, Ordering::Relaxed);
+    guard.step(&at(start, 805.0), &CALM).unwrap();
+    assert_eq!(
+        (told(&measured), told(&home.status())),
+        ([true; 3], [false; 3]),
+        "a disk measured filling isn't told with its fill, when it is full and when its \
+         next band starts, or is still told with one at a step that can't measure it: \
+         {measured} then {}",
+        home.status()
+    );
+}
+
+// A measure can fail at one step and read at the next. The room the
+// status holds is as old as the first failure since the last measure
+// that read, and not as the first of them all: said by that, a room
+// measured five seconds back read as hours old.
+#[test]
+fn a_disk_unmeasured_again_is_said_since_the_first_failure_after_its_last_measure() {
+    let (home, start) = (Home::new(), wall());
+    let (mut guard, free) = watching(&home);
+    for (seconds, found) in [(0.0, 10), (5.0, 0), (10.0, 12), (15.0, 0), (20.0, 0)] {
+        free.store(found, Ordering::Relaxed);
+        guard.step(&at(start, seconds), &CALM).unwrap();
+    }
+    let status = home.status();
+    let disk = &status["filesystems"][0];
+    assert_eq!(
+        (disk["free"].as_u64(), disk["unmeasured"]["since"].as_f64()),
+        (Some(room(12).free), Some(start + 15.0)),
+        "a disk measured between two failures isn't held as that measure found it, said \
+         as unmeasured since the first failure after it: {status}"
     );
 }
 
@@ -165,37 +213,110 @@ fn a_full_disks_notice_stands_while_no_step_can_measure_it() {
     );
 }
 
+/// What a guard's process says on its standard error as it steps at
+/// each of `steps`, the seconds it comes at and the MiB it finds
+/// free, in the case `named`: of each line, whether it warns that a
+/// measure fails, and what follows the failure's own words. None in
+/// the process that does the stepping.
+fn said_over(named: &str, steps: &[(f64, u64)]) -> Option<Vec<(bool, String)>> {
+    if std::env::var(SAYING).is_ok_and(|asked| asked == named) {
+        let (home, start) = (Home::new(), wall());
+        let (mut guard, free) = watching(&home);
+        for &(seconds, found) in steps {
+            free.store(found, Ordering::Relaxed);
+            guard.step(&at(start, seconds), &CALM).unwrap();
+        }
+        return None;
+    }
+    let said = crate::quests_unread::said_in(&format!("unmeasured::{named}"), SAYING, named);
+    let fails = format!("{}disk-guard: measuring ", disk_guard::WARNING_LEVEL);
+    let after = |line: &str| {
+        line.split_once(": no room read; ")
+            .map(|(_, after)| after.to_owned())
+    };
+    let told = |line: &str| {
+        (
+            line.starts_with(&fails),
+            after(line).unwrap_or(line.to_owned()),
+        )
+    };
+    Some(
+        said.lines()
+            .filter(|line| line.starts_with(&fails) || line.contains(" measures again: "))
+            .map(told)
+            .collect(),
+    )
+}
+
 // Steps come five seconds apart, and the journal is what somebody
 // reads when a disk has gone wrong: a measure that fails is said as
 // it begins and not at every step, a read between two failures ends
 // nothing, and its end is said once it has measured on for a minute.
 #[test]
 fn a_measure_that_fails_is_said_as_it_begins_and_once_it_measures_again() {
-    let name = "unmeasured::a_measure_that_fails_is_said_as_it_begins_and_once_it_measures_again";
-    if std::env::var(SAYING).is_ok_and(|asked| asked == "flaps") {
-        let (home, start) = (Home::new(), wall());
-        let (mut guard, free) = watching(&home);
-        let steps = [10, 0, 0, 0, 10, 0, 10, 10, 10];
-        for (i, found) in (0_u32..).zip(steps) {
-            free.store(found, Ordering::Relaxed);
-            guard.step(&at(start, 30.0 * f64::from(i)), &CALM).unwrap();
-        }
+    let name = "a_measure_that_fails_is_said_as_it_begins_and_once_it_measures_again";
+    let found = [10, 0, 0, 0, 10, 0, 10, 10, 10];
+    let half_minutes = (0_u32..).map(|i| 30.0 * f64::from(i));
+    let steps: Vec<_> = half_minutes.zip(found).collect();
+    let Some(said) = said_over(name, &steps) else {
         return;
-    }
-    let said = crate::quests_unread::said_in(name, SAYING, "flaps");
-    let fails = format!("{}disk-guard: measuring ", disk_guard::WARNING_LEVEL);
-    let held = ": no room read; it is held in the band it was last measured in";
+    };
     let again = " measures again: 4 steps went unread, the first at ";
-    let count = |holds: &dyn Fn(&&str) -> bool| said.lines().filter(holds).count();
-    assert_eq!(
-        (
-            count(&|line| line.starts_with(&fails) && line.ends_with(held)),
-            count(&|line| line.starts_with(&fails)),
-            count(&|line| line.contains(again))
-        ),
-        (1, 1, 1),
+    assert!(
+        said.len() == 2
+            && said[0] == (true, "it is held as last measured".to_owned())
+            && !said[1].0
+            && said[1].1.contains(again),
         "four measures that failed, with one that read among them, weren't said once as \
-         they began and once when the disk had measured on for a minute: {said}"
+         they began and once when the disk had measured on for a minute: {said:?}"
+    );
+}
+
+// Said the once, the line is weeks back in the journal while a disk
+// goes on unmeasured: it is said again a day on, with how long it has
+// been.
+#[test]
+fn a_measure_that_goes_on_failing_is_said_again_a_day_on() {
+    let name = "a_measure_that_goes_on_failing_is_said_again_a_day_on";
+    let steps = [(0.0, 10), (5.0, 0), (10.0, 0), (86_410.0, 0), (86_415.0, 0)];
+    let Some(said) = said_over(name, &steps) else {
+        return;
+    };
+    let on = "it is held as last measured, 3 steps unmeasured since ";
+    assert!(
+        said.len() == 2
+            && said[0] == (true, "it is held as last measured".to_owned())
+            && said[1].0
+            && said[1].1.starts_with(on),
+        "a measure failing for a day wasn't said as it began and once more a day on, with \
+         the steps it had failed at: {said:?}"
+    );
+}
+
+// A guard just started has measured nothing, so it holds a disk its
+// first measure fails on as nothing: the line said the disk was held
+// in its last band as the status dropped it.
+#[test]
+fn a_disk_nothing_has_measured_is_in_no_status_and_its_line_says_so() {
+    let name = "a_disk_nothing_has_measured_is_in_no_status_and_its_line_says_so";
+    let Some(said) = said_over(name, &[(0.0, 0), (5.0, 0)]) else {
+        return;
+    };
+    let unheld = "nothing has measured it yet, so the status holds none of it";
+    assert_eq!(
+        said,
+        [(true, unheld.to_owned())],
+        "a disk whose first measure failed wasn't said once, as held by nothing"
+    );
+    let (home, start) = (Home::new(), wall());
+    let (mut guard, free) = watching(&home);
+    free.store(0, Ordering::Relaxed);
+    guard.step(&at(start, 0.0), &CALM).unwrap();
+    let status = home.status();
+    assert_eq!(
+        status["filesystems"].as_array().map(Vec::len),
+        Some(0),
+        "a disk nothing has measured is in the status with a room nobody found: {status}"
     );
 }
 
@@ -211,14 +332,21 @@ fn status_says_a_disk_is_unmeasured_for_how_long_and_why() {
         "filesystems": [{
             "path": "/home", "band": "nearly-full", "free": 16_106_127_360_u64,
             "total": 107_374_182_400_u64,
-            "unmeasured": { "since": now - 7205.0, "why": "Input/output error (os error 5)" },
+            "unmeasured": { "since": now - 9000.0, "why": "Input/output error (os error 5)" },
+        }, {
+            // A writer that says a measured disk's as null says no outage.
+            "path": "/data", "band": "healthy", "free": 64_424_509_440_u64,
+            "total": 107_374_182_400_u64, "unmeasured": null,
         }],
     });
     write_file(&machine.env.status, &status.to_string());
     let (code, out, _) = machine.run("status");
-    let said = "unmeasured for 2 h (Input/output error (os error 5))";
+    // Half an hour either way of the two and a half it has lasted.
+    let said: Vec<_> = out.split("unmeasured for ").skip(1).collect();
+    let why = "m (Input/output error (os error 5))";
     assert!(
-        code == 0 && out.contains(said),
-        "status ended {code} without saying its disk is unmeasured, for how long and why: {out}"
+        code == 0 && said.len() == 1 && said[0].starts_with("2 h ") && said[0].contains(why),
+        "status ended {code} without saying its one unmeasured disk as that, for how long \
+         and why: {out}"
     );
 }

@@ -41,7 +41,9 @@ pub(super) fn writers(status: &Value, now: f64, pen: &Pen, prose: Room) -> Optio
 /// its room are then as last measured, which a row that said neither
 /// would pass off as now.
 pub(super) fn unmeasured(filesystem: &Value, now: f64) -> Option<String> {
-    let unmeasured = filesystem.get("unmeasured")?;
+    let unmeasured = filesystem
+        .get("unmeasured")
+        .filter(|said| said.is_object())?;
     let lasted = unmeasured["since"].as_f64().map(|since| span(now - since));
     let lasted = lasted.as_deref().unwrap_or("a time unsaid");
     let why = unmeasured["why"].as_str().unwrap_or("?");
