@@ -89,11 +89,14 @@
   in, once, and none at a locked screen or with no key come, nor at a tick that finds the
   machine slept, where the piece has the shell weigh the gap first and keys in use from
   before it are forgotten, each such ask written in the journal in words of its own, and
-  the minutes kept and dropped for a clock read behind written there once for a coming
-  back, under the name of the case that set the clock back, where a tick finds it and
-  where a key does, ending on the press that takes the mark off, and not written with no
-  mark standing, again for the same coming back, for keys in use from before the mark,
-  with no door found, on a machine that keeps no mark, after the door said him back or
-  for a coming back the door refused; that
+  the minutes kept and dropped for a clock read behind written there once for a drop,
+  under the name of the case that set the clock back, where a tick finds it and where a
+  key does, ending on the press that takes the mark off, again in the same coming back
+  after five minutes heard anew and under a mark said again, for a start that found no
+  line kept only ten minutes or more after the mark, and for a drop not told as it
+  happened once his keys wait on it, by their own ask in flight that failed or a door
+  found since; and not written with no mark standing, again with one minute heard, for
+  keys in use from before the mark, with no door found, on a machine that keeps no mark,
+  after the door said him back or for a coming back the door refused; that
   the shell hears a key is not run here
 ''
