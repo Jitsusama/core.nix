@@ -370,6 +370,7 @@ describe("the command", () => {
 		expect(fresh?.getHeader()?.parentSession).toBe(manager.getSessionFile());
 		expect(rolledFrom(fresh?.getBranch() ?? [])?.carried).toEqual({
 			"cost-workflow": { spend: 3 },
+			"person-spoke": true,
 		});
 		expect(spend).toBe(3);
 		expect(notices).toEqual([expect.stringMatching(/^Rolled this session/)]);
@@ -444,6 +445,7 @@ describe("the command", () => {
 		expect(fresh.getHeader()?.parentSession).toBe(manager.getSessionFile());
 		expect(rolledFrom(fresh.getBranch())?.carried).toEqual({
 			"cost-workflow": { spend: 3 },
+			"person-spoke": true,
 		});
 		expect(keptProcess(asked[0]?.sessionFile)).toEqual([]);
 		expect(keptProcess(manager.getSessionFile())).toEqual([]);

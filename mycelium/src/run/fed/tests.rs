@@ -161,7 +161,7 @@ async fn a_command_that_stands_a_grace_past_its_stop_reads_no_end_before_it_is_k
     let stood = stopped.elapsed();
     assert!(
         stood >= GRACE.saturating_sub(Duration::from_secs(1)),
-        "its stop alone didn't end it, so it stood a grace with its input open: {stood:?}"
+        "wanted it to stand a grace past its stop, its input open: it ended after {stood:?}"
     );
     assert!(
         !read_its_end.exists(),

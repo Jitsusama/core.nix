@@ -7,8 +7,8 @@
 //! that word. So a run the link's end refused had none of its input
 //! leave its node, and one piece at most waits in the link's
 //! process, ahead of the other machine's word that it takes one.
-//! The node holds the first itself, whatever its link says: a word
-//! said before the link answered its run is paid no piece. It holds
+//! The node holds the first itself until its link says it answered
+//! the run: a word said before that is paid no piece. It holds
 //! the second only against a link that keeps its turn: a word said
 //! again while its asker's piece is still awaited is paid no piece
 //! more, and one read after that piece went is paid the next, since

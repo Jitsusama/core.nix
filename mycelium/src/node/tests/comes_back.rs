@@ -352,7 +352,7 @@ async fn a_kept_fence_only_tightens_and_a_parked_hold_is_kept_as_parked() {
 // claim is no one's seat, and a session a host runs is its host's to
 // bring back: none of them is kept.
 #[tokio::test]
-async fn a_hold_that_is_no_one_sessions_seat_and_a_hosted_session_keep_no_line() {
+async fn a_hold_that_is_no_one_sessions_and_a_hosted_session_keep_no_line() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let skiff = keeping(dir.path(), &store);
@@ -931,7 +931,7 @@ pub(super) fn stands_unseated(store: &Memory, dir: &Path, (session, address): (&
 // seats by its process is that hold's, and a hosted one is its
 // host's.
 #[tokio::test]
-async fn a_commands_word_seats_no_session_where_another_could_be_meant() {
+async fn a_commands_word_gives_its_hold_no_session_where_another_could_be_meant() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let skiff = keeping(dir.path(), &store);

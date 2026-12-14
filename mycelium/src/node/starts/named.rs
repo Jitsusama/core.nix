@@ -177,7 +177,8 @@ impl Kept {
 impl Starts {
     /// The strictest fence of the starts the book holds that began as
     /// `held` on `machine`, and of those that began anywhere and say
-    /// they brought `session` in or back ([`Kept::began_in`]): none
+    /// they brought `session` in or back, or keep it as one that
+    /// named their hold ([`Kept::began_in`]): none
     /// where the book holds no such start. A start that failed or
     /// was refused began no hold, so it is none of them, whatever
     /// session it names. The strictest and not the newest: a session
@@ -191,7 +192,8 @@ impl Starts {
         let brought = |one: &Kept| {
             let names = |named: Option<&str>| named.is_some() && named == session;
             let said = [&one.carried, &one.resumes, &one.reopens];
-            one.held.is_some() && said.into_iter().any(|named| names(named.as_deref()))
+            let began = (one.session.iter()).any(|named| names(Some(named.as_str())));
+            one.held.is_some() && (began || said.into_iter().any(|named| names(named.as_deref())))
         };
         let book = self.lock();
         book.lines()

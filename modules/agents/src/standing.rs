@@ -8,9 +8,12 @@
 //! [`stood`] and nothing else, so no two of them can say a cell stands
 //! two ways (Joel, 2026-12-14, of Agents: "brings my attention to the
 //! wrong things when i go into it"). It rules nothing the node rules. What
-//! is stuck and what is out of reach are the node's words alone, and
-//! moving, quiet and dormant are read from the presence as the node reads
-//! them. Over that it lays only what this desk knows and a node can't:
+//! is out of reach is the node's word alone, and moving, quiet and
+//! dormant are read from the presence as the node reads them. What is
+//! stuck is the node's word first, a `stuck` object with its reason on
+//! a session's record or its presence; behind it stand two facts a
+//! session's record and the node's carries already say, until the node
+//! says the rest ([`Stuck`]). Over that it lays only what this desk knows and a node can't:
 //! which want is Joel's to answer now, as For You judges it, and that he
 //! put one off for its hour.
 //!
@@ -20,6 +23,7 @@
 
 use serde_json::Value;
 
+use crate::clock;
 use crate::joels::JoelCan;
 use crate::said::Said;
 use crate::session::{Lives, Session};
@@ -332,10 +336,75 @@ impl Standing {
     }
 }
 
+/// How long past its time a job a session waits on may run before the
+/// session is stuck on it. A time limit ends its command a little after
+/// it, and this fires on nothing healthy: of the 130 waits a living
+/// realm said, one was past its time, by 78 seconds (B3QV1X,
+/// 2026-12-14).
+const LATE_AFTER_MS: i64 = 5 * 60 * 1000;
+
+/// What the rule reads beside a session's own record: the moment it's
+/// judged at, and the node's carries that failed ([`failed`]).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Beside<'a> {
+    pub now_ms: i64,
+    pub failed: &'a [&'a Value],
+}
+
+/// Why a cell is stuck: the node's own word for it, or one of the two
+/// facts that stand behind that word until the node says the rest.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Stuck<'a> {
+    /// What the node says holds it: an object with its reason, on the
+    /// session's record or its presence.
+    Said(&'a Value),
+    /// A job it waits on is past its time: the wait as its presence
+    /// says it, and when its time ended, in milliseconds.
+    Late(&'a Value, i64),
+    /// Its carry stands unfinished: the node's record of it.
+    Carry(&'a Value),
+}
+
+impl Stuck<'_> {
+    /// Since when, in milliseconds, where what holds it says a time:
+    /// the node's `since`, when the job's time ended, or when the carry
+    /// was ordered.
+    pub fn since(&self) -> Option<i64> {
+        match self {
+            Self::Said(said) => said.get("since").and_then(clock::ms_of),
+            Self::Late(_, until) => Some(*until),
+            Self::Carry(carry) => carry.get("at").and_then(clock::ms_of),
+        }
+    }
+}
+
+/// The node's carries that failed, of all it keeps (`carries`): each
+/// session's newest where that stands unfinished, on its way and never
+/// answered, which the node's record calls stuck. A session carried
+/// again since is judged by that carry. One refused holds no cell: it
+/// never left and may be working where it is, so the refusal is the
+/// carry's fault, said by Health's Carried and on Carried's own row.
+pub fn failed<'a>(carries: impl Iterator<Item = &'a Value>) -> Vec<&'a Value> {
+    let mut newest: Vec<&Value> = Vec::new();
+    for carry in carries {
+        let at = |carry: &Value| carry.get("at").and_then(clock::ms_of);
+        match newest
+            .iter_mut()
+            .find(|kept| kept["session"] == carry["session"])
+        {
+            Some(kept) if at(kept) < at(carry) => *kept = carry,
+            Some(_) => {}
+            None => newest.push(carry),
+        }
+    }
+    newest.retain(|carry| carry["state"] == "stuck");
+    newest
+}
+
 /// What the node says holds a cell stuck, or none: its record's own word
 /// first, which only the node knows (its process gone, its start
 /// refused), then its presence's, which its harness knows.
-pub fn stuck(session: Session<'_>) -> Option<&Value> {
+fn said_stuck(session: Session<'_>) -> Option<&Value> {
     let of_presence = session
         .presence()
         .and_then(|presence| presence.get("stuck"));
@@ -343,6 +412,42 @@ pub fn stuck(session: Session<'_>) -> Option<&Value> {
         .into_iter()
         .flatten()
         .find(|stuck| stuck.is_object())
+}
+
+/// The job a session waits on that is the longest past its time, with
+/// when that ended, where one is more than [`LATE_AFTER_MS`] past it. A
+/// wait that says no `until` has no time to be past, and is never
+/// judged.
+fn late(session: Session<'_>, now_ms: i64) -> Option<(&Value, i64)> {
+    let waits = session.presence()?.get("waits")?.as_array()?;
+    waits
+        .iter()
+        .filter_map(|wait| Some((wait, wait.get("until").and_then(clock::ms_of)?)))
+        .filter(|(_, until)| now_ms.saturating_sub(*until) > LATE_AFTER_MS)
+        .min_by_key(|(_, until)| *until)
+}
+
+/// The failed carry that is `session`'s: of the session itself, or of
+/// an address it goes by, since one carried runs on under another id.
+fn carried<'a>(session: Session<'_>, failed: &[&'a Value]) -> Option<&'a Value> {
+    let its = |carry: &Value| {
+        let id = carry["session"].as_str().filter(|id| !id.is_empty());
+        let address = carry["address"].as_str().filter(|one| !one.is_empty());
+        id.is_some_and(|id| id == session.id())
+            || address.is_some_and(|address| {
+                (session.addresses()).any(|own| own.eq_ignore_ascii_case(address))
+            })
+    };
+    failed.iter().copied().find(|carry| its(carry))
+}
+
+/// What holds a cell stuck, or none: the node's own word first, then a
+/// job past its time, then a carry that failed.
+pub fn stuck<'a>(session: Session<'a>, beside: &Beside<'a>) -> Option<Stuck<'a>> {
+    said_stuck(session)
+        .map(Stuck::Said)
+        .or_else(|| late(session, beside.now_ms).map(|(wait, until)| Stuck::Late(wait, until)))
+        .or_else(|| carried(session, beside.failed).map(Stuck::Carry))
 }
 
 /// Whether the node says a cell's machine is out of reach: its session's
@@ -379,13 +484,20 @@ fn ended(session: Session) -> bool {
 /// node's own word for the cell is that it's out of reach, one out of
 /// reach is only that, parked or not, and what it asked counts nowhere,
 /// since nothing he presses reaches it. One the node says is stuck is
-/// stuck, whatever its presence does, his pause included; one Joel
-/// paused is paused, and never taken for stuck on that account. One in a
+/// stuck, whatever its presence does, his pause included, and so is
+/// one whose job is past its time or whose carry failed ([`stuck`]);
+/// one Joel paused is paused, and never taken for stuck on that account. One in a
 /// turn, or whose job waits its turn in the machine's queue, is moving;
 /// one idle is quiet; one parked is dormant, but one that parked while
 /// paused (`paused: true` beside its parked state) is still paused, as
 /// the node rules it: his pause is why no message wakes it.
-pub fn stood(session: Session, joel_can: &JoelCan, jobs: &[Value], put_off: bool) -> Standing {
+pub fn stood(
+    session: Session,
+    joel_can: &JoelCan,
+    jobs: &[Value],
+    put_off: bool,
+    beside: &Beside,
+) -> Standing {
     if ended(session) || session.presence().is_none() {
         return Standing::Ended;
     }
@@ -400,7 +512,7 @@ pub fn stood(session: Session, joel_can: &JoelCan, jobs: &[Value], put_off: bool
     if out_of_reach(session) {
         return Standing::Unreachable;
     }
-    if stuck(session).is_some() {
+    if stuck(session, beside).is_some() {
         return Standing::Stuck;
     }
     match session.stands_wanting_nothing(jobs) {
@@ -537,7 +649,14 @@ mod tests {
 
     /// How a cell stands with nothing in the queue and nothing put off.
     fn stands(record: &Value) -> &'static str {
-        stood(Session(record), &JoelCan::default(), &[], false).id()
+        stood(
+            Session(record),
+            &JoelCan::default(),
+            &[],
+            false,
+            &Beside::default(),
+        )
+        .id()
     }
 
     #[test]
@@ -545,7 +664,8 @@ mod tests {
         let asking = json!({"wants": {"kind": "approval"}, "busy": false});
         let record = live(&asking);
         assert_eq!(stands(&record), "needs", "a want that is his");
-        let put_off = stood(Session(&record), &JoelCan::default(), &[], true);
+        let none = Beside::default();
+        let put_off = stood(Session(&record), &JoelCan::default(), &[], true, &none);
         assert_eq!(
             put_off,
             Standing::Quiet,
@@ -628,10 +748,230 @@ mod tests {
         let waiting = [json!({"owner": {"session": "s-1"}, "state": "waiting", "place": 2})];
         let queued = live(&json!({"busy": false, "session": "s-1"}));
         assert_eq!(
-            stood(Session(&queued), &JoelCan::default(), &waiting, false),
+            stood(
+                Session(&queued),
+                &JoelCan::default(),
+                &waiting,
+                false,
+                &Beside::default()
+            ),
             Standing::Moving,
             "one whose job waits its turn in the machine's queue is moving"
         );
+    }
+
+    /// The moment the cases of what holds a cell stuck are judged at.
+    const NOON: i64 = 1_797_249_600_000;
+
+    /// A session in a turn, going by TIDE01, that waits on a job for
+    /// each of `untils`, each ending then where it says a time.
+    fn waiting(untils: &[Option<i64>]) -> Value {
+        let waits: Vec<Value> = untils
+            .iter()
+            .map(|until| {
+                let mut wait = json!({"job": "j1", "label": "cargo test"});
+                if let Some(until) = until {
+                    wait["until"] = json!(clock::text_of(*until));
+                }
+                wait
+            })
+            .collect();
+        live(
+            &json!({"busy": true, "session": "s-1", "addresses": ["TIDE01"],
+            "waits": waits}),
+        )
+    }
+
+    /// How a cell stands at noon, the node's carries `failed`.
+    fn stands_beside(record: &Value, failed: &[&Value]) -> &'static str {
+        let beside = Beside {
+            now_ms: NOON,
+            failed,
+        };
+        stood(Session(record), &JoelCan::default(), &[], false, &beside).id()
+    }
+
+    #[test]
+    fn a_job_past_its_time_holds_its_cell_stuck_after_five_minutes() {
+        const MINUTE: i64 = 60_000;
+        let cases = [
+            ("within its time", vec![Some(NOON + MINUTE)], "moving"),
+            (
+                "five minutes past it, within its grace",
+                vec![Some(NOON - 5 * MINUTE)],
+                "moving",
+            ),
+            (
+                "more than five minutes past it",
+                vec![Some(NOON - 5 * MINUTE - 1)],
+                "stuck",
+            ),
+            ("with no time to be past", vec![None], "moving"),
+            (
+                "one of several past it",
+                vec![None, Some(NOON + MINUTE), Some(NOON - 6 * MINUTE)],
+                "stuck",
+            ),
+        ];
+        for (what, untils, want) in cases {
+            assert_eq!(stands_beside(&waiting(&untils), &[]), want, "a job {what}");
+        }
+        let beside = Beside {
+            now_ms: NOON,
+            failed: &[],
+        };
+        let two = waiting(&[Some(NOON - 6 * MINUTE), Some(NOON - 9 * MINUTE)]);
+        assert_eq!(
+            stuck(Session(&two), &beside).and_then(|held| held.since()),
+            Some(NOON - 9 * MINUTE),
+            "of two past their time it's held by the longest so, since its time ended"
+        );
+        let mut said = waiting(&[Some(NOON - 9 * MINUTE)]);
+        said["stuck"] = json!({"why": "its process is gone", "since": NOON - MINUTE});
+        let held = stuck(Session(&said), &beside);
+        assert!(
+            matches!(held, Some(Stuck::Said(_))),
+            "the node's own word is read first: {held:?}"
+        );
+        assert_eq!(
+            held.and_then(|held| held.since()),
+            Some(NOON - MINUTE),
+            "and since when is the node's"
+        );
+        let mut asking = waiting(&[Some(NOON - 9 * MINUTE)]);
+        asking["presence"]["wants"] = json!({"kind": "approval"});
+        assert_eq!(
+            stands_beside(&asking, &[]),
+            "needs",
+            "one that asks him needs him first"
+        );
+        let mut paused = waiting(&[Some(NOON - 9 * MINUTE)]);
+        paused["presence"]["state"] = json!("paused");
+        assert_eq!(
+            stands_beside(&paused, &[]),
+            "stuck",
+            "and one stuck is that before it's paused"
+        );
+    }
+
+    #[test]
+    fn a_carry_that_failed_holds_its_cell_stuck_until_it_is_carried_again() {
+        const HOUR: i64 = 3_600_000;
+        let carry = |session: &str, address: &str, state: &str, at: i64| {
+            json!({"session": session, "address": address, "state": state,
+                "at": clock::text_of(at)})
+        };
+        let carries = [
+            carry("s-1", "TIDE01", "stuck", NOON - HOUR),
+            carry("s-2", "REEF02", "refused", NOON - 2 * HOUR),
+            carry("s-2", "REEF02", "arrived", NOON - HOUR),
+            carry("s-3", "KELP01", "carrying", NOON - 3 * HOUR),
+            carry("s-4", "SKIF01", "arrived", NOON - 2 * HOUR),
+            carry("s-4", "SKIF01", "refused", NOON - HOUR),
+            carry("s-6", "CHAN01", "arrived", NOON - 2 * HOUR),
+            carry("s-6", "CHAN01", "stuck", NOON - HOUR),
+        ];
+        let failed = failed(carries.iter());
+        assert_eq!(
+            failed
+                .iter()
+                .map(|carry| carry["address"].as_str())
+                .collect::<Vec<_>>(),
+            [Some("TIDE01"), Some("CHAN01")],
+            "each session's newest carry where that stands unfinished: not one refused, \
+             which never left, nor one carried again since, nor one on its way"
+        );
+        let cell = |session: &str, address: &str| {
+            live(&json!({"busy": true, "session": session, "addresses": [address]}))
+        };
+        let cases = [
+            ("the session carried", cell("s-1", "TIDE01"), "stuck"),
+            (
+                "one going by its address under another id, as one carried runs on",
+                cell("s-9", "tide01"),
+                "stuck",
+            ),
+            (
+                "one whose newest carry is stuck",
+                cell("s-6", "CHAN01"),
+                "stuck",
+            ),
+            (
+                "one whose carry was refused, which never left",
+                cell("s-4", "SKIF01"),
+                "moving",
+            ),
+            (
+                "one carried again since its refusal",
+                cell("s-2", "REEF02"),
+                "moving",
+            ),
+            ("one on its way", cell("s-3", "KELP01"), "moving"),
+            ("one never carried", cell("s-5", "LAMP01"), "moving"),
+        ];
+        for (what, record, want) in cases {
+            assert_eq!(stands_beside(&record, &failed), want, "{what}");
+        }
+        let beside = Beside {
+            now_ms: NOON,
+            failed: &failed,
+        };
+        let late = waiting(&[Some(NOON - 2 * HOUR)]);
+        assert!(
+            matches!(stuck(Session(&late), &beside), Some(Stuck::Late(..))),
+            "a job past its time is said before a carry that failed"
+        );
+        assert_eq!(
+            stuck(Session(&cell("s-1", "TIDE01")), &beside).and_then(|held| held.since()),
+            Some(NOON - HOUR),
+            "a carry holds its cell since it was ordered"
+        );
+    }
+
+    /// The node's cells say how each stands in words of their own, and
+    /// a paused one's has been `stuck` and is to be `paused` (VTE40Q,
+    /// 2026-12-14). This rule reads a session's record and never those
+    /// words, so a pause stands the same whatever a cell is called.
+    #[test]
+    fn a_pause_is_read_from_the_presence_and_never_from_what_its_cell_is_called() {
+        let paused = json!({"state": "paused"});
+        let parked = said(
+            &json!({"state": "parked", "paused": true}),
+            "standing",
+            "parked",
+        );
+        let called = |record: &Value, keys: &[(&str, Value)]| {
+            let mut record = record.clone();
+            for (key, value) in keys {
+                record[*key] = value.clone();
+            }
+            record
+        };
+        let words = [
+            ("nothing more", vec![]),
+            ("stuck, a word", vec![("stuck", json!("paused"))]),
+            (
+                "paused, and by whom",
+                vec![("paused", json!(true)), ("paused_by", json!("TIDE01"))],
+            ),
+        ];
+        for (what, keys) in words {
+            assert_eq!(
+                stands(&called(&live(&paused), &keys)),
+                "paused",
+                "one paused, its record saying {what}"
+            );
+            assert_eq!(
+                stands(&called(&parked, &keys)),
+                "paused",
+                "one that parked while paused, its record saying {what}"
+            );
+            assert_eq!(
+                stands(&called(&live(&json!({"busy": true})), &keys)),
+                "moving",
+                "one in a turn stands by its presence, its record saying {what}"
+            );
+        }
     }
 
     #[test]
@@ -679,7 +1019,8 @@ mod tests {
     fn a_parked_cell_whose_want_is_his_needs_him() {
         let mut record = live(&json!({"state": "parked", "wants": {"kind": "approval"}}));
         record["standing"] = json!("parked");
-        let stands = |put_off| stood(Session(&record), &JoelCan::default(), &[], put_off);
+        let none = Beside::default();
+        let stands = |put_off| stood(Session(&record), &JoelCan::default(), &[], put_off, &none);
         assert_eq!(stands(false), Standing::Needs, "as For You lists it");
         assert_eq!(
             stands(true),

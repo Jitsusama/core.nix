@@ -258,11 +258,18 @@ the two with no conflict and each shared file's change reads the same
 over that merge as at the head, as the road reads it; (2) in each file
 both moved since, no line main changed lies ten lines or fewer from one
 the head changed, in the merged file, and where one does, the file and
-both lines, the old-words list aside, which the first term holds;
-(3) no name a line the head takes out of a file of Rust
-defines, and no quoted string a line it takes out holds, is in a line
-main added since, and where one is, the name or the string, the file it
-left and main's first line with it; (4) `cargo check --all-targets
+both lines, the old-words list aside, which the first term holds, and,
+in the folder's pages (`PROTOCOL.md`, `RETRIES.md` and each under
+`protocol/`), two that are each rows of a table or that a blank line
+neither of them laid parts, which are passed over, counted and the
+nearest of each page named, since a row reads the same whatever lies
+near it, and the programs that pin a page's sentences read it with each
+line's end as a space, each pin a sentence of one paragraph;
+(3) no name a line the head takes out of a file of Rust under
+`mycelium/` defines, and no quoted string a line it takes out of any
+file there holds, is in a line main added under `mycelium/` since, and where one
+is, the name or the string, the file it left and main's first line with
+it; (4) `cargo check --all-targets
 --locked` in `mycelium/` of the merge's tree, which `ready` runs itself
 where a run is named, main moved a file of the head's since and the
 three before it passed.
@@ -335,8 +342,9 @@ at or before, the log holds the line `held against the base: nothing` (its
 run never checked the base out, so excused no failure by it), and main has
 moved since that base none of the paths its gate judges by main's own copy.
 A gate names as its base main as it ran, which lies past where the head left
-main whenever main moved meanwhile: such a pass is read as one over that
-fork, where main moved nothing under `harness/` nor any of those paths from
+main whenever main moved meanwhile, or, where main moved under its run, the
+main its whole gate began on: a pass whose base is past that fork is read as
+one over it, where main moved nothing under `harness/` nor any of those paths from
 the fork to the base, and the line says both commits. Only a commit main
 itself was at is such a base, never a pull's own commit that main took in.
 Main names those paths itself, a glob a line, in judged-by-main.txt among

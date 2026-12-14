@@ -278,7 +278,7 @@ async fn news_of_a_session_parked_in_reach_is_its_leaders_though_one_out_of_reac
 // nearer than the other, and the seat's leader goes by each name
 // of each. An `ended` that says nothing is no word of an end.
 #[tokio::test]
-async fn a_seat_is_led_by_each_name_of_each_session_out_of_reach_that_goes_by_the_one_it_says() {
+async fn a_session_is_led_by_each_name_of_each_session_out_of_reach_that_goes_by_the_one_it_says() {
     for under in ["ALT002", "ALT003"] {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (shared, _holdings) = led_worker_machine(dir.path(), Some("LEAD01")).await;

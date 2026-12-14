@@ -129,6 +129,10 @@ ShellRoot {
         Expect.same("one that says the record stopped is taken as that, with no count",
             [told.written(pass(0, { stopped: true })).stopped,
                 told.written(pass(0, { stopped: true })).items], [true, null]);
+        Expect.same("a pass's word of how many of them are driving or active changes nothing",
+            [pass(0, { active: 19 }), pass(0, { active: null }), pass(0, { active: "many" })]
+                .map(file => [told.written(file).items, told.written(file).stopped]),
+            [[51, false], [51, false], [51, false]]);
         const unread = [pass(0, { items: null }), pass(0, { items: -1 }), pass(0, { items: 1.5 }),
             pass(0, { items: "51" }), pass(0, { items: 2 ** 53 }), pass(0, { stopped: null }),
             pass(0, { stopped: "false" }), pass(0, { heartbeat: null }),

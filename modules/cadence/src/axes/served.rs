@@ -11,6 +11,13 @@
 //! owner is served by address, for Return to open the owner's quest in
 //! Agents, a step the shell is to take (6632bb36); until it does, Return
 //! copies the reading.
+//!
+//! The headline says how many of his are out as a number too (`out`),
+//! for what judges by it and reads no words, as the agents' Health does,
+//! and whether it is a reading at all (`unread`): not where none of his
+//! readings was read, since nothing of his out is then no judgement of
+//! his side. cadence-spec says the same of a headline it kept over a
+//! read that failed, or that nothing watches any more.
 
 use std::collections::BTreeMap;
 
@@ -59,6 +66,10 @@ pub fn made(axes: &[Axis], titles: &BTreeMap<String, String>, words: &Words) -> 
         } else {
             words.said("spec:head", "head", &[("count", &count)])
         },
+        // The count as a number, so what judges by it parses no words,
+        // and whether any reading of his stands behind it.
+        "out": out,
+        "unread": !axes.iter().flat_map(|axis| &axis.readings).any(Reading::judges),
     });
     if out > 0 {
         head["glyph"] = json!("failed");
@@ -304,6 +315,54 @@ mod tests {
         assert!(
             made.head.get("glyph").is_none(),
             "no mark while none of his is out"
+        );
+    }
+
+    // The headline says its count as a number too, so what reads it for
+    // a judgement, as the agents' Health does, parses no words.
+    #[test]
+    fn the_headline_says_how_many_of_his_are_out_as_a_number() {
+        let mut two = axes();
+        two[1].readings[0] = Reading::new("{} pi windows", Some(14.0), "", "OSPHT4")
+            .bar(Bar::AtMost(12.0))
+            .his();
+        let mut none = axes();
+        none.retain(|axis| axis.name != "time to done");
+        // Two of his out under the one axis are two, as readings are
+        // counted and not axes.
+        let mut both = axes();
+        both[0].readings.push(
+            Reading::new("{} asks nobody is on", Some(3.0), "", "WCJQSG")
+                .bar(Bar::AtMost(0.0))
+                .his(),
+        );
+        let out = |axes: &[Axis]| made(axes, &titles(), &words()).head["out"].clone();
+        assert_eq!(
+            [out(&axes()), out(&two), out(&none), out(&both)],
+            [json!(1), json!(2), json!(0), json!(2)],
+            "the headline didn't say how many of his readings are out as a number"
+        );
+    }
+
+    // A headline says whether it is a reading at all, as data: unread
+    // where none of his readings was read, though a stand-in was, since
+    // nothing of his out is then no judgement of his side; and read, in
+    // so many words, where one of his was.
+    #[test]
+    fn the_headline_says_it_is_unread_where_none_of_his_was_read() {
+        let mut unjudged = axes();
+        unjudged.retain(|axis| axis.name == "security" || axis.name == "polish");
+        let said = |axes: &[Axis]| {
+            let head = made(axes, &titles(), &words()).head;
+            ["unread", "out", "said"].map(|fact| head[fact].clone())
+        };
+        assert_eq!(
+            [said(&unjudged), said(&axes())],
+            [
+                [json!(true), json!(0), json!("all in spec")],
+                [json!(false), json!(1), json!("1 reading out of spec")],
+            ],
+            "a headline with none of his readings read didn't say it is unread, or one read did"
         );
     }
 

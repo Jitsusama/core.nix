@@ -57,7 +57,7 @@ async fn an_unread_session_the_book_names_nobody_for_is_said_so_in_the_log() {
 // id as its orchestrator was told of itself (council 000052). It
 // falls to the book, as one that names an address of its own does.
 #[tokio::test(start_paused = true)]
-async fn a_seat_that_names_its_own_sessions_id_is_told_by_the_book() {
+async fn a_session_that_names_its_own_id_is_told_by_the_book() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
@@ -299,7 +299,7 @@ async fn a_session_whose_id_and_first_address_another_lists_is_still_told_by_the
 // lead it names is told only where another session answers to it,
 // and such a one is told by the book.
 #[tokio::test(start_paused = true)]
-async fn a_seat_that_names_a_lead_no_session_answers_to_is_told_by_the_book() {
+async fn a_session_that_names_a_lead_no_session_answers_to_is_told_by_the_book() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
@@ -322,7 +322,7 @@ async fn a_seat_that_names_a_lead_no_session_answers_to_is_told_by_the_book() {
 // And where the book names nobody for its hold, the log says what
 // it named and why that cell is not told.
 #[tokio::test(start_paused = true)]
-async fn a_seat_that_names_a_lead_no_session_answers_to_is_said_so_in_the_log() {
+async fn a_session_that_names_a_lead_no_session_answers_to_is_said_so_in_the_log() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
@@ -418,7 +418,7 @@ async fn a_session_that_lists_its_lead_is_told_of_to_lead_and_book_where_the_rea
 // (council 000056). The id of a session the store reads is that
 // session's.
 #[tokio::test(start_paused = true)]
-async fn a_seat_that_lists_its_leads_sessions_id_is_told_of_to_that_lead() {
+async fn a_session_that_lists_its_leads_sessions_id_is_told_of_to_that_lead() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
@@ -441,7 +441,7 @@ async fn a_seat_that_lists_its_leads_sessions_id_is_told_of_to_that_lead() {
 // 000056). The starter is told, in a notice that says the node
 // can't read the presence.
 #[tokio::test(start_paused = true)]
-async fn what_a_presence_that_reads_as_no_sessions_lists_is_not_the_seats_own() {
+async fn what_a_presence_that_reads_as_no_sessions_lists_is_not_the_sessions_own() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();

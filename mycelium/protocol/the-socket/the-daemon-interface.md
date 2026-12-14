@@ -182,7 +182,8 @@ stays one while any cell shares it. Each machine keeps its own copy, so
 one is known by its key alone, such as `quest:<id>` for a quest's
 scratch folder: its name is `files.<key>`, its short name the key, and
 its title what more of its cells say it is `for` than say anything
-else, or none given where two things are said as often or none says. A key
+else, or none given where two things are said as often or none
+says. A key
 is 3 to 96 letters, digits, colons, dashes and underscores, beginning
 with a letter or digit and saying its kind, a colon and what it is of,
 as `quest:<id>`, so its short name is never a group's, as no group's
@@ -395,6 +396,15 @@ such subjects would spend about 115 MB on them, some 107 MB more than
 the same count of 30-character subjects. The `hub` kind holds each
 different subject again in records of its own, which these figures
 leave out.
+
+A list read on a machine linked as a worker is thinner than the one
+its maker reads, and nothing on it says so. Such a machine is told
+most sessions of another machine as a stub (A Link), which holds no
+`mission`; it is told no `usage` of a session of the machine that
+made it, stub or whole; and no link carries `made_by` or `asked_by`,
+which each node says of its own book of starts alone. So there a cell
+that says none of the four may have one all the same, and a reader
+rests nothing on its being left out.
 
 The `tie` kind holds who talked with whom in the last day, made from the
 messages the node holds: never what a message said, nor its id, only

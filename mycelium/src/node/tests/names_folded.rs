@@ -179,7 +179,7 @@ async fn a_holder_that_arrived_takes_no_address_of_a_holder_that_did_not() {
 // WADE01 talked with REEF01. The address is one fit, not two (our
 // round on this test's change, F3, F7, F12, F16, F18).
 #[tokio::test]
-async fn a_holder_kept_from_its_cell_is_seated_by_the_address_it_is_heard_under() {
+async fn a_holder_kept_from_its_cell_stands_by_the_address_it_is_heard_under() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (mut shared, store, _) = skiff_asked_of_both(dir.path());
     let stayed = says("s-wade", &["WADE01"], &["harbour:tides"]);
@@ -211,7 +211,7 @@ async fn a_holder_kept_from_its_cell_is_seated_by_the_address_it_is_heard_under(
 // (our round on the change before, F2, F8, F11): the hubs left it at
 // its id, which is no address, so it held no seat at all.
 #[tokio::test]
-async fn a_holder_that_arrived_going_by_no_address_is_seated_as_its_cell() {
+async fn a_holder_that_arrived_going_by_no_address_stands_as_its_cell() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (mut shared, store, _) = skiff_asked_of_both(dir.path());
     let came = says("a-wade", &["wade-01"], &["harbour:tides"]);

@@ -202,6 +202,31 @@ mod tests {
     }
 
     #[test]
+    fn a_second_line_that_counts_a_part_is_kept_in_the_opening() {
+        // As the machine that keeps the record writes it now: the part of the first line's
+        // items whose quests are driving or active, on a line of its own under it.
+        let whole = WHOLE.replacen(
+            "\n\n",
+            "\nDRIVING OR ACTIVE AMONG THEM: 1 item in 1 quest\n\n",
+            1,
+        );
+        let record = Record::of(&whole, 0).expect("it ends as a whole record does");
+        assert_eq!(
+            record.opening()[..3],
+            [
+                "OPEN WORK WITH NO LIVE OWNER: 3 items in 2 quests",
+                "DRIVING OR ACTIVE AMONG THEM: 1 item in 1 quest",
+                ""
+            ]
+        );
+        assert_eq!(
+            record.opening().last().map(String::as_str),
+            Some("  1. What you type in    3 items in 2 quests")
+        );
+        assert_eq!(counted(&record.lines[0]), Some((3, 2)));
+    }
+
+    #[test]
     fn a_record_with_no_list_is_all_opening() {
         let record = Record::of("NOTHING IS OPEN\n\nRead today.\n\nEnd of the record.\n", 0)
             .expect("it ends as a whole record does");

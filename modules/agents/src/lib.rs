@@ -82,7 +82,8 @@
 //! - `network_page`: one network's page, part by part.
 //! - `machines_place`: the place Machines, this one first, the idle folded.
 //! - `machine_page`: one machine's page, part by part.
-//! - `health`: the place Health, ten checks judged as `system status` does.
+//! - `health`: the place Health, nine checks, each by its source's judgement.
+//! - `signs`: what Health reads of what other programs already judge.
 //! - `footprint`: the place Footprint, what the whole takes of its machines.
 //! - `node`: the node followed, every kind of record Agents reads of it.
 //! - `measured`: the node's machines and the agents' holds, as last told.
@@ -153,6 +154,7 @@ pub mod served;
 pub mod session;
 pub mod shape;
 pub mod shut;
+pub mod signs;
 pub mod sources;
 pub mod spacing;
 pub mod spoken;

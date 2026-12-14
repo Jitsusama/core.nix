@@ -281,7 +281,14 @@ impl<'s, 'a> Page<'s, 'a> {
             _ => (Some(page::CAUTION), "alert"),
         };
         if side.is_empty() {
-            side.push(said(spoken.word("agents:health/allWell")));
+            // A node yet to say a machine has ruled none of these out of
+            // reach, as Health's own headline has it.
+            let unread = !runs_on.is_empty() && self.survey.machines.is_empty();
+            side.push(said(if unread {
+                spoken.unread()
+            } else {
+                spoken.word("agents:health/allWell")
+            }));
         }
         // What it says is the whole of it: nothing stands under this row.
         let health = self.part("health").side(side);
@@ -461,6 +468,29 @@ mod tests {
                 {"said": "1 stuck", "hue": "warning"},
             ]),
             "dory, which it runs on, is out of reach"
+        );
+        let unsaid = Survey {
+            machines: Vec::new(),
+            ..read.survey()
+        };
+        let charts = place(&unsaid, "repo.charts").expect("charts is listed");
+        assert_eq!(
+            side(&charts, "health"),
+            &json!([{"said": "\u{2026}"}]),
+            "a node yet to say a machine has ruled none it runs on out of reach"
+        );
+        let adrift = json!({"name": "outside.post", "shape": "outside", "short": "post",
+            "cells": [], "machines": []});
+        let unsaid = Survey {
+            machines: Vec::new(),
+            networks: vec![&adrift],
+            ..read.survey()
+        };
+        let post = place(&unsaid, "outside.post").expect("the post's network is listed");
+        assert_eq!(
+            side(&post, "health"),
+            &json!([{"said": "all well"}]),
+            "one that runs on no machine waits on none to be said"
         );
     }
 }

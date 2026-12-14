@@ -159,15 +159,71 @@ fn froze(frozen: &Frozen, status: &Status) -> Notice {
         .iter()
         .find(|filesystem| filesystem.path == frozen.path)
         .map_or_else(|| "little".to_owned(), |filesystem| shown(filesystem.free));
-    Notice {
-        summary: format!("Froze {}, which was filling {}", frozen.name, lower(&disk)),
-        body: format!(
-            "{disk} had {free} free and nothing else was safe to clear. {} carries on by \
-             itself once there's room, or now if you run disk-guard thaw.",
-            frozen.name
+    let writer = unlinked(&frozen.name);
+    said(
+        &format!("Froze {writer}, which was filling {}", lower(&disk)),
+        &format!(
+            "{disk} had {free} free and nothing else was safe to clear. {writer} carries on \
+             by itself once there's room, or now if you run disk-guard thaw."
         ),
-        urgency: Urgency::Critical,
+        Urgency::Critical,
+    )
+}
+
+/// A notice of `summary` and `body` as plain text on one line each,
+/// whatever they hold that another process chose: a writer's name, a
+/// tool's last words.
+fn said(summary: &str, body: &str, urgency: Urgency) -> Notice {
+    Notice {
+        summary: plain(summary),
+        body: plain(body),
+        urgency,
     }
+}
+
+/// `text` as a notification server draws nothing of but its words. One
+/// may read markup in what it's sent, so each `<` and `>` is said as
+/// the single quotation mark that looks like it, which no server reads
+/// as a tag and which keeps the guard's own `<41 bytes left out>`
+/// readable, and an `&` that could begin an entity as `?`: one in an
+/// address's query begins none and stays, so the address still names
+/// what it did. What the terminal kit keeps from a terminal is said as
+/// a space, as on a line of a command's: a control, a line or paragraph
+/// separator and a mark that turns a run of text about among them,
+/// with which a name wrote a line of its own or reversed the guard's.
+fn plain(text: &str) -> String {
+    let seen = terminal_kit::layout::blanked(text);
+    let mut said = String::with_capacity(seen.len());
+    for (at, c) in seen.char_indices() {
+        said.push(match c {
+            '<' => '\u{2039}',
+            '>' => '\u{203a}',
+            '&' if begins_entity(&seen[at + 1..]) => '?',
+            _ => c,
+        });
+    }
+    said
+}
+
+/// Whether an `&` followed by `rest` could begin an entity a server
+/// decodes into another character: a name of letters and digits, or
+/// `#` and a number, closed by `;`.
+fn begins_entity(rest: &str) -> bool {
+    let name = rest.strip_prefix('#').unwrap_or(rest);
+    let ends = name.find(|c: char| !c.is_ascii_alphanumeric());
+    ends.is_some_and(|ends| ends > 0 && name[ends..].starts_with(';'))
+}
+
+/// A name another process chose, or words that hold one, with no bare
+/// address in it: the desktop's own server makes a link of an address
+/// begun `http://` or `https://`, and a process names itself. An
+/// entity that would spell one's colon goes as any does. Another
+/// server may link more, a bare host among it, which this doesn't
+/// stop. A tool's last words keep their address, which says where its
+/// failure was, and is the word of a command the guard's own settings
+/// name.
+fn unlinked(name: &str) -> String {
+    name.replace("://", "?//")
 }
 
 /// The notice of a disk nearly or critically full, before its pass ends.
@@ -175,23 +231,23 @@ fn full(filesystem: &FilesystemStatus) -> Notice {
     let disk = disk(&filesystem.path);
     let free = shown(filesystem.free);
     if filesystem.band == Band::CriticallyFull {
-        Notice {
-            summary: format!("{disk} is critically full"),
-            body: format!(
+        said(
+            &format!("{disk} is critically full"),
+            &format!(
                 "{free} free, and saves may fail. The guard is clearing what it can, and \
                  freezes whatever is filling the disk if that isn't enough."
             ),
-            urgency: Urgency::Critical,
-        }
+            Urgency::Critical,
+        )
     } else {
-        Notice {
-            summary: format!("{disk} is nearly full"),
-            body: format!(
+        said(
+            &format!("{disk} is nearly full"),
+            &format!(
                 "{free} free. The guard is clearing everything it safely can; nothing is \
                  needed from you yet."
             ),
-            urgency: Urgency::Normal,
-        }
+            Urgency::Normal,
+        )
     }
 }
 
@@ -209,7 +265,6 @@ fn passed(last: &LastPass, after: &Status) -> Notice {
     } else {
         Urgency::Normal
     };
-    // Plain text: a notification server may show markup as it's written.
     if let Some(failing) = &last.failing {
         let cleared = match (unmeasured(last), last.freed) {
             (Some(took), _) => took,
@@ -221,25 +276,25 @@ fn passed(last: &LastPass, after: &Status) -> Notice {
         } else {
             ""
         };
-        return Notice {
-            summary: format!("Clearing {} is failing", lower(&disk)),
-            body: format!(
+        return said(
+            &format!("Clearing {} is failing", lower(&disk)),
+            &format!(
                 "{cleared}, with {free} free: {} of the {} things the guard tried failed{timing}. \
                  The last said: {}. disk-guard journal says more.",
                 failing.failed, failing.tried, failing.last
             ),
             urgency,
-        };
+        );
     }
     if last.end == "reached" {
-        return Notice {
-            summary: format!("Made room on {}", lower(&disk)),
-            body: format!(
+        return said(
+            &format!("Made room on {}", lower(&disk)),
+            &format!(
                 "Cleared {} of builds and caches; {free} free now. Nothing is needed from you.",
                 shown(last.freed)
             ),
             urgency,
-        };
+        );
     }
     let cleared = match (unmeasured(last), last.freed) {
         (Some(took), _) => format!("{took}, and only {free} is free"),
@@ -274,20 +329,14 @@ fn passed(last: &LastPass, after: &Status) -> Notice {
             "{cleared}. The guard ran as long as one pass may and takes up the rest at its \
              next look; nothing is needed from you yet."
         ),
-        // Stopped as it is meant to, and due again: once that is over,
-        // or at once where the disk has become nearly full since.
-        "stopped" if last.gave_way.is_some() => format!(
-            "{cleared}. The guard's pass gave way to {}, and takes this disk up again \
-             at its next pass; nothing is needed from you yet.",
-            last.gave_way.as_deref().unwrap_or_default()
-        ),
+        "stopped" if last.gave_way.is_some() => gave_way(&cleared, last),
         failed => format!("{cleared}. The guard {failed}. disk-guard journal says more."),
     };
     // Left short, whoever is filling it is worth knowing.
     let body = match &after.writer {
         Some(writer) => format!(
             "{what} {} (pid {}) is writing most, at {} a second.",
-            writer.name,
+            unlinked(&writer.name),
             writer.pid,
             shown(whole(writer.rate))
         ),
@@ -299,11 +348,30 @@ fn passed(last: &LastPass, after: &Status) -> Notice {
         _ if last.end == "exhausted" => "filling, with nothing left to clear",
         _ => "still filling",
     };
-    Notice {
-        summary: format!("{disk} is {still}"),
-        body,
-        urgency,
-    }
+    said(&format!("{disk} is {still}"), &body, urgency)
+}
+
+/// What is told of `last`, a pass that gave way, after what it
+/// `cleared`. It stopped as it is meant to, and is due again. Short of
+/// nearly full that is once what it gave way to is over, since a hold
+/// keeps its next pass off for as long as it stands. From nearly full
+/// no hold keeps a reach off, so the guard is said to take the disk up
+/// at its next pass, which is true of every way, and a critically full
+/// disk isn't said to need nothing meanwhile. What it gave way to is
+/// worded to end a line, so it ends a sentence here.
+fn gave_way(cleared: &str, last: &LastPass) -> String {
+    let to = unlinked(last.gave_way.as_deref().unwrap_or_default());
+    let back = if last.band < Band::NearlyFull {
+        format!("The guard comes back to this disk after what its pass gave way to: {to}.")
+    } else {
+        format!("Its pass gave way to {to}. The guard takes this disk up again at its next pass.")
+    };
+    let asks = if last.band == Band::CriticallyFull {
+        "Delete something you don't need meanwhile; disk-guard plan lists what's left."
+    } else {
+        "Nothing is needed from you yet."
+    };
+    format!("{cleared}. {back} {asks}")
 }
 
 /// A disk as people know it, at the start of a sentence. A notice is the

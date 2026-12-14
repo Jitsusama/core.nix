@@ -224,16 +224,29 @@ feed speaks.
   sample; today and the month begin at the UTC clock hour that holds
   local midnight; two samples over an hour apart count nothing between
   them. `notes` say that, with what the table doesn't price, a file
-  that isn't there, samples that couldn't be read and why, and the
+  that isn't there, samples that weren't taken in and why, and the
   lines that didn't read: one that's no sample, one stamped over five
   minutes ahead of the clock, and one longer than the eight megabytes
   a pass takes, each passed over and counted as the file stands, so
   the count goes with a file emptied or gone. Only a plain file is
-  opened, since a pipe at that path would wait for its writer and stop
-  the watch. The five minutes are held against the clock as a pass
+  read: the path is opened without waiting and what was opened is
+  asked what it is, since a pipe there would wait for its writer and
+  stop the watch; a terminal there isn't made the watch's own. The five
+  minutes are held against the clock as a pass
   begins, so a pass whose clock is wrong loses the samples it reads
-  then, and deletes the hours its clock calls old; a last sample kept
-  ahead of the clock is let go. Rent joins no budget, cap, forecast or
+  then, and deletes the hours its clock calls old. A last sample kept
+  ahead of the clock is let go where the reading goes on from where it
+  stopped; where the file is read from its start it stands, as the one
+  mark of what was counted, through every pass that reading takes and
+  until the length the file had as it began is passed, so a file read
+  again counts nothing twice however long it is. A file met
+  part-written and grown since reads as one that gained samples, so
+  under a clock gone back what it grew by is counted again. A clock
+  gone back and a sample once stamped ahead can't be told apart, and
+  either way the error is the size of the clock's fault; while the last
+  sample is ahead of the clock the notes say its stamp.
+  Machines of one name are one in `rent`, their rates summed. Rent
+  joins no budget, cap, forecast or
   finding, and nothing reads `rent` yet. `src/rent.rs` prices a span,
   `src/rent_kept.rs` reads the file and keeps the hours.
 - **Waste.** Each cache write gets a cause: a compaction, a pause longer

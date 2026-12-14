@@ -1345,65 +1345,30 @@ def test_a_machines_way_out_is_the_mycelium_map_and_m_takes_it(network_page: Pag
     expect(network_page.locator("#outline .ways"), "a way out led nowhere").to_have_count(0)
 
 
-def test_a_key_tapped_in_the_list_of_keys_does_what_pressing_it_does(network_page: Page) -> None:
-    """The list the head's Keys opens names each key, and a tap on one closes it and acts."""
+def test_a_key_pressed_with_the_list_of_keys_up_puts_it_away_and_acts(network_page: Page) -> None:
+    """The list the head's Keys shows goes at the key looked up, which acts as it does alone."""
     keys = network_page.locator("#keys")
     network_page.locator(".way-keys").click()
-    expect(keys, "Keys didn't open the list").to_be_visible()
-    keys.get_by_role("button", name="j", exact=True).click()
-    expect(keys, "a tapped key left the list open").to_be_hidden()
-    expect(cursor(network_page), "a tapped j didn't step").to_have_attribute(
+    expect(keys, "Keys didn't show the list").to_be_visible()
+    network_page.keyboard.press("j")
+    expect(keys, "j left the list up").to_be_hidden()
+    expect(cursor(network_page), "j under the list didn't step").to_have_attribute(
         "data-id", named("storey", MAIN)
     )
+    network_page.locator("#outline").focus()
     network_page.keyboard.press("?")
-    expect(keys, "? didn't open the list").to_be_visible()
-    keys.get_by_role("button", name="Return", exact=True).click()
-    expect(storey(network_page, MAIN), "a tapped Return didn't open the row").to_have_class(OPEN)
-    expect(
-        network_page.locator("#outline"), "the keys didn't go back to the outline"
-    ).to_be_focused()
+    expect(keys, "? didn't show the list").to_be_visible()
+    network_page.keyboard.press("Enter")
+    expect(keys, "Return left the list up").to_be_hidden()
+    expect(storey(network_page, MAIN), "Return under the list didn't open the row").to_have_class(
+        OPEN
+    )
     network_page.keyboard.press("?")
     network_page.keyboard.press("Escape")
-    expect(keys, "Escape didn't close the list").to_be_hidden()
+    expect(keys, "Escape left the list up").to_be_hidden()
     expect(storey(network_page, MAIN), "Escape on the list stepped the page out").to_have_class(
         OPEN
     )
-
-
-def test_the_keys_in_the_list_of_keys_are_one_stop_for_tab(network_page: Page) -> None:
-    """Tab passes the keys the list offers in one press; the arrows, Home and End step them."""
-    # Before the list is ever opened, so no focus of its opening has chosen the stop.
-    stops = network_page.locator('#keys dt [role=button][tabindex="0"]')
-    expect(stops, "Tab stops on more than one of the list's keys").to_have_count(1)
-    network_page.locator(".way-keys").click()
-    taps = network_page.locator("#keys dt [role=button]")
-    expect(taps, "the list's keys weren't made pressable").to_have_text(
-        ["j", "k", "g", "G", "Return", "-", "/", "m", "o"]
-    )
-    taps.first.focus()
-    network_page.keyboard.press("ArrowDown")
-    expect(taps.nth(1), "an arrow didn't move to the next key").to_be_focused()
-    network_page.keyboard.press("End")
-    expect(taps.last, "End didn't move to the last key").to_be_focused()
-    network_page.keyboard.press("ArrowRight")
-    expect(taps.first, "an arrow past the last key didn't come round to the first").to_be_focused()
-    network_page.keyboard.press("ArrowUp")
-    network_page.keyboard.press("Home")
-    expect(taps.first, "Home didn't move to the first key").to_be_focused()
-    # The outline's keys stay its own under the list: none of those arrows stepped its cursor.
-    expect(cursor(network_page), "an arrow on a key stepped the outline").to_have_attribute(
-        "data-id", named("storey", UPSTAIRS)
-    )
-    # A chord is the browser's own, and no step among the keys.
-    network_page.keyboard.press("Alt+ArrowDown")
-    network_page.keyboard.press("Shift+ArrowDown")
-    expect(taps.first, "a chord stepped among the keys").to_be_focused()
-    network_page.keyboard.press("ArrowDown")
-    network_page.keyboard.press("Tab")
-    left = network_page.evaluate("() => document.activeElement.closest('#keys dt') === null")
-    assert left, "Tab stopped on a second key in the list of keys"
-    network_page.keyboard.press("Shift+Tab")
-    expect(taps.nth(1), "Tab back didn't come to the key last left").to_be_focused()
 
 
 # Where each row's own line stands.
@@ -2744,7 +2709,7 @@ def test_a_first_visit_waits_unseen_until_the_house_draws_or_the_reader_acts(
     drawn = "#outline [role=treeitem]"
     # Whether the list of keys is open, which a press on Keys does, and whether the skip link
     # was followed, which Return on it does.
-    listed = "() => document.getElementById('keys').open"
+    listed = "() => document.getElementById('keys').matches(':popover-open')"
     skipped = "() => location.hash === '#outline'"
     held = live_page.readied(live_page.CAP_HELD, silent=True)
     visits: list[tuple[Callable[[Page], None], Callable[[Page], None]]] = [

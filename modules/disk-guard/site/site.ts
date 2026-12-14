@@ -13,8 +13,6 @@ import { type Action, type Actions, listen } from "../../local-sites/kit/keys.ts
 import { rowsOf } from "../../local-sites/kit/outline.ts";
 import type { Held, Moved } from "../../local-sites/kit/records.ts";
 import { tell } from "../../local-sites/kit/status.ts";
-import { closing, pressable } from "../../local-sites/kit/steps.ts";
-import { themeSwitch } from "../../local-sites/kit/theme.ts";
 import { minus, Walk } from "../../local-sites/kit/walk.ts";
 import { caveatOf, outline, placesOf } from "./draw.ts";
 import { escaped } from "./hold.ts";
@@ -56,7 +54,7 @@ const disks = element("#disks", HTMLElement);
 const ledeLine = element("#lede", HTMLParagraphElement);
 const waiting = element("#waiting", HTMLParagraphElement);
 const caveat = element("#caveat", HTMLParagraphElement);
-const keys = element("#keys", HTMLDialogElement);
+const keys = element("#keys", HTMLDivElement);
 /** What stands where the outline would while no disk is drawn, as the page opened. */
 const OPENING = { lede: ledeLine.innerHTML, waiting: waiting.innerHTML };
 
@@ -453,22 +451,3 @@ new ResizeObserver(([sized]) => {
   }
 }).observe(tree);
 document.fonts.ready.then(() => fitNames(tree));
-
-themeSwitch();
-
-// A tap on j, k, a, g or G in the list of keys does what typing it does: that list closes
-// first, and the outline takes the keys after. A digit may do nothing, so takes no tap.
-pressable(
-  "#keys dt kbd",
-  closing(
-    keys,
-    seen({
-      j: () => walk.step(1),
-      k: () => walk.step(-1),
-      a: toOver,
-      g: () => walk.step(Number.NEGATIVE_INFINITY),
-      G: () => walk.step(Number.POSITIVE_INFINITY),
-    }),
-  ),
-  () => tree.focus({ preventScroll: true }),
-);

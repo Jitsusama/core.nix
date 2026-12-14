@@ -20,9 +20,10 @@
 //! moved since the run, no line main changed lies ten lines or fewer
 //! from one the head changed, in the merged file: the old-words list
 //! aside, whose lines each stand alone and which the first term
-//! holds, by its own lines where its id moved (`list.rs`). (3) No
-//! name and no
-//! quoted string the head takes out is in a line main added since.
+//! holds, by its own lines where its id moved (`list.rs`), and, in
+//! the folder's pages, two that are each rows of a table or that a
+//! blank line parts. (3) No name and no quoted string the head takes out
+//! under the folder is in a line main added there since.
 //! (4) `cargo check --all-targets` ends 0 on the merge's tree: run
 //! here, in that tree's own shell (`past/check.rs`), where a run is
 //! named, main moved a file of the head's since and the three
@@ -38,6 +39,18 @@
 //! and no line it lays does, counted as it is written. So a method
 //! named as a hundred others are fails the term where main lays a
 //! line with that word, and the run is made again as it was before.
+//!
+//! Two heads that each lay a row of one table of `RETRIES.md` lay
+//! them a few lines apart, and a row of a table reads the same
+//! whatever row lies near it. A sentence doesn't: the programs that
+//! pin the pages' sentences read a page with each line's end as a
+//! space, and a pin is a sentence of one paragraph, so two lines of
+//! a page that no blank line parts are held as code's are. A blank
+//! line parts two changes only where neither laid it: a head that
+//! splits a paragraph where it rewords it moved the sentence main
+//! reworded. And the crate is compiled alone, so a name it
+//! loses that a line outside the folder holds is another thing of
+//! that name.
 //!
 //! Where main moved the old-words list under a head that moves it,
 //! the road asks the list's program on the merge with the main read,
@@ -59,6 +72,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
+use std::ops::Range;
 use std::path::Path;
 
 use super::{JUDGED, Meeting, REMADE, files, listed, shown};
@@ -203,6 +217,71 @@ fn span((first, last): (usize, usize)) -> String {
     }
 }
 
+/// What is said of the old-words list, passed over by the second
+/// term.
+const LIST_ASIDE: &str = " the old-words list aside, which the first term holds,";
+
+/// What two changes near each other in a page are, that the second
+/// term passes over.
+const PASSED_OVER: &str = "rows of a table, or lines a blank line parts from the head's";
+
+/// What two changes near each other in a page aren't, that fail the
+/// second term.
+const READ_TOGETHER: &str = ", with no blank line between them and not each a row of a table";
+
+/// What the second term found.
+#[derive(Default)]
+struct Near {
+    /// Of each file that fails it, the nearest two changes that do.
+    failed: Vec<String>,
+    /// How many pairs near each other it passed over in pages.
+    pairs: usize,
+    /// How many pages hold such a pair.
+    pages: usize,
+    /// Of each such page, the nearest two it passed over.
+    over: Vec<String>,
+}
+
+/// Two changes of one file, one the head's and one main's, and how
+/// many lines lie between them.
+type Pair<'a> = (usize, &'a lines::Change, &'a lines::Change);
+
+/// The two of `pairs` with the fewest lines between them.
+fn nearest(pairs: Vec<Pair<'_>>) -> Option<Pair<'_>> {
+    pairs.into_iter().min_by_key(|(lies, ..)| *lies)
+}
+
+/// Whether each line `change` takes out or lays is a row of a table.
+fn rows(change: &lines::Change) -> bool {
+    (change.out.iter().chain(&change.laid)).all(|line| line.starts_with('|'))
+}
+
+/// The lines of the merged file that lie between two changes and
+/// that neither laid: from the one after the last the earlier lays
+/// to the one before the first the later does. A change that lays
+/// none lies between the line it took lines out after and the next,
+/// which both stood.
+fn stood(one: &lines::Change, other: &lines::Change) -> Range<usize> {
+    let (earlier, later) = if one.at <= other.at {
+        (one, other)
+    } else {
+        (other, one)
+    };
+    let from = earlier.at + earlier.laid.len().max(1);
+    let to = later.at + usize::from(later.laid.is_empty());
+    from..to
+}
+
+/// Whether a blank line of `page`, the merged file's lines, parts
+/// two changes: one that lies between them and that neither laid.
+fn parted(page: &[&str], one: &lines::Change, other: &lines::Change) -> bool {
+    stood(one, other).any(|line| {
+        line.checked_sub(1)
+            .and_then(|before| page.get(before))
+            .is_some_and(|text| text.trim().is_empty())
+    })
+}
+
 /// How many lines lie from one span to the other: none where they
 /// share a line.
 fn apart(one: (usize, usize), other: (usize, usize)) -> usize {
@@ -232,40 +311,96 @@ fn same<'a>(met: &Meeting, tree: Option<&'a str>) -> Result<&'a str, String> {
     }
 }
 
-/// The second term's failures: of each of `both` where a line main
+/// What the second term finds in `both`: of each where a line main
 /// changed since the tree `ran` lies near one the head changed, in
-/// the merge's `tree`, the nearest two.
-fn near(met: &Meeting, tree: &str, ran: &str, both: &[&str]) -> Result<Vec<String>, String> {
-    let mut failed = Vec::new();
+/// the merge's `tree`, the nearest two. In a page, two that are each
+/// rows of a table, or that a blank line neither laid parts, are
+/// passed over, counted, and the nearest of them named: a row reads
+/// the same whatever lies near it, and no sentence a program pins
+/// wraps over a blank line.
+fn near(met: &Meeting, tree: &str, ran: &str, both: &[&str]) -> Result<Near, String> {
+    let mut found = Near::default();
     for &file in both {
-        let spans = |from: &str| {
-            lines::between(&met.repo, from, tree, Some(file)).map(|changes| {
-                changes
-                    .iter()
-                    .map(lines::Change::covers)
-                    .collect::<Vec<_>>()
-            })
-        };
-        let (heads, mains) = (spans(&met.main)?, spans(ran)?);
-        let nearest = heads
+        let changes = |from: &str| lines::between(&met.repo, from, tree, Some(file));
+        let (heads, mains) = (changes(&met.main)?, changes(ran)?);
+        let mut pairs: Vec<Pair> = heads
             .iter()
             .flat_map(|head| {
                 mains
                     .iter()
-                    .map(move |main| (apart(*head, *main), head, main))
+                    .map(move |main| (apart(head.covers(), main.covers()), head, main))
             })
-            .min_by_key(|(lies, ..)| *lies);
-        if let Some((lies, head, main)) = nearest.filter(|(lies, ..)| *lies <= NEAR) {
-            failed.push(format!(
-                "in {} main's {} and the head's {} lie {} apart",
+            .filter(|(lies, ..)| *lies <= NEAR)
+            .collect();
+        let page = super::page(file);
+        let mut over: Vec<Pair> = Vec::new();
+        if page && !pairs.is_empty() {
+            let merged = crate::said_at(&met.repo, &["show", &format!("{tree}:{file}")])?;
+            let merged: Vec<&str> = merged.lines().collect();
+            (over, pairs) = pairs.into_iter().partition(|(_, head, main)| {
+                (rows(head) && rows(main)) || parted(&merged, head, main)
+            });
+        }
+        found.pairs += over.len();
+        found.pages += usize::from(!over.is_empty());
+        if let Some((_, head, main)) = nearest(over) {
+            found.over.push(format!(
+                "in {} main's {} and the head's {}",
                 plainly(file),
-                span(*main),
-                span(*head),
-                counted(lies, "line")
+                span(main.covers()),
+                span(head.covers())
+            ));
+        }
+        if let Some((lies, head, main)) = nearest(pairs) {
+            found.failed.push(format!(
+                "in {} main's {} and the head's {} lie {} apart{}",
+                plainly(file),
+                span(main.covers()),
+                span(head.covers()),
+                counted(lies, "line"),
+                if page { READ_TOGETHER } else { "" }
             ));
         }
     }
-    Ok(failed)
+    Ok(found)
+}
+
+/// The second term as it is told, and whether it passed, of `both`
+/// over the merge's `tree` since the tree `ran`. The list's lines
+/// each stand alone, and the first term held them by their own: no
+/// nearness there fails a run.
+fn second(met: &Meeting, tree: &str, ran: &str, both: &[&str]) -> Result<(bool, String), String> {
+    let others: Vec<&str> = (both.iter().copied())
+        .filter(|file| !super::list::is(file))
+        .collect();
+    let found = near(met, tree, ran, &others)?;
+    if !found.failed.is_empty() {
+        let failed = listed(found.failed.into_iter());
+        return Ok((false, format!("(2) FAILED: {failed}")));
+    }
+    let aside = if others.len() < both.len() {
+        LIST_ASIDE
+    } else {
+        ""
+    };
+    let over = if found.pairs == 0 {
+        String::new()
+    } else {
+        format!(
+            ", passing over {} in {} (the nearest {}): {PASSED_OVER}",
+            counted(found.pairs, "pair"),
+            counted(found.pages, "page"),
+            listed(found.over.into_iter())
+        )
+    };
+    Ok((
+        true,
+        format!(
+            "(2) passed: in the {} both moved since,{aside} no line main changed lies \
+             {NEAR} lines or fewer from one the head changed, in the merged file{over}",
+            files(others.len())
+        ),
+    ))
 }
 
 /// What a head takes out: each name and each quoted string, with the
@@ -353,7 +488,8 @@ fn unnamed(taken: &Taken, mains: &[lines::Change]) -> Result<String, Vec<String>
     let failed: Vec<String> = names.chain(strings).collect();
     if failed.is_empty() {
         Ok(format!(
-            "none of the {} and {} the head takes out is in one of the {} main added since",
+            "none of the {} and {} the head takes out under {JUDGED} is in one of the {} \
+             main added there since",
             counted(taken.names.len(), "name"),
             counted(taken.strings.len(), "quoted string"),
             counted(mains.iter().map(|change| change.laid.len()).sum(), "line")
@@ -543,31 +679,15 @@ fn read(
             short(&since.at)
         )
     })?;
-    // The list's lines each stand alone, and the first term held
-    // them by their own: no nearness in it fails a run.
-    let others: Vec<&str> = (both.iter().copied())
-        .filter(|file| !super::list::is(file))
-        .collect();
-    let aside = if others.len() == both.len() {
-        ""
-    } else {
-        " the old-words list aside, which the first term holds,"
-    };
-    let second = near(&met, tree, &ran, &others)?;
+    let (near, second) = second(&met, tree, &ran, &both)?;
+    // The crate is compiled alone: what a line outside the folder
+    // names is no name of its own.
+    let folder = Some(JUDGED.trim_end_matches('/'));
     let third = unnamed(
-        &taken(&lines::between(&met.repo, &met.base, commit, None)?),
-        &lines::between(&met.repo, &since.at, &met.main, None)?,
+        &taken(&lines::between(&met.repo, &met.base, commit, folder)?),
+        &lines::between(&met.repo, &since.at, &met.main, folder)?,
     );
-    let stands = second.is_empty() && third.is_ok();
-    let second = if second.is_empty() {
-        format!(
-            "(2) passed: in the {} both moved since,{aside} no line main changed lies \
-             {NEAR} lines or fewer from one the head changed, in the merged file",
-            files(others.len())
-        )
-    } else {
-        format!("(2) FAILED: {}", listed(second.into_iter()))
-    };
+    let stands = near && third.is_ok();
     let third = match third {
         Ok(passed) => format!("(3) passed: {passed}"),
         Err(failed) => format!("(3) FAILED: {}", listed(failed.into_iter())),
@@ -646,5 +766,7 @@ mod counted_tests;
 mod fourth_tests;
 #[cfg(test)]
 mod list_tests;
+#[cfg(test)]
+mod pages_tests;
 #[cfg(test)]
 mod tests;

@@ -37,3 +37,9 @@ Each lands behind a seam above, or as a seam of its own:
   mycelium's own, so an agent is swapped by changing one adapter
   ([A Session's
   Agent](coming-next/a-sessions-agent.md#a-sessions-agent)).
+- **The person's answer:** a session reads its person's answer as
+  a file in its inbox, which any process of its account can write;
+  next, a node keeps a line of each answer it wrote for the person
+  and says of one, when its session asks, whether the person gave
+  it ([The Person's
+  Answer](coming-next/the-persons-answer.md#the-persons-answer)).

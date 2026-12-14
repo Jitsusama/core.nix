@@ -75,7 +75,7 @@ fn its_session_refuses(dir: &Path) {
 // another session's, as fresh as it was: the seat's own asking is
 // let, as it was before either road read the other's carries.
 #[tokio::test]
-async fn a_carry_of_another_session_on_its_way_holds_no_seat_back() {
+async fn a_carry_of_another_session_on_its_way_holds_no_session_back() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let machine = skiff_given_a_session(dir.path(), &store).await;
@@ -106,7 +106,7 @@ async fn a_carry_of_another_session_on_its_way_holds_no_seat_back() {
 // and its session refuses it: a program's asking is let then, as it
 // was before a program's asking read a seat's own carries.
 #[tokio::test]
-async fn a_seats_own_carry_its_session_refused_holds_no_programs_back() {
+async fn a_sessions_own_carry_that_it_refused_holds_no_programs_back() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let machine = skiff_given_a_session(dir.path(), &store).await;
@@ -130,7 +130,7 @@ async fn a_seats_own_carry_its_session_refused_holds_no_programs_back() {
 // its own carry to tern, told, reads on its way, and once its session
 // refused it no carry of the seat does.
 #[tokio::test]
-async fn a_seats_own_carry_its_session_refused_reads_on_its_way_no_more() {
+async fn a_sessions_own_carry_that_it_refused_reads_on_its_way_no_more() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let machine = skiff_given_a_session(dir.path(), &store).await;

@@ -1,0 +1,89 @@
+/**
+ * One record of what sessions posted in the person's name: each review
+ * and each remark that landed on a change, when, from which session,
+ * on whose change, with what verdict where it is a review, and on what
+ * it went.
+ *
+ * A post once waited on the person's word each time, and that word
+ * was what told them of it. Now a session they are behind posts
+ * without it (extensions/review-integration/posting.ts), so what went
+ * is written here instead, for them to read after:
+ * `<state>/review/posted.jsonl`, a JSON line a post, appended. Nothing
+ * is told as it is written: no notice and no row, since a post they
+ * asked for is no news to ring them with. The verdict and the author
+ * are kept so that what reads the record can tell an approval of
+ * another's change from a comment.
+ *
+ * It holds no word of what was posted, which the change's own page
+ * shows, and is kept from other accounts as the session's logs are
+ * (0600). It is no proof of who posted: any process of the account
+ * can append to it. A line that can't be written is dropped, never
+ * failing a post that has landed. Nothing prunes it.
+ */
+
+import { appendFileSync, mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { stateDir } from "../../../internal/paths.ts";
+import { sessionAddress } from "../../../mesh/address.ts";
+
+/** What a post went on, as the record says it. */
+export type PostedOn =
+	/** The change is the person's own, or its author is on their list. */
+	| { readonly by: "list" }
+	/** A line of theirs in the session's log. */
+	| { readonly by: "line" }
+	/** Their ask of the session's start, as a node says it. */
+	| { readonly by: "start"; readonly from: string; readonly cell?: string }
+	/** A word this process heard them type, or was started on. */
+	| { readonly by: "word" };
+
+/** One post that landed. */
+export interface Posted {
+	/** The change it landed on, by its label. */
+	readonly change: string;
+	/** The change's page, where its host gives one. */
+	readonly url?: string;
+	/** A review, or a remark outside one: a comment, a reply, a reaction. */
+	readonly what: "review" | "remark";
+	/** How many sends of it landed. */
+	readonly landed: number;
+	/** What it went on. */
+	readonly on: PostedOn;
+	/** Who wrote the change, as its host names them, where it was read. */
+	readonly author?: string;
+	/** A review's verdict, as its draft said it, where it gave one. */
+	readonly verdict?: string;
+}
+
+/** Where the record is kept. */
+export function postedFile(): string {
+	return join(stateDir("review"), "posted.jsonl");
+}
+
+/**
+ * Write down that the session of id `id` posted `post`, where
+ * anything of it landed. Never throws.
+ */
+export function keepPosted(
+	id: string,
+	post: Posted,
+	now: number = Date.now(),
+): void {
+	if (post.landed <= 0) return;
+	try {
+		const file = postedFile();
+		mkdirSync(stateDir("review"), { recursive: true });
+		appendFileSync(
+			file,
+			`${JSON.stringify({
+				at: new Date(now).toISOString(),
+				session: id,
+				address: sessionAddress(id),
+				...post,
+			})}\n`,
+			{ mode: 0o600 },
+		);
+	} catch {
+		// The post has landed, and its change's page shows it.
+	}
+}

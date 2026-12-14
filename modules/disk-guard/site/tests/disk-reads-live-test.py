@@ -1056,43 +1056,39 @@ def test_the_keys_answer_from_the_outline_and_the_list_of_keys_opens_and_shuts(
     page.keyboard.press("j")
     the_cursor_is_on(page, HOME, "j didn't step the cursor from the outline")
     page.keyboard.press("?")
-    expect(page.locator("#keys"), "? didn't open the list of keys").to_be_visible()
-    page.keyboard.press("j")
-    the_cursor_is_on(page, HOME, "a key stepped the page under its open list of keys")
+    expect(page.locator("#keys"), "? didn't show the list of keys").to_be_visible()
+    page.keyboard.press("x")
+    expect(page.locator("#keys"), "a key the page doesn't answer put the list away").to_be_visible()
     page.keyboard.press("Escape")
-    expect(page.locator("#keys"), "Escape didn't close the list of keys").to_be_hidden()
+    expect(page.locator("#keys"), "Escape left the list of keys up").to_be_hidden()
     expect(page.locator(f"{ROW} [role=group]"), "Escape on the list opened a row").to_have_count(0)
+    the_cursor_is_on(page, HOME, "Escape on the list moved the cursor")
     page.locator(".page-head .way-keys").click()
-    expect(page.locator("#keys"), "a press on Keys didn't open the list").to_be_visible()
+    expect(page.locator("#keys"), "a press on Keys didn't show the list").to_be_visible()
     page.keyboard.press("?")
-    expect(page.locator("#keys"), "? didn't close the list again").to_be_hidden()
+    expect(page.locator("#keys"), "? didn't put the list away again").to_be_hidden()
 
 
-def test_a_tap_on_j_k_a_g_or_capital_g_in_the_list_of_keys_does_what_typing_it_does(
+def test_j_k_a_g_or_capital_g_pressed_with_the_list_of_keys_up_does_what_it_does_alone(
     disk_opened: Opened,
 ) -> None:
     page = disk_opened.page
     keys = page.locator("#keys")
+    page.locator("#outline").focus()
 
-    def tapped(key: str, on: str) -> None:
+    def pressed(key: str, on: str) -> None:
         page.keyboard.press("?")
-        expect(keys, "? didn't open the list of keys").to_be_visible()
-        keys.locator("dt kbd", has_text=re.compile(f"^{key}$")).click()
-        expect(keys, f"a tap on {key} left the list of keys open").to_be_hidden()
-        the_cursor_is_on(page, on, f"a tap on {key} didn't do what typing it does")
-        expect(page.locator("#outline"), f"a tap on {key} left the keys nowhere").to_be_focused()
+        expect(keys, "? didn't show the list of keys").to_be_visible()
+        page.keyboard.press(key)
+        expect(keys, f"{key} left the list of keys up").to_be_hidden()
+        the_cursor_is_on(page, on, f"{key} under the list didn't do what it does alone")
+        expect(page.locator("#outline"), f"{key} left the keys nowhere").to_be_focused()
 
-    tapped("j", HOME)
-    tapped("G", DRIVE)
-    tapped("k", FOLD)
-    tapped("g", HOLD)
-    tapped("a", HOME)
-    # The keys that only name a key, and the digits, which answer only where the disks are
-    # places to go, are no targets to offer a finger.
-    pressable: list[str] = keys.locator("dt kbd[role=button]").evaluate_all(
-        "keys => keys.map((key) => key.textContent)"
-    )
-    assert pressable == ["j", "k", "a", "g", "G"], f"the keys a tap presses are {pressable}"
+    pressed("j", HOME)
+    pressed("G", DRIVE)
+    pressed("k", FOLD)
+    pressed("g", HOLD)
+    pressed("a", HOME)
 
 
 def middle_of(drawn_part: Locator) -> tuple[float, float]:

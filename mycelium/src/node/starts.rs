@@ -21,7 +21,10 @@
 //! of a session the node kept a carry of and is the arrival of none
 //! it kept, then where it
 //! started (`"machine"` and `"held"`), or why it didn't (`"failed"`), or
-//! why it was refused (`"refused"`). The person's stop is the file
+//! why it was refused (`"refused"`), and since, `"session"` with each
+//! session that named its hold, newest first. A line `{"names"}`
+//! between starts says one such naming until the file is next
+//! written whole ([`lives`]). The person's stop is the file
 //! `starts.stopped` beside it, there for as long as starts are stopped.
 
 use std::collections::{BTreeMap, VecDeque};
@@ -35,6 +38,7 @@ use crate::forage;
 use crate::record::{Session, State};
 use crate::wire::By;
 
+mod asked;
 mod lives;
 mod named;
 mod new_pi;
@@ -403,6 +407,15 @@ pub struct Kept {
     /// again, reads as a session somebody attends.
     #[serde(default, skip_serializing_if = "crate::wire::Unattended::unsaid")]
     pub unattended: crate::wire::Unattended,
+    /// The sessions that named the hold it landed as, by their
+    /// ids, newest first and eight at the most, as the node's
+    /// judgements told the book ([`lives`]). A start's ask names
+    /// no session it begins, and by these a session carried on to
+    /// a hold this book never started is found by the start that
+    /// began it. Each is its presence's own word, which proves
+    /// nothing. Written only where there is one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub session: Vec<String>,
 }
 
 /// Whether no ask joined a start, so its line says nothing of it.
@@ -415,46 +428,6 @@ fn is_none_joined(joined: &u32) -> bool {
 }
 
 impl Kept {
-    /// A line for `asked`, asked by `by` at `at`, keeping what its ask
-    /// says of itself and nothing of what the node judged of it: no
-    /// starter, quest, session it brings back or outcome yet, and
-    /// nothing of who a relaying node says asked it, which only the
-    /// node that judged that relay may keep.
-    #[must_use]
-    pub fn asked(at: i64, by: By, asked: &crate::wire::Start) -> Self {
-        Self {
-            at,
-            by,
-            started_by: None,
-            folder: asked.folder.clone(),
-            program: asked.command.first().cloned(),
-            resumes: None,
-            reopens: None,
-            carried: None,
-            left_started_by: None,
-            left_with_no_starter: None,
-            arrival_matched_no_carry: None,
-            arrives: crate::carry::arrives(&asked.command).is_some(),
-            machine: None,
-            held: None,
-            failed: None,
-            refused: None,
-            once: None,
-            joined: 0,
-            again: false,
-            declared: asked.work.fence,
-            relayed_from: None,
-            relay_proven: false,
-            title: asked.title.clone(),
-            owner: asked.owner.clone(),
-            quest: None,
-            sprouted_from: None,
-            made_by: asked.made_by.clone(),
-            asked: None,
-            unattended: asked.unattended,
-        }
-    }
-
     /// The machine whose relays it is counted beside, apart from each
     /// other start no cell is charged for: the one that relayed it,
     /// where no cell started it and a link's key proved the relay
@@ -850,6 +823,8 @@ impl Starts {
                 let Ok(line) = line else { break };
                 if let Ok(start) = serde_json::from_slice::<Kept>(&line) {
                     book.hold(start);
+                } else if let Ok(named) = serde_json::from_slice(&line) {
+                    book.named_back(named);
                 }
             }
         }
@@ -1923,6 +1898,7 @@ mod tests {
             made_by: None,
             asked: None,
             unattended: crate::wire::Unattended::Unsaid,
+            session: Vec::new(),
         }
     }
 
@@ -2865,7 +2841,7 @@ mod tests {
     // starts a hundred and fifty in an hour, and the node four such
     // waves, each still held to a number.
     #[test]
-    fn a_cell_seating_a_queue_starts_a_hundred_and_fifty_an_hour_and_the_node_four_such() {
+    fn a_cell_giving_a_queue_sessions_starts_a_hundred_and_fifty_an_hour_and_the_node_four_such() {
         let (_dir, starts) = book();
         for cell in ["OSPREY", "SKIFFS", "TERNSS", "HERONS"] {
             for one in 0..150 {

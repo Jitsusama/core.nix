@@ -510,6 +510,12 @@ kbd {
   margin-block-start: var(--groups);
 }
 
+/* The list of keys stands clear of the foot while it is pinned to the
+   window's bottom, as tall as page.ts measures it (the kit's keylist.css). */
+:root:not([data-view="outline"]) {
+  --keys-clear: var(--foot-stands, 0px);
+}
+
 /* ---- A window under 1024 px, where an opened cell's outline hangs under
    its cell: the foot's line says what a phone's does, so it and the words
    at its right stand in two lines at the most. A part left out takes the
