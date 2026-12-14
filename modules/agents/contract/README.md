@@ -310,3 +310,78 @@ name of the place it opens. Each has
 judgement, and steps in to the place that holds what it judges. A machine
 out of reach that holds no cell is not ill health; one that holds a cell
 is bad, and stays in Machines' list rather than its fold.
+
+## What the Shell Does
+
+The shell draws what is served and words only clocks. Whatever it would
+have to choose, order, count or word is the daemon's to serve; a shell that
+finds itself doing one of those asks for the row instead.
+
+- **One place watched a step.** `mycelium` is watched while Agents is in
+  reach; each place stepped in to is watched as it opens and let go as it
+  is left. A drawer is read from the thing's own record, never from a
+  second watch.
+- **A step follows `to`.** A `to` this page lists under The Places opens
+  under the row. Where the row is another thing's own (a cell in a
+  network's list, a machine on a cell's page) it is followed as Ctrl+] is,
+  so Ctrl+O and Ctrl+T come back to where it was pressed. A `to` the
+  launcher serves itself goes to that place of the launcher's: `spend`,
+  `landed`, `start`, `queue`, `receptors`, `carried`, `spec`, `asked`,
+  `quest/<id>`, `repository/<key>` and `budget/<name>`.
+- **Return on a cell** is the first act served. That is its ask where it
+  asks, drawn and answered by For You's own machinery; else Go To; else,
+  for a cell out of reach, Peek. The Void's Return opens the talk line.
+- **Go To** tries three things in order and does the first that holds: the
+  cell's own window on this desk is raised; the ostiole last focused shows
+  the cell (`ostiole show ADDRESS --to PID`: 0 shown, 77 refused, 69
+  none); a new ostiole opens on it.
+- **An act is sent as served.** The shell sends the act's `ask` whole, or
+  opens its `open`, and adds nothing. An act that confirms does so by the
+  launcher's own Y and N, read from the act's words.
+- **Each part answers alone from home.** Typing a part's name at home
+  answers that part, "mycelium" answers the top, and a cell is found from
+  home by the `cells` place's search, fifty at the most.
+- **The Catalogue.** Cells is a whole; each lens is a list; the deepest
+  step is not raised; a cell's row is in the check that every row has a
+  Return.
+- **Clocks.** A time served as an instant is worded by the shell as the
+  launcher words every clock, and re-worded as it ages; nothing else on a
+  row changes without the daemon saying so.
+
+## Where Today's Acts Go
+
+Nothing Joel can do today is lost. A check walks this table: for each act
+on the left, a test presses it from its new home.
+
+| Today | After |
+| --- | --- |
+| Agents at home: counts, spend, step in | the same row, the waiting mark where one needs him, and Map |
+| An orchestration at the top, its tree | Networks › Orchestrations; its members are its Cells part |
+| A root session's row at the top | Cells (needs you, favourites, lately, the counts) and by typing |
+| A session's ten acts | the cell's row, the same acts and Favourite; Return is its ask or Go To |
+| A session's step in | the cell's page, Standing and Work first, whom it talks with at its end |
+| A session's drawer | the cell's drawer; what it folded stays behind the fold |
+| The Void's Talk on Return | unchanged; The Void is the first favourite |
+| Starts Stopped, Let Them Start | Health › Starts; it still leads For You while starts are stopped |
+| Closed, and its Reopen or Start Afresh | Cells › Ended, and Networks › Orchestrations › At Rest |
+| Recent, Reopen | Cells › Ended |
+| Sessions to Reopen and its four acts | Cells › Ended, leading it; its For You row unchanged |
+| Networks, a network, Peek, its short name | Networks, the second part |
+| Carried, Carry Back | Health › Carried, and by typing |
+| Landed, a landing and its four acts | Landed, the seventh part, unchanged |
+| Start a Session | Start New Work › On a Quest |
+| Start New Work | the eighth row, unchanged |
+| Quests and a quest's acts | by typing, and from a cell's Work |
+| Queue | Health › Queue, Footprint › Queue, and by typing |
+| Runs | AI Spend › Runs, a cell's Work, and by typing |
+| AI Spend | the fourth part; Super+U unchanged |
+| Budgets | AI Spend, and Health › Budgets |
+| Spec | Health › Spec, and by typing |
+| Machines | the third part, still held by Machine |
+| Receptors, Asked For, Open Work | Health, and by typing |
+| Pause All Agents | Health's act, and by typing |
+| Windows › Agents, the talk line, the foot, notices | unchanged, apart from the standing's words |
+| Ask's "talk it over" row | names whom it names today; once sent it lands on that cell's page |
+
+A session's ten acts are Go To, Talk, Peek, Map, Pause, Resume, Wake, Carry
+Home, Stop and Close.
