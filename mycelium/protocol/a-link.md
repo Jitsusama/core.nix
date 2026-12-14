@@ -1889,9 +1889,10 @@ The lines are:
     again is paid as a `fed` written again is (The Socket, `Carry`):
     nothing more while the asking end waits on its asker for the
     piece the first is owed, and the next piece once that one went.
-    The asking end waits 180 seconds for each `FeedTaken`, the first
-    from when it asks the run and each after from the piece it said,
-    on a link that stands; then it stops the run with an `Unrun`,
+    The asking end waits 180 seconds (`SILENT_AFTER`, the time a
+    link may be silent) for each `FeedTaken`, the first from when it
+    asks the run and each after from the piece it said, on a link
+    that stands; then it stops the run with an `Unrun`,
     and the run's asker reads as its end which machine's end said no
     word, for how long, and whether a piece went before, so whether
     the run may have acted on one. The run's end or the link's ends
