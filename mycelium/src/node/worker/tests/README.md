@@ -48,7 +48,9 @@ area, each a module of `tests.rs` that shares its helpers:
   under another key is refused, an older link is handed nothing and
   stands, and a hold that reads no quest asks no machine anything.
   The ask says the hold its asker runs in and the one session the
-  node lists there, for the machine above to judge by.
+  node lists there, for the machine above to judge by. A strict hold
+  refused a quest is told whom to say what its work needs, and one
+  answered its own machine's cells is told of no read refused.
 - `groups.rs`: the groups a worker's session says to and hears. Any
   group of the mesh's but the machine's, a whole kind named alone and
   the receptors' network; heard by what its presence lists now, the

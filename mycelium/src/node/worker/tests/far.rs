@@ -4,6 +4,7 @@
 //! machine answers it.
 
 use std::fs;
+use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -324,6 +325,50 @@ async fn a_strict_hold_refused_a_quest_is_told_whom_to_say_what_its_work_needs()
                        the cell that started this session, or to the person where none did; \
                        what comes back is theirs to decide"}),
         "the refusal whole, ending on whom to say it to"
+    );
+}
+
+// What that refusal ends on is said of a read refused, and a strict
+// hold's read of its own machine's cells is answered: it says why the
+// hold reads no further, and nothing of a read refused, to the
+// session and on the node's log alike. The log says a line once a
+// minute whichever case it is said for, so the hold here is this
+// case's own, 0dd5e551, which no other stands.
+#[tokio::test]
+async fn a_strict_hold_answered_its_own_machines_cells_is_told_of_no_read_refused() {
+    let why = "0dd5e551 runs in the strict fence, so it reads its own machine's cells alone: \
+               what a strict session reads, a stranger's text may ask it to say";
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let machine = worker_machine(dir.path(), None);
+    // The hold's record, as a holder keeps it, and this process below
+    // its program from here on.
+    let program = crate::stand_in::pid(4545);
+    let keeps = json!({
+        "id": "0dd5e551", "command": ["pi"], "folder": dir.path(), "holder": std::process::id(),
+        "pid": program, "parked": false, "since": "2026-11-28T06:00:00Z",
+    });
+    fs::write(machine.held.join("0dd5e551.json"), keeps.to_string()).expect("its record");
+    fs::write(machine.held.join("0dd5e551.sock"), "").expect("its socket stands");
+    let own = dir.path().join("proc").join(std::process::id().to_string());
+    let below = format!("Name:\tpi\nPPid:\t{program}\n");
+    fs::write(own.join("status"), below).expect("its status is written");
+    let fence = machine.held.join("0dd5e551.fenced");
+    fs::write(&fence, "\"strict\"").expect("its fence is said");
+    // As the node writes it, whatever this run's mask.
+    fs::set_permissions(&fence, fs::Permissions::from_mode(0o600))
+        .expect("its fence is the node's alone to write");
+    let mut reader = client_of(&machine);
+    let read = tokio::task::spawn_blocking(move || reader.ask(&json!({"Cells": {}})))
+        .await
+        .expect("the reader's run");
+    assert_eq!(
+        read["Ok"]["Cells"]["alone"], why,
+        "why it reads this machine alone, whole, and no word of a read refused: {read}"
+    );
+    assert_eq!(
+        crate::lines::said_holding("0dd5e551 runs in"),
+        [format!("a worker's session was refused the realm: {why}")],
+        "the node's log says why once, whole, and no word of a read refused"
     );
 }
 
