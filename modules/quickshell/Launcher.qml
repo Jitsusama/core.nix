@@ -15231,6 +15231,8 @@ Scope {
         fillStepped = stepsSet.times - setBefore;
         wakeBegan = KeyTimes.now();
         feltSpan("filling", began);
+        wakeCharged = [];
+        feltWorked(began, "fill");
         wakeLater();
         // Said as it ends, but its record takes it, and home's rows, once
         // home is found again after it, so a check reading them, as the
@@ -15257,6 +15259,20 @@ Scope {
     property bool waking: false
     property var wakeQueue: []
     property var wakeSlices: []
+    // Which pieces of the opening's own work, its fill, its find and each
+    // slice of its waking, were charged to the daemons' lines' share of
+    // the thread (feltWorked), in order, for a check to read that each is.
+    property var wakeCharged: []
+    // The opening's own work on the thread since `from` takes the lines'
+    // share of it as a line heard does (Hearing.workTook), so a line read
+    // behind a slice or the fill waits for the thread to rest rather than
+    // running back to back with it: a slice's sources, then lines, then
+    // one long line, in three turns with nothing let in between, were the
+    // 36 ms stall of his opening of 19:29:32, 14 Dec 2026.
+    function feltWorked(from, what) {
+        if (Hearing.workTook(from, KeyTimes.now()))
+            wakeCharged = wakeCharged.concat([what]);
+    }
     // Whether a slice's rows, or the find's, still wait for the frame that
     // draws them, or its fallback, and how many refreshes the last opening
     // to wake its sources made meanwhile, but for a key's or an act's own,
@@ -15355,7 +15371,9 @@ Scope {
                 return;
             }
             fillFoundAfter = after;
+            const finding = KeyTimes.now();
             fillFound("slice");
+            feltWorked(finding, "find");
             wakeDrawing = true;
             wakeLater();
             return;
@@ -15382,6 +15400,7 @@ Scope {
                 wakeSlices = wakeSlices.concat([{ from: began - wakeBegan,
                     took: KeyTimes.now() - began, woke: [], refreshed: true, after }]);
                 feltSpan("a held refresh", began);
+                feltWorked(began, "refresh");
                 if (turn.ends)
                     wakeEnds(round);
             }
@@ -15416,6 +15435,7 @@ Scope {
         wakeSlices = wakeSlices.concat([{ from, took: KeyTimes.now() - began, woke: slice,
             after, spent, round }]);
         feltSpan("waking", began);
+        feltWorked(began, "slice");
         wakeRefreshedLast = false;
         wakeDrawing = true;
         // The last slice's sources say what they changed once it ends, so
@@ -15631,7 +15651,7 @@ Scope {
         const found = fillFoundBy === "" ? null : { from: fillFoundFrom, took: fillFoundTook };
         const { longest, waited } = Wanted.wakeTimes(found, wakeSlices);
         const woke = Object.assign({ slices, longestSlice: longest, longestWake: waited,
-            endedApart: wakeEndedApart, foundBy: fillFoundBy },
+            endedApart: wakeEndedApart, foundBy: fillFoundBy, charged: wakeCharged },
             found ? { foundFrom: Math.round(found.from), foundTook: Math.round(found.took),
                 foundJoined: fillFoundJoined } : {},
             // Only a slice's find waits behind a frame; a key's, a click's
