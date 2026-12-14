@@ -16,7 +16,7 @@ import { bare, turnNames } from "./bare.ts";
 import { type Watches, watch } from "./feeds.ts";
 import { footOf } from "./foot.ts";
 import { Finder } from "./finder.ts";
-import { atClosest, stayed, walkedOn } from "./follow.ts";
+import { atClosest, Owed, stayed, walkedOn } from "./follow.ts";
 import { writeFoot, writeNear } from "./footing.ts";
 import { Gestures } from "./gestures.ts";
 import { Glide } from "./glide.ts";
@@ -67,12 +67,12 @@ const outlined = (): boolean => root.dataset["view"] === "outline";
 
 const placing = new Placing(() => draw());
 // A reading or a resized window that lands in a glide moves no view; the follow it would
-// have had is owed, and taken up as the glide comes to rest.
-let owed = false;
+// have had is owed, where the keys' mark was in sight as the glide began (follow.ts), and
+// taken up as the glide comes to rest.
+const owed = new Owed();
 const glide = new Glide((settled) => {
   drawWeb(settled);
-  if (settled && owed) {
-    owed = false;
+  if (settled && owed.taken()) {
     hands.hold(cursor);
   }
 });
@@ -116,15 +116,23 @@ function drawWeb(settled: boolean): void {
   stage.draw({ ...scene, cursor: pointer.shown(cursor), bare: bare() });
   map.dataset["state"] = settled ? "settled" : "gliding";
   map.dataset["marks"] = String(stage.shown.size);
-  // The foot's words for the view, and the scale of its steps at the map's edge, which a
-  // cell that is open hides: the view is in on that cell until it is stepped out of.
-  writeNear([nearWay, farWay], { open: open !== null, closer: hands.closer, last: hands.closest });
-  scale.say(open === null && !outlined() ? hands.view.z : undefined);
+  sayNear();
   if (asked(location.search) && now !== undefined) {
     root.dataset["reach"] = JSON.stringify(
       reachOf(now, { web, placed: new Set(stage.shown.keys()) }),
     );
   }
+}
+
+/**
+ * Says how near the map is seen: the foot's words for the view, and the scale of its steps
+ * at the map's edge, which a cell that is open hides, the view being in on that cell until
+ * it is stepped out of. The outline has no view, so there none of them shows.
+ */
+function sayNear(): void {
+  const seen = { open: open !== null, closer: hands.closer, last: hands.closest };
+  writeNear([nearWay, farWay], { ...seen, outline: outlined() });
+  scale.say(seen.open || outlined() ? undefined : hands.view.z);
 }
 
 /** Draws the page as it stands: its foot, and the map or the outline in its place. */
@@ -148,7 +156,9 @@ function draw(arrived = false): void {
   // where a reading or a resized window took their mark out of it: never where his hands
   // did, nor while it glides, when a reading would aim again a view a hand has since moved.
   const seen = arrived || !(glide.moving || inSight(cursor) === undefined);
-  owed ||= glide.moving && !arrived;
+  if (glide.moving && !arrived) {
+    owed.lands();
+  }
   const followed = seen && hands.hold(cursor);
   if (!(followed || glide.moving)) {
     show(false);
@@ -166,10 +176,11 @@ function viewNow(): View {
 /** Draws the map in the view it now has: glided there where `glided`, else at once. */
 function show(glided: boolean): void {
   if (glided) {
+    owed.begins(inSight(cursor) !== undefined);
     glide.to(viewNow());
   } else {
     // A view set at once, as his hands set it, owes the keys no follow.
-    owed = false;
+    owed.taken();
     glide.set(viewNow());
     drawWeb(true);
   }
@@ -224,9 +235,7 @@ function showOutline(shown: boolean): void {
   // An opened cell's outline hangs from the map, so it goes with it, and is drawn again with it.
   hung.hidden = true;
   outlineWay.firstChild?.replaceWith(shown ? "As a map " : "As an outline ");
-  nearWay.hidden = shown;
-  farWay.hidden = shown;
-  scale.say(undefined);
+  sayNear();
   draw();
   (shown ? tree : map).focus({ preventScroll: true });
 }
@@ -285,8 +294,13 @@ function nearer(closer = true, kept = false, by = stepBy(hands.view.z, closer)):
   }
 }
 
-// The scale of the view's steps goes where a press or a key on it says, as plus and minus do.
-const scale = new Scale(element("#scale", HTMLElement), (by) => nearer(by > 1, true, by));
+// The scale of the view's steps goes where a press or a key on it says, as plus and minus
+// do, and a press on it leaves the keys with the map.
+const scale = new Scale(
+  element("#scale", HTMLElement),
+  (by) => nearer(by > 1, true, by),
+  () => map.focus({ preventScroll: true }),
+);
 
 /** Shows the whole web again, stepping out of the cell that is open: in one glide. */
 function whole(): void {
