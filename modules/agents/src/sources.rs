@@ -322,8 +322,9 @@ impl Inputs {
     /// The loop's own weighing, the floor told of the making it lets
     /// run, here so that it's run as the loop runs it. The loop asks it
     /// of the places (watching.rs's `weighed`), which answer their
-    /// searches with it, so nothing outside the crate can weigh a turn
-    /// and leave a search waiting.
+    /// searches with it. Neither this nor `heard_all` under it is
+    /// open to the binary, so its loop can take what it heard into the
+    /// inputs by that road alone and leave no search waiting.
     pub(crate) fn weighed(
         &mut self,
         said: Vec<Heard>,
@@ -338,7 +339,7 @@ impl Inputs {
     /// Takes everything said at `at` (now, and the wall's milliseconds)
     /// into the inputs, saying whether the rows are to be made again, and
     /// the most any of it lifts of the floor between makings (floor.rs).
-    pub fn heard_all(
+    fn heard_all(
         &mut self,
         said: Vec<Heard>,
         still: &mut Still,

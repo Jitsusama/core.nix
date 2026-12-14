@@ -273,9 +273,16 @@ impl<'a> Page<'_, 'a> {
         let item = item.map(|item| item.to_string()).unwrap_or_default();
         let tree = presence["trees"].get(0);
         let repository = tree.and_then(|tree| tree["repo"].as_str()).unwrap_or("");
-        // A tree names its repository as Code keys it (`github:owner/name`,
-        // or `local:` and a folder), which the step keeps whole.
-        let short = repository.rsplit(['/', ':']).next().unwrap_or("");
+        // A tree names its repository by the harness's key
+        // (`github:owner/name`, or `local:` and a folder's name), which
+        // the step keeps whole. Its short name is what follows the last
+        // slash of what follows the key's place, as a network of a
+        // repository is matched to one (network_repository.rs), so a
+        // folder's name keeps a colon in it.
+        let path = repository
+            .split_once(':')
+            .map_or(repository, |(_, path)| path);
+        let short = path.rsplit('/').next().unwrap_or("");
         let branch = tree.and_then(|tree| tree["branch"].as_str()).unwrap_or("");
         let jobs: Vec<&Value> = (self.realm.known.jobs.iter())
             .filter(|job| {
@@ -505,10 +512,19 @@ impl<'a> Page<'_, 'a> {
         };
         let booked = &session.0["started_by"];
         let booked = booked.as_str().or_else(|| booked["address"].as_str());
+        // A cell the node read asking that can't be named here (the
+        // cell itself, an address past this crate's twelve letters)
+        // names nobody: the node said a cell asked, so the session's
+        // own claim of an orchestrator doesn't stand in for it. An
+        // object of any other key is none, as the node's own reader
+        // takes it.
         let read = &session.0["asked_by"];
         let he = read.as_str() == Some("person");
-        let asker = read["cell"].as_str().filter(other);
-        let leads = Some(session.led_by()).filter(|by| !he && other(by) && !his(by));
+        let asking = (read.as_object().filter(|said| said.len() == 1))
+            .and_then(|said| said.get("cell").and_then(Value::as_str));
+        let asker = asking.filter(other);
+        let leads =
+            Some(session.led_by()).filter(|by| !he && asking.is_none() && other(by) && !his(by));
         let by = match booked.filter(other).or(asker).or(leads) {
             Some(by) => cell(by),
             None if he => Says::words(words.agents.word("you")),

@@ -545,11 +545,16 @@ On a cell's page as the daemon makes it today:
   `started_by` names, the book of its machine's node; else who the record's
   `asked_by` says, that node's own reading of who asked: "you" where
   it is `"person"`, the cell where it is `{"cell": ADDRESS}`;
-  else the cell its presence says orchestrates it. The node says
-  `asked_by` of a hold's booked start only, so a cell brought back
-  or carried says none from then on and falls to its orchestrator. An address counts
+  else the cell its presence says orchestrates it. `asked_by` is each
+  node's reading of the words of a hold's booked start, from its own
+  book, and no proof: a start that brings a cell back or carries it
+  says none, so the page then falls to its orchestrator; one worded so
+  the node reads it as new work names whoever brought the cell back; and
+  a node that didn't count the start says none, so the figure can differ
+  by machine. An address counts
   only where it has an address's shape and is not the cell's own, and
-  one no cell goes by is said in capitals. He is read from the node's
+  one no cell goes by is said in capitals. A cell the node read asking
+  that can't be named so names nobody, "…", and never the orchestrator. He is read from the node's
   word alone: `started_by` reads as him in no spelling, and `made_by`
   and a presence that name him name nobody. "…" where none is said.
   After it, under the heading Started, come

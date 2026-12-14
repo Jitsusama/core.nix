@@ -207,27 +207,83 @@ fn who_started_a_cell_is_the_cell_its_record_names_else_him_else_its_orchestrato
          presence saying person names nobody; and the node's reading, of him or of a cell, \
          stands over what the presence names"
     );
+}
+
+#[test]
+fn a_cell_the_node_read_asking_is_named_and_one_that_cant_be_names_nobody() {
     let tide = |change: &dyn Fn(&mut Value)| {
         let inputs = contract::inputs_but(|realm| change(&mut realm["session"]["s-tide01"]));
         let page = contract::made_of(&inputs, "cell/TIDE01", &[]);
         page["row:cell/TIDE01:started-by"]["row"]["side"][0]["said"].clone()
     };
+    // Each asked of Tide Tables with its presence claiming Keep the
+    // Lamp Lit as its orchestrator, so what an asker falls to shows.
+    let asked = |asker: Value, more: &dyn Fn(&mut Value)| {
+        tide(&|one| {
+            one["asked_by"] = asker.clone();
+            one["presence"]["orchestratedBy"] = json!("LAMP01");
+            more(one);
+        })
+    };
+    let as_is = |_: &mut Value| {};
     assert_eq!(
         (
             tide(&|one| one["presence"]["addresses"] = json!(["TIDE01", "joel"])),
             tide(&|one| one["started_by"] = json!("REEF02")),
-            tide(&|one| one["asked_by"] = json!({"cell": "tide01"})),
-            tide(&|one| one["asked_by"] = Value::Null),
+            asked(json!({"cell": "KELP01"}), &|one| one["started_by"] =
+                json!("REEF02")),
+            asked(json!({"cell": "KELP01"}), &as_is),
         ),
         (
             json!("you"),
             json!("Reef Survey"),
-            json!("\u{2026}"),
-            json!("\u{2026}")
+            json!("Reef Survey"),
+            json!("Kelp Count")
         ),
         "a presence that lists his name as its own address doesn't un-say him; a cell the \
-         book names is said over him; the node reading the cell itself asking names \
-         nobody; and where the node says no asker, as of one brought back, none is said"
+         book names is said over him, and over another cell the node read asking; and the \
+         cell the node read asking is said over the orchestrator the presence claims"
+    );
+    let lists_it = |one: &mut Value| one["presence"]["addresses"] = json!(["TIDE01", "REEF02"]);
+    assert_eq!(
+        (
+            asked(json!({"cell": "tide01"}), &as_is),
+            asked(json!({"cell": "REEF02"}), &lists_it),
+            asked(json!({"cell": "ABCDEFGHIJKLM"}), &as_is),
+        ),
+        (json!("\u{2026}"), json!("\u{2026}"), json!("\u{2026}")),
+        "a cell the node read asking that can't be named, the cell itself, one its presence \
+         lists as its own, or one past an address's length, names nobody: the presence's \
+         orchestrator doesn't stand in for the node's word"
+    );
+    assert_eq!(
+        (
+            asked(json!({"cell": "REEF02", "machine": "kestrel"}), &as_is),
+            asked(Value::Null, &as_is),
+        ),
+        (json!("Keep the Lamp Lit"), json!("Keep the Lamp Lit")),
+        "a word the node's own reader takes as none, and none at all, as of a cell brought \
+         back, fall to the orchestrator the presence names"
+    );
+}
+
+#[test]
+fn a_repositorys_short_name_is_what_follows_the_last_slash_past_its_keys_place() {
+    let short = |key: &str| {
+        let inputs = contract::inputs_but(|realm| {
+            realm["session"]["s-tide01"]["presence"]["trees"][0]["repo"] = json!(key);
+        });
+        let page = contract::made_of(&inputs, "cell/TIDE01", &[]);
+        page["row:cell/TIDE01:repository"]["row"]["side"][0]["said"].clone()
+    };
+    assert_eq!(
+        (
+            short("github:joel/kelp"),
+            short("local:tide:tables"),
+            short("local:tables")
+        ),
+        (json!("kelp"), json!("tide:tables"), json!("tables")),
+        "a folder's name keeps a colon in it, as the network of that repository is matched"
     );
 }
 
