@@ -9,8 +9,9 @@
 //! page, so the library's run can't have turned on one, and two
 //! heads that each reword a line of one paragraph would run it again
 //! for nothing. What a change beside another can break in a page is
-//! what reads the page, and that is run again on the merge's tree
-//! where a case reads it, and is nothing where none does.
+//! what reads the page, and that its writer runs again on the
+//! merge's tree where a case reads it, and is nothing where none
+//! does.
 
 use std::path::Path;
 
@@ -28,8 +29,8 @@ const LIST_ASIDE: &str = " the old-words list aside, which the first term holds,
 /// crate's code.
 const CALLS: &str = "mycelium/tests/calls.md";
 
-/// What reads the folder's pages, run again where a page a case
-/// reads is set aside.
+/// What reads the folder's pages, which a head's writer runs again
+/// where a page a case reads is set aside: ready runs none of it.
 const READERS: &str = "`cargo test --test written --test mission_written --test sources`, \
      `bash scripts/protocol-pages-test.sh scripts/protocol-pages.sh .` from mycelium/ in the \
      crate's shell and rumdl";
@@ -107,8 +108,8 @@ fn aside(pages: &[&str]) -> String {
     match pages.iter().filter(|file| read(file)).count() {
         0 => format!(" {all} aside, which no nearness fails and no case reads, asking no run,"),
         read => format!(
-            " {all} aside, which no nearness fails, {read} of them read by a case, so \
-             {READERS} are run again on the merge's tree and nothing else for them,"
+            " {all} aside, which no nearness fails, {read} of them read by a case, so its \
+             writer runs {READERS} again on the merge's tree, and nothing else for them,"
         ),
     }
 }
