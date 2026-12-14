@@ -109,13 +109,14 @@ watch is told only what moved:
 - `concern:<concern>:<device>[:<on>][:<other>]`: what's worth a look, its
   own kind as `concern`, since `kind` is the record's, and its `rank`, its
   place worst first from 0, since a watch hears records in key order.
+- `away:<id>`: a game console off the network, as the record's `offline`
+  keeps it, with `since`, when it was last on, so a watch sees a console
+  put away leave as a device and come back as away.
 - `uplink`: who fills this machine's own upload, served only while it's
   watched, and only on Linux ([The Uplink](#the-uplink)).
 
 The record's `collected_at` isn't served: a device and a source carry
-their own `read_at`, and the internet its `measured_at`. Nor is its
-`offline`, which the file and the command line alone say, so a watch
-sees a console put away leave as its device goes. Health says each
+their own `read_at`, and the internet its `measured_at`. Health says each
 source's state, with its reason when it isn't answering.
 Each minute it also appends the figures that swing, each channel's losses
 and each radio's busy share, to `$XDG_STATE_HOME/net/day.jsonl`, and

@@ -54,6 +54,7 @@ function told(these: readonly Told[] = records): {
     source: heldOf("source"),
     internet: heldOf("internet"),
     concern: heldOf("concern"),
+    away: heldOf("away"),
   };
   return { watched, kinds: new Set(these.map((record) => record.kind)) };
 }
@@ -189,6 +190,7 @@ const IDS = {
   gull: mac("23"),
   porch: mac("31"),
   tablet: mac("32"),
+  deck: mac("50"),
 } as const;
 
 export type { Told };

@@ -156,6 +156,15 @@ it("a TV opens to the app on its screen after its power, while it answers", () =
   const named = television({ power: "on", answering: true, app: { name: "<i>x</i>" } });
   const told = row(drawn({ path: [MAIN, idOf("device", IDS.tv)] }, named), idOf("device", IDS.tv));
   assert.deepEqual(pairs(told)[1], ["on screen", "&lt;i&gt;x&lt;/i&gt;"]);
+  const unnamed = television({ power: "on", answering: true, app: { id: "111299001912" } });
+  const bare = row(
+    drawn({ path: [MAIN, idOf("device", IDS.tv)] }, unnamed),
+    idOf("device", IDS.tv),
+  );
+  assert.ok(!bare.includes("on screen"), "a TV opens to an app net gave no name");
+  const blank = television({ power: "on", answering: true, app: { name: "" } });
+  const empty = row(drawn({ path: [MAIN, idOf("device", IDS.tv)] }, blank), idOf("device", IDS.tv));
+  assert.ok(!empty.includes("on screen"), "a TV opens to an app with an empty name");
 });
 
 it("a device found by a find wears its mark beside its band", () => {

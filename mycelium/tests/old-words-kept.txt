@@ -86,6 +86,7 @@ src/node/carried/own_failed.rs room when there is space for a carry's start
 src/node/carried/stopped.rs room when there is space for a carry's start
 src/node/demand/mod.rs NoRoom how much more a budget can take
 src/node/demand/mod.rs Room how much more a budget can take
+src/node/demand/mod.rs room how much more a budget can take
 src/node/ended/either_name.rs seats a kept file's earlier name, still read and written
 src/node/ended/tests/either_name.rs seats a kept file's earlier name and its reader's module
 src/node/machines_stopped.rs rooms a kept file's name, in the ending of the one written beside it
@@ -125,9 +126,13 @@ src/node/tests/stop_reached.rs rooms a key of the answer to a stop, as the wire 
 src/node/tests/stops.rs ROOM how much more a list can take
 src/node/tests/stops.rs room how much more a list can take
 src/node/worker/sprout/tests/hosted.rs room how much more a list can take
+src/placement.rs ROOM how much more a machine can take
+src/placement.rs Room how much more a machine can take
 src/placement.rs headroom how far a machine is from full, which placement ranks by
+src/placement.rs room how much more a machine can take
 src/placement.rs roomier of a machine: with more space for more work
 src/placement.rs roomiest of a machine: with the most space for more work
+src/placement.rs rooms how much more a machine can take
 src/placement.rs roomy of a machine: with space for more work
 src/placement/saturation.rs Room how much more a machine can take
 src/placement/saturation.rs room how much more a machine can take

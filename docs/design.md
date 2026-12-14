@@ -808,7 +808,9 @@ mark says what sort of row it is, so a thing to do never reads like a
 figure. An act (a thing with verbs, a verb, anything Return does) wears its
 own mark, or else its thing's, in its hue. A row that holds more (an
 answer, whose parts are a step in, a row of rows, a collection) wears its
-mark muted, since what it's for is inside. A figure, a value an answer's
+mark muted, since what it's for is inside, and so does a row of Agents that
+does nothing and holds nothing, a part nothing reads yet, since it is no
+act and would be the one colour on its page. A figure, a value an answer's
 part only says, wears none, even where Return copies it, and its words keep
 the column's edge; a colour's swatch stays, since it is the figure. A row
 that says how it stands by its mark, as a budget and its windows do, keeps

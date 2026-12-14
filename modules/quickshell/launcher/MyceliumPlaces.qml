@@ -547,8 +547,12 @@ Scope {
         if (how === "under")
             return stood(paged(ready.thing(row, key, Object.assign(stepping(to), cell)),
                 ready, row), row);
+        // A row with no act and nothing under it, as a part nothing reads yet (Footprint's
+        // Traffic saying "…"), is no act: its mark is as quiet as its neighbours' that hold
+        // more (Choice.qml's idle), where it alone wore its hue (B3QV1X, 2026-12-14).
+        const idle = first === null && typeof cell.verbs !== "function" ? { idle: true } : {};
         if (how !== "door")
-            return stood(ready.thing(row, key, ending(first, cell)), row);
+            return stood(ready.thing(row, key, Object.assign(idle, ending(first, cell))), row);
         const door = paged(ready.thing(row, key, Object.assign(stepping(to), cell, {
             lands: true,
             stays: true,
