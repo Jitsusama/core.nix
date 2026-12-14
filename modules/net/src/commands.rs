@@ -66,6 +66,7 @@ fn devices() -> Help {
         .subcommand(press())
         .subcommand(wake())
         .subcommand(pair())
+        .subcommand(forget())
         .subcommand(thermostat())
 }
 
@@ -76,12 +77,17 @@ fn pair() -> Help {
         "pair a HomeKit accessory with this machine, once it's in no Apple home",
     )
     .argument(
-        "<code>",
-        "the eight digits on its screen or label, as 123-45-678",
+        "[code]",
+        "the eight digits on its screen or label, as 123-45-678; asked for, or read \
+         from stdin, when left out",
     )
     .example(
         "net devices Hall pair 123-45-678",
         "the thermostat pairs, and net keeps the pairing sealed",
+    )
+    .example(
+        "net devices Hall pair",
+        "the same, the code typed when asked, so it stays out of the shell's history",
     )
     .exit(
         Exit::Usage,
@@ -101,6 +107,33 @@ fn pair() -> Help {
         "it broke off, or waits after too many tries",
     )
     .exit(Exit::Failed, "the pairing couldn't be kept")
+    .exit(Exit::Config, "XDG_RUNTIME_DIR isn't set")
+}
+
+/// Forget a `HomeKit` pairing, on the accessory and here.
+fn forget() -> Help {
+    Help::new(
+        "forget",
+        "unpair a HomeKit accessory: it forgets this machine, and net its pairing",
+    )
+    .example(
+        "net devices Hall forget",
+        "the thermostat forgets this machine and takes a new pairing",
+    )
+    .example(
+        "net devices Hall forget --json",
+        "the same, said as net.forgotten/1",
+    )
+    .exit(Exit::Usage, "it isn't paired here")
+    .exit(Exit::NotFound, "no device goes by that name or address")
+    .exit(
+        Exit::Failed,
+        "the pairing couldn't be opened or removed here",
+    )
+    .exit(
+        Exit::Unavailable,
+        "there's no record of the home network yet",
+    )
     .exit(Exit::Config, "XDG_RUNTIME_DIR isn't set")
 }
 

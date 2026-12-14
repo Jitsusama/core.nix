@@ -6,9 +6,10 @@
 //! little-endian bytes, from zero (HAP's section 6.5.2).
 
 use std::io::{self, Read, Write};
+use std::time::Duration;
 
 use super::http::{self, Response};
-use super::pairing::{Keys, opened, sealed};
+use super::pairing::{Exchange, Keys, opened, sealed};
 
 /// The most plain bytes one frame carries.
 const FRAME: usize = 1024;
@@ -22,6 +23,8 @@ pub struct Session<S> {
     keys: Keys,
     sent: u64,
     heard: u64,
+    /// How long a whole answer may take.
+    whole: Duration,
 }
 
 fn counted(count: u64) -> [u8; 12] {
@@ -37,7 +40,15 @@ impl<S: Read + Write> Session<S> {
             keys,
             sent: 0,
             heard: 0,
+            whole: http::WHOLE,
         }
+    }
+
+    /// The session with each whole answer bounded by `whole`.
+    #[must_use]
+    pub fn whole_within(mut self, whole: Duration) -> Session<S> {
+        self.whole = whole;
+        self
     }
 
     /// Sends `plain`, in as many frames as it takes.
@@ -47,7 +58,9 @@ impl<S: Read + Write> Session<S> {
             // A piece is at most 1024 long, so its length fits two bytes.
             let length = u16::try_from(piece.len()).unwrap_or(u16::MAX).to_le_bytes();
             out.extend_from_slice(&length);
-            out.extend(sealed(&self.keys.write, counted(self.sent), &length, piece));
+            let frame = sealed(&self.keys.write, counted(self.sent), &length, piece)
+                .map_err(|_| io::Error::other("a frame couldn't be sealed"))?;
+            out.extend(frame);
             self.sent += 1;
         }
         self.stream.write_all(&out)?;
@@ -87,7 +100,31 @@ impl<S: Read + Write> Session<S> {
     pub fn ask(&mut self, method: &str, path: &str, body: Option<&[u8]>) -> io::Result<Response> {
         let kind = body.map(|_| "application/hap+json");
         self.send(&http::request(method, path, kind, body.unwrap_or_default()))?;
-        http::response(|| self.receive())
+        let whole = self.whole;
+        http::response(|| self.receive(), whole)
+    }
+
+    /// The stream under the session, for a test to read what was sent.
+    #[cfg(test)]
+    pub fn into_stream(self) -> S {
+        self.stream
+    }
+}
+
+/// A pairing step inside the session, as removing a pairing is.
+impl<S: Read + Write> Exchange for Session<S> {
+    fn post(&mut self, path: &str, body: &[u8]) -> io::Result<Vec<u8>> {
+        let request = http::request("POST", path, Some("application/pairing+tlv8"), body);
+        self.send(&request)?;
+        let whole = self.whole;
+        let response = http::response(|| self.receive(), whole)?;
+        if response.status != 200 {
+            return Err(io::Error::other(format!(
+                "it answered {path} with HTTP {}",
+                response.status
+            )));
+        }
+        Ok(response.body)
     }
 }
 
@@ -160,10 +197,54 @@ mod tests {
 
     #[test]
     fn a_frame_longer_than_hap_allows_is_refused() {
-        let mut wire = 1025_u16.to_le_bytes().to_vec();
-        wire.extend(vec![0; 1025 + TAG]);
+        // Sealed as a frame would be, so only the bound refuses it.
+        let length = 1025_u16.to_le_bytes();
+        let mut wire = length.to_vec();
+        wire.extend(sealed(&keys().write, counted(0), &length, &[0; 1025]).expect("it seals"));
         let mut theirs = Session::new(Cursor::new(wire), mirrored());
         let error = theirs.receive().expect_err("too long");
+        assert_eq!(error.kind(), io::ErrorKind::InvalidData, "{error}");
+        assert!(
+            error.to_string().contains("longer than HAP allows"),
+            "refused for its length: {error}"
+        );
+    }
+
+    #[test]
+    fn a_frame_is_laid_out_as_hap_says() {
+        // Worked apart from ring, by Python's cryptography package: the
+        // length, then ChaCha20-Poly1305 of "hello" under the key of ones,
+        // the length as associated data, and the counted nonce.
+        let mut ours = Session::new(Cursor::new(Vec::new()), keys());
+        ours.send(b"hello").expect("sent");
+        ours.send(b"hello").expect("sent");
+        assert_eq!(
+            crate::television::kept::hex(&ours.stream.into_inner()),
+            "0500694221bd8147594c007a2d99cd1a12d9ed8c486bc9\
+             0500255f477fe779846473c0c3a0b987a10548b8c91d21",
+            "the first frame under nonce 0, the second under 1"
+        );
+    }
+
+    fn sent(plain: &[u8]) -> Vec<u8> {
+        let mut ours = Session::new(Cursor::new(Vec::new()), keys());
+        ours.send(plain).expect("sent");
+        ours.stream.into_inner()
+    }
+
+    #[test]
+    fn a_tampered_frame_is_refused() {
+        let mut wire = sent(b"heat to 21");
+        wire[4] ^= 1;
+        let mut theirs = Session::new(Cursor::new(wire), mirrored());
+        let error = theirs.receive().expect_err("tampered");
+        assert_eq!(error.kind(), io::ErrorKind::InvalidData, "{error}");
+    }
+
+    #[test]
+    fn a_frame_read_under_the_other_ways_key_is_refused() {
+        let mut theirs = Session::new(Cursor::new(sent(b"heat to 21")), keys());
+        let error = theirs.receive().expect_err("the wrong key");
         assert_eq!(error.kind(), io::ErrorKind::InvalidData, "{error}");
     }
 }

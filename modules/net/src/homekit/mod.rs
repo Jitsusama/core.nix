@@ -24,12 +24,13 @@ pub mod thermostat;
 pub mod tlv;
 
 use std::fmt::Write as _;
-use std::io::{self, Read, Write};
+use std::io::{self, BufRead, Read, Write};
 use std::net::{IpAddr, SocketAddr, TcpStream};
 use std::time::Duration;
 
 use ring::rand::SystemRandom;
 use serde_json::{Value, json};
+use terminal_kit::layout::spaced;
 use terminal_kit::{Context, Exit, Failure};
 
 use crate::model::Device;
@@ -44,20 +45,35 @@ use thermostat::{At, Mode, Thermostat};
 /// worked on its small processor, in a few.
 const ANSWERED: Duration = Duration::from_secs(20);
 
-/// The connection before verify: HTTP in the clear, as pairing is.
-struct Plain<'a>(&'a mut TcpStream);
+/// How long the daemon's minute waits on an accessory at each step: as
+/// long as it waits on a modem page, so one that stalls costs the round
+/// no more than any other source does. Pair-verify and a read are quick
+/// work for an accessory; only pair-setup, which only the command does,
+/// needs `ANSWERED`.
+pub const HEARD: Duration = Duration::from_secs(2);
+
+/// How long a whole answer may take where each read waits `wait`: a few
+/// reads' worth, so a peer trickling a byte inside each is still bounded.
+fn whole(wait: Duration) -> Duration {
+    wait * 3
+}
+
+/// The connection before verify: HTTP in the clear, as pairing is, each
+/// answer whole within its second field.
+struct Plain<'a>(&'a mut TcpStream, Duration);
 
 impl Exchange for Plain<'_> {
     fn post(&mut self, path: &str, body: &[u8]) -> io::Result<Vec<u8>> {
         let request = http::request("POST", path, Some("application/pairing+tlv8"), body);
         self.0.write_all(&request)?;
         let stream = &mut *self.0;
-        let response = http::response(|| {
+        let more = || {
             let mut buffer = vec![0; 4096];
             let read = stream.read(&mut buffer)?;
             buffer.truncate(read);
             Ok(buffer)
-        })?;
+        };
+        let response = http::response(more, self.1)?;
         if response.status != 200 {
             return Err(io::Error::other(format!(
                 "it answered {path} with HTTP {}",
@@ -116,7 +132,7 @@ fn advertised(name: &str, address: IpAddr) -> Result<discover::Advertised, Failu
 fn because(error: &io::Error) -> String {
     match error.kind() {
         io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut if error.get_ref().is_none() => {
-            format!("it didn't answer within {} seconds", ANSWERED.as_secs())
+            "it didn't answer in time".to_owned()
         }
         _ => error.to_string(),
     }
@@ -128,16 +144,16 @@ fn word_for(device: &Device) -> String {
     terminal_kit::failure::shell_word(&device.id).into_owned()
 }
 
-fn connected(name: &str, address: IpAddr, port: u16) -> Result<TcpStream, Failure> {
+/// A connection to the accessory `name`, each connect, read and write on
+/// it given `wait`.
+fn connected(name: &str, address: IpAddr, port: u16, wait: Duration) -> Result<TcpStream, Failure> {
     let unreached = |error: io::Error| {
         Failure::new(Exit::Unavailable, format!("{name} can't be reached")).because(because(&error))
     };
     let stream =
-        TcpStream::connect_timeout(&SocketAddr::new(address, port), ANSWERED).map_err(unreached)?;
-    stream.set_read_timeout(Some(ANSWERED)).map_err(unreached)?;
-    stream
-        .set_write_timeout(Some(ANSWERED))
-        .map_err(unreached)?;
+        TcpStream::connect_timeout(&SocketAddr::new(address, port), wait).map_err(unreached)?;
+    stream.set_read_timeout(Some(wait)).map_err(unreached)?;
+    stream.set_write_timeout(Some(wait)).map_err(unreached)?;
     Ok(stream)
 }
 
@@ -187,6 +203,10 @@ fn missed(name: &str, missed: Missed) -> Failure {
             Exit::Failed,
             format!("net couldn't make or open its HomeKit key for {name}"),
         ),
+        Missed::Unsealed => Failure::new(
+            Exit::Failed,
+            format!("net couldn't draw a key or seal a message for {name}"),
+        ),
     }
 }
 
@@ -208,6 +228,18 @@ fn unopened(name: &str, why: &Unopened) -> Failure {
     .because(because)
 }
 
+/// `unopened`, said at a command naming `device`, which offers to forget
+/// a pairing only where that helps: one that won't open as one.
+fn unopened_for(device: &Device, why: &Unopened) -> Failure {
+    let failure = unopened(&device.name, why);
+    match why {
+        Unopened::Unsealed | Unopened::Unread => {
+            failure.try_this(format!("net devices {} forget", word_for(device)))
+        }
+        _ => failure,
+    }
+}
+
 fn said(context: &Context, answer: &Value, line: &str) -> Result<(), Failure> {
     let written = if context.format().is_json() {
         context.answer(answer)
@@ -219,16 +251,36 @@ fn said(context: &Context, answer: &Value, line: &str) -> Result<(), Failure> {
     })
 }
 
-/// `net devices NAME pair CODE`: pairs this machine with the accessory by
-/// the code on its screen, and keeps the pairing.
-pub fn pair(context: &Context, device: &Device, typed: &str) -> Result<(), Failure> {
-    let code = code(typed).ok_or_else(|| {
+/// The code typed in on stdin, asked for where stdin is a terminal.
+fn typed_in(context: &Context, name: &str) -> Result<String, Failure> {
+    if context.can_ask() {
+        eprint!("The HomeKit code on {}'s screen: ", spaced(name));
+    }
+    let mut line = String::new();
+    io::stderr()
+        .flush()
+        .and_then(|()| io::stdin().lock().read_line(&mut line))
+        .map_err(|error| {
+            Failure::new(Exit::Failed, "net couldn't read the code").because(error.to_string())
+        })?;
+    Ok(line.trim().to_owned())
+}
+
+/// `net devices NAME pair [CODE]`: pairs this machine with the accessory
+/// by the code on its screen, and keeps the pairing. With no code it's
+/// read from stdin, so it needn't sit in the shell's history.
+pub fn pair(context: &Context, device: &Device, typed: Option<&str>) -> Result<(), Failure> {
+    let typed = match typed {
+        Some(typed) => typed.to_owned(),
+        None => typed_in(context, &device.name)?,
+    };
+    let code = code(&typed).ok_or_else(|| {
         Failure::new(Exit::Usage, "a HomeKit code is eight digits")
             .because("it shows on the accessory's own screen, or its label, as 123-45-678")
     })?;
     let mac = mac(device)?;
     if kept::open(mac)
-        .map_err(|why| unopened(&device.name, &why))?
+        .map_err(|why| unopened_for(device, &why))?
         .is_some()
     {
         return Err(Failure::new(
@@ -253,9 +305,14 @@ pub fn pair(context: &Context, device: &Device, typed: &str) -> Result<(), Failu
     }
     let random = SystemRandom::new();
     let controller = Controller::new(&random).map_err(|why| missed(&device.name, why))?;
-    let mut stream = connected(&device.name, address, advertised.port)?;
+    let mut stream = connected(&device.name, address, advertised.port, ANSWERED)?;
     let waiting = context.wait(&format!("pairing with {}", device.name)).ok();
-    let paired = pairing::setup(&mut Plain(&mut stream), &code, &controller, &random);
+    let paired = pairing::setup(
+        &mut Plain(&mut stream, whole(ANSWERED)),
+        &code,
+        &controller,
+        &random,
+    );
     let accessory = match paired {
         Ok(accessory) => accessory,
         Err(why) => {
@@ -286,15 +343,74 @@ pub fn pair(context: &Context, device: &Device, typed: &str) -> Result<(), Failu
     said(
         context,
         &json!({"schema": "net.paired/1", "device": device.id, "accessory": pairing.accessory.id}),
-        &format!("Paired with {}.\n", device.name),
+        &format!("Paired with {}.\n", spaced(&device.name)),
     )
+}
+
+/// `net devices NAME forget`: asks the accessory to forget this machine,
+/// then forgets the pairing here. One that can't be asked, or a pairing
+/// that won't open as one, is forgotten here alone, and said so, since
+/// only the accessory's own screen then clears its side.
+pub fn forget(context: &Context, device: &Device) -> Result<(), Failure> {
+    let mac = mac(device)?;
+    let unasked = match kept::open(mac) {
+        Ok(None) => {
+            return Err(Failure::new(
+                Exit::Usage,
+                format!("{} isn't paired with this machine", device.name),
+            ));
+        }
+        Ok(Some(pairing)) => removed(device, &pairing).err(),
+        // A pairing sealed elsewhere or damaged is no use to anything, so
+        // forgetting it helps; one that can't be opened just now isn't.
+        Err(why @ (Unopened::Unsealed | Unopened::Unread)) => {
+            Some(unopened(&device.name, &why).to_string())
+        }
+        Err(why) => return Err(unopened_for(device, &why)),
+    };
+    kept::forget(mac).map_err(|error| {
+        Failure::new(
+            Exit::Failed,
+            format!("net couldn't forget its pairing with {}", device.name),
+        )
+        .because(error.to_string())
+    })?;
+    let name = spaced(&device.name);
+    let line = match &unasked {
+        None => format!("Forgot {name}, and it forgot this machine.\n"),
+        Some(why) => format!(
+            "Forgot {name} here, but it wasn't asked to forget this machine: {}.\n  \
+             Disconnect it from HomeKit on its own screen before pairing again.\n",
+            spaced(why)
+        ),
+    };
+    said(
+        context,
+        &json!({
+            "schema": "net.forgotten/1",
+            "device": device.id,
+            "accessory_forgot": unasked.is_none(),
+            "why_not": unasked,
+        }),
+        &line,
+    )
+}
+
+/// Asks the paired accessory `device` to forget this machine, saying why
+/// where it couldn't be asked or refused.
+fn removed(device: &Device, pairing: &Pairing) -> Result<(), String> {
+    let address = address(device).map_err(|failure| failure.to_string())?;
+    let mut session = verified(&device.name, pairing, address, ANSWERED)
+        .map_err(|failure| failure.to_string())?;
+    pairing::remove(&mut session, &pairing.controller)
+        .map_err(|why| missed(&device.name, why).to_string())
 }
 
 /// A verified session with the paired accessory `device`.
 fn session(device: &Device) -> Result<Session<TcpStream>, Failure> {
     let mac = mac(device)?;
     let pairing = kept::open(mac)
-        .map_err(|why| unopened(&device.name, &why))?
+        .map_err(|why| unopened_for(device, &why))?
         .ok_or_else(|| {
             Failure::new(
                 Exit::Usage,
@@ -302,22 +418,27 @@ fn session(device: &Device) -> Result<Session<TcpStream>, Failure> {
             )
             .try_this(format!("net devices {} pair <code>", word_for(device)))
         })?;
-    verified(&device.name, &pairing, address(device)?)
+    verified(&device.name, &pairing, address(device)?, ANSWERED)
 }
 
 /// A verified session with the accessory `name` at `address`, by
-/// `pairing`.
-fn verified(name: &str, pairing: &Pairing, address: IpAddr) -> Result<Session<TcpStream>, Failure> {
+/// `pairing`, each step on it given `wait`.
+fn verified(
+    name: &str,
+    pairing: &Pairing,
+    address: IpAddr,
+    wait: Duration,
+) -> Result<Session<TcpStream>, Failure> {
     let advertised = advertised(name, address)?;
-    let mut stream = connected(name, address, advertised.port)?;
+    let mut stream = connected(name, address, advertised.port, wait)?;
     let keys = pairing::verify(
-        &mut Plain(&mut stream),
+        &mut Plain(&mut stream, whole(wait)),
         &pairing.controller,
         &pairing.accessory,
         &SystemRandom::new(),
     )
     .map_err(|why| missed(name, why))?;
-    Ok(Session::new(stream, keys))
+    Ok(Session::new(stream, keys).whole_within(whole(wait)))
 }
 
 fn broke(name: &str, error: &io::Error) -> Failure {
@@ -325,7 +446,7 @@ fn broke(name: &str, error: &io::Error) -> Failure {
 }
 
 /// The thermostat the accessory `name` says it is now, over `session`.
-fn read(name: &str, session: &mut Session<TcpStream>) -> Result<Thermostat, Failure> {
+fn read<S: Read + Write>(name: &str, session: &mut Session<S>) -> Result<Thermostat, Failure> {
     let response = session
         .ask("GET", "/accessories", None)
         .map_err(|error| broke(name, &error))?;
@@ -388,60 +509,67 @@ fn asked(words: &[&str]) -> Result<Asked, Failure> {
     }
 }
 
-/// The writes `asked` makes of `thermostat`: a heat or cool point goes to
-/// its auto range's own end, and to its one target too where the mode is
-/// that one, so the thermostat holds to it now.
-fn writes(thermostat: &Thermostat, asked: &Asked) -> Vec<(Option<At>, Value)> {
+/// The writes `asked` makes of `thermostat`, none where it offers nothing
+/// to write it to: a heat or cool point goes to its auto range's own end
+/// where it has one, and to its one target too where the mode is that
+/// one, so the thermostat holds to it now.
+fn writes(thermostat: &Thermostat, asked: &Asked) -> Option<Vec<(At, Value)>> {
     let at = thermostat.writes;
+    let point = |end: Option<At>, mode: Mode, degrees: f64| {
+        let held = at.target.filter(|_| thermostat.mode == Some(mode));
+        let out: Vec<(At, Value)> = [end, held]
+            .into_iter()
+            .flatten()
+            .map(|at| (at, json!(degrees)))
+            .collect();
+        (!out.is_empty()).then_some(out)
+    };
     match *asked {
-        Asked::Read => Vec::new(),
-        Asked::Mode(mode) => vec![(at.mode, json!(mode.value()))],
-        Asked::Heat(degrees) => {
-            let mut out = vec![(at.heat_below, json!(degrees))];
-            if thermostat.mode == Some(Mode::Heat) {
-                out.push((at.target, json!(degrees)));
-            }
-            out
-        }
-        Asked::Cool(degrees) => {
-            let mut out = vec![(at.cool_above, json!(degrees))];
-            if thermostat.mode == Some(Mode::Cool) {
-                out.push((at.target, json!(degrees)));
-            }
-            out
-        }
+        Asked::Read => Some(Vec::new()),
+        Asked::Mode(mode) => at.mode.map(|at| vec![(at, json!(mode.value()))]),
+        Asked::Heat(degrees) => point(at.heat_below, Mode::Heat, degrees),
+        Asked::Cool(degrees) => point(at.cool_above, Mode::Cool, degrees),
     }
+}
+
+/// What the accessory `name` is once told `asked` over `session`: read,
+/// written, and read again, so what's said is what it holds, even where
+/// it refused.
+fn told<S: Read + Write>(
+    name: &str,
+    session: &mut Session<S>,
+    asked: &Asked,
+) -> Result<Thermostat, Failure> {
+    let now = read(name, session)?;
+    let writes = writes(&now, asked).ok_or_else(|| {
+        Failure::new(
+            Exit::Usage,
+            format!("{name} doesn't take that from HomeKit"),
+        )
+    })?;
+    if writes.is_empty() {
+        return Ok(now);
+    }
+    let body = thermostat::written(&writes).to_string();
+    let response = session
+        .ask("PUT", "/characteristics", Some(body.as_bytes()))
+        .map_err(|error| broke(name, &error))?;
+    if matches!(response.status, 200 | 204) {
+        return read(name, session);
+    }
+    // HAP answers 207 where any one write failed, with each one's status.
+    let mut why = format!("it answered HTTP {}", response.status);
+    if let Ok(after) = read(name, session) {
+        let _ = write!(why, "; it says now: {}", set_to(&after));
+    }
+    Err(Failure::new(Exit::Refused, format!("{name} refused the change")).because(why))
 }
 
 /// `net devices NAME thermostat [mode M | heat °C | cool °C]`.
 pub fn thermostat(context: &Context, device: &Device, words: &[&str]) -> Result<(), Failure> {
     let asked = asked(words)?;
     let mut session = session(device)?;
-    let mut now = read(&device.name, &mut session)?;
-    let writes = writes(&now, &asked);
-    if !writes.is_empty() {
-        let values: Option<Vec<(At, Value)>> = writes
-            .into_iter()
-            .map(|(at, value)| at.map(|at| (at, value)))
-            .collect();
-        let values = values.ok_or_else(|| {
-            Failure::new(
-                Exit::Usage,
-                format!("{} doesn't take that from HomeKit", device.name),
-            )
-        })?;
-        let body = thermostat::written(&values).to_string();
-        let response = session
-            .ask("PUT", "/characteristics", Some(body.as_bytes()))
-            .map_err(|error| broke(&device.name, &error))?;
-        if !matches!(response.status, 200 | 204) {
-            return Err(
-                Failure::new(Exit::Refused, format!("{} refused the change", device.name))
-                    .because(String::from_utf8_lossy(&response.body).into_owned()),
-            );
-        }
-        now = read(&device.name, &mut session)?;
-    }
+    let now = told(&device.name, &mut session, &asked)?;
     said(context, &answer(device, &now), &view(device, &now))
 }
 
@@ -470,10 +598,26 @@ fn degrees(celsius: Option<f64>) -> String {
     celsius.map_or_else(|| "unknown".to_owned(), |celsius| format!("{celsius:.1}°C"))
 }
 
+/// What the thermostat is set to, as a sentence.
+fn set_to(thermostat: &Thermostat) -> String {
+    match thermostat.mode {
+        Some(Mode::Off) => "Off.".to_owned(),
+        Some(Mode::Heat) => format!("Heating to {}.", degrees(thermostat.target_c)),
+        Some(Mode::Cool) => format!("Cooling to {}.", degrees(thermostat.target_c)),
+        Some(Mode::Auto) => format!(
+            "Auto: heats below {}, cools above {}.",
+            degrees(thermostat.heat_below_c),
+            degrees(thermostat.cool_above_c)
+        ),
+        None => "Its mode isn't said.".to_owned(),
+    }
+}
+
 /// The thermostat as lines: where it is, what it's doing and set to, and
-/// each room sensor.
+/// each room sensor. Names are the accessory's own, so each is made one
+/// line of plain words before it reaches the terminal.
 pub fn view(device: &Device, thermostat: &Thermostat) -> String {
-    let mut out = format!("{}\n", device.name);
+    let mut out = format!("{}\n", spaced(&device.name));
     let humidity = thermostat
         .humidity
         .map(|humidity| format!(", {humidity:.0}% humidity"))
@@ -487,18 +631,7 @@ pub fn view(device: &Device, thermostat: &Thermostat) -> String {
         let _ = write!(out, ", {}", running.word());
     }
     out.push_str(".\n");
-    let set = match thermostat.mode {
-        Some(Mode::Off) => "Off.".to_owned(),
-        Some(Mode::Heat) => format!("Heating to {}.", degrees(thermostat.target_c)),
-        Some(Mode::Cool) => format!("Cooling to {}.", degrees(thermostat.target_c)),
-        Some(Mode::Auto) => format!(
-            "Auto: heats below {}, cools above {}.",
-            degrees(thermostat.heat_below_c),
-            degrees(thermostat.cool_above_c)
-        ),
-        None => "Its mode isn't said.".to_owned(),
-    };
-    let _ = writeln!(out, "  {set}");
+    let _ = writeln!(out, "  {}", set_to(thermostat));
     for sensor in &thermostat.sensors {
         let occupied = match sensor.occupied {
             Some(true) => ", someone there",
@@ -508,7 +641,7 @@ pub fn view(device: &Device, thermostat: &Thermostat) -> String {
         let _ = writeln!(
             out,
             "  {}: {}{occupied}",
-            sensor.name,
+            spaced(&sensor.name),
             degrees(sensor.temperature_c)
         );
     }
@@ -516,150 +649,5 @@ pub fn view(device: &Device, thermostat: &Thermostat) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_code_is_taken_as_typed_and_said_in_haps_form() {
-        for typed in ["12345678", "123-45-678", "1234 5678", "1234-5678"] {
-            assert_eq!(code(typed).as_deref(), Some("123-45-678"), "{typed}");
-        }
-        for typed in ["1234567", "123456789", "1234567a", ""] {
-            assert_eq!(code(typed), None, "{typed}");
-        }
-    }
-
-    #[test]
-    fn a_read_that_ran_out_is_said_as_the_wait_it_was() {
-        assert_eq!(
-            because(&io::Error::from(io::ErrorKind::WouldBlock)),
-            "it didn't answer within 20 seconds"
-        );
-        assert_eq!(
-            because(&io::Error::new(
-                io::ErrorKind::TimedOut,
-                "its answer wasn't whole"
-            )),
-            "its answer wasn't whole",
-            "a timeout with its own words keeps them"
-        );
-    }
-
-    #[test]
-    fn a_try_line_names_the_device_as_one_shell_word() {
-        let device: Device = serde_json::from_value(json!({
-            "id": "mac:02:00:00:00:a0:00; rm -rf ~",
-            "name": "living room",
-            "roles": ["client"],
-            "source": "eero",
-            "macs": [],
-            "addresses": [],
-            "ports": [],
-            "radios": [],
-        }))
-        .expect("a device");
-        assert_eq!(word_for(&device), "'mac:02:00:00:00:a0:00; rm -rf ~'");
-    }
-
-    #[test]
-    fn a_set_point_must_be_one_a_home_is_kept_at() {
-        assert!(
-            matches!(asked(&["heat", "21"]), Ok(Asked::Heat(21.0))),
-            "21 is taken"
-        );
-        assert!(
-            matches!(asked(&["cool", "24.5°C"]), Ok(Asked::Cool(24.5))),
-            "°C is fine"
-        );
-        for word in ["70", "-3", "warm"] {
-            assert!(asked(&["heat", word]).is_err(), "{word} is refused");
-        }
-        assert!(
-            matches!(asked(&["mode", "Auto"]), Ok(Asked::Mode(Mode::Auto))),
-            "a mode"
-        );
-        assert!(asked(&["mode", "eco"]).is_err(), "no such mode");
-        assert!(asked(&["fan", "on"]).is_err(), "no such ask");
-    }
-
-    fn set(mode: Mode) -> Thermostat {
-        let at = |iid| Some(At { aid: 1, iid });
-        Thermostat {
-            name: None,
-            temperature_c: Some(20.0),
-            humidity: None,
-            running: None,
-            mode: Some(mode),
-            target_c: Some(20.0),
-            heat_below_c: Some(19.0),
-            cool_above_c: Some(25.0),
-            fahrenheit: None,
-            sensors: Vec::new(),
-            writes: thermostat::Writes {
-                mode: at(18),
-                target: at(20),
-                heat_below: at(23),
-                cool_above: at(22),
-            },
-        }
-    }
-
-    #[test]
-    fn a_heat_point_goes_to_the_target_too_only_while_heating() {
-        let iids = |thermostat: &Thermostat, asked: Asked| -> Vec<u64> {
-            writes(thermostat, &asked)
-                .into_iter()
-                .filter_map(|(at, _)| at.map(|at| at.iid))
-                .collect()
-        };
-        assert_eq!(
-            iids(&set(Mode::Heat), Asked::Heat(21.0)),
-            [23, 20],
-            "heating: both"
-        );
-        assert_eq!(
-            iids(&set(Mode::Auto), Asked::Heat(21.0)),
-            [23],
-            "auto: its low end"
-        );
-        assert_eq!(
-            iids(&set(Mode::Cool), Asked::Cool(24.0)),
-            [22, 20],
-            "cooling: both"
-        );
-        assert_eq!(
-            iids(&set(Mode::Heat), Asked::Mode(Mode::Off)),
-            [18],
-            "a mode"
-        );
-    }
-
-    #[test]
-    fn the_view_says_what_its_doing_and_set_to() {
-        let device: Device = serde_json::from_value(json!({
-            "id": "mac:02:00:00:00:a0:00",
-            "name": "living-room",
-            "roles": ["client"],
-            "source": "eero",
-            "macs": ["02:00:00:00:a0:00"],
-            "addresses": ["10.0.0.30"],
-            "ports": [],
-            "radios": [],
-        }))
-        .expect("a device");
-        let mut auto = set(Mode::Auto);
-        auto.humidity = Some(38.0);
-        auto.running = Some(thermostat::Running::Idle);
-        auto.sensors.push(thermostat::Sensor {
-            name: "Bedroom".to_owned(),
-            temperature_c: Some(18.9),
-            occupied: Some(false),
-        });
-        assert_eq!(
-            view(&device, &auto),
-            "living-room\n  It's 20.0°C, 38% humidity, idle.\n  Auto: heats below 19.0°C, \
-             cools above 25.0°C.\n  Bedroom: 18.9°C, empty\n",
-            "its temperature, its range, and each room's sensor"
-        );
-    }
-}
+#[path = "mod_tests.rs"]
+mod tests;
