@@ -66,7 +66,10 @@ export function isPersonWords(entry: unknown): boolean {
  * nothing where it holds none or the entry's date can't be read.
  */
 export function personLastWroteAt(
-	_entries: readonly unknown[],
+	entries: readonly unknown[],
 ): number | undefined {
-	return undefined;
+	const wrote = entries.filter(isPersonWords);
+	const last = wrote[wrote.length - 1];
+	const at = isRecord(last) ? Date.parse(String(last.timestamp)) : Number.NaN;
+	return Number.isFinite(at) ? at : undefined;
 }

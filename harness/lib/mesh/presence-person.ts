@@ -72,8 +72,9 @@ export function spokeNow(spoke: Spoken, at?: number): Spoken {
 }
 
 /** The time a presence says its person last wrote, held to its shape. */
-export function spokenSaid(_value: unknown): { spoken_at?: string } {
-	return {};
+export function spokenSaid(value: unknown): { spoken_at?: string } {
+	const at = zonedTimeOf(value);
+	return at === undefined ? {} : { spoken_at: at };
 }
 
 /** The word a presence says for `said`, or nothing when it is none. */
