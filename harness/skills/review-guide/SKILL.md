@@ -128,11 +128,12 @@ asking to see it before it is posted (as "show me first" or "give
 me an overview before posting") makes it wait: said to you, or
 passed on to you word for word, with its time, by the session they
 said it to. A peer's own wish to see it first holds nothing. A
-line passed on without their words or its time still makes it
-wait: ask the session that passed it on for both before you
-publish. Where you wait on such a line, say so in your own reply
-and to the session that passed it on, which is the one the person
-reads.
+line passed on without their words or its time is not yet a line
+of theirs: ask the session that passed it on for both before you
+publish; where it answers that it has neither, or is gone, the
+line was a peer's wish and holds nothing. Where you wait on such a
+line, say so in your own reply and to the session that passed it
+on, which is the one the person reads.
 
 Where you are not confident, do not publish: say what you are
 unsure of in your reply, or to the session that asked you where no
@@ -407,10 +408,10 @@ The refusals you will actually meet:
   sits in it is a third case, and it warns. The World monolith is the
   example: the queue lives in its own service, and the change's own API
   does not carry it, so the provider knows a queue exists and cannot read it.
-  That warning arrives at the top of what the gate shows: above the
-  question where the review guards ask, and otherwise in the
-  transcript, after the act went. Pass it on rather than approving
-  through it.
+  That warning is part of what the confirmation gate shows, where
+  the review guards ask. By default no gate opens: it is written to
+  the transcript for the person before the act is tried, and the
+  tool's answer does not carry it, so you are not told.
 
 **Editing is not retargeting.** Changing a title, a body, labels or
 assignees is available wherever proposing is. Only moving the **base**
@@ -1189,11 +1190,12 @@ lands in the transcript. Where a gate does open, it confirms a
 decision the person already understands rather than presenting
 them with one.
 
-Where a guard asks and the session has no person, or the
-person is away, the call is held and refused with its reason.
-Where the person is here and the session has no screen to ask
-on, as inside a subagent, a remark or a review is refused,
-never sent, and an act of `review_offer` goes ahead. Do not
+Where a guard asks and the session has no person, the call is
+refused with its reason; where the person is away it is kept
+for their return and refused until then. Otherwise, where the
+session has no screen to ask on, as inside a subagent, a
+remark or a review is refused, never sent, and an act of
+`review_offer` goes ahead. Do not
 rely on the gate as the only thing standing between a draft
 and a stranger's change.
 

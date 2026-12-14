@@ -12,9 +12,10 @@
  * other mode it approves and puts what the panel would have shown
  * in the transcript.
  *
- * Where its guard blocks and the session has no person, or the
- * person is away, the call is held and refused with its reason.
- * Where the person is here and there is no UI, one act is approved
+ * Where its guard blocks and the session has no person, the call
+ * is refused with its reason; where the person is away it is kept
+ * for their return and refused until then. Otherwise, where there
+ * is no UI, one act is approved
  * (`confirmWrite`): a tool run with no terminal has nobody to ask,
  * and refusing would make the substrate unusable from a subagent.
  * A batch of remarks or a review is refused there
@@ -375,9 +376,9 @@ export async function confirmWrite(
 }
 
 /**
- * Whether the guard wants a person asked. When it does not, a guard in
- * report mode puts the panel's plain text in the transcript first, so
- * what went out can still be read; while the person is away a blocking
+ * Whether the guard wants a person asked. When it does not, the
+ * panel's plain text is put in the transcript first, so what went
+ * out can still be read; while the person is away a blocking
  * guard holds the write for their return. A gate that names no guard
  * asks whenever the person is here, and is refused while they are away.
  */

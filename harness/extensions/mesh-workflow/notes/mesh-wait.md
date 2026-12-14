@@ -2,10 +2,12 @@
 
 `mesh_wait`: say that this session's quest has something
 waiting on the person that only they can do, or with `done`
-that it no longer waits. Its words end by saying a message saved
+that it no longer waits. Its words say a message saved
 as a draft for them to send, in Slack, mail or any other tool, is
 no row: it is said once in the reply, with that nothing was sent.
-That is taught and not refused, since
+Its words end by saying a row is not laid to hold back a review
+they asked for.
+Both are taught and not refused, since
 telling such a row from one they need is a reading of prose.
 It is kept in
 `~/.local/state/mission/waiting/<ADDRESS>.json` (version 2), the

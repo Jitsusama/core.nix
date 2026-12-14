@@ -387,13 +387,13 @@ guardians: the gate lives where the action is, instead of
 downstream of a command line that has to be parsed back into
 intent.
 
-Where a guard asks and the session has no person, or the person
-is away, the call is held and refused with its reason, a remark, a
-review and an act alike. Where the person is here and the session
-has no screen to ask on, as inside a subagent, a remark or a review
-is refused, never sent, since it goes out in the person's name
-(`confirmBatch`), and an act of `review_offer` goes ahead
-(`confirmWrite`).
+Where a guard asks and the session has no person, the call is
+refused with its reason; where the person is away it is kept for
+their return and refused until then, a remark, a review and an act
+alike. Otherwise, where the session has no screen to ask on, as
+inside a subagent, a remark or a review is refused, never sent,
+since it goes out in the person's name (`confirmBatch`), and an act
+of `review_offer` goes ahead (`confirmWrite`).
 
 Each gate belongs to a guard: `review-offer` for proposing,
 editing and merging a change, `review-say` for replies, comments
