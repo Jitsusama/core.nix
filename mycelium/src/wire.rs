@@ -944,6 +944,16 @@ pub enum Request {
         #[serde(default)]
         recent: usize,
     },
+    /// What the node reads of itself, cells and machines, sensed by a
+    /// place that is no cell: how each unit beneath `senses` stands,
+    /// then a line as one moves, for as long as the place stays.
+    Sense {
+        /// Each sense, as a cell says one.
+        senses: Vec<String>,
+        /// The count the place has read up to, or none for all.
+        #[serde(default)]
+        after: u64,
+    },
 }
 
 /// A program to start held, and where.
@@ -2813,6 +2823,8 @@ pub enum Response {
     AgentMachines(AgentMachinesNamed),
     /// Events follow, one per line.
     Watching,
+    /// What moved follows, a line each time some of it does.
+    Sensing,
     /// The process is counted present until it hangs up.
     Present,
     /// The join's window is said until it hangs up.
@@ -3282,6 +3294,7 @@ mod tests {
 
     mod folders;
     mod senses;
+    mod watch;
 
     // Our council 000102: a document's kinds had no catch-all, so an
     // end that met one from a later build couldn't read the frame it
@@ -3336,34 +3349,6 @@ mod tests {
         ] {
             assert!(answered(unread.clone()).is_err(), "unread: {unread}");
         }
-    }
-
-    #[test]
-    fn a_watch_naming_no_groups_hears_only_sessions() {
-        let sessions_only = Request::Watch {
-            groups: None,
-            recent: 0,
-        };
-        for said in [
-            r#"{"Watch":{}}"#,
-            r#"{"Watch":{"groups":null}}"#,
-            r#"{"Watch":{"recent":0}}"#,
-        ] {
-            assert_eq!(
-                serde_json::from_str::<Request>(said).expect("a watch reads"),
-                sessions_only,
-                "{said}"
-            );
-        }
-        assert_eq!(
-            serde_json::to_string(&sessions_only).expect("a watch writes"),
-            r#"{"Watch":{"recent":0}}"#,
-            "a watch naming no groups says none"
-        );
-        assert!(
-            serde_json::from_str::<Request>(r#"{"Watch":{"groups":[]}}"#).is_err(),
-            "a pattern is one string, never a list"
-        );
     }
 
     // Followup 507(b): a run a node recast, saying who asked it, is read
