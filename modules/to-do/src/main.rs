@@ -798,8 +798,15 @@ impl Daemon {
             "caught": self.caught.standing(),
         });
         // His word on a to-do a session elsewhere said is the daemon's
-        // own to keep, never the file's (acts.rs).
-        let settled = acts.word(&self.beside.settled, &self.afar);
+        // own to keep, never the file's, and each such to-do says who
+        // says it (acts.rs).
+        let afar = self
+            .todos
+            .iter()
+            .filter(|todo| self.afar.contains(&todo.key));
+        let afar = afar.map(|todo| (todo.key.clone(), acts::sayer(&todo.item)));
+        let afar: BTreeMap<String, String> = afar.collect();
+        let settled = acts.word(&self.beside.settled, &afar);
         let mut records = stream::records(
             &self.todos,
             &self.found,
@@ -811,7 +818,8 @@ impl Daemon {
             records.extend(self.history.records(&self.beside.looks, words, now_ms()));
         }
         records.extend(self.caught.records(jiff::Timestamp::now()));
-        acts.told(&records, &self.afar);
+        acts::marked(&mut records, &afar);
+        acts.told(&records);
         shared.change(records, sources);
     }
 

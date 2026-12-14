@@ -35,6 +35,7 @@
   session runs on, each of its names whole or not at all, its check worded as its session's
   with no command read whatever the item says, a key the folder says left the folder's, what
   is found of one and Joel's word on one in no file, neither standing for the folder's to-do
-  that takes its key nor the file's word for one, his word gone as it goes, one said twice
+  that takes its key nor the file's word for one, his word told only of the to-do of the
+  session it was given on and an act on one that changed hands refused, one said twice
   heard from the session that still runs, and gone once unsaid
 ''

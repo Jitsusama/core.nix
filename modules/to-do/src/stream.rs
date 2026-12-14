@@ -6,7 +6,9 @@
 //! A to-do's record is `to-do:<quest>:<id>`: `item`, the item whole as
 //! `mesh_wait` wrote it; `verdict`, what this daemon found, as
 //! `mission/verdicts.json` says it; `joel`, his word from the shell's
-//! `mission/settled.json`, done or not now; `state`, For You's list
+//! `mission/settled.json`, done or not now, or of a to-do a session on
+//! another machine said, his word as the daemon alone keeps it, with
+//! `of`, who says that to-do (acts.rs); `state`, For You's list
 //! for it, worked out as Waiting.js does: `done` once found done or Joel
 //! says so, `now` once ready and not put off, `later` otherwise; and
 //! `order`, its place in that list, as Waiting.js's `before` puts it. An
@@ -22,7 +24,7 @@
 //! owner takes it out of its file, as a quest's ending does.
 
 use std::cmp::Ordering;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::{self, Read};
 use std::os::unix::fs::OpenOptionsExt;
@@ -67,22 +69,16 @@ impl Settled {
         kept.insert(item.to_owned(), word);
     }
 
-    /// Forgets his word on every key but those in `afar`.
-    pub fn only(&mut self, afar: &BTreeSet<String>) {
-        self.done.retain(|key, _| afar.contains(key));
-        self.not_now.retain(|key, _| afar.contains(key));
-    }
-
     /// His word as the to-dos are told it: this, the file's, for every
-    /// key but those in `afar`, the to-dos sessions on other machines
-    /// said, and `far`'s for those. A session elsewhere can name any
-    /// key, so his word on its to-do never stands for the folder's that
-    /// takes the key, nor the file's for one said elsewhere.
-    pub fn beside(&self, far: &Settled, afar: &BTreeSet<String>) -> Settled {
+    /// key but those of `afar`, the to-dos sessions on other machines
+    /// say, by key, and `far`'s for those. A session elsewhere can name
+    /// any key, so his word on its to-do never stands for the folder's
+    /// that takes the key, nor the file's for one said elsewhere.
+    pub fn beside(&self, far: &Settled, afar: &BTreeMap<String, String>) -> Settled {
         let told = |file: &Map<String, Value>, far: &Map<String, Value>| {
             let (file, far) = (file.iter(), far.iter());
-            let file = file.filter(|(key, _)| !afar.contains(*key));
-            let far = far.filter(|(key, _)| afar.contains(*key));
+            let file = file.filter(|(key, _)| !afar.contains_key(*key));
+            let far = far.filter(|(key, _)| afar.contains_key(*key));
             let both = file.chain(far);
             both.map(|(key, word)| (key.clone(), word.clone()))
                 .collect()

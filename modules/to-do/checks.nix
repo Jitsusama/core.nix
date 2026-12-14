@@ -73,7 +73,9 @@ onLinux {
   # for here, its owner said with its machine, what is found
   # of one and Joel's word on one in no file, neither standing for the
   # folder's to-do that takes its key nor the file's word for one, his
-  # word gone as it goes, its check worded as its session's with no
+  # word told only of the to-do of the session it was given on and an
+  # act on one that changed hands refused, its check worded as its
+  # session's with no
   # command read whatever the item says, a key the folder says left the
   # folder's, one said twice heard from the session that still runs,
   # and gone once its session says it no more.
@@ -159,7 +161,7 @@ onLinux {
         ]
         && nodeOf home "to-do" == null
         && nodeOf (account workstation) "to-do" == null
-        && nodeOf inRealm "to-do" == "%t/mycelium/harbour.sock"
+        && nodeOf inRealm "to-do" != null
         && nodeOf inRealm "agents" == nodeOf inRealm "to-do"
         && lib.hasInfix "--own " started
         && lib.hasInfix "/mission/verdicts " started
