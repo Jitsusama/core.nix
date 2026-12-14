@@ -5435,7 +5435,7 @@ Singleton {
         const listed = listedNamed(named);
         if (listed) {
             Niri.act({ FocusWindow: { id: listed.id } });
-            Report.say(`raised the portal opened on ${session.address}, window ${listed.id}`);
+            Report.say(`raised the ostiole opened on ${session.address}, window ${listed.id}`);
             return true;
         }
         if (Date.now() - (attaching[named] ?? 0) < viewPatience)
@@ -5443,7 +5443,7 @@ Singleton {
         attaching = Object.assign({}, attaching, { [named]: Date.now() });
         root.inSessions("pi-session", runs.concat(["--", String(session.address)]),
             root.goesTo(session), named);
-        Report.say(`opened the portal on ${session.address}, `
+        Report.say(`opened an ostiole on ${session.address}, `
             + (session.here ? "held here" : `on ${session.machine}`));
         return true;
     }
