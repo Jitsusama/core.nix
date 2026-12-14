@@ -11,9 +11,10 @@
 //! quest it has loaded, so an item that names another quest is passed
 //! over, and so are those past the first [`MOST`] one presence says and
 //! those past the first [`MOST_IN_ALL`] all of them say, each session's
-//! first before any session's second, so no session's words for its
-//! keys can put another's first to-dos out, and the journal is told
-//! once that some are left out. An item's words
+//! first before any session's second and a key two say by the lower of
+//! its places, so one session's words for its keys can't put another's
+//! first to-dos out while no more sessions than that say any, and the
+//! journal is told once that some are left out. An item's words
 //! are held to the bounds its harness says them in ([`worded`]), since
 //! they are its session's own, and one that says no title is passed
 //! over, as For You lists none. What is bounded is what is laid: each
@@ -36,7 +37,8 @@
 //! so does every one until this machine is named, and one that says no
 //! time it was raised at, since a signal is one that came after it.
 //! That reads what an item means and fences nothing: a session that
-//! knows this machine's name can say it. A file, a device and a
+//! knows this machine's name can say it, and a time long past, which
+//! every boot there was came after. A file, a device and a
 //! switch to a commit are not among them: a path is its sayer's machine's, and judged here
 //! each would tell a session elsewhere what this machine holds (a file
 //! at a path, a device by part of its name, a commit in its core) and
@@ -58,7 +60,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use daemon_serve::watch::Held;
 use serde_json::{Map, Value, json};
-use terminal_kit::layout::blanked;
+use terminal_kit::layout::{blanked, spaced};
 
 use crate::todo::{self, Signal, ToDo, signal_of};
 
@@ -271,7 +273,8 @@ impl Said {
 /// each as it may be said: nothing for one that has no address's shape;
 /// whether more than [`MOST_IN_ALL`] were said in all, where those kept
 /// are each session's first before any session's second, a key being
-/// its sayer's word; and whether an item was left out for a quest or an
+/// its sayer's word, and one two say standing at the lower of the
+/// places they say it in, whichever is heard; and whether an item was left out for a quest or an
 /// id that is no name. `home` is this machine's name as the node says
 /// it.
 fn todos(sessions: &[&Value], home: Option<&str>) -> Read {
@@ -288,9 +291,13 @@ fn todos(sessions: &[&Value], home: Option<&str>) -> Read {
             over.insert(address.unwrap_or_default().to_owned());
         }
         for (place, todo) in todos.into_iter().enumerate() {
-            let stands = (said.get(&todo.key)).is_some_and(|(ended, _, _)| !ended || gone);
-            if !stands {
+            let Some((ended, first, heard)) = said.get_mut(&todo.key) else {
                 said.insert(todo.key.clone(), (gone, place, todo));
+                continue;
+            };
+            *first = place.min(*first);
+            if *ended && !gone {
+                (*ended, *heard) = (gone, todo);
             }
         }
     }
@@ -450,7 +457,7 @@ fn laid(item: &Value, sayer: &Sayer<'_>) -> Option<ToDo> {
         .filter_map(|name| Some(((*name).to_owned(), worded(name, said.get(*name)?)?)))
         .collect();
     let words = |name: &str| whole.get(name).and_then(Value::as_str);
-    if words("title").is_none_or(|title| title.trim().is_empty()) {
+    if words("title").is_none_or(|title| spaced(title).is_empty()) {
         return None;
     }
     let dated = words("raisedAt").and_then(todo::seconds).is_some();
@@ -503,17 +510,21 @@ fn worded(name: &str, said: &Value) -> Option<Value> {
 /// among them that the terminal kit keeps from a terminal, a control
 /// character, a line separator, a mark that turns a line's direction
 /// or one that draws nothing (its `blanked`), since a name is taken
-/// whole or not at all, one goes into a to-do's key, and two keys drawn
-/// alike would be two to-dos.
+/// whole or not at all and one goes into a to-do's key. What the kit
+/// lets by passes, a soft hyphen, a joiner and a variation selector,
+/// so two keys can still be drawn alike by those.
 fn names(text: &str, most: usize) -> bool {
     text.chars().nth(most).is_none() && matches!(blanked(text), Cow::Borrowed(_))
 }
 
-/// `text` as one line of `most` characters at most: each character the
-/// terminal kit keeps from a terminal a space, a line break among them,
-/// and cut between characters.
+/// `text` as one line of `most` characters at most: cut between
+/// characters, and then each character the terminal kit keeps from a
+/// terminal a space, a line break among them. Cut first, so no more
+/// than `most` are read however much is said, and what a cut leaves
+/// of a flag's tags is judged as it stands.
 fn lined(text: &str, most: usize) -> String {
-    blanked(text).chars().take(most).collect()
+    let cut: String = text.chars().take(most).collect();
+    blanked(&cut).into_owned()
 }
 
 /// How an item's one word says it will be known, as a waiting file's

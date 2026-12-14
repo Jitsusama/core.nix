@@ -6,6 +6,8 @@
 use super::*;
 use crate::todo::{Knowing, Sandbox};
 
+mod edges;
+
 /// A session on another machine whose presence says `items`.
 fn far(address: &str, items: &Value) -> Value {
     json!({
@@ -277,18 +279,19 @@ fn this_machine_is_the_one_the_node_says_is_here_and_its_name_is_kept_once_heard
         "and its name is kept, unmoved, should the node say no machine is here"
     );
     let _ = said.named(&machines("laptop"));
+    let changed = said.named(&json!({"id": 2, "gone": ["machine:laptop"]}));
+    assert_eq!(
+        (changed, judged(&said)),
+        (false, vec![true]),
+        "and kept as the machine here goes, one here with no name giving none"
+    );
+    let _ = said.named(&machines("laptop"));
     let renamed = json!({"id": 2, "changed": [{"key": "machine:laptop", "name": "desk"}]});
     assert!(
         said.named(&renamed),
         "a name that changes comes as that change alone"
     );
     assert_eq!(judged(&said), [false], "and is followed");
-    let changed = said.named(&json!({"id": 2, "gone": ["machine:laptop"]}));
-    assert_eq!(
-        (changed, judged(&said)),
-        (false, vec![false]),
-        "and kept as the machine here goes, one here with no name giving none"
-    );
     assert!(said.named(&machines("laptop")), "until one is named again");
     assert_eq!(judged(&said), [true], "which is followed too");
 }
@@ -439,14 +442,7 @@ const OVER_ALL: &str = "sessions on other machines say more than 256 to-dos in a
 
 #[test]
 fn no_more_than_256_are_listed_in_all_and_the_journal_is_told_once_a_run() {
-    // Numbered from 100, so the order of their keys is their numbers',
-    // and the first session by its record's key says the last of them.
-    let sessions: Vec<Value> = (0..17)
-        .map(|at| {
-            let from = 100 + (16 - at) * 16;
-            far(&format!("SKIFF{at:02}"), &items(from..from + 16))
-        })
-        .collect();
+    let sessions = seventeen();
     let fewer = json!({"id": 2, "records": sessions[1..]});
     let mut said = Said::default();
     assert!(said.heard(&fewer), "sixteen sessions' are judged");
@@ -517,6 +513,17 @@ fn an_item_of_another_quest_than_its_session_has_loaded_is_passed_over() {
         Vec::<String>::new(),
         "and one that says no quest has none taken"
     );
+}
+
+/// Seventeen sessions of sixteen items each, numbered from 100, so the
+/// order of their keys is their numbers', and the first session by its
+/// record's key says the last of them.
+fn seventeen() -> Vec<Value> {
+    let session = |at: usize| {
+        let from = 100 + (16 - at) * 16;
+        far(&format!("SKIFF{at:02}"), &items(from..from + 16))
+    };
+    (0..17).map(session).collect()
 }
 
 /// As many items as `ids`, each named item- and its number.
