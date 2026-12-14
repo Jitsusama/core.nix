@@ -7,15 +7,17 @@
 //! "a scrollable pi buffer so I can use solid vi motions in it and
 //! history").
 //!
-//! A page is given the record one entry at a time, each as the line
-//! of JSON pi's log keeps it as (`Page::take`), so it reads the same
-//! from a log on this machine and from a node that says another
-//! machine's entries. Its lines are made from what the entry holds
+//! A page's lines are made from what each entry holds
 //! (`talk::Entry`), which is read once for whatever shows the talk.
-//! A session whose log is here is read from it (`Log`), found and
-//! opened as the search across cells finds and opens one
-//! (wrote.rs): by the session its name ends in, as a plain file,
-//! no link followed.
+//! A session whose log is here is read as the window's own buffer
+//! of a session reads it (`talk::Talk`): its newest stretch, the
+//! talk before it and what it gains, each said to the page
+//! (`Page::says`). The log is found and opened as the search
+//! across cells finds and opens one (wrote.rs): by the session its
+//! name ends in, as a plain file, no link followed. A record a
+//! node says of another machine's session is still given one entry
+//! at a time, each as the line of JSON pi's log keeps it as
+//! (`Page::take`).
 //!
 //! A record is no straight line: each entry names the one it
 //! follows, and he may go back in a talk and carry on from there.
@@ -46,18 +48,17 @@ use talk::Part;
 
 mod broken;
 mod far;
-mod log;
 mod marked;
 mod notes;
 mod reported;
 mod resumed;
+mod said;
 mod shown;
 pub mod talk;
 mod told;
 mod when;
 
 pub use far::Far;
-pub use log::Log;
 pub use notes::Notes;
 pub use shown::{Inks, Shown};
 
