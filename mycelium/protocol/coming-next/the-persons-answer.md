@@ -37,25 +37,39 @@ whose asker it read as the person's own login at its own socket,
 or, on a machine where no person works, one its own end of a link
 handed it marked `proven`, the link's key having proved the other
 end the machine that made this one and that machine's node having
-said it saw the person ask, as a carry is believed today (`Steer`
-and `proven`, The Socket). Of any other answer it keeps nothing.
+said it saw the person ask. It is believed by the three proofs a
+carry is today: its asker speaks for a link, its ask came marked,
+and sessions there run as an account of their own (`Steer` and
+`proven`, The Socket). That is a rule beside the carry's, which
+is not widened by it. Of any other answer it keeps nothing.
 
 Today the end of a link writes a steer it carried into the inbox
 itself, and its node never hears of it. For an answer that claims
 the person it would ask its node instead, as it asks it to tell a
 carry, and the node would write both the line and the file; any
-other steer it writes as it does now.
+other steer it writes as it does now, among them an answer as the
+person from a machine that didn't make this one, which so reads
+`unknown`. A talk such an answer opens is still the link's to
+follow, and a node from before the ask leaves the link writing
+the file.
 
 The line is written before the inbox's file, in a book beside the
 book of starts, and holds the session's id and the address the
 steer named, the `want` or the `look`, `raised` where the answer
 said one, the `value` or a hash of the words, when the node wrote
-it, and the machine that handed it on where one did. The hash is
-the SHA-256, in 64 lowercase hex digits, of the bytes of `other` as
-the inbox's file holds them, then one line feed, so a session
-hashes what it read and compares. None of the person's words is
-kept. How many lines the book holds and for how long are
-RETRIES.md's to say once it is built.
+it, and the machine that handed it on where one did. It is kept
+by the steer's own `want`, whether or not the session's presence
+lists one, since a to-do's and a landing's are asked of by a want
+no presence says. The hash is the SHA-256, in 64 lowercase hex
+digits, of the UTF-8 bytes of the string `other` holds, as read
+out of the file's JSON, then one line feed, so a session hashes
+what it read and compares. None of the person's words is kept.
+Where the line can't be written the steer is refused, saying so,
+and no file is laid, since a file with no line would read
+`unknown` for good and void the person's answer without a word.
+How many lines the book holds and for how long, and how long a
+link's end waits on its node, are RETRIES.md's to say once it is
+built.
 
 #### What a Session Asks
 
@@ -63,8 +77,11 @@ A process in a hold asks its own node
 `{"AnsweredOwn": {"want": "<id>"}}`, or the same with `look`, and
 `"raised"` where the showing it asks of has a count. The node finds
 the hold as `EndOwn` finds it and answers only of the session that
-hold runs, so no session reads another's (The Worker Socket). A pi
-host that holds several names the conversation beside them.
+hold runs, so no session reads another's (The Worker Socket).
+Which session that is it reads as `AgainOwn` does, by the word
+after `--session` in the hold's command or, where that names
+none, the first session a look found in it. A pi host that holds
+several names the conversation beside them.
 
 It is answered from the newest line the book keeps of that session
 and that want or look, and of that showing where one is named:
@@ -114,6 +131,7 @@ what the person read before answering.
 | Question | What stands today | What would settle it |
 | --- | --- | --- |
 | An answer between two machines neither of which made the other | A node takes the person's word from its maker alone | A proof a node gives another that its asker is the person |
+| A hold whose session is misjudged | It rests on the hold's command or a presence, with the open ends `AgainOwn` lists, and would be told `person` of another session's want | The hold's session kept by the node as it starts |
 | A session carried between its answer and its ask | The book is its machine's own | The line carried with the session, or the want shown again and said so |
 | An answer given where the person has no login, such as a phone | No node hears one | A surface there that a node can prove |
 | A machine with no person whose sessions run as its node's account | Its node believes no `proven`, so it would keep no line and every answer there would read `unknown` | A word in `by` for a link's end told only by its unit, or sessions there run apart |
