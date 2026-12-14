@@ -4,5 +4,6 @@
   the harness's looks, Joel's word and what the receptors keep read beside it, its verdicts
   kept in a folder of its own, and a switch restarts it; and it's told where the reviews
   receptor's changes open only where the account says a place, which the account may say only
-  as https and a host's name
+  as https and a host's name; and it follows a mycelium node only in an account of a machine
+  in a realm, that realm's
 ''

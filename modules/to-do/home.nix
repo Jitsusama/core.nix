@@ -35,6 +35,13 @@
 # (jitsusama.to-do.reviewsAt, --reviews-at); with none said, none of
 # them is shown, since a row would have no page to open.
 #
+# In an account of a machine in a realm it follows that realm's mycelium
+# node as well (--node), as the agents daemon does, for the to-dos
+# sessions on other machines say in their presence (src/far.rs): each is
+# listed beside this machine's own, sixteen of one presence and 256 in
+# all at most, its words held to a bound, and nothing of one is run here.
+# An account in no realm follows no node and lists this machine's alone.
+#
 # It reads Linux's inotify, /proc and sysfs, so it runs only there.
 {
   config,
@@ -50,6 +57,9 @@ let
   # to-do reaches For You worded; without it they're served unworded.
   words = config.jitsusama.quickshell.launcher.words or null;
   reviewsAt = config.jitsusama.to-do.reviewsAt;
+  # The realm whose node it follows, read as it may not be there, since
+  # an account may hold the daemon and no mycelium.
+  realm = config.jitsusama.mycelium.realm or null;
 in
 {
   imports = [ ../quickshell/providers.nix ];
@@ -118,6 +128,10 @@ in
             "${mission}/settled.json"
             "--caught"
             "${config.xdg.stateHome}/mycelium/receptors"
+          ]
+          ++ lib.optionals (realm != null) [
+            "--node"
+            "%t/mycelium/${realm}.sock"
           ]
           ++ lib.optionals (reviewsAt != null) [
             "--reviews-at"

@@ -85,7 +85,9 @@ onLinux {
   # of its own, and a switch restarts it; and it's told where the reviews
   # receptor's changes open only where the account says a place, which
   # the account may say only as the daemon takes one, https and a host's
-  # name, since a place the daemon refused would stop it whole.
+  # name, since a place the daemon refused would stop it whole; and it
+  # follows a mycelium node only in an account of a machine in a realm,
+  # that realm's, at the socket the agents daemon follows it at.
   to-do-runs-in-each-account =
     let
       home = account (bareNixos [ { home-manager.sharedModules = [ self.homeModules.to-do ]; } ]);
@@ -104,6 +106,15 @@ onLinux {
         in
         lib.concatStringsSep " " (lib.toList placed.systemd.user.services.to-do.Service.ExecStart);
       startedPlaced = startedAt "https://changes.example";
+      # What it is started with in an account of a machine in a realm.
+      startedInRealm = lib.concatStringsSep " " (
+        lib.toList
+          (account (bareNixos [
+            self.nixosModules.workstation
+            self.nixosModules.graphical
+            { home-manager.users.someone.jitsusama.mycelium.realm = "harbour"; }
+          ])).systemd.user.services.to-do.Service.ExecStart
+      );
       # Whether the account may not say `place`, as the daemon wouldn't
       # take it (tests/caught.rs).
       refused = place: !(builtins.tryEval (startedAt place)).success;
@@ -114,7 +125,7 @@ onLinux {
       started = lib.concatStringsSep " " (lib.toList service.Service.ExecStart);
     in
     holds "to-do-runs-in-each-account"
-      "The to-do daemon lacks a tool, its socket, a folder it reads or the place reviews open at."
+      "The to-do daemon lacks a tool, its socket, a folder, its realm's node or where reviews open."
       (
         lib.hasInfix "--git /nix/store/" started
         && lib.hasInfix "--journalctl /nix/store/" started
@@ -132,6 +143,8 @@ onLinux {
           "https://changes.example:8443"
           "https://Changes.example"
         ]
+        && !lib.hasInfix "--node" started
+        && lib.hasInfix "--node %t/mycelium/harbour.sock " startedInRealm
         && lib.hasInfix "--own " started
         && lib.hasInfix "/mission/verdicts " started
         && socket.Socket.ListenStream == "%t/daemons/to-do.sock"
