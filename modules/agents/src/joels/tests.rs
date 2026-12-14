@@ -130,12 +130,28 @@ fn a_to_do_said_elsewhere_counts_for_its_sayer_by_address_and_the_quest_it_keeps
         said_elsewhere("QEST-20261108-KELP01", "TERN01/s", "OSPREY"),
         said_elsewhere("QEST-20261110-SHOAL1", "SHOAL1", "SHOAL1"),
         said_elsewhere("QEST-20261119-PIER01", "SKIFF2/a/b", "SKIFF2"),
+        said_elsewhere("reef03", "REEF03/s", "REEF03"),
     ];
     let can = JoelCan::from_to_dos(&records);
     let owning = |name: &str| waits(&can, &[name], &["P"]);
     let going_by = |name: &str| waits(&can, &[], &[name]);
     let loading = |quest: &str| waits_on(&can, quest);
-    for name in ["REEF01", "REEF02", "SKIFF1", "TERN01", "SHOAL1", "SKIFF2"] {
+    for name in ["REEF01", "SKIFF1", "TERN01", "SHOAL1", "SKIFF2", "REEF03"] {
+        assert!(
+            !loading(name),
+            "a session that has a quest spelt {name} loaded has nothing of the to-do a \
+             session elsewhere says by that address, which keeps no quest of those letters"
+        );
+    }
+    assert!(
+        loading("reef03") && !going_by("reef03") && !owning("reef03"),
+        "a quest minted bare in small letters, which REEF03 keeps and says a to-do on, \
+         counts for the session that has it loaded and for none that goes by an \
+         address of those letters or owns a name of them"
+    );
+    for name in [
+        "REEF01", "REEF02", "SKIFF1", "TERN01", "SHOAL1", "SKIFF2", "REEF03",
+    ] {
         assert!(
             going_by(name),
             "a session that goes by {name}, who says a to-do elsewhere, has something now"
@@ -193,7 +209,7 @@ fn a_quest_kept_elsewhere_counts_by_the_quest_a_session_reads_as_loaded() {
             false,
         ),
         (json!({"owns": [quest, "BARN01"]}), false),
-        (json!({"questInfo": {"id": ""}}), false),
+        (json!({"questInfo": {"id": ""}, "quest": quest}), false),
     ];
     for (mut presence, wanted) in presences {
         presence["wants"] = json!({"kind": "action"});
@@ -247,6 +263,24 @@ fn a_to_do_said_elsewhere_counts_for_no_quest_its_sayer_doesnt_keep() {
     let can = JoelCan::from_to_dos(&records);
     let owning = |name: &str| waits(&can, &[name], &["P"]);
     let going_by = |name: &str| waits(&can, &[], &[name]);
+    for quest in [
+        "QEST-20261111-DULSE1",
+        "QEST-20261109-WRACK1",
+        "QEST-20261113-KELP02",
+        "QEST-20261114-ROCK01",
+        "QEST-20261107-HARBOR",
+        "QEST-20261115-EBB001",
+        "QEST-20261120-A_B",
+        "kelp02",
+        "DRIFT1",
+        "A_B",
+    ] {
+        assert!(
+            !waits_on(&can, quest),
+            "a session that has {quest} loaded has nothing: no to-do here is said by a \
+             session that keeps the quest it names"
+        );
+    }
     for name in ["kelp02", "DRIFT1"] {
         assert!(
             going_by(name) && !owning(name),
@@ -291,6 +325,74 @@ fn a_to_do_said_elsewhere_counts_for_no_quest_its_sayer_doesnt_keep() {
             !owning(name) && !going_by(name),
             "{name} is a quest its sayer doesn't keep, said with no name after the \
              address, and has nothing"
+        );
+    }
+}
+
+#[test]
+fn a_to_do_said_elsewhere_counts_by_a_sessions_own_address_and_none_it_lists_after() {
+    let can = JoelCan::from_to_dos(&[
+        said_elsewhere("QEST-20261107-HARBOR", "SKIFF1/s", "SKIFF1"),
+        json!({"state": "now",
+            "item": {"quest": "QEST-20261129-QUAY01", "owner": {"address": "GANNET"}}}),
+    ]);
+    let listings = [
+        (json!(["SKIFF1"]), "SKIFF1", true),
+        (json!(["SKIFF1", "P"]), "SKIFF1", true),
+        (json!(["P", "SKIFF1"]), "P", false),
+        (json!([7, "SKIFF1"]), "", false),
+        (json!(["A_B", "SKIFF1"]), "", false),
+        (json!(["P", "GANNET"]), "P", true),
+    ];
+    for (addresses, own, wanted) in listings {
+        let record = json!({"presence": {"wants": {"kind": "action"},
+            "addresses": addresses}});
+        let presence = &record["presence"];
+        assert_eq!(
+            Session(&record).address(),
+            own,
+            "the case itself: the address {presence} goes by as its own"
+        );
+        assert_eq!(
+            asks_joel(Some(presence), &can),
+            wanted,
+            "a to-do SKIFF1 says elsewhere counts for the session whose own address \
+             that is, the first it lists, and one of the folder's that GANNET owns \
+             for any that lists it, which {presence} was weighed otherwise than"
+        );
+    }
+}
+
+#[test]
+fn a_mark_of_being_said_elsewhere_stands_whatever_the_other_mark_holds() {
+    let records = [
+        json!({"state": "now", "far": true, "of": null,
+            "item": {"quest": "QEST-20261127-EEL001", "owner": {"address": "PIKE01"}}}),
+        json!({"state": "now", "far": false, "of": "WINKLE/s",
+            "item": {"quest": "QEST-20261128-SPRAT1", "owner": {"address": "SPRAT1"}}}),
+    ];
+    let can = JoelCan::from_to_dos(&records);
+    let owning = |name: &str| waits(&can, &[name], &["P"]);
+    let going_by = |name: &str| waits(&can, &[], &[name]);
+    for name in ["QEST-20261127-EEL001", "EEL001", "PIKE01"] {
+        assert!(
+            !owning(name) && !going_by(name) && !waits_on(&can, name),
+            "{name} has nothing by a record marked as said elsewhere whose sayer is \
+             null: the mark stands, nobody can be named for it, and it isn't taken for \
+             the folder's own"
+        );
+    }
+    assert!(
+        going_by("WINKLE"),
+        "a record that names WINKLE as its sayer is said elsewhere, and counts for \
+         WINKLE, though its other mark says it isn't"
+    );
+    for name in ["QEST-20261128-SPRAT1", "SPRAT1"] {
+        assert!(
+            !owning(name) && !going_by(name) && !waits_on(&can, name),
+            "{name} has nothing by a record that names a sayer who doesn't keep its \
+             quest, though its other mark says it isn't said elsewhere: taken for the \
+             folder's own on that word, it would count for every session of the quest"
         );
     }
 }
