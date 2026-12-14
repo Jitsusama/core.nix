@@ -485,18 +485,33 @@ mod tests {
             judge.judge(&mut notice, quiet);
             notice.transient
         };
-        assert!(judged(&cardless(), passing(Urgency::Normal), false));
-        assert!(!judged(&cardless(), passing(Urgency::Critical), false));
+        assert!(
+            judged(&cardless(), passing(Urgency::Normal), false),
+            "one neither critical nor sounding was kept though asked to pass"
+        );
+        assert!(
+            !judged(&cardless(), passing(Urgency::Critical), false),
+            "a critical one asked to pass wasn't kept"
+        );
         let direct = Notice {
             transient: true,
             ..said("[work] from Grace", "lunch?")
         };
-        assert!(!judged(&cardless(), direct, false));
+        assert!(
+            !judged(&cardless(), direct, false),
+            "one that knocks, asked to pass, wasn't kept"
+        );
         // With cards, and under a sender's own level, it passes as asked.
-        assert!(judged(&addressing(), passing(Urgency::Critical), false));
+        assert!(
+            judged(&addressing(), passing(Urgency::Critical), false),
+            "a critical one was kept though its card would show"
+        );
         let mut own = cardless();
         own.levels.insert("mail".into(), "count".into());
-        assert!(judged(&own, passing(Urgency::Critical), false));
+        assert!(
+            judged(&own, passing(Urgency::Critical), false),
+            "a critical one its sender's own level keeps back was kept"
+        );
     }
 
     #[test]
