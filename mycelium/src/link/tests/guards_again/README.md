@@ -56,7 +56,8 @@ module of it that shares its helpers:
   says, an end no reach holds is sent the line of a session it is
   left untold of, and at an end that passes each word on, a word it
   heard that any end can use goes to a held machine whoever said it.
-  `held_lines/` holds its cases of a hold's turns.
+  `held_lines/` holds its cases of a hold's turns and of what the
+  link after is handed.
 - `told.rs`: what a worker's end tells a machine held by its reach,
   and what an end whose own machine is held tells and keeps of a
   worker that didn't make it, each a whole end run behind a node that
