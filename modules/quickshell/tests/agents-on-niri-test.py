@@ -463,30 +463,32 @@ def followed(shell: Shell, verb: str, said: str, *, quiet: bool = True) -> Json:
     return did
 
 
-FOLD = "1 listening, 1 paused"
+# What a live cell's page ends with, its acts as the agents daemon serves them: one held here
+# has a window to go to, and the daemon was told of the realm's map.
+ACTS = ["Go To", "Talk", "Favourite", "Map", "Pause", "Close"]
 
 
-def into_orchestration(shell: Shell) -> None:
-    """Open Agents and step into its orchestration: its own acts, Talk first, then its fold.
+def into_page(shell: Shell, name: str) -> list[str]:
+    """Open Agents, find a cell by its quest's name and step into its page, and give its rows.
 
-    Its acts lead what's inside, as a meeting's do, so Ctrl+] and the command line reach
-    them as the tree's orchestrator row did (KP0L6A, 2026-11-12).
+    A cell's page is its parts and then its acts, Standing first: Ctrl+] on its row wherever
+    the row is listed, here the one typing finds under Agents.
     """
-    opened(shell)
+    found(shell, name.lower(), name)
     shell.step_in("ctrl-bracketright")
     shell.launcher_until(
         lambda shown: (
-            shown["rows"][:1] == ["Talk"]
-            and FOLD in shown["rows"]
-            and "Stop" in shown["rows"][: shown["rows"].index(FOLD)]
+            shown["held"] == ["agents", "Cells", name] and shown["rows"][:1] == ["Standing"]
         )
     )
+    return cast("list[str]", shell.showing()["rows"])
 
 
 def found(shell: Shell, typed: str, name: str) -> Json:
-    """Open Agents, find a session's row there by its quest's name, and give the row.
+    """Open Agents, find a cell's row there by its quest's name, and give the row.
 
-    Typing finds it in its orchestration's fold as well.
+    Typing in Agents asks the agents daemon, which answers with the cells whose names hold
+    what was typed, so one is found wherever its standing lists it.
     """
     opened(shell)
     shell.type_in(typed, selecting=name)
@@ -516,17 +518,24 @@ def test_the_first_step_into_landed_after_a_start_makes_no_landings_row_anew(
     assert made < len(LANDINGS), f"the first step into Landed made {made}: {made_lately(shell)}"
 
 
-def test_a_listening_sessions_return_asks_what_to_say_and_its_acts_stay_inside(
+def test_a_listening_cells_return_goes_to_it_and_its_page_holds_every_act_talk_among_them(
     shell: Shell,
 ) -> None:
-    """A listening session's Return asks what to say to it; Ctrl+] holds every act, Talk too."""
+    """A listening cell's Return goes to it; its page holds every act, and Talk asks there."""
     row = found(shell, "listening quest", "Listening Quest")
-    assert row["verb"] == "talk", row
-    assert row["told"][:1] == ["\u21b5 talk"], row
-    # Asking changes nothing, so Return from the find asks at once.
+    assert row["verb"] == "go to", row
+    assert row["told"][:1] == ["\u21b5 go to"], row
+    # Its acts are as the agents daemon serves them: one held here has a window to go to,
+    # its kitty's, so Go To comes first, and the daemon was told of the realm's map, so its
+    # place there comes after Talk and Favourite.
+    rows = into_page(shell, "Listening Quest")
+    assert rows[-len(ACTS) :] == ACTS, rows
+    shell.down_to("Talk")
     shell.send_key("ret")
     shell.launcher_until(
-        lambda shown: shown["asking"] and shown["held"] == ["agents", "Listening Quest"]
+        lambda shown: (
+            shown["asking"] and shown["held"] == ["agents", "Cells", "Listening Quest", "Talk"]
+        )
     )
     # :q typed alone leaves the line rather than going to it as words, as Joel's vi keys
     # mean it: words given keep it asking for more, saying whom they went to.
@@ -534,14 +543,6 @@ def test_a_listening_sessions_return_asks_what_to_say_and_its_acts_stay_inside(
     shell.send_key("ret")
     shell.launcher_until(lambda shown: not shown["asking"])
     assert "Listening Quest" not in shell.showing()["footer"], shell.showing()
-    shell.close_launcher()
-    found(shell, "listening quest", "Listening Quest")
-    shell.step_in("ctrl-bracketright")
-    # Its acts are as the agents daemon serves them: one held here has a window to go to,
-    # its kitty's, so Go To comes first, and the daemon was told of the realm's map, so its
-    # place there comes after Talk, here and not on its drawer's line.
-    shell.launcher_until(lambda shown: shown["rows"][:4] == ["Go To", "Talk", "Map", "Pause"])
-    assert not shell.showing()["asking"], shell.showing()
 
 
 def opened_before() -> list[str]:
@@ -558,69 +559,23 @@ def opened_since(before: list[str]) -> list[str]:
     return opened_before()[len(before) :]
 
 
-def test_a_sessions_map_act_a_step_inside_opens_its_place_there_and_closes_the_launcher(
+def test_a_cells_map_act_on_its_page_opens_its_place_there_and_closes_the_launcher(
     shell: Shell,
 ) -> None:
-    """A session's Map act, a step inside, opens the link its row was served, and closes.
+    """A cell's Map act, on its page, opens the link its row was served, and closes.
 
     Joel, 2026-12-05: "go from it to the web or a terminal (most likely a terminal) easily".
-    The link is the daemon's, whole, the session's address after the map's `#cell=`; the
-    check's stand-in for xdg-open writes each link it's asked to open, a line each. Its
-    drawer's line of acts leaves Map to the step inside: a fifth act there took a second line
-    from the drawer's prose, where its turn is read (Y2YBTS, 2026-12-05).
+    The link is the daemon's, whole, the cell's address after the map's `#cell=`; the
+    check's stand-in for xdg-open writes each link it's asked to open, a line each. An
+    orchestrator is a cell as any other, so its page holds the same act.
     """
-    before = opened_before()
-    found(shell, "listening quest", "Listening Quest")
-    # Waited for whole, since the drawer follows the row found once the letters rest, and the
-    # orchestration's is out until then.
-    shell.launcher_until(
-        lambda shown: shown["drawer"]["acts"] == ["Go To", "\u21b5 Talk", "Pause", "Close"]
-    )
-    shell.step_in("ctrl-bracketright")
-    shell.launcher_until(lambda shown: "Map" in shown["rows"])
-    shell.down_to("Map")
-    shell.send_key("ret")
-    shell.launcher_until(lambda shown: not shown["open"])
-    assert opened_since(before) == [f"{MAP}#cell=LISTEN"]
-
-
-def test_an_orchestrations_map_is_a_row_inside_it_that_opens_its_place_there(
-    shell: Shell,
-) -> None:
-    """Inside an orchestration Map is a row among its acts, served as a link the row opens.
-
-    Its drawer names what's inside it but Map, so its acts lie as they did
-    (test_an_orchestrators_acts_split_evenly_none_alone_on_a_line).
-    """
-    before = opened_before()
-    opened(shell)
-    lined = ["\u21b5 Talk", "Go To", "Pause", "Stop", "Close", FOLD]
-    shell.launcher_until(lambda shown: shown["drawer"]["acts"] == lined)
-    shell.step_in("ctrl-bracketright")
-    shell.launcher_until(lambda shown: shown["rows"][:3] == ["Talk", "Go To", "Map"])
-    shell.down_to("Map")
-    shell.send_key("ret")
-    shell.launcher_until(lambda shown: not shown["open"])
-    assert opened_since(before) == [f"{MAP}#cell=BOSSES"]
-
-
-def test_a_folded_sessions_drawer_leaves_its_map_to_the_step_inside(shell: Shell) -> None:
-    """A session in its orchestration's fold names no Map on its drawer's line; its step does.
-
-    Its row there is the daemon's, its acts named on its drawer as they're served, so the line
-    leaves Map out by the one rule a session's own row does (SessionRow.lined). Return there
-    does what it did before the map was offered, the first of its acts, and the drawer's mark
-    is on that one: the daemon serves its Map last, since Go To and Talk are left out there
-    and Map, which follows Talk, would lead.
-    """
-    names = into_the_fold(shell)
-    shell.down_to(names[0])
-    shell.launcher_until(rested_on(names[0]))
-    shell.launcher_until(lambda shown: shown["drawer"]["acts"] == ["\u21b5 Pause", "Close"])
-    returns = shell.showing()["selected"]["told"][:1]
-    assert returns == ["\u21b5 pause"], f"Return on a session in the fold: {returns}"
-    shell.step_in("ctrl-bracketright")
-    shell.launcher_until(lambda shown: "Map" in shown["rows"] and "Pause" in shown["rows"])
+    for name, address in (("Listening Quest", "LISTEN"), (ORCHESTRATING, "BOSSES")):
+        before = opened_before()
+        into_page(shell, name)
+        shell.down_to("Map")
+        shell.send_key("ret")
+        shell.launcher_until(lambda shown: not shown["open"])
+        assert opened_since(before) == [f"{MAP}#cell={address}"]
 
 
 def test_talk_to_opens_a_sessions_talk_empty_and_sends_nothing_until_joel_does(
@@ -658,8 +613,8 @@ def listed_afresh(shown: Json) -> bool:
         not shown["asking"]
         and shown["held"] == ["agents"]
         and shown["typed"] == ""
-        and shown["rows"][:2] == ["Orchestrating Quest", "Closed"]
-        and (shown["selected"] or {}).get("name") == "Orchestrating Quest"
+        and shown["rows"] == TOP
+        and (shown["selected"] or {}).get("name") == TOP[0]
     )
 
 
@@ -696,7 +651,7 @@ def test_a_links_ask_searches_nothing_of_agents_until_joel_steps_out(shell: Shel
     shell.launcher_until(
         lambda shown: (
             shown["held"] == ["agents"]
-            and (shown["selected"] or {}).get("name") not in (None, "Orchestrating Quest")
+            and (shown["selected"] or {}).get("name") not in (None, TOP[0])
         )
     )
     shell.close_launcher()
@@ -844,7 +799,9 @@ def test_a_way_back_is_one_key_or_none(shell: Shell) -> None:
     steps = [one.get("step") for one in again]
     assert steps == ["\u2192 Network"], f"Ctrl+O back to words that step in again: {again}"
     shell.close_launcher()
-    into_orchestration(shell)
+    opened(shell)
+    shell.step_in("ctrl-bracketright")
+    shell.launcher_until(lambda shown: shown["held"] == ["agents", "Cells"])
     before = len(launcher_on_niri.keys_presented_settled(shell))
     shell.normal()
     with shell.told("key framed Ctrl+t"):
@@ -852,7 +809,7 @@ def test_a_way_back_is_one_key_or_none(shell: Shell) -> None:
     shell.launcher_until(lambda shown: shown["held"] == ["agents"])
     tagged = launcher_on_niri.keys_presented_settled(shell)[before:]
     keys = [(one.get("step"), (one.get("listed") or 0) > 0) for one in tagged]
-    assert keys == [("", True)], f"Ctrl+T back from the orchestration: {tagged}"
+    assert keys == [("", True)], f"Ctrl+T back from Cells: {tagged}"
     shell.step_in("ctrl-bracketright")
     jumped_back(shell)
     shell.launcher_until(lambda shown: shown["held"] == ["agents"])
@@ -938,9 +895,7 @@ def test_a_talks_words_come_back_after_the_shell_starts_again(shell: Shell) -> N
     they're written. What each change keeps, and when sent words go, is tests/drafts.qml's.
     """
     words = "is the harbour light lit"
-    found(shell, "listening quest", "Listening Quest")
-    shell.send_key("ret")
-    shell.launcher_until(lambda shown: shown["asking"])
+    talk_opened(shell)
     shell.send_chars(words)
     shell.launcher_until(lambda shown: shown["typed"] == words)
     caret = shell.showing()["caret"]
@@ -950,9 +905,7 @@ def test_a_talks_words_come_back_after_the_shell_starts_again(shell: Shell) -> N
         assert time.monotonic() < deadline, f"his words were never kept in {shells}"
         time.sleep(0.05)
     shell.restart()
-    found(shell, "listening quest", "Listening Quest")
-    shell.send_key("ret")
-    shell.launcher_until(lambda shown: shown["asking"])
+    talk_opened(shell)
     shown = shell.showing()
     assert (shown["typed"], shown["caret"]) == (words, caret), shown
     # Emptied, the field keeps nothing for the next time it opens.
@@ -969,9 +922,7 @@ def test_a_talk_left_in_normal_opens_typing_after_its_last_letter(shell: Shell) 
     or kept where normal rests ("xhi") each types somewhere else. Where each caret is kept is
     modules/quickshell/tests/query-keys.qml's.
     """
-    found(shell, "listening quest", "Listening Quest")
-    shell.send_key("ret")
-    shell.launcher_until(lambda shown: shown["asking"])
+    talk_opened(shell)
     try:
         shell.send_chars("hi")
         shell.launcher_until(lambda shown: shown["typed"] == "hi")
@@ -996,9 +947,7 @@ def test_a_talk_left_after_i_opens_typing_where_i_took_it(shell: Shell) -> None:
     starts again with the talk open, as at a switch, since a shutting launcher leaves insert
     through normal and keeps Escape's caret again.
     """
-    found(shell, "listening quest", "Listening Quest")
-    shell.send_key("ret")
-    shell.launcher_until(lambda shown: shown["asking"])
+    talk_opened(shell)
     try:
         shell.send_chars("hi")
         shell.launcher_until(lambda shown: shown["typed"] == "hi")
@@ -1026,9 +975,7 @@ def test_a_talk_left_from_its_start_opens_typing_at_its_start(shell: Shell) -> N
     where insert was as Escape came (Prompt.qml's insertLeft, set before the mode moves) tells
     the start from one past it; kept from the caret alone, x lands after the h ("hxi").
     """
-    found(shell, "listening quest", "Listening Quest")
-    shell.send_key("ret")
-    shell.launcher_until(lambda shown: shown["asking"])
+    talk_opened(shell)
     try:
         shell.send_chars("hi")
         shell.launcher_until(lambda shown: shown["typed"] == "hi")
@@ -1069,8 +1016,12 @@ def drafted_carets(words: str) -> list[int]:
 
 
 def talk_opened(shell: Shell) -> None:
-    """Open Listening Quest's talk again from a shut launcher, typing as it opens."""
-    found(shell, "listening quest", "Listening Quest")
+    """Open Listening Quest's talk from a shut launcher, typing as it opens: Talk on its page.
+
+    A cell's Return goes to it, so its talk is the Talk its page holds among its acts.
+    """
+    into_page(shell, "Listening Quest")
+    shell.down_to("Talk")
     shell.send_key("ret")
     shell.launcher_until(lambda shown: shown["asking"])
 
@@ -1112,8 +1063,7 @@ def test_a_talk_shows_under_its_field_sent_then_waiting_then_answered(
         return datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
     try:
-        found(shell, "listening quest", "Listening Quest")
-        shell.send_key("ret")
+        talk_opened(shell)
         shell.launcher_until(lambda shown: shown["asking"] and shown["talks"] == [])
         card = shell.showing()["card"]
         assert card["foot"] - card["top"] == card["drawn"], card
@@ -1188,130 +1138,56 @@ def shown_after_return(shell: Shell, since: int) -> None:
     logging.getLogger(__name__).info("words given were shown %s ms after Return", took[1])
 
 
-def test_a_sessions_drawer_names_the_repo_its_record_says_over_its_folder(shell: Shell) -> None:
-    """The drawer's eyebrow says the repo a record names, not the folder it works in."""
-    found(shell, "listening quest", "Listening Quest")
-    shell.launcher_until(
-        lambda shown: (
-            (shown["drawer"] or {}).get("eyebrow", "").startswith("LISTEN \u00b7 core.nix \u00b7")
-        )
-    )
-
-
-def test_a_session_past_80_percent_full_says_so_first_and_its_drawer_its_figures(
+def test_a_cell_found_by_typing_draws_the_drawer_served_for_it_and_no_line_of_acts(
     shell: Shell,
 ) -> None:
-    """Past 80% of its context, a row says how full before how it stands, in the warning's hue."""
+    """A cell found by typing draws the drawer the daemon serves for it, naming no acts there.
+
+    No watch serves a drawer for a cell that isn't shown, and a cell found is met where Cells
+    isn't watched, from home as from Agents, so its drawer is asked as its row is first drawn
+    and comes a round trip on. Its acts are its page's rows, a Ctrl+] away, so its drawer has
+    no line of them, found by typing or listed under Cells (B3QV1X, 2026-12-14). What it
+    says is the daemon's to say (modules/agents' cell_page.rs): here only that it's drawn,
+    its figure beside the fact that has one.
+    """
     usage_dated_today("LISTEN")
-    row = found(shell, "listening quest", "Listening Quest")
-    # Found by typing, whom it's under leads, before what's its own.
-    assert row["side"].endswith(" \u00b7 84% full \u00b7 listening"), row
-    assert row["hue"] == "warning", row
-    # Its drawer's glance gives its last turn and how full its context is, the figures that
-    # move as it works, and folds the rest under z a by gen_ai's names (VKCF3Z, 2b03e43c).
-    moving = ["Last Turn", "Context"]
-    folded = ["Model", "Turns Today", "Tokens", "Cache"]
-    shell.launcher_until(
-        lambda shown: (
-            [fact for fact in shown["drawer"]["facts"] if fact in moving] == moving
-            and shown["drawer"]["nerd"][: len(folded)] == folded
+
+    def drawn(name: str, facts: list[str]) -> Callable[[Json], bool]:
+        return lambda shown: (
+            bool((shown["drawer"] or {}).get("shown"))
+            and shown["drawer"]["title"] == name
+            and shown["drawer"]["facts"][: len(facts)] == facts
         )
-    )
+
+    found(shell, "listening quest", "Listening Quest")
+    shell.launcher_until(drawn("Listening Quest", ["Last Turn", "Context"]))
+    drawer = shell.showing()["drawer"]
+    assert drawer["eyebrow"].endswith(" \u00b7 cell"), drawer
+    assert drawer["acts"] == [], drawer
     # Context alone draws a figure beside its value, Meter's stroke of how full.
     shell.launcher_until(lambda shown: drawn_figures(shown) == {"Context": "stroke"})
-    # Once spend-watch says how its day went, its spend today carries its hours as a
-    # spark, and what rebuilding its context cost follows, with no key pressed.
-    day = {"graph": {"shape": "spark", "values": [0, 0.4, 1]}, "rebuilt": "$1.20"}
-    spent = {"sessions": {"s-listen": "$4.20"}, "sessionsToday": {"s-listen": day}}
-    SPEND.write_text(json.dumps({"v": 2, "agentsToday": "$214", **spent}))
-    try:
-        shell.launcher_until(
-            lambda shown: (
-                drawn_figures(shown) == {"Context": "stroke", "Spent Today": "spark"}
-                and "Context Rebuilt" in shown["drawer"]["nerd"]
-            )
-        )
-    finally:
-        SPEND.write_text(json.dumps({"v": 2, "agentsToday": "$214"}))
-
-
-def shown_first(drawer: Json) -> list[str]:
-    """Give the facts a drawer's first screen shows, each laid above its foot.
-
-    Its more line counts what runs below its words as well as its facts, so the facts are
-    read by where each is laid rather than by that count.
-    """
-    facts = cast("list[str]", drawer["facts"])
-    lines = cast("list[float]", drawer["lines"]["facts"])
-    foot = cast("float", drawer["foot"])
-    return [fact for fact, line in zip(facts, lines, strict=True) if line < foot]
-
-
-@pytest.mark.usefixtures("at_shots_scale")
-def test_a_sessions_drawer_glances_at_six_facts_at_most_and_folds_the_rest(
-    shell: Shell, shoot: Callable[[str], None]
-) -> None:
-    """Its glance says its last turn and how full, all on its first screen, its quest's prose under.
-
-    How it stands is its row's, so with no step it says no Doing. What its quest is about
-    is the drawer's prose, not a fact, since it runs long (VKCF3Z, a2101591), and leaves out
-    the title the drawer already says, drawn whole rather than cut, since z a opens the fold
-    rather than reading on (VKCF3Z, e3bb38e5). Its glance holds six facts at most, in
-    VKCF3Z's order (2b03e43c); the rest, its quest and machine among them, is folded under
-    z a after its figures, so none is lost.
-    """
-    usage_dated_today("LISTEN")
-    found(shell, "listening quest", "Listening Quest")
-    glance = ["Last Turn", "Context"]
-    # Its figures folded too, so a drawer from before its usage was laid again isn't read.
-    shell.launcher_until(
-        lambda shown: (
-            shown["drawer"]["shown"]
-            and shown["drawer"]["facts"] == glance
-            and "Cache" in shown["drawer"]["nerd"]
-        )
-    )
-    drawer = shell.showing()["drawer"]
-    assert shown_first(drawer) == glance, f"its first screen hides some: {drawer}"
-    summary = WORKS_ON.removeprefix("Listening Quest: ")
-    assert drawer["body"] == summary, drawer
-    assert drawer["bodyDrawn"] == summary, drawer
-    unfolded(shell, shoot, "agents-drawer-glance")
-    nerd = drawer["nerd"]
-    assert "Doing" not in nerd, drawer
-    assert nerd.index("Quest") > nerd.index("Cache"), drawer
-    # Nor does its row's note, under the same title; found by typing, whom it's under leads.
-    note = shell.showing()["selected"]["note"]
-    assert note == f"under BOSSES \u00b7 {summary}", note
-    # One that says where it stands leads its glance with its own three lines, what it does,
-    # what it waits on and what it landed last, each in its words on its first screen. The
-    # landing it recorded is folded under z a where its own words took its place, so the
-    # change it names is never lost.
+    # One that says where it stands leads with its own three lines, as the daemon orders them.
     found(shell, "paused quest", "Paused Quest")
-    stands = ["Doing", "Waiting On", "Last Landing"]
+    shell.launcher_until(drawn("Paused Quest", ["Doing", "Waiting On", "Last Landing"]))
+    assert shell.showing()["drawer"]["acts"] == [], shell.showing()["drawer"]
+    shell.close_launcher()
+    opened(shell)
+    shell.step_in()
+    shell.down_to("Quiet")
+    shell.step_in()
     shell.launcher_until(
         lambda shown: (
-            shown["drawer"]["shown"]
-            and shown["drawer"]["facts"][:3] == stands
-            and "Last Landing" in shown["drawer"]["nerd"]
+            shown["held"] == ["agents", "Cells", "Quiet"]
+            and drawn("Listening Quest", ["Last Turn", "Context"])(shown)
         )
     )
-    stood = shell.showing()["drawer"]
-    assert shown_first(stood)[:3] == stands, f"its first screen hides where it stands: {stood}"
-    # Each as it's drawn, by its name, its words before when it said them.
-    drawn = dict(zip(stood["drawnFacts"], stood["values"], strict=True))
-    parts = [str(drawn.get(name)).split(" \u00b7 ") for name in stands]
-    lines = [text["text"] for text in STRIP.values()]
-    assert [said[0] for said in parts] == lines, f"its own words are not its glance's: {stood}"
-    whens = [said[1:] for said in parts]
-    timed = all(len(when) == 1 and any(digit.isdigit() for digit in when[0]) for when in whens)
-    assert timed, f"a line of its own is drawn without when it said it: {whens}"
+    assert shell.showing()["drawer"]["acts"] == [], shell.showing()["drawer"]
 
 
-def test_za_shows_a_sessions_fold_above_its_more_line_its_prose_giving_way(shell: Shell) -> None:
+def test_za_shows_a_cells_fold_above_its_more_line_its_prose_giving_way(shell: Shell) -> None:
     """Opened by z a, the fold's line and its first bit stand above the more line.
 
-    A session's prose runs past its card, so opened, the fold would stand under it, out of
+    A cell's prose runs past its card, so opened, the fold would stand under it, out of
     sight, and z a would change nothing seen. The prose gives up whole lines from its end for
     the fold instead, its rest counted under the more line (VKCF3Z, bfdad751).
     """
@@ -1379,12 +1255,11 @@ def drawn_figures(shown: dict[str, Any]) -> dict[str, str]:
     }
 
 
-def test_a_paused_sessions_glyph_is_never_drawn_in_a_live_ones_colour(shell: Shell) -> None:
+def test_a_paused_cells_glyph_is_never_drawn_in_a_live_ones_colour(shell: Shell) -> None:
     """A paused row's glyph is muted, never the listening row's colour (#2052)."""
-    # Both only wait under the orchestrator, so they're drawn inside its fold.
-    into_orchestration(shell)
-    shell.down_to("1 listening, 1 paused")
-    shell.step_in()
+    # Found together by the word their quests share, so one list draws both.
+    opened(shell)
+    shell.type_in("quest")
     names = ("Listening Quest", "Paused Quest")
     shell.launcher_until(lambda shown: all(name in shown["rows"] for name in names))
     laid = json.loads(shell.as_account(shell.ipc("laidOut")))
@@ -1398,55 +1273,48 @@ def test_a_paused_sessions_glyph_is_never_drawn_in_a_live_ones_colour(shell: She
     assert inks["Paused Quest"] != inks["Listening Quest"], f"paused looks live: {inks}"
 
 
-def test_a_sessions_drawer_lists_its_acts_and_arrows_past_it_make_none_of_its_rows(
-    shell: Shell,
-) -> None:
-    """A session's drawer lists only its acts, and moving between sessions makes no rows.
+def two_found(shell: Shell) -> tuple[str, str]:
+    """Find the cells by the word their quests share, and give the first two the daemon found."""
+    opened(shell)
+    shell.type_in("quest")
+    shell.launcher_until(lambda shown: shown["held"] == ["agents"] and len(shown["rows"]) > 1)
+    rows = cast("list[str]", shell.showing()["rows"])
+    return rows[0], rows[1]
 
-    Listing them by making the row's verbs made its facts and acts as rows, about nine for each
-    arrow resting on a session, 891 in a held arrow's turns (keeps-up, 2026-11-12), and named
-    each fact as an act. The sessions are inside their orchestration's fold.
+
+def rested_on(name: str) -> Callable[[Json], bool]:
+    """Test that the cell named is selected, its own drawer out."""
+    return lambda shown: (
+        (shown["selected"] or {}).get("name") == name
+        and bool((shown["drawer"] or {}).get("shown"))
+        and (shown["drawer"] or {}).get("title") == name
+    )
+
+
+def test_arrows_between_two_cells_found_make_none_of_agents_rows(shell: Shell) -> None:
+    """Arrows between two cells found, each drawing its drawer, make none of Agents' rows.
+
+    Listing a session's acts by making its row's verbs made its facts and acts as rows, about
+    nine for each arrow resting on a session, 891 in a held arrow's turns (keeps-up,
+    2026-11-12). A cell's drawer names no acts, its page holding them, and a drawer come for
+    a cell found makes the door to its page again, never its row.
     """
-    names = into_the_fold(shell)
-    shell.down_to(names[0])
+    names = two_found(shell)
+    # Each drawer has come before the count: a cell found asks for its own as it's first drawn.
     shell.launcher_until(rested_on(names[0]))
-    acts = shell.showing()["drawer"]["acts"]
-    # Inside its orchestration a session needing nothing of Joel isn't talked to there
-    # (VKCF3Z, 3a742b67), so Return's act leads whichever the daemon serves first.
-    assert acts[0].startswith("\u21b5 "), acts
-    assert not {"Quest", "Address"} & {act.split(" ")[-1] for act in acts}, acts
+    for key, name in (("down", names[1]), ("up", names[0])):
+        shell.send_key(key)
+        shell.launcher_until(rested_on(name))
     before = made_by_agents(shell)
     for _ in range(ARROWS_PAST):
         for key, name in (("down", names[1]), ("up", names[0])):
             shell.send_key(key)
             shell.launcher_until(rested_on(name))
     made = made_by_agents(shell) - before
-    assert made == 0, f"arrows between two sessions made {made} of Agents' rows"
+    assert made == 0, f"arrows between two cells found made {made} of Agents' rows"
 
 
-# The fold's sessions, in the order it lists them.
-FOLDED = ("Listening Quest", "Paused Quest")
-
-
-def into_the_fold(shell: Shell) -> tuple[str, str]:
-    """Step into the orchestration's fold, and give its sessions' names once both are listed."""
-    into_orchestration(shell)
-    shell.down_to(FOLD)
-    shell.step_in()
-    shell.launcher_until(lambda shown: all(name in shown["rows"] for name in FOLDED))
-    return FOLDED
-
-
-def rested_on(name: str) -> Callable[[Json], bool]:
-    """Test that the session named is selected, its drawer out and listing its acts."""
-    return lambda shown: (
-        (shown["selected"] or {}).get("name") == name
-        and bool((shown["drawer"] or {}).get("shown"))
-        and bool((shown["drawer"] or {}).get("acts"))
-    )
-
-
-def test_a_sessions_drawer_beside_the_one_drawn_comes_with_its_key(shell: Shell) -> None:
+def test_a_found_cells_drawer_beside_the_one_drawn_comes_with_its_key(shell: Shell) -> None:
     """A key to the session beside the one drawn finds its drawer held, drawn with the key.
 
     Agents watched a session's drawer only once it was drawn, so an arrow to a session's row
@@ -1459,10 +1327,7 @@ def test_a_sessions_drawer_beside_the_one_drawn_comes_with_its_key(shell: Shell)
     # in the key's frame whether its row was watched ahead or not. Started again, the shell
     # holds none, as on the first walk after a switch.
     shell.restart()
-    names = into_the_fold(shell)
-    rows = cast("list[str]", shell.showing()["rows"])
-    assert rows.index(names[1]) == rows.index(names[0]) + 1, f"the fold's rows: {rows}"
-    shell.down_to(names[0])
+    names = two_found(shell)
     shell.launcher_until(rested_on(names[0]))
     # Room for Paused's drawer, watched ahead as Listening's is drawn, to come before the arrow,
     # since nothing reports it held. On main it's watched only once drawn, so no wait holds it.
@@ -1483,12 +1348,20 @@ def test_a_sessions_drawer_beside_the_one_drawn_comes_with_its_key(shell: Shell)
     assert not short, f"{names[1]}'s row was drawn before its drawer: {short}"
 
 
-def test_a_paused_sessions_return_lands_on_resume_and_a_second_sends_it(shell: Shell) -> None:
-    """A paused session's Return lands on Resume, which changes how it stands; a second resumes."""
+def test_a_paused_cells_resume_on_its_page_lands_on_return_and_a_second_sends_it(
+    shell: Shell,
+) -> None:
+    """A paused cell's Return goes to it; Resume on its page lands, and a second Return resumes."""
     row = found(shell, "paused quest", "Paused Quest")
-    assert row["verb"] == "resume", row
-    # From the find its foot names the act Return leads to, though the first
-    # press only lands: no Return hint is the glyph alone (VKCF3Z, 2026-11-07).
+    assert row["verb"] == "go to", row
+    shell.close_launcher()
+    rows = into_page(shell, "Paused Quest")
+    assert "Resume" in rows, rows
+    assert "Pause" not in rows, rows
+    shell.down_to("Resume")
+    row = shell.showing()["selected"]
+    # Its foot names the act Return leads to, though the first press only lands: no Return
+    # hint is the glyph alone (VKCF3Z, 2026-11-07).
     assert row["told"][:1] == ["\u21b5 resume"], row
     assert "\u21b5" not in row["told"], row
     shell.send_key("ret")
@@ -1524,26 +1397,9 @@ def test_a_paused_sessions_return_lands_on_resume_and_a_second_sends_it(shell: S
     assert [one["text"] for one in talks if "text" in one] == ["how goes it?"], talks
 
 
-def test_a_sessions_drawer_marks_return_on_the_act_return_does(shell: Shell) -> None:
-    """Each session's drawer marks Return on the act its Return does, whatever its state.
-
-    The drawer marked the first of the shell's own acts, Talk or Go To, while Return did the
-    daemon's act for its state, Resume for one paused (2026-11-19), so the drawer said one act
-    and Return did another; Joel answers a session in any state with one Return.
-    """
-    for typed, name, act in (("paused quest", "Paused Quest", "Resume"),
-                             ("listening quest", "Listening Quest", "Talk")):  # fmt: skip
-        row = found(shell, typed, name)
-        shell.launcher_until(rested_on(name))
-        acts = shell.showing()["drawer"]["acts"]
-        marked = [one for one in acts if one.startswith("\u21b5 ")]
-        assert marked == [f"\u21b5 {act}"], (row["verb"], acts)
-        shell.close_launcher()
-
-
 def test_a_sessions_stop_is_an_ending_return_writes_and_a_second_steers(shell: Shell) -> None:
     """Return on Stop writes :interrupt rather than stopping; a second steers a stop, unasked."""
-    into_orchestration(shell)
+    into_page(shell, ORCHESTRATING)
     shell.down_to("Stop")
     inbox = STEER / "BOSSES"
 
@@ -1573,7 +1429,7 @@ def test_a_sessions_stop_is_an_ending_return_writes_and_a_second_steers(shell: S
 def test_a_sessions_close_asks_saying_what_stays_and_return_steers_it_closed(
     shell: Shell,
 ) -> None:
-    """Close, last among a session's acts, asks what it leaves, and Return steers it a close.
+    """Close, last on a cell's page, asks what it leaves, and Return steers it a close.
 
     The ask is answered as an armed row is (Joel, 2026-11-13): a Return more does it, its foot
     saying so, and any other key, y among them, lets it go without reaching the line.
@@ -1583,9 +1439,8 @@ def test_a_sessions_close_asks_saying_what_stays_and_return_steers_it_closed(
     while its keys kept KeyTimes', that Return would read as early for as long as the ask
     stands, and nothing would be steered.
     """
-    into_orchestration(shell)
-    rows = shell.showing()["rows"]
-    assert rows[: rows.index(FOLD)][-1:] == ["Close"], rows
+    rows = into_page(shell, ORCHESTRATING)
+    assert rows[-1:] == ["Close"], rows
     shell.down_to("Close")
     inbox = STEER / "BOSSES"
 
@@ -1908,17 +1763,6 @@ def in_for_you(shell: Shell) -> None:
     shell.launcher_until(lambda shown: shown["held"] == ["now", "For You"])
 
 
-def test_an_orchestrations_waiting_sessions_fold_into_one_row_return_steps_into(
-    shell: Shell,
-) -> None:
-    """Those only waiting fold into one row saying each state it holds; Return steps in to them."""
-    into_orchestration(shell)
-    shell.down_to("1 listening, 1 paused")
-    assert shell.showing()["selected"]["told"][:1] == ["\u21b5 open"], shell.showing()
-    shell.step_in()
-    shell.launcher_until(lambda shown: shown["rows"][:2] == ["Listening Quest", "Paused Quest"])
-
-
 def unfolded(shell: Shell, shoot: Callable[[str], None], name: str) -> None:
     """Shoot a drawer as it stands, then with its fold opened on za, and fold it again.
 
@@ -1936,22 +1780,29 @@ def unfolded(shell: Shell, shoot: Callable[[str], None], name: str) -> None:
 
 
 @pytest.mark.usefixtures("at_shots_scale")
-def test_agents_top_level_is_the_rows_its_daemon_serves_ready(
+def test_agents_opens_on_the_places_its_daemon_serves_and_a_cells_drawer_is_worded(
     shell: Shell, shoot: Callable[[str], None]
 ) -> None:
-    """Agents opens on the orchestration rows the agents daemon serves as agents-top.
+    """Agents opens on the places the agents daemon serves, drawn as served, never laid out.
 
-    The shell draws them as served rather than laying them out (VKCF3Z, 3a742b67).
+    The shell holds no tree of sessions: each row and what its side says is the daemon's
+    (modules/agents/contract), and a cell's drawer is its session's, worded as it's served.
     """
     opened(shell)
-    row = shell.showing()["selected"]
-    # The daemon says how its sessions stand together; the tree said only its own state.
-    assert row["side"] == "1 of 3 working", row
-    assert row["told"][:1] == ["\u21b5 talk"], row
+    # The daemon says how its cells stand together, at the side of the place holding them.
+    shell.launcher_until(
+        lambda shown: (
+            shown["selected"]["name"] == "Cells" and "1 moving" in shown["selected"]["side"]
+        )
+    )
+    assert shell.showing()["selected"]["told"][:1] == ["\u21b5 open"], shell.showing()
+    shoot("agents-places")
+    shell.close_launcher()
+    found(shell, "orchestrating quest", ORCHESTRATING)
 
-    # Its drawer is its session's, worded as every session's is: the daemon
-    # serves that eyebrow as items and its facts as labels and values, which
-    # read as a ready row's drew "[object" over blank facts.
+    # Its drawer is worded as every drawer is: the daemon serves its eyebrow as
+    # a text and its facts by name, which read as another form drew "[object"
+    # over blank facts.
     def worded(shown: Json) -> bool:
         drawer = shown["drawer"]
         return (
@@ -1967,23 +1818,6 @@ def test_agents_top_level_is_the_rows_its_daemon_serves_ready(
     unfolded(shell, shoot, "agents-drawer-orchestrator")
 
 
-def test_an_orchestrators_acts_split_evenly_none_alone_on_a_line(shell: Shell) -> None:
-    """Acts too wide for one line split evenly over two, none alone on one.
-
-    The orchestrator's five acts left Close alone under the other four at 288 pixels, a wrap
-    as gross as any (VKCF3Z, 448f6cc6).
-    """
-    opened(shell)
-    shell.launcher_until(lambda shown: shown["drawer"]["shown"] and shown["drawer"]["acts"])
-    drawer = shell.showing()["drawer"]
-    laid = cast("list[int]", drawer["actsLaid"])
-    assert sum(laid) == len(drawer["acts"]), f"its acts aren't all laid: {drawer}"
-    # Its step into its sessions, last, is too wide to share a line with
-    # Close, so it stands alone; the five before it split evenly over two,
-    # Return's act leading the longer.
-    assert laid == [3, 2, 1], f"its acts aren't split evenly, one alone only as it must: {drawer}"
-
-
 def test_an_identifier_in_a_fold_is_never_broken_its_name_standing_above_it(shell: Shell) -> None:
     """A quest's id too wide for the fold's value column stands whole under its name.
 
@@ -1991,7 +1825,7 @@ def test_an_identifier_in_a_fold_is_never_broken_its_name_standing_above_it(shel
     broke at its hyphen; it stands under its name at the full measure instead, as the
     glance's facts do (VKCF3Z, bfdad751).
     """
-    opened(shell)
+    found(shell, "orchestrating quest", ORCHESTRATING)
     shell.launcher_until(
         lambda shown: shown["drawer"]["shown"] and "Quest" in shown["drawer"]["nerd"]
     )
@@ -2206,10 +2040,11 @@ def test_no_words_however_long_leave_their_room_or_lie_on_anothers(shell: Shell)
     A talk Joel sent with what he was looking at attached ran its lines down over the rows,
     and its words leftward over the row's name and out of the card (Joel at 19:00 on
     2026-11-15: "somehting like this should never be possible"). So each step from the
-    session down to its talk's parts, with the path, the rows, their sides and the drawer
-    filled with long words and a word too long for any line, asks the launcher which words
-    broke out (Contained.js), and none may. Where words are drawn needs no system service,
-    so it's proven here rather than in a VM (docs/testing.md, The Pyramid).
+    cell found down to its Talk, with the path, the rows, their sides, the drawer and the
+    talks under the field filled with long words and a word too long for any line, asks the
+    launcher which words broke out (Contained.js), and none may. Where words are drawn needs
+    no system service, so it's proven here rather than in a VM (docs/testing.md, The
+    Pyramid).
     """
     unbroken = "whydidthewindowjumpwheneverynameranon" * 4
     asked = (
@@ -2237,22 +2072,15 @@ def test_no_words_however_long_leave_their_room_or_lie_on_anothers(shell: Shell)
     try:
         found(shell, "listening quest", "Listening Quest")
         shell.launcher_until(lambda shown: bool(shown["drawer"]))
-        none_broke_out("the session found, its drawer out")
+        none_broke_out("the cell found, its drawer out")
         shell.step_in("ctrl-bracketright")
-        shell.launcher_until(
-            lambda shown: any(row.startswith("why did the launcher") for row in shown["rows"])
-        )
-        name = next(
-            row for row in shell.showing()["rows"] if row.startswith("why did the launcher")
-        )
-        none_broke_out("inside the session")
-        shell.down_to(name)
-        none_broke_out("its talk selected, its drawer out")
-        shell.step_in()
-        shell.launcher_until(lambda shown: shown["rows"][:2] == ["You Said", "How It Went"])
-        none_broke_out("its parts, what Joel said selected")
-        shell.down_to("How It Went")
-        none_broke_out("its parts, how it went selected")
+        shell.launcher_until(lambda shown: shown["held"] == ["agents", "Cells", "Listening Quest"])
+        none_broke_out("its page")
+        shell.down_to("Talk")
+        none_broke_out("its page, Talk selected")
+        shell.send_key("ret")
+        shell.launcher_until(lambda shown: shown["asking"])
+        none_broke_out("its Talk, what was said under the field")
     finally:
         talk.unlink()
 
