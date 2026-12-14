@@ -17,12 +17,22 @@ const KINDS = ["onAir", "wants", "leftOn"];
 // picture, since what needs words comes as post and its words are one key
 // away; and not at all, "", for the rest, which the launcher says (Joel,
 // 2026-12-14: "perhaps more needs to just be in the launcher and i just
-// need better indication when somethiyng needs my attention").
+// need better indication when somethiyng needs my attention"). A want
+// that holds only the many (`hushed`) is no letter, since post is for
+// him.
 function stands(thing, pictured) {
     if (pictured) {
         return "thing";
     }
-    return thing.kind === "wants" ? "letter" : "";
+    return thing.kind === "wants" && !thing.hushed ? "letter" : "";
+}
+
+// Of `things` as { kind, hushed, drawn }, those that stand as nothing at
+// the top of the screen, `pictured` saying whether the theme draws a mark
+// as a made thing: the launcher's foot wears each one's mark, so a mode
+// Joel could forget is seen each time the launcher opens.
+function footed(things, pictured) {
+    return things.filter(thing => stands(thing, pictured(thing.drawn)) === "");
 }
 
 // How many letters lie beside the cat for `things`, those that stand as

@@ -103,9 +103,6 @@ PICTURE_COLOURS = 1000
 # The stand-in panel's brightness above which it has followed a brighter room up from the
 # dim screen picked in a dim one.
 FOLLOWED_THE_ROOM = 15
-# How far a pixel can be from the action's colour, summed over red, green and blue, and
-# still be its glyph's.
-NEAR_THE_ACTION = 40
 # The longest a program may take to start and show its window. A wait
 # ends when it does, so this is only a ceiling: on a host busy with
 # other machines and builds, a cold kitty or GIMP took past 30
@@ -154,13 +151,11 @@ PI_QUEST = "~/.local/share/pi/agentic-harness.pi/quest-workflow/quests/QEST-2026
 PI_PRESENCE = "~/.local/state/pi/agentic-harness.pi/mesh-workflow/presence"
 PI_WINDOW = "\u03c0 - TESTQA A quest of\u2026 - my-tree"
 
-# The margin is there only while something's on, each thing its glyph
-# alone, and what each is, in words, is the launcher's Now: Super+O
-# or a click on a glyph opens it, Return does a thing's first action and
+# The margin is there only while a thing stands in its corner, each drawn
+# as itself, and what each is, in words, is the launcher's Now: Super+O
+# or a click on a thing opens it, Return does a thing's first action and
 # Ctrl+] goes into the rest.
 MARGIN = "niri msg layers | grep -q margin"
-# The margin's cells: the theme's gap, open or shut, since nothing grows.
-CELL = 24
 # The arrival line showing a notice or what's playing: its layer stays
 # mapped while it's quiet, off the screen, so the shell says rather than
 # niri's layers.
@@ -200,30 +195,44 @@ def state_is(unit: str, states: str) -> str:
 
 
 def margin_sets(*wanted: tuple[str, str, str]) -> Callable[[str], bool]:
-    """Test what the margin says it draws: each glyph's mark, kind and colour, left to right."""
+    """Test what the margin says stands at the top of the screen, as a thing or a letter.
+
+    Each one's mark, kind and tone, the corner's things as they read and then what lies as
+    letters. What the margin holds for the launcher alone to say is left out.
+    """
 
     def sets(rest: str) -> bool:
-        drawn = [(glyph["mark"], glyph["kind"], glyph["tone"]) for glyph in json.loads(rest)]
-        return drawn == list(wanted)
+        stood = [
+            (thing["mark"], thing["kind"], thing["tone"])
+            for thing in json.loads(rest)
+            if thing["as"] != ""
+        ]
+        return stood == list(wanted)
 
     return sets
 
 
-def margin_points(pointed: str) -> Callable[[str], bool]:
-    """Test the margin's cells stay the gap's size, and only the pointed mark wears the accent.
+def margin_spares(mark: str) -> Callable[[str], bool]:
+    """Test the margin holds this mark's fact and stands nothing for it at the top.
 
-    While Now is open, the mark of the row the keys are on wears the accent, and
-    nothing grows. An empty pointed means none does.
+    What was only left on is the launcher's to say (Joel, 2026-12-14: "perhaps more needs to
+    just be in the launcher"), so the margin has heard of it and draws neither a thing nor a
+    letter.
     """
 
-    def points(rest: str) -> bool:
-        drawn = json.loads(rest)
-        return bool(drawn) and all(
-            glyph["cell"] == CELL and (glyph["hue"] == "accent") == (glyph["mark"] == pointed)
-            for glyph in drawn
-        )
+    def spares(rest: str) -> bool:
+        return any(thing["mark"] == mark and thing["as"] == "" for thing in json.loads(rest))
 
-    return points
+    return spares
+
+
+def margin_forgets(mark: str) -> Callable[[str], bool]:
+    """Test the margin no longer holds this mark's fact at all."""
+
+    def forgets(rest: str) -> bool:
+        return all(thing["mark"] != mark for thing in json.loads(rest))
+
+    return forgets
 
 
 def changed_where(before: bytes, now: bytes) -> str:
@@ -306,26 +315,6 @@ def settles_on(
     with contextlib.suppress(Exception):
         retry(settled, timeout=timeout)
     return readings[-1]
-
-
-def changed_at_the_top(before: Image.Image, after: Image.Image) -> tuple[float, float]:
-    """Give the middle of what changed along the screen's top, as a fraction of it.
-
-    That's a glyph the margin drew, at the top centre, and its shade, which falls round it.
-    """
-    width, height = after.size
-    was, now = before.tobytes(), after.tobytes()
-
-    def moved(x: int, y: int) -> int:
-        at = 3 * (y * width + x)
-        return sum(abs(was[at + c] - now[at + c]) for c in range(3))
-
-    top = [
-        (x, y) for y in range(height // 20) for x in range(width) if moved(x, y) > NEAR_THE_ACTION
-    ]
-    assert top, "nothing changed along the top"
-    xs, ys = [x for x, _ in top], [y for _, y in top]
-    return (min(xs) + max(xs)) / 2 / width, (min(ys) + max(ys)) / 2 / height
 
 
 def keyed(name: str, *, down: bool) -> Json:

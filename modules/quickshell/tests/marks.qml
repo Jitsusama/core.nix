@@ -38,9 +38,20 @@ QtObject {
             Marks.stands({ kind: "wants" }, true), "thing");
         expect("what wants him with no picture is a letter",
             Marks.stands({ kind: "wants" }, false), "letter");
+        expect("nor is a want that holds only the many, though with a picture it stands",
+            [Marks.stands({ kind: "wants", hushed: true }, false),
+                Marks.stands({ kind: "wants", hushed: true }, true)],
+            ["", "thing"]);
         expect("what was left on with no picture isn't shown",
             [Marks.stands({ kind: "leftOn" }, false), Marks.stands({ kind: "onAir" }, false)],
             ["", ""]);
+        // What stands as nothing is the launcher's foot's.
+        expect("the foot wears what the top of the screen doesn't show, and nothing else",
+            Marks.footed([{ kind: "leftOn", drawn: "awake" }, { kind: "leftOn", drawn: "quiet" },
+                { kind: "wants", drawn: "disk" }, { kind: "onAir", drawn: "camera" },
+                { kind: "wants", hushed: true, drawn: "chat" }],
+                mark => ["quiet", "camera"].includes(mark)).map(thing => thing.drawn),
+            ["awake", "chat"]);
         // A letter for each thing that's for him: For You says how many
         // need him, and a piece that says none is one.
         expect("For You's letters are as many as need him, any other's one",

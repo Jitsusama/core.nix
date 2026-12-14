@@ -54,7 +54,7 @@ Scope {
     required property var launcher
 
     // Every piece with a mark that's true now, as { entry, piece, mark,
-    // drawn, kind, order, tone }: `mark` its name, `drawn` the mark it's
+    // drawn, kind, hushed, order, tone }: `mark` its name, `drawn` the mark it's
     // drawn as, which a piece may change (Piece.qml's markGlyph).
     readonly property var lit: Facts.all
         .filter(fact => fact.entry.mark !== null && fact.piece
@@ -66,6 +66,7 @@ Scope {
             drawn: fact.piece.markGlyph || fact.entry.mark,
             app: fact.piece.app,
             kind: fact.piece.kind,
+            hushed: fact.piece.hushed,
             order: fact.place,
             tone: Marks.tone(fact.piece)
         }))
@@ -87,14 +88,15 @@ Scope {
     readonly property var carded: Notices.gathered ? []
         : Object.keys(Notices.live).filter(id => !(id in Notices.resting))
             .map(id => Notices.live[id].appName.toLowerCase())
-    // What's true and has no card up, with what lingers, each as it
-    // stands at the top of the screen: a thing, with its drawing's rows,
-    // or a letter. What stands as neither is left out.
-    readonly property var standing: lit
+    // What's true and has no card up, with what lingers, left to right
+    // as the corner reads, each with how it stands at the top of the
+    // screen (`as`): a thing, with its drawing's rows, a letter, or
+    // neither, which the launcher alone says.
+    readonly property var held: Marks.arranged(lit
         .filter(thing => !root.waiting.includes(thing.mark))
         .filter(thing => thing.piece.app === ""
             || !root.carded.includes(thing.piece.app.toLowerCase()))
-        .concat(kept.map(one => one.thing))
+        .concat(kept.map(one => one.thing)))
         .map(thing => {
             const rows = Theme.pixels[thing.drawn] ?? null;
             return Object.assign({}, thing, {
@@ -105,8 +107,6 @@ Scope {
                 waited: thing.piece.waited === true
             });
         })
-        .filter(thing => thing.as !== "")
-    readonly property var asked: standing.filter(thing => thing.as === "letter")
 
     // Whether the keys have rested long enough for something to come.
     readonly property bool rested: resting.isIdle
@@ -120,13 +120,15 @@ Scope {
     property var stood: []
     property int letters: 0
     property bool waited: false
-    // The letters' pieces, while any letter is shown, for the report.
-    readonly property var post: letters > 0 ? asked : []
 
+    // Read from what's held itself: a property bound to it would still say
+    // what it last was as this runs, on the same change, and a camera let
+    // go would stand forever.
     function settled() {
         const stood = root.things.map(thing => thing.mark);
-        const next = Marks.cornered(Marks.arrived(stood,
-            root.standing.filter(thing => thing.as === "thing"), root.rested));
+        const standing = root.held.filter(thing => thing.as === "thing");
+        const asked = root.held.filter(thing => thing.as === "letter");
+        const next = Marks.cornered(Marks.arrived(stood, standing, root.rested));
         // The same things in the same shades are left as they are, so
         // nothing is drawn again for the keys resting.
         const worn = things => JSON.stringify(things.map(thing => [thing.mark, thing.tone]));
@@ -134,12 +136,12 @@ Scope {
             root.stood = stood;
             root.things = next;
         }
-        root.letters = Marks.rested(root.letters, Marks.letters(root.asked), root.rested);
+        root.letters = Marks.rested(root.letters, Marks.letters(asked), root.rested);
         root.waited = root.letters > 0 && Marks.rested(root.waited ? 1 : 0,
-            root.asked.some(thing => thing.waited) ? 1 : 0, root.rested) > 0;
+            asked.some(thing => thing.waited) ? 1 : 0, root.rested) > 0;
     }
 
-    onStandingChanged: settled()
+    onHeldChanged: settled()
     onRestedChanged: settled()
 
     IdleMonitor {
@@ -274,7 +276,15 @@ Scope {
                     window.later();
                 }
 
-                function onPostChanged() {
+                function onHeldChanged() {
+                    window.later();
+                }
+
+                function onLettersChanged() {
+                    window.later();
+                }
+
+                function onWaitedChanged() {
                     window.later();
                 }
             }
@@ -284,7 +294,7 @@ Scope {
             // lying. Followed only while the shell reports, so nothing else
             // pays for it.
             readonly property string states: Options.reports
-                ? root.things.concat(root.post).map(thing => thing.piece.value).join("\n") : ""
+                ? root.held.map(thing => thing.piece.value).join("\n") : ""
             onStatesChanged: later()
 
             // A recording waits for its screen to be drawn, so its first
@@ -292,7 +302,7 @@ Scope {
             // may still be shown after, without it, so only a frame begun
             // since tells it.
             readonly property bool marking: Recorder.held !== null
-                && root.standing.some(thing => thing.mark === "recording")
+                && root.held.some(thing => thing.mark === "recording" && thing.as === "thing")
                 && root.things.length > 0
             property bool markBegun: false
 
@@ -318,18 +328,30 @@ Scope {
                     Qt.callLater(window.tell);
             }
 
-            // What the margin holds, the corner's things and then what
-            // lies as letters, and how each is shown, so a test sees what
-            // Joel sees: the role each wears, and what it stands as.
+            // What the top of the screen shows, the corner's things and
+            // then what lies as letters once they lie; then everything
+            // the margin holds and how each stands, so a test sees what
+            // Joel sees and what he's spared: the role each wears, what it
+            // stands as (nothing for what only the launcher says), and
+            // for a thing that's drawn where on this screen its drawing's
+            // square begins and how big each of its pixels is, in logical
+            // pixels.
             function tell() {
-                const shown = root.things.concat(root.post);
-                Report.say(`holds margin ${shown.map(thing => thing.entry.mark).join(" ")}`);
-                Report.say(`sets margin ${JSON.stringify(shown.map(thing => ({
+                const placed = window.laid.placed;
+                const lying = root.letters > 0
+                    ? root.held.filter(thing => thing.as === "letter") : [];
+                const shown = root.things.concat(lying).map(thing => thing.entry.mark);
+                const drawn = root.things.map(thing => thing.mark);
+                const rest = root.held.filter(thing => !drawn.includes(thing.mark));
+                Report.say(`holds margin ${shown.join(" ")}`);
+                Report.say(`sets margin ${JSON.stringify(root.things.concat(rest).map((thing, nth) => ({
                     mark: thing.entry.mark,
                     drawn: thing.drawn,
                     kind: thing.kind,
                     tone: thing.tone,
                     as: thing.as,
+                    at: nth < placed.length ? [placed[nth].x, placed[nth].y] : null,
+                    pixel: nth < placed.length ? window.laid.pixel : null,
                     state: thing.piece.value
                 })))}`);
                 Report.say(`says margin ${JSON.stringify({

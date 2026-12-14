@@ -67,6 +67,7 @@ import "Hearing.js" as Hearing
 import "QueryKeys.js" as QueryKeys
 import "KeyActs.js" as KeyActs
 import "ModeMarks.js" as ModeMarks
+import "Marks.js" as Marks
 import "Reading.js" as Reading
 import "SetWords.js" as SetWords
 import "CommandBinding.js" as CommandBinding
@@ -19684,6 +19685,37 @@ Scope {
                                 }))
                                 // The network's glyph alone says all is well.
                                 .filter(fact => fact.sign !== "" || fact.glance !== "")
+                                .concat(standing.leftOn)
+                            // What's lit and stands as nothing at the top
+                            // of the screen (Marks.footed), each its mark
+                            // alone after the rest: Keep Awake, caps lock,
+                            // the microphone muted. The margin's
+                            // corner is for what's on air and what's for
+                            // him, so here is where a mode he could forget
+                            // is seen, each time the launcher opens (Joel,
+                            // 2026-12-14: "perhaps more needs to just be in
+                            // the launcher").
+                            readonly property var leftOn: Marks.footed(Facts.all
+                                .filter(fact => fact.entry.tier === "when"
+                                    && fact.entry.mark !== null && fact.piece
+                                    && fact.piece.present && fact.piece.active
+                                    && !fact.piece.collected)
+                                .map(fact => ({
+                                    entry: fact.entry,
+                                    kind: fact.piece.kind,
+                                    hushed: fact.piece.hushed,
+                                    drawn: fact.piece.markGlyph || fact.entry.mark
+                                })), mark => Theme.pixels[mark] !== undefined)
+                                .map(fact => ({
+                                    entry: fact.entry,
+                                    sign: Theme.glyph[fact.drawn] ?? "",
+                                    glance: "",
+                                    least: "",
+                                    wants: false,
+                                    role: "text",
+                                    hue: ""
+                                }))
+                                .filter(fact => fact.sign !== "")
                             // As the card last showed them, while it's
                             // closed (root.cardSeen).
                             property var facts: []

@@ -219,6 +219,16 @@ class Screens:
             self.machine.succeed(self.in_niri("dictation toggle"))
             self.wait_for_no_surface("dictation")
 
+    def holds_notices(self, *, held: bool) -> None:
+        """Turn Do Not Disturb on or off, whichever it was, by its key's command.
+
+        Its key only flips it, so it's pressed only where the file the shell keeps it in
+        ($XDG_RUNTIME_DIR/quiet, empty while it's off) says it stands the other way.
+        """
+        stands = "test -s $XDG_RUNTIME_DIR/quiet"
+        already = stands if held else f"! {stands}"
+        self.machine.succeed(self.in_niri(f"{already} || qs ipc call quiet toggle"))
+
     def colours_on(self, screen: str) -> int:
         """Count the colours QEMU sees on a screen, in every seventh pixel."""
         with tempfile.TemporaryDirectory() as folder:
@@ -572,9 +582,10 @@ def noticed(booted: Screens) -> Screens:
 
 @pytest.fixture(scope="module")
 def marked(noticed: Screens) -> Screens:
-    """Give the machine with Keep Awake's mark in the margin and dictation listening."""
-    # Keep Awake is a mark the margin keeps for as long as it's on.
-    noticed.machine.succeed(noticed.in_niri("systemctl --user start keep-awake.service"))
+    """Give the machine with Do Not Disturb's moon in the margin and dictation listening."""
+    # The moon stands in the margin's corner for as long as notices are held; a critical
+    # notice still shows.
+    noticed.holds_notices(held=True)
     # The stand-in listens from the first press until the next.
     noticed.machine.succeed(noticed.in_niri("dictation toggle"))
     return noticed
@@ -620,8 +631,8 @@ def slept(switched: Screens) -> Screens:
 
 @pytest.fixture(scope="module")
 def apart(slept: Screens) -> Apart:
-    """Give the two screens with Keep Awake on and dictation listening, its bar on one."""
-    slept.machine.succeed(slept.in_niri("systemctl --user start keep-awake.service"))
+    """Give the two screens with Do Not Disturb on and dictation listening, its bar on one."""
+    slept.holds_notices(held=True)
     if not slept.listening():
         slept.machine.succeed(slept.in_niri("dictation toggle"))
     slept.machine.wait_until_succeeds(
