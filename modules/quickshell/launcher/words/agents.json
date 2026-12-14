@@ -751,6 +751,12 @@
     { "id": "agents:spend:month", "in": "agents:spend", "name": "Month" },
     { "id": "agents:spend:runs", "in": "agents:spend", "name": "Its Runs" },
     { "id": "agents:spend:turn", "in": "agents:spend", "name": "A Turn" },
+    { "id": "agents:spend:rent", "in": "agents:spend", "name": "Rent" },
+    { "id": "agents:spend:rent-today", "in": "agents:spend", "name": "Rent Today" },
+    { "id": "agents:spend:rent-month", "in": "agents:spend", "name": "Rent This Month" },
+    { "id": "agents:spend:rented-since", "in": "agents:spend", "name": "Rented Since" },
+    { "id": "agents:spend:made-for", "in": "agents:spend", "name": "Made For" },
+    { "id": "agents:spend:rent-note", "in": "agents:spend", "name": "Note" },
     {
       "id": "agents:footprint",
       "in": "agents",
@@ -775,7 +781,8 @@
         "atPeak": "{size} at its peak",
         "busyToday": "{time} today",
         "slice": "{cores} cores \u00b7 {memory}",
-        "two": "{first} \u00b7 {second}"
+        "two": "{first} \u00b7 {second}",
+        "loose": "loose disks {rate}"
       }
     },
     { "id": "agents:footprint:processors", "in": "agents:footprint", "name": "Processors", "term": "Machine/processor", "glyph": "processor" },
