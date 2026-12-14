@@ -140,20 +140,19 @@ fn a_disk_moved_on_or_off_a_machine_that_stays_pays_once() {
 
 // Loose disks are summed and not told apart by their names, so two of
 // one name, or of none, are each counted, where they were one disk in a
-// span and two in the rate.
+// span and two in the rate: two in the one sample and one of them in
+// the other pay for one and a half over the hour between.
 #[test]
 fn loose_disks_of_one_name_are_each_counted() {
-    let listed: Sample = serde_json::from_value(json!({
-        "at": "2026-10-14T14:00:00Z",
-        "unattached": [
-            {"name": "", "kind": "slow", "gb": 10_000.0},
-            {"name": "", "kind": "slow", "gb": 10_000.0},
-        ],
-    }))
-    .expect("the sample reads");
+    let disk = json!({"name": "", "kind": "slow", "gb": 10_000.0});
+    let listed = |at: &str, disks: &[&Value]| -> Sample {
+        serde_json::from_value(json!({"at": at, "unattached": disks})).expect("the sample reads")
+    };
+    let two = listed("2026-10-14T14:00:00Z", &[&disk, &disk]);
+    let one = listed("2026-10-14T15:00:00Z", &[&disk]);
     assert_eq!(
-        cents(&renting().between(&listed, &listed, 3600.0)),
-        [("", 0.0, 2.0)],
+        cents(&renting().between(&two, &one, 3600.0)),
+        [("", 0.0, 1.5)],
         "two loose disks of one name weren't each counted"
     );
 }
@@ -167,7 +166,7 @@ fn a_disk_of_no_true_size_counts_nothing() {
     let listed: Sample = serde_json::from_value(json!({
         "at": "2026-10-14T14:00:00Z",
         "unattached": [
-            {"name": "rent-w", "kind": "slow", "gb": -1.0},
+            {"name": "rent-w", "kind": "slow", "gb": -10_000.0},
             {"name": "rent-x", "kind": "slow", "gb": 1_000_001.0},
             {"name": "rent-y", "kind": "slow", "gb": 1_000_000.0},
             {"name": "rent-z", "kind": "slow", "gb": 10_000.0},
