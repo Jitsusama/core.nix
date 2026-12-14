@@ -3,7 +3,8 @@
 Programs run by hand, by `pnpm`, by a user's merge gate or by the
 host or a user timer: the load check, the merge and host gates, the
 gate run laid on a machine kept for it (`hgate-run.sh`), the rules
-such a run weighs a merged tree by (`merged-rules.sh`), the
+such a run weighs a merged tree by (`merged-rules.sh`), the list
+of what a gate reads of main's own tree (`judged-by-main.txt`), the
 mover of the ref that names the newest main a gate judged, the
 sensors, the host rollout tools, the work-tree sweep a timer runs
 outside the hosts, the readers a mycelium node runs for an ask it was

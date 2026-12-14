@@ -1,0 +1,53 @@
+# What the harness's merge gate reads of MAIN's own tree rather than of
+# the head it judges, one path a line from the repository's top, as git
+# reads a glob pathspec (`*` within a folder, `**` across folders). A
+# line opening with `#` is a comment and a blank line is passed over.
+#
+# A gate's pass names the main it was made against. It is a pass
+# against a later main too only where nothing here moved between the
+# two: these are the judges, and one main changed since is a judge the
+# pass never met. The repository's own gate (`merge-net ready`) reads
+# main's copy of this list, never a head's, before it lets a pass made
+# against an older main stand.
+#
+# The case tests/package/code/the-gate-lists-what-main-judges.test.ts
+# holds the list to the scripts as they stand, and fails where a gate
+# script comes to read main's tree another way: weigh that read here
+# before the case is taught it.
+#
+# Two reads of main are weighed and left off, since no path names them:
+#
+# - host-gate.sh walks main's whole tree for what a host's program
+#   reaches, where no changed path matches its patterns, to tell
+#   whether test:host is owed. Against an older main it can skip that
+#   run in one case alone, a head taking back exactly what a head under
+#   it added to a module a host loads, and a host then runs at the head
+#   byte for byte what it ran at that older main.
+# - lent-check-run.sh runs the base's own checkout to excuse a failure
+#   or an error outside a test that the base shares. That is the tree's
+#   whole content, so a pass says for itself whether the base was run,
+#   and this list says nothing of it.
+
+# The gate itself: a kept run lays main's copy of this folder and runs
+# the head by it (hgate-run.sh, `git archive "$laying" scripts`), and
+# the door's run reads which main holds a gate here (gate-there-run.sh).
+harness/scripts/**
+
+# The rules that count, their lists that only shrink, and the helper
+# the rules import: merge-gate.sh swaps the head's for main's copy of
+# each (its `rules` and `helpers`).
+harness/tests/package/code/every-long-file-says-why.test.ts
+harness/tests/package/code/long-files-waiting.txt
+harness/tests/package/code/linters-stay-on.test.ts
+harness/tests/package/code/suppressions-waiting.txt
+harness/tests/package/code/package-files.ts
+
+# Biome's configs at any depth and the plugins they load: merge-gate.sh
+# lays main's over a head that changes one and names what main's would
+# fault (its `config_names` and `*.grit`). It refuses nothing by them
+# today, and they are listed all the same.
+harness/**/biome.json
+harness/**/biome.jsonc
+harness/**/.biome.json
+harness/**/.biome.jsonc
+harness/**/*.grit

@@ -27,3 +27,8 @@ off.
 whether it is a repository's top or a folder of one, and the package's
 ignore file to keeping its own `result` and `target` folders where the
 repository around it ignores those names.
+
+`the-gate-lists-what-main-judges.test.ts` holds
+`scripts/judged-by-main.txt`, the paths a gate reads of main's own tree,
+to the gate's scripts as they stand: the repository's own gate lets a
+pass made against an older main stand only where none of them moved.
