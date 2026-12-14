@@ -55,6 +55,8 @@ pub mod quests;
 pub mod random;
 pub mod ready;
 pub mod records;
+pub mod rent;
+pub mod rent_kept;
 pub mod report;
 pub mod runs;
 pub mod series;

@@ -202,6 +202,24 @@ feed speaks.
   is refusing ran out when it was read so. `src/budgets.rs` attributes,
   `src/standing.rs` says how each stands, `src/share_out.rs` when a
   share runs out.
+- **Rent.** The machines rented for the work cost money no model's bill
+  holds. Where the config names one (`rent`: `samples`, `named`, `shapes`,
+  `disks`), each pass takes in what a file of samples of the cloud's own
+  list has gained, a JSON line a sample, written by whoever may ask the
+  cloud; the watch asks no cloud itself. Each span between two samples is
+  priced by the config's table: a running machine by its shape, a disk by
+  its kind and size whether its machine runs or not, a machine running in
+  one of the two samples for half the span. The spans are kept as each
+  clock hour's sum for each machine, so the file may be cut short behind
+  the watch, and `collection.json` says `rent` from them: an hour now,
+  today, this month, the last twenty hours, and each listed machine's own
+  with who asked for it where its name says. No bill is read, so every
+  figure is about; nothing reaches back before the first sample; two
+  samples over an hour apart count nothing between them, said in `notes`
+  with what the table doesn't price and the lines that didn't read. Rent
+  joins no budget, cap, forecast or finding, and nothing reads `rent`
+  yet. `src/rent.rs` prices a span, `src/rent_kept.rs` reads the file and
+  keeps the hours.
 - **Waste.** Each cache write gets a cause: a compaction, a pause longer
   than the cache lives, a fresh session, a model change. Rebuilt context is
   the money a session spent having again what it had. Some is how an

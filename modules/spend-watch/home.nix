@@ -121,7 +121,8 @@ let
   }
   // lib.optionalAttrs (cfg.machine != null) { inherit (cfg) machine; }
   // lib.optionalAttrs (cfg.zone != null) { inherit (cfg) zone; }
-  // lib.optionalAttrs (cfg.cap != null) { inherit (cfg) cap; };
+  // lib.optionalAttrs (cfg.cap != null) { inherit (cfg) cap; }
+  // lib.optionalAttrs (cfg.rent != null) { inherit (cfg) rent; };
 
   # The config as the daemon reads it, refused at build by the daemon itself.
   configFile =
@@ -493,6 +494,47 @@ in
         3
         1
       ];
+    };
+
+    rent = lib.mkOption {
+      description = ''
+        The machines rented for the work, which cost money beside the models:
+        where the cloud's own list of them is sampled to, a JSON line a sample
+        (`{"at", "machines": [{"name", "state", "shape", "made", "disks":
+        [{"kind", "gb"}]}], "unattached": [{"name", "kind", "gb"}]}`), and what
+        each thing in it costs. No bill is read: each span between two samples
+        is priced by this table, so every figure of rent is about. Null says no
+        rent.
+      '';
+      default = null;
+      type = lib.types.nullOr (
+        lib.types.submodule {
+          options = {
+            samples = lib.mkOption {
+              description = "The file the samples are added to.";
+              type = lib.types.str;
+            };
+            named = lib.mkOption {
+              description = ''
+                What begins the name of a machine or a loose disk rented for the
+                work, where the list holds others' too; none takes every one.
+              '';
+              type = lib.types.listOf lib.types.str;
+              default = [ ];
+            };
+            shapes = lib.mkOption {
+              description = "Dollars an hour a running machine of each shape costs.";
+              type = lib.types.attrsOf lib.types.numbers.nonnegative;
+              default = { };
+            };
+            disks = lib.mkOption {
+              description = "Dollars a month a GB of each kind of disk costs.";
+              type = lib.types.attrsOf lib.types.numbers.nonnegative;
+              default = { };
+            };
+          };
+        }
+      );
     };
 
     cap = lib.mkOption {
