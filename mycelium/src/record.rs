@@ -607,6 +607,7 @@ pub enum State {
 
 #[cfg(test)]
 mod tests {
+    mod bidding;
     mod landing;
 
     use serde_json::json;
