@@ -127,6 +127,7 @@ impl<S: Store> Shared<S> {
             behind: std::mem::take(&mut asked.behind),
             ask: asking_hold::Ask::Sprout,
         };
+        let surface = asked.surface.take();
         let held = self.held.clone();
         // Its name is laid on the start it makes once that is judged,
         // and read as that start is counted, so an ask again is judged
@@ -141,16 +142,24 @@ impl<S: Store> Shared<S> {
         let judged = tokio::task::spawn_blocking(move || {
             // Read as it starts, so a switch's new word counts from then.
             let known = crate::declared::known(&declared_at);
+            let peer = (client, started);
+            let surface = super::asker::surface::read(surface, by, peer, &processes, &known);
             let connected = client.zip(started);
             let known = (&known, &guarded);
             let judged = sprouted_known(&asked, by, connected, &processes, &home, &here, known);
             let asking = client.map(|client| (client, started));
-            (
-                judged,
-                asking_hold::of_client(&held, asking, (&processes, &among), says),
-            )
+            let stood = asking_hold::of_client(&held, asking, (&processes, &among), says);
+            (surface, (judged, stood))
         })
-        .await;
+        .await
+        .map(|(surface, judged)| {
+            // Said whether the sprout starts or not: what is proved
+            // is its asker, and a word dropped is dropped either way.
+            if let Some(surface) = surface {
+                said!("{}", surface.line());
+            }
+            judged
+        });
         let (
             (
                 sprout::Sprouted {
