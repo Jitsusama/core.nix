@@ -74,6 +74,11 @@ gate_objects lent-check-gate "$sha"
 # reads the package from a folder.
 asked=$sha
 sha+=$(gate_as)
+# What this gate hands on of what was held against the base (the
+# pass's third line, gate_passed): nothing only where the check ran
+# here and ended saying so, below. Whatever this gate's own shell
+# named is dropped here, so the word is only ever this run's.
+gate_held=""
 listed=$(mktemp "$gate_home/listed.XXXXXX")
 trap 'gate_here_clear; rm -f "$listed"' EXIT
 # exec replaces this shell, so its EXIT trap would never run: the list
@@ -82,6 +87,16 @@ hand_on() {
   rm -f "$listed"
   trap - EXIT
   gate_next "$gate_whole" "$here/host-gate.sh" "$asked_id"
+}
+# Whether the run whose words are in SAID ended as lent-check-run.sh
+# ends one that never ran BASE's own checkout: on that line, whole and
+# naming this very base, and then that it passed, with nothing after.
+# The log is the head's to write, a test's own lines among it, so only
+# its last two lines count.
+held_nothing() {
+  local said=$1 ended
+  ended=$(tail -n 2 "$said") || return 1
+  [[ $ended == "lent-check-run: nothing here was held against $base, whose own checkout was never run"$'\n'"lent-check-run: passed" ]]
 }
 base=$(stored -c core.commitGraph=false merge-base "$main_id" "$head_id")
 stored -c core.commitGraph=false diff -z --name-only --no-renames "$base" "$head_id" > "$listed"
@@ -132,6 +147,7 @@ if [[ $kept == "$NO_KEEPER" ]] && gate_on_room; then
   set -e
   if [[ $ended == 0 ]]; then
     echo "lent-check-gate: the check passed here at $sha against $base"
+    if held_nothing "$said"; then gate_held=nothing; fi
     hand_on
   fi
   gate_here_said "$said" >&2
