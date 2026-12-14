@@ -1,6 +1,6 @@
 # The checks of theme, which checks.nix gathers with every other folder's;
 # its opening comment says what each kind of check proves.
-{
+args@{
   account,
   bareNixos,
   holds,
@@ -490,178 +490,6 @@ in
       + "spaced:${lib.concatMapStrings (one: "\n  ${one}") failed}"
     ) (walkRefusals.code == [ ] && whole);
 
-  # A theme that draws text too faint to read doesn't build, by WCAG's ratio
-  # or by APCA's lightness contrast. WCAG's black on white is 21:1, and
-  # #777777 on white just misses 4.5:1; Osaka Jade's own muted, at 2.90:1, is
-  # the faint text it was made to catch. APCA's black on white is Lc 106.0
-  # and white on black 107.9, its own reference values; Osaka Jade's old
-  # text, parchment, passes 4.5:1 yet is Lc 67.6, too dim for body text. A
-  # terminal's page clear by a tenth draws Osaka Jade's words at Lc 74.9 over
-  # a picture that gets as light as white, where 0.92 keeps 76.0; over the
-  # lightest its own woods get, the 0.88 it ships with keeps 75.6 and 0.86
-  # falls to 74.7; and with no picture it clears nothing and is refused
-  # nothing. Dark words on a light page are dimmed by the picture's darkest
-  # and not by its lightest, and a page more than whole is refused by name.
-  # The page another machine is drawn on is lighter by its tint: given the
-  # terminal's own words rather than the lighter ones it ships with, they
-  # read on it whole and are Lc 73.2 through it over the woods' lightest;
-  # given Osaka Jade's faint muted, they're refused on it whole, at 2.60:1.
-  a-faint-theme-is-refused =
-    let
-      contrast = import ./contrast.nix { inherit lib; };
-      apca = import ./apca.nix { inherit lib; };
-      refusedOf =
-        theme:
-        map (check: check.message) (
-          lib.filter (check: !check.assertion)
-            (account (bareNixos [
-              {
-                home-manager.users.someone = {
-                  imports = [ ./home.nix ];
-                  jitsusama.theme = theme;
-                };
-              }
-            ])).assertions
-        );
-      refused = colours: refusedOf { inherit colours; };
-      tooClear = refusedOf {
-        window.opacity = "0.9";
-        wallpaper.lightest = "#ffffff";
-      };
-      tooClearOverWoods = refusedOf { window.opacity = "0.86"; };
-      clearOverNothing = refusedOf {
-        window.opacity = "0.9";
-        wallpaper.desktop = null;
-      };
-      clearAndLight = refusedOf {
-        window.opacity = "0.5";
-        terminal = {
-          background = "#ffffff";
-          foreground = "#000000";
-        };
-      };
-      tooWhole = refusedOf { window.opacity = "1.5"; };
-      # Words that pass 4.5:1 on the page and are Lc 67.6 there are held
-      # through a page that clears, and aren't through one that's whole.
-      clearAndDim = refusedOf { terminal.foreground = "#C1C497"; };
-      wholeAndDim = refusedOf {
-        window.opacity = "1";
-        terminal.foreground = "#C1C497";
-      };
-      # The page another machine is drawn on, with the terminal's own words.
-      dimElsewhere = refusedOf { elsewhere.foreground = "#D6D5BC"; };
-      faintElsewhere = refusedOf { elsewhere.foreground = "#53685B"; };
-      away = "terminal foreground on another machine's page";
-      words = "terminal foreground on a page letting the picture's";
-      faint = refused { muted = "#53685B"; };
-      dim = refused { text = "#C1C497"; };
-      faintMark = refused { person = "#D2689C"; };
-      # Reads on the ground but not on a selected row, as floating surfaces
-      # draw one.
-      faintSelected = refused { person = "#D77AA8"; };
-      # A warning's and an alert's marks are held as every mark is, Osaka
-      # Jade's old red among them, so a problem never reads fainter than
-      # the rows around it.
-      faintAlert = refused { alert = "#FF5345"; };
-      faintWarning = refused { warning = "#FF5345"; };
-    in
-    holds "a-faint-theme-is-refused" "A faint theme wasn't refused, or one that reads was." (
-      contrast.show (contrast.ratio "#000000" "#ffffff") == "21.00"
-      && contrast.show (contrast.ratio "#777777" "#ffffff") == "4.47"
-      && lib.any (lib.hasInfix "muted on background: 2.90:1") faint
-      && apca.show (apca.lc "#000000" "#ffffff") == "106.0"
-      && apca.show (apca.lc "#ffffff" "#000000") == "107.9"
-      && apca.lc "#ffffff" "#000000" < 0
-      && lib.any (lib.hasInfix "text on background: Lc 67.6, under 75") dim
-      && lib.any (lib.hasInfix "person on background: Lc 39.5, under 45") faintMark
-      && lib.any (lib.hasInfix "person on a selected row: Lc 42.1, under 45") faintSelected
-      && !lib.any (lib.hasInfix "person on background") faintSelected
-      && lib.any (lib.hasInfix "alert on background: Lc 42.5, under 45") faintAlert
-      && lib.any (lib.hasInfix "alert on a selected row: Lc 39.2, under 45") faintAlert
-      && lib.any (lib.hasInfix "warning on a selected row: Lc 39.2, under 45") faintWarning
-      && lib.any (lib.hasInfix "${words} lightest (#ffffff) through: Lc 74.9, under 75") tooClear
-      && !lib.any (lib.hasInfix "${words} darkest") tooClear
-      && lib.any (lib.hasInfix "says, 0.9 here: nearer 1 it clears less") tooClear
-      && lib.any (lib.hasInfix "${words} lightest (#dcc58a) through: Lc 74.7, under 75") tooClearOverWoods
-      && !lib.any (lib.hasInfix "nearer 1") dim
-      && lib.any (lib.hasInfix "${words} lightest (#dcc58a) through") clearAndDim
-      && wholeAndDim == [ ]
-      && clearOverNothing == [ ]
-      && lib.any (lib.hasInfix "${words} darkest (#090f0d) through") clearAndLight
-      && !lib.any (lib.hasInfix "${words} lightest") clearAndLight
-      && lib.any (lib.hasInfix "${away} letting the picture's lightest (#dcc58a) through: Lc 73.2, under 75") dimElsewhere
-      && !lib.any (lib.hasInfix "${away}:") dimElsewhere
-      && lib.any (lib.hasInfix "${away}: 2.60:1") faintElsewhere
-      && lib.any (lib.hasInfix "window.opacity is 1.5: a page is whole at 1") tooWhole
-      && !lib.any (lib.hasInfix "letting") tooWhole
-      && refused { } == [ ]
-    );
-
-  # The picture behind the desktop holds nothing lighter or darker, in red,
-  # green or blue, than the theme says it does. A terminal's words are held
-  # through its page over those two colours (colour.nix), which holds them
-  # over every part of the picture only while that's so.
-  the-picture-is-within-its-ends =
-    let
-      check = "the-picture-is-within-its-ends";
-      inherit ((account workstation).jitsusama.theme) wallpaper;
-      picture =
-        if lib.hasPrefix "/" wallpaper.desktop then
-          wallpaper.desktop
-        else
-          "${self.inputs.wallpapers}/${wallpaper.desktop}";
-    in
-    if wallpaper.desktop == null then
-      holds check "" true
-    else
-      pkgs.runCommandLocal check { nativeBuildInputs = [ pkgs.imagemagick ]; } ''
-        $BASH ${./the-picture-is-within-its-ends.sh} ${picture} \
-          ${lib.escapeShellArgs [
-            wallpaper.desktop
-            wallpaper.lightest
-            wallpaper.darkest
-          ]}
-        touch $out
-      '';
-
-  # A number the theme gives is one JSON reads, which is how every number
-  # of it is read: a whole part with no zero leading it, then at most one
-  # point with digits after.
-  a-number-is-one-json-reads =
-    let
-      inherit
-        (import ./shared.nix {
-          inherit lib;
-          cfg.file = ./osaka-jade.toml;
-        })
-        number
-        ;
-      read = [
-        "0"
-        "0.92"
-        "1"
-        "12"
-        "10.5"
-        "1.05"
-      ];
-      unread = [
-        "00"
-        "00.92"
-        "012"
-        "01.5"
-        ".5"
-        "1."
-        "1.5.2"
-        "-1"
-        ""
-      ];
-    in
-    holds "a-number-is-one-json-reads" "A number JSON can't read was taken, or one it reads refused." (
-      lib.all number.check read
-      && lib.all (one: (builtins.tryEval (builtins.fromJSON one)).success) read
-      && !lib.any number.check unread
-    );
-
   # Claude Code's theme is drawn from the machine's, every colour a hex one
   # its format reads, and a diff's tint sits between the background and the
   # colour it's a tint of.
@@ -694,6 +522,9 @@ in
       "theme.json turns ${builtins.toJSON turned}, and says nothing of ${unsaid} marks."
       (turned == [ "shapeDownTriangle" ] && unsaid == "0");
 }
+# What the colours and numbers are held to changes with colour.nix, shared.nix
+# and the picture alone, so those checks sit beside them.
+// import ./colour-checks.nix args
 # What follows runs the Linux workstation's own programs, which a Mac can't run.
 // onLinux {
   # Picking another theme changes everything the account draws: the desktop

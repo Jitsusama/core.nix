@@ -239,7 +239,7 @@ let
   # the least of red, green and blue anywhere in the picture, so a page
   # over any part of it is no lighter than over the one and no darker than
   # over the other, and a check reads the picture to see that it's so
-  # (checks.nix, the-picture-is-within-its-ends). The page another machine
+  # (colour-checks.nix, the-picture-is-within-its-ends). The page another machine
   # is drawn on is held the same way, with the words it draws (elsewhere,
   # below). Whole, WCAG's ratio holds each page's words (readable, above), and
   # nothing else is held through a page: a program's own colours and muted
