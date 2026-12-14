@@ -14,6 +14,6 @@ subject, each a module of it:
   session the mission alone, the judging saying the way it failed,
   the first of them, in words that name its key; a key written
   twice is read by its last value; and the judging says no line on
-  the thread that calls it, of a mission in a record read again
-  among them. Its `mission/` holds the cases of the characters a
-  line may not hold, each refused by its kind.
+  the thread that calls it, whether of a mission a presence says or
+  of one in a record read again. Its `mission/` holds the cases of
+  the characters a line may not hold, each refused by its kind.

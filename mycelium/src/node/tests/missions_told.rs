@@ -47,13 +47,13 @@ const FULL: &str = "1024 sessions' presences say a mission that is not kept, as 
 const TEN_MINUTES: Duration = Duration::from_secs(600);
 
 /// What the log says where it held back `held` lines of a mission
-/// that is not kept since it last said so, having said 512 in ten
-/// minutes: written here by hand, as that bound is.
+/// that is not kept and counted them in no such line before, having
+/// said 512 in ten minutes: written here by hand, as that bound is.
 fn held_back(held: usize) -> String {
     format!(
         "this node says no more than 512 lines in ten minutes of a mission that is not kept, \
-         so it held {held} back since it last said so: each is said once it may be, \
-         where its session's presence still says that mission then"
+         so it held {held} back, counted in no line before this one: each is said once it \
+         may be, where its session's presence still says that mission then"
     )
 }
 
