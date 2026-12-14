@@ -254,8 +254,8 @@ fn a_saying_kept_from_before_folds_with_the_one_its_session_says_now() {
             std::slice::from_ref(&last),
             std::slice::from_ref(&first)
         )),
-        [json!(2)],
-        "and a later one kept stands over an earlier still said"
+        [json!(1)],
+        "and what its session says now stands over one kept, whatever date that bears"
     );
     assert_eq!(
         counts(folded("s", &[first.clone(), last.clone()], &[])),
@@ -283,11 +283,7 @@ fn a_later_post_reads_anew_and_one_dated_ahead_of_the_clock_hides_none() {
         (&json!(key(AT)), &json!(7)),
         "a post he read reads as read, by the key of the saying held"
     );
-    assert_eq!(
-        held,
-        [key(AT), "s tide#12 posts posts".to_owned()],
-        "what he read stays kept by that key"
-    );
+    assert_eq!(held, [key(AT)], "what he read stays kept by that key");
     let (rows, _, held) = read("s", (&[], &[first.clone(), last.clone()]), &reading);
     assert_eq!(
         (&rows[0]["key"], &rows[0]["read"]),
@@ -296,7 +292,7 @@ fn a_later_post_reads_anew_and_one_dated_ahead_of_the_clock_hides_none() {
     );
     assert_eq!(
         held,
-        [key(LATER), "s tide#12 posts posts".to_owned()],
+        [key(LATER)],
         "and the key he read the earlier by is let go"
     );
     // An hour and five minutes after the first, as SOON is an hour after.
@@ -308,15 +304,51 @@ fn a_later_post_reads_anew_and_one_dated_ahead_of_the_clock_hides_none() {
         ("six minutes ahead", [far.clone(), last.clone()], 2),
         ("six minutes ahead, said last", [last, far], 2),
     ] {
-        let (rows, ..) = read("s", (&[], &sayings), &Reading::default());
+        let (rows, ..) = read("gone", (&sayings, &[]), &Reading::default());
         assert_eq!(
             rows.iter()
                 .map(|row| &row["posted"]["posts"])
                 .collect::<Vec<_>>(),
             [&json!(posts)],
-            "{order}: a saying dated further ahead than a clock runs stands as undated"
+            "{order}: a kept saying dated further ahead than a clock runs stands as undated"
         );
     }
+}
+
+#[test]
+fn no_two_rows_are_served_by_one_key() {
+    let post = said(AT, &json!({}));
+    let mut approval = json!({"ref": "tide#12 posts", "at": AT, "what": "Approved tide#12"});
+    approval["approval"] = json!({"change": "https://example.org/tide/pull/12"});
+    for (order, sayings, approves) in [
+        ("the approval first", [approval.clone(), post.clone()], true),
+        ("the post first", [post.clone(), approval.clone()], false),
+    ] {
+        let (rows, _, held) = read("s", (&[], &sayings), &Reading::default());
+        assert_eq!(
+            rows.iter()
+                .map(|row| (row["key"].as_str(), row["approval"].is_object()))
+                .collect::<Vec<_>>(),
+            [(Some("s tide#12 posts 2026-12-14T05:12:00.000Z"), approves)],
+            "{order}: a post and an approval of one ref said at one time are one row, the first"
+        );
+        assert_eq!(held.len(), 1, "{order}: and one key is held: {held:?}");
+    }
+    // The key a later post took the row from is free again for the
+    // session to say, as a saying kept of it and said again now is.
+    let later = said(LATER, &json!({"posts": 2}));
+    let (rows, ..) = read(
+        "s",
+        (&[post.clone(), later], std::slice::from_ref(&post)),
+        &Reading::default(),
+    );
+    assert_eq!(
+        rows.iter()
+            .map(|row| row["posted"]["posts"].clone())
+            .collect::<Vec<_>>(),
+        [json!(1)],
+        "a key let go as a later saying took its row is one its session may say again"
+    );
 }
 
 #[test]

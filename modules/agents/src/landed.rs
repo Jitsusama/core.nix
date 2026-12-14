@@ -201,21 +201,37 @@ fn post_of(one: &Value) -> Option<Value> {
     posted::of(one).filter(|_| approval::of(one).is_none())
 }
 
-/// How far ahead of the clock a post's saying may be dated and still be
-/// ordered by its time: more than any two machines' clocks part by.
+/// How far ahead of the clock a kept saying of a post may be dated and
+/// still be ordered by its time: more than two machines' clocks part by.
 const AHEAD_MS: i64 = 5 * 60 * 1000;
 
+/// Where a saying of a landing was heard: kept of its session by the
+/// node or the daemon's own file, or said by that session now, in its
+/// presence.
+#[derive(Clone, Copy, PartialEq)]
+enum Heard {
+    Kept,
+    Now,
+}
+
 /// How far a saying of a landing stands among sayings of the same: an
-/// approval's by how his taking it back went (approval.rs), and a post's
-/// by when it was said, since its session says one landing for all it
-/// posted on a change, anew at each post. One dated further ahead of
-/// `now` than a clock runs stands as one that says no time, so it hides
-/// no post truly said after it.
-fn stood(one: &Value, now: i64) -> (u8, i64) {
+/// approval's by how his taking it back went (approval.rs). A post's
+/// first by whether its session says it now, since it says one landing
+/// for all it posted on a change, anew at each post, so what it says now
+/// is the last whatever any clock says; and what is kept of it by when
+/// it was said. A kept one dated further ahead of `now` than a clock
+/// runs stands as one that says no time until the clock nears its date,
+/// so a date far ahead hides nothing meanwhile, and where its session
+/// no longer says the landing one dated a little ahead holds its place
+/// from then until a later one is.
+fn stood(one: &Value, now: i64, heard: Heard) -> (u8, i64) {
     match post_of(one) {
         Some(_) => {
             let at = clock::ms_of(&one["at"]).unwrap_or(0);
-            (0, if at > now + AHEAD_MS { 0 } else { at })
+            (
+                u8::from(heard == Heard::Now),
+                if at > now + AHEAD_MS { 0 } else { at },
+            )
         }
         None => approval::stands(one),
     }
@@ -536,34 +552,69 @@ fn landing(lander: &Lander, one: &Value, now: i64) -> (String, Option<i64>, Valu
 /// One landing as said, by its key, when it landed and as it's served.
 type Listed = (String, Option<i64>, Value);
 
-/// Where each landing is listed, by its key, none for one not worth
-/// Joel's reading, and how far the saying held of it stands ([`stood`]).
+/// Where each landing is listed, by what its sayings fold by
+/// ([`Lander::folds_as`]), none for one not worth Joel's reading, and
+/// how far the saying held of it stands ([`stood`]).
 type Placed = HashMap<String, (Option<usize>, (u8, i64))>;
 
-/// Lists `one` among `all` where it's worth Joel's reading: the first
-/// saying of a landing, and in its place a saying of the same that
-/// stands further ([`stood`]), since its session says the same landing
-/// again to answer his taking a review back or to say a later post, and
-/// the node, the daemon's own file and the presence may each hold
-/// another saying.
-/// `placed` keeps, by key, where each is listed and how far it stands.
-fn list((all, placed): (&mut Vec<Listed>, &mut Placed), lander: &Lander, one: &Value, now: i64) {
-    let key = lander.folds_as(one);
-    let stands = stood(one, now);
-    let before = placed.get(&key).copied();
-    if before.is_some_and(|(_, before)| stands <= before) {
-        return;
+/// The landings listed so far: each as it's served, where each is
+/// placed, and the keys they are served by, which no two share.
+#[derive(Default)]
+struct Listing {
+    all: Vec<Listed>,
+    placed: Placed,
+    taken: HashSet<String>,
+}
+
+impl Listing {
+    /// Lists `one` where it's worth Joel's reading: the first saying of
+    /// a landing, and in its place a saying of the same that stands
+    /// further ([`stood`]), since its session says the same landing
+    /// again to answer his taking a review back or to say a later post,
+    /// and the node, the daemon's own file and the presence may each
+    /// hold another saying. One whose key another landing is served by
+    /// already is left out, the first said holding the key: a post and
+    /// an approval of one ref said at one time fold apart and would
+    /// else be two rows of one key, of which every reader keeps one.
+    fn list(&mut self, lander: &Lander, one: &Value, (now, heard): (i64, Heard)) {
+        let fold = lander.folds_as(one);
+        let stands = stood(one, now, heard);
+        let before = self.placed.get(&fold).copied();
+        if before.is_some_and(|(_, before)| stands <= before) {
+            return;
+        }
+        let held = before.and_then(|(at, _)| at);
+        if held.is_none() && !worth_reading(one) {
+            self.placed.insert(fold, (None, stands));
+            return;
+        }
+        let said = landing(lander, one, now);
+        let kept = held.is_some_and(|at| self.all[at].0 == said.0);
+        if !kept && self.taken.contains(&said.0) {
+            return;
+        }
+        self.taken.insert(said.0.clone());
+        let at = if let Some(at) = held {
+            if !kept {
+                self.taken.remove(&self.all[at].0);
+            }
+            self.all[at] = said;
+            at
+        } else {
+            self.all.push(said);
+            self.all.len() - 1
+        };
+        self.placed.insert(fold, (Some(at), stands));
     }
-    let at = if let Some(at) = before.and_then(|(at, _)| at) {
-        all[at] = landing(lander, one, now);
-        Some(at)
-    } else {
-        worth_reading(one).then(|| {
-            all.push(landing(lander, one, now));
-            all.len() - 1
-        })
-    };
-    placed.insert(key, (at, stands));
+
+    /// The landings listed, and the keys what he read stays kept by:
+    /// the key each is served by, and what one not listed folds by.
+    fn held(self) -> (Vec<Listed>, HashSet<String>) {
+        let unlisted = self.placed.into_iter().filter(|(_, (at, _))| at.is_none());
+        let mut held: HashSet<String> = unlisted.map(|(fold, _)| fold).collect();
+        held.extend(self.all.iter().map(|(key, ..)| key.clone()));
+        (self.all, held)
+    }
 }
 
 /// A landing's `try` record, where it waits in To Try or was read since.
@@ -791,13 +842,12 @@ pub fn landed<'a>(
         .filter(|one| !one.id().is_empty())
         .map(|one| (one.id(), one))
         .collect();
-    let mut all: Vec<Listed> = Vec::new();
-    let mut placed = Placed::new();
+    let mut listing = Listing::default();
     for one in kept {
         let lander = by_id
             .get(text(one, "session").as_str())
             .map_or_else(|| Lander::ended(one), |session| Lander::of(**session));
-        list((&mut all, &mut placed), &lander, one, now);
+        listing.list(&lander, one, (now, Heard::Kept));
     }
     for session in sessions {
         let Some(landings) = session
@@ -808,13 +858,10 @@ pub fn landed<'a>(
         };
         let lander = Lander::of(*session);
         for one in landings {
-            list((&mut all, &mut placed), &lander, one, now);
+            listing.list(&lander, one, (now, Heard::Now));
         }
     }
-    // What he read stays kept by what the sayings fold by and by the key
-    // of each saying listed, which for a post are two.
-    let mut held: HashSet<String> = placed.into_keys().collect();
-    held.extend(all.iter().map(|(key, ..)| key.clone()));
+    let (all, held) = listing.held();
     let mut days: BTreeMap<String, u64> = BTreeMap::new();
     let mut past: BTreeMap<String, u64> = BTreeMap::new();
     let mut records: Vec<Value> = all
