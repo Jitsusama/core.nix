@@ -180,6 +180,15 @@ fn named(id: &str, target: &str) -> String {
     format!("look:{id} {target}")
 }
 
+/// The title and the target of the look the want `wants` words:
+/// its line opens as a look's does and its whole text ends on what
+/// opens.
+fn worded(wants: &Value) -> Option<(&str, &str)> {
+    let said = wants["said"].as_str()?;
+    let last = wants["asked"].as_str()?.lines().last()?;
+    Some((said.strip_prefix(TITLED)?, last.strip_prefix(OPENS)?))
+}
+
 /// What the want of a session says of its look: its title, its
 /// kind, its target and its words, from the look the want carries
 /// or else from its wording.
@@ -194,10 +203,7 @@ fn pointed(session: &Value) -> Option<(String, Kind, String, Option<String>, boo
             text(&given["target"]),
         )
     } else {
-        let said = wants["said"].as_str().unwrap_or("");
-        let last = wants["asked"].as_str().unwrap_or("").lines().last();
-        let title = said.strip_prefix(TITLED)?;
-        let target = last.unwrap_or("").strip_prefix(OPENS)?;
+        let (title, target) = worded(wants)?;
         (
             one_line(title).trim().to_owned(),
             String::new(),
