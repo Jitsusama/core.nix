@@ -157,11 +157,12 @@ function taken(from, thing, to) {
 }
 
 // The places the steps held open, in the order held: what each row held
-// says it `opens`, once each.
+// says it `watches`, once each. Not `opens`, which names a collection of the
+// launcher's a row leads into.
 function opened(rows) {
     const places = [];
     for (const row of rows ?? []) {
-        const place = String(row?.opens ?? "");
+        const place = String(row?.watches ?? "");
         if (place !== "" && !places.includes(place)) {
             places.push(place);
         }

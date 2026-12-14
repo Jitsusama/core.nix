@@ -91,8 +91,8 @@ QtObject {
             Mycelium.stepTo([{ key: "verb:more", step: "rows" }]), null);
 
         Expect.same("the places held open, once each, in order", Mycelium.opened([
-            { key: "collection:agents" }, { opens: "cells" }, { opens: "cell/TIDE01" },
-            { opens: "cells" }, {}]), ["cells", "cell/TIDE01"]);
+            { key: "collection:agents", opens: "agents" }, { watches: "cells" },
+            { watches: "cell/TIDE01" }, { watches: "cells" }, {}]), ["cells", "cell/TIDE01"]);
 
         Expect.same("a bare link is the top", Mycelium.linked(""), { place: "mycelium" });
         Expect.same("Health by its name", Mycelium.linked("health"), { place: "health" });

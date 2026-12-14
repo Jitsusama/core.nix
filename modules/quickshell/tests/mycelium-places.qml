@@ -1,0 +1,408 @@
+pragma ComponentBehavior: Bound
+// Drives Agents' places (modules/quickshell/launcher/MyceliumPlaces.qml)
+// through Quickshell itself, over a stand-in for the agents daemon serving
+// the seam's own rows (modules/agents/contract/places.json), each watch
+// answered with its place's records, with the launcher and Agents'
+// provider stood in. The top is its eight parts as served, a part of the
+// launcher's own standing as the row Agents lends; a step is watched only
+// once it's held and fills as its rows come; a cell's Return is the act
+// Agents makes of its first, its other acts in reach and sent as served;
+// its page holds its parts, a cell, a network and a machine on it each a
+// door, which lands under that thing's part of the top; the shell says he
+// went; a search is the daemon's, a cell no watch serves among what it
+// found; and the shut launcher watches Home's one record, paced. It exits 0
+// once every case holds, and otherwise 1, saying which didn't.
+import Quickshell
+import Quickshell.Io
+import QtQuick
+import "Expect.js" as Expect
+import "launcher" as Launcher
+
+ShellRoot {
+    id: root
+
+    property string waiting: "the top"
+
+    // The seam's records, as the daemon made them.
+    FileView {
+        id: seam
+
+        path: `${Quickshell.shellDir}/places.json`
+        blockLoading: true
+    }
+    readonly property var records: JSON.parse(seam.text())
+    function record(key) {
+        return records.find(one => one.key === key);
+    }
+
+    // A cell ended, which no watch serves: only a search finds it.
+    readonly property var wreck: {
+        const row = Object.assign({}, record("row:cells:cell:REEF02").row, {
+            key: "row:cells:cell:WRCK01",
+            thing: "cell:WRCK01",
+            name: "Reef Wreck",
+            acts: [{ key: "verb:details", step: "drawer" },
+                { key: "verb:more", step: "rows", to: "cell/WRCK01" }]
+        });
+        return { key: row.key, kind: "row", row: row };
+    }
+
+    // What the shell watches now, each as its kinds and place, and each
+    // other thing it asked.
+    property var watches: []
+    property var said: []
+    function watching() {
+        return watches.slice().sort();
+    }
+    function asked(ask, address) {
+        return said.some(one => one.ask === ask && one.address === address);
+    }
+
+    // A stand-in for the agents daemon, speaking the daemon interface:
+    // hello, a watch of one place answered whole with the seam's records
+    // of it, the drawers a row names by their keys, and Cells' search.
+    SocketServer {
+        active: true
+        path: `${Quickshell.env("XDG_RUNTIME_DIR")}/daemons/agents.sock`
+        handler: Socket {
+            id: line
+
+            property string watched: ""
+
+            function unwatched() {
+                if (line.watched !== "")
+                    root.watches = root.watches.filter(one => one !== line.watched);
+                line.watched = "";
+            }
+
+            parser: SplitParser {
+                onRead: read => {
+                    const ask = JSON.parse(read);
+                    let answer = { id: ask.id, ok: true };
+                    if (ask.ask === "hello") {
+                        answer = { id: ask.id, version: 1, domain: "agents", state: "running" };
+                    } else if (ask.ask === "watch" && ask.keys) {
+                        answer = { id: ask.id, records: root.records.filter(one => ask.keys
+                                .includes(one.key)) };
+                    } else if (ask.ask === "watch") {
+                        line.unwatched();
+                        line.watched = `${ask.kind.join("+")} of ${ask.place}`
+                            + (ask.every ? `, every ${ask.every}` : "");
+                        root.watches = root.watches.concat([line.watched]);
+                        answer = { id: ask.id, records: root.records.filter(one => ask.kind
+                                .includes(one.kind) && (one.kind === "row"
+                                    ? one.row.place === ask.place
+                                    : one.key === `${one.kind}:${ask.place}`)) };
+                    } else if (ask.ask === "unwatch" && ask.id === "all") {
+                        line.unwatched();
+                    } else if (ask.ask === "search") {
+                        const found = root.records.filter(one => one.kind === "row"
+                            && one.row.place === ask.place && one.row.kind === "cell"
+                            && one.row.name.toLowerCase().includes(ask.words))
+                            .concat([root.wreck]);
+                        const rows = {};
+                        for (const one of found)
+                            rows[one.key] = one.row;
+                        answer = { id: ask.id, keys: found.map(one => one.key), rows: rows,
+                            found: found.length, grade: 0, words: ask.words };
+                    } else {
+                        root.said = root.said.concat([ask]);
+                    }
+                    line.write(`${JSON.stringify(answer)}\n`);
+                    line.flush();
+                }
+            }
+        }
+    }
+
+    // The launcher as the places read it: open, holding the steps entered,
+    // walking to where a door leads by the ids it's given.
+    QtObject {
+        id: theLauncher
+
+        property bool open: true
+        property string typed: ""
+        property var answer: null
+        property var held: []
+        property var matches: []
+        property var placed: []
+        property var tagsBack: []
+        property var walked: null
+
+        function enter(row) {
+            held = held.concat([{ row: row }]);
+        }
+
+        // No frame is drawn here, so what waits on one runs at once.
+        function afterFrame(then) {
+            then();
+        }
+
+        function intoDrawer(row) {
+        }
+
+        function oneJump(walk) {
+            walk();
+        }
+
+        function walkTo(spot) {
+            walked = spot;
+            held = spot.trail.map(id => ({ row: { key: id } }));
+        }
+
+        function steadyId(row) {
+            return row.key;
+        }
+
+        function placeLeft() {
+            return "where it was pressed";
+        }
+    }
+
+    // Agents' provider, stood in: it makes rows as every place's are, makes
+    // Go To, Talk and an answer itself, and lends its own Landed.
+    Launcher.Provider {
+        id: theAgents
+
+        launcher: theLauncher
+        settings: ({ name: "agents" })
+        onFoundMore: root.foundMore += 1
+    }
+    property int foundMore: 0
+    property var made: []
+    property var lends: []
+    readonly property var landed: theAgents.member({
+        key: "agents:landed",
+        name: "Landed",
+        verbs: () => [theAgents.thing({ key: "landing", name: "A Landing" })]
+    })
+
+    function own(key, one, row) {
+        if (!["verb:agent:switch", "verb:agent:talk", "verb:agent:answer"].includes(one.key))
+            return null;
+        root.made.push(`${one.key} ${one.ask?.address ?? row?.held?.address ?? ""}`);
+        return theAgents.thing({ key: one.key, name: one.key, stays: true, run: () => {} });
+    }
+
+    Launcher.MyceliumPlaces {
+        id: places
+
+        maker: theAgents
+        open: theLauncher.open
+        actMade: (ready, key, one, row) => root.own(key, one, row)
+        lent: ours => {
+            root.lends.push(JSON.stringify(ours));
+            return ours.own === "landed" ? root.landed : null;
+        }
+    }
+
+    // Nothing here waits forever: a case that never comes fails, by name.
+    Timer {
+        running: true
+        interval: 30000
+        onTriggered: Expect.fail(`never came: ${root.waiting}, watching ${root.watching()}`)
+    }
+
+    // Each case waits for what it needs to have been heard, asked again
+    // each moment until it has.
+    Timer {
+        running: true
+        repeat: true
+        interval: 20
+        onTriggered: {
+            try {
+                root.next();
+            } catch (error) {
+                root.waiting = "a failure";
+                Expect.fail(error.message);
+            }
+        }
+    }
+    function next() {
+        if (waiting === "the top")
+            top();
+        else if (waiting === "Cells' rows")
+            cells();
+        else if (waiting === "the page's rows")
+            page();
+        else if (waiting === "the door's rows")
+            door();
+        else if (waiting === "the search's answer")
+            search();
+        else if (waiting === "the shut watch")
+            shut();
+    }
+
+    function named(rows, name) {
+        return rows.find(row => row.name === name) ?? null;
+    }
+    function names(rows) {
+        return rows.map(row => row.name);
+    }
+
+    property var cellsRow: null
+    property var tide: null
+    property var network: null
+
+    // The top as served: eight parts in the daemon's order, one of the
+    // launcher's own standing as the row Agents lends, saying what the
+    // daemon serves of it; and Home's record beside them.
+    function top() {
+        const rows = places.rows();
+        if (!places.served || rows.length < 8 || places.summary === null)
+            return;
+        Expect.same("the top's eight parts, in the daemon's order", names(rows), ["Cells",
+            "Networks", "Machines", "AI Spend", "Footprint", "Health", "Landed", "Start New Work"]);
+        Expect.same("only the top and Home's record are watched, unpaced while it's open",
+            watching(), ["row of mycelium", "summary of mycelium"]);
+        const cells = rows[0];
+        Expect.same("a part says what the daemon serves of it", [cells.side, cells.graph?.shape],
+            ["2 need you \u00b7 3 moving \u00b7 12", "strip"]);
+        Expect.same("a part steps to its place, held as things, unread until its rows come",
+            [cells.watches, cells.nested, cells.verbs().length, cells.empty],
+            ["cells", true, 0, "\u2026"]);
+        const landed = named(rows, "Landed");
+        Expect.same("Landed is Agents' own row, saying what the daemon serves of it",
+            [landed.key, landed.side, landed.graph?.shape, names(landed.verbs())],
+            ["agents:landed", "3 today", "spark", ["A Landing"]]);
+        Expect.expect("a place of the launcher's is asked of Agents by what holds it",
+            lends.includes("{\"collection\":\"spend\"}") && lends.includes("{\"own\":\"start\"}"),
+            lends.join(" "));
+        const spend = named(rows, "AI Spend");
+        Expect.same("one the launcher holds no row for stands as served and steps nowhere",
+            [spend.side, spend.watches === undefined, spend.verbs().map(row => row.wordsId)],
+            ["$612 today \u00b7 as usual \u00b7 Week 84%", true, ["verb:details"]]);
+        Expect.same("Home's record, as the daemon says it",
+            [places.summary.said, places.summary.waits, places.summary.side.length],
+            ["3 of 12 moving \u00b7 $612 today", true, 2]);
+        root.cellsRow = cells;
+        root.waiting = "Cells' rows";
+        theLauncher.held = [{ row: { key: "collection:agents" } }];
+        theLauncher.enter(cells);
+    }
+
+    // Cells, watched once its step is held: its cells, then the counts.
+    // A cell's Return is what Agents makes of its first act, its other
+    // acts are in reach of its row, and one Agents doesn't make is sent
+    // as served.
+    function cells() {
+        const rows = root.cellsRow.verbs();
+        if (rows.length < 14)
+            return;
+        Expect.same("Cells is watched once its step is held", watching(),
+            ["row of cells", "row of mycelium", "summary of mycelium"]);
+        Expect.same("its cells, then the counts, in the daemon's order", names(rows),
+            ["Chart the Reef", "Keep the Lamp Lit", "The Void", "Tide Tables", "Skiff Repairs",
+                "Reef Survey", "Kelp Count", "Stuck", "Paused", "Moving", "Quiet", "Dormant",
+                "Out of Reach", "Ended"]);
+        const tide = named(rows, "Tide Tables");
+        Expect.same("a cell's Return is Go To, made by Agents from the address served",
+            [tide.returns?.key, made.includes("verb:agent:switch TIDE01")],
+            ["verb:agent:switch", true]);
+        Expect.same("a cell that asks is answered by Return",
+            named(rows, "Chart the Reef").returns?.key, "verb:agent:answer");
+        Expect.same("The Void's Return talks", named(rows, "The Void").returns?.key,
+            "verb:agent:talk");
+        Expect.same("a cell steps to its page under its row, and is no door",
+            [tide.watches, tide.lands === true], ["cell/TIDE01", false]);
+        Expect.same("a cell's acts, in reach of its row in the order served",
+            tide.operands().map(row => row.wordsId ?? row.key),
+            ["verb:agent:switch", "verb:agent:talk", "verb:details", "verb:more",
+                "verb:agent:favourite", "verb:agent:map", "verb:agent:pause", "verb:agent:carry",
+                "verb:agent:stop"]);
+        Expect.same("a count steps to its lens", named(rows, "Moving").watches,
+            "lens/standing/moving");
+        tide.operands().find(row => row.wordsId === "verb:agent:pause").run();
+        places.went("TIDE01");
+        root.tide = tide;
+        root.waiting = "the page's rows";
+        theLauncher.enter(tide);
+    }
+
+    // A cell's page: its parts, names and acts. A cell, a network and a
+    // machine on it are doors; a place of the launcher's is the row lent,
+    // and one it holds none for copies and steps nowhere.
+    function page() {
+        const rows = root.tide.verbs();
+        if (rows.length < 19 || !asked("pause", "TIDE01") || !asked("went", "TIDE01"))
+            return;
+        Expect.expect("an act Agents doesn't make is sent as served, and he went is said",
+            asked("pause", "TIDE01") && asked("went", "TIDE01"), JSON.stringify(said));
+        Expect.same("the page is watched while it's held", watching(), ["row of cell/TIDE01",
+            "row of cells", "row of mycelium", "summary of mycelium"]);
+        Expect.same("its parts, its names and its acts, in the daemon's order", names(rows),
+            ["Standing", "Work", "Cells", "Networks", "Machine", "AI Spend", "Footprint",
+                "Landed", "Address", "Quest", "Session", "Folder", "Go To", "Talk", "Favourite",
+                "Map", "Pause", "Carry Home", "Stop"]);
+        const inside = named(named(rows, "Cells").verbs(), "Reef Survey");
+        Expect.same("a cell on another's page is a door, its Return still Go To",
+            [inside.lands, inside.watches, inside.returns?.key],
+            [true, "cell/REEF02", "verb:agent:switch"]);
+        const network = named(named(rows, "Networks").verbs(), "Reef Survey");
+        Expect.same("a network on it is a door, Return going through it",
+            [network.lands, network.watches, network.returns?.verb],
+            [true, "network/ties.reef02", "more"]);
+        Expect.same("its machine is a door", named(rows, "Machine").lands, true);
+        Expect.same("an act's row does what Agents makes of it",
+            named(rows, "Go To").returns?.key, "verb:agent:switch");
+        Expect.same("Landed on a page is Agents' own too", named(rows, "Landed").key,
+            "agents:landed");
+        const quest = named(named(rows, "Work").verbs(), "Quest");
+        Expect.same("a figure whose place the launcher holds none for copies",
+            [quest.figure, quest.watches === undefined], [true, true]);
+        root.network = network;
+        root.waiting = "the door's rows";
+        network.run();
+    }
+
+    // Through a door: the walk is to that thing's part of the top, its
+    // page entered there and offered by the part while it's held, and the
+    // place left is watched no more though its rows are kept.
+    function door() {
+        const page = theLauncher.held[theLauncher.held.length - 1]?.row;
+        if (page?.watches !== "network/ties.reef02" || page.verbs().length < 10)
+            return;
+        Expect.same("a door lands under its thing's part of the top", theLauncher.walked?.trail,
+            ["collection:agents", "row:mycelium:networks"]);
+        Expect.same("its page is watched, and the place left is not", watching(),
+            ["row of mycelium", "row of network/ties.reef02", "summary of mycelium"]);
+        Expect.expect("the part offers the page while it's held, so its step is made again",
+            places.rowsOf("networks").some(row => row.key === page.key),
+            names(places.rowsOf("networks")));
+        Expect.expect("the rows of the place left are kept", places.rowsOf("cell/TIDE01").length
+            > 0, "none");
+        Expect.same("Tab and Ctrl+] keep where they left themselves", theLauncher.tagsBack.length,
+            0);
+        root.network.returns.run();
+        Expect.same("Return through a door keeps where it was pressed",
+            theLauncher.tagsBack.map(one => one.here), ["where it was pressed"]);
+        theLauncher.held = [];
+        Expect.same("left, the part offers its page no more", places.rowsOf("networks"), []);
+        root.waiting = "the search's answer";
+        Expect.same("a search is asked of the daemon and waited on",
+            [places.search("reef").rows.length, places.awaits("reef")], [0, true]);
+    }
+
+    // A search is the daemon's: what it found in its order, a cell no
+    // watch serves made from the row that came with it.
+    function search() {
+        if (foundMore < 1)
+            return;
+        const found = places.search("reef");
+        Expect.same("what the daemon found, in its order, a cell no watch serves among them",
+            [names(found.rows), found.grade],
+            [["Chart the Reef", "Reef Survey", "Reef Wreck"], 0]);
+        Expect.same("a cell found steps to its page as any does",
+            named(found.rows, "Reef Wreck").watches, "cell/WRCK01");
+        root.waiting = "the shut watch";
+        theLauncher.open = false;
+    }
+
+    // Shut, the launcher watches Home's one record, paced.
+    function shut() {
+        if (watching().join() !== "summary of mycelium, every 10000")
+            return;
+        root.waiting = "the end";
+        Qt.callLater(() => Qt.exit(0));
+    }
+}

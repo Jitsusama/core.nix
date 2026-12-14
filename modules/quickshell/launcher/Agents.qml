@@ -122,14 +122,72 @@ Provider {
         // opening's frame is drawn, as the tree's rows are.
         paced: provider.launcher
         make: (row, key) => provider.topMade(row, key)
-        actMade: (key, one, row) => provider.topTalk(key, one, row)
+        actMade: (key, one, row) => provider.topTalk(top, key, one, row)
             ?? provider.topGoTo(one)
-            ?? provider.topCarryBack(key, one, row)
-            ?? provider.topLetStart(key, one)
+            ?? provider.topCarryBack(top, key, one, row)
+            ?? provider.topLetStart(top, key, one)
         maker: provider
         drawn: provider.launcherOpen
     }
     readonly property bool topServed: top.keys.length > 0
+
+    // Agents as the daemon serves it rebuilt: eight parts at its top, each
+    // stepping to a place watched while it's held, a cell's page among them
+    // (MyceliumPlaces.qml, modules/agents/contract/README.md). While the
+    // daemon serves no such top, as one built before the places, the rows
+    // above stand as they were.
+    MyceliumPlaces {
+        id: places
+
+        maker: provider
+        open: provider.opened()
+        shutPace: provider.shutPace
+        actMade: (ready, key, one, row) => provider.placeAct(ready, key, one, row)
+        lent: ours => provider.lentTo(ours)
+    }
+    // The launcher's own rows the top stands in are made again as they change.
+    onLandedChanged: places.lentMoved()
+    onStartNewWorkChanged: places.lentMoved()
+
+    // An act of a served row that is the shell's own to do, in its own
+    // making, or null for one sent as served: the ask a cell waits on,
+    // answered as For You answers it; Wake, since a cell asleep in pi's host
+    // wakes only as the shell views it; and those the top's rows had before.
+    function placeAct(ready, key, one, row) {
+        return placeAnswer(one, row) ?? placeWake(one)
+            ?? topTalk(ready, key, one, row) ?? topGoTo(one)
+            ?? topCarryBack(ready, key, one, row) ?? topLetStart(ready, key, one);
+    }
+    function placeAnswer(one, row) {
+        if (one.key !== "verb:agent:answer")
+            return null;
+        const asking = sessionAt(String(row?.held?.address ?? ""));
+        return asking && answerable(asking) ? sessionAct(asking, "talk", one.key) : null;
+    }
+    function placeWake(one) {
+        if (one.key !== "verb:agent:wake")
+            return null;
+        const asleep = sessionAt(String(one.ask?.address ?? ""));
+        return asleep ? sessionAct(asleep, "wake") : null;
+    }
+
+    // The launcher's own row for a step the daemon serves to a place of the
+    // launcher's (Mycelium.ours): one of Agents' own, Carried as the top
+    // before serves it, or another collection's whole row; null where the
+    // launcher holds none yet.
+    function lentTo(ours) {
+        if (ours.own === "landed")
+            return landed;
+        if (ours.own === "start")
+            return startNewWork;
+        if (ours.own === "carried")
+            return top.served("row:agents-top:carried") ? top.rowAt("row:agents-top:carried")
+                : null;
+        if (ours.quest !== undefined || ours.repository !== undefined
+            || ours.budget !== undefined)
+            return null;
+        return provider.launcher?.resolved?.(ours.collection) ?? null;
+    }
     // An act's name by its key, as the words say it: the key back where
     // they don't know it. A function of the provider's, so making a row
     // makes no closure to ask it by.
@@ -303,7 +361,7 @@ Provider {
     // Talk to It on a served row, asking for Joel's words as the tree's
     // Talk does, then sending the daemon's ask with them; null for any
     // other act, which is served whole.
-    function topTalk(key, one, row) {
+    function topTalk(ready, key, one, row) {
         if (one.key !== "verb:agent:talk" || !one.ask)
             return null;
         // One asking Joel something he can answer here gets the tree's own Talk, which shows
@@ -312,12 +370,12 @@ Provider {
         const act = TalkAnswers.topTalkAct(provider.isVoid(one.ask.address),
             !!asking && provider.answerable(asking));
         if (act === "line")
-            return provider.lineOpened(KeysServed.keyServed(one.key, top.servedBy));
+            return provider.lineOpened(KeysServed.keyServed(one.key, ready.servedBy));
         if (act === "answer")
             return provider.sessionAct(asking, "talk");
         const talk = provider.talking(one.ask.address, row.name ?? "");
         return thing({
-            key: KeysServed.keyServed(one.key, top.servedBy),
+            key: KeysServed.keyServed(one.key, ready.servedBy),
             verb: Words.verb(one.key),
             name: Words.name(one.key),
             glyph: Words.glyph(one.key),
@@ -331,7 +389,7 @@ Provider {
                 const text = words.trim();
                 if (text === "")
                     return;
-                top.asked(key, Object.assign({}, one, {
+                ready.asked(key, Object.assign({}, one, {
                     ask: Object.assign({}, one.ask, { text })
                 }));
                 talk.said(text);
@@ -359,21 +417,21 @@ Provider {
     // Let Them Start lifts Joel's stop on agents' starts, so only his own
     // Return in the launcher asks it (StartsStopped.mayLift). Null for any
     // other act.
-    function topLetStart(key, one) {
+    function topLetStart(ready, key, one) {
         if (!StartsStopped.lifts(one))
             return null;
         return thing({
-            key: KeysServed.keyServed(one.key, top.servedBy),
+            key: KeysServed.keyServed(one.key, ready.servedBy),
             verb: Words.verb(one.key),
             name: Words.name(one.key),
             glyph: Words.glyph(one.key),
             hue: "action",
             stays: true,
-            run: () => provider.letThemStart(key, one)
+            run: () => provider.letThemStart(ready, key, one)
         });
     }
 
-    function letThemStart(key, one) {
+    function letThemStart(ready, key, one) {
         const launcher = provider.launcher ?? null;
         if (!StartsStopped.mayLift(launcher)) {
             const outside = (Words.of("agents:starts-stopped").said ?? {}).outside ?? "";
@@ -383,7 +441,7 @@ Provider {
             console.info(`launcher: agents' starts weren't let start: ${outside}`);
             return;
         }
-        top.asked(key, one);
+        ready.asked(key, one);
     }
 
     // Carry Back on a carry under Carried is the shell's, asked of the
@@ -401,14 +459,14 @@ Provider {
     // the one that reads as carrying and is named, as on its own step:
     // the session at the address served beside the ask, where the shell
     // holds one.
-    function topCarryBack(key, one, row) {
+    function topCarryBack(ready, key, one, row) {
         if (one.key !== "verb:carry:back" && one.key !== "verb:agent:carry")
             return null;
         const session = one.key === "verb:agent:carry" ? sessionAt(one.ask?.address) : null;
         const its = session ? { row: { name: session.title },
             shown: `agent:${session.address}` } : { row };
         return thing({
-            key: KeysServed.keyServed(one.key, top.servedBy),
+            key: KeysServed.keyServed(one.key, ready.servedBy),
             verb: Words.verb(one.key),
             name: Words.name(one.key),
             glyph: Words.glyph(one.key),
@@ -416,7 +474,7 @@ Provider {
             stays: true,
             note: CarryBack.sends(one.ask, Words.of(one.key).said ?? {}),
             run: () => provider.carryBack(Object.assign({ key, ask: one.ask,
-                daemon: top.servedBy }, its,
+                daemon: ready.servedBy }, its,
                 one.key === "verb:agent:carry" ? { home: homes() } : {}), one.key)
         });
     }
@@ -1178,8 +1236,11 @@ Provider {
     // nothing. Wanted again, it says whatever moved meanwhile. The parts
     // it makes itself, Budgets and Spec, are said too, though listed as
     // parts, so a new head or axes from their daemons shows where it's held.
+    // A place a step holds says its rows a round trip after it's held, so
+    // each change in one (`places.moved`) says them again too.
     readonly property var everyRow: provider.wanted
-        ? everything().concat([budgets, spec].filter(row => row !== null)) : null
+        ? (places.moved, everything().concat([budgets, spec].filter(row => row !== null)))
+        : null
     onEveryRowChanged: {
         if (everyRow !== null)
             changedTo(everyRow);
@@ -2180,13 +2241,15 @@ Provider {
     // and Wake take the session as it stands when pressed, since its row
     // is kept while its window moves, and Switch would otherwise go to
     // the old one (Y2YBTS's review of #2521).
-    function sessionAct(session, id) {
+    // `as` is the act it's worded as where that isn't its own, as the Talk
+    // that answers what a cell asks is served as its Answer.
+    function sessionAct(session, id, as) {
         const current = () => provider.sessionAt(session.address) ?? session;
         const act = (id, fields) => thing(Object.assign({
-            key: `verb:agent:${id}`,
-            verb: Words.verb(`verb:agent:${id}`),
-            name: Words.name(`verb:agent:${id}`),
-            glyph: Words.glyph(`verb:agent:${id}`),
+            key: as ?? `verb:agent:${id}`,
+            verb: Words.verb(as ?? `verb:agent:${id}`),
+            name: Words.name(as ?? `verb:agent:${id}`),
+            glyph: Words.glyph(as ?? `verb:agent:${id}`),
             hue: "action"
         }, fields));
         const steered = what => () => provider.actOn(current(), what);
@@ -2266,6 +2329,9 @@ Provider {
                 }
                 provider.heard(session.address);
                 Sessions.goTo(going);
+                // Only the shell knows he went, so it says so (the seam's
+                // Cells): Lately is kept from it.
+                places.went(session.address);
             } }),
             // The void is talked to on Super+S's line, its one place (lineOpened).
             talk: () => provider.isVoid(session.address) ? lineOpened("verb:agent:talk")
@@ -2376,6 +2442,8 @@ Provider {
     }
 
     function search(typed) {
+        if (places.served)
+            return places.search(typed);
         const words = Fuzzy.words(typed);
         const need = Fuzzy.letters(words);
         const found = [];
@@ -2393,6 +2461,15 @@ Provider {
             (a, b) => b.score - a.score);
         // Ranked, each reads flat, at no depth (the header says why).
         return { rows: kept.map(f => f.row.ranked ? f.row.ranked() : f.row), grade: grade };
+    }
+
+    // A cell is found from home by the daemon's search of Cells, which the
+    // launcher waits on a moment and lets go as it closes.
+    function awaits(letters) {
+        return places.served && places.awaits(letters);
+    }
+    function searchRests() {
+        places.searchRests();
     }
 
     // Starting a session, Agents' own last row, after the sessions running
@@ -4450,6 +4527,8 @@ Provider {
     // them, as a category Agents is in, shows them made again once held.
     readsAfreshUnwanted: readNow
     function everything() {
+        if (places.served && opened())
+            return places.rows();
         // Its search looks through the tree's rows, so their texts are
         // made ready from those (Provider.qml's looksThrough).
         const tree = provider.wanted || !opened() ? treeRows() : laidOut();
@@ -4463,6 +4542,8 @@ Provider {
     // screen is shared; held while the launcher is shut, as Home's row is
     // read.
     function summary() {
+        if (places.summary !== null)
+            return String(places.summary.said ?? "");
         void rowsKind?.revision;
         return String(rowsKind?.held?.[summaryKey]?.summary?.said ?? "");
     }

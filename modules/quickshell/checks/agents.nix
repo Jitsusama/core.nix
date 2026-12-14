@@ -3,7 +3,7 @@
 # gathers with every other place's; its opening comment says why each place
 # keeps its own.
 #
-# Long because Agents is the launcher's largest place: its 25 checks are
+# Long because Agents is the launcher's largest place: its 27 checks are
 # declared here, each beside the stand-ins and inputs it runs on.
 {
   account,
@@ -335,6 +335,40 @@
       export FONTCONFIG_FILE=${noFonts} QML_XHR_ALLOW_FILE_READ=1
       ${shellFolderLint}
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml mycelium.qml
+      touch $out
+    '';
+
+  # Agents draws each place the agents daemon serves as served, over a stand-in
+  # for the daemon serving modules/agents/contract/places.json, with the
+  # launcher and Agents' provider stood in and niri too
+  # (modules/quickshell/tests/mycelium-places.qml): the top's eight parts, a
+  # step watched only while it's held, a cell's acts, its page and the doors on
+  # it, the search, and the one paced record a shut launcher watches.
+  agents-draws-its-places-as-served =
+    # Kept in Nix because each line copies a file Nix gives it beside the
+    # cases, or sets what Quickshell runs them with.
+    pkgs.runCommandLocal "agents-draws-its-places-as-served" { } ''
+      mkdir -p launcher runtime/daemons && chmod -R 700 runtime
+      cp ${../../../tests/lib/Expect.js} Expect.js
+      cp ${../../agents/contract/places.json} places.json
+      ${copied [
+        "Daemon.qml"
+        "Options.qml"
+        "Words.qml"
+        "launcher/MyceliumPlaces.qml"
+        "launcher/Provider.qml"
+        "launcher/ReadyRows.qml"
+        "launcher/words.json"
+      ]}
+      cp ${(account graphical).xdg.configFile."quickshell/Theme.qml".source} Theme.qml
+      cp ${singleton "Niri.qml" ''
+        function spawn(command) { }
+      ''} Niri.qml
+      cp ${../tests/mycelium-places.qml} shell.qml
+      export HOME=$TMPDIR XDG_RUNTIME_DIR=$TMPDIR/runtime LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen
+      export FONTCONFIG_FILE=${noFonts}
+      ${shellFolderLint}
+      timeout 60 ${qs} -p shell.qml
       touch $out
     '';
 
