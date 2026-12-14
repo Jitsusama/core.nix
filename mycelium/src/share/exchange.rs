@@ -16267,6 +16267,7 @@ mod tests {
     use rustix::io::Errno;
 
     mod ended_unread;
+    mod made_here;
     mod passed_by;
     mod passed_by_no_longer;
     mod readme_refused;
