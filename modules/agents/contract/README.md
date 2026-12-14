@@ -1086,13 +1086,16 @@ nowhere here. A cadence-spec from before it served that kind refuses a watch
 that names it; its headlines alone are then watched, and each is read
 as it stands for as long as the watch is held, which the journal is
 told once. A clock set back past a reading's making leaves both
-seconds ahead, so the headline is unread until the clock reaches
-that second; set back by less, the reading stands that much longer
-than cadence meant. A place whose reading the daemon has found past
+seconds ahead, so the headline is unread until cadence-spec reads
+again, which it does of a watched place at its next look, half a
+minute on at most, or the clock reaches that second; set back by
+less, the reading stands that much longer than cadence meant. A
+place whose reading the daemon has found past
 its last second, which it judges each five seconds too while the
 watch is held, has no reading until cadence-spec serves it another
-that stands, so a clock that then comes back into the old one's
-span brings no old count back. A reading that ran out while no
+that stands, or one it served ahead of the clock comes to stand, so
+a clock that then comes back into the old one's span brings no old
+count back. A reading that ran out while no
 watch was held is judged by its span alone.
 
 Why the watch isn't read is said in the daemon's journal, once for
