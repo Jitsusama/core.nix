@@ -941,6 +941,10 @@ Scope {
         lostTwice = "";
         searchAsks.unasked = null;
         searchesEnded += 1;
+        // An ask afresh still out is waited for no longer: one the daemon never answers
+        // held back every later one for the shell's life, and its answer, should it
+        // come, is of a search ended and taken by nothing.
+        afresh.out = false;
         afresh.again = false;
         afresh.under = false;
     }
