@@ -15,9 +15,14 @@
 # two of its names is no more than declared once, and one that is a link is
 # said to be one and counts nothing. The machine's unit keeps its own
 # note of the count it ran to its end. A subvolume nothing changed isn't
-# read again, and one written to is. The runs kept are root's alone, and
-# an account may neither count nor read them; the count kept stays any
-# account's to read when the machine's guard starts again. A count asked
+# read again, and one written to is. A file with one page rewritten in
+# place keeps that page's old bytes, read by nothing, until the file is
+# written anew, a fresh file keeps none, and a page of a file that
+# compresses keeps that page's share of what its run is kept in. The
+# runs kept are root's
+# alone, and an account may neither count nor read them; the count kept
+# stays any account's to read when the machine's guard starts again. A
+# count asked
 # for while another is under way is told to try again, and one of a
 # disk that isn't Btrfs is refused before anything is kept. A balance
 # of data alone, and one of the trees alone, each restamps the tree a

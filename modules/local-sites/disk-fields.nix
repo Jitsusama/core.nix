@@ -65,5 +65,11 @@
     # room in no chunk, where writes fail as full with room showing
     # free: the page draws nothing from it yet.
     "chunks_short"
+    # What the disk keeps that nothing reads, of runs held whole for the
+    # parts of them still read: the page draws nothing from it yet.
+    # Each class's and each folder's goes out all the same, inside
+    # `classes`, which is passed whole with whatever the daemon tells
+    # there.
+    "kept_unread_bytes"
   ];
 }

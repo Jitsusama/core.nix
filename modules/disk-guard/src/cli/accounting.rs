@@ -273,8 +273,18 @@ fn counted_said(account: &Account) -> Vec<String> {
          is as it is now.",
         terminal_kit::time::rfc3339(at),
     );
+    // Said only where there is any: a disk of fresh files keeps none.
+    let unread = account.unread.filter(|unread| *unread > 0).map(|unread| {
+        format!(
+            "Of what is stored, {} is kept and read by nothing: a run of the disk stays \
+             whole while any part of it is read, so a file rewritten in part keeps what it \
+             no longer reads until it is written anew.",
+            size(unread),
+        )
+    });
     let notes = account.notes.iter();
     std::iter::once(when)
+        .chain(unread)
         .chain(notes.map(|note| format!("The count says: {note}.")))
         .collect()
 }

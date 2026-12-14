@@ -51,6 +51,7 @@ pub(crate) fn account(pool: Pool) -> Account {
             ..Class::default()
         }],
         between: 0,
+        unread: None,
         counted_at: None,
         notes: Vec::new(),
     }
@@ -152,6 +153,7 @@ pub(crate) fn trees(trees: u64) -> Class {
         name: "work trees".to_owned(),
         own: 40 * GIB,
         shared: 6 * GIB,
+        unread: Some(7 * GIB),
         roots: vec![PathBuf::from("/home/u/trees")],
         made_by: "the harness".to_owned(),
         what_for: "one for each session's work".to_owned(),
@@ -160,6 +162,7 @@ pub(crate) fn trees(trees: u64) -> Class {
                 name: format!("tree-{tree}"),
                 own: (trees + 1 - tree) * GIB,
                 shared: GIB,
+                unread: Some(tree * GIB / 4),
             })
             .collect(),
     }
@@ -172,6 +175,7 @@ pub(crate) fn counted(disk: u64, at: f64) -> Counted {
         at,
         classes: vec![trees(7)],
         between: 2 * GIB,
+        unread: Some(9 * GIB),
         runs: 1_000,
         subvolumes: 9,
         read: 3,
@@ -511,6 +515,61 @@ mod said {
         assert_eq!(said["classes"][0]["items"].as_array().unwrap().len(), 7);
         assert_eq!(said["shared_between_classes_bytes"], 2 * super::GIB);
         assert_eq!(said["count_notes"], serde_json::json!([]), "{out}");
+    }
+
+    #[test]
+    fn an_account_says_what_is_kept_and_read_by_nothing_only_where_its_count_does() {
+        let machine = swapping();
+        let disk = disk_guard::pool::pool(&machine.root).unwrap();
+        fs::create_dir_all(&machine.env.system_state).unwrap();
+        let at = machine.root.display().to_string();
+        let answered = |counted: super::Counted| {
+            super::keep(&machine.env.system_state, counted).unwrap();
+            let (code, words, err) = machine.run(&format!("account {at}"));
+            assert_eq!((code, err.as_str()), (0, ""), "{words}");
+            let (code, json, err) = machine.run(&format!("account --json {at}"));
+            assert_eq!((code, err.as_str()), (0, ""), "{json}");
+            let said: Value = serde_json::from_str(&json).unwrap();
+            (words, said)
+        };
+        let (words, said) = answered(super::counted(disk, 1_796_850_000.0));
+        let key = "kept_unread_bytes";
+        let gib = super::GIB;
+        assert_eq!(said[key], 9 * gib, "of the disk: {said}");
+        assert_eq!(said["classes"][0][key], 7 * gib, "of a class: {said}");
+        let items = &said["classes"][0]["items"];
+        assert_eq!(items[0][key], gib / 4, "and of each thing in it: {said}");
+        assert_eq!(items[6][key], 7 * gib / 4, "{said}");
+        let in_words = "Of what is stored, 9.0 GiB is kept and read by nothing";
+        assert!(words.contains(in_words), "{in_words:?} isn't said: {words}");
+        // As a guard from before it read them kept its count, and as a
+        // count of a disk of fresh files says.
+        let mut before = super::counted(disk, 1_796_850_000.0);
+        before.unread = None;
+        before.classes[0].unread = None;
+        for item in &mut before.classes[0].items {
+            item.unread = None;
+        }
+        let raw = serde_json::to_string(&before).unwrap();
+        assert!(!raw.contains("unread"), "kept as that guard kept it: {raw}");
+        let (words, said) = answered(before);
+        let named = [&said, &said["classes"][0], &said["classes"][0]["items"][0]];
+        for (said, of) in named.into_iter().zip(["the disk", "a class", "a thing"]) {
+            assert_eq!(
+                said.get(key),
+                None,
+                "a count that read none says nothing of {of}, not that it keeps none: {said}"
+            );
+        }
+        assert!(!words.contains("read by nothing"), "{words}");
+        let mut fresh = super::counted(disk, 1_796_850_000.0);
+        fresh.unread = Some(0);
+        let (words, said) = answered(fresh);
+        assert_eq!(said[key], 0, "none kept is said as none: {said}");
+        assert!(
+            !words.contains("read by nothing"),
+            "and in words not at all: {words}"
+        );
     }
 
     #[test]
