@@ -7,6 +7,9 @@ Tests of `../mod.rs` kept apart from its own, each a module of them:
   refused, says `told`, and the look before any is told does not,
   in a carry an orchestrator orders and in the person's own. The
   hands that ask a node write a look said `told` as it was made.
+- `clock_ahead.rs`: why a told carry dated ahead of the judging
+  machine's clock lets no arrival start, held whole. The clock is
+  said by the name of the machine the judging is handed, on osprey.
 - `failed_here.rs`: what whoever ordered a carry that failed is
   told of a start that may have been asked where it went, held
   whole. The node that starts nothing again is said by the name of

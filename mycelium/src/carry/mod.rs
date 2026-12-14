@@ -2934,12 +2934,13 @@ pub(crate) fn sessions_own_arrival<'a>(
 /// [`ORDERED_ARRIVES_WITHIN`] before `now` and no further ahead of it
 /// than two clocks may stand apart ([`kept::BEGUN_AHEAD`]); or why
 /// none does, as the newest such carry told misses. One of no time
-/// is no word, this machine's own telling is none, and the room that
-/// asks is
-/// never that machine. A told carry is matched by its quest and
+/// is no word, this machine's own telling is none, and the machine that
+/// asks is never that machine. A told carry is matched by its quest and
 /// machines and not by its session: the machine that ordered it can't
 /// know, before the room answers, which sessions go, and which arrive
 /// is the leaving room's word, as their files are.
+///
+/// Why names `here` as the machine whose clock one is dated ahead of.
 pub(crate) fn told_by_its_maker<'a>(
     told: &'a std::collections::BTreeMap<String, Vec<Value>>,
     asked: &SiblingArrival<'_>,
@@ -2961,6 +2962,7 @@ pub(crate) fn told_by_its_maker<'a>(
         }
         None => said(line, "by") == Some("person"),
     };
+    let ahead = format!("is dated more than five minutes ahead of {here}'s clock");
     let mut missed: Option<(jiff::Timestamp, &str)> = None;
     let another = |teller: &str| teller != arrives.from && teller != here;
     for (teller, lines) in told.iter().filter(|(teller, _)| another(teller)) {
@@ -2974,7 +2976,7 @@ pub(crate) fn told_by_its_maker<'a>(
             } else if now.duration_since(at) > ORDERED_ARRIVES_WITHIN {
                 "was ordered more than an hour before now"
             } else if at.duration_since(now) > kept::BEGUN_AHEAD {
-                "is dated more than five minutes ahead of this machine's clock"
+                ahead.as_str()
             } else {
                 return Ok(teller);
             };
@@ -3159,6 +3161,7 @@ mod tests {
     use crate::timings::{Clock, Took};
     use crate::wire::{Start, Started, Taking};
 
+    mod clock_ahead;
     mod failed_here;
     mod framed;
     mod handed;
@@ -4472,10 +4475,9 @@ mod tests {
         }
     }
 
-    // A council on this change, 6 December 2026: what a seat's own
-    // arrival may say was proved only through a link, with one bad
-    // cell and reasons of one-byte letters, so a cell named as the
-    // person or a reason that turns a line's direction went untried.
+    // A session's own arrival is judged past one bad cell and reasons
+    // of one-byte letters: a cell named as the person and a reason
+    // that turns a line's direction are tried too.
     #[test]
     fn a_sessions_own_arrival_names_a_cells_address_and_a_reason_that_shows_whole() {
         let one = Done {
@@ -4635,9 +4637,7 @@ mod tests {
         assert_eq!(by("2026-12-05T12:05:00Z"), kestrel, "five minutes ahead");
         assert_eq!(
             by("2026-12-05T12:05:00.001Z"),
-            Err(of(
-                "is dated more than five minutes ahead of this machine's clock"
-            ))
+            Err(of("is dated more than five minutes ahead of skiff's clock"))
         );
         assert_eq!(by("soon"), Err(untold.clone()), "one of no time is no word");
         let lines = vec![
@@ -4656,9 +4656,7 @@ mod tests {
         ];
         assert_eq!(
             let_by("kestrel", lines, &asked),
-            Err(of(
-                "is dated more than five minutes ahead of this machine's clock"
-            )),
+            Err(of("is dated more than five minutes ahead of skiff's clock")),
             "where none lets it, the newest told says why"
         );
         let altered: [fn(&mut Value); 9] = [
@@ -4710,7 +4708,7 @@ mod tests {
         );
         let ospreys = format!(
             "the carry of {QUEST} from tern that the end that made skiff told of is dated \
-             more than five minutes ahead of this machine's clock"
+             more than five minutes ahead of skiff's clock"
         );
         assert_eq!(
             two("2026-12-05T09:00:00Z", "2026-12-05T12:06:00Z"),
