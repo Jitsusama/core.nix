@@ -36406,7 +36406,7 @@ esac
         // where a person works, and stands for easing as it did
         // (council 000058). Tern is marked no worker here: the guard on
         // a lent machine refuses one first until it is narrowed.
-        let socket = dir.path().join("room").join("work.sock");
+        let socket = dir.path().join("worker").join("work.sock");
         let shared = easing_unfenced_to(&socket, Attended::ByAPerson).await;
         let mut made = made_by("/usr/bin/lend", "tern", a_day_out());
         made.asker = Some("P9R1KI".to_owned());
@@ -42001,7 +42001,7 @@ esac
             "a room that dials a machine declaring itself no worker shares with it: {said:?}"
         );
         let another = (true, true);
-        let said = said_on_its_dial(&dir.path().join("rooms"), Some(paid), another).await;
+        let said = said_on_its_dial(&dir.path().join("workers"), Some(paid), another).await;
         assert!(
             !carries_harbor(&said),
             "a room that dials another room shares no quest with it: {said:?}"
@@ -51114,9 +51114,9 @@ exec sleep 30 >/dev/null 2>&1
         );
         let fed = |token: &str| crate::lend::Hands {
             lend: json!({
-                "vms": [{"prefix": "skiff", "budget": "room", "requests_a_day": 3}],
-                "budgets": {"room": {
-                    "upstream": "relay/room.sock", "host": "models.example",
+                "vms": [{"prefix": "skiff", "budget": "agents", "requests_a_day": 3}],
+                "budgets": {"agents": {
+                    "upstream": "relay/agents.sock", "host": "models.example",
                     "paths": ["/v1/messages"], "auth_header": "authorization",
                 }},
             }),
@@ -51216,9 +51216,9 @@ exec sleep 30 >/dev/null 2>&1
         let some = |token: &str| Some(token.to_owned());
         let lend = |feeds: Vec<crate::lend::Fed>| crate::lend::Hands {
             lend: json!({
-                "vms": [{"prefix": "skiff", "budget": "room", "requests_a_day": 3}],
-                "budgets": {"room": {
-                    "upstream": "relay/room.sock", "host": "models.example",
+                "vms": [{"prefix": "skiff", "budget": "agents", "requests_a_day": 3}],
+                "budgets": {"agents": {
+                    "upstream": "relay/agents.sock", "host": "models.example",
                     "paths": ["/v1/messages"], "auth_header": "authorization",
                 }},
             }),
@@ -51298,9 +51298,9 @@ exec sleep 30 >/dev/null 2>&1
         );
         let hands = || crate::lend::Hands {
             lend: json!({
-                "vms": [{"prefix": "skiff", "budget": "room", "requests_a_day": 3}],
-                "budgets": {"room": {
-                    "upstream": "relay/room.sock", "host": "models.example",
+                "vms": [{"prefix": "skiff", "budget": "agents", "requests_a_day": 3}],
+                "budgets": {"agents": {
+                    "upstream": "relay/agents.sock", "host": "models.example",
                     "paths": ["/v1/messages"], "auth_header": "authorization",
                 }},
             }),
@@ -51368,9 +51368,9 @@ exec sleep 30 >/dev/null 2>&1
         );
         let hands = || crate::lend::Hands {
             lend: json!({
-                "vms": [{"prefix": "skiff", "budget": "room", "requests_a_day": 3}],
-                "budgets": {"room": {
-                    "upstream": "relay/room.sock", "host": "models.example",
+                "vms": [{"prefix": "skiff", "budget": "agents", "requests_a_day": 3}],
+                "budgets": {"agents": {
+                    "upstream": "relay/agents.sock", "host": "models.example",
                     "paths": ["/v1/messages"], "auth_header": "authorization",
                 }},
             }),
@@ -51434,9 +51434,9 @@ exec sleep 30 >/dev/null 2>&1
         );
         let hands = |key: &str| crate::lend::Hands {
             lend: json!({
-                "vms": [{"prefix": "skiff", "budget": "room", "requests_a_day": 3}],
-                "budgets": {"room": {
-                    "upstream": "relay/room.sock", "host": "models.example",
+                "vms": [{"prefix": "skiff", "budget": "agents", "requests_a_day": 3}],
+                "budgets": {"agents": {
+                    "upstream": "relay/agents.sock", "host": "models.example",
                     "paths": ["/v1/messages"], "auth_header": "authorization",
                 }},
             }),
@@ -51499,9 +51499,9 @@ exec sleep 30 >/dev/null 2>&1
         );
         let hands = || crate::lend::Hands {
             lend: json!({
-                "vms": [{"prefix": "skiff", "budget": "room", "requests_a_day": 3}],
-                "budgets": {"room": {
-                    "upstream": "relay/room.sock", "host": "models.example",
+                "vms": [{"prefix": "skiff", "budget": "agents", "requests_a_day": 3}],
+                "budgets": {"agents": {
+                    "upstream": "relay/agents.sock", "host": "models.example",
                     "paths": ["/v1/messages"], "auth_header": "authorization",
                 }},
             }),
@@ -51540,9 +51540,9 @@ exec sleep 30 >/dev/null 2>&1
     async fn a_lend_carried_is_taken_only_from_a_links_end() {
         let hands = || crate::lend::Hands {
             lend: json!({
-                "vms": [{"prefix": "skiff", "budget": "room", "requests_a_day": 3}],
-                "budgets": {"room": {
-                    "upstream": "relay/room.sock", "host": "models.example",
+                "vms": [{"prefix": "skiff", "budget": "agents", "requests_a_day": 3}],
+                "budgets": {"agents": {
+                    "upstream": "relay/agents.sock", "host": "models.example",
                     "paths": ["/v1/messages"], "auth_header": "authorization",
                 }},
             }),
@@ -51801,8 +51801,8 @@ exec sleep 30 >/dev/null 2>&1
         ));
         let hands = crate::lend::Hands {
             lend: json!({
-                "vms": [{"prefix": "skiff", "budget": "room", "requests_a_day": 3}],
-                "budgets": {"room": {
+                "vms": [{"prefix": "skiff", "budget": "agents", "requests_a_day": 3}],
+                "budgets": {"agents": {
                     "upstream": dir.path().join("relay.sock"), "host": "models.example",
                     "paths": ["/v1/messages"], "auth_header": "authorization",
                 }},
@@ -51862,8 +51862,8 @@ exec sleep 30 >/dev/null 2>&1
         ));
         let hands = crate::lend::Hands {
             lend: json!({
-                "vms": [{"prefix": "skiff", "budget": "room", "requests_a_day": 3}],
-                "budgets": {"room": {
+                "vms": [{"prefix": "skiff", "budget": "agents", "requests_a_day": 3}],
+                "budgets": {"agents": {
                     "upstream": dir.path().join("relay.sock"), "host": "forge.example",
                     "paths": ["/push"], "auth_header": "authorization", "kind": "forge",
                 }},
@@ -74581,7 +74581,7 @@ esac
             machine: "skiff".to_owned(),
         };
         let (store, refusals) = (Memory::default(), silent_thirty());
-        let made = |number: usize| format!("room-{number:02}");
+        let made = |number: usize| format!("rook-{number:02}");
         let started = || -> Vec<usize> {
             let started = |number: &usize| {
                 let file = format!("started-{}", made(*number));
