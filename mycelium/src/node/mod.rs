@@ -94,6 +94,7 @@ mod line_kept;
 pub use kept_told::AfterBoot;
 mod made_again;
 mod made_said;
+use made_said::unlinked;
 mod placed;
 use placed::{placed_as, rather_a_cutter};
 mod returning;
@@ -4930,26 +4931,6 @@ async fn keep_made(
             made.machine
         );
     }
-}
-
-/// Lets go of the link of `made`, for `why`, without releasing it, as one
-/// its provider says is stopped, which keeps what lanes left there: it
-/// is said as `ends` says, reading stopped or leaving the realm's
-/// machines, and takes no start, but the book keeps it standing, so a
-/// node started again before its time dials it again.
-fn unlinked(
-    made: &Made,
-    why: &str,
-    ends: Box<dyn FnOnce(jiff::Timestamp) + Send>,
-    unbook: Box<dyn FnOnce() + Send>,
-) {
-    ends(jiff::Timestamp::now());
-    unbook();
-    said!(
-        "{} isn't dialled again until the node starts again, nor released, so what it \
-         holds is kept: {why}",
-        made.machine
-    );
 }
 
 /// How long releasing a machine is given in all, its asks again and their

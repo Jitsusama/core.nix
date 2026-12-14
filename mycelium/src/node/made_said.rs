@@ -187,6 +187,26 @@ fn by_read<'a>(asked: &'a MadeSaid, place: &str) -> Result<&'a str, String> {
     Ok(by)
 }
 
+/// Lets go of the link of `made`, for `why`, without releasing it, as one
+/// its provider says is stopped, which keeps what lanes left there: it
+/// is said as `ends` says, reading stopped or leaving the realm's
+/// machines, and takes no start, but the book keeps it standing, so a
+/// node started again before its time dials it again.
+pub(super) fn unlinked(
+    made: &Made,
+    why: &str,
+    ends: Box<dyn FnOnce(jiff::Timestamp) + Send>,
+    unbook: Box<dyn FnOnce() + Send>,
+) {
+    ends(jiff::Timestamp::now());
+    unbook();
+    said!(
+        "{} isn't dialled again until the node starts again, nor released, so what it \
+         holds is kept: {why}",
+        made.machine
+    );
+}
+
 /// What `Shared::answer` says of the two asks of a node's makes,
 /// each answered ahead of it by the function named.
 pub(super) const ANSWERED_BY: &str = "answered by `machines_asked_later` or `made_said`";
