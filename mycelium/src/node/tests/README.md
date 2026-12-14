@@ -823,6 +823,21 @@ areas sharing one would hide one from a reader:
   A carry's line keeps the steps its session's harness says it
   believes, over any word handed it, and of them only those this
   node knows.
+- `dated_before.rs`: a told session at rest here whose done file
+  is dated before its carry was ordered, as that carry fails at its
+  push. Whoever ordered the carry is told how the file is dated,
+  what it may be where the clock went back and is where it didn't,
+  and the call that starts the session, held whole after what the
+  carry said; on a worker machine, that no call from another
+  machine does yet while no other session of its quest runs or is
+  parked there, and where the done file stays; the log says it
+  once. One at rest is told of behind one told beside it that runs
+  here still or whose done file was started from, and each of two
+  at rest is. One whose done file is written again while its
+  judging is made, dated before the carry still, is told of by the
+  date it says then. One no judgement tells of has nothing more
+  said of it, and the log alone says it may rest closed; of two
+  such it says so of each.
 - `stop_let_go.rs`: a carry a node carried on whose start the
   person's stop of agents' starts refused on the node's own
   machine. The start began nowhere, so the carry is kept failed

@@ -3160,6 +3160,7 @@ mod tests {
     use crate::wire::{Start, Started, Taking};
 
     mod clock_ahead;
+    mod clock_back;
     mod failed_here;
     mod framed;
     mod handed;
@@ -8011,7 +8012,13 @@ mod tests {
         );
         assert_eq!(
             failed,
-            Err("BUSY01 didn't carry its work in time".to_owned()),
+            Err(
+                "BUSY01 didn't carry its work in time; BUSY01's done file in the handover \
+                 is dated before this carry was ordered, so it was waited on as one an \
+                 earlier carry left; where this machine's clock went back since, it may be \
+                 this carry's"
+                    .to_owned()
+            ),
             "as one not yet written, since the session told writes it afresh"
         );
 

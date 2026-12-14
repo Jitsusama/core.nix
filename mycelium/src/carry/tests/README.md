@@ -10,6 +10,13 @@ Tests of `../mod.rs` kept apart from its own, each a module of them:
 - `clock_ahead.rs`: why a told carry dated ahead of the judging
   machine's clock lets no arrival start, held whole. The clock is
   said by the name of the machine the judging is handed, on osprey.
+- `clock_back.rs`: what a carry says of a done file its session
+  wrote after this machine's clock went back, by the command's own
+  hands over a folder. Ordered an hour ahead of the clock, it waits
+  the file out as one an earlier carry left, and says how the file
+  is dated and whose it may be where the clock went back, of each
+  session with such a file, in the order they were told, and of no
+  other told beside it.
 - `failed_here.rs`: what whoever ordered a carry that failed is
   told behind how it ended, held whole: which sessions run again,
   which don't, and of a start that may have been asked where it
