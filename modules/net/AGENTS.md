@@ -241,14 +241,16 @@ devices stay.
 
 ## The TV's Remote
 
-`net devices NAME press KEY` and `net devices NAME wake`
-(`src/television/`) act on a device the record names a television, or
+`net devices NAME press KEY`, `net devices NAME apps` and
+`net devices NAME wake` (`src/television/`) act on a device the record names a television, or
 one whose hardware address has a kept file, since a TV in standby says
 nothing on its page and the daemon may have started since it last did.
 They run from the command rather than the daemon, since only a person or
 an agent asked to presses a key. A key goes to the TV's first IPv4
 address in the record. They answer `net.pressed/1` (`device`, `key`,
-`allowed_now`) and `net.woken/1` (`device`, `heard`) under `--json`.
+`allowed_now`), `net.apps/1` (`device`, `apps` with `id`, `name`,
+`running` and `on_screen`) and `net.woken/1` (`device`, `heard`) under
+`--json`.
 
 - Keys go over `wss://` on 8002 to `samsung.remote.control`, the only way
   a TV saying `TokenAuthSupport` takes them. Only the fourteen words in
@@ -273,6 +275,20 @@ address in the record. They answer `net.pressed/1` (`device`, `key`,
   A token the TV hands is kept even when the key then fails to go.
   TLS or WebSocket spoken otherwise than a TV speaks it fails as
   `Failed` with no retry, since a retry reaches the same.
+- `apps` takes no channel and no Allow. Samsung's TVs since 2022 don't
+  answer the channel's `ed.installedApp.get`, so there is no list to
+  ask for; instead each app's own page on 8001, which needs no token,
+  answers its id with the app's name and whether it's running and on
+  screen, or a 404 where it isn't installed. net asks after each id in
+  `television/apps.txt`, the community's list, four at a time, each at
+  most a second, following no redirect and read to 4 KiB, which takes
+  about a second on the home network. A name with a control in it, or
+  past 100 characters, is no app's, since it's said on a terminal. Any
+  ask that isn't answered at all fails the list as a TV in standby,
+  offering `wake`; away from home nothing is asked. They're said with
+  the app on screen first, then those running, then the rest by name.
+  An app not in the list isn't found, and opening or closing one isn't
+  offered yet.
 - The TV's certificate is self-signed, so it's pinned on first use by
   its SHA-256 and any other is refused (`NotTheTv`), rather than any
   certificate being trusted each time. A reset TV shows a new one; the
