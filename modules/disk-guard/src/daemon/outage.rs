@@ -4,44 +4,44 @@
 
 use crate::clock::Tick;
 
-/// How long after its last failure a read ends an outage, in seconds.
-/// With descriptors short a read fails at one step and not at the
-/// next, and each read between two failures ended the outage: its
-/// line was said at every other step, five seconds apart.
+/// How long a thing reads on, from its first read after a failure,
+/// before its outage ends, in seconds. With descriptors short a read
+/// fails at one try and not at the next, and each read between two
+/// failures ended the outage: its line was said at every other step,
+/// five seconds apart. Counted from the first read and not from the
+/// last failure, since tries come a minute apart where only a look
+/// reads, and further behind a long pass, and one read so long after
+/// a failure is one read still.
 const SETTLED: f64 = 60.0;
 
 /// How long after it was last said an outage that lasts is said again,
-/// in seconds. Said the once, the line is hours back in the journal by
-/// the time the disk fills, and weeks back while the guard runs on.
+/// in wall seconds. Said the once, the line is hours back in the
+/// journal by the time the disk fills, and weeks back while the guard
+/// runs on. By the wall's clock, which the line's own date is read
+/// by: the clock that only runs on stops while a laptop sleeps, and a
+/// day by it is three of somebody's.
 const SAID_AGAIN: f64 = 86_400.0;
 
 /// Something that won't read, from its first failure until it has read
-/// for `SETTLED`.
+/// on for `SETTLED`.
 #[derive(Default)]
 pub(super) struct Outage {
     open: Option<Open>,
 }
 
 struct Open {
-    /// When it began, in wall seconds.
+    /// When it began and when it was last said, in wall seconds.
     since: f64,
-    /// When it was last said, and when it last failed, by the clock
-    /// that only runs on.
     said: f64,
-    failed_at: f64,
-    /// How many tries have failed in it, and why the last did.
-    failed: u32,
+    /// Why its try failed as it was last said. Not why the last
+    /// failed: with descriptors short that is another file at each
+    /// try, and a status that held it was news at every step.
     why: String,
-    /// Whether the last try failed.
-    unread: bool,
-}
-
-/// Something unread at its last try, as the status file says it: since
-/// when, in wall seconds, and why that try failed.
-#[derive(Clone, Debug, PartialEq, serde::Serialize)]
-pub struct Unread {
-    pub since: f64,
-    pub why: String,
+    /// How many tries have failed in it.
+    failed: u32,
+    /// When it first read since its last failure, by the clock that
+    /// only runs on, or none where its last try failed.
+    reads_since: Option<f64>,
 }
 
 /// What is to be said of a failure.
@@ -69,22 +69,20 @@ impl Outage {
         let Some(open) = self.open.as_mut() else {
             self.open = Some(Open {
                 since: tick.wall,
-                said: tick.monotonic,
-                failed_at: tick.monotonic,
-                failed: 1,
+                said: tick.wall,
                 why: why.to_owned(),
-                unread: true,
+                failed: 1,
+                reads_since: None,
             });
             return Some(Told::Begins);
         };
         open.failed = open.failed.saturating_add(1);
-        open.failed_at = tick.monotonic;
-        open.unread = true;
-        why.clone_into(&mut open.why);
-        if tick.monotonic - open.said < SAID_AGAIN {
+        open.reads_since = None;
+        if tick.wall - open.said < SAID_AGAIN {
             return None;
         }
-        open.said = tick.monotonic;
+        open.said = tick.wall;
+        why.clone_into(&mut open.why);
         Some(Told::Lasts {
             since: open.since,
             failed: open.failed,
@@ -92,11 +90,12 @@ impl Outage {
     }
 
     /// Takes a try that read at `tick`, and gives the outage it ends,
-    /// where it ends one: the thing has read for `SETTLED`.
+    /// where it ends one: the thing has read on for `SETTLED` since
+    /// its first read after a failure.
     pub(super) fn read(&mut self, tick: &Tick) -> Option<Over> {
         let open = self.open.as_mut()?;
-        open.unread = false;
-        if tick.monotonic - open.failed_at < SETTLED {
+        let since = *open.reads_since.get_or_insert(tick.monotonic);
+        if tick.monotonic - since < SETTLED {
             return None;
         }
         self.ends()
@@ -111,13 +110,13 @@ impl Outage {
         })
     }
 
-    /// The thing as unread, where its last try failed.
-    pub(super) fn unread(&self) -> Option<Unread> {
-        let open = self.open.as_ref().filter(|open| open.unread)?;
-        Some(Unread {
-            since: open.since,
-            why: open.why.clone(),
-        })
+    /// Since when the thing is unread, in wall seconds, and why its
+    /// try failed as that was last said, for as long as its outage
+    /// lasts: a read that ends none leaves it unread, or what says so
+    /// came and went at every other step.
+    pub(super) fn unread(&self) -> Option<(f64, &str)> {
+        let open = self.open.as_ref()?;
+        Some((open.since, &open.why))
     }
 }
 
@@ -134,33 +133,65 @@ pub(super) fn lasted(over: &Over, tries: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{Outage, Over, SAID_AGAIN, SETTLED, Told, Unread, lasted};
+    use super::{Outage, Over, Told, lasted};
     use crate::clock::Tick;
 
+    /// A moment `seconds` on by both clocks.
     fn at(seconds: f64) -> Tick {
+        asleep(seconds, 0.0)
+    }
+
+    /// A moment `seconds` on by the wall's clock, `slept` of them with
+    /// the machine asleep, which the clock that only runs on left out.
+    fn asleep(seconds: f64, slept: f64) -> Tick {
         Tick {
             wall: 1_000_000.0 + seconds,
-            monotonic: 500.0 + seconds,
-            suspended: 0.0,
+            monotonic: 500.0 + seconds - slept,
+            suspended: slept,
             boot: String::new(),
         }
     }
 
+    const BEGAN: f64 = 1_000_000.0;
+
     #[test]
     fn a_failure_is_said_as_it_begins_and_no_more_until_a_day_on() {
         let mut outage = Outage::default();
-        let said: Vec<_> = [0.0, 5.0, SAID_AGAIN - 1.0, SAID_AGAIN, SAID_AGAIN + 5.0]
+        let said: Vec<_> = [0.0, 5.0, 86_399.0, 86_400.0, 86_405.0]
             .into_iter()
             .map(|seconds| outage.failed(&at(seconds), "refused"))
             .collect();
         let again = Told::Lasts {
-            since: 1_000_000.0,
+            since: BEGAN,
             failed: 4,
         };
         assert_eq!(
             said,
             [Some(Told::Begins), None, None, Some(again), None],
             "a failure that lasts is said other than as it begins and a day on"
+        );
+    }
+
+    // The clock that only runs on stops while a laptop sleeps: awake
+    // eight hours a day, a day by it is three of somebody's, while the
+    // line dates the outage by the wall.
+    #[test]
+    fn a_day_on_is_a_day_by_the_wall_however_long_the_machine_slept() {
+        let mut outage = Outage::default();
+        assert_eq!(outage.failed(&at(0.0), "refused"), Some(Told::Begins));
+        let again = outage.failed(&asleep(86_400.0, 57_600.0), "short");
+        assert_eq!(
+            again,
+            Some(Told::Lasts {
+                since: BEGAN,
+                failed: 2
+            }),
+            "an outage a day old wasn't said again on a machine asleep for two thirds of it"
+        );
+        assert_eq!(
+            outage.unread(),
+            Some((BEGAN, "short")),
+            "what is unread isn't told since its first failure, for why it was last said"
         );
     }
 
@@ -175,41 +206,72 @@ mod tests {
         );
         assert_eq!(
             outage.unread(),
-            None,
-            "what read at its last try is told as unread"
+            Some((BEGAN, "refused")),
+            "an outage one read ended none of is unread no longer"
         );
         assert_eq!(
             outage.failed(&at(10.0), "short"),
             None,
             "a failure after one read was said as a new outage"
         );
-        let short = Unread {
-            since: 1_000_000.0,
-            why: "short".to_owned(),
-        };
+        // A status that held why the last try failed was news at every
+        // step, with another file failing at each.
         assert_eq!(
             outage.unread(),
-            Some(short),
-            "what is unread isn't told since its first failure, for why its last failed"
+            Some((BEGAN, "refused")),
+            "what is unread is told for why its last try failed, said by nothing"
         );
         assert_eq!(
-            outage.read(&at(10.0 + SETTLED - 1.0)),
-            None,
-            "an outage ended before it had read for as long as settles it"
+            [15.0, 74.0].map(|seconds| outage.read(&at(seconds))),
+            [None, None],
+            "an outage ended before it had read on for a minute"
         );
-        let over = outage.read(&at(10.0 + SETTLED));
+        let over = outage.read(&at(75.0));
         assert_eq!(
             over,
             Some(Over {
-                since: 1_000_000.0,
+                since: BEGAN,
                 failed: 2
             }),
-            "an outage that read for as long as settles it didn't end with its two failures"
+            "an outage that read on for a minute didn't end with its two failures"
         );
+        assert_eq!(outage.unread(), None, "an outage over is unread still");
         assert_eq!(
             outage.failed(&at(100.0), "refused"),
             Some(Told::Begins),
             "a failure after an outage ended wasn't said as one that begins"
+        );
+    }
+
+    // Tries come a minute apart where only a look reads, and further
+    // behind a long pass. Counted from the last failure, one read so
+    // long after it ended the outage, and the failure after began
+    // another: a line at every other look.
+    #[test]
+    fn one_read_long_after_a_failure_ends_no_outage() {
+        let mut outage = Outage::default();
+        assert_eq!(outage.failed(&at(0.0), "refused"), Some(Told::Begins));
+        assert_eq!(
+            [60.0, 119.0].map(|seconds| outage.read(&at(seconds))),
+            [None, None],
+            "a read a minute after a failure, or one less than a minute on from it, ended \
+             the outage"
+        );
+        assert_eq!(
+            outage.failed(&at(120.0), "refused"),
+            None,
+            "a failure after reads a minute apart was said as a new outage"
+        );
+        assert_eq!(
+            outage.read(&at(2_000.0)),
+            None,
+            "one read half an hour after a failure ended its outage"
+        );
+        let over = outage.read(&at(2_060.0));
+        assert_eq!(
+            over.map(|over| over.failed),
+            Some(2),
+            "reads a minute apart didn't end the outage with its two failures"
         );
     }
 

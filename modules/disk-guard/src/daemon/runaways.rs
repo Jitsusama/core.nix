@@ -348,6 +348,17 @@ fn freezable(writer: &writers::Writer, memory: &Memory, me: u32, wall: f64) -> O
 /// a minute keeps what an owner leaves from outliving it by much more.
 pub(super) const OWNERS_EVERY: f64 = 60.0;
 
+/// Who writes as unread, as the status file says it for as long as
+/// the outage lasts: since when, in wall seconds, why a sample failed
+/// as the journal last said, and whether this guard freezes writers,
+/// so that none is frozen at a step that can't read them.
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+pub struct Unread {
+    pub since: f64,
+    pub why: String,
+    pub freezes: bool,
+}
+
 /// The look at the guard's own scopes for one frozen that nothing
 /// remembers, as the guard's steps keep it.
 pub(super) struct OwnScopes {
@@ -520,28 +531,49 @@ impl Guard {
         journaled(&mut self.journal, &line);
     }
 
+    /// Who writes as unread, where an outage of the samples lasts.
+    pub(super) fn unread_writers(&self) -> Option<Unread> {
+        let (since, why) = self.writers_unread.unread()?;
+        Some(Unread {
+            since,
+            why: why.to_owned(),
+            freezes: self.freeze.is_some(),
+        })
+    }
+
     /// The account's own processes as this step finds them, taken into
     /// who writes how much. None where one that is there wouldn't read:
     /// what was seen before stands, nobody is forgotten as gone and none
-    /// is frozen at this step, said once until a sample reads again.
+    /// is frozen at this step, said as the outage begins, a day on and
+    /// once who writes has read on for a minute. Only a guard that
+    /// freezes says a writer goes unfrozen.
     fn sampled(&mut self, tick: &Tick) -> Option<Vec<writers::Sample>> {
         // SAFETY: geteuid only reads the process's own credentials.
         let me = unsafe { libc::geteuid() };
+        let freezes = self.freeze.is_some();
         match writers::sample(&self.processes) {
             Ok(all) => {
                 let samples: Vec<_> = all.into_iter().filter(|one| one.uid == me).collect();
                 self.writers.observe(samples.clone(), tick.wall);
                 if let Some(over) = self.writers_unread.read(tick) {
+                    let frozen = if freezes {
+                        ", and a runaway writer is frozen as before"
+                    } else {
+                        ""
+                    };
                     say!(
-                        "disk-guard: who writes reads again, and a runaway writer is frozen \
-                         as before: {}",
+                        "disk-guard: who writes reads again{frozen}: {}",
                         lasted(&over, "step")
                     );
                 }
                 Some(samples)
             }
             Err(error) => {
-                let stand = "the writers seen before stand, and none is frozen until they read";
+                let stand = if freezes {
+                    "the writers seen before stand, and none is frozen until they read"
+                } else {
+                    "the writers seen before stand"
+                };
                 match self.writers_unread.failed(tick, &error.to_string()) {
                     None => {}
                     Some(Told::Begins) => {

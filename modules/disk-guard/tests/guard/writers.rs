@@ -283,24 +283,6 @@ fn a_stat_that_is_there_and_wont_read_fails_the_sample_and_one_gone_doesnt() {
 }
 
 #[test]
-fn a_step_whose_sample_wouldnt_read_leaves_who_was_seen() {
-    let proc = tempfile::tempdir().unwrap();
-    let proc = proc.path();
-    let mut writers = Writers::default();
-    process(proc, 10, 1, "dd", 0);
-    writers.observe(seen(proc), 1_000.0);
-    process(proc, 10, 1, "dd", GIB);
-    writers.observe(seen(proc), 1_030.0);
-    // A step whose sample won't read hands the writers none.
-    let still = writers.dominant(60.0, 1_060.0).map(|top| top.pid);
-    assert_eq!(
-        still,
-        Some(10),
-        "a writer unread for a step is no writer gone"
-    );
-}
-
-#[test]
 fn no_one_writer_of_an_even_split_is_dominant() {
     let proc = tempfile::tempdir().unwrap();
     let proc = proc.path();

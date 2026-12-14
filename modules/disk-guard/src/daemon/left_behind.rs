@@ -73,9 +73,10 @@ pub(super) struct LeftBehind {
 impl LeftBehind {
     /// Looks for the writers a freeze left behind where a look is due,
     /// among the processes and the disks of `by`, and says what it
-    /// couldn't read once while it lasts. `sampled` is whether who
-    /// runs read at this step's own sample, which ends an outage as a
-    /// look that reads does.
+    /// couldn't read as that begins, a day on and once who runs has
+    /// read on for a minute. `sampled` is whether who runs read at
+    /// this step's own sample, which counts to that as a look that
+    /// reads does.
     pub(super) fn look(
         &mut self,
         freeze: &mut dyn crate::freeze::Freeze,

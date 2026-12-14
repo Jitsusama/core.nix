@@ -1233,16 +1233,23 @@ or launchd, and [`home.nix`][2] the account's.
   stat or what it wrote), takes nobody for gone, since its
   process may write still: who was seen stands, none is frozen at that
   step, and the guard says so as a warning: as the outage begins,
-  again a day on with how many steps went unread, and once, plainly,
-  when who writes has read for a minute, with how many did and since
-  when. A read between two failures ends no outage, since with
-  descriptors short a read fails at one step and not at the next.
-  The status says since when who writes is unread and why
-  (`writers_unread`), for as long as the last step found it so, and
-  `disk-guard status` says it as a warning; with every disk healthy
+  again a day on by the wall's clock with how many steps went unread,
+  and once, plainly, when who writes has read on for a minute from the
+  first read after a failure, with how many did and since when. A
+  read between two failures ends no outage, since with descriptors
+  short a read fails at one step and not at the next, and neither does
+  one read long after a failure, since tries come a minute apart where
+  only a look reads. The status says since when who writes is unread,
+  why as the journal last said it, and whether this guard freezes
+  (`writers_unread`), for as long as the outage lasts, and
+  `disk-guard status` says it as a warning: a step that can't read
+  them freezes no writer, or on a guard that freezes nobody names the
+  writers it last saw. A guard only starting drops what the last one
+  said of it. With every disk healthy
   nobody is sampled, so an outage ends there and says so. The look
   for what a freeze left behind tells its own failure the same way,
-  until who runs has read again at a look or at a step's sample,
+  until who runs has read on for a minute at its looks and the steps'
+  samples, or nothing is left behind to look for,
   whatever file fails meanwhile, since with descriptors
   short that is another at each look. A group that won't read fails no
   sample: a process can nest its own group until the kernel refuses

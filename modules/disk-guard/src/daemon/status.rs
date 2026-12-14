@@ -89,9 +89,9 @@ pub struct Status {
     /// a keep's hold judged again as the keeps or those reasons change.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub wont_run: BTreeMap<String, String>,
-    /// Who writes, unread at the last step: none is frozen until it reads.
+    /// Who writes, unread: a step that can't read them freezes nobody.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub writers_unread: Option<super::outage::Unread>,
+    pub writers_unread: Option<super::runaways::Unread>,
 }
 
 /// A process writing most of what's written, as the status file says it.
@@ -334,9 +334,9 @@ pub(super) fn restamp(path: &Path, now: f64) -> io::Result<()> {
     match state::load::<serde_json::Map<String, serde_json::Value>>(path) {
         Ok(Some(mut left)) => {
             left.insert("heartbeat".to_owned(), now.into());
-            // A guard only starting has no pass at work, whatever the one
-            // before was doing as it left.
-            left.remove("passing");
+            // A guard only starting has no pass at work and has read
+            // nobody, whatever the one before found as it left.
+            left.retain(|key, _| key != "passing" && key != "writers_unread");
             // Nor is a moment the last guard told still to come once it
             // has passed, which the broker would pass on as if it were.
             if let Some(serde_json::Value::Array(filesystems)) = left.get_mut("filesystems") {
@@ -632,7 +632,7 @@ impl Guard {
                 .as_ref()
                 .map_or_else(Vec::new, crate::disks::Watch::status),
             wont_run: self.wont_run(now),
-            writers_unread: self.writers_unread.unread(),
+            writers_unread: self.unread_writers(),
         };
         status.notice = crate::notices::standing(&status);
         self.tell_holders(&mut status, home);
