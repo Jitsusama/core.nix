@@ -33,11 +33,9 @@ const PAGES_FOLLOW: &str = "Its pages, one for each subject, read in this order:
 
 /// PROTOCOL.md as it reads: its opening, then each page under
 /// protocol/ in the order its list names them, read when the test runs
-/// so a page added to the list is read without a word here. A line of
-/// the list that names no page would leave its page unread and every
-/// case that looks for its words red for another reason, so it fails
-/// here, naming the line. The document wraps its lines, so a run of
-/// spaces of any kind counts as one.
+/// so a page added to the list is read without a word here. The
+/// document wraps its lines, so a run of spaces of any kind counts
+/// as one.
 fn protocol() -> String {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR"));
     let read = |name: &str| {
@@ -48,17 +46,7 @@ fn protocol() -> String {
     let (opening, list) = head
         .split_once(PAGES_FOLLOW)
         .unwrap_or_else(|| panic!("PROTOCOL.md has no line «{PAGES_FOLLOW}»"));
-    let pages: Vec<&str> = list
-        .lines()
-        .filter_map(|line| Some((line, line.trim_start().strip_prefix("- [")?)))
-        .map(|(line, named)| {
-            (named.split_once("]("))
-                .and_then(|(_, rest)| rest.trim_end().strip_suffix(')'))
-                .unwrap_or_else(|| {
-                    panic!("PROTOCOL.md's list names a page, `- [Title](PAGE)`, on: {line}")
-                })
-        })
-        .collect();
+    let pages = pages_of(list).unwrap_or_else(|unread| panic!("{unread}"));
     assert!(
         pages.len() > 1,
         "PROTOCOL.md's list names its pages, each `- [Title](protocol/PAGE.md)`: {list}"
@@ -68,6 +56,43 @@ fn protocol() -> String {
         written.push_str(&read(page));
     }
     written.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// The pages `list` names, in its order. A line that opens as a
+/// page's does and names none would leave its page unread and every
+/// case that looks for its words red for another reason, so the
+/// reading stops there, naming the line.
+fn pages_of(list: &str) -> Result<Vec<&str>, String> {
+    list.lines()
+        .filter_map(|line| Some((line, line.trim_start().strip_prefix("- [")?)))
+        .map(|(line, named)| {
+            (named.split_once("]("))
+                .and_then(|(_, rest)| rest.trim_end().strip_suffix(')'))
+                .ok_or_else(|| {
+                    format!("PROTOCOL.md's list names a page, `- [Title](PAGE)`, on: {line}")
+                })
+        })
+        .collect()
+}
+
+// The real list names a page on each of its lines, so only a list
+// made here reaches the refusal.
+#[test]
+fn a_line_of_the_list_that_names_no_page_stops_the_reading_and_is_named() {
+    let named = "- [A Link](protocol/a-link.md)\n  wrapped words\n";
+    assert_eq!(
+        pages_of(named),
+        Ok(vec!["protocol/a-link.md"]),
+        "wanted the one page a whole line names, and nothing of a line that opens as no page's"
+    );
+    let unnamed = "- [The Socket] protocol/the-socket.md";
+    assert_eq!(
+        pages_of(&format!("{named}{unnamed}\n")),
+        Err(format!(
+            "PROTOCOL.md's list names a page, `- [Title](PAGE)`, on: {unnamed}"
+        )),
+        "wanted the reading stopped at the line that names no page, naming it"
+    );
 }
 
 /// A change a receptor says asks its person's review.
