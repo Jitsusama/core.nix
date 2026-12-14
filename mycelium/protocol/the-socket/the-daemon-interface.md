@@ -318,7 +318,23 @@ standing so, while the tables head no column for it, and
 does), `doing`, `asks`, `asked` (the whole
 text its want asks in, where the session says one: its lines and
 paragraphs kept, nothing else that steers a terminal, cut past 4096
-characters to end in a space and `[...]`), `repo`,
+characters to end in a space and `[...]`), and what a steer that
+answers what it asks names and gives, four keys said only of a
+session in reach whose want is a question or an approval that says
+when it began and offers a choice that says a value, but for an
+approval whose one choice is `seen` and that takes no words, which
+only shows something (each a want the launcher offers an answer to,
+so no reader of a cell offers one it would not; a want's `held` and
+`answer` marks are not read, the harness saying no choice beside
+either): `want` (the want's id as its session knows it, its kind and
+when it began in UTC to the millisecond, `<kind>@<since>`), `raised`
+(the count of the want's raising, left out where its session names
+none), `choices` (each `{"value", "label"}`, the one its ask
+recommends first and the rest in its order, a choice that says no
+value left out and a value standing for a label that is not said)
+and `other` (`true` where an answer in the person's own words is
+taken, else left out; the four come as its session asks and go as it
+is answered, so they too change while a cell lives), `repo`,
 the `subjects` its presence declares (the first 24 strings of at most
 120 characters a terminal draws as plain text, a repeat (one whose
 lower case matches an earlier one's) passed over like any other entry,

@@ -1104,7 +1104,7 @@ mod tests {
             kind: "question".to_owned(),
             since: ago(90),
             said: "which way?".to_owned(),
-            asked: None,
+            ..Default::default()
         });
         let mut unheld = lane("C9D0E1F2", "2c3d4e5f", "P9R1KI", 90);
         unheld.held = None;
