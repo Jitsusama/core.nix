@@ -189,7 +189,10 @@ canvas; the keys stand on its lead, or on no cell where the map draws
 none for it; the foot says which network and no control is added;
 Escape, a press on open ground and minus let go a layer a press, the
 address following; a name no network bears is said so over the whole
-map; the address changing is followed and a reading keeps the network;
+map; a node that hasn't told its networks, its watch broken or refused,
+is waited on with the address kept and nothing said of the name, and
+the network taken once it tells them; the address changing is followed
+and a reading keeps the network;
 and the outline keeps it, its cells leading each list. The page fades
 each tie to the millisecond it reads, which moves
 the layout, so a fleet read by the day's own clock was another picture
