@@ -25,8 +25,9 @@
   row's note says a press being asked,
   then what it became, before what the mark holds; and his keys say him back over a mark
   once they have been back in use ten minutes after a stillness that ended since the mark
-  was said, with a key heard in five or more of the last ten minutes, the newest of them
-  this minute or the one before and another in one of the two before it, never while
+  was said, the five newest minutes with a key in them following one another, each within
+  two of the next, and the newest this minute or the one before, a tally dropped once the
+  clock reads behind the last time it was read at, never while
   still, in use from before it or from as it was said, with a coming back that bears no
   time, over a mark with no time, by a time that is none, or by a tally of fewer minutes,
   of minutes further back than ten, of another coming back or of none; a start that found

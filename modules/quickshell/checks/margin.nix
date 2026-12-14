@@ -176,7 +176,7 @@
   # moves, which the cases move as a tick does.
   #
   # His keys back in use say him back with no press, once a key has come
-  # in five of the last ten minutes, asked once for each coming back and
+  # in five minutes that follow one another, asked once for each coming back and
   # again a minute on where the door failed or was gone. What the shell
   # keeps of them (Still.qml)
   # is stood in, and the time a key is heard at, so the cases say a key
