@@ -27,10 +27,12 @@
 //! machine that is off, that over what a link last carried, and that
 //! over one too old. What a machine holds is another matter: each
 //! realm's node counts its own realm's held sessions, so a machine
-//! holds nothing only where every row of it that is judged, of now or
-//! last carried within the hour, says so. A row of now holding nothing
-//! doesn't unsay what another realm's node last held (round 000439,
-//! F23).
+//! that is judged holds nothing only where every row of it says so
+//! but one of a machine that is off, however old the row. A row of now
+//! holding nothing doesn't unsay what another realm's node last held
+//! (round 000439, F23), within the hour or past it: a link down that
+//! long has had no way to uncount them, and the row of now shows the
+//! machine runs (round 000443, F1).
 //!
 //! The line goes into its owner's ask as cadence's own words, and a
 //! machine's name is whatever its row carries, so each is said by the
@@ -144,8 +146,8 @@ impl Knows {
 struct Judged {
     /// The first of the rows that know most, which words its line.
     row: Crowded,
-    /// Whether each row of it that judges says it holds nothing,
-    /// whatever each knows beside the others.
+    /// Whether each row of it says it holds nothing, whatever each
+    /// knows beside the others, but one of a machine that is off.
     bare: bool,
     /// How much the rows that know most know.
     knows: Knows,
@@ -153,12 +155,15 @@ struct Judged {
 
 /// Each machine over its room once, whichever realm's row of it comes
 /// first: the first of the rows that know most of it words it, and
-/// every row of it that judges says what it holds.
+/// every row of it says what it holds but one of a machine that is
+/// off, which holds nothing to move. A row past the hour says it too:
+/// alone it leaves the machine unjudged whatever it held, and beside a
+/// row that judges it is the only word of its realm's sessions.
 fn once(read: Vec<Vec<Crowded>>, now: i64) -> Vec<Judged> {
     let mut over: Vec<Judged> = Vec::new();
     for row in read.into_iter().flatten() {
         let knows = Knows::of(&row, now);
-        let bare = row.bare() || !knows.judges();
+        let bare = row.bare() || knows == Knows::Off;
         let held = over.iter_mut().find(|held| held.row.machine == row.machine);
         let Some(held) = held else {
             over.push(Judged { row, bare, knows });

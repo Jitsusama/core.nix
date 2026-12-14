@@ -292,8 +292,9 @@ holding a space, as one broken across two lines does, is counted too.
   two reads, and its line says so, counted or set aside; past that hour it is named and not
   judged. Of two realms' rows of one machine the one that knows most words it: one of now, then
   one of a machine that is off, then what a link last carried. Each node counts its own realm's
-  held sessions, so such a machine is set aside only where every row of it that is judged says
-  it holds nothing. This machine isn't set aside
+  held sessions, so such a machine is set aside only where every row of it says it holds
+  nothing, but one that says it is off: a row past the hour that held something still counts
+  a machine another row judges, and isn't named in its line. This machine isn't set aside
   while a pi host
   here resumes, whose sessions are listed as ended until each is back, nor where its hosts
   couldn't be listed; none is where a realm's sessions went unread, a session names no
