@@ -3556,6 +3556,9 @@ def test_a_link_opens_nothing_over_the_launcher_or_the_line_joel_has_up(shell: S
     too, since its miss opens Machines and says why, and must not do so over him either; so
     are a carry step's two misses, which open Agents to say why, and a go step for a session
     here and for one gone, whose word no longer asks what is up for itself (#9482's round).
+    A cell's page asked for makes no door of it under Cells either: the walk was made before
+    the launcher was asked whether it was in use, so the link refused left the cell's page as
+    a row of Cells, which lists it only behind its fold (a council, 2026-12-14).
     """
     in_use = {"done": False, "said": "the launcher is in use, so the link opened nothing"}
     links = (
@@ -3567,6 +3570,9 @@ def test_a_link_opens_nothing_over_the_launcher_or_the_line_joel_has_up(shell: S
         ("network", "repo.core-nix"),
         ("machine", here()),
         ("machine", "skiff.gone"),
+        ("place", "health"),
+        ("place", "cell/LISTEN/page"),
+        ("place", "cell/GONE01/page"),
     )
     opened(shell)
     shell.type_in("listening")
@@ -3587,6 +3593,14 @@ def test_a_link_opens_nothing_over_the_launcher_or_the_line_joel_has_up(shell: S
     finally:
         shell.as_account(shell.ipc("line"))
         shell.launcher_until(lambda shown: not shown["line"]["up"])
+    opened(shell)
+    shell.step_in()
+    shell.launcher_until(
+        lambda shown: shown["held"] == ["agents", "Cells"] and "Quiet" in shown["rows"]
+    )
+    listed = shell.showing()["rows"]
+    assert "Listening Quest" not in listed, f"a link refused left its page in Cells: {listed}"
+    shell.close_launcher()
 
 
 def test_what_a_link_opens_drops_keys_at_first_and_takes_no_return_before_a_key(
