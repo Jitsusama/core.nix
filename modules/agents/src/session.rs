@@ -713,35 +713,20 @@ mod tests {
     }
 
     #[test]
-    fn a_place_in_line_is_the_nearest_a_waiting_job_says() {
-        let mine = json!({"session": "s-1"});
-        let job = |state: &str, place: u64| json!({"owner": mine, "state": state, "place": place});
-        let jobs = [
-            job("waiting", 0),
-            job("waiting", 5),
-            job("running", 1),
-            job("waiting", 2),
-        ];
-        assert_eq!(
-            place_in_line(&jobs, "s-1"),
-            Some(2),
-            "the nearest of those waiting that say a place, wherever it is listed"
-        );
-        assert_eq!(
-            place_in_line(&jobs[..1], "s-1"),
-            None,
-            "a place of 0 is no place in line"
-        );
-    }
-
-    #[test]
     fn a_session_waits_where_its_first_waiting_job_stands() {
         let jobs = [
             json!({"owner": {"session": "s-1"}, "state": "running", "place": 0}),
             json!({"owner": {"session": "s-1"}, "state": "waiting", "place": 3}),
             json!({"owner": {"session": "s-2"}, "state": "waiting", "place": 1}),
             json!({"owner": {"session": ""}, "state": "waiting", "place": 4}),
+            json!({"owner": {"session": "s-1"}, "state": "waiting", "place": 2}),
+            json!({"owner": {"session": "s-4"}, "state": "waiting", "place": 0}),
         ];
+        assert_eq!(
+            (place_in_line(&jobs, "s-1"), place_in_line(&jobs, "s-4")),
+            (Some(2), None),
+            "the nearest place its waiting jobs say, wherever listed; a place of 0 is none"
+        );
         assert_eq!(in_line(&jobs, "s-1"), Some(3));
         assert_eq!(in_line(&jobs, "s-3"), None);
         assert_eq!(
