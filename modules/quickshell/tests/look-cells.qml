@@ -1119,14 +1119,17 @@ QtObject {
         const opens = [`${site}/disk/`, `${site}/`, `${site}/disk/?u=//x/./y`,
             `${site}/mycelium/#cell=P`, `${site}/disk/#x//y/./z`,
             `${site}/becoming-a-mycelium/map.html`, `${site}/a/v1.2/`, `${site}/./disk/`,
-            `${site}/disk/../system/`, `${site}/disk/..`, `${site}/notes/v1%2e2.html`];
+            `${site}/disk/../system/`, `${site}/disk/..`, `${site}/notes/v1%2e2.html`,
+            `${site}/.hidden`, `${site}/%2fdisk`, `${site}/a/%2F/b`];
         expect("a page of this machine's own sites opens here as one on the web does: a "
-            + "query or a fragment after it free, a dot in a step or a step of dots in it",
+            + "query or a fragment after it free, a dot in a step, a step of dots, a name "
+            + "that opens with a dot or an escaped slash in it",
             opens.map(led), opens.map(one => [["page", one]]));
         const shut = ["http://sites.localhost:8485/disk/", `steam://run/1?u=${site}/`,
             "http://sites.localhost/disk/", `${site}@evil.example/`, `${site}/a@b`,
             `${site}/a\\b`, "http://localhost:8484/disk/", "HTTP://sites.localhost:8484/disk/",
-            `${site}/disk/?a@b`, `${site}/disk/#a b`, `${site}/disk/?a\\b`];
+            `${site}/disk/?a@b`, `${site}/disk/#a b`, `${site}/disk/?a\\b`,
+            "http://sitesxlocalhost:8484/disk/", `${site}/a b`];
         expect("nothing near a page of this machine's own sites opens here: another port or "
             + "host, an account ahead of it or in it, a backslash, a blank, or anything "
             + "ahead of the address, in its path or after it",

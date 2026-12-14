@@ -45,7 +45,9 @@ const SITE = /^http:\/\/sites\.localhost:8484\/([^\s\\@?#]*)(?:[?#][^\s\\@]*)?$/
 // holds two together. A browser may ask for one as a path begun by two slashes, at once or
 // once it has folded the steps of dots ahead of them away, and the sites may answer that by
 // sending the browser on to a host named as what follows them. A step of dots alone makes
-// no such path, since folding takes steps away and leaves none empty, so it opens.
+// no such path: folding takes steps away and leaves none empty but the last, which begins
+// nothing, so it opens. An escaped slash opens too, since a browser asks for it as written
+// and the sites send it on, where they do, to the path as it was asked.
 const EMPTY_STEP = /^\/|\/\//u;
 // A pull request's address, as ForYou.js's pointsAt reads one, and what a want may call
 // its look.
