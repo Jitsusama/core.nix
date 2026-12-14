@@ -19,9 +19,12 @@
 //! It lets a head by where it names that head, a main whose
 //! `harness/` is origin's main's still, the folder git makes here of
 //! origin's main and the head, and the id git gives origin's main's
-//! copy of the rules. That the two moved no path of the folder both
-//! is asked of git here as well, though the run refuses such a pair:
-//! the file is all that is read of the run.
+//! copy of the rules. That the two moved no path of the folder both,
+//! and that every path of the folder git makes is as one of them left
+//! it, is asked of git here as well, though the run refuses such a
+//! pair: the file is all that is read of the run. A path git follows
+//! across the folder's edge, moved by one and changed by the other, is
+//! so found though neither moved it under the folder both.
 //!
 //! It stands beside the head's own pass and never in its place: that
 //! is read from `HARNESS_GATE_OUT` as ever, over whichever base its
@@ -34,6 +37,7 @@
 //! it is written in, so it is the head's word as much as the run's,
 //! as a gate's log is.
 
+use std::collections::HashSet;
 use std::fs;
 use std::path::Path;
 
@@ -114,11 +118,11 @@ pub(super) fn read(text: &str) -> Option<Weighed<'_>> {
     })
 }
 
-/// The id git gives `main`'s copy of the rules in the repository at
-/// `repo`, or none where main holds no such file: what git said where
-/// it didn't say.
-fn rules_of(repo: &Path, main: &str) -> Result<Option<String>, String> {
-    let listed = crate::said_at(repo, &["ls-tree", "--full-tree", main, "--", RULES])?;
+/// The id git gives `main`'s copy of the file at `path`, from the top
+/// of the tree, in the repository at `repo`, or none where main holds
+/// no such file: what git said where it didn't say.
+pub(super) fn kept_at(repo: &Path, main: &str, path: &str) -> Result<Option<String>, String> {
+    let listed = crate::said_at(repo, &["ls-tree", "--full-tree", main, "--", path])?;
     // A line of `ls-tree`: the mode, the kind and the id, then a tab
     // and the path.
     let mut named = listed.split(['\t', ' ']);
@@ -128,49 +132,76 @@ fn rules_of(repo: &Path, main: &str) -> Result<Option<String>, String> {
     })
 }
 
-/// The paths of the harness's folder that `main` and `commit` both
-/// moved since `commit` left main, in the repository at `repo`, in
-/// order, a move read as a path gone and a path come.
-fn both_moved(repo: &Path, commit: &str, main: &str) -> Result<Vec<String>, String> {
-    let left = crate::git_at(repo, &["merge-base", main, commit])?;
-    let moved = |by: &str| {
-        let asked = [
-            "diff",
-            "--name-only",
-            "--no-renames",
-            "-z",
-            &left,
-            by,
-            "--",
-            JUDGED,
-        ];
-        crate::gits::names(repo, &asked)
-    };
-    let (mains, heads) = (moved(main)?, moved(commit)?);
-    let mut both: Vec<String> = mains.intersection(&heads).cloned().collect();
-    both.sort_unstable();
-    Ok(both)
+/// The paths of the harness's folder that `from` and `to` hold
+/// otherwise, in the repository at `repo`, a move read as a path gone
+/// and a path come. The folder is named from the top of the tree:
+/// named plainly, git asked from a folder under the top would read
+/// none of it and call any two the same.
+fn moved(repo: &Path, from: &str, to: &str) -> Result<HashSet<String>, String> {
+    let whole = format!(":(top){JUDGED}");
+    let asked = [
+        "diff",
+        "--name-only",
+        "--no-renames",
+        "-z",
+        from,
+        to,
+        "--",
+        &whole,
+    ];
+    crate::gits::names(repo, &asked)
 }
 
-/// The harness's folder in what git makes of `main` and `commit` in
-/// the repository at `repo`, as git names that tree: why none is
-/// named where git makes no one tree of them, or didn't say.
-fn made_of(repo: &Path, commit: &str, main: &str) -> Result<String, String> {
-    let tree = super::super::which::merge_of(repo, main, commit)?
-        .ok_or_else(|| "git makes no one tree of origin's main and the head".to_owned())?;
-    crate::git_at(
+/// The paths in both `one` and `other`, in order.
+fn shared(one: &HashSet<String>, other: &HashSet<String>) -> Vec<String> {
+    let mut both: Vec<String> = one.intersection(other).cloned().collect();
+    both.sort_unstable();
+    both
+}
+
+/// The paths of the harness's folder that `main` and `commit` both
+/// moved since `commit` left main, in the repository at `repo`.
+fn both_moved(repo: &Path, commit: &str, main: &str) -> Result<Vec<String>, String> {
+    let left = crate::git_at(repo, &["merge-base", main, commit])?;
+    Ok(shared(
+        &moved(repo, &left, main)?,
+        &moved(repo, &left, commit)?,
+    ))
+}
+
+/// The paths of the harness's folder that `tree`, what git makes of
+/// `main` and `commit`, holds as neither of them left it, in the
+/// repository at `repo`: a file no gate ran, on either side.
+fn as_neither(repo: &Path, tree: &str, commit: &str, main: &str) -> Result<Vec<String>, String> {
+    Ok(shared(
+        &moved(repo, main, tree)?,
+        &moved(repo, commit, tree)?,
+    ))
+}
+
+/// What git makes of `main` and `commit` in the repository at `repo`,
+/// as git names that tree, and the harness's folder in it: none where
+/// git makes no one tree of them, and what git said where it didn't
+/// say.
+fn made_of(repo: &Path, commit: &str, main: &str) -> Result<Option<(String, String)>, String> {
+    let Some(tree) = super::super::which::merge_of(repo, main, commit)? else {
+        return Ok(None);
+    };
+    let folder = crate::git_at(
         repo,
         &["rev-parse", "--verify", &format!("{tree}:{JUDGED}")],
-    )
+    )?;
+    Ok(Some((tree, folder)))
 }
 
 /// Whether `weighed`, what a merged run's file names, is of `commit`
 /// and of what would land on `main` in the repository at `repo`, by
-/// main's `rules`: what is wrong with it where it isn't.
+/// main's `rules` and the folder git `made` of the two: what is wrong
+/// with it where it isn't.
 fn stands(
     repo: &Path,
     (commit, main): (&str, &str),
-    rules: &str,
+    (rules, made): (&str, &str),
     weighed: &Weighed,
 ) -> Result<(), String> {
     if weighed.head != commit {
@@ -200,13 +231,12 @@ fn stands(
             short(rules)
         ));
     }
-    let made = made_of(repo, commit, main)?;
     if weighed.made != made {
         return Err(format!(
             "it weighed the folder {}, and what git makes here of origin's main and the head \
              holds {JUDGED}/ as {}",
             short(weighed.made),
-            short(&made)
+            short(made)
         ));
     }
     Ok(())
@@ -222,14 +252,33 @@ pub fn lets(
     named: Option<&Path>,
 ) -> Result<String, Unweighed> {
     let unread = |why: String| Unweighed::Never(format!("git didn't say what one would: {why}"));
-    let Some(rules) = rules_of(repo, main).map_err(unread)? else {
-        return Err(Unweighed::Unoffered);
+    let Some(rules) = kept_at(repo, main, RULES).map_err(unread)? else {
+        return Err(named.map_or(Unweighed::Unoffered, |_| {
+            Unweighed::Never(format!(
+                "origin's main holds no {RULES} to run over what git makes of the two, so \
+                 the folder {FOLDER} names is read by nothing"
+            ))
+        }));
     };
     let both = both_moved(repo, commit, main).map_err(unread)?;
     if let Some(such) = both.first() {
         return Err(Unweighed::Never(format!(
             "both moved {} path(s) of {JUDGED}/ since the head left main, such as {}",
             both.len(),
+            super::super::plainly(such)
+        )));
+    }
+    let Some((tree, made)) = made_of(repo, commit, main).map_err(unread)? else {
+        return Err(Unweighed::Never(
+            "git makes no one tree of origin's main and the head".to_owned(),
+        ));
+    };
+    let neither = as_neither(repo, &tree, commit, main).map_err(unread)?;
+    if let Some(such) = neither.first() {
+        return Err(Unweighed::Never(format!(
+            "what git makes of the two holds {} path(s) of {JUDGED}/ as neither origin's \
+             main nor the head left them, such as {}",
+            neither.len(),
             super::super::plainly(such)
         )));
     }
@@ -251,7 +300,7 @@ pub fn lets(
              merged TREE`, `rules ID` and `rc=0`"
         ))
     })?;
-    stands(repo, (commit, main), &rules, &weighed).map_err(not)?;
+    stands(repo, (commit, main), (&rules, &made), &weighed).map_err(not)?;
     Ok(format!(
         "origin's main has moved {JUDGED}/ since the head left it, no path of it the head \
          moved too, and main's rules passed over the folder git makes of the two, {} \

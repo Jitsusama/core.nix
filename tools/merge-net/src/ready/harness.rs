@@ -36,7 +36,9 @@
 //! origin's main as the run's last step read it: where main's
 //! `harness` is no longer that base's, the pass is over a harness main
 //! no longer has, and is refused, and a run at the same head names
-//! the newer main.
+//! the newer main. One such pass stands: a head's made early, over an
+//! older main, once main holds what lay under the head
+//! (`harness/stacked.rs`).
 //!
 //! The gate runs the head's folder as it stands and merges nothing,
 //! so a head behind a main that moved `harness/` after the head left
@@ -45,7 +47,7 @@
 //! main's, no pass at that head lets it by alone. It merges where a
 //! kept run weighed the folder git makes of the two by main's rules
 //! as well (`harness/merged.rs`), and its pass is then read over
-//! whichever base it named. With no such run it is refused before
+//! whichever base it named that main holds. With no such run it is refused before
 //! any folder of a pass is read, and told to be made again on main.
 //!
 //! The two gates leave files of the same names, so the log is held to
@@ -88,6 +90,16 @@ pub(super) const JUDGES: &str = "the folder harness, judged";
 const PROGRAM: &str = "harness/scripts/merge-gate.sh";
 
 pub mod merged;
+mod stacked;
+
+/// What a pass's log says of the base its run judged the head
+/// against.
+pub struct Based<'a> {
+    /// The base's whole name.
+    pub name: &'a str,
+    /// Whether the log says its run held nothing against the base.
+    pub unheld: bool,
+}
 
 /// What is asked of main since a head left it: whether main has the
 /// `harness` folder it had then, and, where it hasn't, whether a
@@ -136,14 +148,15 @@ pub fn barred(commit: &str, files: &[String]) -> Option<String> {
 }
 
 /// Whether `left` is a pass of `commit`'s own over a base `stands`
-/// lets by: what is wrong with it where it isn't. A log without the
-/// harness's gate's own line is another gate's, and a base that isn't
-/// a commit's whole name is asked of nothing.
+/// lets by, and how that base stands: what is wrong with it where it
+/// isn't. A log without the harness's gate's own line is another
+/// gate's, and a base that isn't a commit's whole name is asked of
+/// nothing.
 pub fn passed(
     commit: &str,
     left: &Left,
-    stands: &dyn Fn(&str) -> Result<(), String>,
-) -> Result<(), String> {
+    stands: &dyn Fn(&Based) -> Result<String, String>,
+) -> Result<String, String> {
     let (log, base) = own_run(commit, left)?;
     if !log.lines().any(|line| line.starts_with(JUDGES)) {
         return Err(format!(
@@ -157,19 +170,41 @@ pub fn passed(
             super::plainly(base)
         ));
     }
-    stands(base)
+    stands(&Based {
+        name: base,
+        unheld: log.lines().any(|line| line == stacked::UNHELD),
+    })
 }
 
-/// Whether the `harness` folder at `base`, the commit a gate's run
-/// judged the head against, is the one `main` has, in the repository
-/// at `repo`: why the pass doesn't stand where it isn't, or where git
-/// didn't say. A tree with no such folder has the same none as
-/// another. Git is asked from the top of the tree: asked from a
-/// folder under it, it would read no harness on either side and call
-/// the two the same.
-fn unmoved(repo: &Path, base: &str, main: &str) -> Result<(), String> {
+/// Whether origin's `main` holds the base a gate's run judged the
+/// head against, in the repository at `repo`: why the pass doesn't
+/// stand where it doesn't. A merged run weighs what lands whatever
+/// main the pass met, but a base of no main's line is no run of the
+/// gate against this repository's main at all.
+fn on_main(repo: &Path, base: &str, main: &str) -> Result<(), String> {
+    crate::git_at(repo, &["merge-base", "--is-ancestor", base, main])
+        .map(|_| ())
+        .map_err(|_| {
+            format!(
+                "its run judged the head against {}, which origin's main doesn't hold, \
+                 so it is no pass over a main of this repository's",
+                short(base)
+            )
+        })
+}
+
+/// How the pass over `based`, the commit a gate's run judged the head
+/// against, stands for `commit` on `main` in the repository at
+/// `repo`: its `harness` folder is the one main has, or it is a
+/// stacked head's made early (`stacked`). Why the pass doesn't stand
+/// where neither holds, or where git didn't say. A tree with no such
+/// folder has the same none as another. Git is asked from the top of
+/// the tree: asked from a folder under it, it would read no harness
+/// on either side and call the two the same.
+fn unmoved(repo: &Path, based: &Based, (main, commit): (&str, &str)) -> Result<String, String> {
+    let base = based.name;
     let at = |commit: &str| folder_at(repo, commit);
-    let based = at(base).map_err(|why| {
+    let theirs = at(base).map_err(|why| {
         format!(
             "the base its run named, {}, wasn't read here: {why}",
             short(base)
@@ -177,14 +212,20 @@ fn unmoved(repo: &Path, base: &str, main: &str) -> Result<(), String> {
     })?;
     let mains =
         at(main).map_err(|why| format!("origin's main wasn't read for its {JUDGED}/: {why}"))?;
-    if based == mains {
-        return Ok(());
+    if theirs == mains {
+        return Ok(format!("over a base whose {JUDGED}/ is main's still"));
     }
-    Err(format!(
+    let moved = format!(
         "its run judged the head against {}, and origin's main has moved {JUDGED}/ since, \
          so it is a pass over a harness main no longer has",
         short(base)
-    ))
+    );
+    stacked::stands(repo, based, main, commit).map_err(|why| match why {
+        None => moved.clone(),
+        Some(why) => format!(
+            "{moved}; nor does it stand as a pass made early over an older main, since {why}"
+        ),
+    })
 }
 
 /// What git lists of the `harness` folder at `commit`, from the top
@@ -241,14 +282,14 @@ fn refusal(commit: &str, moved: &str, why: &str) -> String {
 /// told of a pass that stands, nothing where none is
 /// asked, and the refusal where one is owed or where no pass could
 /// let the change by. A head main moved the harness under is let by
-/// where a merged run is `weighed` to, and its pass's base is then
-/// asked nothing.
+/// where a merged run is `weighed` to, and `stands` is then told so
+/// with the base.
 pub fn judged(
     commit: &str,
     files: &[String],
     named: Option<&Path>,
     (cut, weighed): Since,
-    stands: &dyn Fn(&str) -> Result<(), String>,
+    stands: &dyn Fn(&Based, bool) -> Result<String, String>,
 ) -> Result<Option<String>, String> {
     if let Some(never) = barred(commit, files) {
         return Err(never);
@@ -278,15 +319,14 @@ pub fn judged(
     };
     let shown = super::plainly(&folder.display().to_string());
     let left = left_in(folder, commit);
-    let based: &dyn Fn(&str) -> Result<(), String> =
-        if over.is_some() { &|_| Ok(()) } else { stands };
-    match (passed(commit, &left, based), over) {
-        (Ok(()), None) => Ok(Some(format!(
-            "the harness's gate passed at {}, over a base whose {JUDGED}/ is main's still \
-             ({shown}); that main's copy of the gate ran is its writer's word",
+    let based = |base: &Based| stands(base, over.is_some());
+    match (passed(commit, &left, &based), &over) {
+        (Ok(how), None) => Ok(Some(format!(
+            "the harness's gate passed at {}, {how} ({shown}); that main's copy of the \
+             gate ran is its writer's word",
             short(commit)
         ))),
-        (Ok(()), Some(over)) => Ok(Some(format!(
+        (Ok(_), Some(over)) => Ok(Some(format!(
             "the harness's gate passed at {} ({shown}), and {over}",
             short(commit)
         ))),
@@ -323,7 +363,13 @@ pub fn here(
         (&|| uncut(repo, commit, main), &|| {
             merged::lets(repo, commit, main, folder(merged::FOLDER).as_deref())
         }),
-        &|base| unmoved(repo, base, main),
+        &|based, weighed| {
+            if weighed {
+                on_main(repo, based.name, main).map(|()| String::new())
+            } else {
+                unmoved(repo, based, (main, commit))
+            }
+        },
     )
 }
 
