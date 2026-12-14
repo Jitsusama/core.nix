@@ -11,6 +11,10 @@ import {
 	sayFirstWords,
 } from "../../../../extensions/quest-workflow/lifecycle.ts";
 import {
+	automatedText,
+	START_WORDS_REASON,
+} from "../../../../lib/internal/automated.ts";
+import {
 	FIRST_TEXT_VARIABLE,
 	FIRST_WORDS_VARIABLE,
 	leaveFirstWords,
@@ -25,6 +29,8 @@ let pi: ExtensionAPI;
 let idle: boolean;
 const ctx = { isIdle: () => idle } as unknown as ExtensionContext;
 const settled = () => new Promise((done) => setImmediate(done));
+/** Words a start left bare, as the session says them. */
+const asItsStarts = (words: string) => automatedText(START_WORDS_REASON, words);
 /** Take the words as session_start does, and send them as start's end does. */
 const sayAtStartsEnd = (
 	sessionId: string,
@@ -67,7 +73,7 @@ describe("a session a spawn started", () => {
 		leaveFirstWords("019a-spawned", "carry on with QEST-1", dir);
 		sayAtStartsEnd("019a-spawned");
 		expect(said).toEqual([
-			{ text: "carry on with QEST-1", options: undefined },
+			{ text: asItsStarts("carry on with QEST-1"), options: undefined },
 		]);
 		// Only the record that it took them, for its spawner to look at.
 		expect(readdirSync(dir)).toEqual(["019a-spawned.taken"]);
@@ -82,7 +88,7 @@ describe("a session a spawn started", () => {
 		process.env[FIRST_WORDS_VARIABLE] = "token-1";
 		sayAtStartsEnd("019a-other");
 		expect(sayAtStartsEnd("019a-other")).toBeUndefined();
-		expect(said.map((one) => one.text)).toEqual(["carry on"]);
+		expect(said.map((one) => one.text)).toEqual([asItsStarts("carry on")]);
 		expect(process.env[FIRST_WORDS_VARIABLE]).toBeUndefined();
 	});
 
@@ -99,7 +105,7 @@ describe("a session a spawn started", () => {
 		leaveFirstWords("019a-busy", "carry on", dir);
 		sayAtStartsEnd("019a-busy");
 		expect(said).toEqual([
-			{ text: "carry on", options: { deliverAs: "followUp" } },
+			{ text: asItsStarts("carry on"), options: { deliverAs: "followUp" } },
 		]);
 	});
 
@@ -184,6 +190,6 @@ describe("a session a spawn started", () => {
 		await new Promise((done) => setTimeout(done, 5));
 		expect(said).toEqual([]);
 		send?.();
-		expect(said.map((one) => one.text)).toEqual(["carry on"]);
+		expect(said.map((one) => one.text)).toEqual([asItsStarts("carry on")]);
 	});
 });

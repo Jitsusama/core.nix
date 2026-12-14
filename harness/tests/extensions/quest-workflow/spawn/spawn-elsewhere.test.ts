@@ -24,6 +24,7 @@ import {
 } from "../../../../extensions/quest-workflow/verbs/spawn-held.ts";
 import { placementFence } from "../../../../extensions/quest-workflow/verbs/spawn-stage.ts";
 import { launchHints } from "../../../../lib/core/session/index.ts";
+import { startWordsOf } from "../../../../lib/internal/automated.ts";
 import {
 	type DeclaredFence,
 	type FenceDeclaration,
@@ -756,9 +757,10 @@ describe("a held spawn on this machine", () => {
 });
 
 describe("a session started with its first words", () => {
-	it("takes them from its environment once, as words to say", () => {
+	it("takes them from its environment once, as a start's words to say", () => {
 		vi.stubEnv(FIRST_TEXT_VARIABLE, "Carry on with QEST-1.");
-		expect(launchHints().firstWords).toBe("Carry on with QEST-1.");
+		const words = launchHints().firstWords ?? "";
+		expect(startWordsOf(words)).toBe("Carry on with QEST-1.");
 		expect(
 			process.env[FIRST_TEXT_VARIABLE],
 			"taken, so a pi it starts isn't told them too",
