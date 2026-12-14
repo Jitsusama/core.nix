@@ -142,3 +142,100 @@ impl Standing {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use crate::swarm::Swarm;
+    use crate::swarm::steers::{Act, aim};
+    use crate::swarm::tests::swarm;
+
+    /// The harbour's swarm with one more session, which parked: addressed
+    /// `address`, titled `title`, a member of Harbour, and paused as it
+    /// parked where `paused` says.
+    fn with_a_park(address: &str, title: &str, paused: bool) -> Swarm {
+        let mut swarm = swarm();
+        let id = format!("s-{}", address.to_lowercase());
+        let mut presence = json!({"state": "parked"});
+        if paused {
+            presence["paused"] = json!(true);
+        }
+        swarm.sessions.push(json!({
+            "key": format!("session:{id}"), "id": id, "address": address,
+            "title": title, "state": "ended", "presence": presence,
+        }));
+        if let Some(members) = swarm.teams[1]["members"].as_array_mut() {
+            members.push(json!(id));
+        }
+        swarm
+    }
+
+    /// The addresses `act`, aimed at what `asked` names, reaches, or why
+    /// it reaches none.
+    fn reached(swarm: &Swarm, act: Act, asked: &str) -> Result<Vec<String>, String> {
+        let aimed = aim(swarm, act, asked)?;
+        Ok((aimed.sessions.into_iter())
+            .map(|each| each.address)
+            .collect())
+    }
+
+    // A refused pause hands over no command that would resume another:
+    // an address two sessions are listed by finds the first of them.
+    // Both are listed by TIDE, since PAUSE is an act's word, which no
+    // call is named by whoever it finds.
+    #[test]
+    fn a_pause_of_one_paused_already_names_no_call_that_reaches_another() {
+        let mut swarm = swarm();
+        let other = json!({"key": "session:s-other", "id": "s-other", "address": "TIDE",
+                           "title": "Listed first", "state": "idle"});
+        swarm.sessions.insert(0, other);
+        for one in &mut swarm.sessions {
+            if one["id"] == "s-pause" {
+                one["address"] = json!("TIDE");
+            }
+        }
+        assert_eq!(
+            reached(&swarm, Act::Pause, "paused one"),
+            Err("Paused one is paused already".to_owned()),
+            "its address finds the other first, so the refusal names no call"
+        );
+    }
+
+    // No wake reaches a machine out of reach, so no act names a session
+    // there, whatever its presence said last of a park or a pause.
+    #[test]
+    fn a_session_out_of_reach_that_parked_paused_is_named_by_no_act() {
+        let mut swarm = with_a_park("NAPS", "Napping one", true);
+        if let Some(far) = swarm.sessions.last_mut() {
+            far["state"] = json!("unreachable");
+        }
+        assert_eq!(
+            reached(&swarm, Act::Resume, "NAPS"),
+            Err("nothing in the swarm is named NAPS".to_owned()),
+            "one out of reach is not found by its address"
+        );
+        assert_eq!(
+            reached(&swarm, Act::Resume, "harbour"),
+            Ok(vec!["PAUSE".to_owned()]),
+            "and a resume of its team passes it by"
+        );
+    }
+
+    // The swarm's acts name the sessions that run. One that parked gave
+    // its memory back and waits to be woken, and is named by none.
+    #[test]
+    fn a_session_that_parked_and_is_not_paused_is_named_by_no_act() {
+        let swarm = with_a_park("DOZE", "Dozing one", false);
+        assert_eq!(
+            reached(&swarm, Act::Resume, "DOZE"),
+            Err("nothing in the swarm is named DOZE".to_owned()),
+            "one that parked unpaused is not found by its address"
+        );
+        assert_eq!(
+            reached(&swarm, Act::Pause, "harbour"),
+            Ok(["LEAD", "BUSY", "ASK"].map(str::to_owned).to_vec()),
+            "and a pause of its team passes it by"
+        );
+    }
+}

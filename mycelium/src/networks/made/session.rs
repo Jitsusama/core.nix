@@ -245,6 +245,18 @@ mod tests {
         Mycelium::of("work", &[], sessions, &machines)
     }
 
+    /// The cells of `mycelium` as a list drawn 80 columns wide, without
+    /// colour.
+    fn drawn(mycelium: &Mycelium) -> String {
+        let look = Look {
+            width: 80,
+            colour: false,
+            now: jiff::Timestamp::UNIX_EPOCH.to_zoned(jiff::tz::TimeZone::UTC),
+            shapes: Shapes::default(),
+        };
+        crate::networks::cells(mycelium, &look, true, &[])
+    }
+
     // A presence stays a day once its session ended, so its peers hear
     // of the end. A machine going out of reach in that day changes
     // nothing of it: the session ran, and is over.
@@ -342,14 +354,7 @@ mod tests {
     #[test]
     fn a_drawn_list_keeps_a_session_out_of_reach_on_a_line_that_says_so() {
         let mark = json!({"unreachableSince": MARKED});
-        let mycelium = with_tern(&[on_tern("FAR001", 1, "unreachable", &mark)]);
-        let look = Look {
-            width: 80,
-            colour: false,
-            now: jiff::Timestamp::UNIX_EPOCH.to_zoned(jiff::tz::TimeZone::UTC),
-            shapes: Shapes::default(),
-        };
-        let drawn = crate::networks::cells(&mycelium, &look, true, &[]);
+        let drawn = drawn(&with_tern(&[on_tern("FAR001", 1, "unreachable", &mark)]));
         let line = drawn.lines().find(|line| line.contains("FAR001"));
         assert_eq!(
             line.map(|line| line.contains("out of reach")),
@@ -406,6 +411,93 @@ mod tests {
             counts(&with_tern(&[busy]), "unreachable"),
             Some(0),
             "and a network with none out of reach says so"
+        );
+    }
+
+    /// What a session that asks its person says it wants.
+    fn asking() -> Value {
+        json!({"kind": "question", "said": "Which tide?"})
+    }
+
+    // A parked session's record still says what it asked, and its cell
+    // says it too, standing dormant all the same.
+    #[test]
+    fn a_parked_session_that_asks_its_person_stands_dormant_and_says_what_it_asks() {
+        let mut parked = on_tern("NAPS01", 1, "ended", &json!({"state": "parked"}));
+        parked["wants"] = asking();
+        let cell = said(&parked);
+        assert_eq!(
+            (&cell["standing"], &cell["asks"]),
+            (&json!("dormant"), &json!("Which tide?")),
+            "one that parked stands dormant, and its cell says what it asks: {cell}"
+        );
+    }
+
+    #[test]
+    fn a_paused_session_that_asks_its_person_stands_needing_them() {
+        let mut asks = on_tern("ASKS01", 1, "idle", &json!({"state": "paused"}));
+        asks["wants"] = asking();
+        let cell = said(&asks);
+        assert_eq!(
+            cell["standing"],
+            json!("needs-you"),
+            "what its person is asked is said before its pause: {cell}"
+        );
+    }
+
+    #[test]
+    fn a_paused_session_out_of_reach_stands_out_of_reach() {
+        let presence = json!({"state": "paused", "unreachableSince": MARKED});
+        let cell = said(&on_tern("FAR001", 1, "unreachable", &presence));
+        assert_eq!(
+            cell["standing"],
+            json!("unreachable"),
+            "out of reach is said before paused, since no resume reaches it: {cell}"
+        );
+    }
+
+    // A paused session waits on its person's resume, so its network is
+    // read before one whose sessions only run. A repository is a
+    // network once two cells share it.
+    #[test]
+    fn a_network_whose_worst_is_paused_is_listed_before_one_whose_worst_moves() {
+        let in_heron = |address: &str, n: u8| {
+            let mut busy = on_tern(address, n, "busy", &json!({}));
+            busy["groups"] = json!(["repo.heron"]);
+            busy
+        };
+        let held = on_tern("HELD01", 3, "idle", &json!({"paused": true}));
+        let calm = on_tern("CALM01", 4, "idle", &json!({}));
+        let mycelium = with_tern(&[in_heron("BUSY01", 1), in_heron("BUSY02", 2), held, calm]);
+        let place = |name: &str| mycelium.networks.iter().position(|each| each.name == name);
+        let skiff = place("repo.skiff");
+        let heron = place("repo.heron");
+        assert_eq!(
+            skiff.zip(heron).map(|(skiff, heron)| skiff < heron),
+            Some(true),
+            "repo.skiff, holding the paused one, is listed before repo.heron: {skiff:?} {heron:?}"
+        );
+    }
+
+    // One that parked gave its memory back, paused or not, and a double
+    // is flagged of sessions that live.
+    #[test]
+    fn a_paused_session_that_parked_doubles_no_other_on_its_quest() {
+        let sessions = [
+            on_tern(
+                "NAPS01",
+                1,
+                "ended",
+                &json!({"state": "parked", "paused": true}),
+            ),
+            on_tern("BUSY01", 2, "busy", &json!({})),
+        ];
+        let mycelium = with_tern(&sessions);
+        let doubles = mycelium.cell("BUSY01").map(|busy| busy.doubles.is_some());
+        assert_eq!(
+            doubles,
+            Some(false),
+            "the one that runs is a cell, and is told of no double"
         );
     }
 }

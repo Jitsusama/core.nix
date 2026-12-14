@@ -13,7 +13,7 @@ use super::{
 
 /// A look 72 columns wide, without colour, at 17:00 on Thursday
 /// 12 November 2026, in UTC.
-fn look() -> Look {
+pub(super) fn look() -> Look {
     Look {
         width: 72,
         colour: false,
@@ -27,7 +27,7 @@ fn look() -> Look {
 }
 
 /// A team record keyed by `address`.
-fn team_of(address: &str, title: &str, within: Option<&str>, fields: &Value) -> Value {
+pub(super) fn team_of(address: &str, title: &str, within: Option<&str>, fields: &Value) -> Value {
     let mut team = json!({
         "key": format!("team:{address}"),
         "kind": "team",

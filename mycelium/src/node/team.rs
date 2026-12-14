@@ -379,6 +379,8 @@ mod tests {
     use super::teams;
     use crate::record::{Landing, Session, State, Want};
 
+    mod paused;
+
     /// A session `id` standing as `state`, answering to `orchestrator`, on
     /// `quest`, hearing `groups`.
     fn session(
