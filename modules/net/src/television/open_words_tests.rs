@@ -14,12 +14,12 @@ const NETFLIX: &str = "3201907018807";
 /// An act's end with Netflix not standing as asked: with what failed in
 /// place of the TV's answer, where none came, and whether it was heard
 /// from after.
-fn unsettled_with(unanswered: Option<&str>, heard: bool) -> Result<(App, Ended), Unacted> {
+fn unsettled_with(unanswered: Option<&str>, heard: bool) -> (App, Ended) {
     let ended = Ended::Unsettled {
         unanswered: unanswered.map(str::to_owned),
         heard,
     };
-    Ok((app(NETFLIX, "Netflix", true, false), ended))
+    (app(NETFLIX, "Netflix", true, false), ended)
 }
 
 #[test]
@@ -79,22 +79,22 @@ fn only_an_app_standing_as_asked_ends_an_act_as_done() {
         ),
         (
             "taken and heard",
-            unsettled_with(None, true),
+            Ok(unsettled_with(None, true)),
             Err(Exit::TryAgain),
         ),
         (
             "taken, unheard",
-            unsettled_with(None, false),
+            Ok(unsettled_with(None, false)),
             Err(Exit::TryAgain),
         ),
         (
             "unanswered, heard",
-            unsettled_with(Some("timed out"), true),
+            Ok(unsettled_with(Some("timed out"), true)),
             Err(Exit::TryAgain),
         ),
         (
             "unanswered and unheard",
-            unsettled_with(Some("timed out"), false),
+            Ok(unsettled_with(Some("timed out"), false)),
             Err(Exit::TryAgain),
         ),
         ("unnamed", Err(Unacted::Unnamed(0)), Err(Exit::NotFound)),
@@ -123,22 +123,22 @@ fn the_wait_ends_by_what_is_known_and_never_gainsays_the_failure_under_it() {
         ),
         (
             Act::Open,
-            unsettled_with(None, true),
+            Ok(unsettled_with(None, true)),
             Err("Netflix isn't on screen yet"),
         ),
         (
             Act::Close,
-            unsettled_with(Some("timed out"), true),
+            Ok(unsettled_with(Some("timed out"), true)),
             Err("Netflix is still running"),
         ),
         (
             Act::Close,
-            unsettled_with(None, false),
+            Ok(unsettled_with(None, false)),
             Err("Living stopped answering"),
         ),
         (
             Act::Open,
-            unsettled_with(Some("timed out"), false),
+            Ok(unsettled_with(Some("timed out"), false)),
             Err("Living stopped answering"),
         ),
         (

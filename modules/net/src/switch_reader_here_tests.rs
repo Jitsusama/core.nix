@@ -21,8 +21,8 @@ fn a_box_at_the_address_that_isnt_the_switch_is_never_sent_the_password() {
     let unlisted = "no hardware address is listed for its address, so its password wasn't sent";
     let another = format!(
         "its address answers from 02:00:00:00:00:99, not the switch's 02:00:00:00:00:3a, so \
-         its password wasn't sent{AWAY}a switch replaced at home is learned anew by removing \
-         it there"
+         its password wasn't sent{AWAY}a switch replaced is learned anew by removing it at \
+         home"
     );
     let lost = format!(
         "the hardware address kept for it is empty, so its password wasn't sent{AWAY}remove it \
