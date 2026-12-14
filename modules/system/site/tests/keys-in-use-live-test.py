@@ -12,14 +12,22 @@ nothing else, with a row open behind it still open; a press beside it must put i
 a press on it must not; the head's Keys pressed again must put it away. The look is two keys
 from anywhere: Tab with the list up must go to the look worn, which is ringed, where an
 arrow wears another with the list still up and the cursor where it was; Tab from there, or
-Shift and Tab, must put the list away with focus back where it was.
+Shift and Tab, must put the list away with focus back where it was. And a browser from
+before popovers, which can show no such list, must still answer the page's own keys.
 """
 
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
-from keys_sheet import MEASURED, beside_its_daemon, is_open, opened_at, stands_live
+from keys_sheet import (
+    BEFORE_POPOVERS,
+    MEASURED,
+    beside_its_daemon,
+    is_open,
+    opened_at,
+    stands_live,
+)
 from live_page import SIZES
 from playwright.sync_api import Browser, Page, expect
 
@@ -180,3 +188,16 @@ def test_tab_reaches_the_look_worn_and_from_there_puts_the_list_away(
     walked.keyboard.press(back)
     is_open(walked, f"{back} from the look left the list up", still=False)
     expect(walked.locator(OUTLINE), f"{back} from the look didn't put focus back").to_be_focused()
+
+
+def test_a_browser_from_before_popovers_keeps_the_pages_own_keys(walked: Page) -> None:
+    walked.add_init_script(BEFORE_POPOVERS)
+    walked.reload()
+    stands_live(walked)
+    walked.locator(OUTLINE).focus()
+    start = where(walked)
+    # The key that would show the list is pressed first: it must do nothing, and throw nothing.
+    walked.keyboard.press("?")
+    walked.keyboard.press("j")
+    has_stepped(walked, start, "j didn't step where no popover is known")
+    is_open(walked, "a list its browser can't put away was shown", still=False)

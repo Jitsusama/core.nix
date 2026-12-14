@@ -14,7 +14,8 @@ it comes, is set in the reader's own size of type on the home and on a page to
 read, Tab reaches the look, where the arrows choose one and leave the cursor
 where it was, and the look chosen holds on the next visit. A document placed
 with a list of keys written by hand, a dialog, and no sheet of the kit's but
-its switch's, is shown the kit's card in its place. Its mark is drawn in each look's
+its switch's, is shown the kit's card in its place, and in a browser from before
+popovers keeps its own keys. Its mark is drawn in each look's
 own tint from the kit. It passes the web-design skill's page checks at a
 phone's width and a desk's in both looks, which wait for a face still on its
 way before they measure, and anything it logs fails it. A
@@ -34,6 +35,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
+from keys_sheet import BEFORE_POPOVERS
 from live_page import HELD_BY, LOOKS, SIZES, Opened, serving
 from playwright.sync_api import Browser, Page, expect
 
@@ -297,6 +299,27 @@ def test_a_placed_documents_own_dialog_is_shown_as_the_kits_card(
         expect(page.locator(".part h2:focus"), "j under the list didn't step").to_have_count(1)
         page.locator("button.help").click()
         expect(keys, "the document's own \"?\" doesn't show the card").to_be_visible()
+    finally:
+        opened.close()
+
+
+def test_a_document_in_a_browser_from_before_popovers_keeps_its_keys(
+    browser: Browser, home: str
+) -> None:
+    """Where no popover is known the card stays away, nothing is thrown and j still steps."""
+    opened = Opened(
+        browser,
+        f"{home}egret/",
+        SIZES[-1],
+        "dark",
+        before=lambda page: page.add_init_script(BEFORE_POPOVERS),
+    )
+    try:
+        page = opened.page
+        page.keyboard.press("?")
+        page.locator("button.help").click()
+        page.keyboard.press("j")
+        expect(page.locator(".part h2:focus"), "j didn't step with no popover").to_have_count(1)
     finally:
         opened.close()
 

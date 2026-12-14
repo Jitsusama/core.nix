@@ -85,8 +85,10 @@ interface Down {
  * keys `j` and Escape its own. The list is a popover as a browser keeps
  * one: shown and put away by its own two methods, and it says which. What
  * stands in it is the look worn, which takes focus and counts each time.
+ * Where `popovers` is false the browser is one from before them: the list
+ * has no way to be shown, and asking whether it is up throws.
  */
-function listening() {
+function listening(popovers = true) {
   let heard: ((event: unknown) => void) | undefined;
   Object.assign(globalThis, {
     Element: Stood,
@@ -120,6 +122,12 @@ function listening() {
     contains: (target: unknown) => target === inside,
     querySelector: () => worn,
   };
+  if (!popovers) {
+    Reflect.deleteProperty(list, "togglePopover");
+    list.matches = (selector: string): boolean => {
+      throw new SyntaxError(`'${selector}' is not a valid selector`);
+    };
+  }
   const did: string[] = [];
   const does = (key: string) => (): number => did.push(key);
   const own: Actions = { j: does("j"), Escape: does("Escape") };
@@ -248,6 +256,14 @@ it("a page that has ended listens for nothing", () => {
   assert.equal(hears(), false, "the page still listens once it has ended");
   strike("?");
   assert.equal(list.up, false, "a page that ended showed its list");
+});
+
+it("a list its browser can't show is passed over, and the page's keys still answer", () => {
+  const { list, did, strike } = listening(false);
+  assert.equal(strike("?"), false, "the page took ? with no list to show");
+  assert.equal(strike("j"), true, "the browser was left to answer j");
+  assert.deepEqual(did, ["j"], "the page's own key did nothing");
+  assert.equal(list.up, false, "a list its browser can't show was shown");
 });
 
 it("a key the page doesn't name is nothing, even one every object answers to", () => {
