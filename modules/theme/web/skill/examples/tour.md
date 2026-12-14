@@ -61,7 +61,7 @@ list behind the one "?" the sample opens with. Trimmed, wrapped at 80:
 ```html
 <header class="head">
   <button type="button" class="help" aria-label="? Keys and look"
-    aria-haspopup="dialog" commandfor="keys" command="show-modal">?</button>
+    popovertarget="keys">?</button>
   <svg class="ornament" width="240" height="56" viewBox="0 0 240 56"
        aria-hidden="true">
     <path d="M8 36 C 52 36, 78 34, 98 28" fill="none"

@@ -231,12 +231,13 @@ A live site built by `localSite` copies nothing: the sites' server holds
 one copy for every live site at `/local-sites/web/`, so the browser
 fetches the fonts once for them all. Its page, served one folder deep,
 loads the same lines from there, preloads included, and the build refuses
-a page still loading its own `kit/`:
+a page still loading its own `kit/`. Its head's sheet is
+`quiet-head.css`, the head he took, which all five live pages link:
 
 ```html
 <link rel="stylesheet" href="../local-sites/web/theme.css">
 <link rel="stylesheet" href="../local-sites/web/base.css">
-<link rel="stylesheet" href="../local-sites/kit/head.css">
+<link rel="stylesheet" href="../local-sites/kit/quiet-head.css">
 <link rel="stylesheet" href="site.css">
 <link rel="preload" href="../local-sites/web/fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="../local-sites/web/fonts/fraunces-italic.woff2" as="font" type="font/woff2" crossorigin>
@@ -293,12 +294,11 @@ come in this order, each said once:
   the page builds itself. Each writes only when the words change, so a
   screen reader hears a change and never a repeat. Only it is a live
   region; a lede rewritten as the feed moves is not one.
-- **A key a finger may want** is tapped in the list: `pressable` makes
-  each key the list names that acts a button, a whole target on touch, and
-  `closing` has it close the list first, since an open list is modal and
-  the page under it takes no focus. An act a phone needs in one tap that
-  is no link already gets a real button where it acts in the page's body,
-  never a keycap in the head.
+- **A key a finger may want** is no button in the list: the list is
+  read, and a reader with only a finger acts on the page itself
+  (`craft.md`, The Keys, the "?" and the Keys List). An act a phone
+  needs in one tap that is no link already gets a real button where it
+  acts in the page's body, never a keycap in the head or in the list.
 
 `head.css` reads each part only inside `.page-head`, so linking it changes
 nothing until a page moves its head into one; check that move with
