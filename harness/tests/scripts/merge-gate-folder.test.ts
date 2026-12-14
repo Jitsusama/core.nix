@@ -88,13 +88,17 @@ describe("merge-gate.sh where the package is a folder of origin's repository", (
 		return on;
 	}
 
-	/** Commits `files`, each with its text, on `branch` cut from origin's main. */
+	/**
+	 * Commits `files`, each with its text, on `branch` cut from origin's
+	 * main, or from `from` where a case names another commit.
+	 */
 	async function changed(
 		on: Machine,
 		files: Record<string, string>,
 		branch = "work",
+		from = "origin/main",
 	): Promise<string> {
-		await git(on.checkout, "checkout", "-q", "-B", branch, "origin/main");
+		await git(on.checkout, "checkout", "-q", "-B", branch, from);
 		for (const [file, text] of Object.entries(files)) {
 			const path = join(on.checkout, file);
 			mkdirSync(dirname(path), { recursive: true });
@@ -362,6 +366,55 @@ describe("merge-gate.sh where the package is a folder of origin's repository", (
 				`gate-${sha.slice(0, 8)}.log`,
 				"rc.txt",
 			]);
+			expect(answered.said).toContain(
+				`host-gate: the pass for ${sha} against ${main} is written in ${out}`,
+			);
+		});
+
+		// A head cut on another is gated while that one lands. The check
+		// the head carries moves origin's main to the commit under it, so
+		// the first two gates judge beside the main of before and the last
+		// beside one that holds what lay under the head.
+		it("writes the pass against the main it began on, where what lay under the head lands while its gates run", {
+			timeout: 60_000,
+		}, async () => {
+			const on = await judging();
+			const main = await git(on.checkout, "rev-parse", "origin/main");
+			const under = await changed(
+				on,
+				{ [`${PKG}/lib/under.ts`]: "export const under = 1;\n" },
+				"under",
+			);
+			await git(on.checkout, "push", "-q", "origin", "under");
+			const sha = await changed(
+				on,
+				{
+					...TIDY,
+					[`${PKG}/scripts/lent-check-run.sh`]: [
+						`git --git-dir='${on.origin}' update-ref refs/heads/main ${under}`,
+						'echo "lent-check-run: passed" >&2',
+						"",
+					].join("\n"),
+				},
+				"work",
+				under,
+			);
+			const out = join(folder(made, "out"), "pass");
+
+			const answered = await answer(on, GATE(), sha, undefined, {
+				HARNESS_GATE_OUT: out,
+			});
+
+			expect(answered.code, answered.said).toBe(0);
+			expect(
+				await git(on.origin, "rev-parse", "refs/heads/main"),
+				"origin's main, once the check has run",
+			).toBe(under);
+			expect(
+				readFileSync(join(out, `gate-${sha.slice(0, 8)}.log`), "utf8").split(
+					"\n",
+				)[0],
+			).toBe(`head ${sha} base ${main} tip none`);
 			expect(answered.said).toContain(
 				`host-gate: the pass for ${sha} against ${main} is written in ${out}`,
 			);
