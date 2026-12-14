@@ -7,8 +7,8 @@
 //! when the daemon is gone, and why again when the reason changes, though
 //! not each time a failing daemon's reason turns. The cases of a try kept
 //! waiting, by a daemon that holds the connection in silence or a socket
-//! that takes none, of a daemon that answers and fails again, and of the
-//! server's start are in serve/.
+//! that takes none, of a daemon that answers and fails again, of the
+//! server's start and of a server short of threads are in serve/.
 
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -35,6 +35,8 @@ use stand_in::{Does, NOT_READY, StandIn};
 mod relapses;
 #[path = "serve/starts.rs"]
 mod starts;
+#[path = "serve/threads.rs"]
+mod threads;
 #[path = "serve/waits.rs"]
 mod waits;
 
@@ -46,8 +48,9 @@ const PATIENCE: Duration = Duration::from_secs(10);
 /// for a busy machine's daemon to hang up in, where no case needs an
 /// answer inside it; `LATER` where one does, or must outlast the other;
 /// `LONG`, past the server's own five seconds, `OWN`, where a line told
-/// sooner shows the feed's time unkept; and `MOST`, the longest a feed
-/// may name, which no case could outlast. No case sleeps one out: each
+/// sooner shows the feed's time unkept; `PAST`, past the ten seconds an
+/// outage's rules count by; and `MOST`, the longest a feed may name,
+/// which no case could outlast. No case sleeps one out: each
 /// reads the line it is owed, and where the stand-in must be done with a
 /// watch inside one, a case that fails says whether the stand-in was
 /// (`StandIn::or_too_slow`).
@@ -55,6 +58,7 @@ const SOON: u64 = 1500;
 const LATER: u64 = 2000;
 const OWN: u64 = 5000;
 const LONG: u64 = 6000;
+const PAST: u64 = 11_000;
 const MOST: u64 = 120_000;
 
 /// The server, stopped and its folder taken away once it's dropped, and
@@ -134,8 +138,9 @@ fn started(folder: &Path, socket: &Path) -> (Child, u16) {
         .expect("a free port")
         .port();
     // `prompt` is the node again, `held` the daemon that is away and
-    // `patient` and `waiting` the mute one, each under another time to
-    // answer in; `full` is a socket a case makes (serve/waits.rs).
+    // `patient`, `lasting` and `waiting` the mute one, each under another
+    // time to answer in; `full` is a socket a case makes (serve/waits.rs),
+    // and `brimming` the same one under a time past the server's own.
     let [nobody, mute, full] =
         ["nobody.sock", "mute.sock", "full.sock"].map(|name| folder.join(name));
     let machine = json!({"machine": {}});
@@ -151,8 +156,10 @@ fn started(folder: &Path, socket: &Path) -> (Child, u16) {
             "held": {"socket": nobody, "kinds": machine, "silent": SOON},
             "mute": {"socket": mute, "kinds": machine, "silent": LATER},
             "patient": {"socket": mute, "kinds": machine, "silent": LONG},
+            "lasting": {"socket": mute, "kinds": machine, "silent": PAST},
             "waiting": {"socket": mute, "kinds": machine, "silent": MOST},
-            "full": {"socket": full, "kinds": machine, "silent": SOON}
+            "full": {"socket": full, "kinds": machine, "silent": SOON},
+            "brimming": {"socket": full, "kinds": machine, "silent": LONG}
         }
     });
     let file = folder.join("config.json");

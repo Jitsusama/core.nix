@@ -65,7 +65,7 @@ const SYNC: &str = "#!/bin/sh\ncase $# in\n1 | 2) n=$# ;;\n*) n=0 ;;\nesac\n\
 const FAILS: &str = "#!/bin/sh\necho 'sync: no such disk' >&2\nexit 1\n";
 
 /// All a script says on its error output where it ends well.
-const BEGUN: &str = "pineapple: begun there\n";
+pub(super) const BEGUN: &str = "pineapple: begun there\n";
 
 /// What lets a sync go once the script that began it has answered.
 const ANSWERED: &str = "once the script answered";
@@ -93,7 +93,7 @@ const BY_TIME: &str = "by time alone";
 /// waits for a sync at a gate is left waiting from when its first
 /// such sync began, before either is let go without it; and how long
 /// a sync let go has to write down what it synced.
-const WAITED: Duration = Duration::from_secs(20);
+pub(super) const WAITED: Duration = Duration::from_secs(20);
 
 /// How long, on an idle host and longer on a busy one, a rename is
 /// held for a sync begun before it to write down what it found, and
@@ -142,7 +142,7 @@ fn moves() -> String {
 /// Runs `script` in `home` on the bare path a run of the stop's script
 /// made there, answering how it ended and what it said on its error
 /// output.
-fn bare(home: &Path, script: &str) -> (Option<i32>, String) {
+pub(super) fn bare(home: &Path, script: &str) -> (Option<i32>, String) {
     let _held = FORKS.lock().unwrap_or_else(PoisonError::into_inner);
     let bin = home.join("bare");
     let ran = std::process::Command::new(bin.join("sh"))
@@ -162,7 +162,7 @@ fn bare(home: &Path, script: &str) -> (Option<i32>, String) {
 /// A pipe named `name` in `home`, made where it isn't there, opened to
 /// read as well as write: so neither this nor what reads it waits for
 /// the other to open it, and a line written is kept until it is read.
-fn pipe(home: &Path, name: &str) -> File {
+pub(super) fn pipe(home: &Path, name: &str) -> File {
     let path = home.join(name);
     if !path.exists() {
         let _held = FORKS.lock().unwrap_or_else(PoisonError::into_inner);
@@ -348,7 +348,7 @@ fn a_record_another_machine_keeps_is_in_place_at_once_and_synced_behind_the_scri
     let record = heard("slack:C1:1.000000");
     let mut copy = record.clone();
     copy["carried_from"] = serde_json::json!("listener");
-    let given = carry::script("slack-C1-1.000000", &record, "listener");
+    let given = carry::script("slack-C1-1.000000", &record, "listener", None);
     let (ran, behind) = let_go(&home, RECORD, || bare(&home, &given));
     assert_eq!(
         (ran.0, ran.1.as_str()),
@@ -419,7 +419,7 @@ fn a_copy_taken_away_is_synced_gone_behind_its_script() {
     }
     let stops = home.join(".local/state/pineapple/stops");
     let record = heard("slack:C1:1.000000");
-    let given = carry::script("slack-C1-1.000000", &record, "listener");
+    let given = carry::script("slack-C1-1.000000", &record, "listener", None);
     let (kept, _) = let_go(&home, RECORD, || bare(&home, &given));
     assert_eq!(kept.0, Some(0), "the copy is kept there: {}", kept.1);
     // A stop of that machine's own reader, which no end takes away.
@@ -571,7 +571,7 @@ fn a_record_is_kept_there_unsaid_where_its_sync_fails_or_there_is_none() {
         );
         let (ended, told) = bare(
             &home,
-            &carry::script("slack-C1-1.000000", &record, "listener"),
+            &carry::script("slack-C1-1.000000", &record, "listener", None),
         );
         assert_eq!(
             (ended, told.as_str()),

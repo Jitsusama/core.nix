@@ -1,6 +1,7 @@
 # The Margin Cat
 
-A pixel-art cat that lives in the margin above Joel's windows on niri: it
+A pixel-art cat, 24 pixels square in shades of the theme's voice
+(`modules/theme/animals.nix`), that lives in the margin above Joel's windows on niri: it
 sits over the column the keys are in, walks, climbs and leaps to the next
 one when they move, and plays a little while he rests. `MarginCat.qml` is
 its surface, one per screen, and `MarginCatScreen.qml` follows niri's
@@ -16,9 +17,11 @@ layout for it. The scripts work out everything it does, so the Qt cases in
 | `MarginCatStacked.js` | a move down a workspace walked as one screen             |
 | `MarginCatCarried.js` | riding its window as niri moves it, or walking on        |
 | `MarginCatWays.js`   | a way's legs as beats in time, and where it is at a time |
+| `MarginCatRuns.js`   | a run: a gallop's leg, and which ways after the keys run |
 | `MarginCatFalls.js`  | what it does as the window under it moves or goes        |
 | `MarginCatFloats.js` | floating windows' tops as stops                          |
 | `MarginCatPlays.js`  | a play's beats, as a route on its ways                   |
+| `MarginCatChases.js` | the plays that cover ground: hops, a dash and the string |
 | `MarginCatPuppy.js`  | the puppy's visit: its track, and the cat's answer       |
 | `MarginCatShown.js`  | how its walks and plays reached the screen               |
 | `MarginCatTiles.js`  | niri's layout read as tiles                              |
@@ -75,8 +78,8 @@ engaged"
 Joel, 2026-11-12 21:22: "I would like for it to play a bit more and not wait
 too long. it's play should be a bit random, gentle, but playful."
 
-- Held by `margin-cat.qml`: "a pause rests 5 to 12 s"
-- Held by `margin-cat.qml`: "a minute with no keys rests 3 to 8 s"
+- Held by `margin-cat.qml`: "a pause rests 3 to 8 s"
+- Held by `margin-cat.qml`: "a minute with no keys rests 2 to 5 s"
 - Held by `margin-cat.qml`: "never the same play twice running"
 - Held by `margin-cat.qml`: "each play short, under two and a half seconds"
 
@@ -369,8 +372,8 @@ Sitting on the tiles under a floating window's corner, it stays under it as it s
 - Held by `margin-cat-floats.qml`: "a floating window off its way changes nothing"
 - Owed since 2026-11-16: on its way, straight up off a floating window onto a ledge over
   it, down onto one from a ledge over it, and from one floating window to another.
-- Owed since 2026-11-13: its floating window's focus gone, it waits two seconds, then leaps up
-  off it; the wait is the screen's, which no Qt case reaches yet.
+- Owed since 2026-11-13: its floating window's focus gone, it waits out the keys' rest, then
+  leaps up off it; the wait is the screen's, which no Qt case reaches yet.
 
 ### Unobtrusive and Cute
 
@@ -436,19 +439,16 @@ animals."
 - Held by `margin-cat-pets.qml`: "a pointer moved onto it as it sits strokes it"
 - Held by `margin-cat-pets.qml`: "never one it came to under, still where it was"
 - Held by `margin-cat-pets.qml`: "resting on it 300 ms, and leaning 600 ms after it goes"
-- Held by `margin-cat-pets.qml`: "it leans toward the pointer's side, a lean left drawn from a
-  cell out"
-- Held by `margin-cat-pets.qml`: "leaning either way, its base is on sitting's cells, and leaning
-  left its tail too"
-- Held by `margin-cat-pets.qml`: "and only its head a cell toward the hand, eyes shut"
+- Held by `margin-cat-pets.qml`: "it leans toward the pointer's side"
+- Held by `margin-cat-pets.qml`: "leaning either way, its body and tail are on sitting's pixels"
+- Held by `margin-cat-pets.qml`: "and only its head a pixel down and toward the hand, eyes shut"
 - Held by `margin-cat-pets.qml`: "a pointer crossing it swats about one time in three"
 - Held by `margin-cat-pets.qml`: "never one that stopped on it, never twice within 20 s, never
   asleep"
 - Held by `margin-cat-pets.qml`: "its paw is back down within 250 ms"
-- Held by `margin-cat-pets.qml`: "swatting either way, its base and tail are on sitting's cells"
-- Held by `margin-cat-pets.qml`: "a paw raised toward the side it left by, beside its head, the
+- Held by `margin-cat-pets.qml`: "swatting either way, its body and tail are on sitting's pixels"
+- Held by `margin-cat-pets.qml`: "a paw raised toward the side it left by, at its head's edge, the
   rest unmoved"
-- Held by `margin-cat-pets.qml`: "either way, the same paw"
 - Held by `margin-cat-games.qml`: "a click on the cat rolls its yarn in, noticed and eyed"
 - Held by `margin-cat-games.qml`: "from just behind its column's edge, never appearing at rest"
 - Held by `margin-cat-games.qml`: "a click on the yarn's near side rolls it four to eight cells
@@ -550,8 +550,64 @@ not frozen; and it reacts within a frame to what happens around it.
   a tail and ears that lag and settle as springs.
 - Owed since 2026-11-28: Qt cases of the new frames, turns and expressions, each drawn in
   the theme's roles.
-- Owed since 2026-11-28: Qt cases of shorter rests at each idle level, a wider set of short
-  plays, small moves while he types, and a reaction within a frame to a window opening
-  beside it, a notice or a key held long.
+- Held by `margin-cat.qml`: "typing rests 20 s at the least"
+- Held by `margin-cat-chases.qml`: "else a quiet play where it sits: a lick, a wash, a scratch
+  or a yawn"
+- Held by `margin-cat.qml`: "and half a move, each of them"
+- Owed since 2026-11-28: Qt cases of a reaction within a frame to a window opening beside
+  it, a notice or a key held long.
+
+### Finer, in Shades, With Room and More Life
+
+Joel, 2026-12-14: "i want to have my kitty cat in higher fidelity pixel art,
+and preferly in a few shades, i think i want slight more padding around
+windows to give her more room. i want her to also be more active. generally
+at list licking herself, scratching, hopping around, chasing string, dashing
+around or what not. i want her generally on my focused window, and
+definitely chasing after whichever window is active when switching, but also
+not so confined and static."
+
+Joel, 2026-12-14 00:19: "i am convinced that i will want larger margins and
+in-between window padding to give my kitty some more room to be expressive
+and for things to feel not so tight. and remember, i am looking for pixel
+art here, no ascii art."
+
+So its drawings are pixel art 24 pixels square, where they were 8, in shades
+of the theme's voice: a pixel of the drawing to a pixel of the screen at both
+of his scales, drawn as filled pixels and never as characters. This replaces
+the reading of 28 November's "more fidelity" as more frames at the same pixel
+size. The gap round the windows is 24 pixels, where it was 12, and it stands
+a cell clear of the border in it. It keeps to his focused window and goes
+after the one he switches to: it sets off a third of a second after the
+keys rest there, where it waited two, and runs a long way in a gallop where
+it walked. Between, it does more and roams further: it licks its paw, washes
+its face, scratches behind its ear and yawns, even while he types; and once
+he's left the keys it hops along its window's top, dashes to the far end of
+it and back, and chases a string that slips away each time it's pounced on.
+It keeps to its own window's top; the tops beside it are still owed.
+
+- Held by `margin-cat.qml`: "its drawing is twice as fine as its steps, 24 pixels across"
+- Held by `margin-cat.qml`: "in the gap of 24 each is one of the screen's pixels at 1.5, and at 2"
+- Held by `margin-cat.qml`: "it stands a cell clear of the border where the gap has the room"
+- Held by `margin-cat-pets.qml`: "sitting, it's drawn in six shades and clear, a letter each"
+- Held by `margin-cat-pets.qml`: "and each drawing of it, its yarn and the puppy in those alone,
+  24 pixels square"
+- Held by `margin-cat-on-niri-test.py`: "def test_the_cat_is_drawn_in_whole_pixels"
+- Held by `margin-cat-chases.qml`: "it licks its paw, its tongue out on it, and scratches in
+  quick strokes"
+- Held by `margin-cat-chases.qml`: "hops' beats, in order, three of them"
+- Held by `margin-cat-chases.qml`: "a dash's beats, in order"
+- Held by `margin-cat-chases.qml`: "the string's beats, in order, three rounds of it"
+- Held by `margin-cat-chases.qml`: "as are a gallop's four, a lick, a wash, a scratch and a yawn"
+- Held by `margin-cat-chases.qml`: "it sets off after the window he switches to within a third
+  of a second"
+- Held by `margin-cat-chases.qml`: "and runs a long way rather than walking it, in a gallop's
+  drawings"
+- Held by `margin-cat-chases.qml`: "twenty of its lengths at the most, a second's run"
+- Held by `margin-cat.qml`: "16 to 96 cells, either way"
+- Owed since 2026-12-14: on nested niri, a switch of windows run after in a gallop a third
+  of a second on, and hops, a dash and the string each seen whole on real columns.
+- Owed since 2026-12-14: play on the tops of the windows beside its own, coming back when
+  the keys do, for "not so confined"; it roams only the length of its own window's top.
 
 [design]: ../../docs/design.md

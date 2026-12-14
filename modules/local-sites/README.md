@@ -17,7 +17,9 @@ again, since the same time, and one that ends for the same reason tells
 nobody. A daemon whose socket takes no connection for five seconds, or
 that takes it and is silent as long, is said broken too, until it
 answers, and a reason that changes again within ten seconds of the last
-is held back. A page reads and never acts; it
+is held back. Where the machine gives the server no thread for a
+connection, a watch or an ask, it says so in words and serves on.
+A page reads and never acts; it
 sees only the kinds and fields its feed declares in
 `jitsusama.local-sites.feeds`. The server answers only its own names on
 loopback, and opens a feed only to its own pages.
@@ -81,7 +83,9 @@ copy it can't finish. Nothing in the documents is read unless it is a
 plain file, so a record or a page that is a pipe, a device or a folder is
 said and never waited on, and no more of a record than 4 MB or of a page
 than 32 MB, so one that says it is vast is said as too large and never
-read. A build that TERM or HUP stops takes away the copy it was making
+read, nor is a strip written that would take a page past it. A build that
+TERM or HUP stops, by one signal or two close together, takes away the
+copy it was making, says in one line that it was stopped
 and ends as that signal ends a program, which the home's unit names as a
 clean end, one started ignoring HUP going on past it, and
 one that writes a file takes away the copies of it that builds killed
@@ -97,14 +101,22 @@ failure of the builder is the machine's own, and ends the switch at the
 home's step. Nothing a session puts in the documents ends one, and a
 session can make a fault nobody listed, so of the faults the builder
 meets under the documents only those the machine is shown to have made,
-met writing, are the machine's:
+met writing on the documents' own filesystem, are the machine's:
 the builder ends as on any fault of its own, and says last, after
 Python's own words, one line naming the file, what the system says and
-the command that builds the home again. Every other fault is passed
+the command that builds the home again, and a switch says after it that
+the switch itself, half applied, is the one to run again. Being refused
+is never among them: whose fault a refusal is can only be looked for
+after it, in a mode a session may have changed by then. Nor is a fault
+in a folder on another filesystem, which a session that mounts one at
+its site's folder chooses: every file is made, moved and taken away
+through its folder held open, and that folder's device is the one told
+from the documents'. Every other fault is passed
 over: the ones named as the sessions' in the table below in the
 builder's own words, and any other in the system's, as not a fault the
-home knows, so nobody is told that the documents are clean, nor that
-the fault is the sessions'. The record is read wherever a link at its
+home knows, a refusal it can't tell whose, or a fault not shown to be on
+the documents' own filesystem, so nobody is told that the documents are
+clean, nor that the fault is the sessions'. The record is read wherever a link at its
 name leads, out of the documents too, and is not held in as a page is:
 a read's fault costs a line whatever it is
 ([`home/laying.py`][laying] tells the faults apart,
@@ -121,6 +133,7 @@ away among them).
 | a page whose copy's name would be too long              | sessions' | says it, keeps the strip |
 | a link on a page's path that leads back to itself       | sessions' | says it, keeps the strip |
 | a record or a page larger than its most                | sessions' | says it, never reads it  |
+| a page its strip would take past its most               | sessions' | says it, keeps the page  |
 | a page under what is no folder                          | sessions' | reads it as no page      |
 | a page in a folder the account may not write or look in | sessions' | says it, keeps the strip |
 | a record the account may not read                       | sessions' | says it, keeps the home  |
@@ -129,9 +142,11 @@ away among them).
 | a file where the documents' own folder is to be made    | sessions' | says it, writes nothing  |
 | documents the account may not write, a file to change   | sessions' | says it, writes nothing  |
 | the same documents, the home already as it would be     | nobody's  | ends well, touches none  |
-| refused where nothing stands at the name the act was on | machine's | ends, saying the file    |
 | no room, a read-only mount, a spent quota, an I/O error | machine's | ends, saying the file    |
 | no memory, too many open files, a file past its limit   | machine's | ends, saying the file    |
+| any of those in a folder on another filesystem          | not known | says it, passes it over  |
+| refused, where no mode or file there says why           | not known | says it, passes it over  |
+| refused making the documents' own folder                | not known | says it, writes nothing  |
 | any other fault met reading the record or a page        | not known | says it, passes it over  |
 | any other fault, met making, moving or taking away      | not known | says it, passes it over  |
 

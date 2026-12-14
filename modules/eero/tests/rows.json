@@ -1365,6 +1365,29 @@
       ],
       "inside": [
         {
+          "heading": "Thermostat"
+        },
+        {
+          "name": "Temperature",
+          "said": "21.9 °C"
+        },
+        {
+          "name": "Humidity",
+          "said": "47%"
+        },
+        {
+          "name": "Doing",
+          "said": "heating"
+        },
+        {
+          "name": "Set To",
+          "said": "heat to 22.0 °C"
+        },
+        {
+          "name": "Bedroom",
+          "said": "20.5 °C · empty"
+        },
+        {
           "figure": {
             "shape": "spark",
             "values": [
@@ -2284,6 +2307,13 @@
       ],
       "inside": [
         {
+          "heading": "Television"
+        },
+        {
+          "name": "Power",
+          "said": "on"
+        },
+        {
           "figure": {
             "shape": "spark",
             "values": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
@@ -2391,6 +2421,10 @@
           "said": "02:00:00:00:00:15"
         },
         {
+          "name": "Hostname",
+          "said": "generic 4"
+        },
+        {
           "as": "moment",
           "at": 1785116625000,
           "name": "First Seen",
@@ -2409,7 +2443,7 @@
           "said": "{time}"
         }
       ],
-      "title": "generic 4"
+      "title": "Living Room"
     },
     "key": "drawer:eero:device:02:00:00:00:00:15",
     "kind": "drawer"
@@ -3655,7 +3689,7 @@
           "heading": "Devices on It"
         },
         {
-          "name": "generic 4",
+          "name": "Living Room",
           "said": "−20 dBm · 5 GHz · channel 149"
         },
         {
@@ -4714,7 +4748,7 @@
     "row": {
       "depth": 1,
       "drawer": "drawer:eero:device:02:00:00:00:00:0d",
-      "glyph": "wireless",
+      "glyph": "thermostat",
       "held": {
         "mac": "02:00:00:00:00:0d",
         "node": "2002"
@@ -4725,6 +4759,15 @@
       "kind": "device",
       "name": "thermostat 1",
       "note": [
+        {
+          "said": "heat to 22.0 °C"
+        },
+        {
+          "said": "47% humidity"
+        },
+        {
+          "said": "−65 dBm"
+        },
         {
           "said": "5 GHz · channel 149"
         },
@@ -4742,7 +4785,10 @@
       "place": "eero",
       "side": [
         {
-          "said": "−65 dBm"
+          "said": "21.9 °C"
+        },
+        {
+          "said": "heating"
         }
       ],
       "thing": "eero:device:02:00:00:00:00:0d"
@@ -5037,17 +5083,20 @@
     "row": {
       "depth": 1,
       "drawer": "drawer:eero:device:02:00:00:00:00:15",
-      "glyph": "wireless",
+      "glyph": "television",
       "held": {
         "mac": "02:00:00:00:00:15",
         "node": "2002"
       },
       "hue": "machine",
       "key": "row:eero:device:02:00:00:00:00:15",
-      "keywords": ["02:00:00:00:00:15", "generic 4", "10.0.0.25", "generic"],
+      "keywords": ["02:00:00:00:00:15", "generic 4", "10.0.0.25", "generic", "television"],
       "kind": "device",
-      "name": "generic 4",
+      "name": "Living Room",
       "note": [
+        {
+          "said": "−20 dBm"
+        },
         {
           "said": "5 GHz · channel 149"
         },
@@ -5065,7 +5114,7 @@
       "place": "eero",
       "side": [
         {
-          "said": "−20 dBm"
+          "said": "on"
         }
       ],
       "thing": "eero:device:02:00:00:00:00:15"

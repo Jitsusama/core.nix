@@ -2,13 +2,14 @@
 
 > A live, read-only map of Joel's mycelium as it stands: every session a
 > cell, set where its talk puts it, with a green line for each pair that
-> talks and a gold one for each making, redrawn as the node says it
-> changes.
+> talks, a gold one for each making and a dotted one from a receptor to
+> each cell that listens to it, redrawn as the node says it changes.
 
 - [The page](index.html): the map, walked by keyboard or pointer, each
   cell opened where it lies to what it is for, how far its plans have
   come, who made it, whom it talks with and its ways out, and the same
-  cells as an outline. New work typed there is
+  cells as an outline, the realm's balance drawn at its end as a line a
+  machine. New work typed there is
   handed to the launcher's Start New Work as a `mycelium:sprout` link,
   and starts only on Joel's Return there.
 - [The page as text](index.md): how to read the map, its keys, and what

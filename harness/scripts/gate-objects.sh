@@ -61,9 +61,14 @@ gate_store=$gate_home/objects.git
 # write one: what a head runs is this account's, which can read a
 # gate's environment and write the folder, so the account is the
 # boundary, as for everything a gate keeps.
+# HARNESS_GATE_HELD goes the same way, from lent-check-gate.sh on: the
+# word `nothing` where the check it ran ended saying it never ran the
+# base's own checkout, `run` where saying it had, and no word anywhere
+# else.
 gate_out=${HARNESS_GATE_OUT:-}
 gate_whole=${HARNESS_GATE_WHOLE:-}
-unset HARNESS_GATE_OUT HARNESS_GATE_WHOLE
+gate_held=${HARNESS_GATE_HELD:-}
+unset HARNESS_GATE_OUT HARNESS_GATE_WHOLE HARNESS_GATE_HELD
 
 # The call that asks the whole gate for the pass of the commit named
 # again, for a refusal's last line.
@@ -516,12 +521,14 @@ gate_objects() {
 # gate_next WHOLE SCRIPT ARGS...: this gate becomes the next, handed
 # the folder a pass is written in and WHOLE, the commit the whole gate
 # began at and main_id as that gate judged it against, a space
-# between. It replaces this shell, so whatever an EXIT trap would
-# clear is cleared before it.
+# between, and what this gate holds of what was held against the
+# base. It replaces this shell, so whatever an EXIT trap would clear
+# is cleared before it.
 gate_next() {
   local whole=$1
   shift
-  HARNESS_GATE_OUT=$gate_out HARNESS_GATE_WHOLE=$whole exec bash "$@"
+  HARNESS_GATE_OUT=$gate_out HARNESS_GATE_WHOLE=$whole \
+    HARNESS_GATE_HELD=$gate_held exec bash "$@"
 }
 
 # Called as `gate` once the last gate has passed asked_id. Where the
@@ -531,10 +538,21 @@ gate_next() {
 # against and that no tip was merged first, whose second opens «the
 # folder NAME, judged», by which that gate tells this log from another
 # folder's gate's of the same name, so it is reworded only with that
-# gate's reader, and whose last says how the run ended as rc.txt does,
-# then rc.txt, last, so the two are never there with the log
-# half-written. It writes only for the commit
-# merge-gate.sh began at. Each gate asks origin for its main anew. A
+# gate's reader, whose third says what was held against the base, and
+# whose last says how the run ended as rc.txt does, then rc.txt, last,
+# so the two are never there with the log half-written. The third is
+# «held against the base: nothing» where the check ran here and ended
+# saying it never ran the base's own checkout (lent-check-gate.sh),
+# so nothing the head showed was excused by what the base shows too,
+# «held against the base: its own checkout was run» where it ended
+# saying it had, and «held against the base: not said» everywhere
+# else: where the head changed nothing of the package and no check
+# ran, and where the check's last lines say neither. The word is the
+# head's own check's, as its pass is. That gate is to let a pass made
+# against an older main stand only on the first, letter for letter,
+# and reads none of them yet; the first is reworded only with its
+# reader. It writes only for the commit merge-gate.sh began at. Each
+# gate asks origin for its main anew. A
 # main that moved only outside the folder is the same main to every
 # gate (gate_folder), and the pass names the newest; where main moved
 # the package between the first gate and the last, no one main is what
@@ -544,6 +562,12 @@ gate_next() {
 # begins (gate_pass_begun), so a run that refuses leaves none.
 gate_passed() {
   local gate=$1 log began=${gate_whole%% *} against=${gate_whole#* }
+  local held="not said"
+  case $gate_held in
+    nothing) held=nothing ;;
+    run) held="its own checkout was run" ;;
+    *) ;;
+  esac
   [[ -n $GATE_FOLDER ]] || return 0
   if [[ $began != "$asked_id" ]]; then
     echo "$gate: no pass is written for $asked_id, since it was asked alone: only the whole gate's run is one (merge-gate.sh)."
@@ -563,6 +587,7 @@ gate_passed() {
     mkdir -p "$gate_out" &&
       printf '%s\n' "head $asked_id base $asked_main tip none" \
         "the folder $GATE_FOLDER, judged as $head_id against $main_id" \
+        "held against the base: $held" \
         "rc=0" > "$log" &&
       echo "rc=0" > "$gate_out/rc.txt.$$" &&
       mv "$gate_out/rc.txt.$$" "$gate_out/rc.txt"

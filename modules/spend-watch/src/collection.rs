@@ -200,6 +200,11 @@ pub struct Collection {
     /// the last hour, today, this week and this month, as figures, for
     /// the launcher's Agents to cut by session, network and machine.
     pub sessions_over: BTreeMap<String, report::Spans>,
+    /// What the machines rented for the work cost, where the config says
+    /// how they're listed and priced and a first sample of the list was
+    /// read: the daemon's pass sets it, from the hours it keeps.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rent: Option<crate::rent_kept::Rent>,
     /// How today stands on AI spend's own row, wherever it's listed: its
     /// dollars with their period, as All AI Spend says them, and how that
     /// is against usual, "$412 today" (VKCF3Z, 2026-11-08). While the
@@ -1174,6 +1179,7 @@ pub fn collection(
         sessions: report::by_session(picture, Period::Today),
         sessions_spent: report::spent_by_session(picture, Period::Today),
         sessions_over: report::spans_by_session(picture),
+        rent: None,
         today: today_said(picture),
         agents_today: report::by_sessions(picture, Period::Today),
         sessions_today: report::today_by_session(picture),
@@ -1292,6 +1298,7 @@ pub fn held(shape: i64) -> Collection {
         sessions: BTreeMap::new(),
         sessions_spent: BTreeMap::new(),
         sessions_over: BTreeMap::new(),
+        rent: None,
         today: String::new(),
         agents_today: String::new(),
         sessions_today: BTreeMap::new(),
@@ -2165,42 +2172,11 @@ mod tests {
         let found = crate::detect::all(&picture, &history, &config).unwrap();
         collection(&picture, &found, &config)
     }
-
-    // The largest of a cut is said with its share, or "all" when it's the
-    // only one.
-    #[test]
-    fn the_most_of_a_cut_says_its_share() {
-        let row = |name: &str, share: f64| report::Row {
-            name: name.to_owned(),
-            dollars: 1.0,
-            share,
-            shown: String::new(),
-            estimated: false,
-            cells: Vec::new(),
-        };
-        let mut cut = report::Report {
-            title: String::new(),
-            period: String::new(),
-            from: String::new(),
-            to: String::new(),
-            total: 1.0,
-            shown: String::new(),
-            source: String::new(),
-            rows: vec![row("claude-opus-5-5", 1.0)],
-            notes: Vec::new(),
-            rest: None,
-            columns: Vec::new(),
-        };
-        assert_eq!(
-            most(Cut::Model, &cut).map(|fact| fact.value),
-            Some("claude-opus-5-5 \u{b7} all".to_owned())
-        );
-        cut.rows = vec![row("Build the shell", 0.31), row("Another", 0.2)];
-        let quest = most(Cut::Quest, &cut).unwrap();
-        assert_eq!(quest.value, "Build the shell \u{b7} 31%");
-        assert_eq!((quest.id.as_str(), quest.words), ("most-quest", true));
-    }
 }
+
+#[cfg(test)]
+#[path = "collection_most_tests.rs"]
+mod most_tests;
 
 #[cfg(test)]
 #[path = "collection_over_tests.rs"]

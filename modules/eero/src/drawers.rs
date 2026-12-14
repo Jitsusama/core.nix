@@ -13,12 +13,14 @@ use serde_json::{Value, json};
 
 use crate::called;
 use crate::model::{Filters, HomeNetwork, Profile, Usage};
+use crate::net;
 use crate::place::KIND as DRAWER;
 use crate::rows::{Words, fill, node_name};
 
 mod device;
 mod internet;
 mod node;
+mod told;
 
 pub use device::{NAMES as DEVICE_NAMES, key as device_key};
 pub use internet::{KEY as INTERNET_KEY, NAMES as INTERNET_NAMES};
@@ -114,8 +116,15 @@ pub fn profile_key(id: &str) -> String {
     format!("drawer:eero:profile:{id}")
 }
 
-/// Every drawer the rows name, made as they are.
-pub fn records(model: &HomeNetwork, words: &Words, numbers: &Numbers) -> Vec<Value> {
+/// Every drawer the rows name, made as they are, each device net reads
+/// over its own interface called by net's name and telling what net does.
+pub fn records(
+    model: &HomeNetwork,
+    net: &net::Said,
+    words: &Words,
+    numbers: &Numbers,
+) -> Vec<Value> {
+    let model = &*net.named(model);
     model
         .profiles
         .iter()
@@ -127,7 +136,7 @@ pub fn records(model: &HomeNetwork, words: &Words, numbers: &Numbers) -> Vec<Val
             })
         })
         .chain(node::records(model, words, numbers))
-        .chain(device::records(model, words, numbers))
+        .chain(device::records(model, net, words, numbers))
         .chain([internet::record(model, words, numbers)])
         .map(|record| glanced(record, words))
         .collect()

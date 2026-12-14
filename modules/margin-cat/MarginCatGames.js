@@ -47,6 +47,8 @@ const FASTEST = 0.2;
 const HOLDS = 34;
 // Its wiggle, back a cell and forth again, so many times.
 const TIMES = 2;
+// The yarn's drawings by the theme's names, lying and as it rolls.
+const DRAWN = { still: "yarn", moving: ["yarnRollingA", "yarnRollingB"] };
 // A click on the yarn rolls it this many cells away from the click, by
 // chance, slowing over FOLLOWS ms at the least, and the cat's bat after it
 // sends it at most NUDGES more (VKCF3Z 73c59942).
@@ -147,9 +149,10 @@ function play(kind, at) {
     const ahead = dir > 0 ? spare.right : spare.left;
     const behind = dir > 0 ? spare.left : spare.right;
     const x = at.seat.x;
-    // The yarn needs room to lie, be batted on and sent a roll further.
-    const needs = kind === "yarn" ? NEAR + KNOCKS + TURNS_EVERY + MarginCat.CELLS : POUNCES;
-    if (behind < 2 * c || ahead < needs * c) {
+    // The yarn, drawn as wide as the cat, needs room to lie, be batted on and sent a roll
+    // further.
+    const needs = kind === "yarn" ? (NEAR + KNOCKS + TURNS_EVERY) * c + at.wide : POUNCES * c;
+    if (behind < 2 * c || ahead < needs) {
         return null;
     }
     // Where something `cells` past the cat's side would put its own left,
@@ -160,10 +163,10 @@ function play(kind, at) {
     const yarn = kind === "yarn"
         ? yarnOf({ gone: past(far), near: past(NEAR), knocked: past(NEAR + KNOCKS) }, dir, within)
         : null;
-    // A pounce lands seven cells on; on the yarn, its front paws on it, a
-    // cell short of its middle.
-    const lands = yarn ? yarn.tracks.watches.to - dir * (MarginCat.CELLS - 2) * c
-        : x + dir * POUNCES * c;
+    // A pounce lands seven cells on; on the yarn, its front half over the yarn's drawing, so
+    // its front paws are on the ball, which lies in the far half once it's batted on, its
+    // thread trailing back.
+    const lands = yarn ? yarn.tracks.watches.to - dir * (at.wide / 2) : x + dir * POUNCES * c;
     if (yarn) {
         Ways.holds(way, "waits", rolls(far - NEAR, ROLLS_IN));
     }
@@ -201,7 +204,7 @@ function fetch(at) {
     const c = at.cell;
     const dir = spare.right >= spare.left ? 1 : -1;
     const ahead = dir > 0 ? spare.right : spare.left;
-    if (ahead < (NEAR + MarginCat.CELLS + 1) * c) {
+    if (ahead < (NEAR + 1) * c + at.wide) {
         return null;
     }
     const x = at.seat.x;
@@ -322,18 +325,20 @@ function rolled(p) {
     return 1 - (1 - p) * (1 - p);
 }
 
-// Where a play has the cat `t` ms in, as Ways.frame says, and its `yarn`:
-// its left `x` and `y`, its drawing by the theme's name, the way it faces
-// (the way it rolls, or last rolled) and the room it's drawn `within`;
-// null where the play has none, or is done, but where a click's play
-// leaves it lying (`rests`). Its drawing turns every TURNS_EVERY cells, or
-// over more ground where it's set off so fast that a drawing would show
-// for less than HOLDS ms; it only slows from there. It turns just past
-// each stretch, so never on the cell it stops on.
+// Where a play has the cat `t` ms in, as Ways.frame says, and its `yarn`, or the string in
+// its place (MarginCatChases.js): its left `x` and `y`, its drawing by the theme's name, the
+// way it faces (the way it rolls, or last rolled) and the room it's drawn `within`; null where
+// the play has none, or is done, but where a click's play leaves it lying (`rests`). Its track
+// is its beat's own, or the one the play holds by the beat's name, and its drawings the ones
+// the play names (`drawn`), the yarn's where it names none. Its drawing turns every TURNS_EVERY
+// cells, or over more ground where it's set off so fast that a drawing would show for less
+// than HOLDS ms; it only slows from there. It turns just past each stretch, so never on the
+// cell it stops on.
 function frame(playing, t) {
     const now = Ways.frame(playing, t);
     const beat = playing.beats.find(one => t < one.ends);
-    const track = beat && playing.yarn ? playing.yarn.tracks[beat.name] : null;
+    const track = beat && playing.yarn ? beat.track ?? playing.yarn.tracks?.[beat.name] : null;
+    const drawn = playing.yarn?.drawn ?? DRAWN;
     const rests = !beat ? playing.yarn?.rests : null;
     if (rests) {
         return Object.assign(now, { yarn: { x: rests.x, y: playing.from.y, pose: "yarn",
@@ -353,7 +358,7 @@ function frame(playing, t) {
     return Object.assign(now, { yarn: {
         x,
         y: playing.from.y,
-        pose: moving ? ["yarnRollingA", "yarnRollingB"][turns % 2] : "yarn",
+        pose: moving ? drawn.moving[turns % 2] : drawn.still,
         facing: moving ? Math.sign(track.to - track.from) : track.facing,
         within: playing.yarn.within
     } });

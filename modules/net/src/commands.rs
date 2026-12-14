@@ -64,6 +64,7 @@ fn devices() -> Help {
         )
         .exit(Exit::Config, "XDG_RUNTIME_DIR isn't set")
         .subcommand(press())
+        .subcommand(apps())
         .subcommand(wake())
         .subcommand(pair())
         .subcommand(forget())
@@ -202,6 +203,38 @@ fn press() -> Help {
         "the same for its power key, said as net.pressed/1",
     )
     .exit(Exit::Usage, "it isn't a TV, or it has no such key")
+    .exit(Exit::NotFound, "no device goes by that name or address")
+    .exit(
+        Exit::Refused,
+        "the TV refused or nobody pressed Allow, or what answered isn't the TV that allowed it",
+    )
+    .exit(
+        Exit::Unavailable,
+        "the TV is asleep or off, or there's no record of the home network yet",
+    )
+    .exit(Exit::TryAgain, "the TV broke off")
+    .exit(
+        Exit::Failed,
+        "what the TV allowed can't be opened, or what answered doesn't speak as a TV",
+    )
+    .exit(Exit::Config, "XDG_RUNTIME_DIR isn't set")
+}
+
+/// List a TV's apps, saying which is on screen and which are running.
+fn apps() -> Help {
+    Help::new(
+        "apps",
+        "the apps a TV has installed, which is on screen and which are running",
+    )
+    .example(
+        "net devices Living apps",
+        "each app by name, the one on screen first",
+    )
+    .example(
+        "net devices Living apps --json",
+        "the same, said as net.apps/1",
+    )
+    .exit(Exit::Usage, "it isn't a TV")
     .exit(Exit::NotFound, "no device goes by that name or address")
     .exit(
         Exit::Refused,

@@ -22,6 +22,10 @@ Tests of `../mod.rs` kept apart from its own, each a module of them:
   carry is handed as where it runs, in an ordered carry, a session's
   own and the person's, which names the machine each is run again
   on too, and on the line of a carry handed on in part.
+- `held_elsewhere.rs`: what a carry says where another holds the
+  done file of a session it told, held whole. The node that may
+  hold it is said by the name of the machine the carry is handed
+  as where it runs, from skiff and from osprey.
 - `node_stopped.rs`: what a carry says where the node it carries
   through stopped, as it waits for the other machine to hold the
   done files or for the starts there to run. Each last line is

@@ -249,7 +249,14 @@ What counts as asking you, away or not (`here.ts`):
     set off after it ("nothing, a peer answered it."). "Nothing
     else", "nothing more" and "nothing yet" say the reply adds no
     ask and leave an earlier one standing, and so does a reason that
-    holds something back ("nothing, but ...") or ends on a question.
+    only puts off ("nothing until the verdict is in"), which rings
+    nothing either. A reason that holds something back ("nothing,
+    but ...") or ends on a question asks after all, and so does a
+    put-off that names you ("nothing until you say go"), waits on
+    a yes or says please ("nothing pending approval of the plan")
+    or goes on to another sentence. A reason no mark sets off
+    ("nothing because a peer answered it") takes nothing back, and
+    asks only as a put-off does or where it goes on.
   - Only the reply's last line counts, unquoted: a mark with a
     closing remark under it takes nothing back, and its row stands
     with no word why.

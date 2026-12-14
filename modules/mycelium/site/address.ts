@@ -4,7 +4,9 @@
 // say, and a cell's whole link, mycelium:cell/<ADDRESS>@<machine>, lands as
 // its address alone. The map draws no machine and no builder, so
 // #machine=<name> and #builder=<name>, which other pages link, land on that
-// one's row in the outline, as #balance and #spend land on those rows.
+// one's row in the outline, as #balance and #spend land on those rows. And
+// what the page has said or landed of its address so far (`Address`), so a
+// reading that changes nothing lands nowhere twice.
 
 import { addressIn } from "../../local-sites/kit/cell.ts";
 import type { Now } from "./model.ts";
@@ -78,5 +80,41 @@ function addressed(open: string | null): string {
   return open === null ? "" : cellAddress(open);
 }
 
+/** The page's address as it stands: what was last said in it, or landed from it. */
+class Address {
+  #landed = "";
+
+  /** Says what is `open` in the address, so a link or a reload opens it again; bare at rest. */
+  says(open: string | null): void {
+    const address = addressed(open);
+    if (location.hash !== address) {
+      history.replaceState(
+        null,
+        "",
+        address === "" ? location.pathname + location.search : address,
+      );
+    }
+    this.#landed = address;
+  }
+
+  /**
+   * Where the address lands that it hasn't landed yet, or nowhere. A cell,
+   * a machine or a builder the node hasn't told of yet, by what is `held`
+   * of it, is landed on once it comes, so a link followed as the page
+   * loads still lands.
+   */
+  lands(held: Told): Landing | undefined {
+    if (location.hash === this.#landed) {
+      return undefined;
+    }
+    const at = landing(location.hash);
+    if (at !== undefined && !told(at, held)) {
+      return undefined;
+    }
+    this.#landed = location.hash;
+    return at;
+  }
+}
+
 export type { Landing, Told };
-export { addressed, landing, told };
+export { Address, addressed, landing, told };

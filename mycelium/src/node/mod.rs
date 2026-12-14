@@ -30760,7 +30760,7 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
-    async fn a_room_rests_on_a_room_beside_it_though_nothing_says_which_machine_made_it() {
+    async fn a_worker_rests_on_a_worker_beside_it_though_nothing_says_which_machine_made_it() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let mut machine = room_beside(dir.path(), "wrentit", Wren::NoMaker);
         assert_eq!(
@@ -38370,7 +38370,7 @@ esac
     // start, which is placed as the address that line names; and the
     // carry ends with nothing failed.
     #[tokio::test]
-    async fn a_sessions_own_carry_lands_it_in_the_room_its_own_make_booked() {
+    async fn a_sessions_own_carry_lands_it_in_the_worker_machine_its_own_make_booked() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("skiff").join("work.sock");
         let (shared, handover) = easing_a_machine_beside_a_machine(&socket).await;
@@ -38419,7 +38419,7 @@ esac
     // it holds each file: the mark names tern and the done file the
     // carry read.
     #[tokio::test]
-    async fn a_carry_marks_its_done_file_as_going_to_the_room_it_is_shared_for() {
+    async fn a_carry_marks_its_done_file_as_going_to_the_worker_machine_it_is_shared_for() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("skiff").join("work.sock");
         let (shared, handover) = easing_a_machine_beside_a_machine(&socket).await;
@@ -38476,7 +38476,7 @@ esac
     // where its move off a loaded machine should go: the look
     // chooses such a room.
     #[tokio::test]
-    async fn a_node_easing_itself_chooses_the_room_its_sessions_own_make_booked() {
+    async fn a_node_easing_itself_chooses_the_worker_machine_its_sessions_own_make_booked() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("skiff").join("work.sock");
         let (shared, _handover) = easing_a_machine_beside_a_machine(&socket).await;
@@ -38505,7 +38505,7 @@ esac
     // there. Its start, asked by the node with no client, is placed
     // as the address its line names.
     #[tokio::test]
-    async fn a_nodes_own_carry_lands_a_session_in_the_room_its_own_make_booked() {
+    async fn a_nodes_own_carry_lands_a_session_in_the_worker_machine_its_own_make_booked() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("skiff").join("work.sock");
         let (shared, handover) = easing_a_machine_beside_a_machine(&socket).await;
@@ -38641,7 +38641,7 @@ esac
     // placement reader asked for: the session would else land and its
     // trees be refused.
     #[tokio::test]
-    async fn a_carry_carried_on_starts_its_session_in_the_room_its_own_make_booked() {
+    async fn a_carry_carried_on_starts_its_session_in_the_worker_machine_its_own_make_booked() {
         let agent = By::Agent(crate::declared::Kind::Fence);
         let now = jiff::SignedDuration::ZERO;
         let carries = [
@@ -38678,7 +38678,7 @@ esac
     // room an agent's session made for itself refused the arrival of
     // that very session.
     #[tokio::test]
-    async fn a_carry_the_person_asked_starts_a_session_in_the_room_its_own_make_booked() {
+    async fn a_carry_the_person_asked_starts_a_session_in_the_worker_machine_its_own_make_booked() {
         for arriving in ["s-harbour", HARBOURS_QUEST] {
             let dir = tempfile::tempdir().expect("a temporary folder");
             let (shared, _tern) = carrying_to_tern(dir.path(), Some("HARBOR")).await;
@@ -38877,7 +38877,7 @@ esac
     // carry's arrival is placed by its line only on a machine booked
     // for the address that line names.
     #[tokio::test]
-    async fn the_persons_arrival_opens_no_room_for_agents_that_another_booked() {
+    async fn the_persons_arrival_opens_no_worker_machine_for_agents_that_another_booked() {
         for arriving in ["s-harbour", HARBOURS_QUEST] {
             let dir = tempfile::tempdir().expect("a temporary folder");
             let (shared, _tern) = carrying_to_tern(dir.path(), Some("QUAY")).await;
@@ -38928,7 +38928,7 @@ esac
     // must still place, the person's arrival in a room its line's
     // own address booked that agent-rooms names too.
     #[tokio::test]
-    async fn the_persons_arrival_starts_in_its_sessions_own_room_named_for_agents_too() {
+    async fn the_persons_arrival_starts_in_its_sessions_own_worker_machine_named_for_agents_too() {
         for arriving in ["s-harbour", HARBOURS_QUEST] {
             let dir = tempfile::tempdir().expect("a temporary folder");
             let (shared, _tern) = carrying_to_tern(dir.path(), Some("HARBOR")).await;
@@ -49638,7 +49638,7 @@ exec sleep 30 >/dev/null 2>&1
     // node that asked every machine it reaches passed every test. A
     // node that is no room says so in its log and asks none.
     #[tokio::test]
-    async fn a_node_that_is_no_room_passes_the_build_it_proved_to_none() {
+    async fn a_node_that_is_no_worker_machine_passes_the_build_it_proved_to_none() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("skiff").join("work.sock");
         fs::DirBuilder::new()
@@ -49675,7 +49675,7 @@ exec sleep 30 >/dev/null 2>&1
     // reads again, and the closing line says what a look couldn't
     // read.
     #[tokio::test(start_paused = true)]
-    async fn a_room_that_cant_read_which_machine_made_it_asks_nobody_until_a_look_reads_it() {
+    async fn a_worker_that_cant_read_which_machine_made_it_asks_nobody_until_a_look_reads_it() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let shared = skiff_a_room_beside(dir.path(), Some("kestrel"), &["tern"]);
         let record = dir.path().join("places").join("state").join("made-by");
@@ -59362,7 +59362,7 @@ exec sleep 30 >/dev/null 2>&1
     }
 
     #[tokio::test]
-    async fn only_a_machine_this_node_made_for_an_agent_is_named_a_room() {
+    async fn only_a_machine_this_node_made_for_an_agent_is_named_a_worker_machine() {
         use crate::wire::AgentMachinesAct;
         let dir = tempfile::tempdir().expect("a temporary folder");
         let shared = made_for(dir.path(), &[]);
@@ -59441,7 +59441,7 @@ exec sleep 30 >/dev/null 2>&1
     }
 
     #[test]
-    fn a_machine_made_for_a_proven_agent_is_named_every_agents_room() {
+    fn a_machine_made_for_a_proven_agent_is_named_every_agents_worker_machine() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let book = Book::at(dir.path().join("made.jsonl")).of_realm("work");
         for (name, asker) in [
@@ -59831,7 +59831,7 @@ exec sleep 30 >/dev/null 2>&1
     }
 
     #[tokio::test]
-    async fn a_room_made_for_agents_takes_every_agent_and_the_persons_own_only_what_names_them() {
+    async fn a_worker_made_for_agents_takes_every_agent_and_the_persons_own_only_what_names_them() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         // Both made for the person, as a granted session's makes are.
         let shared = made_for(
@@ -60978,7 +60978,7 @@ exec sleep 30 >/dev/null 2>&1
     }
 
     #[tokio::test]
-    async fn the_persons_run_naming_an_agents_room_runs_there_fenced_as_an_agents() {
+    async fn the_persons_run_naming_an_agents_worker_machine_runs_there_fenced_as_an_agents() {
         use crate::declared::Kind;
         let dir = tempfile::tempdir().expect("a temporary folder");
         let shared = made_for(dir.path(), &[("wren", made::PERSON), ("reef", "P9R1KI")]);
@@ -61558,7 +61558,7 @@ exec sleep 30 >/dev/null 2>&1
     }
 
     #[tokio::test]
-    async fn a_room_made_for_agents_is_its_nodes_to_name_and_never_the_machines() {
+    async fn a_worker_machine_made_for_agents_is_its_nodes_to_name_and_never_the_machines() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let shared = made_for(dir.path(), &[("wren", made::PERSON), ("reef", "P9R1KI")]);
         // Lent, booked for no one here, and saying it is a room itself.
@@ -61647,7 +61647,7 @@ exec sleep 30 >/dev/null 2>&1
     }
 
     #[tokio::test]
-    async fn a_carry_takes_a_room_as_its_node_names_it_and_never_as_the_machine_says() {
+    async fn a_carry_takes_a_worker_machine_as_its_node_names_it_and_never_as_the_machine_says() {
         use crate::carry::Lent;
         let dir = tempfile::tempdir().expect("a temporary folder");
         let shared = made_for(dir.path(), &[]);
@@ -72600,14 +72600,14 @@ esac
         );
     }
 
-    /// Osprey as it links once started again, its room saying a session
+    /// Osprey as it links once started again, its own record saying a session
     /// there would lack each of `lacks`; kept, and the node told its
     /// machines moved.
     fn osprey_links_lacking(skiff: &Shared<Memory>, lacks: &[&str]) {
         osprey_reads(skiff, |osprey| links_lacking(osprey, lacks));
     }
 
-    /// `osprey` as it reads once linked, its room saying a session
+    /// `osprey` as it reads once linked, its own record saying a session
     /// there would lack each of `lacks`.
     fn links_lacking(osprey: &mut facts::Machine, lacks: &[&str]) {
         let now = jiff::Timestamp::now().to_string();
@@ -72736,14 +72736,14 @@ esac
     const ASKED_OF_OSPREY: &str = "no link reaches osprey now";
 
     /// What the log is told as a start begins to wait beside the
-    /// start a room linked for, and as it goes on with that room's
+    /// start a machine linked for, and as it goes on with that
     /// machine stopped.
     const WAITS_BESIDE: &str = "so it waits beside the start that machine linked for";
     const BESIDE_PLACED_AS_IT_STANDS: &str =
         "waited beside the one it linked for is placed as it stands";
 
     /// Runs `placed`, a start, until the log is told it waits beside
-    /// the start a room linked for: no clock says a start waits, so
+    /// the start a machine linked for: no clock says a start waits, so
     /// one that answers first fails here, and a stall fails nothing.
     async fn until_beside<F>(placed: &mut std::pin::Pin<&mut F>)
     where
@@ -72787,20 +72787,20 @@ esac
         said.lines().filter(|&asked| asked == "offers").count()
     }
 
-    /// What the log is told as a start begins to wait for osprey's
-    /// room to be handed Delta's token, and that and GitHub's sign-in.
+    /// What the log is told as a start begins to wait for osprey
+    /// to be handed Delta's token, and that and GitHub's sign-in.
     const WAITS_FOR_DELTA: &str =
         "osprey linked, its own record saying a session there would lack delta, so the start";
     const WAITS_FOR_BOTH: &str =
         "osprey linked, its own record saying a session there would lack delta and github, so";
 
-    /// What the log is told as such a wait ends, the room fed, and as
+    /// What the log is told as such a wait ends, the machine fed, and as
     /// its time runs out.
     const FED: &str = "no longer says a session there would lack";
     const UNFED: &str = "wasn't handed what it lacks";
 
     /// Waits until this test's log is told a line holding `words`, as
-    /// what watches a room left unfed tells it, in a turn of its own.
+    /// what watches a machine left unfed tells it, in a turn of its own.
     async fn until_told(words: &str) {
         // Nothing tells a test when a line is said, so it looks again
         // every few milliseconds until it is.
@@ -72813,8 +72813,8 @@ esac
         .unwrap_or_else(|_| panic!("the log is told `{words}`: {:?}", crate::lines::said()));
     }
 
-    /// Osprey woken for a start asked of `skiff`, linked with its room
-    /// lacking `lacks` and left so for the time `skiff` gives a room
+    /// Osprey woken for a start asked of `skiff`, linked
+    /// lacking `lacks` and left so for the time `skiff` gives a machine
     /// to be fed, which the test has set to a second: what the start
     /// was refused with once that ran out.
     async fn left_unfed(
@@ -72838,12 +72838,12 @@ esac
         osprey_links_lacking(skiff, lacks);
         tokio::time::timeout(PATIENCE, &mut placed)
             .await
-            .expect("it waits no longer than a room has to be fed")
-            .expect_err("a room never fed takes no start")
+            .expect("it waits no longer than a machine has to be fed")
+            .expect_err("a machine never fed takes no start")
     }
 
     /// A start of osprey asked of `skiff` now, osprey stopped and woken
-    /// for it with its room lacking `lacks`: what it was refused with
+    /// for it, osprey lacking `lacks`: what it was refused with
     /// in the turn osprey linked, or nothing where it waits still, and
     /// whether the log was told since it was asked that it waits the
     /// whole time a node gives. Only lines said since count, as an
@@ -72884,8 +72884,8 @@ esac
     }
 
     /// Whether a start of osprey asked of `skiff` now, osprey stopped
-    /// again and woken for it with its room lacking Delta's token,
-    /// waits for the room to be fed, the whole time a node gives.
+    /// again and woken for it, osprey lacking Delta's token,
+    /// waits for the machine to be fed, the whole time a node gives.
     async fn waits_to_be_fed_delta(
         skiff: &Shared<Memory>,
         dials: &mut mpsc::UnboundedReceiver<(Made, Arc<Notify>)>,
@@ -72896,9 +72896,9 @@ esac
     }
 
     /// What a start of osprey asked of `skiff` now, osprey stopped
-    /// again and woken for it with its room lacking `lacks`, is refused
+    /// again and woken for it, osprey lacking `lacks`, is refused
     /// with at once; nothing where it waits, or was refused with
-    /// anything but that its room lacks the same still.
+    /// anything but that osprey lacks the same still.
     async fn refused_as_unfed_still(
         skiff: &Shared<Memory>,
         dials: &mut mpsc::UnboundedReceiver<(Made, Arc<Notify>)>,
@@ -72911,8 +72911,8 @@ esac
         })
     }
 
-    /// A turn for what watches a room left unfed, after each thing the
-    /// room is made to say, so it has seen that before the next: no
+    /// A turn for what watches a machine left unfed, after each thing the
+    /// machine is made to say, so it has seen that before the next: no
     /// clock is asked for, and a test that then holds the watch said
     /// nothing holds that of a watch that looked.
     async fn watched() {
@@ -72921,9 +72921,9 @@ esac
         }
     }
 
-    /// Waits until `skiff` keeps nothing of a room left unfed.
+    /// Waits until `skiff` keeps nothing of a machine left unfed.
     async fn until_nothing_is_kept(skiff: &Shared<Memory>) {
-        // Nothing tells a test when what watches a room has had its
+        // Nothing tells a test when what watches a machine has had its
         // turn, so it looks again every few milliseconds until it has.
         tokio::time::timeout(PATIENCE, async {
             while !skiff.lock().unfed.is_empty() {
@@ -72931,15 +72931,15 @@ esac
             }
         })
         .await
-        .expect("nothing is kept of a room past its hour");
+        .expect("nothing is kept of a machine past its hour");
     }
 
-    // Our council on what a room lacks (2026-12-07): a room made or
+    // Our council on what a machine lacks (2026-12-07): a machine made or
     // started again is handed its tokens from elsewhere, minutes after
-    // its node links, so the first word of its room is that a session
+    // its node links, so its record's first word is that a session
     // there would lack them. The start it was started for was judged on
-    // that word the moment it linked and refused, with the room it had
-    // just paid to wake standing empty. It waits for the room to be
+    // that word the moment it linked and refused, with the machine it had
+    // just paid to wake standing empty. It waits for the machine to be
     // fed, [`FED_WITHIN`] at most, and says so where it wasn't. These
     // tell a start that waited from one that didn't by what the log
     // was told and what the refusal says, never by how long it took:
@@ -72964,13 +72964,13 @@ esac
         osprey_links_lacking(&skiff, &["delta"]);
         let refused = tokio::time::timeout(PATIENCE, &mut placed)
             .await
-            .expect("it waits no longer than a room has to be fed")
-            .expect_err("a room never fed takes no start");
+            .expect("it waits no longer than a machine has to be fed")
+            .expect_err("a machine never fed takes no start");
         assert!(
             refused.contains("osprey was started again, but doesn't take the work now")
                 && refused.contains("would lack delta")
                 && refused.contains("osprey was given 1s to be handed what it lacks"),
-            "the refusal says what the room lacks still, and how long it was given: {refused}"
+            "the refusal says what the machine lacks still, and how long it was given: {refused}"
         );
         assert!(
             told(
@@ -73002,7 +73002,7 @@ esac
         let waited = turn(&mut placed).await;
         assert!(
             waited.is_none() && told(WAITS_FOR_BOTH),
-            "it waits while the room lacks: {waited:?}"
+            "it waits while the machine lacks: {waited:?}"
         );
         // Fed one of the two, it lacks the other still.
         osprey_links_lacking(&skiff, &["github"]);
@@ -73016,7 +73016,7 @@ esac
         // fails; what matters is that it was placed there and asked.
         let asked = tokio::time::timeout(PATIENCE, &mut placed)
             .await
-            .expect("fed, the start goes on, long before the time a room is given is up");
+            .expect("fed, the start goes on, long before the time a machine is given is up");
         let said = asked.expect_err("no link reaches osprey in this test");
         assert!(
             said.contains(ASKED_OF_OSPREY) && !said.contains("was given"),
@@ -73027,12 +73027,12 @@ esac
                 "osprey's own record no longer says a session there would lack delta and github, "
             ) && told("s on, so the start it linked for goes on")
                 && !told(UNFED),
-            "the log is told what the room says no longer: {:?}",
+            "the log is told what the machine says no longer: {:?}",
             crate::lines::said()
         );
     }
 
-    // A start that tolerates what the room lacks needs none of it, so
+    // A start that tolerates what the machine lacks needs none of it, so
     // it waits for nothing.
     #[tokio::test]
     async fn a_start_tolerating_what_a_machine_lacks_waits_for_no_feeding() {
@@ -73063,11 +73063,11 @@ esac
         );
     }
 
-    // Our council on what a room lacks (2026-12-07): the wait asked only
+    // Our council on what a machine lacks (2026-12-07): the wait asked only
     // whether a lack kept the start off, so a start something else
     // refused too waited a quarter of an hour for a refusal that was
-    // certain, its machine standing paid for, and was then told its
-    // room was given that time, as if that were why.
+    // certain, its machine standing paid for, and was then told
+    // osprey was given that time, as if that were why.
     #[tokio::test]
     async fn a_start_something_else_refuses_too_waits_for_no_feeding() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -73091,7 +73091,7 @@ esac
         let refused = tokio::time::timeout(PATIENCE, &mut placed)
             .await
             .expect("no feed mends a taint it declares, so it is refused with no wait")
-            .expect_err("a room that refuses for its own reason takes no start");
+            .expect_err("a machine that refuses for its own reason takes no start");
         assert!(
             refused.contains("would lack delta")
                 && refused.contains("it carries no tools")
@@ -73105,10 +73105,10 @@ esac
         );
     }
 
-    // The reading of what a room lacks (2026-12-08): nothing asked of
-    // a start that comes while another waits for a room to be fed.
+    // The reading of what a machine lacks (2026-12-08): nothing asked of
+    // a start that comes while another waits for a machine to be fed.
     // One that tolerates the lack is placed there at once, and one
-    // that something else keeps off the room too is refused with no
+    // that something else keeps off the machine too is refused with no
     // wait, since no feed mends that. Both held; these pin them.
     #[tokio::test]
     async fn a_start_tolerating_the_lack_is_asked_at_once_beside_a_machine_in_its_wait() {
@@ -73121,7 +73121,7 @@ esac
         osprey_links_lacking(&skiff, &["delta"]);
         assert!(
             turn(&mut first).await.is_none(),
-            "the start osprey linked for waits for its room to be fed"
+            "the start osprey linked for waits for it to be fed"
         );
         let second = skiff.placed((start_minding_no_delta(), at), None, Screen::Ground, false);
         let asked = tokio::time::timeout(PATIENCE, second)
@@ -73145,27 +73145,27 @@ esac
         osprey_links_lacking(&skiff, &["delta"]);
         assert!(
             turn(&mut first).await.is_none(),
-            "the start osprey linked for waits for its room to be fed"
+            "the start osprey linked for waits for it to be fed"
         );
         let mut needing = start_of_osprey(true);
         needing.work.needs.push(Need::Tool("gcloud".to_owned()));
         let second = skiff.placed((needing, at), None, Screen::Ground, false);
         let refused = tokio::time::timeout(PATIENCE, second)
             .await
-            .expect("no feed hands a room a tool, so it is refused with no wait")
-            .expect_err("a room that lacks its tool takes no start");
+            .expect("no feed hands a machine a tool, so it is refused with no wait")
+            .expect_err("a machine that lacks its tool takes no start");
         assert!(
             refused.contains("gcloud") && !refused.contains("was given"),
             "the refusal says the tool, and nothing of a time it never waited: {refused}"
         );
     }
 
-    // The reading of what a room lacks (2026-12-08): only the start a
-    // machine was made or woken for waited for its room to be fed.
-    // Another asked meanwhile that the lack alone kept off the room
+    // The reading of what a machine lacks (2026-12-08): only the start a
+    // machine was made or woken for waited for it to be fed.
+    // Another asked meanwhile that the lack alone kept off the machine
     // was judged at once and, where it may cost, went on to a make:
-    // each such start to a machine of its own, beside a room minutes
-    // from being fed. It waits beside the start the room linked for.
+    // each such start to a machine of its own, beside a machine minutes
+    // from being fed. It waits beside the start the machine linked for.
     #[tokio::test]
     async fn a_start_a_lack_alone_keeps_off_a_machine_in_its_wait_waits_beside_it() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -73177,7 +73177,7 @@ esac
         osprey_links_lacking(&skiff, &["delta"]);
         assert!(
             turn(&mut first).await.is_none(),
-            "the start osprey linked for waits for its room to be fed"
+            "the start osprey linked for waits for it to be fed"
         );
         let mut second =
             std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
@@ -73185,7 +73185,7 @@ esac
         osprey_links_lacking(&skiff, &[]);
         let asked = tokio::time::timeout(PATIENCE, &mut second)
             .await
-            .expect("its room fed, it waits no longer")
+            .expect("osprey fed, the start waits no longer")
             .expect_err("no link reaches osprey in this test");
         assert!(
             asked.contains(ASKED_OF_OSPREY) && !asked.contains("was given"),
@@ -73196,16 +73196,16 @@ esac
         assert!(
             (crate::lines::said().iter())
                 .any(|line| line.ends_with("that waited beside the one it linked for is placed")),
-            "the log is told its wait ended as the room was fed: {:?}",
+            "the log is told its wait ended as the machine was fed: {:?}",
             crate::lines::said()
         );
     }
 
     // Our judge on the wait beside (2026-12-08): every test had one
-    // start a room linked for, so nothing held the count of them or
-    // the later end. A room's time taken back as the first of two
+    // start a machine linked for, so nothing held the count of them or
+    // the later end. A machine's time taken back as the first of two
     // ended its wait, or kept at the earlier end, passed them all,
-    // and each start asked after went to a make beside a room still
+    // and each start asked after went to a make beside a machine still
     // waited on. Two starts ride one waking of osprey here, the
     // second given the longer time. The first runs its time out and
     // a third still waits beside, told the longer time; the second's
@@ -73232,7 +73232,7 @@ esac
         osprey_links_lacking(&skiff, &["delta"]);
         assert!(
             turn(&mut first.as_mut()).await.is_none(),
-            "the first start osprey linked for waits for its room to be fed"
+            "the first start osprey linked for waits for it to be fed"
         );
         skiff.lock().fed_within = Some(Duration::from_secs(600));
         let longer = async {
@@ -73244,7 +73244,7 @@ esac
         };
         tokio::time::timeout(PATIENCE, longer)
             .await
-            .expect("the log is told the second waits for the room, given longer");
+            .expect("the log is told the second waits for the machine, given longer");
         assert_eq!(
             beside(),
             0,
@@ -73255,8 +73255,8 @@ esac
         tokio::time::resume();
         let refused = tokio::time::timeout(PATIENCE, &mut first)
             .await
-            .expect("the first waits no longer than its room was given")
-            .expect_err("a room never fed takes no start");
+            .expect("the first waits no longer than it was given")
+            .expect_err("a machine never fed takes no start");
         assert!(
             refused.contains("osprey was given 1s to be handed what it lacks"),
             "the first waited out the time it was given: {refused}"
@@ -73269,7 +73269,7 @@ esac
         until_beside(&mut third.as_mut()).await;
         assert!(
             told("of the 600s the machine was given"),
-            "the room's time is said at its later end, as the start that waits still \
+            "the machine's time is said at its later end, as the start that waits still \
              was given it: {:?}",
             crate::lines::said()
         );
@@ -73286,16 +73286,16 @@ esac
     }
 
     // Our council on the wait beside (2026-12-08): the start that
-    // waited beside was refused as the room's time ran out, with no
+    // waited beside was refused as the machine's time ran out, with no
     // machine made, though the same start asked a moment later went
-    // on to a make, and though the room may only have been out of
+    // on to a make, and though the machine may only have been out of
     // reach. It goes on as it stands, as any start does, and a
     // refusal after says it waited. The provider here writes each
     // thing it is asked, so the test sees none asked what it offers
     // while the start waits, which is how a make begins; that it went
     // on is the log's word, since a start naming its machine asks no
     // provider. The clock is stilled and moved past
-    // the room's time, so no stall lets the time run out early.
+    // the machine's time, so no stall lets the time run out early.
     #[tokio::test]
     async fn a_start_beside_a_wait_that_ran_out_goes_on_as_it_stands() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -73309,9 +73309,9 @@ esac
         osprey_links_lacking(&skiff, &["delta"]);
         assert!(
             turn(&mut first).await.is_none(),
-            "the start osprey linked for waits for its room to be fed"
+            "the start osprey linked for waits for it to be fed"
         );
-        // Half the room's time gone before the second is asked, so
+        // Half the machine's time gone before the second is asked, so
         // what is left for it is half, not the whole anew.
         tokio::time::pause();
         tokio::time::advance(Duration::from_secs(300)).await;
@@ -73319,7 +73319,7 @@ esac
         let mut second =
             std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
         until_beside(&mut second).await;
-        // Ten seconds short of the room's time, both wait still and
+        // Ten seconds short of the machine's time, both wait still and
         // no provider was asked.
         tokio::time::pause();
         tokio::time::advance(Duration::from_secs(290)).await;
@@ -73328,7 +73328,7 @@ esac
             let (first, second) = (turn(&mut first).await, turn(&mut second).await);
             assert!(
                 first.is_none() && second.is_none(),
-                "both wait while the room's time runs: {first:?} {second:?}"
+                "both wait while the machine's time runs: {first:?} {second:?}"
             );
             tokio::task::yield_now().await;
         }
@@ -73344,12 +73344,12 @@ esac
         tokio::time::advance(Duration::from_secs(11)).await;
         tokio::time::resume();
         let both = tokio::time::timeout(PATIENCE, async { tokio::join!(&mut first, &mut second) });
-        let (first, second) = both.await.expect("neither waits past the room's time");
-        let first = first.expect_err("a room never fed takes no start");
+        let (first, second) = both.await.expect("neither waits past the machine's time");
+        let first = first.expect_err("a machine never fed takes no start");
         let second = second.expect_err("osprey takes no start as it stands, so it is refused");
         assert!(
             first.contains("osprey was given 600s to be handed what it lacks"),
-            "the start osprey linked for is told the time its room was given: {first}"
+            "the start osprey linked for is told the time osprey was given: {first}"
         );
         assert!(
             second.ends_with(
@@ -73420,7 +73420,7 @@ esac
     }
 
     // Our council on the wait beside (2026-12-08): nothing held that
-    // the start beside goes on once the room's machine is stopped,
+    // the start beside goes on once the machine is stopped,
     // where no feed reaches it.
     #[tokio::test]
     async fn a_start_beside_a_machine_that_stopped_goes_on_as_it_stands() {
@@ -73433,7 +73433,7 @@ esac
         osprey_links_lacking(&skiff, &["delta"]);
         assert!(
             turn(&mut first).await.is_none(),
-            "the start osprey linked for waits for its room to be fed"
+            "the start osprey linked for waits for it to be fed"
         );
         let mut second =
             std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
@@ -73444,14 +73444,14 @@ esac
                 let answered = turn(&mut second).await;
                 assert!(
                     answered.is_none(),
-                    "stopped, the room ends its wait and refuses it nothing: {answered:?}"
+                    "stopped, the machine ends its wait and refuses it nothing: {answered:?}"
                 );
                 tokio::task::yield_now().await;
             }
         };
         tokio::time::timeout(PATIENCE, goes_on)
             .await
-            .expect("it waits no longer for a room no feed reaches");
+            .expect("it waits no longer for a machine no feed reaches");
         // The log says it goes on; where it went says it did. The
         // asking to start osprey again stands, so it rides that as
         // any start of a stopped machine does, and is asked of
@@ -73471,7 +73471,7 @@ esac
     }
 
     /// Heron, another machine every agent's work may go to, as it
-    /// links with its room lacking nothing; kept, and the node told
+    /// links lacking nothing; kept, and the node told
     /// its machines moved.
     fn heron_links(skiff: &Shared<Memory>) {
         let mut heron = fenced("heron", &["remote"]);
@@ -73482,12 +73482,12 @@ esac
     }
 
     // Our council on the wait beside (2026-12-08): the start beside
-    // watched the one room and was never weighed again, so a machine
-    // that came to take it meanwhile left it waiting out the room's
+    // watched the one machine and was never weighed again, so a machine
+    // that came to take it meanwhile left it waiting out osprey's
     // time. It is weighed again each time the realm's machines move,
     // and goes where placement then puts it.
     #[tokio::test]
-    async fn a_start_beside_a_room_goes_to_a_machine_that_comes_to_take_it() {
+    async fn a_start_beside_a_worker_machine_goes_to_a_machine_that_comes_to_take_it() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
         let at = jiff::Timestamp::now().as_millisecond();
@@ -73497,7 +73497,7 @@ esac
         osprey_links_lacking(&skiff, &["delta"]);
         assert!(
             turn(&mut first).await.is_none(),
-            "the start osprey linked for waits for its room to be fed"
+            "the start osprey linked for waits for it to be fed"
         );
         let anywhere_else = Start {
             work: work(vec![Need::Other("skiff".to_owned())]),
@@ -73535,9 +73535,9 @@ esac
     // look that ended a wait counted nothing, so one free place
     // elsewhere ended the wait of every start beside, and those the
     // counted weighing then turned away went on to a make with the
-    // room's time still running. The place is counted as the wait
+    // machine's time still running. The place is counted as the wait
     // ends: heron, holding one session, takes one of two starts
-    // beside, and the other waits on until osprey's room is fed.
+    // beside, and the other waits on until osprey is fed.
     // Which of the two it takes is the one whose asker is proved
     // first, so either may be; and the placements' log keeps heron's
     // start once, and of the other only where it went once fed.
@@ -73554,7 +73554,7 @@ esac
         osprey_links_lacking(&skiff, &["delta"]);
         assert!(
             turn(&mut first).await.is_none(),
-            "the start osprey linked for waits for its room to be fed"
+            "the start osprey linked for waits for it to be fed"
         );
         let anywhere_else = || Start {
             work: work(vec![Need::Other("skiff".to_owned())]),
@@ -73618,11 +73618,11 @@ esac
         osprey_links_lacking(&skiff, &[]);
         let fed = tokio::time::timeout(PATIENCE, other)
             .await
-            .expect("its room fed, the other waits no longer")
+            .expect("osprey fed, the other waits no longer")
             .expect_err("no link reaches a machine in this test");
         assert!(
-            told("record no longer says a session there would lack delta"),
-            "the other waited until osprey's room was fed: {fed}"
+            told("osprey's own record no longer says a session there would lack delta"),
+            "the other waited until osprey was fed: {fed}"
         );
         assert_eq!(
             told_times("heron would take the start"),
@@ -73666,7 +73666,7 @@ esac
         osprey_links_lacking(&skiff, &["delta"]);
         assert!(
             turn(&mut first).await.is_none(),
-            "the start osprey linked for waits for its room to be fed"
+            "the start osprey linked for waits for it to be fed"
         );
         let anywhere_else = Start {
             work: work(vec![Need::Other("skiff".to_owned())]),
@@ -73700,9 +73700,9 @@ esac
     }
 
     // Our council on the wait beside (2026-12-08): nothing held when a
-    // room's time is said no longer, nor that a reopening waits beside
-    // nothing. A start asked once the start the room linked for was
-    // answered, or was dropped, waits beside none, though the room
+    // machine's time is said no longer, nor that a reopening waits beside
+    // nothing. A start asked once the start the machine linked for was
+    // answered, or was dropped, waits beside none, though the machine
     // lacks the same; and a reopening, which goes nowhere but the
     // machine it names, is refused at once. All three held; these pin
     // them.
@@ -73717,12 +73717,12 @@ esac
         osprey_links_lacking(&skiff, &["delta"]);
         assert!(
             turn(&mut first).await.is_none(),
-            "the start osprey linked for waits for its room to be fed"
+            "the start osprey linked for waits for it to be fed"
         );
         osprey_links_lacking(&skiff, &[]);
         let asked = tokio::time::timeout(PATIENCE, &mut first)
             .await
-            .expect("its room fed, it waits no longer")
+            .expect("osprey fed, the start waits no longer")
             .expect_err("no link reaches osprey in this test");
         assert!(
             asked.contains(ASKED_OF_OSPREY),
@@ -73732,11 +73732,11 @@ esac
         let second = skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false);
         let refused = tokio::time::timeout(PATIENCE, second)
             .await
-            .expect("no start waits for osprey's room to be fed, so it waits beside none")
-            .expect_err("a room that lacks what it minds takes no start");
+            .expect("no start waits for osprey to be fed, so it waits beside none")
+            .expect_err("a machine that lacks what the start minds takes no start");
         assert!(
             refused.contains("would lack delta") && !told(WAITS_BESIDE),
-            "it is judged as the room stands, with no wait: {refused}"
+            "it is judged as the machine stands, with no wait: {refused}"
         );
     }
 
@@ -73751,31 +73751,31 @@ esac
         osprey_links_lacking(&skiff, &["delta"]);
         assert!(
             turn(&mut first.as_mut()).await.is_none(),
-            "the start osprey linked for waits for its room to be fed"
+            "the start osprey linked for waits for it to be fed"
         );
         drop(first);
         let second = skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false);
         let refused = tokio::time::timeout(PATIENCE, second)
             .await
-            .expect("no start waits for osprey's room to be fed, so it waits beside none")
-            .expect_err("a room that lacks what it minds takes no start");
+            .expect("no start waits for osprey to be fed, so it waits beside none")
+            .expect_err("a machine that lacks what the start minds takes no start");
         assert!(
             refused.contains("would lack delta") && !told(WAITS_BESIDE),
-            "it is judged as the room stands, with no wait: {refused}"
+            "it is judged as the machine stands, with no wait: {refused}"
         );
     }
 
     // Our judge's question on that pin (2026-12-08): a start that
-    // waits beside already is not woken as the start the room linked
+    // waits beside already is not woken as the start the machine linked
     // for is dropped, though one asked after waits beside none. It is
-    // meant, and nothing held it: a room is handed what it lacks
+    // meant, and nothing held it: a machine is handed what it lacks
     // whether or not the start it linked for still waits, so a start
-    // beside it waits on for what was left of the room's time as its
+    // beside it waits on for what was left of the machine's time as its
     // wait began, through a move that mends nothing, and is placed
-    // there once the room is fed. Woken by the drop, it went on to a
-    // make beside a room minutes from being fed.
+    // there once the machine is fed. Woken by the drop, it went on to a
+    // make beside a machine minutes from being fed.
     #[tokio::test]
-    async fn a_start_beside_waits_on_once_the_start_the_room_linked_for_was_dropped() {
+    async fn a_start_beside_waits_on_once_the_start_the_worker_machine_linked_for_was_dropped() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
         let at = jiff::Timestamp::now().as_millisecond();
@@ -73785,7 +73785,7 @@ esac
         osprey_links_lacking(&skiff, &["delta"]);
         assert!(
             turn(&mut first.as_mut()).await.is_none(),
-            "the start osprey linked for waits for its room to be fed"
+            "the start osprey linked for waits for it to be fed"
         );
         let mut second =
             std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
@@ -73795,7 +73795,7 @@ esac
             skiff.lock().feeding.is_empty(),
             "osprey's time is said no longer, the start it linked for dropped"
         );
-        // Looked at again with the time said by none: the room still
+        // Looked at again with the time said by none: the machine still
         // lacks the thing, and its time as the wait began still runs.
         for _ in 0..3 {
             osprey_reads(&skiff, |_| {});
@@ -73803,7 +73803,7 @@ esac
                 let answered = turn(&mut second).await;
                 assert!(
                     answered.is_none(),
-                    "the start beside waits on, the room's time still running: {answered:?}"
+                    "the start beside waits on, the machine's time still running: {answered:?}"
                 );
                 tokio::task::yield_now().await;
             }
@@ -73811,7 +73811,7 @@ esac
         osprey_links_lacking(&skiff, &[]);
         let asked = tokio::time::timeout(PATIENCE, &mut second)
             .await
-            .expect("its room fed, it waits no longer")
+            .expect("osprey fed, the start waits no longer")
             .expect_err("no link reaches osprey in this test");
         assert!(
             asked.contains(ASKED_OF_OSPREY) && !asked.contains("was given"),
@@ -73820,7 +73820,7 @@ esac
         assert!(
             (crate::lines::said().iter())
                 .any(|line| line.ends_with("that waited beside the one it linked for is placed")),
-            "the log is told its wait ended as the room was fed: {:?}",
+            "the log is told its wait ended as the machine was fed: {:?}",
             crate::lines::said()
         );
     }
@@ -73836,16 +73836,16 @@ esac
         osprey_links_lacking(&skiff, &["delta"]);
         assert!(
             turn(&mut first).await.is_none(),
-            "the start osprey linked for waits for its room to be fed"
+            "the start osprey linked for waits for it to be fed"
         );
         let reopening = skiff.placed((start_of_osprey(true), at), None, Screen::Ground, true);
         let refused = tokio::time::timeout(PATIENCE, reopening)
             .await
             .expect("a reopening waits for no feed")
-            .expect_err("a room that lacks what it minds takes no reopening");
+            .expect_err("a machine that lacks what the reopening minds takes no reopening");
         assert!(
             refused.contains("would lack delta") && !told(WAITS_BESIDE),
-            "it is refused as the room stands, with no wait: {refused}"
+            "it is refused as the machine stands, with no wait: {refused}"
         );
     }
 
@@ -73853,7 +73853,7 @@ esac
     // again once the wait was over, up to a quarter of an hour after
     // the ask, by when the asker's process has most often ended. Read
     // then, the person's own start was told as one nobody known asks,
-    // and refused the person's room it had waited for. Who asks is
+    // and refused the person's machine it had waited for. Who asks is
     // read as the start is asked and held through its wait. Osprey
     // here is the person's own, no room for agents to share, and the
     // person asks, as the stand-in for /proc says until it is gone.
@@ -73888,7 +73888,7 @@ esac
                 let answered = turn(&mut first).await;
                 assert!(
                     answered.is_none(),
-                    "the start osprey linked for waits for its room to be fed: {answered:?}"
+                    "the start osprey linked for waits for it to be fed: {answered:?}"
                 );
                 tokio::task::yield_now().await;
             }
@@ -73903,26 +73903,26 @@ esac
         osprey_links_lacking(&skiff, &[]);
         let asked = tokio::time::timeout(PATIENCE, &mut second)
             .await
-            .expect("its room fed, it waits no longer")
+            .expect("osprey fed, the start waits no longer")
             .expect_err("no link reaches osprey in this test");
         assert!(
             asked.contains(ASKED_OF_OSPREY),
-            "fed, it is placed on the person's room as the person's, who asked it: {asked}"
+            "fed, it is placed on the person's machine as the person's, who asked it: {asked}"
         );
         assert!(
             waited_beside_until(
                 &asked,
                 "osprey's own record no longer said a session there would lack delta"
             ),
-            "and its refusal says last how long it waited beside, and that the room \
+            "and its refusal says last how long it waited beside, and that the machine \
              was fed: {asked}"
         );
     }
 
-    // Our council on what a room lacks (2026-12-07): the wait ended the
-    // moment the room's link dropped, as one out of reach lays no taint
+    // Our council on what a machine lacks (2026-12-07): the wait ended the
+    // moment the machine's link dropped, as one out of reach lays no taint
     // for what it lacks, and the start was refused for being out of
-    // reach; the room was fed later and stood empty.
+    // reach; the machine was fed later and stood empty.
     #[tokio::test]
     async fn a_start_waiting_for_a_machine_to_be_fed_waits_through_a_link_that_drops() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -73939,13 +73939,13 @@ esac
         let waited = turn(&mut placed).await;
         assert!(
             waited.is_none() && told(WAITS_FOR_DELTA),
-            "it waits while the room lacks: {waited:?}"
+            "it waits while the machine lacks: {waited:?}"
         );
         osprey_reads(&skiff, |osprey| osprey.state = Readiness::Unreachable);
         let waited = turn(&mut placed).await;
         assert!(
             waited.is_none() && !told(FED) && !told(UNFED),
-            "a link that dropped says nothing of whether the room was fed, so it waits \
+            "a link that dropped says nothing of whether the machine was fed, so it waits \
              still: {waited:?}"
         );
         osprey_links_lacking(&skiff, &[]);
@@ -73959,7 +73959,7 @@ esac
         );
     }
 
-    // Our council on what a room lacks (2026-12-07): a room whose
+    // Our council on what a machine lacks (2026-12-07): a machine whose
     // account will never hold the thing says so at every link, and each
     // start that woke it waited a quarter of an hour for the refusal it
     // had at once before. One given its time that stayed unfed is not
@@ -73985,11 +73985,11 @@ esac
             osprey_links_lacking(&skiff, &["delta"]);
             let refused = tokio::time::timeout(PATIENCE, &mut placed)
                 .await
-                .expect("it waits no longer than a room has to be fed")
-                .expect_err("a room never fed takes no start");
+                .expect("it waits no longer than a machine has to be fed")
+                .expect_err("a machine never fed takes no start");
             assert!(
                 refused.contains("osprey was given 1s to be handed what it lacks"),
-                "the first start waits out the room's time: {refused}"
+                "the first start waits out the machine's time: {refused}"
             );
         }
         // From here a wait would outlast the test's patience.
@@ -74010,14 +74010,14 @@ esac
             osprey_links_lacking(&skiff, &["delta"]);
             let refused = tokio::time::timeout(PATIENCE, &mut placed)
                 .await
-                .expect("a room that lacks the same still is waited for no more")
-                .expect_err("a room that lacks a thing takes no start");
+                .expect("a machine that lacks the same still is waited for no more")
+                .expect_err("a machine that lacks a thing takes no start");
             let before = "osprey was given 1s before to be handed what it lacks, and \
                           lacks the same still";
             assert!(
                 refused.contains("would lack delta") && refused.contains(before),
                 "the next start it links for is refused at once, and told why, by the \
-                 time it was given and not the time a room is given now: {refused}"
+                 time it was given and not the time a machine is given now: {refused}"
             );
             assert!(
                 told(
@@ -74040,15 +74040,15 @@ esac
         let waited = turn(&mut placed).await;
         assert!(
             waited.is_none() && told("would lack github, so the start it linked for waits"),
-            "a room that lacks another thing was handed the first, so it is waited for \
+            "a machine that lacks another thing was handed the first, so it is waited for \
              again: {waited:?}"
         );
     }
 
     // Our council on the wait to be fed (2026-12-07): the test above
-    // never asked about the hour, nor of a room away as its time ran
+    // never asked about the hour, nor of a machine away as its time ran
     // out. That the hour ends a mark held, and so did that nothing is
-    // kept of a room away; what the second is told of it did not. The
+    // kept of a machine away; what the second is told of it did not. The
     // hour is passed on the node's own clock, stopped for the moment,
     // so no time is waited.
     #[tokio::test]
@@ -74063,7 +74063,7 @@ esac
         tokio::time::resume();
         assert!(
             waits_to_be_fed_delta(&skiff, &mut dials).await,
-            "the hour up, a room that lacks the same is given its time again: {:?}",
+            "the hour up, a machine that lacks the same is given its time again: {:?}",
             crate::lines::said()
         );
     }
@@ -74086,13 +74086,13 @@ esac
             let waited = turn(&mut placed).await;
             assert!(
                 waited.is_none(),
-                "it waits while the room lacks: {waited:?}"
+                "it waits while the machine lacks: {waited:?}"
             );
             osprey_reads(&skiff, |osprey| osprey.state = Readiness::Unreachable);
             let refused = tokio::time::timeout(PATIENCE, &mut placed)
                 .await
-                .expect("it waits no longer than a room has to be fed")
-                .expect_err("a room out of reach takes no start");
+                .expect("it waits no longer than a machine has to be fed")
+                .expect_err("a machine out of reach takes no start");
             assert!(
                 refused.contains(
                     "osprey was given 1s to be handed what it lacks, and it was out of \
@@ -74105,7 +74105,7 @@ esac
         }
         assert!(
             waits_to_be_fed_delta(&skiff, &mut dials).await,
-            "a room away as its time ran out may have been fed since, so it is given \
+            "a machine away as its time ran out may have been fed since, so it is given \
              its time again: {:?}",
             crate::lines::said()
         );
@@ -74113,8 +74113,8 @@ esac
 
     // Our council on the wait to be fed (2026-12-07): the hour's test
     // crosses the whole hour in one step, so it never asked that a
-    // room is kept as unfed until then, nor that nothing is kept of it
-    // after; nothing asked what a room that falls silent shows, nor
+    // machine is kept as unfed until then, nor that nothing is kept of it
+    // after; nothing asked what a machine that falls silent shows, nor
     // what a machine made under the name of one kept as unfed is
     // given. All held; these pin them.
     #[tokio::test]
@@ -74160,14 +74160,14 @@ esac
         let refused = refused_as_unfed_still(&skiff, &mut dials, &["delta"]).await;
         assert!(
             refused.is_some() && !told("as the time it was given to be handed that ran out"),
-            "a room that says nothing of what it lacks was not seen to be handed a \
+            "a machine that says nothing of what it lacks was not seen to be handed a \
              thing: {:?}",
             crate::lines::said()
         );
     }
 
     #[tokio::test]
-    async fn a_machine_made_under_the_name_of_a_room_left_unfed_is_not_given_its_time() {
+    async fn a_machine_made_under_the_name_of_a_worker_machine_left_unfed_is_not_given_its_time() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
         skiff.lock().fed_within = Some(Duration::from_secs(1));
@@ -74182,7 +74182,7 @@ esac
         let refused = turn(&mut started)
             .await
             .expect("kept as unfed by its name, it is waited for no more")
-            .expect_err("a room that lacks a thing takes no start");
+            .expect_err("a machine that lacks a thing takes no start");
         assert!(
             refused.starts_with("osprey was made, but isn't what was offered, so it is let go: ")
                 && refused.ends_with(
@@ -74193,10 +74193,10 @@ esac
         );
     }
 
-    // Our council on the wait to be fed (2026-12-07): a room left
+    // Our council on the wait to be fed (2026-12-07): a machine left
     // unfed was kept so for its hour whatever it said after, and its
     // first word at a link is always that it lacks what it has not yet
-    // been handed. So one late feed cost a room an hour of starts
+    // been handed. So one late feed cost a machine an hour of starts
     // refused at once as lacking "the same still", though it was
     // handed the thing in between. Seen to say another thing, it is
     // given its time again.
@@ -74207,7 +74207,7 @@ esac
         skiff.lock().fed_within = Some(Duration::from_secs(1));
         let refused = left_unfed(&skiff, &mut dials, &["delta"]).await;
         assert!(refused.contains("was given 1s to be handed what it lacks"));
-        // The feed comes late: the room, up still, says it lacks nothing.
+        // The feed comes late: the machine, up still, says it lacks nothing.
         osprey_links_lacking(&skiff, &[]);
         until_told(
             "osprey's own record says a session there would lack nothing, where it lacked \
@@ -74249,7 +74249,7 @@ esac
              delta and github as the time it was given to be handed that ran out",
         )
         .await;
-        // Asked of a room that lacks both again, which one kept as
+        // Asked of a machine that lacks both again, which one kept as
         // unfed still would be refused for at once.
         osprey_is_stopped_again(&skiff);
         let (refused, waits) = woken_lacking(&skiff, &mut dials, &["delta", "github"]).await;
@@ -74264,7 +74264,7 @@ esac
     // through any way of being away, as through a link that dropped.
     // A machine stopped again, or one that is the realm's no more, is
     // reached by no feed, so the start held its whole time for it, a
-    // made machine paid for meanwhile, and was then told its room
+    // made machine paid for meanwhile, and was then told the machine
     // wasn't handed the thing. It waits no longer, and says why.
     #[tokio::test]
     async fn a_start_waits_no_longer_for_a_machine_stopped_again() {
@@ -74283,7 +74283,7 @@ esac
             let waited = turn(&mut placed).await;
             assert!(
                 waited.is_none(),
-                "it waits while the room lacks: {waited:?}"
+                "it waits while the machine lacks: {waited:?}"
             );
             // It let go of the asking it rode as osprey linked, so none
             // stands by now.
@@ -74291,7 +74291,7 @@ esac
             let refused = turn(&mut placed)
                 .await
                 .expect("stopped again, it is waited for no longer")
-                .expect_err("a stopped room takes no start");
+                .expect_err("a stopped machine takes no start");
             assert_eq!(
                 refused,
                 "osprey was started again, but was stopped as it waited to be handed \
@@ -74338,7 +74338,7 @@ esac
         let waited = turn(&mut placed).await;
         assert!(
             waited.is_none(),
-            "it waits while the room lacks: {waited:?}"
+            "it waits while the machine lacks: {waited:?}"
         );
         osprey_reads(&skiff, |osprey| {
             let left = jiff::Timestamp::now() - jiff::SignedDuration::from_secs(1);
@@ -74357,10 +74357,10 @@ esac
         );
     }
 
-    // Our council on the wait to be fed (2026-12-07): a room that
-    // stops saying what it lacks takes the start, as a room that says
+    // Our council on the wait to be fed (2026-12-07): a machine that
+    // stops saying what it lacks takes the start, as a machine that says
     // none of it does, and the log was told it "was handed what its
-    // room lacked", which nothing showed. It is told what the room
+    // room lacked", which nothing showed. It is told what the machine
     // says no longer.
     #[tokio::test]
     async fn a_machine_that_stops_saying_what_it_lacks_is_not_said_to_be_fed() {
@@ -74374,20 +74374,20 @@ esac
         let waited = turn(&mut placed).await;
         assert!(
             waited.is_none(),
-            "it waits while the room lacks: {waited:?}"
+            "it waits while the machine lacks: {waited:?}"
         );
         osprey_reads(&skiff, |osprey| {
             osprey.room.as_mut().expect("a room").lacks = None;
         });
         let asked = tokio::time::timeout(PATIENCE, &mut placed)
             .await
-            .expect("a room that says nothing of what it lacks takes the start");
+            .expect("a machine that says nothing of what it lacks takes the start");
         let said = asked.expect_err("no link reaches osprey in this test");
         assert!(said.contains(ASKED_OF_OSPREY), "it was asked there: {said}");
         assert!(
             told("osprey's own record no longer says a session there would lack delta, ")
                 && !told("was handed"),
-            "the log says what the room no longer says, not that it was handed a \
+            "the log says what the machine no longer says, not that it was handed a \
              thing: {:?}",
             crate::lines::said()
         );
@@ -74411,7 +74411,7 @@ esac
         let waited = turn(&mut placed).await;
         assert!(
             waited.is_none(),
-            "it waits while the room lacks: {waited:?}"
+            "it waits while the machine lacks: {waited:?}"
         );
         let mut osprey = (skiff.store.machines().into_iter())
             .find(|one| one.name == "osprey")
@@ -74429,15 +74429,15 @@ esac
         skiff.said.machines.send_modify(|moved| *moved += 1);
         let asked = tokio::time::timeout(PATIENCE, &mut placed)
             .await
-            .expect("fed, the room takes the start");
+            .expect("fed, the machine takes the start");
         let said = asked.expect_err("no link reaches osprey in this test");
         assert!(said.contains(ASKED_OF_OSPREY), "it was asked there: {said}");
     }
 
-    // Our council on the wait to be fed (2026-12-07): a room kept as
+    // Our council on the wait to be fed (2026-12-07): a machine kept as
     // unfed was taken out, and the log told it "was handed something
     // since", whenever it said anything but the names it lacked as
-    // they were first said. A room that lacks more beside was handed
+    // they were first said. A machine that lacks more beside was handed
     // nothing, and neither was one that says the same names in another
     // order; the next start each linked for then waited a quarter of
     // an hour for a thing never held. Only a name gone shows a feed.
@@ -74476,13 +74476,13 @@ esac
     }
 
     // Our council on the wait to be fed (2026-12-07): each start that
-    // waited on one room and ran out began a watch of it, so starts
+    // waited on one machine and ran out began a watch of it, so starts
     // asked together left as many watches as there were starts, each
     // waking at every word of any machine for the hour. One watch
-    // stands for a room, whatever number of starts waited. Counted by
+    // stands for a machine, whatever number of starts waited. Counted by
     // the tasks the node's runtime holds, the one thing that shows it.
     #[tokio::test]
-    async fn starts_that_waited_together_leave_one_watch_of_the_room() {
+    async fn starts_that_waited_together_leave_one_watch_of_the_worker_machine() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
         skiff.lock().fed_within = Some(Duration::from_secs(1));
@@ -74504,26 +74504,26 @@ esac
         osprey_links_lacking(&skiff, &["delta"]);
         let (first, second) = tokio::time::timeout(PATIENCE, &mut both)
             .await
-            .expect("neither waits longer than a room has to be fed");
+            .expect("neither waits longer than a machine has to be fed");
         for refused in [first, second] {
-            let refused = refused.expect_err("a room never fed takes no start");
+            let refused = refused.expect_err("a machine never fed takes no start");
             assert!(
                 refused.contains("osprey was given 1s to be handed what it lacks"),
-                "each waited out the room's time: {refused}"
+                "each waited out the machine's time: {refused}"
             );
         }
         watched().await;
         assert_eq!(
             tasks(),
             before + 1,
-            "one task watches the room, for both starts that waited on it"
+            "one task watches the machine, for both starts that waited on it"
         );
     }
 
     // Our council on the wait to be fed (2026-12-07): the refusal for
-    // a machine that went away as its room waited was put together as
+    // a machine that went away as it waited was put together as
     // any is, from what keeps the work off the machine, so of one
-    // stopped it said too what its room lacks, of one gone that "the
+    // stopped it said too what the machine lacks, of one gone that "the
     // realm knows no machine", and of one just made that it "was
     // stopped again", which had never been stopped. It says what
     // happened and what becomes of the machine, no more.
@@ -74539,13 +74539,13 @@ esac
         let waited = turn(&mut started).await;
         assert!(
             waited.is_none(),
-            "it waits while the room lacks: {waited:?}"
+            "it waits while the machine lacks: {waited:?}"
         );
         osprey_is_stopped(&skiff);
         let refused = turn(&mut started)
             .await
             .expect("stopped, it is waited for no longer")
-            .expect_err("a stopped room takes no start");
+            .expect_err("a stopped machine takes no start");
         assert_eq!(
             refused,
             "osprey was made, but was stopped as it waited to be handed what it \
@@ -74554,7 +74554,7 @@ esac
     }
 
     /// A start of osprey that needs none of Delta's token, so of a
-    /// room that lacks that and GitHub's sign-in it minds the second
+    /// machine that lacks that and GitHub's sign-in it minds the second
     /// alone.
     fn start_minding_no_delta() -> Start {
         let mut start = start_of_osprey(true);
@@ -74562,7 +74562,7 @@ esac
         start
     }
 
-    /// How many tasks the test's runtime holds: what watches a room
+    /// How many tasks the test's runtime holds: what watches a machine
     /// left unfed is one, and nothing else these tests begin outlives
     /// the start that began it.
     fn tasks() -> usize {
@@ -74572,11 +74572,11 @@ esac
     }
 
     // Our council on the wait to be fed (2026-12-07): no test kept a
-    // room as unfed anew while what watches it stood, which a start
+    // machine as unfed anew while what watches it stood, which a start
     // that minds another thing than was kept does, so nothing asked
     // that the one task takes up what is kept in its place: its names,
     // and its hour, not the first's; nor that the task ends as it
-    // takes the room out, nor once the node stopped. All held; these
+    // takes the machine out, nor once the node stopped. All held; these
     // pin them.
     #[tokio::test]
     async fn a_machine_kept_as_unfed_anew_is_watched_by_the_task_that_watched_it() {
@@ -74586,13 +74586,13 @@ esac
         let before = tasks();
         left_unfed(&skiff, &mut dials, &["delta"]).await;
         watched().await;
-        assert_eq!(tasks(), before + 1, "one task watches the room");
+        assert_eq!(tasks(), before + 1, "one task watches the machine");
         osprey_is_stopped_again(&skiff);
         let both = ["delta", "github"];
         let refused = start_left_unfed(&skiff, &mut dials, &both, start_minding_no_delta()).await;
         assert!(
             refused.contains("osprey was given 1s to be handed what it lacks"),
-            "a start that minds what the room lacks beside waited its own time: {refused}"
+            "a start that minds what the machine lacks beside waited its own time: {refused}"
         );
         watched().await;
         let kept = (skiff.lock().unfed.get("osprey")).map(|unfed| unfed.lacks.clone());
@@ -74611,7 +74611,7 @@ esac
         watched().await;
         assert!(
             skiff.lock().unfed.is_empty() && tasks() == before,
-            "judged by the names kept anew, the room is taken out, and the task ends \
+            "judged by the names kept anew, the machine is taken out, and the task ends \
              with that: {:?}",
             crate::lines::said()
         );
@@ -74639,7 +74639,7 @@ esac
         watched().await;
         let refused = refused_as_unfed_still(&skiff, &mut dials, &both).await;
         // A turn for whatever the asking that woke it began, which
-        // is no task of the room's watch and is not counted as one.
+        // is no task of the machine's watch and is not counted as one.
         watched().await;
         assert!(
             refused.is_some() && tasks() == before + 1,
@@ -74657,7 +74657,7 @@ esac
         let before = tasks();
         left_unfed(&skiff, &mut dials, &["delta"]).await;
         watched().await;
-        assert_eq!(tasks(), before + 1, "one task watches the room");
+        assert_eq!(tasks(), before + 1, "one task watches the machine");
         skiff
             .stopped
             .store(true, std::sync::atomic::Ordering::Relaxed);
@@ -74669,10 +74669,10 @@ esac
         );
     }
 
-    // A room kept as unfed is spared its time only where it was handed
+    // A machine kept as unfed is spared its time only where it was handed
     // nothing of what it lacked. One that at its next link no longer
     // says a name of it is waited for, though it lacks another thing
-    // beside, and whichever of the start and what watches the room has
+    // beside, and whichever of the start and what watches the machine has
     // its turn first: here the start has it. Held; this pins it.
     #[tokio::test]
     async fn a_machine_left_unfed_that_links_lacking_a_name_less_is_waited_for() {
@@ -74691,10 +74691,10 @@ esac
     }
 
     // Our council on the wait to be fed, read a sixth time
-    // (2026-12-07). A room kept as unfed that lacks more at its next
+    // (2026-12-07). A machine kept as unfed that lacks more at its next
     // link was kept so, and rightly, but the start it linked for asked
     // that it lack just the same and so waited the quarter of an hour
-    // again, for a thing the room was given its time for and never
+    // again, for a thing the machine was given its time for and never
     // handed. It is judged at once, and told which it lacks still.
     #[tokio::test]
     async fn a_machine_left_unfed_that_links_lacking_more_is_judged_at_once() {
@@ -74742,7 +74742,7 @@ esac
         let waited = turn(&mut placed).await;
         assert!(
             waited.is_none(),
-            "it waits while the room lacks: {waited:?}"
+            "it waits while the machine lacks: {waited:?}"
         );
         // Another start's asking, begun since and not yet answered.
         let (_answers, going) = watch::channel(None);
@@ -74751,7 +74751,7 @@ esac
         let refused = turn(&mut placed)
             .await
             .expect("stopped again, it is waited for no longer")
-            .expect_err("a stopped room takes no start");
+            .expect_err("a stopped machine takes no start");
         assert!(
             refused.contains("was stopped as it waited to be handed what it lacks"),
             "the wait ended by the stop: {refused}"
@@ -74765,7 +74765,7 @@ esac
     }
 
     // And the asking was let go only where a start saw the stop as it
-    // waited for the room to be fed. A room that lacked nothing, took
+    // waited for the machine to be fed. A machine that lacked nothing, took
     // its start and was stopped within five minutes kept its asking,
     // ended well, so the next start it would take shared that answer
     // and waited five minutes for a link nothing brought.
@@ -74785,7 +74785,7 @@ esac
             osprey_links_lacking(&skiff, &[]);
             let said = tokio::time::timeout(PATIENCE, &mut placed)
                 .await
-                .expect("lacking nothing, the room takes the start")
+                .expect("lacking nothing, the machine takes the start")
                 .expect_err("no link reaches osprey in this test");
             assert!(said.contains(ASKED_OF_OSPREY), "it was asked there: {said}");
         }
@@ -74930,7 +74930,7 @@ esac
         let waited = turn(&mut placed).await;
         assert!(
             waited.is_none(),
-            "it waits while the room lacks: {waited:?}"
+            "it waits while the machine lacks: {waited:?}"
         );
         assert!(
             stands(),
@@ -74940,7 +74940,7 @@ esac
         let refused = turn(&mut placed)
             .await
             .expect("stopped again, it is waited for no longer")
-            .expect_err("a stopped room takes no start");
+            .expect_err("a stopped machine takes no start");
         assert!(
             refused.contains("was stopped as it waited to be handed what it lacks") && stands(),
             "nor as the wait ends by a stop: {refused}"
@@ -74948,7 +74948,7 @@ esac
     }
 
     // And nothing asked what a start is told that minds only some of
-    // the names a room was kept with: each start of these tests minds
+    // the names a machine was kept with: each start of these tests minds
     // every name or none. One that minds any of them was given its
     // time for that already. Held; this pins it.
     #[tokio::test]
@@ -74967,13 +74967,13 @@ esac
                     "osprey was given 1s before to be handed what it lacks, and lacks \
                      the same still"
                 )),
-            "it minds GitHub's sign-in, which the room was given its time for and \
+            "it minds GitHub's sign-in, which the machine was given its time for and \
              lacks still: {refused:?} {:?}",
             crate::lines::said()
         );
     }
 
-    // Our council on what watches a room left unfed (2026-12-08): the
+    // Our council on what watches a machine left unfed (2026-12-08): the
     // watch never yields between reading a mark and taking it, so on
     // one thread no test could keep the mark anew in between, and two
     // wrong watches passed every test: one that ends where the mark
@@ -75006,8 +75006,8 @@ esac
         let held = skiff.store.hold_machines(reads);
         skiff.store.put_machine(&osprey).expect("osprey is kept");
         skiff.said.machines.send_modify(|moved| *moved += 1);
-        // The node's thread, where what watches the room has its
-        // turns: it runs until nothing is kept of the room, and
+        // The node's thread, where what watches the machine has its
+        // turns: it runs until nothing is kept of the machine, and
         // answers each line said there, the watch's among them, since
         // a line is kept by the thread that said it.
         let watched = skiff.clone();
@@ -75017,9 +75017,9 @@ esac
                 crate::lines::said()
             })
         });
-        // What watches the room read its mark, and reads the machines.
+        // What watches the machine read its mark, and reads the machines.
         read.recv_timeout(PATIENCE)
-            .expect("what watches the room reads the machines");
+            .expect("what watches the machine reads the machines");
         // Kept anew meanwhile, as a second start's time running out
         // keeps it, with a name more.
         let anew = Unfed {
@@ -75065,14 +75065,14 @@ esac
         let mut placed =
             std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
         until_dialled(&mut placed, &mut dials).await;
-        // The room's second runs on a clock that stands until this
+        // The machine's second runs on a clock that stands until this
         // test waits, so no stall ends the wait before it is looked at.
         tokio::time::pause();
         osprey_links_lacking(&skiff, &["delta"]);
         let waited = turn(&mut placed).await;
         assert!(
             waited.is_none(),
-            "it waits while the room lacks: {waited:?}"
+            "it waits while the machine lacks: {waited:?}"
         );
         skiff.store.take_away_machine("osprey");
         // Woken twice with no record, it says so once.
@@ -75087,7 +75087,7 @@ esac
         }
         let refused = tokio::time::timeout(PATIENCE, &mut placed)
             .await
-            .expect("it waits no longer than a room has to be fed")
+            .expect("it waits no longer than a machine has to be fed")
             .expect_err("a machine with no record takes no start");
         assert_eq!(
             refused,
@@ -75111,7 +75111,7 @@ esac
             told("osprey's record couldn't be read as the 1s osprey was given")
                 && !told("out of reach")
                 && skiff.lock().unfed.is_empty(),
-            "and as the time runs out, with nothing kept of the room: {said:?}"
+            "and as the time runs out, with nothing kept of the machine: {said:?}"
         );
     }
 
@@ -75135,7 +75135,7 @@ esac
         let waited = turn(&mut placed).await;
         assert!(
             waited.is_none(),
-            "it waits while the room lacks: {waited:?}"
+            "it waits while the machine lacks: {waited:?}"
         );
         // Its leaving comes due: the record is kept, and nothing is
         // told that the realm's machines moved.
@@ -75147,7 +75147,7 @@ esac
         skiff.store.put_machine(&osprey).expect("osprey is kept");
         let refused = tokio::time::timeout(PATIENCE, &mut placed)
             .await
-            .expect("it waits no longer than a room has to be fed")
+            .expect("it waits no longer than a machine has to be fed")
             .expect_err("a machine that left takes no start");
         assert_eq!(
             refused,
@@ -75160,7 +75160,7 @@ esac
                 && told("where no feed reaches it, so the start it linked for waits no longer")
                 && !told("record couldn't be read")
                 && skiff.lock().unfed.is_empty(),
-            "and so does the log, with nothing kept of the room: {:?}",
+            "and so does the log, with nothing kept of the machine: {:?}",
             crate::lines::said()
         );
     }
@@ -75216,13 +75216,13 @@ esac
         let waited = turn(&mut placed).await;
         assert!(
             waited.is_none(),
-            "it waits while the room lacks: {waited:?}"
+            "it waits while the machine lacks: {waited:?}"
         );
         osprey_kept_untold(&skiff, reads_stopped);
         let refused = tokio::time::timeout(PATIENCE, &mut placed)
             .await
-            .expect("it waits no longer than a room has to be fed")
-            .expect_err("a stopped room takes no start");
+            .expect("it waits no longer than a machine has to be fed")
+            .expect_err("a stopped machine takes no start");
         assert_eq!(
             refused,
             "osprey was started again, but was stopped as it waited to be handed \
@@ -75233,7 +75233,7 @@ esac
             told("osprey was stopped 1s into the wait for it to be handed delta")
                 && !told("out of reach")
                 && skiff.lock().unfed.is_empty(),
-            "and so does the log, with nothing kept of the room: {:?}",
+            "and so does the log, with nothing kept of the machine: {:?}",
             crate::lines::said()
         );
     }
@@ -75506,7 +75506,7 @@ esac
 
     // Our council on the asking a start rides (2026-12-08): the look a
     // wait takes once more as its time runs out kept a stop and a
-    // leaving and dropped a feeding, so a room that stopped saying
+    // leaving and dropped a feeding, so a machine that stopped saying
     // what it lacks since the wait's last wake, the node told nothing,
     // was said in the log to have been out of reach as its time ran
     // out, of a machine in reach and fed. What that look sees is what
@@ -75525,21 +75525,21 @@ esac
         let waited = turn(&mut placed).await;
         assert!(
             waited.is_none(),
-            "it waits while the room lacks: {waited:?}"
+            "it waits while the machine lacks: {waited:?}"
         );
         osprey_kept_untold(&skiff, |osprey| {
             osprey.room.as_mut().expect("a room").lacks = None;
         });
         let asked = tokio::time::timeout(PATIENCE, &mut placed)
             .await
-            .expect("a room that says nothing of what it lacks takes the start");
+            .expect("a machine that says nothing of what it lacks takes the start");
         let said = asked.expect_err("no link reaches osprey in this test");
         assert!(said.contains(ASKED_OF_OSPREY), "it was asked there: {said}");
         assert!(
             told("osprey's own record no longer says a session there would lack delta, 1s on")
                 && !told("out of reach")
                 && skiff.lock().unfed.is_empty(),
-            "the log says what the room no longer says, and nothing is kept of it: {:?}",
+            "the log says what the machine no longer says, and nothing is kept of it: {:?}",
             crate::lines::said()
         );
     }
@@ -75564,7 +75564,7 @@ esac
         let waited = turn(&mut placed).await;
         assert!(
             waited.is_none(),
-            "it waits while the room lacks: {waited:?}"
+            "it waits while the machine lacks: {waited:?}"
         );
         // It says it leaves in a moment, which the node is told of; the
         // leaving itself, as it comes due, it is told nothing of.
@@ -75590,7 +75590,7 @@ esac
     }
 
     // And the wait is judged as the start will be placed: by what the
-    // node alone knows too, as that a room takes no more sessions,
+    // node alone knows too, as that a machine takes no more sessions,
     // which no feed mends.
     #[tokio::test]
     async fn a_start_a_full_machine_refuses_too_waits_for_no_feeding() {
@@ -75606,8 +75606,8 @@ esac
         });
         let refused = tokio::time::timeout(PATIENCE, &mut placed)
             .await
-            .expect("no feed makes room in a full room, so it is refused with no wait")
-            .expect_err("a full room takes no start");
+            .expect("no feed makes room in a full machine, so it is refused with no wait")
+            .expect_err("a full machine takes no start");
         assert!(
             refused.contains("would lack delta") && !refused.contains("was given"),
             "the refusal says nothing of a time it was never given: {refused}"
@@ -78173,7 +78173,7 @@ esac
     // mycelium and names that machine among the rooms it goes onward
     // to, and refuses any other as before, saying this way on too.
     #[tokio::test]
-    async fn a_room_asks_a_room_beside_it_a_take_at_its_socket_where_the_take_names_that_room() {
+    async fn a_worker_asks_a_sibling_a_take_at_its_socket_where_the_take_names_that_sibling() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let store = Memory::default();
         let (socket, _builds, _node, mut lines) = skiff_beside_tern(dir.path(), &store).await;
@@ -78244,7 +78244,7 @@ esac
     // machine that lasts, the asker hears the end's refusal, which
     // only a take its node said was asked by name is given.
     #[tokio::test]
-    async fn a_take_a_room_lets_by_for_naming_a_machine_is_held_by_the_end_of_its_link() {
+    async fn a_take_a_worker_machine_lets_by_for_naming_a_machine_is_held_by_the_end_of_its_link() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let store = Memory::default();
         let lasting = crate::declared::Declared::default();
@@ -78288,7 +78288,7 @@ esac
     // the record names is asked none, nor is any while the record
     // stands and can't be read.
     #[tokio::test]
-    async fn a_room_asks_the_machine_its_record_says_made_it_no_build_by_name() {
+    async fn a_worker_machine_asks_the_machine_its_record_says_made_it_no_build_by_name() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let shared = skiff_a_room_beside(dir.path(), Some("tern"), &["tern", "wren"]);
         let naming = |machine: &str| -> crate::take::Take {
@@ -78335,7 +78335,7 @@ esac
     // to judge, which reads a file it can't read as declaring
     // nothing.
     #[tokio::test]
-    async fn a_room_that_cant_read_what_it_declares_asks_no_machine_a_take_that_names_it() {
+    async fn a_worker_that_cant_read_what_it_declares_asks_no_machine_a_take_that_names_it() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let shared = skiff_a_room_beside(dir.path(), None, &["tern"]);
         let declaration = dir.path().join("declared.json");

@@ -363,8 +363,16 @@ where whoever runs the gate names a folder by its whole path in
 `HARNESS_GATE_OUT`, a run that passes writes there what that
 repository's own gate reads before it lets the head merge:
 `gate-HEAD8.log`, whose first line says the commit asked, main as it
-was judged against and that no tip was merged first and whose last
-says `rc=0`, then `rc.txt` saying the same. The folder is one run's:
+was judged against and that no tip was merged first, whose third says
+what was held against the base and whose last says `rc=0`, then
+`rc.txt` saying the same. The third line is
+`held against the base: nothing` where the check ran here and ended
+saying it never ran the base's own checkout to excuse what the head
+showed, `held against the base: its own checkout was run` where it
+ended saying it had, and `held against the base: not said` everywhere
+else. The word is the head's own check's, as its pass is. That gate
+is to let a pass made against an older main stand only on the first,
+and reads none of the three yet. The folder is one run's:
 a run takes away what an earlier one left there under those names as
 it begins, another commit's log with it, and finds there whether the
 folder can be written, so one that refuses leaves nothing. A gate
@@ -388,6 +396,27 @@ its gates ran. The gates take the folder's name out of the environment of what t
 which keeps their own tests from writing a pass by accident and holds
 against nothing that sets out to: the folder is the account's to
 write, so a pass there is as strong as the room's own bar.
+
+A pass names one main, and a head whose main has since moved the
+package has none on the main it would merge into. A kept run told
+`MERGED=1` weighs what such a merge would make without running the
+gate again: where main and the head moved no path of the package
+both, and every path of it in the tree git makes of the two is as
+one of them left it, it checks that tree out and runs main's copy
+of `scripts/merged-rules.sh` there, the rules that read the package
+whole (lint, the type check, knip, every test under
+`tests/package`, the load check). At an end of 0 it leaves
+`out/merged-HEAD8.log`, whose first line is `head SHA main SHA
+merged TREE`, whose second, `rules ID`, is the id git gives main's
+copy of those rules, and whose last is `rc=0`. That is no pass, and nothing
+that reads a pass reads it: it runs none of the tests a change on
+one side reaches through a file the other moved, and whether a
+repository's gate lets a head merge on it, beside the head's own
+pass, is that gate's to say. A gate that does holds the line to the
+main it would merge into, since the run reads main once, and reads
+it from a folder apart from the pass's: the run empties its `out/`
+as it starts. The rules excuse nothing main already fails and run
+no failing test again, so a red there may be main's own.
 
 One ref on origin, `refs/judged/main`, is to name the newest
 main a gate or a net judged whole, and one script moves it

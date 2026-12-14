@@ -1,7 +1,7 @@
-// How the margin cat is petted, and picked up, with the mouse
+// How the margin cat is drawn, and petted and picked up with the mouse
 // (MarginCat.js), in Qt's own
 // JavaScript engine, the one the shell runs it in, with the theme's own
-// drawings of it sitting and leaning. The
+// drawings of it sitting, leaning and swatting. The
 // `the-margin-cat-sits-above-its-column` check copies modules/margin-cat's
 // scripts beside this file, with those drawings as MarginCatDrawings.js, and
 // runs `qml -platform offscreen margin-cat-pets.qml`.
@@ -26,6 +26,7 @@ QtObject {
             if (JSON.stringify(got) !== JSON.stringify(want))
                 failures.push(`${name}: ${JSON.stringify(got)}, not ${JSON.stringify(want)}`);
         };
+        shaded(expect);
         strokes(expect);
         rests(expect);
         leans(expect);
@@ -34,6 +35,21 @@ QtObject {
         for (const failure of failures)
             console.warn(failure);
         Qt.exit(failures.length === 0 ? 0 : 1);
+    }
+
+    // Drawn finer and in shades (Joel, 2026-12-14: "higher fidelity pixel
+    // art, and preferly in a few shades"): each letter of a drawing names a
+    // shade, which the shell mixes from the theme's voice.
+    function shaded(expect) {
+        const letters = drawing => Array.from(new Set(drawing.join(""))).sort().join("");
+        expect("sitting, it's drawn in six shades and clear, a letter each",
+            letters(Drawings.poses.sitting), "#'+.=@o");
+        const all = Object.values(Drawings.poses).concat(Object.values(Drawings.pixels));
+        const square = MarginCat.CELLS * MarginCat.FINE;
+        expect("and each drawing of it, its yarn and the puppy in those alone, 24 pixels square",
+            [square, all.filter(drawing => /[^#'+.=@o]/.test(drawing.join(""))
+                || drawing.length !== square || drawing.some(row => row.length !== square))],
+            [24, []]);
     }
 
     // Petted with the mouse (VKCF3Z, b8fc852e): a pointer that moved onto
@@ -82,25 +98,30 @@ QtObject {
     // Its lean toward the hand (VKCF3Z, 10bacc58): only its head moves, so
     // it never hops away from the hand.
     function leans(expect) {
-        expect("it leans toward the pointer's side, a lean left drawn from a cell out",
-            [MarginCat.leansTo(3, 16), MarginCat.leansOut(-1),
-                MarginCat.leansTo(12, 16), MarginCat.leansOut(1)],
-            [-1, 1, 1, 0]);
-        // Each drawing's cells as they land on the screen, from a cell left
-        // of where it sits.
-        const padded = line => line.padEnd(10, ".");
-        const screen = (drawing, out) => drawing.map(row => padded(".".repeat(1 - out) + row));
-        const sitting = screen(Drawings.poses.nothingHere, 0);
-        const toLeft = screen(MarginCat.leaning(-1, Drawings.poses), MarginCat.leansOut(-1));
-        const toRight = screen(MarginCat.leaning(1, Drawings.poses), MarginCat.leansOut(1));
+        expect("it leans toward the pointer's side",
+            [MarginCat.leansTo(3, 16), MarginCat.leansTo(12, 16)], [-1, 1]);
+        // Each a drawing of its own, on sitting's square, so nothing of it
+        // is drawn from anywhere but where it sits.
+        const sitting = Drawings.poses.sitting;
+        const toLeft = MarginCat.leaning(-1, Drawings.poses);
+        const toRight = MarginCat.leaning(1, Drawings.poses);
         const moved = (row, way) => way > 0 ? `.${row.slice(0, -1)}` : `${row.slice(1)}.`;
-        expect("leaning either way, its base is on sitting's cells, and leaning left its tail too",
-            [toLeft[7], toRight[7], toLeft.slice(5)], [sitting[7], sitting[7], sitting.slice(5)]);
-        expect("and only its head a cell toward the hand, eyes shut",
-            [toLeft[0], toRight[0], toLeft[1], toRight[1], /#\.#/.test(toLeft[2] + toRight[2])],
-            [moved(sitting[0], -1), moved(sitting[0], 1), moved(sitting[1], -1),
-                moved(sitting[1], 1), false]);
+        expect("leaning either way, its body and tail are on sitting's pixels",
+            [toLeft.slice(body), toRight.slice(body)], [sitting.slice(body), sitting.slice(body)]);
+        // Its head from its ears down to its brow: the rows over its eyes.
+        const brow = sitting.slice(0, eyes - 1);
+        expect("and only its head a pixel down and toward the hand, eyes shut",
+            [toLeft.slice(1, eyes), toRight.slice(1, eyes),
+                /'o/.test(toLeft.concat(toRight).join(""))],
+            [brow.map(row => moved(row, -1)), brow.map(row => moved(row, 1)), false]);
     }
+
+    // The rows of sitting's drawing its open eyes begin on, its head ends
+    // above, and its body is all there is from: what a lean and a swat
+    // leave where they are.
+    readonly property int eyes: 8
+    readonly property int neck: 13
+    readonly property int body: 16
 
     // A swat (VKCF3Z, 73c59942): a pointer crossing it on its way elsewhere,
     // gone before a pet would lean it in, has it swat after it now and then,
@@ -118,31 +139,28 @@ QtObject {
         // ms with a 200 ms hold), and the paw must be back within 250.
         expect("its paw is back down within 250 ms of showing", MarginCat.SWATS + 83 <= 250,
             true);
-        // Each drawing's cells as they land on the screen, from three cells
-        // left of where it sits.
-        const padded = line => line.padEnd(12, ".");
-        const screen = (drawing, out) => drawing.map(row => padded(".".repeat(3 - out) + row));
-        const sitting = screen(Drawings.poses.nothingHere, 0);
-        const toLeft = screen(MarginCat.swatting(-1, Drawings.poses), MarginCat.swatsOut(-1));
-        const toRight = screen(MarginCat.swatting(1, Drawings.poses), MarginCat.swatsOut(1));
-        expect("swatting either way, its base and tail are on sitting's cells",
-            [toLeft.slice(5), toRight.slice(5)], [sitting.slice(5), sitting.slice(5)]);
-        // Its paw is what's lit that sitting doesn't light, by columns.
-        const paw = drawing => drawing.slice(0, 5).reduce((lit, row, r) => lit.concat(row
-            .split("").map((cell, c) => cell === "#" && sitting[r][c] !== "#" ? c : -1)
+        // Each a drawing of its own, on sitting's square.
+        const sitting = Drawings.poses.sitting;
+        const toLeft = MarginCat.swatting(-1, Drawings.poses);
+        const toRight = MarginCat.swatting(1, Drawings.poses);
+        expect("swatting either way, its body and tail are on sitting's pixels",
+            [toLeft.slice(neck), toRight.slice(neck)], [sitting.slice(neck), sitting.slice(neck)]);
+        // Its paw is what's drawn that sitting draws otherwise, by columns.
+        const paw = drawing => drawing.slice(0, neck).reduce((lit, row, r) => lit.concat(row
+            .split("").map((letter, c) => letter !== "." && sitting[r][c] !== letter ? c : -1)
             .filter(c => c >= 0)), []);
-        const head = sitting.slice(0, 5).map(row => [row.indexOf("#"), row.lastIndexOf("#")]);
-        const left = Math.min(...head.map(ends => ends[0]).filter(c => c >= 0));
+        // Its head's edges: its outline's first and last columns, over its neck.
+        const head = sitting.slice(0, neck - 1)
+            .map(row => [row.indexOf("@"), row.lastIndexOf("@")]);
+        const left = Math.min(...head.map(ends => ends[0]));
         const right = Math.max(...head.map(ends => ends[1]));
-        expect("a paw raised toward the side it left by, beside its head, the rest unmoved",
-            [paw(toLeft).length > 0 && paw(toLeft).every(c => c < left),
+        expect("a paw raised toward the side it left by, at its head's edge, the rest unmoved",
+            [paw(toLeft).length > 0 && paw(toLeft).every(c => c <= left),
                 paw(toRight).length > 0 && paw(toRight).every(c => c > right),
-                toLeft.slice(0, 5).map(row => row.replace(/^.{3}/, "...")),
-                toRight.slice(0, 5).map(row => row.slice(0, 8))],
-            [true, true, sitting.slice(0, 5), sitting.slice(0, 5).map(row => row.slice(0, 8))]);
-        expect("either way, the same paw",
-            toLeft.slice(0, 5).map(row => row.slice(0, 3).split("").reverse().join("")),
-            toRight.slice(0, 5).map(row => row.slice(8, 11)));
+                toLeft.slice(0, neck).map(row => row.slice(left + 1)),
+                toRight.slice(0, neck).map(row => row.slice(0, right + 1))],
+            [true, true, sitting.slice(0, neck).map(row => row.slice(left + 1)),
+                sitting.slice(0, neck).map(row => row.slice(0, right + 1))]);
     }
 
     // Picked up by Joel's hand (VKCF3Z, 9ead6710; Joel, 2026-11-12: "i want
@@ -169,8 +187,8 @@ QtObject {
             [true, true, false, true, true, false, true]);
         expect("its scruffed drawing hangs whole, as wide as it sits",
             [Drawings.poses.scruffed?.length, Drawings.poses.scruffed?.every(row =>
-                row.length === 8)],
-            [8, true]);
+                row.length === Drawings.poses.sitting.length)],
+            [MarginCat.CELLS * MarginCat.FINE, true]);
         // The GPU rig, 2026-11-16: let go, its first frame before its first
         // step drew it sitting in the air, between the scruff and the fall.
         expect("scruffed while held, falling from the frame it's let go, then as its walk",

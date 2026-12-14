@@ -26,6 +26,17 @@ fn the_starts_a_given_stop_refused_here_are_read_from_its_marks() {
         "stop-all-1.stopped-lab.stopped-work",
         "stop-all-1.stopped-den.new",
         "stop-all-1.stopped-den.realms-noted",
+        // Copies of three more being written, in a realm, in none
+        // and in a realm named as a copy is, each beside a mark of
+        // the stop it is of.
+        "stop-all-1.stopped-shed.new.work.4242",
+        "stop-all-1.stopped-shed.realms-noted",
+        "stop-all-1.stopped-barn.new.4242",
+        "stop-all-1.stopped-barn.stopped",
+        "stop-all-1.stopped-pen.new.new.4242",
+        "stop-all-1.stopped-pen.stopped-work",
+        // A realm named as a copy is but for the number at its end.
+        "stop-all-1.stopped-a.new.b",
         "stop-all-1.stopped-lab.x",
         // Names no realm is written under.
         "stop-all-1.stopped-home lab",
@@ -57,6 +68,7 @@ fn the_starts_a_given_stop_refused_here_are_read_from_its_marks() {
         refused_here(&stops, &resumed),
         [
             "stop-all-1",
+            "stop-all-1 (in a.new.b)",
             "stop-all-1 (in home)",
             "stop-all-1 (in home.lab)",
             "stop-all-1 (in lab)",

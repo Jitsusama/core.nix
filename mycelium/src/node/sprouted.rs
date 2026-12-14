@@ -36,9 +36,16 @@ pub(super) fn fenced_for_the_cloud(by: By, mut start: Start) -> Start {
 }
 
 /// The start a sprout makes on `here`, judged as [`sprouted`] judges
-/// it, by what this machine declares where that is `known`. One
-/// judged while it isn't known, its file having given no answer, is
-/// judged as on a machine that declares nothing.
+/// it, by what this machine declares where that is `known`. While
+/// it isn't known, its file having given no answer, no rule it
+/// declares for where a sprout's work begins can be applied. An
+/// agent's sprout is then refused before anything of it is judged,
+/// in words that say so and how to go on
+/// ([`sprout::rules_not_known`]), rather than begun where a rule
+/// might have moved it with nobody told. The person's is judged as
+/// on a machine that declares nothing, since he named where it
+/// begins, and keeps for the log, once it has started, that no rule
+/// moved it ([`sprout::LeftOut::judged_unruled`]).
 pub(super) fn sprouted_known(
     asked: &Sprout,
     by: By,
@@ -48,8 +55,18 @@ pub(super) fn sprouted_known(
     here: &str,
     (known, guarded): (&Result<Option<Declared>, NotKnown>, &Guarded),
 ) -> Result<(sprout::Sprouted, Option<String>), Answer> {
-    let declared = (known.as_ref().ok().and_then(Option::as_ref), guarded);
-    sprouted(asked, by, connected, processes, home, here, declared)
+    let declared = match (known, by) {
+        (Ok(declared), _) => (declared.as_ref(), guarded),
+        (Err(NotKnown), By::Agent(_)) => {
+            return Err(Answer::Err(sprout::rules_not_known(here)));
+        }
+        (Err(NotKnown), By::Person) => (None, guarded),
+    };
+    let (mut judged, moved) = sprouted(asked, by, connected, processes, home, here, declared)?;
+    if known.is_err() {
+        judged.left_out.judged_unruled(here);
+    }
+    Ok((judged, moved))
 }
 
 /// What follows why no session of a named sprout's start was present.

@@ -1,7 +1,7 @@
 //! A period's spend cut one way: the periods and cuts a report is asked
 //! by, its rows, and the cut that names and sums them.
 
-use super::row_of::{RowOf, machine_name, row_of, short_session};
+use super::row_of::{RowOf, machine_name, named, short_session};
 use crate::money::{dollars, percent};
 use crate::picture::Picture;
 use crate::series::{self, Piece, Source};
@@ -282,7 +282,7 @@ fn fields(cut: Cut, piece: &Piece) -> Fields<'_> {
     }
 }
 
-fn key(picture: &Picture, cut: Cut, piece: &Piece) -> String {
+pub(super) fn key(picture: &Picture, cut: Cut, piece: &Piece) -> String {
     let title = |id: &str| picture.title(id);
     match cut {
         Cut::Quest => match &piece.quest {
@@ -401,14 +401,14 @@ pub fn tally_of(picture: &Picture, period: Period, cut: Cut) -> (Tally, BTreeMap
     let mut places: HashMap<String, usize> = HashMap::new();
     let mut names: Vec<(String, f64, bool, i64)> = Vec::new();
     let mut of: BTreeMap<String, Option<RowOf>> = BTreeMap::new();
-    for (spent, estimated, first, piece) in groups {
-        let name = key(picture, cut, piece);
-        if let Some(one) = row_of(picture, cut, piece) {
-            // A name two stand under is a row of neither.
-            let held = of.entry(name.clone()).or_insert_with(|| Some(one.clone()));
-            if held.as_ref() != Some(&one) {
-                *held = None;
-            }
+    let pieces_named: Vec<&Piece> = groups.iter().map(|group| group.3).collect();
+    let names_of = named(picture, cut, &pieces_named);
+    for ((spent, estimated, first, _), (name, one)) in groups.into_iter().zip(names_of) {
+        // A name two stand under, or one and spend that's of nothing, is
+        // a row of neither.
+        let held = of.entry(name.clone()).or_insert_with(|| one.clone());
+        if *held != one {
+            *held = None;
         }
         let at = *places.entry(name.clone()).or_insert_with(|| {
             names.push((name, 0.0, false, first));

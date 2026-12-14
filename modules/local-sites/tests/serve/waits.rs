@@ -218,7 +218,11 @@ fn a_socket_that_takes_no_connection_is_said_so_until_it_is_taken_and_answers() 
         "it was said so since {since}, sooner than {SOON} ms after {asked}"
     );
     // Taken at last, by a daemon that holds the watch unanswered: the try
-    // is timed anew from its connection, and since the same break.
+    // is timed anew from its connection, and since the same break. The
+    // socket takes nothing before it is opened, so the silence is owed no
+    // sooner than the feed's time from then, though the try has by then
+    // waited that time out once already.
+    let opened = Instant::now();
     let daemon = full.opens(&[Does::AnswersLate]);
     let silent = stands(&mut page);
     assert_eq!(
@@ -227,11 +231,38 @@ fn a_socket_that_takes_no_connection_is_said_so_until_it_is_taken_and_answers() 
         "a connection taken at last by a daemon that says nothing still read {}",
         untaken["reason"]
     );
+    assert!(
+        opened.elapsed() >= Duration::from_millis(SOON),
+        "a try that had waited its time out to connect was said silent {:?} after its socket \
+         took it, sooner than the {SOON} ms its feed gives a daemon to answer in",
+        opened.elapsed()
+    );
     daemon.lets_go();
     assert_eq!(
         told(&mut page),
         json!({"id": 1, "state": "live"}),
         "the answer that came at last to a try kept waiting brought no `live`"
+    );
+}
+
+#[test]
+fn a_socket_is_given_its_feeds_own_time_to_take_the_connection() {
+    let served = served("brimming");
+    let _full = Full::at(&served.folder.join("full.sock"));
+    // `brimming` gives its daemon longer than the server's own five
+    // seconds, so a connect held to those is said a second early.
+    let mut page = own_page(&served, "brimming");
+    let longer = page.get_ref().set_read_timeout(Some(2 * PATIENCE));
+    longer.expect("a longer wait for a line owed after `LONG`");
+    let asked = now();
+    watch(&mut page, "machine");
+    let untaken = stands(&mut page);
+    assert_eq!(untaken["reason"], UNTAKEN, "a socket taking no connection");
+    let since = u128::from(untaken["since"].as_u64().unwrap_or_default());
+    assert!(
+        since >= asked + u128::from(LONG),
+        "a socket was said to take no connection since {since}, sooner than the {LONG} ms \
+         its feed gives it after {asked}"
     );
 }
 

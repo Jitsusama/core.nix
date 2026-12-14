@@ -78,11 +78,14 @@ pub fn typed(word: &str) -> String {
 pub(super) fn machine(name: &str) -> String {
     let plain = cut(closed(name), SAID_MOST);
     if plain.is_empty() {
-        "a machine with no name to go by".to_owned()
+        NAMELESS.to_owned()
     } else {
         typed(&plain)
     }
 }
+
+/// What a machine of whose name nothing is drawn is said as.
+pub(super) const NAMELESS: &str = "a machine with no name to go by";
 
 /// A realm's `name` as a line says it beside words of its own, as
 /// [`machine`] says a machine's: each run of blanks and of what is

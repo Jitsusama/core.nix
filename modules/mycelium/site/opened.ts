@@ -5,9 +5,9 @@
 // many of its steps are ticked; and last, said aside, a line each for who
 // made it, who it talks with and where it works, then how it stands, where
 // it asks nothing, and one line of facts. A receptor opens to the cells
-// that took what it heard, and a husk to the cells it made, since the node
-// holds nothing else of one. Decided from the web alone, apart from the
-// drawing, so each can be tried alone.
+// that took what it heard, with who listens to it said aside, and a husk
+// to the cells it made, since the node holds nothing else of one. Decided
+// from the web alone, apart from the drawing, so each can be tried alone.
 
 import { cellLink } from "../../local-sites/kit/cell.ts";
 import type { Document } from "./forage.ts";
@@ -57,7 +57,7 @@ interface Named {
  */
 interface Aside {
   /** What it is of, which its mark draws. */
-  readonly kind: "made" | "talk" | "place";
+  readonly kind: "made" | "talk" | "heard" | "place";
   readonly lead: string;
   readonly named: readonly Named[];
   readonly rest: string;
@@ -265,6 +265,32 @@ function restWords(named: number, more: number, maker: boolean): string {
   return `and ${NUMBER.format(more)} more`;
 }
 
+/** The cell `other` of `web` as a line said aside names it: cut short, leading to that cell. */
+function namedOf(web: Web, other: string): Named {
+  const mark = web.marks.get(other);
+  const whole = nameOf(mark);
+  // What a maker that has ended is called is the page's own words, which are never cut.
+  const name = mark?.cell ? brief(whole, ASIDE_NAME) : whole;
+  return { name, href: cellAddress(other), ...(name === whole ? {} : { title: whole }) };
+}
+
+/** The words that lead who listens to a receptor. */
+const HEARD_BY = "heard by";
+
+/**
+ * The line of who listens to the receptor at `id`, said aside as a cell's
+ * talk is: the first two by name, each leading to that cell, then how
+ * many more. Quiet and one line, since who listens stands for hours and
+ * what it fed, its rows, is what moved. None where no cell listens.
+ */
+function heardAside(web: Web, id: string): Aside[] {
+  const cells = web.hears.filter((each) => each.receptor === id).map((each) => each.cell);
+  const said = cells.slice(0, TALK_NAMED);
+  const rest = restWords(said.length, cells.length - said.length, false);
+  const named = said.map((cell) => namedOf(web, cell));
+  return cells.length === 0 ? [] : [{ kind: "heard", lead: HEARD_BY, named, rest, note: "" }];
+}
+
 /**
  * The lines of who made the cell at `id` and who it talks with: its two
  * strongest ties by name, each leading to that cell, then how many more,
@@ -273,13 +299,7 @@ function restWords(named: number, more: number, maker: boolean): string {
  */
 function talkAsides(web: Web, id: string): Aside[] {
   const asides: Aside[] = [];
-  const named = (other: string): Named => {
-    const mark = web.marks.get(other);
-    const whole = nameOf(mark);
-    // What a maker that has ended is called is the page's own words, which are never cut.
-    const name = mark?.cell ? brief(whole, ASIDE_NAME) : whole;
-    return { name, href: cellAddress(other), ...(name === whole ? {} : { title: whole }) };
-  };
+  const named = (other: string): Named => namedOf(web, other);
   const made = web.makings.find((each) => each.cell === id);
   if (made !== undefined) {
     const began = age(web.marks.get(id)?.cell?.since ?? null, web.at);
@@ -472,6 +492,7 @@ function openedOf(web: Web, id: string): Opened | undefined {
       says,
       stands: says,
       rows: cellRows(web, fed),
+      asides: heardAside(web, id),
       facts: [`${fed.length === 0 ? "no cell" : plural(fed.length, "cell")} took ${HEARD}`],
     };
   }

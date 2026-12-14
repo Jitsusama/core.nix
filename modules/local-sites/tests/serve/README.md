@@ -15,5 +15,13 @@ each as a module.
   takes no connection, its backlog full, until a case opens it.
 - `waits.rs`: a try kept waiting, by a socket that takes no connection or
   a daemon that never answers, and what a page is told meanwhile.
-- `relapses.rs`: a daemon that answers and then fails, try after try.
-- `starts.rs`: a server that can be given no thread for its clock.
+- `relapses.rs`: a daemon that answers and then fails, try after try,
+  however long it was away before it answered.
+- `starts.rs`: a server that can be given no thread for its clock. It
+  also says whether the limit on an account's threads holds the account
+  the cases run as: it holds no root, so as root each case that stands
+  on it fails saying so, rather than pass for what it couldn't judge.
+- `threads.rs`: a server short of threads once it serves, for a
+  connection, a watch's follower or an ask asked once, each told so in
+  words with nothing ended; and how many asks asked once a socket that
+  takes no connection may keep waiting.

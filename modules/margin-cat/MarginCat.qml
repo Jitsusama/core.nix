@@ -1,20 +1,23 @@
-// The margin's cat: the empty places' cat (the theme's `pixels`), sitting
+// The margin's cat: the empty places' cat drawn finer and in shades (the
+// theme's `pixels`, each letter a shade of the voice), sitting
 // on the top edge of the column Joel is in, in the gap the windows leave
 // above them, where MarginCat.js says (VKCF3Z's fun for Joel, 2026-11-12:
 // "something that crawls around the screen, unobtrusive and cute"). It
 // lives on a layer of its own that takes no keys, takes the pointer only over
 // its own cells, to be petted, and moves no window, gone while the screen is shared, and gone where the
 // gap can't hold it, as in fullscreen or the overview. Once the keys rest
-// two seconds on another column it walks there, a frame each time the
-// screen draws, with the beats MarginCat.js gives it; otherwise it draws a
+// a third of a second on another column it goes there, running where it's
+// far, a frame each time the screen draws, with the beats MarginCat.js
+// gives it; otherwise it draws a
 // frame only as the column under it changes, and none at rest, so the
 // closed shell draws nothing for it. After three minutes with
 // no keys it curls up asleep, one frame, and wakes as they come again; as
 // the screen unlocks it stretches, then sits. Between, it's livelier the
 // less Joel is engaged (MarginCat.js's level): while he types, one small
-// move held a moment, about once a minute; ten seconds with no keys,
-// gentle plays in place every few seconds, at random; a minute, sometimes
-// a hop or a short wander and back, on the same walk. Each wait is one
+// move held a moment or a quiet lick or scratch, about twice a minute;
+// ten seconds with no keys, gentle plays in place every few seconds, at
+// random; a minute, as often a move: hops, a dash, a string to chase, a
+// wander and back, on the same walk. Each wait is one
 // timer, never a poll, a key ends any play at once, and it keeps still in
 // Do Not Disturb, on a call, locked, and where no screen draws it; while
 // the launcher's card is up, a walk under way holds where it got to, too,
@@ -62,8 +65,8 @@ Scope {
     // [a3b1144a]).
     readonly property var drawing: (stretching ? Theme.pixels.stretching
         : asleep ? Theme.pixels.curled
-        : posed !== "" ? Theme.pixels[posed] ?? Theme.pixels.nothingHere
-        : Theme.pixels.nothingHere) ?? []
+        : posed !== "" ? Theme.pixels[posed] ?? Theme.pixels.sitting
+        : Theme.pixels.sitting) ?? []
     // How lively it may be, from how engaged Joel is: typing, paused ten
     // seconds, idle a minute, or asleep; still in Do Not Disturb, on a
     // call, locked, drawn on no screen, or under the launcher's card.

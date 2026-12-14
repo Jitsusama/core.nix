@@ -74,7 +74,9 @@ a module of `tests.rs` that shares its helpers:
   it asks of kept for the room past five minutes while it is, until
   something moves, which it is then told. Once its asker hangs up,
   what it asked of lapses, and one nothing moved for is told so
-  within the hour.
+  within the hour. The machine's later ask of the source, of
+  nothing, is answered at once and ends the held one, keeping
+  nothing.
 - `keys.rs`: a cell whose senses come to be kept under another key
   from one gathering to the next, its senses as they were, keeps
   each record whole at its count, a refusal too, so a wait hears no

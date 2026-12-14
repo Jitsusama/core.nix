@@ -1,13 +1,14 @@
 // The marks, drawn as the house itself: a storey with a window for each
 // device on it, the modem on its line; a device's own signal or a plug;
 // the small stops of a trace; a meter, and a strip of the modem's
-// channels. Each is markup for site.css and marks.css
-// to ink, hidden from a screen reader since the row's words say it, but
-// for the strip, which says its channels itself. Nothing here touches the
-// page, so each case is proven in node.
+// channels; and what a thermostat or a TV is doing. Each is markup for
+// site.css and marks.css to ink, hidden from a screen reader since the
+// row's words say it, but for the strip, which says its channels itself,
+// and what a device is doing, which stands in its row for words. Nothing
+// here touches the page, so each case is proven in node.
 
 import type { Bar } from "./line.ts";
-import type { Lit, Signal } from "./outline.ts";
+import type { Doing, Lit, Signal } from "./outline.ts";
 import type { Storey } from "./storeys.ts";
 import type { Mark } from "./trace.ts";
 import { escaped } from "./words.ts";
@@ -112,6 +113,35 @@ function signal(heard: Signal): string {
   return `<svg class="mk" viewBox="0 0 16 16" aria-hidden="true"><circle class="sig lit" cx="8" cy="13" r="1.3"/>${arcs}</svg>`;
 }
 
+/** A flame, which a thermostat heating or set to heat wears. */
+const FLAME =
+  "M8 14.5c-2.9 0-4.6-2-4.6-4.5 0-2.6 2-3.8 2.6-6.5 1.3 1 1.7 2.4 1.6 3.6 1-0.6 1.6-1.6 1.7-2.8 1.9 1.5 3.3 3.5 3.3 5.7 0 2.5-1.7 4.5-4.6 4.5z";
+/** A snowflake, which a thermostat cooling or set to cool wears: three strokes, tipped. */
+const FLAKE =
+  "M8 1.5v13M2.4 4.75l11.2 6.5M2.4 11.25l11.2-6.5M6.3 2.6 8 4.2l1.7-1.6M6.3 13.4 8 11.8l1.7 1.6";
+
+/**
+ * What a device is doing, as one shape: a flame or a snowflake, lit while
+ * it heats or cools and unlit at rest; a screen, aglow while the TV is on,
+ * dark with its standby light while it waits.
+ */
+const DOINGS: { readonly [mark in Doing["mark"]]: string } = {
+  heat: `<path class="sig lit" d="${FLAME}"/>`,
+  "heat-off": `<path class="sig" d="${FLAME}"/>`,
+  cool: `<path class="sig lit" d="${FLAKE}"/>`,
+  "cool-off": `<path class="sig" d="${FLAKE}"/>`,
+  "screen-on":
+    '<rect class="sig lit glow" x="1.5" y="2.5" width="13" height="9" rx="1.2"/><path class="sig lit" d="M5.5 14h5"/>',
+  "screen-off":
+    '<rect class="sig" x="1.5" y="2.5" width="13" height="9" rx="1.2"/><path class="sig" d="M5.5 14h5"/><circle class="sig lit" cx="12.3" cy="9.4" r="0.9"/>',
+};
+
+/** What a device is doing, a mark that says its word, aloud and on a pointer's hover. */
+function doing({ mark, word }: Doing): string {
+  const said = escaped(word);
+  return `<svg class="mk doing" viewBox="0 0 16 16" role="img" aria-label="${said}"><title>${said}</title>${DOINGS[mark]}</svg>`;
+}
+
 /** The marks the line in's rows wear: down, up and when it was last tested. */
 const DOWN =
   '<svg class="mk" viewBox="0 0 16 16" aria-hidden="true"><path class="sig lit" d="M8 2v11M3.5 8.5 8 13l4.5-4.5"/></svg>';
@@ -178,4 +208,4 @@ function strip(bars: readonly Bar[], said: string): string {
   return `<svg class="chan" style="--bars: ${room}" viewBox="0 0 ${room * STRIP.pitch} ${STRIP.tall}" role="img" aria-label="${escaped(said)}">${drawn}</svg>`;
 }
 
-export { CLOCK, DOWN, LOOK, lineIn, meter, signal, stop, storey, strip, UP };
+export { CLOCK, DOWN, doing, LOOK, lineIn, meter, signal, stop, storey, strip, UP };

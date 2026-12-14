@@ -678,7 +678,8 @@ import ./ask-checks.nix args
   # its feed's time from that try, until it answers, where one that answered
   # or hung up inside it never is, a socket that takes no connection said so
   # as soon, a break soon after a moment live said since the outage's first,
-  # and a server given no thread for its clock ending in words.
+  # a server given no thread for its clock ending in words, and one given
+  # none for a connection, a watch or an ask saying so and serving on.
   local-sites-serves-its-sites = pkgs.callPackage ./package.nix { };
   # mycelium-map-check says the last reading's answer, and when, then that
   # it's looking again, before a stand-in for its browser test opens; it

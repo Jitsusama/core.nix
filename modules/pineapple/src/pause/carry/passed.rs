@@ -281,12 +281,12 @@ impl Carrier {
     /// a stop on everything, which its press puts too (`note.rs`).
     fn owes(&self, here: Here<'_>, (name, record): (&str, &Value), machines: &[Reached]) -> bool {
         let note = self.given(here.state, name);
-        let lacks = |machine: &str| note.holds(machine) != Some(record);
-        let noted = note.machines.iter().any(|(one, _)| lacks(&one.machine));
+        let lacks = |one: &Reached| note.holds(one.place()) != Some(record);
+        let noted = note.machines.iter().any(|(one, _)| lacks(one));
         let reached = || self.reached(here.state, name, machines);
         noted
             || (stands(record)
-                && (reached().iter().any(|one| lacks(&one.machine))
+                && (reached().iter().any(lacks)
                     || !self.the_presss(here.state, name, machines).is_empty()))
     }
 
