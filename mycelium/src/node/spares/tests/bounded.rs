@@ -533,6 +533,41 @@ fn a_record_named_late_in_an_hour_is_named_again_an_hour_after_it_was() {
     );
 }
 
+// An hour is the least a name waits to be said again: a minute short
+// of it the log holds the name once still.
+#[test]
+fn a_record_named_is_not_named_again_a_minute_short_of_its_hour() {
+    let machine = Machine::new();
+    let (harness, apart) = a_workers_harness(&machine);
+    works(&harness, "s-apart", OTHER);
+    fs::write(harness.join("work/cut/bad.json"), "no record").expect("written");
+    let named = unread_record(&harness, "bad.json", "holds no record the node can read");
+    let before = crate::lines::said().len();
+    let trees = found(&harness);
+    later(Duration::from_secs(59 * 60));
+    assert_eq!(
+        judged(&machine, &trees, &apart),
+        unshared(&apart),
+        "the record beside it is read fifty-nine minutes on"
+    );
+    assert_eq!(
+        said_since(before, "can't read"),
+        std::slice::from_ref(&named),
+        "a minute short of the hour it is not named again"
+    );
+    later(Duration::from_secs(60));
+    assert_eq!(
+        judged(&machine, &trees, &apart),
+        unshared(&apart),
+        "and read a minute after that"
+    );
+    assert_eq!(
+        said_since(before, "can't read"),
+        [named.clone(), named],
+        "at the hour it is named again"
+    );
+}
+
 // The three of a record's faults a listing can meet that no record's
 // words bring about: each is said by its name, and a pipe laid there
 // is opened without waiting and holds nothing to read.
