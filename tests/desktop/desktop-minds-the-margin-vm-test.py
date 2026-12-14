@@ -482,11 +482,12 @@ def test_now_shows_the_notices_and_a_critical_one_unread_lights_for_yous_tray(
     # answer; read, it's gone from beside her too.
     desktop.reported("sits cat ", ledge_holds(1, None), since)
     desktop.shoot("margin-for-you")
-    # In the overview she's nowhere, so no letter can lie, and what can't wait stands in the
-    # corner as one instead, once she's been gone as long as the keys' rest.
+    # Over a fullscreen window she's nowhere, so no letter can lie, and what can't wait stands
+    # in the corner as one instead, once she's been gone as long as the keys' rest.
+    under = desktop.opened("Under a Letter")
     with desktop.told("holds margin post forYou"):
-        desktop.as_account("niri msg action toggle-overview")
-    desktop.as_account("niri msg action toggle-overview")
+        desktop.as_account("niri msg action fullscreen-window")
+    desktop.close(under)
     since = desktop.mark()
     for_you_read(desktop)
     desktop.reported("sits cat ", ledge_holds(0, None), since)

@@ -698,13 +698,12 @@ def test_a_meeting_coming_wants_joel_and_is_said_at_its_reminder_and_as_it_start
         machine.wait_until_fails(closed, timeout=dt.timedelta(seconds=10))
         # The call opens in a window of its own, as Chrome would open the
         # link, which kitty stands in for by taking its app id; the meeting
-        # no longer wants Joel, so its notice goes, read, untouched.
+        # no longer wants Joel, so no notice says it unread: with no card
+        # drawn its one notice is still open, and goes, read, or says the
+        # next meeting in its place.
         desktop.as_account(f"niri msg action spawn -- kitty --class {call} --title Meet")
-        machine.wait_until_fails(desktop.in_session(NOTICES), timeout=dt.timedelta(seconds=30))
-        machine.wait_until_succeeds(
-            desktop.notice_kept('.summary == "Design Review now" and .read'),
-            timeout=dt.timedelta(seconds=10),
-        )
+        unread = desktop.notice_kept('(.summary | test("Design Review")) and (.read | not)')
+        machine.wait_until_fails(unread, timeout=dt.timedelta(seconds=30))
         desktop.close(desktop.window_titled("Meet"))
     finally:
         desktop.as_account("systemctl --user unset-environment GOOGLE_STAND_IN_SOON")
