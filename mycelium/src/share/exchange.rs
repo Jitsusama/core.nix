@@ -58,7 +58,7 @@ mod taken_up;
 
 use quest_looked::shares_said;
 pub use session_shared::{How, SessionShared};
-use taken_up::waits;
+use taken_up::{here_now, waits};
 
 /// Where this machine keeps quests, and mycelium's own folder.
 #[derive(Debug, Clone)]
@@ -2718,7 +2718,9 @@ impl Places {
             // It starts again from the ledger the stop kept, less what
             // was taken away here since, but its README from what its
             // share last stopped at: shared since as a quest above, its
-            // README moved on past what the mark holds. The mark is
+            // README moved on past what the mark holds. Every other
+            // file the mark holds nothing of starts from what that
+            // stop, or the end before it, kept of it. The mark is
             // lifted only once that ledger is kept, under the same hold:
             // a keep that fails leaves the mark and what it holds, and
             // one cut short between the two leaves both, which a link's
@@ -2728,12 +2730,12 @@ impl Places {
             ledgers.start_from_stopped(quest, &mut held.ledger, self.has_readme(quest));
             if let Some(kept) = kept {
                 let was = self.quest(quest, &kept);
-                let here = |key: &str| {
-                    let seen = shared_of(key).map(|shared| was.seen_of(&shared));
-                    matches!(seen, Some(Ok(Some(_))))
-                };
-                held.ledger.resume(kept, here);
+                held.ledger.resume(kept, here_now(&was));
             }
+            // Whether it ended tells of its scratch alone, and what was
+            // kept names files of its record: no README is read for it.
+            let now = self.quest_as(quest, &held.ledger, false);
+            ledgers.start_others_from_stopped(quest, &mut held.ledger, here_now(&now));
             held.ledger.above = false;
             held.keep_anew()?;
             ledgers.lift_stop(quest)?;

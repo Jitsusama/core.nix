@@ -6,7 +6,7 @@
 use std::io;
 use std::sync::Arc;
 
-use super::{Exchange, Ledger, Ledgers, content, has_ended, readme_at};
+use super::{Exchange, Ledger, Ledgers, Quest, content, has_ended, readme_at, shared_of};
 
 impl Exchange {
     /// Whether quest `id` ended on this machine, which stopped sharing
@@ -35,13 +35,14 @@ impl Exchange {
     /// the other end is a worker beside this one, which sends nothing
     /// of the record, nothing waits and nothing is said. A quest
     /// reopened here where it ended ([`Self::reopened_here`]) is this
-    /// machine's to share again: its README starts from what it stood
-    /// at as its sharing stopped, as a share of it by name starts it
-    /// ([`Ledgers::start_from_stopped`]), and each file is then judged
-    /// by its version as any shared file is, so a copy that holds no
-    /// change this machine's lacks moves nothing here aside. Any other
-    /// record waits, neither read nor said, to move aside as the other
-    /// end's copy first comes.
+    /// machine's to share again: its files start from what each stood
+    /// at as its sharing stopped, as a share of it by name starts them
+    /// ([`Self::starts_again`]), and each is then judged by its version
+    /// as any shared file is, so a copy that holds no change this
+    /// machine's lacks moves nothing here aside and is written over
+    /// no file changed here since. Any other record waits, neither
+    /// read nor said, to move aside as the other end's copy first
+    /// comes.
     pub(super) fn begins_taken_up(&self, id: &str, ledger: &mut Ledger) -> Option<String> {
         ledger.aside = false;
         ledger.waits_for = None;
@@ -50,7 +51,7 @@ impl Exchange {
         }
         let from = &self.other;
         if self.reopened_here(id) {
-            self.places.ledgers().start_from_stopped(id, ledger, true);
+            self.starts_again(id, ledger);
             return Some(shared_again(id, from));
         }
         ledger.aside = true;
@@ -65,8 +66,8 @@ impl Exchange {
     /// Shares again a quest reopened here where it ended
     /// ([`Self::reopened_here`]) whose record a look finds waiting for
     /// another machine's copy, as a take-up that weighed nothing set
-    /// it: under the ledger's hold the wait is lifted and its README
-    /// starts from what was kept, the log says so, and this link walks
+    /// it: under the ledger's hold the wait is lifted and its files
+    /// start from what was kept, the log says so, and this link walks
     /// the quest and says it whole, as one newly shared. Answers the
     /// ledger as it stands after; one that doesn't wait, or is no such
     /// quest's, is answered as it was looked at.
@@ -86,13 +87,36 @@ impl Exchange {
             let from = awaited(&held.ledger).to_owned();
             held.ledger.aside = false;
             held.ledger.waits_for = None;
-            ledgers.start_from_stopped(id, &mut held.ledger, true);
+            self.starts_again(id, &mut held.ledger);
             held.keep()?;
             said!("{}", shared_again(id, &from));
         }
         drop(held);
         self.told.remove(id);
         ledgers.look(id)
+    }
+
+    /// Starts `ledger`, quest `id`'s, live here again, from what was
+    /// kept as this machine stopped sharing the quest: its README, and
+    /// every other file of its record that is here still, but for a
+    /// ledger shared only for the quests under it, which names its
+    /// README alone.
+    fn starts_again(&self, id: &str, ledger: &mut Ledger) {
+        let ledgers = self.places.ledgers();
+        ledgers.start_from_stopped(id, ledger, true);
+        if !ledger.above {
+            let now = self.places.quest_as(id, ledger, false);
+            ledgers.start_others_from_stopped(id, ledger, here_now(&now));
+        }
+    }
+}
+
+/// Says of a file a ledger names, by its key, whether `quest` holds
+/// it on this machine now.
+pub(super) fn here_now(quest: &Quest) -> impl Fn(&str) -> bool {
+    move |key: &str| {
+        let seen = shared_of(key).map(|shared| quest.seen_of(&shared));
+        matches!(seen, Some(Ok(Some(_))))
     }
 }
 
