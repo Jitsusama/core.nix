@@ -108,7 +108,6 @@ in the dialog's place as the document loads, and `kit.sh` ends
 card's. `heads-are-the-kits` reads every redrawn page's markup for the
 card and for nothing the kit draws, and the machines' page's two live
 tests measure it and use it (`modules/system/site/tests/`).
-bear it for anything else that would take focus as the page loads.
 
 ## A Page Drawn as an Outline
 
