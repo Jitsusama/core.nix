@@ -47,7 +47,11 @@ import {
 } from "../../lib/internal/session/wants.ts";
 import type { LookCopy } from "../../lib/mesh/looks/copy.ts";
 import type { Look } from "../../lib/mesh/looks/looks.ts";
-import { type Raised, raisedOn } from "../../lib/mesh/looks/raised.ts";
+import {
+	lookLeft,
+	type Raised,
+	raisedOn,
+} from "../../lib/mesh/looks/raised.ts";
 import {
 	CALL_AGAIN,
 	outsideTargetRefusal,
@@ -186,13 +190,30 @@ export function forgetLookEnder(): void {
 	sessionCell(ENDER).clear();
 }
 
-/** Lower and forget every look on `wants` that `which` picks. */
-function lowerWhere(wants: Wants, which: (one: Raised) => boolean): void {
+/**
+ * Lower and forget every look on `wants` that `which` picks, telling
+ * of each as one that left unless his answer is what lowers it.
+ */
+function lowerWhere(
+	wants: Wants,
+	which: (one: Raised) => boolean,
+	answered = false,
+): void {
 	const all = raisedOn(wants);
 	for (const one of all.filter(which)) {
 		all.splice(all.indexOf(one), 1);
 		one.lower();
+		if (!answered) lookLeft(wants, one.lower);
 	}
+}
+
+/**
+ * When a look dated `since` was said, for what judges whether a run
+ * laid it: never later than now, which a record's own date could be.
+ */
+function saidAt(since: Date): number | undefined {
+	const at = since.getTime();
+	return at <= Date.now() ? at : undefined;
 }
 
 /** The choices a look offers as a want's, or the one saying it was seen. */
@@ -394,7 +415,11 @@ function shownOf(said: WantLook): string {
 }
 
 /** What is kept of `look` as it stands on the raising `lower` lowers. */
-function keptOf(look: Look, asking: { look: Look }, lower: () => void): Raised {
+function keptOf(
+	look: Look,
+	asking: NonNullable<Raised["asking"]>,
+	lower: () => void,
+): Raised {
 	const thread = threadOf(look);
 	return {
 		kind: look.kind,
@@ -428,6 +453,7 @@ function saidInPlace(
 	wants: Wants,
 	was: Raised,
 	carried: Carried | undefined,
+	since: Date,
 ): boolean {
 	const { asking } = was;
 	const same =
@@ -445,6 +471,7 @@ function saidInPlace(
 	wants.resay(was.lower, `${LOOK_SAID}${look.title}`, askedOf(look));
 	// Its answer is told of the look as it reads now, and ends that one.
 	asking.look = look;
+	asking.at = saidAt(since);
 	const all = raisedOn(wants);
 	all[all.indexOf(was)] = keptOf(look, asking, was.lower);
 	return true;
@@ -473,7 +500,7 @@ function raised(
 	const again =
 		before.length === 1 &&
 		was !== undefined &&
-		saidInPlace(look, wants, was, carried);
+		saidInPlace(look, wants, was, carried, since);
 	const lower = again
 		? was.lower
 		: raisedAnew(look, tell, wants, carried, since);
@@ -486,7 +513,9 @@ function raised(
 			one.lower !== lower &&
 			(wants.relook?.(one.lower, (same) => same) ?? true),
 	);
-	if (!again) raisedOn(wants).push(keptOf(look, { look }, lower));
+	if (!again) {
+		raisedOn(wants).push(keptOf(look, { look, at: saidAt(since) }, lower));
+	}
 	// Wants kept by a copy from before they could say are taken as saying it.
 	const listed = wants.saidNow?.(lower) ?? true;
 	return { listed, covers: listed ? others : [] };
@@ -521,7 +550,7 @@ function raisedAnew(
 				// the want standing to be answered again.
 				const live = sessionCell<(text: string) => void>(TELLER).get() ?? tell;
 				live(pickedText(now, given));
-				lowerWhere(wants, (one) => one.lower === lower);
+				lowerWhere(wants, (one) => one.lower === lower, true);
 				lower();
 				// The want was his row for the look, so the look's own record
 				// ends with it, or a reader of presences lists it as waiting.

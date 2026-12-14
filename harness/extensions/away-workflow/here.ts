@@ -49,15 +49,28 @@
  * launcher end no absence.
  *
  * One ask is one want. Where a look of the session's own that they
- * can answer was laid in the run that ends asking, the look is the
+ * can answer was said in the run that ends asking, the look is the
  * ask, and its line says no question beside it: on 14 December a
  * session's look and its closing line rang its person twice, 29
- * seconds apart, for one thing. The line rides that look for as long
- * as the look stands, through every later run that ends on it, and
- * is asked as a question once they have answered the look. A look
- * laid in an earlier run carries no later line, which may ask
- * something else. What a load kept of the line goes with the load:
- * a run ending on it after a reload says its question.
+ * seconds apart, for one thing. The line rides that look from one
+ * run's end to the next: a run that ends on it again while the look
+ * stands rides on, and any other end, or a line of theirs, ends the
+ * riding. It is asked as a question once they have answered the look
+ * and a run ends on it again, and at once where the look leaves
+ * unanswered while the session rests, since no run is then left to
+ * ask it.
+ *
+ * Nothing tells whether the line and the look ask one thing, so the
+ * riding is held to where taking them for one costs least. A look
+ * said in an earlier run carries no later line. A question that
+ * already stands was asked before the look was, and is said as it
+ * was before looks were weighed; so is a reply that answers a line
+ * of theirs. A look is this run's by when this machine said it, not
+ * by its record's date, which another session may have written. What
+ * a load kept of the line goes with the load: a run ending on it
+ * after a reload says its question. What is left: a run that lays a
+ * look and ends on a line asking something else, with no question
+ * standing, says that line only once the look is answered or gone.
  */
 
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
@@ -69,8 +82,11 @@ import {
 } from "../../lib/internal/session/ending.ts";
 import type { KeptKind } from "../../lib/internal/session/kept-wants.ts";
 import { sessionWants } from "../../lib/internal/session/wants.ts";
-import type { Look } from "../../lib/mesh/looks/looks.ts";
-import { looksAsking } from "../../lib/mesh/looks/raised.ts";
+import {
+	type Asking,
+	looksAsking,
+	onLookLeft,
+} from "../../lib/mesh/looks/raised.ts";
 import {
 	type Answering,
 	answeredLine,
@@ -135,48 +151,78 @@ function unseen(ctx: ExtensionContext): boolean {
 	);
 }
 
+/**
+ * Whether the session rests, as `ctx` says. A context that can say
+ * nothing any more is taken as resting: a line asked once too often
+ * rings, and one never asked is lost.
+ */
+function rests(ctx: ExtensionContext): boolean {
+	try {
+		return ctx.isIdle();
+	} catch {
+		return true;
+	}
+}
+
 /** Whether a want of `kind` is being said to the person now. */
 export type Stands = (kind: KeptKind) => boolean;
 
-/** The line a look carries, and what that look opens. */
+/** The line a look carries: the raising it rides, and the reply it closed. */
 interface Riding {
 	readonly line: string;
-	readonly kind: string;
-	readonly target: string;
+	readonly text: string;
+	/** What lowers the look's raising, which names it. */
+	readonly lower: () => void;
+	/** Whether the session rests, with no run under way. */
+	readonly rests: () => boolean;
 }
 
 /**
  * The wants of a session whose person is not away, over `wanting`;
- * `stands` says whether a kind is being said now, and `asking` gives
- * the looks of its own they can answer that stand as wants.
+ * `stands` says whether a kind is being said now, `asking` gives the
+ * looks of its own they can answer that stand as wants, and `left`
+ * has it told of each such look that leaves unanswered.
  */
 export function hereWants(
 	wanting: KeptWants,
 	stands: Stands = (kind) => sessionWants().stands?.(kind) ?? false,
-	asking: () => readonly Look[] = () => looksAsking(sessionWants()),
+	asking: () => readonly Asking[] = () => looksAsking(sessionWants()),
+	left: typeof onLookLeft = onLookLeft,
 ): HereWants {
 	const answering: Answering = freshAnswering();
-	/** When the run before this one ended: a look laid since is this run's. */
+	/** When the run before this one ended: a look said since is this run's. */
 	let ended = Date.now();
+	/**
+	 * The line the run before ended on that a look carries, from that
+	 * run's end to the next one's or to their own words.
+	 */
 	let riding: Riding | undefined;
 	/**
-	 * Whether a look they can answer is the ask `line` makes: one laid
-	 * since `since`, or the one this line already rides, still standing.
+	 * The look they can answer that is the ask `line` makes, where one
+	 * is: one said since `since`, or the one `was` rode on this very
+	 * line, still standing.
 	 */
-	const rides = (line: string, since: number): boolean => {
+	const ridden = (
+		line: string,
+		since: number,
+		was: Riding | undefined,
+	): (() => void) | undefined => {
 		const looks = asking();
-		const laid = looks.find((look) => Date.parse(look.at) > since);
-		if (laid !== undefined) {
-			riding = { line, kind: laid.kind, target: laid.target };
-			return true;
-		}
-		const was = riding;
+		const laid = looks.find((one) => one.at !== undefined && one.at > since);
+		if (laid !== undefined) return laid.lower;
 		const still =
-			was?.line === line &&
-			looks.some((one) => one.kind === was.kind && one.target === was.target);
-		if (!still) riding = undefined;
-		return still;
+			was?.line === line && looks.some((one) => one.lower === was.lower);
+		return still ? was.lower : undefined;
 	};
+	// A look that left unanswered asks nothing more, so the line it
+	// carried asks by itself: only while the session rests, since a run
+	// under way ends on a line of its own, which is then judged.
+	left(sessionWants(), (lower) => {
+		const was = riding;
+		if (was?.lower !== lower) return;
+		riding = undefined;
+		if (was.rests()) wanting.say("question", was.line, undefined, was.text);
+	});
 	/**
 	 * Whether `line` is what this kind already says, still unanswered,
 	 * so a run ending on it tells its person nothing new. Never for a
@@ -205,6 +251,8 @@ export function hereWants(
 			};
 			const ended = KEPT_KINDS.filter(answers);
 			for (const kind of ended) wanting.settle(kind);
+			// Their words are to the session: what it next ends on is said.
+			riding = undefined;
 			if (awaited) heard(answering, at);
 			return ended;
 		},
@@ -213,6 +261,8 @@ export function hereWants(
 			ended = now;
 			// No words: it answers no line of theirs, and ends nothing.
 			if (lastLineOf(text) === "") return;
+			const was = riding;
+			riding = undefined;
 			const answers = answersLine(answering, now);
 			const ending = endingOf(text);
 			const standing = wanting.standing("question");
@@ -229,10 +279,17 @@ export function hereWants(
 			}
 			const asked = askIn(text);
 			if (asked !== undefined) {
-				if (rides(asked, since)) {
-					// The look is the ask: a question that stood is over, as
-					// one said anew in its place would have ended it.
-					if (standing !== undefined) wanting.settle("question");
+				// A look they can answer, said in this run, is the ask the
+				// line makes, and the line rides it. Never where the reply
+				// answers a line of theirs, whose words are what they wait
+				// for, nor where a question stands: that one was asked
+				// before the look was, so the look is not it said twice.
+				const lower =
+					answers || standing !== undefined
+						? undefined
+						: ridden(asked, since, was);
+				if (lower !== undefined) {
+					riding = { line: asked, text, lower, rests: () => rests(ctx) };
 					return;
 				}
 				// The line it last said: nothing is said anew.
@@ -260,6 +317,7 @@ export function hereWants(
 		},
 		passed(now = Date.now()) {
 			ended = now;
+			riding = undefined;
 			return answersLine(answering, now);
 		},
 		asksStill() {

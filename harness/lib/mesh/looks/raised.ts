@@ -25,7 +25,22 @@ export interface Raised {
 	 * reload from a copy of before 14 December says neither.
 	 */
 	readonly offer?: string;
-	readonly asking?: { look: Look };
+	/**
+	 * `at` is when the look was last said on this raising, by this
+	 * machine's clock and never by the look's own record, which any
+	 * session may have written: none where it was raised again for a
+	 * look whose record dates it later than now.
+	 */
+	readonly asking?: { look: Look; at?: number };
+	readonly lower: () => void;
+}
+
+/** A look standing as a want that asks the person something back. */
+export interface Asking {
+	readonly look: Look;
+	/** When it was last said on its raising, where that is known. */
+	readonly at?: number;
+	/** What lowers its raising, which names it. */
 	readonly lower: () => void;
 }
 
@@ -54,14 +69,45 @@ export function raisedOn(wants: Wants): Raised[] {
  * by a choice or his own words, each as it was last laid. One whose
  * want ended whole, as his answer to a gate ends its kind, stands no
  * more; one kept by a copy from before a raising kept its look says
- * nothing of what it asks, and is left out.
+ * nothing of what it asks, and is left out, as is every one where the
+ * wants can't say what stands: a look taken wrongly as the ask would
+ * leave a line unsaid.
  */
-export function looksAsking(wants: Wants): Look[] {
+export function looksAsking(wants: Wants): Asking[] {
 	return raisedOn(wants).flatMap((one) => {
-		const look = one.asking?.look;
-		if (look === undefined) return [];
+		const { asking, lower } = one;
+		if (asking === undefined) return [];
+		const { look, at } = asking;
 		const asks = (look.choices?.length ?? 0) > 0 || look.wants?.words === true;
-		const stands = wants.relook?.(one.lower, (same) => same) ?? true;
-		return asks && stands ? [look] : [];
+		const stands = wants.relook?.(lower, (same) => same) ?? false;
+		return asks && stands
+			? [{ look, lower, ...(at === undefined ? {} : { at }) }]
+			: [];
 	});
+}
+
+/** What hears of a look's want lowered, by what lowered it. */
+type Left = (lower: () => void) => void;
+
+/** The session cell keeping what each session's wants tell of a look gone. */
+const LEFT = "agentic-harness.mesh-look-left";
+
+/**
+ * Have `heard` told each look on `wants` whose want is lowered other
+ * than by the person's answer: its time, its change merging, the
+ * session taking it back or laying another in its place. A line that
+ * rode the look (extensions/away-workflow/here.ts) would else be asked
+ * by nothing. The newest to ask is the one told, so a reload's load
+ * takes the place of the one before.
+ */
+export function onLookLeft(wants: Wants, heard: Left): void {
+	const cell = sessionCell<WeakMap<Wants, Left>>(LEFT);
+	const byWants = cell.get() ?? new WeakMap<Wants, Left>();
+	cell.set(byWants);
+	byWants.set(wants, heard);
+}
+
+/** Tell whoever asked that the look `lower` lowered left unanswered. */
+export function lookLeft(wants: Wants, lower: () => void): void {
+	sessionCell<WeakMap<Wants, Left>>(LEFT).get()?.get(wants)?.(lower);
 }
