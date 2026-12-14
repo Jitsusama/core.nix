@@ -137,6 +137,16 @@ fn a_minute_eero_cant_be_read_asks_none_and_forgets_none() {
         panic!("a thermostat was asked without eero's record")
     });
     assert!(asked.is_empty(), "a minute without eero said: {asked:?}");
+    let asked = ask(
+        &mut heard,
+        Some(&json!({})),
+        thermostat_paired,
+        |_, _, _| panic!("a thermostat was asked of a record listing no devices"),
+    );
+    assert!(
+        asked.is_empty(),
+        "a record listing no devices said who isn't on: {asked:?}"
+    );
     let asked = ask(&mut heard, Some(&listed), thermostat_paired, |_, _, _| {
         Err("it broke off".to_owned())
     });
