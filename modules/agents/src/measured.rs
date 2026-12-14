@@ -414,18 +414,15 @@ pub fn follow(node: &Path, to: &Sender<Heard>) {
 /// and Asked For: cadence's headlines, on its socket among the
 /// daemons', while a place shows Health, and open work's count, in the
 /// state folder, each where systemd's own `%t` and `%S` put it for the
-/// units that write them. A machine with no runtime folder or no home
-/// has neither source, which the journal is told, and those checks stay
-/// unread. So do they where the daemon follows no node, as this is
-/// begun beside the node's watches: a machine in no realm has no agents
-/// for Health to be of.
+/// units that write them. A machine with no runtime folder has no
+/// headlines and one with no home no count, each of which the journal
+/// is told as the daemon starts. Both checks are unread too where the
+/// daemon follows no node, as this is begun beside the node's watches:
+/// a machine in no realm has no agents for Health to be of.
 fn follow_beside(told: &Sender<Told>) {
     let (socket, count) = beside(|named| std::env::var_os(named));
-    if socket.is_none() || count.is_none() {
-        eprintln!(
-            "agents: the environment names no whole path of a runtime folder or of a home, so \
-             Health's Spec and Asked For read less than they could"
-        );
+    for line in unfound(socket.is_some(), count.is_some()) {
+        eprintln!("{line}");
     }
     if let Some(socket) = socket {
         let shown = Arc::new(Wanted::default());
@@ -446,6 +443,29 @@ fn follow_beside(told: &Sender<Told>) {
             eprintln!("agents: can't hear open work's count, so Asked For says none of it: {why}");
         }
     }
+}
+
+/// What the journal is told as the daemon starts of a source it can't
+/// look for, given whether cadence's socket and open work's count have
+/// a place: which folder the environment doesn't name and what Health
+/// reads less for it, since the check says the same "…" as for a
+/// source that is only quiet.
+fn unfound(socket: bool, count: bool) -> Vec<&'static str> {
+    let lines = [
+        (
+            socket,
+            "agents: XDG_RUNTIME_DIR names no whole path of a runtime folder, so cadence's \
+             headlines aren't followed: Health's Spec is unread, and its Asked For says only \
+             what open work counts",
+        ),
+        (
+            count,
+            "agents: neither XDG_STATE_HOME nor HOME names a whole path, so open work's count \
+             isn't followed: Health's Asked For says only what cadence counts",
+        ),
+    ];
+    let lacking = lines.into_iter().filter(|(found, _)| !found);
+    lacking.map(|(_, line)| line).collect()
 }
 
 /// Where cadence's socket and open work's count are, by the folders an
@@ -638,6 +658,34 @@ mod tests {
             found(&[("XDG_RUNTIME_DIR", ""), ("HOME", "state")]),
             (None, None),
             "and nothing is read from wherever the daemon runs"
+        );
+    }
+
+    #[test]
+    fn a_source_with_no_folder_named_is_said_by_its_folder_and_what_health_loses() {
+        assert_eq!(
+            unfound(true, true),
+            Vec::<&str>::new(),
+            "nothing is said where both have a place"
+        );
+        let [socket] = unfound(false, true)[..] else {
+            panic!("one line where only cadence's socket has no place");
+        };
+        assert!(
+            socket.contains("XDG_RUNTIME_DIR") && socket.contains("Spec is unread"),
+            "which names the runtime folder and the check it leaves unread: {socket}"
+        );
+        let [count] = unfound(true, false)[..] else {
+            panic!("one line where only open work's count has no place");
+        };
+        assert!(
+            count.contains("HOME") && count.contains("only what cadence counts"),
+            "which names the home and what Asked For still says: {count}"
+        );
+        assert_eq!(
+            unfound(false, false),
+            [socket, count],
+            "and each is said where neither has"
         );
     }
 
