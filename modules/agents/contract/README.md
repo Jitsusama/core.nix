@@ -773,7 +773,9 @@ an hour of the daemon's clock, or up to five minutes ahead of it: the
 file bears no stamp of spend-watch's pass, and a watch that stopped
 leaves its last rate standing. Rent spend-watch marks `unread`, as it
 does on hold or with hours it couldn't sum, is no reading of now
-either. Where rent is no reading of now, no
+either, nor is rent whose `hours` hold none, which is how a
+spend-watch from before the mark wrote it. Where rent is no reading of
+now, no
 figure of it is said anywhere, and never a zero: Machines on the top
 then gives the fact Rent saying "…", to its drawer and to Home's, and
 folds spend-watch's notes under it in its own drawer as `nerd`; they

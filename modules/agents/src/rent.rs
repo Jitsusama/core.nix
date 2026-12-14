@@ -126,10 +126,16 @@ fn held(spend: Option<&Value>) -> Option<&Value> {
 }
 
 /// Whether `rent`'s last sample is within the hour of `now_ms`, and
-/// spend-watch doesn't mark it unread: on hold, or with hours it
-/// couldn't sum, it writes `unread` over figures that say nothing.
+/// spend-watch doesn't say it unread: on hold, or with hours it
+/// couldn't sum, it writes `unread` over figures that say nothing. A
+/// build from before the mark wrote such rent with no hours and no
+/// mark, so rent that holds no hour is unread whatever the mark says
+/// (modules/spend-watch/AGENTS.md, Rent).
 fn of_now(rent: &Value, now_ms: i64) -> bool {
-    if rent["unread"] == true {
+    let summed = rent["hours"]
+        .as_array()
+        .is_some_and(|hours| !hours.is_empty());
+    if rent["unread"] == true || !summed {
         return false;
     }
     let seen = rent["seen"]
@@ -181,6 +187,7 @@ mod tests {
     fn spend(seen: &str) -> Value {
         json!({"rent": {
             "rate": 4.94, "today": 72.1, "month": 1404.0, "loose": 0.8, "seen": seen,
+            "hours": [4.94],
             "said": {"rate": "about $4.94 an hour", "today": "about $72", "month": ""},
             "machines": {
                 "heron": {"rate": 2.05, "today": 41.0, "month": 310.5, "running": true,
@@ -246,6 +253,15 @@ mod tests {
             Rent::read(Some(&marked), NOW).is_some(),
             "only the mark as spend-watch writes it, a true, says so"
         );
+        for hours in [json!([]), json!(null), json!(4.94)] {
+            let mut bare = spend("2026-12-14T11:48:10Z");
+            bare["rent"]["hours"] = hours.clone();
+            assert!(
+                Rent::read(Some(&bare), NOW).is_none() && lapsed(&bare).is_some(),
+                "rent holding no hour is unread though no mark says so, as an older \
+                 spend-watch wrote it: {hours}"
+            );
+        }
         let all = [
             "2026-12-14T11:48:10Z",
             "2026-12-14T11:00:00Z",
@@ -294,7 +310,7 @@ mod tests {
             ],
             "an empty figure is spend-watch saying none, never a zero to say"
         );
-        let wordy = json!({"rent": {"seen": "2026-12-14T11:48:10Z",
+        let wordy = json!({"rent": {"seen": "2026-12-14T11:48:10Z", "hours": [5.0],
             "said": {"rate": format!("about\n  $5 {}", "an hour ".repeat(60)), "today": " \n"}}});
         let wordy = Rent::read(Some(&wordy), NOW).expect("rent read");
         let rate = wordy.said("rate").expect("a rate said");
@@ -379,7 +395,7 @@ mod tests {
     #[test]
     fn a_note_past_what_a_drawer_holds_is_cut_with_the_mark_of_one() {
         let long = "a".repeat(NOTE + 40);
-        let spend = json!({"rent": {"seen": "2026-12-14T11:48:10Z",
+        let spend = json!({"rent": {"seen": "2026-12-14T11:48:10Z", "hours": [5.0],
             "notes": (0..NOTES + 3).map(|_| long.clone()).collect::<Vec<_>>()}});
         let notes = Rent::read(Some(&spend), NOW).expect("rent read").notes();
         assert_eq!(notes.len(), NOTES, "no more notes than a drawer would hold");
