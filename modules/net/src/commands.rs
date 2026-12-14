@@ -53,7 +53,7 @@ fn devices() -> Help {
         )
         .example(
             "net devices Study",
-            "the study's eero: its fields, ports, radios and links",
+            "the study's eero: its ports, radios and links",
         )
         .example("net devices 10.0.0.40", "the device at that address")
         .example("net devices Modem --json", "the same as net.device/1")
@@ -74,7 +74,7 @@ fn devices() -> Help {
 fn pair() -> Help {
     Help::new(
         "pair",
-        "pair a HomeKit accessory with this machine, once it's in no Apple home",
+        "pair a HomeKit accessory that's in no Apple home with this machine",
     )
     .argument(
         "[code]",
@@ -114,7 +114,7 @@ fn pair() -> Help {
 fn forget() -> Help {
     Help::new(
         "forget",
-        "unpair a HomeKit accessory: it forgets this machine, and net its pairing",
+        "unpair a HomeKit accessory, each side forgetting the other",
     )
     .example(
         "net devices Hall forget",
@@ -141,7 +141,7 @@ fn forget() -> Help {
 fn thermostat() -> Help {
     Help::new(
         "thermostat",
-        "what a paired thermostat reads and is set to, or set its mode or a set point",
+        "read a paired thermostat, or set its mode or a set point",
     )
     .argument("[change]", "mode, heat or cool; nothing reads it")
     .argument(
@@ -186,7 +186,7 @@ fn thermostat() -> Help {
 fn press() -> Help {
     Help::new(
         "press",
-        "press a key on a TV's remote; the first time, the TV asks on its screen to allow it",
+        "press a key on a TV's remote, which the TV asks to allow once",
     )
     .argument(
         "<key>",

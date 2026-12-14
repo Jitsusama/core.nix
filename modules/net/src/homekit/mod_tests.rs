@@ -4,7 +4,7 @@
 
 use std::io::Cursor;
 
-use super::pairing::Keys;
+use super::session::tests::{keys, mirrored};
 use super::*;
 
 #[test]
@@ -237,21 +237,6 @@ fn http(status: &str, body: &str) -> Vec<u8> {
     .into_bytes()
 }
 
-fn keys() -> Keys {
-    Keys {
-        write: [1; 32],
-        read: [2; 32],
-    }
-}
-
-/// The accessory's side of `keys`.
-fn mirrored() -> Keys {
-    Keys {
-        write: [2; 32],
-        read: [1; 32],
-    }
-}
-
 /// A connection that answers what's scripted, and keeps what net sends.
 struct Scripted {
     answers: Cursor<Vec<u8>>,
@@ -390,7 +375,10 @@ fn the_view_says_what_its_doing_and_set_to() {
 
 #[test]
 fn names_the_accessory_gives_reach_the_terminal_as_plain_words() {
-    let device = device("mac:02:00:00:00:a0:00", "living\u{1b}[2Jroom");
+    // The escape is built rather than spelled, since commands-agree reads
+    // a spelled one in the source as net drawing its own colours.
+    let escape = char::from(0x1b);
+    let device = device("mac:02:00:00:00:a0:00", &format!("living{escape}[2Jroom"));
     let mut heating = set(Mode::Heat);
     heating.sensors.push(thermostat::Sensor {
         name: "Bed\nroom".to_owned(),
@@ -399,7 +387,7 @@ fn names_the_accessory_gives_reach_the_terminal_as_plain_words() {
     });
     let view = view(&device, &heating);
     assert!(
-        !view.contains('\u{1b}'),
+        !view.contains(escape),
         "no escape reaches the terminal: {view:?}"
     );
     assert!(

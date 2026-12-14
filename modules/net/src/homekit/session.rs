@@ -129,12 +129,14 @@ impl<S: Read + Write> Exchange for Session<S> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use std::io::Cursor;
 
     use super::*;
 
-    fn keys() -> Keys {
+    /// Session keys for a test, the command's side, which the command's
+    /// own tests (`mod_tests.rs`) script an accessory against too.
+    pub(crate) fn keys() -> Keys {
         Keys {
             write: [1; 32],
             read: [2; 32],
@@ -143,7 +145,7 @@ mod tests {
 
     /// The accessory's side: what it reads with the controller's write key
     /// and writes with its read key.
-    fn mirrored() -> Keys {
+    pub(crate) fn mirrored() -> Keys {
         Keys {
             write: [2; 32],
             read: [1; 32],
