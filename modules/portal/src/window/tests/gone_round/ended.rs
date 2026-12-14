@@ -171,6 +171,30 @@ fn a_session_that_begins_again_is_counted_no_more_and_anew_at_its_next_end() {
 }
 
 #[test]
+fn a_buffer_he_was_on_as_its_session_ended_is_not_counted() {
+    let mut opened = on_rooms_that_end_with(0);
+    opened.window.theme = marked();
+    let closed = naming::its_join_ends_for_good(&mut opened);
+    assert_eq!(closed, None, "the window closed as its join ended");
+    opened.until("opening Gate on a Room");
+    let asked = opened.asked();
+    assert!(asked.contains(&"join GATE01".to_owned()), "{asked:?}");
+    opened.hears_joined("GATE01", "echo the gate again; sleep 30");
+    opened.until("the gate again");
+    // The window said the rooms ended as it turned from them: the
+    // node's word of it after is of an end he watched.
+    lets_go(&mut opened, &["ROOMS1"]);
+    says_ended(&mut opened, &["ROOMS1"]);
+    let became = opened
+        .window
+        .buffers
+        .was("ROOMS1")
+        .and_then(|was| was.became);
+    assert!(became.is_some(), "the node's word of its end wasn't taken");
+    assert_eq!(counted(&mut opened), "", "an end he watched is counted");
+}
+
+#[test]
 fn a_look_at_an_ended_buffer_is_kept_for_the_realms_next_window() {
     let state = State::of("buffer-looked");
     let on_the_gate = || {
