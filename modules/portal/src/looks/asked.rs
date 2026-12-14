@@ -15,6 +15,12 @@
 //! an approval, whatever it carries: a yes that lets a session act
 //! is given where it is given today.
 //!
+//! A question that points at a look is none either: it is listed
+//! among the looks and answered there. A node keeps the answers a
+//! want offers and never the look it stands for, so such a want is
+//! known by its wording, as the list of looks knows it (looks.rs,
+//! `worded`).
+//!
 //! It is no look and is listed among none: nothing here opens it,
 //! and what it points at is its own cell, which the first row of
 //! its list goes to.
@@ -81,13 +87,14 @@ fn choices(ask: &Value) -> Option<Vec<Choice>> {
 
 /// The question the session `session` asks him, where it is one
 /// answered from here: a want of the kind a session's own question
-/// is, carrying answers to pick from and no look, that something
-/// here names to its session. `cell` is the address and the name of
+/// is, carrying answers to pick from and neither carrying a look
+/// nor worded as one, that something here names to its session. `cell` is the address and the name of
 /// that session's cell, and `now` is in seconds since 1970.
 fn of(session: &Value, now: i64, (address, by): (String, String)) -> Option<Look> {
     let wants = &session["wants"];
     let ask = &wants["ask"];
-    if wants["kind"] != QUESTION || !ask["look"].is_null() {
+    let points = !ask["look"].is_null() || super::worded(wants).is_some();
+    if wants["kind"] != QUESTION || points {
         return None;
     }
     let choices = choices(ask)?;
