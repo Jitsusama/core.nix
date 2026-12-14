@@ -502,6 +502,9 @@ in
   # falls to 74.7; and with no picture it clears nothing and is refused
   # nothing. Dark words on a light page are dimmed by the picture's darkest
   # and not by its lightest, and a page more than whole is refused by name.
+  # The page another machine is drawn on is lighter by its tint: given the
+  # terminal's own words rather than the lighter ones it ships with, they
+  # read on it whole and are Lc 73.2 through it over the woods' lightest.
   a-faint-theme-is-refused =
     let
       contrast = import ./contrast.nix { inherit lib; };
@@ -544,6 +547,9 @@ in
         window.opacity = "1";
         terminal.foreground = "#C1C497";
       };
+      # The page another machine is drawn on, with the terminal's own words.
+      dimElsewhere = refusedOf { elsewhere.foreground = "#D6D5BC"; };
+      away = "terminal foreground on another machine's page";
       words = "terminal foreground on a page letting the picture's";
       faint = refused { muted = "#53685B"; };
       dim = refused { text = "#C1C497"; };
@@ -581,6 +587,8 @@ in
       && clearOverNothing == [ ]
       && lib.any (lib.hasInfix "${words} darkest (#090f0d) through") clearAndLight
       && !lib.any (lib.hasInfix "${words} lightest") clearAndLight
+      && lib.any (lib.hasInfix "${away} letting the picture's lightest (#dcc58a) through: Lc 73.2, under 75") dimElsewhere
+      && !lib.any (lib.hasInfix "${away}:") dimElsewhere
       && lib.any (lib.hasInfix "window.opacity is 1.5: a page is whole at 1") tooWhole
       && !lib.any (lib.hasInfix "letting") tooWhole
       && refused { } == [ ]

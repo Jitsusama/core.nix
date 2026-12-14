@@ -335,13 +335,17 @@ in
         # picture gets (wallpaper.lightest) is held over that instead and
         # can clear further: Osaka Jade's page is clear by 12% over its
         # woods, which Joel picked on his own screen beside the 8% he had,
-        # and keeps 75.6 over the lightest they hold. What's made to just
-        # hold on the page itself gives a little up where the picture is
-        # bright, and isn't held through it. At Osaka Jade's 0.88, over the
-        # lightest its woods hold: muted, Lc 60.8 on the page, reads 57.4; a
+        # and keeps 75.6 over the lightest they hold. The page another
+        # machine is drawn on is held as this one's is (colour.nix,
+        # elsewhere). What's made to just hold on the page itself gives a
+        # little up where the picture is bright, and isn't held through it
+        # at its own bar, since no page that clears at all could keep a
+        # colour made to just pass. The hold on the words bounds it instead,
+        # since a page can get no lighter than keeps them at Lc 75: at
+        # Osaka Jade's 0.88, a step short of that, over the lightest its
+        # woods hold, muted, Lc 60.8 on the page, reads 57.4, and a
         # program's blue, yellow and bright black, 4.5:1 to 4.8:1, read
-        # 3.5:1 to 3.8:1; and the page another machine is drawn on, lighter
-        # by its tint, keeps its words at 73.2.
+        # 3.5:1 to 3.8:1.
         default = given "window" "opacity" "0.92";
         description = ''
           How opaque the ground of a window that lets the desktop's picture

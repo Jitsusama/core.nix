@@ -797,12 +797,19 @@ most and the least red, green and blue anywhere in it), a check reads the
 picture to see that it's so, and the terminal's words are held to Lc 75
 through the page over both, so they read over every part of it. A theme
 that doesn't say is held over white and black, and by default clears 8%,
-the most that holds there. What is made to just hold on the page itself
-gives a little up over the picture's brightest part and isn't held through
-it, in Osaka Jade over the lightest its woods get: muted text, Lc 60.8 on
-the page, 57.4; a program's blue, yellow and bright black, 4.5:1 to 4.8:1
-on the page, 3.5:1 to 3.8:1; and the words on the page another machine is
-drawn on, lighter by its tint, Lc 73.2. Where a theme has no
+the most that holds there. The page another machine is drawn on, the
+terminal's own a little towards the machine's hue and so lighter, is held
+the same way, whole and through: its words are drawn a little towards the
+strong text, which keeps them at Lc 75.1 over the lightest the woods get,
+where the terminal's own read 73.2. What is made to just hold on the page
+itself gives a little up over the picture's brightest part and isn't held
+through it at its own bar, which no page that clears at all could keep.
+The hold on the words bounds it: in Osaka Jade over the lightest its woods
+get, muted text, Lc 60.8 on the page, reads 57.4, and a program's blue,
+yellow and bright black, 4.5:1 to 4.8:1 on the page, 3.5:1 to 3.8:1, and a
+page any lighter would be refused for its words. Holding those four at
+their own bars would mean lightening Omarchy's jade and pine and our reed
+and sage across the whole desktop, for the moon and one lit window. Where a theme has no
 picture behind the desktop the page is opaque, and on a Mac, whose
 terminals draw their own tile inside the window, it's as it was.
 
@@ -4507,6 +4514,16 @@ What each studio round settled, newest first, with the reason.
   theme that doesn't say is held over white and black as before. A page
   already open keeps the opacity it started with, which is kitty's: the
   change shows in the next terminal opened.
+
+- **Another machine's page holds its words** (2026-12-14). A terminal on
+  another machine is told by its page, tinted 7% towards the machine's
+  hue, which lightens it; through a page clear by 12% its words fell to Lc
+  73.2 over the lightest the woods get. Less tint didn't mend it, 74.5 at
+  3%, and would have said "elsewhere" more quietly, so the words there go
+  15% towards the strong text instead, the least that holds, 75.1, and the
+  theme refuses a page of either kind whose words don't. Muted text and a
+  program's blue, yellow and bright black stay as they are, bounded by
+  that hold and said with their figures (Colour, a terminal's page).
 
 - **A terminal's page hints at the picture** (2026-12-14). Joel asked for
   his terminal windows "to have the slightest amount of transparency, to

@@ -144,7 +144,8 @@ constrain".
   transparency, to just vaguely hint at my wallpaper" (2026-12-14): the
   page clear by 12%, unblurred so the picture's shapes show, its text
   whole. He picked 12% on a screenshot of his own screen beside the 8% he
-  had, where the hint was easy to miss.
+  had, where the hint was easy to miss. A terminal on another machine keeps
+  its tinted page, its words a touch lighter so they read through it too.
 - **Woods.** Asked for "a wallpaper a bit more foresty" than the glowing
   city (2026-12-14): tall spruce near at hand, wooded hills in mist under
   the moon and a cabin in a glade, in the theme's own pigments. He picked

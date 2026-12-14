@@ -224,10 +224,11 @@ let
   # the least of red, green and blue anywhere in the picture, so a page
   # over any part of it is no lighter than over the one and no darker than
   # over the other, and a check reads the picture to see that it's so
-  # (checks.nix, the-picture-is-within-its-ends). Nothing else is: a
-  # program's own colours and muted are made to just hold on the page
-  # itself, and the page another machine is drawn on is lighter by its tint
-  # (home.nix, window.opacity, says what each gives up).
+  # (checks.nix, the-picture-is-within-its-ends). The page another machine
+  # is drawn on is held the same way, whole and through, with the words it
+  # draws (elsewhere, below). Nothing else is: a program's own colours and
+  # muted are made to just hold on the page itself (home.nix,
+  # window.opacity, says what each gives up and what bounds it).
   dim =
     let
       grounds = [
@@ -248,7 +249,21 @@ let
         "warning"
       ];
       selected = mix (builtins.fromJSON cfg.floating.selection) cfg.colours.selection cfg.colours.deepest;
-      through = behind: mix (1 - opacity) behind.colour cfg.terminal.background;
+      through = page: behind: mix (1 - opacity) behind.colour page.bg;
+      # The two pages a terminal's words are typed on: this machine's, and
+      # the one another machine is drawn on.
+      pages = [
+        {
+          name = "a page";
+          fg = cfg.terminal.foreground;
+          bg = cfg.terminal.background;
+        }
+        {
+          name = "another machine's page";
+          fg = cfg.elsewhere.foreground;
+          bg = cfg.elsewhere.background;
+        }
+      ];
       end = which: {
         name = "the picture's ${which} (${cfg.wallpaper.${which}})";
         colour = cfg.wallpaper.${which};
@@ -268,12 +283,23 @@ let
         fg = cfg.colours.${name};
         bg = selected;
       }) marks
-      ++ map (behind: {
-        least = 75;
-        name = "terminal foreground on a page letting ${behind.name} through";
-        fg = cfg.terminal.foreground;
-        bg = through behind;
-      }) pictures
+      ++ lib.concatMap (
+        page:
+        map (behind: {
+          least = 75;
+          name = "terminal foreground on ${page.name} letting ${behind.name} through";
+          inherit (page) fg;
+          bg = through page behind;
+        }) pictures
+      ) pages
+      ++ [
+        {
+          least = 75;
+          name = "terminal foreground on another machine's page";
+          fg = cfg.elsewhere.foreground;
+          bg = cfg.elsewhere.background;
+        }
+      ]
       ++
         lib.concatMap
           (
@@ -317,6 +343,28 @@ in
     terminal = lib.mapAttrs (
       name: description: colorOption theme.terminal.${name} "The colour for ${description}."
     ) terminal;
+
+    # A terminal that's on another machine says so by its page, whatever
+    # draws its prompt there (modules/kitty): the terminal's background a
+    # little towards the hue the prompt gives another machine. That makes
+    # the page lighter on a dark theme, so its words go a little towards
+    # the strong text, the least that keeps them at Lc 75 through Osaka
+    # Jade's page over the lightest its woods get: 75.1, where the
+    # terminal's own foreground read 73.2 there.
+    elsewhere = {
+      background = lib.mkOption {
+        type = color;
+        default = mix 0.07 cfg.colours.machine cfg.terminal.background;
+        defaultText = lib.literalMD "the terminal's background, 7% towards the machine's hue";
+        description = "The colour behind a terminal's text while it's on another machine.";
+      };
+      foreground = lib.mkOption {
+        type = color;
+        default = mix 0.15 cfg.colours.strong cfg.terminal.foreground;
+        defaultText = lib.literalMD "the terminal's foreground, 15% towards the strong text";
+        description = "The colour of a terminal's text while it's on another machine.";
+      };
+    };
 
     syntax = lib.mapAttrs (name: about: {
       colour = lib.mkOption {
