@@ -111,6 +111,16 @@ fn held(source: &str, field: &str, value: &Value) -> Option<Vec<String>> {
     None
 }
 
+/// Each field of `source`, in the order its words, names and counts
+/// are listed.
+fn fields(source: &str) -> Vec<&'static str> {
+    let words = WORDS.iter().map(|(of, field, _)| (*of, *field));
+    let of = words.chain(NAMES).chain(COUNTS);
+    of.filter(|(of, _)| *of == source)
+        .map(|(_, field)| field)
+        .collect()
+}
+
 /// Whether `unit` is one this source's lines are of: a cell or a
 /// machine whole, beneath the node that keeps it.
 fn one(unit: &Unit) -> bool {
@@ -191,7 +201,10 @@ pub fn answers(sense: &Sense) -> Result<(), String> {
         ));
     }
     if let Some(field) = sense.fields().find(|field| shape(source, field).is_none()) {
-        return Err(format!("{source} has no field {field}"));
+        let fields = fields(source).join(", ");
+        return Err(format!(
+            "{source} has no field {field}: its fields are {fields}"
+        ));
     }
     for (field, values) in sense.terms() {
         // A count's term names digits, which its field holds as a

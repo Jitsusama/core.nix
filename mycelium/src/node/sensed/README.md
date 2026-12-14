@@ -12,6 +12,9 @@ read a cell's records. Each module beside it keeps one part apart:
 - `answer.rs`: what a reader is answered of a cell's records, and how
   many of its own it was kept from.
 - `wait.rs`: an ask held open until a record of the cell's own moves.
+- `asked.rs`: a place that is no cell sensing the cells and machines
+  the node lists, told how they stand and then each move, while it
+  stays.
 - `moved.rs`: what moved of a cell's records after a count, read by the
   node to wake a parked cell.
 - `source.rs`: how each source is read, the node's own `changes` or

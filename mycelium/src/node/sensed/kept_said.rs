@@ -111,7 +111,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// the node's own word, on a thread of its own, saying where the
     /// tray refused any: a line the node says of itself is refused
     /// only by a fault of its own.
-    async fn say_kept_now(&self) {
+    pub(super) async fn say_kept_now(&self) {
         let sessions = self.lock().state.sessions();
         let machines = self.as_heard(self.others());
         let lines = lines(&self.machine, &sessions, &machines);

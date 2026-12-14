@@ -15515,6 +15515,7 @@ impl<S: Store> Shared<S> {
             Request::Flows => Ok(self.flows_told()),
             Request::Cross(_) => Err("a crossing is answered by `take`".to_owned()),
             Request::Watch { .. } => Err("a watch is answered by `watch`".to_owned()),
+            Request::Sense { .. } => Err("a sense is answered by `keep_sensing`".to_owned()),
             Request::Present => Err("being present is answered by `be_present`".to_owned()),
             Request::Joined(_) => Err("a join's window is answered by `be_joined`".to_owned()),
             Request::Start(_) => Err("a start is answered by `start`".to_owned()),
@@ -26109,6 +26110,9 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
         if let Ok(Request::Watch { groups, recent }) = request {
             watches::keep_watching(&shared, groups.as_ref(), recent, lines, writing).await;
             return;
+        }
+        if let Ok(Request::Sense { senses, after }) = request {
+            return shared.keep_sensing((senses, after), lines, writing).await;
         }
         if say_asked(&shared, request, &mut writing).await.is_err() {
             return;

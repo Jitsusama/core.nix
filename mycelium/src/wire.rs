@@ -944,6 +944,16 @@ pub enum Request {
         #[serde(default)]
         recent: usize,
     },
+    /// What the node reads of itself, cells and machines, sensed by a
+    /// place that is no cell: how each unit beneath `senses` stands,
+    /// then a line as one moves, for as long as the place stays.
+    Sense {
+        /// Each sense, as a cell says one.
+        senses: Vec<String>,
+        /// The count the place has read up to, or none for all.
+        #[serde(default)]
+        after: u64,
+    },
 }
 
 /// A program to start held, and where.
@@ -2813,6 +2823,8 @@ pub enum Response {
     AgentMachines(AgentMachinesNamed),
     /// Events follow, one per line.
     Watching,
+    /// What moved follows, a line each time some of it does.
+    Sensing,
     /// The process is counted present until it hangs up.
     Present,
     /// The join's window is said until it hangs up.
