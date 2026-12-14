@@ -53460,12 +53460,12 @@ esac
         let refused = ask(socket.clone(), start())
             .await
             .expect_err("one past the limit");
-        // Charged to WCJQSG, the nearest claim, rather than to agents of no
-        // known cell, whose refusal ends the same way.
+        // Charged to WCJQSG, the nearest claim, not to agents of no known
+        // cell; the minutes it names are the clock's, so none is held.
         assert!(
             refused.starts_with(&format!(
                 "WCJQSG started {0} sessions in the last hour, and a cell starts at most {0} an \
-                 hour; there is room again in 60 minutes",
+                 hour; there is room again in ",
                 starts::CELL_AN_HOUR
             )) && refused.ends_with("tell your orchestrator, as a finding"),
             "a failed start counts toward the nearest claim, so one past it is refused: {refused}"
