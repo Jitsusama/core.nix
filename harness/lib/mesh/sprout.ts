@@ -360,22 +360,36 @@ async function askedAsTaken(
 		: { ran, left };
 }
 
+/** The codes a parser's refusal ends with: clap's own, and mycelium's. */
+const PARSER_REFUSED: readonly number[] = [2, 64];
+
 /**
  * Whether `ran` is this machine's mycelium saying it knows no `flag`:
- * its parser's own refusal, which ends with code 2 before anything is
- * asked of a node. A mycelium from before a flag would otherwise
- * refuse every start a session made with it, where the same start
- * without began.
+ * its parser's own refusal, which ends before anything is asked of a
+ * node. A mycelium from before a flag would otherwise refuse every
+ * start a session made with it, where the same start without began.
+ *
+ * Mycelium draws that refusal itself: it ends with 64 and opens the
+ * line with a mark of its own, where clap's bare one ends with 2 and
+ * opens `error:`. Only clap's was read until 14 December, a shape no
+ * mycelium wrote, so the word was never taken out and a session
+ * whose mycelium was from before `--behind` began nothing. The mark
+ * is read as any one word, since a build draws it as it can.
  */
 function knowsNo(flag: string, ran: Ran): boolean {
+	const refusal = `unexpected argument '${flag}'`;
 	return (
-		ran.code === 2 &&
+		ran.code !== null &&
+		PARSER_REFUSED.includes(ran.code) &&
 		ran.timedOut !== true &&
 		ran.stopped !== true &&
 		// The parser's own line, not the same words quoted further in.
-		ran.stderr
-			.split("\n")
-			.some((line) => line.startsWith(`error: unexpected argument '${flag}`))
+		ran.stderr.split("\n").some((line) => {
+			const shown = shownLines(line, MOST_SAID);
+			return [shown, shown.replace(/^\S+ /u, "")].some((said) =>
+				said.startsWith(refusal),
+			);
+		})
 	);
 }
 
