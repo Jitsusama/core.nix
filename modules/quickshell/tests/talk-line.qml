@@ -409,6 +409,22 @@ QtObject {
             Expect.same("one said here and delivered shows once, as served",
                 Session.sessionTalks([Session.toSession("six", when(20, 0))],
                     [talkAt(20, 0, "six", "delivered")]).map(one => one.stage), ["delivered"]);
+            const partsNamed = { yours: "You Said", went: "How It Went" };
+            const fact = (label, value) => ({ label, value, words: true });
+            Expect.same("read whole, a talk says his words and its answer, whose and when",
+                Session.read(itReplied, "Tune the launcher", partsNamed),
+                { eyebrow: "20:30", title: "Tune the launcher", facts: [
+                    fact("You Said", "is the fix in?"),
+                    fact("How It Went", "Yes, merged at 20:28.")] });
+            Expect.same("one still being answered says where it stands over what it has so far",
+                Session.read(writing, "Tune the launcher", partsNamed).facts[1],
+                fact("How It Went", "replying\nYes,"));
+            Expect.same("one that never went says why, and one that says nothing yet only his",
+                [Session.read(Session.spoken(Object.assign(talkAt(20, 30, "hi", "failed"),
+                    { why: "no inbox" }), "x", toIt), "x", partsNamed).facts[1].value,
+                    Session.read(Session.spoken(talkAt(20, 30, "hi", "read"), "x", toIt), "x",
+                        partsNamed).facts.length],
+                ["not delivered \u00b7 no inbox", 1]);
             Expect.same("a reply not yet heard is to be told heard",
                 [Session.unheard(heardTalks[4]), Session.unheard(heardTalks[0])], [true, false]);
             Qt.exit(0);

@@ -620,13 +620,10 @@ def warp_stands_in_network(desktop: Desktop, scale: str) -> None:
         desktop.as_account("rm -rf ~/warp-cli")
 
 
-# Agents leads with one row per orchestration, which says what all of it spent today, and its
-# sessions sit a step in, behind Ctrl+] (#3884); typed, every row is at no depth, whom it's
-# under leading its note. The orchestrator listens while an owner under it runs a builder that
-# works, so the orchestration stands with those working: the owner, its builder, and one paused
-# beside the builder. The two others under the orchestrator only listen, so they fold into one
-# row after the owner (VKCF3Z, 2026-11-06), while the owner's one paused stays a row, since
-# folding one saves none.
+# Agents lists its daemon's parts, Cells first, and a session is a cell: counted in Cells by
+# how it stands, found by typing, and with a page of its own, whose Cells lists those it
+# started. The orchestrator is quiet while an owner under it runs a builder that's moving,
+# beside one paused; the two others under the orchestrator are quiet too.
 ORCHESTRATION = [
     # address, title, whom it's under, how it stands
     ("TESTQA", "A quest of its own & whole", None, "listening"),
@@ -636,11 +633,10 @@ ORCHESTRATION = [
     ("TESTQE", "One Put Down Under It", "TESTQC", "paused"),
     ("TESTQF", "One More Under It", "TESTQA", "listening"),
 ]
-# The fold's row, by what it says, and the sessions it holds.
-FOLD = "2 listening"
-FOLDED = ["The Other One Under It", "One More Under It"]
-# What the orchestrator's row says all of it spent, once every session's spend is read.
-ALL_SPENT = "$14.20 in all"
+# Cells' rows once no cell needs Joel: how its cells stand, each a step in to those that do.
+STANDINGS = ["Stuck", "Paused", "Moving", "Quiet", "Dormant", "Out of Reach", "Ended"]
+# What Cells says at Agents' top once every session's record is read: the builder, of six.
+COUNTED = "1 moving \u00b7 6"
 SPENT = {
     "v": 2,
     "sessions": {"01a1face-test": "$3.10", "01a1face-qd": "$5.10"},
@@ -661,8 +657,8 @@ SPENT = {
     },
 }
 # Orchestrators no session runs, as the harness lists them, each with when it was last live:
-# they stand dimmed at the tree's end, the one live last first, and only one that spent today
-# says what all of it spent (VKCF3Z, 2026-11-07 [9a4b1dd0]).
+# they stand dimmed among Networks' orchestrations at rest, the one live last first, and only
+# one that spent today says what all of it spent (VKCF3Z, 2026-11-07 [9a4b1dd0]).
 CLOSED = [
     # address, its short name, its quest's title, when it was last live
     ("BEACON", "Beacon", "Light the beacon", "2026-11-06T22:00:00Z"),
@@ -791,18 +787,17 @@ def unorchestrated(desktop: Desktop) -> None:
 def address_of(row: Json) -> str:
     """Say which of the orchestration's sessions a drawn row is, by its title.
 
-    A session's row says its title, how it stands and what it spent; its address is its
-    drawer's. The fold's row is named by what it says.
+    A cell's row leads with its title and says how it stands; its address is its page's.
     """
-    if FOLD in row["reads"]:
-        return FOLD
-    return next(address for address, title, _, _ in ORCHESTRATION if title in row["reads"])
+    return next(a for a, title, _, _ in ORCHESTRATION if row["reads"].startswith(title))
 
 
 def in_orchestration(row: Json) -> bool:
-    """Say whether a drawn row is one of the orchestration's sessions, or its fold."""
-    reads = row["reads"]
-    return FOLD in reads or any(title in reads for _, title, _, _ in ORCHESTRATION)
+    """Say whether a drawn row is one of the orchestration's sessions.
+
+    Its row leads with its title, where a fact naming it, as Started By does, only holds it.
+    """
+    return any(row["reads"].startswith(title) for _, title, _, _ in ORCHESTRATION)
 
 
 def orchestration_drawn(desktop: Desktop) -> list[Json]:
@@ -817,118 +812,132 @@ def orchestration_drawn(desktop: Desktop) -> list[Json]:
     return cast("list[Json]", was)
 
 
-def side_gives_way_whole(row: Json, title: str, said: str, scale: str) -> None:
-    """Hold a row's side to whole items, its name whole while the side says more than one."""
-    name = next(word for word in row["words"] if word["text"] == title)
-    # What a row says at its right is the word drawn furthest right.
-    side = max(row["words"], key=lambda word: word["x"])
-    assert not side["cut"], f"at {scale} {title}'s side is cut: {side}"
-    assert said in side["text"], f"at {scale} {title}'s side dropped {said!r}: {side}"
-    assert not name["cut"] or " \u00b7 " not in side["text"], (
-        f"at {scale} {title}'s name is cut while its side says {side['text']!r}"
-    )
-
-
 def into_agents(desktop: Desktop) -> None:
-    """Open the launcher into Agents, once the orchestrator's row says what all of it spent.
+    """Open the launcher on Agents, once Cells counts the orchestration's sessions.
 
-    The row is served once the orchestrator's record is read, and its sessions' spend lands
-    after, so at first it says its own alone ($3.10, in the net's runs of 16 November).
+    Cells says how many are moving, of how many, once the agents daemon has read each one's
+    record: the builder alone, of the six.
     """
-    title = ORCHESTRATION[0][1]
-    desktop.as_account("qs ipc call launcher toggle")
-    desktop.launcher_ready()
-    desktop.type_in("agents")
-    desktop.launcher_until(lambda shown: (shown["selected"] or {}).get("name") == "Agents")
-    desktop.machine.send_key("ret")
+    desktop.in_agents()
     desktop.launcher_until(
-        lambda shown: (
-            shown["held"] == ["agents"]
-            and any(
-                title in thing["reads"] and ALL_SPENT in thing["reads"] for thing in shown["things"]
-            )
+        lambda shown: any(
+            thing["is"] == "row:mycelium:cells" and COUNTED in thing["reads"]
+            for thing in shown["things"]
         )
     )
 
 
-def into_orchestration(desktop: Desktop, shot: str) -> None:
-    """Step into the orchestration from its row, and shoot its acts, then its sessions.
+def cells_by_how_they_stand(desktop: Desktop, shot: str) -> None:
+    """Step into Cells, and shoot its cells counted by how each stands, then those quiet.
 
-    Ctrl+] holds its acts, Talk first, and after them its sessions: the owner, a row of its
-    own since it has sessions under it, then the two only listening, folded into one.
+    One idle is quiet, never waiting: the orchestrator, the owner and the two others under
+    the orchestrator, each a row a step into Quiet.
+    """
+    titles = {address: title for address, title, _, _ in ORCHESTRATION}
+    quiet = {titles[one] for one in ("TESTQA", "TESTQB", "TESTQC", "TESTQF")}
+    desktop.step_in()
+
+    def counted(shown: Json) -> bool:
+        reads = [thing["reads"] for thing in shown["things"]]
+        return shown["held"] == ["agents", "Cells"] and all(
+            any(said.startswith(count) for said in reads)
+            for count in ("Paused \u00b7 1", "Moving \u00b7 1", "Quiet \u00b7 4")
+        )
+
+    desktop.launcher_until(counted)
+    rows = desktop.showing()["rows"]
+    assert rows == STANDINGS, f"at {shot} Cells holds {rows}"
+    desktop.shoot(f"launcher-agents-cells-at-{shot}")
+    desktop.down_to("Quiet")
+    desktop.step_in()
+    desktop.launcher_until(
+        lambda shown: shown["held"] == ["agents", "Cells", "Quiet"] and set(shown["rows"]) == quiet
+    )
+    reads = [row["reads"] for row in orchestration_drawn(desktop)]
+    assert all("quiet" in said for said in reads), f"at {shot}: {reads}"
+    assert "waiting" not in " ".join(reads), f"at {shot}: {reads}"
+    desktop.shoot(f"launcher-agents-quiet-at-{shot}")
+
+
+def orchestrators_page(desktop: Desktop, shot: str) -> None:
+    """Find the orchestrator, and shoot its drawer, then its page.
+
+    Its drawer says where it is and what it spent today itself. Ctrl+] holds its page: what's
+    known of it, Standing first, its Cells saying how many it started, and then its acts.
     """
     title = ORCHESTRATION[0][1]
-    desktop.down_to(title)
+    desktop.cell_found("a quest of its own", title)
+    desktop.launcher_until(
+        lambda shown: (
+            shown["drawer"]["shown"]
+            and shown["drawer"]["title"] == title
+            and shown["drawer"]["eyebrow"].endswith("cell")
+            and shown["drawer"]["facts"] == ["Spent Today"]
+            and shown["drawer"]["values"] == ["$3.10"]
+        )
+    )
+    desktop.shoot(f"launcher-agents-drawer-at-{shot}")
     desktop.follow()
+
+    def paged(shown: Json) -> bool:
+        reads = [thing["reads"] for thing in shown["things"]]
+        return (
+            shown["held"] == ["agents", "Cells", title]
+            and shown["rows"][:3] == ["Standing", "Work", "Cells"]
+            and any(said.startswith("Cells \u00b7 started 3") for said in reads)
+            and any(said.startswith("AI Spend \u00b7 $3.10 today") for said in reads)
+        )
+
+    desktop.launcher_until(paged)
+    rows = desktop.showing()["rows"]
+    acts = rows[rows.index("Go To") :]
+    assert acts[:2] == ["Go To", "Talk"], f"at {shot} its acts are {acts}"
+    assert acts[-1:] == ["Close"], f"at {shot} its acts are {acts}"
+    desktop.shoot(f"launcher-agents-page-at-{shot}")
+
+
+def into_what_it_started(desktop: Desktop, shot: str) -> None:
+    """Step into the orchestrator's Cells from its page, and shoot those it started.
+
+    Each is a cell's row, as it is wherever a cell is listed: the owner and the two others,
+    all quiet.
+    """
+    title = ORCHESTRATION[0][1]
+    desktop.down_to("Cells")
+    desktop.step_in()
     desktop.launcher_until(
         lambda shown: (
-            shown["held"] == ["agents", title]
-            and shown["rows"][:4] == ["Talk", "Go To", "Pause", "Close"]
+            shown["held"] == ["agents", "Cells", title, "Cells"]
+            and shown["rows"][:2] == ["Started By", "Started"]
         )
     )
-    desktop.shoot(f"launcher-agents-acts-at-{shot}")
     rows = orchestration_drawn(desktop)
-    order = [address_of(row) for row in rows]
-    assert order == ["TESTQC", FOLD], f"at {shot} the orchestration holds {order}"
+    order = sorted(address_of(row) for row in rows)
+    assert order == ["TESTQB", "TESTQC", "TESTQF"], f"at {shot} it started {order}"
     reads = {address_of(row): row["reads"] for row in rows}
-    # One idle is listening, never waiting.
-    assert "listening" in reads["TESTQC"], f"at {shot}: {reads}"
-    assert "waiting" not in " ".join(reads.values()), f"at {shot}: {reads}"
+    assert all("quiet" in said for said in reads.values()), f"at {shot}: {reads}"
     desktop.shoot(f"launcher-agents-orchestration-at-{shot}")
-    fold_steps_in(desktop, shot)
 
 
 def into_the_owner(desktop: Desktop, shot: str) -> None:
-    """Step into the owner, and shoot its builder working and its one paused.
-
-    Each says what it spent itself, never what all of it did, which is the orchestrator's
-    alone to say.
-    """
+    """Find the owner, step into its page's Cells, and shoot its builder moving and one paused."""
     titles = {address: title for address, title, _, _ in ORCHESTRATION}
-    desktop.down_to(titles["TESTQC"])
-    desktop.follow()
+    desktop.cell_page("an owner", titles["TESTQC"])
+    desktop.down_to("Cells")
+    desktop.step_in()
     desktop.launcher_until(
         lambda shown: (
-            shown["held"][-1:] == [titles["TESTQC"]]
+            shown["held"] == ["agents", "Cells", titles["TESTQC"], "Cells"]
             and all(titles[one] in shown["rows"] for one in ("TESTQD", "TESTQE"))
         )
     )
     rows = orchestration_drawn(desktop)
     reads = {address_of(row): row["reads"] for row in rows}
-    assert "$5.10" in reads["TESTQD"], f"at {shot}: {reads}"
-    assert "in all" not in reads["TESTQD"], f"at {shot}: {reads}"
+    assert sorted(reads) == ["TESTQD", "TESTQE"], f"at {shot}: {reads}"
+    assert "moving" in reads["TESTQD"], f"at {shot}: {reads}"
     assert "paused" in reads["TESTQE"], f"at {shot}: {reads}"
-    # Short of room, a side gives way whole, the state first; beside a tier 2 figure, as the
-    # builder's 84% full, how it stands outlasts the money.
-    builder = next(row for row in rows if address_of(row) == "TESTQD")
-    side_gives_way_whole(builder, titles["TESTQD"], "84% full \u00b7 working", shot)
     desktop.shoot(f"launcher-agents-owner-at-{shot}")
     figures_in_the_drawer(desktop, titles["TESTQD"], shot)
-    desktop.step_out()
-
-
-def orchestrators_drawer_names_its_repo(desktop: Desktop, title: str, shot: str) -> None:
-    """Shoot the orchestrator's drawer, its eyebrow naming its repository as written.
-
-    The eyebrow says its address, its repository and when it started, set as they're written,
-    never in capitals, since they're names from the world (VKCF3Z, 2026-11-06). Short of room,
-    as the drawer is at its least width, it gives way by whole items from its end, never cut
-    mid-fact (VKCF3Z, 2026-11-07).
-    """
-    desktop.down_to(title)
-    desktop.launcher_until(
-        lambda shown: (
-            shown["drawer"]["shown"]
-            and shown["drawer"]["eyebrow"].startswith("TESTQA \u00b7 core.nix \u00b7 ")
-            and shown["drawer"]["eyebrowNames"]
-        )
-    )
-    drawer = desktop.showing()["drawer"]
-    whole = drawer["eyebrow"]
-    assert drawer["eyebrowDrawn"] in {whole, "TESTQA \u00b7 core.nix", "TESTQA"}, (
-        f"at {shot} the eyebrow is cut mid-fact: {drawer}"
-    )
-    desktop.shoot(f"launcher-agents-drawer-at-{shot}")
 
 
 def figures_in_the_drawer(desktop: Desktop, title: str, shot: str) -> None:
@@ -946,13 +955,16 @@ def figures_in_the_drawer(desktop: Desktop, title: str, shot: str) -> None:
             and shown["drawer"]["nerd"] == folded
         )
     )
-    side = desktop.showing()["selected"]["side"]
-    assert side.startswith("84% full \u00b7 working"), f"at {shot}: {side}"
-    # Its note says what its quest is about, never its title, the row's own name, again.
-    note = desktop.showing()["selected"]["note"]
-    assert note.startswith("A builder under"), f"at {shot}: {note}"
+    # Its row says how full first, the word its ink warns of, then how it stands, and its
+    # note its step.
+    selected = desktop.showing()["selected"]
+    assert selected["side"] == "84% full · moving", f"at {shot}: {selected}"
+    assert selected["hue"] == "warning", f"at {shot}: {selected}"
+    assert selected["note"] == "edit Drawer.qml", f"at {shot}: {selected}"
     # Context draws Meter's stroke after its value, at Joel's scales both.
     drawer = desktop.showing()["drawer"]
+    # Its prose says what its quest is about, never its title, the row's own name, again.
+    assert drawer["body"].startswith("A builder under"), f"at {shot}: {drawer}"
     drawn = dict(zip(drawer["drawnFacts"], drawer["figures"], strict=True))
     assert drawn["Context"] == "stroke", f"at {shot}: {drawer}"
     # Its spend today carries its hours as Graph's spark.
@@ -968,39 +980,38 @@ def figures_in_the_drawer(desktop: Desktop, title: str, shot: str) -> None:
     desktop.shoot(f"launcher-agents-figures-at-{shot}")
 
 
-def fold_steps_in(desktop: Desktop, shot: str) -> None:
-    """Shoot the fold's row, then what Return steps in to: each session it holds."""
-    desktop.down_to(FOLD)
-    desktop.shoot(f"launcher-agents-fold-at-{shot}")
-    desktop.machine.send_key("ret")
-    desktop.launcher_until(
-        lambda shown: (
-            shown["held"][-1:] == [FOLD] and all(title in shown["rows"] for title in FOLDED)
-        )
-    )
-    desktop.shoot(f"launcher-agents-fold-inside-at-{shot}")
-    desktop.step_out()
-
-
-def closed_stand_last(desktop: Desktop, shot: str) -> None:
-    """Shoot the closed orchestrators behind Closed, one on the cursor, one at rest.
+def closed_stand_at_rest(desktop: Desktop, shot: str) -> None:
+    """Shoot the closed orchestrators among Networks' orchestrations at rest.
 
     Each is dimmed, says it's closed, and what all of it spent only where it spent today;
-    Return reopens it.
+    Return reopens it. They come after the orchestrations at rest, the one live last first.
     """
-    desktop.down_to("Closed")
+    desktop.down_to("Networks")
     desktop.step_in()
-    desktop.launcher_until(lambda shown: shown["held"] == ["agents", "Closed"])
+    desktop.launcher_until(
+        lambda shown: (
+            shown["held"] == ["agents", "Networks"]
+            and any(thing["is"] == "row:networks:rest:orchestration" for thing in shown["things"])
+        )
+    )
+    # Two rows are named At Rest, the orchestrations' first, under their heading.
+    desktop.down_to("At Rest")
+    at_rest = desktop.showing()["selected"]["is"]
+    assert at_rest == "row:networks:rest:orchestration", f"at {shot}: {at_rest}"
+    desktop.step_in()
+    desktop.launcher_until(lambda shown: shown["held"] == ["agents", "Networks", "At Rest"])
     desktop.down_to("Lamplight")
     desktop.launcher_until(
         lambda shown: (
-            (shown["selected"] or {}).get("side") == "closed \u00b7 $2.40 in all"
+            str((shown["selected"] or {}).get("side", "")).startswith("closed")
+            and "$2.40 in all" in shown["selected"]["side"]
             and shown["selected"]["hue"] == "muted"
         )
     )
     rows = desktop.showing()["rows"]
     assert rows.index("Lamplight") + 1 == rows.index("Beacon"), f"at {shot}: {rows}"
     desktop.shoot(f"launcher-agents-closed-at-{shot}")
+    desktop.step_out()
     desktop.step_out()
 
 
@@ -1111,23 +1122,24 @@ def landed_lists_what_sessions_landed(desktop: Desktop, shot: str) -> None:
 
 
 def after_the_sessions(desktop: Desktop, shot: str) -> None:
-    """Shoot what Agents holds after its sessions: the closed, Landed, Recent and Start."""
-    closed_stand_last(desktop, shot)
+    """Shoot what Agents holds beside its cells: the closed, Landed and Start New Work."""
+    closed_stand_at_rest(desktop, shot)
     landed_lists_what_sessions_landed(desktop, shot)
-    desktop.down_to("Recent")
-    desktop.shoot(f"launcher-agents-recent-at-{shot}")
     a_quest_offers_to_orchestrate(desktop, shot)
 
 
 def a_quest_offers_to_orchestrate(desktop: Desktop, shot: str) -> None:
-    """Shoot a quest's step in from Start a Session: Start Here, then Orchestrate.
+    """Shoot a quest's step in from Start New Work's On a Quest: Start Here, then Orchestrate.
 
     Normal's foot keeps : and Space ?, since the mode's word holds room only for what it
     says in normal, never for visual's count (VKCF3Z, 2026-11-07: held for "N chosen", it
     cost normal its :); visual says its count where normal's word stood.
     """
-    desktop.down_to("Start a Session")
-    desktop.machine.send_key("ret")
+    desktop.down_to("Start New Work")
+    desktop.step_in()
+    desktop.launcher_until(lambda shown: shown["rows"] == ["From a Link", "On a Quest"])
+    desktop.down_to("On a Quest")
+    desktop.step_in()
     desktop.launcher_until(lambda shown: UNSTARTED in shown["rows"])
     desktop.down_to(UNSTARTED)
     desktop.follow()
@@ -1142,50 +1154,38 @@ def a_quest_offers_to_orchestrate(desktop: Desktop, shot: str) -> None:
     desktop.launcher_until(lambda shown: shown["modeWord"] == "")
     desktop.step_out()
     desktop.step_out()
+    desktop.step_out()
 
 
-def test_a_session_sits_a_step_in_under_its_orchestrator_which_says_what_all_of_it_spent(
+def test_a_session_is_a_cell_listed_on_the_page_of_the_cell_that_started_it(
     desktop: Desktop, at_each_scale: list[str]
 ) -> None:
-    """A session sits a step in under its orchestrator's row, which says what all of it spent.
+    """A session is a cell, counted in Cells and listed on the page of the cell that started it.
 
     Return's harmless act on each state, Close's ask and the paused row's ink are proven on
     nested niri (an-agents-return-does-its-harmless-act-on-niri); here the rows are the real
     daemon's, from each session's record and spend, and each step is kept as a picture.
     """
-    title = ORCHESTRATION[0][1]
     orchestrated(desktop)
     try:
         for scale in at_each_scale:
             at_scale(desktop, scale)
             into_agents(desktop)
             shot = scale.replace(".", "-")
-            laid = json.loads(desktop.as_account("qs ipc call launcher laidOut"))
-            row = next(row for row in laid["rows"] if title in row["reads"])
-            # Short of room, a side gives way whole, the state first, before a name gives up
-            # a letter, and what it cost stays, never slid from its left.
-            side_gives_way_whole(row, title, ALL_SPENT, scale)
             desktop.shoot(f"launcher-agents-top-at-{shot}")
-            orchestrators_drawer_names_its_repo(desktop, title, shot)
-            into_orchestration(desktop, shot)
+            cells_by_how_they_stand(desktop, shot)
+            orchestrators_page(desktop, shot)
+            into_what_it_started(desktop, shot)
             into_the_owner(desktop, shot)
-            desktop.step_out()
+            into_agents(desktop)
             after_the_sessions(desktop, shot)
             desktop.close_launcher()
-        # Typed, the builder ranks flat, at no depth, whom it's under leading its note,
-        # which the foot says for the row selected.
-        desktop.as_account("qs ipc call launcher toggle")
-        desktop.launcher_ready()
-        desktop.type_in("testqd", selecting="A Builder Under the Owner")
-        # Found from the top, it reads as the thing it is, its window, beside its kind.
+        # Typed in Agents, the builder is found by its address, flat, at no depth, however
+        # far under the orchestrator it was started.
+        desktop.cell_found("testqd", "A Builder Under the Owner")
         laid = json.loads(desktop.as_account("qs ipc call launcher laidOut"))
         row = next(row for row in laid["rows"] if row["selected"])
         assert row["depth"] == 0, row
-        note = desktop.showing()["selected"]["note"]
-        assert note.startswith("under TESTQC"), note
-        # And it leads the words drawn after its name, since the note is only in the foot.
-        drawn = [word["text"] for word in row["words"]]
-        assert any(text.startswith("under TESTQC") for text in drawn), drawn
         desktop.shoot("launcher-agents-typed-flat")
         desktop.close_launcher()
     finally:
@@ -1609,18 +1609,19 @@ def drawer_shot(desktop: Desktop, title: str, picture: str) -> list[str]:
 
 
 def budgets_stand_in_agents(desktop: Desktop, named: str) -> None:
-    """Shoot Agents' Budgets row, which is AI spend's: its rows, their order and drawers.
+    """Shoot Agents' AI Spend, then the Budgets row a step into it: its rows and drawers.
 
-    It's the last of Agents' rows, beside AI Spend, which says today's dollars with their
-    period, as All AI Spend does (VKCF3Z, 2026-11-08).
+    AI Spend is one of Agents' parts, which says today's dollars with their period, as All
+    AI Spend does (VKCF3Z, 2026-11-08); a step in is AI spend's own place, Budgets in it.
     """
-    desktop.as_account("qs ipc call launcher collection agents")
-    desktop.launcher_ready()
-    desktop.launcher_until(lambda shown: "Budgets" in shown["rows"])
-    rows = desktop.showing()["rows"]
-    assert rows[-2:] == ["AI Spend", "Budgets"], rows
+    desktop.in_agents()
     desktop.down_to("AI Spend")
-    assert desktop.showing()["selected"]["side"] == "$412 today"
+    desktop.launcher_until(
+        lambda shown: str((shown["selected"] or {}).get("side", "")).startswith("$412 today")
+    )
+    desktop.shoot(f"launcher-agents-spend-at-{named}")
+    desktop.step_in()
+    desktop.launcher_until(lambda shown: "Budgets" in shown["rows"])
     desktop.down_to("Budgets")
     assert desktop.showing()["selected"]["side"] == "$21,564 this month"
     desktop.shoot(f"launcher-agents-budgets-at-{named}")
@@ -1643,9 +1644,9 @@ def test_the_budgets_stand_behind_one_row_at_each_scale(
     steps into its windows (docs/design.md; VKCF3Z, 2026-11-06). A budget's drawer and a
     window's say what budgets.json holds of each (VKCF3Z, 2026-11-07): a plan's, the employer's
     money's, a share window's and a dollar window past where it warns. A running period's
-    drawer says its days and what its cuts went to most, and a cap's is its window's. Agents
-    shows the same Budgets row last, beside AI Spend. Each is kept for the design's look at
-    Joel's scales.
+    drawer says its days and what its cuts went to most, and a cap's is its window's. Agents'
+    AI Spend steps into the same place, its Budgets row with it. Each is kept for the design's
+    look at Joel's scales.
     """
     written(desktop, "budgets.json", BUDGETS)
     written(desktop, "collection.json", with_drawers(BUDGETED, BUDGETS))

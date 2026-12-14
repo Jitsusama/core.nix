@@ -110,7 +110,8 @@ in
   };
 
   # On the whole launcher, over cadence-spec itself and a stand-in for cadence
-  # printing a file the cases rewrite, Agents lists Spec once with the cursor
+  # printing a file the cases rewrite, Agents finds Spec once as it's typed
+  # there, where its own rows are the agents daemon's alone, with the cursor
   # staying on it as the daemon's answer changes, and a step held in Spec takes
   # the rows the daemon serves after a restart (modules/quickshell/tests/
   # spec-on-niri-test.py). `spend-watch serve` gives Agents' other part,
