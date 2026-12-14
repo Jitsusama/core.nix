@@ -94,6 +94,15 @@ function nodeToAsk(env: NodeJS.ProcessEnv): string | undefined {
 	return hosted() ? undefined : workerSocket(env);
 }
 
+/**
+ * What pi's command line handed this process's start. A pi host's
+ * command line is the host's own launch line and no conversation's
+ * words, so a hosted process was handed none.
+ */
+function commandLine(): readonly string[] {
+	return hosted() ? [] : process.argv.slice(2);
+}
+
 /** What each {@link START_HANDED} entry of `branch` keeps, oldest first. */
 function handedIn(branch: readonly unknown[]): StartWords[] {
 	return branch.flatMap((entry) => {
@@ -127,7 +136,7 @@ function handedIn(branch: readonly unknown[]): StartWords[] {
  */
 export function startHandedFor(
 	branch: readonly unknown[],
-	args: readonly string[] = process.argv.slice(2),
+	args: readonly string[] = commandLine(),
 ): StartWords | undefined {
 	const handed = startWords(args);
 	const kept = handedIn(branch);
@@ -152,7 +161,7 @@ export function startHandedFor(
  */
 export function personSpokeIn(
 	branch: readonly unknown[],
-	args: readonly string[] = process.argv.slice(2),
+	args: readonly string[] = commandLine(),
 	doubted: boolean = nodeToAsk(process.env) !== undefined,
 ): boolean {
 	const kept = handedIn(branch);
