@@ -3685,7 +3685,7 @@ Provider {
             return;
         }
         const said = Words.of("agents:landed").said ?? {};
-        const name = one.name ?? one.what;
+        const name = Landed.named(one);
         const told = (wrote, answer) => {
             const foot = Landed.footOf(wrote, answer, said);
             if (foot !== "")

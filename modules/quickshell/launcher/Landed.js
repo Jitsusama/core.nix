@@ -102,6 +102,10 @@ function written(daemon) {
     return (daemon?.wire ?? null) !== null;
 }
 
+// The code the daemon answers an ask it sent to a node that gave no answer in time
+// (modules/agents/src/acts.rs).
+const UNANSWERED = "unanswered";
+
 // What Joel is told of his Withdraw, by the daemon's `answer` to it: nothing where it
 // names the machine the ask was steered to, as the node answers one it took
 // (mycelium/src/daemon), when the row says how it went once its session answers; where
@@ -112,13 +116,18 @@ function written(daemon) {
 // those words alone, since the ask left the daemon and a far machine may have taken it,
 // an error in no words told by its code. An answer that says both is its error's. Null
 // where nothing is known of it: no answer came at all, the daemon gone before it
-// answered, or one came that names no machine it was steered to and no error in any
-// words.
+// answered, one came that names no machine it was steered to and no error in any
+// words, or the daemon sent the ask and its node gave no answer in the daemon's time
+// (code `unanswered`), which is shorter than the node allows a far machine to take it,
+// so the review may be taken back all the same.
 function unsentOf(answer, said) {
     const refused = answer?.error ?? null;
     if (refused === null) {
         const machine = answer?.steered?.machine;
         return typeof machine === "string" && machine !== "" ? "" : null;
+    }
+    if (refused.code === UNANSWERED) {
+        return null;
     }
     const why = typeof refused === "string" ? refused
         : String(refused.message ?? "") || String(refused.code ?? "");
@@ -140,6 +149,32 @@ function footOf(wrote, answer, said) {
     }
     const unsent = unsentOf(answer, said);
     return unsent === null ? String(said.unanswered ?? "") : unsent;
+}
+
+// Where a landing's words are cut for a line that names it.
+const NAMED = 80;
+// What ends a line.
+const BROKEN = /[\n\r\u2028\u2029]/u;
+// The mark the journal's line holds a name between.
+const QUOTE = /"/gu;
+
+// Whether `code` is a character that draws nothing or turns how text runs.
+function hidden(code) {
+    return code < 0x20 || (code >= 0x7f && code <= 0x9f) || code === 0xad
+        || (code >= 0x200b && code <= 0x200f) || (code >= 0x202a && code <= 0x202e)
+        || (code >= 0x2060 && code <= 0x206f) || code === 0xfeff;
+}
+
+// The name a Withdraw's lines say the landing `one` by, in the journal and on the
+// foot: its name, else what landed, to its first line break and 80 letters, each
+// character that draws nothing a space and each double quote a single one. The words
+// are its session's own, a far machine's among them, and the journal's line holds the
+// name in quotes: a line break in it would begin a line that reads as the shell's own.
+function named(one) {
+    const first = String(one?.name ?? one?.what ?? "").split(BROKEN)[0];
+    return Array.from(first).slice(0, NAMED)
+        .map(letter => hidden(letter.codePointAt(0)) ? " " : letter)
+        .join("").replace(QUOTE, "'").trim();
 }
 
 // The landing he's on, by the key its rows name it with (`readsLanding`),
