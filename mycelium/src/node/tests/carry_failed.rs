@@ -3689,8 +3689,8 @@ async fn a_carry_the_node_carries_on_goes_no_further_with_a_done_file_another_ho
     for words in [
         "failed at its push step",
         "HARBOR's done file is held by another carry, which starts it where it goes or \
-         fails saying so, or by this machine's node as it brings that session back here, \
-         so this carry goes no further",
+         fails saying so, or by skiff's node as it brings that session back here, so this \
+         carry goes no further",
         "HARBOR doesn't run again here, on skiff: another carry holds its done file, so it \
          may start it where it goes, and nothing is started here.",
     ] {
