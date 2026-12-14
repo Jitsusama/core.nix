@@ -566,10 +566,9 @@ pub fn refused_here(stops: &Path, resumed: &[String]) -> Vec<String> {
     fn being_copied(name: &str) -> Option<&str> {
         let (front, number) = name.rsplit_once('.')?;
         let numbered = !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit());
-        let record = match front.strip_suffix(".new") {
-            Some(record) => record,
-            None => front.split_once(".new.")?.0,
-        };
+        // A realm's name is looked for first, since one may be `new`.
+        let realmed = front.split_once(".new.").map(|(record, _)| record);
+        let record = realmed.or_else(|| front.strip_suffix(".new"))?;
         numbered.then_some(record)
     }
     let mut names: Vec<String> = fs::read_dir(stops)
