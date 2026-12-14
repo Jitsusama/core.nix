@@ -220,34 +220,110 @@ fn a_sample_just_past_the_allowance_is_met_by_the_clock_s_whole_second() {
     );
 }
 
-// Hours that can't be summed say rent unread and why, where the pass
-// said no rent at all and left the reason to the journal: a reader
-// took that for an account renting nothing. No sample seen and no rate
-// make it rent that lapsed, and its one note says the end of why.
-#[test]
-fn hours_that_cannot_be_summed_say_rent_unread_and_why() {
-    let dir = tempfile::tempdir().expect("a folder is made");
-    let renting = renting_at(&dir.path().join("samples.jsonl"));
+/// A history whose hours can't be summed: the table of what was seen
+/// is of another shape.
+fn unsummed() -> History {
     let history = History::memory();
     history
         .db
         .execute("CREATE TABLE rent_seen (other TEXT)", [])
         .expect("a table of another shape is made");
-    let rent = pass(&history, Some(&renting), &Zone::utc(), NOW);
-    let opens = "The machines' rent couldn't be summed this pass, so none is said: ";
-    let said = rent.as_ref().map(|rent| {
-        (
-            (rent.rate, rent.seen.as_str(), rent.machines.len()),
-            rent.notes.len(),
-            rent.notes
-                .iter()
-                .all(|note| note.starts_with(opens) && note.contains("hour")),
-        )
-    });
+    history
+}
+
+/// How a note says the hours weren't summed, before why.
+const UNSUMMED: &str = "The machines' rent couldn't be summed this pass, so none is said: ";
+
+// Hours that can't be summed say rent unread and why, where the pass
+// said no rent at all and left the reason to the journal: a reader
+// took that for an account renting nothing. It is held whole: the mark
+// of unread is what tells its zeros from ones counted, its hours are
+// none where rent read says twenty, and its one note opens with the
+// history's own reason.
+#[test]
+fn hours_that_cannot_be_summed_say_rent_unread_and_why() {
+    let dir = tempfile::tempdir().expect("a folder is made");
+    let renting = renting_at(&dir.path().join("samples.jsonl"));
+    let rent = pass(&unsummed(), Some(&renting), &Zone::utc(), NOW).expect("rent is said");
+    let why = rent
+        .notes
+        .first()
+        .and_then(|note| note.strip_prefix(UNSUMMED));
+    assert!(
+        rent.notes.len() == 1 && why.is_some_and(|why| why.starts_with("no such column: hour")),
+        "hours that couldn't be summed didn't say why in one note, its reason first: {:?}",
+        rent.notes
+    );
+    let none = String::new;
+    let unread = Rent {
+        unread: true,
+        rate: None,
+        today: 0.0,
+        month: 0.0,
+        hours: Vec::new(),
+        machines: BTreeMap::new(),
+        loose: 0.0,
+        seen: none(),
+        from: none(),
+        said: Said {
+            rate: none(),
+            today: none(),
+            month: none(),
+        },
+        notes: Vec::new(),
+    };
     assert_eq!(
-        said,
-        Some(((None, "", 0), 1, true)),
-        "hours that couldn't be summed said no rent at all, or rent without why: {rent:?}"
+        Rent {
+            notes: Vec::new(),
+            ..rent
+        },
+        unread,
+        "hours that couldn't be summed said rent that isn't marked unread, or a figure, \
+         an hour or a sample seen with it"
+    );
+}
+
+// Where the samples weren't taken in either, rent unread says that
+// too, after why the hours didn't sum: the pass's own words promise
+// it in the notes, and it went to the journal alone.
+#[test]
+fn rent_unread_says_too_that_the_samples_were_not_taken_in() {
+    let dir = tempfile::tempdir().expect("a folder is made");
+    let renting = renting_at(dir.path());
+    let rent = pass(&unsummed(), Some(&renting), &Zone::utc(), NOW).expect("rent is said");
+    let opens = [
+        UNSUMMED,
+        "The samples weren't taken in this pass, so nothing new is counted: ",
+    ];
+    let said: Vec<bool> = opens
+        .iter()
+        .zip(&rent.notes)
+        .map(|(opens, note)| note.starts_with(opens))
+        .collect();
+    assert_eq!(
+        (rent.unread, rent.notes.len(), said),
+        (true, 2, vec![true, true]),
+        "rent unread over samples not taken in didn't say both whys: {:?}",
+        rent.notes
+    );
+}
+
+// The end of why is cut by letters, never bytes, and marked as cut,
+// and why that fits is said whole: a path may hold letters of more
+// than one byte, which a cut by bytes would count short or split.
+#[test]
+fn the_end_of_why_is_cut_by_letters_and_marked_only_when_cut() {
+    let long = "é".repeat(WHY) + "fin";
+    let cut = ending(&long);
+    assert_eq!(
+        (
+            cut.chars().count(),
+            cut.starts_with('…'),
+            cut.ends_with("éfin"),
+            ending("short").as_str()
+        ),
+        (WHY + 1, true, true, "short"),
+        "why wasn't cut to its last letters and marked, or why that fits was cut: {cut}"
     );
 }
 

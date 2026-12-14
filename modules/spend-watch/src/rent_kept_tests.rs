@@ -51,15 +51,21 @@ pub(super) fn round(dollars: f64) -> f64 {
 // hour at three and a half dollars an hour, shared by the two clock
 // hours it lay in, the machine's own apart from the loose disks'.
 // Before any sample, with no file there, rent says nothing spent, no
-// rate, and why.
+// rate, and why: rent read, its zeros counted over twenty hours, and
+// so not marked unread.
 #[test]
 fn rent_is_summed_from_the_spans_between_samples() {
     let dir = tempfile::tempdir().expect("a folder is made");
     let renting = renting_at(&dir.path().join("samples.jsonl"));
     let (history, zone) = (History::memory(), Zone::utc());
-    let unread = pass(&history, Some(&renting), &zone, NOW).expect("rent is said");
+    let before = pass(&history, Some(&renting), &zone, NOW).expect("rent is said");
     assert_eq!(
-        (unread.rate, unread.month, &unread.notes[2..]),
+        (before.unread, before.hours.len()),
+        (false, 20),
+        "rent before any sample was marked unread, or didn't say its twenty hours"
+    );
+    assert_eq!(
+        (before.rate, before.month, &before.notes[2..]),
         (
             None,
             0.0,
