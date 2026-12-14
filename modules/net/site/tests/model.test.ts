@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
-import { KINDS, networkOf } from "../model.ts";
+import { networkOf } from "../model.ts";
 import { changed, IDS, NOW, networkFrom, records, told } from "./house.ts";
 
 const DAY = 86_400;
@@ -36,12 +36,11 @@ it("the consoles away come last on first, one with no time last, and hold back n
       ["Old", undefined],
     ],
   );
-  const { watched } = told(records.filter((record) => record.kind !== "away"));
-  assert.deepEqual(
-    networkOf(watched, new Set(KINDS))?.away,
-    [],
-    "the house waited on consoles away",
-  );
+  // Told the kinds a daemon from before consoles away tells, not the page's own list, so a
+  // page that came to wait on them is caught.
+  const { watched, kinds } = told(records.filter((record) => record.kind !== "away"));
+  assert.ok(!kinds.has("away"), "the daemon from before told consoles away");
+  assert.deepEqual(networkOf(watched, kinds)?.away, [], "the house waited on consoles away");
 });
 
 it("concerns come worst first by their rank, not in the order a watch hears them", () => {

@@ -60,6 +60,26 @@ it("the consoles away standing anyhow leave the page live and the house drawn", 
   }
 });
 
+it("the consoles away are drawn only while their feed stands live, the foot live anyhow", () => {
+  // A console the broken feed last held may since be on: its line goes rather than stand.
+  const standings = new Standings(KINDS);
+  for (const kind of KINDS) {
+    standings.set(kind, { state: "live", since: SINCE });
+  }
+  const held = reading();
+  const lined = (state: "broken" | "stale" | "connecting" | "live") => {
+    standings.set("away", { state, since: SINCE + 10 });
+    const network = standings.awayAsNow(held.network);
+    const place = placed(standings.worst()?.state, { ...held, network }, { path: [], query: "" });
+    assert.equal(standings.worst()?.state, "live", `the away feed ${state} took the page's live`);
+    return place.includes('class="away"');
+  };
+  assert.ok(lined("live"), "the consoles away weren't drawn while their feed stood live");
+  for (const state of ["broken", "stale", "connecting"] as const) {
+    assert.ok(!lined(state), `the consoles away were drawn as now while their feed was ${state}`);
+  }
+});
+
 it("the foot says the page is live, since when, and where the house was read from", () => {
   assert.equal(
     footOf({ state: "live", since: SINCE }, networkFrom(), []),

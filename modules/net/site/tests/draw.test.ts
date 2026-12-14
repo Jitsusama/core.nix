@@ -246,7 +246,12 @@ it("a console off is a quiet line under the storeys: its mark unlit, name, when 
   assert.equal(words(away), `&lt;b&gt;Deck&lt;/b&gt; ${lastOn}`);
   assert.ok(away.includes('class="mk"'), `a console off wore no mark: ${away}`);
   assert.ok(!away.includes("lit"), `a console off wore a lit mark: ${away}`);
-  assert.ok(!away.includes("gold"), `a console off was drawn worth a look: ${away}`);
+  for (const worth of ['class="asks"', 'class="dia"']) {
+    assert.ok(!away.includes(worth), `a console off was drawn worth a look: ${away}`);
+  }
+  // Its time is an age the page tells again each minute in place, not words that stand.
+  const aged = `<span class="age" data-at="${NOW - 2 * DAY}">`;
+  assert.ok(away.includes(aged), `a console off's last on isn't told again: ${away}`);
   const [above = "", below = ""] = markup.split(away);
   assert.deepEqual(
     [[...rows(above).keys()], [...rows(below).keys()]],

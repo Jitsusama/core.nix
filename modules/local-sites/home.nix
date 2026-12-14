@@ -527,9 +527,10 @@ in
       };
       # net's devices, the links between them, the sources it read them from,
       # the internet, the concerns worth a look and the game consoles away
-      # (modules/net/src/serve.rs), each told whole: the map draws all of
-      # each. The upload's use, which net reads only while it's watched,
-      # isn't the page's to ask for.
+      # (modules/net/src/serve.rs), each told whole but a console away, of
+      # which the page reads only its name and when it was last on. The
+      # upload's use, which net reads only while it's watched, isn't the
+      # page's to ask for.
       net = {
         socket = "daemons/net.sock";
         kinds = {
@@ -538,7 +539,11 @@ in
           source = { };
           internet = { };
           concern = { };
-          away = { };
+          away.fields = [
+            "id"
+            "name"
+            "since"
+          ];
         };
       };
     }

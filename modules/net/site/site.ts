@@ -137,7 +137,8 @@ let drawing = 0;
 
 function draw(): void {
   drawing = 0;
-  network = networkOf(watched, told);
+  const read = networkOf(watched, told);
+  network = read === undefined ? undefined : standings.awayAsNow(read);
   house = network === undefined ? undefined : houseOf(network);
   // A device open on one storey and heard on another next is followed there, so what the
   // reader opened stays open; the window follows only where the cursor is on that device.

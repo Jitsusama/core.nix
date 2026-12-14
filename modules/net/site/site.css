@@ -266,9 +266,11 @@ kbd {
 
 /* The game consoles off the network: one quiet line under the storeys,
    each a mark with nothing lit, its name and when it was last on, all in
-   the light tone, since a console off is no fault. */
+   the light tone, since a console off is no fault. A name a device chose
+   breaks wherever it must rather than widen the page. */
 .ol > .away {
   grid-column: 2 / -1;
+  overflow-wrap: anywhere;
   display: flex;
   flex-wrap: wrap;
   gap: var(--tie) var(--items);
