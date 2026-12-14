@@ -12,8 +12,9 @@
   together as the launcher's vocabulary says them; a review a session approved for him
   is listed with the one ask that takes it back, never waits in To Try, is taken back by
   an answer steered to the session that approved and found by its landing alone, says why
-  where that can't be sent, and reads taken back once any saying of it says so;
-  what a session is for, the purpose of
+  where that can't be sent, reads taken back once any saying of it says so, serves no
+  word of its session's or of why no ask can be sent, opens the change it approved where
+  that names a page, draws only facts the vocabulary names; what a session is for, the purpose of
   the mission on its record and never of its presence's own, with no mark in it that hides
   or turns a line, is its row's note after what it asks him, one out of reach saying only
   that, and its drawer's prose where it asks him nothing at length and stands at no top,
