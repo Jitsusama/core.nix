@@ -220,8 +220,25 @@ describe("publishing across a stack", () => {
 
 		const said = stub.emitted
 			.filter((one) => one.event === "session:landed:v1")
-			.map((one) => (one.data as { at: string }).at);
+			.map((one) => one.data as { at: string; approval?: unknown })
+			.filter((one) => one.approval !== undefined)
+			.map((one) => one.at);
+		const posts = stub.emitted
+			.filter((one) => one.event === "session:landed:v1")
+			.map(
+				(one) =>
+					one.data as {
+						ref: string;
+						posted?: { verdict?: string; posts: number };
+					},
+			)
+			.filter((one) => one.posted !== undefined)
+			.map((one) => [one.ref, one.posted?.verdict, one.posted?.posts]);
 		expect(posted).toEqual(["12", "14"]);
+		expect(posts, "each change's post is said, one a change").toEqual([
+			["stk#12 posts", "approve", 1],
+			["stk#14 posts", "approve", 1],
+		]);
 		expect(said).toHaveLength(2);
 		expect(new Set(said).size, "no two share a time").toBe(2);
 	});

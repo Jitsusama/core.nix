@@ -68,28 +68,31 @@ export type PostingHere =
 			readonly may: true;
 			/** Who wrote the change, where it was read to answer. */
 			readonly author?: string;
+			/** The change is the person's own, so no list was read for it. */
+			readonly own?: true;
 			/** Who is behind the session, where only that lets the post go. */
 			readonly behind?: Behind;
-			/** The change's page, where its host gave one, beside `behind`. */
+			/** The change's page, where its host gave one. */
 			readonly page?: string;
 	  }
 	| { readonly may: false; readonly why: string };
 
 /** What {@link postingFor} let a post go on, as its record keeps it. */
 function postedOn(posting: PostingHere & { may: true }): PostedOn {
-	return posting.behind ?? { by: "list" };
+	return posting.behind ?? { by: posting.own ? "own" : "list" };
 }
 
 /**
  * What the record keeps of a post {@link postingFor} let go: what it
- * went on, and whose change it is.
+ * went on, whose change it is, and its page.
  */
 export function postedFacts(
 	posting: PostingHere & { may: true },
-): Pick<Posted, "on" | "author"> {
+): Pick<Posted, "on" | "author" | "url"> {
 	return {
 		on: postedOn(posting),
 		...(posting.author === undefined ? {} : { author: posting.author }),
+		...(posting.page === undefined ? {} : { url: posting.page }),
 	};
 }
 
@@ -273,8 +276,9 @@ export async function postingFor(
 		};
 	}
 	const author = proposal.author.id;
+	const page = proposal.url ? { page: proposal.url } : {};
 	const said = await byTheList(bound, proposal);
-	if (said.may) return { ...said, author };
+	if (said.may) return { ...said, author, ...page };
 	const listed = said;
 	// Past the list, the one question: whether the person is behind
 	// this session, by its whole log and its node's word of its start.
@@ -282,7 +286,6 @@ export async function postingFor(
 		branch: session.sessionManager.getEntries(),
 	});
 	if (behind !== undefined) {
-		const page = proposal.url ? { page: proposal.url } : {};
 		// An approval they took back is theirs to ask for again, however
 		// the session was told to go on: a word from away is no line.
 		const back =

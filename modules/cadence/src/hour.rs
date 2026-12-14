@@ -326,7 +326,7 @@ fn hour(
     let sessions = read_realms(&mut measures, realms, to, &state_home, &mut kept);
     let heavy_through = heavy_runs(&mut measures, &outcomes, &sessions, kept.heavy_through, to);
     // A value that is no Unicode is still one the hour was told of: its
-    // path, turned as near as it can be, doesn't read, and says so.
+    // path comes turned, is opened nowhere, and the hour says so.
     let told = |name: &str| std::env::var_os(name).map(|v| v.to_string_lossy().into_owned());
     read_apart(
         &mut measures,

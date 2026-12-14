@@ -259,6 +259,7 @@ dependencies = [
  "serde",
  "serde_json",
  "terminal-kit",
+ "test-pace",
  "tungstenite",
  "ureq",
 ]
@@ -535,6 +536,10 @@ dependencies = [
  "serde_json",
  "unicode-width",
 ]
+
+[[package]]
+name = "test-pace"
+version = "0.1.0"
 
 [[package]]
 name = "thiserror"

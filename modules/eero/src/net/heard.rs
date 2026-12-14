@@ -143,10 +143,14 @@ pub fn standing(
     (now, told)
 }
 
-/// The kind of reason `why` is, its words before any colon: "it isn't
-/// JSON" whatever serde says after it, the schema a record names, or the
-/// system's error.
+/// The kind of reason `why` is: a schema's reason whole, since it quotes
+/// what the record names, which may hold a colon of its own, so each
+/// schema named is a kind; otherwise its words before any colon, "it
+/// isn't JSON" whatever serde says after it, or the system's error.
 fn kind(why: &str) -> &str {
+    if why.starts_with("it names") || why.starts_with("its schema") {
+        return why;
+    }
     why.split_once(':').map_or(why, |(kind, _)| kind)
 }
 

@@ -137,7 +137,10 @@ fn held(entry: &talk::Entry) -> Vec<(Kind, String)> {
         Part::Heard(words) => heard(words),
         Part::Model(wrote) => said(Kind::Model, wrote),
         Part::Call { tool, given, .. } => vec![(Kind::Tool, called(tool, given))],
-        Part::Result { failed: false, .. } => Vec::new(),
+        // A page is the talk at a glance, as it was before what
+        // the model thought and a picture were parts: a session's
+        // own buffer draws those.
+        Part::Result { failed: false, .. } | Part::Thought(_) | Part::Pictured { .. } => Vec::new(),
         // A call that failed as one line: its tool's name and the
         // start of what it printed, which is a gate's refusal or a
         // command's first output.

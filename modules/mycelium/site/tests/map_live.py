@@ -367,11 +367,19 @@ def tieless_served(tmp_path: Path) -> Iterator[Served]:
 
 
 @pytest.fixture
-def networkless_served(tmp_path: Path) -> Iterator[Served]:
-    """Serve the map beside a node that tells no networks: node.json's realm without them."""
+def networkless(tmp_path: Path) -> Iterator[StandIn]:
+    """Stand in for a node that tells no networks: node.json's realm without them."""
     kinds: Kinds = json.loads((HERE / "node.json").read_text())["kinds"]
     del kinds["network"]
-    yield from serve_realm(tmp_path, kinds)
+    stand_in = StandIn(tmp_path / "node.sock", "node", kinds).start()
+    yield stand_in
+    stand_in.leave()
+
+
+@pytest.fixture
+def networkless_served(tmp_path: Path, networkless: StandIn) -> Iterator[Served]:
+    """Serve the map beside the node that tells no networks."""
+    yield from serve(tmp_path, networkless)
 
 
 def home(served: Served, at: str = "") -> str:
