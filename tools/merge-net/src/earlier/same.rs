@@ -298,11 +298,7 @@ fn judged_in_repo(
     // It lands nothing that pins or judges, whatever its change reads
     // as from the one commit git would take for its base.
     if crossed {
-        return Err(Unread::Told(format!(
-            "{unread}; {} meets main at more than one commit and lands nothing that pins \
-             or judges",
-            short(commit)
-        )));
+        return Err(Unread::Told(under::told_crossed(&unread, commit)));
     }
     match pins::ours_alone(repo, commit, main, asks) {
         Some(pins::Pinned::Alone(said)) => {
