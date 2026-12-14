@@ -466,6 +466,16 @@ fn a_record_the_node_is_still_saying_is_written_as_far_as_it_has_come() {
 }
 
 #[test]
+fn what_a_record_read_afar_gains_is_written_as_a_node_that_follows_it_says_it() {
+    // The node says an entry of its second answer and doesn't end
+    // it, as one that follows the log: an asker that waited for
+    // the answer's end would write the entry only then.
+    let (mut running, _folder) = asked_afar("followed", &[&[TYPED], &[REPLIED, HOLD]]);
+    running.until("Run the gate");
+    running.until("It passed.");
+}
+
+#[test]
 fn a_record_the_node_refuses_stays_on_a_terminal_as_a_page_that_says_why_whole() {
     let folder = Folder::of("refused-shown");
     // Longer than a line into a pipe is cut to.

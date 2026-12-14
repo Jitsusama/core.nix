@@ -76,10 +76,10 @@ use terminal_kit::{Context, Exit, Failure, Help, flags, ink, local};
 /// added is one look at the file's length.
 const EVERY: Duration = Duration::from_millis(250);
 
-/// How often the node is asked what a record gained. Each ask runs
-/// a reader on the machine that holds the log, which a look at a
-/// file's length isn't, so it's asked every other second: until the
-/// node follows a log itself and says each entry as it lands.
+/// How often a node that doesn't follow a record is asked what it
+/// gained. Each ask runs a reader on the machine that holds the
+/// log, which a look at a file's length isn't, so it's asked every
+/// other second.
 const ASKED_EVERY: Duration = Duration::from_secs(2);
 
 /// The most squares of why a node gave no record that are written
@@ -358,11 +358,12 @@ impl Source {
 
     /// How long to leave it before it's read for what it gained:
     /// no time at all while the node still owes the talk before
-    /// the entries read.
+    /// the entries read, or says what it gains as it is written,
+    /// which is waited on as it is heard.
     fn every(&self) -> Duration {
         match self {
             Self::Here(_) => EVERY,
-            Self::Afar(far) if far.owed() => Duration::ZERO,
+            Self::Afar(far) if far.owed() || far.followed() => Duration::ZERO,
             Self::Afar(_) => ASKED_EVERY,
         }
     }
