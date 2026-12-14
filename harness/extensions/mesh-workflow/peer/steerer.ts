@@ -8,6 +8,15 @@ import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { sessionKeyOf, withSession } from "../../../lib/core/session/index.ts";
 import { PERSON_TALKED } from "../../../lib/internal/priority/typed.ts";
 import { startAgainOf } from "../../../lib/internal/reload/start-again.ts";
+import {
+	APPROVAL_GONE,
+	APPROVAL_UNHEARD,
+	APPROVAL_WANT,
+	approvalNamed,
+	approvalUntaken,
+	askWithdrawn,
+	WITHDRAW,
+} from "../../../lib/internal/session/approvals.ts";
 import { userTextOf } from "../../../lib/internal/session/driven.ts";
 import { isMoveTarget } from "../../../lib/internal/session/move.ts";
 import type { RestartAsk } from "../../../lib/internal/session/park.ts";
@@ -223,6 +232,25 @@ export function createSteerer(m: MeshState) {
 			}
 			if (!taken) tell(toDoGone(lost), lost);
 			return taken;
+		}
+		if (one.want?.startsWith(APPROVAL_WANT)) {
+			// Asked on pi's bus, since the review tools hold the change's
+			// host: only for an approval this session's own log says it
+			// posted and no earlier answer took back, whatever its
+			// presence still lists.
+			const { given } = one;
+			const withdraws =
+				given !== undefined && "value" in given && given.value === WITHDRAW;
+			const said = withdraws
+				? approvalNamed(at.sessionManager.getEntries(), one.want)
+				: undefined;
+			const untaken = (why: string) => {
+				tell(approvalUntaken(why), why);
+				return false;
+			};
+			if (said === undefined || !m.pi.events) return untaken(APPROVAL_GONE);
+			// Taken only where the review tools heard it.
+			return askWithdrawn(m.pi.events, said) || untaken(APPROVAL_UNHEARD);
 		}
 		if (one.look === undefined) {
 			return answerSteered(one, sessionKeyOf(at), tell);

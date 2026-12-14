@@ -59,6 +59,7 @@ import {
 import { reportGuard } from "../../lib/guardian/report.ts";
 import { leftOnItsRow, noteWanted } from "../../lib/guardian/wanted.ts";
 import { isRecord } from "../../lib/internal/record.ts";
+import { takenBackOf } from "../../lib/internal/session/approvals.ts";
 import { noPersonHere } from "../../lib/internal/session/no-person.ts";
 import {
 	type Behind,
@@ -100,6 +101,8 @@ export type PostingHere =
 			readonly author?: string;
 			/** Who is behind the session, where only that lets the post go. */
 			readonly behind?: Behind;
+			/** The change's page, where its host gave one, beside `behind`. */
+			readonly page?: string;
 			/** The person's ask or typed word, where only that lets the post go. */
 			readonly granted?: TypedGrant;
 			/** The line they typed that asks for it, where only that lets it go. */
@@ -406,7 +409,25 @@ export async function postingFor(
 	const behind = await personBehind(session, {
 		branch: session.sessionManager.getEntries(),
 	});
-	if (behind !== undefined) return { may: true, behind, author };
+	if (behind !== undefined) {
+		const page = proposal.url ? { page: proposal.url } : {};
+		// An approval they took back is theirs to ask for again, however
+		// the session was told to go on: a word from away is no line.
+		const back =
+			asking.draft?.verdict === "approve"
+				? takenBackOf(
+						session.sessionManager.getEntries(),
+						proposal.url || bound.target.change.label,
+					)
+				: undefined;
+		if (back !== undefined) {
+			return {
+				may: false,
+				why: `The person took back this session's approval of this change at ${back} and has written nothing here since, so it is not approved again. Say so in your reply, and approve it only once they ask.`,
+			};
+		}
+		return { may: true, behind, author, ...page };
+	}
 	// A seat pi started again on takes its ask up once its node has
 	// said the person asked it: waited for here, where a post would
 	// otherwise be refused for an answer still on its way.

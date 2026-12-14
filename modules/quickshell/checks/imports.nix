@@ -530,6 +530,7 @@
   "pieces/Disk.qml" = [
     "FileFacts.js"
     "launcher/ReadyRows.js"
+    "pieces/AwayMark.js"
     "pieces/Drawers.js"
   ];
   "pieces/Drawers.js" = [ "FileFacts.js" ];

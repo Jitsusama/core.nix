@@ -121,6 +121,25 @@ remark that lands is written to `<state>/review/posted.jsonl`
 on which change and whose, a review's verdict and what it went on,
 with no notice and no row.
 
+One post is told as it goes: an approving review that only the
+person behind the session lets go, since it alone lets another's
+change merge (`tools/draft-approved.ts`). It still goes at once,
+and is said as a landing, where they read what their sessions
+landed, carrying the change, its author, the review's id and their
+newest line in the session; its ref names the review, so it stands
+beside a merge of the same change. It is written into the session's
+own log too (`review-approved`), since a landing is listed for a day
+and the log is what a session started again still holds. Their word
+to withdraw it comes as an answer whose want is `approval:` and the
+landing's time; the session whose log holds that approval dismisses
+the review at its host, writes the try into its log
+(`review-withdrawn`) and says the landing again with how that went,
+`dismissed` or the host's refusal in words. A refusal leaves the
+approval standing, to be asked again. A host whose provider has no
+such act is said so the same way. An approval they took back is not
+posted again by that session until they write a line in it. An
+approval the list lets go says nothing.
+
 What follows, of lines typed, asks kept and drafts shown, is the
 road under that question. A line typed is in the session's log by
 the time a tool runs, so the question has answered first wherever

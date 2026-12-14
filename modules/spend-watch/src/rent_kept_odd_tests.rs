@@ -442,10 +442,101 @@ fn a_file_cut_short_as_it_is_read_again_holds_the_mark_no_longer() {
     );
 }
 
+// A cut that leaves lines unread inside the new length holds the mark
+// over them still: five lines read again a line at a pass, cut to the
+// first three after one pass. The second and third lines, the third
+// ending exactly at the new length, are passed over, and the first line
+// the file gains lets the mark go. It guards against a length lowered
+// too far, to nothing or to where the reading stopped, which lets the
+// mark go at the second line and counts the third again.
+#[test]
+fn a_file_cut_as_it_is_read_again_is_held_to_the_length_it_has() {
+    let said = under_a_mark_ahead(&[
+        (true, lines(&[70.0, 55.0, 40.0, 25.0, 10.0]), a_line()),
+        (true, lines(&[70.0, 55.0, 40.0]), a_line()),
+        (false, String::new(), a_line()),
+        (false, lines(&[5.0, 2.0]), MOST),
+    ]);
+    assert_eq!(
+        said,
+        [Ok(0), Ok(0), Ok(0), Ok(1)],
+        "a file cut as it was read again wasn't held to the length it has"
+    );
+}
+
+// Every byte read under the mark counts toward the length, a blank
+// line's too: two lines and a line's length of blank ones read again,
+// and the first sample gained after ends past the length and lets the
+// mark go. It guards against a count of line ends that runs short,
+// which holds the mark over the first samples gained, unsaid.
+#[test]
+fn blank_lines_read_under_the_mark_count_toward_the_length() {
+    let blank = "\n".repeat(lines(&[70.0]).len());
+    let said = under_a_mark_ahead(&[
+        (true, lines(&[70.0, 55.0]) + &blank, a_line()),
+        (false, lines(&[40.0, 25.0, 10.0]), MOST),
+    ]);
+    assert_eq!(
+        said,
+        [Ok(0), Ok(2)],
+        "blank lines read under the mark weren't counted toward the kept length"
+    );
+}
+
+// A kept last sample whose stamp doesn't read is no mark: the first
+// sample read takes its place and is counted from, where it was held
+// as a mark that the next line past the kept length let go, and the
+// true sample that had replaced it went with it, its span uncounted.
+#[test]
+fn a_kept_last_sample_that_does_not_read_is_no_mark() {
+    let dir = tempfile::tempdir().expect("a folder is made");
+    let renting = renting_at(&dir.path().join("samples.jsonl"));
+    let history = History::memory();
+    add(&renting.samples, lines(&[70.0, 55.0]).as_bytes());
+    let first = take(&history, &renting, NOW, a_line());
+    let kept = history.meta(LAST).expect("a last sample is kept");
+    let mut kept: serde_json::Value = serde_json::from_str(&kept).expect("it reads");
+    kept["at"] = "no stamp".into();
+    let unread = history.set_meta(LAST, &kept.to_string());
+    add(&renting.samples, lines(&[40.0, 25.0]).as_bytes());
+    assert_eq!(
+        (first, unread, take(&history, &renting, NOW, MOST)),
+        (Ok(0), Ok(()), Ok(2)),
+        "a kept last sample that didn't read was held as a mark and took a true one with it"
+    );
+}
+
+// A file that gained nothing is written of never, whether read whole or
+// cut at its tail and met again: the kept length is lowered once, by
+// the pass that finds the file shorter. It guards against a lowering
+// that writes for a file at its kept length, as every file read from
+// its start and not grown since is, every pass.
+#[test]
+fn a_file_that_gained_nothing_is_written_of_never() {
+    let dir = tempfile::tempdir().expect("a folder is made");
+    let renting = renting_at(&dir.path().join("samples.jsonl"));
+    let history = History::memory();
+    add(&renting.samples, lines(&[70.0, 55.0, 40.0]).as_bytes());
+    let mut said = Vec::new();
+    let mut pass = || {
+        said.push(take(&history, &renting, NOW, MOST));
+        history.written()
+    };
+    let (whole, idle) = (pass(), pass());
+    std::fs::write(&renting.samples, lines(&[70.0])).expect("the samples are cut");
+    let (cut, after) = (pass(), pass());
+    assert_eq!(
+        (said, idle - whole, cut > idle, after - cut),
+        (vec![Ok(2), Ok(0), Ok(0), Ok(0)], 0, true, 0),
+        "a pass over a file that gained nothing wrote of it"
+    );
+}
+
 // A hold over several passes ends at the kept length as one over a
 // single pass does: five lines read again a line at a pass under the
-// mark, and the samples the file gains then are counted, where a hold
-// that never ended would pass them over until the clock caught up.
+// mark, and the samples the file gains then are counted. It guards
+// against a hold let go a line early, for the line that ends exactly at
+// the kept length, and against one that never ends.
 #[test]
 fn a_mark_held_over_several_passes_is_let_go_past_the_file_read_again() {
     let mut steps = vec![(true, lines(&[70.0, 55.0, 40.0, 25.0, 10.0]), a_line())];
@@ -462,8 +553,9 @@ fn a_mark_held_over_several_passes_is_let_go_past_the_file_read_again() {
 
 // A history kept before the file's length was, as every watch's is when
 // that key first comes, holds a mark ahead to the clock alone where the
-// reading goes on: the true samples after it are counted, where a
-// missing length read as one never passed would hold the mark for good.
+// reading goes on: the true samples after it are counted. It guards
+// against a missing length read as one never passed, which would hold
+// the mark for good.
 #[test]
 fn a_history_without_the_kept_length_lets_a_mark_ahead_go() {
     let dir = tempfile::tempdir().expect("a folder is made");
@@ -506,20 +598,23 @@ fn a_kept_last_sample_ahead_is_let_go_once_the_file_read_again_is_passed() {
 }
 
 // A last sample kept ahead of the clock is said as that, with its
-// stamp whole, year and all, since how far ahead it is isn't known,
-// where the notes said no sample had been read yet, which sent a reader
-// to the sampler and not to the clock.
+// stamp and the clock's reading whole and in one form, year and all and
+// both in UTC whatever the zone, so how far apart they are shows at a
+// glance, since which of the two is wrong isn't known; where the notes
+// said no sample had been read yet, which sent a reader to the sampler
+// and not to the clock.
 #[test]
 fn a_kept_last_sample_ahead_of_the_clock_is_said_and_not_as_no_sample() {
     let dir = tempfile::tempdir().expect("a folder is made");
     let renting = renting_at(&dir.path().join("samples.jsonl"));
-    let (history, zone) = (History::memory(), Zone::utc());
+    let history = History::memory();
+    let zone = Zone::named("America/Vancouver").expect("a zone off UTC");
     add(&renting.samples, line(-600.0, "RUNNING").as_bytes());
     let early = take(&history, &renting, NOW + 36_000.0, MOST);
     let rent = rent(&history, &renting, &zone, NOW).expect("the hours read");
-    let ahead = "The last sample counted is stamped 2026-10-15T00:30:00Z, ahead of the clock: \
-                 nothing is said of now, and a file read from its start counts nothing older \
-                 than that.";
+    let ahead = "The last sample counted is stamped 2026-10-15T00:30:00Z, ahead of the clock, \
+                 which reads 2026-10-14T14:30:00Z: nothing is said of now, and a file read \
+                 from its start counts nothing older than that.";
     let none = "No sample has been read yet, so nothing is counted.";
     assert_eq!(
         (

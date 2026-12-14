@@ -64,6 +64,7 @@ import { guardPublishes } from "./guard-publish.ts";
 import { watchQueued } from "./queued.ts";
 import { takeUpSeat } from "./seat.ts";
 import { settleModule } from "./tools/ask-tool.ts";
+import { watchWithdrawals } from "./tools/draft-approved.ts";
 import {
 	registerAskTool,
 	registerDraftTool,
@@ -461,6 +462,10 @@ export default function reviewIntegration(pi: ExtensionAPI) {
 	// A change sent to a merge queue is said landed once it merges, which
 	// is after the call that sent it has answered (queued.ts).
 	watchQueued(pi);
+
+	// An approval said as a landing is taken back on the person's word,
+	// which the mesh hands on over the bus (tools/draft-approved.ts).
+	watchWithdrawals(pi);
 
 	// On pi's own lifecycle API rather than the event bus, because the
 	// bus hands a handler the event and nothing else, and which session

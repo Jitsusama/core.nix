@@ -325,6 +325,7 @@ export function githubConversation(exec: Exec): ConversationFacet {
 		route: string,
 		payload: unknown,
 		what: string,
+		method: "POST" | "PUT" = "POST",
 	): Promise<Posted> {
 		const file = join(
 			tmpdir(),
@@ -333,7 +334,7 @@ export function githubConversation(exec: Exec): ConversationFacet {
 		try {
 			await writeFile(file, JSON.stringify(payload), "utf8");
 			const raw = await api<unknown>(
-				["--method", "POST", route, "--input", file],
+				["--method", method, route, "--input", file],
 				what,
 			);
 			const answer = record(raw);
@@ -426,6 +427,19 @@ export function githubConversation(exec: Exec): ConversationFacet {
 					),
 				},
 				`posting a review on pull request ${ref.id}`,
+			);
+		},
+
+		async dismissReview(ref, review, why): Promise<void> {
+			// It goes into a route, so only an id as this host writes one.
+			if (!/^\d+$/.test(review)) {
+				throw new Error(`${review} is no review id of this host's`);
+			}
+			await postJson(
+				`repos/${slugOf(ref.repo)}/pulls/${ref.id}/reviews/${review}/dismissals`,
+				{ message: why, event: "DISMISS" },
+				`dismissing review ${review} on pull request ${ref.id}`,
+				"PUT",
 			);
 		},
 

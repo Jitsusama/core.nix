@@ -5016,21 +5016,30 @@ holds a presence of, by its id, and the machine and hold that
 session names. A session is kept on the newest start of the hold it
 names, where the book holds one, as that start's `session`: a list
 of ids, the newest named first, eight at the most, since a program
-held may begin a session anew without leaving its hold. An id of no
+held may begin a session anew without leaving its hold. Where the
+start keeps eight, the session takes the place of one of them the
+node holds no presence of at that judgement, the one named longest
+ago among those. That is also so of a live session whose machine is
+out of reach in that minute, and one let go so is learned again by
+nothing, since it names another hold by then. An id of no
 bytes, or of more than 128, is kept nowhere. The file says each
 naming once, on a line of its own appended as a start's is,
 `{"names": {"machine", "held", "session"}}`, so no line kept is
-written again for one. Read back, such a line adds its session to
-the newest start of that machine and hold above it in the file, and
+written again for one; one that took another's place says whose,
+as a fourth key, `"in_place_of"`. Read back, such a line adds its
+session to the newest start of that machine and hold above it in
+the file, first taking off that start the id its `in_place_of`
+names, and is a plain naming where the start doesn't keep that id;
 one with no such start above it is passed over. A file written
 again says each start's sessions as its `session` and holds no such
 line. A node from before this line passes it over as a line it
 can't read, and a file that node writes again says none of them.
 Where the line can't be appended the log says `a session's naming of
-a hold isn't kept in FILE: ERROR`; the start keeps the session while
-the node runs, and the file says it once it is written again. A
-ninth session that names a hold is kept nowhere, and the log says
-so once of each hold while the node runs, NINTH being the
+a hold isn't kept in FILE: ERROR. The start keeps it while this node
+runs, and the file says it when it is next written whole`. A
+ninth session that names a hold whose eight the node each holds a
+presence of is kept nowhere, and the log says so once of each hold
+while the node runs, NINTH being the
 session's id in quotes with each control character escaped, and
 HERE the node's own machine: `MACHINE's hold HELD is named by the
 session NINTH, and HERE's book of starts keeps eight sessions for a

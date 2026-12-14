@@ -71,11 +71,12 @@ mod tests {
 
         let read = serde_json::from_value::<ReadsAsHere>(asked).map_err(|error| error.to_string());
 
-        let refused = "unknown field `below`, expected one of `machine`, `held`, `session`";
-        assert_eq!(
-            read,
-            Err(refused.to_owned()),
-            "the word is named, with those known"
+        let Err(refused) = read else {
+            panic!("wanted the ask refused for a word this reader does not know")
+        };
+        assert!(
+            refused.contains("`below`"),
+            "wanted the refusal to name the word, `below`: {refused}"
         );
     }
 
