@@ -2896,7 +2896,7 @@ pub(crate) fn sessions_own_arrival<'a>(
 /// know, before the room answers, which sessions go, and which arrive
 /// is the leaving room's word, as their files are.
 ///
-/// The why names `here` as the machine whose clock one is dated ahead of.
+/// The why names `here`: it read none, or one is dated ahead of its clock.
 pub(crate) fn told_by_its_maker<'a>(
     told: &'a std::collections::BTreeMap<String, Vec<Value>>,
     asked: &SiblingArrival<'_>,
@@ -2950,7 +2950,7 @@ pub(crate) fn told_by_its_maker<'a>(
             format!("the carry of {quest} from {from} that the end that made {here} told of {how}")
         }
         None => format!(
-            "nothing read here says the end that made {here} told of a carry of {quest} from \
+            "nothing {here} read says the end that made it told of a carry of {quest} from \
              {from} to it"
         ),
     })
