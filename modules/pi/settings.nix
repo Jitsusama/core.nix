@@ -7,11 +7,15 @@
 # still holds the value declared; one pi or a person changed since stays.
 # The harness's config (harness-settings.nix) keeps every setting dropped
 # from its declaration instead, as its option says, so it passes forgets
-# false and no record of what was declared is kept beside it.
+# false and no record of what was declared is kept beside it. A file that
+# is a link is written as a plain file in the link's place, as pi's option
+# says; the harness's config, which its fence trusts, is left a link for
+# a person to read what it leads to, so it passes leavesLinks.
 {
   pkgs,
   settings,
   forgets ? true,
+  leavesLinks ? false,
 }:
 pkgs.writeShellApplication {
   name = "pi-settings";
@@ -22,6 +26,7 @@ pkgs.writeShellApplication {
   runtimeEnv = {
     DECLARED = pkgs.writeText "pi-settings.json" (builtins.toJSON settings);
     FORGETS = if forgets then "yes" else "no";
+    LINKS = if leavesLinks then "left" else "replaced";
   };
   text = builtins.readFile ./settings.sh;
 }

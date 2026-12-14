@@ -344,7 +344,8 @@ areas sharing one would hide one from a reader:
   it lives, where it runs and whether that is in reach, the hold
   found of it and what the book names that hold. Nothing is kept of
   a presence that is gone, and a judgement after another hand set
-  the sessions gives the state every one.
+  the sessions gives the state every one. One made again as out of
+  reach says since when under its presence, as the store marked it.
 - `missions_told.rs`: what a node's log is told of a mission that
   is not kept. Why, once of a session and a way it failed, in the
   judging's words and with nothing the mission held, for as long as
@@ -930,7 +931,12 @@ areas sharing one would hide one from a reader:
   or names a folder that isn't here, a home folder or a forge
   unknown here, so no word it named is said; and an agent's whose
   folders can't be read in the refusal's own words. The clause of
-  each of the ten codes is held word for word.
+  each of the ten codes is held word for word. And a sprout judged
+  while what its machine declares isn't known, its file having
+  given no answer: an agent's refused in words that name the
+  machine, the person's begun where he asked and said by its id
+  as moved by no rule the machine declares, and neither said of
+  one judged where that is known.
 - `business.rs`: what a node says it has on each machine it links
   itself. How many sessions it holds there, none whose end was heard;
   how many parked ones, said apart, so their room is none with

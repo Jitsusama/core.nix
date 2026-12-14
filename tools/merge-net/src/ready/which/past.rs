@@ -409,6 +409,11 @@ fn closes(
             "(4) passed: {ASKED} ended 0 in {seconds} s in {JUDGED} on that tree, in the \
              tree's own shell"
         ),
+        Some(Checked::Kept(on)) => format!(
+            "(4) passed: as on the tree {}, whose {JUDGED}, flake and lock these are, where \
+             {ASKED} ended 0, so it isn't run again",
+            short(on)
+        ),
         Some(Checked::Unrun(why)) => format!(
             "(4) could not be run here, since {}, so `cargo check --all-targets` in {JUDGED} \
              on that tree stays its writer's to run and to say with its end",
@@ -425,7 +430,7 @@ fn closes(
             ));
         }
     };
-    let passed = matches!(checked, Some(Checked::Passed(_)));
+    let passed = matches!(checked, Some(Checked::Passed(_) | Checked::Kept(_)));
     Ok(format!("{fourth}; {}", ends(stands, passed, owed, tree)))
 }
 

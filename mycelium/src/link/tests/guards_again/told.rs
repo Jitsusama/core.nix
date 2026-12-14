@@ -1,15 +1,16 @@
 //! What a worker's end tells a machine held by its reach, no more
 //! than a worker is told until an answer judges it, with what the
-//! hold may not take, a session it was told before; and what an end
-//! whose own machine is held tells and keeps of a worker that
-//! didn't make it: every session, through the hold and as it lifts.
+//! hold may not take: a session it was told before, and any line;
+//! and what an end whose own machine is held tells and keeps of a
+//! worker that didn't make it: every session, through the hold and
+//! as it lifts.
 
 use super::*;
 
 /// Starts on `store` one session more than a worker tells another,
 /// `tide000` on, each saying a model and a fence, and gives the last
 /// by its id.
-pub(super) fn one_more_than_few(store: &Memory) -> String {
+fn one_more_than_few(store: &Memory) -> String {
     for n in 0..=stubs::MOST_FROM {
         let tide = format!("tide{n:03}");
         let lane = json!({
@@ -22,7 +23,7 @@ pub(super) fn one_more_than_few(store: &Memory) -> String {
 
 /// What a machine that costs money declares: a worker whatever its
 /// judge's node guards.
-pub(super) fn costs() -> Value {
+fn costs() -> Value {
     json!({"reach": [], "outlives": [], "costs_money": true, "taints": []})
 }
 
@@ -161,7 +162,7 @@ async fn a_workers_end_tells_a_machine_held_by_its_reach_as_one_beside_it_until_
 }
 
 /// The steer [`a_steer`] is, numbered `ask`.
-pub(super) fn a_steer_numbered(ask: u64) -> Frame {
+fn a_steer_numbered(ask: u64) -> Frame {
     match a_steer() {
         Frame::Steer {
             address,
@@ -274,6 +275,50 @@ async fn a_machine_told_each_session_and_then_held_by_its_reach_is_said_none_end
              that makes it a worker that keeps no more"
         );
     }
+}
+
+// A hold keeps no line from a machine: it may be one of the
+// person's own, and a line kept from it would have to outlast its
+// hour, its link and this end to cost it nothing once the hold
+// lifts. So tern, held by its reach, is sent a line for a group no
+// session of its hears, which a worker is not, as it was before a
+// reach held any machine; and one skiff held from it while it had
+// yet to say its machine, as from any end that may be a worker,
+// goes as tern says its reach.
+#[tokio::test]
+async fn a_machine_held_by_its_reach_is_sent_each_line_as_it_was_before_its_hold() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (store, answers) = (Memory::default(), Arc::new(AtomicBool::new(false)));
+    let tide = json!({"session": "tide01", "addresses": ["TIDE01"], "groups": ["#crew"]});
+    store.start_here("tide01", tide, true);
+    let (mut lines, mut far, _starting) =
+        skiff_unanswered(dir.path(), store.clone(), costs(), &answers).await;
+
+    heard_until(&mut lines, |frame| presence_of(frame, "tide01")).await;
+    let (before, first) = (recent(0, "TIDE01", 1), recent(0, "TIDE01", 2));
+    said(&store, &before, "#crew");
+    said(&store, &first, "#nobody");
+    let unheard = heard_until(&mut lines, |frame| message_of(frame, &first)).await;
+    assert!(
+        !went(&unheard, &[&before]),
+        "an end yet to say its machine may be a worker, so the line is held from it: \
+         {unheard:?}"
+    );
+    says(&mut far, &[tern_reaching_cove(), a_steer()]).await;
+    let turned = heard_until(&mut lines, answers_the_steer).await;
+    assert!(
+        went(&turned, &[&before]),
+        "tern says a reach and is held by it, and is sent the line held from it as it \
+         was before a reach held any machine: {turned:?}"
+    );
+    let (after, second) = (recent(0, "TIDE01", 3), recent(0, "TIDE01", 4));
+    said(&store, &after, "#crew");
+    said(&store, &second, "#nobody");
+    let held = heard_until(&mut lines, |frame| message_of(frame, &second)).await;
+    assert!(
+        went(&held, &[&after]),
+        "and a line said while the hold stands goes to it too: {held:?}"
+    );
 }
 
 // The other end of the same link, and a whole end run with its own

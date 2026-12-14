@@ -147,6 +147,18 @@
   stroke: var(--lit);
 }
 
+/* A TV that is on: its screen aglow in the lit pigment, faintly. */
+.mk rect.sig.glow {
+  fill: color-mix(in oklab, var(--lit) 30%, transparent);
+}
+
+/* What a device is doing stands in its row's words, on their line, ahead
+   of its band as the band's icon; the kit draws every svg as a block. */
+.says .mk.doing {
+  display: inline-block;
+  vertical-align: -0.2em;
+}
+
 .found > .line .mk {
   inline-size: 1.4rem;
   block-size: 1.4rem;

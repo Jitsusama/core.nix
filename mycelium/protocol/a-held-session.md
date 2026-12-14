@@ -1331,7 +1331,7 @@ it.
 A line is taken away, which the log says, at the look that finds its
 hold ended as asked or its session carried from here since that hold
 began, and, once its own hold is gone, as its session is seen
-standing in a newer hold. A session's id is its seat's own word, so
+standing in a newer hold. A session's id is its own word, so
 while two holds that lie here say one id both lines are kept. A carry
 ordered before a hold began is one its session came back from, and
 takes no line of it. Any other end keeps the
@@ -1640,8 +1640,8 @@ three are starting at once; and a node started again while a look
 waits asks for its next line at its own first look, whatever was
 begun a moment before.
 
-A session begun again is no new seat: it stood on this machine when
-the boot took it. So its start tolerates every mark the machine
+A session begun again is no new work here: it stood on this machine
+when the boot took it. So its start tolerates every mark the machine
 declares to keep new work off itself, as a worker machine kept for runs
 does, and none of them refuses it. What says the machine could run no
 session now is another matter. Where its own record says a session there

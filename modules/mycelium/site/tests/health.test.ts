@@ -1,22 +1,13 @@
 // How things stand, as the page says it: how full a context is, a verdict
-// for a machine with the words saying why, and the balance's shares and
-// flags. The words are written out whole, so an edit to any of them shows
-// here. Times are in the reader's own zone, with no offset.
+// for a machine with the words saying why, and the flags the balance holds,
+// which its figure says (loads.test.ts). The words are written out whole,
+// so an edit to any of them shows here. Times are in the reader's own zone,
+// with no offset.
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
-import type { Flag, MachineFacts } from "../health.ts";
-import {
-  contextWords,
-  flagNames,
-  flagWords,
-  heldFlags,
-  loadWords,
-  machineFacts,
-  machineHealth,
-  machineTrouble,
-  shareWords,
-} from "../health.ts";
+import type { MachineFacts } from "../health.ts";
+import { contextWords, heldFlags, machineFacts, machineHealth, machineTrouble } from "../health.ts";
 import type { Cell } from "../words.ts";
 import { cell } from "./cell.ts";
 
@@ -219,25 +210,6 @@ it("takes only the facts a peer's node said in their shape", () => {
   );
 });
 
-it("says a machine's share as the balance reads it", () => {
-  const said = [
-    shareWords({ load: 0.62, room: true, busy: 3, idle: 1, busy_per_core: 0.375 }),
-    shareWords({ load: 1.2, over: true, room: true }),
-    shareWords({ busy: 1 }),
-    loadWords("high"),
-  ];
-  assert.deepEqual(
-    said,
-    [
-      "62% loaded, with room for more; 3 cells busy and 1 idle, 0.38 busy a core",
-      "120% loaded, over its limits",
-      "with no room for more; 1 cell busy and 0 idle",
-      "",
-    ],
-    "a share should say its load, how it stands and its cells",
-  );
-});
-
 it("keeps only the balance's flags that say what they are", () => {
   const held = heldFlags({ held: [{ flag: "stale", machine: "tern" }, null, { flag: 3 }, "hot"] });
   assert.deepEqual(held, [{ flag: "stale", machine: "tern" }], "a flag should name itself");
@@ -245,38 +217,5 @@ it("keeps only the balance's flags that say what they are", () => {
     [heldFlags(null), heldFlags({ held: "stale" }), heldFlags("held")],
     [[], [], []],
     "a balance holding no list should hold no flags",
-  );
-  assert.deepEqual(
-    flagNames({ flag: "hot_while_cool", hot: "tern", cool: "skiff" }),
-    ["tern", "skiff"],
-    "a flag should name the machines it says",
-  );
-});
-
-it("says each flag as `mycelium balance` says it, and a machine's own as it", () => {
-  const hot: Flag = { flag: "hot_while_cool", hot: "tern", cool: "skiff" };
-  const said = [
-    flagWords(hot),
-    flagWords(hot, "tern"),
-    flagWords(hot, "skiff"),
-    flagWords({ flag: "stranded", machine: "tern", spent: "memory" }),
-    flagWords({ flag: "stranded", machine: "tern", spent: "cpu" }, "tern"),
-    flagWords({ flag: "stale", machine: "tern" }),
-    flagWords({ flag: "imbalanced" }),
-    flagWords({ flag: "too_many_moves" }),
-  ];
-  assert.deepEqual(
-    said,
-    [
-      "tern is over while skiff has room, so new work should go to skiff",
-      "it is over while skiff has room, so new work should go to skiff",
-      "tern is over while this has room, so new work should come here",
-      "tern's memory is nearly all used while its processors idle",
-      "its processors are spent while half its memory or more is free",
-      "tern's facts are too old to place by",
-      "the machines' loads are uneven, so new work leans to the least loaded",
-      "too many moves",
-    ],
-    "a flag the page doesn't know should be said by its own name",
   );
 });

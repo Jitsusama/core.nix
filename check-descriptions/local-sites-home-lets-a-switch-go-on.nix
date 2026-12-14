@@ -14,5 +14,5 @@
   wrongly and with no sources to build from, and at the real builder refused a write by the
   system's bound on a file's size, a fault of the machine's own that the builder says in one
   line naming the file and the command that builds the home again, by the unit's name as
-  declared, the last the step says
+  declared, after which the step says, last, that the switch is the one to run again
 ''

@@ -57,6 +57,13 @@ novel mode and lost its pithy title. this is not what i meant" (2026-11-06).
 - **Each section opens with a short headline that says its point**, then two or
   three short sentences. More goes in a fold for those who want it. Reading the
   headlines alone gives the argument.
+- **A part has a budget, counted.** On the proposal he loved, a part of the
+  first page runs 130 to 280 words and the page about 1,600
+  (`examples/buy-in.md`). A proposal sent back the same week ran 2,100 on
+  its first page and up to 5,400 on a later one, and passed every probe.
+  Count each part's words before a cold reader sees it; one past 300
+  outside its folds is two parts, a drawing not yet made, or a page of its
+  own.
 - **One idea a sentence.** Colons, semicolons and stacked clauses that pack
   three facts into a line get split.
 - **Cut, don't add.** A rewrite longer than what it replaced is probably wrong.
@@ -78,7 +85,10 @@ page that makes a case from drawings.
   can be true or false, and the headings read alone are then the argument.
 - **One rule a part, set large**: the sentence a reader would repeat to
   someone else. "One name opens the same cell, lane or receptor in the
-  launcher, the terminal and the web."
+  launcher, the terminal and the web." It earns the size by being
+  something a person can apply or hold the page to. A moral set large,
+  one a part down a page, reads as a manifesto, and a part with no such
+  rule sets none.
 - **Rows, with labels that recur.** A label of a word or two and one or two
   sentences beside it: "You see", "You find", "Retires", "Known when",
   "Missing". A reader learns the labels on the first row and scans the rest. A
@@ -146,7 +156,25 @@ page that makes a case from drawings.
   why; leave as open only what is open.
 - **Data supports the story; it doesn't lead it.** "this needs to be readable,
   not a fact dump. we need supporting data, but the data is not the story
-  itself" (2026-09-15).
+  itself" (2026-09-15). That orders the pages as well as the sentences: the
+  first page is the case, and the research is a page behind it.
+- **A problem and its fix are read together.** "it highlights issues without
+  connecting them with solutions, i see no holistic plan on what to define
+  or change or improve. it feels like a call to arms rather than an actual
+  plan" (2026-12-14). Each part holds one thing that's wrong and what
+  changes it, and the first page shows every change at once, in order.
+- **A plan says where and who.** "what tikcets where and how do we know
+  anyone will act?" (2026-12-14). Each thing proposed names the tool and
+  the place it lives in, who holds it at any moment, and what happens when
+  nobody acts. "An owner" and "a queue" name nobody.
+- **Never circular.** "it was written circularly, with no clear
+  understanding given to me of the root causes ... the root positives ...
+  what exact changes you are proposing" (2026-12-14). A part says its
+  answer first and never leans on a part still to come. What exactly
+  changes is shown filled in, on a real case, before it's argued for.
+- **It's from someone.** A proposal to people speaks as its author, "I",
+  carries its date, and says what is built and what isn't. It closes on a
+  line for each kind of reader, saying what's asked of them.
 - **Who thinks what, quoted fairly and short.** A quotation that's trimmed
   shows the cut with an ellipsis or brackets.
 
@@ -161,9 +189,14 @@ page that makes a case from drawings.
   in a quiet line under the part, never in the sentence.
 - **Link only where a reader can follow.** For deeper detail, publish a clean
   write-up on the site and link that.
-- **People by name, agents never.** Credit real people for their work, without
+- **People by name, agents never, nor an agent's office.** A phrase like
+  "the fence's keeper rules" names a session by its job, means nothing to
+  him, and passes every probe. Credit real people for their work, without
   timestamps. When the site speaks for Joel, it says "I": "you and me are I,
   not we" (2026-11-07).
+- **A time is in the reader's own zone.** A page for him says "Sunday 13
+  December, 7:35 in the evening", in the zone he lives in, never UTC. A
+  shared page gives the date alone, or names the zone.
 - **No agent tics**: no numbered stream labels, letter suffixes ("6a"), shouted
   codes, invented jargon or the agents' own metaphors. They earn the verdict
   "it seems written by AI that doesn't like humans to be able to understand
@@ -210,3 +243,12 @@ told only what that reader would know. Each says in one sentence what the
 section means and marks every place they stumbled. Rewrite until every one
 gets it right on first read. Readers find
 words; they don't find space, rhythm or craft, so this never replaces looking.
+
+Then ask of the whole page what its situation asks (`situations.md`). Three
+rounds of readers by knowledge passed a plan he sent back, one of whom said
+they would forward it; none had been asked whether it was a plan. So one
+reader more is the person the page is for, in their moment: the owner with
+ninety seconds, someone the page asks work of, and one holding it to his own
+words clause by clause. After one pass they answer the situation's question
+without looking back: what exactly changes, who does it, what does it ask of
+me, how would anyone know. A reader who can't is believed over every probe.

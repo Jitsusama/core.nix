@@ -160,7 +160,7 @@ PI_WINDOW = "\u03c0 - TESTQA A quest of\u2026 - my-tree"
 # Ctrl+] goes into the rest.
 MARGIN = "niri msg layers | grep -q margin"
 # The margin's cells: the theme's gap, open or shut, since nothing grows.
-CELL = 12
+CELL = 24
 # The arrival line showing a notice or what's playing: its layer stays
 # mapped while it's quiet, off the screen, so the shell says rather than
 # niri's layers.

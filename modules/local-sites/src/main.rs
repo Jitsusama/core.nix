@@ -135,7 +135,14 @@ fn serve(file: &PathBuf) -> Result<(), Failure> {
     });
     for stream in listener.incoming().flatten() {
         let server = Arc::clone(&server);
-        thread::spawn(move || http::answer(&server, stream));
+        // A second hold on the connection: the first goes with the thread
+        // asked for it, and is let go with that where the machine gives
+        // none, while the connection is still owed an answer.
+        let spare = stream.try_clone();
+        let answering = thread::Builder::new().spawn(move || http::answer(&server, stream));
+        if let (Err(_), Ok(spare)) = (answering, spare) {
+            http::unthreaded(spare);
+        }
     }
     Ok(())
 }

@@ -1,4 +1,10 @@
-# What Went Wrong on 15 November
+# What Went Wrong
+
+Three days he sent pages back, and what each taught: 15 November, the
+engineered page; 11 December, the chrome the skill itself asked for; 13
+December, well-made pages of the wrong kind.
+
+## What Went Wrong on 15 November
 
 On 15 November 2026 Joel looked at five pages built that day (two
 proposals, the home of his local sites, a page of how his system stands
@@ -99,9 +105,59 @@ What changed is in `rulings.md`, The First Screen, and `first.js` now
 measures a first screen. The lesson is `gates.md`'s: a gate that asks for a
 thing can be the fault.
 
+## What Went Wrong on 13 December
+
+On the evening of 13 December 2026 he sent back three pages. None had the
+template above: each had a world, a composed first screen, drawings and
+clean probes, and one had been through three rounds of cold readers. Each
+was
+the wrong kind of thing for what its reader had to do (`situations.md`).
+
+- **A plan built as a diagnosis.** Asked how a team's alerts should work,
+  a builder read the job as "a diagnosis and its plan" and made four
+  pages in a sceptic's order: where it stands, the research, the method,
+  the verdicts. The changes were the fifth part of the fourth page. "it
+  highlights issues without connecting them with solutions, i see no
+  holistic plan ... it feels like a call to arms rather than an actual
+  plan." Its owners were roles, its tickets went to "an owner's queue",
+  and its rules set large read as morals.
+- **A decision built as an essay.** A change to how his sessions review
+  code was written as a document, then set as a page with a check holding
+  every sentence to that document word for word. "it was written
+  circularly ... a lot of words that are better read by an agent not a
+  person". He asked for examples, flows walked through, and visuals.
+- **A sketch built as a menu.** A new look for his desktop's marks was
+  drawn as three looks along one axis, to pick between with buttons, on a
+  page of parts and rows that argued for them, with older art scaled up.
+  "it still feels like only a light derivation and not well enough
+  thought through", and he judged the art: "the puppy while walking looks
+  like shit".
+
+Where the skill pushed them: it offered studies by the kind of page and
+never asked what the reader does next, so the nearest study won; its
+cold readers were told to say what each part meant, never what the page
+was for; nothing counted a part's words; and "ask what's wrong with
+them, never which one" was read as leave to show three. SKILL.md now
+opens with the situation.
+
 ## Tells
 
-Look at your own first screen at 1440 and 390. Any of these means you've
+Before the first screen, read your five lines (SKILL.md, The Situation
+First). Any of these means you've built the wrong kind of page:
+
+- You can't say in one sentence what the reader does when they close it.
+- The page asks people to change and its first page doesn't show every
+  change.
+- What's wrong and what fixes it are on different pages.
+- Something proposed has no named place, no named holder, or nothing
+  said for when nobody acts.
+- A part runs past 300 words outside its folds, or a screen is words
+  alone.
+- It shows him two or three of a thing and asks which.
+- It's to be shared and speaks as nobody, or carries no date or no word
+  of what is built.
+
+Then look at your own first screen at 1440 and 390. Any of these means you've
 built the engineered page:
 
 - The title starts at the left edge under a small icon.

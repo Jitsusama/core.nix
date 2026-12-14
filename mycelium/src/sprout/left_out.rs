@@ -14,11 +14,26 @@ use crate::wire::{Reply, Response, Started};
 pub struct LeftOut {
     /// The sprout's own id, which its seed carries where one is sent.
     pub(super) id: String,
-    /// Each thing left out, with why.
+    /// Each thing left out, with why, and after them what else its
+    /// judging keeps to be said then ([`Self::judged_unruled`]).
     pub(super) reasons: Vec<String>,
 }
 
 impl LeftOut {
+    /// Keeps to be said once its start has answered, by its id and
+    /// where it is held as each reason is ([`Self::told`]), that it
+    /// was judged while what `machine`, the node's own, declares
+    /// wasn't known ([`crate::declared::NotKnown`]), so no rule
+    /// declared there moved its work. Whoever keeps the machine then
+    /// reads which work began where a rule might have moved it; one
+    /// whose start began nowhere says none.
+    pub fn judged_unruled(&mut self, machine: &str) {
+        self.reasons.push(format!(
+            "what {machine} declares wasn't known as this was judged, the reading of its file \
+             having given no answer, so no rule it declares moved this work"
+        ));
+    }
+
     /// What is said of it, given what its start answered: each reason
     /// once a session started, naming the sprout by its id, the machine
     /// it started on and the session holding it, since a seed too long
@@ -215,6 +230,22 @@ pub fn keys_refused(keys: &[String], realm: &str) -> Option<String> {
         "a taint a sprout tolerates is named in at most {KEY_NAMED_MOST} characters, and one \
          here takes {long}: name it as its machine declares it, as {names}"
     ))
+}
+
+/// Why an agent's sprout judged on `machine`, the node's own, is
+/// refused while what that machine declares isn't known
+/// ([`crate::declared::NotKnown`]): a rule declared there says where
+/// a sprout's work begins, and one judged as on a machine that
+/// declares nothing would begin unmoved with nobody told. It says
+/// how to go on, and where the file that gave no answer is named,
+/// which the node's log says of each reading given up on.
+#[must_use]
+pub fn rules_not_known(machine: &str) -> String {
+    format!(
+        "what {machine} declares isn't known, the reading of its file having given no answer, \
+         so a rule it declares for where a sprout's work begins can't be applied. Sprout again \
+         in a moment; if it goes on, {machine}'s node's log names the file that gave none."
+    )
 }
 
 /// The socket a sprout is refused at before any start of it is

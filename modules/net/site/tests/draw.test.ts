@@ -66,7 +66,7 @@ it("a storey opens in place to what is worth a look there, its devices and its f
     UPSTAIRS,
     idOf("device", IDS.printer),
     idOf("device", IDS.kestrel),
-    idOf("device", IDS.display),
+    idOf("device", IDS.office),
   ]);
   assert.deepEqual(plainRows(markup), ["2.4 GHz radio busy 55%"]);
   assert.deepEqual(pairs(markup), [

@@ -170,12 +170,12 @@ fn taking_none(dir: &Path) -> (PathBuf, impl Sized) {
 
 // What listens at a node's socket may take no connection, its queue
 // full: a node stopped where it stands, or one too busy to take
-// any. On Linux a connect there waits for as long as that lasts,
-// and nothing bounded it, so the command that judges a machine
-// never ended and a link's end held every ask after that one. Each
-// ask gives up on the connect as it does on an answer, and reads
-// that no node answered. A Mac refuses such a connect at once, and
-// reads the same.
+// any. On Linux a connect there waits for as long as that lasts:
+// unbounded, the ask of the networks a node guards never ends, a
+// command's or a dialled end's, and a link's end holds every ask
+// after that one. Each of the two asks gives up on its connect as
+// it does on an answer, and reads that no node answered. A Mac
+// refuses such a connect at once, and reads the same.
 #[test]
 fn an_ask_gives_up_on_a_node_that_takes_no_connection_and_reads_no_answer() {
     let dir = tempfile::tempdir().expect("a temporary folder");

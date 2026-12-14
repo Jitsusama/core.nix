@@ -1,0 +1,414 @@
+//! The rent kept: what the samples file has gained is taken in each
+//! pass, priced span by span (rent.rs) and added to each clock hour's
+//! sum for each machine, so the file may be cut short behind the watch
+//! and a month is summed from hours rather than read again from samples.
+//! From those hours comes what the collection says of rent: what the
+//! machines cost an hour now, today and this month, the last twenty
+//! hours, and each machine's own.
+
+use crate::history::{History, sql};
+use crate::money::{dollars, maybe_about};
+use crate::rent::{Renting, Sample, UNSEEN, hours};
+use crate::report::Period;
+use crate::time::{Zone, hour_of, hour_start, parse, rfc3339};
+use rusqlite::params;
+use serde::Serialize;
+use std::collections::BTreeMap;
+use std::io::{Read, Seek, SeekFrom};
+
+/// Each clock hour's rent for each machine, the loose disks' under no
+/// name: what it cost to run and what its disks cost.
+const HOURS: &str = "CREATE TABLE IF NOT EXISTS rent_hours \
+                     (hour INTEGER NOT NULL, machine TEXT NOT NULL, ran REAL NOT NULL, \
+                     disks REAL NOT NULL, PRIMARY KEY (hour, machine)) WITHOUT ROWID";
+
+/// The seconds of each clock hour that lay between two samples counted.
+const SEEN: &str = "CREATE TABLE IF NOT EXISTS rent_seen \
+                    (hour INTEGER PRIMARY KEY, seconds REAL NOT NULL)";
+
+/// The keys kept beside them: the last sample counted, as its line; how
+/// far into the file was read, in bytes; where the last line read
+/// begins, and how it opens; and how many lines didn't read.
+const LAST: &str = "rent_last";
+const READ: &str = "rent_read";
+const LINE_AT: &str = "rent_read_line_at";
+const LINE: &str = "rent_read_line";
+const UNREAD: &str = "rent_unread";
+
+/// How many bytes of the last line's opening are kept, which hold when
+/// it was read, to tell the file read from one cut short or written
+/// anew since.
+const OPENING: usize = 48;
+
+/// How many of the latest clock hours are said one by one.
+const SAID_HOURS: i64 = 20;
+
+/// What the collection says of rent. Every figure is in dollars, priced
+/// by the config's table and so about.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Rent {
+    /// An hour, as the last sample lists things; none once that sample is
+    /// too old to say what runs.
+    pub rate: Option<f64>,
+    /// Since local midnight.
+    pub today: f64,
+    /// Since the month's first day, or the first sample where that's
+    /// later.
+    pub month: f64,
+    /// Each of the last twenty clock hours, oldest first, this hour last.
+    pub hours: Vec<f64>,
+    /// Each machine the last sample lists, by its name.
+    pub machines: BTreeMap<String, Rented>,
+    /// An hour for the disks no machine uses, which `rate` holds too.
+    pub loose: f64,
+    /// When the last sample was read, and when the first span counted
+    /// began.
+    pub seen: String,
+    pub from: String,
+    /// The figures in words, and what they leave out.
+    pub said: Said,
+    pub notes: Vec<String>,
+}
+
+/// One machine's rent.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Rented {
+    /// An hour as it's listed: its shape while it runs, and its disks.
+    pub rate: f64,
+    pub today: f64,
+    pub month: f64,
+    pub running: bool,
+    /// Who asked for it, where its name says.
+    pub asked_by: String,
+    /// When it was made.
+    pub since: String,
+}
+
+/// Rent's figures as a person reads them, none where there's none.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Said {
+    pub rate: String,
+    pub today: String,
+    pub month: String,
+}
+
+/// A pass's rent: what the samples gained taken in, and what the hours
+/// then say. Best effort, as every reading beside the bill is: a file
+/// that can't be read is said in the journal and says no rent.
+pub fn pass(history: &History, renting: Option<&Renting>, zone: &Zone, now: f64) -> Option<Rent> {
+    let renting = renting?;
+    if let Err(error) = take(history, renting) {
+        eprintln!("reading the machines' samples: {error}");
+    }
+    rent(history, renting, zone, now)
+        .map_err(|error| eprintln!("summing the machines' rent: {error}"))
+        .ok()
+        .flatten()
+}
+
+/// Takes in what the samples file has gained since it was last read, and
+/// says how many spans it counted. A file that no longer holds, where
+/// reading stopped, what was read there was cut or written anew, so it
+/// is read from its start, and a sample no later than the last one
+/// counted is passed over. A line that doesn't read is counted and
+/// passed over; one not yet ended waits for the next pass.
+///
+/// # Errors
+///
+/// When the file is there and can't be read, or the history can't be
+/// written.
+pub fn take(history: &History, renting: &Renting) -> Result<usize, String> {
+    let fail = |error: std::io::Error| format!("{}: {error}", renting.samples.display());
+    history.db.execute_batch(HOURS).map_err(sql)?;
+    history.db.execute_batch(SEEN).map_err(sql)?;
+    let mut file = match std::fs::File::open(&renting.samples) {
+        Ok(file) => file,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(0),
+        Err(error) => return Err(fail(error)),
+    };
+    let length = file.metadata().map_err(fail)?.len();
+    let kept = |key: &str| {
+        history
+            .meta(key)
+            .and_then(|value| value.parse::<u64>().ok())
+    };
+    let read = read_to(history, &mut file, length).map_err(fail)?;
+    if read == length {
+        return Ok(0);
+    }
+    file.seek(SeekFrom::Start(read)).map_err(fail)?;
+    let mut gained = String::new();
+    file.read_to_string(&mut gained).map_err(fail)?;
+    let whole = gained.rfind('\n').map_or(0, |end| end + 1);
+    if whole == 0 {
+        return Ok(0);
+    }
+    let mut last: Option<Sample> = history
+        .meta(LAST)
+        .and_then(|line| serde_json::from_str(&line).ok());
+    let mut unread = kept(UNREAD).unwrap_or(0);
+    history.within(|| {
+        let mut counted = 0;
+        for line in gained[..whole]
+            .lines()
+            .filter(|line| !line.trim().is_empty())
+        {
+            let sample = serde_json::from_str::<Sample>(line).ok();
+            let Some((at, sample)) = sample.and_then(|sample| Some((parse(&sample.at)?, sample)))
+            else {
+                unread += 1;
+                continue;
+            };
+            let sample = renting.of_ours(sample);
+            let before = last
+                .as_ref()
+                .and_then(|last| Some((parse(&last.at)?, last)));
+            match before {
+                Some((then, _)) if at <= then => continue,
+                Some((then, before)) if at - then <= UNSEEN => {
+                    keep(history, renting, (then, before), (at, &sample))?;
+                    counted += 1;
+                }
+                _ => {}
+            }
+            last = Some(sample);
+        }
+        if let Some(last) = &last {
+            let line = serde_json::to_string(last).map_err(|error| error.to_string())?;
+            history.set_meta(LAST, &line)?;
+        }
+        history.set_meta(UNREAD, &unread.to_string())?;
+        let begins = gained[..whole - 1].rfind('\n').map_or(0, |end| end + 1);
+        let mut opening = whole.min(begins + OPENING);
+        while !gained.is_char_boundary(opening) {
+            opening -= 1;
+        }
+        let bytes = |count: usize| read + u64::try_from(count).unwrap_or(0);
+        history.set_meta(LINE, &gained[begins..opening])?;
+        history.set_meta(LINE_AT, &bytes(begins).to_string())?;
+        history.set_meta(READ, &bytes(whole).to_string())?;
+        Ok(counted)
+    })
+}
+
+/// How far into `file`, `length` bytes long, was read before: nothing
+/// where the last line read no longer opens, where it began, as it did
+/// then, as in a file cut short or written anew.
+fn read_to(history: &History, file: &mut std::fs::File, length: u64) -> std::io::Result<u64> {
+    let kept = |key: &str| {
+        history
+            .meta(key)
+            .and_then(|value| value.parse::<u64>().ok())
+    };
+    let opening = history.meta(LINE).unwrap_or_default();
+    let (Some(read), Some(at)) = (kept(READ).filter(|read| *read <= length), kept(LINE_AT)) else {
+        return Ok(0);
+    };
+    let mut there = vec![0; opening.len()];
+    file.seek(SeekFrom::Start(at))?;
+    let same = file.read_exact(&mut there).is_ok() && there == opening.as_bytes();
+    Ok(if same && at < read { read } else { 0 })
+}
+
+/// Adds the span between two samples to the hours it lies in, by the
+/// seconds of it in each.
+fn keep(
+    history: &History,
+    renting: &Renting,
+    (then, before): (f64, &Sample),
+    (at, after): (f64, &Sample),
+) -> Result<(), String> {
+    let costs = renting.between(before, after, at - then);
+    for (hour, seconds) in hours(then, at) {
+        let part = seconds / (at - then);
+        history
+            .db
+            .execute(
+                "INSERT INTO rent_seen VALUES (?1, ?2) \
+                 ON CONFLICT (hour) DO UPDATE SET seconds = seconds + excluded.seconds",
+                params![hour, seconds],
+            )
+            .map_err(sql)?;
+        for cost in &costs {
+            history
+                .db
+                .execute(
+                    "INSERT INTO rent_hours VALUES (?1, ?2, ?3, ?4) \
+                     ON CONFLICT (hour, machine) DO UPDATE SET ran = ran + excluded.ran, \
+                     disks = disks + excluded.disks",
+                    params![hour, cost.machine, cost.ran * part, cost.disks * part],
+                )
+                .map_err(sql)?;
+        }
+    }
+    Ok(())
+}
+
+/// What the hours kept say of rent at `now`; none before a first sample.
+///
+/// # Errors
+///
+/// When the history can't be read.
+pub fn rent(
+    history: &History,
+    renting: &Renting,
+    zone: &Zone,
+    now: f64,
+) -> Result<Option<Rent>, String> {
+    let last = history
+        .meta(LAST)
+        .and_then(|line| serde_json::from_str::<Sample>(&line).ok());
+    let Some((seen, last)) = last.and_then(|last| Some((parse(&last.at)?, last))) else {
+        return Ok(None);
+    };
+    let (spent, by_hour) = sums(history, zone, now)?;
+    let (spent_today, spent_month) = spent
+        .values()
+        .fold((0.0, 0.0), |sum, one| (sum.0 + one.0, sum.1 + one.1));
+    let loose = renting.loose(&last);
+    let machines: BTreeMap<String, Rented> = last
+        .machines
+        .iter()
+        .map(|machine| {
+            let (today, month) = spent.get(&machine.name).copied().unwrap_or_default();
+            let rented = Rented {
+                rate: renting.rate(machine),
+                today,
+                month,
+                running: machine.state == "RUNNING",
+                asked_by: renting.asker(&machine.name),
+                since: parse(&machine.made).map_or_else(|| machine.made.clone(), rfc3339),
+            };
+            (machine.name.clone(), rented)
+        })
+        .collect();
+    let rate =
+        (now - seen <= UNSEEN).then(|| loose + machines.values().map(|one| one.rate).sum::<f64>());
+    let first: Option<i64> = history
+        .db
+        .query_row("SELECT MIN(hour) FROM rent_seen", [], |row| row.get(0))
+        .map_err(sql)?;
+    let about = |spent: f64| {
+        if spent < 0.005 {
+            String::new()
+        } else {
+            maybe_about(dollars(spent), true)
+        }
+    };
+    let said = Said {
+        rate: rate
+            .map(|rate| format!("{} an hour", about(rate)))
+            .unwrap_or_default(),
+        today: about(spent_today),
+        month: about(spent_month),
+    };
+    let notes = notes(history, renting, &last, zone, (seen, now));
+    Ok(Some(Rent {
+        rate,
+        today: spent_today,
+        month: spent_month,
+        hours: by_hour,
+        machines,
+        loose,
+        seen: rfc3339(seen),
+        from: first
+            .map(|hour| rfc3339(hour_start(hour)))
+            .unwrap_or_default(),
+        said,
+        notes,
+    }))
+}
+
+/// Each name's rent today and this month, the loose disks' under no
+/// name.
+type Spent = BTreeMap<String, (f64, f64)>;
+
+/// Each name's rent, and the last twenty clock hours' rent in all,
+/// oldest first.
+fn sums(history: &History, zone: &Zone, now: f64) -> Result<(Spent, Vec<f64>), String> {
+    let today = hour_of(zone.day_start(zone.day(now)));
+    let month = hour_of(zone.day_start(Period::ThisMonth.days(zone, now).0));
+    let oldest = hour_of(now) - SAID_HOURS + 1;
+    let mut spent = Spent::new();
+    let mut by_hour = vec![0.0; usize::try_from(SAID_HOURS).unwrap_or(0)];
+    let mut statement = history
+        .db
+        .prepare("SELECT hour, machine, ran + disks FROM rent_hours WHERE hour >= ?1")
+        .map_err(sql)?;
+    let rows = statement
+        .query_map([month.min(oldest)], |row| {
+            Ok((
+                row.get::<_, i64>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, f64>(2)?,
+            ))
+        })
+        .map_err(sql)?;
+    for row in rows {
+        let (hour, machine, cost) = row.map_err(sql)?;
+        let entry = spent.entry(machine).or_default();
+        entry.0 += if hour >= today { cost } else { 0.0 };
+        entry.1 += if hour >= month { cost } else { 0.0 };
+        let slot = usize::try_from(hour - oldest).ok();
+        if let Some(slot) = slot.and_then(|at| by_hour.get_mut(at)) {
+            *slot += cost;
+        }
+    }
+    Ok((spent, by_hour))
+}
+
+/// What the figures leave out or rest on, a sentence each.
+fn notes(
+    history: &History,
+    renting: &Renting,
+    last: &Sample,
+    zone: &Zone,
+    (seen, now): (f64, f64),
+) -> Vec<String> {
+    let mut notes = vec![
+        "Priced by a table of rates and not read from a bill, so every figure is about.".to_owned(),
+        "A machine that started or stopped between two samples counts half that span.".to_owned(),
+    ];
+    if now - seen > UNSEEN {
+        notes.push(format!(
+            "The machines were last listed at {}, so what they cost an hour now isn't said.",
+            zone.clock(seen, now)
+        ));
+    }
+    let today = zone.day_start(zone.day(now));
+    let seconds: f64 = history
+        .db
+        .query_row(
+            "SELECT COALESCE(SUM(seconds), 0) FROM rent_seen WHERE hour >= ?1",
+            [hour_of(today)],
+            |row| row.get(0),
+        )
+        .unwrap_or(0.0);
+    let unseen = ((seen.min(now) - today - seconds) / 60.0).round();
+    if unseen >= 1.0 {
+        notes.push(format!(
+            "Of today up to the last listing, {unseen} minutes lay between no two samples \
+             and count nothing."
+        ));
+    }
+    let unpriced: Vec<String> = renting.unpriced(last).into_iter().collect();
+    if !unpriced.is_empty() {
+        notes.push(format!(
+            "The table has no rate for {}, which counts as nothing.",
+            unpriced.join(", ")
+        ));
+    }
+    let unread = history
+        .meta(UNREAD)
+        .and_then(|count| count.parse::<u64>().ok());
+    if let Some(unread) = unread.filter(|unread| *unread > 0) {
+        notes.push(format!("Lines of the samples that didn't read: {unread}."));
+    }
+    notes
+}
+
+#[cfg(test)]
+#[path = "rent_kept_tests.rs"]
+mod tests;

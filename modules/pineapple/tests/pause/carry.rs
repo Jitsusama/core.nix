@@ -63,6 +63,7 @@ pub(super) fn gave(name: &str, machine: &str, gift: Gift) -> Carried {
         gift,
         failed: None,
         by_hand: None,
+        unnoted: false,
     }
 }
 
@@ -115,7 +116,7 @@ fn a_live_stop_heard_here_is_given_once_to_each_machine_running_a_session() {
         vec![gave("slack-C1-1.000000", "mac", Gift::Stop)],
         "only the Mac runs a session elsewhere, found by its sessions, and it's given the stop"
     );
-    let asked = on_mac(&script("slack-C1-1.000000", &record, "here"));
+    let asked = on_mac(&script("slack-C1-1.000000", &record, "here", None));
     assert!(
         here.asked.contains(&asked),
         "the Mac runs the script writing the record: {:?}",
@@ -185,7 +186,7 @@ fn a_resume_is_given_only_to_the_machines_that_held_the_stop() {
         "the Mac is given the resume of the stop it held, and nothing of one it never did"
     );
     let resumed = json(&state.join("stops/slack-C1-1.000000.json"));
-    let asked = on_mac(&script("slack-C1-1.000000", &resumed, "here"));
+    let asked = on_mac(&script("slack-C1-1.000000", &resumed, "here", None));
     assert!(
         here.asked.contains(&asked),
         "the Mac is given the record as resumed here: {:?}",
@@ -443,7 +444,7 @@ fn a_stop_joel_presses_over_one_resumed_goes_as_a_stop_to_the_machine_given_its_
             && gives == vec![gave("slack-C1-1.000000", "mac", Gift::Stop)]
             && here
                 .asked
-                .contains(&on_mac(&script("slack-C1-1.000000", &stands, "here"))),
+                .contains(&on_mac(&script("slack-C1-1.000000", &stands, "here", None))),
         "the Mac, given the stop and then its resume, is given Joel's stop of the same \
          saying as it stands here, over the resumed copy it holds: {resumed:?} \
          {pressed:?} {stands} {gives:?} {:?}",
@@ -476,7 +477,7 @@ fn a_changed_stop_goes_to_each_machine_holding_it_though_none_is_listed() {
     );
     assert!(
         here.asked
-            .contains(&on_mac(&script("slack-C1-1.000000", &record, "here"))),
+            .contains(&on_mac(&script("slack-C1-1.000000", &record, "here", None))),
         "as it stands here: {:?}",
         here.asked
     );
@@ -517,9 +518,12 @@ fn a_stop_joel_presses_where_it_stands_is_given_again_to_no_machine_for_its_mark
     let noted = json(&state.join("carried/slack-C1-1.000000.json"));
     assert!(
         gives == vec![gave("slack-C1-1.000000", "mac", Gift::Stop)]
-            && here
-                .asked
-                .contains(&on_mac(&script("slack-C1-1.000000", &widened, "here")))
+            && here.asked.contains(&on_mac(&script(
+                "slack-C1-1.000000",
+                &widened,
+                "here",
+                None
+            )))
             && noted["machines"][0]["holds"] == widened,
         "and widened since, it is given as it stands without the mark, which is \
          what the Mac is noted as holding: {gives:?} {noted} {:?}",
@@ -574,7 +578,7 @@ fn the_scripts_write_the_record_whole_under_its_name_there_and_drop_only_a_copy(
         files
     };
 
-    sh(script(name, &record, "listener"));
+    sh(script(name, &record, "listener", None));
 
     let mut there = record.clone();
     there["carried_from"] = json!("listener");

@@ -28,6 +28,11 @@ QtObject {
             [{ x: 0, y: 0, across: 1 }, { x: 3, y: 0, across: 2 }, { x: 1, y: 1, across: 3 },
                 { x: 4, y: 2, across: 1 }]);
         check("and a row with none is none", Pixels.runs(["....", ""]), []);
+        check("a drawing in shades is a run for each stretch of one shade, clear left out",
+            Pixels.toned([".@##=", "@oo.@", ".....", ""]),
+            [{ x: 1, y: 0, across: 1, tone: "@" }, { x: 2, y: 0, across: 2, tone: "#" },
+                { x: 4, y: 0, across: 1, tone: "=" }, { x: 0, y: 1, across: 1, tone: "@" },
+                { x: 1, y: 1, across: 2, tone: "o" }, { x: 4, y: 1, across: 1, tone: "@" }]);
 
         // A mark's 15 logical pixels over 8 cells: 2 of the screen's pixels a
         // cell at 1, 3 at 1.5 and 4 at 2, so 16 logical pixels at each.

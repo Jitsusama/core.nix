@@ -87,6 +87,25 @@ fn each_session_says_what_it_spent_over_each_span() {
     );
 }
 
+// The last hour is no part of today: at ten past midnight its sixty
+// minutes reach fifty into yesterday, so a session that spent only
+// before midnight says a last hour and no today.
+#[test]
+fn just_after_midnight_the_last_hour_can_be_more_than_today() {
+    let history = History::memory();
+    let midnight = NOW - 14.5 * HOUR;
+    turn(&history, "01a1271f-aaaa", midnight - 1200.0, 6.0);
+    let config = config();
+    let picture = Picture::read(&history, &config, midnight + 600.0).expect("the picture reads");
+    let collected = collection(&picture, &[], &config);
+    let spans = collected.sessions_over.get("01a1271f-aaaa");
+    assert_eq!(
+        spans.map(|spans| (spans.hour.said.as_str(), spans.today.said.as_str())),
+        Some(("about $5.00", "")),
+        "the last hour didn't reach into yesterday, or yesterday's spend was said as today's"
+    );
+}
+
 // A day no session has spent on says nothing, rather than "$0.00".
 #[test]
 fn no_session_spending_says_nothing() {

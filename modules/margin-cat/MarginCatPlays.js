@@ -32,13 +32,16 @@ function level(heard) {
 }
 
 // The rest before its next scene at a level (`lively`), in ms, `chance` (0 to
-// 1) choosing where in its span: 45 to 75 s while he types, so a move is a
-// rare thing at the edge of his eye; 5 to 12 s once he's paused, and 3 to 8
-// s once he's left the keys (Joel, 2026-11-12: "play a bit more and not
-// wait too long"); null where nothing comes next, asleep or still. Each is
-// one timer, so nothing wakes between two plays.
+// 1) choosing where in its span: 20 to 40 s while he types, so a move is
+// still a small thing at the edge of his eye, though no longer a rare one;
+// 3 to 8 s once he's paused, and 2 to 5 s once he's left the keys (Joel,
+// 2026-11-12: "play a bit more and not wait too long"; 2026-11-28: "it also
+// seems to be sitting still too much. i need more play"; 2026-12-14: "i
+// want her to also be more active", "not so confined and static"); null
+// where nothing comes next, asleep or still. Each is one timer, so nothing
+// wakes between two plays.
 function rest(lively, chance) {
-    const spans = { typing: [45_000, 75_000], paused: [5000, 12_000], idle: [3000, 8000] };
+    const spans = { typing: [20_000, 40_000], paused: [3000, 8000], idle: [2000, 5000] };
     const span = spans[lively];
     return span ? Math.round(span[0] + (span[1] - span[0]) * chance) : null;
 }
@@ -47,6 +50,12 @@ function rest(lively, chance) {
 // the edge of his eye, short of a word's typing.
 const GLANCE = 375;
 const GLANCES = ["earFlick", "tailSwish", "blinking"];
+// One scene in three while he types is more than a glance: one of its
+// quiet plays in place, which keep its body where it sits (Joel,
+// 2026-11-28: "while he types it stays mild but not frozen"), and never
+// two of them running, so it sits still between as often as it plays.
+const TYPED_PLAYS = 1 / 3;
+const QUIET = ["grooming", "washing", "scratching", "yawn"];
 
 // How far each beat is drawn from its own length, a quarter either way, so
 // no two plays run alike; and the quickest any beat may be, so it never
@@ -57,39 +66,57 @@ const QUICKEST = 125;
 // Its plays in place, for while he's paused and reading (VKCF3Z,
 // eb64260b): the sitting cat's own small moves, each a pose and how long
 // it's held, sitting between them, and none over two seconds. Grooming
-// licks its paw, lowering it and raising it again.
+// licks its paw, lowering it and raising it again, its tongue out on it;
+// washing draws the paw over its face; scratching goes at the back of its
+// ear with a hind leg, quick strokes; and a yawn is one wide one, and a
+// stretch after (Joel, 2026-12-14: "licking herself, scratching"). None
+// of those four holds a pose a glance is (GLANCES), so while he types a
+// glance is still told from a play by its pose alone.
+const STROKE = [["scratchingA", 140], ["scratchingB", 140]];
 const IN_PLACE = {
-    tailFlick: [["tailSwish", 300], ["nothingHere", 220], ["tailSwish", 300]],
-    batting: [["batting", 260], ["nothingHere", 200], ["batting", 220], ["nothingHere", 240],
+    tailFlick: [["tailSwish", 300], ["sitting", 220], ["tailSwish", 300]],
+    batting: [["batting", 260], ["sitting", 200], ["batting", 220], ["sitting", 240],
         ["batting", 260]],
     stretch: [["stretching", 600]],
-    lookingAbout: [["lookingAbout", 600], ["nothingHere", 350], ["lookingAbout", 450]],
-    grooming: [["grooming", 380], ["blinking", 180], ["grooming", 380], ["blinking", 180],
-        ["grooming", 380]]
+    lookingAbout: [["lookingAbout", 600], ["sitting", 350], ["lookingAbout", 450]],
+    grooming: [["grooming", 300], ["licking", 260], ["grooming", 300], ["licking", 260],
+        ["grooming", 300]],
+    washing: [["washing", 400], ["sitting", 180], ["washing", 400], ["sitting", 180],
+        ["washing", 380]],
+    scratching: [...STROKE, ...STROKE, ...STROKE, ...STROKE, ...STROKE],
+    yawn: [["yawning", 700], ["stretching", 450]]
 };
 
-// Its moves, for once he's left the keys, a quarter of its plays then so
-// it stays gentle: a hop a cell straight up from a crouch, landing
-// crouched; a wander of 16 to 40 cells along the margin, a sit, and back
-// over its column, on the walk's own steps; its ball of yarn rolling up
-// to it, batted, pounced on and sent off; and a pounce at nothing it's
-// sure of (Joel, 2026-11-12: "bat balls of yarn and stuff"), each of the
-// last two walking it back over its column from where it lands; and the
+// Its moves, for once he's left the keys, half of its plays then, where
+// they were a quarter (Joel, 2026-12-14: "not so confined and static"): a
+// hop a cell straight up from a crouch, landing crouched; hops along its
+// window's top, two or three; a dash to the end of its window's top and
+// back past where it sat; a string drawn along the top that it runs after
+// and pounces on ("hopping around, chasing string, dashing around"); a
+// wander of 16 to 96 cells along the margin, a sit, and back over its
+// column, on the walk's own steps; its ball of yarn rolling up to it,
+// batted, pounced on and sent off; and a pounce at nothing it's sure of
+// (Joel, 2026-11-12: "bat balls of yarn and stuff"), each but the hop and
+// the wander walking it back over its column from where it lands; and the
 // puppy's visit ("And maybe throw in a little puppy too?"), which it
-// answers with a hop where it sits. How a hop, the yarn and a pounce move
-// is MarginCatGames.js's, and the puppy MarginCatPuppy.js's; how long it
-// thinks before the last three, in ms, is drawn from between THINKS.
-const MOVES = 0.25;
-const MOVING = ["hop", "wander", "yarn", "pounce", "puppy"];
+// answers with a hop where it sits. How each moves is MarginCatGames.js's,
+// and the puppy MarginCatPuppy.js's; how long it thinks before any but the
+// hop and the wander, in ms, is drawn from between THINKS.
+const MOVES = 0.5;
+const MOVING = ["hop", "hops", "dash", "string", "wander", "yarn", "pounce", "puppy"];
+const WALKS_BACK = ["hops", "dash", "string", "yarn", "pounce"];
 const THINKS = [150, 450];
-const WANDERS = [16, 40];
+const WANDERS = [16, 96];
 const WANDER_SITS = 1500;
 // The plays that rest a while once played, and how long, drawn each time:
 // the yarn, the longest of its own and the costliest, 15 to 30 minutes
 // (VKCF3Z 63b08065: "at most one per 15 minutes idle, randomly spaced");
 // and the puppy, 20 to 40, so its visit stays a rare thing, a treat at
-// the edge of his eye rather than a second animal always about.
-const RESTS_BETWEEN = { yarn: [15 * 60_000, 30 * 60_000], puppy: [20 * 60_000, 40 * 60_000] };
+// the edge of his eye rather than a second animal always about; a dash,
+// the fastest thing it does, 1 to 3 minutes, and the string 3 to 6, so
+// neither is always crossing the edge of his eye.
+const RESTS_BETWEEN = { yarn: [15 * 60_000, 30 * 60_000], puppy: [20 * 60_000, 40 * 60_000],
+    dash: [60_000, 3 * 60_000], string: [3 * 60_000, 6 * 60_000] };
 // How long, in ms from the first refusal, the cats may turn down scenes
 // drawn for a play asked for before the ask is let go: a cat walking back
 // refuses for a few seconds (a long gentle walk takes about 8), one with
@@ -128,10 +155,11 @@ function pick(list, chance) {
 // A scene at a level (`lively`), its chances drawn from `draw` (0 to 1, as
 // Math.random gives them), never the play named `last`: its `name` and its
 // beats, each a pose held `ms`, after which it sits again. While he types
-// it's a single pose, an ear flick, a tail swish or a blink; paused, one of
-// the plays in place; idle, those three times in four, else a move. A
-// hop, the yarn, a pounce or the puppy is a beat with `play`, its kind,
-// and how long it thinks (`pause`), the yarn and a pounce then walking
+// it's a single pose two times in three, an ear flick, a tail swish or a
+// blink, else one of its quiet plays in place; paused, one of all the
+// plays in place; idle, those half the time, else a move. A move but a
+// wander is a beat with `play`, its kind, and how long it thinks
+// (`pause`), those that end away from its seat then walking
 // back; a wander's walks are beats with `walk`, `to` "wander", its `cells`
 // and `way`, or "column", back. Asleep or still, none. A play that rests
 // is drawn only once its rest is over (`more.restsIn`, by its name, in ms
@@ -146,9 +174,14 @@ function scene(lively, draw, last, more) {
         pose,
         ms: Math.max(QUICKEST, Math.round(ms * (1 - VARIES + 2 * VARIES * draw())))
     });
+    const inPlace = play => ({
+        name: play,
+        beats: IN_PLACE[play].map(([pose, ms]) => held(pose, ms))
+    });
     if (lively === "typing") {
-        const pose = pick(GLANCES.filter(glance => glance !== last), draw());
-        return { name: pose, beats: [held(pose, GLANCE)] };
+        const plays = draw() >= 1 - TYPED_PLAYS && !QUIET.includes(last);
+        const pose = pick((plays ? QUIET : GLANCES).filter(one => one !== last), draw());
+        return plays ? inPlace(pose) : { name: pose, beats: [held(pose, GLANCE)] };
     }
     if (lively !== "paused" && lively !== "idle") {
         return { name: "", beats: [] };
@@ -163,7 +196,7 @@ function scene(lively, draw, last, more) {
     if (name === "hop") {
         return { name, beats: [{ play: name, pause: 0 }] };
     }
-    if (name === "yarn" || name === "pounce" || name === "puppy") {
+    if (WALKS_BACK.includes(name) || name === "puppy") {
         const pause = Math.round(THINKS[0] + (THINKS[1] - THINKS[0]) * draw());
         const back = name === "puppy" ? [] : [{ walk: true, to: "column" }];
         return { name, beats: [{ play: name, pause }, ...back] };
@@ -171,10 +204,10 @@ function scene(lively, draw, last, more) {
     if (name === "wander") {
         const cells = Math.round(WANDERS[0] + (WANDERS[1] - WANDERS[0]) * draw());
         const off = { walk: true, to: "wander", cells, way: draw() < 0.5 ? -1 : 1 };
-        const sat = held("nothingHere", WANDER_SITS);
+        const sat = held("sitting", WANDER_SITS);
         return { name, beats: [off, sat, { walk: true, to: "column" }] };
     }
-    return { name, beats: IN_PLACE[name].map(([pose, ms]) => held(pose, ms)) };
+    return inPlace(name);
 }
 
 // What comes next at a level (`lively`): the rest before it, `after` ms,
@@ -255,11 +288,13 @@ function ipcLock(reports, said, read) {
     return reports ? JSON.stringify({ said, read }) : "";
 }
 
-// Where a short wander goes, from `at` as sits takes it with the `seat` it
+// Where a wander goes, from `at` as sits takes it with the `seat` it
 // sits at: its `cells`, each `step` across, along the margin the `way` it
 // was drawn, or the other where that one's off its window's `column`,
 // off the screen or on the margin's marks, since there it would cover
-// what's true or be nowhere; null where neither fits. Kept over its own
+// what's true or be nowhere; and where neither fits, as far as the
+// shortest wander (WANDERS) each way, so a long one drawn on a narrow
+// window is a short one rather than none; null where that fits neither. Kept over its own
 // window, a wander needs no tile but the one under it, so the shut shell
 // hears no other window's resizing while it plays.
 function wander(at) {
@@ -273,7 +308,12 @@ function wander(at) {
     const fits = left => over(left) && left >= 0 && left + at.wide <= at.across
         && (at.marks === 0 || left + at.wide <= at.across / 2 - reach
             || left >= at.across / 2 + reach);
-    const x = [at.way, -at.way].map(way => seat.x + way * at.cells * at.step).find(fits);
+    // Qt's engine has no flatMap.
+    const spots = [];
+    for (const cells of [at.cells, Math.min(at.cells, WANDERS[0])]) {
+        spots.push(seat.x + at.way * cells * at.step, seat.x - at.way * cells * at.step);
+    }
+    const x = spots.find(fits);
     return x === undefined ? null : { x, y: seat.y };
 }
 

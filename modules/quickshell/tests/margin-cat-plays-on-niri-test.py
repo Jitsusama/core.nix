@@ -6,7 +6,8 @@ and its scenes coming fifteen times sooner than its own rests, so each is seen i
 Which play comes at each level, how long each pose holds and where a wander goes are held in
 Qt's engine (modules/margin-cat/tests/margin-cat.qml); here, only that niri's idle timers and
 real columns reach it: a single pose held a moment while the keys come, which moves it none
-and draws a frame each way, plays in place once they stop, and once they've been gone a while
+and draws a frame each way (a quiet play may come between, in poses no glance is), plays in
+place once they stop, and once they've been gone a while
 a hop that rises and lands where it sat, a wander a few cells along the margin, a key
 ending it at once, the cat walking back, and a ball of yarn batted off and a pounce on
 nothing, each shown whole and each walking it back after, and the puppy's visit, the cat
@@ -40,12 +41,26 @@ if TYPE_CHECKING:
 
 # What the cat says each time it's placed or posed (modules/margin-cat/MarginCatScreen.qml).
 SITS = "sits cat "
-# The small moves it makes while he types, and the poses of its plays in place.
+# The small moves it makes while he types, and the poses of its plays in place, the quiet
+# ones among them holding no pose a glance is (modules/margin-cat/MarginCatPlays.js).
 GLANCES = {"earFlick", "tailSwish", "blinking"}
-IN_PLACE = {"tailSwish", "batting", "stretching", "lookingAbout", "grooming", "blinking"}
-SITTING = {"nothingHere", ""}
+IN_PLACE = {
+    "tailSwish",
+    "batting",
+    "stretching",
+    "lookingAbout",
+    "grooming",
+    "blinking",
+    "licking",
+    "washing",
+    "scratchingA",
+    "scratchingB",
+    "yawning",
+}
+SITTING = {"sitting", ""}
 # How long a key is pressed apart while he types, and how long typing goes on for a move to
-# land (a rest of 3 to 5 s here).
+# land (a rest of 1.3 to 2.7 s here, and a quiet play of a second and a half may come first,
+# never two of them running).
 TYPING, TYPED = 0.4, 12.0
 # The frames a small move draws: one for its pose, one for sitting again.
 GLANCED = 2
@@ -53,7 +68,7 @@ GLANCED = 2
 # play under way as it's asked, with room to spare.
 STROLLS = timedelta(seconds=60)
 # How far a wander goes, in the cat's cells, and the cell and a half its walk overshoots.
-WANDERS = (16, 40)
+WANDERS = (16, 96)
 # How long to wait on the walk back over its column: a gentle long walk, at most about 8 s,
 # and some for a loaded builder.
 HOME = timedelta(seconds=15)
@@ -456,7 +471,7 @@ def test_away_it_wanders_and_a_key_brings_it_back(shell: Shell) -> None:
         return True
 
     shell.reported(SITS, wanders, since, STROLLS)
-    cells = abs(goes[0] - seat["x"]) / seat["air"]
+    cells = abs(goes[0] - seat["x"]) / seat["step"]
     fewest, most = WANDERS
     assert fewest - 0.5 <= cells <= most + 0.5, f"it set off to wander {cells:.1f} cells"
     shell.reported(

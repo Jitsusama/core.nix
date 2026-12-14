@@ -520,6 +520,7 @@ mod tests {
             clock: None,
             ends_at: None,
             resets: None,
+            runs_out: None,
         }
     }
 

@@ -8,7 +8,8 @@ link or a file that says it is vast costs a line at most. A file is written
 as a copy beside it, made new and through no link under a name of the
 build's own, and moved over it; a copy that isn't moved is taken away,
 whether the build failed there or was stopped, a build TERM or HUP stops
-then ending as that signal ends a program (stopped), and the copies builds
+then saying so in one line and ending as that signal ends a program, once
+however many reach it (stopped), and the copies builds
 killed outright left of a file are swept as it is written (write, sweep). What
 can't be written, or taken away, is
 said in one line and passed over (lay), in the home's own words, so every
@@ -23,19 +24,27 @@ Nothing a session puts in the folder may end a build, and a session can
 make a fault nobody listed, so the faults that end one are the few the
 machine is shown to have made, and only where one is met writing (judged):
 no room, a spent quota, a read-only mount, an error of the disk's and the
-limits on open files, memory and a file's size (MACHINES), and being
-refused where neither the folder's mode nor anything standing refuses,
-judged at the very name the act was refused at, which is the copy's while
-the copy is made. Such a fault ends the build as any fault of the
+limits on open files, memory and a file's size (MACHINES), and each only
+on the sites' folder's own filesystem, since a session that mounts one at
+its site's folder chooses what a page's copy meets there. So every file is
+made, moved and taken away through its folder held open, never by a name
+looked up again, and that open folder's device is the one compared with
+the sites' folder's, itself held open from before the first file is laid
+(opened, shared). Such a fault ends the build as any fault of the
 machine's does, which ends a switch, with one line in the home's words
 said last, naming the file and what builds the home again. Every other
-fault is passed over (met). The ones the home knows as the sessions'
-are said in its own words: a folder or what is no plain file at the name,
-a link, a name too long, a part of the path that is no folder, a copy
-taken away, and what the account may not read, write over or take away, by
-lstat of the name where the fault's number alone can't tell. Any other is
-said in the system's words, as no fault the home knows, so nobody is told
-that the folder is clean, nor that the fault is the sessions'. A fault met
+fault is passed over (met), and being refused always is: whose fault a
+refusal is can only be looked for after it, in a mode a session may have
+changed by then, and no such look ends a build. The faults the home knows
+as the sessions' are said in its own words: a folder or what is no plain
+file at the name, a link, a name too long, a part of the path that is no
+folder, a copy taken away, and what the account may not read, write over
+or take away, by lstat of the name where the fault's number alone can't
+tell. Any other is said in the system's words: a refusal nothing explains
+as one the home can't tell whose it is, a fault of the machine's elsewhere
+as not shown to be on the sites' folder's own filesystem, and the rest as
+no fault the home knows, so nobody is told that the folder is clean, nor
+that the fault is the sessions'. A fault met
 reading is never the machine's to end a build by, whatever its number:
 what is read is what sessions put there, wherever a link of theirs leads.
 home.py, beside this, lays every file of the home's own and each page's
@@ -56,6 +65,7 @@ from typing import TYPE_CHECKING, NamedTuple
 from faults import quoted
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
     from pathlib import Path
 
 # What the build ends by where what sessions write, the record or the sites'
@@ -80,17 +90,24 @@ SESSIONS = {
 }
 # Those of them that are nothing standing at a name, so moving nothing mends them.
 NOTHING = frozenset({errno.ENAMETOOLONG, errno.ENOENT})
-# Being refused, which is the sessions' or the machine's by where (refused).
+# Being refused, which is said as the sessions' where the folder's mode or
+# what stands at the name says why (refused), and never ends a build.
 REFUSED = frozenset({errno.EACCES, errno.EPERM})
-# The faults the machine is shown to have made where one is met writing: no
-# room, a spent quota, a read-only mount, an error of the disk's, and the
-# limits on open files, memory and a file's size. Each is a state of the
-# machine's, whoever brought it about, and none says anything of a name.
+# The faults the machine is shown to have made where one is met writing, on
+# the sites' folder's own filesystem: no room, a spent quota, a read-only
+# mount, an error of the disk's, and the limits on open files, memory and a
+# file's size. Each is a state of the machine's there, whoever brought it
+# about, and none says anything of a name.
 DISK = {errno.ENOSPC, errno.EDQUOT, errno.EROFS, errno.EIO}
 MACHINES = frozenset(DISK | {errno.EMFILE, errno.ENFILE, errno.ENOMEM, errno.EFBIG})
 # What is said, after the system's own words for it, of a fault that is
 # neither: nothing is known of whose it is, and no line says more.
 UNKNOWN = "not a fault the home knows"
+# What is said of a refusal that neither the folder's mode nor anything
+# standing explains, and of a fault of the machine's met in a folder on
+# another filesystem than the sites' folder's, or on one that can't be told.
+UNTOLD = "and the home can't tell whose fault it is"
+APART = "not shown to be on the sites' folder's own filesystem"
 # What builds the home again whatever went wrong, which the step at a switch says too.
 START = "`systemctl --user start local-sites-home` builds it again"
 # What a fault of the machine's is said to be, after the file and the
@@ -100,11 +117,20 @@ MENDS = (
     "the machine's to mend (its disk or its limits), not one of the faults the home knows"
     f" as the sessions'; once it is mended, {START}."
 )
+# What a build a signal stops says of itself, after the signal's name.
+UNFINISHED = (
+    "before it was done: no file is left half written, though some may be the last"
+    f" build's still; {START}."
+)
 # How a file under the folder is opened to be read: through no link at its
 # name, and without waiting on a pipe nobody writes to.
 READ = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
 # How a copy is made: new, so never one planted there, and through no link.
 MAKE = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
+# How a folder is opened for the acts in it to go through: as a folder, and
+# only to name files by where a system has that, so that one the account
+# may write in but not list still opens.
+FOLDER = os.O_RDONLY | os.O_DIRECTORY | getattr(os, "O_PATH", 0)
 # The most of a file under the folder that is read, in bytes: a record, which
 # holds a row a site, and a page, which a strip is written into. Each is far
 # past any the sessions have written, and far under what a build may hold.
@@ -180,8 +206,10 @@ def met(at: Path, error: OSError, to: str) -> Passed:
     stands at the name by lstat, so every system says one line. Being
     refused is theirs where the folder's mode refuses, or where something
     stands at the name that the account may not read, write over or take
-    away. Any other fault is said in the system's words, as no fault the
-    home knows: a session can make one nobody listed.
+    away. Any other fault is said in the system's words: a refusal that
+    nothing there explains as one the home can't tell whose it is, and the
+    rest as no fault the home knows, since a session can make one nobody
+    listed.
     """
     if isinstance(error, StandingError):
         return Passed(str(error.strerror))
@@ -191,7 +219,8 @@ def met(at: Path, error: OSError, to: str) -> Passed:
             return Passed(said, stands=not nothing)
         if fault := refused(at, to):
             return fault
-    return Passed(f"{error.strerror or error}, {UNKNOWN}", stands=False, known=False)
+    whose = UNTOLD if error.errno in REFUSED else UNKNOWN
+    return Passed(f"{error.strerror or error}, {whose}", stands=False, known=False)
 
 
 def refused(at: Path, to: str) -> Passed | None:
@@ -205,21 +234,39 @@ def refused(at: Path, to: str) -> Passed | None:
     return None
 
 
-def judged(at: Path, name: str, error: OSError, to: str = "write over") -> Passed:
+def shared(folder: int, home: int) -> bool:
+    """Whether two open folders are on one filesystem, as the system says of each.
+
+    Each is asked of the open folder, which is the very one the acts went
+    through and no session can change, never of a name. Where the system
+    won't say of either, they are not shown to be.
+    """
+    try:
+        return os.fstat(folder).st_dev == os.fstat(home).st_dev
+    except OSError:
+        return False
+
+
+def judged(
+    at: Path, name: str, error: OSError, to: str = "write over", *, ours: bool = True
+) -> Passed:
     """Give a fault met writing as one passed over, or end the build by it as the machine's.
 
     It is judged at the name the act that met it was on, the copy's while
-    the copy is made. The machine's is one of MACHINES, or a refusal that
-    nothing of the sessions' explains. It is raised again from here, so
-    this is called only while the fault is being handled, and takes one
-    line with it, in the home's words, which Python says last, after its
-    own: a traceback alone often names no file, and tells whoever is
-    switching nothing of whose it is. With no name, the file is the sites'
-    folder itself.
+    the copy is made. The machine's is one of MACHINES, met where ours
+    says the act was on the sites' folder's own filesystem, and never a
+    refusal: no look made after one can show whose it was. It is raised
+    again from here, so this is called only while the fault is being
+    handled, and takes one line with it, in the home's words, which Python
+    says last, after its own: a traceback alone often names no file, and
+    tells whoever is switching nothing of whose it is. With no name, the
+    file is the sites' folder itself.
     """
     fault = met(at, error, to)
-    if fault.known or error.errno not in MACHINES | REFUSED:
+    if fault.known or error.errno not in MACHINES:
         return fault
+    if not ours:
+        return Passed(f"{error.strerror or error}, {APART}", stands=False, known=False)
     if not getattr(error, "__notes__", None):
         where = f"{quoted(name)} in the sites' folder" if name else "the sites' folder"
         error.add_note(f"home: {where}: {error.strerror or error}; {MENDS}")
@@ -262,8 +309,8 @@ def same(path: Path, data: bytes) -> bool:
         return False
 
 
-def make(fresh: Path, data: bytes) -> None:
-    """Make a copy new and write it whole.
+def make(folder: int, fresh: Path, data: bytes) -> None:
+    """Make a copy new, through its folder held open, and write it whole.
 
     Its name is the build's own number, which a build killed before can
     have left a copy under, so what stands there is taken away once and the
@@ -272,15 +319,16 @@ def make(fresh: Path, data: bytes) -> None:
     one gone by then is no fault, and what stands there again is.
     """
     try:
-        made = os.open(fresh, MAKE, 0o666)
+        made = os.open(fresh.name, MAKE, 0o666, dir_fd=folder)
     except FileExistsError:
         try:
-            fresh.unlink(missing_ok=True)
+            with contextlib.suppress(FileNotFoundError):
+                os.unlink(fresh.name, dir_fd=folder)
         except OSError as error:
             if said := stands(fresh, f"at its copy's name, {quoted(fresh.name)}"):
                 raise StandingError(error.errno, said) from error
             raise
-        made = os.open(fresh, MAKE, 0o666)
+        made = os.open(fresh.name, MAKE, 0o666, dir_fd=folder)
     with os.fdopen(made, "wb") as copy:
         copy.write(data)
 
@@ -312,9 +360,13 @@ def sweep(path: Path) -> None:
                 copy.unlink()
 
 
-def write(path: Path, text: str, name: str) -> Passed | None:
+def write(path: Path, text: str, name: str, folder: int, home: int) -> Passed | None:
     """Write a file only when it changes, so a run with nothing new touches nothing.
 
+    Every act goes through the file's folder, held open, so the folder a
+    fault was met in is that one whatever a session does with its name
+    meanwhile, and a fault of the machine's counts only where it is on the
+    filesystem of the sites' folder, held open too.
     It writes a copy beside the file and moves it over, so the server never
     sends a page half written. The copy's name is this build's own, since the
     path unit can start a build beside a switch's, and two writing under one
@@ -333,31 +385,63 @@ def write(path: Path, text: str, name: str) -> Passed | None:
     at = fresh = path.with_name(f".{path.name}.{os.getpid()}.new")
     try:
         try:
-            make(fresh, data)
+            make(folder, fresh, data)
             at = path
-            fresh.replace(path)
+            os.replace(fresh.name, path.name, src_dir_fd=folder, dst_dir_fd=folder)
         except BaseException:
             # Before the fault is judged, so the copy's name is judged with
             # nothing of the build's own at it. What stood there and couldn't
             # be taken away stays, and is said.
             with contextlib.suppress(OSError):
-                fresh.unlink()
+                os.unlink(fresh.name, dir_fd=folder)
             raise
     except OSError as error:
-        return judged(at, name, error)
+        return judged(at, name, error, ours=shared(folder, home))
     return None
+
+
+def within(path: Path, text: str, name: str, home: int) -> Passed | None:
+    """Write a page through its own folder, opened first, where the page changes.
+
+    A folder that can't be opened is one whose filesystem isn't shown, so
+    whatever stops it is passed over.
+    """
+    if same(path, text.encode()):
+        return None
+    try:
+        folder = os.open(path.parent, FOLDER)
+    except OSError as error:
+        return judged(path, name, error, ours=False)
+    try:
+        return write(path, text, name, folder, home)
+    finally:
+        os.close(folder)
+
+
+def unheard(_number: int, _frame: object) -> None:
+    """Hear a signal and do nothing, as a build already stopping does with one more."""
 
 
 def stopped(number: int, _: object) -> None:
     """End a build a signal stops as one that exits, and then as the signal ends a program.
 
-    The exit is what takes away the copy the build was making (write). Once
-    Python has gone back through it, the signal is put back as the system
-    has it and sent again, so whoever started the build, the home's unit
-    among them, sees a program a signal stopped and no failure of its own.
+    It first stops heeding TERM and HUP, since two come close together, a
+    terminal closing and a shell's word to its jobs, and a second heeded
+    while the exit takes the copy away would leave the copy. Each is heard
+    and dropped, not set ignored, since Python says a line of its own of a
+    signal it took in and then finds ignored. The exit is what takes away
+    the copy the build was making (write). Once Python has gone back
+    through it, the build says in one line that it was stopped, since
+    whoever started it, the home's unit among them, counts that as no
+    failure and says nothing; then the signal is put back as the system
+    has it and sent again, so they see a program a signal stopped.
     """
+    for each in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(each, unheard)
 
     def again() -> None:
+        by = signal.Signals(number).name.removeprefix("SIG")
+        print(f"home: stopped by {by} {UNFINISHED}", file=sys.stderr)
         signal.signal(number, signal.SIG_DFL)
         os.kill(os.getpid(), number)
 
@@ -400,22 +484,23 @@ def current(path: Path, text: str | None) -> bool:
     return gone(path) if text is None else same(path, text.encode())
 
 
-def taken(path: Path) -> Passed | None:
+def taken(path: Path, home: int) -> Passed | None:
     """Take a file of the home's own away where one stands, and give a fault passed over.
 
     Only where lstat finds one, since a read-only mount refuses to take away
     even what isn't there, and a home with nothing to change must touch
-    nothing.
+    nothing. It is taken away through the sites' folder, held open.
     """
     try:
         if not gone(path):
-            path.unlink(missing_ok=True)
+            with contextlib.suppress(FileNotFoundError):
+                os.unlink(path.name, dir_fd=home)
     except OSError as error:
-        return judged(path, path.name, error, "take away")
+        return judged(path, path.name, error, "take away", ours=shared(home, home))
     return None
 
 
-def lay(path: Path, text: str | None) -> Passed | None:
+def lay(path: Path, text: str | None, home: int) -> Passed | None:
     """Write a file of the home's own, or take it away where there is no text.
 
     What stands in the sites' folder in a file's way, a folder of its name
@@ -423,8 +508,9 @@ def lay(path: Path, text: str | None) -> Passed | None:
     over and given back, for the build to end by the code it keeps for what
     sessions write, with the rest of the home written. So is a fault the
     home doesn't know. A fault of the machine's is left to end the build.
+    Both go through the sites' folder, held open.
     """
-    fault = taken(path) if text is None else write(path, text, path.name)
+    fault = taken(path, home) if text is None else write(path, text, path.name, home, home)
     if fault:
         done = "taken away" if text is None else "written"
         said = f"home: {path.name} in the sites' folder can't be {done} ({fault.why}): passed over"
@@ -432,11 +518,12 @@ def lay(path: Path, text: str | None) -> Passed | None:
     return fault
 
 
-def lay_all(root: Path, files: dict[str, str | None]) -> list[Passed]:
+def lay_all(root: Path, files: dict[str, str | None], home: int) -> list[Passed]:
     """Lay each file of the home's own in turn, and give the faults passed over.
 
     A name with no text is an old script, taken away only once the page that
-    no longer loads it is in place.
+    no longer loads it is in place. Each is laid through the sites' folder,
+    held open.
     """
     barred(root, files)
     passed: list[Passed] = []
@@ -444,7 +531,7 @@ def lay_all(root: Path, files: dict[str, str | None]) -> list[Passed]:
     for name, text in files.items():
         if text is None and not paged:
             continue
-        fault = lay(root / name, text)
+        fault = lay(root / name, text, home)
         if fault:
             passed.append(fault)
             paged = paged and name != PAGE
@@ -490,31 +577,63 @@ def barred(root: Path, files: dict[str, str | None]) -> None:
         sys.exit(RECORD)
 
 
+@contextlib.contextmanager
+def opened(root: Path) -> Iterator[int]:
+    """Hold the sites' folder open while the home is laid through it, or end the build.
+
+    It is opened once, before any file is laid, so the filesystem a fault of
+    the machine's must be on is the one the folder was on then. One that
+    can't be opened leaves nothing to lay through: that is said in one line
+    and the build ends by RECORD, nothing written, but for a fault the
+    machine is shown to have made, which ends the build as the machine's.
+    """
+    try:
+        home = os.open(root, FOLDER)
+    except OSError as error:
+        why = judged(root, "", error, "read").why
+        unopened = f"home: the sites' folder can't be opened ({why}), so nothing was written"
+        print(unopened, file=sys.stderr)
+        sys.exit(RECORD)
+    try:
+        yield home
+    finally:
+        os.close(home)
+
+
 def founded(root: Path) -> None:
     """Make the sites' folder where there is none, or end the build where it can't be made.
 
     What stands at its name, or on the way to it, is no fault of the
     machine's, nor is a fault the home doesn't know: it is said in one line
-    and the build ends by RECORD, nothing written. A fault the machine is
-    shown to have made ends the build as the machine's.
+    and the build ends by RECORD, nothing written. So is being refused,
+    said as where it was met and as nobody's: the folder the sites' folder
+    goes in is no session's to write, so the words for a folder a session
+    closed would be untrue of it. A fault the machine is shown to have made
+    ends the build as the machine's.
     """
     try:
         root.mkdir(parents=True, exist_ok=True)
     except OSError as error:
-        standing = "what stands there, or on the way to it, is no folder"
-        blocked = error.errno in {errno.EEXIST, errno.ENOTDIR}
-        why = standing if blocked else judged(root, "", error, "make").why
+        if error.errno in {errno.EEXIST, errno.ENOTDIR}:
+            why = "what stands there, or on the way to it, is no folder"
+        elif error.errno in REFUSED:
+            why = f"{error.strerror or error}, at the folder it goes in or on the way there"
+        else:
+            why = judged(root, "", error, "make").why
         unmade = f"home: the sites' folder can't be made ({why}), so nothing was written"
         print(unmade, file=sys.stderr)
         sys.exit(RECORD)
 
 
-def restrip(path: Path, name: str, block: str) -> str | None:
+def restrip(path: Path, name: str, block: str, home: int) -> str | None:
     """Write a page's strip into its file where the page is there, or say why it can't be.
 
     The page goes by the name its row gives it. Whatever is met reading it
     is said and passed over, as is what the sessions keep from being
-    written; a fault of the machine's met writing is left to end the build.
+    written; a fault of the machine's met writing, on the filesystem of
+    the sites' folder, which is held open, is left to end the build. A
+    strip that would take the page past the most of one that is read isn't
+    written, since no later build could then read the page.
     """
     unable = "it can't be read or written ({})"
     try:
@@ -527,5 +646,7 @@ def restrip(path: Path, name: str, block: str) -> str | None:
         return unable.format(met(path, error, "read").why)
     if fresh is None:
         return "it has no skip link and no <body> on a line of its own for one to follow"
-    fault = write(path, fresh, name)
+    if len(fresh.encode()) > MOST_PAGE:
+        return unable.format(f"with its strip it would be larger than {MOST_PAGE >> 20} MB")
+    fault = within(path, fresh, name, home)
     return unable.format(fault.why) if fault else None

@@ -275,6 +275,8 @@ struct Asked {
     units: BTreeSet<Unit>,
     /// When it asked.
     at: Instant,
+    /// Which ask kept this run it was, counted from one.
+    ask: u64,
 }
 
 /// What each room last asked of each source, by the room and then
@@ -285,12 +287,15 @@ pub(super) struct Rooms {
     /// Told as a unit moves, which wakes each ask held
     /// ([`Shared::room_senses_held`]) to ask again.
     moved: watch::Sender<u64>,
+    /// How many asks were kept this run, which numbers each.
+    asks: u64,
 }
 
 impl Default for Rooms {
     fn default() -> Self {
         Self {
             asked: BTreeMap::new(),
+            asks: 0,
             moved: watch::Sender::new(0),
         }
     }
@@ -392,8 +397,9 @@ impl Rooms {
             self.asked.remove(&key);
         } else {
             let units = units.iter().cloned().collect();
-            let at = Instant::now();
-            self.asked.insert(key, Asked { units, at });
+            let (at, ask) = (Instant::now(), self.asks + 1);
+            self.asks = ask;
+            self.asked.insert(key, Asked { units, at, ask });
         }
         Ok(())
     }
@@ -742,39 +748,49 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         told
     }
 
-    /// What `room` asking of `units` of `source` after the count
+    /// What `machine` asking of `units` of `source` after the count
     /// `after` is told ([`Self::room_senses`]), held until it is
     /// told something: a unit it asks of moved past `after`, one is
     /// shut to it, or `after` is past this node's count, which began
     /// again since. Each unit that moves wakes it to ask again, as
     /// does each half of [`KEPT_FOR`], which keeps what it asks of;
     /// a refusal, as when the link that asks ended, is told at once.
-    /// After [`HELD_AT_MOST`] it is told that nothing moved.
+    /// After [`HELD_AT_MOST`] it is told that nothing moved, and as
+    /// soon as that machine's later ask of `source` takes its place,
+    /// so it keeps nothing that one let go; an ask of nothing waits
+    /// on nothing, and is told at once.
     pub(in crate::node) async fn room_senses_held(
         &self,
-        (room, source): (&str, &str),
+        (machine, source): (&str, &str),
         units: &[String],
         after: u64,
         fences: &BTreeMap<String, Kind>,
     ) -> Reply {
-        let mut moved = self.sensing.tray.lock().rooms.moved.subscribe();
+        let tray = &self.sensing.tray;
+        let mut moved = tray.lock().rooms.moved.subscribe();
         let until = Instant::now() + HELD_AT_MOST;
+        let key = (machine.to_owned(), source.to_owned());
+        let kept = || tray.lock().rooms.asked.get(&key).map(|it| it.ask);
         loop {
-            let answer = self.room_senses((room, source), units, after, fences);
+            let answer = self.room_senses((machine, source), units, after, fences);
             let quiet = matches!(
                 &answer,
                 Ok(Response::MachineSensed { lines, count, shut })
                     if lines.is_empty() && shut.is_empty() && *count >= after
             );
-            if !quiet {
+            if !quiet || units.is_empty() {
                 return answer;
             }
+            let ours = kept();
             tokio::select! {
                 gone = moved.changed() => if gone.is_err() {
                     return answer;
                 },
                 () = tokio::time::sleep(KEPT_FOR / 2) => {}
                 () = tokio::time::sleep_until(until) => return answer,
+            }
+            if kept() != ours {
+                return answer;
             }
         }
     }
