@@ -1041,7 +1041,10 @@ ShellRoot {
     // The journal is told the minutes are asked for anew, his keys
     // being left to ask again: no lay wrote that line for a coming
     // back already asked for, so one that read only whether any had
-    // been asked for passed (a later council, that day).
+    // been asked for passed (a later council, that day). The door
+    // fails twice first, so the time left anew is a second failure's
+    // two minutes: after one, a count of asks read as none passed (a
+    // hand fault, that day).
     function keysSetBackWhileLeft() {
         Options.backDoor = { there: ["sh", "-c", "exit 0"], says: ["sh", "-c", "kill -9 $$"] };
         marked(false, 0, answers);
@@ -1050,26 +1053,34 @@ ShellRoot {
         typed("here", left, 6, 4);
         keysAt("here", left, left + 10 * root.minute);
         const first = key();
+        const readBehind = second => {
+            console.info("marked-away: a clock read behind, a coming back left to "
+                + "ask again");
+            keysAt("here", left, left + 5 * root.minute);
+            const behind = [key(), (piece.keysAgain - left) / root.minute];
+            Options.backDoor = door(true, 20, "nothing was marked: asked after a set back");
+            const short = typed("here", left, 6, 4);
+            keysAt("here", left, left + 10 * root.minute);
+            const due = key();
+            root.after("his keys' door to refuse once the clock read on", () => !piece.asking,
+                () => {
+                    Expect.same("a door that failed ten minutes in and again at the "
+                        + "eleventh leaves his keys to the thirteenth; the clock then "
+                        + "read at the fifth leaves them to the seventh, two minutes "
+                        + "on as a second failure is left, and asks nothing, nor do "
+                        + "the four minutes after it, short of ten since he came "
+                        + "back, and the tenth asks, three before the time first left",
+                        [first, second, behind, short, due],
+                        [true, true, [false, 7], false, true]);
+                    keysTriedAnew();
+                });
+        };
         root.after("his keys' door to fail before the clock is set back", () => !piece.asking,
             () => {
-                console.info("marked-away: a clock read behind, a coming back left to "
-                    + "ask again");
-                keysAt("here", left, left + 5 * root.minute);
-                const behind = [key(), (piece.keysAgain - left) / root.minute];
-                Options.backDoor = door(true, 20, "nothing was marked: asked after a set back");
-                const short = typed("here", left, 6, 4);
-                keysAt("here", left, left + 10 * root.minute);
-                const due = key();
-                root.after("his keys' door to refuse once the clock read on", () => !piece.asking,
-                    () => {
-                        Expect.same("a door that failed ten minutes in leaves his keys to "
-                            + "the eleventh; the clock then read at the fifth leaves "
-                            + "them to the sixth and asks nothing, nor do the four "
-                            + "minutes after it, short of ten since he came back, and "
-                            + "the tenth asks, a minute before the time first left",
-                            [first, behind, short, due], [true, [false, 6], false, true]);
-                        keysTriedAnew();
-                    });
+                keysAt("here", left, left + 11 * root.minute);
+                const second = key();
+                root.after("his keys' door to fail again before the clock is set back",
+                    () => !piece.asking, () => readBehind(second));
             });
     }
 

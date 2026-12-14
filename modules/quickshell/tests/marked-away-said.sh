@@ -343,6 +343,7 @@ $end 20: nothing was marked: asked between
 $end 20: nothing was marked: asked before his keys
 $keys 20: nothing was marked: asked before his keys$told
 $keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout
+$keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout
 $lay a coming back left to ask again
 $behind
 $keys 20: nothing was marked: asked after a set back$told
