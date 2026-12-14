@@ -18,7 +18,9 @@
 onLinux {
   # The harness's measure runs each morning in the background, catching up
   # on a morning slept through, with the store's node, and only where the
-  # harness is installed; a Mac, with no systemd, gets none.
+  # harness is installed; a Mac, with no systemd, gets none. It gives its
+  # logs' pages back at 4 GiB, ends at 5 GiB with no swap, and starts
+  # between seven and seventeen past, never on a tenth minute.
   pi-measures-each-day-in-the-background =
     let
       home = account workstation;
@@ -29,11 +31,15 @@ onLinux {
       first = value: lib.head (lib.toList value);
     in
     holds "pi-measures-each-day-in-the-background"
-      "pi's measure runs outside background.slice, not every day, misses a morning slept through, runs a node off the PATH, fails where the harness isn't installed, or reaches a Mac."
+      "pi's measure runs outside background.slice, not every day, misses a morning slept through, runs a node off the PATH, fails where the harness isn't installed, reaches a Mac, holds more than 4 GiB without giving pages back or 5 GiB at all, may swap, or may start on a tenth minute."
       (
         service.Service.Slice == "background.slice"
+        && service.Service.MemoryHigh == "4G"
+        && service.Service.MemoryMax == "5G"
+        && service.Service.MemorySwapMax == 0
         && timer.Persistent
-        && lib.hasPrefix "*-*-* " (first timer.OnCalendar)
+        && first timer.OnCalendar == "*-*-* 06:07:00"
+        && timer.RandomizedDelaySec == "10min"
         && lib.hasPrefix "${lib.getExe pkgs.nodejs} " (first service.Service.ExecStart)
         && lib.hasSuffix "/scripts/measure.ts" (first service.Unit.ConditionPathExists)
         && !(mac.systemd.user.services ? pi-measure)
