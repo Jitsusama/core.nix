@@ -701,8 +701,9 @@ A network's page: AI Spend says what its cells spent today, summed over
 those spend-watch has a figure for, with its five costliest cells under
 it, each a figure `spend:cell:<ADDRESS>`, none where spend-watch was
 read and says none of them or the network has no cell, "…" where its
-collection wasn't read at all or is the one a spend-watch on hold
-writes, as the top's AI Spend says it, and nothing while the screen is
+collection wasn't read at all, is the one a spend-watch on hold
+writes, or holds no `sessionsOver`, the cut by session a cell's figure
+is read from, as the top's AI Spend says it, and nothing while the screen is
 shared, whatever was read, where the row keeps its place with an empty
 side and its drawer leaves the fact out; Footprint sums what its cells
 hold, as figures `footprint:processor` and `footprint:memory`, and
@@ -714,7 +715,8 @@ A machine's page: AI Spend says its rent by the hour and today, as
 spend-watch's `rent` says them, then its cells' sum; a machine lent
 that rent doesn't list, or while rent is no reading of now, says "…",
 and one of Joel's own none, or "…" too where spend-watch's collection
-wasn't read at all or is the one a spend-watch on hold writes: none is
+wasn't read at all, is the one a spend-watch on hold writes or holds
+no `sessionsOver`: none is
 a figure, said only of a day that was read. While the screen is shared
 it says nothing, whatever was read, the row keeping its
 place with an empty side and its drawer leaving the fact out, since
@@ -785,9 +787,22 @@ act its lead cell's row has, but the lead's own Map and its steps; a
 lead that is no cell of the network lends it none. The closed
 orchestrators rest under Orchestrations' fold, which is headed for them
 alone where none is open: each a row of kind `closed-orchestrator`,
-muted, saying what today's Closed says of it, with no act of the
-daemon's and its record as `held.closed`, which the shell reopens it
-from.
+muted, saying that it is closed (`keep` 4) and what its quests spent
+today (`keep` 3), with no act of the daemon's and its record as
+`held.closed`, which the shell reopens it from. Where the folder its
+session ran in is gone (`held.closed.gone`) its side leads with that,
+in the words of Start Afresh and the folders said from home: "~/x is
+gone · starts in ~/y", or "~/x is gone" where its quest's start folder
+is gone too. Those words wear `hue` `text`, plain ink, so they read on
+a muted row, the row's own mark staying muted since one at rest needs
+nothing of him; they keep their place longest (`keep` 4), that it is
+closed giving way before them (`keep` 3) and the spend before both
+(`keep` 2). One with nowhere to start, which the shell gives no act of
+its own, carries its own `drawer`, titled by its name, its one fact
+Folder saying the same words: why it can be neither reopened nor
+started afresh. The shell still lists what he said to it a step in, as
+it does for any closed one. The row a search finds by name is the same
+row.
 
 A network's `held` is the `name` the node calls it by and its `shape`,
 and for a repository's network `repository` too: the key its cells'
@@ -1105,7 +1120,8 @@ its last second, which it judges each five seconds too while the
 watch is held, has no reading until cadence-spec serves it another
 that stands, or one it served ahead of the clock comes to stand, so
 a clock that then comes back into the old one's span brings no old
-count back. A reading that ran out while no
+count back; one served ahead that the clock then passes whole ran out
+too, though no pace fell inside its span. A reading that ran out while no
 watch was held is judged by its span alone.
 
 Why the watch isn't read is said in the daemon's journal, once for
@@ -1114,7 +1130,8 @@ refusal in its own words, or a cadence-spec that took the watch and
 hasn't answered it two waits on. A place cadence-spec says it has
 read whose reading ran out on a watch that is answered, or came
 with none, is said there too, once, with the two seconds, and once
-as cadence-spec reads it again. Its socket and open work's file are
+as it has a reading again, whether cadence-spec read it again or the
+clock reached one served ahead. Its socket and open work's file are
 found where systemd puts them for the units that write them, the
 runtime folder's `daemons/cadence-spec.sock` and the state folder's
 `open-work-page/count.json`, read from the daemon's environment; one
@@ -1202,13 +1219,16 @@ finds itself doing one of those asks for the row instead.
   files `$XDG_RUNTIME_DIR/portal/open/PID`, one line each, «KITTY_PID
   ADDRESS» with `-` for none; the one whose window the desk says was used
   last is asked by `ostiole --to PID ADDRESS` (0 shown, 77 refused, 69 none
-  answered, 64 asked wrongly), and one already on the cell is raised
-  unasked. (3) Else, where this desk holds the cell (its hold here, or a pi
+  answered, 64 asked wrongly), and one already on the cell is asked the
+  same ahead of it, never raised on its file's word, since an ostiole
+  killed outright leaves its file. (3) Else, where this desk holds the cell (its hold here, or a pi
   host's viewer), its own window opens as before, which the next Go To
   raises by (1). (4) Only a cell that runs on another machine opens a new
-  ostiole, or its bare join where no Ostiole is installed. A press the
-  ostiole is asked for went; what (3) or (4) then can't open is told as it
-  comes.
+  ostiole, or its bare join where no Ostiole is installed. An ostiole is
+  asked only for a cell (3) or (4) has a way to open: one with no hold
+  here, or no words to view or join it by, is refused as it's pressed. A
+  press the ostiole is asked for went; what (3) or (4) then can't open
+  all the same is told as it comes.
 - **An act is sent as served.** The shell sends the act's `ask` whole, or
   opens its `open`, and adds nothing. An act that confirms does so by the
   launcher's own Y and N, read from the act's words.

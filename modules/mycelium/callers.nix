@@ -228,7 +228,7 @@ in
   (holds ../pineapple/src/pause/carry/left.rs
     [
       "{stands} mycelium{realm} stops drop -- {} {},"
-      "format!(\" --realm {}\", typed(realm))"
+      "format!(\" --realm {}\", near(realm))"
     ]
     "stops drop"
     (

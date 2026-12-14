@@ -306,7 +306,9 @@ impl Axis {
     /// his, read and in spec: it says how many aren't counted, where
     /// it said it was read on stand-ins with none under it. With a
     /// stand-in or one of his unread among the others it is read on a
-    /// stand-in, as before.
+    /// stand-in, as before. An axis not judged whose every counted
+    /// reading judges holds one uncounted, which never judges, so that
+    /// isn't asked apart.
     fn standing(&self) -> Standing {
         let mut counted = self.readings.iter().filter(|r| !r.uncounted);
         if self.readings.iter().any(Reading::out) {
@@ -315,7 +317,7 @@ impl Axis {
             Standing::Unread
         } else if self.judged() {
             Standing::InSpec
-        } else if self.uncounted() > 0 && counted.all(Reading::judges) {
+        } else if counted.all(Reading::judges) {
             Standing::Uncounted
         } else {
             Standing::StandIn

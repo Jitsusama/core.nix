@@ -941,6 +941,10 @@ Scope {
         lostTwice = "";
         searchAsks.unasked = null;
         searchesEnded += 1;
+        // An ask afresh still out is waited for no longer: one the daemon never answers
+        // held back every later one for the shell's life, and its answer, should it
+        // come, is of a search ended and taken by nothing.
+        afresh.out = false;
         afresh.again = false;
         afresh.under = false;
     }
@@ -981,7 +985,8 @@ Scope {
             const one = stands && answer && !answer.error
                 ? Found.foundOf(words, answer) : null;
             if (one !== null && !Found.same(found, one)) {
-                for (const key of Object.keys(foundMade))
+                // Only the rows it writes otherwise: the rest are drawn as they stand.
+                for (const key of Found.rewritten(found, one))
                     delete foundMade[key];
                 found = one;
                 searched(words);
@@ -2135,6 +2140,17 @@ Scope {
         for (const key of Object.keys(made))
             delete made[key];
         placings += 1;
+    }
+
+    // Lets go of the rows made of `keys` alone, the rest kept as made, where a place knows
+    // which of its rows read what changed; says how many it let go.
+    function letGo(keys) {
+        const gone = keys.filter(key => key in made);
+        for (const key of gone)
+            unmade(key);
+        if (gone.length > 0)
+            placings += 1;
+        return gone.length;
     }
 
     // The rows whose words the clock has moved on since they were made,

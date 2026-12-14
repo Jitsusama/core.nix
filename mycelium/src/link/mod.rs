@@ -4237,7 +4237,7 @@ impl<S: Store> End<S> {
             Frame::Unrun { ask } => drop(self.runs.here.remove(&ask)),
             Frame::Feed { ask, feed } => self.fed_here(ask, feed),
             Frame::FeedTaken { ask } => self.runs.feed_taken(ask),
-            Frame::Entries { ask, asked } => self.entries_here(ask, asked),
+            Frame::Entries { ask, asked, asker } => self.entries_here(ask, asked, asker),
             Frame::Unentries { ask } => self.runs.entering.let_go(ask),
             Frame::Lend { ask, lend } => self.lend_here(ask, lend),
             Frame::Hypha {
@@ -4353,7 +4353,7 @@ impl<S: Store> End<S> {
             Frame::Stays { ask, lift } => Some(self.brake_refused(*ask, *lift)),
             Frame::Stops { ask, act } => Some(self.stop_refused(*ask, act)),
             Frame::StartsOf { ask, act } => Some(self.starts_of_refused(*ask, *act)),
-            Frame::Entries { ask, .. } => Some(self.entries_refused(*ask)),
+            Frame::Entries { ask, asker, .. } => self.entries_refused(*ask, asker.as_deref()),
             Frame::Take { ask, kind, .. } => self.build_refused(*ask, *kind, frame),
             Frame::Carry { ask, .. } => Some(self.refused(*ask, "carries nothing for")),
             Frame::End { ask, by, .. } => self.end_refused(*ask, by),

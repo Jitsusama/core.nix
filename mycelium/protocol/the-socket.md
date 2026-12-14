@@ -446,8 +446,9 @@ for an arrival that machine is asked whether it would let,
 they stand there, `{"StartsOf": act}` for the starts agents ask of
 that machine, to stop, resume or list,
 `{"Entries": {"session", "after"?, "follow"?, "last"?, "before"?,
-"lean"?}}` for a session's
-entries that machine is asked to say, or `"Update"`, and the
+"lean"?, "asker"?}}` for a session's
+entries that machine is asked to say, `asker` the id of the session
+that asks them where one does, or `"Update"`, and the
 link writes back `{"ask", "reply"}` with the other end's reply. Beside a
 `Start` whose asker waits only so long the node writes `"within"` too,
 how many milliseconds more that asker waits as the line is written,
@@ -593,7 +594,15 @@ ask of a room's starts`.
 A link says `entries` as it connects too, since one older can't
 read an `Entries`, and to one that doesn't the node answers that ask
 itself as `<machine>'s link here is too old to carry a session's
-entries`. Such an ask's `reply` is the link's own, as a run's is:
+entries`. A link says `entries_as` as it connects where it hands on
+which session asks them, since one older reads the line passing
+over its `asker` and its end asks the entries as the person's own;
+to one that doesn't the node answers an ask that names one itself
+as `<machine>'s link is too old to carry entries asked as a
+session; it carries them once this machine's way in starts a newer
+build and that machine dials again; until then ask the quest of
+the session they are of`.
+Such an ask's `reply` is the link's own, as a run's is:
 `{"Ok": {"Entering": {"machine"}}}`, or an `Err` saying why the
 other end is asked none, as where it is too old to be asked one or
 the link drops first. The link writes
@@ -2267,14 +2276,23 @@ or its `bin` can't be listed, the node refuses it, still starting but
 putting the kit on the path of nothing it starts, and says why at its
 start and in its machine's `kit`. A tool an agent could replace would
 otherwise run as every session and run that asks for it, other
-machines' among them. A kit it carries goes on each path as the folder
-it resolved to when checked, so a link repointed since changes nothing
-until the node starts again; a kit the configuration moves is best
-named by its store path, so moving it restarts the node. The check
-reaches only what the node starts from then on: a session already held
-keeps the path it was started with, a kit since refused among it,
-until it ends, and one held by an older node keeps the words it was
-started with.
+machines' among them. A kit it carries goes on a run's path as the
+folder it resolved to when checked, so a link repointed since changes
+nothing for a run until the node starts again. A session the node
+holds is told the kit by the path the node was given, read as its
+hold starts: where that is a link, the session's path follows it for
+as long as it is held, so what is laid behind the link later is what
+the session finds, and a machine laid anew is one its held sessions
+find the tools of. The check found that no account but root could
+repoint that path; what it leads to later is checked by nobody until
+the node starts again. Where the path can't be read as a hold starts,
+that hold is told the folder checked and keeps it, and the node's log
+says so, once until the path reads again. A kit named by its store
+path moves only as the node is started again, and a session held
+through that keeps the kit before. The check reaches only what the
+node starts from then on: a session already held keeps the words it
+was started with, a kit since refused among them, until it ends, and
+one held by an older node keeps the folder it was started with.
 
 Its `room` is the room it has for more work, as the harness's machine
 queue says it, since that queue is what starts work there: `said_at`,
@@ -4730,10 +4748,11 @@ says what it did, once, at the node's own socket, a maker's word:
 `{"MadeSaid": {"place", "said", "by"}}`, as `mycelium made PLACE
 stopped|started|released --by WORDS` asks it. `place` is the place the
 make's line gave, one line of at most 200 characters; the command
-takes one that opens with a dash as a place, but for one that is a
-flag of its own or `--`, so no call says a word of such a place: `-h`
-and `--help` print its help and end 0, and any other, as `-o`, `--by`
-or `--json`, ends 64. `said` is
+takes one that opens with a dash as a place where it is written after
+`--`, as `mycelium made --by WORDS -- PLACE SAID`; written bare, one
+that is a flag of the command's own, a cluster of its short letters
+or `--` is read as that flag: `-h` and `--help` print its help and end
+0, and any other, as `-o`, `--by` or `--json`, ends 64. `said` is
 `stopped`, `started` or `released`. `by` is who or what did it, in the
 maker's own words: one line of at most 200 characters once the blanks
 at its ends are gone, holding no character a log line writes as an

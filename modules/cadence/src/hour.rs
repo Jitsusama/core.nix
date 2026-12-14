@@ -523,14 +523,19 @@ fn read_realms(
     // A host just started still has cells the node hasn't listed again.
     let hosts = measures::hosts_started(now);
     let resuming = measures::resuming(hosts.as_deref(), now);
-    // Which machines over their room have nothing on them to move is
-    // read from the sessions too, so they are read first; and from none
-    // of them while a host here resumes.
-    measures.push(measures::crowded(&answers, &sessions, resuming, PLACEMENT));
-    let fallback = to.unwrap_or_default();
-    let quests = quests();
     // The kit's reader, which every tool matching mycelium's names shares.
     let here = terminal_kit::environment::machine();
+    // Which machines over their room have nothing on them to move is
+    // read from the sessions too, so they are read first; this machine
+    // is none of them while a host here resumes.
+    let hosted = measures::Hosts {
+        here: &here,
+        started: hosts.as_deref(),
+        now,
+    };
+    measures.push(measures::crowded(&answers, &sessions, &hosted, PLACEMENT));
+    let fallback = to.unwrap_or_default();
+    let quests = quests();
     measures.push(measures::carried(&sessions, &answers, &here));
     measures.push(measures::world_here(&sessions, &answers, &here));
     let (mut less, mut with) = (kept.cell_less.clone(), kept.with_cells.clone());

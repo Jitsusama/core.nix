@@ -131,7 +131,9 @@
   and Networks, Machines, Health and Footprint, a network's page and a machine's and
   the drawer of each are made as the contract writes them: the networks under their
   shapes' headings with those at rest folded and the closed orchestrators among
-  them, a repository's network naming its repository by the key its cells' trees
+  them, one whose folder is gone saying so ahead of all else at its right and, with
+  nowhere to start, in a drawer of its own,
+  a repository's network naming its repository by the key its cells' trees
   say where they name one the mesh spells as the network is named and none where
   two are spelled alike, this machine first with the idle and those out of reach
   folded and each machine saying how many cells it holds as a number, what the

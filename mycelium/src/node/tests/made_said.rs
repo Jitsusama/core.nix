@@ -337,7 +337,8 @@ async fn a_makers_word_that_a_machine_started_clears_its_stop_and_has_it_dialled
 
 // A refusal ends on the call that works, letter for letter, so a
 // place a shell would split or act on is written there as one word
-// of it; one that opens with a dash the command takes as a place.
+// of it; one that opens with a dash follows two dashes, after which
+// the command takes each word as a place or a word said.
 #[tokio::test]
 async fn a_refusal_names_its_call_with_the_place_as_one_word_of_a_shell() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -352,7 +353,8 @@ async fn a_refusal_names_its_call_with_the_place_as_one_word_of_a_shell() {
             "`mycelium made 'tern'\\''s place' stopped --by WORDS`",
         ),
         ("$(tern);", "`mycelium made '$(tern);' stopped --by WORDS`"),
-        ("-tern", "`mycelium made -tern stopped --by WORDS`"),
+        ("-tern", "`mycelium made --by WORDS -- -tern stopped`"),
+        ("--help", "`mycelium made --by WORDS -- --help stopped`"),
     ] {
         let refused = maker_says(&shared, (place, "stopped", " "), "")
             .await
