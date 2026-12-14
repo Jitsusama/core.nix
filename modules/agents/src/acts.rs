@@ -103,6 +103,13 @@ pub fn done(steer: Result<Value, String>, node: &Path) -> Value {
     }
 }
 
+/// [`done`] for an act asked on `surface`, the surface of the person's
+/// its connection was proved to come from, none where none was proved.
+/// Not yet told apart: the node is asked as [`done`] asks it.
+pub fn done_by(steer: Result<Value, String>, node: &Path, _surface: Option<&str>) -> Value {
+    done(steer, node)
+}
+
 /// The answer to an act on a machine that runs no node: why it wasn't
 /// asked, where `steer` says so, since that holds whatever would have
 /// carried it; else that nothing here steers it.
@@ -159,6 +166,7 @@ fn asked(socket: &Path, steer: &Value) -> Result<Value, Missed> {
 #[cfg(test)]
 mod tests {
     use std::os::unix::net::UnixListener;
+    use std::path::PathBuf;
     use std::thread;
 
     use super::*;
@@ -304,6 +312,100 @@ mod tests {
             (&json!("steer"), &json!("NAPPER"), &json!("wake")),
             "it asks the node to wake the session: {ask}"
         );
+    }
+
+    /// A node standing in for one steer said as its socket says one: it
+    /// reads a line, answers `reply` and gives the line it read.
+    fn wire_node(name: &str, reply: &'static str) -> (PathBuf, thread::JoinHandle<String>) {
+        let named = format!("agents-acts-{name}-{}.sock", std::process::id());
+        let socket = std::env::temp_dir().join(named);
+        let _ = std::fs::remove_file(&socket);
+        let listener = UnixListener::bind(&socket).expect("a socket to stand in for the node");
+        let node = thread::spawn(move || {
+            let (stream, _) = listener.accept().expect("the act asks the node");
+            let mut answering = stream.try_clone().expect("a stream to answer on");
+            let mut asks = BufReader::new(stream).lines();
+            let ask = asks.next().expect("a steer").expect("a line");
+            writeln!(answering, "{reply}").expect("the steer answered");
+            ask
+        });
+        (socket, node)
+    }
+
+    /// What a pause the launcher pressed is answered where the node
+    /// answers `reply`, with the line the node was asked by.
+    fn pressed(name: &str, reply: &'static str) -> (Value, Value) {
+        let (socket, node) = wire_node(name, reply);
+        let steer =
+            steer_of(&json!({"ask": "pause", "address": "p9r1ki"}), 7).expect("pause is an act");
+        let answer = done_by(steer, &socket, Some("launcher"));
+        let ask = node.join().expect("the node stood in");
+        let _ = std::fs::remove_file(&socket);
+        (answer, serde_json::from_str(&ask).unwrap_or(Value::Null))
+    }
+
+    #[test]
+    fn an_act_pressed_on_a_surface_names_it_and_says_what_the_node_laid() {
+        let (answer, ask) = pressed(
+            "laid",
+            r#"{"Ok":{"Steered":{"machine":"skiff","surface":"launcher"}}}"#,
+        );
+        assert_eq!(
+            ask,
+            json!({"Steer": {"address": "P9R1KI", "surface": "launcher",
+                "steer": {"act": "pause", "from": "joel"}}}),
+            "the node is asked as its socket says a steer, naming the surface"
+        );
+        assert_eq!(
+            answer,
+            json!({"steered": {"machine": "skiff", "surface": "launcher"}}),
+            "the answer says the surface the node laid on the steer's line"
+        );
+    }
+
+    #[test]
+    fn a_pressed_act_says_no_surface_the_node_didnt_lay() {
+        let (answer, _) = pressed("unlaid", r#"{"Ok":{"Steered":{"machine":"skiff"}}}"#);
+        assert_eq!(
+            answer,
+            json!({"steered": {"machine": "skiff"}}),
+            "a node that dropped the word, or reads none, is answered as steered alone"
+        );
+        let (answer, _) = pressed(
+            "odd",
+            r#"{"Ok":{"Steered":{"machine":"skiff","surface":7}}}"#,
+        );
+        assert_eq!(
+            answer,
+            json!({"steered": {"machine": "skiff"}}),
+            "a surface said as no word is passed on as none"
+        );
+    }
+
+    #[test]
+    fn a_pressed_act_the_node_refuses_is_refused_in_the_nodes_words() {
+        let (answer, _) = pressed("refused", r#"{"Err":"no session goes by P9R1KI"}"#);
+        assert_eq!(
+            answer,
+            json!({"error": {"code": "refused", "message": "no session goes by P9R1KI"}}),
+            "as the node's interface refuses a steer, so the shell words it as it did"
+        );
+    }
+
+    #[test]
+    fn a_pressed_act_answered_in_no_shape_read_here_may_have_gone() {
+        for (name, reply) in [
+            ("empty", "{}"),
+            ("unread", "not json"),
+            ("other", r#"{"Ok":7}"#),
+        ] {
+            let (answer, _) = pressed(name, reply);
+            assert_eq!(
+                answer["error"]["code"],
+                json!("unanswered"),
+                "the node took {reply:?}'s steer, so it isn't said not done: {answer}"
+            );
+        }
     }
 
     #[test]
