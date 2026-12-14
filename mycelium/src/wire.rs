@@ -3282,6 +3282,7 @@ mod tests {
 
     mod folders;
     mod senses;
+    mod watch;
 
     // Our council 000102: a document's kinds had no catch-all, so an
     // end that met one from a later build couldn't read the frame it
@@ -3336,34 +3337,6 @@ mod tests {
         ] {
             assert!(answered(unread.clone()).is_err(), "unread: {unread}");
         }
-    }
-
-    #[test]
-    fn a_watch_naming_no_groups_hears_only_sessions() {
-        let sessions_only = Request::Watch {
-            groups: None,
-            recent: 0,
-        };
-        for said in [
-            r#"{"Watch":{}}"#,
-            r#"{"Watch":{"groups":null}}"#,
-            r#"{"Watch":{"recent":0}}"#,
-        ] {
-            assert_eq!(
-                serde_json::from_str::<Request>(said).expect("a watch reads"),
-                sessions_only,
-                "{said}"
-            );
-        }
-        assert_eq!(
-            serde_json::to_string(&sessions_only).expect("a watch writes"),
-            r#"{"Watch":{"recent":0}}"#,
-            "a watch naming no groups says none"
-        );
-        assert!(
-            serde_json::from_str::<Request>(r#"{"Watch":{"groups":[]}}"#).is_err(),
-            "a pattern is one string, never a list"
-        );
     }
 
     // Followup 507(b): a run a node recast, saying who asked it, is read
