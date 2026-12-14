@@ -52,7 +52,7 @@ async fn parks_grouped(shared: &Shared<Memory>, holdings: &Holdings) {
 /// Skiff as a room whose session 05f6 parked, in [`ITS`] and led as
 /// [`parks_led`] has it say, and is kept by its node, as the node's
 /// last judgement of its sessions read.
-pub(super) async fn led_room(
+pub(super) async fn led_worker_machine(
     dir: &std::path::Path,
     leader: Option<&str>,
 ) -> (Shared<Memory>, Holdings) {
@@ -65,8 +65,8 @@ pub(super) async fn led_room(
 
 /// Such a room whose session 05f6 says of no session that it leads
 /// it.
-pub(super) async fn grouped_room(dir: &std::path::Path) -> (Shared<Memory>, Holdings) {
-    led_room(dir, None).await
+pub(super) async fn grouped_worker_machine(dir: &std::path::Path) -> (Shared<Memory>, Holdings) {
+    led_worker_machine(dir, None).await
 }
 
 /// Lands each of `quiet` on the room, and holds that none woke
@@ -103,7 +103,7 @@ async fn leader_wakes(shared: &Shared<Memory>, after: i64) {
 #[tokio::test]
 async fn a_line_to_a_parked_sessions_group_that_gives_no_turn_at_home_wakes_it_not() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (shared, _holdings) = led_room(dir.path(), Some("7WRKR1")).await;
+    let (shared, _holdings) = led_worker_machine(dir.path(), Some("7WRKR1")).await;
     let quiet = [
         line(1, "#all", "question"),
         line(2, "#all", "hold"),
@@ -124,7 +124,7 @@ async fn a_line_to_a_parked_sessions_group_that_gives_no_turn_at_home_wakes_it_n
 #[tokio::test]
 async fn a_pivot_or_question_to_a_group_a_parked_session_is_not_in_wakes_it_not() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (shared, _holdings) = led_room(dir.path(), Some("7WRKR1")).await;
+    let (shared, _holdings) = led_worker_machine(dir.path(), Some("7WRKR1")).await;
     let quiet = [
         line(1, "#quest/other", "pivot"),
         line(2, "#quest/other", "question"),
@@ -144,7 +144,7 @@ async fn a_pivot_or_question_to_a_group_a_parked_session_is_not_in_wakes_it_not(
 #[tokio::test]
 async fn a_pivot_or_question_a_parked_session_sent_itself_wakes_it_not() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (shared, _holdings) = led_room(dir.path(), Some("3WRKR5")).await;
+    let (shared, _holdings) = led_worker_machine(dir.path(), Some("3WRKR5")).await;
     let its_own = |after: i64, to: &str, intent: &str| {
         let mut said = line(after, to, intent);
         said["from"] = json!("3WRKR5");
@@ -177,7 +177,7 @@ async fn a_pivot_or_question_a_parked_session_sent_itself_wakes_it_not() {
 #[tokio::test]
 async fn a_pivot_that_reaches_a_parked_session_wakes_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (shared, holdings) = grouped_room(dir.path()).await;
+    let (shared, holdings) = grouped_worker_machine(dir.path()).await;
     let (_, wake, _) = hold_of(&shared);
     for (after, to) in [(1, "@3WRKR5"), (2, "#all"), (3, ITS), (4, ABOVE)] {
         let pivot = lands(&shared, &line(after, to, "pivot")).await;
@@ -221,7 +221,7 @@ async fn a_pivot_to_every_session_wakes_six_seats_a_minute_and_owes_the_rest() {
 #[tokio::test]
 async fn a_question_to_a_named_group_from_the_session_a_parked_seat_says_leads_it_wakes_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (shared, holdings) = led_room(dir.path(), Some("7WRKR1")).await;
+    let (shared, holdings) = led_worker_machine(dir.path(), Some("7WRKR1")).await;
     let (_, wake, _) = hold_of(&shared);
     for (after, to) in [(1, ITS), (2, ABOVE)] {
         let asked = lands(&shared, &line(after, to, "question")).await;
@@ -242,7 +242,7 @@ async fn a_question_to_a_named_group_from_the_session_a_parked_seat_says_leads_i
 #[tokio::test]
 async fn a_line_that_names_a_session_beside_a_group_reaches_a_parked_session_of_the_group() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (shared, holdings) = grouped_room(dir.path()).await;
+    let (shared, holdings) = grouped_worker_machine(dir.path()).await;
     let (_, wake, _) = hold_of(&shared);
     let mut pivot = line(1, ITS, "pivot");
     pivot["to"] = json!(["@OTHER1", ITS]);
@@ -267,7 +267,7 @@ async fn a_line_that_names_a_session_beside_a_group_reaches_a_parked_session_of_
 #[tokio::test]
 async fn a_question_to_a_named_group_wakes_not_a_parked_session_that_says_none_leads_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (shared, _holdings) = grouped_room(dir.path()).await;
+    let (shared, _holdings) = grouped_worker_machine(dir.path()).await;
     let (_, wake, _) = hold_of(&shared);
     wakes_none(
         &shared,
@@ -288,7 +288,7 @@ async fn a_question_to_a_named_group_wakes_not_a_parked_session_that_says_none_l
 #[tokio::test]
 async fn a_question_to_a_named_group_wakes_not_a_parked_seat_another_session_leads() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (shared, _holdings) = led_room(dir.path(), Some("other1")).await;
+    let (shared, _holdings) = led_worker_machine(dir.path(), Some("other1")).await;
     let (_, wake, _) = hold_of(&shared);
     wakes_none(
         &shared,
@@ -308,7 +308,7 @@ async fn a_question_to_a_named_group_wakes_not_a_parked_seat_another_session_lea
 #[tokio::test]
 async fn a_question_to_a_group_that_answers_a_parked_sessions_own_line_wakes_it_whoever_asks() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (shared, _holdings) = grouped_room(dir.path()).await;
+    let (shared, _holdings) = grouped_worker_machine(dir.path()).await;
     let (_, wake, _) = hold_of(&shared);
     let mut its_own = line(1, "@OTHER1", "question");
     its_own["from"] = json!("3WRKR5");
@@ -335,7 +335,7 @@ async fn a_question_to_a_group_that_answers_a_parked_sessions_own_line_wakes_it_
 async fn a_question_that_names_another_session_beside_a_group_wakes_not_a_session_its_sender_leads_not()
  {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (shared, _holdings) = grouped_room(dir.path()).await;
+    let (shared, _holdings) = grouped_worker_machine(dir.path()).await;
     let (_, wake, _) = hold_of(&shared);
     let mut beside = line(1, ITS, "question");
     beside["to"] = json!(["@OTHER1", ITS]);
@@ -365,7 +365,7 @@ pub(super) fn goes_by_elsewhere(shared: &Shared<Memory>, id: &str, names: &[&str
 #[tokio::test]
 async fn a_question_to_a_named_group_wakes_not_a_session_led_by_a_name_its_sender_goes_not_by() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (shared, _holdings) = led_room(dir.path(), Some("alt002")).await;
+    let (shared, _holdings) = led_worker_machine(dir.path(), Some("alt002")).await;
     let (_, wake, _) = hold_of(&shared);
     goes_by_elsewhere(&shared, "0a11", &["7WRKR1", "ALT001"]);
     goes_by_elsewhere(&shared, "0b22", &["OTHER9", "ALT002"]);
@@ -390,7 +390,7 @@ async fn a_question_to_a_named_group_wakes_not_a_session_led_by_a_name_its_sende
 #[tokio::test]
 async fn a_parked_session_that_names_its_leader_after_the_question_landed_is_woken_for_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (shared, holdings) = grouped_room(dir.path()).await;
+    let (shared, holdings) = grouped_worker_machine(dir.path()).await;
     let (_, wake, _) = hold_of(&shared);
     let asked = line(1, ITS, "question");
     wakes_none(&shared, std::slice::from_ref(&asked)).await;
@@ -423,7 +423,7 @@ async fn a_parked_session_that_names_its_leader_after_the_question_landed_is_wok
 async fn a_question_to_a_named_group_wakes_a_session_that_names_its_leader_by_another_of_its_names()
 {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (shared, holdings) = led_room(dir.path(), Some("alt002")).await;
+    let (shared, holdings) = led_worker_machine(dir.path(), Some("alt002")).await;
     let (_, wake, _) = hold_of(&shared);
     goes_by_elsewhere(&shared, "0a11", &["7WRKR1", "ALT002"]);
     let asked = lands(&shared, &line(1, ITS, "question")).await;
@@ -454,7 +454,7 @@ async fn a_question_to_a_named_group_wakes_a_session_that_names_its_leader_by_an
 #[tokio::test(start_paused = true)]
 async fn a_session_that_names_its_leader_once_its_node_let_the_question_go_sleeps_on_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (shared, holdings) = grouped_room(dir.path()).await;
+    let (shared, holdings) = grouped_worker_machine(dir.path()).await;
     let (_, wake, _) = hold_of(&shared);
     shared.read_messages();
     looked(&shared).await;
@@ -482,7 +482,7 @@ async fn a_session_that_names_its_leader_once_its_node_let_the_question_go_sleep
 #[tokio::test]
 async fn news_wakes_the_parked_session_its_sender_says_leads_it_by_an_address_alone() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (shared, _holdings) = grouped_room(dir.path()).await;
+    let (shared, _holdings) = grouped_worker_machine(dir.path()).await;
     let (_, wake, _) = hold_of(&shared);
     let led_by = |leader: &str| {
         let mut said = presence("0a11", "7WRKR1");
@@ -515,7 +515,7 @@ async fn news_wakes_the_parked_session_its_sender_says_leads_it_by_an_address_al
 #[tokio::test]
 async fn a_question_under_a_name_two_sessions_list_wakes_a_seat_led_by_another_name_of_either() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (shared, _holdings) = led_room(dir.path(), Some("alt002")).await;
+    let (shared, _holdings) = led_worker_machine(dir.path(), Some("alt002")).await;
     let (_, wake, _) = hold_of(&shared);
     goes_by_elsewhere(&shared, "0a11", &["7WRKR1"]);
     goes_by_elsewhere(&shared, "0b22", &["7WRKR1", "ALT002"]);
@@ -538,7 +538,7 @@ async fn a_question_under_a_name_two_sessions_list_wakes_a_seat_led_by_another_n
 #[tokio::test]
 async fn a_name_an_ended_session_listed_beside_a_leaders_address_is_no_name_of_that_leader() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (shared, _holdings) = led_room(dir.path(), Some("LEAD01")).await;
+    let (shared, _holdings) = led_worker_machine(dir.path(), Some("LEAD01")).await;
     let (_, wake, _) = hold_of(&shared);
     let mut ended = presence("0e99", "OLD002");
     ended["addresses"] = json!(["OLD002", "LEAD01"]);
@@ -562,7 +562,7 @@ async fn a_name_an_ended_session_listed_beside_a_leaders_address_is_no_name_of_t
 #[tokio::test]
 async fn a_session_whose_leader_this_node_comes_to_hold_after_its_question_is_woken_for_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (shared, _holdings) = led_room(dir.path(), Some("0a11")).await;
+    let (shared, _holdings) = led_worker_machine(dir.path(), Some("0a11")).await;
     let (_, wake, _) = hold_of(&shared);
     let asked = line(1, ITS, "question");
     wakes_none(&shared, std::slice::from_ref(&asked)).await;
@@ -589,7 +589,7 @@ async fn news_of_a_session_is_its_leaders_though_an_ended_one_that_listed_its_ad
  {
     for ended_as in ["0e99", "0011"] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let (shared, _holdings) = grouped_room(dir.path()).await;
+        let (shared, _holdings) = grouped_worker_machine(dir.path()).await;
         let (_, wake, _) = hold_of(&shared);
         let mut ended = presence(ended_as, "7WRKR1");
         ended["orchestratedBy"] = json!("OTHER1");
@@ -617,7 +617,7 @@ async fn news_of_a_session_is_its_leaders_though_an_ended_one_that_listed_its_ad
 async fn news_of_a_session_that_says_none_leads_it_is_no_leaders_by_an_ended_ones_word() {
     for ended_as in ["0e99", "0011"] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let (shared, _holdings) = grouped_room(dir.path()).await;
+        let (shared, _holdings) = grouped_worker_machine(dir.path()).await;
         let (_, wake, _) = hold_of(&shared);
         let mut ended = presence(ended_as, "7WRKR1");
         ended["orchestratedBy"] = json!("3WRKR5");
@@ -651,7 +651,7 @@ async fn news_of_a_session_that_says_none_leads_it_is_no_leaders_by_an_ended_one
 async fn news_of_one_of_two_sessions_that_each_name_a_leader_is_the_leaders_the_later_names() {
     for (first, later, wakes) in [("OTHER1", "3WRKR5", true), ("3WRKR5", "OTHER1", false)] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let (shared, _holdings) = grouped_room(dir.path()).await;
+        let (shared, _holdings) = grouped_worker_machine(dir.path()).await;
         let (_, wake, _) = hold_of(&shared);
         for (id, leader) in [("0a11", first), ("0b22", later)] {
             let mut led = presence(id, "7WRKR1");
@@ -682,7 +682,7 @@ async fn news_of_one_of_two_sessions_that_each_name_a_leader_is_the_leaders_the_
 async fn news_of_a_session_is_its_leaders_though_one_that_stands_beside_it_names_none() {
     for beside in ["0b22", "0011"] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let (shared, _holdings) = grouped_room(dir.path()).await;
+        let (shared, _holdings) = grouped_worker_machine(dir.path()).await;
         let (_, wake, _) = hold_of(&shared);
         let mut led = presence("0a11", "7WRKR1");
         led["orchestratedBy"] = json!("3WRKR5");
@@ -710,7 +710,7 @@ async fn news_of_a_session_is_its_leaders_though_one_that_stands_beside_it_names
 async fn news_of_a_session_that_ended_is_its_leaders_though_an_ended_one_beside_it_named_none() {
     for beside in ["0b22", "0011"] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let (shared, _holdings) = grouped_room(dir.path()).await;
+        let (shared, _holdings) = grouped_worker_machine(dir.path()).await;
         let (_, wake, _) = hold_of(&shared);
         let mut led = presence("0a11", "7WRKR1");
         led["orchestratedBy"] = json!("3WRKR5");

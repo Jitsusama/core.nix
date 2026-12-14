@@ -161,7 +161,7 @@ fn linked(skiff: (&Memory, &Path, &Path), tern: &Path, shares: Places) {
 /// the one session in the hold this process runs below, which it
 /// started in the agent fence, says it works on [`QUEST`]. Its own
 /// socket takes each client there as a node's does.
-fn skiff_seated(dir: &Path, socket: &Path, store: &Memory) -> Shared<Memory> {
+fn skiff_given_a_session(dir: &Path, socket: &Path, store: &Memory) -> Shared<Memory> {
     let places = shares_of_a_machine(socket, "tern");
     let given = Given {
         state: places.state.clone(),
@@ -241,7 +241,7 @@ async fn a_machines_session_runs_a_command_to_its_end_on_the_room_that_dialled_i
     declares_a_machine(&skiff);
     declares_a_machine(&tern);
     let store = Memory::default();
-    let machine = skiff_seated(dir.path(), &skiff, &store);
+    let machine = skiff_given_a_session(dir.path(), &skiff, &store);
     let mut handed = tern_runs(&tern);
     linked(
         (&store, &skiff, &machine.held),

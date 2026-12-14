@@ -51,7 +51,7 @@ fn left_for_kestrel(session: &str) -> Value {
 /// of every end began nine days ago and keeps `lines`, and which
 /// reads what seats `dir` keeps, none unless a case laid them; with
 /// the file it keeps the ends in. It has not looked.
-pub(super) fn room_keeping(
+pub(super) fn worker_machine_keeping(
     dir: &Path,
     program: Option<u32>,
     lines: &[Value],
@@ -126,7 +126,7 @@ async fn a_command_a_held_program_named_for_its_hold_seats_no_session() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let victim = old(1);
     let lines = [left_for_kestrel(&victim)];
-    let (machine, file) = room_keeping(dir.path(), Some(P4242), &lines);
+    let (machine, file) = worker_machine_keeping(dir.path(), Some(P4242), &lines);
     looks(&machine);
     tokio::task::spawn_blocking(move || {
         let command = json!(["pi", "--session", victim]);
@@ -167,7 +167,7 @@ async fn a_command_a_held_program_named_for_its_hold_seats_no_session() {
 async fn a_session_that_left_is_kept_as_left_though_said_here_before_the_node_looked() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let session = fresh(2);
-    let (machine, file) = room_keeping(dir.path(), Some(P4242), &[]);
+    let (machine, file) = worker_machine_keeping(dir.path(), Some(P4242), &[]);
     looks(&machine);
     let folder = dir.path().to_owned();
     tokio::task::spawn_blocking(move || {
@@ -204,7 +204,7 @@ async fn a_session_that_left_is_kept_as_left_though_said_here_before_the_node_lo
 async fn a_turn_for_a_session_whose_seat_is_over_forgets_no_line_that_it_left() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let session = fresh(3);
-    let (machine, file) = room_keeping(dir.path(), Some(P4242), &[]);
+    let (machine, file) = worker_machine_keeping(dir.path(), Some(P4242), &[]);
     looks(&machine);
     let folder = dir.path().to_owned();
     tokio::task::spawn_blocking(move || {
@@ -246,7 +246,7 @@ async fn a_turn_for_a_session_whose_seat_is_over_forgets_no_line_that_it_left() 
 async fn an_old_holds_end_ends_no_session_running_in_a_hold_the_list_leaves_out() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let session = fresh(4);
-    let (machine, file) = room_keeping(dir.path(), Some(P4242), &[]);
+    let (machine, file) = worker_machine_keeping(dir.path(), Some(P4242), &[]);
     looks(&machine);
     let folder = dir.path().to_owned();
     tokio::task::spawn_blocking(move || {
@@ -279,7 +279,7 @@ async fn the_first_look_of_all_seats_no_session_kept_as_having_left() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let victim = old(5);
     let lines = [left_for_kestrel(&victim)];
-    let (machine, file) = room_keeping(dir.path(), Some(P4242), &lines);
+    let (machine, file) = worker_machine_keeping(dir.path(), Some(P4242), &lines);
     tokio::task::spawn_blocking(move || {
         let _present = says(&machine, &victim);
         looks(&machine);
@@ -304,7 +304,7 @@ async fn a_hold_its_program_named_is_so_still_past_a_gap_in_the_list_and_a_node_
     let dir = tempfile::tempdir().expect("a temporary folder");
     let victim = old(6);
     let lines = [left_for_kestrel(&victim)];
-    let (machine, file) = room_keeping(dir.path(), Some(P4242), &lines);
+    let (machine, file) = worker_machine_keeping(dir.path(), Some(P4242), &lines);
     looks(&machine);
     let sessions_kept = dir.path().join("seats-work.jsonl");
     tokio::task::spawn_blocking(move || {
@@ -339,7 +339,7 @@ async fn a_hold_its_program_named_is_so_still_past_a_gap_in_the_list_and_a_node_
 async fn a_turn_forgets_no_line_that_its_session_left_while_its_seat_lives() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let seat = fresh(7);
-    let (machine, file) = room_keeping(dir.path(), Some(P4242), &[]);
+    let (machine, file) = worker_machine_keeping(dir.path(), Some(P4242), &[]);
     looks(&machine);
     tokio::task::spawn_blocking(move || {
         let _present = says(&machine, &seat);
@@ -380,7 +380,7 @@ async fn a_turn_forgets_no_line_that_its_session_left_while_its_seat_lives() {
 async fn a_turn_keeps_no_session_whose_hold_is_over_from_being_judged_as_having_left() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let session = fresh(8);
-    let (machine, file) = room_keeping(dir.path(), Some(P4242), &[]);
+    let (machine, file) = worker_machine_keeping(dir.path(), Some(P4242), &[]);
     looks(&machine);
     tokio::task::spawn_blocking(move || {
         let present = says(&machine, &session);
@@ -416,7 +416,7 @@ async fn a_hold_is_marked_as_it_is_found_whatever_becomes_of_the_naming() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let victim = old(12);
     let lines = [left_for_kestrel(&victim)];
-    let (machine, file) = room_keeping(dir.path(), Some(P4242), &lines);
+    let (machine, file) = worker_machine_keeping(dir.path(), Some(P4242), &lines);
     looks(&machine);
     tokio::task::spawn_blocking(move || {
         let refused = client_of(&machine).ask(&json!({"AgainOwn": {"command": ["bash"]}}));
@@ -444,7 +444,7 @@ async fn seats_that_cant_be_read_have_no_holds_command_seat_a_session() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let victim = old(13);
     let lines = [left_for_kestrel(&victim)];
-    let (mut machine, file) = room_keeping(dir.path(), Some(P4242), &lines);
+    let (mut machine, file) = worker_machine_keeping(dir.path(), Some(P4242), &lines);
     let unread = dir.path().join("seats-unread.jsonl");
     fs::create_dir(&unread).expect("a folder where the seats are kept");
     machine.seats = Arc::new(seats::kept_in(&unread));
@@ -475,7 +475,7 @@ async fn seats_that_cant_be_read_have_no_holds_command_seat_a_session() {
 async fn an_old_seats_end_ends_no_session_a_living_holds_command_names() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let session = fresh(9);
-    let (machine, file) = room_keeping(dir.path(), Some(P4343), &[]);
+    let (machine, file) = worker_machine_keeping(dir.path(), Some(P4343), &[]);
     looks(&machine);
     let folder = dir.path().to_owned();
     tokio::task::spawn_blocking(move || {
@@ -518,7 +518,7 @@ async fn an_old_seats_end_ends_no_session_a_living_holds_command_names() {
 async fn a_session_that_refused_its_carry_and_runs_here_again_is_forgotten_as_ended() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let seat = fresh(10);
-    let (mut machine, file) = room_keeping(dir.path(), Some(P4242), &[]);
+    let (mut machine, file) = worker_machine_keeping(dir.path(), Some(P4242), &[]);
     let scratch = dir.path().join("scratch");
     machine.scratch = Some(scratch.clone());
     let handover = through::handover(&scratch, "QEST-20261115-HARBOR", &machine.hostname);
@@ -559,7 +559,7 @@ async fn a_session_that_refused_its_carry_and_runs_here_again_is_forgotten_as_en
 async fn a_turn_lets_a_session_stand_whose_hold_lives() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let seat = fresh(11);
-    let (machine, file) = room_keeping(dir.path(), Some(P4242), &[]);
+    let (machine, file) = worker_machine_keeping(dir.path(), Some(P4242), &[]);
     looks(&machine);
     tokio::task::spawn_blocking(move || {
         let _present = says(&machine, &seat);
@@ -595,7 +595,7 @@ async fn a_turn_lets_a_session_stand_whose_hold_lives() {
 async fn a_turn_forgets_the_end_of_a_session_whose_hold_lives() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let seat = fresh(14);
-    let (machine, file) = room_keeping(dir.path(), Some(P4242), &[]);
+    let (machine, file) = worker_machine_keeping(dir.path(), Some(P4242), &[]);
     looks(&machine);
     tokio::task::spawn_blocking(move || {
         let mut said = presence(&seat, "7WRKR1");
@@ -637,7 +637,7 @@ async fn a_turn_forgets_the_end_of_a_session_whose_hold_lives() {
 async fn a_session_a_living_holds_command_names_is_judged_as_having_left_all_the_same() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let session = fresh(15);
-    let (machine, file) = room_keeping(dir.path(), Some(P4343), &[]);
+    let (machine, file) = worker_machine_keeping(dir.path(), Some(P4343), &[]);
     looks(&machine);
     tokio::task::spawn_blocking(move || {
         let present = says(&machine, &session);
@@ -670,7 +670,7 @@ async fn a_session_a_living_holds_command_names_is_judged_as_having_left_all_the
 async fn an_end_noted_while_the_hold_that_names_a_session_was_left_out_is_forgotten() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let session = fresh(16);
-    let (machine, file) = room_keeping(dir.path(), Some(P4343), &[]);
+    let (machine, file) = worker_machine_keeping(dir.path(), Some(P4343), &[]);
     looks(&machine);
     let folder = dir.path().to_owned();
     tokio::task::spawn_blocking(move || {
@@ -719,7 +719,7 @@ async fn an_end_noted_while_the_hold_that_names_a_session_was_left_out_is_forgot
 async fn a_session_another_machine_speaks_of_is_kept_as_left_whatever_hold_names_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let session = fresh(17);
-    let (machine, file) = room_keeping(dir.path(), Some(P4343), &[]);
+    let (machine, file) = worker_machine_keeping(dir.path(), Some(P4343), &[]);
     looks(&machine);
     tokio::task::spawn_blocking(move || {
         let present = says(&machine, &session);
@@ -755,7 +755,7 @@ async fn a_session_another_machine_speaks_of_is_kept_as_left_whatever_hold_names
 async fn one_kept_as_having_left_stays_so_whatever_hold_names_it_once_its_carry_is_cleared() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let session = fresh(18);
-    let (machine, file) = room_keeping(dir.path(), Some(P4343), &[]);
+    let (machine, file) = worker_machine_keeping(dir.path(), Some(P4343), &[]);
     looks(&machine);
     tokio::task::spawn_blocking(move || {
         let present = says(&machine, &session);

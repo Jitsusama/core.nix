@@ -12,11 +12,11 @@
 
 use super::super::worker::tests::presence;
 use super::carried_beside::{as_its_links_end, skiff_seated_saying_a_host, tells_its_session};
-use super::carries_itself::{listed, skiff_room};
+use super::carries_itself::{listed, skiff_worker_machine};
 use super::carry_failed::{carried_on, carry_fails};
 use super::far::{skiff_asking_tern, tern_keeping_what_it_is_asked};
 use super::makers::{BESIDE, Keeps, MAKER, a_machine, declaring_none, relayed_as};
-use super::weighed::skiff_seated;
+use super::weighed::skiff_given_a_session;
 use super::*;
 
 /// The quest the sessions these tests carry are in.
@@ -555,7 +555,7 @@ async fn a_session_brought_back_names_no_starter_where_its_failed_carry_kept_non
 async fn a_carrys_line_keeps_what_its_node_judged_over_any_word_handed_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let mut machine = skiff_room(dir.path(), &store);
+    let mut machine = skiff_worker_machine(dir.path(), &store);
     // Its book says KESTRL started the hold the seat runs in.
     let booked = json!({"at": 1, "by": {"Agent": "fence"}, "started_by": "KESTRL",
                         "machine": "skiff", "held": "5e551011"});
@@ -1371,7 +1371,7 @@ async fn a_carrys_line_keeps_the_starter_of_the_hold_its_sessions_process_runs_i
 async fn the_persons_carry_of_a_machines_session_says_the_starter_the_machines_book_names() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let node = skiff_seated(dir.path(), &store).await;
+    let node = skiff_given_a_session(dir.path(), &store).await;
     let seat = listed(&node, "01b2");
     assert_eq!(
         seat.held.as_deref(),
@@ -1574,7 +1574,7 @@ async fn a_seat_saying_a_host_whose_hold_seats_another_too_leaves_with_no_starte
 async fn a_seat_saying_no_host_keeps_its_starter_though_its_hold_seated_another_before() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let node = skiff_seated(dir.path(), &store).await;
+    let node = skiff_given_a_session(dir.path(), &store).await;
     let mut asked = as_its_links_end(dir.path(), &node);
     sessions_in_its_hold(&mut asked, &[("01b2", false), ("01c3", false)]);
     asked.starts = two_booked(&dir.path().join("work.sock"));

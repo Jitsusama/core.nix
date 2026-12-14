@@ -8,7 +8,7 @@
 use super::carried_beside::as_its_links_end;
 use super::carries_itself::told_its_session;
 use super::seated::QUEST;
-use super::weighed::skiff_seated;
+use super::weighed::skiff_given_a_session;
 use super::*;
 
 /// The unit the program that asks runs in, on kestrel.
@@ -58,7 +58,7 @@ fn untold(dir: &Path) -> bool {
 async fn a_machines_node_carries_its_session_beside_as_a_program_on_its_maker_asks() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let machine = skiff_seated(dir.path(), &store).await;
+    let machine = skiff_given_a_session(dir.path(), &store).await;
     let end = as_its_links_end(dir.path(), &machine);
     let before = crate::lines::said().len();
     let told = answered(&end, Ok(asks("tern"))).await;
@@ -144,7 +144,7 @@ async fn a_machines_node_carries_its_session_beside_as_a_program_on_its_maker_as
 async fn a_programs_carry_is_believed_only_as_its_makers_word_handed_on() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let machine = skiff_seated(dir.path(), &store).await;
+    let machine = skiff_given_a_session(dir.path(), &store).await;
     let end = as_its_links_end(dir.path(), &machine);
     let unbelieved = "this asker isn't believed to hand on that machine's word";
     // No process stands behind this ask, so it is judged an agent's.
@@ -192,7 +192,7 @@ async fn a_programs_carry_is_believed_only_as_its_makers_word_handed_on() {
 async fn a_session_is_told_nothing_of_a_programs_carry_its_node_would_not_carry() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let machine = skiff_seated(dir.path(), &store).await;
+    let machine = skiff_given_a_session(dir.path(), &store).await;
     let end = as_its_links_end(dir.path(), &machine);
     for to in ["heron", "kestrel", "skiff"] {
         let told = answered(&end, Ok(asks(to))).await;
@@ -259,7 +259,7 @@ async fn a_session_is_told_nothing_of_a_programs_carry_its_node_would_not_carry(
 async fn a_programs_carry_gives_nothing_again_that_a_person_took_back() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let machine = skiff_seated(dir.path(), &store).await;
+    let machine = skiff_given_a_session(dir.path(), &store).await;
     let end = as_its_links_end(dir.path(), &machine);
     let shares = machine.shares.clone().expect("skiff shares quests");
     shares.take_back("tern", QUEST).expect("taken back by hand");

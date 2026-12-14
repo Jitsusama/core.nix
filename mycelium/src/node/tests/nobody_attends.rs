@@ -15,7 +15,7 @@
 use super::super::worker::tests::{presence, worker_within};
 use super::begins_again::looks_and_begins_none;
 use super::begins_again::{asked, begun, booked_last, booted, judged, left_by_a_boot, line};
-use super::carries_itself::{listed, skiff_room};
+use super::carries_itself::{listed, skiff_worker_machine};
 use super::carry_failed::carried_on;
 use super::far::{skiff_asking_tern, tern_keeping_what_it_is_asked};
 use super::makers::{BESIDE, Keeps, MAKER, a_machine, declaring_none, relayed_as};
@@ -356,7 +356,7 @@ async fn a_carrys_line_keeps_that_nobody_attends_its_session_as_the_book_says_it
     ] {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let store = Memory::default();
-        let machine = skiff_room(dir.path(), &store);
+        let machine = skiff_worker_machine(dir.path(), &store);
         booked_here(&machine, &asked_just_now(unattended));
         store.start_here("01b2", presence("01b2", "7WRKR1"), true);
         machine.read_sessions();

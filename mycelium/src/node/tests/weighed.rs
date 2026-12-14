@@ -12,7 +12,7 @@
 use super::carried::{carried, heard};
 use super::carried_beside::{as_its_links_end, tells_its_session};
 use super::carries_itself::{
-    Seated, asks as session_asks, carry_to, listed, skiff_seated_alone, told_its_session,
+    Seated, asks as session_asks, carry_to, listed, skiff_given_a_session_alone, told_its_session,
 };
 use super::room_eases::{its_session_to_tern, shares_its_quest};
 use super::seated::QUEST;
@@ -94,12 +94,12 @@ pub(super) fn heron_given(dir: &Path) {
     fs::write(mark.join("given"), "").expect("kestrel said heron was given the quest");
 }
 
-/// Skiff with its seat ([`skiff_seated_alone`]), where tern and
+/// Skiff with its seat ([`skiff_given_a_session_alone`]), where tern and
 /// heron each answer an arrival skiff weighs that they would let
 /// it ([`weighs_beside`]): the room every test of a carry between
 /// rooms stands in, but those of the ask itself.
-pub(super) async fn skiff_seated(dir: &Path, store: &Memory) -> Seated {
-    let machine = skiff_seated_alone(dir, store).await;
+pub(super) async fn skiff_given_a_session(dir: &Path, store: &Memory) -> Seated {
+    let machine = skiff_given_a_session_alone(dir, store).await;
     for beside in ["tern", "heron"] {
         drop(weighs_beside(&machine, beside, Some(WEIGHED)).await);
     }
@@ -161,7 +161,7 @@ const UNSAID: &str = "7WRKR1 isn't carried to tern, and still runs here: tern wa
 async fn a_machine_asks_the_room_beside_once_before_its_session_is_told_and_carries_on_its_yes() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let machine = skiff_seated_alone(dir.path(), &store).await;
+    let machine = skiff_given_a_session_alone(dir.path(), &store).await;
     let mut asks = weighs_beside(&machine, "tern", Some(WEIGHED)).await;
     let end = as_its_links_end(dir.path(), &machine);
     let told = answered(&end, Ok(asks_tern())).await;
@@ -212,7 +212,7 @@ async fn a_machine_asks_the_room_beside_once_before_its_session_is_told_and_carr
 async fn a_no_from_the_room_beside_refuses_the_carry_with_its_session_told_nothing() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let machine = skiff_seated_alone(dir.path(), &store).await;
+    let machine = skiff_given_a_session_alone(dir.path(), &store).await;
     let no = r#"{"Err":"tern would start no arrival for skiff: its launcher is away"}"#;
     let mut asks = weighs_beside(&machine, "tern", Some(no)).await;
     let end = as_its_links_end(dir.path(), &machine);
@@ -230,7 +230,7 @@ async fn a_no_from_the_room_beside_refuses_the_carry_with_its_session_told_nothi
     // Any answer but the one word is no yes.
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let machine = skiff_seated_alone(dir.path(), &store).await;
+    let machine = skiff_given_a_session_alone(dir.path(), &store).await;
     let _asks = weighs_beside(&machine, "tern", Some(r#"{"Ok":"Noted"}"#)).await;
     let end = as_its_links_end(dir.path(), &machine);
     let told = asked_of(&end).await;
@@ -246,7 +246,7 @@ async fn a_machine_beside_with_no_link_or_one_too_old_to_weigh_is_carried_no_ses
     // No link to tern stands at all.
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let machine = skiff_seated_alone(dir.path(), &store).await;
+    let machine = skiff_given_a_session_alone(dir.path(), &store).await;
     let end = as_its_links_end(dir.path(), &machine);
     let told = asked_of(&end).await;
     assert!(
@@ -257,7 +257,7 @@ async fn a_machine_beside_with_no_link_or_one_too_old_to_weigh_is_carried_no_ses
     // Tern's end is of a build from before the ask.
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let machine = skiff_seated_alone(dir.path(), &store).await;
+    let machine = skiff_given_a_session_alone(dir.path(), &store).await;
     let older = json!({"Carry": {"machine": "tern", "reopens": true, "unbegun": true}});
     let (mut lines, _writing) = carried(&machine, &older).await;
     let end = as_its_links_end(dir.path(), &machine);
@@ -278,7 +278,7 @@ async fn a_machine_beside_with_no_link_or_one_too_old_to_weigh_is_carried_no_ses
 async fn a_machine_beside_that_answers_nothing_in_time_is_carried_no_session() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let machine = skiff_seated_alone(dir.path(), &store).await;
+    let machine = skiff_given_a_session_alone(dir.path(), &store).await;
     let mut asks = weighs_beside(&machine, "tern", None).await;
     let end = as_its_links_end(dir.path(), &machine);
     let began = std::time::Instant::now();
@@ -316,7 +316,7 @@ pub(super) fn asks_heron() -> Request {
 async fn a_machine_beside_that_answers_nothing_holds_no_other_carry_back() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let machine = skiff_seated_alone(dir.path(), &store).await;
+    let machine = skiff_given_a_session_alone(dir.path(), &store).await;
     heron_given(dir.path());
     let (mut asks, says) = weighs_when_told(&machine, "tern").await;
     drop(weighs_beside(&machine, "heron", Some(WEIGHED)).await);
@@ -353,7 +353,7 @@ async fn a_machine_beside_that_answers_nothing_holds_no_other_carry_back() {
 async fn a_yes_that_comes_once_its_session_was_told_another_carry_lets_none() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let machine = skiff_seated_alone(dir.path(), &store).await;
+    let machine = skiff_given_a_session_alone(dir.path(), &store).await;
     heron_given(dir.path());
     let (mut asks, says) = weighs_when_told(&machine, "tern").await;
     drop(weighs_beside(&machine, "heron", Some(WEIGHED)).await);
@@ -404,7 +404,7 @@ async fn a_yes_that_comes_once_its_session_was_told_another_carry_lets_none() {
 async fn a_yes_lets_no_carry_but_the_one_its_room_was_asked_of() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let machine = skiff_seated(dir.path(), &store).await;
+    let machine = skiff_given_a_session(dir.path(), &store).await;
     heron_given(dir.path());
     let session = listed(&machine, "01b2");
     let asked = Ask::of(&session, "7WRKR1", (QUEST, "tern"), ("7WRKR1", WHY));
@@ -447,7 +447,7 @@ async fn a_yes_lets_no_carry_but_the_one_its_room_was_asked_of() {
 async fn a_session_that_asks_its_carry_again_while_its_room_is_asked_costs_that_machine_one_ask() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let machine = skiff_seated_alone(dir.path(), &store).await;
+    let machine = skiff_given_a_session_alone(dir.path(), &store).await;
     let (mut asks, says) = weighs_when_told(&machine, "tern").await;
     let first = session_asks(&machine, carry_to("tern"));
     tokio::pin!(first);
@@ -491,7 +491,7 @@ async fn a_session_that_asks_its_carry_again_while_its_room_is_asked_costs_that_
 async fn a_looks_carry_sees_the_persons_stop_made_while_its_room_was_asked() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let machine = skiff_seated_alone(dir.path(), &store).await;
+    let machine = skiff_given_a_session_alone(dir.path(), &store).await;
     shares_its_quest(dir.path());
     let (mut asks, says) = weighs_when_told(&machine, "tern").await;
     let chosen = its_session_to_tern();
@@ -526,7 +526,7 @@ async fn a_looks_carry_sees_the_persons_stop_made_while_its_room_was_asked() {
 async fn a_machine_beside_whose_link_rests_is_waited_on_ten_seconds_with_its_dial() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let machine = skiff_seated_alone(dir.path(), &store).await;
+    let machine = skiff_given_a_session_alone(dir.path(), &store).await;
     assert!(
         machine.at_rest.ask("tern", "nothing keeps it"),
         "its rest is asked"
@@ -572,7 +572,7 @@ fn tern_says_of_arrivals(store: &Memory, word: Option<Value>) {
 async fn a_carry_to_ease_a_machine_that_its_own_disk_refuses_asks_the_room_beside_nothing() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let machine = skiff_seated_alone(dir.path(), &store).await;
+    let machine = skiff_given_a_session_alone(dir.path(), &store).await;
     let mut asks = weighs_beside(&machine, "tern", Some(WEIGHED)).await;
     assert_eq!(
         machine.carry_to_ease(&its_session_to_tern(), None).await,
@@ -596,7 +596,7 @@ async fn a_machine_beside_that_doesnt_declare_its_launcher_takes_an_arrival_is_c
 {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let machine = skiff_seated_alone(dir.path(), &store).await;
+    let machine = skiff_given_a_session_alone(dir.path(), &store).await;
     let mut asks = weighs_beside(&machine, "tern", Some(WEIGHED)).await;
     let end = as_its_links_end(dir.path(), &machine);
     let undeclared = "7WRKR1 isn't carried to tern: tern, a room beside this one, doesn't say \
@@ -646,7 +646,7 @@ const FAULTS: [(&str, &str); 3] = [
 /// record skiff tells its rooms beside by reads with `fault`, one
 /// of [`FAULTS`] by its name.
 async fn skiff_unread(dir: &Path, store: &Memory, fault: &str) -> Seated {
-    let machine = skiff_seated_alone(dir, store).await;
+    let machine = skiff_given_a_session_alone(dir, store).await;
     drop(weighs_beside(&machine, "tern", Some(WEIGHED)).await);
     let state = dir.join("places").join("state");
     match fault {

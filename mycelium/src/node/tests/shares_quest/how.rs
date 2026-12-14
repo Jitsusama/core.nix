@@ -12,7 +12,7 @@ use super::*;
 async fn a_sessions_share_is_answered_how_the_quest_stands_in_a_word() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let skiff = skiff_seated_alone(dir.path(), &store).await;
+    let skiff = skiff_given_a_session_alone(dir.path(), &store).await;
     let top = "QEST-20261212-TOP001";
     let child = "QEST-20261212-CHLD01";
     made_here(dir.path(), MADE);
