@@ -362,6 +362,17 @@ mod tests {
         }
     }
 
+    /// The next thing said of a log just written whole. A log is
+    /// made, or cut, before its entries are written, so one read
+    /// between the two is said as a talk of nothing that then
+    /// gains them: either way it is told as the talk's newest.
+    fn written(said: &Receiver<Said>) -> (&'static str, String, Option<Before>) {
+        match next(said) {
+            ("newest", held, before) if held.is_empty() => ("newest", next(said).1, before),
+            told => told,
+        }
+    }
+
     #[test]
     fn a_talk_is_said_its_newest_then_what_it_gains_and_what_is_before_as_asked() {
         let folder = Folder::of("talk-read");
@@ -389,7 +400,7 @@ mod tests {
         // Its log written anew is read anew.
         folder.log(LOG, None, &[typed("e9", "New")]);
         let anew = ("newest", "e9".to_owned(), Some(Before::Nothing));
-        assert_eq!(next(&said), anew, "a log written anew");
+        assert_eq!(written(&said), anew, "a log written anew");
         drop(talk);
         let ended = said.recv_timeout(SOON);
         assert_eq!(
@@ -413,7 +424,7 @@ mod tests {
         assert_eq!(next(&said), ("failed", "Absent".to_owned(), None), "an ask");
         folder.log(LOG, None, &[typed("e1", "One")]);
         let newest = ("newest", "e1".to_owned(), Some(Before::Nothing));
-        assert_eq!(next(&said), newest, "its first message");
+        assert_eq!(written(&said), newest, "its first message");
     }
 
     #[test]
