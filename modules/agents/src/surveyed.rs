@@ -159,6 +159,7 @@ fn surveying_with<R>(realm: &Realm, closed: &[Value], read: impl FnOnce(&Survey)
         holds: &holds,
         slices: &slices,
         rent: Rent::read(spend, realm.now_ms),
+        rent_lapsed: Rent::lapsed(spend, realm.now_ms),
         spent: &|session| spent(spend, session),
         landed: &landed,
         acts_of: &|lead| acts_of(realm, lead),
@@ -349,25 +350,32 @@ pub fn networks_part(realm: &Realm) -> Part {
 /// Home's say what the machines cost an hour, and its own drawer says
 /// today's rent and this month's after, each in spend-watch's own
 /// words, and folds away the notes of what those figures leave out.
+/// Where the rent it holds is no reading of now, Rent is a fact that
+/// says so, Home's too, over the same notes, which say why (B3QV1X's
+/// ruling, 2026-12-14: an ill known is said where he looks for it).
 #[must_use]
 pub fn machines_part(realm: &Realm) -> Part {
     surveying(realm, |survey| {
         let mut part = part(realm, "machines", machines_place::glance(survey));
-        let Some(rent) = survey.rent else {
+        let spoken = survey.spoken;
+        let name = |thing: &str| spoken.name(&format!("agents:spend:{thing}"));
+        let left_out = if let Some(rent) = survey.rent {
+            let fact = |thing: &str, figure: &str| {
+                Some(json!({"name": name(thing), "said": rent.said(figure)?}))
+            };
+            let more = [fact("rent-today", "today"), fact("rent-month", "month")];
+            part.drawn = more.into_iter().flatten().collect();
+            rent.notes()
+        } else if let Some(notes) = &survey.rent_lapsed {
+            let unread = json!({"name": name("rent"), "said": spoken.unread()});
+            part.facts.push(unread);
+            notes.clone()
+        } else {
             return part;
         };
-        let spoken = survey.spoken;
-        let fact = |thing: &str, figure: &str| {
-            let name = spoken.name(&format!("agents:spend:{thing}"));
-            Some(json!({"name": name, "said": rent.said(figure)?}))
-        };
-        let more = [fact("rent-today", "today"), fact("rent-month", "month")];
-        part.drawn = more.into_iter().flatten().collect();
-        let note = spoken.name("agents:spend:rent-note");
-        let notes = rent.notes().into_iter();
-        part.nerd = notes
-            .map(|said| json!({"name": note, "said": said, "words": true}))
-            .collect();
+        let note = name("rent-note");
+        let folded = |said: String| json!({"name": note, "said": said, "words": true});
+        part.nerd = left_out.into_iter().map(folded).collect();
         part
     })
 }
@@ -815,7 +823,43 @@ mod tests {
     }
 
     #[test]
-    fn rent_that_is_stale_absent_or_on_a_shared_screen_is_said_nowhere() {
+    fn rent_held_that_is_no_reading_of_now_says_so_over_its_notes() {
+        let stale = contract::inputs_but(|realm| {
+            realm["spend"]["rent"]["seen"] = json!("2026-12-14T10:59:59Z");
+        });
+        let records = made(&stale, &["mycelium", "drawer:mycelium:machines"]);
+        let row = &keyed(&records, "row:mycelium:machines")["row"];
+        assert_eq!(
+            row["side"].as_array().map(Vec::len),
+            Some(2),
+            "the row says no rate spend-watch no longer stands by"
+        );
+        assert_eq!(row["drawer"], json!("drawer:mycelium:machines"));
+        let drawer = &keyed(&records, "drawer:mycelium:machines")["drawer"];
+        assert_eq!(
+            drawer["facts"],
+            json!([
+                {"name": "Machines", "said": "5 hold cells \u{b7} 37% of 400 cores"},
+                {"name": "Rent", "said": "\u{2026}"},
+            ]),
+            "its drawer says rent is unread, where he looks for it"
+        );
+        assert_eq!(
+            drawer["nerd"].as_array().map(Vec::len),
+            Some(2),
+            "over spend-watch's notes, which say why"
+        );
+        let homes = made(&stale, &["summary:mycelium"]);
+        let facts = &keyed(&homes, "summary:mycelium")["summary"]["drawer"]["facts"];
+        let rent = json!({"name": "Rent", "said": "\u{2026}"});
+        assert!(
+            facts.as_array().is_some_and(|facts| facts.contains(&rent)),
+            "and Home's says the same: {facts}"
+        );
+    }
+
+    #[test]
+    fn rent_that_is_stale_absent_or_on_a_shared_screen_says_no_figure_anywhere() {
         let places = [
             "mycelium",
             "summary:mycelium",
@@ -840,7 +884,22 @@ mod tests {
         });
         let mut shared = contract::inputs();
         shared.sharing = true;
-        let cases = [("stale", stale), ("absent", absent), ("shared", shared)];
+        let lapsed = said(&stale, &places);
+        let figures = [
+            "an hour",
+            "Rent Today",
+            "Rent This Month",
+            "Rented Since",
+            "loose disks",
+            "Made For",
+        ];
+        for figure in figures {
+            assert!(
+                !lapsed.contains(figure),
+                "stale, nothing says {figure}: {lapsed}"
+            );
+        }
+        let cases = [("absent", absent), ("shared", shared)];
         for (why, inputs) in cases {
             let said = said(&inputs, &places);
             for word in [

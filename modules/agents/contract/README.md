@@ -724,10 +724,13 @@ which is kept longest (`keep` 2).
 Rent is a reading of now only while its last sample (`seen`) is within
 an hour of the daemon's clock, or up to five minutes ahead of it: the
 file bears no stamp of spend-watch's pass, and a watch that stopped
-leaves its last rate standing. Where rent is absent, older than that,
-or the screen is shared, nothing of it is said anywhere, and never a
-zero. Every amount is said as about, to the cent under ten dollars,
-and one under half a cent is not said.
+leaves its last rate standing. Where rent is older than that, no
+figure of it is said anywhere, and never a zero: Machines on the top
+then gives the fact Rent saying "…", to its drawer and to Home's, over
+spend-watch's notes as `nerd`, which say why. Where the collection
+holds no rent, or the screen is shared, nothing of it is said at all.
+Every amount is said as about, to the cent under ten dollars, and one
+under half a cent is not said.
 
 A machine is matched to rent by its name, letter for letter, which is
 the cloud's name for it. Three things are known wrong in every figure
@@ -739,8 +742,8 @@ Two more follow from reading a sample: a machine stopped or made since
 the last one says its old rate, or none, until the next, up to an hour
 where the sampler is late; and a running machine whose shape the table
 doesn't price is said at its disks' rate alone, which only a note in
-Machines' drawer tells. When the sampler stops, every figure goes
-within the hour and the notes go with them: nothing here says why.
+Machines' drawer tells. When spend-watch itself stops, the notes are
+its last and say nothing of that; Health's Budgets goes unread then.
 
 ## Footprint
 

@@ -76,6 +76,10 @@ pub struct Survey<'a> {
     /// What the machines rented for the work cost; none where
     /// spend-watch says none, or none that is a reading of now.
     pub rent: Option<Rent<'a>>,
+    /// Spend-watch's notes on rent it holds that is no reading of now,
+    /// which say why no figure of it is said; none where it holds no
+    /// rent, or holds a reading of now.
+    pub rent_lapsed: Option<Vec<String>>,
     /// What a session spent today, in dollars, by pi's id for it, and
     /// whether that is an estimate; none where spend-watch says none.
     pub spent: &'a dyn Fn(&str) -> Option<(f64, bool)>,
@@ -586,6 +590,7 @@ pub(crate) mod fixture {
                 words: &self.words,
                 slices: &self.slices,
                 rent: Rent::read(Some(self.spend()), NOW),
+                rent_lapsed: Rent::lapsed(Some(self.spend()), NOW),
                 machines: of("machine"),
                 networks: of("network"),
                 cells: &CELLS,

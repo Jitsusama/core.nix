@@ -9,7 +9,8 @@
 //! stopped leaves its last rate standing, so rent is read only while
 //! the last sample of the cloud's list (`seen`) is within the hour
 //! spend-watch itself holds a rate to; past that, or with no sample
-//! read, nothing of rent is said anywhere, and never a zero. Every
+//! read, no figure of rent is said anywhere, and never a zero: only
+//! its notes are kept, for Machines to say why with. Every
 //! figure is priced by a table and read from no bill, so each is said
 //! as about, and one under half a cent is not said, as spend-watch
 //! says its own.
@@ -64,12 +65,17 @@ impl<'a> Rent<'a> {
     /// sample is within the hour of `now_ms`.
     #[must_use]
     pub fn read(spend: Option<&'a Value>, now_ms: i64) -> Option<Self> {
-        let rent = spend?.get("rent")?;
-        let seen = rent["seen"]
-            .as_str()
-            .and_then(|_| clock::ms_of(&rent["seen"]))?;
-        let old = now_ms.checked_sub(seen)?;
-        (-AHEAD_MS..=FRESH_MS).contains(&old).then_some(Self(rent))
+        let rent = held(spend)?;
+        of_now(rent, now_ms).then_some(Self(rent))
+    }
+
+    /// What spend-watch says its figures leave out, where it holds
+    /// rent that is no reading of now: the notes alone, which say why,
+    /// and none where it holds no rent at all.
+    #[must_use]
+    pub fn lapsed(spend: Option<&Value>, now_ms: i64) -> Option<Vec<String>> {
+        let rent = held(spend)?;
+        (!of_now(rent, now_ms)).then(|| notes(rent))
     }
 
     /// One of the whole's figures in spend-watch's own words, where it
@@ -109,10 +115,29 @@ impl<'a> Rent<'a> {
     /// What spend-watch says the figures leave out, each on one line.
     #[must_use]
     pub fn notes(&self) -> Vec<String> {
-        let notes = self.0["notes"].as_array().into_iter().flatten();
-        let notes = notes.filter_map(Value::as_str).map(note);
-        notes.filter(|note| !note.is_empty()).take(NOTES).collect()
+        notes(self.0)
     }
+}
+
+/// The rent `spend` holds, spend-watch's collection, where it holds any.
+fn held(spend: Option<&Value>) -> Option<&Value> {
+    spend?.get("rent").filter(|rent| rent.is_object())
+}
+
+/// Whether `rent`'s last sample is within the hour of `now_ms`.
+fn of_now(rent: &Value, now_ms: i64) -> bool {
+    let seen = rent["seen"]
+        .as_str()
+        .and_then(|_| clock::ms_of(&rent["seen"]));
+    let old = seen.and_then(|seen| now_ms.checked_sub(seen));
+    old.is_some_and(|old| (-AHEAD_MS..=FRESH_MS).contains(&old))
+}
+
+/// The notes `rent` holds, each on one line, the most a drawer holds.
+fn notes(rent: &Value) -> Vec<String> {
+    let notes = rent["notes"].as_array().into_iter().flatten();
+    let notes = notes.filter_map(Value::as_str).map(note);
+    notes.filter(|note| !note.is_empty()).take(NOTES).collect()
 }
 
 /// A note on one line, cut where it runs past what a drawer would hold.
@@ -191,6 +216,33 @@ mod tests {
         assert!(
             Rent::read(Some(&json!({"today": "$612"})), NOW).is_none(),
             "a collection that says no rent, as where the config names none"
+        );
+    }
+
+    #[test]
+    fn rent_that_is_no_reading_of_now_keeps_its_notes_alone() {
+        let lapsed = |spend: &Value| Rent::lapsed(Some(spend), NOW);
+        assert_eq!(
+            lapsed(&spend("2026-12-14T10:59:59Z")),
+            Some(vec![
+                "Priced by a table of rates, so every figure is about.".to_owned()
+            ]),
+            "over an hour old, its notes still say why no figure is said"
+        );
+        assert_eq!(
+            lapsed(&json!({"rent": {"seen": ""}})),
+            Some(Vec::new()),
+            "rent with no sample read and no note is held all the same"
+        );
+        assert_eq!(
+            [
+                lapsed(&spend("2026-12-14T11:48:10Z")),
+                lapsed(&json!({"today": "$612"})),
+                lapsed(&json!({"rent": null})),
+                Rent::lapsed(None, NOW),
+            ],
+            [None, None, None, None],
+            "a reading of now has not lapsed, and no rent at all is nothing to say of"
         );
     }
 
