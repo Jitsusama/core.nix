@@ -57,6 +57,19 @@ mod tests {
     }
 
     #[test]
+    fn a_landing_with_no_approval_reads_and_is_written_as_it_was_said() {
+        let merged = json!({"at": "2026-12-14T06:00:00.000Z", "ref": "harbour/tide#11",
+            "what": "Merged harbour/tide#11", "person": "The tide table reads by the hour."});
+        let done = json!({"at": "2026-12-14T05:00:00.000Z", "ref": "PLAN-1#3",
+            "what": "Item 3 done"});
+        assert_eq!(
+            read(&json!([merged, done])),
+            [merged, done],
+            "a landing that is no approval says nothing of one, not even that it has none"
+        );
+    }
+
+    #[test]
     fn an_approval_comes_out_of_a_presence_whole() {
         let said = approved(&review());
         assert_eq!(
