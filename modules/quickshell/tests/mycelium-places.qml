@@ -184,12 +184,14 @@ ShellRoot {
         verbs: () => [theAgents.thing({ key: "pull", name: "Pull" })]
     })
 
-    // Reopen, which the daemon serves on no row: Agents leads an ended cell with it.
+    // Reopen, which the daemon serves on no row: Agents leads an ended cell with it, and
+    // the row that reopens them all with the act its `held` names.
     readonly property string reopens: "verb:agents:to-reopen:one"
+    readonly property string reopensAll: "verb:agents:to-reopen:all"
 
     function own(key, one, row) {
         if (!["verb:agent:switch", "verb:agent:talk", "verb:agent:answer", root.reopens,
-            "agents:pause-all", "verb:machines:start", "verb:machines:update"].includes(one.key))
+            root.reopensAll, "agents:pause-all", "verb:machines:start", "verb:machines:update"].includes(one.key))
             return null;
         root.made.push(`${one.key} ${one.ask?.address ?? row?.held?.address ?? ""}`);
         return theAgents.thing({ key: one.key, name: one.key, stays: true, run: () => {} });
@@ -204,10 +206,11 @@ ShellRoot {
         lent: ours => {
             root.lends.push(JSON.stringify(ours));
             return ours.own === "landed" ? root.landed
-                : ours.repository === "joel/kelp" ? root.repository : null;
+                : ours.repository === "github:joel/kelp" ? root.repository : null;
         }
-        leads: row => row.held?.standing !== "ended" ? null
-            : { key: root.reopens, ask: { ask: "reopen", session: row.held.session } }
+        leads: row => row.held?.act === root.reopensAll
+            ? { key: root.reopensAll, ask: { ask: "reopen" } }
+            : row.held?.standing !== "ended" ? null : { key: root.reopens, ask: { ask: "reopen", session: row.held.session } }
     }
 
     // Nothing here waits forever: a case that never comes fails, by name.
@@ -304,7 +307,8 @@ ShellRoot {
             [lays.graph?.shape, lays.glyph === Theme.glyph.waitsOnJoel], ["strip", true]);
         Expect.same("its drawer is titled by its row, with the facts served and no eyebrow",
             [drawer.title, drawer.facts.length, drawer.eyebrow ?? ""], ["Agents", 8, ""]);
-        Expect.same("it holds no act the daemon doesn't serve it", lays.operands, undefined);
+        Expect.same("it holds the act the daemon serves it, the map",
+            lays.operands().map(row => row.wordsId ?? row.key), ["verb:agent:map"]);
         root.cellsRow = cells;
         root.waiting = "Cells' rows";
         theLauncher.held = [{ row: { key: "collection:agents" } }];
@@ -339,7 +343,7 @@ ShellRoot {
             tide.operands().map(row => row.wordsId ?? row.key),
             ["verb:agent:switch", "verb:agent:talk", "verb:details", "verb:more",
                 "verb:agent:favourite", "verb:agent:map", "verb:agent:pause", "verb:agent:carry",
-                "verb:agent:stop"]);
+                "verb:agent:stop", "verb:copy"]);
         Expect.same("a count steps to its lens", named(rows, "Moving").watches,
             "lens/standing/moving");
         Expect.same("the catalogue lists Cells whole and a lens only as a place",
@@ -449,20 +453,23 @@ ShellRoot {
     property var endedRow: null
     function ended() {
         const rows = root.endedRow.verbs();
-        if (rows.length < 2)
+        if (rows.length < 3)
             return;
-        Expect.same("the sessions to reopen, then the ended", names(rows),
-            ["Winter Moorings", "Old Charts"]);
+        Expect.same("the act that reopens them all, the sessions to reopen, then the ended",
+            names(rows), ["Reopen Them All", "Winter Moorings", "Old Charts"]);
         const acts = row => row.operands().map(one => one.wordsId ?? one.key);
+        Expect.same("the one that reopens them all is the act Agents leads it with, alone",
+            [rows[0].returns?.key, rows[0].side, rows[0].watches === undefined],
+            [root.reopensAll, "1 session", true]);
         Expect.same("one to reopen leads with Reopen, then what the daemon does of it",
-            [rows[0].returns?.key, acts(rows[0])], [root.reopens, [root.reopens,
+            [rows[1].returns?.key, acts(rows[1])], [root.reopens, [root.reopens,
                 "verb:agents:to-reopen:forget", "verb:agents:to-reopen:notNow"]]);
         Expect.same("an ended cell's Return reopens it, though it steps to its page",
-            [rows[1].returns?.key, rows[1].watches, acts(rows[1])],
-            [root.reopens, "cell/OLDC01", [root.reopens, "verb:details", "verb:more"]]);
+            [rows[2].returns?.key, rows[2].watches, acts(rows[2])], [root.reopens, "cell/OLDC01",
+                [root.reopens, "verb:details", "verb:more", "verb:copy"]]);
         Expect.expect("Agents makes Reopen of the row that holds it",
-            made.includes(`${root.reopens} MOOR01`) && made.includes(`${root.reopens} OLDC01`),
-            made.join(", "));
+            made.includes(`${root.reopens} MOOR01`) && made.includes(`${root.reopens} OLDC01`)
+                && made.includes(`${root.reopensAll} `), made.join(", "));
         root.healthRow = named(places.rows(), "Health");
         root.waiting = "Health's rows";
         theLauncher.held = [{ row: { key: "collection:agents" } }];
