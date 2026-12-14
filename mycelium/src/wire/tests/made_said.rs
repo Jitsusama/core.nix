@@ -2,7 +2,7 @@
 //! the node answers it kept, as the socket reads each and writes it
 //! back.
 
-use crate::wire::{Request, Response};
+use crate::wire::{MadeWord, Request, Response};
 
 // A maker's program and a node may be builds apart, so the line each
 // writes is held to the letter here.
@@ -47,4 +47,21 @@ fn a_makers_word_that_is_none_of_the_three_or_says_nobody_is_no_ask() {
             "{said} is refused as no ask"
         );
     }
+}
+
+// One shell reads a bare word that opens with an equals sign as a
+// command's path, so a place that opens with one is written between
+// quotes; one within a place is plain.
+#[test]
+fn a_call_writes_a_place_that_opens_with_an_equals_sign_between_quotes() {
+    assert_eq!(
+        MadeWord::Stopped.call("=tern"),
+        "`mycelium made '=tern' stopped --by WORDS`",
+        "a shell would take the bare word for a command's path"
+    );
+    assert_eq!(
+        MadeWord::Stopped.call("zone=a/tern"),
+        "`mycelium made zone=a/tern stopped --by WORDS`",
+        "an equals sign within the place is plain"
+    );
 }
