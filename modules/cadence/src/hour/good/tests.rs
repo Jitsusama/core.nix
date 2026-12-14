@@ -130,7 +130,7 @@ fn every_measure_the_hour_shows_has_a_line_that_holds_it_to_its_target() {
     let mut shown = vec![
         measures::undated(Some("[]"), "2026-11-24", "OWNER"),
         measures::reverts("", NOW, "OWNER"),
-        measures::crowded(&[], "OWNER"),
+        measures::crowded(&[], &[], "OWNER"),
         measures::pains(None, NOW, "OWNER"),
         measures::wifi::video(None, &TimeZone::UTC),
         measures::unbilled::unbilled(None, None, NOW, "OWNER"),

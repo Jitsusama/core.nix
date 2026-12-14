@@ -510,7 +510,6 @@ fn read_realms(
         .iter()
         .filter_map(|realm| command("mycelium", &["--realm", realm, "machines"]).ok())
         .collect();
-    measures.push(measures::crowded(&answers, PLACEMENT));
     // The cells are the orchestrator's to move where no orchestration
     // or parent owns one; a look by hand names no orchestrator.
     // A realm whose node doesn't answer is kept, unread, so the cells
@@ -521,6 +520,9 @@ fn read_realms(
     } = Sessions::read(realms, |realm| {
         command("mycelium", &["--realm", realm, "sessions"]).unwrap_or_default()
     });
+    // Which machines over their room have nothing on them to move is
+    // read from the sessions too, so they are read first.
+    measures.push(measures::crowded(&answers, &sessions, PLACEMENT));
     let fallback = to.unwrap_or_default();
     let quests = quests();
     // The kit's reader, which every tool matching mycelium's names shares.
