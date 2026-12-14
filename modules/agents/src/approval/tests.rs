@@ -193,9 +193,22 @@ fn his_withdraw_is_an_answer_steered_to_the_session_that_approved() {
     );
     let lister = json!({"standing": "running", "presence": {"addresses": ["KELP", "SKIFF"],
         "owns": ["QEST-1-KELP"], "questInfo": {"id": "QEST-1-KELP", "title": "The Kelp Quest"}}});
-    assert!(
-        steer_of(&ask, &landings, &hearing(&[lister]), 7).is_some_and(|steer| steer.is_err()),
-        "a session that only lists the address approved nothing, and is steered nothing"
+    let lists = hearing(std::slice::from_ref(&lister));
+    assert_eq!(
+        (
+            lists.by_address("SKIFF").map(|heard| heard.to),
+            steer_of(&ask, &landings, &lists, 7).map(|steer| steer.is_err())
+        ),
+        (Some("KELP".to_owned()), Some(true)),
+        "a session that only lists the address is found by it, approved nothing, and is \
+         steered nothing"
+    );
+    let both = hearing(&[lister, running("SKIFF", "QEST-1-KELP", "The Kelp Quest")]);
+    let steer = steer_of(&ask, &landings, &both, 7).and_then(Result::ok);
+    assert_eq!(
+        steer.map(|steer| steer["address"].clone()),
+        Some(json!("SKIFF")),
+        "beside one that lists the address, the session whose own it is wasn't steered"
     );
     let asked = |said: &Value| acts::steer_for(said, (&landings, &routes), 1_797_225_600_000);
     assert_eq!(
@@ -264,22 +277,26 @@ fn a_withdraw_it_cant_send_says_why_and_what_takes_the_review_back() {
 
 #[test]
 fn the_ask_a_listed_record_carries_steers_the_session_that_said_its_landing() {
-    let one = said(&json!({}));
-    let session = presence(std::slice::from_ref(&one));
-    let sessions = [Session(&session)];
-    let (records, _) = landed(std::iter::empty(), &sessions, &Reading::default(), SOON);
-    let landings = Landings::default();
-    landings.hold(records.iter());
-    let routes = hearing(&[running("SKIFF", "QEST-1-KELP", "The Kelp Quest")]);
-    let ask = listed(&records)[0]["approval"]["withdraw"].clone();
-    let steer = steer_of(&ask, &landings, &routes, 1_797_225_600_000);
-    let steer = steer.and_then(Result::ok).unwrap_or_default();
-    assert_eq!(
-        (&steer["address"], &steer["steer"]["want"]),
-        (&json!("SKIFF"), &json!(format!("approval:{AT}"))),
-        "the record's own ask, sent whole, finds the landing as Landed holds it and \
-         steers its session by the landing's time: {ask}"
-    );
+    for spelt in ["SKIFF", "skiff"] {
+        let one = said(&json!({}));
+        let mut session = presence(std::slice::from_ref(&one));
+        session["presence"]["addresses"] = json!([spelt]);
+        let sessions = [Session(&session)];
+        let (records, _) = landed(std::iter::empty(), &sessions, &Reading::default(), SOON);
+        let landings = Landings::default();
+        landings.hold(records.iter());
+        let routes = hearing(&[running("SKIFF", "QEST-1-KELP", "The Kelp Quest")]);
+        let ask = listed(&records)[0]["approval"]["withdraw"].clone();
+        let steer = steer_of(&ask, &landings, &routes, 1_797_225_600_000);
+        let steer = steer.and_then(Result::ok).unwrap_or_default();
+        assert_eq!(
+            (&steer["address"], &steer["steer"]["want"]),
+            (&json!("SKIFF"), &json!(format!("approval:{AT}"))),
+            "the record's own ask, sent whole, finds the landing as Landed holds it and \
+             steers its session by the landing's time, its presence spelling its address \
+             {spelt}: {ask}"
+        );
+    }
 }
 
 #[test]

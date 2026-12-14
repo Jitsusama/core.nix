@@ -23,7 +23,10 @@
 //!
 //! What it can't tell: a session taking back the oldest landing it says,
 //! or its only one, reads as the five letting it go, so that one stays
-//! its week; and one landed while the daemon heard no presence of its
+//! its week, and so does one taken back that is older than every landing
+//! its presence still says but a review already answered, whose landing
+//! is said again as old as the review and no longer counts as the older
+//! one; and one landed while the daemon heard no presence of its
 //! session, more than five landings ago, was never seen.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -520,14 +523,17 @@ mod tests {
         );
     }
 
+    /// The first landing as a review approved for him, answered as
+    /// `withdrawn` says, or not yet where that's null.
+    fn approved(withdrawn: Value) -> Value {
+        let mut one = landing(1);
+        one["approval"] = json!({"change": "o#1", "withdrawn": withdrawn});
+        one
+    }
+
     #[test]
     fn a_landing_said_again_answering_his_withdraw_takes_the_place_of_the_one_kept() {
         let mut seen = Seen::default();
-        let approved = |withdrawn: Value| {
-            let mut one = landing(1);
-            one["approval"] = json!({"change": "o#1", "withdrawn": withdrawn});
-            one
-        };
         let first = session(&[approved(Value::Null)]);
         seen.take(Session(&first), NOON + 600_000);
         let again = session(&[approved(json!({"at": NOON + 300_000, "how": "dismissed"}))]);
@@ -553,23 +559,56 @@ mod tests {
     }
 
     #[test]
-    fn an_approval_said_again_takes_back_nothing_its_session_landed_since() {
+    fn a_taking_back_kept_gives_way_to_no_refusal_said_after_it() {
         let mut seen = Seen::default();
-        let approved = |withdrawn: Value| {
-            let mut one = landing(1);
-            one["approval"] = json!({"change": "o#1", "withdrawn": withdrawn});
-            one
-        };
+        let bare = session(&[landing(1)]);
+        seen.take(Session(&bare), NOON + 600_000);
+        let taken = session(&[approved(json!({"at": NOON + 300_000, "how": "dismissed"}))]);
+        assert!(
+            seen.take(Session(&taken), NOON + 600_000),
+            "a saying that bears the review didn't take the place of a copy that bore none"
+        );
+        let refused = json!({"at": NOON + 900_000, "how": "the host said no"});
+        let later = session(&[approved(refused)]);
+        let moved = seen.take(Session(&later), NOON + 960_000);
+        let kept: Vec<&Value> = seen.records().collect();
+        assert_eq!(
+            (moved, kept.len(), &kept[0]["approval"]["withdrawn"]["how"]),
+            (false, 1, &json!("dismissed")),
+            "a refusal answered later took the place of the taking back that was kept"
+        );
+    }
+
+    #[test]
+    fn an_approval_said_again_takes_back_nothing_its_session_landed_since() {
+        for how in ["dismissed", "the host said no"] {
+            let mut seen = Seen::default();
+            let all = session(&[approved(Value::Null), landing(2), landing(3)]);
+            seen.take(Session(&all), NOON + 600_000);
+            let answer = json!({"at": NOON + 300_000, "how": how});
+            let again = session(&[approved(answer), landing(3)]);
+            seen.take(Session(&again), NOON + 600_000);
+            assert_eq!(
+                refs(&seen),
+                ["o#1", "o#2", "o#3"],
+                "the second, said no longer and newer than the review, is kept: the \
+                 review's landing said again, answered {how}, says nothing of what landed \
+                 since"
+            );
+        }
+    }
+
+    #[test]
+    fn an_approval_not_yet_answered_still_tells_a_taking_back_newer_than_it() {
+        let mut seen = Seen::default();
         let all = session(&[approved(Value::Null), landing(2), landing(3)]);
         seen.take(Session(&all), NOON + 600_000);
-        let answer = json!({"at": NOON + 300_000, "how": "dismissed"});
-        let again = session(&[approved(answer), landing(3)]);
-        seen.take(Session(&again), NOON + 600_000);
+        let fewer = session(&[approved(Value::Null), landing(3)]);
+        seen.take(Session(&fewer), NOON + 600_000);
         assert_eq!(
             refs(&seen),
-            ["o#1", "o#2", "o#3"],
-            "the second, said no longer and newer than the review, is kept: the review's \
-             landing said again says nothing of what landed since"
+            ["o#1", "o#3"],
+            "the second, taken back while an older review still stands unanswered, was kept"
         );
     }
 }
