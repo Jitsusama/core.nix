@@ -16,6 +16,6 @@ pub use rendering::{Format, render, render_text_in};
 pub use row_of::RowOf;
 pub use spans::{Figure, Spans, spans_by_session};
 pub use tallies::{
-    Family, Helper, SessionDay, Spark, Spent, by_family, by_session, by_sessions,
-    helpers_by_session, spent_by_session, today_by_session,
+    Family, Helper, SessionDay, Spark, by_family, by_session, by_sessions, helpers_by_session,
+    today_by_session,
 };
