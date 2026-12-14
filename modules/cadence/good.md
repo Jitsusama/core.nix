@@ -290,8 +290,10 @@ holding a space, as one broken across two lines does, is counted too.
   machine's, is named and not judged: nothing is on it to move. One out of reach, or said
   stopped while it runs still, is judged by what a link last carried for the hour between
   two reads, and its line says so, counted or set aside; past that hour it is named and not
-  judged. Of two realms' rows of one machine the one that knows most says: one of now, then
-  one of a machine that is off, then what a link last carried. This machine isn't set aside
+  judged. Of two realms' rows of one machine the one that knows most words it: one of now, then
+  one of a machine that is off, then what a link last carried. Each node counts its own realm's
+  held sessions, so such a machine is set aside only where every row of it that is judged says
+  it holds nothing. This machine isn't set aside
   while a pi host
   here resumes, whose sessions are listed as ended until each is back, nor where its hosts
   couldn't be listed; none is where a realm's sessions went unread, a session names no

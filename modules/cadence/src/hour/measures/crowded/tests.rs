@@ -426,13 +426,17 @@ fn a_machine_named_in_the_line_is_said_by_a_names_letters_and_no_longer() {
 }
 
 /// A machine two realms both list is one machine: counted once, and
-/// left out only where each row of it that knows most says it holds
+/// left out only where each row of it that is judged says it holds
 /// nothing, whichever realm's comes first. A row of a machine that
 /// is off says nothing beside one of now, and beside what a link
 /// last carried leaves the machine unjudged, as it does alone: one
 /// node's word that a machine is off is more than another's that
 /// no link reaches it (round 000419, F1). What a link last carried
-/// says nothing beside a row of now.
+/// words nothing beside a row of now, but what it held still counts
+/// the machine: each realm's node counts its own held sessions, so
+/// a row of now holding nothing doesn't unsay another node's count
+/// (round 000439, F23). Which row worded a machine set aside is told
+/// by the whole of its words (F20).
 #[test]
 fn a_machine_two_realms_list_is_judged_once() {
     let row = |(holds, state): (&str, &str)| {
@@ -443,15 +447,17 @@ fn a_machine_two_realms_list_is_judged_once() {
         machines(&[shared.replace(r#""holds":0,"#, holds)])
     };
     let none = r#"{"Ok":{"Sessions":[]}}"#;
-    let read = |first: (&str, &str), second: (&str, &str)| {
-        let m = crowded(&[row(first), row(second)], &personal(none), &QUIET, "OWNER");
+    let of = |rows: &[(&str, &str)]| {
+        let answers: Vec<String> = rows.iter().copied().map(row).collect();
+        let m = crowded(&answers, &personal(none), &QUIET, "OWNER");
         let says = |words: &str| m.says.contains(words);
         (
             m.now,
-            says("shared is over with no session on it"),
+            says("shared is over with no session on it, not counted"),
             says("shared is off, not judged"),
         )
     };
+    let read = |first, second| of(&[first, second]);
     let bare = (r#""holds":0,"#, "ready");
     let two = (r#""holds":2,"#, "ready");
     let unsaid = ("", "ready");
@@ -485,11 +491,20 @@ fn a_machine_two_realms_list_is_judged_once() {
         ],
         [
             aside, counted, counted, counted, counted, aside, aside, counted, counted, unjudged,
-            aside, aside, aside, aside, unjudged, unjudged, unjudged, unjudged, counted, counted,
+            counted, counted, aside, aside, unjudged, unjudged, unjudged, unjudged, counted,
+            counted,
         ],
         "a machine two realms list was counted or left out twice, left out with a row \
-         that knows most saying it holds something or not saying, or judged by a row \
-         that knows less than another of it"
+         of it that is judged saying it holds something or not saying, or judged by a \
+         row that knows less than another of it"
+    );
+    // Three realms, a row that is off between the two that are judged:
+    // what a link last carried still counts under a row of now.
+    assert_eq!(
+        [of(&[lost, halted, bare]), of(&[bare, halted, lost])],
+        [counted, counted],
+        "a row of a machine that is off, come between, lost what a link last carried \
+         the machine as holding"
     );
 }
 

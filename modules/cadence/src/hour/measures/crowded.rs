@@ -22,9 +22,15 @@
 //! night or one of a machine a node has forgotten was stopped, and is
 //! named as not judged too.
 //!
-//! Two realms may list one machine. The row that knows most says, and
-//! the others nothing: one of now over one of a machine that is off,
-//! that over what a link last carried, and that over one too old.
+//! Two realms may list one machine. The row that knows most words its
+//! line and says whether it is judged: one of now over one of a
+//! machine that is off, that over what a link last carried, and that
+//! over one too old. What a machine holds is another matter: each
+//! realm's node counts its own realm's held sessions, so a machine
+//! holds nothing only where every row of it that is judged, of now or
+//! last carried within the hour, says so. A row of now holding nothing
+//! doesn't unsay what another realm's node last held (round 000439,
+//! F23).
 //!
 //! The line goes into its owner's ask as cadence's own words, and a
 //! machine's name is whatever its row carries, so each is said by the
@@ -126,31 +132,41 @@ impl Knows {
             (false, true) => Self::Last,
         }
     }
+
+    /// Whether a row that knows this much judges its machine: one of
+    /// now, or what a link last carried within the hour.
+    fn judges(self) -> bool {
+        matches!(self, Self::Now | Self::Last)
+    }
 }
 
-/// One machine over its room, as the rows of it that know most read.
+/// One machine over its room, as the rows of it read.
 struct Judged {
-    /// The first of those rows, which words its line.
+    /// The first of the rows that know most, which words its line.
     row: Crowded,
-    /// Whether each of those rows says it holds nothing.
+    /// Whether each row of it that judges says it holds nothing,
+    /// whatever each knows beside the others.
     bare: bool,
-    /// How much those rows know.
+    /// How much the rows that know most know.
     knows: Knows,
 }
 
 /// Each machine over its room once, whichever realm's row of it comes
-/// first: the rows that know most of it say, and one that knows less
-/// says nothing beside them.
+/// first: the first of the rows that know most of it words it, and
+/// every row of it that judges says what it holds.
 fn once(read: Vec<Vec<Crowded>>, now: i64) -> Vec<Judged> {
     let mut over: Vec<Judged> = Vec::new();
     for row in read.into_iter().flatten() {
-        let (bare, knows) = (row.bare(), Knows::of(&row, now));
+        let knows = Knows::of(&row, now);
+        let bare = row.bare() || !knows.judges();
         let held = over.iter_mut().find(|held| held.row.machine == row.machine);
-        match held {
-            Some(held) if knows == held.knows => held.bare &= bare,
-            Some(held) if knows > held.knows => *held = Judged { row, bare, knows },
-            Some(_) => {}
-            None => over.push(Judged { row, bare, knows }),
+        let Some(held) = held else {
+            over.push(Judged { row, bare, knows });
+            continue;
+        };
+        held.bare &= bare;
+        if knows > held.knows {
+            (held.row, held.knows) = (row, knows);
         }
     }
     over
@@ -204,7 +220,7 @@ pub fn crowded(
     let aside = |row: &Crowded| on.as_ref().is_ok_and(|(on, _)| !on.contains(&row.machine));
     let (judged, unjudged): (Vec<_>, Vec<_>) = once(read, hosts.now)
         .into_iter()
-        .partition(|m| matches!(m.knows, Knows::Now | Knows::Last));
+        .partition(|m| m.knows.judges());
     let (empty, counted): (Vec<_>, Vec<_>) =
         judged.into_iter().partition(|m| m.bare && aside(&m.row));
     let names = |of: &[Judged], knows: Knows| {
