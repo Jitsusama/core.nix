@@ -1898,10 +1898,10 @@ fn json_lines_say_each_network_then_each_cell() {
         lines[0],
         json!({"kind": "network", "name": "orchestration.kelp01",
                "shape": "orchestration", "short": "kelp", "title": "Kelp: Tides",
-               "glyph": "triangle",
-               "within": "orchestration.harbor", "cells": ["ASKS01"],
+               "glyph": "triangle", "within": "orchestration.harbor", "cells": ["ASKS01"],
                "machines": ["skiff"],
-               "counts": {"needs-you": 1, "stuck": 0, "moving": 0, "quiet": 0, "dormant": 0}}),
+               "counts": {"needs-you": 1, "stuck": 0, "moving": 0, "quiet": 0, "dormant": 0,
+                          "unreachable": 0}}),
         "a network whole"
     );
     assert_eq!(
