@@ -282,7 +282,9 @@ impl<'s, 'a> Page<'s, 'a> {
         };
         if side.is_empty() {
             // A node yet to say a machine has ruled none of these out of
-            // reach, as Health's own headline has it.
+            // reach. While it is away the rows keep what it last said and
+            // the head says it isn't answering, where Health's own
+            // headline says nothing at all.
             let unread = !runs_on.is_empty() && self.survey.machines.is_empty();
             side.push(said(if unread {
                 spoken.unread()

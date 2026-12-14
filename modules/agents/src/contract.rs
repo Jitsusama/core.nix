@@ -96,6 +96,11 @@ fn inputs_of(realm: &Value) -> Inputs {
     measured.machines.took(&records(realm, "machine"));
     let receptors = measured.receptors.get_or_insert_default();
     receptors.took(&records(realm, "receptor"));
+    // Cadence's headlines as its watch serves them while Health shows,
+    // and open work's count as its file holds it.
+    measured.spec = realm["cadence"].get("spec").cloned();
+    measured.asked = realm["cadence"].get("asked").cloned();
+    measured.open_work = realm.get("open_work").cloned();
     measured.told_holds = held("hold");
     measured.told_slices = held("slice");
     measured.busy_shares =

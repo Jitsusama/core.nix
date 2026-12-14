@@ -719,18 +719,45 @@ stood a quarter of an hour, which the file doesn't say.
 
 Budgets is unread while the file is absent, of a version other than 1,
 or stamped (`at`) over eleven minutes ago or ahead of the clock, and
-while allowances are declared and none has a share read. Eleven minutes
+while no allowance is ill and one declared has no share read: an ill
+known is said, a well not known isn't. Eleven minutes
 is the age `spend-watch budgets` holds its file to; that command asks
 too that its daemon still listens, which the agents' doesn't, so a
 spend-watch that stops is read as now for up to eleven minutes. A file
 with no allowance declared reads well, saying "none".
 
-Spec and Asked For are unread until cadence's heads say their
-judgement as figures rather than words: how many readings are out of
-spec, and how many asks have no one on them. Each is then worth a look
-and never bad. Open work joins Asked For the day its count says how
-many are of quests driving or active with no live session on them, and
-only that figure is ever judged.
+Spec and Asked For are read from the counts cadence's own headlines
+say as data, never from their words: `out` on `head:spec`, how many of
+his readings are out of spec, and `off` on `head:asked`, how many of
+what he asked for have no one on them, under whatever owner a session
+filed them, as Asked For's own row counts them. Each is worth a look
+while its count is over none, and never bad. A headline is read only
+where it says `unread` is false: cadence says true on one it couldn't
+read, one it kept over a read that failed, and one nobody watched as
+its rows went stale. Spec says all in spec only where cadence read
+each of his readings that has a source (`read` equal to `of`, where it
+says them): one whose source failed has no figure and would drop out
+of `out` unsaid.
+
+The two headlines are watched on cadence-spec's socket, on one watch
+of both, only while Health or Agents' top is on screen, since a watch
+there has cadence read each place again as its rows go stale. The
+watch opens as either place is made, and is let go some seconds after
+neither is; the whole's summary, made while the launcher is shut,
+never opens it. So both checks say "…" for a moment as Agents opens,
+for as long as cadence's own read takes, and while cadence isn't on
+this machine.
+
+Open work joins Asked For: `active` in the Open Work page's
+`count.json`, how many open items of quests marked driving or active
+have no live session on them. Only that figure is ever judged, never
+all that is open. It is heard as the file lands, and is unread where
+the file is absent, says its record `stopped` coming, was written over
+forty minutes ago or ahead of the clock, or has no such count, each as
+Open Work's own row holds its figure. Asked For says the two in the
+one count, "{count} with no one on it". It says an ill of either
+though the other is unread, and all with someone on them only where
+both are read and both say none.
 
 The last row is the act Pause All Agents, after a gap, which asks first.
 `head:health` says "all well", else the two worst checks and how many

@@ -44,7 +44,7 @@
           {
             "hue": "alert",
             "name": "Health",
-            "said": "Machines 1 out of reach · Cells 1 stuck · 1 more"
+            "said": "Machines 1 out of reach · Cells 1 stuck · 2 more"
           },
           {
             "name": "Landed",
@@ -292,7 +292,7 @@
       "glyph": "caution",
       "graph": {
         "shape": "strip",
-        "values": [0.7, 1.0, 0.1, 0.1, 0.1, 0.1, 0.7, 0.0, 0.0],
+        "values": [0.7, 1.0, 0.1, 0.1, 0.1, 0.1, 0.7, 0.1, 0.7],
         "warn": true
       },
       "hue": "alert",
@@ -314,7 +314,7 @@
         },
         {
           "keep": 1,
-          "said": "1 more"
+          "said": "2 more"
         }
       ]
     }
@@ -6771,10 +6771,10 @@
     "key": "head:health",
     "kind": "head",
     "head": {
-      "said": "Machines 1 out of reach · Cells 1 stuck · 1 more",
+      "said": "Machines 1 out of reach · Cells 1 stuck · 2 more",
       "graph": {
         "shape": "strip",
-        "values": [0.7, 1.0, 0.1, 0.1, 0.1, 0.1, 0.7, 0.0, 0.0],
+        "values": [0.7, 1.0, 0.1, 0.1, 0.1, 0.1, 0.7, 0.1, 0.7],
         "warn": true
       }
     }
@@ -6996,11 +6996,11 @@
       "depth": 0,
       "side": [
         {
-          "said": "…"
+          "said": "all in spec"
         }
       ],
       "glyph": "fine",
-      "hue": "muted",
+      "hue": "program",
       "acts": [
         {
           "key": "verb:more",
@@ -7009,7 +7009,7 @@
         }
       ],
       "held": {
-        "health": "unread"
+        "health": "good"
       }
     }
   },
@@ -7025,11 +7025,12 @@
       "depth": 0,
       "side": [
         {
-          "said": "…"
+          "said": "3 with no one on it",
+          "hue": "warning"
         }
       ],
-      "glyph": "fine",
-      "hue": "muted",
+      "glyph": "caution",
+      "hue": "warning",
       "acts": [
         {
           "key": "verb:more",
@@ -7038,7 +7039,7 @@
         }
       ],
       "held": {
-        "health": "unread"
+        "health": "watch"
       }
     }
   },
