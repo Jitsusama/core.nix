@@ -542,6 +542,53 @@ fn the_worst_band_a_pass_sees_holds_until_the_target() {
     assert_eq!(run.free, 20 * GIB);
 }
 
+// The band a pass says it saw holds the one it was aimed in, and the
+// margin that keeps a disk in a band it is leaving: neither says how
+// full the disk came to be. What its own measures found is said beside
+// it, the worst of them, by the thresholds alone.
+#[test]
+fn a_pass_says_the_worst_band_its_own_measures_found_apart_from_its_aim() {
+    let aimed = |free: u64, fills: Vec<u64>| {
+        let mut disk = FakeDisk::new(free);
+        disk.fills = fills;
+        let disk = std::cell::RefCell::new(disk);
+        let mut reclaimer = FakeReclaimer {
+            disk: &disk,
+            frees: BTreeMap::new(),
+            kept: Vec::new(),
+            taken: Vec::new(),
+            stops_after: None,
+            waits: false,
+            held: 0,
+        };
+        let report = pass(
+            &mut Shared(&disk),
+            &mut reclaimer,
+            &targets(10, 7.0 * HOUR),
+            &thresholds(),
+            Band::NearlyFull,
+            Goal::Reach,
+            &mut Learned::default(),
+        );
+        (report.band, report.measured)
+    };
+    // Half a GiB past where nearly full starts, inside the margin: by
+    // its aim the disk stays nearly full, and it measures filling.
+    assert_eq!(
+        aimed(8 * GIB + GIB / 2, Vec::new()),
+        (Band::NearlyFull, Some(Band::Filling)),
+        "a disk measuring filling under a pass aimed at nearly full"
+    );
+    // A writer takes 18 GiB as the first batch settles, leaving 2 GiB,
+    // and the rest of the pass frees the disk back to nearly full: the
+    // worst it measured stays, not the last.
+    assert_eq!(
+        aimed(14 * GIB, vec![18 * GIB]),
+        (Band::CriticallyFull, Some(Band::CriticallyFull)),
+        "a disk a writer took to critically full under its pass"
+    );
+}
+
 #[test]
 fn upkeep_takes_everything_due_on_a_healthy_disk() {
     let mut candidates = targets(3, 7.0 * HOUR);

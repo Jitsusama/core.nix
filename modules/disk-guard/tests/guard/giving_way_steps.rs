@@ -128,6 +128,93 @@ fn a_guard_s_forecast_reach_on_a_filling_disk_gives_way_to_a_hold_begun_beside_i
         (Some("stopped"), Some(hold.as_str())),
         "a forecast's reach on a filling disk didn't end for the hold, or didn't name it: {row}"
     );
+    // The notice its status stands by goes by the disk as it measures,
+    // as a step judges the hold, and not by the forecast's aim.
+    let status = home.status();
+    let ends = |key: &str, with: &str| {
+        (status["notice"][key].as_str()).is_some_and(|said| said.ends_with(with))
+    };
+    let back = format!(
+        "The guard comes back to this disk after what its pass gave way to: {hold}. Nothing \
+         is needed from you yet."
+    );
+    assert!(
+        status["last"]["measured"] == "filling"
+            && ends("summary", " is still filling")
+            && ends("body", &back),
+        "a forecast's reach that gave way on a filling disk wasn't told by its measure: {status}"
+    );
+}
+
+// The status holds a disk as its step measured it, before the pass.
+// A reach begun on a filling disk heeds a hold, and a writer can take
+// the disk to critically full under it: the pass that then gives way
+// says what its own measure found, and is told by that, not as one
+// the hold keeps the next off with nothing needed meanwhile.
+#[test]
+fn a_guard_s_reach_that_gives_way_on_a_disk_filled_under_it_is_told_by_its_own_measure() {
+    let home = Home::new();
+    let (ran, mark) = (home.root.join("ran"), home.root.join("holds/build"));
+    let mut config = marking(&home, &home.root, (&ran, 0), &mark);
+    config.bands = resting(&home).bands;
+    let mut guard = home.guard(config);
+    // What the next read finds free, and what each read after it does
+    // where that isn't nothing: a step measures its disk before a pass
+    // of it does.
+    let (free, then) = (Arc::new(AtomicU64::new(35)), Arc::new(AtomicU64::new(0)));
+    let (read, after_it) = (Arc::clone(&free), Arc::clone(&then));
+    guard.measure_with(Arc::new(move |_| {
+        let found = read.load(Ordering::Relaxed);
+        let next = after_it.swap(0, Ordering::Relaxed);
+        if next != 0 {
+            read.store(next, Ordering::Relaxed);
+        }
+        Ok(room(found))
+    }));
+    let start = wall();
+    let saving = Senses {
+        saver: true,
+        ..CALM
+    };
+    guard.step(&after(start, 0.0), &saving).unwrap();
+    free.store(25, Ordering::Relaxed);
+    then.store(3, Ordering::Relaxed);
+    guard.step(&after(start, 5.0), &CALM).unwrap();
+    let status = home.status();
+    let hold = format!("the writers' hold {} keeps", mark.display());
+    assert_eq!(
+        (
+            status["filesystems"][0]["band"].as_str(),
+            status["last"]["measured"].as_str(),
+            status["last"]["gave_way"].as_str(),
+            runs(&ran)
+        ),
+        (
+            Some("filling"),
+            Some("critically-full"),
+            Some(hold.as_str()),
+            1
+        ),
+        "the step didn't measure filling and its pass critically full, or it didn't give way: \
+         {status}"
+    );
+    let notice = &status["notice"];
+    let ends = |key: &str, with: &str| {
+        notice[key]
+            .as_str()
+            .is_some_and(|said| said.ends_with(with))
+    };
+    let next = format!(
+        "Its pass gave way to {hold}. The guard takes this disk up again at its next pass. \
+         Delete something you don't need meanwhile; disk-guard plan lists what's left."
+    );
+    assert!(
+        ends("summary", " is still critically full")
+            && notice["urgency"] == "critical"
+            && ends("body", &next),
+        "a pass that gave way on a disk it measured critically full was told by the step's \
+         measure: {status}"
+    );
 }
 
 // A pass is handed the accounts' word of a call as it is the marks: a
@@ -330,6 +417,17 @@ fn a_step_thaws_a_writer_whose_disk_has_room_before_any_pass_of_it() {
         (ran_by.join(", "), runs(&ran)),
         (r#""producer" "reclaimed""#.to_owned(), 1),
         "the clear's pass didn't run the command the thaw is told from"
+    );
+    // One line of the thaw, with how it went: a thaw that worked and
+    // was journalled as kept or failed, or twice, isn't the one made.
+    let thaws: Vec<_> = (lines.iter())
+        .filter(|line| line["kind"] == "thaw")
+        .map(|line| line["outcome"].as_str().unwrap_or_default())
+        .collect();
+    assert_eq!(
+        thaws,
+        ["reclaimed"],
+        "the thaw wasn't journalled once, as made: {lines:?}"
     );
     // A clear's survey walks for minutes, and is told before it walks:
     // the thaw's line comes before that, not only before the pass.
