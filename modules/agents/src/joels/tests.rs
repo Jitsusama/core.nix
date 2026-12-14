@@ -475,6 +475,39 @@ fn a_to_do_said_elsewhere_by_its_quests_keeper_counts_for_each_session_with_the_
 }
 
 #[test]
+fn reading_the_to_dos_gives_the_journal_a_line_for_each_now_that_names_no_session() {
+    let records = [
+        said_elsewhere("QEST-20261115-EBB001", "DRIFT1/", "DRIFT1"),
+        said_elsewhere("QEST-20261107-SKIFF1", "SKIFF1/s-skiff1", "SKIFF1"),
+        json!({"state": "later", "far": true, "of": "LATER1/"}),
+        json!({"state": "now", "item": {"quest": "QEST-20261106-REEF01"}}),
+        said_elsewhere("QEST-20261116-EBB002", "DRIFT1/", "DRIFT1"),
+    ];
+    let mut said = HashSet::new();
+    let (can, lines) = JoelCan::read_to_dos(&records, &mut said);
+    assert_eq!(
+        lines.len(),
+        1,
+        "reading five records, one sayer of two now that names no session, gave the \
+         journal other than one line: {lines:?}"
+    );
+    assert!(
+        lines[0].contains("\"DRIFT1/\""),
+        "the journal's line names another sayer than the one that named no session: {lines:?}"
+    );
+    assert!(
+        can.said_by("s-skiff1") && can.contains("REEF01"),
+        "reading the records with one naming no session dropped a sayer or a folder's own"
+    );
+    let (_, again) = JoelCan::read_to_dos(&records, &mut said);
+    assert_eq!(
+        again,
+        Vec::<String>::new(),
+        "a second reading of the same records said their unnamed sayer again"
+    );
+}
+
+#[test]
 fn a_to_do_said_elsewhere_that_names_no_session_is_said_once_in_the_journal() {
     let mut said = HashSet::new();
     let unnamed = said_elsewhere("QEST-20261115-EBB001", "DRIFT1/", "DRIFT1");
