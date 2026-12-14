@@ -37,12 +37,18 @@ impl<Out: Write> Window<Out> {
     /// to the journal, and on the row under the line where no note
     /// stands there, one by its name and the number that says what
     /// it was, more by how many. One whose join ended under this
-    /// window was said as the window turned from it.
+    /// window was said as the window turned from it, which was his
+    /// look at it; a look at one that ended `before` and stands so
+    /// no more is forgotten.
     pub(in crate::window::finding) fn says_ended(&mut self, before: &[String]) {
+        self.rejoins.looked.keeps(before);
         let since = |address: &String| !before.contains(address);
         let ended: Vec<String> = self.ended().into_iter().filter(since).collect();
         for address in &ended {
             self.tells_of_buffer(address, ENDED);
+            if self.rejoins.lapsed.contains(address) {
+                self.rejoins.looked.looks(address);
+            }
         }
         let unsaid = |address: &&String| !self.rejoins.lapsed.contains(address);
         let unsaid: Vec<&String> = ended.iter().filter(unsaid).collect();

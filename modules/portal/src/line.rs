@@ -242,6 +242,9 @@ pub struct Says<'a> {
     /// while the node isn't answering, since a count last heard is no
     /// count now.
     pub wanting: Option<(usize, usize)>,
+    /// How many buffers' sessions ended that he hasn't looked at
+    /// since, counted last where the cells are.
+    pub ended: usize,
     /// Words for the moment, in the counts' place, as parts the line
     /// joins: what a key with no meaning here would do instead, or the
     /// commands that could finish the one being typed.
@@ -778,6 +781,7 @@ mod tests {
             found: None,
             picked: None,
             wanting: Some((7, 2)),
+            ended: 0,
             note: None,
             whole: false,
             newer: false,

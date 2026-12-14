@@ -22,7 +22,10 @@ use crate::window::{By, Ended, Window};
 
 mod ended;
 mod fits;
+mod looked;
 mod unlists;
+
+pub(super) use looked::Looked;
 
 /// What a cell's place among those that fit what was said goes by:
 /// its address, the address its session began as, its whole name,
@@ -119,6 +122,7 @@ impl<Out: Write> Window<Out> {
     /// became of it: his first `:ls` or `:b` may be his first key.
     pub(in crate::window) fn takes_up_buffers(&mut self) {
         self.buffers = Buffers::kept(self.where_he_was.beside("buffers"));
+        self.rejoins.looked = Looked::kept(self.where_he_was.beside("looked"));
         self.buffers.opened(&self.cell.address);
         self.buffer_opened();
         let left = self.where_he_was.beside("alternate");
@@ -577,6 +581,10 @@ impl<Out: Write> Window<Out> {
         let was = self.buffers.was(address)?;
         let name = cut(&was.name, NAMED);
         let why = self.unheld(address)?;
+        // Told what it was, he has looked at one that ended.
+        if matches!(was.became, Some(Became::Ended(_))) {
+            self.rejoins.looked.looks(address);
+        }
         // A machine not reached is named, since which it is says
         // whether it's one he expects away.
         let away = matches!(was.became, Some(Became::Unreached(_))) && self.answering;

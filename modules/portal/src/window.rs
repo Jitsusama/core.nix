@@ -1037,6 +1037,7 @@ impl<Out: Write> Window<Out> {
             found: self.joined.found(),
             picked: self.rows_picked().or_else(|| self.joined.picked()),
             wanting: self.counts(),
+            ended: self.unlooked(),
             note: beside,
             whole: false,
             newer: self.newer.stands(),

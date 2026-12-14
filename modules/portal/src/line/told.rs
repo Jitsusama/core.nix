@@ -1,11 +1,15 @@
 //! What the line's right side tells of the cells: the counts, each a
 //! mark and a number as his editor's line counts what's wrong in a
 //! buffer, or the words in their place, a note for the moment or a
-//! node gone silent.
+//! node gone silent. Three are counted: the cells that need him,
+//! the cells that are stuck, and last and muted the buffers whose
+//! sessions ended that he hasn't looked at since, which nothing
+//! lasting said (Joel, 2026-12-14: "i had a number of cells that
+//! left ostiole … and i have no clue why").
 
 use terminal_kit::layout::one_line;
 
-use super::{APART, Given, STEPS, Says, Span, marked, separator};
+use super::{Given, STEPS, Says, Span, apart, marked, separator};
 use crate::cells::Standing;
 use crate::frame::Style;
 use crate::theme::Theme;
@@ -27,7 +31,9 @@ fn counted(count: usize, shown: bool) -> usize {
 
 /// What the right side tells of the cells: the counts, or the words in
 /// their place, a note for the moment or a node gone silent. The
-/// counts are the same whoever has the keys.
+/// counts are the same whoever has the keys. The buffers that ended
+/// are counted only after their mark, a number alone being no
+/// count of anything, and give way with the stuck count.
 pub(super) fn told(says: &Says, theme: &Theme, given: Given) -> Vec<Span> {
     let text = Style::inked(theme.ink("text"));
     let muted = Style::inked(theme.ink("muted"));
@@ -55,17 +61,24 @@ pub(super) fn told(says: &Says, theme: &Theme, given: Given) -> Vec<Span> {
     };
     let needs = counted(needs, says.standing == Standing::NeedsYou);
     let stuck = counted(stuck, says.standing == Standing::Stuck);
+    let count = |mark: Option<Span>, count: usize| -> Vec<Span> {
+        mark.into_iter()
+            .chain([(count.to_string(), text)])
+            .collect()
+    };
     let mut spans = Vec::new();
     if needs > 0 {
-        spans.extend(marked(theme, &["waitsOnJoel", "on"], "alert"));
-        spans.push((needs.to_string(), text));
+        spans = count(marked(theme, &["waitsOnJoel", "on"], "alert"), needs);
     }
     if stuck > 0 && !given.stuck {
-        if !spans.is_empty() {
-            spans.push((APART.to_owned(), Style::default()));
-        }
-        spans.extend(marked(theme, &["caution"], "warning"));
-        spans.push((stuck.to_string(), text));
+        apart(
+            &mut spans,
+            count(marked(theme, &["caution"], "warning"), stuck),
+        );
+    }
+    let stopped = marked(theme, &["stopped"], "muted");
+    if let Some(mark) = stopped.filter(|_| says.ended > 0 && !given.stuck) {
+        apart(&mut spans, count(Some(mark), says.ended));
     }
     spans
 }
