@@ -575,11 +575,12 @@ pub const RATHER_NOT_WEIGHT: f64 = 1.0;
 pub const FILLING_WEIGHT: f64 = 0.25;
 
 /// How much headroom a machine that costs money still has when it is the
-/// tightest one taken: 1.0 of the 2.5 a whole room weighs, by judgement
-/// until kept placements say better. It moves up where the machines
-/// filled go over a limit or saturate soon after, and down where
-/// machines stand mostly empty.
-pub const KEEPS_WEIGHT: f64 = 1.0;
+/// tightest one taken: 2.0 of the 2.5 an idle machine weighs, since one
+/// filled further has its processors asked for more than once over soon
+/// after, and a session started there is slow to begin. It moves up
+/// where the machines filled go over a limit or saturate soon after,
+/// and down where machines stand mostly empty.
+pub const KEEPS_WEIGHT: f64 = 2.0;
 
 /// The least share of its memory, and of its processors, a machine that
 /// costs money has free when it is the tightest one taken: a quarter of
