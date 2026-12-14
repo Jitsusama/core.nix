@@ -711,12 +711,12 @@ impl Carrier {
 /// ahead of its shell's number, which runs fenced apart may share and
 /// which alone parts a run sent again from one still going. What a run
 /// that fails wrote is taken away as it ends, as is that of one told to
-/// stop, hung up on or left unread, which says so once the command it
-/// waits on ends; one killed outright leaves its copy, which nothing
-/// reads as a stop. It and its folder are synced behind the script once
-/// it is in place, as `stop.sh` syncs its own, for its reasons and within
-/// its limits: waited for by nothing, and kept all the same, unsaid,
-/// where there is no sync or it fails.
+/// stop or hung up on, which says so, where it is read still, once the
+/// command it waits on ends; one killed outright leaves its copy, which
+/// nothing reads as a stop. It and its folder are synced behind the script
+/// once it is in place, as `stop.sh` syncs its own, for its reasons and
+/// within its limits: waited for by nothing, and kept all the same,
+/// unsaid, where there is no sync or it fails.
 #[must_use]
 pub fn script(name: &str, record: &Value, from: &str, realm: Option<&str>) -> String {
     let mut copy = record.clone();
@@ -729,7 +729,8 @@ pub fn script(name: &str, record: &Value, from: &str, realm: Option<&str>) -> St
          mkdir -p \"$d\"\n\
          t=\"$d/{name}.new{place}.$$\"\n\
          trap 'rm -f \"$t\"' EXIT\n\
-         trap 'echo \"pineapple: stopped by a signal\" >&2; exit 1' HUP PIPE TERM\n\
+         trap 'trap \"\" PIPE; echo \"pineapple: stopped by a signal\" >&2; exit 1' \
+         HUP PIPE TERM\n\
          printf '%s\\n' {record} > \"$t\"\n\
          mv \"$t\" \"$d/{name}.json\"\n\
          trap - EXIT\n\
