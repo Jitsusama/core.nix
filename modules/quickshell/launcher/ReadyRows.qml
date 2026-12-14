@@ -59,6 +59,10 @@ Scope {
     // Why an act the stamp withheld wasn't sent, `(key)` to its words or undefined, as Asks
     // says the share withholds a yes; by default that it wants Joel's own key press.
     property var whyWithheld: null
+    // Whether an act refuses a walk from outside itself, `(act)` to true, as Asks withholds a
+    // yes in its own words; such an act is left to run for a walk and be told, never offered
+    // (Reached.js's hisAlone). By default none does.
+    property var walkWithheld: null
     // The keys of rows the place is about to draw more of, its selected row's, so the daemon
     // reads their drawers and inside rows only while they're ahead (ready-rows.md's Notes).
     property var ahead: []
@@ -1639,6 +1643,7 @@ Scope {
             copies: Ready.actForm(one) === "copy"
                 ? () => Ready.copyOf(one, Date.now(), timeWords) : undefined,
             alone: Forms.copyAsked(one),
+            refusesWalks: typeof walkWithheld === "function" && walkWithheld(one) === true,
             undo: Ready.actForm(one.undo) === "ask" ? () => act(key, one.undo) : undefined,
             run: () => act(key, one)
         }, Confirm.asking(one), Words.ending(one.key), worded, asks));

@@ -1,0 +1,112 @@
+"""What a walk from outside does with an act that is his own Return's alone, on niri.
+
+modules/quickshell/checks/terminal.nix runs this through pytest inside tests/lib/nested-niri.sh,
+the Home Network served by the eero daemon's stand-in (tests/desktop/stand-ins/stand-in-eero.py),
+which says each act it is asked in its log. A catalogue run, as pi-ask's tool asks one, offers
+such an act and never does it, and a terminal's `launcher do` asks before it. The rule is held
+case by case in tests/walked.qml; this holds that the launcher's two walks ask it of a real row,
+named by the words its daemon's key has.
+"""
+
+from __future__ import annotations
+
+import json
+import shlex
+import time
+from typing import TYPE_CHECKING, cast
+
+import launcher_on_niri
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from launcher_on_niri import Json, Shell
+
+# The Home Network's act that tests the line, as the eero daemon serves it
+# (modules/eero/tests/rows.json): the key language's :speedtest, which starts something and
+# ends nothing, under a verb the catalogue's guess passes.
+SPEED_TEST = "Run a Speed Test"
+# What the stand-in says in its log of that act, each time it is asked it.
+ACTED = "acted speedtest"
+# How long the catalogue has to list the daemon's rows, and an act to reach the stand-in's
+# log, in seconds.
+WITHIN = 30.0
+# How often each is looked for again, in seconds.
+AGAIN = 0.2
+# What parts the names of the places a catalogue entry sits in.
+STEP = " \u203a "
+
+
+# The shell, started once for the file's cases.
+shell = launcher_on_niri.shell
+
+
+def eero_said(shell: Shell) -> Path:
+    """Give the file the eero daemon's stand-in writes what it was asked in."""
+    return shell.log.parent / "eero.log"
+
+
+def acted(shell: Shell) -> int:
+    """Count the speed tests the stand-in was asked to start."""
+    return eero_said(shell).read_text().count(ACTED)
+
+
+def speed_test(shell: Shell) -> Json:
+    """Wait for the Home Network's speed test to be listed to a walk, and give its entry."""
+    deadline = time.monotonic() + WITHIN
+    while True:
+        listed = cast("list[Json]", json.loads(shell.as_account(shell.ipc("list"))))
+        rows = [one for one in listed if one["words"] == SPEED_TEST]
+        if rows:
+            return rows[0]
+        names = [one["words"] for one in listed]
+        assert time.monotonic() < deadline, f"{SPEED_TEST} was never listed to a walk: {names}"
+        time.sleep(AGAIN)
+
+
+def terminal_did(shell: Shell, steps: list[str], path: list[str], *, sure: bool) -> Json:
+    """Ask as a terminal's `launcher do` does, by names or by the path it was asked back."""
+    said = {"steps": steps, "path": path, "words": "", "sure": sure}
+    answer = shell.as_account(shell.ipc("doing", shlex.quote(json.dumps(said))))
+    return cast("Json", json.loads(answer))
+
+
+def test_a_catalogue_run_offers_an_act_that_starts_something(shell: Shell) -> None:
+    """A run from outside shows the speed test ready for his Return, and asks eero nothing.
+
+    The act starts something, so no Return runs it from the rows either: held only by what the
+    catalogue guesses of a row's verb and by what d would ask before, it was done from outside
+    with no key of his (a council, 2026-12-14).
+    """
+    entry = speed_test(shell)
+    assert entry["disruptive"] is True, f"the catalogue lists it as done from outside: {entry}"
+    before = acted(shell)
+    did = cast("Json", json.loads(shell.as_account(shell.ipc("run", shlex.quote(entry["id"])))))
+    assert did.get("offered") is True, f"the run didn't offer it: {did}"
+    assert did.get("done") is False, f"the run said it done: {did}"
+    assert str(did.get("said", "")).endswith("ready for Return"), f"the run didn't say so: {did}"
+    shell.launcher_until(lambda shown: (shown["selected"] or {}).get("name") == SPEED_TEST)
+    assert acted(shell) == before, f"eero was asked it: {eero_said(shell).read_text()}"
+    shell.close_launcher()
+
+
+def test_a_terminals_do_asks_before_it_and_does_it_once_sure(shell: Shell) -> None:
+    """`launcher do` asks before the speed test, and starts it, once, when it is sure.
+
+    The stand-in answers each ask in the order it came, so the one start it counts after the
+    sure ask is the terminal's: an offer or an ask before it that had reached eero would be
+    counted too.
+    """
+    entry = speed_test(shell)
+    before = acted(shell)
+    steps = [name for name in str(entry["in"]).split(STEP) if name] + [SPEED_TEST]
+    asking = terminal_did(shell, steps, [], sure=False)
+    assert "asks" in asking, f"the terminal wasn't asked before it: {asking}"
+    assert "done" not in asking, f"the terminal was told it done before it was sure: {asking}"
+    did = terminal_did(shell, [], asking["path"], sure=True)
+    assert did.get("done") is True, f"the terminal, sure, wasn't told it done: {did}"
+    deadline = time.monotonic() + WITHIN
+    while acted(shell) == before:
+        assert time.monotonic() < deadline, f"eero was never asked it: {did}"
+        time.sleep(AGAIN)
+    assert acted(shell) == before + 1, f"eero was asked it more than once: {acted(shell) - before}"

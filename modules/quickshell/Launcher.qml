@@ -2808,10 +2808,12 @@ Scope {
         // costly or not, since what types there is as often an agent as
         // Joel, and --yes says it's sure; the launcher's own keys ask only
         // before what costs a lot (Operators.asks). It asks before what is
-        // his own Return's alone too (onlyHis), as the catalogue's run
+        // his own Return's alone too (onlyHis), where the catalogue's run
         // offers it: held by an older rule of its own, it did an act whose
         // source says it costs, under a command that changes nothing,
-        // unasked (a council, 2026-12-14).
+        // unasked (a council, 2026-12-14). The two walks don't hold such an
+        // act alike: sure, a terminal's do does it, with no Return of his,
+        // and the catalogue's run never does.
         const command = commandNamed(act).command;
         const changes = (Options.commands ?? {})[command]?.changes === true
             && !Commands.neverAsks(command) && typeof act.undo !== "function";
@@ -3723,9 +3725,9 @@ Scope {
 
     // Whether a row is done only with his own Return, so the catalogue
     // says so, its run from outside offers it and never does it, and a
-    // terminal's do asks first: the one rule both walks hold by
-    // (Reached.hisAlone), read of Return's own act by the command it's
-    // named by.
+    // terminal's do asks first and does it once sure: the one rule both
+    // walks ask (Reached.hisAlone), read of Return's own act by the
+    // command it's named by.
     function onlyHis(row) {
         const act = returnOf(row);
         const named = commandNamed(act);

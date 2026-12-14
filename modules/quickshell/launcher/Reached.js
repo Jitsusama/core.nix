@@ -1,8 +1,11 @@
-// Whether a walk the launcher was asked from outside got where it went, so
-// a place a terminal's `launcher do` or the catalogue's run asks open is
-// said opened only where it is (Launcher.qml's doneWalked and
-// catalogueRunWalked). Apart from the launcher, so tests/catalogue.qml
-// holds it in Qt's own engine; Catalogue.js, beside it, is full.
+// What the launcher holds of a walk asked from outside, a terminal's
+// `launcher do` or the catalogue's run (Launcher.qml's doneWalked and
+// catalogueRunWalked): whether it got where it went, so a place is said
+// opened only where it is; which acts are his own Return's alone, so a
+// walk offers or asks and never does them; and who hears that an act did
+// nothing, and what the walk is answered. Apart from the launcher, so
+// tests/walked.qml holds it in Qt's own engine; Catalogue.js, beside it,
+// is full.
 .pragma library
 .import "Catalogue.js" as Catalogue
 .import "../Operators.js" as Operators
@@ -33,30 +36,56 @@ function weighed(act, command) {
 // onlyHis): read of the act its Return does (`returns`), by the word the
 // row shows, by what d would ask before under the command the act is
 // `named` by (as Catalogue.js's named gives it, `how.table` the key
-// language's), by what it ends, `how.off` saying it is :set's no form of
-// an option whose off ends what it holds, and by `sure`, the mark of the
-// row a step shows to ask him to be sure. Return there does it since
-// stepping in was the asking, and a walk steps in for him; an ending act
-// that says its undo is passed by d, since u puts it back, and a walk
-// keeps nothing for u. A folder's Clear and a device's Disconnect It
-// were each done from outside so (a council, 2026-12-14). An act the
-// vocabulary names no command for is still weighed by its word alone.
+// language's), by what that command ends or starts (walkEnds), by its
+// answering what was asked (the language's :answer), and by `sure`, the
+// mark of the row a step shows to ask him to be sure, on the row or on
+// Return's act. Return there does it since stepping in was the asking,
+// and a walk steps in for him; an ending act that says its undo is
+// passed by d, since u puts it back, and a walk keeps nothing for u. A
+// folder's Clear and a device's Disconnect It were each done from outside
+// so (a council, 2026-12-14). An act the vocabulary names no command for
+// is named by its verb's first word, and weighed by that.
+//
+// One act is left to run though every ground holds: one whose maker
+// marks it `refusesWalks`, since it refuses a walk in its own words,
+// which say what works and open nothing on his screen, as a session's
+// choice does and a yes to a secret ask. The mark is read of Return's
+// act and never of the row holding it, and before every other ground.
+// It is set where the shell makes the act (Now.qml's choices, and
+// ReadyRows.qml at its place's word), and a daemon's row is made field
+// by field there, so none served carries it. Held by the command's name
+// instead, as :answer, whatever else was named so was done from outside
+// (a council, 2026-12-14).
 function hisAlone(row, named, how) {
     const act = row?.returns ?? row;
-    return Catalogue.disruptive(row) || asksSure(act, named)
+    if (act?.refusesWalks === true) {
+        return false;
+    }
+    return Catalogue.disruptive(row) || row?.sure === true || act.sure === true
+        || named.command === "answer"
         || Operators.asks(weighed(act, named.command), how.table)
-        || Catalogue.endsSomething(act, named, how.off);
+        || walkEnds(act, named, how.off);
 }
 
-// Whether an act is the row a step shows to ask him to be sure: one
-// marked `sure` that isn't a choice answering what was asked (the
-// language's :answer). A choice is marked so too, since stepping into
-// what asks was the asking, but its act refuses a walk in its own words,
-// which say what works and open nothing on his screen: held his alone,
-// a session's choice opened his launcher at any program's asking and
-// told the walk only that it was ready (this change's gate, 2026-12-14).
-function asksSure(act, named) {
-    return act.sure === true && named.command !== "answer";
+// Whether an act, done by a walk, ends or starts something: as the key
+// language flags the command it is `named` by, `off` saying it is :set's
+// no form of an option whose off ends what it holds, and, where the
+// language names no command for it, as its words mark it an ending
+// (Catalogue.js's ends). Wider than what no Return runs (Catalogue.js's
+// endsSomething), which passes an act asking its words first and a thing
+// holding acts of its own, since Return on either only asks or steps in:
+// a walk gives the words and does the act in one ask, so a reply was sent
+// from outside, and a thing's own Return act was done (a council,
+// 2026-12-14). One gone, a figure, or one someone else holds ends
+// nothing, as for Return.
+function walkEnds(act, named, off) {
+    if (!act || act.gone || act.figure === true || !!act.heldBy) {
+        return false;
+    }
+    if (named.flags !== undefined) {
+        return named.flags.ends === true || named.flags.starts === true || off;
+    }
+    return Catalogue.ends(act) || off;
 }
 
 // Why an act walked from outside wasn't done, from what the launcher was
