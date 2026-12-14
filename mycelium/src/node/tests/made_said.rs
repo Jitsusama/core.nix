@@ -13,6 +13,7 @@ use super::*;
 mod its_own;
 mod names;
 mod once;
+mod released;
 
 /// The provider every make here was made by, which the node asks.
 const LENDER: &str = "/usr/bin/lend";
@@ -92,11 +93,25 @@ fn asking_begun(shared: &Shared<Memory>, made: &Made, asking: StartedAgain) {
     (inner.makers.asking).insert(made.machine.clone(), made.place.clone());
 }
 
-/// The places a node that asks [`LENDER`] says it sent to be dialled
-/// as it starts with `book`.
-fn places_sent(book: &Book, to_dial: &mpsc::UnboundedSender<(Made, Arc<Notify>)>) -> Vec<String> {
+/// What a stand-in provider runs to end a start with `code` once
+/// `let_end` is there, or a minute on where it never is.
+fn ends_once_let(let_end: &Path, code: u8) -> String {
+    format!(
+        "n=0\nwhile [ ! -e '{}' ] && [ \"$n\" -lt 1200 ]; do sleep 0.05; n=$((n + 1)); done\n\
+         exit {code}",
+        let_end.display()
+    )
+}
+
+/// The make, by its machine and its place, of each mark a node that
+/// asks [`LENDER`] says it sent to be dialled as it starts with
+/// `book`.
+fn marks_sent(
+    book: &Book,
+    to_dial: &mpsc::UnboundedSender<(Made, Arc<Notify>)>,
+) -> Vec<(String, String)> {
     let sent = redial_standing(book, &[LENDER.to_owned()], &Memory::default(), to_dial);
-    sent.into_iter().map(|(_, place)| place).collect()
+    sent.into_iter().collect()
 }
 
 /// The machines of the makes `dialled` holds, in order, each taken.
@@ -475,12 +490,14 @@ async fn a_release_said_where_nothing_keeps_the_make_linked_writes_the_book_and_
         shared.store.left_at("tern").is_some(),
         "the machine is said left"
     );
-    let again = maker_says(&shared, ("tern-place", "released", BY), made::PERSON)
-        .await
-        .expect_err("it stands no more");
-    assert!(
-        again.starts_with("skiff's book holds no make standing at \"tern-place\""),
-        "a second word finds no make: {again}"
+    let again = maker_says(&shared, ("tern-place", "released", BY), made::PERSON).await;
+    assert_eq!(
+        again,
+        Ok((
+            false,
+            "tern is released already, so nothing more is kept".to_owned()
+        )),
+        "a second word finds the make released, and keeps nothing more"
     );
 }
 

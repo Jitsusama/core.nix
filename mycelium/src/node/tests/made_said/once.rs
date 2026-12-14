@@ -223,10 +223,7 @@ async fn a_make_this_node_started_again_is_marked_as_dialled_until_it_is_booked(
 async fn a_start_said_while_this_node_asks_for_it_is_dialled_though_that_asking_is_refused() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let let_end = dir.path().join("let-end");
-    let ends = format!(
-        "while [ ! -e '{}' ]; do sleep 0.05; done\nexit 1",
-        let_end.display()
-    );
+    let ends = ends_once_let(&let_end, 1);
     let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), &ends);
     let standing = skiff.book.standing().expect("the book reads").made;
     let osprey = standing.first().expect("osprey's make stands").clone();
@@ -325,8 +322,12 @@ async fn a_word_said_of_a_make_this_node_is_letting_go_is_left_to_its_keeper() {
         "and not in the maker's: {book}"
     );
     let after = maker_says(&shared, ("tern-place", "released", BY), made::PERSON).await;
-    assert!(
-        after.is_err_and(|why| why.contains("holds no make standing")),
+    assert_eq!(
+        after,
+        Ok((
+            false,
+            "tern is released already, so nothing more is kept".to_owned()
+        )),
         "the keeper ended, a word finds the make released"
     );
 }
@@ -363,8 +364,8 @@ fn a_starting_node_answers_the_place_of_each_make_it_sends_to_be_dialled() {
     book.made(&ended).expect("the make is kept");
     let (to_dial, mut dialled) = mpsc::unbounded_channel();
     assert_eq!(
-        places_sent(&book, &to_dial),
-        ["tern-place"],
+        marks_sent(&book, &to_dial),
+        [("tern".to_owned(), "tern-place".to_owned())],
         "the one it links again, and not the one whose time is up"
     );
     assert_eq!(sent_to_dial(&mut dialled), ["tern"], "which it sends");
@@ -399,6 +400,15 @@ async fn a_make_this_node_started_again_beside_its_keeper_is_left_to_that_keeper
         starts_kept(&skiff),
         1,
         "the start is kept beside that keeper, owed a dial where its own says stopped"
+    );
+    assert_eq!(
+        crate::lines::said_holding(
+            "osprey has a link kept, which dials it as its wait ends, 60 s at the most where \
+             it linked ever and 600 s where it never has, so nothing dials it beside that"
+        )
+        .len(),
+        1,
+        "and the log says how long that keeper may wait, in numbers"
     );
 }
 
@@ -482,8 +492,9 @@ async fn a_make_this_node_started_again_as_its_keeper_lets_it_go_is_dialled_no_m
         started_again_well(&skiff, &osprey).await,
         "its provider started it"
     );
-    assert!(
-        sent_to_dial(&mut dials).is_empty(),
+    assert_eq!(
+        sent_to_dial(&mut dials),
+        Vec::<String>::new(),
         "nothing is dialled beside the release"
     );
     assert_eq!(
@@ -530,13 +541,14 @@ async fn a_make_this_node_started_again_under_a_later_one_of_its_name_is_dialled
         started_again_well(&skiff, &osprey).await,
         "its provider started it"
     );
-    assert!(
-        sent_to_dial(&mut dials).is_empty(),
+    assert_eq!(
+        sent_to_dial(&mut dials),
+        Vec::<String>::new(),
         "the name is the later make's, so the older is dialled no more"
     );
     assert_eq!(
         crate::lines::said_holding(
-            "a later make of osprey is booked at another place, so the one this node \
+            "another make of osprey is booked at another place, so the one this node \
              started again is dialled no more"
         )
         .len(),
@@ -605,8 +617,12 @@ async fn a_make_this_node_started_again_beside_its_keeper_is_linked_once_more_on
         "it is dialled once more"
     );
     assert_eq!(
-        crate::lines::said_holding("so it is linked once more").len(),
+        crate::lines::said_holding(
+            "osprey was started within 60 s of a dial that says it stopped, so it is linked \
+             once more"
+        )
+        .len(),
         1,
-        "and the log says so"
+        "and the log says so, and inside what time"
     );
 }

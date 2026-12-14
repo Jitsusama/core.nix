@@ -58,10 +58,7 @@ async fn a_word_of_a_place_made_at_again_is_not_taken_for_the_older_makes_dial()
 async fn a_start_said_while_this_node_asks_for_an_older_make_of_the_name_is_dialled() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let let_end = dir.path().join("let-end");
-    let ends = format!(
-        "while [ ! -e '{}' ]; do sleep 0.05; done\nexit 0",
-        let_end.display()
-    );
+    let ends = ends_once_let(&let_end, 0);
     let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), &ends);
     let standing = skiff.book.standing().expect("the book reads").made;
     let older = standing.first().expect("osprey's make stands").clone();
@@ -75,6 +72,7 @@ async fn a_start_said_while_this_node_asks_for_an_older_make_of_the_name_is_dial
         Ok((true, "osprey is dialled now".to_owned())),
         "the asking is of the older make, so it dials none of this one"
     );
+    // Read by place, both makes being osprey's by name.
     let sent: Vec<String> = std::iter::from_fn(|| dials.try_recv().ok())
         .map(|(made, _)| made.place)
         .collect();
@@ -88,6 +86,6 @@ async fn a_start_said_while_this_node_asks_for_an_older_make_of_the_name_is_dial
     let ended = tokio::time::timeout(PATIENCE, asked.wait_for(Option::is_some)).await;
     assert!(
         matches!(ended, Ok(Ok(_))),
-        "the asking of the older make ends"
+        "the asking of the older make ends: {ended:?}"
     );
 }

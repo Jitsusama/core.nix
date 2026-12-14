@@ -907,6 +907,8 @@ mod tests {
     mod agent_machines;
     // And the name a make's line gives its machine.
     mod called;
+    // And what a place's newest line says was released there.
+    mod released;
 
     /// A program at `dir`'s `provider` running `body`.
     fn provider(dir: &Path, body: &str) -> String {
