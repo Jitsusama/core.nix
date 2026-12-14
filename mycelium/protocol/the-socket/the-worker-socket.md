@@ -1208,6 +1208,33 @@ One refused as a wait is said so, by its hold or with why none is
 named, and why: that it names no `within`, or that four of its
 session's asks wait already. No such line holds a word of the ask.
 
+`{"Sense": {"senses", "after"}}`, a connection's first and only ask,
+senses what the node reads of itself, its cells and machines, as a
+place that is no cell senses them at the node's own socket, and is
+answered as that socket answers: `"Sensing"`, a line of how each unit
+beneath its senses stands, then a line at each move. Nothing of the
+node's start line is weighed, so a session on a worker machine is told
+what one at home is. The asking process must run in one hold kept
+here, and be told from any that took its number since it connected,
+as a read of a cell's records must; any other is answered
+`{"Err": why}` and nothing of the node. What the node says of its
+cells names each session's title and quest on every machine, so the
+asker is judged as a read of the realm judges it: one that may read
+the realm is told every unit beneath its senses, and one that reads
+its own machine's cells alone is told only the units of the node's
+own machine, `cells/NODE/NODE/…` and `machines/NODE/NODE`. A place
+that reads the realm is answered as a read of it is once its hold's
+session says strict, at the next move, and hung up on. The worker
+socket keeps 16 places of its own, apart from the 16 of the node's
+socket, so its sessions never take one the person's page waits for;
+one more is answered `{"Err": "16 places sense this node through its
+worker socket already: one more is taken once one hangs up"}`. A
+unit of the machine that made this one is refused there, as a unit of
+any other node is. The node's log says which hold sensed, and whether
+what the node reads of itself or of its own machine, at most once a
+minute each, never what it sensed, and a refusal by its hold or with
+why none is named.
+
 A worker machine's session reads the realm through the worker socket as
 well, since it has no node socket to ask. A connection opening with
 `"Sessions"`, `"Machines"`, `"Builders"`, `"HereMark"`,
