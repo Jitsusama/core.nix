@@ -29,15 +29,6 @@ function offeredAt(held, trail, under, spot) {
     return reached(held, trail) && under === spot;
 }
 
-// The row under his Return among `rows`, by where the selection is,
-// `at`: null where none is selected, which is -1, or it is past the
-// rows. Read bounded only above in the launcher's own file, none
-// selected read a row that wasn't there and threw once its id was
-// asked, and no case reached it (a council, 2026-12-14).
-function selected(rows, at) {
-    return at >= 0 && at < rows.length ? rows[at] : null;
-}
-
 // What d weighs of an act before it asks once (Operators.js's asks), for a
 // row's own Return's act: how it's put back, whether its source says it
 // costs, what it leaves, and the command the row is named by, whose
@@ -130,17 +121,23 @@ function offeredSaid(said, takes, gave) {
 }
 
 // What a walk is answered of an act not offered because no question of
-// his to Ask waits on it (awaited) or he has gone from the one that does
-// (stoodOnAsked): shut, an offer opened his launcher by itself on a row a
-// program chose, and over one he was in it took his place and stood
-// under a Return he meant for another row (three councils, 2026-12-14).
-// It ends, after a middle dot, by the call that works, as every refusal
-// of a walk does: a terminal's do, which asks whoever types there before
-// such an act and does it once sure, so neither half says his Return
-// alone does it or that he is the one asked (HBZALA, 2026-12-14).
-function offeredUnasked(said) {
-    return `${said}: a run never does it, and offers it only where he waits on Ask for it,`
-        + " so it wasn't offered"
+// his to Ask waits on it (awaited) or, `gone`, he has gone on from the
+// one that does (stoodOnAsked): shut, an offer opened his launcher by
+// itself on a row a program chose, and over one he was in it took his
+// place and stood under a Return he meant for another row (three
+// councils, 2026-12-14). Each ground has its own words: the one that
+// meets the second is Ask's own tool, which passes them on to him, and
+// told he doesn't wait on Ask while he does it passed on a cause untrue
+// of him (a council, 2026-12-14). Either ends, after a middle dot, by
+// the call that works, as every refusal of a walk does: a terminal's do,
+// which asks whoever types there before such an act and does it once
+// sure, so neither half says his Return alone does it or that he is the
+// one asked (HBZALA, 2026-12-14).
+function offeredUnasked(said, gone) {
+    const why = gone === true
+        ? "a run offers it only on the question he put to Ask, and he has gone on from it,"
+        : "a run never does it, and offers it only where he waits on Ask for it,";
+    return `${said}: ${why} so it wasn't offered`
         + " \u00b7 from a terminal, `launcher do` asks before it";
 }
 
@@ -156,12 +153,16 @@ function awaited(stage) {
 
 // Whether he still stands on the question he `posed` to Ask: at home,
 // `deep` no steps in, the line's `typed` still the question as he put
-// it, which Ask keeps trimmed. Gone from it, by a letter more or a step
-// into anything, an offer took his place while the question he had left
-// still answered (a council, 2026-12-14). It says where the line and
-// the steps are, not which row is under his Return there.
-function stoodOnAsked(posed, typed, deep) {
-    return deep === 0 && posed !== "" && typed.trim() === posed;
+// it, which Ask keeps trimmed, and Ask's reply to it the row under his
+// Return (`onReply`). Gone from it, by a letter more or a step into
+// anything, an offer took his place while the question he had left
+// still answered; read of the line and the steps alone, it still did
+// once he had moved to another row his words found, since moving the
+// selection changes neither (two councils, 2026-12-14). The steps are
+// asked though no reply of Ask's is known to stand a step in: what
+// answers there is each place's to say, and this rule isn't.
+function stoodOnAsked(posed, typed, deep, onReply) {
+    return deep === 0 && posed !== "" && typed.trim() === posed && onReply === true;
 }
 
 // Who hears that an act did nothing, as the launcher `stands`, in its

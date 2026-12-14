@@ -1775,7 +1775,7 @@ Scope {
     // Does what an id names, as asked from outside, saying what it did: a
     // place opens, an action is done, and one that is his own Return's
     // alone is shown ready, selected, for it, only while a question of
-    // his to Ask waits and he stands on it still (askUnawaited), its
+    // his to Ask waits and he stands on it still (offerWithheld), its
     // answer saying what Return then asks and that any words given were
     // not kept (launcher/Reached.js's offeredSaid). Said in the journal
     // too, as the launcher's picks are.
@@ -2136,18 +2136,34 @@ Scope {
     function inUse() {
         return open || opening || talkLine.up;
     }
-    // Why no walk's offer comes now, for the journal, or "" where one may:
-    // his own Ask is asked and not yet answered (launcher/Ask.qml's stage)
-    // and he stands on the question still, at home with the line holding
-    // it as he put it (launcher/Reached.js's awaited and stoodOnAsked,
-    // which say what each doesn't hold).
-    function askUnawaited() {
+    // Which ground keeps a walk's offer back now, or "" where one may come: "unasked",
+    // his own Ask not asked and not yet answered (launcher/Ask.qml's stage), or "gone",
+    // he no longer on the question: at home, the line holding it as he put it, Ask's
+    // reply to it the row under his Return, and his keys the launcher's, not his talk
+    // line's over it (launcher/Reached.js's awaited and stoodOnAsked, which say what
+    // each doesn't hold). A key held for answers is searched first, as Return does
+    // before it acts, so a letter just typed counts as typed on: `typed` is what was
+    // last searched, and inside that hold the offer came over a line he had typed on
+    // from (a council, 2026-12-14).
+    //
+    // It holds a caller confined to the catalogue's run, as pi-ask's tool is, and his
+    // place on screen. It is no bound on a program of his account, which can ask a
+    // terminal's do, sure, and have the act done with no Return of his.
+    function offerWithheld() {
         const ask = sources.find(one => one.settings.name === "ask");
         if (!Reached.awaited(ask?.stage ?? ""))
-            return "no question of his to Ask waits";
-        return Reached.stoodOnAsked(ask.posed, typed, held.length) ? ""
-            : "he has gone from the question he put to Ask";
+            return "unasked";
+        searchNow();
+        const onReply = answer !== null && answer.asker === ask && selected !== null
+            && (selected === headline || selected.answered === true);
+        return !talkLine.up && Reached.stoodOnAsked(ask.posed, typed, held.length, onReply)
+            ? "" : "gone";
     }
+    // What the journal says of each ground.
+    readonly property var offerWithheldSaid: ({
+            unasked: "no question of his to Ask waits",
+            gone: "he has gone from the question he put to Ask"
+        })
     readonly property var inUseSaid: ({
             done: false,
             said: "the launcher is in use, so the link opened nothing"
@@ -2486,11 +2502,11 @@ Scope {
             // launcher by itself on a row a program chose, and over one he was in, or had
             // gone on in since he asked, it took his place and stood under a Return he
             // meant for the row he had selected (three councils, 2026-12-14).
-            const unawaited = askUnawaited();
-            if (unawaited !== "") {
+            const withheld = offerWithheld();
+            if (withheld !== "") {
                 console.info(`launcher: ${asked}, asked from outside, wasn't offered: `
-                    + unawaited);
-                return { done: false, said: Reached.offeredUnasked(said) };
+                    + offerWithheldSaid[withheld]);
+                return { done: false, said: Reached.offeredUnasked(said, withheld === "gone") };
             }
             const trail = ids.slice(0, -1);
             const spot = ids[ids.length - 1];
@@ -2499,9 +2515,9 @@ Scope {
             // His keys on their way as it came are dropped, as a link's are.
             prompt.quieted();
             // Said offered only where the walk got and its row is the one under his Return
-            // (launcher/Reached.js's offeredAt), none selected read as no row (its selected).
-            const row = Reached.selected(matches, current);
-            const under = row === null ? "" : steadyId(row);
+            // (launcher/Reached.js's offeredAt), read as everything else reads it and as
+            // `showing` says it, no row there said "".
+            const under = selected === null ? "" : steadyId(selected);
             if (!Reached.offeredAt(held.map(step => steadyId(step.row)), trail, under, spot))
                 return { done: false, said: `${said} didn't open` };
             return { done: false, offered: true, said: Reached.offeredSaid(said,
@@ -3859,7 +3875,7 @@ Scope {
 
     // Whether a row is done only with his own Return, so the catalogue
     // says so, its run from outside never does it, offering it only where
-    // he waits on Ask for it (askUnawaited), and a terminal's do asks
+    // he waits on Ask for it (offerWithheld), and a terminal's do asks
     // first and does it once sure: the one rule both
     // walks ask (Reached.hisAlone), read of Return's own act by the
     // command it's named by.
