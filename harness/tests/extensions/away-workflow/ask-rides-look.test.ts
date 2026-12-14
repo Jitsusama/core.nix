@@ -14,7 +14,9 @@ import { keptWants } from "../../../extensions/away-workflow/kept-wants.ts";
 import {
 	forgetLookEnder,
 	forgetLookTeller,
+	lowerLook,
 	raiseLook,
+	raiseStanding,
 } from "../../../extensions/mesh-workflow/look-want.ts";
 import { withSession } from "../../../lib/core/session/index.ts";
 import {
@@ -30,6 +32,7 @@ import { lookAt } from "../mesh-workflow/support/looks.ts";
 const BEGAN = Date.parse("2026-12-14T17:59:00.000Z");
 const second = (count: number) => BEGAN + count * 1000;
 
+const PAGE = "https://example.test/pull/7";
 const PICK = "Needs you: pick Go Ahead or Not Yet on the look";
 const OTHER = "Needs you: say which of the two machines to keep";
 const choices = [
@@ -65,19 +68,46 @@ function session<T>(name: string, body: (at: Session) => T): T {
 			taken: () => undefined,
 			save: () => undefined,
 		});
-		const here = hereWants(kept);
-		const ctx = { sessionManager: { getSessionId: () => name } };
+		let here = hereWants(kept);
+		let runs = false;
+		const ctx = {
+			sessionManager: { getSessionId: () => name },
+			isIdle: () => !runs,
+		};
+		const look = (at: number, over: Parameters<typeof lookAt>[1]) =>
+			lookAt(PAGE, { at: new Date(at).toISOString(), choices, ...over });
 		try {
 			return body({
 				lays: (at, over = {}) => {
-					const look = lookAt("https://example.test/pull/7", {
-						at: new Date(at).toISOString(),
-						choices,
-						...over,
-					});
-					raiseLook(look, () => undefined, wants);
+					vi.setSystemTime(at);
+					runs = true;
+					raiseLook(look(at, over), () => undefined, wants);
 				},
-				ends: (text, at) => here.settled(ctx as never, text, at),
+				stood: (at, dated) => {
+					vi.setSystemTime(at);
+					raiseStanding([look(dated, {})], () => undefined, wants);
+				},
+				ends: (text, at) => {
+					vi.setSystemTime(at);
+					runs = false;
+					here.settled(ctx as never, text, at);
+				},
+				stops: (at) => {
+					runs = false;
+					here.passed(at);
+				},
+				writes: (at, awaited) => {
+					here.wrote(at, awaited);
+				},
+				leaves: (running = false) => {
+					runs = running;
+					lowerLook("page", PAGE, wants);
+				},
+				gated: () => wants.end("approval"),
+				reloads: (at) => {
+					vi.setSystemTime(at);
+					here = hereWants(kept);
+				},
 				picks: (label) => {
 					const said = heard.filter((one) => one.kind === "approval").at(-1);
 					if (!(said && "since" in said)) throw new Error("no look stands");
@@ -100,10 +130,22 @@ function session<T>(name: string, body: (at: Session) => T): T {
 }
 
 interface Session {
-	/** A look he can answer is laid at `at`, changed by `over`. */
+	/** A run lays a look he can answer at `at`, changed by `over`. */
 	lays(at: number, over?: Parameters<typeof lookAt>[1]): void;
+	/** A start at `at` raises again a look its record dates `dated`. */
+	stood(at: number, dated: number): void;
 	/** A run ends at `at` on `text`. */
 	ends(text: string, at: number): void;
+	/** A run is stopped at `at`, judged by nothing. */
+	stops(at: number): void;
+	/** He writes at `at`; `awaited` is whether a reply answers it. */
+	writes(at: number, awaited?: boolean): void;
+	/** The look leaves unanswered, at rest or with a run `running`. */
+	leaves(running?: boolean): void;
+	/** His answer to a gate ends every approval the session asks. */
+	gated(): void;
+	/** The harness is loaded again at `at`. */
+	reloads(at: number): void;
 	/** He picks `label` on the look that stands. */
 	picks(label: string): boolean | undefined;
 	/** Each want said to the launcher, in order: its kind and its line. */
@@ -136,14 +178,23 @@ describe("a run that lays a look he can answer and ends asking him", () => {
 		});
 	});
 
-	it("ends the question that stood before the look took its place", () => {
-		session("before", ({ lays, ends, rang, ended }) => {
-			ends(`Two machines hold it.\n\n${OTHER}`, second(10));
-			lays(second(38));
+	it("rides a look whose words he gives are its answer", () => {
+		session("words", ({ lays, ends, rang }) => {
+			lays(second(38), { choices: [], wants: { words: true } });
 			ends(`The look says the rest.\n\n${PICK}`, second(67));
 
-			expect(rang()).toEqual([ask(OTHER), LOOK]);
-			expect(ended()).toEqual(["question"]);
+			expect(rang()).toEqual([LOOK]);
+		});
+	});
+
+	it("takes a look laid again for this run's, whatever its record dates it", () => {
+		session("relaid", ({ lays, ends, rang }) => {
+			lays(second(38));
+			ends("The look is up; I carry on.", second(67));
+			lays(second(300), { at: new Date(second(38)).toISOString() });
+			ends(`The look says the rest.\n\n${PICK}`, second(330));
+
+			expect(rang()).toEqual([LOOK]);
 		});
 	});
 
@@ -161,7 +212,147 @@ describe("a run that lays a look he can answer and ends asking him", () => {
 	});
 });
 
+describe("a line a look carries", () => {
+	const RODE = `The look says the rest.\n\n${PICK}`;
+
+	it("asks at once where the look leaves unanswered and the session rests", () => {
+		session("left", ({ lays, ends, leaves, rang }) => {
+			lays(second(38));
+			ends(RODE, second(67));
+			leaves();
+
+			expect(rang()).toEqual([LOOK, ask(PICK)]);
+		});
+	});
+
+	it("is left to the run under way as the look leaves in it", () => {
+		session("left-running", ({ lays, ends, leaves, rang }) => {
+			lays(second(38));
+			ends(RODE, second(67));
+			leaves(true);
+			ends("Waiting: on the fix, which a peer builds.", second(120));
+
+			expect(rang()).toEqual([LOOK]);
+		});
+	});
+
+	it("rides no further than a run that ends otherwise", () => {
+		session("otherwise", ({ lays, ends, rang }) => {
+			lays(second(38));
+			ends(RODE, second(67));
+			ends("Waiting: on the fix, which a peer builds.", second(120));
+			ends(`The fix is in.\n\n${PICK}`, second(180));
+
+			expect(rang()).toEqual([LOOK, ask(PICK)]);
+		});
+	});
+
+	it("rides no further than a line of his", () => {
+		session("wrote", ({ lays, ends, writes, rang }) => {
+			lays(second(38));
+			ends(RODE, second(67));
+			writes(second(100), false);
+			ends(`A peer wrote; nothing changes.\n\n${PICK}`, second(130));
+
+			expect(rang()).toEqual([LOOK, ask(PICK)]);
+		});
+	});
+
+	it("gives way to another line the next run ends on", () => {
+		session("another", ({ lays, ends, rang }) => {
+			lays(second(38));
+			ends(RODE, second(67));
+			ends(`Two machines hold it.\n\n${OTHER}`, second(120));
+
+			expect(rang()).toEqual([LOOK, ask(OTHER)]);
+		});
+	});
+
+	it("asks once after a reload, which kept nothing of it", () => {
+		session("reloaded", ({ lays, ends, reloads, rang }) => {
+			lays(second(38));
+			ends(RODE, second(67));
+			reloads(second(100));
+			ends(`A peer wrote; nothing changes.\n\n${PICK}`, second(130));
+			ends(`A peer wrote again.\n\n${PICK}`, second(180));
+
+			expect(rang()).toEqual([LOOK, ask(PICK)]);
+		});
+	});
+});
+
 describe("a line that asks him something a look does not", () => {
+	it("stands as the question it already was when a later run lays a look", () => {
+		session("stood", ({ lays, ends, rang, ended }) => {
+			ends(`Two machines hold it.\n\n${OTHER}`, second(10));
+			lays(second(38));
+			ends(`A look is up for the pull request.\n\n${OTHER}`, second(67));
+
+			expect(rang()).toEqual([ask(OTHER), LOOK]);
+			expect(ended()).toEqual([]);
+		});
+	});
+
+	it("takes the place of the question that stood, as before any look", () => {
+		session("before", ({ lays, ends, rang }) => {
+			ends(`Two machines hold it.\n\n${OTHER}`, second(10));
+			lays(second(38));
+			ends(`The look says the rest.\n\n${PICK}`, second(67));
+
+			expect(rang()).toEqual([ask(OTHER), LOOK, ask(PICK)]);
+		});
+	});
+
+	it("is said where the reply answers a line of his", () => {
+		session("answers", ({ lays, ends, writes, rang }) => {
+			writes(second(30));
+			lays(second(38));
+			ends(`It does this.\n\n${PICK}`, second(67));
+
+			expect(rang()).toEqual([LOOK, ask(PICK)]);
+		});
+	});
+
+	it("is said beside a look a stopped run laid", () => {
+		session("stopped", ({ lays, stops, ends, rang }) => {
+			lays(second(38));
+			stops(second(50));
+			ends(`Two machines hold it.\n\n${OTHER}`, second(120));
+
+			expect(rang()).toEqual([LOOK, ask(OTHER)]);
+		});
+	});
+
+	it("is said beside a look laid in a run that ended with no words", () => {
+		session("wordless", ({ lays, ends, rang }) => {
+			lays(second(38));
+			ends("", second(50));
+			ends(`Two machines hold it.\n\n${OTHER}`, second(120));
+
+			expect(rang()).toEqual([LOOK, ask(OTHER)]);
+		});
+	});
+
+	it("is said beside a look a start raised again, dated later than now", () => {
+		session("dated", ({ stood, ends, rang }) => {
+			stood(second(5), second(3600));
+			ends(`Two machines hold it.\n\n${OTHER}`, second(67));
+
+			const asked = rang().filter((one) => one.startsWith("question"));
+			expect(asked).toEqual([ask(OTHER)]);
+		});
+	});
+
+	it("is said where his answer to a gate ended the look's want", () => {
+		session("gated", ({ lays, gated, ends, rang }) => {
+			lays(second(38));
+			gated();
+			ends(`Two machines hold it.\n\n${OTHER}`, second(67));
+
+			expect(rang()).toEqual([LOOK, ask(OTHER)]);
+		});
+	});
+
 	it("is said beside a look laid in an earlier run", () => {
 		session("earlier", ({ lays, ends, rang }) => {
 			lays(second(38));
