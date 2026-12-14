@@ -54,6 +54,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut", "origin"}]}`, where work can begin, as the asker sees the disk |
 | `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares", "holds", "copies", "copies_in"}}`, the folders the node was started with, and the names it is told the machine that keeps copies says |
 | `{"Guarded": {}}` | `{"Guarded": [network]}`, the networks the node was started to guard, in the order given, an empty list where it was given none |
+| `{"ReadsAsHere": {"machine", "held", "session"}}` | `{"ReadsAsHere": "Yes"}` or `{"ReadsAsHere": {"No": why}}`, whether a session in that hold on that machine reads a quest here as it would here, by this node's book of starts alone ([A Hold That Reads as Here](the-socket/hyphae.md#a-hold-that-reads-as-here)) |
 | `{"Hypha": {"quest", "document", "asked_by"}}` | `{"Hypha": {"record", "document"}}`, a quest this node's store holds: its record, and one document of it where one is named, whole or kept and why ([Hyphae](the-socket/hyphae.md#hyphae)); `asked_by`, `{"machine", "by"}`, is who asked as the end of a link says, for the log alone, and absent where a client asks for itself |
 | `{"RoomSenses": {"room", "source", "units", "after", "ask", "opened", "fences"?}}` | `{"RoomSensed": {"lines", "count", "shut"}}`, what a worker machine this node made is told of the units it senses, as the end of its link asks (frame 24): each unit beneath those asked that moved after `after`, lowest count first, named in any list of the table where `fences` says its cell runs in `"fence"` or `"none"`, open to every cell where it says `"strict"` or nothing; answered only to the node's own process and for a machine a link it keeps in that process reaches; one that would tell nothing is held until something it asks of moves, an hour at most, or its asker hangs up |
 | `{"Recall": {"from", "asked", "proven", "made"}}` | `{"Recalled": {"recalled", "unread", "unread_why"}}`, what this machine's reader found of a recall the machine that made this one asked, as the end of its link says (A `recall` searches what sessions wrote); every other asker is refused |
@@ -767,9 +768,10 @@ any ten minutes and no more, whatever sessions they are of, since a
 session's id is its writer's to pick: one past them is held back,
 its session keeping its place, and the log is told how many were
 held back and counted in no such line before, once in ten minutes.
-A line held back is said once it may be, where its session's
-presence stands and fails that way still; of a session that left
-first, that count is all the log holds. A node keeps what it said of
+A line held back is said once it may be, the one held back longest
+first, where its session's presence stands and fails that way still;
+of a session that left first, that count is all the log holds. A
+node keeps what it said of
 1,024 sessions at once and no more: while it keeps that many it says
 no other session's, saying so once, and again only after it has had
 room and filled again, ten minutes or more from when it last said
@@ -3395,45 +3397,31 @@ whether a kit is refused and when it says it was made, and no
 hearing, so kits made the same second tie in it. Of
 the first and each as good but
 for headroom within 0.05 of it (`NEAR_BEST`), one is chosen at random,
-so asks alike spread rather than herd. Where the first and each within
-0.05 of it are worker machines this node holds for agents
-(`agent-rooms`) that declare `costs_money`, the choice is instead among
-such machines as good but for headroom that have room of every kind:
-the one with the least headroom and each within 0.05 above it, so the
-machine chosen may be the one with the least headroom of those and its
-`chance` one in as many as that draw was among. A machine has room of
-every kind while it is neither over nor saturated, no taint it carries
-would rather not have the work, its headroom before this start is 2.0
-or more (`KEEPS_WEIGHT`), a quarter or more of its memory is available
-and of its processors idle (`KEEPS_PART`), and fewer than four starts
-this node placed on it are ones its room doesn't yet show
-(`PACKS_AT_ONCE`). Such a machine is paid for by being up, so work fills
-one and leaves another to empty and be let go. Where none of them has
-such room, or a machine that is none of them is within 0.05 of the
-first, one is chosen as above, among those with the most, so a machine
-of the person's own keeps the share of the draw it had: one of the
-person's in the cloud costs money too and is never let go, so it is
-never filled, and a node whose `agent-rooms` names none fills nothing. A
-run (`"Run"`) fills nothing either and goes among those with the most:
-no start is kept for a run, so nothing would move a burst of them on
-from the tightest machine, and its decision's weights say no `keeps`. A
-`"Place"` is weighed as a start is, as it is refused a full machine as
-one is, so among machines being filled it may name a tighter one than
-the run of that work goes to; but one whose work names `cores`, needed
-or preferred, asks where a run would go, since a start is refused for
-naming them, so it is weighed as that run is: it fills nothing, is
-refused no machine for the sessions it holds, and is drawn among the
-machines the run of that work would be. The run is weighed again as it
-arrives, by a draw of its own, and nothing holds the cores between the
-two, so the ask says where a run would go now and promises the run
-nothing. A node older than this weighs such an ask as a start, which
-shows as a `full` miss, one a run is never given. A `"PlaceToStart"`
-answered with another
-machine counts nothing until its `"Start"` arrives, so asks answered
-before the first of their starts arrives are all told the same machine,
-past the four. A node
-places by the weights it was built with; going back to the machine
-with the most room is a change to them. Headroom is one sum, its weights
+so asks alike spread rather than herd, whoever pays for the machines: a
+worker machine this node holds for agents that declares `costs_money`
+is drawn among as one of the person's own is. A start's decision
+says so in its weights, as a `keeps` of 3.0 (`KEEPS_WEIGHT`):
+the headroom such a machine would have to keep to be chosen ahead of one
+with more, and more than any has, an idle machine's being 2.5. Weights
+that say a lower `keeps`, as a replay's may, fill such machines instead,
+by the terms `src/placement.rs` says beside `KEEPS_WEIGHT`. A run
+(`"Run"`) goes among those with the most too, and its decision's weights
+say no `keeps`. A `"Place"` is weighed as a start is,
+and is refused a full machine as one is, so it may name another machine
+than the run of that work goes to; but one whose work names `cores`,
+needed or preferred, asks where a run would go, since a start is refused
+for naming them, so it is weighed as that run is: its weights say no
+`keeps`, it is refused no machine for the sessions it holds, and is
+drawn among the machines the run of that work would be. The run is
+weighed again as it arrives, by a draw of its own, and nothing holds the
+cores between the two, so the ask says where a run would go now and
+promises the run nothing. A node older than this weighs such an ask as a
+start, which shows as a `full` miss, one a run is never given. A
+`"PlaceToStart"` answered with another machine counts nothing until its
+`"Start"` arrives, so asks answered before the first of their starts
+arrives are drawn among the same machines. A node places by the weights
+it was built with; a lower `keeps` is a change to them. Headroom is one
+sum, its weights
 named in `src/placement.rs` to be tuned:
 
 ```text

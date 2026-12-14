@@ -3,7 +3,30 @@
 //! which are each near 800 lines.
 
 use crate::band::Band;
-use crate::daemon::LastPass;
+use serde::Serialize;
+use std::path::PathBuf;
+
+/// The last pass that ended, as the status keeps it.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct LastPass {
+    pub at: f64,
+    #[serde(serialize_with = "crate::state::paths::shown")]
+    pub path: PathBuf,
+    pub band: Band,
+    pub end: String,
+    pub freed: u64,
+    /// What it took, as listed, and never measured.
+    pub unmeasured: u64,
+    /// How it went wrong, if it's a pass that ought to be told.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub failing: Option<crate::pass::Failing>,
+    /// What it gave way to, where it ended for another disk grown
+    /// short of room, a thaw or a writers' hold: such a pass stopped
+    /// as it is meant to, and without this its notice reads «The
+    /// guard stopped» for as long as a call keeps the next pass off.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gave_way: Option<String>,
+}
 
 impl LastPass {
     /// The pass `report` tells of as the status keeps it, begun at `at`
@@ -12,7 +35,7 @@ impl LastPass {
     pub fn of(
         report: &crate::pass::Report,
         at: f64,
-        path: std::path::PathBuf,
+        path: PathBuf,
         end: String,
         failing: Option<crate::pass::Failing>,
     ) -> LastPass {
@@ -26,7 +49,15 @@ impl LastPass {
             freed,
             unmeasured,
             failing,
+            gave_way: None,
         }
+    }
+
+    /// This pass as one that ended for `to`, where it gave way.
+    #[must_use]
+    pub fn gave_way(mut self, to: Option<String>) -> LastPass {
+        self.gave_way = to;
+        self
     }
 
     /// Whether this pass ends what `failed` told of its disk: it freed

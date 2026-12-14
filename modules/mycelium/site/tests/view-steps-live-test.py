@@ -13,7 +13,12 @@ by a slider's keys, stands over no mark and no name, and goes while a cell is op
 foot's words for the view, "Closer" at the whole web and "Wider" beside it once closer; the
 foot's line quiet whole, what wants tending a count in its own ink, and what it said of an
 opened cell gone as the cell is stepped out of; a window resized in a glide leaving the
-keys' mark in sight; and an opened cell's name on two lines of a phone at the most.
+keys' mark in sight, and a reading that lands in a step he made by hand, the keys' mark out
+of sight, leaving the view where his step put it; a press on the scale leaving the keys
+with the map; the foot's words for the view staying hidden under the outline while a glide
+still draws; the foot's line one line at a desk with a realm out of balance and the names'
+hiding or the keys' letting go said; and an opened cell's name on two lines of a phone at
+the most.
 """
 
 import re
@@ -27,25 +32,34 @@ from map_live import (
     PHONE_SIZE,
     SLOWED,
     SOON_MS,
+    at_rest,
     at_the_fleets_moment,
+    balance,
     closer,
     drawn_whole,
     fleet,
+    fleet_moment,
     fleet_needs,
     fleet_picture,
     foot,
     here,
     home,
     mark,
+    rested_on,
+    said_now,
+    serve_realm,
     visiting,
 )
 from playwright.sync_api import Browser, Page, expect
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
+    from pathlib import Path
 
     from fleet_live import Reading
     from live_page import Served
+    from map_live import Record
+    from stand_in_daemon import StandIn
 
 # The desks a view is judged at: a laptop's window and the narrowest the page calls a desk.
 DESKS = [(1280, 800), (1024, 700)]
@@ -118,14 +132,20 @@ def walking(browser: Browser, served: Served, size: tuple[int, int] = DESKS[0]) 
 
 
 def keys_on(page: Page, cell: str) -> None:
-    """Put the keys on `cell` as the pointer does, by moving onto its mark."""
+    """Have the keys take `cell`: the pointer moved onto its mark, then Return in and out.
+
+    The pointer holds no cell: a mark it is on is drawn as the keys' own only while it is
+    there, so the keys take the one pointed at as `rested_on` takes the resting one.
+    """
     box = mark(page, cell).locator(".cell").bounding_box()
     assert box is not None, f"{cell} has no mark"
     page.mouse.move(box["x"] + box["width"] / 2 + 3, box["y"] + box["height"] / 2 + 3)
     page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
-    expect(mark(page, cell), f"the pointer never put the keys on {cell}").to_have_attribute(
+    expect(mark(page, cell), f"the pointer never pointed at {cell}").to_have_attribute(
         "data-here", "", timeout=SOON_MS
     )
+    took = rested_on(page)
+    assert took == cell, f"Return with the pointer on {cell} had the keys take {took}"
 
 
 def in_view(read: Reading) -> set[str]:
@@ -281,7 +301,7 @@ def test_the_scale_says_the_views_step_and_goes_where_it_is_pressed_and_by_a_sli
         ends = [each.strip() for each in scale.locator("[data-by]").all_text_contents()]
         assert ends == ["+", "-"], f"its ends say {ends}, not what the keys do"
         assert scale.locator("[data-step]").count() == STOPS, "it holds no tick for each step"
-        began = here(page)
+        began = rested_on(page)
         # A press on a tick goes to its view, and on an end a step that way.
         scale.locator('[data-step="3"]').click()
         closer(page, STEPS[1])
@@ -319,6 +339,24 @@ def test_the_scale_says_the_views_step_and_goes_where_it_is_pressed_and_by_a_sli
         expect(scale, "the scale didn't come back with the web").to_be_visible(timeout=SOON_MS)
         page.keyboard.press(".")
         expect(scale, "the outline shows a scale of the map's view").to_be_hidden()
+
+
+# A press on the scale left the keys on it, so the arrows then changed the view where he
+# meant them to walk the marks.
+def test_a_press_on_the_scale_leaves_the_keys_with_the_map_where_the_arrows_walk_its_marks(
+    browser: Browser, fleet_served: Served
+) -> None:
+    with walking(browser, fleet_served) as page:
+        scale, web = page.locator("#scale"), page.locator("#web")
+        began = rested_on(page)
+        presses = ('[data-step="3"]', '[data-step="3"]', '[data-by]:text-is("+")')
+        for press, times in zip(presses, (STEPS[1], STEPS[1], STEPS[2]), strict=True):
+            scale.locator(press).click()
+            closer(page, times)
+            expect(web, f"a press on {press} of the scale left the keys on it").to_be_focused()
+        page.keyboard.press("ArrowRight")
+        closer(page, STEPS[2])
+        assert here(page) != began, "an arrow after a press on the scale walked no mark"
 
 
 def meets(one: list[float], other: list[float]) -> bool:
@@ -427,6 +465,47 @@ def test_the_foots_line_is_quiet_whole_what_wants_tending_a_count_in_its_own_ink
         )
 
 
+@pytest.fixture
+def fleet_unbalanced(tmp_path: Path) -> Iterator[Served]:
+    """Serve the map beside the fleet's node and a balance that holds a flag, read at its moment."""
+    flag: Record = {"flag": "hot_while_cool", "hot": "kestrel", "cool": "osprey"}
+    told = {**balance(flag), "at": said_now(fleet_moment() / 1000)}
+    yield from serve_realm(tmp_path, {**fleet(), "balance": [told]})
+
+
+# How many lines the foot's line takes, and what it says.
+FOOT_LINES = """() => {
+  const line = document.querySelector("#asof");
+  const tall = Number.parseFloat(getComputedStyle(line).lineHeight);
+  const lines = Math.round(line.getBoundingClientRect().height / tall);
+  return [lines, line.textContent.replace(/\\s+/g, " ").trim()];
+}"""
+
+
+# With what wants tending counted and the realm out of balance said, "Names hidden." after
+# them ran the foot to a second line at his desk, and so did the keys letting go.
+@pytest.mark.parametrize("size", [DESKS[0], (1260, 790)])
+def test_the_foot_is_one_line_at_a_desk_with_the_names_hidden_and_the_keys_let_go(
+    browser: Browser, fleet_unbalanced: Served, size: tuple[int, int]
+) -> None:
+    with walking(browser, fleet_unbalanced, size) as page:
+        expect(foot(page), "the realm never read as out of balance").to_contain_text(
+            "unbalanced", timeout=SOON_MS
+        )
+        rested_on(page)
+        said = {"m": "Names hidden.", "Escape": "No cell held."}
+        for times in (None, STEPS[0]):
+            if times is not None:
+                page.keyboard.press("m")
+                page.keyboard.press("+")
+                closer(page, times)
+            for key, words in said.items():
+                page.keyboard.press(key)
+                expect(foot(page), f"{key} said nothing at the foot").to_contain_text(words)
+                lines, line = page.evaluate(FOOT_LINES)
+                assert lines == 1, f"{times or 'whole'}: the foot takes {lines} lines: {line}"
+
+
 # Where a phone's foot says what wants tending: its link's box and the room the foot's
 # words have, whether anything of it is cut, what it says and what resting on it says.
 TROUBLE_READ = """() => {
@@ -511,6 +590,111 @@ def test_a_window_resized_in_a_glide_leaves_the_keys_mark_in_sight_once_it_rests
             f"the keys' mark is out of sight after a window resized in a glide ({glides} glides)"
         )
         assert glides > 1, "the resize left the keys' mark in sight by itself, proving nothing"
+
+
+# A cell a reading renames, which moves no mark, and the name it is given.
+RENAMED, NEW_NAME = "TERN01", "Mend The Nets"
+# How far a turn of the wheel goes closer, about the pointer, and how many are tried.
+TURN, TURNS = -150, 4
+
+
+def paced(page: Page) -> None:
+    """Ready `page` to have its clock slowed for a glide."""
+    page.add_init_script(PACED)
+
+
+def gliding(page: Page, key: str) -> None:
+    """Press `key` with the page's clock slowed, and expect the glide it begins."""
+    page.evaluate("(slowed) => globalThis.paced(1 / slowed)", SLOWED)
+    page.keyboard.press(key)
+    expect(page.locator("#web"), f"{key} began no glide").to_have_attribute(
+        "data-state", "gliding", timeout=SOON_MS
+    )
+
+
+def rested(page: Page) -> None:
+    """Give the page its own clock back, and expect the map at rest two frames on."""
+    page.evaluate("() => globalThis.paced(1)")
+    for _ in range(2):
+        expect(page.locator("#web"), "the map never came to rest").to_have_attribute(
+            "data-state", "settled", timeout=SOON_MS
+        )
+        page.evaluate(TWO_FRAMES)
+
+
+TWO_FRAMES = "() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))"
+
+
+def where(page: Page, cell: str) -> Reading:
+    """Give the mark of `cell` as the view holds it: where it stands, and whether it is seen."""
+    marks: list[Reading] = page.evaluate(VIEW_READ)["marks"]
+    return next(each for each in marks if each["cell"] == cell)
+
+
+# The follow a glide owed was taken whether or not the keys' mark was in sight before, so a
+# reading that landed in a step he made by hand, with that mark out of sight, pulled the
+# view to the keys.
+def test_a_reading_in_a_step_made_by_hand_leaves_the_view_off_the_keys_mark_out_of_sight(
+    browser: Browser, served: Served, node: StandIn
+) -> None:
+    with visiting(browser, home(served), DESKS[0], "dark", paced) as tab:
+        page, web = tab.page, tab.page.locator("#web")
+        at_rest(page)
+        web.focus()
+        keys = rested_on(page)
+        # By hand, closer about the window's corner furthest from the keys' mark, till it
+        # is out of the window.
+        width, height = DESKS[0]
+        at = where(page, keys)
+        left, high = float(str(at["x"])) < width / 2, float(str(at["y"])) < height / 2
+        page.mouse.move(width - 200 if left else 200, height - 200 if high else 200)
+        for _ in range(TURNS):
+            if not where(page, keys)["seen"]:
+                break
+            page.mouse.wheel(0, TURN)
+            page.evaluate(TWO_FRAMES)
+        assert not where(page, keys)["seen"], "the wheel never took the keys' mark out of sight"
+        gliding(page, "+")
+        window = f"\u03c0 - {NEW_NAME} - harbour"
+        node.tell("cell", changed=[{"key": f"cell:{RENAMED}", "window": window}])
+        expect(mark(page, RENAMED), "the reading was never handed over").to_have_attribute(
+            "aria-label", re.compile(f"^{NEW_NAME},"), timeout=SOON_MS
+        )
+        state = web.get_attribute("data-state")
+        assert state == "gliding", f"the reading landed after the glide, as the map {state}"
+        rested(page)
+        assert here(page) == keys, f"the keys went to {here(page)}"
+        assert not where(page, keys)["seen"], (
+            f"a reading in a step by hand pulled the view to the keys' mark: {where(page, keys)}"
+        )
+
+
+# A frame of a glide drawn after the outline was shown brought "Closer" and "Wider" back
+# into the outline's foot: two places showed and hid the words.
+def test_the_foots_words_for_the_view_stay_hidden_under_the_outline_while_a_glide_draws(
+    browser: Browser, fleet_served: Served
+) -> None:
+    with walking(browser, fleet_served) as page:
+        web, near, far = (page.locator(found) for found in ("#web", "#near-way", "#far-way"))
+        for times in STEPS[:2]:
+            page.keyboard.press("+")
+            closer(page, times)
+        expect(far, "closer, the foot didn't say the way back out").to_be_visible()
+        gliding(page, "-")
+        page.keyboard.press(".")
+        expect(page.locator("#outline"), "the outline never came").to_be_visible(timeout=SOON_MS)
+        page.evaluate(TWO_FRAMES)
+        state = web.get_attribute("data-state")
+        assert state == "gliding", f"the outline came after the glide, as the map {state}"
+        for word in (near, far):
+            expect(word, "a glide's frame brought a word for the view back").to_be_hidden()
+        expect(page.locator("#scale"), "and the scale of its steps").to_be_hidden()
+        rested(page)
+        for word in (near, far):
+            expect(word, "the glide's last frame brought a word back").to_be_hidden()
+        page.keyboard.press(".")
+        expect(near, "back on the map, the foot doesn't say closer").to_have_text("Closer +")
+        expect(far, "nor the way back out of the step it is in").to_have_text("Wider -")
 
 
 # How many lines a phone gives an opened cell's name at the most, and how many one takes,

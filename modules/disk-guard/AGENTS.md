@@ -596,20 +596,36 @@ or launchd, and [`home.nix`][2] the account's.
   the thing at hand as a stop would, and ends `stopped` before the
   next thing or the batch's measure, its line and its row in the
   journal (`gave_way`) naming the disk, the writer or the hold's
-  file. The step after thaws first and passes on the disk worst off
+  file. The status keeps the same words with its last pass, so
+  `disk-guard status` says them after how it ended, and the notice
+  of a disk still short tells a pass that gave way as one, due
+  again at its next pass and asking nothing, where «The guard stopped»
+  sent its reader to the journal for as long as a hold kept the
+  next pass off. The step after thaws first and passes on the disk worst off
   before the rest; what else it has due before its passes (a survey,
   a collection, a clear asked for, a producer's news, an ended
   tree's) still comes first, and a pass among them gives way in its
   turn. A clear somebody asked for finishes, resting no more, since
   its ask is spent by its pass however that ends, and heeds no hold;
-  a stop that cuts it is no giving way, and its row names none. A
-  pass is as short of room as the worse of its aim and its disk, so
-  the garbage's own pass on a nearly full disk, which aims as upkeep
-  does, gives way to no hold and no thaw. A thaw is kept as it is
+  a stop that cuts it is no giving way, and its row names none.
+  Beside another disk and a thaw a pass is as short of room as the
+  worse of its aim and its disk, so the garbage's own pass on a
+  nearly full disk, which aims as upkeep does, gives way to neither.
+  A hold it heeds as the gate that would have kept it from starting
+  judges: a reach, an upkeep and the garbage's own by the disk as
+  measured, so a reach a forecast aims at nearly full on a disk
+  still filling gives way to a hold begun since; an account's
+  collect by the band it asked in; a producer's and an ended tree's
+  whatever the band. A thaw is kept as it is
   made, since a step saves as it ends and a guard restarted in a
   pass would take its own thaw for one made by hand.
   An ended tree's pass that gave way leaves what it hadn't taken to
-  upkeep's next survey.
+  upkeep's next survey. The garbage's own pass that gave way judged
+  none of what it left, so it is due again and rests none; an
+  account's collect, asked short of nearly full, that gave way and
+  took no garbage answers waiting, as one a standing hold keeps
+  from starting does, since its asker reads any other answer as the
+  garbage taken; asked nearly full it goes on to its own files.
   `src/giving_way.rs` holds it.
   A guard measures its disks through one function it holds, the
   kernel's count unless `Guard::measure_with` hands it another: every

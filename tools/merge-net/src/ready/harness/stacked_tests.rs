@@ -70,6 +70,19 @@ impl Stack {
         commit(&self.repo, "d")
     }
 
+    /// A main that `write` moved before it took in the head that lay
+    /// under: the commit that moved it, and main past the taking.
+    fn moved_before(&self, write: &dyn Fn(&Path)) -> (String, String) {
+        git_in(&self.repo, &["checkout", "-q", &self.older]);
+        write(&self.repo);
+        git_in(&self.repo, &["add", "-A", "."]);
+        // Not `commit`, whose own file the head under moved too.
+        git_in(&self.repo, &["commit", "-qm", "x"]);
+        let moved = git_in(&self.repo, &["rev-parse", "HEAD"]);
+        git_in(&self.repo, &["merge", "-q", "--no-ff", "-m", "n", "under"]);
+        (moved, git_in(&self.repo, &["rev-parse", "HEAD"]))
+    }
+
     /// Whether a pass over `base` whose log says the base was held
     /// nothing, where `unheld`, stands for the head on `main`.
     fn asked(&self, base: &str, unheld: bool, main: &str) -> Result<String, Option<String>> {
@@ -154,9 +167,7 @@ fn an_early_pass_is_refused_by_its_log_its_base_or_a_judge_main_moved() {
     fs::write(stack.repo.join("harness/a.ts"), "a stray's\n").unwrap();
     let stray = commit(&stack.repo, "e");
     let beside = stack.asked(&stray, true, &stack.main);
-    // On main's line past where the head left it, and on the head's
-    // line alone.
-    let later = stack.asked(&stack.main, true, &stack.main);
+    // On the head's line alone.
     let ahead = stack.asked(&stack.head, true, &stack.main);
     fs::remove_dir_all(&stack.repo).unwrap();
     assert_eq!(
@@ -178,7 +189,6 @@ fn an_early_pass_is_refused_by_its_log_its_base_or_a_judge_main_moved() {
     };
     for (said, of) in [
         (under, moved_two.clone()),
-        (later, not_left(&stack.main)),
         (ahead, not_left(&stack.head)),
         (
             held,
@@ -204,6 +214,59 @@ fn an_early_pass_is_refused_by_its_log_its_base_or_a_judge_main_moved() {
             "an early pass that should be refused as {of} was: {said:?}"
         );
     }
+}
+
+#[test]
+fn an_early_pass_over_a_main_past_the_fork_stands_where_main_moved_no_harness_between() {
+    let stack = stack("stacked-past");
+    let (base, main) =
+        stack.moved_before(&|repo| fs::write(repo.join("aside"), "elsewhere\n").unwrap());
+    let stood = stack.asked(&base, true, &main);
+    let held = stack.asked(&base, false, &main);
+    let (regated, remain) = stack.moved_before(&|repo| {
+        fs::write(repo.join("harness/d.ts"), "main's own\n").unwrap();
+    });
+    let moved = stack.asked(&regated, true, &remain);
+    fs::remove_dir_all(&stack.repo).unwrap();
+    let how = stood.expect("a pass over a main that moved elsewhere past the fork didn't stand");
+    assert!(
+        how.starts_with(&format!(
+            "over {}, a main past {}, where the head left it: between the two",
+            short(&base),
+            short(&stack.older)
+        )) && how.ends_with("its run held nothing against that base"),
+        "a pass over a main past the fork wasn't told with its base and the fork: {how}"
+    );
+    assert!(
+        matches!(&held, Err(Some(why)) if why.contains("its log holds no line")),
+        "a pass over a main past the fork stood though its log held the base: {held:?}"
+    );
+    let of = format!(
+        "{} is no commit the head left origin's main at or before, and from {}, where it \
+         did, to there origin's main moved 1 path(s) under harness/ or of what its gate \
+         judges by (harness/scripts/judged-by-main.txt), such as harness/d.ts",
+        short(&regated),
+        short(&stack.older)
+    );
+    assert!(
+        matches!(&moved, Err(Some(why)) if *why == of),
+        "a pass over a main that moved harness/ past the fork wasn't refused as {of}: {moved:?}"
+    );
+}
+
+#[test]
+fn a_listed_path_outside_the_harness_moved_past_the_fork_lets_no_early_pass_stand() {
+    let stack = stack_listing("stacked-outside", "harness/gates/**\naside\n");
+    let (base, main) =
+        stack.moved_before(&|repo| fs::write(repo.join("aside"), "a judge\n").unwrap());
+    let said = stack.asked(&base, true, &main);
+    fs::remove_dir_all(&stack.repo).unwrap();
+    assert!(
+        matches!(&said, Err(Some(why)) if why.ends_with("such as aside")
+            && why.contains("moved 1 path(s) under harness/ or of what its gate judges by")),
+        "a pass stood over a main that moved a listed path outside harness/ past the fork: \
+         {said:?}"
+    );
 }
 
 #[test]

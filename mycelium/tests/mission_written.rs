@@ -234,21 +234,12 @@ fn what_is_written_of_where_a_line_keeps_a_variation_selector_is_where_the_node_
     for held in '\u{fe00}'..='\u{fe0f}' {
         let point = u32::from(held);
         // A line's start, each character of ASCII a line may hold, two
-        // spaces, a braille blank, three noncharacters, which a line
-        // refuses themselves, and a selector.
-        let undrawn = (' '..='~').map(String::from).chain(
-            [
-                "",
-                "\u{a0}",
-                "\u{3000}",
-                "\u{2800}",
-                "\u{fdd0}",
-                "\u{ffff}",
-                "\u{10fffe}",
-                "\u{2764}\u{fe0f}",
-            ]
-            .map(String::from),
-        );
+        // spaces, a braille blank and a selector. No noncharacter is
+        // among them: a line is refused for one wherever it stands, so
+        // it shows nothing of the selector after it.
+        let undrawn = (' '..='~')
+            .map(String::from)
+            .chain(["", "\u{a0}", "\u{3000}", "\u{2800}", "\u{2764}\u{fe0f}"].map(String::from));
         for before in undrawn {
             assert_eq!(
                 fault(&format!("{before}{held} by dusk"), "dusk"),

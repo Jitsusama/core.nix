@@ -28,7 +28,9 @@ that day, in the look he took for Code (the web-design skill's
 | `zoom.ts`      | how near the web is seen: a view moved and held in bounds   |
 | `gestures.ts`  | the wheel, a pinch, a drag and a double press on the map    |
 | `presses.ts`   | a press, a drag, a pinch and a double press told apart      |
-| `follow.ts`    | the view that follows the keys, and their steps past it     |
+| `follow.ts`    | the view that follows the keys, and what a glide owes them  |
+| `held.ts`      | what holds a cell: the keys once they take one, the pointer |
+| `bare.ts`      | the map as its marks alone: its names hidden at a key, kept |
 | `glide.ts`     | the view going in to a cell, closer and back out            |
 | `scale.ts`     | the scale of the view's steps, at the map's edge            |
 | `scene.ts`     | what is drawn of the web as it stands, lines and names      |
@@ -44,7 +46,7 @@ that day, in the look he took for Code (the web-design skill's
 | `opened.ts`    | what a cell opens to: what it asks, its ways out, the rest  |
 | `rows.ts`      | an opened cell and the outline's rows as markup, bars too   |
 | `walk.ts`      | how the arrows walk the marks in sight                      |
-| `address.ts`   | where the address lands, and what it says as a cell opens   |
+| `address.ts`   | where the address lands, what it says, what it has landed   |
 | `foot.ts`      | the foot's one line, and a machine or builder in trouble    |
 | `footing.ts`   | that line written into the page, its links among its words  |
 | `outline.ts`   | the same cells as an outline, with balance and spend last   |
@@ -55,14 +57,16 @@ that day, in the look he took for Code (the web-design skill's
 | `sprout.ts`    | the link new work hands the launcher, and what it offers    |
 | `page.ts`      | the page's parts, its window, and each change to that       |
 | `reach.ts`     | whether the map reaches every cell, said when asked         |
-| `health.ts`    | how a machine stands, and the balance in words              |
+| `health.ts`    | how a machine stands, and the flags the balance holds       |
 | `balance.ts`   | the balance service's latest reading                        |
+| `loads.ts`     | the balance drawn: a line a machine, its load on one scale  |
 | `spend.ts`     | what the cells spent today, most first                      |
 | `when.ts`      | each time, said against the reading's own                   |
 | `words.ts`     | a cell, a machine and a builder, and the counts' words      |
 | `map-check.sh` | `mycelium-map-check`, asking the page this machine serves   |
 | `index.html`   | the page, its styles `site.css`, `rows.css`, `outline.css`  |
-| `scale.css`    | the scale of the view's steps as it is drawn, loaded last   |
+| `scale.css`    | the scale of the view's steps as it is drawn at its edge    |
+| `loads.css`    | the balance's figure set: its columns, its bars, its inks   |
 | `index.md`     | its Markdown twin, with `llms.txt` for a model              |
 | `favicon.svg`  | its icon, tinted by the theme as the page is built          |
 | `tests/`       | each reading tried in Node, and the page tried live         |
@@ -107,13 +111,27 @@ thing that has stopped.
   alike, up to a busy hour's talk. The ties of the cell the keys are on
   are drawn in the page's tint.
 - One gold curve for each making, which pulls nothing.
-- A dotted line from a receptor to each cell it fed in the last ten
-  minutes: the node's `fed` kind is its one record of a cell taking what a
-  receptor hears.
+- A dotted line from a receptor to each cell that listens to it, faint
+  and thin, and as bright as it was for the ten minutes after the
+  receptor fed that cell (`web.ts`'s `heardOf`). A receptor says what its
+  source asks of its person on a network of its own, `outside.<source>`,
+  and every cell's record says the networks it joined, so the cells on
+  that network are the ones that hear it: the one thing the node serves a
+  page of who listens, with its `fed` kind, which holds a feeding for ten
+  minutes. A receptor is pulled to each such cell as to one it fed, so it
+  is laid beside who hears it; its lines are in talk's ink and are never
+  lit as talk is. A cell that holds a sense on a unit of a receptor's
+  source is told by no record a page is served, so no line stands for
+  one: the node's `wanted` kind names units and no cell. Under a
+  receptor's name, and to a screen reader, the map says how many cells
+  listen to it, then those it fed in the last ten minutes as talk is
+  said, "2 cells listen · talks with 1 cell" (`words.ts`'s `tiesOf`),
+  and never that it talks with a cell that only listens.
 - Rings: a cell that needs him, a cell that is stuck, and where the keys
-  are.
-- Names only beside the cell the keys are on, each cell that needs him or
-  is stuck, and the eight busiest others; a phone names three. Marks
+  are, once they hold a cell.
+- Names only beside the cell the keys or the pointer are on, each cell
+  that needs him or is stuck, and the eight busiest others; a phone names
+  two and the one he is on. Marks
   first, words few and light: every name at rest is set in one light
   weight and size, in the page's full ink where its cell needs him and
   the softer where it doesn't, and says no note, since the mark's ring
@@ -193,6 +211,41 @@ thing that has stopped.
   name stands down where the ground thins out under
   the foot's line. Every line is knocked out round a name.
 
+## Holding a Cell, and Letting Go
+
+The keys hold no cell until a key or a press takes one (`held.ts`): a
+first visit and a reload draw nothing ringed, no name whole with its line
+of facts and no tie lit, so the web's middle is its marks and lines. A
+walking key with nothing held takes the cell the page rests on, the
+first that needs him, else the first stuck, else the busiest, and the
+next walks from it, so he sees where the walk starts; Return goes in to
+that cell, and plus goes closer about it and holds nothing. Escape lets
+go: of a name being found, then, with nothing open, of the cell the keys
+hold. A press on open ground shuts what is open, and with nothing open
+lets go too. The foot says "No cell held.", which a screen reader
+hears. He read the map with the pointer having crossed a mark,
+which kept its long name, the line under it and every one of its ties
+lit until another took them, and asked how to have no selection for a
+cleaner map.
+
+The pointer holds none either. The mark it is on is drawn as the keys'
+own, ringed, named and its ties lit, only while the pointer is on it;
+moving off it gives the map back as the keys left it. A key pressed
+meanwhile acts on that mark and so keeps it: Return goes in to it, an
+arrow walks from it. A touch has no hover, so a finger points at nothing
+and its tap is a press.
+
+`m` hides every name on the map and brings them back (`bare.ts`): with
+names hidden the map is its marks, its rings and its lines, at rest,
+closer, with a cell open and while a name is found; the foot still
+counts who needs him, and the mark the keys or the pointer are on still
+says its one name, with no line of facts under it. The choice is kept
+between visits where the browser keeps anything, as the theme's is, and
+worn on the page's root as `data-bare`. No button stands for it: the
+list of keys says it, where a finger taps its key, and the foot says
+each change, "Names hidden." and "Names shown.". In the outline `m` does
+nothing.
+
 ## Going Closer
 
 The map goes closer as every map does. The wheel goes closer about the
@@ -267,11 +320,13 @@ they are on. It glides as a step by key does, is there at once where less
 motion is asked for, and never moves under a pointer held down, nor
 while it glides: a reading that lands in a glide moves no view, and
 the follow it or a resized window would have had is taken up as the
-glide comes to rest, so the keys' mark is never left out of sight. It
-follows the keys alone: a drag or the wheel that takes their mark out of
-sight leaves it there until a key next lands, and while no hand has put
-the keys anywhere, a reading that rests them on another cell moves no
-view.
+glide comes to rest, where the keys' mark was in sight as the glide
+began (`follow.ts`'s `Owed`). So a window resized in a step about the
+keys never leaves their mark out of sight, and a reading that lands in a
+step he made by hand, their mark already out of sight, pulls no view
+back to them. It follows the keys alone: a drag or the wheel that takes
+their mark out of sight leaves it there until a key next lands, and
+while the keys hold no cell there is nothing for a view to follow.
 
 Closer, the web's middle stays the web's, and more is named only as the
 marks part. Of the marks in sight a desk names a share that grows evenly
@@ -312,14 +367,18 @@ a plus, a tick for each stop with the one he is at marked, and a minus,
 each a hair in the quiet ink, in the edge the ground keeps clear of
 marks; closer, the ground clears under it (`zoom.ts`), so no tick ever
 lies over a mark or a name. A press on a tick goes to that view, and on
-an end a step that way, as its key does. Tab reaches it after the map,
+an end a step that way, as its key does, and leaves the keys with the
+map, where the arrows walk its marks. Tab reaches it after the map,
 where it is one slider to a screen reader, "The view, step 2 of 6",
 moved by the arrows, Home and End, the keys staying on it; it goes while
 a cell is open, and a phone, whose two fingers pinch, draws none. And at
 the foot's right "Closer" with its key says the way in, until the view
 is the closest, and "Wider" with its key beside it the way back, once
 the view is closer than the whole web; with a cell open the one word is
-"Whole" with its key, the way back out to the whole web.
+"Whole" with its key, the way back out to the whole web. One place shows
+and hides the two words (`footing.ts`'s `writeNear`), the outline's
+hiding of them too, so no frame of a glide still drawing brings them
+back under the outline.
 
 Opening a cell goes in to it and the cells it talks with, 1.9 times at a
 desk and 1.5 on a phone; the rest recedes, the ground clears under its
@@ -379,7 +438,9 @@ its own mark, its name in the names' weight at the reading size, and
 small and aside what that cell does, in the ink of who must act where it
 asks, and then held to two lines in the outline, as every row that asks
 is. That they took what the receptor heard is said once, in the fact
-under them.
+under them. Who listens to a receptor is one line said aside, over that
+fact: "heard by", the first two by name, each leading to its cell, and
+the rest counted, its mark a dotted line as the map draws one.
 
 The outline is as wide as its window gives it and never as wide as its
 words: 40 rem where there is room beside the cell, the room there is where
@@ -457,8 +518,9 @@ machine by its row; a lent machine's name of 37 characters and why, in
 the ink of trouble, was most of the foot and the loudest words on the
 page. A machine that isn't answering and holds no cell is no trouble: a
 lent machine whose time ran out stays in the node's record. The realm out of
-balance is one word beside it. The realm's balance and what was spent
-today are the last two rows of the outline, closed, each opening in place.
+balance is one word beside it, which opens the outline at its Balance
+row. The realm's balance and what was spent today are the last two rows
+of the outline, closed, each opening in place.
 Those two rows and that word are not in the drawing Joel said yes to: no
 other page says either yet, so they stay here until one does. The foot's
 line never cuts what it says at a desk: what one line can't hold wraps to
@@ -471,7 +533,11 @@ width, with no script measuring a line. A part that is pressed is kept
 whole. The words at the
 foot's right stand on the line's first line and are a line tall, their
 press still a target's, so a second line runs on under them and a part too
-long for the room beside them lies under no word. A window under 1024 px
+long for the room beside them lies under no word. What the page says of
+an act, "Names hidden." or that the keys let go, takes the place of how
+many pairs talk until the next act (`foot.ts`), so a fleet's line that
+counts what wants tending and says the realm is out of balance is still
+one line at a desk with it said. A window under 1024 px
 leaves out the pairs and when it was read, as a phone's does, each with
 the dot before it, so a fleet's line stands beside the words at its
 right in two lines at the most, down to 640 px.
@@ -522,6 +588,42 @@ wrap whole and are never cut; its figures are its facts, shown once
 it is open. Under 1024 px a row is its name, then what it says under it,
 each still one line, but for what it asks, on two at the most.
 
+The balance is drawn (`loads.ts`, `loads.css`). Closed, its row says one
+short sentence: "even", or what is uneven in the fewest words, each kind
+counted and never the flags joined, as "1 machine over its share, 1
+stale". He opened it on a fleet where one machine was over while fifty
+had room, which is a flag for each of the fifty, and read every flag's
+sentence joined in the alert ink down a column. Opened, it is a figure a
+reader takes in at a glance:
+
+- **A line a machine** that takes work, on the words' edge: its name in
+  the mono; a thin bar of its load against its room, the room a hairline
+  as long on every line and the load a heavier rule on it, so one scale
+  runs down the figure; then its load as a percentage and its cells busy
+  and idle, each figure ending on its column's edge.
+- **The machine that is over** is marked by its bar's ink and the one
+  word "over". The alert ink is for that mark and nothing else, never
+  for a sentence.
+- **What is held of a machine** stands under its line in the quiet ink,
+  a flag a line, wrapped by the page's measure: a machine over is said
+  once, with the one machine that has room or how many do. What is held
+  of the realm, or of a machine with no line, is a sentence under them
+  all.
+- **Twelve lines at the most**, unless more are marked: those over, then
+  those something is held of, then the most loaded. The rest are counted
+  with the most any of them is loaded, and those that take no work
+  apart, in the row's line of facts, which ends on when it was read,
+  said once.
+- **On a phone** a machine's name takes a line of its own, whole, and
+  its bar and figures the line under it.
+- **A screen reader** hears each line as words, "skiff, 62 of 100, over
+  its share, 3 cells busy and 12 idle", and none of what is drawn; the
+  sentences under a line are read as written.
+
+A machine's name and a flag's word are the node's, a stranger's: each is
+set as text. A realm the balance service doesn't read keeps its one
+quiet sentence and draws no figure.
+
 ## What the Page Says to a Test
 
 - `#web` is the map, `data-map`, its `data-state` `settled` once a
@@ -532,7 +634,8 @@ each still one line, but for what it asks, on two at the most.
   to it. It is a listbox, and takes the keys, once it holds a mark.
 - Each mark is a `g[data-key="c:<address>"]` with `data-level="cell"`,
   an `option` named by what it is; `data-here` is on the one the keys
-  rest on, and `data-within` on those of an opened cell's own the arrows
+  hold or the pointer is on, on none while neither is on a mark, and
+  `data-within` on those of an opened cell's own the arrows
   reach, the ones in sight; the rest of its own are the marks without
   the class `recedes`.
 - `#lines` is the canvas, `data-lines`: its `lines()` answers every
@@ -552,7 +655,8 @@ each still one line, but for what it asks, on two at the most.
   document's row the `.kid` holding a `.steps`, whose `.bars` draw a
   `.ticked` path of one closed shape a ticked bar and a second path of
   the rest, and whose `.count` is the words; a line said aside is an
-  `.aside` of the class `made`, `talk` or `place`, the words that lead it
+  `.aside` of the class `made`, `talk`, `heard` or `place`, the words that
+  lead it
   and what it names its `.named`, each thing it names an `a`, the dot
   between two of them a `.sep-said`, what follows them its `.rest`, a
   place's repository and its tree each a `.part`, its `title` its folder
@@ -565,6 +669,13 @@ each still one line, but for what it asks, on two at the most.
   outline view is `#outline`, a tree, shown
   while the root says `data-view="outline"`; the foot's line is `#asof`,
   the page's one live region.
+- The root says `data-bare` while the map's names are hidden. The
+  balance's figure is the `.loads` under its row, a machine's line a
+  `.load`, of the class `over` where it is, holding its words for a
+  screen reader as a `.sr`, what is drawn of it in a `.seen` hidden from
+  one, its name the `.name`, its bar the `.bar` whose `.held` path is its
+  load, each figure an `.n`, its one word the `.word`, and each sentence
+  held of it a `.why`; a sentence of the realm is a `.note`.
 - Opened with `?reach`, the page writes whether it reaches every cell on
   the root as `data-reach` (reach.ts), which `mycelium-map-check` reads.
 

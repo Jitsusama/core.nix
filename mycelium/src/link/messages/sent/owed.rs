@@ -83,10 +83,11 @@ impl<S: Store> End<S> {
     }
 
     /// The names, each in upper case, that of this machine's
-    /// living sessions only ones this link leaves the other end
-    /// untold of answer to, being past the most a worker tells
-    /// another ([`Self::fewer`]), as its last pass over presence
-    /// left them. No presence of such a session is said while it
+    /// living sessions only ones this link leaves the other end,
+    /// a worker heard as one, untold of answer to, being past the
+    /// most a worker tells another ([`Self::fewer`]), as its last
+    /// pass over presence left them. No presence of such a
+    /// session is said while it
     /// is left so, for its line to go behind, and each line
     /// remembered of it would take a place of those kept for the
     /// lines that are owed ([`ahead::MOST`]), an hour long. Its
@@ -117,14 +118,23 @@ impl<S: Store> End<S> {
     /// left untold is left out until then, and goes once, as it
     /// did before a living sayer's line was said again.
     ///
-    /// One pass leaves sessions untold that are told a moment
-    /// after: the pass a link makes as it opens is ahead of the
-    /// other end's word of its machine, and until that word a
-    /// worker is told no more than [`stubs::MOST_FROM`], though it
-    /// keeps more. So a line in reach as a link opens, of a session
-    /// past those, goes once, and its presence follows it.
+    /// Until the other end is heard a worker none is named. One
+    /// yet to say its machine, and one held by its reach, is told
+    /// no more than [`stubs::MOST_FROM`], and its next word says
+    /// how many it is told after: up to what it takes where it is
+    /// a worker, and every one where it is neither a worker nor
+    /// held ([`Self::retell`]). Nothing says before that word
+    /// which of those left untold it will have told, so a line of
+    /// any is remembered, and goes again behind its presence
+    /// where that follows inside the hour. Where none does, as
+    /// where the word never comes, a hold never lifts or the
+    /// session stays past what the end is told, the line keeps
+    /// its place until the hour is up.
     fn answered_by_the_untold_alone(&self) -> HashSet<String> {
         if self.untold.is_empty() {
+            return HashSet::new();
+        }
+        if !self.homed.both_work() {
             return HashSet::new();
         }
         let reading = self.store.reading();

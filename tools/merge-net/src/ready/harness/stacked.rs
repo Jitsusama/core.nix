@@ -19,6 +19,12 @@
 //! checkout shares, and an older main may share one that the head
 //! under this one mended.
 //!
+//! A gate names as its base origin's main as it runs, which is past
+//! where the head left main whenever main moved meanwhile. Such a
+//! pass is read as one over that fork where main moved nothing under
+//! the harness's folder, nor the list nor a path it names, from the
+//! fork to the base: the gate then met what it would have met there.
+//!
 //! The list is read from origin's main, never from the head. A main
 //! with no list lets no such pass stand and says nothing of one, and
 //! one whose list names no path lets none stand either, nor one with
@@ -174,15 +180,15 @@ pub(super) fn stands(
     commit: &str,
 ) -> Result<String, Option<String>> {
     let text = list_of(repo, main)?;
+    let paths = listed(&text);
     let base = based.name;
     let left = crate::git_at(repo, &["merge-base", main, commit])
         .map_err(unread("where the head left origin's main"))?;
-    if crate::git_at(repo, &["merge-base", "--is-ancestor", base, &left]).is_err() {
-        return Err(Some(format!(
-            "{} is no commit the head left origin's main at or before",
-            short(base)
-        )));
-    }
+    let fork = if within(repo, base, &left) {
+        None
+    } else {
+        Some(forked(repo, base, (main, commit, &left), &paths)?)
+    };
     if !based.unheld {
         return Err(Some(format!(
             "its log holds no line «{UNHELD}», so its run may have excused a failure {} \
@@ -190,13 +196,73 @@ pub(super) fn stands(
             short(base)
         )));
     }
-    judges_moved(repo, base, main, &listed(&text))?;
-    Ok(format!(
-        "over {}, an older main, since which origin's main has moved nothing its gate \
-         judges by main's own copy ({LIST}), every move of {JUDGED}/ since being one the \
-         head holds; its run held nothing against that base",
+    judges_moved(repo, fork.as_deref().unwrap_or(base), main, &paths)?;
+    let rest = format!(
+        "every move of {JUDGED}/ since being one the head holds; its run held nothing \
+         against that base"
+    );
+    Ok(match fork {
+        None => format!(
+            "over {}, an older main, since which origin's main has moved nothing its \
+             gate judges by main's own copy ({LIST}), {rest}",
+            short(base)
+        ),
+        Some(fork) => format!(
+            "over {}, a main past {}, where the head left it: between the two origin's \
+             main moved nothing under {JUDGED}/ nor that its gate judges by main's own \
+             copy ({LIST}), and since {} nothing of that list, {rest}",
+            short(base),
+            short(&fork),
+            short(&fork)
+        ),
+    })
+}
+
+/// Whether `old` is `new` or a commit under it in the repository at
+/// `repo`.
+fn within(repo: &Path, old: &str, new: &str) -> bool {
+    crate::git_at(repo, &["merge-base", "--is-ancestor", old, new]).is_ok()
+}
+
+/// Where `commit` left origin's `main` before `base`, a main past that
+/// fork and so not under `left`, where the head left main as it is
+/// now, in the repository at `repo`: the commit a pass over `base` is
+/// read as one over. Why not where `base` is no main, or main moved
+/// the harness's folder, the list or one of the `paths` it names from
+/// the fork to `base`.
+fn forked(
+    repo: &Path,
+    base: &str,
+    (main, commit, left): (&str, &str, &str),
+    paths: &[&str],
+) -> Result<String, Option<String>> {
+    let not_left = format!(
+        "{} is no commit the head left origin's main at or before",
         short(base)
-    ))
+    );
+    let fork = if within(repo, base, main) {
+        crate::git_at(repo, &["merge-base", base, commit]).ok()
+    } else {
+        None
+    };
+    let Some(fork) = fork.filter(|fork| within(repo, fork, left)) else {
+        return Err(Some(not_left));
+    };
+    let named = [format!(":(top){JUDGED}"), format!(":(top){LIST}")]
+        .into_iter()
+        .chain(paths.iter().map(|path| as_glob(path)));
+    let moved = differing(repo, (&fork, base), named)
+        .map_err(unread("what origin's main moved before the pass's base"))?;
+    match moved.first() {
+        None => Ok(fork),
+        Some(such) => Err(Some(format!(
+            "{not_left}, and from {}, where it did, to there origin's main moved {} \
+             path(s) under {JUDGED}/ or of what its gate judges by ({LIST}), such as {}",
+            short(&fork),
+            moved.len(),
+            super::super::plainly(such)
+        ))),
+    }
 }
 
 #[cfg(test)]

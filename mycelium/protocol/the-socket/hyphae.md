@@ -357,6 +357,55 @@ again, and so is one whose read hasn't ended ten seconds after its
 turn came, so a store that stops answering holds four threads and no
 asker.
 
+#### A Hold That Reads as Here
+
+An end of a link asks its own node whether a session on the machine
+at its other end would read a quest here, before it hands on that
+machine's ask for a quest it was not given:
+`{"ReadsAsHere": {"machine", "held", "session"}}`, the machine, the
+id of a hold on it, and the id of the session that machine's node
+says runs in the hold, left out where it says none. The pair is the
+asking session's own or that of the hold it grew below, and the node
+is not told which. It answers `{"ReadsAsHere": "Yes"}` or
+`{"ReadsAsHere": {"No": why}}` by its own book of starts
+(`starts.jsonl`) and by no word of the other machine's:
+
+- The starts found are those that began as that hold on that
+  machine and, where a session is said, those that began on any
+  machine and say `carried`, `resumes` or `reopens` of it. A start
+  that failed or was refused began no hold, so it is none of them.
+- Where none is found the answer is `No` with `MACHINE's book holds
+  no start of that hold`, MACHINE being this node's own.
+- Each start found says a fence: its asker's own, which is none
+  where the person asked it, or the one the start declared where
+  that is stricter, which is what the machine that took the start
+  was told. Where the strictest of them is the strict fence the
+  answer is `No` with `that hold was started strict`, whichever of
+  the starts is the newer.
+- Else the answer is `Yes`.
+
+The node reads the book it holds in memory, its 2,048 newest starts
+and up to 40,960 held past them, opens no file and writes nothing.
+An ask that says a word this node doesn't know is refused whole,
+naming the word, and a node from before this ask refuses it as a
+line it can't read: an end hands nothing on by either. The answer
+says nothing of any quest. What a quest whose README keeps its
+documents home is answered stays the asking end's to hold back.
+
+What the book doesn't say: it says the fence a hold started in, so a
+hold whose session turned strict since is known to its own machine's
+node alone, which refuses it there. A fence a start declared that
+this build can't read is read as none declared. A start's line
+names no session it began, so a session a worker machine's node
+carried on to another machine is found by no start here. And a
+session's id is its presence's own word, which no node proves: a
+session in a hold this book has no start of, that says the id of a
+session the book brought in or back, is answered `Yes`. Where the
+hold is in the book the strictest of the hold's starts and the
+session's stands, so no id loosens a hold started strict, and a
+session strict by its own machine's node is refused there before
+this is asked.
+
 #### A Quest's Open View
 
 A cell that has none of a quest's files can still ask what the quest

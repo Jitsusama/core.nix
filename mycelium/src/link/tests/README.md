@@ -16,7 +16,10 @@ and `../README.md` says which file is its module:
   comes to tell both answer to, behind that one's presence, also
   where the reading of presence it was judged by said nothing of
   some session.
-  And a line of a session left untold alone, which goes once.
+  And a line of a session left untold alone, which goes once, but
+  for one said while the other end has yet to say its machine: that
+  word may have the session told, and its line goes again behind
+  its presence then.
 - `dialled.rs`: how an end starts on a link another machine dialled,
   apart from its node, a helper of the tests that start one so.
 - `entries.rs`: a session's entries asked over a link. An end says in

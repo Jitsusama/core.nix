@@ -7,7 +7,7 @@ use super::deletes::ends_waiting;
 use super::nix_garbage::min_free_again;
 use super::passes::pressed;
 use super::revived::{GaveUp, held_at, judged, revived_hold};
-use super::surveying::upkept_after;
+use super::surveying::{heeds, upkept_after};
 use super::{Band, Decision, Goal, Walked, Why, aim};
 use crate::collected::Deletes;
 use crate::pass::End;
@@ -38,6 +38,7 @@ fn only_an_ask_whose_resting_garbage_its_pass_took_none_of_ends_waiting() {
     let some = ["/nix/store/a".to_owned()];
     let unrested = Deletes::default();
     let ask = Why::Collect;
+    let (rested, unrested, little) = ((rested, None), (unrested, None), (little, None));
     for end in &short {
         assert!(ends_waiting(end, ask, rested, &none), "{end:?}");
         assert!(!ends_waiting(end, ask, rested, &some), "took: {end:?}");
@@ -49,6 +50,29 @@ fn only_an_ask_whose_resting_garbage_its_pass_took_none_of_ends_waiting() {
     }
     let reached = ends_waiting(&End::Reached, ask, rested, &none);
     assert!(!reached, "an ask that reached its room waits");
+    // What a pass gave way to ends, as a rest does, and its asker reads
+    // any answer but waiting as its garbage taken.
+    let gave_way = (unrested.0, Some(Band::Filling));
+    assert!(
+        ends_waiting(&End::Stopped, ask, gave_way, &none),
+        "an ask whose pass gave way and took none was answered as taken"
+    );
+    assert!(
+        !ends_waiting(&End::Stopped, ask, gave_way, &some),
+        "an ask whose pass took some before it gave way waits"
+    );
+    assert!(
+        !ends_waiting(&End::Stopped, Why::Garbage, gave_way, &none),
+        "the guard's own pass that gave way was answered as an ask is"
+    );
+    // Nearly full no hold keeps an ask waiting, and its asker's own
+    // files are what the disk needs: one that gave way there, as to
+    // another disk worse off, isn't made to wait either.
+    let pressed = (unrested.0, Some(Band::NearlyFull));
+    assert!(
+        !ends_waiting(&End::Stopped, ask, pressed, &none),
+        "an ask nearly full whose pass gave way was kept from its own files"
+    );
 }
 
 #[test]
@@ -218,4 +242,42 @@ fn each_decision_aims_its_pass_with_its_why_and_the_survey_it_was_given() {
         (upkeep.why, upkeep.surveyed),
         (Why::Upkeep, Some(walked(3.0)))
     );
+}
+
+// A pass a hold would have kept from starting gives way to one begun
+// since, so each is judged as its own gate judges it. Judged by the
+// worse of its aim and its disk, a reach a forecast aimed at nearly
+// full on a filling disk went on under a hold begun since, where one
+// that stood kept it from starting.
+#[test]
+fn a_pass_heeds_a_hold_begun_since_where_one_that_stood_kept_it_from_starting() {
+    use Band::{CriticallyFull, Filling, Healthy, NearlyFull};
+    let every = [
+        Why::Reach,
+        Why::Upkeep,
+        Why::Garbage,
+        Why::Producers,
+        Why::Ended,
+        Why::Collect,
+        Why::Clear,
+    ];
+    let bands = [Healthy, Filling, NearlyFull, CriticallyFull];
+    for (aimed, measured) in bands
+        .into_iter()
+        .flat_map(|aimed| bands.map(|on| (aimed, on)))
+    {
+        let heeding: Vec<Why> = (every.into_iter())
+            .filter(|&why| heeds(why, aimed, measured))
+            .collect();
+        let by_the_disk = [Why::Reach, Why::Upkeep, Why::Garbage];
+        let mut gated: Vec<Why> = Vec::new();
+        gated.extend(by_the_disk.iter().filter(|_| measured < NearlyFull));
+        gated.extend([Why::Producers, Why::Ended]);
+        gated.extend((aimed < NearlyFull).then_some(Why::Collect));
+        assert_eq!(
+            heeding, gated,
+            "the passes that heed a hold begun since, aimed at {aimed:?} on a disk measured \
+             {measured:?}, aren't the ones a hold that stood keeps from starting"
+        );
+    }
 }

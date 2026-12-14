@@ -1,0 +1,214 @@
+//! A span between two samples of the cloud's list, priced by the table.
+
+use super::*;
+use serde_json::{Value, json};
+
+/// A table where a big machine is two dollars an hour and a small one a
+/// dollar, a GB of fast disk a tenth of a cent an hour and of slow a
+/// hundredth, and what's rented for the work is named `rent-`.
+pub(crate) fn renting() -> Renting {
+    serde_json::from_value(json!({
+        "samples": "/none", "named": ["rent-"],
+        "shapes": {"big": 2.0, "small": 1.0},
+        "disks": {"fast": 0.73, "slow": 0.073},
+    }))
+    .expect("the table reads")
+}
+
+/// A machine as the list has it, with one disk of `gb` of `kind`, or
+/// none where that's nothing.
+pub(crate) fn machine(name: &str, state: &str, shape: &str, (kind, gb): (&str, f64)) -> Value {
+    let disks = if gb > 0.0 {
+        json!([{"kind": kind, "gb": gb}])
+    } else {
+        json!([])
+    };
+    json!({
+        "name": name, "state": state, "shape": shape, "zone": "here",
+        "made": "2026-10-01T05:00:00.250-07:00", "disks": disks,
+    })
+}
+
+/// The list as read at `at`, of `machines` and one loose slow disk of
+/// `loose` GB, or none.
+pub(crate) fn sample(at: &str, machines: &[Value], loose: f64) -> Sample {
+    let unattached = if loose > 0.0 {
+        json!([{"name": "rent-loose", "kind": "slow", "gb": loose}])
+    } else {
+        json!([])
+    };
+    serde_json::from_value(json!({"at": at, "machines": machines, "unattached": unattached}))
+        .expect("the sample reads")
+}
+
+/// Costs to the tenth of a cent, so sums of halves and tenths compare.
+fn cents(costs: &[Cost]) -> Vec<(&str, f64, f64)> {
+    let round = |dollars: f64| (dollars * 1000.0).round() / 1000.0;
+    costs
+        .iter()
+        .map(|cost| (cost.machine.as_str(), round(cost.ran), round(cost.disks)))
+        .collect()
+}
+
+// Half an hour between two samples: a machine running in both ran the
+// whole of it, one that stopped or started half, a disk listed in either
+// pays the whole, and another's machine in the same list isn't counted.
+#[test]
+fn a_span_is_priced_by_what_ran_and_what_was_held() {
+    let renting = renting();
+    let before = sample(
+        "2026-10-14T14:00:00Z",
+        &[
+            machine("rent-a", "RUNNING", "big", ("fast", 1000.0)),
+            machine("rent-b", "RUNNING", "small", ("", 0.0)),
+            machine("lab-1", "RUNNING", "big", ("fast", 1000.0)),
+        ],
+        0.0,
+    );
+    let after = sample(
+        "2026-10-14T14:30:00Z",
+        &[
+            machine("rent-a", "RUNNING", "big", ("fast", 1000.0)),
+            machine("rent-b", "TERMINATED", "small", ("", 0.0)),
+            machine("rent-c", "RUNNING", "small", ("slow", 2000.0)),
+            machine("lab-1", "RUNNING", "big", ("fast", 1000.0)),
+        ],
+        10_000.0,
+    );
+    let costs = renting.between(&renting.of_ours(before), &renting.of_ours(after), 1800.0);
+    assert_eq!(
+        cents(&costs),
+        [
+            ("rent-a", 1.0, 0.5),
+            ("rent-b", 0.25, 0.0),
+            ("rent-c", 0.25, 0.1),
+            ("", 0.0, 0.5),
+        ],
+        "a span wasn't priced by what ran in it and what was held through it"
+    );
+}
+
+// A shape or a kind of disk the table doesn't price counts as nothing
+// and is named, a stopped machine's shape apart, which pays nothing.
+#[test]
+fn what_the_table_doesn_t_price_counts_nothing_and_is_named() {
+    let renting = renting();
+    let listed = sample(
+        "2026-10-14T14:00:00Z",
+        &[
+            machine("rent-a", "RUNNING", "odd", ("tape", 1000.0)),
+            machine("rent-b", "TERMINATED", "rare", ("slow", 1000.0)),
+        ],
+        0.0,
+    );
+    let costs = renting.between(&listed, &listed, 3600.0);
+    assert_eq!(
+        cents(&costs),
+        [("rent-a", 0.0, 0.0), ("rent-b", 0.0, 0.1), ("", 0.0, 0.0)],
+        "a thing the table doesn't price was counted"
+    );
+    assert_eq!(
+        renting.unpriced(&listed).into_iter().collect::<Vec<_>>(),
+        ["odd", "tape"],
+        "what the table doesn't price wasn't named, or a stopped machine's shape was"
+    );
+}
+
+// A machine's name says who asked for it where it's the mark, the asker
+// and when it was made; under two marks the longer is the one it begins
+// with.
+#[test]
+fn a_machine_s_name_says_who_asked() {
+    let mut renting = renting();
+    renting.named.push("rent-cloud-".into());
+    let asked: Vec<String> = [
+        "rent-pur3w9-1796490109",
+        "rent-cloud-ab12-1796490109",
+        "rent-gateway",
+        "rent-cloud-gateway",
+        "lab-x-1",
+    ]
+    .into_iter()
+    .map(|name| renting.asker(name))
+    .collect();
+    assert_eq!(
+        asked,
+        ["PUR3W9", "AB12", "", "", ""],
+        "a name didn't say who asked, or one that says nobody named someone"
+    );
+}
+
+// A list with no disk in it costs nothing an hour, written as nothing:
+// a sum of no numbers is a zero below nothing, which a file would show
+// as `-0.0`.
+#[test]
+fn no_disk_costs_nothing_and_is_written_so() {
+    let renting = renting();
+    let bare = sample(
+        "2026-10-14T14:00:00Z",
+        &[machine("rent-a", "STOPPED", "big", ("fast", 0.0))],
+        0.0,
+    );
+    let written = |dollars: f64| json!(dollars).to_string();
+    assert_eq!(
+        (
+            written(renting.loose(&bare)),
+            written(renting.rate(&bare.machines[0]))
+        ),
+        ("0.0".to_owned(), "0.0".to_owned()),
+        "what no disk costs wasn't written as nothing"
+    );
+}
+
+// A config says where the samples are and what each thing costs, and a
+// key the watch doesn't know is refused, so a table misnamed isn't
+// taken for one that prices nothing.
+#[test]
+fn a_config_says_where_the_samples_are_and_what_things_cost() {
+    let with = |rent: Value| {
+        serde_json::from_value::<crate::config::Config>(json!({
+            "sessions": "/s", "runs": "/r", "registry": "/g", "quests": "/q",
+            "state": "/t", "rent": rent,
+        }))
+    };
+    let config = with(json!({
+        "samples": "/x/samples.jsonl", "named": ["rent-"],
+        "shapes": {"big": 2.0}, "disks": {"slow": 0.073},
+    }))
+    .expect("a rent with its table reads");
+    let rent = config.rent.unwrap_or_default();
+    assert_eq!(
+        (
+            rent.samples.to_str(),
+            rent.named.len(),
+            rent.shapes.get("big"),
+            rent.disks.get("slow")
+        ),
+        (Some("/x/samples.jsonl"), 1, Some(&2.0), Some(&0.073)),
+        "a config's rent didn't read as it was written"
+    );
+    with(json!({"samples": "/x/samples.jsonl", "rates": {"big": 2.0}}))
+        .expect_err("a rent with a key the watch doesn't know was taken");
+}
+
+// A span is shared among the clock hours it lies in by its seconds in
+// each, and one ending on the hour gives the next hour none.
+#[test]
+fn a_span_lies_in_each_clock_hour_it_crosses() {
+    let ten = 10.0 * HOUR;
+    assert_eq!(
+        hours(ten - 600.0, ten + 300.0),
+        [(9, 600.0), (10, 300.0)],
+        "a span across the hour wasn't shared by its seconds in each"
+    );
+    assert_eq!(
+        hours(ten - 600.0, ten),
+        [(9, 600.0)],
+        "a span ending on the hour gave the next hour some"
+    );
+    assert_eq!(
+        hours(ten - 600.0, ten + 2.0 * HOUR),
+        [(9, 600.0), (10, HOUR), (11, HOUR)],
+        "a span over whole hours didn't give each its whole"
+    );
+}

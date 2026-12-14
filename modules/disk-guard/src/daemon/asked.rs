@@ -125,9 +125,8 @@ impl Guard {
         // A clear that found nothing inside its folder ran no pass to end
         // the telling, and its disk would say it clears until the next.
         // Before a pass that failed ends the step, which writes no
-        // status after: no case holds that order yet, the one failure
-        // left to a pass here being its disk's room refusing to read,
-        // which a measure handed to the guard can now stage.
+        // status after: the one failure left to a pass here is its
+        // disk's room refusing to read.
         self.end_survey(tick, "clear", surveyed);
         ended?;
         Ok(true)

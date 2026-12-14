@@ -9,9 +9,10 @@
 // alone, apart from the hands that hold the view and glide it there
 // (gestures.ts). Here too is where the arrows step once the view follows:
 // on past the window's edge, where no mark in sight lies their way, so one
-// finds nothing only where the web itself ends; and what the page says
-// where a key has nowhere to go, an arrow there and plus at the closest
-// view, so no key is silent but one that did what it says.
+// finds nothing only where the web itself ends; what the page says where a
+// key has nowhere to go, an arrow there and plus at the closest view, so no
+// key is silent but one that did what it says; and the follow a glide owes
+// the keys (`Owed`), where a reading or a resized window landed in it.
 
 import { type Box, type Frame, groundOf, type Place } from "./layout.ts";
 import { onScreen, seen, type View } from "./view.ts";
@@ -125,4 +126,36 @@ function atClosest(said: string, open = false): string {
   return `${said.startsWith("The map goes") ? "Still no closer" : "The map goes no closer"}${why}.`;
 }
 
-export { atClosest, holding, stayed, walkedOn };
+/**
+ * The follow a glide owes the keys. A reading or a resized window that
+ * lands in a glide moves no view, since it would aim again a view a hand
+ * has since moved; where it took the keys' mark out of sight, the follow
+ * it would have had is owed, and taken up as the glide comes to rest. It
+ * is owed only where the keys' mark was in sight as the glide began: a
+ * step he made by hand about ground the keys aren't on leaves their mark
+ * out of sight on purpose, and nothing that lands in it pulls the view
+ * back to them. With no cell held none is in sight, so nothing is owed.
+ */
+class Owed {
+  #sighted = false;
+  #owed = false;
+
+  /** A glide begins, the keys' mark `sighted` as it does, or not. */
+  begins(sighted: boolean): void {
+    this.#sighted = sighted;
+  }
+
+  /** A reading or a resized window lands in the glide under way. */
+  lands(): void {
+    this.#owed ||= this.#sighted;
+  }
+
+  /** Whether a follow is owed, asked as the glide comes to rest: it is owed once. */
+  taken(): boolean {
+    const owed = this.#owed;
+    this.#owed = false;
+    return owed;
+  }
+}
+
+export { atClosest, holding, Owed, stayed, walkedOn };

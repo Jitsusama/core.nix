@@ -2,6 +2,7 @@
 //! shell, with its heartbeat, and the previews it answers.
 
 use super::asked::mark;
+pub use super::passes::LastPass;
 use super::{Guard, WRITING_WINDOW, Why, ending, held_off, wall_now};
 use crate::band::{Band, Space, Thresholds};
 use crate::clock::Tick;
@@ -248,21 +249,6 @@ pub struct Passing {
     pub path: PathBuf,
     pub band: Band,
     pub why: String,
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize)]
-pub struct LastPass {
-    pub at: f64,
-    #[serde(serialize_with = "shown")]
-    pub path: PathBuf,
-    pub band: Band,
-    pub end: String,
-    pub freed: u64,
-    /// What it took, as listed, and never measured.
-    pub unmeasured: u64,
-    /// How it went wrong, if it's a pass that ought to be told.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub failing: Option<crate::pass::Failing>,
 }
 
 /// Whether a status says something the one written didn't, beyond its

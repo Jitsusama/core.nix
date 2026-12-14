@@ -446,6 +446,7 @@ pub(super) fn unnoted(name: &str, gift: Gift, error: &io::Error) -> Carried {
              {error}"
         )),
         by_hand: None,
+        unnoted: true,
     }
 }
 

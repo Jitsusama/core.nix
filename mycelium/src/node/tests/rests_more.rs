@@ -8,8 +8,8 @@ use super::rests::{itself, machines, others, untold, with_room};
 use super::shown_alone::home;
 use super::*;
 
-/// The rooms a node here links, in the order of their names.
-pub(super) const ROOMS: [&str; 5] = ["gull", "heron", "kestrel", "tern", "wren"];
+/// The machines a node here links, in the order of their names.
+pub(super) const MACHINES: [&str; 5] = ["gull", "heron", "kestrel", "tern", "wren"];
 
 /// Skiff's node holding the claim of each of `names` as a link of its
 /// own process would, each a worker that just said itself: no program
@@ -45,11 +45,11 @@ pub(super) fn row(shared: &Shared<Memory>, machine: &str) -> Value {
 /// of its own and none of the runs its harness has in hand: a room
 /// the kernel feels, with no queue's record told.
 fn quiet(said: link::Frame) -> link::Frame {
-    let link::Frame::Machine(mut room) = with_room(said, 1 << 30, 0, false) else {
+    let link::Frame::Machine(mut machine) = with_room(said, 1 << 30, 0, false) else {
         panic!("a machine's word of itself");
     };
-    room.room.as_mut().expect("a room said").in_hand = None;
-    link::Frame::Machine(room)
+    machine.room.as_mut().expect("a room said").in_hand = None;
+    link::Frame::Machine(machine)
 }
 
 // Joel on 8 December 2026: «we should not be relying on my laptop, it
@@ -64,11 +64,11 @@ async fn a_machine_nothing_weighed_keeps_is_said_to_rest_with_each_thing_the_nod
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let names = ["gull", "heron", "kestrel", "osprey", "tern", "wren"];
-    let (skiff, mut rooms) = home(dir.path(), &store, &names, &[]);
-    for (room, name) in rooms.iter_mut().zip(names) {
-        room.opens(&[]).await;
+    let (skiff, mut played) = home(dir.path(), &store, &names, &[]);
+    for (machine, name) in played.iter_mut().zip(names) {
+        machine.opens(&[]).await;
         let said = itself(name, &others(&names, name), Some(0), Duration::ZERO);
-        room.says(&[said]).await;
+        machine.says(&[said]).await;
     }
 
     let said = machines(
@@ -116,9 +116,9 @@ async fn a_machine_that_says_none_of_its_runs_is_kept_by_a_name_apart_from_a_run
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let names = ["gull", "heron", "tern", "wren"];
-    let (skiff, mut rooms) = home(dir.path(), &store, &names, &[]);
-    for (room, name) in rooms.iter_mut().zip(names) {
-        room.opens(&[]).await;
+    let (skiff, mut played) = home(dir.path(), &store, &names, &[]);
+    for (machine, name) in played.iter_mut().zip(names) {
+        machine.opens(&[]).await;
         let said = itself(name, &others(&names, name), Some(0), Duration::ZERO);
         let said = match name {
             "heron" => quiet(said),
@@ -126,7 +126,7 @@ async fn a_machine_that_says_none_of_its_runs_is_kept_by_a_name_apart_from_a_run
             "wren" => untold(said),
             _ => said,
         };
-        room.says(&[said]).await;
+        machine.says(&[said]).await;
     }
 
     let whole = json!([
@@ -151,7 +151,7 @@ async fn a_machine_that_says_none_of_its_runs_is_kept_by_a_name_apart_from_a_run
 #[tokio::test]
 async fn a_machine_a_start_is_on_its_way_to_is_kept() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (shared, _claims) = linking(dir.path(), &ROOMS);
+    let (shared, _claims) = linking(dir.path(), &MACHINES);
     assert_eq!(
         row(&shared, "wren"),
         json!({"machine": "wren", "rests": true, "named_by": 3}),
@@ -173,7 +173,7 @@ async fn a_machine_a_start_is_on_its_way_to_is_kept() {
 #[tokio::test]
 async fn a_machine_a_run_was_handed_on_to_is_kept_till_the_run_ends() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (shared, _claims) = linking(dir.path(), &ROOMS);
+    let (shared, _claims) = linking(dir.path(), &MACHINES);
 
     let running = shared.demand.running_on("tern");
 
@@ -210,7 +210,7 @@ fn sharing(shared: &mut Shared<Memory>, dir: &Path) -> Arc<Places> {
 #[tokio::test]
 async fn the_machines_a_carry_the_node_asked_names_are_kept_while_it_is_asked() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut shared, _claims) = linking(dir.path(), &ROOMS);
+    let (mut shared, _claims) = linking(dir.path(), &MACHINES);
     let places = sharing(&mut shared, dir.path());
     let quest = "QEST-20261209-RESTED";
     assert_eq!(
@@ -245,11 +245,11 @@ async fn the_machines_a_carry_the_node_asked_names_are_kept_while_it_is_asked() 
 #[tokio::test]
 async fn a_node_that_cant_list_its_carries_keeps_each_machine_for_one() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut shared, _claims) = linking(dir.path(), &ROOMS);
+    let (mut shared, _claims) = linking(dir.path(), &MACHINES);
     let places = sharing(&mut shared, dir.path());
     fs::write(places.state.join("asking"), "no folder").expect("a file where the marks go");
 
-    for name in ROOMS {
+    for name in MACHINES {
         let said = row(&shared, name);
         assert_eq!(said["keeps"], json!(["carries"]), "{name} is kept: {said}");
     }

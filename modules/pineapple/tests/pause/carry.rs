@@ -63,6 +63,7 @@ pub(super) fn gave(name: &str, machine: &str, gift: Gift) -> Carried {
         gift,
         failed: None,
         by_hand: None,
+        unnoted: false,
     }
 }
 

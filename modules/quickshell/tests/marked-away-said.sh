@@ -265,13 +265,18 @@ fi
 
 # grep exits 1 where it finds none, which is an answer here.
 press="launcher: (said back at the desk|the press to say he's back ended"
-press="$press|said back by keys in use|saying he's back by his keys ended)"
+press="$press|said back by keys in use|saying he's back by his keys ended"
+press="$press|his keys say he's back, but)"
 grep -a -o -E "${press}[^[:cntrl:]]*" heard > said || true
 end="launcher: the press to say he's back ended"
 keys="launcher: saying he's back by his keys ended"
 # What the stood-in door's line ends with where it was told a mark's
 # time: his keys' asks all bear it, and no press does.
 told=", asked --marked 1797139536000"
+# What is written, once for a coming back, where his keys were held back
+# while the node that says the mark was unheard: two keys came so.
+held="launcher: his keys say he's back, but this machine's node hasn't answered, so the door"
+held="$held isn't asked over a mark that may have been said again: Say You're Back takes it off"
 if ! diff said - > differs << LINES; then
 $end 20: nothing was marked: nobody is there
 launcher: said back at the desk: marked here at 2026-12-12T21:00:00.000Z
@@ -290,6 +295,7 @@ $keys 20: nothing was marked: nobody is there$told
 $keys 20: nothing was marked: nobody is there$told
 $end -1 by a fault: a signal ended it; it left nothing on stderr or stdout
 launcher: said back by keys in use ten minutes: marked here at 2026-12-13T22:59:00.000Z$told
+$held
 $keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout
 $keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout
 $keys 20: nothing was marked: nobody is there$told

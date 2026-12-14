@@ -143,8 +143,9 @@ fn undone(entry: &Value) -> String {
 
 /// What a pass that ended for something else gave way to, said after
 /// how it ended: a stopped pass otherwise reads as one the guard's own
-/// stop cut. A journal from before passes said so says nothing.
-fn gave_way(entry: &Value) -> String {
+/// stop cut. A journal from before passes said so says nothing, and
+/// so does a status.
+pub(super) fn gave_way(entry: &Value) -> String {
     entry["gave_way"]
         .as_str()
         .map_or_else(String::new, |to| format!(", giving way to {to}"))

@@ -234,7 +234,7 @@ fn a_refused_resume_or_end_names_the_drop_as_a_person_types_it_and_a_stop_names_
         realm: realm.map(str::to_owned),
         asked: true,
     };
-    let (odd, plain) = (at("room one", Some("work's")), at("room-1", None));
+    let (odd, plain) = (at("room one", Some("my work")), at("room-1", None));
     let unrefused = Failed {
         refused: false,
         ..refused()
@@ -255,7 +255,7 @@ fn a_refused_resume_or_end_names_the_drop_as_a_person_types_it_and_a_stop_names_
             by_hand(&unrefused, Gift::Resume, &plain, "stop-all-1"),
         ),
         (
-            drop_by(" --realm 'work'\\''s' stops drop -- 'room one' stop-all-1"),
+            drop_by(" --realm 'my work' stops drop -- 'room one' stop-all-1"),
             drop_by(" stops drop -- room-1 slack-C1-1.000000"),
             None,
             None,
@@ -287,5 +287,17 @@ fn a_refused_resume_or_end_names_the_drop_as_a_person_types_it_and_a_stop_names_
         ),
         "a realm the line can't say to the letter loses the drop its words too, so \
          each name is said after it as a shell takes it, though both are whole: {said}"
+    );
+    let quoted = at("it's", Some("work's"));
+    let said = by_hand(&refused(), Gift::Resume, &quoted, "stop-all-1").unwrap_or_default();
+    assert!(
+        said.ends_with(
+            "said here as (perhaps not to the letter) 'work'\\''s', and after a -- with \
+             the machine's name and the stop's whole, neither taken from a name this \
+             line marks, the machine being (perhaps not to the letter) 'it'\\''s' and \
+             the stop stop-all-1"
+        ),
+        "a realm and a machine whose only fault is a quote of its own lose the drop \
+         its words as well, and each is said marked beside it: {said}"
     );
 }

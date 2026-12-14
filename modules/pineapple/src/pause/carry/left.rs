@@ -201,12 +201,19 @@ const UNMARKED: &str = "neither taken from a name this line marks";
 const NOT: &str = "(not to the letter)";
 
 /// What marks a name the line shows as it is, and can't tell whether
-/// a terminal draws, or each shell reads, as it is.
+/// a terminal draws, each shell reads or an eye takes as it is: one
+/// holding a single quote, which only an eye misreads ([`whole`]),
+/// is marked so too.
 const PERHAPS: &str = "(perhaps not to the letter)";
+
+/// What a name of ASCII can't hold and be typed from a line: a
+/// backslash and a single quote ([`whole`]).
+const UNTYPED: &str = "\\'";
 
 /// Whether a line can tell `word` to the letter, as a word to type:
 /// it holds something, only the letters, digits and marks of ASCII
-/// that are drawn, but for a backslash, with single blanks between,
+/// that are drawn, but for a backslash and a single quote
+/// ([`UNTYPED`]), with single blanks between,
 /// and the line shows it [`unchanged`]. So one cut short, one
 /// holding a character no terminal draws, two blanks together or a
 /// blank at either end, which no eye counts in a journal, isn't
@@ -216,10 +223,14 @@ const PERHAPS: &str = "(perhaps not to the letter)";
 /// person types only knowing it is so; nor one holding a backslash,
 /// which fish reads inside quotes as an escape, so that the quotes
 /// a drop's words are typed in would name another there, or run
-/// what follows. Such a name is marked where the line says it, and
-/// loses the drop spelled out for it.
+/// what follows; nor one holding a single quote, which each shell
+/// reads rightly, closed and opened again, and an eye reads as the
+/// name's end, so that what follows it would pass for words of the
+/// line's own, a realm in its brackets among them. Such a name is
+/// marked where the line says it, and loses the drop spelled out
+/// for it.
 fn whole(word: &str) -> bool {
-    let drawn = |one: char| one == ' ' || (one.is_ascii_graphic() && one != '\\');
+    let drawn = |one: char| one == ' ' || (one.is_ascii_graphic() && !UNTYPED.contains(one));
     !word.is_empty() && word.chars().all(drawn) && unchanged(word)
 }
 

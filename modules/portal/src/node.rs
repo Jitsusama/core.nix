@@ -602,7 +602,7 @@ pub fn waits(node: &Node) -> Result<Vec<Value>, Failure> {
 /// is among them, and its test holds that nothing it reads isn't.
 /// Whether the session runs `here` is the node's own word of it,
 /// by which a file it points at is one of this machine's.
-pub const LINES: [&str; 11] = [
+pub const LINES: [&str; 13] = [
     "here",
     "presence.strip",
     "presence.looks",
@@ -614,12 +614,15 @@ pub const LINES: [&str; 11] = [
     "wants.ask.look",
     "wants.ask.choices",
     "wants.ask.raised",
+    "wants.ask.allowOther",
+    "wants.ask.recommended",
 ];
 
 /// Every session the node holds, each with the three lines it keeps
 /// above its prompt (`presence.strip`), what it says it did lately
-/// (`events`), what it points him at where its want is a look (its
-/// `wants`, cut to since when, its words, the look and what it
+/// (`events`), what it points him at where its want is a look, or
+/// asks him where it is a question with answers (its `wants`, cut
+/// to its kind, since when, its words, the look and what it
 /// offers), every look its presence says stands (`presence.looks`)
 /// and nothing else of it but its key, as the node lists
 /// them cut to those: what a search across the cells reads and the

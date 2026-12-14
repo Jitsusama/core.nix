@@ -83,6 +83,55 @@ async fn a_workers_end_tells_a_machine_held_by_its_reach_few_and_the_rest_once_i
     );
 }
 
+// A session a worker's end leaves a held machine untold of is told
+// once an answer lifts the hold, so a line it said meanwhile is
+// remembered as a living sayer's is, and goes again behind its
+// presence: tern, held, may have let it go for want of one. The
+// last of skiff's 65 by its id says a line while tern is held,
+// to an address no presence skiff holds answers to: a machine
+// held by its reach is sent such a line, as any end not a
+// worker's is. A session started after tern is told ends the
+// reading, since nothing else says the line has had its time.
+#[tokio::test]
+async fn a_line_of_a_session_left_untold_for_a_hold_goes_again_once_the_hold_lifts() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (store, answers) = (Memory::default(), Arc::new(AtomicBool::new(false)));
+    let last = one_more_than_few(&store);
+    let named = json!({"session": last, "addresses": ["TIDE64"], "groups": []});
+    store.start_here(&last, named, true);
+    let (mut lines, mut far, starting) =
+        skiff_unanswered(dir.path(), store.clone(), costs(), &answers).await;
+    let mut heard = heard_until(&mut lines, |frame| presence_of(frame, "tide063")).await;
+    says(&mut far, &[tern_reaching_cove(), a_steer()]).await;
+    heard.extend(heard_until(&mut lines, answers_the_steer).await);
+    let (own, said) = line_to(0, "TIDE64", "@TERN07");
+    store.send_here(&own, said);
+    heard.extend(heard_until(&mut lines, |frame| message_of(frame, &own)).await);
+    assert!(
+        !heard.iter().any(|frame| presence_of(frame, &last)),
+        "tern, held by its reach, was told of the last of skiff's 65 sessions: {heard:?}"
+    );
+
+    answers.store(true, Ordering::SeqCst);
+    keeps_until_answered(&starting).await;
+    says(&mut far, &[tern_reaching_cove()]).await;
+    let mut told = heard_until(&mut lines, |frame| presence_of(frame, &last)).await;
+    let after = json!({"session": "tide900", "addresses": [], "groups": []});
+    store.start_here("tide900", after, true);
+    told.extend(heard_until(&mut lines, |frame| presence_of(frame, "tide900")).await);
+    let came = told.iter().position(|frame| presence_of(frame, &last));
+    let went: Vec<usize> = (told.iter().enumerate())
+        .filter(|(_, frame)| message_of(frame, &own))
+        .map(|(nth, _)| nth)
+        .collect();
+    assert!(
+        went.len() == 1 && came.is_some_and(|came| came < went[0]),
+        "the line a session said while tern was held and left untold of it went as frames \
+         {went:?} once the hold lifted, and the session's presence as frame {came:?}, where \
+         the line is owed once more, behind that presence: {told:?}"
+    );
+}
+
 /// Lays in `dir`'s folder of holds one that keeps the session whose
 /// program is `pid`, two terminals joined to it.
 fn holds_with_two_joined(dir: &std::path::Path, pid: u32) {

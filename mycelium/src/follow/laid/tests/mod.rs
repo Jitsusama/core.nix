@@ -90,9 +90,9 @@ fn record(kind: Kind, sha: &str, path: &str) -> Vec<u8> {
 
 /// A machine's folders: where records are laid, and this program's
 /// own.
-struct Room(tempfile::TempDir);
+struct PlayedMachine(tempfile::TempDir);
 
-impl Room {
+impl PlayedMachine {
     fn new() -> Self {
         Self(tempfile::tempdir().expect("a temporary folder"))
     }
@@ -130,10 +130,10 @@ fn did(lines: &[Line]) -> Vec<(Kind, Did, Option<&str>)> {
 
 #[test]
 fn a_record_the_branch_holds_is_laid_whole_as_the_follower_reads_it() {
-    let room = Room::new();
+    let machine = PlayedMachine::new();
     let mut branch = Fake::holding(Kind::Mycelium, record(Kind::Mycelium, ON, MYCELIUM));
     branch.holds(Kind::Harness, record(Kind::Harness, OFF, HARNESS));
-    let lines = room.lays(&mut branch);
+    let lines = machine.lays(&mut branch);
     assert_eq!(
         did(&lines),
         [
@@ -149,11 +149,11 @@ fn a_record_the_branch_holds_is_laid_whole_as_the_follower_reads_it() {
         (Kind::Harness, OFF, HARNESS),
     ] {
         assert_eq!(
-            room.laid(kind),
+            machine.laid(kind),
             Some(record(kind, sha, path)),
             "what is laid is what the branch holds, byte for byte"
         );
-        let read = super::super::record(&room.given().into, kind).expect("read");
+        let read = super::super::record(&machine.given().into, kind).expect("read");
         let read = read.expect("a record is there");
         assert_eq!(
             (read.sha.as_str(), read.path.as_path()),
@@ -161,7 +161,7 @@ fn a_record_the_branch_holds_is_laid_whole_as_the_follower_reads_it() {
             "and the follower's reader reads it"
         );
     }
-    let mode = fs::metadata(room.given().into).expect("made").mode();
+    let mode = fs::metadata(machine.given().into).expect("made").mode();
     assert_eq!(
         mode & 0o777,
         0o700,
@@ -177,7 +177,7 @@ fn a_record_the_branch_holds_is_laid_whole_as_the_follower_reads_it() {
 
 #[test]
 fn a_record_laid_already_is_left_and_one_that_changed_is_laid_over_it() {
-    let room = Room::new();
+    let room = PlayedMachine::new();
     let mut branch = Fake::holding(Kind::Harness, record(Kind::Harness, ON, HARNESS));
     room.lays(&mut branch);
     let first = fs::metadata(room.file(Kind::Harness)).expect("laid").ino();
@@ -202,7 +202,7 @@ fn a_record_laid_already_is_left_and_one_that_changed_is_laid_over_it() {
 
 #[test]
 fn what_the_branch_lacks_leaves_what_is_laid() {
-    let room = Room::new();
+    let room = PlayedMachine::new();
     let held = record(Kind::Mycelium, ON, MYCELIUM);
     room.lays(&mut Fake::holding(Kind::Mycelium, held.clone()));
     let lines = room.lays(&mut Fake::default());
@@ -231,9 +231,9 @@ fn what_the_branch_lacks_leaves_what_is_laid() {
 
 #[test]
 fn what_is_no_record_is_never_laid_and_fails_the_run() {
-    let room = Room::new();
+    let machine = PlayedMachine::new();
     let laid = record(Kind::Mycelium, ON, MYCELIUM);
-    room.lays(&mut Fake::holding(Kind::Mycelium, laid.clone()));
+    machine.lays(&mut Fake::holding(Kind::Mycelium, laid.clone()));
     let later = json!({"v": 2, "kind": "mycelium", "sha": ON, "path": MYCELIUM});
     let file = |held: &[u8]| Held::File(held.to_vec());
     let unread: [(&str, Held, &str); 5] = [
@@ -258,7 +258,7 @@ fn what_is_no_record_is_never_laid_and_fails_the_run() {
     for (what, held, why) in unread {
         let mut branch = Fake::holding(Kind::Harness, record(Kind::Harness, OFF, HARNESS));
         branch.holds.insert("mycelium", Ok(held));
-        let lines = room.lays(&mut branch);
+        let lines = machine.lays(&mut branch);
         assert_eq!(
             did(&lines),
             [
@@ -271,11 +271,11 @@ fn what_is_no_record_is_never_laid_and_fails_the_run() {
         let said = lines[0].why.as_deref().expect("a why");
         assert!(said.contains(why), "{what} is said with why: {said}");
         assert_eq!(
-            room.laid(Kind::Mycelium).as_ref(),
+            machine.laid(Kind::Mycelium).as_ref(),
             Some(&laid),
             "{what} leaves what is laid"
         );
-        fs::remove_file(room.file(Kind::Harness)).expect("laid");
+        fs::remove_file(machine.file(Kind::Harness)).expect("laid");
     }
 }
 
@@ -284,9 +284,9 @@ fn what_is_no_record_is_never_laid_and_fails_the_run() {
 // unread, with no word of which folder and none of the commit named.
 #[test]
 fn a_fault_of_the_machine_is_said_as_one_and_as_no_word_on_the_record() {
-    let room = Room::new();
+    let machine = PlayedMachine::new();
     let laid = record(Kind::Mycelium, ON, MYCELIUM);
-    room.lays(&mut Fake::holding(Kind::Mycelium, laid.clone()).with_a_line());
+    machine.lays(&mut Fake::holding(Kind::Mycelium, laid.clone()).with_a_line());
     let next = record(Kind::Mycelium, ON, "/nix/store/c-mycelium-0.2.0");
     let mut silent = Fake::holding(Kind::Harness, record(Kind::Harness, OFF, HARNESS));
     silent
@@ -298,11 +298,11 @@ fn a_fault_of_the_machine_is_said_as_one_and_as_no_word_on_the_record() {
         ("a tip's store unanswering", silent, "didn't end"),
         ("a line's store unanswering", unsure, "doesn't say"),
     ] {
-        let did = lay(&room.given(), &mut branch);
+        let did = lay(&machine.given(), &mut branch);
         let fault = did[0].as_ref().expect_err("a fault");
         assert!(fault.contains(why), "{what} is said with why: {fault}");
         assert_eq!(
-            room.laid(Kind::Mycelium).as_ref(),
+            machine.laid(Kind::Mycelium).as_ref(),
             Some(&laid),
             "{what} leaves what is laid"
         );
@@ -311,8 +311,8 @@ fn a_fault_of_the_machine_is_said_as_one_and_as_no_word_on_the_record() {
     }
     // A folder it can't lay in: a plain file stands where one would be.
     let given = Given {
-        into: room.0.path().join("taken"),
-        ..room.given()
+        into: machine.0.path().join("taken"),
+        ..machine.given()
     };
     fs::write(&given.into, b"").expect("written");
     let did = lay(&given, &mut Fake::holding(Kind::Mycelium, next));
@@ -326,9 +326,9 @@ fn a_fault_of_the_machine_is_said_as_one_and_as_no_word_on_the_record() {
 
 #[test]
 fn a_record_of_mycelium_naming_a_commit_off_the_builds_line_is_refused() {
-    let room = Room::new();
+    let machine = PlayedMachine::new();
     let laid = record(Kind::Mycelium, ON, MYCELIUM);
-    room.lays(&mut Fake::holding(Kind::Mycelium, laid.clone()).with_a_line());
+    machine.lays(&mut Fake::holding(Kind::Mycelium, laid.clone()).with_a_line());
     // What names no commit whole is never asked of the line: git would
     // read `main~1` as a commit, and `--all` as a word of its own. Nor
     // is a name of a commit's length that isn't one: git reads the
@@ -347,7 +347,7 @@ fn a_record_of_mycelium_naming_a_commit_off_the_builds_line_is_refused() {
         let mut branch =
             Fake::holding(Kind::Mycelium, record(Kind::Mycelium, sha, MYCELIUM)).with_a_line();
         branch.holds(Kind::Harness, record(Kind::Harness, sha, HARNESS));
-        let lines = room.lays(&mut branch);
+        let lines = machine.lays(&mut branch);
         assert_eq!(
             did(&lines),
             [
@@ -364,7 +364,7 @@ fn a_record_of_mycelium_naming_a_commit_off_the_builds_line_is_refused() {
         );
         assert_eq!(branch.asked.len(), asks, "{sha:?} asked of the line");
         assert_eq!(
-            room.laid(Kind::Mycelium).as_ref(),
+            machine.laid(Kind::Mycelium).as_ref(),
             Some(&laid),
             "what is laid stays"
         );
@@ -372,23 +372,23 @@ fn a_record_of_mycelium_naming_a_commit_off_the_builds_line_is_refused() {
     // Council 000054: the record laid already is refused too, once the
     // line no longer holds its commit, rather than said to be the same.
     let mut moved = Fake::holding(Kind::Mycelium, laid.clone()).with_the_line(OFF);
-    let lines = room.lays(&mut moved);
+    let lines = machine.lays(&mut moved);
     assert_eq!(
         did(&lines)[0],
         (Kind::Mycelium, Did::Refused, Some(ON)),
         "a record laid whose commit left the line is refused, not the same"
     );
-    assert_eq!(room.laid(Kind::Mycelium), Some(laid), "and is left laid");
+    assert_eq!(machine.laid(Kind::Mycelium), Some(laid), "and is left laid");
 }
 
 // Council 000054: a run given no line refused a record whose commit
 // wasn't a commit's whole name, as off a line nobody named.
 #[test]
 fn a_run_given_no_line_lays_a_record_of_mycelium_whatever_commit_it_names() {
-    let room = Room::new();
+    let machine = PlayedMachine::new();
     for sha in [OFF, "main~1", "0123abcd"] {
         let mut branch = Fake::holding(Kind::Mycelium, record(Kind::Mycelium, sha, MYCELIUM));
-        let lines = room.lays(&mut branch);
+        let lines = machine.lays(&mut branch);
         assert_eq!(
             did(&lines)[0],
             (Kind::Mycelium, Did::Laid, Some(sha)),
@@ -533,8 +533,8 @@ fn a_branch_fetched_holds_its_tips_plain_files_and_knows_the_builds_line() {
     let mut branch = remote.fetched(Some("main"));
     assert_eq!(branch.held("mycelium.json"), Ok(Held::Nothing));
     assert_eq!(branch.held("harness.json"), Ok(Held::File(b"{}".to_vec())));
-    let room = Room::new();
-    let lines = room.lays(&mut branch);
+    let machine = PlayedMachine::new();
+    let lines = machine.lays(&mut branch);
     assert_eq!(
         did(&lines),
         [
@@ -650,13 +650,13 @@ fn a_store_that_doesnt_answer_is_a_fault_and_says_which_store() {
         said.contains(&named) && said.contains("mycelium.json"),
         "{said}"
     );
-    let room = Room::new();
-    let did = lay(&room.given(), &mut branch);
+    let machine = PlayedMachine::new();
+    let did = lay(&machine.given(), &mut branch);
     assert!(
         did.iter().all(Result::is_err),
         "so no line is printed of either kind: {did:?}"
     );
-    assert_eq!(room.laid(Kind::Mycelium), None, "and nothing is laid");
+    assert_eq!(machine.laid(Kind::Mycelium), None, "and nothing is laid");
 }
 
 // Council 000054: a git that was killed left its lock in the store, and
