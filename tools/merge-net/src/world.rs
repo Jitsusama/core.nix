@@ -918,9 +918,9 @@ const CORES: &str = "NIX_OFFLOAD_CORES";
 const QUICK: u64 = 60;
 
 /// How long the lengths read from the results stand before they are read
-/// again. A pass kept meanwhile moves a check's figure by little, and by
-/// the commit they were read once for each turn of a round, a search and
-/// the runs behind a round, which build at different commits at once.
+/// again. A pass kept meanwhile moves a check's figure by little, and a
+/// round, a search and the runs behind a round build at different
+/// commits at once, so no one commit's reading stands for them all.
 const READ_AGAIN: Duration = Duration::from_secs(300);
 
 /// The cores to ask a door for with `check`, whose passes took `took`
@@ -1001,6 +1001,13 @@ impl Real {
         took
     }
 
+    /// The run of nix-offload that builds `check` with `args`, asking a
+    /// door for the cores its passes say as of `now`; `narrowed` where it
+    /// builds only some of a VM test's subtests.
+    fn building(&self, now: Instant, check: &str, narrowed: bool, args: Vec<String>) -> Command {
+        offload(args, cores_asked(check, narrowed, self.took(now, check)))
+    }
+
     /// Build `check` at `commit` into `log`, or only the subtests `picked`
     /// names, as `run-subtests --there` builds them; none when it couldn't
     /// be started or ran past its time.
@@ -1016,8 +1023,8 @@ impl Real {
         let mut clock = Clock::new(log, Instant::now());
         let takes = run(Command::new("nix-offload").args(["there", "--takes"])).unwrap_or_default();
         let args = build_args(&self.flake(commit), &self.system, check, picked, &takes);
-        let took = self.took(Instant::now(), check);
-        let child = offload(args, cores_asked(check, !picked.is_empty(), took))
+        let child = self
+            .building(Instant::now(), check, !picked.is_empty(), args)
             .process_group(0)
             .stdin(Stdio::null())
             .stdout(output.try_clone().ok()?)
