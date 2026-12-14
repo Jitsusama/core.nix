@@ -22,6 +22,9 @@
 //! And a line of a session a worker's link leaves the other end
 //! untold of, past the most it tells another worker: it goes once,
 //! since no presence of that session is said while it is left so.
+//! One left untold while the other end has yet to say its machine
+//! may be told at that word, so its line goes again behind its
+//! presence.
 
 use super::*;
 
@@ -338,4 +341,121 @@ async fn a_line_of_a_session_left_untold_goes_once_though_it_is_told_after() {
         "a line that went while its sayer was left untold was said again behind that \
          sayer's presence, told after: {after:?}"
     );
+}
+
+/// Skiff's end with wren, a worker beside it that neither made, as
+/// [`skiff_linking`] links the two, but that wren has yet to say
+/// its machine: it has said its hello, its Have and a session of
+/// its own. A worker tells an end it has yet to hear a worker no
+/// more than [`stubs::MOST_FROM`] of its sessions. Where the hello
+/// says wren takes `many`, as many as a worker tells another, it
+/// is told the others once it says it is a worker; where it is
+/// one from before that word, it is told no more for that. One
+/// that says it is no worker is told every session, either way.
+async fn skiff_linking_a_wren_yet_to_say_its_machine(
+    skiff: &Memory,
+    kept: &std::path::Path,
+    many: bool,
+) -> SkiffsLink {
+    let (near, pipe) = tokio::io::duplex(1 << 16);
+    let shaped = |connection: Connection| Connection {
+        worker: false,
+        ..connection
+    };
+    let shares = (places_in(kept), shaped);
+    let end = end_shaped((skiff, "skiff"), near, (kept, true), shares);
+    let (reading, mut writing) = tokio::io::split(pipe);
+    let lines = BufReader::new(reading).lines();
+    let mut opening = SIBLING.opening(&["lane-9"], "link-unheard");
+    assert!(
+        matches!(opening.remove(2), Frame::Machine(_)),
+        "an opening's third word is its machine"
+    );
+    let Frame::Hello(hello) = &mut opening[0] else {
+        panic!("an opening begins with a hello");
+    };
+    hello.many = many;
+    says(&mut writing, &opening).await;
+    until(skiff, |store| {
+        (store.presences().iter()).any(|one| one.session == "link-unheard")
+    })
+    .await;
+    (end, lines, writing)
+}
+
+/// Tide01, the last by its id of skiff's 65 sessions, says a line
+/// while wren has yet to say its machine and is left untold of
+/// it, as an end a worker has yet to hear is told no more than
+/// [`stubs::MOST_FROM`]. Wren, which takes `many` or is an end
+/// from before that word, says `word` then, and is told tide01
+/// for it: `why` says why. The line is owed once ahead of
+/// tide01's presence and once behind it, as any living sayer's
+/// is, since nothing says before that word who it will have told.
+async fn goes_again_once_wren_says(many: bool, word: Frame, why: &str) {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = skiff_among_machines();
+    for n in 0..stubs::MOST_FROM {
+        skiff.start_here(&ebb(n), lane(n), true);
+    }
+    let tide = json!({"session": "tide01", "addresses": ["TIDE01"]});
+    skiff.start_here("tide01", tide, true);
+    let (_end, mut lines, mut writing) =
+        skiff_linking_a_wren_yet_to_say_its_machine(&skiff, dir.path(), many).await;
+    at_rest().await;
+    let (own, said) = line_to(0, "TIDE01", "@WREN09");
+    skiff.send_here(&own, said);
+    let mut heard = keeps_until(&mut lines, |heard| times(heard, &own) >= 1).await;
+    assert!(
+        !heard.iter().any(|frame| presence_of(frame, "tide01")),
+        "wren, yet to say its machine, was told of tide01, the last of skiff's 65 \
+         sessions by its id, where it is told 64 until it says its machine: {heard:?}"
+    );
+
+    says(&mut writing, &[word]).await;
+    let again = keeps_until(&mut lines, |heard| times(heard, &own) >= 1).await;
+    heard.extend(again);
+    let came = heard.iter().position(|frame| presence_of(frame, "tide01"));
+    let went: Vec<usize> = (heard.iter().enumerate())
+        .filter(|(_, frame)| message_of(frame, &own))
+        .map(|(nth, _)| nth)
+        .collect();
+    let Some(came) = came else {
+        panic!("tide01 was told in none of sixty rounds, where {why}: {heard:?}");
+    };
+    assert_eq!(
+        went.len(),
+        2,
+        "the line tide01 said went {} times, where it is owed once ahead of the presence \
+         of tide01, left untold until wren said its machine, and once behind it: {heard:?}",
+        went.len()
+    );
+    assert!(
+        went[0] < came && came < went[1],
+        "the line tide01 said went as frames {went:?} and its presence as frame {came}, \
+         where the presence is owed between the two: {heard:?}"
+    );
+}
+
+// A worker that links another has yet to hear what that end's
+// machine is as the link opens, and until it does tells it no more
+// of its sessions than an older end keeps. Wren says it is a
+// worker that takes as many as this one tells, and is told the
+// rest then.
+#[tokio::test(start_paused = true)]
+async fn a_line_of_a_session_untold_until_the_far_end_says_its_machine_goes_again() {
+    let why = "wren said it is a worker, which is told 256";
+    goes_again_once_wren_says(true, SIBLING.declaring(), why).await;
+}
+
+// An end from before the word `many` keeps 64 of a worker's
+// sessions where it is a worker itself, and every one where it is
+// not: wren says it is no worker, and is told each then.
+#[tokio::test(start_paused = true)]
+async fn a_line_of_a_session_untold_until_an_older_end_says_it_is_no_worker_goes_again() {
+    let no_worker = Far {
+        costs: Some(false),
+        ..SIBLING
+    };
+    let why = "wren said it is no worker, which is told each session";
+    goes_again_once_wren_says(false, no_worker.declaring(), why).await;
 }
