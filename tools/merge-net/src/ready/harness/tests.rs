@@ -471,6 +471,30 @@ fn main_is_the_heads_while_its_harness_is_what_the_head_left_and_not_once_it_mov
 }
 
 #[test]
+fn a_file_the_head_takes_into_the_harness_that_main_changed_outside_cuts_the_head_off() {
+    let repo = scratch("harness-edge");
+    let lines = "one\ntwo\nthree\nfour\nfive\nsix\n";
+    fs::write(repo.join("w.ts"), lines).unwrap();
+    fs::create_dir_all(repo.join("harness")).unwrap();
+    fs::write(repo.join("harness/b.ts"), "a\n").unwrap();
+    git_in(&repo, &["add", "w.ts", "harness"]);
+    commit(&repo, "a");
+    git_in(&repo, &["checkout", "-q", "-b", "head"]);
+    git_in(&repo, &["mv", "w.ts", "harness/w.ts"]);
+    let head = commit(&repo, "b");
+    git_in(&repo, &["checkout", "-q", "-"]);
+    fs::write(repo.join("w.ts"), format!("{lines}seven\n")).unwrap();
+    let main = commit(&repo, "c");
+    let said = uncut(&repo, &head, &main);
+    fs::remove_dir_all(&repo).unwrap();
+    assert!(
+        said.as_ref()
+            .is_err_and(|why| why.contains("a harness/ that isn't the head's own")),
+        "a head whose landed harness holds a line of main's no gate ran was let by: {said:?}"
+    );
+}
+
+#[test]
 fn an_empty_word_names_no_folder() {
     let repo = scratch("harness-empty-word");
     fs::write(repo.join("w"), "").unwrap();

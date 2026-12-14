@@ -329,7 +329,9 @@ main with no such list lets no early pass stand
 are gated side by side and land one after another with no second gate. That
 gate runs the head's folder
 as it stands and merges nothing, so where main has moved `harness/` since
-the head left it, its pass alone lets it by no more. It merges where a kept
+the head left it, or git makes of the two a `harness/` that isn't the head's
+own (a file one side took across the folder's edge and the other changed
+where it lay), its pass alone lets it by no more. It merges where a kept
 run told `MERGED=1` (`harness/scripts/hgate-run.sh`) passed main's rules
 over the folder git makes of the two, its `out` named by
 `HARNESS_MERGED_OUT` beside the pass's folder: the two moved no path of

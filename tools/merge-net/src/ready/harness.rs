@@ -235,9 +235,10 @@ fn folder_at(repo: &Path, commit: &str) -> Result<String, String> {
 }
 
 /// Whether `main` still has the `harness` folder it had where
-/// `commit` left it, in the repository at `repo`: what the head is
-/// told where main has moved the folder since, or where git didn't
-/// say.
+/// `commit` left it, in the repository at `repo`, and git makes of
+/// the two the head's own: what the head is told where main has moved
+/// the folder since, where what git makes is another, or where git
+/// didn't say.
 fn uncut(repo: &Path, commit: &str, main: &str) -> Result<(), String> {
     let unread = |why: String| {
         format!(
@@ -247,13 +248,29 @@ fn uncut(repo: &Path, commit: &str, main: &str) -> Result<(), String> {
     };
     let left = crate::said_at(repo, &["merge-base", main, commit]).map_err(unread)?;
     let left = left.trim();
-    if folder_at(repo, left).map_err(unread)? == folder_at(repo, main).map_err(unread)? {
+    if folder_at(repo, left).map_err(unread)? != folder_at(repo, main).map_err(unread)? {
+        return Err(format!(
+            "origin's main has moved {JUDGED}/ since the head left it at {}, so what would \
+             land is a folder git makes of the two, which no gate ran: make the head again \
+             on origin's main, and run the harness's gate at the head that makes",
+            short(left)
+        ));
+    }
+    // A file one side takes across the folder's edge and the other
+    // changes where it lay is in neither folder's change, and git lands
+    // it changed. Two that git can't merge are refused as that, not here.
+    let Some(made) = super::which::merge_of(repo, main, commit).map_err(unread)? else {
+        return Ok(());
+    };
+    if folder_at(repo, &made).map_err(unread)? == folder_at(repo, commit).map_err(unread)? {
         return Ok(());
     }
     Err(format!(
-        "origin's main has moved {JUDGED}/ since the head left it at {}, so what would \
-         land is a folder git makes of the two, which no gate ran: make the head again \
-         on origin's main, and run the harness's gate at the head that makes",
+        "git makes of origin's main and the head a {JUDGED}/ that isn't the head's own, \
+         though main's is as the head left it at {}: a file crossed the folder's edge on \
+         one side and changed on the other, so what would land is a folder no gate ran: \
+         make the head again on origin's main, and run the harness's gate at the head \
+         that makes",
         short(left)
     ))
 }
