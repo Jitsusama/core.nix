@@ -1168,15 +1168,15 @@ fn rest<F: FnMut(&Value)>(
             )?;
         }
     }
-    let holding = held_alone(hands, (quest, whole), &done, sessions);
+    let holding = held_alone(hands, (quest, here, whole), &done, sessions);
     let done = said.or_failed(Step::Push, holding)?;
     // A done file at rest here from a carry that failed is started
     // from as it stands, so the word that failure left for it goes
     // first: nothing may say nothing started once this carry starts
     // it. Only the words of what it holds go, once it holds them:
     // another's still says what is so, and whoever holds that done
-    // file, this machine's node bringing its session back among
-    // them, may be starting it by that word this minute.
+    // file, the node of the machine carried from among them as it
+    // brings its session back, may be starting it by that word now.
     let held: BTreeSet<&str> = done.iter().map(|one| one.session.as_str()).collect();
     hands.forget_failed(&held);
     said.line(Step::Push, Stood::Done, pushed_said(quest, &done));
@@ -1266,15 +1266,15 @@ fn rest<F: FnMut(&Value)>(
 /// # Errors
 ///
 /// Where another holds the done file of a session this carry told,
-/// which ended here for it, a carry or this machine's node as it
-/// brings that session back, or `quest`'s own where the carry is
-/// `whole`, which names the trees no session held, so the carry
-/// can't go on without it; where the handover can't be read again or
-/// that look left out one this carry counts on; and where nothing is
-/// left.
+/// which ended here for it, a carry or the node of `here`, the
+/// machine carried from, as it brings that session back, which it
+/// names by its machine, or `quest`'s own where the carry is `whole`,
+/// which names the trees no session held, so the carry can't go on
+/// without it; where the handover can't be read again or that look
+/// left out one this carry counts on; and where nothing is left.
 fn held_alone(
     hands: &mut impl Hands,
-    (quest, whole): (&str, bool),
+    (quest, here, whole): (&str, &str, bool),
     done: &[Done],
     sessions: &[Session],
 ) -> Result<Vec<Done>, String> {
@@ -1286,8 +1286,8 @@ fn held_alone(
     if let Some(session) = told {
         return Err(format!(
             "{}'s done file is held by another carry, which starts it where it goes or \
-             fails saying so, or by this machine's node as it brings that session back \
-             here, so this carry goes no further",
+             fails saying so, or by {here}'s node as it brings that session back here, so \
+             this carry goes no further",
             session.address
         ));
     }
