@@ -1178,21 +1178,27 @@ quiet play where it sits another, a lick of its paw, a wash of its face,
 a scratch behind its ear or a yawn, and the third a stroll, off along
 its window's top one to four of its lengths, a sit of about four seconds
 and back (the same day: "she should feel free to move around even while
-i am typing"), never two of either running; once
+i am typing"), one stroll in three over the gap onto the top next door
+instead ("she needs to jump over window bridges"), never two of either
+running; once
 he pauses, a play in place every 3 to 8 s, those four or a tail flick,
 batting at nothing, a stretch or looking about; once he's left the keys
 a minute, every 2 to 5 s, half of them a move: a hop, two or three hops
 along its window's top, a dash to the far end of it and back past where
 it sat, a string that slides out, slips away each time it's pounced on
 and is whisked off, a wander of up to 128 cells and
-back, a pounce at nothing, or its ball of yarn rolling up to it, batted
+back, half of them a trip next door, a pounce at nothing, or its ball of yarn rolling up to it, batted
 off, pounced on and sent away (Joel, 2026-11-12: "bat balls of yarn and
 stuff"; 2026-12-14: "licking herself, scratching, hopping around,
 chasing string, dashing around"). The dash rests one to three minutes
 before it comes again and the string three to six, so the fastest things
 it does stay rare at the edge of his eye. A move leaps and lands as its walks do, in whole cells, each
 drawing held two frames at 60 Hz, and keeps to its window's column, off
-the corner's things and off the letters beside it; a pounce or the yarn
+the corner's things and off the letters beside it; all but a trip next
+door, which leaps the gap to the nearest top level with its own, goes one
+to three of its lengths onto it, sits about three seconds and leaps
+back, and where no such top holds it is a wander along its own. A top
+that moves or goes under it there has it walk home. A pounce or the yarn
 thinks a moment first and walks back after. It bats with the paw on the
 side it faces, and lands with its
 front paws on the ball, drawn over it. The yarn is drawn in the cat's
@@ -3834,12 +3840,16 @@ What each studio round settled, newest first, with the reason.
   unasked: the dash and the string rest minutes between, and while he
   types it still only glances or grooms where it sits, which his word
   that "she should feel free to move around even while i am typing" now
-  asks more of. It keeps to its own window's top: a
+  asks more of. It kept to its own window's top: a
   play that crossed to a neighbour would have the shut shell hearing
-  every window's resizing, so "not so confined" is met by the length of
+  every window's resizing, so "not so confined" was met by the length of
   its own top, a dash of fifteen lengths and a wander of 128 cells where
-  it had 40, until it plays across the bridges between windows, which he
-  has asked for ("she needs to jump over window bridges").
+  it had 40. He then asked for the crossing itself ("she needs to jump
+  over window bridges"), so a wander, and a stroll as he types, may go
+  over the gap onto the top next door and back. The shell hears every
+  window's resizing only while she's away on such a trip, as it does
+  while she travels, and never at rest; a hop, a dash and the string
+  still keep to her own top.
 
 - **Letters lie whole beside the cat, and the puppy comes up where it
   stands** (2026-12-14, at Joel's word on the page he picked from: "i

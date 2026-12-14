@@ -610,7 +610,8 @@ roams further: it licks its paw, washes
 its face, scratches behind its ear and yawns, even while he types; and once
 he's left the keys it hops along its window's top, dashes to the far end of
 it and back, and chases a string that slips away each time it's pounced on.
-It keeps to its own window's top; the tops beside it are still owed.
+It kept to its own window's top that morning; since the afternoon it goes onto the
+top next door as well (the next heading).
 
 - Held by `margin-cat.qml`: "its drawing is twice as fine as its steps, 32 pixels across"
 - Held by `margin-cat.qml`: "in the gap of 32 each is two of the screen's pixels at 2, and one
@@ -633,8 +634,9 @@ It keeps to its own window's top; the tops beside it are still owed.
 - Held by `margin-cat-scenes.qml`: "24 to 128 cells, either way"
 - Owed since 2026-12-14: on nested niri, a switch of windows gone after a third of a
   second on, and hops, a dash and the string each seen whole on real columns.
-- Owed since 2026-12-14: play on the tops of the windows beside its own, coming back when
-  the keys do, for "not so confined"; it roams only the length of its own window's top.
+- Held by `margin-cat-scenes.qml`: "away, half its wanders go next door, either way"
+- Owed since 2026-12-14: a hop, a dash or the string on the top next door, for "not so
+  confined"; only a wander goes there, and those three keep to its own window's top.
 
 ### Cuter, Calm, and No Part of Her Stiff
 
@@ -669,7 +671,14 @@ in flight, and landed head low with her rump and tail thrown up. While he
 types, one of her scenes in three is a stroll: off along her window's top at
 an amble, one to four of her lengths, a sit of about four
 seconds there, and back, about every minute and a half; his keys don't end it,
-nor does his stopping, where every other play still ends at a key. Whether
+nor does his stopping, where every other play still ends at a key. She jumps the
+bridges between his windows: one stroll in three while he types, and half her
+wanders once he's left the keys, go next door, a leap over the gap onto the
+top beside her own where it's level with hers, one to three of her lengths on,
+a sit of about three seconds, and the leap back. Where no top lies level
+beside hers, or none would hold her clear of the letters and the corner's
+things, she wanders her own. A top that moves, shrinks or goes while she's on
+it has her walk home. Whether
 she's cute, and whether a run looks nice, his eye says on his own screen and
 no case can: a drawing he turns down is drawn again.
 
@@ -693,8 +702,28 @@ no case can: a drawing he turns down is drawn again.
   no key ending it; the check that plays on niri turns strolls off, since its other cases
   count on a cat that keeps its seat while they press keys, and `MarginCat.qml`'s own
   choice to let a wander run on (`onLivelyChanged`) needs Quickshell.
-- Owed since 2026-12-14: she jumps the bridges between windows at play, onto the tops beside
-  her own and back; she leaps a gap only on her way to the window he switches to.
+- Held by `margin-cat-scenes.qml`: "next door, it goes over the gap onto the top beside its own,
+  its cells in"
+- Held by `margin-cat-scenes.qml`: "only onto a top level with its own: a higher or a lower is a
+  climb"
+- Held by `margin-cat-scenes.qml`: "with no top beside its own it wanders along its own"
+- Held by `margin-cat-scenes.qml`: "nor across its letters or the corner's things, wandering short
+  of them instead"
+- Held by `margin-cat-scenes.qml`: "and no longer once that top has moved, shrunk, risen, fallen
+  or gone"
+- Held by `margin-cat-scenes.qml`: "one stroll in three goes next door: over the gap, a sit, and
+  back"
+- Held by `margin-cat-scenes.qml`: "never a trip next door just after a stroll, nor a stroll after
+  one"
+- Held by `margin-cat-pets.qml`: "every tile is wanted while it's held, as while it
+  travels, and only then"
+- Held by `margin-cat-plays-on-niri-test.py`:
+  "def test_away_it_goes_over_the_gap_onto_the_top_next_door_and_walks_back"
+- Owed since 2026-12-14: on nested niri, a trip next door as keys come, for the same
+  reason the stroll's is owed; and the top next door moved or closed under her there,
+  walked home from, which the view's `rangesStill()` does and needs Quickshell.
+- Owed since 2026-12-14: a top next door higher or lower than her own, climbed to at play;
+  she leaps only to one level with hers, and climbs only on her way to his window.
 
 ### Letters Beside the Kitty, the Puppy for What Waits
 

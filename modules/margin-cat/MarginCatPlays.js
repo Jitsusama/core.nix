@@ -66,11 +66,28 @@ const QUIET = ["grooming", "washing", "scratching", "yawn"];
 const TYPED_STROLLS = 1 / 3;
 const STROLLS = [16, 64];
 const STROLL_SITS = 4000;
-// The levels a wander under way runs on through, where any other scene
-// ends at once as the level changes: the three he's at his keys or lately
-// was, so it walks there and back unhurried whether he types or stops;
-// asleep or still it ends as every scene does.
+// One stroll in three goes next door instead: over the gap to the top of
+// the window beside its own, one to three of its lengths onto it, a sit
+// there and back over the gap (Joel, 2026-12-14: "she needs to jump over
+// window bridges"; "not so confined"). Once he's left the keys, half its
+// wanders go next door (WANDERS_ACROSS), told from the same draw as the
+// way they go, its lower half one way and its upper the other, the upper
+// half of each a trip next door, so no draw more is taken than a wander
+// took. Where no window stands level beside its own, or none with room,
+// it's a wander along its own top (wander).
+const STROLLS_ACROSS = 1 / 3;
+const WANDERS_ACROSS = 1 / 2;
+const ACROSS = [16, 48];
+const ACROSS_SITS = 3000;
+// How near another column's top is to its own to be level with it, in the
+// screen's pixels: a top any higher or lower is a climb, not a stroll.
+const LEVEL = 0.5;
+// The levels a wander or a trip next door under way runs on through, where
+// any other scene ends at once as the level changes: the three he's at his
+// keys or lately was, so it walks there and back unhurried whether he
+// types or stops; asleep or still it ends as every scene does.
 const WANDERS_THROUGH = ["typing", "paused", "idle"];
+const WANDERING = ["wander", "across"];
 
 // How far each beat is drawn from its own length, a quarter either way, so
 // no two plays run alike; and the quickest any beat may be, so it never
@@ -199,17 +216,30 @@ function scene(lively, draw, last, more) {
         name: play,
         beats: IN_PLACE[play].map(([pose, ms]) => held(pose, ms))
     });
-    const wanders = (span, sits) => {
-        const cells = Math.round(span[0] + (span[1] - span[0]) * draw());
-        const off = { walk: true, to: "wander", cells, way: draw() < 0.5 ? -1 : 1 };
-        const sat = held("sitting", sits);
-        return { name: "wander", beats: [off, sat, { walk: true, to: "column" }] };
+    // A wander's beats, or a trip next door's, whose cells are how far onto
+    // the top beside its own it goes: next door where `trips` says so, or
+    // where it's left to the draw (null), by the draw of its way.
+    const wanders = (span, sits, trips) => {
+        const far = draw();
+        const turn = draw();
+        const across = trips ?? (turn % 0.5) >= 0.5 * (1 - WANDERS_ACROSS);
+        const reach = across ? ACROSS : span;
+        const off = { walk: true, to: "wander", across,
+            cells: Math.round(reach[0] + (reach[1] - reach[0]) * far),
+            way: turn < 0.5 ? -1 : 1 };
+        const sat = held("sitting", across ? ACROSS_SITS : sits);
+        return { name: across ? "across" : "wander",
+            beats: [off, sat, { walk: true, to: "column" }] };
     };
     if (lively === "typing") {
         const drawn = draw();
-        if (drawn >= 1 - TYPED_PLAYS - TYPED_STROLLS && drawn < 1 - TYPED_PLAYS
-            && last !== "wander" && more?.strolls !== false) {
-            return wanders(STROLLS, STROLL_SITS);
+        const strolls = 1 - TYPED_PLAYS - TYPED_STROLLS;
+        if (drawn >= strolls && drawn < 1 - TYPED_PLAYS
+            && !WANDERING.includes(last) && more?.strolls !== false) {
+            // The draw's own place among the strolls says which, so no
+            // draw more is taken than a stroll took before.
+            return wanders(STROLLS, STROLL_SITS,
+                drawn >= 1 - TYPED_PLAYS - TYPED_STROLLS * STROLLS_ACROSS);
         }
         const plays = drawn >= 1 - TYPED_PLAYS && !QUIET.includes(last);
         const pose = pick((plays ? QUIET : GLANCES).filter(one => one !== last), draw());
@@ -219,10 +249,12 @@ function scene(lively, draw, last, more) {
         return { name: "", beats: [] };
     }
     const moving = lively === "idle" && draw() >= 1 - MOVES;
+    // A trip next door is a wander drawn, so neither comes after the other.
+    const lately = last === "across" ? "wander" : last;
     const names = (moving ? MOVING : Object.keys(IN_PLACE))
-        .filter(play => play !== last && !resting(play));
+        .filter(play => play !== lately && !resting(play));
     const drawn = pick(names, draw());
-    const allowed = lively === "idle" ? [...Object.keys(IN_PLACE), ...MOVING]
+    const allowed = lively === "idle" ? [...Object.keys(IN_PLACE), ...MOVING, "across"]
         : Object.keys(IN_PLACE);
     const name = allowed.includes(asked) ? asked : drawn;
     if (name === "hop") {
@@ -233,17 +265,18 @@ function scene(lively, draw, last, more) {
         const back = name === "puppy" ? [] : [{ walk: true, to: "column" }];
         return { name, beats: [{ play: name, pause }, ...back] };
     }
-    if (name === "wander") {
-        return wanders(WANDERS, WANDER_SITS);
+    if (name === "wander" || name === "across") {
+        // Asked for by name, as a test asks, it's the one asked for.
+        return wanders(WANDERS, WANDER_SITS, asked === name ? name === "across" : null);
     }
     return inPlace(name);
 }
 
 // Whether the scene `under` way, by its name ("" for none), runs on as the
 // level changes to `lively`, rather than ending for a fresh rest: only a
-// wander, between the levels of WANDERS_THROUGH.
+// wander or a trip next door, between the levels of WANDERS_THROUGH.
 function runsOn(under, lively) {
-    return under === "wander" && WANDERS_THROUGH.includes(lively);
+    return WANDERING.includes(under) && WANDERS_THROUGH.includes(lively);
 }
 
 // What comes next at a level (`lively`): the rest before it, `after` ms,
@@ -335,6 +368,15 @@ function ipcLock(reports, said, read) {
 // window is a short one rather than none; null where that fits neither. Kept over its own
 // window, a wander needs no tile but the one under it, so the shut shell
 // hears no other window's resizing while it plays.
+// A trip next door, one given the columns' tops (`at.tops`, as
+// Paths.columns says them, where a wander's are null), goes instead onto
+// the top of the column beside its own the `way` drawn, or the other way
+// where none is there: one of them level with its own, its `cells`
+// in from that top's near end, or its fewest (ACROSS), or at the end
+// itself, whichever first lies wholly on that top, on the screen and clear
+// of what it keeps off. With no such top it's a wander along its own. The
+// screen wants every tile while it's away (MarginCat.travels), since the
+// top it's on is another window's.
 function wander(at) {
     const { seat } = at;
     if (!seat) {
@@ -347,6 +389,25 @@ function wander(at) {
     const clear = left => (at.keeps ?? []).every(kept =>
         Math.max(seat.x, left) + at.wide <= kept.from || Math.min(seat.x, left) >= kept.to);
     const fits = left => over(left) && left >= 0 && left + at.wide <= at.across && clear(left);
+    if (at.tops && at.column) {
+        const mine = { left: at.column.left, right: at.column.left + at.column.width };
+        const flush = at.tops.filter(top => Math.abs(top.top - at.column.top) < LEVEL);
+        // The nearest level top wholly to one side of its own.
+        const beside = way => way > 0
+            ? flush.filter(top => top.left >= mine.right)[0]
+            : flush.filter(top => top.right <= mine.left).slice(-1)[0];
+        for (const way of [at.way, -at.way]) {
+            const top = beside(way);
+            for (const cells of top ? [at.cells, Math.min(at.cells, ACROSS[0]), 0] : []) {
+                const x = way > 0 ? top.left + cells * at.step
+                    : top.right - at.wide - cells * at.step;
+                if (x >= top.left && x + at.wide <= top.right && x >= 0
+                    && x + at.wide <= at.across && clear(x)) {
+                    return { x, y: seat.y };
+                }
+            }
+        }
+    }
     // Qt's engine has no flatMap.
     const spots = [];
     for (const cells of [at.cells, Math.min(at.cells, WANDERS[0])]) {
@@ -354,5 +415,20 @@ function wander(at) {
     }
     const x = spots.find(fits);
     return x === undefined ? null : { x, y: seat.y };
+}
+
+// Whether the `spot` a wander took it to still has a top under all of it:
+// its own `at.column`'s, or one of `at.tops` level with that, as wander
+// reads them. The screen asks as niri lays the windows out again, since a
+// top next door is another window's to move, shrink or close, and one
+// that no longer holds it sends it home.
+function stands(spot, at) {
+    if (!at.column) {
+        return false;
+    }
+    const under = (left, right, top) => Math.abs(top - at.column.top) < LEVEL
+        && spot.x >= left && spot.x + at.wide <= right;
+    return under(at.column.left, at.column.left + at.column.width, at.column.top)
+        || (at.tops ?? []).some(top => under(top.left, top.right, top.top));
 }
 
