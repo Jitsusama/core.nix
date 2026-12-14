@@ -101,7 +101,7 @@ fn pair() -> Help {
     )
     .exit(
         Exit::Unavailable,
-        "it didn't answer as a HomeKit accessory, or there's no record yet",
+        "it didn't answer as a HomeKit accessory, it's off the network, or there's no record yet",
     )
     .exit(
         Exit::TryAgain,
@@ -137,7 +137,7 @@ fn forget() -> Help {
     )
     .exit(
         Exit::Unavailable,
-        "it can't be reached, so its pairing is kept, or there's no record yet",
+        "it can't be reached (its pairing is kept), it's off the network, or there's no record yet",
     )
     .exit(
         Exit::TryAgain,
@@ -188,7 +188,7 @@ fn thermostat() -> Help {
     )
     .exit(
         Exit::Unavailable,
-        "it didn't answer, or there's no record yet",
+        "it didn't answer, it's off the network, or there's no record yet",
     )
     .exit(Exit::TryAgain, "it broke off, or put the ask off")
     .exit(Exit::Failed, "the pairing couldn't be opened")

@@ -19,6 +19,11 @@ const COLUMNS: [(&str, Align); 4] = [
 ];
 const GIVE_WAY: [usize; 2] = [3, 2];
 
+/// How old, in seconds, the record may be before a refusal says when it
+/// was read: past a few of the daemon's rounds a minute apart, it's news
+/// of then, not of now.
+const STALE: u64 = 5 * 60;
+
 /// When `off` was last on, as of `now`, or nothing where its source
 /// didn't say.
 fn last_on(off: &Offline, now: u64) -> Option<String> {
@@ -62,30 +67,31 @@ pub fn table(network: &Network, now: u64, pen: &Pen, room: Room) -> Option<Vec<S
     (!rows.is_empty()).then(|| layout::table_in(&COLUMNS, &rows, pen, room, &GIVE_WAY))
 }
 
-/// The refusal of `word` where it names a device off the network, by its
-/// id, a hardware address or its name in any case: off, it has nothing to
-/// show past its line under `net devices`, so it's said off, and since
-/// when as of `now`, as its line and its row say it. Two off by one name
-/// are refused as the last on, which eero lists first.
-pub fn refusal(network: &Network, word: &str, now: u64) -> Option<Failure> {
-    let off = network.offline.iter().find(|off| {
-        off.id == word
-            || off.macs.iter().any(|mac| mac.eq_ignore_ascii_case(word))
-            || off.name.eq_ignore_ascii_case(word)
-    })?;
+/// The refusal of the first device off the network that `answers`, as
+/// eero lists them, the last on first: off, it has nothing to show past
+/// its line under `net devices`, so it's said off, and since when as of
+/// `now`, as its line and its row say it; from a record older than
+/// `STALE`, with when that record was read, so it isn't taken as now.
+pub fn refusal(network: &Network, now: u64, answers: impl Fn(&Offline) -> bool) -> Option<Failure> {
+    let off = network.offline.iter().find(|off| answers(off))?;
     let failure = Failure::new(
         Exit::Unavailable,
         format!("{} is off the network", off.name),
     );
-    Some(
-        match last_on(off, now) {
-            Some(when) => {
-                failure.because(format!("{} last saw it on the network {when}", off.source))
-            }
-            None => failure.because(format!("{} hasn't said when it was last on", off.source)),
-        }
-        .try_this("net devices"),
-    )
+    let why = match last_on(off, now) {
+        Some(when) => format!("{} last saw it on the network {when}", off.source),
+        None => format!("{} hasn't said when it was last on", off.source),
+    };
+    let read = now.saturating_sub(network.collected_at);
+    let why = if read > STALE {
+        format!(
+            "{why}, by net's record read {}",
+            ago(now, network.collected_at)
+        )
+    } else {
+        why
+    };
+    Some(failure.because(why).try_this("net devices"))
 }
 
 #[cfg(test)]
