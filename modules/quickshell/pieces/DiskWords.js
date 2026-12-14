@@ -1,5 +1,6 @@
-// What the disk piece says of a frozen writer and of a pass that gave
-// way (Disk.qml), worked out here, where a case reaches it in Qt's own
+// What the disk piece says of a frozen writer, of a pass that gave
+// way and of a disk no step can measure (Disk.qml), worked out here,
+// where a case reaches it in Qt's own
 // engine with no guard, daemon or bus behind it (tests/disk-words.qml).
 .pragma library
 .import "AwayMark.js" as AwayMark
@@ -144,6 +145,20 @@ function frozenFor(writers) {
     const one = name === NAMELESS ? `A writer with no name was frozen for filling ${disk}`
         : `A writer was frozen for filling ${disk}: ${name}`;
     return writers.length > 1 ? `${one}, and ${writers.length - 1} more` : one;
+}
+
+// How long no step of its guard has measured `disk`, in seconds at
+// `now`, or null where its status doesn't say so. A guard keeps a
+// disk it can't measure in its status as last measured, with since
+// when (`unmeasured` in modules/disk-guard), so its room and its band
+// are that old. Only an object says so, as the guard writes one or
+// nothing; one with no time in it reads as from now.
+function unmeasuredFor(disk, now) {
+    const said = disk?.unmeasured;
+    if (typeof said !== "object" || said === null || Array.isArray(said)) {
+        return null;
+    }
+    return typeof said.since === "number" ? Math.max(0, now - said.since) : 0;
 }
 
 // What a pass that reached nothing says of how it ended. One that only

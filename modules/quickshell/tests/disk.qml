@@ -9,6 +9,8 @@
 // that still asks for nothing, a critically full one wants Joel with
 // nothing slow to run, the worse of the two guards' words wins for a disk
 // both watch, a disk only the machine's guard watches counts, a disk full
+// a disk a guard can't measure is a warning that says so beside the
+// room it last had, naming it where the row speaks for another, a disk
 // within a few days says when and how fast whatever its band, and is a
 // warning within a day, with one forecast when it's the worst disk too, a
 // writer frozen wants Joel with a way to let it go on, its name said
@@ -41,6 +43,12 @@ ShellRoot {
     function disk(path, band, free, forecast) {
         return { path: path, band: band, free: free * gib, total: 950 * gib,
             forecast: forecast ?? null };
+    }
+
+    // A disk no step of its guard could measure for `days` days.
+    function unmeasured(said, days) {
+        return Object.assign(said, { unmeasured: { since: root.now - days * 24 * 3600,
+            why: "Input/output error (os error 5)" } });
     }
 
     // A disk filling at `perHour` GiB an hour, full in `fullIn` seconds.
@@ -95,6 +103,44 @@ ShellRoot {
             && piece.holding("/home/joel/trees/lamp").path === "/"
             && piece.holding("/boot/efi").path === "/boot"
             && piece.holding("/bootstrap").path === "/"
+    }, {
+        what: "a disk its guard can't measure",
+        // Held as last measured two days back: the row says so beside
+        // that room, and the words which disk and how long.
+        account: status([unmeasured(disk("/", "nearly-full", 8), 2)]),
+        machine: status([disk("/", "healthy", 400)]),
+        holds: piece => piece.active && piece.role === "warning" && !piece.wants
+            && piece.value === "nearly full \u00b7 8.59\u00a0GB free \u00b7 unmeasured"
+            && piece.valueItems.length === 3
+            && piece.context === "/ unmeasured for 2 days"
+            && piece.standing === "nearly full; / unmeasured for 2 days"
+            && piece.hint === "The guard can't measure /: it had 8.59\u00a0GB free 2 days ago"
+    }, {
+        what: "a healthy disk only the machine's guard can't measure",
+        // The row speaks for another disk, so it names the one unmeasured.
+        account: status([disk("/", "filling", 120.5)]),
+        machine: status([disk("/", "healthy", 400),
+            unmeasured(disk("/boot", "healthy", 0.5), 2)]),
+        holds: piece => piece.active && piece.role === "warning" && !piece.wants
+            && piece.value === "filling \u00b7 129\u00a0GB free \u00b7 /boot unmeasured"
+            && piece.context === "/boot unmeasured for 2 days"
+    }, {
+        what: "a healthy disk its guard can't measure, with none short of room",
+        // Nothing else is true of the disks, and the row still says why
+        // it is: no pass is due for this one until a measure reads.
+        account: status([unmeasured(disk("/", "healthy", 400), 2)]),
+        machine: null,
+        holds: piece => piece.active && piece.role === "warning" && !piece.wants
+            && piece.value === "429\u00a0GB free \u00b7 unmeasured"
+            && piece.context === "/ unmeasured for 2 days"
+            && piece.standing === "/ unmeasured for 2 days"
+    }, {
+        what: "a disk a status says is unmeasured with nothing",
+        // Only an object says so, as the guard writes one or nothing.
+        account: status([Object.assign(disk("/", "healthy", 400), { unmeasured: null })]),
+        machine: status([Object.assign(disk("/", "healthy", 400), { unmeasured: 7 })]),
+        holds: piece => piece.present && !piece.active && piece.blind === null
+            && piece.valueItems.length === 1
     }, {
         what: "a disk filling slowly",
         // Nearly full in three days, or never: only the margin says so.

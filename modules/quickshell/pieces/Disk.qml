@@ -20,7 +20,10 @@
 // once, and only a unit that says it isn't running shows, since every switch
 // restarts the guards
 // (Joel, 2026-10-28: "why do i sometimes see disks not watching, wtf does
-// that mean?"). Nothing else asks for him, since nothing else needs him. It also
+// that mean?"). It's true as well while a guard can't measure a disk,
+// which gets no pass until it can: the row says so beside the room
+// the disk last had, and its words how long. Nothing else asks for
+// him, since nothing else needs him. It also
 // holds what the guards measured filling the disks, for the launcher's
 // Disk to list. Keep, Release and Clear are acts the machine daemon carries
 // out with the account's guard, so the piece spawns nothing.
@@ -72,6 +75,14 @@ Piece {
     }
     readonly property bool fullSoon: filling !== null
         && filling.full_at - Date.now() / 1000 < day
+    // The disk a guard says no step of its can measure, the one that
+    // leads where several can't, or null. Each guard's own word counts,
+    // since each clears its own and a pass is due only for a disk its
+    // guard measured.
+    readonly property var blind: said
+        .reduce((all, status) => all.concat(status.filesystems ?? []), [])
+        .filter(disk => DiskWords.unmeasuredFor(disk, 0) !== null)
+        .reduce((first, disk) => first === null || leads(disk, first) ? disk : first, null)
     // Each guard writes its status at least every 30 seconds while it runs,
     // so a quiet one's unit is asked about, and it counts only once its unit
     // says it stopped.
@@ -112,7 +123,7 @@ Piece {
         status.holders_at ?? 0), 0)
 
     present: said.length > 0
-    active: pressed || soon || fullSoon || silent || frozen.length > 0
+    active: pressed || soon || fullSoon || silent || frozen.length > 0 || blind !== null
     role: criticallyFull || frozen.length > 0 ? "alert" : active ? "warning" : "text"
     // Only critically full or frozen wants Joel, and then at once.
     wants: criticallyFull || frozen.length > 0
@@ -128,6 +139,11 @@ Piece {
             said: Drawers.filled((Words.of("on:disk").said ?? {}).free,
                 { amount: shown(worst.free) }),
             keep: 1
+        }]).concat(blind === null ? [] : [{
+            // Which disk, where it isn't the one the row speaks for: the
+            // room beside it is then that disk's, and measured.
+            said: blind.path === worst.path ? "unmeasured" : `${blind.path} unmeasured`,
+            keep: 3
         }])
 
     title: "Disks"
@@ -138,6 +154,8 @@ Piece {
     // none, so no screen draws these words: they are held to the same
     // reading as the row's for whatever reads a piece's hint.
     hint: frozen.length > 0 ? DiskWords.frozenFor(frozen)
+        : blind !== null ? `The guard can't measure ${blind.path}: it had ${shown(blind.free)}`
+            + ` free ${duration(DiskWords.unmeasuredFor(blind, Date.now() / 1000))} ago`
         : short ? `${worst.path} is short of room: ${shown(worst.free)} free`
         : accountStopped ? "The disk guard stopped, so nothing keeps the disks from filling"
         : machineStopped ? "The machine's disk guard stopped, so nothing keeps the disks"
@@ -150,6 +168,9 @@ Piece {
         // The worst disk filling says one forecast, its band's, which is the
         // nearer, with how fast it fills.
         const same = banding && filling !== null && filling.path === worst.path;
+        if (blind !== null)
+            parts.push(`${blind.path} unmeasured for `
+                + duration(DiskWords.unmeasuredFor(blind, Date.now() / 1000)));
         if (banding)
             parts.push(`${banded(next)} in ${duration(worst.forecast)}`
                 + (same ? ` at ${shown(filling.fill_per_hour)} an hour` : ""));

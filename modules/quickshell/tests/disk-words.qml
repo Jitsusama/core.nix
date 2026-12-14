@@ -17,7 +17,9 @@
 // order, a name with dots in it leaves the row's side one part, several
 // writers are counted before the first name, a writer
 // with no name or no disk and a list that is none read whole, and each
-// kind of giving way is said in the piece's own words. The piece drawn
+// kind of giving way is said in the piece's own words, and a disk is
+// unmeasured for as long as its status says, where it says so as the
+// guard does. The piece drawn
 // from a guard's status is tests/disk.qml's. It exits 0 once every
 // case holds, and otherwise 1, saying which didn't.
 import QtQuick
@@ -343,7 +345,24 @@ QtObject {
             says(what, DiskWords.ended(last), meant);
     }
 
+    // How long a disk has gone unmeasured, by what its status says: a
+    // time, none, and each thing that is no object as measured.
+    function unmeasured() {
+        for (const [what, disk, meant] of [
+            ["a disk unmeasured since a time", { unmeasured: { since: 40, why: "x" } }, 60],
+            ["a disk unmeasured since after now", { unmeasured: { since: 140 } }, 0],
+            ["a disk unmeasured with no time", { unmeasured: { why: "x" } }, 0],
+            ["a disk its status says nothing of", {}, null],
+            ["a disk unmeasured as null", { unmeasured: null }, null],
+            ["a disk unmeasured as a list", { unmeasured: [40] }, null],
+            ["a disk unmeasured as a number", { unmeasured: 40 }, null],
+            ["no disk", null, null]
+        ])
+            says(what, DiskWords.unmeasuredFor(disk, 100), meant);
+    }
+
     function cases() {
+        unmeasured();
         names();
         theGuardsRuns();
         runs();
