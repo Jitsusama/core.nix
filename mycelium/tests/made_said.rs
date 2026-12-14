@@ -1,6 +1,6 @@
-//! `mycelium made PLACE stopped|started|released --by WORDS`, as the
-//! program that made a machine runs it once it has done one of the
-//! three: the word reaches this machine's node as said, the line
+//! `mycelium made --by WORDS -- PLACE stopped|started|released`, as
+//! the program that made a machine runs it once it has done one of
+//! the three: the word reaches this machine's node as said, the line
 //! the node answers is printed whether it kept the word or not, and
 //! a refusal fails in the node's words.
 
@@ -198,8 +198,8 @@ fn made_takes_one_of_three_words_and_asks_for_whose_words_they_are() {
 fn made_ends_as_not_now_where_no_node_took_its_word_or_answered_it() {
     let home = tempfile::tempdir().expect("a home");
     let words = ["tern's place", "stopped", "--by", BY];
-    let again = "it may be said once more, `mycelium made 'tern'\\''s place' stopped --by \
-                 WORDS`, which moves nothing twice; left unsaid, the machine's way in says \
+    let again = "it may be said once more, `mycelium made --by WORDS -- 'tern'\\''s place' \
+                 stopped`, which moves nothing twice; left unsaid, the machine's way in says \
                  what it did when this node next dials the make, which is at this node's next \
                  start where it keeps no link to it";
     let (printed, failed, code) = made_run(home.path(), &words);
@@ -325,4 +325,22 @@ fn made_reads_a_bare_place_that_is_a_flag_of_its_own_as_that_flag() {
         );
     }
     assert!(asked.try_recv().is_err(), "and no node is asked a word");
+}
+
+// The command's help leads with the call that is taught, the place
+// after two dashes, in its usage line and in its example.
+#[test]
+fn made_leads_its_help_with_the_call_that_follows_two_dashes() {
+    let home = tempfile::tempdir().expect("a home");
+    let (printed, failed, code) = made_run(home.path(), &["--help"]);
+    assert_eq!(code, Some(0), "its help is printed: {failed}");
+    for taught in [
+        "Usage: mycelium made [OPTIONS] --by <BY> -- <PLACE> <SAID>",
+        "mycelium made --by its-provider -- wren-7 stopped",
+    ] {
+        assert!(
+            printed.contains(taught),
+            "its help says `{taught}`: {printed}"
+        );
+    }
 }
