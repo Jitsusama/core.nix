@@ -307,9 +307,13 @@ that network's (`network.ts`):
   quiet role and its mark at 45%, as what isn't on the way to an opened
   row does; Escape there, with nothing open, lets it go.
 - **A name no network bears is said so**, in the foot, "No network is
-  named repo.wren.", over the whole web. The networks are watched apart
+  named repo.wren.", over the whole web, and so is a network held that
+  the node stops telling: it is let go, and the address names it no
+  more. The networks are watched apart
   from the cells, so an address followed as the page loads waits for
-  them, and a node that refuses them tells of none.
+  them. It waits through a watch that breaks before its first answer
+  too, the web whole and the address kept, since the page can't tell a
+  node that refuses its networks from one slow to say them.
 
 The node's feed passes four fields of a network's record, its `name`,
 `title`, `cells` and `lead`, which are all `network.ts` reads of one

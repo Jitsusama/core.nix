@@ -64,10 +64,6 @@
 
 import { randomBytes } from "node:crypto";
 import { existsSync, statSync } from "node:fs";
-import {
-	compactionHistory,
-	FIRST_PROMPT_CARRY,
-} from "../../lib/compaction/history.ts";
 import { isRecord } from "../../lib/internal/record.ts";
 import {
 	type Entry,
@@ -76,14 +72,10 @@ import {
 	ROLLOVER_RECORD,
 	type RolloverRecord,
 	recordIndex,
-	rolledFrom,
 	typesLeftInParentLog,
 } from "../../lib/internal/session/rollover.ts";
-import {
-	SPEND_CARRY,
-	spentOnBranch,
-} from "../../lib/internal/spend/session-spend.ts";
 import { contentText } from "./hosted-agent/messages.ts";
+import { keptCarry } from "./kept-carry.ts";
 
 /** pi's session manager as the view reads and replaces it, privates included. */
 export interface HeldManager {
@@ -346,9 +338,6 @@ function heldEntries(
 	const leaf = branch[branch.length - 1];
 	if (leaf === undefined || !keptIds.has(leaf.id)) return undefined;
 
-	// The turn that paid the session's first prompt may be left on disk, so
-	// the trigger reads that prompt from here.
-	const { firstPromptTokens } = compactionHistory(left);
 	// What its record left out, and every other entry but those held in
 	// their place.
 	let dropped = 0;
@@ -357,20 +346,11 @@ function heldEntries(
 		else if (entry.id === prior?.recordId) dropped += prior.dropped;
 	}
 	const minted = new Set<string>();
-	// What the record carries is read from the latest record on the branch,
-	// a lookalike included, as a whole open of the log reads it, so the view
-	// and the whole log carry the same spend and values.
 	const record: RolloverRecord = {
 		parentSession: file,
 		parentLeaf: before.id,
 		dropped,
-		carried: {
-			...rolledFrom(left)?.carried,
-			[SPEND_CARRY]: { spend: spentOnBranch(left) },
-			...(firstPromptTokens === null
-				? {}
-				: { [FIRST_PROMPT_CARRY]: { firstPromptTokens } }),
-		},
+		carried: keptCarry(branch, left),
 	};
 	const usage = usageLeftOut(manager.fileEntries, keptIds).map(
 		(spent): Entry => ({

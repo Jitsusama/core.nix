@@ -57,6 +57,7 @@ fn an_app_on_screen_whose_first_ask_failed_is_asked_again_in_the_same_look() {
         running: vec!["a".to_owned(), "b".to_owned()],
         installed: Some(its_apps()),
         since_swept: 0,
+        owned: true,
     };
     let screen = looked(&["a", "b", "c", "d"], &last, AMPLE, |id| {
         asked.lock().expect("held").push(id);
@@ -158,24 +159,26 @@ fn a_first_round_that_takes_the_time_keeps_the_tvs_apps_for_the_next_look() {
         running: vec!["a".to_owned()],
         installed: Some(vec!["a".to_owned(), "b".to_owned(), "c".to_owned()]),
         since_swept: 0,
+        owned: true,
     };
-    let screen = looked(&["a", "b", "c"], &last, Duration::from_millis(500), |id| {
+    // The first ask starts well within the bound and answers only once
+    // it has passed, so the second round finds no time left. Two
+    // seconds is the margin for a builder slow to start that first
+    // ask: one starved past it leaves `a` unasked and fails here.
+    let within = Duration::from_secs(2);
+    let by = Instant::now() + within;
+    let screen = looked_by(&["a", "b", "c"], &last, by, within, |id| {
         asked.lock().expect("held").push(id);
-        thread::sleep(Duration::from_millis(800));
+        let left = by.saturating_duration_since(Instant::now());
+        thread::sleep(left + Duration::from_millis(1));
         Ok(Some(app(id, "An App", true, false)))
     });
-    // On a machine too busy to start the first ask in time, the look
-    // reached nothing and says so.
-    let asked = taken(&asked);
-    let want = if asked.is_empty() {
-        Err("it didn't say its apps within 0 seconds".to_owned())
-    } else {
-        Ok((None, last.installed.clone()))
-    };
-    assert!(asked.len() <= 1, "{asked:?} were asked past the time");
     assert_eq!(
-        screen.map(|screen| (screen.showing, screen.installed)),
-        want,
+        (
+            screen.map(|screen| (screen.showing, screen.installed)),
+            taken(&asked)
+        ),
+        (Ok((None, last.installed.clone())), vec!["a"]),
         "a look whose first round took its time failed, asked on, or forgot apps"
     );
 }
@@ -222,32 +225,143 @@ fn a_tv_that_said_it_has_no_app_is_swept_again() {
 }
 
 #[test]
-fn a_tv_that_keeps_saying_it_has_no_app_is_swept_at_gaps_that_double() {
+fn a_doubling_sweep_starts_the_hour_over_only_where_it_finds_apps() {
+    let ids = ["a", "b", "c", "d", "e"];
+    let last = Screen {
+        installed: Some(Vec::new()),
+        since_swept: 3,
+        ..Screen::default()
+    };
+    let (shown, asked) = (Mutex::new("an input"), Mutex::new(Vec::new()));
+    let found = looked(&ids, &last, AMPLE, screen_of_a_tv(&shown, &asked));
+    // Only `a` answers with no app; the rest leave asks to make again.
+    let unsure = looked(&ids, &last, AMPLE, |id| match id {
+        "a" => Ok(None),
+        _ => Err("an ask broke off".to_owned()),
+    })
+    .expect("an answer came");
+    // The next look's asks, made again, each say the TV hasn't it: no
+    // app it owned to went, so the hour runs on.
+    let answered = looked(&ids, &unsure, AMPLE, |_| Ok(None));
+    assert_eq!(
+        (
+            found.map(|screen| screen.since_swept),
+            unsure.since_swept,
+            answered.map(|screen| (screen.installed, screen.since_swept))
+        ),
+        (Ok(0), 4, Ok((Some(Vec::new()), 5))),
+        "a doubling sweep that found apps didn't start the hour, or one that found none did, \
+         or its asks answered at the next look did"
+    );
+}
+
+/// The looks, of `looks` from `last`, at which a TV saying it hasn't
+/// any app asked after was asked anything.
+fn sweeps_of_a_tv_with_none(last: Screen, looks: u32) -> Vec<u32> {
     let ids = ["a", "b", "c", "d", "e"];
     let asked = Mutex::new(Vec::new());
     let none = |id: &'static str| -> Result<Option<App>, String> {
         asked.lock().expect("held").push(id);
         Ok(None)
     };
+    let (mut last, mut sweeps) = (last, Vec::new());
+    for look in 1..=looks {
+        last = looked(&ids, &last, AMPLE, none).expect("nothing failed");
+        if !taken(&asked).is_empty() {
+            sweeps.push(look);
+        }
+    }
+    sweeps
+}
+
+#[test]
+fn a_tv_that_keeps_saying_it_has_no_app_is_swept_at_gaps_that_double_each_hour() {
     let last = Screen {
         installed: Some(Vec::new()),
-        since_swept: 2,
         ..Screen::default()
     };
-    let between = looked(&ids, &last, AMPLE, none).expect("nothing failed");
     assert_eq!(
-        (
-            between.since_swept,
-            between.installed.clone(),
-            taken(&asked)
-        ),
-        (3, Some(Vec::new()), Vec::new()),
-        "a look between the gaps asked after apps a TV said it hasn't"
+        sweeps_of_a_tv_with_none(last, 125),
+        [
+            1, 2, 4, 8, 16, 32, 60, 61, 62, 64, 68, 76, 92, 120, 121, 122, 124
+        ],
+        "a TV owning to no app wasn't swept at gaps that double, starting over hourly"
     );
-    let swept = looked(&ids, &between, AMPLE, none).expect("nothing failed");
+}
+
+#[test]
+fn a_tv_whose_own_apps_all_go_is_swept_from_the_next_look() {
+    let last = Screen {
+        installed: Some(its_apps()),
+        since_swept: 40,
+        owned: true,
+        ..Screen::default()
+    };
     assert_eq!(
-        (swept.since_swept, swept.installed, taken(&asked)),
-        (4, Some(Vec::new()), ids.to_vec()),
-        "the fourth look since wasn't a sweep"
+        sweeps_of_a_tv_with_none(last, 5),
+        [1, 2, 3, 5],
+        "a TV that stopped owning to its apps mid-hour waited out the old count"
+    );
+}
+
+#[test]
+fn an_id_asked_again_is_said_by_its_second_answer_alone() {
+    let a_failed = Mutex::new(false);
+    let last = Screen {
+        running: vec!["a".to_owned()],
+        installed: Some(its_apps()),
+        ..Screen::default()
+    };
+    let screen = looked(&["a", "b"], &last, AMPLE, |id| {
+        if id == "a" && !std::mem::replace(&mut *a_failed.lock().expect("held"), true) {
+            return Err("an ask broke off".to_owned());
+        }
+        Ok((id == "b").then(|| app(id, "B", false, false)))
+    });
+    assert_eq!(
+        screen.map(|screen| screen.installed),
+        Ok(Some(vec!["b".to_owned()])),
+        "an app the second round heard the TV hasn't was kept as unsaid"
+    );
+}
+
+#[test]
+fn one_answer_among_failures_keeps_every_share_asking() {
+    let asked = Mutex::new(Vec::new());
+    let ask = |id: &'static str| -> Result<Option<App>, String> {
+        asked.lock().expect("held").push(id);
+        if id.ends_with('1') {
+            return Err("timed out".to_owned());
+        }
+        Ok(Some(app(id, "An App", false, false)))
+    };
+    // Driven share by share on one hearing, each share's first ask
+    // failing and its second answering.
+    let hearing = Hearing {
+        answered: AtomicBool::new(false),
+        failed: AtomicUsize::new(0),
+        shares: 4,
+    };
+    let by = Instant::now() + AMPLE;
+    let shares = [["a1", "a2"], ["b1", "b2"], ["c1", "c2"], ["d1", "d2"]];
+    for share in &shares {
+        asked_in_turn(share, by, &hearing, &ask);
+    }
+    assert_eq!(
+        taken(&asked).len(),
+        8,
+        "a TV answering between failures was taken for a silent one"
+    );
+    // A share failing at every ask counts once, so the others still ask.
+    let lone = Hearing {
+        answered: AtomicBool::new(false),
+        failed: AtomicUsize::new(0),
+        shares: 4,
+    };
+    asked_in_turn(&["e1", "f1", "g1", "h1", "i1"], by, &lone, &ask);
+    assert_eq!(
+        taken(&asked).len(),
+        5,
+        "one share's failures were counted as every share's"
     );
 }

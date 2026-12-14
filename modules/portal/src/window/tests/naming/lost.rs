@@ -1,12 +1,18 @@
-//! A join that had run and ended by itself where no session's end
-//! with another buffer to turn to explains it: the window stays on
-//! its cell and makes the join again.
+//! A join that had run and ended by itself: where no session's end
+//! explains it the window stays on its cell and makes the join
+//! again, and where one does under a lone window it waits for the
+//! session as a window among buffers does.
 
+use super::super::ending::two_builds;
 use super::super::*;
 use super::{WAITING, journalled, types_on_with_its_wait_over, until_its_join_ends};
 
 /// What the line says while a join lost is made again.
 const AGAIN: &str = "joining it again";
+
+/// What the line says of a lone window's wait, which he may not
+/// want to sit out.
+const CLOSES: &str = ":q closes";
 
 /// Has the join shown be one that has run a while, as one lost has.
 fn ran_a_while(opened: &mut Opened) {
@@ -50,6 +56,14 @@ fn its_session_ends(opened: &mut Opened, name: &str) {
     opened.window.joined.write(b"\n".to_vec());
     until_its_join_ends(opened);
     notes(opened, &[&format!("{name} ended"), WAITING]);
+}
+
+/// The same of a window on the gate alone, whose line says how the
+/// window is closed meanwhile.
+fn its_lone_session_ends(opened: &mut Opened) {
+    opened.window.joined.write(b"\n".to_vec());
+    until_its_join_ends(opened);
+    notes(opened, &["Gate on a Room ended", WAITING, CLOSES]);
 }
 
 /// Hears the node say a thing, which ends no window.
@@ -315,7 +329,7 @@ fn a_session_that_ends_after_a_while_under_a_lone_buffer_is_waited_for_to_begin_
     // quit, and a lone window is no more lost to that than one
     // among buffers.
     let mut opened = alone_on_a_gate_that_ends_with(0);
-    its_session_ends(&mut opened, "Gate on a Room");
+    its_lone_session_ends(&mut opened);
     let ended = Instant::now();
     let asks = woken_at(&mut opened, ended + Duration::from_secs(1));
     assert_eq!(asks, None, "the wait for a session ended the window");
@@ -326,10 +340,80 @@ fn a_session_that_ends_after_a_while_under_a_lone_buffer_is_waited_for_to_begin_
     assert_eq!(opened.asked(), ["join GATE01"], "it wasn't asked for again");
     opened.hears_joined("GATE01", "echo the gate anew; sleep 30");
     opened.until("the gate anew");
-    let lasted = ended + Duration::from_secs(7);
+    let lasted = Instant::now() + Duration::from_secs(10);
     assert_eq!(woken_at(&mut opened, lasted), None, "it ended once joined");
     notes(&opened, &["Gate on a Room began again"]);
     shows_the_cell(&opened, "GATE01");
+}
+
+#[test]
+fn a_session_that_begins_again_under_a_lone_buffer_and_ends_inside_a_while_is_waited_for_still() {
+    // Among buffers a session that falls as it starts is waited for
+    // again. A lone window has no buffer to make its next end one
+    // to wait for, so the join made again is held to run as long
+    // as any join it would wait for, and one that ends sooner ends
+    // inside the wait that stands.
+    let mut opened = alone_on_a_gate_that_ends_with(0);
+    its_lone_session_ends(&mut opened);
+    let ended = Instant::now();
+    let asks = woken_at(&mut opened, ended + Duration::from_secs(1));
+    assert_eq!(asks, None, "the wait for a session ended the window");
+    assert_eq!(opened.asked(), ["join GATE01"], "its cell wasn't asked for");
+    opened.hears_joined("GATE01", "echo the gate anew; read -r go; exit 0");
+    opened.until("the gate anew");
+    let short = ended + Duration::from_secs(5);
+    assert_eq!(woken_at(&mut opened, short), None, "it ended once joined");
+    notes(&opened, &["Gate on a Room ended", WAITING, CLOSES]);
+    // It falls there: the wait it was made in goes on.
+    opened.window.joined.write(b"\n".to_vec());
+    until_its_join_ends(&mut opened);
+    shows_the_cell(&opened, "GATE01");
+    let asks = woken_at(&mut opened, short + Duration::from_secs(1));
+    assert_eq!(asks, None, "a session that fell again closed a lone window");
+    assert_eq!(opened.asked(), ["join GATE01"], "it wasn't asked for again");
+}
+
+#[test]
+fn a_window_that_waits_for_its_session_is_not_handed_to_a_newer_portal_meanwhile() {
+    // An update installs a newer portal and has sessions take up
+    // newer tools together: a window he is away from waits out its
+    // session where it is, and is the newer portal's only after.
+    let state = State::of("window-renewed-waiting");
+    let (bin, updates) = two_builds(&state);
+    let mut opened = alone_on_a_gate_that_ends_with(0);
+    opened.window.newer = Newer::among(Some(bin.into_os_string()));
+    updates();
+    let lost = Instant::now().checked_sub(focus::AWAY);
+    left_at(&mut opened, lost.expect("a clock five minutes old"));
+    its_lone_session_ends(&mut opened);
+    opened.window.named = None;
+    let ended = Instant::now();
+    let asks = woken_at(&mut opened, ended + Duration::from_secs(1));
+    assert_eq!(asks, None, "a window that waits went to a newer portal");
+    assert_eq!(opened.asked(), ["join GATE01"], "its cell wasn't asked for");
+    opened.hears_joined("GATE01", "echo the gate anew; sleep 30");
+    opened.until("the gate anew");
+    let lasted = Instant::now() + Duration::from_secs(10);
+    let began = woken_at(&mut opened, lasted);
+    assert_eq!(began, None, "it went as its wait ended, unlooked for");
+    notes(&opened, &["Gate on a Room began again"]);
+    // He is looked for again a minute on, and it goes then.
+    opened.window.named = None;
+    let renewed = woken_at(&mut opened, lasted + Duration::from_secs(60));
+    let standing = Ended::Renewed {
+        typing: false,
+        front: false,
+    };
+    assert_eq!(renewed, Some(standing), "it stayed with its wait over");
+}
+
+#[test]
+fn a_lone_window_that_waits_for_its_session_closes_at_his_word() {
+    let mut opened = alone_on_a_gate_that_ends_with(0);
+    its_lone_session_ends(&mut opened);
+    opened.type_in(":q");
+    let ended = opened.press(KeyCode::Enter, KeyModifiers::NONE);
+    assert_eq!(ended, Some(Ended::Left), ":q closed no waiting window");
 }
 
 #[test]
@@ -338,14 +422,14 @@ fn a_session_that_never_begins_again_under_a_lone_buffer_ends_the_window_after_t
     // it ended, which is what it says of one that begins again,
     // and the window ends as its join did once the while is up.
     let mut opened = alone_on_a_gate_that_ends_with(0);
-    its_session_ends(&mut opened, "Gate on a Room");
+    its_lone_session_ends(&mut opened);
     let ended = Instant::now();
     let asks = woken_at(&mut opened, ended + Duration::from_secs(1));
     assert_eq!(asks, None, "the wait for a session ended the window");
     opened.hears_refused("GATE01");
     let short = woken_at(&mut opened, ended + Duration::from_secs(50));
     assert_eq!(short, None, "the window ended short of the minute");
-    notes(&opened, &["Gate on a Room ended", WAITING]);
+    notes(&opened, &["Gate on a Room ended", WAITING, CLOSES]);
     let passed = Instant::now() + Duration::from_secs(60);
     went_with(woken_at(&mut opened, passed).as_ref(), 0);
 }
@@ -358,6 +442,9 @@ fn a_session_that_ends_at_once_under_a_lone_buffer_ends_the_window_as_it_did() {
     opened.until("ready");
     let gate = turned("GATE01", "Gate on a Room", "moving", 10);
     node_says(&mut opened, &[gate]);
+    // By the test's own word and not by how long it took to get
+    // here, the join has run no while at all.
+    opened.window.rejoins.made(Instant::now());
     opened.window.joined.write(b"\n".to_vec());
     let ended = loop {
         let told = opened.told.recv_timeout(PATIENCE);

@@ -33,9 +33,13 @@ export type PostedOn =
 	/** A line of theirs in the session's log. */
 	| { readonly by: "line" }
 	/** Their ask of the session's start, as a node says it. */
-	| { readonly by: "start"; readonly from: string; readonly cell?: string }
-	/** A word this process heard them type, or was started on. */
-	| { readonly by: "word" };
+	| {
+			readonly by: "start";
+			readonly from: string;
+			readonly cell?: string;
+			/** Which of their own programs asked, where a node proved one. */
+			readonly surface?: string;
+	  };
 
 /** One post that landed. */
 export interface Posted {

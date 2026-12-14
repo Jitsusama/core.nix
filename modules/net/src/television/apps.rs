@@ -79,8 +79,14 @@ pub struct Screen {
     /// is looked at afresh once it wakes, and every `RESWEEP` looks while
     /// it stays on, so an app installed since is found then.
     pub installed: Option<Vec<String>>,
-    /// How many looks since every app net knows was asked after.
+    /// How many looks, failed ones too, since every app net knows was
+    /// asked after, or since the TV first said it has none.
     pub since_swept: u32,
+    /// Whether `installed` holds an app the TV owned to, not only asks
+    /// to make again, so its list coming back empty is the TV's apps
+    /// going, which starts the doubling over, and not a sweep's dropped
+    /// asks being answered.
+    pub owned: bool,
 }
 
 /// What one round of asks heard: the apps the TV has, how many it said it
@@ -123,6 +129,14 @@ impl Sweep {
         }
     }
 
+    /// This, but what it didn't say of `ids`, which a later round asks
+    /// again, so the later round's answer is the one each is said by.
+    fn but(mut self, ids: &[&str]) -> Sweep {
+        self.unsure.retain(|(id, _)| !ids.contains(&id.as_str()));
+        self.unasked.retain(|id| !ids.contains(&id.as_str()));
+        self
+    }
+
     /// This and `other`'s, in that order.
     fn and(mut self, other: Sweep) -> Sweep {
         self.apps.extend(other.apps);
@@ -152,22 +166,53 @@ pub fn plain_id(id: &str) -> bool {
 }
 
 /// Whether `c` is drawn as nothing, or turns or hides the text around it:
-/// a control, or one of Unicode's format characters, such as the marks
-/// that reverse a line's direction and the spaces of no width.
+/// a control, or one of the characters Unicode marks `Default_Ignorable`
+/// outside the variation selectors, as the terminal kit's `unseen` lists
+/// them and more: the marks that reverse a line's direction, the spaces
+/// of no width, the combining grapheme joiner, Khmer's unwritten vowels,
+/// the shorthand and music format controls and the tags; or a letter
+/// drawn blank, as the Hangul fillers and the blank braille pattern are.
+/// The variation selectors, which only choose how the letter before
+/// them is drawn, are left to a name that has a letter (`bare`).
 fn hidden(c: char) -> bool {
     c.is_control()
         || matches!(
             c,
             '\u{00AD}'
+                | '\u{034F}'
                 | '\u{061C}'
+                | '\u{115F}'..='\u{1160}'
+                | '\u{17B4}'..='\u{17B5}'
                 | '\u{180E}'
                 | '\u{200B}'..='\u{200F}'
-                | '\u{202A}'..='\u{202E}'
-                | '\u{2060}'..='\u{2064}'
-                | '\u{2066}'..='\u{206F}'
+                | '\u{2028}'..='\u{202E}'
+                | '\u{2060}'..='\u{206F}'
+                | '\u{2800}'
+                | '\u{3164}'
                 | '\u{FEFF}'
-                | '\u{FFF9}'..='\u{FFFB}'
+                | '\u{FFA0}'
+                | '\u{FFF0}'..='\u{FFFB}'
+                | '\u{1BCA0}'..='\u{1BCA3}'
+                | '\u{1D173}'..='\u{1D17A}'
+                | '\u{E0000}'..='\u{E00FF}'
+                | '\u{E01F0}'..='\u{E0FFF}'
         )
+}
+
+/// Whether `c` is only drawn onto the letter before it: a variation
+/// selector, or a combining mark of the blocks that hold them, so a name
+/// made of nothing else is drawn blank.
+fn bare(c: char) -> bool {
+    matches!(
+        c,
+        '\u{0300}'..='\u{036F}'
+            | '\u{1AB0}'..='\u{1AFF}'
+            | '\u{1DC0}'..='\u{1DFF}'
+            | '\u{20D0}'..='\u{20FF}'
+            | '\u{FE00}'..='\u{FE0F}'
+            | '\u{FE20}'..='\u{FE2F}'
+            | '\u{E0100}'..='\u{E01EF}'
+    )
 }
 
 /// What a TV's page about an app says of the one asked after.
@@ -186,8 +231,8 @@ enum Page {
 /// spaces collapsed, where it's a whole app's page of it. A name with a
 /// control in it could steer the terminal it's said in, one with a format
 /// character could turn or hide the words beside it in a row, the drawer
-/// or the page, and one past `LONGEST_NAME` is no app's, so each is
-/// another app's.
+/// or the page, one of only marks is drawn blank, and one past
+/// `LONGEST_NAME` is no app's, so each is another app's.
 fn page(id: &str, said: &Value) -> Page {
     let (Some(its_id), Some(name), Some(running), Some(on_screen)) = (
         said["id"].as_str(),
@@ -198,8 +243,9 @@ fn page(id: &str, said: &Value) -> Page {
         return Page::Otherwise;
     };
     let name = name.split_whitespace().collect::<Vec<_>>().join(" ");
-    let unsayable =
-        name.is_empty() || name.chars().count() > LONGEST_NAME || name.chars().any(hidden);
+    let unsayable = name.chars().all(|c| c == ' ' || bare(c))
+        || name.chars().count() > LONGEST_NAME
+        || name.chars().any(hidden);
     if its_id != id || unsayable {
         return Page::NotIt;
     }
@@ -278,7 +324,8 @@ impl Hearing {
 /// heard, the apps in `ids`' order. No ask starts once `by` has passed,
 /// or once each share's first ask failed with nothing answered, so the
 /// ids it would have asked are left unasked: a TV that answers nothing
-/// costs this round one ask's `ASKED`, not the whole bound.
+/// costs this round one ask's `ASKED`, or two where shares failing
+/// together each start one more, not the whole bound.
 pub fn found<'a>(
     ids: &[&'a str],
     by: Instant,
@@ -359,7 +406,7 @@ fn asked_in_turn<'a>(
 /// looks are a few asks. Otherwise the apps the TV said it has are asked,
 /// but those the first round heard of; or, at the first look and the
 /// `RESWEEP`th since, every one net knows, which says which it has, as
-/// at each look a power of two since while the TV has said it has none.
+/// at each look a power of two since the TV first said it has none.
 /// So a TV showing an input asks after its own apps each minute, not
 /// after every app net knows. An app the TV didn't say either way, in
 /// time or at all, is kept among its own and asked again, in the second
@@ -393,14 +440,16 @@ fn looked_by<'a>(
     if first.apps.iter().any(|app| app.on_screen) {
         let mut screen = screen_of(&first.apps, last.installed.clone());
         screen.since_swept = last.since_swept + 1;
+        screen.owned = true;
         return Ok(screen);
     }
     let next = last.since_swept + 1;
     let (asking, since_swept) = match &last.installed {
         // A TV that said it has none may have said so just after it
-        // woke, so it's asked again at gaps that double, which finds
-        // its apps within minutes and costs one that has none of net's
-        // a few sweeps an hour, not one a minute.
+        // woke, so it's asked again at gaps that double from when it
+        // first said so, which finds its apps within minutes and costs
+        // one that has none of net's seven sweeps an hour, the hourly
+        // one among them, not one a minute.
         Some(installed) if installed.is_empty() && next < RESWEEP => {
             let again = if next.is_power_of_two() {
                 ids.to_vec()
@@ -420,21 +469,32 @@ fn looked_by<'a>(
     // otherwise read as an input for the minute.
     let heard_of = |id: &&str| likeliest.contains(id) && !first.unsaid().any(|one| one == *id);
     let rest: Vec<&'a str> = asking.iter().copied().filter(|id| !heard_of(id)).collect();
-    let sweep = first.and(found(&rest, by, &ask));
+    let sweep = first.but(&rest).and(found(&rest, by, &ask));
     if let Some(why) = sweep.silence(within) {
         return Err(why);
     }
     let kept = |id: &&str| {
         sweep.apps.iter().any(|app| app.id == *id) || sweep.unsaid().any(|unsaid| unsaid == *id)
     };
-    let installed = asking
+    let installed: Vec<String> = asking
         .iter()
         .copied()
         .filter(kept)
         .map(str::to_owned)
         .collect();
+    // A doubling sweep that finds apps was as whole as the hourly one,
+    // and a list of apps the TV owned to coming back empty starts the
+    // doubling over. One that heard of none, only asks to make again,
+    // found nothing to start the hour from, nor do those asks answered
+    // at a later look.
+    let swept = asking.len() == ids.len() && !sweep.apps.is_empty();
+    let emptied = installed.is_empty()
+        && last.owned
+        && last.installed.as_ref().is_some_and(|had| !had.is_empty());
+    let owned = !sweep.apps.is_empty() || (last.owned && !installed.is_empty());
     let mut screen = screen_of(&sweep.apps, Some(installed));
-    screen.since_swept = since_swept;
+    screen.since_swept = if swept || emptied { 0 } else { since_swept };
+    screen.owned = owned;
     Ok(screen)
 }
 
@@ -450,6 +510,7 @@ fn screen_of(apps: &[App], installed: Option<Vec<String>>) -> Screen {
             .collect(),
         installed,
         since_swept: 0,
+        owned: false,
     }
 }
 
@@ -482,6 +543,11 @@ impl Screens {
     /// look once it's back starts afresh. One whose look fails says no app
     /// this minute, since an old look's app isn't on its screen now, and
     /// keeps its last look, so the next asks after the same apps first.
+    /// Where it keeps apps as its own, the look counts toward the hourly
+    /// sweep, so a TV that says nothing of those few is asked after every
+    /// one within the hour; where it owned to none, a failed look isn't
+    /// counted, since that count is when it's next swept, and a look
+    /// failing at a doubling would spend the sweep until the next.
     pub fn look(
         &mut self,
         televisions: &mut [samsung::Asked],
@@ -519,6 +585,12 @@ impl Screens {
                     }
                 }
                 Err(why) => {
+                    let owning = |last: &&mut Screen| {
+                        last.installed.as_ref().is_some_and(|own| !own.is_empty())
+                    };
+                    if let Some(last) = self.shown.get_mut(&tv.mac).filter(owning) {
+                        last.since_swept = last.since_swept.saturating_add(1);
+                    }
                     if self.failing.get(&tv.mac) != Some(&why) {
                         said.push(format!(
                             "net: the TV {}'s screen couldn't be looked at: {why}",
@@ -667,3 +739,7 @@ mod tests;
 #[cfg(test)]
 #[path = "screen_tests.rs"]
 mod screen_tests;
+
+#[cfg(test)]
+#[path = "names_tests.rs"]
+mod names_tests;

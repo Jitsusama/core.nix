@@ -7,9 +7,9 @@
  * that opens with the command goes to the merge's own gate, on the
  * person's word for a merge alone. Until 12 December a review did
  * not: one whose summary, a remark or a reply opened with the
- * command went as any review does, and a review goes unshown on his
- * ask for one, on his earlier word for a day and on a listed
- * author's change. What a session reads on such a change is a
+ * command went as any review does, and a review goes unshown from
+ * a session he is behind and on a listed author's change. What a
+ * session reads on such a change is a
  * stranger's text, and the same review can carry the approval the
  * queue asks for.
  *
@@ -20,12 +20,16 @@
 
 import { describe, expect, it } from "vitest";
 import { setGuardReportSink } from "../../../../lib/guardian/report.ts";
-import { link, session, THREADS } from "../../support/asked-review.ts";
+import {
+	link,
+	session,
+	THREADS,
+	windowHolding,
+} from "../../support/asked-review.ts";
 
 /** A session he asked for a review of `pull`, which it has read. */
 const asked = async (pull: number, more: object = {}) => {
-	const made = session([pull], more);
-	made.hears(`review ${link(pull)}`);
+	const made = session([pull], more, windowHolding(`review ${link(pull)}`));
 	await made.reads(pull);
 	return made;
 };

@@ -82,9 +82,87 @@ describe("whose ask a start was, as a node's answer says", () => {
 	});
 });
 
+/** What a node answers of a start it counted itself: no machine relayed it. */
+const counted = (asked: unknown) => ({
+	Ok: { StartedOwn: { held: "hold-7", by: "unknown", at: AT + 40, asked } },
+});
+
+describe("a start the person asked from a surface a node proved", () => {
+	const own = { by: "person", at: AT, words: HASH, surface: "launcher" };
+
+	it("is theirs with no machine said, as this machine's own node's word", () => {
+		expect(personAskedIn(counted(own))).toEqual({
+			at: AT,
+			words: HASH,
+			from: "this machine",
+			surface: "launcher",
+		});
+	});
+
+	it("keeps the surface beside the machine that relayed it", () => {
+		expect(personAskedIn(started({ ...own, from: "home" }))).toEqual({
+			at: AT,
+			words: HASH,
+			from: "home",
+			surface: "launcher",
+		});
+	});
+
+	it("is nobody's where a machine relayed the start and its ask names none", () => {
+		expect(personAskedIn(started(own))).toBeUndefined();
+	});
+
+	// A surface is read by name: one this reader doesn't know is no
+	// program the person is known to drive by hand, whatever its shape.
+	it.each([
+		["is a word of another program", "portal"],
+		["is a word no program of theirs bears", "cron"],
+		["opens with a capital", "Launcher"],
+		["holds a digit", "launcher2"],
+		["holds a line feed", "launcher\nPost"],
+		["is empty", ""],
+		["is no word", true],
+		["is a list", ["launcher"]],
+		["is said as null", null],
+	])(
+		"is nobody's where the surface %s, with a machine beside it or none",
+		(_what, surface) => {
+			expect(personAskedIn(counted({ ...own, surface }))).toBeUndefined();
+			expect(
+				personAskedIn(started({ ...own, from: "home", surface })),
+				"beside a machine that relayed it",
+			).toBeUndefined();
+		},
+	);
+
+	it.each([
+		["holds a space", "home now"],
+		["holds a line feed", "home\nPost"],
+		["is empty", ""],
+		["is a number", 42],
+		["is said as null", null],
+	])("is nobody's where the machine beside a surface %s", (_what, from) => {
+		expect(personAskedIn(started({ ...own, from }))).toBeUndefined();
+	});
+
+	it.each([
+		["no words were asked with", { by: "person", at: AT, surface: "launcher" }],
+		["a cell asked from it", { ...own, by: { cell: "AAAAAA" } }],
+		["the node can't name who", { ...own, by: "unknown" }],
+	])("is nobody's where %s", (_what, asked) => {
+		expect(personAskedIn(counted(asked))).toBeUndefined();
+	});
+});
+
+// A cell's own word that the person typed a line there once made the
+// start it asked theirs, and the session started on it handed that on
+// to every start it made in turn.
 describe("a start a cell asked for a line it says the person typed", () => {
-	const LINE = "b".repeat(64);
-	const typed = { line: LINE, at: AT - 5_000, changes: ["acme/world#281"] };
+	const typed = {
+		line: "b".repeat(64),
+		at: AT - 5_000,
+		changes: ["acme/world#281"],
+	};
 	const of = { address: "CELL42", at: AT, words: HASH, joined: 1 };
 	/** What a node answers of such a start, with `more` over it. */
 	const answers = (more: object = {}) => ({
@@ -100,60 +178,16 @@ describe("a start a cell asked for a line it says the person typed", () => {
 		},
 	});
 
-	it("is the person's by that cell's word, for the changes it handed on", () => {
-		expect(personAskedIn(answers())).toEqual({
-			at: AT,
-			words: HASH,
-			from: "this machine",
-			typed: { cell: "CELL42", ...typed },
-		});
+	it("is nobody's ask, whoever was joined to the cell", () => {
+		expect(personAskedIn(answers())).toBeUndefined();
 	});
 
-	it("says the machine whose node stamped who asked, where another's did", () => {
-		expect(
-			personAskedIn(answers({ asked_of: { ...of, from: "home" } }))?.from,
-		).toBe("home");
-	});
-
-	it("is the node's own reading first, where it says the person asked", () => {
+	it("is the person's where the node itself says they asked", () => {
 		expect(personAskedIn(answers({ asked: persons }))).toEqual({
 			at: AT,
 			words: HASH,
 			from: "home",
 		});
-	});
-
-	it.each([
-		["the node stamped nobody", { asked_of: undefined }],
-		["the cell said nothing typed", { typed: undefined }],
-		["nobody was joined to the cell", { asked_of: { ...of, joined: 0 } }],
-		[
-			"they had left the cell",
-			{
-				asked_of: { ...of, joined: 0, unjoined_since: "2026-12-11T15:00:00Z" },
-			},
-		],
-		["the count is no count", { asked_of: { ...of, joined: "1" } }],
-		["the count is a part", { asked_of: { ...of, joined: 1.5 } }],
-		[
-			"the cell's address is no address",
-			{ asked_of: { ...of, address: "a cell" } },
-		],
-		[
-			"the cell's address is a word",
-			{ asked_of: { ...of, address: "person" } },
-		],
-		["the seed's hash is no hash", { asked_of: { ...of, words: "review" } }],
-		["no second is stamped", { asked_of: { ...of, at: undefined } }],
-		["the machine's name holds a space", { asked_of: { ...of, from: "a b" } }],
-		["the claim names no change", { typed: { ...typed, changes: [] } }],
-		["the claim's line is no hash", { typed: { ...typed, line: "review it" } }],
-		[
-			"a cell is said to have asked as well",
-			{ asked: { ...persons, by: { cell: "AAAAAA" } }, asked_of: undefined },
-		],
-	])("is nobody's where %s", (_what, more) => {
-		expect(personAskedIn(answers(more))).toBeUndefined();
 	});
 });
 

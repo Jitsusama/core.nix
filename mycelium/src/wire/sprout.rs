@@ -123,6 +123,20 @@ pub struct Sprout {
     pub surface: Option<String>,
 }
 
+impl Sprout {
+    /// The longest word a surface is named by.
+    pub const SURFACE_LONGEST: usize = 32;
+
+    /// Whether `word` is one a surface is named by: lowercase
+    /// letters, one at the least and [`Self::SURFACE_LONGEST`] at
+    /// the most.
+    #[must_use]
+    pub fn is_a_surface(word: &str) -> bool {
+        (1..=Self::SURFACE_LONGEST).contains(&word.len())
+            && word.bytes().all(|letter| letter.is_ascii_lowercase())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;

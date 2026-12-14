@@ -449,7 +449,9 @@ impl Holdings {
                 }
                 continue;
             };
-            if let Err(error) = shared.store.put_own_presence(session, &kept.body) {
+            // A node from before that word kept it without.
+            let body = super::by_node(Value::clone(&kept.body));
+            if let Err(error) = shared.store.put_own_presence(session, &body) {
                 let line = format!(
                     "the presence this node kept of {session} for its parked hold isn't \
                      taken up: {error}"

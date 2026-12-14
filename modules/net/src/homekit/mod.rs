@@ -37,6 +37,7 @@ use terminal_kit::{Context, Exit, Failure};
 
 use crate::model::Device;
 use crate::television::kept::Unopened;
+use discover::Pairable;
 use forget::Unverified;
 pub use forget::{forget, here};
 use kept::Pairing;
@@ -160,6 +161,41 @@ fn connected(name: &str, address: IpAddr, port: u16, wait: Duration) -> Result<T
     stream.set_read_timeout(Some(wait)).map_err(unreached)?;
     stream.set_write_timeout(Some(wait)).map_err(unreached)?;
     Ok(stream)
+}
+
+/// Whether the accessory `name` is asked to pair, by what its advert
+/// `said` of taking a pairing, and why not, said for Joel. The advert is
+/// unproven mDNS, so it's said as the advert's word. Its flags say it's
+/// held while something holds the accessory, an Apple home or this
+/// machine's own pairing left behind, which only its own screen clears.
+/// One whose TXT never came in the ask's time may carry it at the next
+/// ask; one whose TXT says no flags says so at every ask, so asking
+/// again won't help.
+fn open(name: &str, said: Pairable) -> Result<(), Failure> {
+    match said {
+        Pairable::Open => Ok(()),
+        Pairable::Closed => Err(Failure::new(
+            Exit::Refused,
+            format!("{name}'s advert says it takes no pairing now"),
+        )
+        .because(
+            "if it's paired already, with a HomeKit home or with this machine before, \
+             disconnect it from HomeKit on its own screen first",
+        )),
+        Pairable::Unsaid => Err(Failure::new(
+            Exit::Refused,
+            format!("{name}'s advert doesn't say whether it takes a pairing"),
+        )
+        .because("its TXT holds no status flags HomeKit's own would")),
+        Pairable::Untold => Err(Failure::new(
+            Exit::TryAgain,
+            format!("{name}'s advert didn't say whether it takes a pairing now"),
+        )
+        .because(
+            "its TXT didn't come in the two seconds it was given; if it keeps on, \
+             restarting the accessory has it advertise afresh",
+        )),
+    }
 }
 
 /// Why pair-setup with the accessory `name` didn't end, said for Joel:
@@ -352,16 +388,7 @@ pub fn pair(context: &Context, device: &Device, typed: Option<&str>) -> Result<(
     })?;
     let address = address(device)?;
     let advertised = advertised(&device.name, address)?;
-    // The advert's sf is 1 only while the accessory takes a new
-    // pairing; 0 or none (a TXT lost or split from its SRV) says no more
-    // than that it isn't taking one now.
-    if !advertised.pairable {
-        return Err(Failure::new(
-            Exit::Refused,
-            format!("{} isn't open to pairing now", device.name),
-        )
-        .because("one paired with a HomeKit home takes another only once disconnected from it"));
-    }
+    open(&device.name, advertised.pairable)?;
     let random = SystemRandom::new();
     let controller = Controller::new(&random).map_err(|why| missed(&device.name, why))?;
     let mut stream = connected(&device.name, address, advertised.port, ANSWERED)?;

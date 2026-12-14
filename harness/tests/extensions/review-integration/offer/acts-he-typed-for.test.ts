@@ -16,6 +16,7 @@
 
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
+import { SessionManager } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	type GuardReport,
@@ -23,6 +24,7 @@ import {
 } from "../../../../lib/guardian/report.ts";
 import { automatedText } from "../../../../lib/internal/automated.ts";
 import { packageConfigPath } from "../../../../lib/internal/paths.ts";
+import { runStarted } from "../../../../lib/internal/session/first-prompt.ts";
 import {
 	activate,
 	type ExecAnswers,
@@ -87,6 +89,19 @@ const WINDOW = {
 	ui: { notify: (line: string) => void told.push(line) },
 };
 
+/** A session with no window whose log holds `lines` as the person's. */
+const logged = (...lines: string[]) => {
+	const sessionManager = SessionManager.inMemory(process.cwd());
+	for (const content of lines) {
+		sessionManager.appendMessage({
+			role: "user",
+			content,
+			timestamp: Date.now(),
+		});
+	}
+	return { ...HEADLESS, sessionManager };
+};
+
 /** The tools over two changes, by `author` and by `other`, and what a person types there. */
 const over = (author: string, other = author) => {
 	const stub = activate(answers(author, other));
@@ -111,7 +126,13 @@ const over = (author: string, other = author) => {
 			.filter((line) =>
 				/^gh pr |--method|\bmutation\b|\/reruns?\b|POST/.test(line),
 			);
-	return { hears, call, offer, writes };
+	/** The session becomes another, or is loaded again, as pi says it. */
+	const starts = (reason: "new" | "reload") =>
+		stub.lifecycle.get("session_start")?.(
+			{ type: "session_start", reason },
+			{ sessionManager: { getSessionId: () => reason } },
+		);
+	return { hears, call, offer, writes, starts };
 };
 
 const UNASKED =
@@ -126,7 +147,6 @@ beforeEach(() => {
 	for (const kept of [
 		"pi:review-shown-and-typed",
 		"pi:held-for-the-persons-word",
-		"pi:review-asked:2",
 		"agentic-harness.pi/first-prompt",
 	]) {
 		delete (globalThis as Record<symbol, unknown>)[Symbol.for(kept)];
@@ -136,6 +156,7 @@ beforeEach(() => {
 });
 afterEach(() => {
 	vi.useRealTimers();
+	vi.unstubAllEnvs();
 	process.argv = started;
 	setGuardReportSink(undefined);
 	rmSync(packageConfigPath(), { force: true });
@@ -223,77 +244,17 @@ describe("an act on another's change that the person typed for", () => {
 		);
 	});
 
-	it("is a comment too, said outside any draft", async () => {
-		const { hears, call, writes } = over("morgan");
-		hears("reply on it and say we will split the change");
+	it("is a comment too, where their line stands in the session's log", async () => {
+		const { call, writes } = over("morgan");
 
 		expect(
-			await call("review_say", {
-				action: "comment",
-				body: "We will split this.",
-			}),
+			await call(
+				"review_say",
+				{ action: "comment", body: "We will split this." },
+				logged("reply on it and say we will split the change"),
+			),
 		).not.toMatch(/^⊘/);
 		expect(writes()).toHaveLength(1);
-	});
-
-	it("is a comment on the first change its line goes on, as often as it takes, and says which on the next", async () => {
-		const { hears, call, writes } = over("morgan");
-		hears("reply to Sam and say we will split it");
-
-		for (const body of ["We will split this.", "The second half follows."]) {
-			expect(await call("review_say", { action: "comment", body })).not.toMatch(
-				/^⊘/,
-			);
-		}
-		const refused = await call("review_say", {
-			action: "comment",
-			change: OTHER,
-			body: "This one too.",
-		});
-
-		expect(refused).toMatch(/^⊘ morgan wrote this change/);
-		expect(refused).toContain(
-			'the line the person typed ("reply to Sam and say we will split it") spoke of one change and went on Harbour/world#31, so',
-		);
-		// What the list says of the author is still said beside it.
-		expect(refused).toContain("review.posting.authors");
-		expect(writes()).toHaveLength(2);
-	});
-
-	it("is not spent by a read of another change before the comment is made", async () => {
-		const { hears, call, writes } = over("morgan");
-		hears("reply to Sam and say we will split it");
-
-		const read = await call("review_see", { action: "change", change: OTHER });
-		const said = await call("review_say", {
-			action: "comment",
-			body: "We will split this.",
-		});
-
-		expect(read).not.toMatch(/went on/);
-		expect(said).not.toMatch(/^⊘/);
-		expect(writes()).toHaveLength(1);
-	});
-
-	it("stays on the change a comment went on, whatever is read after", async () => {
-		const { hears, call, writes } = over("morgan");
-		hears("reply to Sam and say we will split it");
-		await call("review_say", { action: "comment", body: "We will split it." });
-
-		await call("review_see", { action: "change", change: OTHER });
-		const again = await call("review_say", {
-			action: "comment",
-			body: "The second half follows.",
-		});
-		const other = await call("review_say", {
-			action: "comment",
-			change: OTHER,
-			body: "This one too.",
-		});
-
-		expect(again).not.toMatch(/^⊘/);
-		expect(other).toMatch(/went on Harbour\/world#31, so/);
-		expect(writes()).toHaveLength(2);
 	});
 });
 
@@ -384,12 +345,105 @@ describe("an act on another's change that no line of the person's asked for", ()
 
 	it("is a comment that queues a merge, where the line said only to comment", async () => {
 		const { hears, call, writes } = over("morgan");
-		hears("comment on it that the checks are green");
+		const line = "comment on it that the checks are green";
+		hears(line);
 
 		expect(
-			await call("review_say", { action: "comment", body: "/merge" }),
+			await call(
+				"review_say",
+				{ action: "comment", body: "/merge" },
+				logged(line),
+			),
 		).toMatch(UNASKED);
 		expect(writes()).toEqual([]);
+	});
+});
+
+// Whose words a line is decides a merge, a close and an edit of
+// another's change, so each way words reach a session unasked by the
+// person is held here: the cases that held them stood with the review
+// roads that are gone.
+describe("words that reach a session and are not the person's typing", () => {
+	const CLOSE = "close it, we went another way";
+
+	it("are no ask as the words pi's command line started it with, and one once they type them since", async () => {
+		const { hears, offer, writes } = over("morgan");
+		process.argv = [...started.slice(0, 2), CLOSE];
+
+		hears(CLOSE);
+		const unheard = await offer({ action: "close" });
+		const before = writes().length;
+		hears(CLOSE);
+
+		expect(unheard).toMatch(UNASKED);
+		expect(before, "nothing was sent on the start's words").toBe(0);
+		expect(
+			await offer({ action: "close" }),
+			"typed since, it is theirs",
+		).not.toContain("wrote this change");
+	});
+
+	it("are theirs as the first line typed after a reload of a pi started with words", async () => {
+		// A session takes a new harness by a reload, and its pi's command
+		// line still holds the words it was started with.
+		const { hears, offer } = over("morgan");
+		process.argv = [...started.slice(0, 2), "Review the two changes."];
+		runStarted();
+
+		hears(CLOSE);
+
+		expect(await offer({ action: "close" })).not.toContain("wrote this change");
+	});
+
+	it("are no ask as the text of a file pi was started on alone", async () => {
+		const { hears, offer, writes } = over("morgan");
+		process.argv = [...started.slice(0, 2), "@brief.md"];
+
+		hears(`Review the change.\n${CLOSE}`);
+
+		expect(await offer({ action: "close" })).toMatch(UNASKED);
+		expect(writes()).toEqual([]);
+	});
+
+	it("are no ask as a later word of the command line, however long after the start", async () => {
+		const { hears, offer, writes } = over("morgan");
+		process.argv = [...started.slice(0, 2), "Read the change.", CLOSE];
+
+		hears("Read the change.");
+		hears("thanks");
+		hears(CLOSE);
+
+		expect(await offer({ action: "close" })).toMatch(UNASKED);
+		expect(writes()).toEqual([]);
+	});
+
+	it("are no ask in a subagent, whose brief another session wrote", async () => {
+		const { hears, offer, writes } = over("morgan");
+		vi.stubEnv("SUBAGENT_RUN_ID", "run-1");
+
+		hears(CLOSE);
+
+		expect(await offer({ action: "close" })).toMatch(UNASKED);
+		expect(writes()).toEqual([]);
+	});
+
+	it("are forgotten when the session becomes another", async () => {
+		const { hears, offer, writes, starts } = over("morgan");
+		hears(CLOSE);
+
+		await starts("new");
+
+		expect(await offer({ action: "close" })).toMatch(UNASKED);
+		expect(writes()).toEqual([]);
+	});
+
+	it("are kept through a reload, which leaves the session as it was", async () => {
+		const { hears, offer, starts } = over("morgan");
+		hears(CLOSE);
+
+		await starts("reload");
+
+		expect(await offer({ action: "close" })).not.toContain("wrote this change");
 	});
 });
 

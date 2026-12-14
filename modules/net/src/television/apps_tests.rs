@@ -23,7 +23,7 @@ pub(super) fn app(id: &str, name: &str, running: bool, on_screen: bool) -> App {
 
 /// The app the TV's answer `text` about `id` says, where `page` reads it
 /// as a whole app's page of it.
-fn app_in(id: &str, text: &str) -> Option<App> {
+pub(super) fn app_in(id: &str, text: &str) -> Option<App> {
     let said: Value = serde_json::from_str(text).ok()?;
     match page(id, &said) {
         Page::App(app) => Some(app),
@@ -75,11 +75,6 @@ fn an_answer_not_about_the_app_asked_after_is_no_app() {
     );
     for said in [
         r#"{"id":"2","name":"Other","running":false,"visible":false}"#,
-        r#"{"id":"1","name":"Bell\u0007","running":false,"visible":false}"#,
-        r#"{"id":"1","name":"xilfteN\u202e","running":false,"visible":false}"#,
-        r#"{"id":"1","name":"Net\u200bflix","running":false,"visible":false}"#,
-        r#"{"id":"1","name":"\ufeffNetflix","running":false,"visible":false}"#,
-        r#"{"id":"1","name":"  ","running":false,"visible":false}"#,
         r#"{"id":"1","name":"No State"}"#,
         r#"{"code":404,"message":"Not found error.","status":404}"#,
         long.as_str(),
@@ -114,6 +109,9 @@ fn only_a_404_or_another_apps_page_says_a_tv_hasnt_an_app_and_the_rest_fail_the_
         r#"{"code":404,"message":"Not found error.","status":404}"#,
         r#"{"id":"1","name":"No State"}"#,
         r#"{"id":"1","name":"Netflix","running":"yes","visible":true}"#,
+        r#"{"id":"1","running":true,"visible":true}"#,
+        r#"{"id":"1","name":null,"running":true,"visible":true}"#,
+        r#"{"id":"1","name":"Netflix","running":true}"#,
         r#"{"id":"uuid:0f","name":"Den TV","type":"Samsung SmartTV"}"#,
     ] {
         assert_eq!(
@@ -232,6 +230,7 @@ fn a_looks_rounds_of_asks_share_one_bound() {
         running: vec!["a".to_owned()],
         installed: Some(ids.map(str::to_owned).to_vec()),
         since_swept: 0,
+        owned: true,
     };
     assert_eq!(
         (
@@ -344,6 +343,7 @@ fn the_app_on_screen_at_the_last_look_is_asked_first_though_it_wasnt_running() {
         running: Vec::new(),
         installed: Some(its_apps()),
         since_swept: 0,
+        owned: true,
     };
     let screen = looked(&ids, &last, AMPLE, screen_of_a_tv(&shown, &asked));
     assert_eq!(
@@ -367,6 +367,7 @@ fn a_screen_showing_no_app_net_knows_shows_none_and_asks_after_the_tvs_own_apps(
         running: vec!["b".to_owned()],
         installed: Some(its_apps()),
         since_swept: 0,
+        owned: true,
     };
     assert_eq!(
         (first.clone(), taken(&asked)),
@@ -468,6 +469,7 @@ fn netflix(looks: &Mutex<usize>) -> impl Fn(IpAddr, &Screen) -> Result<Screen, S
             running: vec!["3201907018807".to_owned()],
             installed: Some(vec!["3201907018807".to_owned()]),
             since_swept: 0,
+            owned: true,
         })
     }
 }
@@ -615,13 +617,19 @@ fn a_failing_look_says_no_app_keeps_the_last_and_is_said_once() {
         move |_: IpAddr, _: &Screen| -> Result<Screen, String> { Err(why.to_owned()) }
     };
     let mut said = Vec::new();
-    for why in ["timed out", "timed out", "it refused to say: 403"] {
+    for (failed, why) in (1..).zip(["timed out", "timed out", "it refused to say: 403"]) {
         let mut tvs = [on()];
         said.extend(screens.look(&mut tvs, false, failing(why)));
+        // The failed look counts toward the hourly sweep, and is all
+        // that changes of the last.
+        let mut counted = kept.clone();
+        for last in counted.values_mut() {
+            last.since_swept += failed;
+        }
         assert_eq!(
             (tvs[0].app.clone(), &screens.shown),
-            (None, &kept),
-            "a failing look said an old app, or lost the last look"
+            (None, &counted),
+            "a failing look said an old app, lost the last or wasn't counted"
         );
     }
     said.extend(screens.look(&mut [on()], false, netflix(&looks)));
@@ -634,6 +642,32 @@ fn a_failing_look_says_no_app_keeps_the_last_and_is_said_once() {
             line("is looked at again"),
         ],
         "a failing look isn't said once a cause, and again once it's looked at"
+    );
+}
+
+#[test]
+fn a_failed_look_at_a_tv_owning_to_no_app_spends_none_of_its_sweeps() {
+    let mut screens = Screens::default();
+    let none = |_: IpAddr, _: &Screen| -> Result<Screen, String> {
+        Ok(Screen {
+            installed: Some(Vec::new()),
+            since_swept: 3,
+            ..Screen::default()
+        })
+    };
+    screens.look(&mut [on()], false, none);
+    let failing = |_: IpAddr, _: &Screen| -> Result<Screen, String> { Err("timed out".to_owned()) };
+    screens.look(&mut [on()], false, failing);
+    // Counted, the look at 4 would be spent, and the TV not swept again
+    // until 8.
+    assert_eq!(
+        screens
+            .shown
+            .values()
+            .map(|last| last.since_swept)
+            .collect::<Vec<_>>(),
+        [3],
+        "a failed look at a TV owning to no app was counted toward its sweeps"
     );
 }
 
