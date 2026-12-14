@@ -88,15 +88,15 @@ hand_on() {
   trap - EXIT
   gate_next "$gate_whole" "$here/host-gate.sh" "$asked_id"
 }
-# Whether the run whose words are in SAID ended as lent-check-run.sh
-# ends one that never ran BASE's own checkout: on that line, whole and
-# naming this very base, and then that it passed, with nothing after.
-# The log is the head's to write, a test's own lines among it, so only
-# its last two lines count.
-held_nothing() {
+# Sets `gate_held` to `nothing` where the run whose words are in SAID
+# ended as lent-check-run.sh ends one that never ran BASE's own
+# checkout: on that line, whole and naming this very base, and then
+# that it passed, with nothing after. The log is the head's to write,
+# a test's own lines among it, so only its last two lines count.
+read_held() {
   local said=$1 ended
-  ended=$(tail -n 2 "$said") || return 1
-  [[ $ended == "lent-check-run: nothing here was held against $base, whose own checkout was never run"$'\n'"lent-check-run: passed" ]]
+  ended=$(tail -n 2 "$said") || ended=
+  [[ $ended != "lent-check-run: nothing here was held against $base, whose own checkout was never run"$'\n'"lent-check-run: passed" ]] || gate_held=nothing
 }
 base=$(stored -c core.commitGraph=false merge-base "$main_id" "$head_id")
 stored -c core.commitGraph=false diff -z --name-only --no-renames "$base" "$head_id" > "$listed"
@@ -147,7 +147,7 @@ if [[ $kept == "$NO_KEEPER" ]] && gate_on_room; then
   set -e
   if [[ $ended == 0 ]]; then
     echo "lent-check-gate: the check passed here at $sha against $base"
-    if held_nothing "$said"; then gate_held=nothing; fi
+    read_held "$said"
     hand_on
   fi
   gate_here_said "$said" >&2
