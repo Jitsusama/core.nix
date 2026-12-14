@@ -34,7 +34,14 @@ from list_live import (
     strip_faults,
     voice_faults,
 )
-from map_live import PHONE_SIZE, SOON_MS, fleet, fleet_names, visiting_the_fleet
+from map_live import (
+    PHONE_SIZE,
+    SOON_MS,
+    fingered,
+    fleet,
+    fleet_names,
+    visiting_the_fleet,
+)
 from playwright.sync_api import Browser, Locator, Page, expect
 
 if TYPE_CHECKING:
@@ -388,6 +395,27 @@ def test_tab_on_a_groups_line_goes_to_its_marks_the_arrows_step_them_and_return_
         )
 
 
+# Under a finger a group's line was tiled with marks 12 px wide that say no name before a
+# press, so a tap on the line opened whichever cell lay under it where it had opened the
+# group, and nothing on the page let that cell go.
+def test_under_a_finger_a_press_on_a_groups_marks_opens_the_group(outlined: Page) -> None:
+    page = outlined
+    fingered(page)
+    mark = page.locator('#outline [data-id="f:quiet"] .cells a').nth(LISTED + 2)
+    mark.scroll_into_view_if_needed()
+    box = mark.bounding_box()
+    assert box is not None, "the group draws no mark to press"
+    page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    expect(row(page, "f:quiet"), "the press opened no group").to_have_attribute(
+        "aria-expanded", "true", timeout=SOON_MS
+    )
+    opened = page.locator('#outline [role=treeitem][data-id^="c:"][aria-expanded="true"]')
+    expect(opened, "the press opened a cell").to_have_count(0)
+    expect(row(page, "more:f:quiet"), "a cell's rest was unfolded").to_have_attribute(
+        "aria-expanded", "false"
+    )
+
+
 # A reading writes the outline again, and what is written again is made again: the keys
 # were on a mark that was gone.
 def test_a_reading_that_writes_the_outline_again_leaves_the_keys_on_their_mark(
@@ -411,6 +439,52 @@ def test_a_reading_that_writes_the_outline_again_leaves_the_keys_on_their_mark(
     assert said is not None, "the mark the keys are on is named no more"
     page.keyboard.press("ArrowRight")
     assert page.evaluate(FOCUSED) != held, "the arrows step no mark after a reading"
+
+
+# A reading moved the cell a mark was pressed for to another group: its row stood alone under
+# that group's line and nothing let it go, so Escape did nothing and minus left the page.
+@pytest.mark.parametrize(
+    ("leaves", "standing", "group"),
+    [
+        ("Escape", "moving", "f:moving"),
+        ("-", "dormant", "f:dormant"),
+    ],
+)
+def test_a_cell_picked_by_its_mark_is_let_go_once_a_reading_moves_it_to_another_group(
+    page: Page, node: StandIn, leaves: str, standing: str, group: str
+) -> None:
+    page.keyboard.press(".")
+    expect(page.locator("#outline"), "the outline never took the keys").to_be_focused()
+    before = [str(each["id"]) for each in read(page)["rows"]]
+    cell = str(marks_of(read(page), "f:quiet")["shown"][0]["cell"])
+    page.locator(f'#outline .cells a[data-cell="{cell}"]').click()
+    expect(row(page, f"c:{cell}"), "the press opened no row").to_have_attribute(
+        "aria-expanded", "true", timeout=SOON_MS
+    )
+    drawn = page.locator(f'#outline [data-id="{group}"] .cells a')
+    marks = drawn.count()
+    node.tell("cell", changed=[{"key": f"cell:{cell}", "standing": standing}])
+    expect(drawn, "the reading was never drawn").to_have_count(marks + 1, timeout=SOON_MS)
+    rows = [str(each["id"]) for each in read(page)["rows"]]
+    at = before.index(group)
+    assert rows == [*before[: at + 1], f"c:{cell}", *before[at + 1 :]], (
+        f"its row doesn't stand alone under the line of the group it moved to: {rows}"
+    )
+    expect(row(page, f"c:{cell}"), "the reading shut its row").to_have_attribute(
+        "aria-expanded", "true"
+    )
+    page.keyboard.press(leaves)
+    expect(row(page, f"c:{cell}"), f"{leaves} didn't shut the row").to_have_attribute(
+        "aria-expanded", "false", timeout=SOON_MS
+    )
+    page.keyboard.press(leaves)
+    expect(page.locator("html"), f"a second {leaves} left the outline").to_have_attribute(
+        "data-view", "outline"
+    )
+    expect(row(page, f"c:{cell}"), f"a second {leaves} didn't let the cell go").to_have_count(0)
+    assert on_row(page) == group, f"letting go left the cursor on {on_row(page)}"
+    after = [str(each["id"]) for each in read(page)["rows"]]
+    assert after == before, f"letting go left the rows as {after}"
 
 
 # A machine's row was its whole long name in the mono, the heaviest thing on the page.

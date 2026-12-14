@@ -76,6 +76,10 @@ import {
 	type RestartAsk,
 } from "../../lib/internal/session/park.ts";
 import {
+	personSpokeIn,
+	SPOKE_CARRY,
+} from "../../lib/internal/session/person-behind.ts";
+import {
 	builtInsLostToRollover,
 	type Carry,
 	type Entry,
@@ -212,6 +216,9 @@ async function switchToRolled(
 	const sessions = ctx.sessionManager;
 	const carry: Carry = { carried: {} };
 	pi.events.emit(ROLLOVER_CARRY, carry);
+	// Whether the person spoke in this log, since the fresh one holds
+	// none of their words (lib/internal/session/person-behind.ts).
+	carry.carried[SPOKE_CARRY] = personSpokeIn(sessions.getEntries());
 	const rolled = rollOver(sessions.getBranch() as unknown as Entry[], {
 		parentSession: parent,
 		cwd: sessions.getCwd(),

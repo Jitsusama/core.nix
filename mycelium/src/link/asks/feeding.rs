@@ -2,9 +2,11 @@
 //! end that runs it says when it takes a piece ([`Frame::FeedTaken`]),
 //! first once its node has answered the run as running and again as
 //! each piece is written to that node; the asking end says a piece
-//! ([`Frame::Feed`]) only against that word, so one piece at most is
-//! on its way, a keep or a steer crosses between any two, and a run
-//! the far node refused was sent none of its input. A piece that
+//! ([`Frame::Feed`]) only against that word. So of an end that says
+//! it only as its node takes a piece, one piece at most is on its
+//! way, a keep or a steer crosses between any two, and a run the far
+//! node refused was sent none of its input; a word said sooner is
+//! paid as any other, since nothing here tells which it is. A piece that
 //! comes out of turn stops its run, and so does a word that doesn't
 //! come: the asking end waits [`SILENT_AFTER`] for each, on a link
 //! that stands, and then stops the run and says why as its end.

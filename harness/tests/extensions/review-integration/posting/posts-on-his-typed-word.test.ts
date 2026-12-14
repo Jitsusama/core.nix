@@ -377,7 +377,7 @@ describe("a draft shown to him, and then his line saying to post", () => {
 });
 
 describe("what his line does not reach", () => {
-	it("is a draft the tool never showed him, and the refusal says to show it", async () => {
+	it("is a draft the tool never showed him, and the refusal asks for no word of his", async () => {
 		const { hears, drafts, publishes, posts } = session([70]);
 		await drafts(70);
 		hears("post them");
@@ -385,9 +385,8 @@ describe("what his line does not reach", () => {
 		const refused = await publishes(70);
 
 		expect(refused).toMatch(REFUSED);
-		expect(refused).toContain(
-			"Or show the person this draft with review_draft render: once they then say, typed in this session's window, to post it, it goes as shown.",
-		);
+		expect(refused).toContain("Nobody is behind this session");
+		expect(refused).not.toContain("typed in this session's window");
 		expect(posts()).toBe(0);
 	});
 
@@ -403,9 +402,7 @@ describe("what his line does not reach", () => {
 		const late = await publishes(71);
 
 		expect(early).toMatch(REFUSED);
-		expect(early).toContain(
-			"The draft was shown, and the person has typed nothing since that says to post it: it goes, as shown, once they say so or say yes, in this session's window.",
-		);
+		expect(early).toContain("Nobody is behind this session");
 		expect(late).toContain(POSTED);
 		expect(posts()).toBe(1);
 	});
@@ -425,10 +422,8 @@ describe("what his line does not reach", () => {
 		const posted = await publishes(72);
 
 		expect(changed).toMatch(REFUSED);
-		expect(changed).toContain(
-			"The draft has changed since the person was shown it: show it again with review_draft render, and it goes once they then say yes to it.",
-		);
-		expect(reshown).toContain("the person has typed nothing since");
+		expect(changed).toContain("Nobody is behind this session");
+		expect(reshown).toContain("Nobody is behind this session");
 		expect(posted).toContain("Posted an approval on Harbour/world#72");
 		expect(posts()).toBe(1);
 	});
@@ -444,7 +439,7 @@ describe("what his line does not reach", () => {
 			body: "And this one was never shown.",
 		});
 
-		expect(await publishes(85)).toContain("show it again");
+		expect(await publishes(85)).toContain("Nobody is behind this session");
 		expect(posts()).toBe(0);
 	});
 
@@ -459,7 +454,7 @@ describe("what his line does not reach", () => {
 			body: "Sinks like a stone, in words never shown.",
 		});
 
-		expect(await publishes(86)).toContain("show it again");
+		expect(await publishes(86)).toContain("Nobody is behind this session");
 		expect(posts()).toBe(0);
 	});
 
@@ -566,7 +561,7 @@ describe("what his line does not reach", () => {
 		expect(posts()).toBe(1);
 	});
 
-	it("is a remark sent outside a draft, which no line of his asks for, and the refusal says how one goes", async () => {
+	it("is a remark sent outside a draft, which no line of his asks for, and the refusal says who to tell", async () => {
 		const { hears, call, drafts, shows, posts } = session([78]);
 		await drafts(78);
 		await shows(78);
@@ -575,17 +570,16 @@ describe("what his line does not reach", () => {
 		const refused = await call("review_say", 78, COMMENT);
 
 		expect(refused).toMatch(REFUSED);
-		expect(refused).toContain(
-			"Or put it in a draft and show the person that with review_draft render: once they then say, typed in this session's window, to post it, it goes as shown.",
-		);
+		expect(refused).toContain("Nobody is behind this session");
+		expect(refused).toContain("tell your orchestrator");
 		expect(posts()).toBe(0);
 	});
 
-	it("is said of a change as its draft opens, with how a review of it goes", async () => {
+	it("is said of a change as its draft opens, with who to tell", async () => {
 		const { call } = session([52]);
 
 		expect(await call("review_draft", 52, { action: "open" })).toContain(
-			"Or put it in a draft and show the person that with review_draft render",
+			"Nobody is behind this session",
 		);
 	});
 });

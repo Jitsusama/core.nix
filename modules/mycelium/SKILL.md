@@ -31,13 +31,20 @@ mycelium cells -o json             # every session worst first, then the machine
 mycelium cells NAME -o json        # one cell, by name or title words, and its networks
 ```
 
-A network line has `name`, `short` (what a person types), `title`,
-`shape` (`orchestration`, `project`, `repository`, `group` or
-`machines`), `within` (the network it branched from), `glyph` (the shape
-an orchestration is drawn by, such as `hexagon`, or null), `cells`,
+A network line has `name`, `short` (what a person types), `title` and
+`title_by`, `shape` (`ties`, `orchestration`, `project`, `repository`,
+`tree`, `files`, `group`, `machines` or `outside`), `within` (the
+network it branched from), `glyph` (the shape an orchestration is drawn
+by, such as `hexagon`, or null), `lead` and `lead_by`, `cells`,
 `machines`, and `counts`: how many of its sessions stand as each of
-`needs-you`, `stuck`, `moving`, `quiet` and `dormant`. A session cell has
-`name` (its address), `title`, `standing` (one of those five), `doing`,
+`needs-you`, `stuck`, `moving`, `quiet`, `dormant` and `unreachable`.
+Every network says a `title`, and `title_by` says where it came from:
+`given` is one somebody gave it; `quests`, `repository` and `name` are
+the node's own reckoning, from the quests its sessions work on, from its
+repository or from its name. `lead` is the address of the session that
+leads it, and `lead_by` says how: `named` so, or `standing` in it
+longest. A network that holds no session says neither. A session cell has
+`name` (its address), `title`, `standing` (one of those six), `doing`,
 `asks` (what it asks the person, in its own words), `repo`, `machine`,
 `quest`, `networks`, `leads` (the networks it leads) and `usage`:
 `cost_today` in US dollars at list prices, `context` as `{used, limit}`, `turns_today`
@@ -69,11 +76,11 @@ Answer in words, short, worst first, the way the person would scan it:
    it `asks` (or, without one, what it's `doing`). Say plainly when
    nothing does.
 2. What's stuck, the same way.
-3. Where the work is: the networks with the most `moving` sessions, by
-   title. The busiest has thickened into what the mycelium's pages call a
-   cord.
-4. Only when asked or unusual: dormant counts, quiet networks, a machine
-   that's off or busy past 50.
+3. Where the work is: the networks with the most `moving` sessions, each
+   by its name as said below. The busiest has thickened into what the
+   mycelium's pages call a cord.
+4. Only when asked or unusual: dormant and unreachable counts, quiet
+   networks, a machine that's off or busy past 50.
 
 Asked what's costing most, name the few sessions with the highest
 `usage.cost_today`, in dollars, with the networks they work in. It is each
@@ -87,9 +94,13 @@ estimate where the bill hasn't come, as for today, and which list prices
 where it has no bill.
 
 A few lines answer "what's it doing?"; one network or one cell gets a few
-more. Name networks by title or short name and cells by title, never by a
-bare address or a quest id unless asked. Never paste the JSON; count and
-summarize it. Say the time you read it, since it moves.
+more. Name a network by its `title` where `title_by` is `given`, or where
+its `shape` is `ties`, whose reckoned title is the only name it has. Name
+any other network by its `short` name: a reckoned title there is what
+most of its sessions work on now, which may not be what the network is
+for. Name cells by title, never by a bare address or a quest id unless
+asked. Never paste the JSON; count and summarize it. Say the time you read
+it, since it moves.
 
 ## What You Don't Do
 

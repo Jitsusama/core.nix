@@ -10,18 +10,22 @@ use std::collections::{HashMap, HashSet};
 
 use serde_json::Value;
 
-use crate::address::shaped;
+use crate::address::{capitals, shaped};
 use crate::session::{Session, is_set};
 
 /// Who has something Joel can do now, by every name a session's presence
 /// might give them: a quest, or a session's own address (Waiting.standing);
-/// and the instant that is judged at, which a want riding out its machine's
+/// apart from those, the addresses of the sessions on other machines that
+/// say a to-do now (`sayers`), which only an address a presence goes by
+/// is matched to, since a folder or a quest may bear the same letters and
+/// be another's; and the instant that is judged at, which a want riding out its machine's
 /// redial is weighed by (`Session::rides`), with the sessions elsewhere he
 /// could join before their machines went out of reach (`joined_still`)
 /// and when each was last heard in reach (ride.rs's `reached_still`).
 #[derive(Debug, Default)]
 pub struct JoelCan {
     names: HashSet<String>,
+    sayers: HashSet<String>,
     at: i64,
     joined: HashSet<String>,
     reached: HashMap<String, i64>,
@@ -30,6 +34,12 @@ pub struct JoelCan {
 impl JoelCan {
     pub fn contains(&self, name: &str) -> bool {
         self.names.contains(name)
+    }
+
+    /// Whether the session that goes by `address` says a to-do now on
+    /// another machine.
+    pub fn said_by(&self, address: &str) -> bool {
+        self.sayers.contains(address)
     }
 
     /// The same, judged at `now_ms`, in milliseconds since 1970. One never
@@ -84,52 +94,82 @@ impl JoelCan {
     /// words. Counted as the folder's, a far session that named another
     /// quest made every session of that quest read as waiting on him
     /// (0AC8C136, 2026-12-14). Such a record counts only for its
-    /// sayer's address, and for its quest where the quest's address is
-    /// the sayer's; one nobody can be named for counts for nothing, and
-    /// so does one whose sayer goes by no address's shape, a quest's
-    /// name among them. The sayer's address is taken as said: a
-    /// presence's addresses are matched to these names letter for
-    /// letter (`asks_joel`), so one in small letters keeps no quest
-    /// that capitals name. A
-    /// record that bears `of` and no `far` is read the same, as a to-do
-    /// daemon from before it laid `far` writes one.
+    /// sayer, by the address it goes by, and for its quest where the
+    /// sayer keeps it (`quest_of`); one nobody can be named for counts
+    /// for nothing, and so does one whose sayer goes by no address's
+    /// shape, a quest's name among them. The sayer is kept apart from
+    /// the names (`sayers`): among them, every session that owned a
+    /// folder or a quest of the sayer's letters read as waiting on him
+    /// too (a council, 2026-12-14). Its address is taken as said: a
+    /// presence's addresses are matched to it letter for letter
+    /// (`asks_joel`), so one in small letters keeps no quest that
+    /// capitals name.
     pub fn from_to_dos<'a>(records: impl IntoIterator<Item = &'a Value>) -> Self {
         let mut names = HashSet::new();
+        let mut sayers = HashSet::new();
         for record in records {
             if record.get("state").and_then(Value::as_str) != Some("now") {
                 continue;
             }
-            let said = |field| record.pointer(field).and_then(Value::as_str);
-            let quest = said("/item/quest").filter(|quest| !quest.is_empty());
-            let kept_by = |quest: &str| quest.rsplit('-').next().unwrap_or(quest).to_uppercase();
-            let sayer = said("/of").map(|of| of.split('/').next().unwrap_or_default());
-            let far = sayer.is_some() || record.get("far").and_then(Value::as_bool) == Some(true);
-            if far {
-                let Some(sayer) = sayer.filter(|sayer| shaped(sayer)) else {
-                    continue;
-                };
-                names.insert(sayer.to_owned());
-                if let Some(quest) = quest.filter(|quest| kept_by(quest) == sayer) {
-                    names.insert(quest.to_owned());
-                    names.insert(kept_by(quest));
-                }
+            if let Some(quest) = quest_of(record) {
+                names.insert(quest.to_owned());
+            }
+            if far(record) {
+                sayers.extend(sayer(record).map(str::to_owned));
                 continue;
             }
-            if let Some(quest) = quest {
-                names.insert(quest.to_owned());
-                names.insert(kept_by(quest));
-            }
-            if let Some(owner) = said("/item/owner/address") {
-                names.insert(owner.to_owned());
-            }
+            names.extend(quest_of(record).map(kept_by));
+            let owner = record
+                .pointer("/item/owner/address")
+                .and_then(Value::as_str);
+            names.extend(owner.map(str::to_owned));
         }
         Self {
             names,
+            sayers,
             at: 0,
             joined: HashSet::new(),
             reached: HashMap::new(),
         }
     }
+}
+
+/// Whether a session on another machine said a to-do record: one bearing
+/// `of`, who says it, or a `far` that isn't false. The to-do daemon lays
+/// both on each such record and neither on the folder's own, and one
+/// from before it laid `far` wrote `of` alone. Either in a shape nobody
+/// reads (an `of` that is no text, a `far` that is no yes or no) still
+/// marks the record: taken for the folder's own, it would count for
+/// every session of the quest it names, the reading that counts for
+/// most, on the word of a record nobody could read.
+fn far(record: &Value) -> bool {
+    record.get("of").is_some() || record.get("far").is_some_and(|far| far != false)
+}
+
+/// The address of the session on another machine that said a to-do: what
+/// `of` holds before its first slash (its address, a slash and its name),
+/// where that has an address's shape.
+fn sayer(record: &Value) -> Option<&str> {
+    let of = record.get("of").and_then(Value::as_str)?;
+    of.split('/').next().filter(|sayer| shaped(sayer))
+}
+
+/// The address the harness keeps a quest's file by: its id's last part,
+/// in the capitals addresses are matched by.
+fn kept_by(quest: &str) -> String {
+    capitals(quest.rsplit('-').next().unwrap_or(quest))
+}
+
+/// The quest a to-do record counts for: the one it names, and where a
+/// session on another machine said it (`far`), only where that session
+/// keeps the quest, since the quest on such a record is the sayer's own
+/// word. Whether a session reads as waiting on Joel and what a quest's
+/// drawer and its Close count both ask this, so the two can't disagree
+/// on whose a to-do is.
+pub fn quest_of(record: &Value) -> Option<&str> {
+    let quest = record.pointer("/item/quest").and_then(Value::as_str)?;
+    let its_own = !far(record) || sayer(record).is_some_and(|sayer| sayer == kept_by(quest));
+    (its_own && !quest.is_empty()).then_some(quest)
 }
 
 /// The sessions elsewhere that can be joined from here, by address: each
@@ -176,7 +216,9 @@ pub fn asks_a_secret(wants: &Value) -> bool {
 /// waits for, or a run stuck without him, only his keys answer. An action
 /// stands only while its quest, or the session itself, has something he
 /// can do now (`joel_can`), since a presence mirrors every item it keeps,
-/// ready or not. A question is his whoever carries its session: the
+/// ready or not: by a name it owns or an address it goes by, or, for a
+/// to-do it says on another machine, by an address it goes by alone,
+/// never by a name it owns. A question is his whoever carries its session: the
 /// harness keeps in the one want a presence leads with only what it marks
 /// his (`forPerson`, its lib/mesh/want.ts), so one standing there is
 /// already its verdict, and the rule on who orchestrates a session that
@@ -216,9 +258,12 @@ pub fn asks_joel(presence: Option<&Value>, joel_can: &JoelCan) -> bool {
             .filter_map(Value::as_str)
     };
     match wants.get("kind").and_then(Value::as_str) {
-        Some("action") => names("owns")
-            .chain(names("addresses").filter(|name| shaped(name)))
-            .any(|name| joel_can.contains(name)),
+        Some("action") => {
+            names("owns").any(|name| joel_can.contains(name))
+                || names("addresses")
+                    .filter(|name| shaped(name))
+                    .any(|name| joel_can.contains(name) || joel_can.said_by(name))
+        }
         Some(SECRET_ASK) => false,
         _ => true,
     }
@@ -345,40 +390,50 @@ mod tests {
         assert!(!can.contains("QEST-B"), "one for later isn't now");
     }
 
+    /// A to-do a session on another machine says now, as the to-do
+    /// daemon serves one.
+    fn said_elsewhere(quest: &str, sayer: &str, owner: &str) -> Value {
+        json!({"state": "now", "far": true, "of": sayer,
+            "item": {"quest": quest, "owner": {"address": owner, "session": "s"}}})
+    }
+
+    /// Whether a session wanting an action reads as waiting on Joel, as
+    /// the rows ask it. Asked of the set of names alone, a sayer's
+    /// address read as counting for its sayer and nobody else, where
+    /// every session that owned a folder or a quest of those letters
+    /// was his too (a council, 2026-12-14).
+    fn waits(can: &JoelCan, owns: &[&str], addresses: &[&str]) -> bool {
+        let presence = json!({"wants": {"kind": "action"}, "owns": owns, "addresses": addresses});
+        asks_joel(Some(&presence), can)
+    }
+
     #[test]
     fn a_to_do_said_elsewhere_counts_only_by_what_its_sayer_owns() {
-        let far = |quest: &str, sayer: &str, owner: &str| {
-            json!({"state": "now", "far": true, "of": sayer,
-                "item": {"quest": quest, "owner": {"address": owner, "session": "s"}}})
-        };
-        let unnamed = json!({"state": "now", "far": true,
-            "item": {"quest": "QEST-20261111-DULSE1", "owner": {"address": "DULSE1"}}});
-        let older = json!({"state": "now", "of": "LAVER1/s",
-            "item": {"quest": "QEST-20261112-NORI01", "owner": {"address": "LAVER1"}}});
         let records = [
-            unnamed,
-            older,
-            far("QEST-20261106-reef01", "REEF01/s", "REEF01"),
-            far("QEST-20261107-HARBOR", "SKIFF1/s", "SKIFF1"),
-            far("QEST-20261108-KELP01", "TERN01/s", "OSPREY"),
-            far("QEST-20261109-WRACK1", "/s", ""),
-            far("QEST-20261110-SHOAL1", "SHOAL1", "SHOAL1"),
-            far("QEST-20261113-KELP02", "kelp02/s", "kelp02"),
-            far("QEST-20261114-ROCK01", "QEST-20261107-HARBOR/s", "ROCK01"),
-            far("QEST-20261115-EBB001", "DRIFT1/", "DRIFT1"),
+            said_elsewhere("QEST-20261106-reef01", "REEF01/s", "REEF01"),
+            said_elsewhere("QEST-20261107-HARBOR", "SKIFF1/s", "SKIFF1"),
+            said_elsewhere("QEST-20261108-KELP01", "TERN01/s", "OSPREY"),
+            said_elsewhere("QEST-20261110-SHOAL1", "SHOAL1", "SHOAL1"),
+            said_elsewhere("QEST-20261119-PIER01", "SKIFF2/a/b", "SKIFF2"),
         ];
         let can = JoelCan::from_to_dos(&records);
-        for name in [
-            "QEST-20261106-reef01",
-            "REEF01",
-            "SKIFF1",
-            "TERN01",
-            "LAVER1",
-            "DRIFT1",
-        ] {
+        let owning = |name: &str| waits(&can, &[name], &["P"]);
+        let going_by = |name: &str| waits(&can, &[], &[name]);
+        for name in ["REEF01", "SKIFF1", "TERN01", "SHOAL1", "SKIFF2"] {
             assert!(
-                can.contains(name),
-                "{name} is its sayer's own, a quest or an address, and has something now"
+                going_by(name),
+                "a session that goes by {name}, who says a to-do elsewhere, has something now"
+            );
+            assert!(
+                !owning(name),
+                "a session that owns a folder or a quest named {name}, and goes by another \
+                 address, has nothing of the to-do a session elsewhere says by that address"
+            );
+        }
+        for quest in ["QEST-20261106-reef01", "QEST-20261110-SHOAL1"] {
+            assert!(
+                owning(quest),
+                "a session of {quest} has something now, its keeper having said the to-do"
             );
         }
         for name in [
@@ -386,58 +441,133 @@ mod tests {
             "HARBOR",
             "QEST-20261108-KELP01",
             "KELP01",
+            "QEST-20261119-PIER01",
+            "PIER01",
         ] {
             assert!(
-                !can.contains(name),
+                !owning(name) && !going_by(name),
                 "{name} is a quest a session elsewhere named that isn't its own, and has nothing"
             );
         }
         assert!(
-            !can.contains("OSPREY"),
+            !owning("OSPREY") && !going_by("OSPREY"),
             "an owner's address the sayer doesn't go by has nothing: its sayer alone is counted"
         );
+    }
+
+    #[test]
+    fn a_to_do_said_elsewhere_counts_for_no_quest_its_sayer_doesnt_keep() {
+        let records = [
+            json!({"state": "now", "far": true,
+                "item": {"quest": "QEST-20261111-DULSE1", "owner": {"address": "DULSE1"}}}),
+            said_elsewhere("QEST-20261109-WRACK1", "/s", ""),
+            said_elsewhere("QEST-20261113-KELP02", "kelp02/s", "kelp02"),
+            said_elsewhere("QEST-20261114-ROCK01", "QEST-20261107-HARBOR/s", "ROCK01"),
+            said_elsewhere("QEST-20261115-EBB001", "DRIFT1/", "DRIFT1"),
+            said_elsewhere("QEST-20261120-A_B", "A_B/s", "A_B"),
+        ];
+        let can = JoelCan::from_to_dos(&records);
+        let owning = |name: &str| waits(&can, &[name], &["P"]);
+        let going_by = |name: &str| waits(&can, &[], &[name]);
+        for name in ["kelp02", "DRIFT1"] {
+            assert!(
+                going_by(name) && !owning(name),
+                "a session that goes by {name} has something now by the to-do it says \
+                 elsewhere, and one that only owns a name of those letters has nothing"
+            );
+        }
+        for name in ["QEST-20261120-A_B", "A_B"] {
+            assert!(
+                !owning(name) && !going_by(name),
+                "{name} has nothing of a to-do whose sayer's letters match its quest's last \
+                 part and are in no address's shape: such a sayer keeps nothing"
+            );
+        }
         for name in ["QEST-20261109-WRACK1", "WRACK1", ""] {
             assert!(
-                !can.contains(name),
+                !owning(name) && !going_by(name),
                 "{name:?} was said by a session that gives no address, and has nothing"
             );
         }
         for name in ["QEST-20261111-DULSE1", "DULSE1"] {
             assert!(
-                !can.contains(name),
+                !owning(name) && !going_by(name),
                 "{name} was said elsewhere by a session nobody can name, and has nothing"
             );
         }
+        for name in ["QEST-20261113-KELP02", "KELP02"] {
+            assert!(
+                !owning(name) && !going_by(name),
+                "{name} is kept by an address in capitals, which a sayer in small letters \
+                 doesn't go by, and has nothing"
+            );
+        }
+        for name in ["QEST-20261114-ROCK01", "ROCK01", "QEST-20261107-HARBOR"] {
+            assert!(
+                !owning(name) && !going_by(name),
+                "{name} has nothing of a to-do whose sayer gave a quest's name for an address"
+            );
+        }
+        for name in ["QEST-20261115-EBB001", "EBB001"] {
+            assert!(
+                !owning(name) && !going_by(name),
+                "{name} is a quest its sayer doesn't keep, said with no name after the \
+                 address, and has nothing"
+            );
+        }
+    }
+
+    #[test]
+    fn a_to_do_is_said_elsewhere_by_either_mark_in_whatever_shape() {
+        let records = [
+            json!({"state": "now", "of": "LAVER1/s",
+                "item": {"quest": "QEST-20261112-NORI01", "owner": {"address": "LAVER1"}}}),
+            json!({"state": "now", "far": false,
+                "item": {"quest": "QEST-20261116-TIDE01", "owner": {"address": "GULL01"}}}),
+            json!({"state": "now", "of": 7,
+                "item": {"quest": "QEST-20261117-CRAB01", "owner": {"address": "CRAB01"}}}),
+            json!({"state": "now", "far": "true",
+                "item": {"quest": "QEST-20261118-MOLE01", "owner": {"address": "MOLE01"}}}),
+            json!({"state": "now", "item": {"quest": ""}}),
+        ];
+        let can = JoelCan::from_to_dos(&records);
+        let owning = |name: &str| waits(&can, &[name], &["P"]);
+        let going_by = |name: &str| waits(&can, &[], &[name]);
+        assert!(
+            going_by("LAVER1") && !owning("LAVER1"),
+            "a session that goes by LAVER1 has something now by a record that names it as \
+             sayer and bears no other mark, and one that only owns that name has nothing"
+        );
         for name in ["QEST-20261112-NORI01", "NORI01"] {
             assert!(
-                !can.contains(name),
+                !owning(name) && !going_by(name),
                 "{name} isn't its sayer's own on a record that names a sayer and bears no mark \
                  of being said elsewhere, as a to-do daemon before that mark writes, and has \
                  nothing"
             );
         }
         assert!(
-            can.contains("kelp02"),
-            "a sayer whose address is in small letters has something now, by it as said"
+            !owning(""),
+            "a to-do of the folder's that names no quest counts for no name, and a session \
+             that owns a name of no letters has nothing"
         );
-        for name in ["QEST-20261113-KELP02", "KELP02"] {
+        for name in ["QEST-20261116-TIDE01", "TIDE01", "GULL01"] {
             assert!(
-                !can.contains(name),
-                "{name} is kept by an address in capitals, which a sayer in small letters \
-                 doesn't go by, and has nothing"
+                owning(name) || going_by(name),
+                "{name} has something now by a record marked as not said elsewhere, which is \
+                 the folder's own"
             );
         }
-        for name in ["QEST-20261114-ROCK01", "ROCK01"] {
+        for name in [
+            "QEST-20261117-CRAB01",
+            "CRAB01",
+            "QEST-20261118-MOLE01",
+            "MOLE01",
+        ] {
             assert!(
-                !can.contains(name),
-                "{name} was said by a session whose address is a quest's name and no \
-                 address, and has nothing, as the quest it gave for an address has none"
-            );
-        }
-        for name in ["QEST-20261110-SHOAL1", "SHOAL1"] {
-            assert!(
-                can.contains(name),
-                "{name} is its sayer's own where the sayer gives an address and no name after it"
+                !owning(name) && !going_by(name),
+                "{name} has nothing by a record whose mark of being said elsewhere is in no \
+                 shape that is read: it names no sayer, and isn't taken for the folder's own"
             );
         }
     }

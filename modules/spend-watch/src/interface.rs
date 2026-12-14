@@ -643,14 +643,14 @@ mod tests {
             serde_json::from_str(&line).expect("a line of JSON")
         }
 
-        /// Whether anything more is said within a little while.
+        /// Whether nothing more is said for a while, a read a signal broke off made again.
         fn silent(&mut self) -> bool {
             self.stream
                 .set_read_timeout(Some(Duration::from_millis(200)))
                 .expect("a read timeout");
             let mut byte = [0];
             matches!(
-                self.heard.read(&mut byte),
+                self.heard.read_exact(&mut byte),
                 Err(error) if error.kind() == std::io::ErrorKind::WouldBlock
             )
         }

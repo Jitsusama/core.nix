@@ -124,9 +124,9 @@
 # 99 where it couldn't start, with no earlier run's result left. A
 # run that names a folder for a pass, as one of a head in a folder
 # does, also ends 1 where every check passed and origin's main moved
-# the package while the gates ran, since no one main is then what
-# the head passed against (gate_passed in gate-objects.sh): the head
-# is made again on that main and run again.
+# the package while the gates ran and gate_passed in gate-objects.sh
+# writes no pass for it, no one main being what it passed against:
+# the head is made again on that main and run again.
 set -u
 unset GIT_DIR GIT_WORK_TREE
 HEAD_SHA=${HEAD_SHA:-}

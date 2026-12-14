@@ -75,6 +75,10 @@ onLinux {
   # only to the values listed, shows only with polkit, systemd and a kernel.
   # So does what a new pipe holds for an account busy with two thousand.
   vm-admins-tune-memory = import ./memory-tune.nix { inherit self pkgs; };
+  # Whether root with no capability can hold a tracing instance, and
+  # whether a wake for more than a page reaches the journal, shows only
+  # with a kernel's tracefs and its kswapd.
+  vm-memory-says-what-kswapd-woke-for = import ./kswapd-wakes.nix { inherit self pkgs; };
   # Whether a focused window's memory comes back from swap, and nobody
   # else's, shows only with polkit, systemd, swap and a kernel to hint.
   vm-a-focused-window-reads-its-swap-back = import ./swap-in.nix { inherit self pkgs; };

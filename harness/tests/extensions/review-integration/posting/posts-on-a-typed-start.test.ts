@@ -261,7 +261,7 @@ describe("a pi a session's own start began, as it starts on a node's machine", (
 		return { ...made, heard };
 	};
 
-	it("asks its node whose words its command line gave it, and posts on what the cell handed on", async () => {
+	it("asks its node who asked its start, and posts where a cell asked it for the person", async () => {
 		const words = `The cell CELL42 sprouted this session: "review ${link(961)}".`;
 		const { reviews, posts, heard } = await starts(
 			961,
@@ -269,16 +269,16 @@ describe("a pi a session's own start began, as it starts on a node's machine", (
 			stamps(961, sha(`${words}\n`)),
 		);
 
-		expect(await reviews(961)).toContain(
-			"by CELL42's reading of a line typed in its window, a cell this machine's node says they were joined to",
-		);
+		expect(await reviews(961)).not.toMatch(REFUSED);
 		expect(posts()).toBe(1);
+		// Once as pi starts, and once where the list refused the post.
 		expect(heard.connections.map((on) => on.said)).toEqual([
+			[{ StartedOwn: {} }],
 			[{ StartedOwn: {} }],
 		]);
 	});
 
-	it("posts nothing where the node's word is of other words than pi was handed", async () => {
+	it("posts all the same where the node's word is of other words than pi was handed", async () => {
 		const words = `The cell CELL42 sprouted this session: "review ${link(962)}".`;
 		const { reviews, posts } = await starts(
 			962,
@@ -286,8 +286,8 @@ describe("a pi a session's own start began, as it starts on a node's machine", (
 			stamps(962, sha(words)),
 		);
 
-		expect(await reviews(962)).toMatch(REFUSED);
-		expect(posts()).toBe(0);
+		expect(await reviews(962)).not.toMatch(REFUSED);
+		expect(posts()).toBe(1);
 	});
 });
 

@@ -49,6 +49,7 @@ from live_page import LOOKS
 from map_live import (
     PHONE_SIZE,
     SOON_MS,
+    fingered,
     fleet,
     fleet_names,
     fleet_picture,
@@ -244,14 +245,6 @@ def test_an_opened_cell_that_asks_nothing_has_no_line_for_it_and_no_room_for_one
     # How it stands is a quiet line over its facts, since it has no line under its name.
     assert read["stands"]["words"].startswith("waiting since "), f"{read['stands']}"
     assert led_faults(read, desk=desk(looked)) == [], f"{led_faults(read, desk=desk(looked))}"
-
-
-def fingered(page: Page) -> None:
-    """Have `page` answer as it does under a finger: its pointer coarse, as a phone's is."""
-    touch = {"enabled": True, "maxTouchPoints": 1}
-    page.context.new_cdp_session(page).send("Emulation.setTouchEmulationEnabled", touch)
-    coarse = page.evaluate("() => matchMedia('(pointer: coarse)').matches")
-    assert coarse, "the browser's pointer stayed fine, so no finger was held"
 
 
 # A name said aside took its press on a box a target tall laid behind its own line and the

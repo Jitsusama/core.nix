@@ -146,7 +146,8 @@ onLinux {
   # where the browser has no command for it, an arrow on the theme switch chooses a look and leaves the
   # cursor, the look holds to the next visit, its mark takes each look's tint, a
   # document under a hero answers a tap on its keys, and the web-design
-  # skill's page checks pass at two widths in both looks with nothing logged.
+  # skill's page checks pass at two widths in both looks with nothing logged,
+  # measuring nothing while a face is still on its way.
   # Chromium builds only on Linux.
   home-answers-its-keys = readsLive "home-answers-its-keys" {
     WEB_KIT = "${webKit}";

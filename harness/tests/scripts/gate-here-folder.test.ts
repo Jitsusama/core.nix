@@ -10,19 +10,14 @@
  * itself. Each runs twice: with the folder the scripts name, and with
  * that folder one folder down, since the word may name a path.
  * merge-gate.sh whole, with its real tools, is
- * merge-gate-folder.test.ts's.
+ * merge-gate-folder.test.ts's, and the pass the last gate writes is
+ * gate-here-folder-pass.test.ts's.
  */
 
-import {
-	existsSync,
-	mkdirSync,
-	readFileSync,
-	symlinkSync,
-	writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { folder, removeAll } from "../lib/internal/carry/support/machines.ts";
+import { removeAll } from "../lib/internal/carry/support/machines.ts";
 import { git } from "../support/git-fixture.ts";
 // Imported only to be named, so `--changed` runs this file when a script
 // it runs changes alone; it runs copies of them, made below.
@@ -180,130 +175,6 @@ function folderGates(PKG: string): void {
 		expect(kept(on, sha, "test-host")).toContain(
 			`test:host at ${head} on ${on.runtime}`,
 		);
-	});
-
-	describe("host-gate.sh, handed a folder for the pass and what the whole gate began at", () => {
-		/**
-		 * Main's package as the gate before this one made it, to judge
-		 * `sha` beside: the commit of a gate's making that is neither the
-		 * head's nor the one the two were cut from.
-		 */
-		async function began(
-			on: Machine,
-			lent: string,
-			sha: string,
-		): Promise<string> {
-			const answered = await answer(on, lent, sha);
-			expect(answered.code, answered.said).toBe(0);
-			const { head, base } = judgedAs(answered.said, sha);
-			const mains = (await madeByAGate(on)).filter(
-				(commit) => commit !== head && commit !== base,
-			);
-			expect(mains, "main's package, as a gate made it").toHaveLength(1);
-			return mains[0] ?? "";
-		}
-
-		/** Lands `file` on origin's main, leaving the branch `work` as it was. */
-		async function mainMoves(on: Machine, file: string): Promise<string> {
-			await git(on.checkout, "checkout", "-q", "-B", "main", "origin/main");
-			writeFileSync(join(on.checkout, file), "main's, since\n");
-			await git(on.checkout, "add", file);
-			await landed(on, "main moves");
-			return git(on.checkout, "rev-parse", "origin/main");
-		}
-
-		it("writes the pass once test:host has passed here", async () => {
-			const on = await machine();
-			const main = await packaged(on);
-			const sha = await moved(on, `${PKG}/host/engine/engine.ts`);
-			const out = join(folder(made, "out"), "pass");
-			const gates = gatesReading(PKG);
-
-			const answered = await answer(on, gates.host, sha, undefined, {
-				HARNESS_GATE_OUT: out,
-				HARNESS_GATE_WHOLE: `${sha} ${await began(on, gates.lent, sha)}`,
-			});
-
-			expect(answered.code, answered.said).toBe(0);
-			expect(answered.said).toContain("test:host passed here at");
-			expect(readFileSync(join(out, "rc.txt"), "utf8")).toBe("rc=0\n");
-			expect(
-				readFileSync(join(out, `gate-${sha.slice(0, 8)}.log`), "utf8").split(
-					"\n",
-				)[0],
-			).toBe(`head ${sha} base ${main} tip none`);
-		});
-
-		it("writes the pass against origin's newest main, where main moved only beside the folder after the whole gate began", async () => {
-			const on = await machine();
-			await packaged(on);
-			const sha = await moved(on, `${PKG}/lib/apart.ts`);
-			const out = join(folder(made, "out"), "pass");
-			const gates = gatesReading(PKG);
-			const before = await began(on, gates.lent, sha);
-			const main = await mainMoves(on, "README.md");
-
-			const answered = await answer(on, gates.host, sha, undefined, {
-				HARNESS_GATE_OUT: out,
-				HARNESS_GATE_WHOLE: `${sha} ${before}`,
-			});
-
-			expect(answered.code, answered.said).toBe(0);
-			expect(
-				readFileSync(join(out, `gate-${sha.slice(0, 8)}.log`), "utf8").split(
-					"\n",
-				)[0],
-			).toBe(`head ${sha} base ${main} tip none`);
-			expect(readFileSync(join(out, "rc.txt"), "utf8")).toBe("rc=0\n");
-		});
-
-		it("ends 1, writing none, where origin's main moved the package after the whole gate began", async () => {
-			const on = await machine();
-			await packaged(on);
-			const sha = await moved(on, `${PKG}/lib/apart.ts`);
-			const out = join(folder(made, "out"), "pass");
-			const gates = gatesReading(PKG);
-			const before = await began(on, gates.lent, sha);
-			const main = await mainMoves(on, `${PKG}/lib/loaded.ts`);
-
-			const answered = await answer(on, gates.host, sha, undefined, {
-				HARNESS_GATE_OUT: out,
-				HARNESS_GATE_WHOLE: `${sha} ${before}`,
-			});
-
-			expect(answered.code, answered.said).toBe(1);
-			expect(answered.said).toContain(
-				`host-gate: ${sha} passed, but origin's main moved under ${PKG} while the gates ran (the folder as ${before} when the whole gate began, and as `,
-			);
-			expect(answered.said).toContain(` at ${main} now), so no one main`);
-			expect(answered.said).toContain(
-				`Ask again: HARNESS_GATE_OUT=FOLDER bash ${gates.whole} ${sha}`,
-			);
-			expect(existsSync(out), "a folder made for the pass").toBe(false);
-		});
-
-		it("ends 1 for a pass it can't write once the gates have run, naming the folder and the call that asks again", async () => {
-			const on = await machine();
-			await packaged(on);
-			const sha = await moved(on, `${PKG}/lib/apart.ts`);
-			const file = join(folder(made, "out"), "file");
-			writeFileSync(file, "");
-			const out = join(file, "pass");
-			const gates = gatesReading(PKG);
-
-			const answered = await answer(on, gates.host, sha, undefined, {
-				HARNESS_GATE_OUT: out,
-				HARNESS_GATE_WHOLE: `${sha} ${await began(on, gates.lent, sha)}`,
-			});
-
-			expect(answered.code, answered.said).toBe(1);
-			expect(answered.said).toContain(
-				`host-gate: ${sha} passed, but its pass couldn't be written in ${out}, the folder HARNESS_GATE_OUT names`,
-			);
-			expect(answered.said).toContain(
-				`ask again: HARNESS_GATE_OUT=FOLDER bash ${gates.whole} ${sha}`,
-			);
-		});
 	});
 
 	it("walk what main's host reaches from the folder, where no pattern names the change", async () => {
