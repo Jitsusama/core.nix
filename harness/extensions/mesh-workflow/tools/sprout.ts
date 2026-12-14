@@ -53,6 +53,12 @@ export interface Seat {
 	 * (extensions/quest-workflow/verbs/spawn-behind.ts).
 	 */
 	readonly behind?: true;
+	/**
+	 * The session runs strict, so each start it makes says nothing of
+	 * who is behind it, and the answer says so: its model reads the
+	 * tool's promise as any session's does.
+	 */
+	readonly strict?: true;
 }
 
 /**
@@ -64,7 +70,7 @@ export async function seatOf(
 	session: Pick<ExtensionContext, "sessionManager">,
 ): Promise<Seat> {
 	const worker = workerSocket() !== undefined;
-	if (sandboxName() === STRICT) return { worker };
+	if (sandboxName() === STRICT) return { worker, strict: true };
 	const behind = await personBehind(session, {
 		branch: session.sessionManager.getEntries(),
 	});
@@ -133,8 +139,10 @@ export async function sproutFrom(
 	}
 	// Said where a word of the person never left, or nobody knows what
 	// holds the session it started.
-	const whole = (said: Answer): Answer =>
-		answered.behindUnsaid ? saying(said, BEHIND_UNSAID) : said;
+	const whole = (said: Answer): Answer => {
+		if (seat.strict) return saying(said, STRICT_UNSAID);
+		return answered.behindUnsaid ? saying(said, BEHIND_UNSAID) : said;
+	};
 	if ("sprouted" in answered) return whole(began(answered.sprouted, name));
 	// A worker's ask names no cell to tie to, and its seat has no launcher.
 	const said = started(
@@ -148,6 +156,10 @@ export async function sproutFrom(
 			: saying(said, fell.landed(answered.started.machine)),
 	);
 }
+
+/** What a start a strict session asked says, which says nothing of who is behind it. */
+const STRICT_UNSAID =
+	"This session runs strict, so its start said nothing of who is behind it: the session this starts posts in the person's name only where their list allows.";
 
 /** What a start says whose word that the person is behind its asker went nowhere. */
 const BEHIND_UNSAID =
