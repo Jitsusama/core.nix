@@ -2951,6 +2951,7 @@ pub enum Event {
 mod tests {
     use super::*;
 
+    mod asker;
     mod behind;
     mod folders;
     mod made_said;

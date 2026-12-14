@@ -2,6 +2,8 @@
 
 What `../../wire.rs`'s cases keep apart from themselves for its length:
 
+- `asker.rs`: which session asked a start, by its id, as the start
+  says it among who asked it, written back as it was read.
 - `behind.rs`: that the person is behind the session that asks a
   start, as a start and a sprout say it and the socket reads it and
   writes it back. And that who asked a start goes unsaid without

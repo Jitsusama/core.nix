@@ -10,13 +10,13 @@ use serde_json::{Value, json};
 use crate::wire::{Sprout, Start};
 
 /// The words a seed is hashed to, as a start's `asked` says them.
-fn words() -> String {
+pub(super) fn words() -> String {
     "0a".repeat(32)
 }
 
 /// What a start that says `asked` of who asked it writes of that,
 /// once the socket has read it.
-fn written_of(asked: &str) -> Value {
+pub(super) fn written_of(asked: &str) -> Value {
     let said = format!(r#"{{"work":{{}},"command":["pi"],"asked":{asked}}}"#);
     let start: Start = serde_json::from_str(&said).expect("a start reads");
     let written = serde_json::to_value(&start).expect("a start writes");
