@@ -281,18 +281,27 @@ feed speaks.
   The one reader in this repository, the agents daemon's, reads the
   machines alone and so holds neither; the rent places' reader, in no
   tree here yet, is the one that must. No `rent` at all is an account
-  that rents nothing, with three exceptions a reader holds itself: a
+  that rents nothing, with four exceptions a reader holds itself: a
   watch built before unread rent was written at all writes none on
-  hold, so the held row is rent unread too; until a pass or a hold's
+  hold, so the held row is rent unread too; that build writes none
+  either on a pass whose hours can't be summed, which no row tells
+  and only its journal says; until a pass or a hold's
   turn of this run has written, the last run's `rent` or lack of it
   stands, as it does after a pass that fails before it sums; and
-  `show collection` says none. A reader's one handle on rent gone
+  `show collection` says none. A reader's first handle on rent gone
   stale is the status's heartbeat, which goes on for eleven minutes
-  past the last pass that worked, so rent may stand that long
-  unrenewed under a heartbeat that is current. Rent
-  joins no budget, cap, forecast or
-  finding. The agents daemon reads `rent` from the collection for a
-  machine's page. `src/rent.rs` prices a span,
+  past the last pass that worked. Those are minutes awake, counted by
+  a clock that stands still while the machine sleeps, where the
+  heartbeat is stamped by the wall clock; and a reader adds its own
+  allowance of silence, the shell's being two minutes. So rent may
+  stand longer than eleven minutes unrenewed under a heartbeat that
+  reads current. The second handle is `rent.seen`, the stamp of the
+  last sample taken in, read against the reader's own clock: it stops
+  moving when the watch stops passing and when the samples stop
+  coming. Rent joins no budget, cap, forecast or finding. The agents
+  daemon reads `rent` from the collection for a machine's page, and
+  reads neither handle, so that page goes on saying the last rate.
+  `src/rent.rs` prices a span,
   `src/rent_kept.rs` reads the file and keeps the hours.
 - **Waste.** Each cache write gets a cause: a compaction, a pause longer
   than the cache lives, a fresh session, a model change. Rebuilt context is
