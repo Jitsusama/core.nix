@@ -675,7 +675,17 @@ of this machine's own that lists none is no session. Beside its `id`,
 `groups`, it carries what its presence says of it: its `quest` by id (or,
 from an older presence, the quest among what it owns), what it `wants` of
 its person (`kind`, `since`, `said` and, where it says more, the
-whole text it `asked` in) while it waits, the `landings` it
+whole text it `asked` in; and, each left out where its presence says
+none, the want's `id`, `<kind>@<since>`, a name of at most 200
+characters; the `ask` it may be answered by, in the harness's names:
+`choices`, 16 at most, each a `value` of at most 200 characters and,
+where it says them, a `label` and a `description`, each cut to 200,
+then the value it `recommended`, whether it takes the person's own
+words as `allowOther`, and `raised`, the count of its raising, from 1
+to 2^53 - 1, an ask that offers more choices, or a choice that says
+no such value, being left out whole and never the want, and the look
+an ask stands for never said; and `held` and `answer`, each `true`
+or left out) while it waits, the `landings` it
 says it made lately, newest first (each `at`, `ref`, a one-line `what`
 and, when it means something to its person, `person`; one that is an
 approving review its session posted on another's change says so as
