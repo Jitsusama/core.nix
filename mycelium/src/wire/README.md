@@ -22,6 +22,7 @@ What `../wire.rs` keeps apart from itself for its length:
   for it.
 - `started.rs`: a program started held, as a node answers the start
   that began it.
+- `starts_act.rs`: what a node's book of starts is asked to do.
 - `taking.rs`: the starts a carry would ask, as a node is asked
   whether it would take them.
 - `tests/`: cases of `../wire.rs` kept apart from it for its length.

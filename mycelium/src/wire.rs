@@ -42,6 +42,8 @@ mod sprout;
 pub use sprout::Sprout;
 mod started;
 pub use started::{CutTree, Started};
+mod starts_act;
+pub use starts_act::StartsAct;
 mod taking;
 pub use taking::Taking;
 mod typed;
@@ -1841,18 +1843,6 @@ pub struct Run {
     /// run that names no command, as for [`Self::act`], and runs nothing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fed: Option<Box<crate::run::fed::Fed>>,
-}
-
-/// What is asked of a node's book of starts.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum StartsAct {
-    /// Refuse every agent's start till the person resumes them.
-    Stop,
-    /// Let agents start again, within their limits.
-    Resume,
-    /// Only say how they stand.
-    List,
 }
 
 /// Who asks a run: the person, or an agent and the fence it runs in.
