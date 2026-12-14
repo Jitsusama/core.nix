@@ -189,6 +189,7 @@ use start_refused::{
 mod starts;
 mod starts_of;
 mod stops;
+mod stuck;
 mod team;
 mod tie;
 mod woven;
@@ -7377,6 +7378,8 @@ struct Shared<S> {
     /// Every session this node saw end for good, kept past its life
     /// ([`ended::every`]).
     ends: Arc<ended::every::Ends>,
+    /// Which sessions the last look found stuck ([`stuck`]).
+    stuck: Arc<stuck::Book>,
     /// Which session each hold here is for, where sessions run as
     /// another account than this node ([`ended::sessions_held`]).
     in_holds: Arc<ended::sessions_held::SessionsHeld>,
@@ -7606,7 +7609,7 @@ enum Relays {
 /// and its mission is judged anew each time its presence states one.
 /// It is no whole list: what else follows a hold joined later (`held`,
 /// `window`, `attach`) and `since` move too and aren't among them yet.
-const SESSION_LIVE: [&str; 20] = [
+const SESSION_LIVE: [&str; 21] = [
     "state",
     "step",
     "title",
@@ -7626,6 +7629,7 @@ const SESSION_LIVE: [&str; 20] = [
     "standing",
     "told",
     "fence_shown",
+    "stuck",
     "mission",
 ];
 
@@ -10660,6 +10664,7 @@ impl<S: Store> Shared<S> {
             kept_sessions: Arc::default(),
             returns: Arc::default(),
             held_before: Arc::default(),
+            stuck: Arc::default(),
             carries_asking: Arc::default(),
             turns: Arc::default(),
             carries_handed: Arc::default(),
@@ -11522,6 +11527,7 @@ impl<S: Store> Shared<S> {
         let now = jiff::Timestamp::now();
         self.tell_lost(&sessions, now);
         self.note_ends(&sessions, now);
+        self.note_stuck(&sessions, now);
         self.keep_holds(&sessions, now);
         self.returns_read(true);
         let waiting = self.waiting_here(now);
