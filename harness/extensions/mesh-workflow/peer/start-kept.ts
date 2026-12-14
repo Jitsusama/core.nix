@@ -80,6 +80,7 @@ export function pickUpKept(
 			// A file being replaced: the next change this session makes looks again.
 		}
 		f.watchSettled();
+		void f.judgeOwn();
 	}
 	// Named to whatever this process starts, so a subagent knows whose
 	// hands it is.

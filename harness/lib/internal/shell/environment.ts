@@ -55,3 +55,43 @@ export function offeredShellEnvironment(
 	}
 	return merged;
 }
+
+/**
+ * The variables through which git and ssh hand a question to an askpass
+ * program, set so that neither does.
+ */
+export const NO_ASKPASS: Readonly<Record<string, string>> = {
+	GIT_ASKPASS: "",
+	SSH_ASKPASS: "",
+	SSH_ASKPASS_REQUIRE: "never",
+};
+
+/**
+ * What the agent's commands run with.
+ *
+ * `true` as the editor keeps the message git already has (a merge, a
+ * revert, `rebase --continue`) and fails fast where it has none, such as
+ * a commit without `-m`. As the sequence editor it runs a rebase todo as
+ * written, so `rebase -i --autosquash` works and a hand-edited todo has
+ * to be passed in, which is the only way an agent could edit one anyway.
+ *
+ * An empty `GIT_ASKPASS` ends git's search for a prompt program there,
+ * before `core.askpass` and `SSH_ASKPASS`, and `GIT_TERMINAL_PROMPT`
+ * stops the terminal prompt after it, so a missing credential fails at
+ * once. Credential helpers run before either, so a signed-in host is
+ * unaffected. `SSH_ASKPASS_REQUIRE=never` does the same for ssh's own
+ * passphrase and host key questions. A signing agent that asks for a
+ * PIN asks from its own process, which none of this reaches.
+ */
+export const WITHOUT_INTERACTION: Readonly<Record<string, string>> = {
+	GIT_EDITOR: "true",
+	GIT_SEQUENCE_EDITOR: "true",
+	EDITOR: "true",
+	VISUAL: "true",
+	PAGER: "cat",
+	GIT_PAGER: "cat",
+	GH_PAGER: "cat",
+	MANPAGER: "cat",
+	GIT_TERMINAL_PROMPT: "0",
+	...NO_ASKPASS,
+};
