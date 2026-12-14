@@ -461,7 +461,7 @@ fn sprouts_for_the_shell(
                 let at = clock::now_ms();
                 let _ = keep(&|kept: &mut Starts| kept.begun(token, at));
             }
-            let answer = sprout::answer(said, asker, node.as_deref());
+            let answer = sprout::answer(said, asker::surface(asker, stream), node.as_deref());
             if let Some(token) = &token {
                 let _ = keep(&|kept: &mut Starts| kept.ended(token, &answer));
             }

@@ -1,5 +1,6 @@
-//! Who asked, for an ask only the shell may make: Start New Work, which
-//! begins new work as Joel (sprout.rs). The agents daemon's socket takes
+//! Who asked, for an ask only the shell may make, and for the one a
+//! portal may make too: Start New Work, which begins new work as Joel
+//! (sprout.rs). The agents daemon's socket takes
 //! any process of Joel's account, an agent's command among them, and the
 //! node judges the daemon as Joel, so a sprout an agent could ask here
 //! would start work with more than the agent's own reach. The kernel
@@ -14,9 +15,21 @@
 //! The shell in turn starts new work only from Joel's own Return, never
 //! a walk from outside (Agents.qml's sprout).
 //!
+//! A portal is the person's own window on a session, and starts new work
+//! at their `:Sprout`. It runs under no unit of its own: its terminal
+//! puts each window's program in a scope of the account's app slice, and
+//! one an agent started stands in the agents' slice instead, so a portal
+//! is taken by where it lives and by its program, a file of the store by
+//! the portal's name ([`a_portal`]). It replaces itself in place when a
+//! newer one is installed, the same process in the same scope.
+//!
 //! What this holds to: a fenced command can't move itself out of its own
 //! cgroup, but an unfenced process of Joel's could write itself into the
-//! shell's, as any process of his may steer his sessions here already.
+//! shell's, as any process of his may steer his sessions here already,
+//! and could have the compositor open a terminal that runs the portal
+//! for it. Either proof is a fence against habit and mistakes, as the
+//! node's own of this daemon is (mycelium's declared.rs), and no
+//! boundary.
 //! The read is jobs-broker's (../jobs-broker/src/peer.rs), which needs
 //! the pidfd for more than this does.
 
@@ -36,6 +49,35 @@ const SHELL_UNIT: &str = "quickshell.service";
 /// What a refusal says, whichever check refused.
 pub const REFUSED: &str = "only the launcher starts new work here";
 
+/// The surface a sprout the shell asked comes from, as the node is told
+/// it. What the word says is that the shell's own process asked this
+/// daemon, which is what [`the_shell`] proves of its peer, and the node
+/// keeps it only where it proves the asker is this daemon, in the unit
+/// and of the program the machine declares for it (mycelium's
+/// declared.rs). It says nothing an asker's own line says. Whether the
+/// ask was the person's own Return is the shell's to hold (the launcher's
+/// Sprouting.js refuses a walk from outside), and a start the shell's
+/// talk line or a link's offer began is the shell's as well.
+pub const LAUNCHER: &str = "launcher";
+
+/// The surface a sprout a portal asked comes from: what the word says is
+/// that a portal's program, in a terminal window of the person's own,
+/// asked this daemon ([`a_portal`]), and no more than [`LAUNCHER`] does it
+/// say that the words were theirs.
+pub const PORTAL: &str = "portal";
+
+/// The names the portal's program goes by, the one it has and the one
+/// it is to take.
+const PORTAL_PROGRAMS: [&str; 2] = ["portal", "ostiole"];
+
+/// Where a program of the store lives, whose files no account writes.
+const STORE: &str = "/nix/store/";
+
+/// What a sprout's refusal says where what asked is neither surface.
+pub const UNPROVED: &str = "new work starts here only for the launcher and for a portal in a \
+     terminal window of the person's own, and what asked is neither, so nothing was started: \
+     `mycelium sprout` starts it as whoever runs it";
+
 /// `SO_PEERPIDFD` (Linux 6.5), the same on every architecture the
 /// machines run, which the libc crate names only in its newer layout.
 const SO_PEERPIDFD: libc::c_int = 77;
@@ -48,12 +90,56 @@ const SO_PEERPIDFD: libc::c_int = 77;
 /// Why: it isn't the shell's, it ended before its cgroup could be known
 /// to be its own, or the kernel names no peer by pidfd.
 pub fn the_shell(stream: &UnixStream) -> Result<(), String> {
+    proved(stream, REFUSED, |seen, uid| {
+        takes(seen, uid, shells_main_pid)
+    })
+}
+
+/// Whether the process at the other end of `stream` is a portal in a
+/// terminal window of the person's own, or why it can't be taken for
+/// one, in words its asker is told.
+///
+/// # Errors
+///
+/// Why, as [`the_shell`] says it, a portal's refusal being [`UNPROVED`].
+pub fn a_portal(stream: &UnixStream) -> Result<(), String> {
+    proved(stream, UNPROVED, |seen, uid| {
+        Ok(in_a_window(&seen.cgroup, uid) && the_portals_program(&seen.exe))
+    })
+}
+
+/// The surface the process at the other end of `stream` asks from:
+/// the launcher where `shell`, what [`the_shell`] made of it, took it
+/// for the shell, and else a portal where it is one.
+///
+/// # Errors
+///
+/// Why it is neither, as [`a_portal`] says it; and where `shell` says
+/// more than that it isn't the shell, as that the manager couldn't be
+/// asked, what `shell` says, which a launcher refused so is told.
+pub fn surface(shell: Result<(), String>, stream: &UnixStream) -> Result<&'static str, String> {
+    match shell {
+        Ok(()) => Ok(LAUNCHER),
+        Err(untold) => a_portal(stream)
+            .map(|()| PORTAL)
+            .map_err(|neither| if untold == REFUSED { neither } else { untold }),
+    }
+}
+
+/// Whether `judge` takes the process at the other end of `stream`, by
+/// what the kernel says of it and this daemon's account, or why not:
+/// `refusal` where it judged it another's.
+fn proved(
+    stream: &UnixStream,
+    refusal: &str,
+    judge: impl FnOnce(&Seen, u32) -> io::Result<bool>,
+) -> Result<(), String> {
     let untold = |why: io::Error| format!("who asked can't be told: {why}");
     let (pidfd, seen) = peer_of(stream).map_err(untold)?;
     // SAFETY: getuid has no failure and touches no memory.
     let uid = unsafe { libc::getuid() };
-    if !takes(&seen, uid, shells_main_pid).map_err(untold)? {
-        return Err(REFUSED.to_owned());
+    if !judge(&seen, uid).map_err(untold)? {
+        return Err(refusal.to_owned());
     }
     // Read last, so a pid taken again since any read above can't answer.
     if alive(&pidfd) {
@@ -146,6 +232,52 @@ pub fn of_the_shell(cgroup: &str, uid: u32) -> bool {
         ] => *account == format!("user-{uid}.slice") && *manager == format!("user@{uid}.service"),
         _ => false,
     }
+}
+
+/// Whether `exe`, as `/proc/<pid>/exe` points, is the portal's own
+/// program: a file of the store by one of its names, in a package's
+/// `bin`, so no copy an account wrote passes for it.
+pub fn the_portals_program(exe: &str) -> bool {
+    let Some(steps) = exe.strip_prefix(STORE) else {
+        return false;
+    };
+    match steps.split('/').collect::<Vec<_>>().as_slice() {
+        [package, "bin", name] => !package.is_empty() && PORTAL_PROGRAMS.contains(name),
+        _ => false,
+    }
+}
+
+/// Whether `cgroup`, as `/proc/<pid>/cgroup` says it, is a window of
+/// the person's own terminal under account `uid`: its unified line, that
+/// account's manager's app slice and in it a scope the terminal named
+/// for one of its windows, `kitty-PID-N.scope`, never a unit inside it,
+/// nor a terminal an agent started, which stands in the agents' slice.
+pub fn in_a_window(cgroup: &str, uid: u32) -> bool {
+    let Some(path) = cgroup.lines().find_map(|line| line.strip_prefix("0::")) else {
+        return false;
+    };
+    let steps: Vec<&str> = path.split('/').collect();
+    match steps.as_slice() {
+        ["", "user.slice", account, manager, "app.slice", scope] => {
+            *account == format!("user-{uid}.slice")
+                && *manager == format!("user@{uid}.service")
+                && a_windows_scope(scope)
+        }
+        _ => false,
+    }
+}
+
+/// Whether `scope` is the name the terminal gives a window's scope:
+/// `kitty-`, its pid, `-`, the window's count and `.scope`, each number
+/// digits alone.
+fn a_windows_scope(scope: &str) -> bool {
+    let digits =
+        |number: &str| !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit());
+    scope
+        .strip_prefix("kitty-")
+        .and_then(|rest| rest.strip_suffix(".scope"))
+        .and_then(|numbers| numbers.split_once('-'))
+        .is_some_and(|(pid, count)| digits(pid) && digits(count))
 }
 
 /// The pidfd of the process at the other end of `stream`, and its pid,
@@ -326,6 +458,107 @@ mod tests {
         assert!(
             !takes(&elsewhere, 1000, asked).expect("not asked"),
             "another unit"
+        );
+    }
+
+    const APPS: &str = "0::/user.slice/user-1000.slice/user@1000.service/app.slice";
+
+    #[test]
+    fn only_a_window_of_the_persons_own_terminal_is_a_portals_place() {
+        for window in ["kitty-495074-0.scope", "kitty-7-12.scope"] {
+            assert!(
+                in_a_window(&format!("{APPS}/{window}\n"), 1000),
+                "{window} is a window's scope"
+            );
+        }
+        assert!(
+            !in_a_window(&format!("{APPS}/kitty-495074-0.scope\n"), 1001),
+            "a window under another account"
+        );
+        let agents = "0::/user.slice/user-1000.slice/user@1000.service/agents.slice";
+        for other in [
+            // What ran on the person's machine beside their portal: a
+            // terminal an agent started, a held pi, a hosted session's
+            // command and the pi hosts.
+            format!("{agents}/kitty-22063-0.scope\n"),
+            format!("{agents}/mycelium-pi-5e55.scope\n"),
+            format!(
+                "{}/jobs-work.slice/pi-spawner-1.scope\n",
+                agents.replace("agents", "jobs")
+            ),
+            format!("{agents}/pi-host-work-attended.service\n"),
+            format!("{APPS}/kitty-495074-0.scope/inner.scope\n"),
+            format!("{APPS}/app.slice/kitty-495074-0.scope\n"),
+            format!("{APPS}/kitty-495074.scope\n"),
+            format!("{APPS}/kitty--0.scope\n"),
+            format!("{APPS}/kitty-495074-.scope\n"),
+            format!("{APPS}/kitty-495074-0-1.scope\n"),
+            format!("{APPS}/kitty-4a-0.scope\n"),
+            format!("{APPS}/kitty-495074-0.service\n"),
+            format!("{APPS}/akitty-495074-0.scope\n"),
+            format!("{APPS}/foot-495074-0.scope\n"),
+            format!("{SESSION}/kitty-495074-0.scope\n"),
+            format!("{}/kitty-1-0.scope\n", APPS.replace("@1000", "@1001")),
+            "0::/system.slice/app.slice/kitty-1-0.scope\n".to_owned(),
+            "1:name=systemd:/app.slice/kitty-1-0.scope\n".to_owned(),
+            "0::/\n".to_owned(),
+            String::new(),
+        ] {
+            assert!(
+                !in_a_window(&other, 1000),
+                "{other:?} is no window of theirs"
+            );
+        }
+    }
+
+    #[test]
+    fn only_the_stores_own_portal_is_a_portals_program() {
+        for portal in [
+            "/nix/store/spp4qpnn-portal-0.1.0/bin/portal",
+            "/nix/store/ii8xkz17-ostiole-0.2.0/bin/ostiole",
+        ] {
+            assert!(the_portals_program(portal), "{portal} is the portal's");
+        }
+        for other in [
+            "/home/someone/bin/portal",
+            "/tmp/nix/store/x-portal/bin/portal",
+            "/nix/store/portal",
+            "/nix/store//bin/portal",
+            "/nix/store/x-portal-0.1.0/bin/portal-record",
+            "/nix/store/x-portal-0.1.0/libexec/portal",
+            "/nix/store/x-portal-0.1.0/bin/sub/portal",
+            "/nix/store/x-portal-0.1.0/bin/portal (deleted)",
+            "/nix/store/hasnvc0j-bash-5.3p20/bin/bash",
+            "nix/store/x-portal-0.1.0/bin/portal",
+            "",
+        ] {
+            assert!(!the_portals_program(other), "{other:?} isn't the portal's");
+        }
+    }
+
+    #[test]
+    fn what_the_shell_proved_is_the_launcher_and_what_is_neither_says_so() {
+        let (ours, _theirs) = UnixStream::pair().expect("a socket pair");
+        assert_eq!(
+            surface(Ok(()), &ours),
+            Ok(LAUNCHER),
+            "the shell, proved, asks from the launcher"
+        );
+        let neither = surface(Err(REFUSED.to_owned()), &ours).expect_err("this test is neither");
+        // As below: the lent builders' kernel names no peer by pidfd.
+        assert!(
+            neither == UNPROVED || neither.contains("names no peer by pidfd"),
+            "a sprout's refusal says both surfaces and the way on: {neither}"
+        );
+        let no_bus = "who asked can't be told: no bus".to_owned();
+        assert_eq!(
+            surface(Err(no_bus.clone()), &ours),
+            Err(no_bus),
+            "a shell that couldn't be told for one is told why, and not that it is neither"
+        );
+        assert!(
+            UNPROVED.ends_with("`mycelium sprout` starts it as whoever runs it"),
+            "the refusal ends on the call that works from where its asker stands"
         );
     }
 

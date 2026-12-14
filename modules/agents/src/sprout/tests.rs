@@ -7,6 +7,10 @@ use std::thread;
 
 use super::*;
 
+/// The surfaces a sprout is asked from, as asker.rs proves them.
+const LAUNCHER: &str = "launcher";
+const PORTAL: &str = "portal";
+
 fn ask(more: &Value) -> Value {
     let mut said = json!({"ask": ASK, "text": "  https://github.com/o/r/issues/7  "});
     if let (Some(said), Some(more)) = (said.as_object_mut(), more.as_object()) {
@@ -162,7 +166,7 @@ fn a_sprout_is_answered_with_where_the_node_started_it() {
     );
     let answer = answer(
         &ask(&json!({"folder": "/home/j/src/r"})),
-        Ok(()),
+        Ok(LAUNCHER),
         Some(&socket),
     );
     // The answer is held to first, so one that never asked fails here
@@ -197,7 +201,7 @@ const STARTED: &str = r#"{"Ok": {"Started": {"machine": "osprey", "held": "h1"}}
 #[test]
 fn a_node_from_before_surfaces_is_asked_again_without_one() {
     let (socket, asked) = nodes("before", vec![BEFORE, STARTED]);
-    let answer = answer(&ask(&json!({})), Ok(()), Some(&socket));
+    let answer = answer(&ask(&json!({})), Ok(LAUNCHER), Some(&socket));
     // Held to first, as above: one that asked once never joins below.
     assert_eq!(
         answer,
@@ -243,7 +247,7 @@ const QUOTED: &str =
 /// and how often the journal was told its one line.
 fn told_of(socket: &Path) -> (Value, usize) {
     let mut told = 0;
-    let answer = answered(&ask(&json!({})), Ok(()), Some(socket), &mut |line| {
+    let answer = answered(&ask(&json!({})), Ok(LAUNCHER), Some(socket), &mut |line| {
         assert_eq!(line, UNSURFACED, "the journal's one line");
         told += 1;
     });
@@ -304,6 +308,7 @@ fn what_the_node_makes_of_the_sprout_without_its_surface_is_the_answer() {
     let judged = r#"{"Refused": {"code": "needs_folder", "why": "say where it works"}}"#;
     let mut refused = unsprouted("say where it works");
     refused["error"]["refusal"] = json!("needs_folder");
+    refused["error"]["refused"] = json!({"code": "needs_folder", "why": "say where it works"});
     let (socket, stood) = nodes("judged", vec![BEFORE, judged]);
     assert_eq!(
         told_of(&socket),
@@ -354,6 +359,7 @@ fn a_node_that_took_the_sprout_and_hung_up_is_not_asked_again() {
 fn an_answer_the_node_made_of_a_sprout_it_read_is_asked_once() {
     let mut judged = unsprouted("say where it works");
     judged["error"]["refusal"] = json!("needs_folder");
+    judged["error"]["refused"] = json!({"code": "needs_folder", "why": "say where it works"});
     let quoted = "skiff said: not a request: unknown field `surface`, expected `words`";
     let others = [
         (
@@ -408,7 +414,7 @@ fn a_sprout_the_node_refuses_says_the_nodes_words() {
         "refused",
         r#"{"Err": "/home/j isn't a repository's folder"}"#,
     );
-    let answer = answer(&ask(&json!({})), Ok(()), Some(&socket));
+    let answer = answer(&ask(&json!({})), Ok(LAUNCHER), Some(&socket));
     assert_eq!(
         answer,
         json!({"error": {"code": "unsprouted",
@@ -424,41 +430,47 @@ fn a_sprout_the_node_refuses_by_code_says_its_words_and_code() {
     for (name, reply) in [
         (
             "coded",
-            r#"{"Refused": {"code": "needs_folder", "why": "say which"}}"#,
+            r#"{"Refused": {"code": "needs_folder", "why": "say which", "more": 7}}"#,
         ),
         (
             "coded-ok",
-            r#"{"Ok": {"Refused": {"code": "needs_folder", "why": "say which"}}}"#,
+            r#"{"Ok": {"Refused": {"code": "needs_folder", "why": "say which", "more": 7}}}"#,
         ),
     ] {
         let (socket, asked) = node(name, reply);
         assert_eq!(
-            answer(&ask(&json!({})), Ok(()), Some(&socket)),
+            answer(&ask(&json!({})), Ok(LAUNCHER), Some(&socket)),
             json!({"error": {"code": "unsprouted", "message": "say which",
-                "refusal": "needs_folder"}}),
-            "{name}: the node's words, and the code it refused by"
+                "refusal": "needs_folder",
+                "refused": {"code": "needs_folder", "why": "say which", "more": 7}}}),
+            "{name}: the node's words, the code it refused by, and its refusal whole"
         );
         let _ = asked.join();
         let _ = std::fs::remove_file(&socket);
     }
-    for (name, reply) in [
+    for (name, reply, whole) in [
         (
             "odd-code",
             r#"{"Refused": {"code": "Needs Folder", "why": "say which"}}"#,
+            json!({"code": "Needs Folder", "why": "say which"}),
         ),
-        ("no-code", r#"{"Refused": {"why": "say which"}}"#),
+        (
+            "no-code",
+            r#"{"Refused": {"why": "say which"}}"#,
+            json!({"why": "say which"}),
+        ),
     ] {
         let (socket, asked) = node(name, reply);
         assert_eq!(
-            answer(&ask(&json!({})), Ok(()), Some(&socket)),
-            json!({"error": {"code": "unsprouted", "message": "say which"}}),
-            "{name}: its words alone, with no code that isn't one"
+            answer(&ask(&json!({})), Ok(LAUNCHER), Some(&socket)),
+            json!({"error": {"code": "unsprouted", "message": "say which", "refused": whole}}),
+            "{name}: its words and its refusal whole, with no code that isn't one"
         );
         let _ = asked.join();
         let _ = std::fs::remove_file(&socket);
     }
     let (socket, asked) = node("no-words", r#"{"Refused": {"code": "needs_folder"}}"#);
-    let answer = answer(&ask(&json!({})), Ok(()), Some(&socket));
+    let answer = answer(&ask(&json!({})), Ok(LAUNCHER), Some(&socket));
     assert!(
         answer["error"]["message"]
             .as_str()
@@ -507,7 +519,7 @@ fn a_node_answer_that_isnt_a_sprouts_is_unread() {
         ("garbled", "not json"),
     ] {
         let (socket, asked) = node(name, reply);
-        let answer = answer(&ask(&json!({})), Ok(()), Some(&socket));
+        let answer = answer(&ask(&json!({})), Ok(LAUNCHER), Some(&socket));
         assert!(
             answer["error"]["message"]
                 .as_str()
@@ -522,35 +534,123 @@ fn a_node_answer_that_isnt_a_sprouts_is_unread() {
 #[test]
 fn a_sprout_not_the_shells_or_with_no_node_isnt_asked() {
     let gone = std::env::temp_dir().join("agents-sprout-no-node.sock");
-    let not_shell = answer(
+    let neither = answer(
         &ask(&json!({})),
-        Err("only the launcher starts new work here".to_owned()),
+        Err("what asked is neither".to_owned()),
         Some(&gone),
     );
     assert_eq!(
-        not_shell,
-        json!({"error": {"code": "unsprouted",
-            "message": "only the launcher starts new work here"}}),
-        "anyone but the shell is refused before the node is asked"
+        neither,
+        json!({"error": {"code": "unproved", "message": "what asked is neither"}}),
+        "what is neither surface is refused by a code of its own before the node is asked"
     );
-    let nowhere = answer(&ask(&json!({"folder": "src"})), Ok(()), Some(&gone));
+    let nowhere = answer(&ask(&json!({"folder": "src"})), Ok(LAUNCHER), Some(&gone));
     assert!(
         nowhere["error"]["message"]
             .as_str()
             .is_some_and(|why| why.contains("whole path")),
         "a sprout it can't send says why: {nowhere}"
     );
-    let unreached = answer(&ask(&json!({})), Ok(()), Some(&gone));
+    let unreached = answer(&ask(&json!({})), Ok(LAUNCHER), Some(&gone));
     assert!(
         unreached["error"]["message"]
             .as_str()
             .is_some_and(|why| why.starts_with("the node couldn't be reached: ")),
         "a node that isn't there wasn't reached, so nothing started: {unreached}"
     );
-    let none = answer(&ask(&json!({})), Ok(()), None);
+    let none = answer(&ask(&json!({})), Ok(LAUNCHER), None);
     assert_eq!(
-        none["error"]["message"],
-        json!("this machine runs no node to start new work on"),
-        "with no node, nothing could start it: {none}"
+        none,
+        json!({"error": {"code": "no-node",
+            "message": "this machine runs no node to start new work on"}}),
+        "with no node, nothing could start it, by a code of its own"
+    );
+    let unproved = answer(&ask(&json!({})), Err("neither".to_owned()), None);
+    assert_eq!(
+        unproved["error"]["code"],
+        json!("no-node"),
+        "and that is said first, whoever asked: {unproved}"
+    );
+}
+
+#[test]
+fn a_portals_sprout_says_its_own_surface_whatever_its_line_says() {
+    let (socket, asked) = node("portal", STARTED);
+    let said = ask(&json!({"surface": "launcher", "Sprout": {"surface": "launcher"}}));
+    assert_eq!(
+        answer(&said, Ok(PORTAL), Some(&socket)),
+        json!({"sprouted": {"machine": "osprey", "held": "h1"}}),
+        "a portal's is answered as the launcher's is"
+    );
+    let line = asked.join().expect("the node stood in");
+    let _ = std::fs::remove_file(&socket);
+    let line: Value = serde_json::from_str(&line).expect("one line of JSON");
+    assert_eq!(
+        line,
+        json!({"Sprout": {"words": ["https://github.com/o/r/issues/7"], "surface": "portal"}}),
+        "the surface is the one proved of what asked, and nothing the ask says of one is sent"
+    );
+}
+
+#[test]
+fn a_sprout_for_this_nodes_own_realm_is_asked_and_one_for_another_is_not() {
+    let (socket, asked) = node("realm", STARTED);
+    let own = socket
+        .file_stem()
+        .and_then(|realm| realm.to_str())
+        .expect("the socket's name")
+        .to_owned();
+    assert_eq!(
+        answer(&ask(&json!({"realm": own})), Ok(PORTAL), Some(&socket)),
+        json!({"sprouted": {"machine": "osprey", "held": "h1"}}),
+        "its own realm, named, is asked as one that names none"
+    );
+    let line = asked.join().expect("the node stood in");
+    let line: Value = serde_json::from_str(&line).expect("one line of JSON");
+    assert_eq!(
+        line["Sprout"].get("realm"),
+        None,
+        "and the node is told no realm, which it reads no key for: {line}"
+    );
+    // Nothing listens at the socket now, so an ask that reached for the
+    // node would say it couldn't be reached.
+    assert_eq!(
+        answer(
+            &ask(&json!({"realm": "personal"})),
+            Ok(PORTAL),
+            Some(&socket)
+        ),
+        json!({"error": {"code": "other-realm", "message": format!(
+            "new work starts here in the realm {own} alone, and the ask named the realm \
+             personal, so nothing was started: `mycelium --realm personal sprout` asks that \
+             realm's node"
+        )}}),
+        "another realm's is refused by a code of its own, with the call that asks that realm"
+    );
+    for odd in [json!("a realm"), json!("-x"), json!(7), json!(["work"])] {
+        assert_eq!(
+            answer(&ask(&json!({"realm": odd})), Ok(PORTAL), Some(&socket)),
+            unsprouted("that realm's name isn't one plain word"),
+            "{odd}: a realm that is no plain word is no sprout"
+        );
+    }
+    for none in [json!(null), json!("")] {
+        let unreached = answer(&ask(&json!({"realm": none})), Ok(PORTAL), Some(&socket));
+        assert!(
+            unreached["error"]["message"]
+                .as_str()
+                .is_some_and(|why| why.starts_with("the node couldn't be reached: ")),
+            "{none}: a realm left out or empty names none, so the node is asked: {unreached}"
+        );
+    }
+    let _ = std::fs::remove_file(&socket);
+    let unnamed = Path::new("/run/user/1000/mycelium/..sock");
+    assert_eq!(
+        answer(&ask(&json!({"realm": "work"})), Ok(PORTAL), Some(unnamed))["error"]["message"],
+        json!(
+            "new work starts here in a realm it can't name alone, and the ask named the realm \
+             work, so nothing was started: `mycelium --realm work sprout` asks that realm's node"
+        ),
+        "a node whose socket names no realm is of none an ask can name"
     );
 }
