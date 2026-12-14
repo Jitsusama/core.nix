@@ -146,7 +146,7 @@ pub fn cells(here: &str, looked: &Looked) -> Vec<Cell> {
                 lane,
                 busy: busy(session, looked),
                 size: looked.sizes.get(id(session)).copied(),
-                rooms: refused::said_ahead(session),
+                said_ahead: refused::said_ahead(session),
             }
         })
         .collect()
