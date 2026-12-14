@@ -31,6 +31,14 @@
 //! are. A node that says the address its session was present as is
 //! taken at its word; one from before it says none, and the cell is
 //! found by its session's record, which names the hold (`holder`).
+//!
+//! One refusal is said in the window's words: that the place he
+//! named is none the node knows (`unnamed`). The node's own end on
+//! a command of its own to run and read, which is an answer in a
+//! terminal and none on a line of his window (Joel, 14 December
+//! 2026, named a zone no checkout had and was sent to a list of
+//! 2,738 places). The line says the places the node found nearest,
+//! where it found any, and that Up has what he typed.
 
 use std::path::Path;
 use std::process::Command;
@@ -67,6 +75,23 @@ const UNPLACED: [&str; 2] = [
     "not sprouted: it needs a repository to work in",
     "a //zone or ~/folder before the words names one",
 ];
+
+/// What a refusal's code is where the place named is none the node
+/// knows (mycelium's src/flow.rs, `Code::NoSuchPlace`).
+const NO_SUCH_PLACE: &str = "no_such_place";
+
+/// What the line says of a place that names none, before and after
+/// the places nearest it: the second is what the line that asks for
+/// a place ends by too (modes/placing.rs), the line he typed being
+/// in its history.
+const UNNAMED: [&str; 2] = [
+    "not sprouted: no place here has that name",
+    ": and Up has it as typed",
+];
+
+/// The most places said to be nearest one that names none: more is
+/// a list to read through and no answer.
+const NEAREST: usize = 3;
 
 /// Whether `why` nothing started is that the work has no repository
 /// to begin in: where it named no place the window asks for it
@@ -121,7 +146,8 @@ fn words(asks: Asks, sprout: &Sprout) -> Vec<String> {
 /// # Errors
 ///
 /// Why nothing is known to have started, in parts for the line under
-/// the cell: the node's refusal in its own words, that the command
+/// the cell: the node's refusal in its own words, or the window's
+/// for a place that names none (`unnamed`), that the command
 /// didn't run, or that it hadn't answered in time, which isn't that
 /// nothing started.
 pub fn start(asks: Asks, sprout: &Sprout) -> Result<Started, Vec<String>> {
@@ -170,6 +196,24 @@ fn unsprouted(why: &str) -> Vec<String> {
     vec!["not sprouted".to_owned(), one_line(why).into_owned()]
 }
 
+/// The line's parts for a place that names none the node knows:
+/// that, the places the node says are `nearest` it where it says
+/// any, each on one line, and that the line he typed is kept.
+fn unnamed(nearest: &Value) -> Vec<String> {
+    // A node from before it said which are near says none, and a
+    // name that is no words names nothing.
+    let said = nearest.as_array().map(Vec::as_slice).unwrap_or_default();
+    let named = said.iter().filter_map(Value::as_str);
+    let named = named.map(|name| one_line(name).trim().to_owned());
+    let named = named.filter(|name| !name.is_empty()).take(NEAREST);
+    let named: Vec<String> = named.collect();
+    let [unnamed, kept] = UNNAMED.map(str::to_owned);
+    if named.is_empty() {
+        return vec![unnamed, kept];
+    }
+    vec![unnamed, format!("the nearest: {}", named.join(", ")), kept]
+}
+
 /// What the command's answer says: the last line it wrote that is
 /// JSON, as the node answers a sprout, else the first thing it wrote
 /// of what went wrong.
@@ -197,6 +241,9 @@ fn answer(answered: &str, erred: &str) -> Result<Started, Vec<String>> {
     let refused = &said["Refused"];
     if refused["code"].as_str() == Some(NEEDS_FOLDER) {
         return Err(UNPLACED.map(str::to_owned).to_vec());
+    }
+    if refused["code"].as_str() == Some(NO_SUCH_PLACE) {
+        return Err(unnamed(&refused["nearest"]));
     }
     let why = refused["why"].as_str().or_else(|| said["Err"].as_str());
     Err(unsprouted(why.unwrap_or("the node answered no start")))

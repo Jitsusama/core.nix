@@ -13,6 +13,14 @@
 //! typing it. Five at most: more is a list to read through and no
 //! answer.
 //!
+//! Where none ends or begins as his does, one whose whole last step
+//! his own holds is listed, the one under his step before it first:
+//! `//system/scm/modworldtree`, typed on 14 December 2026, listed
+//! nothing though `//system/scm/worldtree` stood beside it. A step
+//! of three letters or fewer is held by too much to be meant, and
+//! one held is a guess beside one that ends as his does, so it is
+//! listed with none of those.
+//!
 //! Only a zone is read so. A folder's path that matches no place may
 //! be a folder all the same, and the places named like it are
 //! nothing he asked for.
@@ -31,6 +39,14 @@ const ZONE: &str = "//";
 /// The most zones listed for one that names none.
 const MOST: usize = 5;
 
+/// The fewest letters of a zone's last step for the zone to be
+/// listed where his last step only holds it.
+const HELD_FROM: usize = 4;
+
+/// The likeness of a zone listed because his last step holds its
+/// own, under the step before his: one under another is one more.
+const HELD: u8 = 3;
+
 /// The fewest last steps one zone alone shares with a zone that
 /// names none for work to start in it unasked. One step is a guess,
 /// and a start in the wrong place costs more than a refusal that
@@ -48,8 +64,9 @@ fn ends(name: &str) -> Option<(&str, &str)> {
 
 /// The zones among `names` that end as the zone `typed` ends,
 /// whatever their case, the likeliest first and in their own order
-/// within each likeness. None where `typed` is no zone, ends at a
-/// `/` or shares its last step with none.
+/// within each likeness; and where none ends or begins so, those
+/// whose whole last step his holds. None where `typed` is no zone,
+/// ends at a `/` or shares its last step with none.
 pub(super) fn alike<'a>(names: impl Iterator<Item = &'a str>, typed: &str) -> Vec<&'a str> {
     let typed = typed.to_ascii_lowercase();
     let Some((before, last)) = ends(&typed).filter(|(_, last)| !last.is_empty()) else {
@@ -65,11 +82,17 @@ pub(super) fn alike<'a>(names: impl Iterator<Item = &'a str>, typed: &str) -> Ve
             (true, _) if !before.is_empty() && theirs_before == before => 0,
             (true, _) => 1,
             (false, true) => 2,
+            (false, false) if theirs.len() >= HELD_FROM && last.contains(theirs) => {
+                HELD + u8::from(theirs_before != before)
+            }
             (false, false) => continue,
         };
         found.push((likeness, name));
     }
     found.sort_by_key(|(likeness, _)| *likeness);
+    if found.first().is_some_and(|(likeness, _)| *likeness < HELD) {
+        found.retain(|(likeness, _)| *likeness < HELD);
+    }
     found.truncate(MOST);
     found.into_iter().map(|(_, name)| name).collect()
 }
@@ -198,7 +221,7 @@ mod tests {
         assert_eq!(like("//areas/tools/WorldTrees"), other, "letters after");
         // One that holds no zone's step whole lists none, and where
         // one begins as his does, none held is listed with it.
-        assert_eq!(like("//x/worldtre"), [""; 0], "one that holds none whole");
+        assert_eq!(like("//x/orldtree"), [""; 0], "one that holds none whole");
         let begun = alike(ZONES.into_iter(), "//x/kelpi");
         assert_eq!(begun, ["//system/kelpie"], "one begun, and kelp held");
         // A step of three letters is held by too much to mean it.
