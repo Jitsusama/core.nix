@@ -330,7 +330,7 @@ pub fn made(realm: &Realm, rest: &[String]) -> Option<Made> {
         .filter_map(|record| record["session"]["id"].as_str())
         .collect();
     cells.retain(|cell| !reopening.contains(cell.session.id()));
-    cell_row::in_order(&mut cells, realm.now_ms);
+    cell_row::in_order(&mut cells, realm);
     let by = By::of(holder);
     if let Some(by) = by {
         if matches!(by, By::Held) {
@@ -393,9 +393,14 @@ pub fn made(realm: &Realm, rest: &[String]) -> Option<Made> {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+    use std::time::Instant;
+
     use serde_json::{Value, json};
 
     use crate::contract;
+    use crate::holds::Wanted;
+    use crate::measured::Told;
 
     #[test]
     fn each_lens_is_made_as_the_contract_writes_it() {
@@ -457,5 +462,28 @@ mod tests {
     #[test]
     fn the_heaviest_come_first_as_the_contract_writes_them() {
         contract::holds("lens/heaviest", &[]);
+    }
+
+    /// The holds are read only while a maker says a place shows one,
+    /// so a place that shows them and stops saying so would show them
+    /// as they last stood, with nothing to say they had gone stale.
+    #[test]
+    fn the_holds_are_asked_for_by_the_heaviest_and_a_cells_page_alone() {
+        let mut inputs = contract::inputs();
+        let mut asks = |place: &str| {
+            let wanted = Arc::new(Wanted::default());
+            inputs
+                .measured
+                .hear(Told::Reads(Arc::clone(&wanted)), Instant::now());
+            let made = contract::made_of(&inputs, place, &[]);
+            assert!(!made.is_empty(), "{place} is made");
+            wanted.wanted_at(Instant::now())
+        };
+        for place in ["lens/costliest", "lens/standing/moving", "cells"] {
+            assert!(!asks(place), "{place} shows no hold, and asked for them");
+        }
+        for place in ["lens/heaviest", "lens/heaviest/rest", "cell/TIDE01"] {
+            assert!(asks(place), "{place} shows a hold, and didn't ask for them");
+        }
     }
 }

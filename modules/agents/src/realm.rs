@@ -11,7 +11,7 @@ use crate::desk::Desk;
 use crate::inputs::Inputs;
 use crate::row::Known;
 use crate::session::Session;
-use crate::standing::{Standing, stood};
+use crate::standing::{self, Beside, Standing, Stuck, stood};
 use crate::survey::Hold;
 
 /// A cell: a session as the node tells of it, and how it stands.
@@ -35,6 +35,8 @@ pub struct Realm<'a> {
     /// machine that runs no node.
     pub named: &'a str,
     cells: Vec<Cell<'a>>,
+    /// The node's carries that failed, which a cell may be stuck on.
+    failed: Vec<&'a serde_json::Value>,
     /// Where each cell is in `cells`, by each address it goes by in
     /// capitals, so a network of a thousand cells finds each at once.
     found: HashMap<String, usize>,
@@ -47,6 +49,11 @@ impl<'a> Realm<'a> {
     /// The realm as `inputs` holds it, judged knowing `known` at `now_ms`
     /// (`Inputs::knowing` hands both).
     pub fn of(inputs: &'a Inputs, known: &'a Known<'a>, now_ms: i64) -> Self {
+        let failed = standing::failed(inputs.carries.records().map(|(_, carry)| carry));
+        let beside = Beside {
+            now_ms,
+            failed: &failed,
+        };
         let mut cells: Vec<Cell<'a>> = inputs
             .sessions
             .records()
@@ -58,6 +65,7 @@ impl<'a> Realm<'a> {
                     known.joel_can,
                     known.jobs,
                     (known.put_off)(session),
+                    &beside,
                 ),
             })
             .collect();
@@ -84,6 +92,7 @@ impl<'a> Realm<'a> {
             desk: &NO_DESK,
             named: "",
             cells,
+            failed,
             found,
         }
     }
@@ -109,6 +118,16 @@ impl<'a> Realm<'a> {
     /// The cells standing as `stands`.
     pub fn standing(&self, stands: Standing) -> impl Iterator<Item = &Cell<'a>> {
         self.cells.iter().filter(move |cell| cell.stands == stands)
+    }
+
+    /// What holds `cell` stuck, as the rule that judged it read it, or
+    /// none: what its row notes and since when.
+    pub fn stuck(&self, cell: &Cell<'a>) -> Option<Stuck<'_>> {
+        let beside = Beside {
+            now_ms: self.now_ms,
+            failed: &self.failed,
+        };
+        standing::stuck(cell.session, &beside)
     }
 
     /// The cells that haven't ended, which every count of the live is of.
