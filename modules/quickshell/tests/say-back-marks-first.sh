@@ -188,6 +188,14 @@ $over
 mark: fresh
 pi-here: that time is none this door knows" "$door" --marked 1797139536000
 
+SAYS_MARKED=$older EXITS_MARKED=20 \
+  holds "a door that says the older door's line and doesn't end 2 is passed on as well, and \
+never asked bare" \
+  "exit 20
+$over
+mark: fresh
+pi-here: $older" "$door" --marked 1797139536000
+
 SAYS_MARKED=$older EXITS_MARKED=2 \
   holds "a door from before it took a time is asked again bare, and its line of being asked \
 wrongly is never passed on" \

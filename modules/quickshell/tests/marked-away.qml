@@ -803,6 +803,13 @@ ShellRoot {
             const row = [key(), piece.press, told()];
             keysAt("here", nobody, nobody + 11 * root.minute);
             const again = key();
+            // The node unheard once the door has answered this coming
+            // back: his keys would ask nothing heard either, so none is
+            // held back, and the journal, read whole beside this
+            // (marked-away-said.sh), is told of none.
+            marked(true, root.saidAway, null);
+            const answered = key();
+            marked(true, root.saidAway, answers);
             Options.backDoor = door(true, 22, "nothing was marked: a mark said since stands");
             marked(false, 0, answers);
             marked(true, root.saidAway, answers);
@@ -815,9 +822,10 @@ ShellRoot {
                 keysAt("here", since, since + 11 * root.minute);
                 Expect.same("a door that found nobody at the keys, and one that found a "
                     + "mark said since, each leave the row as it was with the press "
-                    + "offered, and are asked no more by the same coming back",
-                    [first, row, again, newer, stood, key()],
-                    [true, [false, null, [[act], holds, pressing]], false, true,
+                    + "offered, and are asked no more by the same coming back, the "
+                    + "first with its node then unheard no more than heard",
+                    [first, row, again, answered, newer, stood, key()],
+                    [true, [false, null, [[act], holds, pressing]], false, false, true,
                         [null, [[act], holds, pressing]], false]);
                 keysDoorGone();
             });
