@@ -182,7 +182,7 @@ async fn one_said_in_a_breath_with_facts_that_name_its_worker_machine_past_the_c
     let before = crate::lines::said().len();
 
     let mut many: Vec<String> = (0..link::stubs::MOST)
-        .map(|nth| format!("room{nth:03}"))
+        .map(|nth| format!("rook{nth:03}"))
         .collect();
     many[0] = "wren".to_owned();
     many.push("gull".to_owned());
