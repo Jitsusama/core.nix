@@ -7527,7 +7527,10 @@ Scope {
         becomesAll(from, [{ key: key, row: row }], said);
     }
 
-    // Several of `from`'s rows, each { key, row }, held as one act's.
+    // Several of `from`'s rows, each { key, row }, held as one act's. One that says the
+    // key of another it stands `beside`, as a cell's row in its places beside its row in
+    // Now, is the same thing shown elsewhere: it goes back with that one, and only that
+    // one says so, once.
     function becomesAll(from, holds, said) {
         if (holds.length === 0)
             return;
@@ -7537,7 +7540,8 @@ Scope {
             said.within > 0 ? { within: said.within } : {});
         for (const one of holds) {
             now[one.key] = Object.assign({ key: one.key, from: from, row: one.row,
-                name: said.name, act: said.act, at: at }, how);
+                name: said.name, act: said.act, at: at }, how,
+                one.beside === undefined ? {} : { beside: one.beside });
             Report.say(`becoming ${one.key}`);
         }
         // Its source's rows are wanted from here until it agrees, so one
@@ -7562,8 +7566,10 @@ Scope {
     }
 
     function takenBack(one, why) {
-        letGo([one.key]);
-        toldNot(one.name, one.act, why);
+        const beside = Object.values(becoming).filter(other => other.beside === one.key);
+        letGo([one.key].concat(beside.map(other => other.key)));
+        if (one.beside === undefined)
+            toldNot(one.name, one.act, why);
         Report.say(`not become ${one.key}${why === "" ? "" : `: ${why}`}`);
         refreshed(one.from, "a row taken back");
     }
@@ -11078,7 +11084,7 @@ Scope {
         // report tells no process of his that.
         function made(): string {
             return JSON.stringify({ rows: root.tallies(), looked: root.tallies("looked"),
-                sought: root.tallies("sought"),
+                sought: root.tallies("sought"), turned: root.tallies("turned"),
                 lately: Options.reports ? root.tallies("lately") : {},
                 refreshes: root.refreshesDone, paced: root.refreshesPaced,
                 keyed: root.refreshesKeyed, walked: root.livesMade, composed: root.rowsMade,

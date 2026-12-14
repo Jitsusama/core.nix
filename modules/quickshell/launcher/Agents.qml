@@ -1787,8 +1787,7 @@ Provider {
         const asleep = word("parked");
         const awake = word("listening");
         // Its row as Now and Ask show it, where the daemon has said it, so
-        // the waking row keeps what it spent. A cell's row in a place is
-        // the daemon's alone, which says it awake as it wakes.
+        // the waking row keeps what it spent.
         const now = made(session);
         const items = now ? now.sideItems.map(item => (item.said === asleep
             ? Object.assign({}, item, { said: awake }) : item))
@@ -1796,13 +1795,29 @@ Provider {
         // How full it is, as its row from the agents daemon says it: the
         // shell isn't told what a session used (PiSource.qml).
         const warns = SessionRow.saysFull(now?.sideItems, Words.of("agents").said?.full);
-        provider.becomes(key, {
+        // Its row in a place, a lens or what's typed, is its cell's, which the daemon
+        // says dormant until its pi is up: held as quiet meanwhile, the rest of its side
+        // kept, so Wake reads as done where it's found again. One that says something
+        // else first, as needing him, is left to say it.
+        const dormant = Words.name("agents:standing:dormant").toLowerCase();
+        const quiet = Words.name("agents:standing:quiet").toLowerCase();
+        const woken = row => {
+            const side = row?.sideItems ?? [];
+            if (!side.some(item => item.said === dormant))
+                return {};
+            const stands = side.map(item => (item.said === dormant
+                ? Object.assign({}, item, { said: quiet }) : item));
+            return { side: stands.map(item => item.said).join(" \u00b7 "), sideItems: stands,
+                hue: SessionRow.hue("listening", false) };
+        };
+        provider.becomesAll([{ key: key, row: {
             side: items.map(item => item.said).join(" \u00b7 "),
             sideItems: items,
             // Woken, one waiting on Joel still waits on him, so his mark
             // keeps the alert's hue rather than a program's.
             hue: SessionRow.hue(now?.waitsOnJoel ? "needs" : "listening", warns)
-        }, provider.footName(session), "wake", {
+        } }, { key: KeysServed.keyServed(`cell:${session.address}`), row: woken, beside: key }],
+            provider.footName(session), "wake", {
             done: () => !Sessions.parked.some(one => String(one.presence?.session ?? "") === id),
             within: Sessions.startsWithin
         });
