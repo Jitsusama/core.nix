@@ -23,22 +23,21 @@ QtObject {
                 failures.push(`${what}: ${JSON.stringify(got)}, not ${JSON.stringify(want)}`);
         };
 
-        check("each row's stretch of ink is one run, to the row's end",
-            Pixels.runs(["#..##", ".###.", "....#"]),
-            [{ x: 0, y: 0, across: 1 }, { x: 3, y: 0, across: 2 }, { x: 1, y: 1, across: 3 },
-                { x: 4, y: 2, across: 1 }]);
-        check("and a row with none is none", Pixels.runs(["....", ""]), []);
+        check("a row with no ink is no run", Pixels.toned(["....", ""]), []);
         check("a drawing in shades is a run for each stretch of one shade, clear left out",
             Pixels.toned([".@##=", "@oo.@", ".....", ""]),
             [{ x: 1, y: 0, across: 1, tone: "@" }, { x: 2, y: 0, across: 2, tone: "#" },
                 { x: 4, y: 0, across: 1, tone: "=" }, { x: 0, y: 1, across: 1, tone: "@" },
                 { x: 1, y: 1, across: 2, tone: "o" }, { x: 4, y: 1, across: 1, tone: "@" }]);
 
-        // A mark's 15 logical pixels over 8 cells: 2 of the screen's pixels a
-        // cell at 1, 3 at 1.5 and 4 at 2, so 16 logical pixels at each.
-        check("a cell is a whole number of the screen's pixels at each scale",
-            [1, 1.5, 2].map(ratio => Pixels.cell(15, 8, ratio)), [2, 3, 4]);
-        check("never none", Pixels.cell(1, 8, 1), 1);
+        // The cat's 28 logical pixels, seven eighths of the gap's 32, over her
+        // 32: one of the screen's pixels to each of hers at 1 and at 1.5 and
+        // two at 2, as she's drawn in the margin (MarginCat.js's pixel), so
+        // the empty places' cat is the margin's at the margin's size (Joel,
+        // 2026-12-14: "higher fidelity pixel art").
+        check("the empty places' cat is drawn at the margin's cat's own size at each scale",
+            [1, 1.5, 2].map(ratio => Pixels.cell(28, 32, ratio)), [1, 1, 2]);
+        check("never none", Pixels.cell(1, 32, 1), 1);
 
         // At 1.5 a logical pixel is a pixel and a half, so one at 11 starts
         // halfway through the screen's 16th pixel.

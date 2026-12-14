@@ -1,23 +1,28 @@
 // A pixel drawing of the theme's (jitsusama.theme.marks' `pixels`) where a
 // row's glyph would stand: the empty places' cat, on the launcher's line
-// saying nothing. Each cell is a whole number of the screen's pixels and
-// the drawing starts on one, so it's as sharp at 1.5 as at 2 (Pixels.js);
-// it's still, so it costs no frame past the one its row draws in, and with
-// no rows it's nothing at all.
+// saying nothing. She's the margin's cat, in her shades and at her size
+// there (Joel, 2026-12-14: "i want to have my kitty cat in higher
+// fidelity pixel art, and preferly in a few shades"), so the cat over his
+// windows and the one in an empty list are one cat. Each of her pixels is
+// a whole number of the screen's and the drawing starts on one, so it's as
+// sharp at 1.5 as at 2 (Pixels.js); it's still, so it costs no frame past
+// the one its row draws in, and with no rows it's nothing at all.
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Window
-import "MarkSize.js" as MarkSize
 import "Pixels.js" as Pixels
 
 Item {
     id: drawing
 
-    // Its rows, top to bottom, each a string with # for ink.
+    // Its rows, top to bottom, each a string with a letter for each pixel's
+    // shade (Theme.tone) and . for clear.
     property var rows: []
-    property color hue
-    // About how tall it stands: as tall as a mark's ink beside the type.
-    readonly property real size: MarkSize.size(Theme.level.figure.pointSize)
+    // About how tall she sits: seven eighths of the gap between windows, as
+    // she does in it (modules/margin-cat/MarginCat.js's STANDS), which at
+    // the theme's gap of 32 is two of the screen's pixels to each of hers
+    // at 2 and one at 1.5 and at 1.
+    readonly property real size: Theme.gap * 7 / 8
 
     // The window's own ratio, which a fractional scale sets, rather than
     // the screen's, as Hairline.qml reads it: the screen says a whole one.
@@ -56,7 +61,7 @@ Item {
     }
 
     Repeater {
-        model: Pixels.runs(drawing.rows)
+        model: Pixels.toned(drawing.rows)
 
         Rectangle {
             required property var modelData
@@ -65,7 +70,8 @@ Item {
             y: drawing.snapped.y + modelData.y * drawing.cell
             width: modelData.across * drawing.cell
             height: drawing.cell
-            color: drawing.hue
+            antialiasing: false
+            color: Theme.tone[modelData.tone] ?? Theme.voice
         }
     }
 }

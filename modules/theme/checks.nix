@@ -259,18 +259,16 @@ in
       "These marks share a glyph but mean different things: ${builtins.toJSON twoMeanings}."
       (twoMeanings == [ ]);
 
-  # Every mark drawn in pixels where a glyph would stand (the empty places'
-  # cat) stands as level as a glyph does (docs/design.md, Marks one
-  # height): square, its ink touching its top and bottom rows, and centred
-  # across to within a cell. The margin's cat, its puppy and its yarn stand
-  # in the gap rather than in a line of type, where what they share is the
-  # ground: each is drawn in the sitting cat's own square of pixels and
-  # stands on its bottom row, the cat's ground line, however low it lies
-  # or far it leans, so a pose crouched, stretched or mid-leap isn't made
-  # to touch the top or sit in the middle. The made things beside them
-  # stand on that ground too. The three empty places' marks, the margin's
-  # cat's and puppy's poses named below, the cat's yarn, the corner's
-  # things and the letter are drawn, so it can't pass on none.
+  # Every mark drawn in pixels stands level with every other (docs/design.md,
+  # Marks one height) by standing on one ground: the margin's cat, its puppy
+  # and its yarn, in the gap, and the empty places' cat, the same cat on a
+  # line of the launcher's, are each drawn in the sitting cat's own square
+  # of pixels and stand on its bottom row, the cat's ground line, however
+  # low a pose lies or far it leans, so one crouched, stretched or mid-leap
+  # isn't made to touch the top or sit in the middle. The made things
+  # beside them stand on that ground too. The three empty places' marks,
+  # the margin's cat's and puppy's poses named below, the cat's yarn, the
+  # corner's things and the letter are drawn, so it can't pass on none.
   every-pixel-mark-stands-level =
     let
       glyphs = import ./glyphs.nix { inherit lib; };
@@ -278,18 +276,6 @@ in
       # Where along a row its ink is.
       inked =
         row: lib.filter (at: builtins.substring at 1 row != ".") (lib.range 0 (lib.stringLength row - 1));
-      level =
-        rows:
-        let
-          cells = lib.length rows;
-          across = lib.concatMap inked rows;
-          left = lib.foldl' lib.min cells across;
-          right = cells - 1 - lib.foldl' lib.max 0 across;
-        in
-        lib.all (row: lib.stringLength row == cells) rows
-        && inked (lib.head rows) != [ ]
-        && inked (lib.last rows) != [ ]
-        && lib.max left right - lib.min left right <= 1;
       grounded =
         rows:
         let
@@ -298,19 +284,24 @@ in
         lib.length rows == cells
         && lib.all (row: lib.stringLength row == cells) rows
         && inked (lib.last rows) != [ ];
-      inType = [
+      emptyPlaces = [
         "forYouEmpty"
         "nothingFound"
         "nothingHere"
       ];
-      stands = name: if lib.elem name inType then level else grounded;
-      crooked = lib.attrNames (lib.filterAttrs (name: mark: !stands name mark.pixels) drawn);
+      crooked = lib.attrNames (lib.filterAttrs (_: mark: !grounded mark.pixels) drawn);
       missing = lib.filter (name: !(drawn ? ${name})) (
-        inType ++ catPoses ++ puppyPoses ++ yarnDrawings ++ stringDrawings ++ cornerThings ++ [ "letter" ]
+        emptyPlaces
+        ++ catPoses
+        ++ puppyPoses
+        ++ yarnDrawings
+        ++ stringDrawings
+        ++ cornerThings
+        ++ [ "letter" ]
       );
       said = "crooked ${builtins.toJSON crooked}, undrawn ${builtins.toJSON missing}";
     in
-    holds "every-pixel-mark-stands-level" "Pixel marks must stand level or on their ground: ${said}." (
+    holds "every-pixel-mark-stands-level" "Pixel marks must stand on their ground: ${said}." (
       crooked == [ ] && missing == [ ]
     );
 

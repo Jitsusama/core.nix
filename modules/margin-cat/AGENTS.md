@@ -678,12 +678,17 @@ top beside her own where it's level with hers, one to three of her lengths on,
 a sit of about three seconds, and the leap back. Where no top lies level
 beside hers, or none would hold her clear of the letters and the corner's
 things, she wanders her own. A top that moves, shrinks or goes while she's on
-it has her walk home. Whether
+it has her walk home. Where the launcher has nothing to list she's the same
+cat, in the same drawings and shades at the size she is over his windows:
+sitting by an empty list, reading by a find that found nothing and asleep in
+her tray where nothing waits for him. Whether
 she's cute, and whether a run looks nice, his eye says on his own screen and
 no case can: a drawing he turns down is drawn again.
 
 - Held by `margin-cat.qml`: "sitting she takes seven eighths of the gap, never all of it"
 - Held by `margin-cat.qml`: "far, it trots, never more than 60 cells a second"
+- Held by `pixels.qml`: "the empty places' cat is drawn at the margin's cat's own size at each
+  scale"
 - Held by `margin-cat-chases.qml`: "after the keys she walks however far, never in a gallop's
   drawings"
 - Held by `margin-cat-chases.qml`: "at a trot at the most, 60 cells a second, never an insane

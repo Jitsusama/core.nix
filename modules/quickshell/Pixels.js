@@ -1,34 +1,16 @@
-// How a pixel drawing of the theme's (jitsusama.theme.marks' `pixels`, the
-// empty places' cat) is laid on a screen: as runs of inked cells, each cell
-// a whole number of the screen's own pixels, so its edges are as sharp at
-// 1.5 as at 2 rather than blurred across a pixel's split. Used by
-// PixelMark.qml, and by the margin's cat for its animals' shades.
+// How a pixel drawing of the theme's (jitsusama.theme.marks' `pixels`: the
+// margin's animals, the things beside them and the empty places' cat) is
+// laid on a screen: as runs of inked cells, each cell a whole number of the
+// screen's own pixels, so its edges are as sharp at 1.5 as at 2 rather than
+// blurred across a pixel's split. Used by PixelMark.qml, by the margin and
+// by the margin's cat.
 .pragma library
 
-// The inked cells of `rows`, each a string with # for ink, as runs along
-// each row: where it starts, which row and how many cells across. One run
-// a row's stretch of ink, so a drawing is a handful of rectangles.
-function runs(rows) {
-    const found = [];
-    rows.forEach((row, line) => {
-        let start = -1;
-        for (let x = 0; x <= row.length; x++) {
-            const inked = x < row.length && row[x] === "#";
-            if (inked && start < 0) {
-                start = x;
-            } else if (!inked && start >= 0) {
-                found.push({ x: start, y: line, across: x - start });
-                start = -1;
-            }
-        }
-    });
-    return found;
-}
-
-// The inked cells of `rows` drawn in shades, the margin's animals', each
-// cell a letter naming its shade (Theme.tone) and . clear: as runs along
-// each row of one shade, where it starts, which row, how many cells across
-// and its shade's letter as `tone`.
+// The inked cells of `rows` drawn in shades, each cell a letter naming its
+// shade (Theme.tone, or Theme.made for a made thing) and . clear: as runs
+// along each row of one shade, where it starts, which row, how many cells
+// across and its shade's letter as `tone`. One run a row's stretch of a
+// shade, so a drawing is a few hundred rectangles at the most.
 function toned(rows) {
     const found = [];
     rows.forEach((row, line) => {

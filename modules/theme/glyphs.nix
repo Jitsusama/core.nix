@@ -630,17 +630,10 @@ in
     glyph = nerd "f1294";
     console = "Y";
     means = "For You holding nothing, now or later";
-    # The cat asleep in the empty tray, a z above it (nothingFound's).
-    pixels = [
-      ".....###"
-      ".......#"
-      ".#.#.###"
-      ".###...."
-      ".######."
-      "########"
-      "#......#"
-      ".######."
-    ];
+    # The cat asleep in the empty tray, a z above it (nothingFound's): the
+    # margin's cat curled as she sleeps there, in the tray seen from its
+    # front, its wall over her paws and her chin on its rim.
+    pixels = animals.trayed;
   };
   # An eye: For You's looks as a kind, in :filter's menu; a look's own row
   # wears its target's mark.
@@ -922,45 +915,32 @@ in
   # Where a list has nothing to show, the cat does instead (`pixels`),
   # still, in a pose for what the nothing is: reading when a find comes up
   # empty, asleep in For You's empty tray (forYouEmpty's), sitting by any
-  # other empty list. Each is 8 cells square and drawn in whole pixels, so
-  # it's sharp at 1.5 as at 2. The margin's cat is the same cat drawn
-  # finer and in shades (sitting's, below), since it has a gap's height to
-  # stand in where these have a line of type's.
+  # other empty list. She's the margin's cat herself, in her 32 square and
+  # her shades (animals.nix) and at her size there (PixelMark.qml), where
+  # these were a stamp of 8 cells in one hue that had no face (Joel,
+  # 2026-12-14: "i want to have my kitty cat in higher fidelity pixel
+  # art"; and: "we need to spend an insane amount of attention on every
+  # pixel of her and of everything else"): the cat he sees over his
+  # windows is the one that waits with him where a list is empty.
   nothingFound = {
     glyph = nerd "f02a0";
     console = "?";
     means = "nothing answers what was typed";
-    # Reading: sitting's head over an open book, its two pages rising
-    # from the spine, wider than the head (VKCF3Z, e5239c50).
-    pixels = [
-      ".#...#.."
-      ".#####.."
-      ".#.#.#.."
-      ".#####.."
-      "........"
-      ".##.##.."
-      "#..#..#."
-      "#######."
-    ];
+    # Reading: sitting, her head bowed and her eyes down on an open book
+    # lying before her, its pages rising from the spine and a few lines
+    # of words on each.
+    pixels = animals.reading;
   };
   nothingHere = {
     glyph = nerd "f011b";
     console = "-";
     means = "a list with nothing in it yet";
-    # Sitting, tail curled up beside it, waiting with him.
-    pixels = [
-      "#...#..."
-      "#####..."
-      "#.#.#..."
-      "#####..."
-      ".###...."
-      "#####..#"
-      "#####..#"
-      "#######."
-    ];
+    # Sitting, tail curled up beside it, waiting with him: sitting's own
+    # drawing.
+    pixels = animals.sitting;
   };
-  # The margin's cat sitting, facing him: the empty places' cat drawn
-  # finer, 32 pixels square, in which she sits 28 tall, and in eight
+  # The margin's cat sitting, facing him, as she does in the launcher's
+  # empty places too: 32 pixels square, in which she sits 28 tall, and in eight
   # shades of the voice with a dark outline (animals.nix), since the gap
   # it sits in holds that many of the screen's pixels and more, and a
   # one-bit stamp of 8 cells has no face (Joel, 2026-12-14: "higher

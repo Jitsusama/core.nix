@@ -1113,9 +1113,10 @@ there's none, in fullscreen and the overview, and while his screen is
 shared.
 
 **The margin's cat** (`modules/margin-cat`, a machine's by importing it)
-is the one thing in the gap that says nothing. It is the empty places'
-cat drawn finer, pixel art 32 pixels square where theirs is 8 (the theme's
-`pixels`, in `modules/theme/animals.nix`), sitting a cell above the top
+is the one thing in the gap that says nothing. It is pixel art 32 pixels
+square (the theme's `pixels`, in `modules/theme/animals.nix`), and the
+launcher's empty places show the same cat at the same size, sitting a cell
+above the top
 edge of the column Joel is in, over the middle of what's seen of it; the
 cell of air keeps its feet off the border, whose accent is too near the
 voice in both looks to tell them apart. It's drawn in shades of the
@@ -3935,8 +3936,13 @@ What each studio round settled, newest first, with the reason.
   The puppy, the yarn and the string keep their 24 square drawings,
   standing in the middle of a square of 32, until they're drawn again at
   its size; the puppy waiting beside a letter is the first that is. The
-  launcher's empty places keep the 8 square cat, which is drawn at
-  another size in one hue through `PixelMark`.
+  launcher's empty places show the same cat: sitting by an empty list,
+  reading by a find that found nothing and asleep in a tray where nothing
+  waits for him, in her 32 square drawings and shades and at her size in
+  the gap, a pixel of hers two of the screen's at 2 and one at 1.5
+  (`PixelMark`). Two cats on one desktop, one of 8 pixels and flat beside
+  one of 32 in shades, read as two hands; the sentence beside her starts
+  clear of her as of a picture, since she's wider than a mark's column.
 
 - **The gap between windows is thirty-two pixels** (2026-12-14, at
   Joel's word, of the margin's cat: "i think i want slight more padding
