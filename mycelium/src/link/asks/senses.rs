@@ -161,6 +161,17 @@ pub(in crate::link) fn fences_of(
 }
 
 impl Sensing {
+    /// Why this end takes no word the other end's node says of where
+    /// its sessions run, where it takes none: a hold said is read by
+    /// the proof a fence said is handed on by ([`Fences`]), since a
+    /// session's fence is its hold's.
+    pub(in crate::link) fn untaken(&self) -> Option<&str> {
+        match &self.fences {
+            Fences::HandedOn => None,
+            Fences::Dropped(why) => Some(why),
+        }
+    }
+
     /// A link that holds no ask yet.
     pub(in crate::link) fn new(said: bool, made: bool, pinned: bool, fences: Fences) -> Self {
         Self {

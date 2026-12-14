@@ -2,7 +2,8 @@
 //! node on a socket of its own, speaking the daemon interface, which a case
 //! starts to answer its watches or to fail them a way a daemon does, and
 //! which says what it did with each and when; and a socket that takes no
-//! connection until a case opens it.
+//! connection until a case opens it. A steer it answers as the node does,
+//! or, for an address named here, fails as a node can.
 
 use std::io::{BufRead, BufReader, Write};
 use std::net::Shutdown;
@@ -84,6 +85,8 @@ pub struct StandIn {
     met: Arc<(Mutex<Met>, Condvar)>,
     let_go: Sender<()>,
     held: Arc<Mutex<Receiver<()>>>,
+    /// How many connections it has read to their end.
+    read: Arc<(Mutex<usize>, Condvar)>,
 }
 
 impl StandIn {
@@ -108,12 +111,18 @@ impl StandIn {
             met: Arc::new((Mutex::new(met), Condvar::new())),
             let_go,
             held: Arc::new(Mutex::new(held)),
+            read: Arc::default(),
         };
         let answering = stand_in.clone();
         thread::spawn(move || {
             for stream in listener.incoming().flatten() {
                 let (answering, taken) = (answering.clone(), Instant::now());
-                thread::spawn(move || answer(stream, &answering, taken));
+                thread::spawn(move || {
+                    answer(stream, &answering, taken);
+                    let (read, moved) = &*answering.read;
+                    *read.lock().expect("the connections read") += 1;
+                    moved.notify_all();
+                });
             }
         });
         stand_in
@@ -238,7 +247,29 @@ impl StandIn {
         doubt.unwrap_or_else(|| wrong.to_owned())
     }
 
-    /// Lets the watch it holds go, to its hang-up or its answer.
+    /// Waits until it has read `connections` connections to their end, so
+    /// that whatever was written on them, answered or not, has been heard.
+    pub fn has_read(&self, connections: usize) {
+        let (read, moved) = &*self.read;
+        let read = read.lock().expect("the connections read");
+        let (read, waited) = moved
+            .wait_timeout_while(read, PATIENCE, |read| *read < connections)
+            .expect("the connections read");
+        assert!(
+            !waited.timed_out(),
+            "the stand-in read {read} connections to their end, not {connections}"
+        );
+    }
+
+    /// Every steer it has heard, as each was asked, in the order heard.
+    pub fn steers(&self) -> Vec<Value> {
+        let heard = self.heard.lock().expect("what it heard");
+        let steers = heard.iter().filter(|asked| asked["ask"] == "steer");
+        steers.cloned().collect()
+    }
+
+    /// Lets the watch or the steer it holds go, to its hang-up or its
+    /// answer.
     pub fn lets_go(&self) {
         self.let_go.send(()).expect("the stand-in holds a watch");
     }
@@ -255,10 +286,23 @@ impl StandIn {
 /// The words it refuses a watch in.
 pub const NOT_READY: &str = "it is starting";
 
+/// The machine it says it put every steer on.
+pub const MACHINE: &str = "skiff";
+
+/// The addresses it steers otherwise than by answering at once: one it
+/// takes the steer for and hangs up on without a word, one it holds the
+/// steer for until the case lets it go, and one no session goes by, which
+/// it refuses in `NOBODY`.
+pub const HUNG_UP_ON: &str = "GULL";
+pub const HELD: &str = "HERON";
+pub const NOBODY_BY: &str = "FINCH";
+pub const NOBODY: &str = "no session goes by FINCH now";
+
 fn answer(stream: UnixStream, stand_in: &StandIn, taken: Instant) {
     let (said_to, heard) = (&stand_in.said_to, &stand_in.heard);
     let mut out = stream.try_clone().expect("its stream");
-    for line in BufReader::new(stream).lines() {
+    let mut lines = BufReader::new(stream).lines();
+    while let Some(line) = lines.next() {
         let Ok(asked) = serde_json::from_str::<Value>(&line.unwrap_or_default()) else {
             return;
         };
@@ -293,6 +337,19 @@ fn answer(stream: UnixStream, stand_in: &StandIn, taken: Instant) {
             Some("get") => json!({"id": id, "records": [
                 {"key": "session:a", "title": "A", "cwd": "/home/joel/a"}
             ]}),
+            Some("steer") => match asked["address"].as_str() {
+                Some(HUNG_UP_ON) => return,
+                Some(NOBODY_BY) => {
+                    json!({"id": id, "error": {"code": "refused", "message": NOBODY}})
+                }
+                held => {
+                    if held == Some(HELD) {
+                        let held = stand_in.held.lock().expect("the steer it holds");
+                        held.recv().expect("the test lets it go");
+                    }
+                    json!({"id": id, "steered": {"machine": MACHINE}})
+                }
+            },
             _ => json!({"id": id, "error": {"code": "unknown-ask"}}),
         };
         let said = answer.is_null() || writeln!(out, "{answer}").is_ok();
@@ -309,7 +366,15 @@ fn answer(stream: UnixStream, stand_in: &StandIn, taken: Instant) {
         if let Some((which, _)) = watch {
             stand_in.done(which);
         }
-        if hangs_up || !said {
+        if hangs_up {
+            return;
+        }
+        if !said {
+            // Its asker hung up. A node reads on all the same, so what was
+            // written before the hang-up is still heard, and none answered.
+            let written = lines.by_ref().map_while(Result::ok);
+            let asks = written.filter_map(|line| serde_json::from_str::<Value>(&line).ok());
+            heard.lock().expect("what it heard").extend(asks);
             return;
         }
     }

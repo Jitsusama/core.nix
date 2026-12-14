@@ -9,7 +9,11 @@
   when it said it, on one line and cut where its writer cut none, a landing newer than its
   own line said in its place, the step and the landing its own words took the place of
   folded, a landing with no words taking no place, and the sessions
-  together as the launcher's vocabulary says them; what a session is for, the purpose of
+  together as the launcher's vocabulary says them; a review a session approved for him
+  is listed with the one ask that takes it back, never waits in To Try, is taken back by
+  an answer steered to the session that approved and found by its landing alone, says why
+  where that can't be sent, and reads taken back once any saying of it says so;
+  what a session is for, the purpose of
   the mission on its record and never of its presence's own, with no mark in it that hides
   or turns a line, is its row's note after what it asks him, one out of reach saying only
   that, and its drawer's prose where it asks him nothing at length and stands at no top,
@@ -119,16 +123,20 @@
   since when and its last figures left standing, and the agents' slice read only
   while a page or a drawer shows a hold; and Carried is a place of its own, made as
   the contract writes it from the node's carries: a carry stuck or refused leading in
-  the alert's role and the rest newest first, each named as its cell's row is and
-  stepping in to that cell's page where the realm holds it, fifty at the most, its
+  the alert's role, then one too long on its way in the warning's, and the rest
+  newest first, each named as its cell's row is, else by its quest, and
+  stepping in to that cell's page where the realm holds it, fifty at the most, the
+  last then saying how many more and offering nothing, its
   headline counting them by how they stand and saying none on a day of none; a name
   asked on the socket is answered from the loop's realm with its network's place,
-  letter for letter, or as no network's, and says so by that name where no loop
+  letter for letter, or as no network's, or as not to be told while no network is
+  heard, one by no name answered at once, and says so by that name where no loop
   answers in time; and a cell whose ask he put off keeps the ask as its row's note
-  while it stands as it would wanting nothing; a talk of his still on its way says
+  while it stands as it would wanting nothing, but where it is stuck or out of
+  reach; a talk of his still on its way says
   how far it has come first on its cell's row and in its drawer, an ended cell that
-  went by a live one's address says no answer, the unread lead Lately newest first
-  with a time ahead of the clock as now and one with none last, Home leaves the
+  went by a live one's address says neither, the unread lead Lately newest first
+  and one with no time last, Home leaves the
   count out at none, and the bounds at a thousand and five thousand cells are held
   with one cell in ten holding an answer he hasn't read
 ''

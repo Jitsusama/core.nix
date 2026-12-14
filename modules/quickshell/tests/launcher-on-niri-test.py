@@ -4363,7 +4363,7 @@ def test_now_says_while_the_work_network_isnt_answering_and_forgets_it_once_it_i
                 shown["path"][-1:] == ["Now"] and "not answering" in reading(shown, "Work Network")
             )
         )
-        # Its service back, the piece stops ailing and the margin lets its mark go, as the
+        # Its service back, the piece stops ailing and the margin lets it go, as the
         # next status asked says so, its line dims in Now still held, and Now opened afresh
         # lists it no more.
         healed = shell.mark()
@@ -4372,12 +4372,12 @@ def test_now_says_while_the_work_network_isnt_answering_and_forgets_it_once_it_i
         since: list[str] = []
         deadline = time.monotonic() + launcher_on_niri.WAITING.total_seconds()
         while not healed_in(since):
-            assert time.monotonic() < deadline, f"since the heal: {since}"
+            assert time.monotonic() < deadline, (
+                f"since the heal: {[report[:160] for report in since]}"
+            )
             time.sleep(ASKED_AGAIN)
             since = [
-                report[:160]
-                for report in shell.said_since(healed)[0]
-                if not report.startswith("showing")
+                report for report in shell.said_since(healed)[0] if not report.startswith("showing")
             ]
         # The held step is made again as its source refreshes, so the line dims at once;
         # it had stayed lit until something else made Now again, past 30 s in one of four
@@ -4403,29 +4403,30 @@ def test_now_says_while_the_work_network_isnt_answering_and_forgets_it_once_it_i
         warp_forgotten(said)
 
 
-def test_a_marks_click_draws_now_from_what_was_kept_on_its_row(shell: Shell) -> None:
-    """A click on a margin mark draws Now as the closed launcher kept it, landing on its row.
+# A thing's drawing is a square of this many of its own pixels (Marks.js's SQUARE).
+SQUARE = 24
+
+
+def test_a_things_click_draws_now_from_what_was_kept_on_its_row(shell: Shell) -> None:
+    """A click on a thing in the margin's corner draws Now as the closed launcher kept it.
 
     It opened Now whole, as nothing but a chord's place was drawn from what was kept: Joel's
     clicks took 51 and 89 ms to the screen, 19 and 34 of it making Now again (2026-11-17, 10:07
-    and 10:21). Now is kept while a look waits, and the look is cleared and the mark lit before
-    the click, so its first frame lands on the mark's row, with For You's saying nothing waits,
-    only if Now's rows are listed as they stand rather than as last made. The Work Network's mark,
-    alone in the margin once the look's is gone, is centred along the top.
+    and 10:21). Now is kept while a look waits, and the look is cleared and Do Not Disturb turned
+    on before the click, so its first frame lands on the moon's row, with For You's saying
+    nothing waits, only if Now's rows are listed as they stand rather than as last made. The
+    moon, alone in the corner, stands at the top of the screen's right half, whole on it.
     """
     look = now_kept_while_a_look_waits(shell)
-    said = Path(os.environ["HOME"]) / "warp-cli"
-    contract = Path(os.environ["WARP_CONTRACT"])
-    said.mkdir()
+    quiet = " ".join(["qs", "-p", str(shell.folder), "ipc", "call", "quiet", "toggle"])
     lit = shell.mark()
-    shutil.copyfile(contract / "daemon-down.json", said / "status.error.json")
+    shell.as_account(quiet)
     try:
-        cells: list[int] = []
+        stood: list[Json] = []
 
         def alone(rest: str) -> bool:
-            drawn = json.loads(rest)
-            cells[:] = [glyph["cell"] for glyph in drawn]
-            return [glyph["mark"] for glyph in drawn] == ["tunnel"]
+            stood[:] = [thing for thing in json.loads(rest) if thing["at"] is not None]
+            return [(thing["mark"], thing["as"]) for thing in stood] == [("quiet", "thing")]
 
         shell.reported("sets margin ", alone, lit)
         # Said once its frame is handed to niri, so the click lands on a surface that's there.
@@ -4433,7 +4434,12 @@ def test_a_marks_click_draws_now_from_what_was_kept_on_its_row(shell: Shell) -> 
         timed = json.loads(shell.as_account(shell.ipc("openings")))
         before = max((one["nth"] for one in timed), default=0)
         output = json.loads(shell.as_account("niri msg --json focused-output"))["logical"]
-        shell.click(output["width"] // 2, cells[0] // 2)
+        (left, top), side = stood[0]["at"], SQUARE * stood[0]["pixel"]
+        assert top >= 0, f"the moon stands above the screen's top: {stood[0]}"
+        assert output["width"] / 2 < left <= output["width"] - side, (
+            f"the moon isn't in the corner of a screen {output['width']} wide: {stood[0]}"
+        )
+        shell.click(round(left + side / 2), round(top + side / 2))
         opened: list[Json] = []
 
         def came(_: Json) -> bool:
@@ -4444,13 +4450,14 @@ def test_a_marks_click_draws_now_from_what_was_kept_on_its_row(shell: Shell) -> 
         try:
             shell.launcher_until(came)
         except (AssertionError, launcher_on_niri.ShowingError) as missed:
-            failed = f"the click on the mark at its cell {cells[0]} opened nothing"
+            failed = f"the click on the moon at {stood[0]['at']} opened nothing"
             raise type(missed)(failed) from missed
         assert opened[0]["into"] == "on", f"the click didn't open Now: {opened[0]}"
         assert opened[0].get("kept"), f"the click opened Now whole: {opened[0]}"
         first = opened[0].get("shown") or {"keys": [], "at": -1}
         landed = first["keys"][first["at"]] if 0 <= first["at"] < len(first["keys"]) else None
-        assert landed == "on:tunnel", f"the first frame didn't land on the mark's row: {first}"
+        # Its row in Now is the launcher's own for Do Not Disturb (Now.qml's `same`).
+        assert landed == "session:quiet", f"the first frame didn't land on the moon's row: {first}"
 
         def filled_in(shown: Json) -> bool:
             return came(shown) and "filled" in opened[0]
@@ -4463,13 +4470,13 @@ def test_a_marks_click_draws_now_from_what_was_kept_on_its_row(shell: Shell) -> 
         shell.launcher_until(
             lambda shown: (
                 shown["path"][-1:] == ["Now"]
-                and (shown["selected"] or {}).get("name") == "Work Network"
+                and (shown["selected"] or {}).get("name") == "Do Not Disturb"
             )
         )
         shell.close_launcher()
     finally:
         look.unlink()
-        warp_forgotten(said)
+        shell.as_account(quiet)
 
 
 def now_kept_while_a_look_waits(shell: Shell) -> Path:
@@ -4505,8 +4512,10 @@ def healed_in(reports: list[str]) -> bool:
     if "work network ails false" not in reports:
         return False
     after = reports[reports.index("work network ails false") :]
-    held = [report for report in after if report.startswith("holds margin")]
-    return bool(held) and "tunnel" not in held[-1].split()
+    held = [report for report in after if report.startswith("sets margin ")]
+    return bool(held) and all(
+        thing["mark"] != "tunnel" for thing in json.loads(held[-1].removeprefix("sets margin "))
+    )
 
 
 def warp_said(**settings: object) -> Path:

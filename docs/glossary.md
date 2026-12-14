@@ -174,6 +174,8 @@ the queue and conclude. The trees, checkouts and changes agents work in are
 | landing | what a session finished and handed Joel: a merged change, a built plan or a hand-off, at its ref, with a line saying what to try | fruiting body | presence `landings` |
 | Landed | the group of landings in Agents, named for its state as Unread and Recent are | | `agents:landed` |
 | read | a landing Joel has seen, by its drawer or Return, which leaves For You for its History, as mail he has opened is read | | `agents:landed`'s mark |
+| approval | a review a session approved on a change for Joel, said as a landing of its own so he sees it was made and can take it back | | a landing's `approval` |
+| withdraw | taking back an approval: asked of the session that made it, which dismisses the review on its host and says how that went; the launcher takes the session's word for it and says so | | `agents:landed`'s act, `:withdraw` |
 | Journey | a quest's dated log of what happened | | `quest journal` |
 | open-quests list | what every quest that hasn't ended leaves open, written each hour into a folder another machine is sent, for a record of open work kept there: each quest's id, title, active sessions and unticked lines, and no other word of its documents; with it, what the person said these last three days to sessions on open quests listed with their lines, as the harness records it, and when and to which session he said a line where no quest was loaded, with none of its words | | `open-quests write`, `jitsusama.open-quests.into` |
 | open-work page | the record of open work kept on another machine, laid as a page of this machine's sites from the plain text that machine sends back, every character escaped so the page shows its words and runs nothing; it says when the record came, that none has come since once that is two hours past, and why one sent since can't be shown; the last whole record it keeps is what `open-work` says in a terminal, its count and where the work sits or the whole of it | | `open-work-page lay`, the sites' `open-work/`, `open-work show`, `open-work list`, `omni mycelium open-work`, the launcher's Open Work, which opens the page and says at its side how many items no live cell holds |
@@ -409,10 +411,15 @@ screens themselves are the machine's, in Machine.
 | Marked Away | the piece lit while this desktop's away mark says Joel is away from it, which holds the want bell and the knock, his safe word's knock apart where the machine sets a knock's sound and sets the word's sender no level under a card | | `on:away` |
 | dictation | what Joel says, typed where the focus is, while he holds Super+D or after Return on its row | | `modules/dictation`, `Dictated.qml` |
 | question | what the desktop asks Joel: a centred box for a password or a yes, or the file chooser's which file, or where to save | | `Polkit.qml`, `Askpass.qml`, the file chooser's `said` |
-| mark | one drawn symbol, such as each one in the margin | glyph, icon | `glyphs.nix` |
-| margin | the row of marks at the top of the screen saying what's true now | corner | `Margin.qml`, `margin.pieces`, `Pieces.qml` |
+| mark | one drawn symbol, such as each one in the launcher's foot | glyph, icon | `glyphs.nix` |
+| margin | what the top of the screen says of the state Joel is in: the things standing in its corner, and the count of letters the cat lays beside her with whether somebody waits on one | | `Margin.qml`, `MarginSays.qml`, `margin.pieces`, `Pieces.qml` |
+| corner | the top right of the gap above the windows, a step inside their edge, where the margin's things stand | | `Marks.js`'s `laid` |
+| corner's thing | a small picture of the thing itself, standing in the corner while it's so: a camera, a microphone, a screen, a moon or a battery | | `things.nix`, `Theme.made` |
+| letter | a letter lying on the cat's ledge, one for each thing that's for Joel, four at most | | `MarginSays.letters`, `things.nix`'s `letter` |
 | margin's cat | the small cat sitting in the gap above the column Joel is in, which says nothing | | `modules/margin-cat`, `MarginCat.qml`, `MarginCatScreen.qml` |
-| margin's puppy | a second small animal for the margin beside the cat, drawn in the theme but not yet shown | | `glyphs.nix`'s `puppySitting`, `puppyBowing` and `puppyWalkingA` to `D` |
+| margin's puppy | a second small animal in the gap beside the cat, which visits her at play and stands on duty | | `MarginCatPuppy.js`, `MarginCatLetters.js`, `animals.nix`'s `puppySitting`, `puppyBowing` and `puppyPawsUp` |
+| puppy on duty | the margin's puppy standing with its forepaws on the first letter beside the cat while somebody waits on Joel's answer, until he answers or sends it off | | `MarginSays.waited`, `MarginCatLedge.qml` |
+| cat's ledge | the stretch of her window's top edge beside the cat's seat where her letters lie and the puppy on duty stands | | `MarginCatLedge.qml`, `MarginCatLetters.js`'s `laid` |
 | meter | a level shown while it changes, such as the volume | overlay | `Meter.qml` |
 | card | the one frame the launcher and the arrival line's notice are drawn in, all it holds the inset from its edge | | `Card.qml` |
 | drawer | the card's continuation out of its right side, a plate about the selected row: what it has beyond its one line | | `Drawer.qml`, a row's `drawer` |

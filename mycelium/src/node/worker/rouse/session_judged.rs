@@ -25,7 +25,7 @@ fn may_name(word: &str) -> bool {
 }
 
 /// A session of this machine's, as a line is judged against it.
-pub(super) struct Seat {
+pub(super) struct SessionJudged {
     pub(super) session: String,
     pub(super) addresses: Vec<String>,
     pub(super) groups: Vec<String>,
@@ -107,7 +107,7 @@ impl Reach {
     }
 }
 
-impl Seat {
+impl SessionJudged {
     pub(super) fn of(session: &Session) -> Self {
         let addresses = goes_by(session);
         let groups: Vec<String> = (session.presence.get("groups"))
@@ -224,7 +224,7 @@ struct Rank {
 struct Held<'a> {
     session: &'a Session,
     /// Its seat, where it is one of this machine's.
-    seat: Option<Seat>,
+    judged: Option<SessionJudged>,
     reach: Reach,
     /// What it goes by.
     names: Vec<String>,
@@ -242,13 +242,14 @@ type Ends = [(Timestamp, Vec<String>)];
 
 impl<'a> Held<'a> {
     fn of(session: &'a Session, here: Here<'_>) -> Self {
-        let seat = (session.machine == here.0).then(|| Seat::of(session));
-        let names = (seat.as_ref()).map_or_else(|| goes_by(session), |seat| seat.addresses.clone());
+        let judged = (session.machine == here.0).then(|| SessionJudged::of(session));
+        let names =
+            (judged.as_ref()).map_or_else(|| goes_by(session), |judged| judged.addresses.clone());
         let written =
             (session.presence.get("at").and_then(Value::as_str)).and_then(|at| at.parse().ok());
         Self {
             session,
-            seat,
+            judged,
             reach: Reach::of(session, here),
             names,
             written,
@@ -307,13 +308,13 @@ impl Leads {
 pub(super) fn read<'a>(
     sessions: impl Iterator<Item = &'a Session>,
     here: Here<'_>,
-) -> (Vec<Seat>, Leads) {
+) -> (Vec<SessionJudged>, Leads) {
     let held: Vec<_> = sessions.map(|session| Held::of(session, here)).collect();
     let ended = |one: &Held<'_>| (one.reach == Reach::Ended).then_some(one.written).flatten();
     let ends: Vec<_> = (held.iter())
         .filter_map(|one| Some((ended(one)?, one.names.clone())))
         .collect();
-    let (mut seats, mut said, mut names) = (Vec::new(), HashMap::new(), Vec::new());
+    let (mut ours, mut said, mut names) = (Vec::new(), HashMap::new(), Vec::new());
     for one in held {
         let rank = Rank {
             reach: one.reach,
@@ -328,16 +329,16 @@ pub(super) fn read<'a>(
         }
         let lends = |name: &&String| !one.left(&ends, |took| took.eq_ignore_ascii_case(name));
         let mut its: Vec<String> = one.names.iter().filter(lends).cloned().collect();
-        seats.extend(one.seat);
+        ours.extend(one.judged);
         if one.reach > Reach::Ended {
             its.push(one.session.id.clone());
             names.push((one.reach, its));
         }
     }
-    for seat in &mut seats {
-        seat.led_by(&names);
+    for judged in &mut ours {
+        judged.led_by(&names);
     }
-    (seats, Leads { said })
+    (ours, Leads { said })
 }
 
 #[cfg(test)]
@@ -346,7 +347,7 @@ mod tests {
 
     use serde_json::{Value, json};
 
-    use super::{Reach, Seat};
+    use super::{Reach, SessionJudged};
     use crate::node::worker::tests::presence;
     use crate::store::Presence;
 
@@ -425,14 +426,14 @@ mod tests {
     }
 
     /// Session 05f6 of skiff as a seat, saying `leader` leads it.
-    fn led_by(leader: &str) -> Seat {
+    fn led_by(leader: &str) -> SessionJudged {
         let mut said = presence("05f6", "3WRKR5");
         said["orchestratedBy"] = json!(leader);
-        seated(said)
+        judged(said)
     }
 
     /// Session 05f6 of skiff as a seat, its presence saying `said`.
-    fn seated(said: Value) -> Seat {
+    fn judged(said: Value) -> SessionJudged {
         let presence = Presence {
             session: "05f6".to_owned(),
             body: Arc::new(said),
@@ -440,7 +441,7 @@ mod tests {
             lives: true,
             unreachable_since: None,
         };
-        Seat::of(&crate::mesh::session(&presence, "skiff").expect("a session"))
+        SessionJudged::of(&crate::mesh::session(&presence, "skiff").expect("a session"))
     }
 
     // A seat goes by what its presence is judged by, as its node's
@@ -455,7 +456,7 @@ mod tests {
         let listed: Vec<String> = std::iter::once("3WRKR5".to_owned()).chain(older).collect();
         said["addresses"] = json!(listed);
 
-        let session = seated(said);
+        let session = judged(said);
 
         for name in ["3wrkr5", "PAST08", "PAST70"] {
             assert!(session.goes_by(name), "it goes by {name}");

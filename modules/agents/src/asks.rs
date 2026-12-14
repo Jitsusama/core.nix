@@ -235,13 +235,13 @@ impl Asks {
                 searching.waited.remove(&number);
                 // What it asked by rides back, so its asker can tell
                 // which of its asks went unanswered.
-                let by = if said["ask"] == named::ASK {
-                    "network"
+                let (by, what) = if said["ask"] == named::ASK {
+                    ("network", "name")
                 } else {
-                    "words"
+                    ("words", "search")
                 };
                 return json!({by: said[by], "error": {"code": "unanswered",
-                    "message": "the search wasn't answered in time"}});
+                    "message": format!("the {what} wasn't answered in time")}});
             }
             searching = self
                 .found
@@ -254,6 +254,11 @@ impl Asks {
     /// The answer to one of the places' own asks; none for any other.
     fn answer(&self, said: &Value, now_ms: i64) -> Option<Value> {
         let ask = said["ask"].as_str()?;
+        // An ask by no name is no network's, which needs no realm to
+        // say, so it neither wakes the loop nor waits on it.
+        if ask == named::ASK && named::asked(said).is_none() {
+            return Some(json!({ "network": null }));
+        }
         // Both are answered by the loop, from the realm it makes.
         if ask == "search" || ask == named::ASK {
             return Some(self.search(said, SEARCH_WAITS));
@@ -503,6 +508,26 @@ pub(crate) mod tests {
             (&unnamed["network"], &unnamed["error"]["code"]),
             (&json!("repo.kelp"), &json!("unanswered")),
             "a name asked on the same road says so by its name where no loop answers"
+        );
+        assert_eq!(
+            unnamed["error"]["message"], "the name wasn't answered in time",
+            "in words of a name, not of a search"
+        );
+        let before = woken.load(Ordering::SeqCst);
+        for none in [
+            json!({"ask": "named"}),
+            json!({"ask": "named", "network": 7}),
+        ] {
+            assert_eq!(
+                asks.answer(&none, 0),
+                Some(json!({ "network": null })),
+                "an ask by no name is no network's, said at once"
+            );
+        }
+        assert_eq!(
+            woken.load(Ordering::SeqCst),
+            before,
+            "and it neither wakes the loop nor waits on it"
         );
         assert!(
             asks.searched().is_empty(),

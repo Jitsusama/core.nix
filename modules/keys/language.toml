@@ -1335,6 +1335,17 @@ changes = true
 range = true
 costly = true
 
+# A review a session approved for him taken back: a landed approval's
+# Withdraw. Its author is told, which can't be taken back, so it's costly.
+# It's not :undo, whose `u` would take a review back at once where he
+# meant his last change put back (a council, 2026-12-14).
+[acts.withdraw]
+command = "withdraw"
+short = "wit"
+kinds = ["list"]
+changes = true
+costly = true
+
 # A person kept at the top of their place, or with ! no longer. Favourite.
 [acts.favourite]
 command = "favourite"

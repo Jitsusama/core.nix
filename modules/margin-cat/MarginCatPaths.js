@@ -2,16 +2,16 @@
 // screen's workspaces stacked one above another at niri's gap, as niri lays
 // them out, and the cat getting about them as a cat would. It walks along
 // the tops of their columns, leaps each gap between two, climbs their
-// sides, finds its way up through them (MarginCatRoutes.js), and hops
-// across the margin's marks one at a time (Joel, 2026-11-13: "it should
-// stay on top of the previous workspaces window ... i also want it to
-// climb up, which will require it pathfinding through the spaces between
-// windows"; "when crossing across gaps between windows, the kitty should
-// jump, is also should crawl above icons at the top middle, or do
-// something convincing to show it is having to engage with them"; VKCF3Z
-// 3d799798 for the hops). A way is a run of beats (MarginCatWays.js), each
-// a pose of the theme's own, and frame() says where it is at each moment
-// of one.
+// sides and finds its way up through them (MarginCatRoutes.js) (Joel,
+// 2026-11-13: "it should stay on top of the previous workspaces window ...
+// i also want it to climb up, which will require it pathfinding through
+// the spaces between windows"; "when crossing across gaps between windows,
+// the kitty should jump"). It hopped across the margin's marks at the top
+// centre too, until the row of them went (Joel, 2026-12-14: "I am not a
+// fan of the icons on the top of my screen"); what stands in the corner
+// now it keeps off by where it sits and plays (MarginCat.js's sits). A way
+// is a run of beats (MarginCatWays.js), each a pose of the theme's own,
+// and frame() says where it is at each moment of one.
 .pragma library
 .import "MarginCat.js" as MarginCat
 .import "MarginCatRoutes.js" as Routes
@@ -23,13 +23,6 @@
 // How far above the higher end a leap rises, in its cells, but one across
 // a gap between columns (Ways.across).
 const RISES = 1;
-// At the marks: how long it bats the first before it hops on, and how
-// long it perches crouched on each, about PERCHES and never the same
-// twice running, by PERCHED_BY either side, so across them it goes no
-// quicker than it walks and never reads as a dash (VKCF3Z 3d799798).
-const BATS = 400;
-const PERCHES = 300;
-const PERCHED_BY = 0.25;
 
 const holds = Ways.holds;
 
@@ -63,74 +56,15 @@ function columns(tiles, dy) {
     })).sort((one, other) => one.left - other.left);
 }
 
-// Where the margin's `count` marks are across a screen `across` wide, each
-// in a square cell `each` wide from the screen's top, touching and centred
-// on it, its ink the middle half of its cell: `from` and `to`, or null for
-// none.
-function marks(count, across, each) {
-    const reach = (count * each) / 2;
-    return count > 0 ? { from: across / 2 - reach, to: across / 2 + reach, each, count } : null;
-}
-
 // `x` kept on the screen, where its width is given; a walk worked out
 // alone, with no screen, is held only at the left.
 function onScreen(x, at) {
     return Math.min(Math.max(x, 0), (at.across ?? Infinity) - at.wide);
 }
 
-// Across the margin's marks (marks()) the way `dir` goes, from half a
-// mark's cell before them: it bats the first, hops onto each in turn and
-// perches there crouched, its paws on the mark's ink and only its head
-// above the screen, and hops down past the last where `onto` has it
-// from the `x` just past them: { x, y }, and the `side` of a window it
-// hangs on there, if any. Given the mark it's under, `from`, it hops
-// straight up onto that one instead, and on from there.
-function perches(way, dir, onto, from) {
-    const at = way.at;
-    const lit = at.marks;
-    const perched = lit.each / 4 + 2 * at.cell - at.tall;
-    let first = 0;
-    if (from === undefined) {
-        holds(way, "bats", BATS);
-        holds(way, "crouches", MarginCat.CROUCHES);
-    } else {
-        first = dir > 0 ? from : lit.count - 1 - from;
-        // Up there already, as the windows changed on its way across,
-        // it goes on with no crouch.
-        if (way.y > perched + at.cell) {
-            holds(way, "crouches", MarginCat.CROUCHES);
-        }
-        Ways.leap(way, { x: way.x, y: perched }, RISES, "hops");
-    }
-    for (let i = first; i < lit.count; i++) {
-        const mark = dir > 0 ? i : lit.count - 1 - i;
-        const middle = lit.from + (mark + 0.5) * lit.each;
-        Ways.leap(way, { x: middle - at.wide / 2, y: perched }, RISES, "hops");
-        holds(way, "perches", PERCHES * (1 + PERCHED_BY * Math.sin(2.4 * (i + 1))));
-    }
-    const off = onto(dir > 0 ? lit.to + lit.each / 2 : lit.from - at.wide - lit.each / 2);
-    if (off.side) {
-        // Over a window's side under them, and down onto it, clear of
-        // the window's corner.
-        Ways.leap(way, { x: off.x, y: perched }, RISES, "hops");
-        Ways.clings(way, off.side, 1);
-        Ways.leap(way, off, 0, "hops");
-    } else if (off.y - perched > 2 * at.tall) {
-        // Nothing near under it past them: off level, and a fall.
-        Ways.leap(way, { x: off.x, y: perched }, RISES, "hops");
-        Ways.falls(way, off);
-        holds(way, "lands", MarginCat.LANDS);
-        holds(way, "shakes", Falls.SHAKES);
-    } else {
-        Ways.leap(way, off, RISES, "hops");
-        holds(way, "lands", MarginCat.LANDS);
-    }
-}
-
 // Along the tops of `cols` from where it is to `x`: each gap between two
-// columns it passes is leapt, a crouch before and after, and the `lit`
-// marks (marks()) are hopped across (perches()).
-function along(way, x, cols, lit) {
+// columns it passes is leapt, a crouch before and after.
+function along(way, x, cols) {
     const at = way.at;
     const dir = Math.sign(x - way.x);
     if (dir === 0) {
@@ -153,40 +87,17 @@ function along(way, x, cols, lit) {
                 to: { x: dir > 0 ? next : next - at.wide, y: Routes.stands(ordered[i].top, at) } });
         }
     }
-    if (lit) {
-        const left = lit.from - at.wide - lit.each / 2;
-        const right = lit.to + lit.each / 2;
-        const before = dir > 0 ? left : right;
-        const past = dir > 0 ? right : left;
-        // Passing their ink at all, it hops across them, from half a
-        // mark's cell before them or from where it is if nearer.
-        const sweeps = Math.min(way.x, x) < lit.to - lit.each / 4
-            && Math.max(way.x, x) + at.wide > lit.from + lit.each / 4;
-        if (sweeps) {
-            const start = (before - way.x) * dir >= 0 ? before : way.x;
-            // A gap under the marks it hops across on them.
-            const low = Math.min(start, past);
-            const high = Math.max(start, past) + at.wide;
-            stops.splice(0, stops.length, ...stops.filter(stop =>
-                Math.max(stop.at, stop.to.x) + at.wide <= low
-                || Math.min(stop.at, stop.to.x) >= high));
-            stops.push({ at: start, kind: "perches" });
-        }
-    }
     stops.sort((one, other) => (one.at - other.at) * dir);
     for (const stop of stops) {
-        // Past the marks already, hopping down beyond them.
+        // Past where it would leap from already, it goes on from where
+        // it is rather than back to it.
         if ((stop.at - way.x) * dir < 0) {
             continue;
         }
         Ways.goes(way, stop.at, ground(stop.at));
-        if (stop.kind === "leaps") {
-            holds(way, "crouches", MarginCat.CROUCHES);
-            Ways.across(way, stop.to, undefined, Ledges.ceiling(cols, way, stop.to, at.wide));
-            holds(way, "lands", MarginCat.LANDS);
-        } else {
-            perches(way, dir, past => ({ x: past, y: ground(past) }));
-        }
+        holds(way, "crouches", MarginCat.CROUCHES);
+        Ways.across(way, stop.to, undefined, Ledges.ceiling(cols, way, stop.to, at.wide));
+        holds(way, "lands", MarginCat.LANDS);
     }
     Ways.goes(way, x, ground(x));
 }
@@ -200,9 +111,9 @@ function arrives(way, to) {
 }
 
 // Along a route's `stops` (MarginCatRoutes.js) over `now`'s columns from
-// the first, where it is, past the `lit` marks: up and down sides, along
-// ledges and tops, over edges and across gaps with a leap.
-function follows(way, stops, now, lit) {
+// the first, where it is: up and down sides, along ledges and tops, over
+// edges and across gaps with a leap.
+function follows(way, stops, now) {
     let was = stops[0];
     for (const [i, stop] of stops.entries()) {
         const onto = { x: stop.x, y: stop.y };
@@ -218,26 +129,9 @@ function follows(way, stops, now, lit) {
             Ways.clings(way, stop.side, dir);
             Ways.climb(way, now[was.c], stop.y, RISES / 2);
         } else if (stop.how === "goes") {
-            // A ledge has no gaps to leap and no marks over it, and no
-            // columns given, it walks at the height it's at.
-            along(way, stop.x, stop.row === 0 ? now : [], stop.row === 0 ? lit : null);
-        } else if (stop.perches && was.kind === "ledge") {
-            // Along its top to the marks over its end, across them, and
-            // down onto its window's side under them.
-            const before = stop.perches > 0 ? lit.from - way.at.wide - lit.each / 2
-                : lit.to + lit.each / 2;
-            way.facing = stop.perches;
-            if ((before - way.x) * stop.perches > 0) {
-                Ways.goes(way, before, way.y);
-            }
-            perches(way, stop.perches, () => stop);
-        } else if (stop.perches) {
-            // Up from under the marks onto the one it's under, and across.
-            const beneath = Math.floor((way.x + way.at.wide / 2 - lit.from) / lit.each);
-            way.turn = 0;
-            way.facing = stop.perches;
-            perches(way, stop.perches, past => ({ x: past, y: stop.y }),
-                Math.min(Math.max(beneath, 0), lit.count - 1));
+            // A ledge has no gaps to leap, and no columns given, it
+            // walks at the height it's at.
+            along(way, stop.x, stop.row === 0 ? now : []);
         } else if (stop.how === "over") {
             Ways.clings(way, stop.side, 1);
             Ways.leap(way, onto, RISES / 2, "over");
@@ -271,15 +165,14 @@ function follows(way, stops, now, lit) {
 }
 
 // Its last steps to its seat `to` from the ledge a route left it on: along
-// the tops past the `lit` marks, its seat on one, or along its ledge; or,
-// `to` the way onto a floating window (Floats.onto), to where it gets on
-// (`via`) and on.
-function seats(way, to, now, lit) {
+// the tops, its seat on one, or along its ledge; or, `to` the way onto a
+// floating window (Floats.onto), to where it gets on (`via`) and on.
+function seats(way, to, now) {
     const plan = to.via ? to : null;
     const goes = plan?.via ?? to;
     const tops = !Routes.floored(now, goes, way.at)
         && (Routes.standing(now, goes, way.at)?.row ?? 0) === 0;
-    along(way, goes.x, tops ? now : [], tops ? lit : null);
+    along(way, goes.x, tops ? now : []);
     if (plan) {
         Floats.lands(way, plan);
     } else {
@@ -301,10 +194,9 @@ function comesUp(way, first) {
 }
 
 // A walk along the margin from `from` to its seat `to`, each { x, y }, over
-// `at`'s `cols` (columns()) and past its `marks`: it turns its head the
-// way it goes, thinks `pause` ms, draws back a cell crouched, and walks,
-// as MarginCat.js's walk says, leaping each gap and hopping across the
-// marks on the way. `hurried`, its seat moved under it, it neither thinks
+// `at`'s `cols` (columns()): it turns its head the way it goes, thinks
+// `pause` ms, draws back a cell crouched, and walks, as MarginCat.js's
+// walk says, leaping each gap on the way. `hurried`, its seat moved under it, it neither thinks
 // nor crouches, and turns only to go back the way it came from `facing`.
 // Where the windows changed under it, it's first shoved clear, or grabs
 // an edge or falls (MarginCatFalls.js), and sets off from there. Null
@@ -365,14 +257,7 @@ function onward(way, to, at) {
         Floats.off(way, cols, goal, at);
         Floats.clears(way, cols, at);
     }
-    let start = stays ? { kind: "floats" } : Falls.settle(way, cols, at);
-    if (start.kind === "perched") {
-        way.turn = 0;
-        way.facing = Math.sign(to.x - way.x) || way.facing || 1;
-        perches(way, way.facing, past => Falls.under({ x: past, y: way.y }, cols, at),
-            start.mark);
-        start = Falls.settle(way, cols, at);
-    }
+    const start = stays ? { kind: "floats" } : Falls.settle(way, cols, at);
     const tops = stays || Routes.alongTops(start, goal, cols, at);
     let stops = tops || start.kind === "below" ? null : Routes.route(start, goal, cols, at);
     if (start.kind === "below") {
@@ -393,9 +278,9 @@ function onward(way, to, at) {
         holds(way, "crouches", MarginCat.CROUCHES, { x: onScreen(way.x - back, at), y: way.y });
     }
     if (stops !== null) {
-        follows(way, stops, cols, at.marks);
+        follows(way, stops, cols);
     }
-    seats(way, plan ?? to, stays ? [] : cols, at.marks);
+    seats(way, plan ?? to, stays ? [] : cols);
     // Along a floating window's top, it's over the tiled windows behind
     // the whole way (MarginCat.above).
     if (stays) {

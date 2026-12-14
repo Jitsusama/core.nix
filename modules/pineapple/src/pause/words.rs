@@ -4,6 +4,10 @@
 
 use terminal_kit::layout::{blanked, spaced};
 
+mod names;
+
+pub(super) use names::{machine, near, whole};
+
 pub(super) fn and(names: &[&str]) -> String {
     let plain: Vec<String> = names.iter().map(|name| one_line(name, " ")).collect();
     listed(&plain)
@@ -62,42 +66,6 @@ pub fn typed(word: &str) -> String {
     } else {
         quoted(word)
     }
-}
-
-/// A machine's `name` as a line says it beside words of its own:
-/// plain and on one line, each run of blanks and of what is never
-/// drawn closed ([`closed`]) before it is kept short, so a run
-/// counts as one blank toward what is kept, and as nothing at either
-/// end, and a name of them alone isn't said as the mark of a cut; in
-/// quotes where it is more than a word of letters, digits, dots,
-/// dashes and underscores, as one that was cut is, so a name of more
-/// than a word can't pass for the line's own words, unless it holds
-/// a single quote, which closes those quotes as sh writes one,
-/// though a name that is such a word is said bare, whatever word it
-/// is; and said as nameless where nothing of it is drawn.
-pub(super) fn machine(name: &str) -> String {
-    let plain = cut(closed(name), SAID_MOST);
-    if plain.is_empty() {
-        NAMELESS.to_owned()
-    } else {
-        typed(&plain)
-    }
-}
-
-/// What a machine of whose name nothing is drawn is said as.
-pub(super) const NAMELESS: &str = "a machine with no name to go by";
-
-/// A realm's `name` as a line says it beside words of its own, as
-/// [`machine`] says a machine's: each run of blanks and of what is
-/// never drawn closed before it is kept short, and in quotes where
-/// it is more than such a word, so a realm of more than a word
-/// can't pass for the line's own words or for a second machine's,
-/// unless it holds a single quote, and two that close alike are
-/// said alike, whatever each is drawn as: a character never drawn
-/// closes to a blank, so `work` with one inside is said as two
-/// words. One nothing of which is drawn is said as empty quotes.
-pub(super) fn realm(name: &str) -> String {
-    typed(&cut(closed(name), SAID_MOST))
 }
 
 /// `text` as one word for sh, in single quotes.

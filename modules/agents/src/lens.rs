@@ -518,6 +518,23 @@ mod tests {
             live["side"][0]["said"], "answered",
             "while the live one still says it answered"
         );
+        // The same of a talk still on its way to the live one.
+        let inputs = contract::inputs_but(|realm| {
+            let mut twin = realm["session"]["s-oldc01"].clone();
+            twin["presence"]["addresses"] = json!(["KELP01"]);
+            twin["presence"]["session"] = json!("s-oldk01");
+            realm["session"]["s-oldk01"] = twin;
+            let lines = &mut realm["talk"]["KELP01/talk-1797249000000"]["lines"];
+            lines.as_array_mut().expect("the talk's lines").truncate(1);
+        });
+        let made = contract::made_of(&inputs, "lens/standing/ended", &[]);
+        let row = &made["row:lens/standing/ended:cell:KELP01"]["row"];
+        let live = &contract::made_of(&inputs, "cells", &[])["row:cells:cell:KELP01"]["row"];
+        assert_eq!(
+            (&row["side"][0]["said"], &live["side"][0]["said"]),
+            (&json!("ended"), &json!("delivered")),
+            "how far his talk has come is the live cell's to say, never the ended one's"
+        );
     }
 
     #[test]

@@ -46,9 +46,9 @@ const FULL: &str = "1024 sessions' presences say a mission that is not kept, as 
 /// so the node's own bound can't move alone.
 const TEN_MINUTES: Duration = Duration::from_secs(600);
 
-/// What the log says where it held back `held` lines of a mission
-/// that is not kept and counted them in no such line before, having
-/// said 512 in ten minutes: written here by hand, as that bound is.
+/// What the log says where it has said 512 lines of a mission that is
+/// not kept in ten minutes and held one back `held` times that no
+/// such line of its run counted: written by hand, as that bound is.
 fn held_back(held: usize) -> String {
     format!(
         "this node says no more than 512 lines in ten minutes of a mission that is not kept, \

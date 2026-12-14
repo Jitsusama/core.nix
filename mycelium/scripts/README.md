@@ -737,10 +737,13 @@ no name of their own here), so a red `mycelium-passes-clippy` is
 clippy's or those tests', its last lines saying which; alone and cold
 on a shared machine that day the check took 209 seconds with them and 206
 without. Since 9 December 2026 it runs tests/sources/ with them, the
-tests that read the source alone, at no second more, and
+tests that read the source alone, at no second more.
 tests/written.rs, those that read PROTOCOL.md against what the crate
 makes public, and tests/mission_written.rs,
-which reads the socket's page against what a node keeps of a mission.
+which reads the socket's page against what a node keeps of a mission,
+run in a check of their own that a merge waits for,
+`mycelium-says-its-pages`: its source alone holds the pages, so a head
+of pages alone builds it and no other check that runs a test.
 Since 10 December 2026 a twelfth,
 `mycelium-type-checks-for-a-mac`, type-checks the crate for a Mac on
 Linux (nix/checks.nix says what lay in main for 66 merges without it);

@@ -1,74 +1,63 @@
-// The margin: what's on that Joel would otherwise forget, at the top centre
-// of each screen, without covering a window (docs/design.md, Shape and
-// Kinds, the margin). Each overview piece with a mark that's true right now (the
-// camera, the screen shared or recorded, For You holding what waits on
-// Joel, the battery low, Keep Awake, do not disturb, the microphone muted) is
-// its mark alone, in the gap the windows already leave above them.
-// Nothing true, nothing drawn.
+// The margin: what's true that Joel would otherwise forget, in pictures, in
+// the gap the windows already leave above them, without covering one
+// (docs/design.md, Shape and Kinds, the margin). No words stand there and
+// no row of marks (Joel, 2026-12-14: "I am not a fan of the icons on the
+// top of my screen", "i want a simple screen", "i don't like squinting to
+// make thiyngs out"; and of the letters, the puppy and the corner's
+// things: "i actually like that quite a bit more than what i have now").
 //
-// Each mark stands in a square cell the gap's height, drawn half that
-// (Marks.sized), so it has the same room above, below and either side. The
-// cells touch, and the row is centred on the screen, on the line the
-// launcher is centred on, so it's as far from either side and half as far
-// from where Joel looks as a corner would be; one coming or going moves
-// the rest smoothly to stay centred. A mark is the theme's drawing of it
-// (Theme.drawn), made for this size, where a font's glyph would blur; one
-// with no drawing is its glyph, its ink fitted to the same height.
+// Each overview piece with a mark that's true right now is one of three
+// (Marks.stands). One the theme draws as a made thing stands as that thing
+// in the top right corner of each screen: a camera on its tripod while a
+// program reads one, a microphone while a call hears him, a screen while
+// it's shared or recorded, the moon while notices are held, a battery
+// while it runs low. One that wants him and has no picture is a letter
+// beside the margin's cat, which draws them (modules/margin-cat): this
+// says only how many, and whether somebody waits on his answer to any
+// (MarginSays.qml). The rest, what was left on, is the launcher's to say,
+// in its foot and in Now, as is a want on a machine with no cat to lay
+// its letter. Nothing true, nothing drawn.
 //
-// They read from the right by how much each asks (Marks.js): what's on air
-// rightmost, then what wants Joel, then what was left on.
-// Colour says only how much: strong for what's on air or wants him, muted
-// for what was left on, the alert for what needs him now. Something on air
-// that goes stays a while in its place, muted
-// (jitsusama.quickshell.margin.linger), so a camera let go is still seen to
-// have been on. The marks are lifted off the picture by a shade of their
-// own (jitsusama.theme.wallpaper.marks), centred and tight, so it's the
-// same on every side and stays in the cell, off the windows below.
+// A thing is pixel art on the cat's grid, in shades of the text inside the
+// cat's own outline (Theme.made), each of its pixels a whole one of the
+// screen's, so it's as sharp at 1.5 as at 2, standing on her ground line
+// at her height (Marks.laid). They read from the corner inward by how
+// much each asks, what's on air first, a step inside the windows' edge.
+// What's lit on one says how it stands: its lamp while it's on air, out
+// while a call only rings, and out for a while once it has gone
+// (jitsusama.quickshell.margin.linger),
+// so a camera let go is still seen to have been on; a battery's last
+// charge in the warning, and in the alert once it needs him now.
+//
+// Nothing comes while he types: a letter, and a thing that comes true by
+// itself, waits until the keys have rested
+// (jitsusama.quickshell.margin.rest), and then comes up from behind the
+// windows' edge. What's on air never waits, since it's what others see
+// and hear of him, nor does what his own keys turned on, which he's
+// waiting to see; and anything going goes at once.
 //
 // What each is, in words, and what can be done about it, is the launcher's
-// Now (launcher/Now.qml): Super+O opens it, and clicking a mark
-// opens it on that mark's row, For You's tray For You itself. While
-// it's open on a screen, the mark of the row the keys are on wears the accent on that screen, as where the
-// keys are always does, so the eye joins the row to its mark straight up
-// the line they share. Nothing grows, since anything past the gap would lie
-// over a window. A piece whose program has a
-// card on screen saying the same, as pi's want or a call ringing, waits for
-// the card to go: a card or a mark, never both. The overview draws nothing
-// of its own, so the margin stays while it's open, the one place that says
-// what's on.
+// Now (launcher/Now.qml): Super+O opens it, and clicking a thing opens it
+// on that thing's row. A piece whose program has a card on screen saying
+// the same, as a call ringing, waits for the card to go: a card or a
+// picture, never both. The overview draws nothing of its own, so the
+// corner stays while it's open.
 pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Wayland
 import QtQuick
-import QtQuick.Shapes
 import "Marks.js" as Marks
+import "Pixels.js" as Pixels
 
 Scope {
     id: root
 
-    // The launcher, which says what the marks are.
+    // The launcher, which says what the things are.
     required property var launcher
 
-    // The grid the theme's drawings are made on (jitsusama.theme.marks).
-    readonly property int grid: 12
-    // Each mark's cell, its drawing and the room around it.
-    readonly property var size: Marks.sized(Theme.gap)
-
-    // What the launcher shows, as Marks.pointed reads it: whether it's
-    // open, the collection it holds first, and the key of each row it holds
-    // and of the one selected.
-    readonly property var showing: ({
-        open: launcher.open,
-        collection: launcher.held.length > 0 ? launcher.held[0].row.from?.settings.name ?? "" : "",
-        keys: launcher.held.map(step => step.row.key ?? "")
-            .concat(launcher.selected ? [launcher.selected.key ?? ""] : [])
-    })
-    readonly property bool asked: Marks.asked(showing)
-    readonly property string pointed: Marks.pointed(showing)
-
     // Every piece with a mark that's true now, as { entry, piece, mark,
-    // drawn, glyph, kind, order, tone }: `mark` its name, `drawn` the mark
-    // it's drawn as, which a piece may change (Piece.qml's markGlyph).
+    // drawn, kind, hushed, order, tone }: `mark` its name, `drawn` the mark it's
+    // drawn as, which a piece may change (Piece.qml's markGlyph).
     readonly property var lit: Facts.all
         .filter(fact => fact.entry.mark !== null && fact.piece
             && fact.piece.present && fact.piece.active && !fact.piece.collected)
@@ -78,36 +67,89 @@ Scope {
             mark: fact.entry.mark,
             drawn: fact.piece.markGlyph || fact.entry.mark,
             app: fact.piece.app,
-            glyph: Theme.glyph[fact.piece.markGlyph || fact.entry.mark],
             kind: fact.piece.kind,
+            hushed: fact.piece.hushed,
             order: fact.place,
             tone: Marks.tone(fact.piece)
         }))
-    // What was on air and has just gone, which stays a while, muted
-    // (Marks.lingers), and what was lit before the last change.
+    // What was on air and has just gone, which stays a while, its lamp
+    // out (Marks.lingers), and what was lit before the last change.
     property var kept: []
     property var before: []
     readonly property int linger: Options.margin.linger * 1000
     // What has just come true and waits a moment for its card
     // (Marks.awaited), long enough for a notice to be sent and shown on a
-    // busy machine; with no card coming, as for a want in the window Joel's
-    // in, the mark is that much late, which nobody waits on.
+    // busy machine; with no card coming, the picture is that much late,
+    // which nobody waits on.
     property var waits: []
     readonly property int wait: 2000
     readonly property var waiting: waits.map(one => one.mark)
-    // The programs with a card on screen, whose pieces' marks wait for it
-    // to go, as a card or a mark, never both; none while the launcher has
+    // The programs with a card on screen, whose pieces wait for it to go,
+    // as a card or a picture, never both; none while the launcher has
     // gathered them. One resting off the screen has no card up.
     readonly property var carded: Notices.gathered ? []
         : Object.keys(Notices.live).filter(id => !(id in Notices.resting))
             .map(id => Notices.live[id].appName.toLowerCase())
-    // What's drawn: what's lit and has no card up, and what lingers, left
-    // to right, the corner's last.
-    readonly property var on: Marks.arranged(lit
+    // What's true and has no card up, with what lingers, left to right
+    // as the corner reads, each with how it stands at the top of the
+    // screen (`as`): a thing, with its drawing's rows, a letter, or
+    // neither, which the launcher alone says.
+    readonly property var held: Marks.arranged(lit
         .filter(thing => !root.waiting.includes(thing.mark))
         .filter(thing => thing.piece.app === ""
             || !root.carded.includes(thing.piece.app.toLowerCase()))
         .concat(kept.map(one => one.thing)))
+        .map(thing => {
+            const rows = Theme.pixels[thing.drawn] ?? null;
+            return Object.assign({}, thing, {
+                rows,
+                as: Marks.stands(thing, rows !== null, MarginSays.ledge),
+                arrives: thing.piece.arrives === true,
+                letters: thing.piece.letters,
+                noticed: thing.piece.noticed,
+                waited: thing.piece.waited === true
+            });
+        })
+
+    // Whether the keys have rested long enough for something to come.
+    readonly property bool rested: resting.isIdle
+    // The corner's things as drawn, each picture once, and the letters
+    // said to the cat, both held back while he types (Marks.arrived,
+    // Marks.rested); set as what stands or the keys' rest changes, since
+    // each reads what it last was.
+    property var things: []
+    // The marks of those drawn before the last change, so only one that
+    // has just come rises.
+    property var stood: []
+    property int letters: 0
+    property bool waited: false
+
+    // Read from what's held itself: a property bound to it would still say
+    // what it last was as this runs, on the same change, and a camera let
+    // go would stand forever.
+    function settled() {
+        const next = Marks.settled({
+            things: root.things,
+            stood: root.stood,
+            letters: root.letters,
+            waited: root.waited
+        }, root.held, root.rested);
+        if (next.things !== root.things) {
+            root.stood = next.stood;
+            root.things = next.things;
+        }
+        root.letters = next.letters;
+        root.waited = next.waited;
+    }
+
+    onHeldChanged: settled()
+    onRestedChanged: settled()
+
+    IdleMonitor {
+        id: resting
+        timeout: Options.margin.rest
+        respectInhibitors: false
+    }
 
     // Lingers what just went, holds back what just came for its card, and
     // wakes when the soonest of either is due.
@@ -134,11 +176,23 @@ Scope {
 
     onLitChanged: settle()
 
-    // How many it draws, for what else lives in the gap (MarginMarks.qml).
+    // What the cat shares the gap with (MarginSays.qml): the letters she
+    // draws beside her, and how wide the corner's row stands, in its
+    // drawings' pixels, which are her own.
     Binding {
-        target: MarginMarks
-        property: "drawn"
-        value: root.on.length
+        target: MarginSays
+        property: "letters"
+        value: root.letters
+    }
+    Binding {
+        target: MarginSays
+        property: "waited"
+        value: root.waited
+    }
+    Binding {
+        target: MarginSays
+        property: "corner"
+        value: Marks.across(root.things)
     }
 
     Timer {
@@ -150,13 +204,8 @@ Scope {
     // launcher kept as its chord's is and landing on the row as it comes
     // (intoOn): opened whole, Joel's clicks took 51 and 89 ms to the
     // screen, 19 and 34 of it making Now again (2026-11-17, 10:07 and
-    // 10:21). One standing for a place of its own, as For You's tray does,
-    // opens that place instead (Piece.qml's opens).
+    // 10:21).
     function show(thing) {
-        if (thing.piece.opens !== "") {
-            root.launcher.intoOn(thing.piece.opens, null);
-            return;
-        }
         const key = `on:${thing.entry.mark}`;
         root.launcher.intoOn("on", row => row.key === key);
     }
@@ -171,41 +220,44 @@ Scope {
 
             required property ShellScreen modelData
 
-            // Pointed only on the screen Now is open on, since that's
-            // where the eye goes between the two. A screen gone is never
-            // read: this window outlives it until it's deleted, while Qt
-            // frees it straight after Quickshell stops listing it, and
-            // Quickshell warns of any read of a freed screen.
-            readonly property string pointed: root.asked
-                && Quickshell.screens.includes(modelData)
-                && modelData.name === (root.launcher.screenHere?.name ?? "") ? root.pointed : ""
+            // The window's own ratio, which a fractional scale sets, rather
+            // than the screen's, as Hairline.qml reads it: the screen says
+            // a whole one.
+            readonly property real ratio: row.Window.window?.devicePixelRatio
+                ?? (row.Screen.devicePixelRatio > 0 ? row.Screen.devicePixelRatio : 1)
+            // Where each thing stands on this screen (Marks.laid).
+            readonly property var laid: Marks.laid(root.things, {
+                across: window.width,
+                gap: Theme.gap,
+                inside: Theme.space.rung.mark,
+                ratio: window.ratio
+            })
 
             screen: modelData
-            visible: root.on.length > 0
-            // The screen's whole width, so the marks move along it to stay
-            // centred and the surface never resizes under them; it's clear,
-            // and only the marks take the pointer.
+            visible: root.things.length > 0
+            // The screen's whole width and the gap's depth, so the things
+            // move along it and the surface never resizes under them; it's
+            // clear, and only the things take the pointer. What comes
+            // rises from under its foot, which is the windows' edge.
             anchors.top: true
             anchors.left: true
             anchors.right: true
-            implicitHeight: root.size.cell + lifted.reach
+            implicitHeight: Theme.gap
             exclusionMode: ExclusionMode.Ignore
             color: "transparent"
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.namespace: "margin"
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
-            // Only the marks take the pointer, so the gap beside them is
-            // still the windows'. A region given an item follows only that
-            // item's own place, and the marks sit still inside the lifting
-            // that slides them, so this one is given where they are.
+            // Only the things take the pointer, so the gap beside them is
+            // still the windows'.
             mask: Region {
-                x: Math.round(lifted.x)
-                width: marks.width
-                height: marks.height
+                x: Math.floor(window.width - window.laid.reaches)
+                width: Math.ceil(window.laid.reaches)
+                height: window.height
             }
 
-            // A mark coming or going changes what's drawn while the margin
+            // A thing coming or going changes what's drawn while the margin
             // stays up.
             Reported {
                 id: reported
@@ -215,33 +267,56 @@ Scope {
             Connections {
                 target: root
 
-                function onOnChanged() {
+                function onThingsChanged() {
                     reported.changed();
+                    window.later();
+                }
+
+                function onHeldChanged() {
+                    window.later();
+                }
+
+                function onLettersChanged() {
+                    window.later();
+                }
+
+                function onWaitedChanged() {
                     window.later();
                 }
             }
 
-            onPointedChanged: later()
-
-            // What each lit mark stands for, which its report says, so a test
-            // reads it as it is now: For You's count changes with the tray lit.
-            // Followed only while the shell reports, so nothing else pays for it.
+            // What each thing stands for, which its report says, so a test
+            // reads it as it is now: For You's count changes with its letters
+            // lying. Followed only while the shell reports, so nothing else
+            // pays for it.
             readonly property string states: Options.reports
-                ? root.on.map(thing => thing.piece.value).join("\n") : ""
+                ? root.held.map(thing => thing.piece.value).join("\n") : ""
             onStatesChanged: later()
+            // Said again as the things are laid out anew, since the report
+            // says where each stands: this window has no width until its
+            // first frame, and one said then stood nowhere.
+            onLaidChanged: later()
 
-            // A recording waits for its mark to be drawn, so its first frame
-            // holds it (Recorder.qml). A frame begun before the mark came may
-            // still be shown after, without it, so only a frame begun since
-            // tells it.
+            // A recording waits for its screen to be drawn, so its first
+            // frame holds it (Recorder.qml). A frame begun before it came
+            // may still be shown after, without it, so only a frame begun
+            // since tells it.
             readonly property bool marking: Recorder.held !== null
-                && root.on.some(thing => thing.mark === "recording")
+                && root.held.some(thing => thing.mark === "recording" && thing.as === "thing")
+                && root.things.length > 0
             property bool markBegun: false
 
-            onMarkingChanged: markBegun = false
+            // A recording begun while the screen already stands for a share
+            // changes nothing drawn, so no frame would come by itself and
+            // the recording would wait out its own second: one is asked for.
+            onMarkingChanged: {
+                markBegun = false;
+                if (marking)
+                    row.Window.window?.update();
+            }
 
             Connections {
-                target: marks.Window.window
+                target: row.Window.window
                 enabled: window.marking
 
                 function onAfterAnimating() {
@@ -254,113 +329,111 @@ Scope {
                 }
             }
 
-            // Says what's drawn once the pieces' words have caught up.
+            // Says what's shown once the pieces' words have caught up.
             function later() {
                 if (Options.reports)
                     Qt.callLater(window.tell);
             }
 
-            // What the margin holds, and how each is drawn, so a test sees
-            // what Joel sees: the role each wears, and the cell it stands in.
+            // What the top of the screen shows, the corner's things and
+            // then what lies as letters once they lie; then everything
+            // the margin holds and how each stands, so a test sees what
+            // Joel sees and what he's spared: the role each wears, what it
+            // stands as (nothing for what only the launcher says), and
+            // for a thing that's drawn where on this screen its drawing's
+            // square begins and how big each of its pixels is, in logical
+            // pixels.
             function tell() {
-                Report.say(`holds margin ${root.on.map(thing => thing.entry.mark).join(" ")}`);
-                Report.say(`sets margin ${JSON.stringify(root.on.map(thing => ({
+                const placed = window.laid.placed;
+                const lying = root.letters > 0
+                    ? root.held.filter(thing => thing.as === "letter") : [];
+                const shown = root.things.concat(lying).map(thing => thing.entry.mark);
+                const drawn = root.things.map(thing => thing.mark);
+                const rest = root.held.filter(thing => !drawn.includes(thing.mark));
+                Report.say(`holds margin ${shown.join(" ")}`);
+                Report.say(`sets margin ${JSON.stringify(root.things.concat(rest).map((thing, nth) => ({
                     mark: thing.entry.mark,
                     drawn: thing.drawn,
                     kind: thing.kind,
                     tone: thing.tone,
-                    hue: thing.mark === window.pointed ? "accent" : thing.tone,
-                    cell: root.size.cell,
+                    as: thing.as,
+                    at: nth < placed.length ? [placed[nth].x, placed[nth].y] : null,
+                    pixel: nth < placed.length ? window.laid.pixel : null,
                     state: thing.piece.value
                 })))}`);
+                Report.say(`says margin ${JSON.stringify({
+                    letters: root.letters,
+                    waited: root.waited
+                })}`);
             }
 
-            Lifted {
-                id: lifted
-                x: Math.round((window.width - marks.width) / 2)
-                shadows: Theme.wallpaper.marks
+            Item {
+                id: row
 
-                Behavior on x {
-                    NumberAnimation {
-                        duration: Theme.motion.medium
-                        easing.type: Easing.BezierSpline
-                        easing.bezierCurve: Theme.motion.curve
-                    }
-                }
+                anchors.fill: parent
 
-                Row {
-                    id: marks
+                // One for each thing, made again only as the things
+                // change, never for the screen's width or scale being
+                // worked out anew, which would have one that already
+                // stood rise a second time.
+                Repeater {
+                    model: root.things
 
-                    Repeater {
-                        model: root.on
+                    Item {
+                        id: slot
 
-                        Item {
-                            id: slot
+                        required property var modelData
+                        required property int index
+                        readonly property var thing: modelData
+                        // Where it stands, once this screen has laid out
+                        // the things as they are now.
+                        readonly property var place: window.laid.placed[index] ?? { x: 0, y: 0 }
+                        readonly property var worn: Marks.relit(thing.tone, thing.kind)
+                        readonly property real pixel: window.laid.pixel
+                        // Up from behind the windows' edge as it comes,
+                        // where it came true by itself, since a rise
+                        // says something came; what Joel's keys turned on
+                        // stands at once, so a recording's first frame
+                        // holds its screen whole, and one that already
+                        // stood is drawn where it was.
+                        property real risen: root.stood.includes(thing.mark) || !thing.arrives
+                            ? 1 : 0
 
-                            required property var modelData
-                            readonly property string drawing: Theme.drawn[modelData.drawn] ?? ""
-                            property color hue: modelData.mark === window.pointed
-                                ? Theme.accent : Theme[modelData.tone]
+                        x: place.x
+                        y: place.y + (1 - risen) * (window.height - place.y)
+                        width: thing.rows.length * pixel
+                        height: width
 
-                            width: root.size.cell
-                            height: root.size.cell
+                        Component.onCompleted: risen = 1
 
-                            Behavior on hue {
-                                ColorAnimation {
-                                    duration: Theme.motion.short
-                                }
+                        Behavior on risen {
+                            NumberAnimation {
+                                duration: Theme.motion.medium
+                                easing.type: Easing.BezierSpline
+                                easing.bezierCurve: Theme.motion.curve
                             }
+                        }
 
-                            Shape {
-                                visible: slot.drawing !== ""
-                                x: root.size.room
-                                y: root.size.room
-                                width: root.grid
-                                height: root.grid
-                                scale: root.size.ink / root.grid
-                                transformOrigin: Item.TopLeft
-                                preferredRendererType: Shape.CurveRenderer
+                        Repeater {
+                            model: Pixels.toned(slot.thing.rows)
 
-                                ShapePath {
-                                    fillColor: slot.hue
-                                    strokeWidth: -1
-                                    fillRule: ShapePath.OddEvenFill
+                            Rectangle {
+                                required property var modelData
 
-                                    PathSvg {
-                                        path: slot.drawing
-                                    }
-                                }
+                                x: modelData.x * slot.pixel
+                                y: modelData.y * slot.pixel
+                                width: modelData.across * slot.pixel
+                                height: slot.pixel
+                                antialiasing: false
+                                color: Theme.made[slot.worn[modelData.tone] ?? modelData.tone]
+                                    ?? Theme.text
                             }
+                        }
 
-                            // A mark with no drawing: its glyph, measured at
-                            // the body's size, then drawn at the size that
-                            // makes its ink the drawings' height, centred.
-                            TextMetrics {
-                                id: measured
-                                font.family: Theme.level.note.family
-                                font.pointSize: Theme.level.note.pointSize
-                                text: slot.modelData.glyph
-                            }
-
-                            Text {
-                                readonly property var set: Marks.fit(measured.tightBoundingRect,
-                                    root.size.ink, root.size.cell / 2)
-
-                                visible: slot.drawing === ""
-                                x: (root.size.cell - set.width) / 2 + set.x
-                                y: set.baseline - baselineOffset
-                                text: slot.modelData.glyph
-                                textFormat: Text.PlainText
-                                color: slot.hue
-                                font.family: Theme.level.note.family
-                                font.pointSize: Theme.level.note.pointSize * set.scale
-                            }
-
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: root.show(slot.modelData)
-                            }
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.show(slot.thing)
                         }
                     }
                 }

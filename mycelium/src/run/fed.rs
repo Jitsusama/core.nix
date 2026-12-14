@@ -535,11 +535,17 @@ impl Pieces {
     /// comes; and nothing at all once no more can. A piece is counted
     /// as it is taken, so one this is dropped before taking is none of
     /// the count. Once the record has the count ([`Taken::ended`])
-    /// what comes is handed to nobody, as where no more can.
+    /// what comes is handed to nobody, as where no more can, and the
+    /// first that comes so shuts the feed: a send after it fails, so
+    /// whoever feeds the run hears that it takes no more.
     pub async fn recv(&mut self) -> Option<Option<Vec<u8>>> {
         let piece = self.comes.recv().await?;
         let long = piece.as_ref().map_or(0, |bytes| bytes.len() as u64);
-        self.taken.counts(long).then_some(piece)
+        if self.taken.counts(long) {
+            return Some(piece);
+        }
+        self.comes.close();
+        None
     }
 
     /// The count of the bytes taken, which goes on counting for

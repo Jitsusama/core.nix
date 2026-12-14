@@ -25,7 +25,7 @@
 
 use super::Gift;
 use super::look::BROKE;
-use crate::pause::words::closed;
+use crate::pause::words::{near, whole};
 use crate::pause::{one_line, typed};
 
 /// A machine left out of one of Joel's stops on everything, its node
@@ -56,8 +56,8 @@ pub struct LeftOut {
 impl LeftOut {
     /// The journal line for this, its node's words made plain as a
     /// line of a give makes its own, and each name said as a shell
-    /// takes it ([`near`]), a step past a give's line, since this
-    /// line alone tells a person to type one. It is told each time
+    /// takes it and marked where it isn't whole ([`near`]), since
+    /// a person may type one from this line. It is told each time
     /// the machine is left out, which for a stop is once an hour at
     /// most. It is a warning where the machine's node said, of a
     /// stop, that it was told no folder to keep one in, since a
@@ -196,84 +196,6 @@ pub(super) fn marked(asked: Option<&str>, machine: &str, name: &str) -> Option<S
 /// What ends a drop named without its words: where each is read.
 /// It names neither mark, so it holds of a name under either.
 const UNMARKED: &str = "neither taken from a name this line marks";
-
-/// What marks a name the line shows other than as it is.
-const NOT: &str = "(not to the letter)";
-
-/// What marks a name the line shows as it is, and can't tell whether
-/// a terminal draws, each shell reads or an eye takes as it is: one
-/// holding a single quote, which only an eye misreads ([`whole`]),
-/// is marked so too.
-const PERHAPS: &str = "(perhaps not to the letter)";
-
-/// What a name of ASCII can't hold and be typed from a line: a
-/// backslash and a single quote ([`whole`]).
-const UNTYPED: &str = "\\'";
-
-/// Whether a line can tell `word` to the letter, as a word to type:
-/// it holds something, only the letters, digits and marks of ASCII
-/// that are drawn, but for a backslash and a single quote
-/// ([`UNTYPED`]), with single blanks between,
-/// and the line shows it [`unchanged`]. So one cut short, one
-/// holding a character no terminal draws, two blanks together or a
-/// blank at either end, which no eye counts in a journal, isn't
-/// whole; nor is one holding
-/// a letter from outside ASCII, which may be drawn as another's is,
-/// or not at all, for all this can tell; nor one of nothing, which a
-/// person types only knowing it is so; nor one holding a backslash,
-/// which fish reads inside quotes as an escape, so that the quotes
-/// a drop's words are typed in would name another there, or run
-/// what follows; nor one holding a single quote, which each shell
-/// reads rightly, closed and opened again, and an eye reads as the
-/// name's end, so that what follows it would pass for words of the
-/// line's own, a realm in its brackets among them. Such a name is
-/// marked where the line says it, and loses the drop spelled out
-/// for it.
-fn whole(word: &str) -> bool {
-    let drawn = |one: char| one == ' ' || (one.is_ascii_graphic() && !UNTYPED.contains(one));
-    !word.is_empty() && word.chars().all(drawn) && unchanged(word)
-}
-
-/// Whether making `word` plain for a line and closing it change
-/// nothing of it, so the line shows each character it holds.
-fn unchanged(word: &str) -> bool {
-    one_line(word, " ") == word && closed(word) == word
-}
-
-/// `word` as the line says a name: as a shell takes it where it is
-/// [`whole`]. Any other is said cut where it is long, with a blank
-/// where what isn't drawn stood and its blanks closed, always in
-/// quotes ([`worded`]), so what it holds is typed as a word and
-/// never as a command and one of nothing drawn stands as empty
-/// quotes. Its mark stands ahead of it, so nothing the name holds,
-/// a quote from outside ASCII and words like this line's own among
-/// them, is read before the mark, and it reads as no other
-/// machine's or stop's: one shown other than as it is isn't to the
-/// letter, and one shown as it is may not be drawn or read so.
-pub(super) fn near(word: &str) -> String {
-    if whole(word) {
-        return typed(word);
-    }
-    let shown = closed(&one_line(word, " "));
-    let mark = if shown == word { PERHAPS } else { NOT };
-    format!("{mark} {}", worded(&shown))
-}
-
-/// `shown` as one word in single quotes for sh, bash, zsh, dash and
-/// fish alike: each quote and each backslash of its own stands
-/// outside the quotes, where all of them read `\'` as a quote and
-/// `\\` as one backslash. Inside them fish alone reads a backslash
-/// as an escape, so a name holding `\'` would end the quotes there
-/// and run what follows. An empty run of quotes stands where a
-/// backslash opens or ends it or two stand together, and reads as
-/// nothing.
-fn worded(shown: &str) -> String {
-    let parts: Vec<String> = shown
-        .split('\\')
-        .map(|part| part.replace('\'', r"'\''"))
-        .collect();
-    format!("'{}'", parts.join(r"'\\'"))
-}
 
 #[cfg(test)]
 mod tests;

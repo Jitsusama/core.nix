@@ -80,6 +80,37 @@ async fn a_naming_is_said_in_the_books_file_once_on_a_line_of_its_own() {
     );
 }
 
+// The tests that take a start's line from the book's file pass over
+// a naming's line by how it opens, so the line the node writes must
+// open so: this holds that reader and the node's writer together.
+#[tokio::test]
+async fn the_tests_reader_of_starts_passes_over_a_naming_as_the_node_writes_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, store) = skiff_that_started(dir.path());
+    names_it(&store, "s-wren", "WREN01");
+
+    skiff.read_sessions();
+
+    let book = fs::read_to_string(dir.path().join("starts.jsonl")).expect("a book");
+    let named = |line: &&str| line.contains("\"names\"");
+    assert_eq!(
+        book.lines().filter(named).count(),
+        1,
+        "wanted one naming in the file, as the node writes it: {book}"
+    );
+    let read: Vec<&str> = starts_said(&book).collect();
+    assert_eq!(
+        read.len() + 1,
+        book.lines().count(),
+        "wanted one line passed over, the naming's: {book}"
+    );
+    assert_eq!(
+        read.iter().copied().filter(named).count(),
+        0,
+        "wanted no naming among the lines read as starts: {read:?}"
+    );
+}
+
 // A program held may begin a session anew without leaving its hold,
 // so a start keeps each session that names its hold, eight at the
 // most. The ninth is kept nowhere, and the log says so once.
@@ -118,4 +149,44 @@ async fn a_hold_keeps_eight_sessions_and_the_ninth_is_said_once_in_the_log() {
          in or back. This is said once of each hold while this node runs."
     );
     assert_eq!(said, [owed], "said once, over two judgements");
+}
+
+// The book's file may take no line: its disk full, its folder gone.
+// The session is kept on its start all the same while the node runs,
+// and the log says once what failed and what follows from it.
+#[tokio::test]
+async fn a_naming_the_file_cant_be_told_is_said_once_with_what_follows_and_kept_meanwhile() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, store) = skiff_that_started(dir.path());
+    let file = dir.path().join("starts.jsonl");
+    fs::remove_file(&file).expect("the book's file out of the way");
+    fs::create_dir(&file).expect("a folder where the book's file stood");
+    names_it(&store, "s-wren", "WREN01");
+
+    skiff.read_sessions();
+    skiff.read_sessions();
+
+    assert_eq!(
+        reads(&skiff, ANOTHER, Some("s-wren")).await,
+        yes(),
+        "the session is found by its start though the file took no line"
+    );
+    let said = crate::lines::said_holding("naming of a hold isn't kept");
+    let [line] = said.as_slice() else {
+        panic!("wanted one line over two judgements, of the one naming: {said:?}")
+    };
+    let opens = format!(
+        "a session's naming of a hold isn't kept in {}: ",
+        file.display()
+    );
+    assert!(
+        line.starts_with(&opens),
+        "wanted the line to open with what failed and where, {opens:?}: {line}"
+    );
+    let ends = ". The start keeps it while this node runs, and the file says it when it is next \
+                written whole";
+    assert!(
+        line.ends_with(ends),
+        "wanted the line to end on what follows, {ends:?}: {line}"
+    );
 }

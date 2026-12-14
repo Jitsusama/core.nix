@@ -634,7 +634,9 @@ kept of its maker's relay alone), the answer says it too, as
 `"asked": {"by": "person" | {"cell": "<address>"}, "at":
 <milliseconds>, "words": "<hash>", "from": "<machine>"}`: `by`, `at`
 and `words` as that node said them, `at` by its own clock, and `from`
-the machine that said so, the one that made this one. Where that
+the machine that said so, the one that made this one. It is there
+to tell a seed by, so it is left out of a start whose line keeps
+no hash of one. Where that
 line keeps how the hold its start was asked from stood (a start's
 `asked`, The Socket), the answer says that apart, as
 `"asked_of": {"address": "<address>", "at": <milliseconds>,
@@ -644,7 +646,11 @@ counted the start and of which words, how many terminals were joined
 to that session's hold as it asked and since when none was, the last
 only where the line says one, and `from` the machine whose node read
 that hold and relayed the start here, left out where this node read
-it itself. It is a node's own reading of a hold it keeps, never a
+it itself. `words` is left out where the line keeps none, never
+said empty: of a plain start its asker's own pi asked saying the
+person is behind it, whose command hands its session no seed (a
+start's `asked`, The Socket). It is a node's own reading of a hold
+it keeps, never a
 session's word. Beside it the answer says `"typed"`, what the asking
 session said the person typed, as the line keeps it and only where
 it does: that session's word alone, which proves nothing of a
@@ -825,7 +831,12 @@ reads what was asked. That is all a worker machine's session is proved
 to be, and on it a session in a fenced hold reads every quest its node's
 store holds, the one it works on or not, a document of each on the
 terms above. A strict hold, which reads strangers' text, reads no
-quest: what it reads a stranger may be told. A hold is judged as its
+quest: what it reads a stranger may be told. Its refusal, as of each
+read a strict hold is refused as its connection opens, ends on what
+its session can do, and on whose the answer is: "The strict fence
+refuses this read: say what the work needs to
+the cell that started this session, or to the person where none did;
+what comes back is theirs to decide". A hold is judged as its
 ask is taken and not again before the answer, since what it is
 answered then it could have asked a moment sooner.
 
@@ -926,7 +937,18 @@ the link the machine dialled (the `Hypha` frame of [A
 Link](../a-link.md#a-link)), for the worker's session in its hold, and
 answers as that machine answered: which quests it answers this worker
 machine for is that machine's to say, by its own record of what it gave
-this one, and no word of this one's. Only a record under the quest's own
+this one, and no word of this one's. With the ask the node says which
+hold the asker runs in (`held`) and the one session it lists as held
+there (`session`, left out where it lists none there or more than one).
+The hold is its own reading, of the kernel's name for the asking
+process, and never a word the session says. The session's id is that
+listed session's own word: the node proved the hold it is listed in,
+and not the id. That machine reads a
+quest to a session its own book of starts started as it would to the
+same session there, whatever this machine was given, and it alone
+judges that ([A Link](../a-link.md#a-link)); both words go to it and
+to no machine beside this one, nor to one that keeps copies. Only a
+record under the quest's own
 key is taken. A hold is judged first, as above, so a strict hold asks no
 machine anything, and a node that can't read its own store asks none
 either, nor does one for a quest whose folder its last look left out.
@@ -1437,7 +1459,9 @@ node's own account are refused in one line saying why, `{"Err": "why"}`
 or the daemon interface's `refused`, which closes the connection, and
 still read their own machine's cells with `Cells`, whose answer says
 which it is: `"whole": true` beside the cells where the hold reads the
-realm, and `"alone": "why"` where it doesn't; a node from before this
+realm, and `"alone": "why"` where it doesn't, the line that
+refuses it less what ends a strict hold's refusal, this read
+being answered; a node from before this
 says neither. A hold is judged once, on its connection's first line,
 and reads for as long as that connection stays and the file says what
 it said then: once a session there has said strict, whether or not its

@@ -2,13 +2,13 @@
 //! against what the crate holds.
 //!
 //! A test that reads PROTOCOL.md against the crate lives here: it
-//! calls only what the crate makes public, so it builds on the library
-//! the command's tests already need and adds seconds beside them, and
-//! the checks a merge waits for run this file with those tests
-//! (nix/checks.nix), where the library's own tests are left for main.
-//! Until 9 December 2026 these were tests of the library's, so a head
-//! that changed the document or the value alone merged green and
-//! stood red at main.
+//! calls only what the crate makes public, and a check a merge waits
+//! for runs this file and `mission_written.rs` from the one source
+//! that holds the pages (nix/checks.nix), so a head of pages alone
+//! builds that check and no other that runs a test. The library's own
+//! tests are left for main: a test of the library's that read the
+//! document would let a head that changed the document or the value
+//! alone merge green and stand red at main.
 
 use std::path::Path;
 

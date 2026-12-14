@@ -39,11 +39,11 @@ const WHOLE = new Set(["applications", "windows", "quests"]);
 // machine, and the boards' keys are a few hundred rows.
 const LOOKUPS = "keyboard:key:";
 
-// What a row's verb says it does that can't be taken back, or that ends
-// something in use: a window or a program closed, a call left, a session
-// locked or ended, a radio or a device turned off or forgotten, the
-// screen shared, firmware installed, a security setting fwupd fixes or puts
-// back, a review approved for him taken back. Offered, never done, from outside.
+// What a row's verb says it does that can't be taken back, or that ends something in use:
+// a window or a program closed, a call left, a session locked or ended, a radio or a device
+// turned off or forgotten, the screen shared, firmware installed, a security setting fwupd
+// fixes or puts back, or a review a session approved for him taken back. The catalogue's run
+// from outside offers these and never does them; a terminal's do asks first unless told --yes.
 const DISRUPTIVE = new Set(["close", "quit", "leave", "lock", "sleep", "reboot", "stop", "off",
     "turn off", "forget", "disconnect", "share", "install", "fix", "undo", "withdraw"]);
 

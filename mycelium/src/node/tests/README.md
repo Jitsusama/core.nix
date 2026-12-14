@@ -50,8 +50,9 @@ areas sharing one would hide one from a reader:
   both nodes, stopped there where its asker or the link goes before
   its input ended, and refused, its link handed nothing, where that
   machine dialled this node and its link here carries no input. A
-  piece that waits at the node, no far end having said it takes
-  one, is none of the count its record ends with.
+  piece that waits at the node, the far end of a link it dialled
+  having said no word that it takes one, is none of the count its
+  record ends with.
   `run_fed/waited.rs` holds the wait on a fed run's asker, for as
   long as it comes further and no longer than a ceiling on the
   whole, and the cases of that wait by itself.
@@ -652,7 +653,9 @@ areas sharing one would hide one from a reader:
 - `who_asked.rs`: who a room keeps as having asked a start relayed to
   it. What its maker's node says is kept only of a relay the room
   reads for itself as its maker's, whoever works there, and of no
-  other; one it can't read costs the start that word alone.
+  other; one it can't read costs the start that word alone. One
+  that says no hash of a seed is kept of a cell's start whose
+  asker said the person is behind it.
   And the fence a start its maker relays begins in, the one it
   declares: a sprout on a machine whose agent fence opens a forge,
   on one that says nothing of its strict fence and on one that keeps
@@ -823,6 +826,29 @@ areas sharing one would hide one from a reader:
   A carry's line keeps the steps its session's harness says it
   believes, over any word handed it, and of them only those this
   node knows.
+- `dated_before.rs`: a told session at rest here whose done file
+  is dated before its carry was ordered, as that carry fails at its
+  push. Whoever ordered the carry is told how the file is dated,
+  what it may be where the clock went back and is where it didn't,
+  and the call that starts the session, held whole after what the
+  carry said; on a worker machine, that no call from another
+  machine does yet while no other session of its quest runs or is
+  parked there, and where the done file stays; the log says it
+  once. One at rest is told of behind one told beside it that runs
+  here still or whose done file was started from, and each of two
+  at rest is. One whose done file is written again while its
+  judging is made, dated before the carry still, is told of by the
+  date it says then. One no judgement tells of has nothing more
+  said of it, and the log alone says it may rest closed; of two
+  such it says so of each. One whose session runs here still, one
+  seen on another machine, one whose done file was started from
+  before the look, and one whose done file is started from, or
+  written afresh, while its judging is made, have nothing more
+  said of them, nor has the log of the last two. One that runs
+  here still is judged once at the most, and one whose done file
+  was started from before the look not at all. One whose done file
+  is dated since the carry, or at its order's own instant, has no
+  look made for it.
 - `stop_let_go.rs`: a carry a node carried on whose start the
   person's stop of agents' starts refused on the node's own
   machine. The start began nowhere, so the carry is kept failed
