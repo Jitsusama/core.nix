@@ -1,0 +1,139 @@
+//! Which session asked a sprout, as its start says it: the id of the
+//! one session the node lists in the hold the kernel named the asker
+//! in, at a worker socket, and of the session the kernel and pi's
+//! records prove asks, at the node's own. It is said whether or not
+//! the asking hold counts its terminals, so the machine a lane lands
+//! on can hold a later ask made as a session against who asked.
+
+use super::beside::{skiff_beside_machines, sprouts};
+use super::typed::{line_of, stands};
+use super::*;
+
+// An agent reads what a session it started said only where a node
+// can hold that read against which session asked the start, so a
+// start has to say it. At a worker socket the kernel names the
+// asker's hold and the node lists one session in it: that one.
+#[tokio::test]
+async fn a_sprouts_line_says_which_session_asked_it() {
+    let store = Memory::default();
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let worker = dir.path().join("worker").join("socket");
+    let (node_given, _given) = sprouting(dir.path(), &socket, None);
+    stands(dir.path(), 1, None);
+    let (stop, node) = alone_with(&store, &socket, node_given);
+    let present = present_in_its_hold(&worker, &socket).await;
+
+    let sprouted = asks(&worker, json!({"Sprout": {"words": ["Read the change"]}})).await;
+
+    let line = line_of(&socket, &sprouted);
+    assert_eq!(
+        line["asked"]["asker"], "01b2",
+        "the one session listed in the asking hold: {line}"
+    );
+    assert_eq!(
+        line["asked"]["by"],
+        json!({"cell": "7WRKR1"}),
+        "beside the cell it answers to: {line}"
+    );
+    drop(present);
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
+}
+
+// A hold whose holder is from before the count says nothing of its
+// terminals. Which session asks is the node's own reading whatever
+// the hold counts, so the start a machine beside is asked says it
+// all the same, and the machine the lane lands on is told its asker.
+#[tokio::test]
+async fn a_sprout_beside_says_which_session_asked_it_though_its_hold_counts_no_terminals() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _given, _book) = skiff_beside_machines(dir.path());
+    let tern = skiff.asks.starting_as("tern", "7e7e7e7e");
+    let asked = json!({"words": ["Read the change"], "on": "tern", "zone": "areas/rows"});
+
+    let sprouted = sprouts(&skiff, asked).await.expect("it sprouts on tern");
+
+    assert_eq!(sprouted.held, "7e7e7e7e", "where tern says it began");
+    let asked = tern.lock().expect("what tern was asked").clone();
+    let [start] = asked.as_slice() else {
+        panic!("tern is asked one start: {asked:?}");
+    };
+    let said = start.asked.as_ref().expect("the start says who asked it");
+    assert_eq!(
+        said.asking_session.as_deref(),
+        Some("01a1"),
+        "the one session listed in the asking hold: {said:?}"
+    );
+    assert_eq!(
+        said.asker, None,
+        "and nothing of terminals no holder counted: {said:?}"
+    );
+}
+
+/// Says under `dir`, and in `store`, what backs the claim `01b2`'s
+/// presence makes of the hold's pi, `4242`: that pi started when the
+/// presence now says, as the kernel tells it, and holds open the log
+/// pi keeps of that session in `logs`. So the kernel and pi's records
+/// prove a process below that pi asks as `01b2`, once the node at
+/// `socket` lists the presence that says so.
+#[cfg(target_os = "linux")]
+async fn proved_as_its_pis(dir: &Path, socket: &Path, store: &Memory, logs: &Path) {
+    const TICKS: u64 = 700;
+    let process = dir.join("proc").join(P4242.to_string());
+    let zeros = "0 ".repeat(17);
+    let stat = format!("{P4242} (pi) S 1 {zeros}{TICKS} 0 0\n");
+    fs::write(process.join("stat"), stat).expect("when it started is written");
+    let folder = logs.join("--harbour--");
+    fs::create_dir_all(&folder).expect("pi's logs are made");
+    let log = folder.join("2026-11-15T12-00-00-000Z_01b2.jsonl");
+    fs::write(&log, "{\"type\":\"session\",\"id\":\"01b2\"}\n").expect("its log is written");
+    crate::stand_in::holds_open(&process.join("fd"), "3", &log);
+    let mut said = presence("01b2", "7WRKR1");
+    said["owner"] = json!({"pid": P4242, "startTicks": TICKS});
+    store.start_here("01b2", said, true);
+    let says_when = |one: &Session| one.presence["owner"]["startTicks"] == TICKS;
+    let listed = crate::node::tests::listed_as(socket.to_owned(), "01b2", says_when).await;
+    assert_eq!(
+        listed.held.as_deref(),
+        Some("5e551011"),
+        "wanted it listed in its hold still: {listed:?}"
+    );
+}
+
+// Every session on the person's own machine asks its node's own
+// socket, where no hold is named for it by a worker socket: the node
+// proves which session asks by the kernel and pi's records, as it
+// does of a session that ends a hold, and says that one. Held to
+// Linux, as every case that reads a start kept at the node's own
+// socket: off it no such sprout starts.
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn a_sprout_at_the_nodes_own_socket_says_which_session_asked_it() {
+    use super::typed::{at_its_own_socket_given, kept_of, sprout_here};
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let store = Memory::default();
+    let (mut node_given, _given) = sprouting(dir.path(), &socket, None);
+    let logs = dir.path().join("logs");
+    node_given.logs.clone_from(&logs);
+    let (stop, node) = at_its_own_socket_given(dir.path(), &socket, &store, node_given).await;
+    proved_as_its_pis(dir.path(), &socket, &store, &logs).await;
+    stands(dir.path(), 1, None);
+    let typed = json!({"line": "7e".repeat(32), "at": 1_795_000_000_000_i64,
+                       "changes": ["harbour#12"]});
+
+    let line = kept_of(&socket, sprout_here(dir.path(), "harbour#12", &typed)).await;
+
+    assert_eq!(
+        line["asked"]["asker"], "01b2",
+        "the session the kernel and pi's records prove asks: {line}"
+    );
+    assert_eq!(
+        line["asked"]["by"],
+        json!({"cell": "7WRKR1"}),
+        "beside the cell it answers to: {line}"
+    );
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
+}
