@@ -160,7 +160,7 @@ impl<Out: Write> Window<Out> {
     /// up: while the node is silent, and for five minutes after it
     /// answers again, as its sessions and its links to other
     /// machines come back to it.
-    fn coming_up(&self) -> bool {
+    pub(super) fn coming_up(&self) -> bool {
         let now = (self.clock)();
         let lately = |back: i64| now - back < LINKING;
         !self.answering || self.buffers.back().is_some_and(lately)
