@@ -3649,7 +3649,7 @@ mod tests {
         assert_eq!(step, "share", "at its share step: {why}");
         assert!(
             why.contains("no mark could be made that this carry goes there")
-                && why.contains("waits in the handover here"),
+                && why.contains("waits in the handover on skiff"),
             "saying what stopped it and where the session's work is: {why}"
         );
         assert_eq!(
