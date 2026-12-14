@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING, cast
 import pytest
 from desktop_session import (
     LAUNCHER_OPEN,
+    PI_WINDOW,
     STARTING,
     margin_spares,
     repeating,
@@ -1505,6 +1506,45 @@ def test_return_on_starts_stopped_under_healths_starts_lets_agents_start_again(
         )
     finally:
         stopped("resume")
+
+
+def test_go_to_the_session_under_a_landing_raises_its_cells_own_window(desktop: Desktop) -> None:
+    """Go To the Session, under a landing in Landed, raises its cell's own window and closes."""
+    # Landed lists the act only where the cell that landed has a window to go to (Agents.qml's
+    # windowedOf), which no check outside a machine gives a cell, so only here is it pressed:
+    # a landing's other acts are pressed on niri. The landing names no link, so nothing else
+    # leads its step, and it landed a minute ago, so Landed lists it among today's.
+    landed = "Moor the Skiff at the Quay"
+    at = (dt.datetime.now(dt.UTC) - dt.timedelta(minutes=1)).isoformat()
+    told = {"session": "01a1face-test", "addresses": ["TESTQA"], "state": "listening"}
+    desktop.pi_session()
+    try:
+        desktop.presence_says(
+            {**told, "landings": [{"at": at, "ref": "core.nix#2150", "what": landed}]}
+        )
+        # He is in another window, so the cell's is raised by the press and by nothing else.
+        other = desktop.window_titled("Elsewhere")["id"]
+        desktop.as_account(f"niri msg action focus-window --id {other}")
+        desktop.in_agents()
+        desktop.down_to("Landed")
+        desktop.step_in()
+        desktop.launcher_until(lambda shown: landed in shown["rows"])
+        desktop.down_to(landed)
+        desktop.follow()
+        desktop.launcher_until(lambda shown: "Go To the Session" in shown["rows"])
+        desktop.down_to("Go To the Session")
+        desktop.machine.send_key("ret")
+        desktop.launcher_until(lambda shown: not shown["open"])
+        retry(
+            lambda _: (
+                json.loads(desktop.as_account("niri msg --json focused-window"))["title"]
+                == PI_WINDOW
+            ),
+            timeout=dt.timedelta(seconds=30),
+        )
+    finally:
+        # The cell's record as every other test finds it, with no landing.
+        desktop.pi_session()
 
 
 # A binding that throws or assigns the wrong type only warns, and
