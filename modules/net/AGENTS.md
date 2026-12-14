@@ -424,8 +424,10 @@ act that doesn't stand as asked fails instead) and `net.woken/1` (`device`, `hea
   more is asked unless it gives the hardware address eero lists the TV
   by and says it's on, so a box given its address on another network
   before the record says so, or at home since, is sent nothing. It's
-  read again just before the act goes, as the sweep may take seconds.
-  A box answering it with a status isn't the TV; a page saying no power
+  read again just before the act goes, as the sweep may take seconds,
+  on a fresh connection each time. Only a 200 is a page: a box
+  answering with another status, a redirect included, isn't the TV;
+  a page saying no power
   is refused as not saying it's on, apart from one saying standby; a
   cabled TV, saying only its Wi-Fi address, is refused, as the daemon
   doesn't look at one. The app is named by its name, in any case, or
@@ -433,19 +435,25 @@ act that doesn't stand as asked fails instead) and `net.woken/1` (`device`, `hea
   above, so only an id it owns to is sent. Ids `apps.txt` lists under
   one name are one app's, so the one on screen, else running, else the
   first is taken; two apps of one name otherwise are refused, naming
-  each id. A word not found exits `TryAgain` only while an id it may be
-  (itself, or one listed under the name) went unanswered, as on a TV
-  just woken, so a typo never asks for a retry. One already on screen,
+  each id. One found neither running nor on screen while another of its
+  ids went unanswered exits `TryAgain`, as that one may be the app
+  running. A word not found exits `TryAgain` only while an id it may be
+  went unanswered, as on a TV just woken: an id net knows, or a name
+  `apps.txt` lists, may be only its own ids, and any other word may be
+  the TV's own name for any id unanswered, as the TV names its apps
+  itself; once every id answered, it's not found. One already on screen,
   or neither running nor on screen, is said so with nothing sent. The
   act is reached within a second and given five to answer, as a TV may
   answer once an app begins to start. Its page is then read every half
   second until it's on screen, or neither running nor on screen, or ten
   seconds pass, which exits `TryAgain`, saying whether the TV took it
   and whether it answered after. Only a connection never made leaves
-  the act unsent; any other failure, a wait run out or a connection
-  dropped once the act went, is read the same way, since it may have
-  been taken. Only a 2xx is taken; a 404 is the app gone since the list,
-  and any other status, a redirect included, is the TV refusing.
+  the act unsent, this machine refusing to make one included; any other
+  failure, a wait run out or a connection dropped once the act went, is
+  read the same way, since it may have been taken, and is said with
+  what failed. Naming no app is refused before the TV is looked at.
+  Only a 2xx is taken; a 404 is the app gone since the list, and any
+  other status, a redirect included, is the TV refusing.
 - The TV's certificate is self-signed, so it's pinned on first use by
   its SHA-256 and any other is refused (`NotTheTv`), rather than any
   certificate being trusted each time. A reset TV shows a new one; the

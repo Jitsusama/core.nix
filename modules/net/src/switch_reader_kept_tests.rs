@@ -193,7 +193,8 @@ fn a_keep_that_failed_is_made_again_and_the_file_isnt_read_meanwhile() {
 }
 
 #[test]
-fn a_neighbour_table_that_cant_be_read_is_said_once_and_one_read_is_not() {
+fn an_unread_neighbour_tables_line_says_why_and_what_follows_and_a_read_one_has_none() {
+    // The line is said once, as `run` asks before its first round.
     assert_eq!(
         (
             unread(Ok(String::new())),

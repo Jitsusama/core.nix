@@ -101,7 +101,7 @@ const AWAY: &str = "; removing the file that keeps its hardware address anywhere
 
 /// The way out where the box at the address isn't the one kept: the box
 /// there is most often another network's, not a new switch.
-const RELEARN: &str = "a switch replaced at home is learned anew by removing it there";
+const RELEARN: &str = "a switch replaced is learned anew by removing it at home";
 
 /// The way out where what's kept is lost.
 const LOST: &str = "remove it only at home, which learns the switch anew";
