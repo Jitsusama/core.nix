@@ -1,6 +1,6 @@
 // The margin cat at a run (MarginCatRuns.js) and its plays that cover ground
 // (MarginCatChases.js): hops along its window's top, a dash to the far end
-// and back, and a string it runs after and pounces on (Joel, 2026-12-14:
+// and back, and a butterfly it runs after and pounces at (Joel, 2026-12-14:
 // "hopping around, chasing string, dashing around", "definitely chasing
 // after whichever window is active when switching"), and that it runs
 // nowhere else (the same day, once he'd seen it gallop after the keys: "i
@@ -26,6 +26,7 @@ import "MarginCatPaths.js" as Paths
 import "MarginCatPlays.js" as Plays
 import "MarginCatPosed.js" as Posed
 import "MarginCatRuns.js" as Runs
+import "MarginCatWays.js" as Ways
 import "Seated.js" as Seated
 
 QtObject {
@@ -51,7 +52,7 @@ QtObject {
         follows(expect);
         hops(expect);
         dashes(expect);
-        strings(expect);
+        butterflies(expect);
         drawn(expect);
         comes(expect);
         grooms(expect);
@@ -175,14 +176,14 @@ QtObject {
         expect("toward the more room, eight cells each, ending where it lands",
             [played.way, played.to, Chases.play("hops", Seated.sat({ seat: { x: 900, y: 20 } })).to],
             [1, { x: 124, y: 20 }, { x: 876, y: 20 }]);
-        // Two cells is what the gap leaves clear over her ears, a
-        // sixteenth of her drawing's rows each, so a hop on the screen's
-        // top row is never cut by its edge.
-        expect("no higher than the gap leaves clear over her ears",
-            [Chases.HOPS.rises * MarginCat.FINE
-                <= Drawings.poses.sitting.findIndex(row => /[^.]/.test(row))], [true]);
-        expect("each rising two cells and landing on the top again",
-            [Math.min(...all.map(frame => frame.y)), all[all.length - 1].y], [18, 20]);
+        // Three cells is what her leap's drawings leave clear over her ears
+        // and more (margin-cat-games.qml), so a hop on the screen's top row
+        // rises its whole height and is never cut by its edge (Joel,
+        // 2026-12-14: "the cat's jump looks very low").
+        expect("no higher than her leap's drawings leave clear over her ears",
+            [Chases.HOPS.rises <= Ways.ROOM_OVER], [true]);
+        expect("each rising three cells and landing on the top again",
+            [Math.min(...all.map(frame => frame.y)), all[all.length - 1].y], [17, 20]);
         expect("in whole cells, no drawing for less than two frames at 60 Hz",
             [all.every(frame => Number.isInteger(frame.x) && Number.isInteger(frame.y)),
                 Math.min(...held(all, frame => frame.pose).slice(1, -1)) >= 33], [true, true]);
@@ -231,72 +232,80 @@ QtObject {
             Chases.play("dash", Seated.sat({ column: { left: 90, top: 30, width: 60 } })), null);
     }
 
-    // The string: it slides out from behind the edge to lie by its paws,
-    // slips away as it reaches for it, and each time the cat runs after
-    // it, leaps and pins it, it slips away again; then it's whisked off.
-    function strings(expect) {
-        const played = Chases.play("string", Seated.sat());
+    // The butterfly (Joel, 2026-12-14, of the string drawn for his "chasing
+    // string": "there was also something that looked like a snake or
+    // something? not a fan of that"): it flies out from behind the edge to
+    // come down by its paws, flits away as it reaches for it, and each time
+    // the cat runs after it and leaps at it, it's off again; then it flies
+    // off. It's never pinned.
+    function butterflies(expect) {
+        const played = Chases.play("butterfly", Seated.sat());
         const all = frames(played);
         const round = ["follows", "runs", "crouches", "wiggles", "wiggles", "wiggles", "wiggles",
-            "leaps", "lands", "pins"];
-        expect("the string's beats, in order, three rounds of it",
+            "leaps", "lands"];
+        expect("the butterfly's beats, in order, three rounds of it",
             played.beats.map(each => each.name),
             ["waits", "notices", "eyes", "bats", ...round, ...round, ...round, "sends"]);
         const of = name => all.filter(frame => frame.beat === name);
         expect("it comes from just behind its column's edge, drawn only within it",
             [all[0].yarn.x, all[0].yarn.within], [1001, { left: 0, right: 1000 }]);
-        expect("to lie two cells short of its paws as the cat sits",
+        expect("to come down two cells short of its paws as the cat sits",
             [of("notices")[0].yarn.x, of("waits")[0].pose], [110, "sitting"]);
-        expect("drawn as a string, wiggling as it goes and lying still between",
+        expect("drawn as a butterfly, its wings beating as it flies and spread as it rests",
             [Array.from(new Set(all.map(frame => frame.yarn.pose))).sort(),
-                of("eyes").every(frame => frame.yarn.pose === "string")],
-            [["string", "stringWigglingA", "stringWigglingB"], true]);
-        const pins = of("pins");
-        const pinned = [pins[0], pins[pins.length - 1]];
-        expect("it slips three of the cat's lengths on each time, and no nearer",
-            [of("eyes")[0].yarn.x, ...Array.from(new Set(pins.map(frame => frame.yarn.x)))],
+                Array.from(new Set(of("follows").map(frame => frame.yarn.pose))).sort(),
+                of("eyes").every(frame => frame.yarn.pose === "butterfly")],
+            [["butterfly", "butterflyUp"], ["butterfly", "butterflyUp"], true]);
+        expect("it flies six cells off the ground, up from where it rested and down to rest",
+            [Math.min(...of("follows").map(frame => frame.yarn.y)), of("follows")[0].yarn.y,
+                of("eyes").every(frame => frame.yarn.y === 20),
+                all.some(frame => frame.yarn.thread !== undefined)], [14, 20, true, false]);
+        const lands = of("lands");
+        const landed = [lands[0], lands[lands.length - 1]];
+        expect("it flits three of the cat's lengths on each time, and no nearer",
+            [of("eyes")[0].yarn.x, ...Array.from(new Set(lands.map(frame => frame.yarn.x)))],
             [110, 158, 206, 254]);
-        expect("the cat runs after it and lands its front paws on it, each time",
-            [pinned.map(frame => frame.yarn.x - frame.x), played.to], [[4, 4], { x: 250, y: 20 }]);
+        expect("the cat runs after it and lands its front paws by it, each time",
+            [landed.map(frame => frame.yarn.x - frame.x), played.to], [[4, 4], { x: 250, y: 20 }]);
         expect("running in a gallop's drawings, never sliding",
             [Array.from(new Set(of("runs").map(frame => frame.pose))).sort(), neverSlides(all)],
             [gallop, true]);
-        expect("then it's whisked off behind the edge as the cat sits",
+        expect("then it flies off behind the edge as the cat sits",
             [of("sends")[of("sends").length - 1].yarn.x > 990, of("sends")[0].pose,
                 Games.frame(played, played.ends).yarn], [true, "sitting", null]);
-        expect("the cat and the string each move in whole cells",
+        expect("the cat and the butterfly each move in whole cells",
             all.every(frame => Number.isInteger(frame.x) && Number.isInteger(frame.y)
-                && Number.isInteger(frame.yarn.x)), true);
+                && Number.isInteger(frame.yarn.x) && Number.isInteger(frame.yarn.y)), true);
         expect("no drawing of either shows for less than two frames at 60 Hz",
             [Math.min(...held(all, frame => frame.pose).slice(1, -1)) >= 33,
                 Math.min(...held(all, frame => frame.yarn.pose).slice(1, -1)) >= 33],
             [true, true]);
-        const rounds = width => Chases.play("string",
+        const rounds = width => Chases.play("butterfly",
             Seated.sat({ column: { left: 90, top: 30, width } }))?.beats
-            .filter(each => each.name === "pins").length ?? null;
+            .filter(each => each.name === "leaps").length ?? null;
         expect("fewer rounds where its window is narrower, and none with no room for one",
             [rounds(150), rounds(80), rounds(60)], [2, 1, null]);
-        const left = Chases.play("string", Seated.sat({ seat: { x: 900, y: 20 } }));
-        expect("the other way where the room is, the cat's paws on it there too",
+        const left = Chases.play("butterfly", Seated.sat({ seat: { x: 900, y: 20 } }));
+        expect("the other way where the room is, the cat's paws by it there too",
             [left.way, left.to], [-1, { x: 750, y: 20 }]);
     }
 
-    // The string's drawings, and the cat's new ones, are the theme's: each
+    // The butterfly's drawings, and the cat's new ones, are the theme's: each
     // 32 square, in the cat's shades.
     function drawn(expect) {
         const shades = ".#=@+'o-w";
         const whole = pixels => pixels.length === 32 && pixels.every(row => row.length === 32
             && Array.from(row).every(letter => shades.includes(letter)));
-        expect("the string and its wiggles are drawn, 32 pixels square",
-            ["string", "stringWigglingA", "stringWigglingB"]
-                .map(name => whole(Drawings.pixels[name])), [true, true, true]);
+        expect("the butterfly is drawn, its wings spread and up, 32 pixels square",
+            ["butterfly", "butterflyUp"]
+                .map(name => whole(Drawings.pixels[name])), [true, true]);
         expect("as are a gallop's four, a lick, a wash, a scratch and a yawn",
             [...gallop, "licking", "washing", "scratchingA", "scratchingB", "yawning"]
                 .map(name => whole(Drawings.poses[name])), Array(9).fill(true));
     }
 
     // When each comes: only once he's left the keys, each walking it back
-    // over its column after, the dash and the string resting a while
+    // over its column after, the dash and the butterfly resting a while
     // between.
     function comes(expect) {
         const draws = (...chances) => {
@@ -305,20 +314,21 @@ QtObject {
         };
         const asked = name => Plays.scene("idle", draws(0), "", { asked: name }).beats
             .map(beat => beat.play ?? beat.to);
-        expect("hops, a dash and the string are each a play, then the walk back",
-            [asked("hops"), asked("dash"), asked("string")],
-            [["hops", "column"], ["dash", "column"], ["string", "column"]]);
+        expect("hops, a dash and the butterfly are each a play, then the walk back",
+            [asked("hops"), asked("dash"), asked("butterfly")],
+            [["hops", "column"], ["dash", "column"], ["butterfly", "column"]]);
         expect("never while he reads or types",
-            ["hops", "dash", "string"].map(name =>
+            ["hops", "dash", "butterfly"].map(name =>
                 Plays.scene("paused", draws(0), "", { asked: name }).name === name), [false,
                 false, false]);
-        expect("a dash rests one to three minutes, the string three to six",
-            [Plays.restsFor("dash", 0), Plays.restsFor("dash", 1), Plays.restsFor("string", 0),
-                Plays.restsFor("string", 1)], [60000, 180000, 180000, 360000]);
+        expect("a dash rests one to three minutes, the butterfly three to six",
+            [Plays.restsFor("dash", 0), Plays.restsFor("dash", 1),
+                Plays.restsFor("butterfly", 0), Plays.restsFor("butterfly", 1)],
+            [60000, 180000, 180000, 360000]);
         const resting = Array.from({ length: 20 }, (_, i) => Plays.scene("idle",
-            draws(0.8, i / 20), "", { restsIn: { dash: 1000, string: 1000 } }).name);
+            draws(0.8, i / 20), "", { restsIn: { dash: 1000, butterfly: 1000 } }).name);
         expect("and neither comes while it rests",
-            resting.includes("dash") || resting.includes("string"), false);
+            resting.includes("dash") || resting.includes("butterfly"), false);
     }
 
     // While he types, one scene in three is a quiet play where it sits,

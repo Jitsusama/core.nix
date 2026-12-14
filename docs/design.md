@@ -1170,7 +1170,7 @@ whichever window is active when switching") at that trot and never
 faster (the same day, shown it running: "i don't want her running at an
 insane pace unless she is chasing somethiyng"). A gallop, four drawings
 turning by the clock at seven and a half of its lengths a second, is only
-for what it chases, its string and its dash: it never eases, at its pace
+for what it chases, its butterfly and its dash: it never eases, at its pace
 from its first frame and stopped dead in a crouch, so it never slides in
 a held drawing and its paws turn for as long as it moves. A scene's own
 strolls amble. Its column
@@ -1191,14 +1191,19 @@ he pauses, a play in place every 3 to 8 s, those four or a tail flick,
 batting at nothing, a stretch or looking about; once he's left the keys
 a minute, every 2 to 5 s, half of them a move: a hop, two or three hops
 along its window's top, a dash to the far end of it and back past where
-it sat, a string that slides out, slips away each time it's pounced on
-and is whisked off, a wander of up to 128 cells and
+it sat, a butterfly that flies in, flits away each time it's pounced at
+and flies off, a wander of up to 128 cells and
 back, half of them a trip next door, a pounce at nothing, or its ball of yarn rolling up to it, batted
 off, pounced on and sent away (Joel, 2026-11-12: "bat balls of yarn and
 stuff"; 2026-12-14: "licking herself, scratching, hopping around,
-chasing string, dashing around"). The dash rests one to three minutes
-before it comes again and the string three to six, so the fastest things
-it does stay rare at the edge of his eye. A move leaps and lands as its walks do, in whole cells, each
+chasing string, dashing around"; the string drawn for that he took for a
+snake, "not a fan of that", so what she chases is a butterfly, which she
+never catches). The dash rests one to three minutes
+before it comes again and the butterfly three to six, so the fastest things
+it does stay rare at the edge of his eye. A hop is three of its cells high, and a leap in a gap no
+deeper than it is tall still rises, its square over the screen's top as
+far as its leap's drawings are clear in theirs (Joel, 2026-12-14: "the
+cat's jump looks very low"). A move leaps and lands as its walks do, in whole cells, each
 drawing held two frames at 60 Hz, and keeps to its window's column, off
 the corner's things and off the letters beside it; all but a trip next
 door, which leaps the gap to the nearest top level with its own, goes one
@@ -1209,7 +1214,11 @@ thinks a moment first and walks back after. It bats with the paw on the
 side it faces, and lands with its
 front paws on the ball, drawn over it. The yarn is drawn in the cat's
 pixels and shades, a ball with wound
-lines across it and its loose end lying flat behind, never a strand
+lines across it, turning as a wheel does as it rolls, and its thread
+lying flat along the ground from the edge it came out from to the ball,
+as long as it has rolled and wound back up as it rolls back (Joel,
+2026-12-14: "having a trailing string that stsays the same length makes
+no sense"), never a strand
 standing up, which beside the bar's music reads as a note. It rolls out
 from behind its window's column's edge (or from short of what it keeps
 off, where that's nearer) and is sent back behind it, drawn only within
@@ -3875,9 +3884,9 @@ What each studio round settled, newest first, with the reason.
   he took it back ("i don't want her running at an insane pace unless
   she is chasing somethiyng, and even then i want it to look nicer"), so
   it walks there, a trot of 60 cells a second at the most, and gallops
-  only in its dash and after its string. The rule that nothing of the
+  only in its dash and after its butterfly. The rule that nothing of the
   cat's goes fast at the edge of his eye so holds for all it does
-  unasked: the dash and the string rest minutes between, and while he
+  unasked: the dash and the butterfly rest minutes between, and while he
   types it still only glances or grooms where it sits, which his word
   that "she should feel free to move around even while i am typing" now
   asks more of. It kept to its own window's top: a
@@ -3888,7 +3897,7 @@ What each studio round settled, newest first, with the reason.
   over window bridges"), so a wander, and a stroll as he types, may go
   over the gap onto the top next door and back. The shell hears every
   window's resizing only while she's away on such a trip, as it does
-  while she travels, and never at rest; a hop, a dash and the string
+  while she travels, and never at rest; a hop, a dash and the butterfly
   still keep to her own top.
 
 - **Letters lie whole beside the cat, and the puppy comes up where it
@@ -3936,10 +3945,10 @@ What each studio round settled, newest first, with the reason.
   size; his words now ask for finer, so that reading is replaced. Its
   ways, paces and plays are counted in cells of two of its pixels, 16 to
   its length where there were 12, and its paces were set again for them.
-  The puppy, the yarn and the string are drawn again at its size, a
+  The puppy, the yarn and what she chases are drawn again at its size, a
   pixel of theirs a pixel of its own: the puppy sitting, waiting,
   standing, bowing to play and trotting in eight drawings, the ball of
-  yarn and the string a third bigger than they were. Only the two
+  yarn a third bigger than it was. Only the two
   drawings the ledge's puppy bows and carries in keep their 24 square,
   standing in the middle of a square of 32, until the ledge takes up
   the carry drawn at its size. The
@@ -3950,6 +3959,31 @@ What each studio round settled, newest first, with the reason.
   (`PixelMark`). Two cats on one desktop, one of 8 pixels and flat beside
   one of 32 in shades, read as two hands; the sentence beside her starts
   clear of her as of a picture, since she's wider than a mark's column.
+
+- **She smiles, leaps whole, her yarn unwinds and she chases a
+  butterfly** (2026-12-14, from Joel's first evening with the finer cat
+  on his laptop: "the cat looks like it is frowning", "the yarn rolling
+  to her is weird, having a trailing string that stsays the same length
+  makes no sense", "there was also something that looked like a snake or
+  something? not a fan of that", "the cat's jump looks very low and also
+  seems like the cat's geometry is off, like it is getting squished
+  down"). Her brow's stripes met between her eyes and her mouth was two
+  lines falling from her nose, a scowl over a frown at her size; the
+  stripes now stand apart high between her ears and her mouth is a w
+  under her nose, its corners up, in every drawing that shows her face.
+  Her leap's drawings were long and flat, and at his laptop's scale,
+  where she's as tall as her gap, the screen's top held her square down,
+  so a jump was a change of drawing and no rise: they keep her whole
+  trunk now, tipped nose up, level and nose down, stand low in their
+  square, and her square goes over the screen's top as far as her
+  drawing is clear in it, so a hop is three cells high wherever she is.
+  The yarn's loose end was a few pixels drawn on the ball; it's the
+  shell's to lay now, from the edge the ball came out from to the ball,
+  and the ball turns as a wheel does. The string he'd asked for by name
+  couldn't be drawn to read as one at her size, so what she chases is a
+  butterfly, flying in, resting by her paws and off again from under her
+  nose: named for what it is, rather than a string that reads as
+  something else.
 
 - **The gap between windows is thirty-two pixels** (2026-12-14, at
   Joel's word, of the margin's cat: "i think i want slight more padding

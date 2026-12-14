@@ -139,7 +139,7 @@ let
   refusals = import ./pose-refusals.nix { inherit lib poseFaults posesOf; };
   walkRefusals = import ./walk-refusals.nix { inherit lib walkRead; };
   # The margin's animals' drawings by name, each list in the order names
-  # sort: the cat's poses, the puppy's, the yarn's and the string's, said
+  # sort: the cat's poses, the puppy's, the yarn's and the butterfly's, said
   # once for the check that each shares one meaning and the one that each
   # is drawn.
   catPoses = [
@@ -223,11 +223,12 @@ let
     "yarn"
     "yarnRollingA"
     "yarnRollingB"
+    "yarnRollingC"
+    "yarnThread"
   ];
-  stringDrawings = [
-    "string"
-    "stringWigglingA"
-    "stringWigglingB"
+  butterflyDrawings = [
+    "butterfly"
+    "butterflyUp"
   ];
   # The marks drawn as a made thing standing in the gap's corner
   # (things.nix), for the check that each is drawn and the one that they
@@ -272,7 +273,7 @@ in
           "temperature"
         ]
         yarnDrawings
-        stringDrawings
+        butterflyDrawings
       ];
       sharing = lib.filter (names: lib.length names > 1) (
         lib.attrValues (lib.groupBy (name: glyphs.${name}.glyph) (lib.attrNames glyphs))
@@ -319,7 +320,7 @@ in
         ++ catPoses
         ++ puppyPoses
         ++ yarnDrawings
-        ++ stringDrawings
+        ++ butterflyDrawings
         ++ cornerThings
         ++ [ "letter" ]
       );

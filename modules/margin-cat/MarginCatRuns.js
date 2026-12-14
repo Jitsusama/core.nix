@@ -1,5 +1,5 @@
 // The margin cat at a run: the gallop it's drawn in and how fast it goes (Joel, 2026-12-14:
-// "dashing around"). It runs only inside a chase, a dash or after its string
+// "dashing around"). It runs only inside a chase, a dash or after its butterfly
 // (MarginCatChases.js), and never after the keys, where it galloped a long way for half a
 // day until he saw it: "i don't want her running at an insane pace unless she is chasing
 // somethiyng, and even then i want it to look nicer". A run is a leg of a way

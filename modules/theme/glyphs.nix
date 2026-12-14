@@ -1103,7 +1103,9 @@ in
   # up and its hind legs still tucked under it (D). Its body rises, tips
   # and falls across the four, as a gallop's does and a walk's must not,
   # so they're its own poses rather than strides of the walk, each
-  # covering a bound of ground.
+  # covering a bound of ground; and it's her whole trunk that tips, as
+  # deep in flight as it is standing (Joel, 2026-12-14: "the cat's
+  # geometry is off, like it is getting squished down").
   runningA = {
     glyph = nerd "f03e9";
     console = "m";
@@ -1138,31 +1140,37 @@ in
     pixels = animals.lookingOut;
   };
   # The margin's cat rising into the air across a gap, or onto a window's
-  # side: the first of a leap's three drawings, stretched out long, its forelegs reaching ahead and its hind legs
-  # thrown back, its tail streaming up behind, so a leap never reads as
-  # a stride or a climb (Joel, 2026-11-13: "when crossing across gaps
-  # between windows, the kitty should jump"). It keeps walking's head
-  # and a body two rows thick, as lit as the other poses, since one drawn
-  # thin with a leg a pixel wide read as a spider at its size (VKCF3Z,
-  # 44b79227).
+  # side: the first of a leap's three drawings, her trunk tipped nose up,
+  # her forelegs reaching ahead and her hind legs trailing where they
+  # pushed off, her tail streaming behind, so a leap never reads as a
+  # stride or a climb (Joel, 2026-11-13: "when crossing across gaps
+  # between windows, the kitty should jump"). She keeps walking's head
+  # and her whole trunk, as deep as it is standing: drawn long and flat
+  # she read as pressed down rather than risen (Joel, 2026-12-14: "the
+  # cat's jump looks very low and also seems like the cat's geometry is
+  # off, like it is getting squished down"). And she's drawn low in her
+  # square, eight rows clear over her ears, so there's room over her to
+  # rise in a gap no deeper than she is tall.
   leaping = {
     glyph = nerd "f03e9";
     console = "m";
     means = "the margin's cat, in one of its own poses";
     pixels = animals.leaping;
   };
-  # A leap's top: its back arched and its legs folded under, a compact
-  # ball between the stretch of the rise and the reach of the fall, as
-  # a leap's top is drawn in five beats (RSCH-20261113-24R2QV, finding 3).
+  # A leap's top: level, her forelegs reaching ahead and her hind legs
+  # folded under her, her eyes open on where she'll land, between the
+  # tip up of the rise and the tip down of the fall, as a leap's top is
+  # drawn in five beats (RSCH-20261113-24R2QV, finding 3).
   tucked = {
     glyph = nerd "f03e9";
     console = "m";
     means = "the margin's cat, in one of its own poses";
     pixels = animals.tucked;
   };
-  # A leap's fall, and every drop and fall to a floor: its forelegs
-  # reaching down for the ground ahead, its hind legs and tail trailing
-  # up behind, so the way down reads apart from the way up.
+  # A leap's fall, and every drop and fall to a floor: her trunk tipped
+  # nose down, her forelegs reaching down for the ground ahead, her hind
+  # legs and tail trailing up behind, so the way down reads apart from
+  # the way up.
   falling = {
     glyph = nerd "f03e9";
     console = "m";
@@ -1197,9 +1205,11 @@ in
     pixels = animals.scruffed;
   };
   # Crouched to pounce: ears up and eye forward, paws flat, rump raised
-  # behind, unlike stretching, whose head is down. Its tail is a short tip
-  # over its rump, inside its outline: one drawn out behind it poked past
-  # a mark's ink as a stray pixel when it perched on one (VKCF3Z, f355f9f4).
+  # behind, unlike stretching, whose head is down; three rows down from
+  # standing, a gathering rather than a flattening. Its tail is a short
+  # tip over its rump, inside its outline: one drawn out behind it poked
+  # past a mark's ink as a stray pixel when it perched on one (VKCF3Z,
+  # f355f9f4).
   pouncing = {
     glyph = nerd "f03e9";
     console = "m";
@@ -1293,25 +1303,31 @@ in
     pixels = animals.yawning;
   };
   # The margin cat's ball of yarn, a thing of its own rather than the cat:
-  # a ball thirteen pixels high on the ground line, lit from its upper left,
-  # its windings shaded across it, and its loose end leaving its side to
-  # lie along the ground behind it, so it reads as yarn at 1x rather than a
-  # note beside the bar's music (VKCF3Z, edf2b2c2). It's drawn at the cat's
-  # size, a pixel of its a pixel of hers, under half her height as she
-  # sits, and stands on her ground line (Joel, 2026-12-14: "we need to
-  # spend an insane amount of attention on every pixel of her and of
-  # everything else"). The icon font has no yarn, so its glyph is the
-  # round ball with a seam (the tennis ball's).
+  # a ball fourteen pixels across on the ground line, in the middle of its
+  # square, lit from its upper left, its windings shaded across it and a
+  # belt of them wound the other way through its middle, so it reads as
+  # yarn at 1x rather than a note beside the bar's music (VKCF3Z,
+  # edf2b2c2). It's drawn at the cat's size, a pixel of its a pixel of
+  # hers, under half her height as she sits, and stands on her ground
+  # line (Joel, 2026-12-14: "we need to spend an insane amount of
+  # attention on every pixel of her and of everything else"). No loose
+  # end is drawn on it: the thread it pays out is yarnThread's, laid by
+  # the shell from where it came to where it is (Joel, 2026-12-14:
+  # "having a trailing string that stsays the same length makes no
+  # sense"). The icon font has no yarn, so its glyph is the round ball
+  # with a seam (the tennis ball's).
   yarn = {
     glyph = nerd "f0507";
     console = "o";
     means = "the margin cat's ball of yarn";
     pixels = animals.yarn;
   };
-  # The yarn rolling, drawn rolling left as the cat's profiles face: its
-  # windings turned one way and then the other, a drawing for each stretch
-  # of ground it covers, so it turns as it goes rather than sliding, and
-  # its loose end trailing behind it.
+  # The yarn an eighth of a turn on from `yarn`, a quarter and three
+  # eighths: its windings turned about its middle as a wheel's spokes
+  # are, its light and shade staying where the lamp puts them, a drawing
+  # for each stretch of ground it's on, so it turns as it goes rather
+  # than sliding and lies as it stopped. Four are a half turn, which is
+  # the whole of it, since its windings look the same turned end for end.
   yarnRollingA = {
     glyph = nerd "f0507";
     console = "o";
@@ -1324,30 +1340,43 @@ in
     means = "the margin cat's ball of yarn";
     pixels = animals.yarnRollingB;
   };
-  # The margin cat's string (Joel, 2026-12-14: "chasing string"), a thing
-  # of its own as its yarn is: a thread two pixels thick lying in waves
-  # along the ground line with a tuft at its end, the end that leads as
-  # it's drawn away, to the left as the cat's profiles face, drawn at her
-  # size as her yarn is. Wriggling, its waves fall one way and then the
-  # other, a drawing for each stretch of ground it covers. The icon font
-  # has no string, so its glyph is the sine wave.
-  string = {
-    glyph = "∿";
-    console = "~";
-    means = "the margin cat's string";
-    pixels = animals.string;
+  yarnRollingC = {
+    glyph = nerd "f0507";
+    console = "o";
+    means = "the margin cat's ball of yarn";
+    pixels = animals.yarnRollingC;
   };
-  stringWigglingA = {
-    glyph = "∿";
-    console = "~";
-    means = "the margin cat's string";
-    pixels = animals.stringWigglingA;
+  # A square's length of the yarn's thread lying slack along the ground
+  # line, the same at both ends, so squares of it laid end to end are one
+  # thread: the shell lays them from the edge the ball came out from to
+  # the ball, so the thread is as long as the ball has rolled and winds
+  # back up as it rolls back.
+  yarnThread = {
+    glyph = nerd "f0507";
+    console = "o";
+    means = "the margin cat's ball of yarn";
+    pixels = animals.yarnThread;
   };
-  stringWigglingB = {
-    glyph = "∿";
-    console = "~";
-    means = "the margin cat's string";
-    pixels = animals.stringWigglingB;
+  # The margin cat's butterfly, a thing of its own as its yarn is, which
+  # she runs after and never catches (Joel, 2026-12-14: "chasing
+  # string"; and of the string that was drawn for it, a line lying in
+  # waves: "there was also something that looked like a snake or
+  # something? not a fan of that"). Seen from behind, its wings spread
+  # as it rests on the ground line, pale against her, its body and its
+  # feelers the darkest, thirteen pixels across, under half her height.
+  butterfly = {
+    glyph = nerd "f1589";
+    console = "%";
+    means = "the margin cat's butterfly";
+    pixels = animals.butterfly;
+  };
+  # Its wings up, the other half of a beat of them: flying, it's this and
+  # `butterfly` by turns, and the shell lifts it off the ground line.
+  butterflyUp = {
+    glyph = nerd "f1589";
+    console = "%";
+    means = "the margin cat's butterfly";
+    pixels = animals.butterflyUp;
   };
   # The margin's puppy, a second animal beside the cat, drawn as it visits
   # the cat (modules/margin-cat/MarginCatPuppy.js); its own answers to the
