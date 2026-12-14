@@ -109,13 +109,18 @@ fn parsed(held: &[u8]) -> io::Result<Option<Response>> {
     // An HTTP answer opens with HTTP's version, then a status of three
     // ASCII digits, the first of them not 0: a longer or shorter number,
     // a sign or a leading 0 is no status, and another protocol's line is
-    // no HTTP. The words may be spaced by more than one blank.
+    // no HTTP, nor is a version without a number or a line opening
+    // blank. The words may be spaced by more than one space or tab, but
+    // no other blank, since a lone CR or LF would end the line.
     let status = lines
         .next()
-        .map(str::split_ascii_whitespace)
-        .and_then(|mut words| match words.next() {
-            Some(version) if version.starts_with("HTTP/") => words.next(),
-            _ => None,
+        .and_then(|line| line.strip_prefix("HTTP/"))
+        .filter(|version| version.as_bytes().first().is_some_and(u8::is_ascii_digit))
+        .and_then(|version| {
+            version
+                .split([' ', '\t'])
+                .filter(|word| !word.is_empty())
+                .nth(1)
         })
         .filter(|code| {
             code.len() == 3

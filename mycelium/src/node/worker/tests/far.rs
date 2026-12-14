@@ -598,8 +598,9 @@ pub(super) async fn first_handed(
 // could have its node hand the link, and the machine past it, a name
 // as long as a line and a word shaped like a token, and say both in
 // the log. Only an id shaped as a quest's and a name an index could
-// list a document under are asked of anyone, and the log names a
-// quest only once it is answered.
+// list a document under, or one a quest's attachments are asked by,
+// are asked of anyone, and the log names a quest only once it is
+// answered.
 #[tokio::test]
 async fn only_what_a_record_could_name_is_asked_of_the_machine_a_worker_machine_hangs_from() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -609,13 +610,17 @@ async fn only_what_a_record_could_name_is_asked_of_the_machine_a_worker_machine_
     let token = format!("ghp_{}", "0aB1cD2eF3".repeat(4));
     let long = format!("plans/{}.md", "a".repeat(4096));
     let tokened = format!("plans/{token}.md");
+    let attached_long = format!("attachments/{}.md", "a".repeat(256));
+    let attached_token = format!("attachments/{token}.md");
     let asks = [
         json!({"Hyphae": {"quest": "../QEST-20261101-OSPREY"}}),
         json!({"Hyphae": {"quest": token}}),
         json!({"Hyphae": {"quest": "hello"}}),
         json!({"Hyphae": {"quest": "QEST-20261101-osprey"}}),
         json!({"Hyphae": {"quest": OSPREY, "document": "../README.md"}}),
-        json!({"Hyphae": {"quest": OSPREY, "document": "attachments/chart.md"}}),
+        json!({"Hyphae": {"quest": OSPREY, "document": "attachments/a/b/chart.md"}}),
+        json!({"Hyphae": {"quest": OSPREY, "document": attached_long}}),
+        json!({"Hyphae": {"quest": OSPREY, "document": attached_token}}),
         json!({"Hyphae": {"quest": OSPREY, "document": "plans/notes.txt"}}),
         json!({"Hyphae": {"quest": OSPREY, "document": "plans/deeper/PLAN.md"}}),
         json!({"Hyphae": {"quest": OSPREY, "document": long}}),
@@ -645,8 +650,16 @@ async fn only_what_a_record_could_name_is_asked_of_the_machine_a_worker_machine_
         "and osprey's link was handed none of them"
     );
     // A quest's README and journey are a record's to name, so each
-    // is asked for (our council's re-read, 000035).
-    for (ask, name) in [(1, "README.md"), (2, "JOURNEY.md")] {
+    // is asked for (our council's re-read, 000035); and so are the
+    // list of its attachments and a file of it by name.
+    let attached = "attachments/charts/DATA.csv";
+    let asked_for = [
+        (1, "README.md"),
+        (2, "JOURNEY.md"),
+        (3, "attachments"),
+        (4, attached),
+    ];
+    for (ask, name) in asked_for {
         let named = json!({"Hyphae": {"quest": OSPREY, "document": name}});
         let mut read = asking(&machine, named);
         let asked = handed(&mut lines, &mut read).await;

@@ -315,11 +315,10 @@ def but_the_ticks(before: bytes, now: bytes) -> bool:
 
 
 def for_you_lit(desktop: Desktop, said: str) -> None:
-    """Light For You's tray with a critical notice put away unread, then wait for its mark."""
-    with desktop.told(f"shows card {said}"):
-        desktop.as_account(f"notify-send --urgency=critical {shlex.quote(said)} 'are you there?'")
+    """Light For You's tray with a critical notice, which no card says, and wait for its mark."""
     since = desktop.mark()
-    desktop.as_account("qs ipc call notices putAway")
+    with desktop.told(f"held {said}"):
+        desktop.as_account(f"notify-send --urgency=critical {shlex.quote(said)} 'are you there?'")
     desktop.reported("holds margin ", lambda rest: "forYou" in rest.split(), since)
 
 

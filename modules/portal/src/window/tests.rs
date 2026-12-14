@@ -18,7 +18,7 @@ use crate::language;
 use crate::last::State;
 use crate::line::parted;
 use crate::node::Node;
-use crate::sprout::{Sprout, Started};
+use crate::sprout::{Road, Sprout, Started};
 use crate::{crossing, finder};
 
 mod answers;
@@ -769,13 +769,13 @@ fn among_turns() -> Opened {
     opened
 }
 
-/// A start on this machine, present as `address` where the node
-/// said so.
+/// A start here, present as `address` where the node said so.
 fn started(address: Option<&str>) -> Started {
     Started {
         machine: "kestrel".to_owned(),
         held: "fc4a5671".to_owned(),
         address: address.map(str::to_owned),
+        by: Road::Agents,
     }
 }
 

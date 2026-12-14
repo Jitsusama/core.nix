@@ -668,18 +668,21 @@ def test_a_meeting_coming_wants_joel_and_is_said_at_its_reminder_and_as_it_start
         desktop.as_account("qs ipc call launcher toggle")
         machine.wait_until_fails(closed, timeout=dt.timedelta(seconds=10))
         # A minute and a half on: said at its reminder, a minute before,
-        # once the shell's minute passes it, and as it starts its card,
-        # still open, says so in place and is raised again.
+        # once the shell's minute passes it, and as it starts its notice,
+        # still open, says so in place, with no card drawn; the puppy
+        # comes up beside the cat for it, since nothing else says the start,
+        # told by the pose it stands on duty in, which no visit at play has.
         desktop.as_account("systemctl --user set-environment GOOGLE_STAND_IN_SOON=90000")
-        with desktop.told("arrives Design Review", timeout=dt.timedelta(seconds=120)):
+        two = dt.timedelta(minutes=2)
+        with desktop.told("arrives Design Review", timeout=two):
             desktop.as_account("systemctl --user restart google.service")
-        with desktop.told("raises Design Review now", timeout=dt.timedelta(seconds=120)):
-            pass
-        # One card, so what's kept of it says the start, and nothing the
-        # reminder.
+        with desktop.told("rewords Design Review", timeout=two):
+            desktop.reported("sits cat ", lambda sat: "puppyPawsUp" in sat, desktop.mark(), two)
+        # One notice, unread, so what's kept of it says the start, and
+        # nothing the reminder.
         machine.wait_until_succeeds(
             desktop.in_session(
-                'jq -e \'any(.notices[]; .summary == "Design Review now")'
+                'jq -e \'any(.notices[]; .summary == "Design Review now" and (.read | not))'
                 ' and all(.notices[]; tostring | contains("Design Review in 1 min") | not)\''
                 f" {desktop.NOTICES_KEPT}"
             ),
@@ -698,13 +701,12 @@ def test_a_meeting_coming_wants_joel_and_is_said_at_its_reminder_and_as_it_start
         machine.wait_until_fails(closed, timeout=dt.timedelta(seconds=10))
         # The call opens in a window of its own, as Chrome would open the
         # link, which kitty stands in for by taking its app id; the meeting
-        # no longer wants Joel, so its notice goes, read, untouched.
+        # no longer wants Joel, so no notice says it unread: with no card
+        # drawn its one notice is still open, and goes, read, or says the
+        # next meeting in its place.
         desktop.as_account(f"niri msg action spawn -- kitty --class {call} --title Meet")
-        machine.wait_until_fails(desktop.in_session(NOTICES), timeout=dt.timedelta(seconds=30))
-        machine.wait_until_succeeds(
-            desktop.notice_kept('.summary == "Design Review now" and .read'),
-            timeout=dt.timedelta(seconds=10),
-        )
+        unread = desktop.notice_kept('(.summary | test("Design Review")) and (.read | not)')
+        machine.wait_until_fails(unread, timeout=dt.timedelta(seconds=30))
         desktop.close(desktop.window_titled("Meet"))
     finally:
         desktop.as_account("systemctl --user unset-environment GOOGLE_STAND_IN_SOON")

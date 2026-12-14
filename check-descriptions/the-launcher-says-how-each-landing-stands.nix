@@ -18,6 +18,10 @@
   in the same letters, 200 at most, the daemon's words of a node that gave it no answer;
   the journal gets one line of a Withdraw never written, of one its node didn't answer
   and of one not known, none of one sent or refused; an ask is written only to a daemon
-  that holds a wire; and the landing he's
-  on is the one whose drawer is out or else the one whose step he stands in
+  that holds a wire; the landing he's
+  on is the one whose drawer is out or else the one whose step he stands in; and the
+  vocabulary has a phrase for each word a post's record gives for what let it go, each
+  saying that word, quotes a word it has no phrase for last and once, has words with no
+  place to fill for one that can't be shown, and names the two facts a post's drawer
+  leads with
 ''

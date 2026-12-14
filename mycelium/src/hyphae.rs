@@ -36,6 +36,7 @@ use serde_json::{Value, json};
 use crate::forage::is_quest_id;
 use crate::wire::{HyphaPiece, NO_SUCH_ASK, Request};
 
+mod attached;
 mod drawn;
 mod whole;
 
@@ -151,11 +152,13 @@ fn page(socket: &Path, after: Option<&str>) -> (Value, Duration) {
 ///
 /// When no node answers, or not in time, or it refuses, in its words,
 /// as it does a quest it doesn't hold and a document the record
-/// doesn't name; and as [`whole::read`] where the document is read in
-/// pieces.
+/// doesn't name; as [`attached::unnamed`] says it where a quest's
+/// attachments are refused so; and as [`whole::read`] where the
+/// document is read in pieces.
 pub fn show(through: Through<'_>, quest: &str, document: Option<&str>) -> io::Result<Value> {
     let (socket, ask, within) = one(through, quest, document)?;
-    let answer = answered(socket, &ask, "Hypha", within).map_err(|error| older(through, error))?;
+    let answer = answered(socket, &ask, "Hypha", within)
+        .map_err(|error| attached::unnamed(quest, document, older(through, error)))?;
     let long = answer["document"]["Kept"].as_str() == Some("Long");
     let Some(name) = document.filter(|_| long) else {
         return Ok(answer);
