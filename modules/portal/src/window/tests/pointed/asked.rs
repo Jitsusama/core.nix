@@ -327,6 +327,10 @@ fn a_question_he_answered_is_his_again_only_as_another_or_where_telling_it_faile
     opened.returns(at + later);
     let asked = opened.asked();
     assert_eq!(asked, ["look away", "join MIRROR"], "it went in again");
+    // The keys that would pick its first answer, had Return gone
+    // in to them, tell nobody.
+    opened.type_in("j");
+    opened.returns(at + later * 2);
     let told = opened.lowered.try_iter().count();
     assert_eq!(told, 0, "a question he answered was answered twice");
     // Another question of the same session is his to answer.
@@ -379,10 +383,34 @@ fn return_goes_in_only_on_what_the_node_said_since_he_came_to_those_that_need_hi
     assert!(!titled.is_empty(), "no list of those: {:#?}", opened.rows());
     // Before the node has said anew, Return opens the cell: a
     // question it listed before he came may be asked no more.
+    // A node that answers that it has none to give says nothing
+    // anew either.
+    let unsaid = Told::Reach(Answered::Lines(None));
+    opened.window.hear(unsaid).expect("it hears");
     opened.asked();
     opened.returns(went + Duration::from_secs(2));
     let asked = opened.asked();
     assert_eq!(asked, ["look away", "join MIRROR"], "in on old lines");
+}
+
+#[test]
+fn a_question_he_answered_is_answered_still_a_second_short_of_a_minute() {
+    let mut opened = opened_in("echo ready; sleep 30", (80, 31));
+    opened.until("ready");
+    opened.press(KeyCode::Esc, KeyModifiers::NONE);
+    opened.window.clock = || NOW;
+    let at = answers_the_mirror(&mut opened);
+    // Its session may be that long in taking his answer, the node
+    // listing the question as he read it all the while.
+    opened.window.clock = || NOW + 59;
+    opened
+        .window
+        .hear(wants_of("s2", &asks(2)))
+        .expect("it hears");
+    opened.asked();
+    opened.returns(at + Duration::from_secs(2));
+    let asked = opened.asked();
+    assert_eq!(asked, ["look away", "join MIRROR"], "his again too soon");
 }
 
 #[test]
