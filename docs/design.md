@@ -1108,19 +1108,22 @@ shared.
 
 **The margin's cat** (`modules/margin-cat`, a machine's by importing it)
 is the one thing in the gap that says nothing. It is the empty places'
-cat drawn finer, pixel art 24 pixels square where theirs is 8 (the theme's
+cat drawn finer, pixel art 32 pixels square where theirs is 8 (the theme's
 `pixels`, in `modules/theme/animals.nix`), sitting a cell above the top
 edge of the column Joel is in, over the middle of what's seen of it; the
 cell of air keeps its feet off the border, whose accent is too near the
 voice in both looks to tell them apart. It's drawn in shades of the
-desktop's voice and no other hue: the voice for its coat, a shade and a
-darker outline mixed toward the look's darkest, a light and a highlight
-mixed toward its lightest, and the darkest itself for its eyes and nose,
-so a look that changes the voice changes all of it. Each of its pixels is
-a whole device pixel, one at 1.5 and at 2 in the gap of 24, where it
-stands 24 of the gap's 36 device pixels and of its 48, so it's as sharp
-at 1.5 as at 2; it still steps by cells of two, so it walks no faster
-for being finer. Its room ends before the made things standing in the
+desktop's voice and no other hue: the voice for its coat, a shade, a
+deeper shade and a darker outline mixed toward the look's darkest, a
+light, a highlight and a glint mixed toward its lightest, and the darkest
+itself for its eyes and nose, so a look that changes the voice changes
+all of it. Each of its pixels is whole device pixels in the gap of 32:
+two at 2, where it sits 56 of the gap's 64, four of its rows clear over
+its ears, and one at 1.5, where it sits 28 of the gap's 48, so it's sharp
+at both and takes a good portion of the gap and never all of it (Joel,
+2026-12-14: "i don't want her to completely take up the margin, but i
+don want her to take up a good portion of it"). It steps by cells of two
+of its pixels. Its room ends before the made things standing in the
 gap's corner, since they say what's true: a seat that would reach them
 is just short of them instead, and nothing it plays with goes among them.
 It hopped across the row of marks at the top centre until that row went
@@ -1144,16 +1147,23 @@ walks on a cell and a half past its seat, steps back onto it and crouches
 a moment as it stops. The walk's own curve eases in as well as out, the
 one exception to the theme's ease-out, since a cat gathers speed from a
 standstill; its crouch and its steps back are on the theme's curve, and
-all of it stretches with `motion.slowdown`. A walk takes about two
-seconds, an amble beside it and a hurry across the screen. After the
-keys, a level way of five of its lengths or more is run rather than
-walked (Joel, 2026-12-14: "definitely chasing after whichever window is
-active when switching"): a gallop of four drawings turning by the clock,
-25 of its lengths a second, so a window half a screen away is three
-seconds off where it was twelve. A run never eases: it's at its pace from
-its first frame and stops dead in a crouch, so it never slides in a held
-drawing and its paws turn for as long as it moves. A scene's own strolls
-still amble. Its column
+all of it stretches with `motion.slowdown`. Its walk is eight drawings,
+each stride drawn as itself and then a step on, and in every one its
+feet move and so does its head, its back or its tail (Joel, 2026-12-14:
+"i don't want any part of her to look stiff when she is moving"); where
+it stops to turn or think it stands on all four paws. A short walk takes
+about two seconds, an amble beside it, a length and a half a second, and
+a trot across the screen, under four lengths a second at the most, so a
+window half his laptop's screen away is six seconds off. It goes after
+the window he switches to (Joel, 2026-12-14: "definitely chasing after
+whichever window is active when switching") at that trot and never
+faster (the same day, shown it running: "i don't want her running at an
+insane pace unless she is chasing somethiyng"). A gallop, four drawings
+turning by the clock at seven and a half of its lengths a second, is only
+for what it chases, its string and its dash: it never eases, at its pace
+from its first frame and stopped dead in a crouch, so it never slides in
+a held drawing and its paws turn for as long as it moves. A scene's own
+strolls amble. Its column
 moving under it carries it at once, and a seat moved on the way has it
 go on there without stopping. Between, it plays, gently and at
 random, more the less Joel is engaged (Joel, 2026-11-12: "play a bit more
@@ -1167,7 +1177,7 @@ batting at nothing, a stretch or looking about; once he's left the keys
 a minute, every 2 to 5 s, half of them a move: a hop, two or three hops
 along its window's top, a dash to the far end of it and back past where
 it sat, a string that slides out, slips away each time it's pounced on
-and is whisked off, a wander of up to 96 cells and
+and is whisked off, a wander of up to 128 cells and
 back, a pounce at nothing, or its ball of yarn rolling up to it, batted
 off, pounced on and sent away (Joel, 2026-11-12: "bat balls of yarn and
 stuff"; 2026-12-14: "licking herself, scratching, hopping around,
@@ -3794,7 +3804,7 @@ What each studio round settled, newest first, with the reason.
   until she's back, the ask's bell ringing as it did. The card's own drawing stays behind the
   setting until he has lived without it.
 
-- **The margin's cat runs after the keys, and plays more and further**
+- **The margin's cat goes after the keys sooner, and plays more and further**
   (2026-12-14, at Joel's word: "i want her to also be more active.
   generally at list licking herself, scratching, hopping around, chasing
   string, dashing around or what not. i want her generally on my focused
@@ -3803,16 +3813,22 @@ What each studio round settled, newest first, with the reason.
   on a window before following and then walked at 80 cells a second at
   the most, twelve seconds for half his screen, which read as staying
   behind. Now it waits a third of a second, still long enough that keys
-  tapped along the columns leave it sitting, and runs any level way of
-  five of its lengths or more. The run breaks the earlier rule that
-  nothing of the cat's goes fast at the edge of his eye; his word asks
-  for it, so the rule now holds only for what it does unasked: the dash
-  and the string rest minutes between, and while he types it still only
-  glances or grooms where it sits. It keeps to its own window's top: a
+  tapped along the columns leave it sitting. For an afternoon it also ran
+  any level way of five of its lengths or more in a gallop; shown that,
+  he took it back ("i don't want her running at an insane pace unless
+  she is chasing somethiyng, and even then i want it to look nicer"), so
+  it walks there, a trot of 60 cells a second at the most, and gallops
+  only in its dash and after its string. The rule that nothing of the
+  cat's goes fast at the edge of his eye so holds for all it does
+  unasked: the dash and the string rest minutes between, and while he
+  types it still only glances or grooms where it sits, which his word
+  that "she should feel free to move around even while i am typing" now
+  asks more of. It keeps to its own window's top: a
   play that crossed to a neighbour would have the shut shell hearing
   every window's resizing, so "not so confined" is met by the length of
-  its own top, a dash of twenty lengths and a wander of 96 cells where
-  it had 40.
+  its own top, a dash of fifteen lengths and a wander of 128 cells where
+  it had 40, until it plays across the bridges between windows, which he
+  has asked for ("she needs to jump over window bridges").
 
 - **Letters lie whole beside the cat, and the puppy comes up where it
   stands** (2026-12-14, at Joel's word on the page he picked from: "i
@@ -3838,23 +3854,32 @@ What each studio round settled, newest first, with the reason.
   drawn whatever the count: past four a row isn't counted at a glance, and
   more is the launcher's to say.
 
-- **The margin's animals are pixel art 24 pixels square, in shades of the
+- **The margin's cat is pixel art 32 pixels square, in shades of the
   voice** (2026-12-14, at Joel's word: "i want to have my kitty cat in
   higher fidelity pixel art, and preferly in a few shades", and: "i am
-  looking for pixel art here, no ascii art"). They were 8 square in one
+  looking for pixel art here, no ascii art"). It was 8 square in one
   flat hue, each cell two device pixels or more, which left no room
-  for a face. Now a pixel of the drawing is a pixel of the screen at both
-  of his scales, nine times the pixels in the same two thirds of the gap,
-  and a drawing's letters name six shades the shell mixes from the
-  voice and the look's darkest and lightest roles, so the theme still
-  holds no colour of the cat's own. His "more fidelity" of 28 November was read as more
-  frames at the same pixel size; his words now ask for finer, so that
-  reading is replaced. Its ways, paces and plays are still counted in
-  cells of two device pixels, so nothing of its motion changed speed.
-  The launcher's empty places keep the 8 square cat, which is drawn at
+  for a face. A first drawing at 24, a pixel to a pixel of the screen,
+  was shown him at its real size the same day: the right direction, but
+  not cute enough, its legs lines on a slant, and small in the gap ("I
+  want the kitty to look cuter, and details to be better, diagonal lined
+  legs does not look nice"). So it's 32, two of his laptop's pixels to
+  each of its own and one on the desk's screen at 1.5: sixteen times the
+  pixels it had, a head with room for lit eyes set low, legs two and
+  three pixels thick, and a drawing's letters name eight shades the
+  shell mixes from the voice and the look's darkest and lightest roles,
+  so the theme still holds no colour of the cat's own. His "more
+  fidelity" of 28 November was read as more frames at the same pixel
+  size; his words now ask for finer, so that reading is replaced. Its
+  ways, paces and plays are counted in cells of two of its pixels, 16 to
+  its length where there were 12, and its paces were set again for them.
+  The puppy, the yarn and the string keep their 24 square drawings,
+  standing in the middle of a square of 32, until they're drawn again at
+  its size; the puppy waiting beside a letter is the first that is. The
+  launcher's empty places keep the 8 square cat, which is drawn at
   another size in one hue through `PixelMark`.
 
-- **The gap between windows is twenty-four pixels** (2026-12-14, at
+- **The gap between windows is thirty-two pixels** (2026-12-14, at
   Joel's word, of the margin's cat: "i think i want slight more padding
   around windows to give her more room", and an hour on: "i am convinced
   that i will want larger margins and in-between window padding to give
@@ -3862,9 +3887,11 @@ What each studio round settled, newest first, with the reason.
   tight"). It was twelve since 24 October, when sixteen read better in
   the margin's mock but cost every window four pixels he wouldn't give;
   he gives them now. Sixteen is the scale's next step and was "slight";
-  his second word asked for more than that, so it's `space.xl`, the
-  frame's own inset, round the screen and between windows alike, since
-  niri has one gap. The margin's marks, half the gap, go from six pixels
+  his second word asked for more than that, so for a morning it was
+  `space.xl`, 24. The cat he then asked for, a good portion of the gap
+  at two of the screen's pixels to each of its own, sits 28 tall, so
+  it's `space.xxl`, 32, round the screen and between windows alike,
+  since niri has one gap. The margin's marks, half the gap, go from six pixels
   to twelve with it, a pixel to each cell of their grid. A machine that
   wants another sets `jitsusama.theme.shape.gap`.
 

@@ -2,7 +2,10 @@
 // (MarginCatChases.js): hops along its window's top, a dash to the far end
 // and back, and a string it runs after and pounces on (Joel, 2026-12-14:
 // "hopping around, chasing string, dashing around", "definitely chasing
-// after whichever window is active when switching"). Each is a way of the
+// after whichever window is active when switching"), and that it runs
+// nowhere else (the same day, once he'd seen it gallop after the keys: "i
+// don't want her running at an insane pace unless she is chasing
+// somethiyng"). Each is a way of the
 // walk's own beats, so it keeps the rules a walk keeps: whole cells, and no
 // drawing seen for less than two frames at 60 Hz; and a run never slides,
 // its paws turning for as long as it moves (Joel, 2026-11-14 17:19: "i
@@ -83,70 +86,81 @@ QtObject {
             || frame.beat === "crouches" || frame.beat === "wiggles");
     }
 
-    // A run's leg: a gallop's four drawings by the clock, at 300 cells a
+    // A run's leg: a gallop's four drawings by the clock, at 120 cells a
     // second at the most, lasting a whole number of them.
     function gallops(expect) {
-        const leg = Runs.leg(300, 1, "runs");
-        expect("a run goes 300 cells in a second, a whole number of its drawings",
-            [leg.ms, leg.ms % 36, leg.kind, leg.ease, leg.name], [1008, 0, "holds", null, "runs"]);
-        expect("its drawings turn each 36 ms, in a gallop's order",
-            [0, 35, 36, 72, 108, 144].map(ms => leg.posed(ms)),
+        const leg = Runs.leg(120, 1, "runs");
+        expect("a run goes 120 cells in a second, a whole number of its drawings",
+            [leg.ms, leg.ms % 50, leg.kind, leg.ease, leg.name], [1000, 0, "holds", null, "runs"]);
+        expect("its drawings turn each 50 ms, three frames at 60 Hz, in a gallop's order",
+            [0, 49, 50, 100, 150, 200].map(ms => leg.posed(ms)),
             ["runningA", "runningA", "runningB", "runningC", "runningD", "runningA"]);
-        expect("a short one is a whole gallop at the least", Runs.leg(12, 1, "runs").ms, 144);
+        expect("a short one is a whole gallop at the least", Runs.leg(12, 1, "runs").ms, 200);
         expect("the theme's slowdown slows its paws with its ground",
-            [71, 72].map(ms => Runs.leg(12, 2, "runs").posed(ms)), ["runningA", "runningB"]);
-        const way = more => Object.assign({ x: 0, y: 20,
-            at: { cell: 1, runs: true, slowdown: 1 } }, more);
-        expect("after the keys, a level way of five of its lengths is run",
-            Runs.over(way(), 60, 20)?.name, "goes");
-        expect("a cell nearer, it walks", Runs.over(way(), 59, 20), null);
-        expect("as it does up or down", Runs.over(way(), 200, 21), null);
-        expect("and on a scene's stroll, however far",
-            Runs.over(way({ at: { cell: 1, runs: false } }), 900, 20), null);
+            [99, 100].map(ms => Runs.leg(12, 2, "runs").posed(ms)), ["runningA", "runningB"]);
     }
 
     // A walk after the keys to a window far along the same top: it turns,
-    // thinks and crouches back as any walk does, then runs the way, and
-    // crouches as it stops on its seat.
+    // thinks and crouches back as any walk does, then walks the way,
+    // however far, at a trot at the most and never in a gallop, every
+    // part of it moving, and stands where it stops.
     function follows(expect) {
         const cat = more => Object.assign({ cell: 1, ratio: 1, wide: 8, tall: 8, air: 1,
             pause: 200 }, more);
         const on = x => ({ x, y: 0 });
-        const ran = Paths.walk(on(100), on(700), cat({ runs: true }));
         const walked = Paths.walk(on(100), on(700), cat());
         expect("it sets off after the window he switches to within a third of a second",
             MarginCat.RESTS <= 334, true);
         expect("a long way after the keys has a walk's own beats",
-            [ran.beats.map(beat => beat.name), walked.beats.map(beat => beat.name)],
-            [["turns", "thinks", "crouches", "goes", "lands"],
-                ["turns", "thinks", "crouches", "goes", "lands"]]);
-        const going = ran.beats.find(beat => beat.name === "goes");
+            walked.beats.map(beat => beat.name),
+            ["turns", "thinks", "crouches", "goes", "lands"]);
+        const going = walked.beats.find(beat => beat.name === "goes");
         const all = [];
         for (let t = Math.ceil(going.begins); t < going.ends; t += 1)
-            all.push(Paths.frame(ran, t));
-        expect("and runs a long way rather than walking it, in a gallop's drawings",
-            Array.from(new Set(all.map(frame => frame.pose))).sort(), gallop);
-        expect("three times as fast as its walk's hurry and more",
-            [going.ends - going.begins <= 600000 / 300 + 36, walked.ends / ran.ends > 3],
-            [true, true]);
+            all.push(Paths.frame(walked, t));
+        const across = Paths.walk(on(0), on(1400), cat());
+        const crossing = across.beats.find(beat => beat.name === "goes");
+        const crossed = [];
+        for (let t = Math.ceil(crossing.begins); t < crossing.ends; t += 1)
+            crossed.push(Paths.frame(across, t).pose);
+        expect("after the keys she walks however far, never in a gallop's drawings",
+            [Array.from(new Set(all.map(frame => frame.pose))).sort(),
+                crossed.some(pose => gallop.includes(pose))],
+            [["walkingA", "walkingB", "walkingC", "walkingD"], false]);
+        expect("at a trot at the most, 60 cells a second, never an insane pace",
+            [going.ends - going.begins >= 600000 / 60,
+                crossing.ends - crossing.begins >= 1400000 / 60], [true, true]);
         expect("in whole cells, never back, onto its seat and no further",
             [all.every(frame => Number.isInteger(frame.x)),
                 all.every((frame, t) => t === 0 || frame.x >= all[t - 1].x),
-                Paths.frame(ran, ran.ends).x], [true, true, 700]);
-        const drawings = held(all, frame => frame.pose);
-        expect("its paws turn the whole way, no drawing under two frames at 60 Hz or over 36 ms",
-            [Math.min(...drawings.slice(1, -1)) >= 33, Math.max(...drawings) <= 36],
-            [true, true]);
-        expect("it stops dead on its seat and crouches, never sliding in",
-            [Paths.frame(ran, going.ends).pose, Paths.frame(ran, going.ends).x],
+                Paths.frame(walked, walked.ends).x], [true, true, 700]);
+        // Each stride is drawn twice, its own drawing and the one between
+        // it and the next, so her walk is eight drawings in order.
+        expect("a stride is its own drawing, and from half its ground the one a step on",
+            [0, 0.49, 0.5, 0.99, 1.2].map(into => MarginCat.stepsOn("walkingA", into)),
+            ["walkingA", "walkingA", "walkingAOn", "walkingAOn", "walkingAOn"]);
+        const eight = ["walkingA", "walkingAOn", "walkingC", "walkingCOn", "walkingB",
+            "walkingBOn", "walkingD", "walkingDOn"];
+        const steps = all.map(frame => frame.drawing)
+            .filter((drawing, t, drawings) => t === 0 || drawing !== drawings[t - 1]);
+        const paced = all.filter(frame => frame.atPace);
+        expect("her walk is eight drawings in order, each of them drawn",
+            [steps.slice(2, -2).every((drawing, i, mid) => i === 0
+                || eight.indexOf(drawing) === (eight.indexOf(mid[i - 1]) + 1) % 8),
+                eight.every(drawing => Drawings.poses[drawing]?.length === 32)], [true, true]);
+        expect("at her trot each shows three frames at 60 Hz, three cells on",
+            [Math.min(...held(paced, frame => frame.drawing).slice(1, -1)),
+                Math.max(...held(paced, frame => frame.drawing).slice(1, -1))], [50, 50]);
+        // Where she turns and thinks she stands, a drawing of its own,
+        // rather than a stride of her walk frozen.
+        const thinks = walked.beats.find(beat => beat.name === "thinks");
+        expect("where she stops to turn or think she stands, all four paws under her",
+            [Paths.frame(walked, 1).drawing, Paths.frame(walked, thinks.begins + 1).drawing,
+                Paths.frame(walked, thinks.begins + 1).pose, Drawings.poses.standing.length],
+            ["standing", "standing", "walkingB", 32]);
+        expect("it stops on its seat and crouches, never sliding in",
+            [Paths.frame(walked, going.ends).pose, Paths.frame(walked, going.ends).x],
             ["pouncing", 700]);
-        const near = Paths.walk(on(100), on(150), cat({ runs: true }));
-        expect("a short way after the keys is still walked",
-            Paths.frame(near, near.beats.find(beat => beat.name === "goes").begins + 200).pose
-                .startsWith("walking"), true);
-        expect("and a scene's stroll ambles, however far",
-            Paths.frame(walked, walked.beats.find(beat => beat.name === "goes").begins + 200)
-                .pose.startsWith("walking"), true);
     }
 
     // Hops along its window's top: each from a crouch, half its length
@@ -157,9 +171,15 @@ QtObject {
         expect("hops' beats, in order, three of them", played.beats.map(each => each.name),
             ["crouches", "hops", "lands", "crouches", "hops", "lands", "crouches", "hops",
                 "lands"]);
-        expect("toward the more room, six cells each, ending where it lands",
+        expect("toward the more room, eight cells each, ending where it lands",
             [played.way, played.to, Chases.play("hops", Seated.sat({ seat: { x: 900, y: 20 } })).to],
-            [1, { x: 118, y: 20 }, { x: 882, y: 20 }]);
+            [1, { x: 124, y: 20 }, { x: 876, y: 20 }]);
+        // Two cells is what the gap leaves clear over her ears, a
+        // sixteenth of her drawing's rows each, so a hop on the screen's
+        // top row is never cut by its edge.
+        expect("no higher than the gap leaves clear over her ears",
+            [Chases.HOPS.rises * MarginCat.FINE
+                <= Drawings.poses.sitting.findIndex(row => /[^.]/.test(row))], [true]);
         expect("each rising two cells and landing on the top again",
             [Math.min(...all.map(frame => frame.y)), all[all.length - 1].y], [18, 20]);
         expect("in whole cells, no drawing for less than two frames at 60 Hz",
@@ -183,14 +203,14 @@ QtObject {
                 "lands", "looks", "turns", "runs", "lands", "looks"]);
         const [out, back] = played.beats.filter(each => each.name === "runs");
         const ran = all.filter(frame => frame.beat === "runs");
-        expect("from the cell it drew back to, twenty of its lengths at the most, a second's run",
-            [out.from.x, out.to.x - out.from.x, out.ends - out.begins <= 240000 / 300 + 36],
+        expect("from the cell it drew back to, 240 cells at the most, two seconds' run",
+            [out.from.x, out.to.x - out.from.x, out.ends - out.begins <= 240000 / 120 + 50],
             [99, 240, true]);
-        expect("and back past where it sat, two lengths, facing the way it ran",
-            [back.to.x - out.from.x, played.to, back.facing], [-24, { x: 75, y: 20 }, -1]);
+        expect("and back past where it sat, 32 cells, facing the way it ran",
+            [back.to.x - out.from.x, played.to, back.facing], [-32, { x: 67, y: 20 }, -1]);
         expect("each run in a gallop's drawings, its paws turning the whole way",
             [Array.from(new Set(ran.map(frame => frame.pose))).sort(),
-                Math.max(...held(ran, frame => frame.pose)) <= 36], [gallop, true]);
+                Math.max(...held(ran, frame => frame.pose)) <= 50], [gallop, true]);
         expect("it stops crouched at each end, and never slides",
             [all.find(frame => frame.beat === "lands").pose, neverSlides(all)],
             ["pouncing", true]);
@@ -200,7 +220,7 @@ QtObject {
         const narrow = Chases.play("dash", Seated.sat({ seat: { x: 20, y: 20 },
             column: { left: 0, top: 30, width: 200 } }));
         expect("on a narrow window it stops a length short of the end, and the cell it drew back",
-            200 - (narrow.beats.find(each => each.name === "runs").to.x + 8), 13);
+            200 - (narrow.beats.find(each => each.name === "runs").to.x + 8), 17);
         expect("and runs back no further than its window's other end",
             [narrow.to, Chases.play("dash", Seated.sat({ seat: { x: 2, y: 20 } })).to],
             [{ x: 0, y: 20 }, { x: 0, y: 20 }]);
@@ -234,9 +254,9 @@ QtObject {
         const pinned = [pins[0], pins[pins.length - 1]];
         expect("it slips three of the cat's lengths on each time, and no nearer",
             [of("eyes")[0].yarn.x, ...Array.from(new Set(pins.map(frame => frame.yarn.x)))],
-            [110, 146, 182, 218]);
+            [110, 158, 206, 254]);
         expect("the cat runs after it and lands its front paws on it, each time",
-            [pinned.map(frame => frame.yarn.x - frame.x), played.to], [[4, 4], { x: 214, y: 20 }]);
+            [pinned.map(frame => frame.yarn.x - frame.x), played.to], [[4, 4], { x: 250, y: 20 }]);
         expect("running in a gallop's drawings, never sliding",
             [Array.from(new Set(of("runs").map(frame => frame.pose))).sort(), neverSlides(all)],
             [gallop, true]);
@@ -254,19 +274,19 @@ QtObject {
             Seated.sat({ column: { left: 90, top: 30, width } }))?.beats
             .filter(each => each.name === "pins").length ?? null;
         expect("fewer rounds where its window is narrower, and none with no room for one",
-            [rounds(120), rounds(80), rounds(60)], [2, 1, null]);
+            [rounds(150), rounds(80), rounds(60)], [2, 1, null]);
         const left = Chases.play("string", Seated.sat({ seat: { x: 900, y: 20 } }));
         expect("the other way where the room is, the cat's paws on it there too",
-            [left.way, left.to], [-1, { x: 786, y: 20 }]);
+            [left.way, left.to], [-1, { x: 750, y: 20 }]);
     }
 
     // The string's drawings, and the cat's new ones, are the theme's: each
-    // 24 square, in the cat's shades.
+    // 32 square, in the cat's shades.
     function drawn(expect) {
-        const shades = ".#=@+'o";
-        const whole = pixels => pixels.length === 24 && pixels.every(row => row.length === 24
+        const shades = ".#=@+'o-w";
+        const whole = pixels => pixels.length === 32 && pixels.every(row => row.length === 32
             && Array.from(row).every(letter => shades.includes(letter)));
-        expect("the string and its wiggles are drawn, 24 pixels square",
+        expect("the string and its wiggles are drawn, 32 pixels square",
             ["string", "stringWigglingA", "stringWigglingB"]
                 .map(name => whole(Drawings.pixels[name])), [true, true, true]);
         expect("as are a gallop's four, a lick, a wash, a scratch and a yawn",

@@ -163,6 +163,7 @@ let
     "puppyCarrying"
     "puppyPawsUp"
     "puppySitting"
+    "puppyWaiting"
     "puppyWalkingA"
     "puppyWalkingB"
     "puppyWalkingC"

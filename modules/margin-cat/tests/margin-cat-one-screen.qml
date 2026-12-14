@@ -128,9 +128,10 @@ QtObject {
             const rows = one => way > 0 ? one.y + 8 : 800 - one.y;
             const peeking = all.filter((one, i) => i >= back
                 && ["peeks", "peers", "looks"].includes(one.beat));
+            // Half of it: its ears and its eyes, which sit low in its face.
             expect(`${name}, no more of it than its head over the edge till it has looked`,
-                [Math.max(...peeking.map(rows)), peeking.filter(one => rows(one) > 3).length],
-                [3, 0]);
+                [Math.max(...peeking.map(rows)), peeking.filter(one => rows(one) > 4).length],
+                [4, 0]);
             const looking = peeking.filter(one => one.beat !== "peeks");
             expect(`${name}, its head over the edge, it looks about for 400 ms`,
                 [looking.length > 0 && looking[looking.length - 1].t - looking[0].t >= 390,
@@ -371,15 +372,16 @@ QtObject {
             const comes = all.find(seen);
             const shows = one => from > 0 ? 1248 - one.x : one.x + 8;
             expect(`${side}, it comes in at the edge on the top there, head first`,
-                [seen(all[0]), comes?.beat, comes?.y, shows(comes) <= 3],
+                [seen(all[0]), comes?.beat, comes?.y, shows(comes) <= 4],
                 [false, "peeks", 31, true]);
             const peeking = all.filter(one => ["peeks", "peers", "looks"].includes(one.beat));
             expect(`${side}, no more of it than its head over the edge till it has looked`,
-                [Math.max(...peeking.map(shows)), peeking.filter(one => shows(one) > 3).length],
-                [3, 0]);
+                [Math.max(...peeking.map(shows)), peeking.filter(one => shows(one) > 4).length],
+                [4, 0]);
             const looking = peeking.filter(one => one.beat !== "peeks");
+            // To within the two frames at 120 Hz its first and last may fall outside by.
             expect(`${side}, its head over the edge, it looks about for 400 ms`,
-                [looking.length > 0 && looking[looking.length - 1].t - looking[0].t >= 390,
+                [looking.length > 0 && looking[looking.length - 1].t - looking[0].t >= 383,
                     [...new Set(looking.map(one => one.pose))]],
                 [true, ["sitting", "earFlick"]]);
             expect(`${side}, its head comes over the edge with its paws moving`,
@@ -442,7 +444,7 @@ QtObject {
         expect("the edge in a gap, it peeks at the top of the window past it, then leaps the gap",
             [peeked?.to.x, peeked?.to.y, across.beats.slice(across.beats.indexOf(peeked) + 3,
                 across.beats.indexOf(peeked) + 6).map(beat => beat.name), leap?.to.x],
-            [1245, 31, ["crouches", "leaps", "lands"], 1232]);
+            [1244, 31, ["crouches", "leaps", "lands"], 1232]);
         // No window past the edge at all, it peeks in at its own height.
         const bare = Stacked.walkAlong({ x: 2000, y: 7 }, { x: 312, y: 7 },
             world({ cols: Paths.columns(strip.slice(0, 2), 0), pause: 300 }));

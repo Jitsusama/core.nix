@@ -3,10 +3,12 @@
 // `the-margin-cat-sits-above-its-column` check copies
 // modules/margin-cat/MarginCat.js, MarginCatLedges.js, MarginCatRoutes.js,
 // MarginCatWays.js, MarginCatFalls.js, MarginCatFloats.js, MarginCatPaths.js
-// and MarginCatPlays.js beside this file and runs
+// and MarginCatPlays.js beside this file, with the theme's drawings
+// (MarginCatDrawings.js), and runs
 // `qml -platform offscreen margin-cat.qml`.
 import QtQuick
 import "MarginCat.js" as MarginCat
+import "MarginCatDrawings.js" as Drawings
 import "MarginCatPaths.js" as Paths
 import "MarginCatPlays.js" as Plays
 import "MarginCatWays.js" as Ways
@@ -64,14 +66,23 @@ QtObject {
             MarginCat.sits(at(column(950, 12, 40), { corner })), { x: 950, y: 3 });
 
         // Its drawing is finer than its steps (Joel, 2026-12-14: "higher
-        // fidelity pixel art"): 24 pixels across its 12 cells, each a whole
-        // number of the screen's, about two thirds of the gap all told.
-        expect("its drawing is twice as fine as its steps, 24 pixels across",
-            [MarginCat.FINE, MarginCat.CELLS * MarginCat.FINE], [2, 24]);
-        expect("in the gap of 24 each is one of the screen's pixels at 1.5, and at 2",
-            [MarginCat.pixel(24, 1.5), MarginCat.pixel(24, 2)], [1, 1]);
-        expect("so it steps by cells of two of them, as it did when drawn coarser",
-            [MarginCat.cell(24, 1.5), MarginCat.cell(24, 2), MarginCat.cell(12, 2)], [2, 2, 2]);
+        // fidelity pixel art"): 32 pixels across its 16 cells, each a whole
+        // number of the screen's, and big enough on his laptop to be seen
+        // as a pixel: at one of the screen's each, she stood two and a
+        // half millimetres tall there and read as a smudge (the same day:
+        // "I want the kitty to look cuter, and details to be better").
+        expect("its drawing is twice as fine as its steps, 32 pixels across",
+            [MarginCat.FINE, MarginCat.CELLS * MarginCat.FINE], [2, 32]);
+        expect("in the gap of 32 each is two of the screen's pixels at 2, and one at 1.5",
+            [MarginCat.pixel(32, 2), MarginCat.pixel(32, 1.5)], [2, 1]);
+        expect("so it steps by cells of two of its own pixels, whole on both",
+            [MarginCat.cell(32, 2), MarginCat.cell(32, 1.5)], [4, 2]);
+        // A good portion of the margin and not all of it: sitting, her
+        // ears reach seven eighths of the gap, the rest left over them.
+        const sat = Drawings.poses.sitting;
+        const earsAt = sat.findIndex(row => /[^.]/.test(row));
+        expect("sitting she takes seven eighths of the gap, never all of it",
+            [sat.length, (sat.length - earsAt) / sat.length, MarginCat.STANDS], [32, 7 / 8, 7 / 8]);
         expect("a wider gap draws it bigger, in whole pixels still",
             [MarginCat.pixel(48, 1.5), MarginCat.pixel(48, 2)], [2, 3]);
         expect("a gap too small still draws it",
@@ -192,7 +203,7 @@ QtObject {
         expect("and the other way where it would stop past them, since it would walk across",
             wanders({ cells: 50, keeps: [{ from: 306, to: 340 }] }), { x: 246, y: 3 });
         expect("a long wander on a narrow window is its shortest rather than none",
-            wanders({ cells: 90, column: column(250, 12, 100) }), { x: 312, y: 3 });
+            wanders({ cells: 90, column: column(250, 12, 100) }), { x: 320, y: 3 });
         expect("nowhere where neither way fits",
             wanders({ seat: { x: 10, y: 3 }, across: 30 }), null);
         expect("nor with no seat", wanders({ seat: null }), null);
@@ -260,8 +271,8 @@ QtObject {
         expect("a wander walks off, sits a moment, and walks back",
             [wander[0].to, wander[1].pose, wander[2].to], ["wander", "sitting", "column"]);
         const wandered = chance => Plays.scene("idle", draws(0.5, 0.51, chance), "").beats[0];
-        expect("16 to 96 cells, either way",
-            [wandered(0).cells, wandered(1).cells, Math.abs(wander[0].way)], [16, 96, 1]);
+        expect("24 to 128 cells, either way",
+            [wandered(0).cells, wandered(1).cells, Math.abs(wander[0].way)], [24, 128, 1]);
 
         // Each beat drawn a quarter shorter or longer than its own.
         const low = Plays.scene("paused", draws(0.1, 0, 0, 0, 0, 0, 0), "").beats;
@@ -456,9 +467,10 @@ QtObject {
         const far = Paths.walk(on(0), on(1000), cat({ pause: 0 }));
         const goes = far.beats.find(beat => beat.name === "goes");
         // Drawn back no further than the screen's left edge, it goes 1000.
-        expect("far, it hurries, never more than 80 cells a second",
-            Math.round(eased(goes)), Math.round(1000 / 80 * 1000));
-        expect("at a run, at most three cells a drawing", far.stride, 3);
+        expect("far, it trots, never more than 60 cells a second",
+            Math.round(eased(goes)), Math.round(1000 / 60 * 1000));
+        expect("at a trot, at most six cells a stride, three a drawing",
+            [far.stride, far.stride / MarginCat.STEPS], [6, 3]);
         const held = [];
         for (let t = goes.begins, run = null; t < goes.ends; t += 1) {
             const pose = Paths.frame(far, t).pose;
@@ -468,10 +480,10 @@ QtObject {
             }
             run.ends = t + 1;
         }
-        expect("each drawing of its run held two frames at 60 Hz", held.slice(2)
+        expect("each stride of its trot held two frames at 60 Hz", held.slice(2)
             .every(run => run.ends - run.begins >= 33), true);
         const near = Paths.walk(on(0), on(20), cat({ cell: 2, pause: 0 }));
-        expect("near, it ambles, two cells a drawing", near.stride, 4);
+        expect("near, it ambles, four cells a stride, two a drawing", near.stride, 8);
         // How a walk says its frames were shown is margin-cat-shown.qml's.
 
         // niri's own spring, as Joel's niri rides it between workspaces.

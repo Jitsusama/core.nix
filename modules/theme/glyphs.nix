@@ -966,9 +966,11 @@ in
   # one-bit stamp of 8 cells has no face (Joel, 2026-12-14: "higher
   # fidelity pixel art, and preferly in a few shades"; and of that cat
   # drawn 24 square, a pixel of the screen each: "I want the kitty to look
-  # cuter, and details to be better"). Its tail curls up beside it, and its ink keeps the two
-  # columns at its left clear, where a paw raised that way goes. The paw is
-  # its glyph, as every pose's of the margin's cat.
+  # cuter, and details to be better"). Its tail curls up beside it, and it
+  # keeps a column clear either side, so a lean never meets its square's
+  # edge, and those left of its chest, under its cheek, where a paw reached
+  # out that way goes. The paw is its glyph, as every pose's of the
+  # margin's cat.
   sitting = {
     glyph = nerd "f03e9";
     console = "m";
@@ -1087,7 +1089,7 @@ in
     pixels = animals.standing;
   };
   # The margin's cat at a run, a gallop in four drawings (Joel, 2026-12-14:
-  # "dashing around", "chasing after whichever window is active"): gathered,
+  # "dashing around", "chasing string"), only for what it chases: gathered,
   # its back arched and its feet bunched under it (A); launched, its hind
   # feet pushing off and its forelegs lifted (B); in flight, stretched out
   # fore and aft (C); and landed, its forefeet planted and its hind legs
@@ -1277,8 +1279,8 @@ in
   # a ball nine pixels high on the ground line, its windings shaded across
   # it, and its loose end leaving its side to lie flat along the ground
   # behind it, so it reads as yarn at 1x rather than a note beside the
-  # bar's music (VKCF3Z, edf2b2c2). It's drawn in the cat's square of 24,
-  # so it stands on the cat's ground line. The icon font has no yarn, so its glyph is
+  # bar's music (VKCF3Z, edf2b2c2). It's drawn 24 square in the middle of
+  # the cat's square of 32, so it stands on the cat's ground line. The icon font has no yarn, so its glyph is
   # the round ball with a seam (the tennis ball's).
   yarn = {
     glyph = nerd "f0507";
@@ -1391,6 +1393,17 @@ in
     console = "d";
     means = "the margin's puppy, in one of its own poses";
     pixels = animals.puppyPawsUp;
+  };
+  # Waiting beside a letter while somebody waits on his answer, sat at ease as a dog sits
+  # and waits (Joel, 2026-12-14, of the paws-up pose: "it looks weird. i want something
+  # cuter and less awkward looking"): the first of it drawn at the cat's size and in her
+  # shades, its head turned a little toward the letter, a blaze down its brow, a pale
+  # muzzle, its ears hanging and its tail up behind it.
+  puppyWaiting = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyWaiting;
   };
   # A letter lying on the window's top edge beside the cat, one for each
   # thing that's for Joel (Joel, 2026-12-14, of the letters, the puppy

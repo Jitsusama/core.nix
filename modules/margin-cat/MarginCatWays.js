@@ -17,6 +17,10 @@ const LEAPS_AT_LEAST = 160;
 const ACROSS = { rises: 2, ms: [120, 160] };
 // The shortest a pose may show, in ms: two frames at 60 Hz, so no drawing flashes for one.
 const SHOWN = 33;
+// The least of a cell a walk set off again still has to go before its first step: a
+// thousandth, so the part of one it carries from the frame before (timed()'s lead) never
+// takes that step for it.
+const PART = 0.001;
 // It climbs in bounds, as a cat goes up a tree rather than a lift up a shaft: one each `BOUNDS`
 // of its heights, surging and gripping by `SURGES` either side of the pace it walks, so a climb
 // reads as quick as a walk along a top and no quicker (Joel, 2026-11-13 17:22, by WCJQSG
@@ -297,12 +301,19 @@ function timed(way) {
         one.kind === "rides" || seen(one, at) ? all : all + natural[i], 0);
     const hurries = Math.min(1, UNSEEN / Math.max(unseen, 1));
     const beats = [];
-    // Set off at its pace, it has already walked the part of a cell it had gone past where
-    // it was drawn (frame()'s past), so a walk begun again every frame, after a seat that
-    // moves each one, keeps its pace where it covers less than a cell a frame, rather than
-    // losing that part each time and standing still until its seat does.
-    const lead = going ? (Math.min(Math.max(at.drawnPast ?? 0, 0), at.cell) / at.cell / pace)
-        * MarginCat.MS * slow : 0;
+    // Set off at its pace along a top, it has already walked the part of a cell it had gone
+    // past where it was drawn (frame()'s past), so a walk begun again every frame, after a
+    // seat that moves each one, keeps its pace where it covers less than a cell a frame,
+    // rather than losing that part each time and standing still until its seat does. Never
+    // as far as its first step, which its art takes whole cells short of where the leg ends
+    // (onCells()), so its first frame is drawn where the last one was; and only a walk's,
+    // whose ground is even in time where a climb's surges.
+    const first = way.legs[0];
+    const over = first ? (Math.abs(first.to.x - first.from.x)
+        + Math.abs(first.to.y - first.from.y)) / at.cell % 1 : 0;
+    const part = going && first.kind === "goes"
+        ? Math.max(0, Math.min((at.drawnPast ?? 0) / at.cell, (over > PART ? over : 1) - PART)) : 0;
+    const lead = (part / pace) * MarginCat.MS * slow * (part > 0 && !seen(first, at) ? hurries : 1);
     let ends = -lead;
     for (const [i, one] of way.legs.entries()) {
         const ms = one.kind === "rides" ? one.ms

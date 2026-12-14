@@ -2,7 +2,7 @@
 // files' cats can't drift apart: the-margin-cat-sits-above-its-column copies it beside them.
 .pragma library
 
-// A small cat, 8 cells of 1 across where the theme's is 12, sitting at 100, 20 on a window
+// A small cat, 8 cells of 1 across where the theme's is 16, sitting at 100, 20 on a window
 // across the whole of a screen 1,000 by 600 with nothing to keep off, thinking 200 ms, with
 // `more` over any of that.
 function sat(more) {

@@ -116,22 +116,25 @@ const LANDS = 120;
 const DRAWS_BACK = 1;
 // Its pace, in cells a second: an amble over a short way, a length and a half of its own a
 // second, as a cat walks; each walk taking about `CRUISES` ms where it can; and never over
-// `HURRIES`, three and a half lengths a second, a trot, so a long way is a gentle long walk,
+// `HURRIES`, three and three quarter lengths a second, a trot, so a long way is a gentle long walk,
 // several seconds across a column, rather than a dash (VKCF3Z, 2026-11-12: fast motion at
 // the edge of his eye pulls focus, and a walk blocks nothing of his; Joel, 2026-12-14: "i
 // don't want her running at an insane pace unless she is chasing somethiyng"). Each stride
-// covers `STRIDE_SECONDS` at its pace and is two drawings, the stride's and the one between
+// covers `STRIDE_SECONDS` at its pace and is STEPS drawings, the stride's and the one between
 // it and the next (stepsOn): never under four cells, so its walk's eight drawings cover its
 // own length, nor over six at a trot, three a drawing, so its paws are always seen moving
 // (Joel, 2026-11-14 17:19: "i always want to see its paws moving when it is walking or
 // running"; VKCF3Z d1d1ead2). Three cells a drawing at a trot shows each over 50 ms, three
 // frames at 60 Hz, so none flashes.
 const AMBLES = 24;
-const HURRIES = 56;
+const HURRIES = 60;
 const CRUISES = 2000;
 const STRIDE_SECONDS = 0.1;
 const SHORTEST_STRIDE = 4;
 const LONGEST_STRIDE = 6;
+// How many drawings a stride of hers is shown in. An animal drawn once a stride, as the
+// puppy is, strides as far a drawing as she does: a stride of its own is one of her steps.
+const STEPS = 2;
 // What the drawing between a stride and the next is named, by the theme's names: the
 // stride's own with this after it (walkingA's is walkingAOn).
 const ON = "On";
@@ -140,9 +143,10 @@ const ON = "On";
 // stride `into` it, the drawing between that stride and the next, so each leg is seen
 // planted, drawn under it, pushed behind and carried through, and no part of it holds
 // still as it goes (Joel, 2026-12-14: "i don't want any part of her to look stiff when she
-// is moving"). A stride held on the spot is whole, so it's drawn as itself.
+// is moving"). Held past its ground, as it eases to a stop, it stays a step on rather than
+// step back.
 function stepsOn(stride, into) {
-    return into >= 0.5 && into < 1 ? stride + ON : stride;
+    return into >= 0.5 ? stride + ON : stride;
 }
 const MS = 1000;
 
@@ -288,8 +292,10 @@ function inFront(now) {
 const LIFTS = 4;
 
 // The cell of its scruffed drawing Joel's hand holds it by, between its
-// ears over the back of its neck, so it hangs below the pointer.
-const SCRUFF = { x: 3, y: 0 };
+// ears at the top of its head, so it hangs below the pointer: half a cell
+// in, since its head is an even count of pixels wide and its middle falls
+// between two cells.
+const SCRUFF = { x: 7.5, y: 3 };
 
 // Where its box is as Joel's `hand` holds it, { x, y } in the screen's logical pixels: its scruff
 // cell's middle under the pointer, kept wholly on a screen `across` by `height`, its art's `cell`
@@ -488,8 +494,8 @@ function swats(crossed, since, asleep, roll) {
 }
 
 // The cat swatting `way` (leansTo), toward the side the pointer left by, in the theme's `pixels`:
-// batting's raised paw, beside its head on its tail's side, or the same paw on its other side,
-// in the columns sitting keeps clear there, so only the paw moves.
+// batting's raised paw, by its ear on its tail's side, or a low reach from its chest on its
+// other side, where no tail is in the way, so only the paw moves.
 function swatting(way, pixels) {
     return way > 0 ? pixels.batting : pixels.battingLeft;
 }

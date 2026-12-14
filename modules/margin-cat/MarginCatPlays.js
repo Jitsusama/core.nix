@@ -93,7 +93,7 @@ const IN_PLACE = {
 // window's top, two or three; a dash to the end of its window's top and
 // back past where it sat; a string drawn along the top that it runs after
 // and pounces on ("hopping around, chasing string, dashing around"); a
-// wander of 16 to 96 cells along the margin, a sit, and back over its
+// wander of 24 to 128 cells along the margin, a sit, and back over its
 // column, on the walk's own steps; its ball of yarn rolling up to it,
 // batted, pounced on and sent off; and a pounce at nothing it's sure of
 // (Joel, 2026-11-12: "bat balls of yarn and stuff"), each but the hop and
@@ -106,7 +106,7 @@ const MOVES = 0.5;
 const MOVING = ["hop", "hops", "dash", "string", "wander", "yarn", "pounce", "puppy"];
 const WALKS_BACK = ["hops", "dash", "string", "yarn", "pounce"];
 const THINKS = [150, 450];
-const WANDERS = [16, 96];
+const WANDERS = [24, 128];
 const WANDER_SITS = 1500;
 // The plays that rest a while once played, and how long, drawn each time:
 // the yarn, the longest of its own and the costliest, 15 to 30 minutes
