@@ -57,7 +57,7 @@ use serde_json::Value;
 use terminal_kit::layout::cut;
 
 use super::super::{Told, Window};
-use super::asking::Settled;
+use super::asking::Answers;
 use super::taken::{self, Followed};
 use crate::cells::{self, Cell};
 use crate::finder::Found;
@@ -106,7 +106,7 @@ pub(in crate::window) struct Beheld {
     /// What he picked an answer of whose session was told, which
     /// keeps a question he answered from being his again
     /// (asking.rs).
-    pub(super) settled: Settled,
+    pub(super) answers: Answers,
     /// Where the line that tells a session his press opened nothing
     /// of its look's file is sent, on a thread that waits on the
     /// node in the window's place.
@@ -373,7 +373,7 @@ impl<Out: Write> Window<Out> {
         // A thread that has gone tells nobody: the look stays.
         let said = match tell.map(|tell| self.lowers.send(tell)) {
             Ok(Ok(())) => {
-                self.beheld.settled.settles(drawn);
+                self.beheld.answers.keeps(drawn);
                 format!("telling {by} you picked \"{label}\"")
             }
             Ok(Err(_)) => format!("couldn't tell {by} you picked \"{label}\""),
@@ -483,7 +483,7 @@ impl<Out: Write> Window<Out> {
                     // and his next coming to its cell tells it; a
                     // question is his to answer again.
                     self.beheld.told.clear();
-                    self.beheld.settled.forgets();
+                    self.beheld.answers.gives_back();
                 }
                 // The node handed it on, which is not yet its
                 // session taking it (taken.rs).

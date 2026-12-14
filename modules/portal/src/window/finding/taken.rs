@@ -131,7 +131,7 @@ impl<Out: Write> Window<Out> {
         let Made { took, refused } = self.beheld.followed.became(self.said.records());
         if !refused.is_empty() {
             // A question whose answer was refused is his again.
-            self.beheld.settled.forgets();
+            self.beheld.answers.gives_back();
             self.modes.note = Some(refused);
             return;
         }
