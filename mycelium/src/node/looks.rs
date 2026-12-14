@@ -444,3 +444,48 @@ impl<S: Store> Shared<S> {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The bound of the build a node runs, which no tested build
+    /// waits by: the cases that wait on a look hold the words by the
+    /// longer one, and these hold the words a node says.
+    const A_NODES: Duration = answers_within(false);
+
+    // An ask whose own look gave no answer is told how long a node
+    // waited for it: ten seconds.
+    #[test]
+    fn a_node_tells_an_ask_its_look_gave_no_answer_within_ten_seconds() {
+        assert_eq!(
+            unanswered("skiff", A_NODES),
+            "the look skiff takes at its sessions' processes gave no answer within 10 s and is \
+             waited for no longer",
+            "the refusal says the ten seconds a node waits for a look"
+        );
+    }
+
+    // An ask no place came to is told how long a node had it wait
+    // for one: the same ten seconds.
+    #[test]
+    fn a_node_tells_an_ask_no_place_came_to_it_within_ten_seconds() {
+        assert_eq!(
+            none_free("skiff", A_NODES),
+            "skiff had 8 looks at its sessions' processes out, its most at once, and no place \
+             among them came to this ask within 10 s",
+            "the refusal says the ten seconds a node has an ask wait for a place"
+        );
+    }
+
+    // The log's line of the first look given up on says the bound
+    // that look was waited for, which on a node is ten seconds.
+    #[test]
+    fn a_nodes_log_says_a_look_given_up_on_gave_no_answer_within_ten_seconds() {
+        assert_eq!(
+            gave_none(A_NODES),
+            "gave no answer within 10 s",
+            "the log says the ten seconds a node waited for the look"
+        );
+    }
+}
