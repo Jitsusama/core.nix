@@ -11,9 +11,9 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
-mod room;
+mod worker;
 
-use room::roomed;
+use worker::on_worker;
 
 /// How many sayings a worker socket takes on one connection.
 const SAYINGS: usize = 8;
@@ -186,12 +186,12 @@ fn older(ask: &str) -> Value {
 fn asks_no_worker_socket(words: &[&str], input: &str, opens: &str) {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (worker, asks) = worker_answering(dir.path(), vec![json!({"Err": "unasked"})]);
-    let told = roomed(dir.path(), &worker, "home", words, input);
+    let told = on_worker(dir.path(), &worker, "home", words, input);
     assert!(!told.status.success(), "{words:?} ended well");
     assert!(told.stdout.is_empty(), "{words:?} printed something");
     let nowhere = dir.path().join("none.sock");
     let named = ["--socket", nowhere.to_str().expect("a path in words")];
-    let told = roomed(
+    let told = on_worker(
         dir.path(),
         &worker,
         "work",
@@ -202,7 +202,7 @@ fn asks_no_worker_socket(words: &[&str], input: &str, opens: &str) {
     assert!(!told.status.success(), "{words:?} ended well");
     assert!(why.contains("none.sock"), "{words:?}: {why}");
     let node = node_standing(dir.path());
-    let told = roomed(dir.path(), &worker, "work", words, input);
+    let told = on_worker(dir.path(), &worker, "work", words, input);
     let asked = node
         .recv_timeout(Duration::from_secs(10))
         .expect("the node's own socket is asked");
@@ -235,7 +235,7 @@ fn a_reader_with_no_node_socket_asks_the_worker_socket_for_the_cover() {
         "changes/git.example/jsama/skiff",
     ]}}});
     let (worker, asks) = worker_answering(dir.path(), vec![cover]);
-    let told = roomed(
+    let told = on_worker(
         dir.path(),
         &worker,
         "work",
@@ -270,7 +270,7 @@ fn a_worker_socket_that_says_no_cover_fails_the_run_and_prints_nothing() {
     let said = |answer: Value| {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (worker, asks) = worker_answering(dir.path(), vec![answer]);
-        let told = roomed(dir.path(), &worker, "work", &wants, "");
+        let told = on_worker(dir.path(), &worker, "work", &wants, "");
         assert_eq!(next(&asks).1, json!({"Wanted": {}}), "it was asked");
         assert!(told.stdout.is_empty(), "something was printed of it");
         let why = String::from_utf8_lossy(&told.stderr).into_owned();
@@ -302,7 +302,7 @@ fn a_worker_socket_that_says_no_cover_fails_the_run_and_prints_nothing() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let none = json!({"Ok": {"Wanted": {"units": []}}});
     let (worker, _asks) = worker_answering(dir.path(), vec![none]);
-    let told = roomed(dir.path(), &worker, "work", &wants, "");
+    let told = on_worker(dir.path(), &worker, "work", &wants, "");
     assert!(told.status.success() && told.stdout.is_empty());
 }
 
@@ -316,7 +316,7 @@ fn a_worker_socket_that_hangs_up_or_says_nothing_fails_the_cover_saying_which() 
     let dir = tempfile::tempdir().expect("a temporary folder");
     // With no answer left to give, the stand-in hangs up on the ask.
     let (worker, asks) = worker_answering(dir.path(), Vec::new());
-    let told = roomed(dir.path(), &worker, "work", &wants, "");
+    let told = on_worker(dir.path(), &worker, "work", &wants, "");
     assert_eq!(next(&asks).1, json!({"Wanted": {}}), "it was asked");
     let why = String::from_utf8_lossy(&told.stderr);
     assert_eq!(told.status.code(), Some(1), "a failed run: {why}");
@@ -327,7 +327,7 @@ fn a_worker_socket_that_hangs_up_or_says_nothing_fails_the_cover_saying_which() 
     );
     let dir = tempfile::tempdir().expect("a temporary folder");
     let worker = worker_part_way(dir.path());
-    let told = roomed(dir.path(), &worker, "work", &wants, "");
+    let told = on_worker(dir.path(), &worker, "work", &wants, "");
     let why = String::from_utf8_lossy(&told.stderr);
     assert_eq!(told.status.code(), Some(1), "a failed run: {why}");
     assert!(told.stdout.is_empty(), "something was printed of it");
@@ -337,7 +337,7 @@ fn a_worker_socket_that_hangs_up_or_says_nothing_fails_the_cover_saying_which() 
     );
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (worker, _kept) = worker_silent(dir.path());
-    let told = roomed(dir.path(), &worker, "work", &wants, "");
+    let told = on_worker(dir.path(), &worker, "work", &wants, "");
     let why = String::from_utf8_lossy(&told.stderr);
     assert_eq!(told.status.code(), Some(1), "a failed run: {why}");
     assert!(told.stdout.is_empty(), "something was printed of it");
@@ -351,7 +351,7 @@ fn a_worker_socket_that_hangs_up_or_says_nothing_fails_the_cover_saying_which() 
     // ask left unread than that.
     let dir = tempfile::tempdir().expect("a temporary folder");
     let worker = worker_gone(dir.path());
-    let told = roomed(dir.path(), &worker, "work", &wants, "");
+    let told = on_worker(dir.path(), &worker, "work", &wants, "");
     let why = String::from_utf8_lossy(&told.stderr);
     assert_eq!(told.status.code(), Some(1), "a failed run: {why}");
     assert!(told.stdout.is_empty(), "something was printed of it");
@@ -377,7 +377,7 @@ fn a_reader_says_what_it_found_to_the_worker_socket_over_as_many_connections_as_
             json!({"unit": format!("{TERN}/{number}"), "fields": {"draft": "no"}}).to_string()
         })
         .collect();
-    let told = roomed(
+    let told = on_worker(
         dir.path(),
         &worker,
         "work",
@@ -433,7 +433,7 @@ fn eight_taken() -> Vec<Value> {
 /// from a line this command never said for being no JSON.
 fn cut_after_eight(dir: &Path, worker: &Path, lines: &[String]) -> String {
     let words = ["receptors", "found", "changes"];
-    let told = roomed(dir, worker, "work", &words, &lines.join("\n"));
+    let told = on_worker(dir, worker, "work", &words, &lines.join("\n"));
     let why = String::from_utf8_lossy(&told.stderr).into_owned();
     assert_eq!(told.status.code(), Some(1), "a failed run: {why}");
     assert!(told.stdout.is_empty(), "a reading cut short prints no sum");
@@ -511,7 +511,7 @@ fn a_reading_cut_short_says_what_the_node_took_before_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (worker, asks) = worker_answering(dir.path(), Vec::new());
     let words = ["receptors", "found", "changes"];
-    let told = roomed(dir.path(), &worker, "work", &words, &lines[0]);
+    let told = on_worker(dir.path(), &worker, "work", &words, &lines[0]);
     next(&asks);
     let why = String::from_utf8_lossy(&told.stderr);
     assert_eq!(told.status.code(), Some(1), "a failed run: {why}");
@@ -533,7 +533,7 @@ fn a_worker_socket_that_takes_no_saying_fails_the_run_saying_why() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (worker, asks) = worker_answering(dir.path(), vec![answer]);
         let words = ["receptors", "found", "changes"];
-        let told = roomed(dir.path(), &worker, "work", &words, &line);
+        let told = on_worker(dir.path(), &worker, "work", &words, &line);
         next(&asks);
         assert_eq!(told.status.code(), Some(1));
         assert!(told.stdout.is_empty(), "a refusal prints no counts");
@@ -564,7 +564,7 @@ fn a_lane_is_printed_what_its_cell_senses_by_the_worker_socket() {
     ];
     let (worker, asks) = worker_answering(dir.path(), answers);
     let words = ["sensed", "--cell", "7WRKR1", "--after", "2"];
-    let told = roomed(dir.path(), &worker, "work", &words, "");
+    let told = on_worker(dir.path(), &worker, "work", &words, "");
     assert_eq!(
         next(&asks).1,
         json!({"Sensed": {"cell": "7WRKR1", "after": 2}})
@@ -576,7 +576,7 @@ fn a_lane_is_printed_what_its_cell_senses_by_the_worker_socket() {
     );
     assert!(told.status.success());
     let waits = ["sensed", "--cell", "7WRKR1", "--wait", "30"];
-    let told = roomed(dir.path(), &worker, "work", &waits, "");
+    let told = on_worker(dir.path(), &worker, "work", &waits, "");
     assert_eq!(
         next(&asks).1,
         json!({"SensedWithin": {"cell": "7WRKR1", "after": 0, "within": 30}})
@@ -594,7 +594,7 @@ fn a_lane_refused_ends_77_and_a_node_that_says_no_senses_there_ends_69() {
     let ended = |answer: Value| {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (worker, asks) = worker_answering(dir.path(), vec![answer]);
-        let told = roomed(dir.path(), &worker, "work", &words, "");
+        let told = on_worker(dir.path(), &worker, "work", &words, "");
         next(&asks);
         assert!(told.stdout.is_empty(), "nothing is printed of it");
         let why = String::from_utf8_lossy(&told.stderr).into_owned();

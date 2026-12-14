@@ -55,7 +55,10 @@ fn each_place_that_says_a_hold_was_not_read_says_it_by_the_one_constant() {
          not asked, and where a room's node answered none; a third place, or one that \
          says it otherwise, is to be held here too"
     );
-    for says in ["fn held_roomed(", "own_hold_unasked(named.is_some(), held)"] {
+    for says in [
+        "fn held_on_worker(",
+        "own_hold_unasked(named.is_some(), held)",
+    ] {
         let (_, after) = code.split_once(says).unwrap_or_else(|| {
             panic!(
                 "main.rs holds {says} no more: name here, in its place, where a hold \

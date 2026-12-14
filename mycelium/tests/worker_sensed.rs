@@ -9,9 +9,9 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::sync::{Arc, Mutex};
 
-mod room;
+mod worker;
 
-use room::roomed;
+use worker::on_worker;
 
 /// The read every leg asks: a cell's senses by its address.
 const READ: [&str; 3] = ["sensed", "--cell", "8HOME1"];
@@ -100,13 +100,13 @@ fn a_read_of_what_a_cell_senses_is_answered_where_its_realm_is_named() {
         "and told to name one: {said}"
     );
     assert_eq!(taken(&by_worker), [""; 0], "and asks nothing");
-    let ran = roomed(dir.path(), &worker, "work", &READ, "");
+    let ran = on_worker(dir.path(), &worker, "work", &READ, "");
     assert!(
         ran.status.success(),
         "told its realm, the call naming it is answered: {ran:?}"
     );
     assert_eq!(taken(&by_worker), [ASKED], "by the worker socket");
-    let ran = roomed(dir.path(), &worker, "", &READ, "");
+    let ran = on_worker(dir.path(), &worker, "", &READ, "");
     assert!(
         !ran.status.success(),
         "told no realm and with no node's socket at its place, it is refused: {ran:?}"
@@ -117,7 +117,7 @@ fn a_read_of_what_a_cell_senses_is_answered_where_its_realm_is_named() {
         "and the worker socket is asked none"
     );
     let by_node = answering(&nodes_socket(dir.path()));
-    let ran = roomed(dir.path(), &worker, "", &READ, "");
+    let ran = on_worker(dir.path(), &worker, "", &READ, "");
     assert!(
         ran.status.success(),
         "told no realm, with the node's socket at its place, it is answered: {ran:?}"

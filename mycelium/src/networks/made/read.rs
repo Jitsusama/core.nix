@@ -66,7 +66,7 @@ pub fn read(socket: &Path, realm: &str, within: Duration) -> io::Result<Mycelium
 /// When no node answers there, or it refuses, as it does a process it
 /// holds in no hold.
 pub fn read_here(socket: &Path, realm: &str, within: Duration) -> io::Result<Mycelium> {
-    read_roomed(socket, realm, within).map(|(here, _)| here)
+    read_on_worker(socket, realm, within).map(|(here, _)| here)
 }
 
 /// How far the node lets a hold read through its worker socket.
@@ -121,7 +121,11 @@ fn unanswered(socket: &Path, within: Duration, error: &io::Error) -> io::Error {
 ///
 /// As [`read_here`], and when the node doesn't answer in time, says
 /// too much or hangs up before its answer ends, each told as that.
-pub fn read_roomed(socket: &Path, realm: &str, within: Duration) -> io::Result<(Mycelium, Reach)> {
+pub fn read_on_worker(
+    socket: &Path,
+    realm: &str,
+    within: Duration,
+) -> io::Result<(Mycelium, Reach)> {
     use crate::client::{line_within, written_within};
     let stream = std::os::unix::net::UnixStream::connect(socket).map_err(|error| {
         io::Error::new(

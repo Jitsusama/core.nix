@@ -10,9 +10,9 @@ use std::sync::{Arc, Mutex};
 
 use serde_json::{Value, json};
 
-mod room;
+mod worker;
 
-use room::roomed;
+use worker::on_worker;
 
 /// What a worker socket's node from before it read the realm answers a
 /// read of it.
@@ -91,7 +91,7 @@ fn a_session_with_no_node_socket_reads_health_through_its_worker_socket() {
     ];
     let (socket, asked) = worker(dir.path(), Some(&realm));
     let health = ["health", "--machine", "skiff"];
-    let ran = roomed(dir.path(), &socket, "work", &health, "");
+    let ran = on_worker(dir.path(), &socket, "work", &health, "");
     let printed = String::from_utf8_lossy(&ran.stdout);
     let line: Value = serde_json::from_str(printed.trim()).unwrap_or_default();
     assert!(ran.status.success(), "a realm of three machines: {ran:?}");
@@ -117,7 +117,7 @@ fn a_session_with_no_node_socket_reads_health_through_its_worker_socket() {
         "and nothing is made in the seat's own account to read it"
     );
     for told in ["home", ""] {
-        let ran = roomed(dir.path(), &socket, told, &health, "");
+        let ran = on_worker(dir.path(), &socket, told, &health, "");
         let said = String::from_utf8_lossy(&ran.stderr);
         assert!(
             !ran.status.success() && said.contains("no node answers at"),
@@ -137,7 +137,7 @@ fn a_session_with_no_node_socket_reads_health_through_its_worker_socket() {
     // it does of the realm's other reads.
     let older = tempfile::tempdir().expect("a folder");
     let (socket, _) = worker(older.path(), None);
-    let ran = roomed(older.path(), &socket, "work", &health, "");
+    let ran = on_worker(older.path(), &socket, "work", &health, "");
     let said = String::from_utf8_lossy(&ran.stderr);
     assert!(
         !ran.status.success() && ran.stdout.is_empty() && said.contains("starts no node"),

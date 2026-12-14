@@ -57,7 +57,7 @@ mod wanted;
 pub use cover::cover;
 pub use open::Open;
 pub use sources::Sources;
-pub use wanted::{WANTED, source, wanted, wanted_roomed};
+pub use wanted::{WANTED, source, wanted, wanted_on_worker};
 
 /// The kind of standing want a sense is, as a presence says it.
 pub const KIND: &str = "sense";

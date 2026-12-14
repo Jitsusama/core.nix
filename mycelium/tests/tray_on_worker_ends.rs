@@ -13,9 +13,9 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 
 mod process;
-mod room;
+mod worker;
 
-use room::roomed;
+use worker::on_worker;
 
 /// What a connection to a stand-in is served.
 type Served = Box<dyn FnOnce(UnixStream) + Send>;
@@ -97,7 +97,7 @@ fn lines(count: usize) -> String {
 /// How a run told the worker socket `worker` in `dir` failed: its
 /// words, of a failed run that printed nothing.
 fn failed(dir: &Path, worker: &Path, words: &[&str], input: &str) -> String {
-    let told = roomed(dir, worker, "work", words, input);
+    let told = on_worker(dir, worker, "work", words, input);
     let why = String::from_utf8_lossy(&told.stderr).into_owned();
     assert_eq!(told.status.code(), Some(1), "a failed run: {why}");
     assert!(told.stdout.is_empty(), "something was printed of it");
@@ -242,7 +242,7 @@ fn a_node_that_never_ends_its_answer_is_given_up_on() {
         });
         let worker = worker_serving(dir.path(), vec![dripping]);
         let began = Instant::now();
-        let told = roomed(dir.path(), &worker, "work", words, input);
+        let told = on_worker(dir.path(), &worker, "work", words, input);
         assert!(began.elapsed() < KEPT, "{words:?} waited until hung up on");
         let why = String::from_utf8_lossy(&told.stderr).into_owned();
         (told.status.code(), why)
@@ -331,7 +331,7 @@ fn a_line_nests_sixteen_deep_and_no_deeper() {
         nested("{\"a\":", "}", 16),
     ]
     .join("\n");
-    let told = roomed(dir.path(), &worker, "work", &FOUND, &found);
+    let told = on_worker(dir.path(), &worker, "work", &FOUND, &found);
     let why = String::from_utf8_lossy(&told.stderr).into_owned();
     assert_eq!(
         String::from_utf8_lossy(&told.stdout),
@@ -351,7 +351,7 @@ fn a_lane_whose_node_goes_or_says_nothing_ends_69() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let worker = worker_serving(dir.path(), vec![serve]);
         let began = Instant::now();
-        let told = roomed(dir.path(), &worker, "work", words, "");
+        let told = on_worker(dir.path(), &worker, "work", words, "");
         assert!(began.elapsed() < KEPT, "it waited until hung up on");
         assert!(told.stdout.is_empty(), "nothing is printed of it");
         let why = String::from_utf8_lossy(&told.stderr).into_owned();
@@ -387,7 +387,7 @@ fn a_lane_whose_node_goes_or_says_nothing_ends_69() {
             .expect("it refuses");
     });
     let worker = worker_serving(dir.path(), vec![refusing]);
-    let told = roomed(dir.path(), &worker, "work", &waits, "");
+    let told = on_worker(dir.path(), &worker, "work", &waits, "");
     let why = String::from_utf8_lossy(&told.stderr).into_owned();
     assert!(
         why.contains("this account isn't the one it answers") && !why.contains("Broken pipe"),
@@ -417,7 +417,7 @@ fn a_cover_longer_than_a_machine_holds_is_given_up_on_by_name() {
         (&stream).write_all(&cover).expect("it is answered");
     });
     let worker = worker_serving(dir.path(), vec![longest, endless]);
-    let told = roomed(
+    let told = on_worker(
         dir.path(),
         &worker,
         "work",
@@ -448,7 +448,7 @@ fn a_worker_socket_left_unasked_for_its_realm_is_said_to_be() {
         &["sensed", "--cell", "7WRKR1"],
     ];
     for words in asks {
-        let told = roomed(dir.path(), &worker, "play", words, &lines(1));
+        let told = on_worker(dir.path(), &worker, "play", words, &lines(1));
         let why = String::from_utf8_lossy(&told.stderr).into_owned();
         assert!(!told.status.success(), "{words:?} ended well: {why}");
         assert!(
@@ -459,7 +459,7 @@ fn a_worker_socket_left_unasked_for_its_realm_is_said_to_be() {
         );
     }
     // One told no realm at all is told that.
-    let told = roomed(dir.path(), &worker, "", &FOUND, &lines(1));
+    let told = on_worker(dir.path(), &worker, "", &FOUND, &lines(1));
     let why = String::from_utf8_lossy(&told.stderr).into_owned();
     assert!(why.contains("MYCELIUM_REALM names no realm"), "{why}");
     // A run that ends before any socket is asked, or asks none, has
@@ -469,7 +469,7 @@ fn a_worker_socket_left_unasked_for_its_realm_is_said_to_be() {
         &["balance", "--hours", "24"],
     ];
     for words in unasked {
-        let told = roomed(dir.path(), &worker, "play", words, "");
+        let told = on_worker(dir.path(), &worker, "play", words, "");
         let why = String::from_utf8_lossy(&told.stderr).into_owned();
         assert!(!why.contains("wasn't asked"), "{words:?}: {why}");
     }
@@ -478,7 +478,7 @@ fn a_worker_socket_left_unasked_for_its_realm_is_said_to_be() {
     let named = dir.path().join("named.sock");
     let named = named.to_str().expect("a path");
     let words = ["--socket", named, "sensed", "--cell", "7WRKR1"];
-    let told = roomed(dir.path(), &worker, "play", &words, "");
+    let told = on_worker(dir.path(), &worker, "play", &words, "");
     let why = String::from_utf8_lossy(&told.stderr).into_owned();
     assert!(!why.contains("wasn't asked"), "{why}");
 }
@@ -524,7 +524,7 @@ fn a_real_nodes_worker_socket_takes_a_reading_but_for_a_line_nested_too_deep() {
     process::made(&home.join("r"), &worker, Duration::from_secs(30));
     let asker = tempfile::tempdir().expect("a temporary folder");
     let asker = asker.path();
-    let told = roomed(
+    let told = on_worker(
         asker,
         &worker,
         "work",
@@ -533,12 +533,12 @@ fn a_real_nodes_worker_socket_takes_a_reading_but_for_a_line_nested_too_deep() {
     );
     let why = String::from_utf8_lossy(&told.stderr);
     assert!(told.status.success() && told.stdout.is_empty(), "{why}");
-    let told = roomed(asker, &worker, "work", &["sensed", "--cell", "7WRKR1"], "");
+    let told = on_worker(asker, &worker, "work", &["sensed", "--cell", "7WRKR1"], "");
     let why = String::from_utf8_lossy(&told.stderr);
     assert_eq!(told.status.code(), Some(77), "{why}");
     let deep = format!("{}{}", "[".repeat(126), "]".repeat(126));
     let line = json!({"unit": format!("{TERN}/4"), "fields": {"draft": "no"}});
-    let told = roomed(asker, &worker, "work", &FOUND, &format!("{deep}\n{line}\n"));
+    let told = on_worker(asker, &worker, "work", &FOUND, &format!("{deep}\n{line}\n"));
     let why = String::from_utf8_lossy(&told.stderr);
     assert_eq!(
         String::from_utf8_lossy(&told.stdout),

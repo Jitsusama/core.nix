@@ -13,9 +13,9 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::sync::{Arc, Mutex};
 
-mod room;
+mod worker;
 
-use room::roomed;
+use worker::on_worker;
 
 /// The record the stand-in's node keeps of the hold its asker runs in.
 const OWN: &str = r#"{"id":"5e551011","command":["pi"],"folder":"/basin/trees/own","holder":4141,"pid":4242,"since":"2026-12-08T05:00:00Z"}"#;
@@ -57,7 +57,7 @@ fn a_worker_machines_session_lists_the_hold_it_runs_in() {
     let home = tempfile::tempdir().expect("a home");
     let (worker, asked) = worker(home.path(), format!(r#"{{"Ok":{{"HeldOwn":{OWN}}}}}"#));
 
-    let listed = roomed(home.path(), &worker, "work", &["holds"], "");
+    let listed = on_worker(home.path(), &worker, "work", &["holds"], "");
     let why = said(&listed.stderr);
     assert!(listed.status.success(), "it lists: {why}");
     assert_eq!(
@@ -66,7 +66,7 @@ fn a_worker_machines_session_lists_the_hold_it_runs_in() {
         "its own hold's record, as its node keeps it"
     );
 
-    let one = roomed(home.path(), &worker, "work", &["holds", "5e551011"], "");
+    let one = on_worker(home.path(), &worker, "work", &["holds", "5e551011"], "");
     assert!(one.status.success(), "{}", said(&one.stderr));
     assert_eq!(said(&one.stdout).trim(), OWN, "and by its id");
     assert_eq!(
@@ -77,7 +77,7 @@ fn a_worker_machines_session_lists_the_hold_it_runs_in() {
 
     // Another hold of the room's is none it reads, and is told which
     // it runs in and where each session's hold is said.
-    let other = roomed(home.path(), &worker, "work", &["holds", "b0b0d1ce"], "");
+    let other = on_worker(home.path(), &worker, "work", &["holds", "b0b0d1ce"], "");
     let why = said(&other.stderr);
     assert!(
         !other.status.success() && said(&other.stdout).is_empty(),
@@ -96,7 +96,7 @@ fn a_machines_session_whose_node_answers_no_record_is_told_so_and_lists_as_befor
     let home = tempfile::tempdir().expect("a home");
     let (worker, _) = worker(home.path(), OLDER.to_owned());
 
-    let listed = roomed(home.path(), &worker, "work", &["holds"], "");
+    let listed = on_worker(home.path(), &worker, "work", &["holds"], "");
     let why = said(&listed.stderr);
     assert!(listed.status.success(), "the list ends well: {why}");
     assert!(said(&listed.stdout).is_empty(), "it lists nothing");
@@ -105,7 +105,7 @@ fn a_machines_session_whose_node_answers_no_record_is_told_so_and_lists_as_befor
         "and says why its own hold is missing: {why}"
     );
 
-    let one = roomed(home.path(), &worker, "work", &["holds", "5e551011"], "");
+    let one = on_worker(home.path(), &worker, "work", &["holds", "5e551011"], "");
     let why = said(&one.stderr);
     assert!(!one.status.success(), "its id finds nothing: {why}");
     assert!(why.contains("nothing is held as 5e551011"), "{why}");
@@ -137,7 +137,7 @@ fn a_machines_session_asked_of_its_own_hold_that_ended_is_told_how_it_ended() {
     fs::write(held.join("gone1.ended"), outcome.to_string()).expect("its outcome");
     fs::write(held.join("torn1.ended"), b"{\"id\": \"to").expect("a torn one");
 
-    let ended = roomed(home.path(), &worker, "work", &["holds", "gone1"], "");
+    let ended = on_worker(home.path(), &worker, "work", &["holds", "gone1"], "");
     let why = said(&ended.stderr);
     assert_eq!(ended.status.code(), Some(1), "it fails: {why}");
     assert!(
@@ -146,7 +146,7 @@ fn a_machines_session_asked_of_its_own_hold_that_ended_is_told_how_it_ended() {
         "it says how it ended and its last words: {why}"
     );
 
-    let torn = roomed(home.path(), &worker, "work", &["holds", "torn1"], "");
+    let torn = on_worker(home.path(), &worker, "work", &["holds", "torn1"], "");
     let why = said(&torn.stderr);
     assert!(
         why.contains("nothing is held as torn1: it ended, but how can't be read"),
@@ -154,7 +154,7 @@ fn a_machines_session_asked_of_its_own_hold_that_ended_is_told_how_it_ended() {
     );
 
     // One of which nothing is kept is another's, or never was.
-    let never = roomed(home.path(), &worker, "work", &["holds", "never1"], "");
+    let never = on_worker(home.path(), &worker, "work", &["holds", "never1"], "");
     let why = said(&never.stderr);
     assert!(
         why.contains("never1 isn't read from here: this runs in 5e551011"),
@@ -184,7 +184,7 @@ fn holds(home: &Path, id: &str, since: &str) {
     fs::write(held.join(format!("{id}.sock")), b"").expect("its socket's place");
 }
 
-/// `mycelium --realm work holds` run as [`roomed`] runs it, named the
+/// `mycelium --realm work holds` run as [`on_worker`] runs it, named the
 /// worker socket `worker` and told it is held in `told`, and told its
 /// hold is `held`, or told none where that is empty.
 fn listing(home: &Path, worker: &Path, told: &str, held: &str) -> Output {
@@ -245,7 +245,7 @@ fn a_machines_session_lists_its_own_hold_ahead_of_an_older_one_its_account_holds
     let (worker, _) = worker(home.path(), format!(r#"{{"Ok":{{"HeldOwn":{OWN}}}}}"#));
     holds(home.path(), "b0b0d1ce", "2026-12-01T05:00:00Z");
 
-    let listed = roomed(home.path(), &worker, "work", &["holds"], "");
+    let listed = on_worker(home.path(), &worker, "work", &["holds"], "");
     assert!(listed.status.success(), "{}", said(&listed.stderr));
     assert_eq!(
         ids(&listed.stdout),
@@ -261,7 +261,7 @@ fn a_machines_session_whose_node_answers_none_lists_first_a_hold_that_is_not_its
     let (worker, _) = worker(home.path(), OLDER.to_owned());
     holds(home.path(), "b0b0d1ce", "2026-12-01T05:00:00Z");
 
-    let listed = roomed(home.path(), &worker, "work", &["holds"], "");
+    let listed = on_worker(home.path(), &worker, "work", &["holds"], "");
     let why = said(&listed.stderr);
     assert!(listed.status.success(), "the list ends well: {why}");
     assert_eq!(ids(&listed.stdout), ["b0b0d1ce"], "another hold alone");

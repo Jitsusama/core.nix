@@ -13,7 +13,7 @@ use std::process::{Command, Output, Stdio};
 /// socket in its reach is one standing in `dir`: where the tests
 /// themselves run in a session, that session's own is named to it by
 /// no variable.
-pub fn roomed(dir: &Path, worker: &Path, told: &str, words: &[&str], input: &str) -> Output {
+pub fn on_worker(dir: &Path, worker: &Path, told: &str, words: &[&str], input: &str) -> Output {
     let mut command = Command::new(env!("CARGO_BIN_EXE_mycelium"));
     if told.is_empty() {
         command.env_remove("MYCELIUM_REALM");

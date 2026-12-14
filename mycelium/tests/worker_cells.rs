@@ -8,7 +8,7 @@ use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-mod room;
+mod worker;
 
 /// How many cells the stand-in holds: one past the thirty a list of
 /// cells shows before it folds.
@@ -81,7 +81,7 @@ fn unlisted(printed: &str) -> Vec<String> {
 fn every_cell_of_thirty_one_is_listed_by_its_address_where_all_are_asked() {
     let dir = tempfile::tempdir().expect("a folder");
     let (worker, asked) = worker(dir.path());
-    let all = room::roomed(dir.path(), &worker, "work", &["cells", "--all"], "");
+    let all = worker::on_worker(dir.path(), &worker, "work", &["cells", "--all"], "");
     let listed = String::from_utf8_lossy(&all.stdout);
     assert!(all.status.success(), "it is answered: {all:?}");
     assert_eq!(
@@ -94,7 +94,7 @@ fn every_cell_of_thirty_one_is_listed_by_its_address_where_all_are_asked() {
         Vec::<String>::new(),
         "each cell is listed by its address, none folded: {listed}"
     );
-    let folded = room::roomed(dir.path(), &worker, "work", &["cells"], "");
+    let folded = worker::on_worker(dir.path(), &worker, "work", &["cells"], "");
     let shown = String::from_utf8_lossy(&folded.stdout);
     assert!(folded.status.success(), "it is answered: {folded:?}");
     assert!(
