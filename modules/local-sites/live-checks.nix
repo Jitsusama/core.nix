@@ -248,7 +248,7 @@ onLinux {
         PYTHONPATH = "${./tests}:${tests}";
         PYTEST_ADDOPTS = "-p live_page -p map_live";
       }
-      "${tests}/map-reads-live-test.py ${tests}/fleet-reads-live-test.py ${tests}/names-rest-live-test.py ${tests}/view-steps-live-test.py ${tests}/lets-go-live-test.py";
+      "${tests}/map-reads-live-test.py ${tests}/fleet-reads-live-test.py ${tests}/names-rest-live-test.py ${tests}/view-steps-live-test.py ${tests}/lets-go-live-test.py ${tests}/listens-live-test.py";
   # The disk's page, built on the theme's own web kit as a machine builds it,
   # read in headless Chromium through the server beside a stand-in
   # disk-account daemon (modules/disk-guard/site/tests/disk-reads-live-test.py):

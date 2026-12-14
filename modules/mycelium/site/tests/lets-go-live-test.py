@@ -774,7 +774,7 @@ def test_a_receptor_keeps_a_faint_line_to_each_cell_that_listens_which_a_feeding
         "data-strokes", str(LINES + 1), timeout=SOON_MS
     )
     expect(mark(page, RECEPTOR), "the receptor didn't count who listens").to_have_attribute(
-        "aria-label", "Calls, a receptor, talks with 1 cell"
+        "aria-label", "Calls, a receptor, 1 cell listens"
     )
     faint = page.evaluate(ADDED, pair)
     assert 0 < faint < FAINT, f"a listener's line is painted as solid as {faint}, not faint"

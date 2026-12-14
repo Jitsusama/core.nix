@@ -214,7 +214,7 @@ def test_the_map_is_a_list_of_named_marks_with_the_keys_on_the_one_that_needs_hi
         "aria-label", "Mend The Sails, needs you, talks with 1 cell"
     )
     expect(mark(page, RECEPTOR), "the receptor didn't say what it is").to_have_attribute(
-        "aria-label", "Calls, a receptor, talks with no one"
+        "aria-label", "Calls, a receptor, no cell listens"
     )
 
 
