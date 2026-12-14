@@ -206,14 +206,14 @@ fn a_to_do_said_on_another_machine_is_told_judged_and_goes_with_its_saying() {
     let done = json!({"id": 2, "ask": "act", "act": "done", "item": "QEST-F:checked"});
     let answer = client.ask_hearing(&done, |said| take(&mut held, said));
     assert_eq!(answer["done"], true, "Joel's word on one is kept: {answer}");
+    let kept = fs::read_to_string(daemon.folder().join("settled.json")).unwrap_or_default();
+    assert!(
+        !kept.contains("QEST-F:checked"),
+        "by the daemon alone, in no file a to-do of the folder's is read by: {kept}"
+    );
     told(&mut client, &mut held, |held| {
         held["to-do:QEST-F:checked"]["state"] == "done"
     });
-    let kept = fs::read_to_string(daemon.folder().join("settled.json")).expect("his word's file");
-    assert!(
-        kept.contains("QEST-F:checked"),
-        "in the file every word of his is kept in: {kept}"
-    );
     says.send(elsewhere(&json!([])))
         .expect("the stand-in node runs");
     told(&mut client, &mut held, |held| {
@@ -233,7 +233,9 @@ fn a_to_do_said_on_another_machine_is_told_judged_and_goes_with_its_saying() {
 // among them, with a signal already true. What is found of its to-do is
 // kept apart from the folder's: in no file the harness here reads or the
 // daemon reads back as it starts, and gone the moment the folder says
-// that key, whose own to-do is then judged by what it says itself.
+// that key, whose own to-do is then judged by what it says itself. So is
+// Joel's word on its to-do: his done on a far session's words is never
+// his done on the folder's to-do that takes the key after.
 #[test]
 fn what_is_found_of_one_said_elsewhere_never_stands_for_the_folders() {
     let dir = tempfile::tempdir().unwrap().keep();
@@ -244,7 +246,8 @@ fn what_is_found_of_one_said_elsewhere_never_stands_for_the_folders() {
         "named",
         &json!({"raisedAt": "2026-11-09T04:00:00Z", "done": "signal:boot", "machine": "laptop"}),
     );
-    says.send(elsewhere(&json!([named])))
+    let asked = said("asked", &json!({"done": "person"}));
+    says.send(elsewhere(&json!([named, asked])))
         .expect("the stand-in node runs");
     let daemon = following(dir, &json!([said("homes", &booted)]));
     let mut client = daemon.client();
@@ -263,14 +266,42 @@ fn what_is_found_of_one_said_elsewhere_never_stands_for_the_folders() {
         kept.contains("QEST-F:homes") && !kept.contains("QEST-F:named"),
         "only what is found of the folder's goes in the file: {kept}"
     );
-    let waits = json!({"title": "The folder's", "doneWhen": {"signal": "signin:never"}});
-    folder_says(
-        daemon.folder(),
-        &json!([said("homes", &json!({})), said("named", &waits)]),
+    let done = json!({"id": 2, "ask": "act", "act": "done", "item": "QEST-F:asked"});
+    let answer = client.ask_hearing(&done, |said| take(&mut held, said));
+    assert_eq!(
+        answer["done"], true,
+        "Joel's done on one is taken: {answer}"
+    );
+    let word = fs::read_to_string(daemon.folder().join("settled.json")).unwrap_or_default();
+    assert!(
+        !word.contains("QEST-F:asked"),
+        "and is in no file the folder's to-do of that key is read by: {word}"
     );
     told(&mut client, &mut held, |held| {
-        held["to-do:QEST-F:named"]["item"]["title"] == "The folder's"
+        held["to-do:QEST-F:asked"]["state"] == "done"
     });
+    let waits = json!({"title": "The folder's", "doneWhen": {"signal": "signin:never"}});
+    let own = json!({"title": "The folder's"});
+    folder_says(
+        daemon.folder(),
+        &json!([
+            said("homes", &json!({})),
+            said("named", &waits),
+            said("asked", &own)
+        ]),
+    );
+    let folders = |held: &BTreeMap<String, Value>, id: &str| {
+        held[&format!("to-do:QEST-F:{id}")]["item"]["title"] == "The folder's"
+    };
+    told(&mut client, &mut held, |held| {
+        folders(held, "named") && folders(held, "asked")
+    });
+    let asked = &held["to-do:QEST-F:asked"];
+    assert_eq!(
+        (&asked["state"], asked.get("joel")),
+        (&json!("later"), None),
+        "the folder's to-do of a key he marked done as a far session's isn't done by it: {asked}"
+    );
     let named = &held["to-do:QEST-F:named"];
     assert_eq!(
         (&named["state"], &named["verdict"]["state"]),

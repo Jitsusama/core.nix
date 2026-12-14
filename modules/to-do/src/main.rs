@@ -797,18 +797,21 @@ impl Daemon {
             "settled": self.beside.settled_standing,
             "caught": self.caught.standing(),
         });
+        // His word on a to-do a session elsewhere said is the daemon's
+        // own to keep, never the file's (acts.rs).
+        let settled = acts.word(&self.beside.settled, &self.afar);
         let mut records = stream::records(
             &self.todos,
             &self.found,
             &self.beside.looks,
-            &self.beside.settled,
+            &settled,
             self.words.as_ref(),
         );
         if let Some(words) = &self.words {
             records.extend(self.history.records(&self.beside.looks, words, now_ms()));
         }
         records.extend(self.caught.records(jiff::Timestamp::now()));
-        acts.told(&records);
+        acts.told(&records, &self.afar);
         shared.change(records, sources);
     }
 
@@ -1013,6 +1016,13 @@ struct Sockets {
     node: Option<PathBuf>,
 }
 
+/// What wakes the loop to tell the shell Joel's word again, for one
+/// that no file's watch tells (acts.rs).
+fn waking(tell: &Sender<Woken>) -> acts::Wake {
+    let said = tell.clone();
+    Box::new(move || drop(said.send(Woken::Said)))
+}
+
 fn run(
     paths: Paths,
     core: PathBuf,
@@ -1041,9 +1051,10 @@ fn run(
         .iter()
         .filter_map(|t| Some((inode(&t.folder)?, t.watch.clone())));
     let shells = shells.collect();
+    let (tell, woken): (Sender<Woken>, Receiver<Woken>) = mpsc::channel();
     let shared = match sockets.socket {
         Some(socket) => {
-            let acts = Acts::new(paths.settled.clone(), paths.looks.clone());
+            let acts = Acts::new(paths.settled.clone(), paths.looks.clone(), waking(&tell));
             let shared = Shared::new(DOMAIN, acts.own());
             serve::accept(Arc::clone(&shared), serve::listen(&socket)?);
             Some((shared, acts))
@@ -1051,7 +1062,6 @@ fn run(
         None => None,
     };
     let vocabulary = paths.words.as_deref().and_then(words::Words::in_file);
-    let (tell, woken): (Sender<Woken>, Receiver<Woken>) = mpsc::channel();
     let quiet = Arc::new(Mutex::new(Vec::new()));
     let heard = Arc::clone(&signals);
     hear(inotify, heard, told, Arc::clone(&quiet), tell.clone());

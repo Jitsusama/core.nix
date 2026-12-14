@@ -22,7 +22,7 @@
 //! owner takes it out of its file, as a quest's ending does.
 
 use std::cmp::Ordering;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::{self, Read};
 use std::os::unix::fs::OpenOptionsExt;
@@ -53,6 +53,45 @@ const SAID: [&str; 10] = [
 pub struct Settled {
     done: Map<String, Value>,
     not_now: Map<String, Value>,
+}
+
+impl Settled {
+    /// Keeps his word on `item` in `field` (settle.rs's `field_of`), as
+    /// settled.json would: when he said done, or what the item said as
+    /// he put it off and when.
+    pub fn say(&mut self, field: &str, item: &str, said: &str, at: u64) {
+        let (kept, word) = match field {
+            "done" => (&mut self.done, json!(at)),
+            _ => (&mut self.not_now, json!({"said": said, "at": at})),
+        };
+        kept.insert(item.to_owned(), word);
+    }
+
+    /// Forgets his word on every key but those in `afar`.
+    pub fn only(&mut self, afar: &BTreeSet<String>) {
+        self.done.retain(|key, _| afar.contains(key));
+        self.not_now.retain(|key, _| afar.contains(key));
+    }
+
+    /// His word as the to-dos are told it: this, the file's, for every
+    /// key but those in `afar`, the to-dos sessions on other machines
+    /// said, and `far`'s for those. A session elsewhere can name any
+    /// key, so his word on its to-do never stands for the folder's that
+    /// takes the key, nor the file's for one said elsewhere.
+    pub fn beside(&self, far: &Settled, afar: &BTreeSet<String>) -> Settled {
+        let told = |file: &Map<String, Value>, far: &Map<String, Value>| {
+            let (file, far) = (file.iter(), far.iter());
+            let file = file.filter(|(key, _)| !afar.contains(*key));
+            let far = far.filter(|(key, _)| afar.contains(*key));
+            let both = file.chain(far);
+            both.map(|(key, word)| (key.clone(), word.clone()))
+                .collect()
+        };
+        Settled {
+            done: told(&self.done, &far.done),
+            not_now: told(&self.not_now, &far.not_now),
+        }
+    }
 }
 
 /// Joel's word, from settled.json's text; none where it isn't an object,
