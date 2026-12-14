@@ -29,7 +29,8 @@
 //! quotes what a peer refused with is `refusal`'s to write. How a find
 //! says its starts weren't taken is `untaken`'s. What a carried
 //! session's cell brings, its ties, is [`cell`]'s to say, and the start
-//! it arrives by is `arrival`'s to make.
+//! it arrives by is `arrival`'s to make. What a carry says of the
+//! sessions that hadn't carried when its patience ended is `late`'s.
 
 mod arrival;
 pub mod cell;
@@ -38,6 +39,7 @@ pub mod ease;
 pub mod easing;
 pub mod ground;
 pub mod kept;
+mod late;
 pub mod ordered;
 pub(crate) mod refusal;
 pub mod secrets;
@@ -55,6 +57,7 @@ use serde_json::{Value, json};
 
 pub(crate) use self::arrival::arriving;
 pub use self::ground::Lent;
+use self::late::{dated_before, not_in_time};
 pub use self::telling::{Moved, ended_said, orchestrator_said, starter_said};
 pub use self::untaken::Untaken;
 use crate::link::dial::quoted;
@@ -2381,7 +2384,9 @@ fn gathered(
             said_left = Some(left.clone());
         }
         if !hands.wait() {
-            return Err(not_in_time(hands, sessions, &left));
+            let before = left.iter().copied().filter(|id| carried.contains(id));
+            let before = dated_before(sessions, &before.collect::<Vec<_>>());
+            return Err(not_in_time(hands, sessions, &left) + &before);
         }
     }
     // What none of them held stays with the sessions that stay.
@@ -2396,51 +2401,6 @@ fn gathered(
         ));
     }
     Ok(done)
-}
-
-/// What a carry whose patience ended says of `sessions`, told, whose
-/// ids are still `left`: that each didn't carry in time, and of one
-/// whose done file is in the handover but starts nothing as it stands
-/// ([`Hands::unread`]), why. Such a file is waited on as one not yet
-/// written, since one left by an earlier carry is written afresh by
-/// the session told, so only a carry that waited it out fails for it.
-/// And of one whose refusal the last look couldn't read
-/// ([`Hands::refusals_unread`]), that and why: it may have refused,
-/// and until the change after 7 December 2026's a carry that waited
-/// such a file out said only that its session was late. It says
-/// what is known and no more: something stands at the refusal's
-/// name, and whether its session refused isn't known. Until the
-/// change after that one it said the session `left a refusal nobody
-/// could read`, which nothing had shown, ahead of a reason that said
-/// it couldn't be read again.
-fn not_in_time(hands: &mut impl Hands, sessions: &[Session], left: &[&str]) -> String {
-    let unread = hands.unread();
-    let refusals = hands.refusals_unread();
-    let late: Vec<(&Session, &str)> = sessions
-        .iter()
-        .filter_map(|one| Some((one, session_id(one)?)))
-        .filter(|(_, id)| left.contains(id))
-        .collect();
-    let names: Vec<&str> = late.iter().map(|(one, _)| one.address.as_str()).collect();
-    let whys: String = late
-        .iter()
-        .filter_map(|(one, id)| {
-            let (_, why) = unread.iter().find(|(filed, _)| filed == id)?;
-            Some(format!(
-                "; {} left a done file nothing starts from, since {why}",
-                one.address
-            ))
-        })
-        .chain(late.iter().filter_map(|(one, id)| {
-            let (_, why) = refusals.iter().find(|(filed, _)| filed == id)?;
-            Some(format!(
-                "; whether {} refused isn't known: something stands at its refusal's \
-                 name, and {why}",
-                one.address
-            ))
-        }))
-        .collect();
-    format!("{} didn't carry its work in time{whys}", names.join(", "))
 }
 
 /// Fails where the carry's last look at the handover, taken once
