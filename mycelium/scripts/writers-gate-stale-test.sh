@@ -13,8 +13,9 @@
 # of the same name in another folder is another tree's. A program
 # named to cargo as its compiler, or as what runs one, can have cargo
 # say that line over an earlier build's programs, so each such name
-# is left set and said in the log. The rest of the gate's cases are
-# in writers-gate-test.sh, which is long.
+# is left set and said in the log, and a value said there holds its
+# one line. The rest of the gate's cases are in writers-gate-test.sh,
+# which is long.
 #
 #   writers-gate-stale-test.sh RUN
 set -euo pipefail
@@ -212,4 +213,21 @@ if [[ ${log} == *"and is left set: cargo compiles by it"* ]]; then
   echo "FAIL a run asked with no program named to cargo says no line of one: ${log}" >&2
   failed=1
 fi
+
+# A value said in the log is said on its one line. One that holds a
+# newline would lay a line after it that reads as the gate's own, a
+# step's end among them, and one that holds a carriage return shows
+# what follows it at the line's start, so such a value is said as
+# bash writes one, each such character two.
+orders
+RED_FIRST_MAIN=$'theirs\nmain-rc=7' RED_FIRST_CARGO=$'cargo\rcargo-rc=7' \
+  RUSTC_WRAPPER=$'/a/wrap\nwrap-rc=7' ran
+ends 0 "${every}" "a run asked with values that hold a line of their own says no step of theirs"
+shown="RED_FIRST_MAIN was set where this was asked, to «\$'theirs\\nmain-rc=7'», and is"
+logged holds "${shown} unset here: red-first reads main as fetched" \
+  "a main named over two lines is said on one"
+logged holds "RED_FIRST_CARGO names \$'cargo\\rcargo-rc=7': red-first runs that as cargo" \
+  "a cargo named with a carriage return in it is said with none"
+shown="RUSTC_WRAPPER is set where this was asked, to «\$'/a/wrap\\nwrap-rc=7'», and is left"
+logged holds "${shown} set: cargo compiles by it" "a wrapper named over two lines is said on one"
 finish
