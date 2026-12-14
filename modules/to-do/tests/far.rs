@@ -7,7 +7,7 @@
 //! file and never standing for a to-do of the folder's that takes its
 //! key, an act on the far one he was shown refused once it has, his
 //! done on one holding for that saying of it alone, and one whose
-//! session goes by no address offered no act.
+//! session goes by no address offered its put-off alone.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -395,9 +395,10 @@ fn the_journal_is_told_of_a_session_that_says_more_than_are_listed() {
 // His done is on one saying of a to-do: its session counts each time it
 // says the to-do anew, and one raised again waits on him again. A to-do
 // of a session that goes by no address of an address's shape is listed,
-// but his word on it could be bound to nobody, so it offers no act.
+// but a done on it could be told to nobody, so it offers its put-off
+// alone.
 #[test]
-fn his_done_is_on_one_saying_and_a_session_nobody_can_name_offers_no_act() {
+fn his_done_is_on_one_saying_and_a_session_with_no_address_offers_a_put_off_alone() {
     let dir = tempfile::tempdir().unwrap().keep();
     let says = node(&dir.join("node.sock"));
     let again = |count: u64| {
@@ -416,9 +417,11 @@ fn his_done_is_on_one_saying_and_a_session_nobody_can_name_offers_no_act() {
     told(&mut client, &mut held, |held| state(held) == "now");
     let done = ask_of(&held, "again", "done", 2);
     assert_eq!(
-        done["said"].as_str().map(|said| said.contains("again")),
+        done["said"]
+            .as_str()
+            .map(|said| said.starts_with("1 [\"again\"")),
         Some(true),
-        "its act's ask says what the to-do says: {done}"
+        "its act's ask says what its row shows, the saying's count first: {done}"
     );
     let answer = client.ask_hearing(&done, |said| take(&mut held, said));
     assert_eq!(
@@ -433,20 +436,25 @@ fn his_done_is_on_one_saying_and_a_session_nobody_can_name_offers_no_act() {
         None,
         "said anew by its session, it waits on him again"
     );
+    let late = client.ask_hearing(&done, |said| take(&mut held, said));
+    assert_eq!(
+        late["error"]["code"], "changed",
+        "and a press on its row as it read before that saying is refused: {late}"
+    );
     let mut nameless = again(2);
     nameless[0]["address"] = json!("a-session-id-and-no-address");
     says.send(nameless).expect("the stand-in node runs");
     told(&mut client, &mut held, |held| {
-        held["to-do:QEST-F:again"].get("of").is_none()
+        held["to-do:QEST-F:again"]["of"] == "/s-skiff"
     });
     let record = &held["to-do:QEST-F:again"];
     assert_eq!(
         (
-            record.get("acts"),
-            &record["item"]["owner"]["address"],
-            &record["state"]
+            ask_of(&held, "again", "done", 3),
+            &ask_of(&held, "again", "notNow", 3)["of"],
+            &record["far"]
         ),
-        (None, &json!(""), &json!("now")),
-        "one whose session goes by no address is listed and offers no act: {record}"
+        (json!({"id": 3}), &json!("/s-skiff"), &json!(true)),
+        "one whose session goes by no address is far and offers its put-off alone: {record}"
     );
 }

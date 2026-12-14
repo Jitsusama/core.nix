@@ -76,10 +76,11 @@ onLinux {
   # word told only of the to-do of the session it was given on and of
   # that saying of it, an act on one that changed hands or says
   # something else by now refused, one whose session goes by no address
-  # offered no act, its check worded as its session's with no command
-  # read whatever the item says, a key the folder says left the
-  # folder's, one said twice heard from the session that still runs,
-  # and gone once its session says it no more.
+  # offered its put-off alone, each marked as said elsewhere, its check
+  # worded as its session's with no command read whatever the item
+  # says, a key the folder says left the folder's, one said twice heard
+  # from the session that still runs, and gone once its session says it
+  # no more.
   to-do-clears-each-to-do-by-itself = pkgs.callPackage ./package.nix { };
   # clippy finds nothing in the to-do daemon, its tests included.
   to-do-passes-clippy = passesClippy "to-do-passes-clippy" (pkgs.callPackage ./package.nix { });

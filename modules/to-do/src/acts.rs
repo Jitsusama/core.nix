@@ -22,8 +22,8 @@
 //! is told under its key. The loop is woken to tell a word kept here,
 //! as a write of the file wakes it.
 
+use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
-use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -51,13 +51,13 @@ struct Far {
 }
 
 /// The to-dos as last told, by key, so an act finds what its to-do says,
-/// and the keys of those sessions on other machines say; daemon-serve
+/// and who says each of those sessions on other machines say; daemon-serve
 /// holds every record too, but answers a daemon's own ask while it holds
 /// them, so they're kept again here.
 #[derive(Default)]
 struct Told {
     to_dos: BTreeMap<String, Value>,
-    afar: BTreeSet<String>,
+    afar: Afar,
 }
 
 /// What answers Joel's word: where it is kept, and what it is given on.
@@ -77,37 +77,59 @@ pub struct Acts {
     wake: Wake,
 }
 
-/// Who says a to-do a session on another machine said, and which saying
-/// of it this is, counted by that session from one (far.rs's `said`).
+/// Who says a to-do a session on another machine said; which saying of
+/// it this is, the count that session gives (far.rs's `said`), 0 where
+/// it gives none; whether that session is `named`: it gives both an
+/// address and a name, so his done on its to-do has somewhere to be
+/// told; and what the to-do says (stream.rs's `said`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Sayer {
     pub of: String,
     pub raised: u64,
+    pub named: bool,
+    pub said: String,
 }
 
-/// The to-dos sessions on other machines say now, by key: who says
-/// each, or none for one that can be told apart from nobody.
-pub type Afar = BTreeMap<String, Option<Sayer>>;
+impl Sayer {
+    /// What the to-do's row shows, as its acts' asks carry it back: the
+    /// count of this saying, then what the to-do says. A surface sends
+    /// it as it was given and reads nothing in it.
+    pub fn shown(&self) -> String {
+        format!("{} {}", self.raised, self.said)
+    }
+}
+
+/// The to-dos sessions on other machines say now, by key, with who says
+/// each.
+pub type Afar = BTreeMap<String, Sayer>;
 
 /// Who says the to-do `item`, from its owner: the address its session
 /// goes by, then the name the session says of itself. Both are the
 /// session's own words as the node hands them on (mycelium's mesh.rs),
 /// so this tells apart sessions that say different ones and no more: one
-/// that says another's address and name is read as that one. None where
-/// its session says no address of an address's shape or no name: such a
-/// to-do is told apart from nobody's and could be answered to nobody, so
-/// it is listed and offers no act.
-pub fn sayer(item: &Value) -> Option<Sayer> {
-    let word = |name: &str| item["owner"][name].as_str().filter(|word| !word.is_empty());
-    let of = format!("{}/{}", word("address")?, word("session")?);
-    let raised = item["said"].as_u64().unwrap_or(0);
-    Some(Sayer { of, raised })
+/// that says another's address and name is read as that one. A session
+/// that says no address of an address's shape (far.rs hands one on
+/// empty), or no name, isn't `named`: that half is empty, a done on its
+/// to-do could be told to nobody, and two that say neither are one.
+pub fn sayer(item: &Value) -> Sayer {
+    let word = |name: &str| item["owner"][name].as_str().unwrap_or_default();
+    let (address, session) = (word("address"), word("session"));
+    Sayer {
+        of: format!("{address}/{session}"),
+        raised: item["said"].as_u64().unwrap_or(0),
+        named: !address.is_empty() && !session.is_empty(),
+        said: said(item),
+    }
 }
 
-/// Marks each to-do's record whose key is in `afar` with who says it:
-/// on the record, and on the ask of each of its acts beside what the
-/// to-do says now, so an act says whose to-do it is on and what its row
-/// showed. One nobody can be named for loses its acts.
+/// Marks each to-do's record whose key is in `afar` as one a session on
+/// another machine says (`far`), which a reader can't tell from what
+/// else it bears, and with who says it: on the record, and on the ask
+/// of each of its acts beside what its row shows ([`Sayer::shown`]), so
+/// an act says whose to-do it is on and which saying of it, in what
+/// words, its row showed. One whose session
+/// isn't named keeps only its put-off, which is his view alone: a done
+/// on it could be told to nobody.
 pub fn marked(records: &mut [Value], afar: &Afar) {
     for record in records {
         let key = record["key"]
@@ -116,13 +138,11 @@ pub fn marked(records: &mut [Value], afar: &Afar) {
         let Some(sayer) = key.and_then(|key| afar.get(key)) else {
             continue;
         };
-        let Some(sayer) = sayer else {
-            if let Some(fields) = record.as_object_mut() {
-                fields.remove("acts");
-            }
-            continue;
-        };
-        let shown = said(&record["item"]);
+        record["far"] = json!(true);
+        let shown = sayer.shown();
+        if let Some(acts) = record["acts"].as_array_mut().filter(|_| !sayer.named) {
+            acts.retain(|act| act["ask"]["act"] == "notNow");
+        }
         for act in record["acts"].as_array_mut().into_iter().flatten() {
             act["ask"]["of"] = json!(sayer.of);
             act["ask"]["said"] = json!(shown);
@@ -150,21 +170,25 @@ impl Acts {
     /// Joel's word as the to-dos are told it now: `file`'s, settled.json's,
     /// for each key but those of `afar`, the to-dos sessions on other
     /// machines say now with who says each, and for those what he said
-    /// here of that very saying of that very one's to-do.
+    /// here of that very saying of that very one's to-do: a done only
+    /// while the to-do still says the words it was given on, and a
+    /// put-off as the file's is told, current while it says the same.
     pub fn word(&self, file: &Settled, afar: &Afar) -> Settled {
         let far = self.far.lock().unwrap_or_else(PoisonError::into_inner);
         let mut here = Settled::default();
         for ((key, of), word) in &*far {
-            let says = afar.get(key).and_then(Option::as_ref);
-            if says.is_some_and(|says| &says.of == of && says.raised == word.raised) {
+            let says = afar.get(key);
+            let same = |says: &&Sayer| &says.of == of && says.raised == word.raised;
+            let read = |says: &Sayer| word.field != "done" || says.said == word.said;
+            if says.filter(same).is_some_and(read) {
                 here.say(word.field, key, &word.said, word.at);
             }
         }
         file.beside(&here, afar)
     }
 
-    /// Takes the records told, keeping the to-dos of them, and which of
-    /// their keys `afar` has sessions on other machines saying.
+    /// Takes the records told, keeping the to-dos of them, and `afar`,
+    /// which of their keys sessions on other machines say, with who.
     pub fn told(&self, records: &[Value], afar: &Afar) {
         let to_dos = records
             .iter()
@@ -173,7 +197,7 @@ impl Acts {
                 (DOMAIN.kind_of(key) == Some("to-do")).then(|| (key.to_owned(), record.clone()))
             })
             .collect();
-        let afar = afar.keys().cloned().collect();
+        let afar = afar.clone();
         *self.told.lock().unwrap_or_else(PoisonError::into_inner) = Told { to_dos, afar };
     }
 
@@ -208,30 +232,43 @@ impl Acts {
         let told = self.told.lock().unwrap_or_else(PoisonError::into_inner);
         let Some(record) = told.to_dos.get(&format!("to-do:{item}")) else {
             let gone = format!(
-                "no to-do {item} is listed here by now, so nothing was kept: its row goes \
-                 as the list is read again, and no press is owed on it"
+                "no to-do {item} is told here now, so nothing was kept: where its row \
+                 still stands once the list is read again, press it there"
             );
             return error(&Value::Null, "unknown-item", &gone);
         };
         let now = said(&record["item"]);
         let Some(of) = &act.of else {
-            return self.filed(act, &now, told.afar.contains(item));
+            // What its row said is named only with who says the to-do:
+            // one without the other is no act on the folder's.
+            if act.said.is_some() {
+                return self.unread(item);
+            }
+            return self.filed(act, &now, told.afar.contains_key(item));
         };
         let shown = act.said.as_deref().unwrap_or_default();
         if of.is_empty() || shown.is_empty() {
             return self.unread(item);
         }
-        if record["of"].as_str() != Some(of) || shown != now {
+        let says = told.afar.get(item).filter(|says| &says.of == of);
+        let Some(says) = says.filter(|says| says.shown() == shown) else {
             let changed = format!(
                 "{item} is no longer the to-do that was shown, so nothing was kept: press it \
                  again on the row as it reads now"
             );
             return error(&Value::Null, "changed", &changed);
-        }
+        };
         match field_of(&act.word) {
+            Ok("done") if !says.named => {
+                let nobody = format!(
+                    "no done is taken on {item}, whose session gives no address and name a \
+                     done could be told to, so nothing was kept: ask with the act notNow"
+                );
+                error(&Value::Null, "bad-act", &nobody)
+            }
             Ok(field) => {
                 let word = Far {
-                    raised: record["item"]["said"].as_u64().unwrap_or(0),
+                    raised: says.raised,
                     field,
                     said: now,
                     at: now_ms(),
@@ -260,10 +297,10 @@ impl Acts {
                 if afar {
                     self.journal("bare", || {
                         format!(
-                            "an act that names nobody was kept in settled.json for {item}, a \
-                             key a session on another machine says now, so it holds for the \
-                             folder's to-do of that key and not for that session's; no more \
-                             of these are told of until the to-do daemon starts again"
+                            "an act that names nobody was kept in settled.json for {item:?}, \
+                             a key a session on another machine says now, so it holds for \
+                             the folder's to-do of that key and not for that session's; no \
+                             more of these are told of until the to-do daemon starts again"
                         )
                     });
                 }
@@ -283,12 +320,13 @@ impl Acts {
     }
 
     /// The refusal of an act that names who says its to-do, or what its
-    /// row said, in no words: a fault of what sent it, which no press
-    /// mends, so the journal is told of it, once a run.
+    /// row said, in no words, or one of the two and not the other: a
+    /// fault of what sent it, which no press mends. The journal is told
+    /// of the first in a run.
     fn unread(&self, item: &str) -> Value {
         self.journal("unread", || {
             format!(
-                "an act on {item} named who says the to-do, or what its row said, in no \
+                "an act on {item:?} named who says the to-do, or what its row said, in no \
                  words and was refused, which is a fault of what sent it: both are sent as \
                  the to-do's record gives them; no more of these are told of until the \
                  to-do daemon starts again"
@@ -296,8 +334,8 @@ impl Acts {
         });
         let unread = format!(
             "the act on {item} named who says the to-do, or what its row said, in no words, \
-             so nothing was kept: no press mends it, and the to-do daemon's journal says so \
-             for whoever keeps what sent it"
+             so nothing was kept: no press mends it, and what sent it must send both as \
+             the to-do's record gives them"
         );
         error(&Value::Null, "bad-ask", &unread)
     }

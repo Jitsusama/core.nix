@@ -1,7 +1,7 @@
 //! What acts.rs holds of itself: his word on a to-do a session on another
 //! machine said kept by its sayer and its saying and in no file, an act
-//! held to the row it was given on, the refusals, what the journal
-//! hears, and a look settled.
+//! held to the row it was given on, the refusals and their order, what
+//! the journal hears, and a look settled.
 
 use super::*;
 use std::fs;
@@ -14,13 +14,19 @@ use crate::todo::{ToDo, in_file};
 /// Who says the to-do a session elsewhere says in these cases.
 const SKIFF: &str = "SKIFF1/s-skiff";
 
+/// Another session, that may say a to-do of the same key.
+const OTHER: &str = "OTHER1/s-other";
+
+/// Who says the one whose session gives no address.
+const LOST: &str = "/s-lost";
+
 /// What wakes nothing.
 fn unwoken() -> Wake {
     Box::new(|| ())
 }
 
 /// One to-do of Q a session elsewhere says, one of the folder's, and
-/// one said by a session nobody can name.
+/// one said by a session that gives no address.
 fn both() -> Vec<ToDo> {
     in_file(
         r#"{"quest":"Q","items":[
@@ -32,37 +38,55 @@ fn both() -> Vec<ToDo> {
     )
 }
 
-/// SKIFF's saying of the far to-do, counted `raised`.
-fn skiff(raised: u64) -> Sayer {
-    let of = SKIFF.to_owned();
-    Sayer { of, raised }
+/// The saying counted `raised` of the far to-do as `of` says it.
+fn saying(of: &str, raised: u64) -> Sayer {
+    let said = said(&both()[0].item);
+    let of = of.to_owned();
+    Sayer {
+        of,
+        raised,
+        named: true,
+        said,
+    }
 }
 
 /// Who says each to-do a session elsewhere says: the far one by
-/// `says`, and the lost one by nobody.
-fn afar_as(says: Option<Sayer>) -> Afar {
-    BTreeMap::from([("Q:far".to_owned(), says), ("Q:lost".to_owned(), None)])
+/// `says`, and the lost one by a session that gives no address.
+fn afar_as(says: Sayer) -> Afar {
+    let lost = sayer(&both()[2].item);
+    BTreeMap::from([("Q:far".to_owned(), says), ("Q:lost".to_owned(), lost)])
 }
 
 /// The same, the far one by SKIFF's first saying of it.
 fn afar() -> Afar {
-    afar_as(Some(skiff(1)))
+    afar_as(saying(SKIFF, 1))
 }
 
-/// A to-do's record as it is told before it is marked, with one act.
+/// A to-do's record as it is told before it is marked, with its two
+/// acts.
 fn told_as(todo: &ToDo) -> Value {
-    let ask = json!({"ask": "act", "act": "done", "item": todo.key});
+    let act = |act: &str| {
+        json!({"key": format!("verb:on:waiting:{act}"),
+            "ask": {"ask": "act", "act": act, "item": todo.key}})
+    };
     json!({"key": format!("to-do:{}", todo.key), "item": todo.item,
-        "acts": [{"key": "verb:on:waiting:done", "ask": ask}]})
+        "acts": [act("done"), act("notNow")]})
 }
 
-/// What the far to-do's row says, as its acts' asks carry it.
+/// What the far to-do's row shows, as its acts' asks carry it.
 fn shown() -> String {
-    said(&both()[0].item)
+    saying(SKIFF, 1).shown()
 }
 
-/// The acts keeping Joel's word at `path`, told the three to-dos as
-/// `afar` marks them, and the count of their wakes.
+/// Tells `acts` the three to-dos as `afar` marks them.
+fn tell(acts: &Acts, afar: &Afar) {
+    let mut told: Vec<Value> = both().iter().map(told_as).collect();
+    marked(&mut told, afar);
+    acts.told(&told, afar);
+}
+
+/// The acts keeping Joel's word at `path`, told the three to-dos,
+/// the far one as SKIFF's, and the count of their wakes.
 fn told_both(path: &Path) -> (Arc<Acts>, Arc<AtomicUsize>) {
     let woken = Arc::new(AtomicUsize::new(0));
     let counted = Arc::clone(&woken);
@@ -70,23 +94,26 @@ fn told_both(path: &Path) -> (Arc<Acts>, Arc<AtomicUsize>) {
         counted.fetch_add(1, Ordering::SeqCst);
     });
     let acts = Acts::new(Some(path.to_owned()), None, wake);
-    let mut told: Vec<Value> = both().iter().map(told_as).collect();
-    marked(&mut told, &afar());
-    acts.told(&told, &afar());
+    tell(&acts, &afar());
     (acts, woken)
 }
 
+/// What `acts` answers `ask`: whether it is done, and its refusal's
+/// code.
+fn answered(acts: &Arc<Acts>, ask: &Value) -> (Value, Value) {
+    let answer = acts.own()(ask).unwrap_or_default();
+    (answer["done"].clone(), answer["error"]["code"].clone())
+}
+
 /// What `acts` answers the act `act` on `item`, naming who says the
-/// to-do and what its row said where `named` gives them: whether it
-/// is done, and its refusal's code.
+/// to-do and what its row showed where `named` gives them.
 fn asked(acts: &Arc<Acts>, act: &str, item: &str, named: Option<(&str, &str)>) -> (Value, Value) {
     let mut ask = json!({"id": 2, "ask": "act", "act": act, "item": item});
     if let Some((of, said)) = named {
         ask["of"] = json!(of);
         ask["said"] = json!(said);
     }
-    let answer = acts.own()(&ask).unwrap_or_default();
-    (answer["done"].clone(), answer["error"]["code"].clone())
+    answered(acts, &ask)
 }
 
 /// What `settled` has the to-do `key` of `todos` told of Joel's word.
@@ -130,20 +157,22 @@ fn his_word_on_a_to_do_said_elsewhere_is_kept_here_and_in_no_file() {
         (false, 1, &json!("done")),
         "is in no file, wakes the loop to tell it, and is told of that session's to-do"
     );
-    let other = Sayer {
-        of: "OTHER1/s-other".to_owned(),
-        raised: 1,
+    let reworded = Sayer {
+        said: r#"["Said otherwise"]"#.to_owned(),
+        ..saying(SKIFF, 1)
     };
     assert_eq!(
         [
-            far(&acts, &none, &afar_as(Some(other))),
-            far(&acts, &none, &afar_as(Some(skiff(2)))),
-            far(&acts, &none, &afar_as(None)),
+            far(&acts, &none, &afar_as(saying(OTHER, 1))),
+            far(&acts, &none, &afar_as(saying(SKIFF, 2))),
+            far(&acts, &none, &afar_as(saying("/s-skiff", 1))),
+            far(&acts, &none, &afar_as(reworded.clone())),
             far(&acts, &none, &BTreeMap::new()),
         ],
-        [Value::Null, Value::Null, Value::Null, Value::Null],
+        [(); 5].map(|()| Value::Null),
         "and of no other session's to-do of that key, of no later saying of that \
-         session's, of one nobody is named for, nor of the folder's"
+         session's, of one whose session gives no address, of one that says other \
+         words by now, nor of the folder's"
     );
     assert_eq!(
         far(&acts, &none, &afar())["said"],
@@ -155,16 +184,54 @@ fn his_word_on_a_to_do_said_elsewhere_is_kept_here_and_in_no_file() {
         done,
         "his put-off on it"
     );
-    let put = far(&acts, &none, &afar());
+    let put = far(&acts, &none, &afar_as(reworded));
+    assert_eq!(
+        (&put["said"], &put["current"]),
+        (&json!("not now"), &json!(true)),
+        "keeps what the to-do says now, and is told as the file's is, by its words: {put}"
+    );
+    let lost = sayer(&both()[2].item).shown();
+    assert_eq!(
+        asked(&acts, "notNow", "Q:lost", Some((LOST, &lost))),
+        done,
+        "his put-off on one whose session gives no address"
+    );
     assert_eq!(
         (
-            &put["said"],
-            &put["current"],
+            &joels(&both(), &acts.word(&none, &afar()), "to-do:Q:lost")["said"],
             woken.load(Ordering::SeqCst),
             path.exists()
         ),
-        (&json!("not now"), &json!(true), 2, false),
-        "keeps what the to-do says now, so it holds while it says the same: {put}"
+        (&json!("not now"), 3, false),
+        "is kept as any other, in no file"
+    );
+}
+
+#[test]
+fn his_word_on_one_sessions_to_do_outlasts_an_act_on_anothers_of_its_key() {
+    let folder = tempfile::tempdir().unwrap();
+    let (acts, _) = told_both(&folder.path().join("settled.json"));
+    let none = Settled::default();
+    let done = (json!(true), Value::Null);
+    let others = afar_as(saying(OTHER, 1));
+    assert_eq!(
+        asked(&acts, "done", "Q:far", Some((SKIFF, &shown()))),
+        done,
+        "his done on the one SKIFF says"
+    );
+    tell(&acts, &others);
+    assert_eq!(
+        asked(&acts, "notNow", "Q:far", Some((OTHER, &shown()))),
+        done,
+        "his put-off on the one another session says under that key by now"
+    );
+    assert_eq!(
+        [
+            &far(&acts, &none, &others)["said"],
+            &far(&acts, &none, &afar())["said"]
+        ],
+        [&json!("not now"), &json!("done")],
+        "each is told of its own session's, and the second dropped nothing of the first"
     );
 }
 
@@ -174,52 +241,65 @@ fn an_act_that_names_a_far_to_do_wrongly_is_refused_and_keeps_nothing() {
     let path = folder.path().join("settled.json");
     let (acts, woken) = told_both(&path);
     let shown = shown();
-    let refused = |code: &str| (Value::Null, json!(code));
+    let home = format!("0 {}", said(&both()[1].item));
+    let lost = sayer(&both()[2].item).shown();
+    let code = |answer: (Value, Value)| answer.1;
     assert_eq!(
         [
-            asked(&acts, "done", "Q:far", Some(("OTHER1/s-other", &shown))),
-            asked(&acts, "done", "Q:far", Some((SKIFF, r#"["Said before"]"#))),
-            asked(&acts, "done", "Q:home", Some((SKIFF, &shown))),
-            asked(&acts, "done", "Q:lost", Some(("/s-lost", &shown))),
-        ],
-        [
-            refused("changed"),
-            refused("changed"),
-            refused("changed"),
-            refused("changed")
-        ],
+            asked(&acts, "done", "Q:far", Some((OTHER, &shown))),
+            asked(
+                &acts,
+                "done",
+                "Q:far",
+                Some((SKIFF, r#"1 ["Said before"]"#))
+            ),
+            asked(
+                &acts,
+                "done",
+                "Q:far",
+                Some((SKIFF, &shown.replacen('1', "2", 1)))
+            ),
+            asked(&acts, "done", "Q:home", Some((SKIFF, &home))),
+            asked(&acts, "done", "Q:lost", Some((SKIFF, &lost))),
+        ]
+        .map(code),
+        [(); 5].map(|()| json!("changed")),
         "an act on a to-do another says by now, that says something else by now, that \
-         is the folder's, or that nobody is named for"
+         is another saying by now, that is the folder's, or that another session says"
     );
     let raw = |of: Value, said: Value| {
-        let mut ask = json!({"ask": "act", "act": "done", "item": "Q:far", "of": of});
-        if !said.is_null() {
-            ask["said"] = said;
+        let mut ask = json!({"ask": "act", "act": "done", "item": "Q:far"});
+        for (name, value) in [("of", of), ("said", said)] {
+            if value != "absent" {
+                ask[name] = value;
+            }
         }
-        let answer = acts.own()(&ask).unwrap_or_default();
-        (answer["done"].clone(), answer["error"]["code"].clone())
+        answered(&acts, &ask).1
     };
     assert_eq!(
         [
-            asked(&acts, "done", "Q:far", Some(("", &shown))),
-            asked(&acts, "done", "Q:far", Some((SKIFF, ""))),
-            asked(&acts, "done", "Q:home", Some(("", ""))),
-            raw(json!(SKIFF), Value::Null),
+            code(asked(&acts, "done", "Q:far", Some(("", &shown)))),
+            code(asked(&acts, "done", "Q:far", Some((SKIFF, "")))),
+            code(asked(&acts, "done", "Q:home", Some(("", "")))),
+            raw(json!(SKIFF), json!("absent")),
+            raw(json!("absent"), json!(shown)),
             raw(Value::Null, json!(shown)),
             raw(json!(7), json!(shown)),
             raw(json!(SKIFF), json!(["Said elsewhere"])),
-        ]
-        .map(|answer| answer.1),
-        [(); 7].map(|()| json!("bad-ask")),
-        "an act that says who says it or what its row said in no words, or not at all"
+        ],
+        [(); 8].map(|()| json!("bad-ask")),
+        "an act that says who says it or what its row showed in no words, or one of \
+         the two and not the other"
     );
     assert_eq!(
         [
             asked(&acts, "sing", "Q:far", Some((SKIFF, &shown))),
             asked(&acts, "sing", "Q:home", None),
-        ],
-        [refused("bad-act"), refused("bad-act")],
-        "an act that is neither done nor a put-off"
+            asked(&acts, "done", "Q:lost", Some((LOST, &lost))),
+        ]
+        .map(code),
+        [(); 3].map(|()| json!("bad-act")),
+        "an act that is neither done nor a put-off, or a done nobody could be told"
     );
     assert_eq!(
         (
@@ -233,14 +313,44 @@ fn an_act_that_names_a_far_to_do_wrongly_is_refused_and_keeps_nothing() {
 }
 
 #[test]
+fn the_refusals_are_weighed_in_the_order_the_page_says_them() {
+    let folder = tempfile::tempdir().unwrap();
+    let (acts, _) = told_both(&folder.path().join("settled.json"));
+    let nowhere = Acts::new(None, None, unwoken());
+    tell(&nowhere, &afar());
+    let shown = shown();
+    let code = |answer: (Value, Value)| answer.1;
+    assert_eq!(
+        [
+            code(asked(&acts, "sing", "Q:gone", Some(("", "")))),
+            code(asked(&acts, "sing", "Q:far", Some(("", &shown)))),
+            code(asked(&acts, "sing", "Q:far", Some((OTHER, &shown)))),
+            code(asked(&nowhere, "sing", "Q:home", None)),
+            code(asked(&acts, "sing", "Q:far", Some((SKIFF, &shown)))),
+        ],
+        ["unknown-item", "bad-ask", "changed", "refused", "bad-act"].map(|word| json!(word)),
+        "an act wrong in two ways is refused by the earlier: no such to-do, then \
+         unreadable, then changed, then nowhere to keep it, then no such act"
+    );
+    fs::write(folder.path().join("settled.json"), "[]").unwrap();
+    assert_eq!(
+        [
+            code(asked(&acts, "sing", "Q:home", None)),
+            code(asked(&acts, "done", "Q:home", None)),
+        ],
+        [json!("bad-act"), json!("refused")],
+        "and no such act before a file that holds no object"
+    );
+}
+
+#[test]
 fn an_act_that_names_nobody_is_on_the_folders_and_goes_in_the_file() {
     let folder = tempfile::tempdir().unwrap();
     let path = folder.path().join("settled.json");
     let (acts, woken) = told_both(&path);
-    let shown = shown();
     let done = (json!(true), Value::Null);
     assert_eq!(
-        asked(&acts, "notNow", "Q:far", Some((SKIFF, &shown))),
+        asked(&acts, "notNow", "Q:far", Some((SKIFF, &shown()))),
         done,
         "his put-off on the far one"
     );
@@ -291,20 +401,19 @@ fn the_journal_hears_once_a_run_of_an_act_on_nobodys_and_of_one_unread() {
     asked(&acts, "done", "Q:lost", None);
     asked(&acts, "done", "Q:far", None);
     assert!(
-        told("bare").contains("for Q:lost,") && !told("bare").contains("Q:far"),
+        told("bare").contains(r#"for "Q:lost","#) && !told("bare").contains("Q:far"),
         "the first act naming nobody kept on a key said elsewhere, and no later one: {}",
         told("bare")
     );
     asked(&acts, "done", "Q:far", Some(("", "")));
     asked(&acts, "done", "Q:home", Some(("", "")));
     assert!(
-        told("unread").contains("on Q:far named") && !told("unread").contains("Q:home"),
+        told("unread").contains(r#"on "Q:far" named"#) && !told("unread").contains("Q:home"),
         "the first act refused for naming nobody readable, and no later one: {}",
         told("unread")
     );
     let nowhere = Acts::new(None, None, unwoken());
-    let records: Vec<Value> = both().iter().map(told_as).collect();
-    nowhere.told(&records, &afar());
+    tell(&nowhere, &afar());
     assert_eq!(
         (
             asked(&nowhere, "done", "Q:far", None),
@@ -322,17 +431,25 @@ fn a_far_to_dos_record_and_asks_say_who_says_it_and_the_folders_say_nobody() {
     let look = json!({"key": "look:Q:far"});
     let mut told: Vec<Value> = todos.iter().map(told_as).chain([look.clone()]).collect();
     marked(&mut told, &afar());
-    let ask = &told[0]["acts"][0]["ask"];
+    let asks = [0, 1].map(|at| &told[0]["acts"][at]["ask"]);
     assert_eq!(
-        (&told[0]["of"], &ask["of"], &ask["said"]),
-        (&json!(SKIFF), &json!(SKIFF), &json!(shown())),
-        "the far to-do's record, and its act's ask with what the to-do says: {}",
+        (&told[0]["of"], &told[0]["far"], asks.map(|ask| &ask["of"])),
+        (&json!(SKIFF), &json!(true), [&json!(SKIFF); 2]),
+        "the far to-do's record and each of its acts' asks say who says it: {}",
         told[0]
     );
     assert_eq!(
-        (told[2].get("of"), told[2].get("acts")),
-        (None, None),
-        "one nobody can be named for says nobody and offers no act: {}",
+        asks.map(|ask| &ask["said"]),
+        [&json!(shown()); 2],
+        "and what its row shows: the saying's count, then what the to-do says"
+    );
+    let lost = sayer(&todos[2].item).shown();
+    let put_off = json!({"key": "verb:on:waiting:notNow", "ask": {"ask": "act",
+        "act": "notNow", "item": "Q:lost", "of": LOST, "said": lost}});
+    assert_eq!(
+        (&told[2]["of"], &told[2]["acts"], &told[2]["far"]),
+        (&json!(LOST), &json!([put_off]), &json!(true)),
+        "one whose session gives no address is far and offers its put-off alone: {}",
         told[2]
     );
     assert_eq!(
@@ -340,14 +457,26 @@ fn a_far_to_dos_record_and_asks_say_who_says_it_and_the_folders_say_nobody() {
         [&told_as(&todos[1]), &look],
         "the folder's to-do and a look of that name are left as they were"
     );
+    let nameless = json!({"owner": {"address": "SKIFF1"}, "said": 3});
+    let who = |item: &Value| {
+        let says = sayer(item);
+        (says.of, says.raised, says.named)
+    };
     assert_eq!(
         [
-            sayer(&todos[0].item),
-            sayer(&todos[1].item),
-            sayer(&todos[2].item)
+            who(&todos[0].item),
+            who(&todos[2].item),
+            who(&nameless),
+            who(&todos[1].item)
         ],
-        [Some(skiff(1)), None, None],
-        "who says each, from its owner: a session with no address is nobody"
+        [
+            (SKIFF.to_owned(), 1, true),
+            (LOST.to_owned(), 0, false),
+            ("SKIFF1/".to_owned(), 3, false),
+            ("/".to_owned(), 0, false)
+        ],
+        "who says each, from its owner, by the count it gives or none: one that \
+         gives no address, or no name, isn't named"
     );
 }
 
@@ -359,7 +488,7 @@ fn his_word_on_a_key_said_elsewhere_and_the_files_never_stand_for_each_other() {
     let mut far = Settled::default();
     far.say("notNow", "Q:far", &said(&todos[0].item), 3);
     far.say("done", "Q:home", "", 4);
-    let afar = BTreeMap::from([("Q:far".to_owned(), SKIFF.to_owned())]);
+    let afar = afar();
     let told = |far: &Settled| {
         let settled = file.beside(far, &afar);
         ["to-do:Q:far", "to-do:Q:home"].map(|key| joels(&todos, &settled, key))
