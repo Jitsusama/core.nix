@@ -354,7 +354,7 @@ describe("merge-gate.sh where the package is a folder of origin's repository", (
 			);
 			// The check this commit carries says nothing of the base.
 			expect(log.slice(2), "how the log ends").toEqual([
-				"held against the base: its own checkout was run",
+				"held against the base: not said",
 				"rc=0",
 				"",
 			]);
@@ -379,14 +379,18 @@ describe("merge-gate.sh where the package is a folder of origin's repository", (
 				'echo "lent-check-run: what failed here was held against $1, whose own checkout was run" >&2';
 			const PASSED = 'echo "lent-check-run: passed" >&2';
 
-			/** The pass's third line for a head whose check is `check`. */
+			/**
+			 * The pass's third line for a head whose check is `check`, and
+			 * which changes `moved` beside it.
+			 */
 			async function third(
 				check: string[] | undefined,
 				given: NodeJS.ProcessEnv = {},
+				moved: Record<string, string> = TIDY,
 			): Promise<string | undefined> {
 				const on = await judging();
 				const sha = await changed(on, {
-					...TIDY,
+					...moved,
 					...(check === undefined
 						? {}
 						: {
@@ -418,8 +422,29 @@ describe("merge-gate.sh where the package is a folder of origin's repository", (
 				);
 			});
 
+			it("that the base's own checkout was run, where the check ended saying so", {
+				timeout: 60_000,
+			}, async () => {
+				expect(await third(["echo checked", RAN, PASSED])).toBe(
+					"held against the base: its own checkout was run",
+				);
+			});
+
+			// No check runs for a head that moves nothing of the package, so
+			// nothing says what was held, whatever the asking shell names.
+			it("that it was not said, where the head moves nothing of the package and no check ran", {
+				timeout: 60_000,
+			}, async () => {
+				expect(
+					await third(
+						undefined,
+						{ HARNESS_GATE_HELD: "nothing" },
+						{ "beside.txt": "beside the package\n" },
+					),
+				).toBe("held against the base: not said");
+			});
+
 			it.each([
-				["said it ran the base's own checkout", [RAN, PASSED], {}],
 				["said neither", [PASSED], {}],
 				[
 					"said it never ran it, and then more before it passed",
@@ -437,18 +462,23 @@ describe("merge-gate.sh where the package is a folder of origin's repository", (
 					{},
 				],
 				[
+					"said it ran another base's",
+					[RAN.replace("$1", "$(git rev-parse HEAD)"), PASSED],
+					{},
+				],
+				[
 					"said neither, though the gate's own shell names the word for nothing",
 					undefined,
 					{ HARNESS_GATE_HELD: "nothing" },
 				],
 			])(
-				"that the base's own checkout was run, where the check %s",
+				"that it was not said, where the check %s",
 				{
 					timeout: 60_000,
 				},
 				async (_what, check, given) => {
 					expect(await third(check, given)).toBe(
-						"held against the base: its own checkout was run",
+						"held against the base: not said",
 					);
 				},
 			);
