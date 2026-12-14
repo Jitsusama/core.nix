@@ -6916,15 +6916,15 @@ mod tests {
                     ("h".into(), "vm-long-0".into()),
                     ("h".into(), "vm-long-1".into())
                 ],
-                vec![false, false, true, true, true, true]
+                [vec![false; 2], vec![true; trailing::AT_ONCE]].concat()
             ),
             "a round left more tests behind it than run there at once, or not its longest"
         );
         let told = said(&state);
         assert!(
             told.contains(
-                "running long with no place behind the round, where 4 tests' runs wait or \
-                 go and 4 go at once, these run in it: vm-long-0, vm-long-1"
+                "running long with no place behind the round, where 8 tests' runs wait or \
+                 go and 8 go at once, these run in it: vm-long-0, vm-long-1"
             ),
             "a round that ran its long tests with no place didn't say which: {told}"
         );
