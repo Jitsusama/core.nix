@@ -2,7 +2,6 @@
 //! folder keeps them, read at every ask, and made and lifted under a
 //! lock so two changes at once both hold.
 
-use std::fs;
 use std::io;
 use std::path::Path;
 
@@ -10,7 +9,7 @@ use crate::plain_file;
 
 use super::refusal::{CUT_OFF, CUTS_UNREAD};
 use super::written::unparsed_as;
-use super::{EVERY, Lender, lock_file, write_whole};
+use super::{EVERY, Lender, Locked, lock_file, write_whole};
 
 /// The machines a lend is cut off from.
 pub enum Cut {
@@ -22,8 +21,8 @@ pub enum Cut {
 
 /// The folder's `cuts.lock`, held while the cuts are changed, so two
 /// cuts made at once both hold.
-fn cutting(folder: &Path) -> io::Result<fs::File> {
-    let lock = lock_file(folder, "cuts.lock")?;
+fn cutting(folder: &Path) -> io::Result<Locked> {
+    let lock = Locked(lock_file(folder, "cuts.lock")?);
     rustix::fs::flock(&lock, rustix::fs::FlockOperation::LockExclusive)?;
     Ok(lock)
 }
