@@ -383,6 +383,8 @@ pub(crate) mod tests {
         let woken = Arc::new(Mutex::new(Vec::new()));
         let told = Arc::clone(&woken);
         let path = std::env::temp_dir().join(format!("agents-asks-whose-{}", std::process::id()));
+        // A star kept by a run that failed would change nothing here.
+        let _ = std::fs::remove_dir_all(&path);
         let asks = Asks::kept(path.join(desk::FILE), "tide".to_owned(), move |his| {
             told.lock().expect("nothing holds it").push(his);
         });

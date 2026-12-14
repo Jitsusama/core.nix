@@ -143,7 +143,7 @@ fn those_a_cell_started_are_listed_under_a_heading_of_their_own() {
 }
 
 #[test]
-fn who_started_a_cell_is_its_records_word_else_the_orchestrator_it_names() {
+fn who_started_a_cell_is_the_cell_its_record_names_else_him_else_its_orchestrator() {
     let by = |address: &str| {
         let page = contract::made(&format!("cell/{address}"), &[]);
         page[&format!("row:cell/{address}:started-by")]["row"]["side"][0]["said"].clone()
@@ -151,7 +151,8 @@ fn who_started_a_cell_is_its_records_word_else_the_orchestrator_it_names() {
     assert_eq!(
         (by("TIDE01"), by("REEF02"), by("SKIF01")),
         (json!("you"), json!("Tide Tables"), json!("\u{2026}")),
-        "the record's word; else the cell its presence says orchestrates it; else unread"
+        "him where the node read him asking; else the cell its presence says orchestrates it; \
+         else unread"
     );
     let inputs = contract::inputs_but(|realm| {
         realm["session"]["s-reef02"]["started_by"] = json!("reef02");
@@ -163,11 +164,13 @@ fn who_started_a_cell_is_its_records_word_else_the_orchestrator_it_names() {
             ("s-hlog01", "", "Joel"),
             ("s-dory01", "", "you"),
             ("s-skif01", "", "person"),
-            ("s-lamp01", "Joel", "TIDE01"),
+            ("s-lamp01", "", "TIDE01"),
         ] {
             realm["session"][session]["started_by"] = json!(started);
             realm["session"][session]["presence"]["orchestratedBy"] = json!(leads);
         }
+        realm["session"]["s-lamp01"]["asked_by"] = json!("person");
+        realm["session"]["s-kelp01"]["made_by"] = json!("person");
     });
     let by = |address: &str| {
         let page = contract::made_of(&inputs, &format!("cell/{address}"), &[]);
@@ -181,27 +184,36 @@ fn who_started_a_cell_is_its_records_word_else_the_orchestrator_it_names() {
     assert_eq!(
         (by("LAMP02"), by("CHAN01"), by("KELP01"), by("HLOG01")),
         (
-            json!("you"),
+            json!("JOEL"),
             json!("Tide Tables"),
             json!("Tide Tables"),
             json!("\u{2026}")
         ),
-        "the record's word over its orchestrator; a word of no address's shape gives way to \
-         it; and a presence, the session's own writing, can't say he started it"
+        "the record's starter names a cell and reads as him in no spelling; a word of no \
+         address's shape gives way to its orchestrator, as one whose maker alone says the \
+         person does; and a presence, the session's own writing, can't say he started it"
     );
     assert_eq!(
         (by("DORY01"), by("SKIF01"), by("LAMP01")),
         (json!("YOU"), json!("\u{2026}"), json!("you")),
         "an address no cell goes by is said in capitals, never as the word for him; a \
-         presence saying person names nobody; the record names him in any case"
+         presence saying person names nobody; the node's reading says him over what the \
+         presence names"
     );
-    let own = contract::inputs_but(|realm| {
-        realm["session"]["s-tide01"]["presence"]["addresses"] = json!(["TIDE01", "joel"]);
-    });
-    let page = contract::made_of(&own, "cell/TIDE01", &[]);
+    let tide = |change: &dyn Fn(&mut Value)| {
+        let inputs = contract::inputs_but(|realm| change(&mut realm["session"]["s-tide01"]));
+        let page = contract::made_of(&inputs, "cell/TIDE01", &[]);
+        page["row:cell/TIDE01:started-by"]["row"]["side"][0]["said"].clone()
+    };
     assert_eq!(
-        page["row:cell/TIDE01:started-by"]["row"]["side"][0]["said"], "you",
-        "a presence that lists his name as its own address doesn't un-say him"
+        (
+            tide(&|one| one["presence"]["addresses"] = json!(["TIDE01", "joel"])),
+            tide(&|one| one["started_by"] = json!("REEF02")),
+            tide(&|one| one["asked_by"] = json!({"cell": "REEF02"})),
+        ),
+        (json!("you"), json!("Reef Survey"), json!("\u{2026}")),
+        "a presence that lists his name as its own address doesn't un-say him; a cell the \
+         book names is said over him; and the node reading a cell asking doesn't say him"
     );
 }
 

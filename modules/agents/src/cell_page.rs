@@ -475,38 +475,39 @@ impl<'a> Page<'_, 'a> {
             row["depth"] = json!(1);
             rows.push(row);
         }
-        // As the node reads who started a session: its record's word,
-        // else the orchestrator its presence names, each only where it
-        // has an address's shape and is none the session itself goes
-        // by, as no cell starts itself. Only the record's word is the
-        // node's, so only it can say he started the cell: a presence
-        // is the session's own writing.
+        // As the node reads who started a session: the cell its
+        // record's `started_by` names, the book of its machine's node;
+        // else him, where the record's `asked_by`, that node's own
+        // reading of who asked, says the person; else the orchestrator
+        // its presence names. An address counts only where it has an
+        // address's shape and is none the session itself goes by, as
+        // no cell starts itself. He is read from the node's word alone:
+        // `started_by` names a cell and reads as him in no spelling,
+        // and `made_by` and a presence are a session's own writing.
         let session = self.session();
         let other =
             |by: &&str| shaped(by) && !session.addresses().any(|own| own.eq_ignore_ascii_case(by));
-        // He is no cell, so what a presence lists as its own addresses
-        // can't pass his name off as the cell's.
         let his = |by: &&str| {
             ["joel", "person"]
                 .iter()
                 .any(|he| he.eq_ignore_ascii_case(by))
         };
-        let leads = Some(session.led_by()).filter(|by| !his(by));
-        let by = &session.0["started_by"];
-        let by = by.as_str().or_else(|| by["address"].as_str());
-        let by = by.filter(|by| his(by) || other(by));
-        let by = match by.or(leads.filter(other)) {
-            Some(by) if his(&by) => Says::words(words.agents.word("you")),
-            Some(other) => match self.realm.cell(other) {
-                Some(cell) => Says::words(
-                    cell_row::row(self.realm, cell, &self.place, None)["name"]
-                        .as_str()
-                        .unwrap_or(other),
-                ),
-                // An address no cell goes by is said as an address is,
-                // in capitals, so none reads as the word for him.
-                None => Says::words(capitals(other)),
-            },
+        // A cell by its row's name; an address no cell goes by as an
+        // address is said, in capitals.
+        let cell = |by: &str| match self.realm.cell(by) {
+            Some(cell) => {
+                let row = cell_row::row(self.realm, cell, &self.place, None);
+                Says::words(row["name"].as_str().unwrap_or(by))
+            }
+            None => Says::words(capitals(by)),
+        };
+        let booked = &session.0["started_by"];
+        let booked = booked.as_str().or_else(|| booked["address"].as_str());
+        let asked = session.0["asked_by"] == "person";
+        let leads = Some(session.led_by()).filter(|by| !asked && other(by) && !his(by));
+        let by = match booked.filter(other).or(leads) {
+            Some(by) => cell(by),
+            None if asked => Says::words(words.agents.word("you")),
             None => Says::Unread,
         };
         rows.push(self.figure(Some(PART), "started-by", "started-by", by));

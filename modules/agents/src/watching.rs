@@ -22,13 +22,15 @@ use std::time::{Duration, Instant};
 use daemon_serve::serve::{Shared, Wanted};
 use serde_json::json;
 
+use crate::arrangement::Still;
 use crate::asks::Asks;
+use crate::floor::Floor;
 use crate::inputs::Inputs;
 use crate::measured::Paced;
 use crate::ready::{MAKERS, Makers, Ready, Watched};
 use crate::realm::Realm;
 use crate::session::Session;
-use crate::sources::Heard;
+use crate::sources::{Heard, Paths};
 use crate::typed::Typed;
 use crate::{cells_search, clock, named, portals};
 
@@ -283,6 +285,24 @@ impl Places {
         }
     }
 
+    /// Takes what was `said` in to `inputs` as the loop weighs it
+    /// (sources.rs's `weighed`) and answers every search asked, before
+    /// saying whether the rows are made now. The loop's one weighing,
+    /// here so that a search is answered from what was just heard and
+    /// nothing the loop then makes can be put ahead of it.
+    pub fn weighed(
+        &self,
+        inputs: &mut Inputs,
+        said: Vec<Heard>,
+        heard: (&mut Still, &mut Floor),
+        paths: &Paths,
+        at: (Instant, i64),
+    ) -> Option<bool> {
+        let made = inputs.weighed(said, heard, paths, at);
+        self.answer(inputs);
+        made
+    }
+
     /// Answers the searches asked of the places from `inputs` as they
     /// stand, from a realm made for them: the loop's, ahead of all else
     /// it makes at a turn. A letter typed waits a few milliseconds on
@@ -290,7 +310,7 @@ impl Places {
     /// waited a whole making of them, 440 ms at five thousand cells
     /// where the realm and the search take 30 (measured 2026-12-14).
     /// With none asked it makes nothing.
-    pub fn answer(&self, inputs: &Inputs) {
+    fn answer(&self, inputs: &Inputs) {
         let searched = self.asks.searched();
         if searched.is_empty() {
             return;

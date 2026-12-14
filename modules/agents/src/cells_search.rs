@@ -190,6 +190,11 @@ fn closed_found<'a>(
         .collect();
     let rested = kept(&scored, cells, usize::MAX).len();
     let kept = kept(&scored, cells, most);
+    // None kept at this cut means none rested at any: a wider cut
+    // only drops more, each beside its own cell listed.
+    if kept.is_empty() {
+        return (Vec::new(), rested);
+    }
     // When each quest was last live, read once for all that are kept.
     let lived: HashMap<&str, i64> = (inputs.quests.records())
         .filter_map(|(_, one)| Some((one["id"].as_str()?, Resume::of(one).at)))
