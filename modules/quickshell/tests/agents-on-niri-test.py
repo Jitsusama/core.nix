@@ -8914,6 +8914,71 @@ def on_healths(shell: Shell, name: str) -> None:
     shell.down_to(name)
 
 
+# A change whose link is known, landed by a cell of the case's own: none the paused session
+# landed names a link, so none of those offers Open the Change.
+LINKED = "A Landing Opens Its Change"
+LINK = "https://example.org/core.nix/pull/2150"
+
+
+def into_landing(shell: Shell, name: str, act: str) -> None:
+    """Open Agents, step into Landed and into the landing named, and rest on one of its acts."""
+    opened(shell)
+    shell.down_to("Landed")
+    shell.step_in()
+    shell.launcher_until(lambda shown: name in shown["rows"])
+    shell.down_to(name)
+    shell.step_in()
+    shell.launcher_until(
+        lambda shown: shown["held"] == ["agents", "Landed", name] and act in shown["rows"]
+    )
+    shell.down_to(act)
+
+
+def test_a_landings_open_the_change_opens_its_link_and_its_go_to_goes_to_its_session(
+    shell: Shell,
+) -> None:
+    """A landing's own step holds Open the Change and Go To the Session, and each does it.
+
+    Landed stayed the shell's own through the switch, its landings the daemon's records, and
+    neither act was pressed on a real launcher: Open the Change asks for the landing's link
+    to be opened, which the check's stand-in for xdg-open writes down, and Go To the Session
+    goes to the cell that landed it. That cell runs in no window the sandbox can reach, so Go
+    To says so on the next opening, by the cell's name, which shows the key did go to it.
+    """
+    landing = {
+        "at": (LANDED - timedelta(minutes=10)).isoformat(),
+        "ref": "core.nix#2150",
+        "what": LINKED,
+        "url": LINK,
+    }
+    lay("MOORED", "Mooring Quest", {"state": "listening", "busy": False, "landings": [landing]})
+    try:
+        before = opened_before()
+        into_landing(shell, LINKED, "Open the Change")
+        acts = shell.showing()["rows"]
+        assert acts[:2] == ["Open the Change", "Go To the Session"], (
+            f"a landing with a link and a session here doesn't lead with its two ways: {acts}"
+        )
+        shell.send_key("ret")
+        shell.launcher_until(lambda shown: not shown["open"])
+        asked = opened_since(before)
+        assert asked == [LINK], f"Open the Change asked for another link than its own: {asked}"
+        into_landing(shell, LINKED, "Go To the Session")
+        shell.send_key("ret")
+        shell.launcher_until(lambda shown: not shown["open"])
+        shell.as_account(shell.ipc("collection", "agents"))
+        shell.launcher_ready()
+        shell.launcher_until(
+            lambda shown: any(
+                "Mooring Quest not opened" in said.replace("\xa0", " ") for said in shown["saying"]
+            )
+        )
+    finally:
+        (PRESENCE / "moored.json").unlink(missing_ok=True)
+        shell.launcher_left_closed()
+        left_the_node("s-moored")
+
+
 def test_let_them_start_under_healths_starts_lifts_his_stop_at_his_own_return(
     shell: Shell,
 ) -> None:
