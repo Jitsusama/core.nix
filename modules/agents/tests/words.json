@@ -458,7 +458,11 @@
       "name": "Working On",
       "term": "Agents/Working on"
     },
-    { "id": "agents:repo", "in": "agents", "name": "Repository" },
+    {
+      "id": "agents:repo",
+      "in": "agents",
+      "name": "Repository"
+    },
     {
       "id": "agents:hears",
       "in": "agents",
@@ -1420,6 +1424,68 @@
       "in": "passwords",
       "name": "Read the Details",
       "verb": "read"
+    },
+    {
+      "answers": ["receptors"],
+      "ask": "which receptor?",
+      "empty": "No receptor is listed.",
+      "glyph": "receptor",
+      "id": "receptors",
+      "name": "Receptors",
+      "noun": "receptors",
+      "parts": [
+        "receptors:state",
+        "receptors:read",
+        "receptors:every",
+        "receptors:hour",
+        "receptors:today",
+        "receptors:addressed",
+        "receptors:wanted",
+        "receptors:since",
+        "receptors:machine",
+        "receptors:process",
+        "receptors:source:slack",
+        "receptors:source:mail",
+        "receptors:source:calendar",
+        "receptors:source:calls",
+        "receptors:source:reviews",
+        "receptors:source:github",
+        "receptors:source:changes",
+        "receptors:source:messages"
+      ],
+      "said": {
+        "addressed": "{count} for you",
+        "asOf": "as of {time}",
+        "count:failing": "{count} failing",
+        "count:off": "{count} off",
+        "count:other": "{count} other",
+        "count:quiet": "{count} quiet",
+        "count:reading": "{count} reading",
+        "count:silent": "{count} not answering",
+        "failing": "failing",
+        "hour": "{count} this hour",
+        "lastRead": "last read {time}",
+        "minutes": "every {count} min",
+        "off": "off",
+        "on": "on {realm} · receptor",
+        "quiet": "quiet",
+        "reading": "reading",
+        "realmSilent": "{realm} not answering",
+        "seconds": "every {count} s",
+        "silent": "not answering",
+        "today": "{count} today",
+        "yesterday": "yesterday"
+      },
+      "states": {
+        "partial": {
+          "empty": "No receptor is listed by the nodes answering."
+        },
+        "silent": {
+          "empty": "Not answering."
+        }
+      },
+      "term": "Agents/receptor",
+      "what": "receptor"
     }
   ]
 }

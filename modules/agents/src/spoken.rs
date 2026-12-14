@@ -17,11 +17,13 @@ use crate::said;
 
 /// The things these places read of the vocabulary, by how their ids
 /// start: Agents' own, Machines' and its acts', the acts on the sessions
-/// to reopen, and the machine's disk for a band's word.
-const READ: [&str; 6] = [
+/// to reopen, the machine's disk for a band's word, and Receptors' for
+/// what it says of a realm that doesn't answer.
+const READ: [&str; 7] = [
     "agents",
     "machines",
     "machine:disk",
+    "receptors",
     "verb:agent",
     "verb:agents",
     "verb:machines",

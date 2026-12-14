@@ -22,6 +22,7 @@ use std::time::{Duration, Instant};
 use daemon_serve::watch::{Held, Stood, follow_standing};
 use serde_json::{Value, json};
 
+use crate::clock;
 use crate::holds::{self, Reading, Wanted};
 use crate::sources::Heard;
 use crate::survey::{self, Hold};
@@ -77,8 +78,9 @@ const OWN_CGROUP: &str = "/proc/self/cgroup";
 pub enum Told {
     /// An answer to the node's watch of its machines.
     Machines(Value),
-    /// How that watch stands.
-    Stands(Stood),
+    /// How that watch stands, and the wall's milliseconds it was
+    /// said at.
+    Stands(Stood, i64),
     /// A reading of the agents' slice of this machine.
     Holds(Reading),
     /// What the slice's reader waits on, said once as it starts, so a
@@ -129,8 +131,10 @@ impl Paced {
 pub struct Measured {
     /// The node's `machine` records.
     pub machines: Held,
-    /// Why the node's watch of them is away, while it is.
-    pub away: Option<String>,
+    /// Since when the node's watch of them has been away, in the wall's
+    /// milliseconds, while it is: what a head says beside figures that
+    /// last stood (page.rs).
+    pub away: Option<i64>,
     /// The busy share of the reached machines' processors at each of the
     /// last readings, the newest last.
     pub busy_shares: Vec<f64>,
@@ -161,8 +165,10 @@ impl Measured {
                 self.machines.took(&answer);
                 self.share(now);
             }
-            Told::Stands(Stood::Away(why)) => self.away = Some(why),
-            Told::Stands(Stood::Answers) => self.away = None,
+            // A watch still away is said again at each try to open it:
+            // it has been away since the first.
+            Told::Stands(Stood::Away(_), at) => self.away = self.away.or(Some(at)),
+            Told::Stands(Stood::Answers, _) => self.away = None,
             Told::Holds(reading) => self.read(reading),
             Told::Reads(wanted) => self.wanted = wanted,
         }
@@ -285,7 +291,7 @@ pub fn follow(node: &Path, to: &Sender<Heard>) {
         node.to_owned(),
         asked,
         Told::Machines,
-        Told::Stands,
+        |stood| Told::Stands(stood, i64::try_from(clock::now_ms()).unwrap_or(i64::MAX)),
         told.clone(),
     );
     // A file not there holds nothing: a machine without control groups
@@ -367,7 +373,7 @@ mod tests {
             "and at each telling while a place is on screen"
         );
         paced.made(measured.tellings(), after(10));
-        let away = Told::Stands(Stood::Away("the node is away".to_owned()));
+        let away = Told::Stands(Stood::Away("the node is away".to_owned()), 0);
         measured.hear(away, after(11));
         assert!(
             paced.owes(measured.tellings(), false, after(11)),
@@ -433,16 +439,21 @@ mod tests {
     }
 
     #[test]
-    fn a_node_away_is_said_until_it_answers_again() {
+    fn a_node_away_is_said_since_it_first_went_until_it_answers_again() {
         let mut measured = Measured::default();
         let now = Instant::now();
-        measured.hear(
-            Told::Stands(Stood::Away("ended: the daemon hung up".to_owned())),
-            now,
+        let away = |at| Told::Stands(Stood::Away("ended: the daemon hung up".to_owned()), at);
+        measured.hear(away(1000), now);
+        measured.hear(away(4000), now);
+        assert_eq!(
+            measured.away,
+            Some(1000),
+            "a try that fails again is the same absence"
         );
-        assert_eq!(measured.away.as_deref(), Some("ended: the daemon hung up"));
-        measured.hear(Told::Stands(Stood::Answers), now);
-        assert_eq!(measured.away, None);
+        measured.hear(Told::Stands(Stood::Answers, 5000), now);
+        assert_eq!(measured.away, None, "an answer ends it");
+        measured.hear(away(9000), now);
+        assert_eq!(measured.away, Some(9000), "and the next begins anew");
     }
 
     #[test]

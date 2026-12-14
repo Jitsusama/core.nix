@@ -76,6 +76,12 @@ fn landed_today(realm: &Realm) -> HashMap<String, usize> {
     landed
 }
 
+/// The place a maker made of the realm, its headline saying where the
+/// node doesn't answer.
+fn placed(realm: &Realm, made: impl FnOnce(&Survey) -> Option<Made>) -> Option<Made> {
+    surveying(realm, made).map(|made| page::hushed(realm, made))
+}
+
 /// Reads the realm once as the places take it and hands it to `read`,
 /// with no closed orchestrator: only Networks lists those.
 fn surveying<R>(realm: &Realm, read: impl FnOnce(&Survey) -> R) -> R {
@@ -172,11 +178,12 @@ pub fn networks(realm: &Realm, rest: &[String]) -> Option<Made> {
     // Looked for here alone: each closed orchestrator's folder is asked
     // of the disk as its record is made.
     let closed = realm.inputs.closed();
-    surveying_with(realm, &closed, |survey| match parts(rest).as_slice() {
+    let made = surveying_with(realm, &closed, |survey| match parts(rest).as_slice() {
         [] => Some(networks_place::place(survey)),
         ["rest", shape] => Some(networks_place::rest(survey, shape)),
         _ => None,
-    })
+    });
+    made.map(|made| page::hushed(realm, made))
 }
 
 /// `network/<name>`, and the networks it bridges to and the machines it
@@ -184,7 +191,7 @@ pub fn networks(realm: &Realm, rest: &[String]) -> Option<Made> {
 /// of this machine, so the agents' slice is read while it is watched.
 #[must_use]
 pub fn network(realm: &Realm, rest: &[String]) -> Option<Made> {
-    surveying(realm, |survey| match parts(rest).as_slice() {
+    placed(realm, |survey| match parts(rest).as_slice() {
         [name] => {
             realm.inputs.measured.wants_holds();
             network_page::place(survey, name)
@@ -198,7 +205,7 @@ pub fn network(realm: &Realm, rest: &[String]) -> Option<Made> {
 /// `machines`, and its folds.
 #[must_use]
 pub fn machines(realm: &Realm, rest: &[String]) -> Option<Made> {
-    surveying(realm, |survey| match parts(rest).as_slice() {
+    placed(realm, |survey| match parts(rest).as_slice() {
         [] => Some(machines_place::place(survey)),
         ["idle"] => Some(machines_place::idle(survey)),
         ["away"] => Some(machines_place::away(survey)),
@@ -212,7 +219,7 @@ pub fn machines(realm: &Realm, rest: &[String]) -> Option<Made> {
 /// slice takes of it, so the slice is read while it is watched.
 #[must_use]
 pub fn machine(realm: &Realm, rest: &[String]) -> Option<Made> {
-    surveying(realm, |survey| match parts(rest).as_slice() {
+    placed(realm, |survey| match parts(rest).as_slice() {
         [name] => {
             realm.inputs.measured.wants_holds();
             machine_page::place(survey, name)
@@ -244,7 +251,7 @@ pub fn machine_drawer(realm: &Realm, name: &str) -> Option<Value> {
 /// `health`, and the links it steps in to.
 #[must_use]
 pub fn health(realm: &Realm, rest: &[String]) -> Option<Made> {
-    surveying(realm, |survey| match parts(rest).as_slice() {
+    placed(realm, |survey| match parts(rest).as_slice() {
         [] => Some(health::place(survey)),
         ["links"] => Some(health::links(survey)),
         _ => None,
@@ -256,7 +263,7 @@ pub fn health(realm: &Realm, rest: &[String]) -> Option<Made> {
 /// to show (`lens/heaviest`), so nothing here has the slice read.
 #[must_use]
 pub fn footprint(realm: &Realm, rest: &[String]) -> Option<Made> {
-    surveying(realm, |survey| match parts(rest).as_slice() {
+    placed(realm, |survey| match parts(rest).as_slice() {
         [] => Some(footprint::place(survey)),
         ["machines"] => Some(footprint::machines(survey)),
         ["disk"] => Some(footprint::holds(survey)),
@@ -335,8 +342,12 @@ pub fn health_part(realm: &Realm) -> Part {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
     use std::sync::Arc;
     use std::time::Instant;
+
+    use daemon_serve::watch::Stood;
+    use serde_json::{Value, json};
 
     use crate::contract;
     use crate::holds::Wanted;
@@ -346,20 +357,59 @@ mod tests {
 
     /// Every record of the places and drawers `names` name, as the
     /// daemon makes them of the contract's realm from `inputs`.
-    fn said(inputs: &crate::inputs::Inputs, names: &[&str]) -> String {
+    fn made(inputs: &crate::inputs::Inputs, names: &[&str]) -> Vec<Value> {
         let mut watched = Watched::default();
         for name in names {
             watched.add((*name).to_owned());
         }
+        let tide = contract::named();
         let moved = inputs.knowing(0, |known| {
-            let realm = Realm::of(inputs, known, contract::now_ms());
+            let realm = Realm::of(inputs, known, contract::now_ms()).named(&tide);
             Ready::default().take(&realm, &watched)
         });
         assert!(
             moved.changed.len() >= names.len(),
             "each of {names:?} is made"
         );
-        serde_json::to_string(&moved.changed).expect("records are JSON")
+        moved.changed
+    }
+
+    /// The same, as the text served.
+    fn said(inputs: &crate::inputs::Inputs, names: &[&str]) -> String {
+        serde_json::to_string(&made(inputs, names)).expect("records are JSON")
+    }
+
+    #[test]
+    fn a_node_away_is_said_beside_each_head_and_its_last_figures_stand() {
+        const SINCE: i64 = 1_797_209_400_000;
+        let by_key = |records: Vec<Value>| -> BTreeMap<String, Value> {
+            let keyed = |record: Value| (record["key"].as_str().unwrap_or("").to_owned(), record);
+            records.into_iter().map(keyed).collect()
+        };
+        let mut inputs = contract::inputs();
+        // Health reads a node away in its checks too, so its rows move.
+        let places = ["networks", "machines", "footprint"];
+        let mut answering = by_key(made(&inputs, &places));
+        let away = Told::Stands(Stood::Away("ended: the daemon hung up".to_owned()), SINCE);
+        inputs.measured.hear(away, Instant::now());
+        let side = json!([
+            {"said": "tide not answering", "hue": "warning", "keep": 2},
+            {"as": "lasted", "at": SINCE},
+        ]);
+        for place in places {
+            let head = answering.get_mut(&format!("head:{place}"));
+            head.expect("each place has a headline")["head"]["side"] = side.clone();
+        }
+        assert_eq!(
+            by_key(made(&inputs, &places)),
+            answering,
+            "only the heads move, by a side that says their figures are old"
+        );
+        let health = by_key(made(&inputs, &["health"]));
+        assert_eq!(
+            health["head:health"]["head"]["side"], side,
+            "Health's head says it as the others do"
+        );
     }
 
     #[test]

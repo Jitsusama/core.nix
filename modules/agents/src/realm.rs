@@ -120,6 +120,14 @@ impl<'a> Realm<'a> {
         read.or_else(|| measured.told_holds.get(cell.session.id()).copied())
     }
 
+    /// Since when the node hasn't answered, in the wall's milliseconds,
+    /// while it doesn't: what it last said still stands in every place,
+    /// and each head says beside its line that it is old (page.rs's
+    /// `hushed`).
+    pub fn away(&self) -> Option<i64> {
+        self.inputs.measured.away
+    }
+
     /// The cell that goes by `address`, a live one before an ended one.
     pub fn cell(&self, address: &str) -> Option<&Cell<'a>> {
         self.found

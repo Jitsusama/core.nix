@@ -9,9 +9,11 @@
 use std::fmt::Write as _;
 
 use ready_rows::money::{dollars, maybe_about};
+use ready_rows::time::{self, Form};
 use serde_json::{Map, Value, json};
 
 use crate::ready::{self, Made};
+use crate::realm::Realm;
 use crate::spoken::Spoken;
 use crate::survey::Cell;
 
@@ -50,6 +52,35 @@ pub fn headed(place: &str, glance: &Glance, rows: Vec<Value>) -> Made {
         rows,
         beside: vec![ready::head(place, &glance.head())],
     }
+}
+
+/// What says a realm's figures are old while its node doesn't answer:
+/// that it doesn't, in the launcher's own words of a realm gone silent,
+/// and since when, which the shell words. None while it answers.
+#[must_use]
+pub fn away(realm: &Realm) -> Option<Vec<Value>> {
+    let since = realm.away()?;
+    let spoken = &realm.inputs.words.places;
+    let silent = spoken.say("receptors/realmSilent", &[("realm", realm.named)]);
+    Some(vec![
+        hued(silent, "warning", Some(2)),
+        time::at(since, Form::Lasted),
+    ])
+}
+
+/// What was `made`, each headline saying beside its line that the
+/// node doesn't answer, while it doesn't. Its line, its graph and every
+/// row stay as they last stood: the last figures are still what a place
+/// says, and the side says they are old.
+#[must_use]
+pub fn hushed(realm: &Realm, mut made: Made) -> Made {
+    if let Some(side) = away(realm) {
+        let heads = made.beside.iter_mut();
+        for head in heads.filter(|record| record["kind"] == "head") {
+            head["head"]["side"] = json!(side);
+        }
+    }
+    made
 }
 
 /// What a place says of itself at a glance, as its part's row on Agents'

@@ -67,6 +67,16 @@ Each is a ready-rows place: records keyed `row:<place>:<id>`, a
 thing, `drawer:cell:<ADDRESS>`, `drawer:network:<name>` and
 `drawer:machine:<name>`, served only when asked.
 
+**A node away.** While the node doesn't answer, every row and every
+headline's line and graph stay as they last stood, and a headline gains
+a `side`, as a row's is: `[{"said": "<realm> not answering", "hue":
+"warning", "keep": 2}, {"as": "lasted", "at": <since when>}]`, the
+launcher's own words of a realm gone silent and the moment the watch
+went away. The last figures are still what the place says, and the side
+says they are old. `side` is absent while the node answers. No row
+changes hue for it and no count is zeroed; only Health's Machines and
+Queue read "…", since they judge now.
+
 | Place                   | Holds                                                           | Watched               |
 | ----------------------- | --------------------------------------------------------------- | --------------------- |
 | `mycelium`              | the eight parts, in order, never more and never re-ordered      | while Agents shows    |

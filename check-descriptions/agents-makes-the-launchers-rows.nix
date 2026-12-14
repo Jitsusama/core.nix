@@ -82,5 +82,7 @@
   node away last said saying so in its row, a hold or a measure summed only where
   every cell or machine has a reading, no list past fifty rows, the node's machines
   followed for the fields a row shows and made from ten seconds apart while no place
-  is on screen, and the agents' slice read only while a page or a drawer shows a hold
+  is on screen, a node that doesn't answer said beside each of their headlines with
+  since when and its last figures left standing, and the agents' slice read only
+  while a page or a drawer shows a hold
 ''
