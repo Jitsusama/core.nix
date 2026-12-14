@@ -599,12 +599,14 @@ QtObject {
             + "for: Say You're Back takes the mark off";
         Expect.same("the journal is told where a tally that holds minutes is dropped for a "
             + "clock read behind, ending on what takes the mark off, and nothing where "
-            + "the clock reads on, where no tally stands or where it holds no minute",
+            + "the clock reads on, where either time is none and so reads behind "
+            + "nothing, where no tally stands or where it holds no minute",
             [AwayKeys.behind(kept, hour, hour - 1), AwayKeys.behind(kept, hour, hour),
-                AwayKeys.behind(null, hour, hour - 1),
+                AwayKeys.behind(kept, hour, Number.NaN),
+                AwayKeys.behind(kept, undefined, hour), AwayKeys.behind(null, hour, hour - 1),
                 AwayKeys.behind({ since: came, keyed: [] }, hour, hour - 1),
                 AwayKeys.behind({ since: came }, hour, hour - 1)],
-            [behind, "", "", "", ""]);
+            [behind, "", "", "", "", "", ""]);
         const heard = (before, still, now) => AwayKeys.heard(before, still, now);
         const first = heard(null, here, came + minute);
         const second = heard(first, here, came + 2 * minute);
