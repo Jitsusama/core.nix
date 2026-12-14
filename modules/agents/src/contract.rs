@@ -62,6 +62,7 @@ pub fn inputs() -> Inputs {
         boot: realm["boot"].as_str().unwrap_or("").to_owned(),
         restore: realm.get("restore").cloned(),
         spend: realm.get("spend").cloned(),
+        budgets: realm.get("budgets").cloned(),
         ..Inputs::default()
     };
     inputs.landings.took(&records(&realm, "landing"));
@@ -146,13 +147,11 @@ pub fn holds_but(place: &str, keys: &[&str], unbuilt: &[&str]) {
             })
             .collect();
         rows.sort();
-        rows.into_iter().map(|(_, key)| key).collect()
+        rows.into_iter()
+            .map(|(_, key)| key)
+            .filter(|key| !unbuilt.contains(&key.as_str()))
+            .collect()
     };
-    assert_eq!(
-        order(&made),
-        order(&written),
-        "the rows of {place}, in the order shown"
-    );
     let differing: Vec<&String> = written
         .keys()
         .chain(made.keys().filter(|key| !written.contains_key(*key)))
@@ -189,6 +188,13 @@ pub fn holds_but(place: &str, keys: &[&str], unbuilt: &[&str]) {
         differing.len(),
         said.join("\n"),
         whole.join("\n")
+    );
+    // Held last, so a place that differs says how before it says its
+    // order does; a row left unbuilt keeps its place all the same.
+    assert_eq!(
+        order(&made),
+        order(&written),
+        "the rows of {place}, in the order shown"
     );
 }
 

@@ -395,7 +395,7 @@ impl Inputs {
     /// The titles of what a quest waits on Joel for, as For You says them:
     /// what he can do now, then what he can't yet, each in the to-do
     /// daemon's order, and nothing done.
-    fn needs(&self, quest: &str) -> Vec<String> {
+    pub(crate) fn needs(&self, quest: &str) -> Vec<String> {
         let mut waiting: Vec<(bool, i64, String)> = self
             .to_dos
             .records()

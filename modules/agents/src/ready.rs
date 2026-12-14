@@ -49,11 +49,13 @@ pub const MAKERS: Makers = Makers {
     places: &[
         (crate::mycelium::PLACE, crate::mycelium::made),
         (crate::cells_place::PLACE, crate::cells_place::made),
+        (crate::cell_page::PLACE, crate::cell_page::made),
         (crate::lens::PLACE, crate::lens::made),
     ],
     keyed: &[
         (crate::mycelium::SUMMARY, crate::mycelium::summary),
         (crate::mycelium::DRAWER, crate::mycelium::drawer),
+        (crate::cell_page::DRAWER, crate::cell_page::drawer),
     ],
 };
 

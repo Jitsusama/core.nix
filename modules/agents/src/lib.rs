@@ -68,6 +68,7 @@
 //! - `cells_place`: the place Cells, three groups of cells then counts.
 //! - `lens`: one list of cells for a holder, twelve rows then a fold.
 //! - `mycelium`: the top of Agents, eight rows, and Home's row for it.
+//! - `cell_page`: one cell's page, its parts and figures, and its drawer.
 //! - `cells_search`: what's typed in Cells, the cells it finds out.
 //! - `asks`: the places' own asks: a star, a going to, a search.
 //! - `contract`: the seam with the shell, as the cases hold it.
@@ -80,6 +81,7 @@ pub mod asker;
 pub mod asks;
 pub mod carried;
 pub mod carries;
+pub mod cell_page;
 pub mod cell_row;
 pub mod cells;
 pub mod cells_place;

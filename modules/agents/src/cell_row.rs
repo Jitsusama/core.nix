@@ -146,7 +146,7 @@ fn noted(realm: &Realm, cell: &Cell, title: &str) -> String {
 /// The role a cell's row wears: its standing's where that says something
 /// is wrong or it isn't live, the warning's for a live one whose context
 /// is four-fifths full, and else a program's.
-fn hue(cell: &Cell, realm: &Realm) -> &'static str {
+pub fn hue(cell: &Cell, realm: &Realm) -> &'static str {
     let usage = cell
         .session
         .presence()

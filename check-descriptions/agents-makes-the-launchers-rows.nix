@@ -62,5 +62,7 @@
   found cell's row, by its name before what names it before what it works on; and the
   top of the mycelium is eight rows however many cells there are, made as the contract
   writes them but for the parts nothing reads yet, which say so and keep their rows,
-  with no amount said while the screen is shared
+  with no amount said while the screen is shared; and a cell's page is made as the
+  contract writes it, with the same parts and figures whatever its cell has to say,
+  and none for a cell the realm doesn't hold
 ''

@@ -426,6 +426,7 @@
       "name": "Working On",
       "term": "Agents/Working on"
     },
+    { "id": "agents:repo", "in": "agents", "name": "Repository" },
     {
       "id": "agents:hears",
       "in": "agents",

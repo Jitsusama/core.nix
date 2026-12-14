@@ -340,7 +340,30 @@ are rows under it by `parent`, each with a steady id; then the names as
 | Landed    | its landings                             | its cells' landings          | its cells' landings               |
 
 A figure with no source yet is served with the side "…", so its row holds
-its place until the source lands.
+its place until the source lands. One with nothing to say says "none".
+A figure of a time is served as the time (`{"as": "lasted", "at": …}`)
+and copies the same, which the shell words. A page's headline
+(`head:cell/TIDE01`) says its name and how it stands.
+
+On a cell's page as the daemon makes it today:
+
+- Work's side says what it works on and its runs. A session says only
+  its plan's id and the next item of it, so Plan says that id with the
+  next item as its note; no source says a plan's stage or how many items
+  are done.
+- Talks With lists the live cells of the networks of shape `ties` that
+  hold it; Started counts the live cells it orchestrates; Started By is
+  the record's `started_by`, "…" where a node says none.
+- Networks names the first network that holds it and how many more. The
+  rows under it are the networks' own, made with the place Networks.
+- Machine names its machine and steps in to it; what the machine says
+  beside it comes with the place Machines.
+- AI Spend reads spend-watch's `sessionsOver` for the hour, day, week
+  and month, its helpers for Its Runs, and Its Own is the day's less
+  those. Nothing is said while the screen is shared.
+- Context Rebuilt, Since, A Turn and every figure of Footprint say "…".
+- The cell's drawer (`drawer:cell:TIDE01`) is its session's drawer as
+  today's rows make it, each fact as `name` and `said`.
 
 ## Health
 

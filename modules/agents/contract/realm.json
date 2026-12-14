@@ -10,7 +10,32 @@
       { "key": "cap:week", "name": "Week", "side": "84%" },
       { "key": "cap:month", "name": "Month", "side": "41%" }
     ],
-    "quiet": [{ "key": "quiet:today", "name": "Today", "side": "usual" }]
+    "quiet": [{ "key": "quiet:today", "name": "Today", "side": "usual" }],
+    "sessions": { "s-tide01": "$7.88" },
+    "sessionsOver": {
+      "s-tide01": {
+        "hour": { "dollars": 4.1, "estimated": false, "said": "$4.10" },
+        "today": { "dollars": 7.88, "estimated": false, "said": "$7.88" },
+        "week": { "dollars": 212, "estimated": false, "said": "$212" },
+        "month": { "dollars": 1040, "estimated": false, "said": "$1,040" }
+      }
+    },
+    "sessionsToday": {
+      "s-tide01": {
+        "graph": {
+          "shape": "spark",
+          "values": [0, 0, 0, 0, 0, 0, 0.1, 0.5, 1.0, 0.8],
+          "warn": false
+        }
+      }
+    },
+    "helpers": { "s-tide01": [{ "name": "council", "dollars": 1.86 }] }
+  },
+  "budgets": {
+    "sessions": { "s-tide01": "proxy" },
+    "budgets": [
+      { "name": "proxy", "label": "Your AI proxy token", "standing": "$24,349 of $40,000" }
+    ]
   },
   "landing": {
     "skif01-charts-7": {
@@ -207,6 +232,8 @@
       "here": false,
       "machine": "heron",
       "attach": ["ssh", "heron"],
+      "started_by": "joel",
+      "mission": { "purpose": "Print the year's tide tables for the harbour." },
       "presence": {
         "addresses": ["TIDE01"],
         "session": "s-tide01",
@@ -220,7 +247,25 @@
         "stepDetail": { "kind": "thinking", "since": "2026-12-14T00:54:00.000Z" },
         "questInfo": { "id": "QEST-20261203-TIDE01", "title": "Tide Tables", "status": "active" },
         "worksOn": "Tide Tables: the neap tides' table",
-        "groups": ["#repo/kelp", "#quest/tide"]
+        "groups": ["#repo/kelp", "#quest/tide"],
+        "doing": {
+          "plan": "PLAN-20261203-TIDE01",
+          "item": 5,
+          "next": "Set the spring tides",
+          "at": "2026-12-14T00:40:00.000Z"
+        },
+        "trees": [{ "repo": "joel/kelp", "branch": "tide-tables", "key": "kelp-tide-tables" }],
+        "usage": {
+          "context": { "used": 298000, "limit": 1000000 },
+          "gen_ai.response.model": "claude-opus-5",
+          "day": "2026-12-14",
+          "today": {
+            "gen_ai.usage.input_tokens": 72000,
+            "gen_ai.usage.cache_read.input_tokens": 1128000,
+            "gen_ai.usage.output_tokens": 38000
+          },
+          "turns": { "today": 61, "last": { "at": "2026-12-14T00:51:00.000Z" } }
+        }
       }
     },
     "s-reef02": {
@@ -427,6 +472,13 @@
       "short": "kelp",
       "title": "kelp",
       "cells": ["REEF01", "TIDE01", "REEF02", "LAMP02", "NETS01", "KELP01", "DORY01"]
+    },
+    "ties.reef02": {
+      "name": "ties.reef02",
+      "shape": "ties",
+      "short": "reef02",
+      "title": "Reef Survey",
+      "cells": ["REEF01", "REEF02", "NETS01", "TIDE01"]
     }
   }
 }
