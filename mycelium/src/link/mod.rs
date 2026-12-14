@@ -25188,9 +25188,9 @@ mod tests {
         let skiff = Memory::default();
         skiff
             .put_presence(
-                "seat-old",
+                "held-old",
                 "osprey",
-                &json!({"session": "seat-old", "addresses": ["SEAT01"]}),
+                &json!({"session": "held-old", "addresses": ["HELD01"]}),
             )
             .expect("a memory store puts");
         store::out_of_reach(
@@ -25202,7 +25202,7 @@ mod tests {
         );
         let (_skiff_end, mut far_writing, mut lines) = skiff_linked_to_a_worker(&skiff).await;
         let (sessions, marker) = (recent(0, "16V6F4", 0), recent(0, "16V6F4", 1));
-        said(&skiff, &sessions, "@SEAT01");
+        said(&skiff, &sessions, "@HELD01");
         said(&skiff, &marker, "#nobody");
         let early = heard_until(&mut lines, |frame| message_of(frame, &marker)).await;
         assert!(
@@ -25210,12 +25210,12 @@ mod tests {
             "it went to a worker no session of which had said the address: {early:?}"
         );
 
-        says(&mut far_writing, &[reached_by("seat-new", &["SEAT01"])]).await;
+        says(&mut far_writing, &[reached_by("held-new", &["HELD01"])]).await;
         heard_until(&mut lines, |frame| message_of(frame, &sessions)).await;
         let kept = skiff.presences();
         let successor = kept
             .iter()
-            .find(|presence| presence.session == "seat-new")
+            .find(|presence| presence.session == "held-new")
             .expect("the successor's presence is kept");
         assert_eq!(
             successor.body.get("addresses"),

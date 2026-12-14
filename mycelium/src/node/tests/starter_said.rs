@@ -806,11 +806,11 @@ async fn a_machine_names_no_starter_of_an_arrival_a_machine_besides_relay_says_n
     let group = "0::/user.slice/user-1000.slice/session-4.scope\n";
     fs::write(own.join("cgroup"), group).expect("its group");
     let session = json!({
-        "session": "s-seat", "addresses": ["WCJQSG"], "groups": [],
+        "session": "s-held", "addresses": ["WCJQSG"], "groups": [],
         "state": "working", "at": "2026-12-09T09:30:00Z", "fence": "none",
     });
     (link.store)
-        .put_own_presence("s-seat", &session)
+        .put_own_presence("s-held", &session)
         .expect("the node writes its seat's presence");
     link.read_sessions();
     let osprey = json!({"cell": "OSPREY"});

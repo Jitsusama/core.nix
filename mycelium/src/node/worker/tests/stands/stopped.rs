@@ -47,7 +47,7 @@ async fn a_session_the_count_left_after_a_long_stop_is_woken_by_the_node_started
     // minutes back, and 257 after them for a seat that isn't here.
     floor_left(&before, 7_200_000);
     for n in 0..7 {
-        let session = format!("@SEAT{n}");
+        let session = format!("@HELD{n}");
         kept(&before, &sent(5_400_000 + n * 1_000, &[session.as_str()]));
     }
     for n in 0..257 {
@@ -90,7 +90,7 @@ async fn the_count_of_sessions_woken_in_a_minute_outlasts_a_start() {
     // landed for each of seven parked seats while none ran.
     floor_left(&before, 600_000);
     for n in 0..7 {
-        let session = format!("@SEAT{n}");
+        let session = format!("@HELD{n}");
         kept(&before, &sent(300_000 - n * 1_000, &[session.as_str()]));
     }
     let woken = || wakes.iter().filter(|wake| wake.exists()).count();
