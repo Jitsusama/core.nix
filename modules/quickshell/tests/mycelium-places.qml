@@ -620,6 +620,14 @@ ShellRoot {
             [survey.belongs, survey.belongs.startsWith("moving")], [survey.side, true]);
         Expect.expect("found again, it is the row it was",
             named(places.search("reef").rows, "Reef Wreck") === wreck, "another");
+        // The next letters' answer is out: the last found that hold them all stand for it,
+        // said so, which is what home gives the answer's place by (Awaited.js's stoodTakes).
+        const stood = places.search("reef w");
+        Expect.same("while more letters' answer is out, the last found that hold them stand for it",
+            [names(stood.rows), stood.stands, stood.rows[0] === wreck, places.awaits("reef w")],
+            [["Reef Wreck"], true, true, true]);
+        Expect.same("and the answer had, as it is again for the letters before, stands for none",
+            places.search("reef").stands, undefined);
         Expect.same("no watch serves its drawer, so it has none until it's drawn, which asks",
             [wreck.drawer(), wreck.drawerUnread()], [null, true]);
         theLauncher.selected = wreck;
@@ -812,7 +820,16 @@ ShellRoot {
                 named(after, "Carried") === named(rows, "Carried"),
                 named(places.rowsOf("cells"), "Tide Tables") === tide],
             [true, false, true, true]);
-        const lifts = named(after, "Starts").verbs();
+        // The launcher reads a place's rows again as they're let go, inside that call, and
+        // each read lends anew: those are let go at the next change too, where forgetting
+        // what was lent after the call lost them, and a row lent stood as first made.
+        const read = () => places.rowsOf("health");
+        places.watched.health.placingsChanged.connect(read);
+        const again = places.lentMoved();
+        places.watched.health.placingsChanged.disconnect(read);
+        Expect.same("rows read again as they're let go are let go at the next change too",
+            [again > 0, places.lentMoved() > 0], [true, true]);
+        const lifts = named(places.rowsOf("health"), "Starts").verbs();
         // Let Them Start stood on a row at the old top, a place nothing watches since the
         // places took it over, so a stop could be lifted from no row (D6X6P1, 2026-12-14).
         // Its look is left out, as by the launcher, which steps into no drawer.

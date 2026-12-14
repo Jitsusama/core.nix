@@ -765,13 +765,19 @@ Scope {
     // those: Landed's row is a new one each time a cell lands something, and every row of
     // every place held was made again for it, a fold of fifty cells and their acts each
     // minute or two of a busy fleet (a council, 2026-12-14). Says how many it let go.
+    // What was lent is forgotten before any is let go: the launcher reads a place's rows
+    // again as they're let go, inside that call, which lends each anew, and forgotten
+    // after it those were lost, so the next change let go none and Landed's row stood
+    // without its step from the shell's start (a run on niri, 2026-12-14).
     readonly property var lentOut: ({})
     function lentMoved() {
         let gone = 0;
-        for (const place of Object.keys(lentOut)) {
-            const ready = place === top.place ? top : watched[place];
-            gone += ready?.letGo(Object.keys(lentOut[place])) ?? 0;
+        const lent = Object.keys(lentOut).map(place => [place, Object.keys(lentOut[place])]);
+        for (const [place] of lent)
             delete lentOut[place];
+        for (const [place, keys] of lent) {
+            const ready = place === top.place ? top : watched[place];
+            gone += ready?.letGo(keys) ?? 0;
         }
         if (gone > 0)
             moved += 1;
