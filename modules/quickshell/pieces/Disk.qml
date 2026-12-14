@@ -83,6 +83,15 @@ Piece {
     readonly property var last: account.said?.last ?? null
     // What the account's guard froze for filling a disk, if anything.
     readonly property var frozen: DiskWords.frozenOf(account.said)
+    // Whether the account's guard says its frozen as no list, which
+    // reads as none: a guard newer than this shell may shape it another
+    // way, and the journal then says why the row shows no writer frozen.
+    readonly property bool frozenUnread: !Array.isArray(account.said?.frozen ?? [])
+    onFrozenUnreadChanged: {
+        if (frozenUnread)
+            console.warn("disk: the guard's status says what it froze as no list;"
+                + " the row shows no writer frozen");
+    }
     // What holds the disks, as each guard measured it, biggest first; a
     // folder both measured is one holder, as the later says. A guard
     // measures in its hours once a disk was short of room since its last,

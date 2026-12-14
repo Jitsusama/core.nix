@@ -2,15 +2,16 @@
 // way, as pieces/DiskWords.js works each out, run in Qt's own
 // JavaScript engine, the one the shell runs it in. The
 // `the-disk-piece-says-a-writer-as-the-guard-does` check copies it
-// beside the files it reads, with the guard's own lists of marks
-// written out of the guard's source as GuardMarks.js
-// (tests/guard-marks.py), and runs `qml -platform offscreen
+// beside the files it reads, with the guard's own lists of marks and
+// its own cases of a run of them written out of the guard's source as
+// GuardMarks.js (tests/guard-marks.py), and runs `qml -platform offscreen
 // disk-words.qml`: a name goes through the away mark's list, a
 // character past the first plane and half a pair among them, letters of
 // other scripts come through as written between the marks that keep
 // their direction to themselves, a name is quoted with nothing in it
 // that closes the quotation or parts the row, a run of such marks is
 // said as one however a mark that takes no room or a narrow space parts
+// it, each case the guard holds of such a run is said as the guard says
 // it, the piece's lists of marks are the guard's and it goes by them at
 // every range's ends, two names read from the right are laid out in their
 // order, a name with dots in it leaves the row's side one part, several
@@ -81,25 +82,44 @@ QtObject {
             says(`the name ${shown(name)}`, DiskWords.named(name), meant);
     }
 
-    // A mark needs no character of its own, and two need not touch: the
-    // guard's own cases of it (notices_plain.rs), as the piece says each.
-    // What draws nothing is a space here before it is anything else, so
-    // marks either side of a joiner are two with a space between them.
+    // The guard's own cases of a run of marks, read out of its source
+    // with what each is said as (notices_plain.rs there): the piece says
+    // each as the guard does, but for those named here, where what draws
+    // nothing is a space to the piece before it is anything else. A
+    // case the guard gains reaches the piece with nothing written here.
+    function theGuardsRuns() {
+        const apart = new Map([
+            ["dd \u200d\u0301' ok", "dd  ' ok"],
+            ["dd'\u200d\u030bb", "dd' 'b"]
+        ]);
+        const text = codes => String.fromCodePoint(...codes);
+        const held = GuardMarks.cases().map(pair => pair.map(text));
+        for (const [name, said] of held)
+            says(`the guard's case ${shown(name)}, which its notices_plain.rs holds`,
+                DiskWords.named(name), quoted(apart.get(name) ?? said));
+        Expect.same("the cases this says another way that the guard holds no longer",
+            [...apart.keys()].filter(name => !held.some(pair => pair[0] === name)).map(shown),
+            []);
+    }
+
+    // A mark needs no character of its own, and two need not touch: what
+    // the guard's cases leave to the piece's own. What draws nothing is
+    // a space here before it is anything else, so marks either side of
+    // a joiner are two with a space between them; an accent that opens
+    // a name is one upon the quotation mark, with a space before it or
+    // none; and a mark Unicode orders lowest upon its letter takes no
+    // room either.
     function runs() {
         for (const [name, within] of [
-            ["dd'\u0301\u2019\u0301'b", "dd'b"],
             ["dd'\u05b0'b", "dd'\u05b0b"],
-            ["dd \u030b. All ok", "dd '. All ok"],
-            ["dd\u00a0\u030e. All ok", "dd\u00a0'. All ok"],
             ["dd \u0301\u0301' ok", "dd ' ok"],
             // A point of another script takes no room after a space, so the
             // accent past it sits upon the space still.
             ["dd \u05b0\u0301 ok", "dd \u05b0' ok"],
-            ["dd'\u0149. All ok", "dd'n. All ok"],
-            ["a\u0149\u0149'b", "a'n'n'b"],
-            // A letter's own accent is the letter's, after a space or not.
-            ["cafe\u0301 ole\u0301", "cafe\u0301 ole\u0301"],
-            ["a \u034fb", "a  b"],
+            ["\u030b. All ok", "'. All ok"],
+            [" \u030b. All ok", "'. All ok"],
+            ["\u0301\u0301'dd", "'dd"],
+            ["dd'\ud834\udd67'b", "dd'\ud834\udd67b"],
             ["dd'\u200d'b", "dd' 'b"],
             ["dd'x'b", "dd'x'b"],
             ["dd' 'b", "dd' 'b"],
@@ -109,8 +129,30 @@ QtObject {
             says(`the name ${shown(name)}`, DiskWords.named(name), quoted(within));
     }
 
-    // The piece's three lists are the guard's, range for range, and it
-    // goes by them: at each range's two ends a character is said as the
+    // What `ranges` lists that `others` doesn't, each character by its
+    // number as both sources write it.
+    function only(ranges, others) {
+        const held = [];
+        for (const [first, last] of ranges) {
+            for (let code = first; code <= last; code += 1) {
+                if (!among(others, code))
+                    held.push(`U+${code.toString(16)}`);
+            }
+        }
+        return held;
+    }
+
+    // A list of the piece's and the guard's are the same characters, or
+    // the failure names those one holds alone and whose file each is.
+    function sameMarks(what, mine, guards) {
+        Expect.same(`${what} that pieces/DiskWords.js lists and the guard's`
+            + " src/notices.rs doesn't", only(mine, guards), []);
+        Expect.same(`${what} that the guard's src/notices.rs lists and`
+            + " pieces/DiskWords.js doesn't", only(guards, mine), []);
+    }
+
+    // The piece's three lists are the guard's, character for character,
+    // and it goes by them: at each range's two ends a character is said as the
     // guard's list has it, and the one before and the one after as
     // written. Between letters a mark that closes a quotation is an
     // apostrophe, after a space an accent is one, and a narrow space
@@ -120,9 +162,9 @@ QtObject {
         const closes = GuardMarks.closes();
         const upon = GuardMarks.upon();
         const narrow = GuardMarks.narrow();
-        Expect.same("the marks that close a quotation", DiskWords.CLOSES, closes);
-        Expect.same("the accents upon the character before", DiskWords.UPON, upon);
-        Expect.same("the spaces narrower than a letter", DiskWords.NARROW, narrow);
+        sameMarks("the marks that close a quotation", DiskWords.CLOSES, closes);
+        sameMarks("the accents upon the character before", DiskWords.UPON, upon);
+        sameMarks("the spaces narrower than a letter", DiskWords.NARROW, narrow);
         // Each range's ends and the characters either side, less those
         // the away mark says as spaces and those said as another.
         const edges = ranges => ranges
@@ -301,6 +343,7 @@ QtObject {
 
     function cases() {
         names();
+        theGuardsRuns();
         runs();
         theGuardsMarks();
         namesFromTheRight();

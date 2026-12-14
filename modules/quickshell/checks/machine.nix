@@ -199,8 +199,8 @@
   # modules/quickshell/tests/disk-words.qml holds to in Qt's own engine, with
   # no guard, daemon or bus behind it. A writer's name is said as the guard's
   # notice says one, by lists of marks the piece keeps a copy of: the guard's
-  # own are read out of its source (tests/guard-marks.py) for the cases to
-  # hold the copy to.
+  # own, and its own cases of a run of them, are read out of its source
+  # (tests/guard-marks.py) for the cases to hold the piece to.
   the-disk-piece-says-a-writer-as-the-guard-does =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -213,7 +213,8 @@
         "pieces/DiskWords.js"
       ]}
       ${lib.getExe pkgs.python3} ${../tests/guard-marks.py} \
-        ${../../disk-guard/src/notices.rs} GuardMarks.js
+        ${../../disk-guard/src/notices.rs} \
+        ${../../disk-guard/tests/guard/notices_plain.rs} GuardMarks.js
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
       export FONTCONFIG_FILE=${noFonts}
       ${shellFolderLint}

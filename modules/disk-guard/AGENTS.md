@@ -3139,8 +3139,12 @@ or launchd, and [`home.nix`][2] the account's.
   The bar's disk piece says a frozen writer's name the same way, by
   a copy of the three lists that the check
   `the-disk-piece-says-a-writer-as-the-guard-does` reads out of
-  `src/notices.rs` and holds the copy to, so each of the three stays
-  one `matches!` over `c`, or that check fails and says so.
+  `src/notices.rs` and holds the copy to, with the table of names
+  that opens the case of a run of marks in
+  `tests/guard/notices_plain.rs`, each of which the piece must say as
+  the guard does or be listed there as said another way. So each of
+  the three stays worded as it is and the table stays pairs of
+  strings, or that check fails and says what it couldn't read.
   Nothing in it is escaped, since a person reads it. In a name a bare
   address is broken, so
   the desktop's own server, which links an address begun `http://`

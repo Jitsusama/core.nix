@@ -323,8 +323,8 @@ fn takes_no_room(c: char) -> bool {
 /// form turns each into the mark after the guard let it by.
 /// The bar's disk piece says a frozen writer's name by a copy of this
 /// list, of `sits_upon`'s and of `parts_no_marks`'s, which its check
-/// reads out of this file: each stays one `matches!` over `c`, or that
-/// check fails and says so.
+/// reads out of this file: each stays worded as it is, a list the
+/// check can read whole, or that check fails and says what it couldn't.
 fn closes_a_quotation(c: char) -> bool {
     matches!(
         c,

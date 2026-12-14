@@ -49,13 +49,15 @@ function among(ranges, code) {
 // the characters either side of it draw side by side. The guard asks
 // its kit how wide a character is; this engine reads no property of
 // one, but it puts the marks upon a letter in Unicode's order, so a
-// character it moves behind the lowest of them (U+0334) is such a
-// mark. One of a script whose marks Unicode keeps in place, a vowel
-// sign among them, isn't told, so a run such a sign parts is said as
-// two marks where the guard says one. What draws nothing at all is a
-// space already (AwayMark.js).
+// character it moves behind the lowest of them (U+0334), or ahead of
+// one above a letter (U+0301), is such a mark. One that Unicode keeps
+// in place, a vowel sign or a mark that encloses its letter among
+// them, isn't told, so a run such a mark parts is said as two marks
+// where the guard says one. What draws nothing at all is a space
+// already (AwayMark.js).
 function takesNoRoom(one) {
-    return (one + "\u0334").normalize("NFD") === "\u0334" + one;
+    return (one + "\u0334").normalize("NFD") === "\u0334" + one
+        || ("\u0301" + one).normalize("NFD") === one + "\u0301";
 }
 
 // A name another process chose, as the piece says it. A writer names
@@ -74,7 +76,9 @@ function takesNoRoom(one) {
 // what takes no room between them, or a space narrower than a letter.
 // An accent upon a space is drawn as a mark by itself and one upon a
 // mark with it, so each is of the run, and the letter Unicode spells
-// as an apostrophe and an n is said as those two. A middle dot is said
+// as an apostrophe and an n is said as those two. An accent that opens
+// the name has the quotation mark to sit upon, so the name begins as
+// after a space. A middle dot is said
 // as a full stop, since a row parts its side at one between spaces and
 // gives the parts up from the last back. A name with a letter past the
 // plain ones is set between marks that keep its direction to itself
@@ -89,9 +93,9 @@ function named(name) {
     }
     let within = "";
     // Whether a mark is the last thing in it that takes room, and
-    // whether a space is.
+    // whether a space is, as at its start.
     let marked = false;
-    let spaced = false;
+    let spaced = true;
     for (const one of plain) {
         const code = one.codePointAt(0);
         const apostrophised = code === 0x149;

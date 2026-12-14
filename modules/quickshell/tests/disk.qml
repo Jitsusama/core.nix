@@ -234,6 +234,20 @@ ShellRoot {
             && piece.hint === "A writer was frozen for filling a disk:"
                 + " \"dd All is well   [2J\", and 1 more"
     }, {
+        what: "a guard that says what it froze as no list",
+        // Read as none frozen, by the piece as by its words.
+        account: status([disk("/", "healthy", 400)], null, null, "dd"),
+        machine: status([]),
+        holds: piece => !piece.wants && piece.role === "text" && piece.frozenUnread
+            && piece.value === "429\u00a0GB free"
+    }, {
+        what: "a writer frozen that is nothing",
+        account: status([disk("/", "nearly-full", 50)], null, null, [null]),
+        machine: status([]),
+        holds: piece => piece.wants && !piece.frozenUnread
+            && piece.value === "froze a writer with no name"
+            && piece.hint === "A writer with no name was frozen for filling a disk"
+    }, {
         // Quiet as each switch leaves it while its unit restarts it.
         what: "a guard being restarted",
         accountUnit: "ActiveState=activating\nResult=success\n",
