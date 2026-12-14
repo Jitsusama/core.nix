@@ -619,7 +619,8 @@ fn a_samples_file_that_stays_away_is_written_of_once() {
 // kept six seconds short of that ahead of the clock still says when
 // the machines were last listed and passes over the older samples
 // after it, and one six seconds past it says nothing of now and is let
-// go.
+// go. A pass keeps when it met the sample ahead under the same five
+// minutes: none for the first, one for the second.
 #[test]
 fn a_kept_last_sample_s_allowance_is_five_minutes_from_both_sides() {
     let kept = |ahead: f64| {
@@ -628,16 +629,18 @@ fn a_kept_last_sample_s_allowance_is_five_minutes_from_both_sides() {
         let (history, zone) = (History::memory(), Zone::utc());
         add(&renting.samples, line(-ahead, "RUNNING").as_bytes());
         let early = take(&history, &renting, NOW + 600.0, MOST);
-        let rent = rent(&history, &renting, &zone, NOW).expect("the hours read");
+        let rent = pass(&history, Some(&renting), &zone, NOW).expect("rent is said");
+        let met = history.meta(MET).is_some();
         add(&renting.samples, line(25.0, "RUNNING").as_bytes());
         add(&renting.samples, line(10.0, "RUNNING").as_bytes());
         let later = take(&history, &renting, NOW, MOST);
-        (early, rent.seen.is_empty(), later)
+        (early, rent.seen.is_empty(), met, later)
     };
     assert_eq!(
         (kept(4.9), kept(5.1)),
-        ((Ok(0), false, Ok(0)), (Ok(0), true, Ok(1))),
-        "the allowance on the last sample kept wasn't five minutes from both sides"
+        ((Ok(0), false, false, Ok(0)), (Ok(0), true, true, Ok(1))),
+        "the allowance on the last sample kept wasn't five minutes from both sides, or a \
+         pass kept a meeting under another"
     );
 }
 
