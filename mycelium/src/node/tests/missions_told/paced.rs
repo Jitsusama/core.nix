@@ -14,6 +14,12 @@
 use super::*;
 use std::ops::Range;
 
+/// A second, which the pace's ten minutes are held to.
+const SECOND: Duration = Duration::from_secs(1);
+
+/// A second short of five minutes, written by hand as the ten are.
+const NEARLY_FIVE: Duration = Duration::from_secs(299);
+
 /// Stands in `store` each of the floods `of`, its mission's end
 /// holding two keys.
 fn fail(store: &Memory, of: Range<usize>) {
@@ -197,4 +203,91 @@ async fn a_why_held_back_longest_is_said_first_whatever_ids_sort_before_its_sess
         "ten minutes on the line held back longest is said first and the one held back five \
          minutes next, and 510 of the 513 fresh ids that sort before both have the rest"
     );
+}
+
+// The ten minutes are each line's own, counted from its saying and
+// held to the second: no ten minutes of the clock that every line
+// leaves at once. 256 lines are said, 256 more five minutes on, and
+// 512 are held back a second short of ten minutes from the first.
+// At ten minutes the first 256 count no more, so 256 of those held
+// back are said and no more; the rest wait for the second 256, a
+// second short of ten minutes from those and not a second less.
+#[tokio::test(start_paused = true)]
+async fn a_line_counts_against_the_pace_for_ten_minutes_from_its_own_saying_to_the_second() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let skiff = started(dir.path(), &store);
+    let half = TEN_MINUTES / 2;
+    fail(&store, 0..256);
+    assert_eq!(judged(&skiff), whys(0..256), "256 fail, each told of");
+    tokio::time::advance(half).await;
+    fail(&store, 256..512);
+    assert_eq!(judged(&skiff), whys(256..512), "and 256 five minutes on");
+    tokio::time::advance(NEARLY_FIVE).await;
+    fail(&store, 512..1024);
+    assert_eq!(
+        judged(&skiff),
+        [held_back(512)],
+        "a second short of ten minutes from the first lines, 512 more are held back"
+    );
+    tokio::time::advance(SECOND).await;
+    assert_eq!(
+        judged(&skiff),
+        whys(512..768),
+        "at ten minutes the first 256 lines count no more and the next 256 do: 256 are said"
+    );
+    tokio::time::advance(NEARLY_FIVE).await;
+    assert_eq!(judged(&skiff), [""; 0], "none a second short of the next");
+    tokio::time::advance(SECOND).await;
+    assert_eq!(
+        judged(&skiff),
+        whys(768..1024),
+        "and the rest ten minutes from the lines said five minutes on"
+    );
+}
+
+// A session held back that leaves and is back inside its ten minutes
+// takes up what it is owed with what it was told, so its line is
+// counted once. And a count is the last line of its judgement, but
+// of no judgement before the whys it counts: it waits ten minutes
+// from the count before it, and a why it counts may be said first.
+#[tokio::test(start_paused = true)]
+async fn one_held_back_that_leaves_and_returns_is_counted_once_and_a_count_may_follow_its_why() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let skiff = started(dir.path(), &store);
+    fail(&store, 0..512);
+    assert_eq!(judged(&skiff), whys(0..512), "512 are told of at once");
+    let minute = TEN_MINUTES / 10;
+    tokio::time::advance(minute).await;
+    stands(&store, "s-kelp", &by_a_person());
+    assert_eq!(
+        judged(&skiff),
+        [held_back(1)],
+        "one more fails a minute on: it is held back, and counted at once"
+    );
+    leaves(&store, "s-kelp");
+    assert_eq!(judged(&skiff), [""; 0], "it leaves, which says nothing");
+    tokio::time::advance(minute).await;
+    stands(&store, "s-kelp", &by_a_person());
+    stands(&store, "s-tide", &two_keys());
+    assert_eq!(
+        judged(&skiff),
+        [""; 0],
+        "a minute later it is back and another fails: each is held back, and no count is due"
+    );
+    tokio::time::advance(minute * 8).await;
+    assert_eq!(
+        judged(&skiff),
+        [line_of("s-kelp", BY), line_of("s-tide", ENDS)],
+        "ten minutes from the first lines each is told of, nine from the count"
+    );
+    tokio::time::advance(minute).await;
+    assert_eq!(
+        judged(&skiff),
+        [held_back(1)],
+        "ten minutes from the count one more is counted, a minute after its why was said: \
+         the one that left and returned was counted in the count before"
+    );
+    assert_eq!(judged(&skiff), [""; 0], "and nothing more");
 }
