@@ -1481,8 +1481,9 @@ def test_arrows_between_two_cells_found_make_none_of_agents_rows(shell: Shell) -
         for key, name in (("down", names[1]), ("up", names[0])):
             shell.send_key(key)
             shell.launcher_until(rested_on(name))
-    made = made_by_agents(shell) - before
-    assert made == 0, f"arrows between two cells found made {made} of Agents' rows"
+    # Named, so a run that makes one says which: the count alone told nothing of why.
+    made = shell.rows_made_since("agents", before)
+    assert not made, f"arrows between two cells found made of Agents' rows: {', '.join(made)}"
 
 
 def test_a_found_cells_drawer_beside_the_one_drawn_comes_with_its_key(shell: Shell) -> None:
@@ -1542,6 +1543,76 @@ def test_every_act_a_sessions_row_held_stands_on_its_cells_page_by_how_it_stands
         # Each is worded, none a row drawn blank for want of its word.
         assert "" not in rows, (name, rows)
         shell.close_launcher()
+
+
+def held_page_follows_its_cell_to_work(shell: Shell, held: list[str]) -> None:
+    """Turn Listening Quest to work and wait for its page, held so, to offer Stop for Park."""
+    listening = laid_record("LISTEN")
+    try:
+        at = datetime.now(UTC).isoformat()
+        laid_whole("LISTEN", {**listening, "busy": True, "state": "busy", "at": at})
+        shell.launcher_until(
+            lambda shown: (
+                shown["held"] == held and "Stop" in shown["rows"] and "Park" not in shown["rows"]
+            )
+        )
+    finally:
+        laid_whole("LISTEN", {**listening, "at": datetime.now(UTC).isoformat()})
+        daemon_says("1 of ")
+        shell.close_launcher()
+
+
+def test_a_page_held_under_a_lens_follows_its_cell_out_of_the_lens(shell: Shell) -> None:
+    """A cell's page stepped into from a lens follows the cell once it has left the lens.
+
+    The launcher makes a held step again only from a row the step above offers now, and the
+    daemon drops a cell from a lens as its standing changes, so its page stood as last
+    listed, offering Park to a cell at work, until he stepped out (a council, 2026-12-14).
+    Agents offers the page he holds from the list he stepped from, so it follows the daemon.
+    """
+    name = "Listening Quest"
+    held = ["agents", "Cells", "Quiet", name]
+    opened(shell)
+    shell.step_in()
+    shell.down_to("Quiet")
+    shell.step_in()
+    shell.launcher_until(lambda shown: shown["held"] == held[:3] and name in shown["rows"])
+    shell.down_to(name)
+    shell.step_in("ctrl-bracketright")
+    shell.launcher_until(lambda shown: shown["held"] == held and "Park" in shown["rows"])
+    held_page_follows_its_cell_to_work(shell, held)
+
+
+def test_a_page_come_back_to_past_a_second_door_follows_its_cell(shell: Shell) -> None:
+    """A cell's page come back to by Ctrl+O, past a door gone through from it, follows the cell.
+
+    A page found by typing is a door under Cells, which lists no such row, and Agents kept
+    one door a part, let go as the part was left: through a second door and back, the page
+    was offered by nothing, and stood as it was listed at the jump (the same council).
+    """
+    name = "Listening Quest"
+    held = ["agents", "Cells", name]
+    rows = into_page(shell, name)
+    assert "Park" in rows, rows
+    shell.down_to("Networks")
+    shell.step_in()
+    shell.launcher_until(
+        lambda shown: shown["held"] == [*held, "Networks"] and "harbour" in shown["rows"]
+    )
+    shell.down_to("harbour")
+    shell.step_in()
+    shell.launcher_until(
+        lambda shown: (
+            shown["held"] == ["agents", "Networks", "harbour"] and shown["rows"] == NETWORK_PAGE
+        )
+    )
+    shell.normal()
+    shell.send_key("ctrl-o")
+    shell.launcher_until(lambda shown: shown["held"] == [*held, "Networks"])
+    shell.normal()
+    shell.send_chars("-")
+    shell.launcher_until(lambda shown: shown["held"] == held and "Park" in shown["rows"])
+    held_page_follows_its_cell_to_work(shell, held)
 
 
 def test_a_listening_cells_park_on_its_page_lands_on_return_and_a_second_sends_it(
