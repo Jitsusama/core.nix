@@ -4615,14 +4615,16 @@ def test_the_first_letter_typed_at_home_makes_no_rows_after_one_arrived_while_sh
     assert made == 0, f"typing at home made {made} of Agents' rows: {made_lately(shell)}"
 
 
-def test_a_step_out_of_now_makes_none_of_agents_rows_as_home_is_held(shell: Shell) -> None:
-    """- out of Now, opened by its chord, makes none of Agents' rows as home is held.
+def shells_day() -> str:
+    """Give the day it is by the clock and zone the shell reads, which are this run's own."""
+    return datetime.now().astimezone().date().isoformat()
 
-    Joel's - out of Now held 72, 53 and 47 ms, Agents making 6 rows within each, where every
-    other step out held 2 to 4 ms with none (his journal, 2026-11-21 13:13). Home names what
-    Agents holds from the daemon's rows, never from rows made of them, so a row made as it's held
-    is made for nobody (Y2YBTS, 2026-11-21 [8c306245]). The step's line counts them, as
-    stepHolding says.
+
+def stepped_out_of_now(shell: Shell) -> tuple[Any, int, str]:
+    """Step out of Now by -, home read first, and give what the step held and made.
+
+    What stepHolding says of the step, how many of Agents' rows were made from the step to
+    the turns after it, and the rows made lately, for an assertion to say.
     """
     shell.launcher_closed()
     # Home read first, as Joel's had been, so what's counted is the step's alone, whichever
@@ -4644,6 +4646,27 @@ def test_a_step_out_of_now_makes_none_of_agents_rows_as_home_is_held(shell: Shel
     after = made_by_agents(shell) - before
     lately = made_lately(shell)
     shell.close_launcher()
+    return holding, after, lately
+
+
+def test_a_step_out_of_now_makes_none_of_agents_rows_as_home_is_held(shell: Shell) -> None:
+    """- out of Now, opened by its chord, makes none of Agents' rows as home is held.
+
+    Joel's - out of Now held 72, 53 and 47 ms, Agents making 6 rows within each, where every
+    other step out held 2 to 4 ms with none (his journal, 2026-11-21 13:13). Home names what
+    Agents holds from the daemon's rows, never from rows made of them, so a row made as it's held
+    is made for nobody (Y2YBTS, 2026-11-21 [8c306245]). The step's line counts them, as
+    stepHolding says.
+
+    Agents' Landed and Recent rows word the day, so a day that turns while Now is held has the
+    step make both again, rightly: a run that crossed midnight counted those two (2026-12-14).
+    A measure the day turned under says nothing of the step, so it is taken once more, which
+    no second midnight can meet; the day is read on both sides of it, so this waits on no clock.
+    """
+    day = shells_day()
+    holding, after, lately = stepped_out_of_now(shell)
+    if shells_day() != day:
+        holding, after, lately = stepped_out_of_now(shell)
     assert holding is not None, "- out of Now counted nothing as it held"
     made = holding["rows"].get("agents", 0)
     assert made == 0, f"- out of Now made {made} of Agents' rows as it held: {lately}"
