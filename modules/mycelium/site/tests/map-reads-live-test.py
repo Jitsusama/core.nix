@@ -2049,7 +2049,7 @@ def test_the_wheel_scrolls_the_list_view_and_goes_no_closer(fleet_page: Page) ->
     # At rest the fleet's list is a line a row and near its window's height: a fold's cells
     # make it one that scrolls.
     fold = row(page, "f:quiet")
-    fold.locator(".line").click()
+    fold.locator(".line .name").click()
     expect(fold, "the fold didn't say it is open").to_have_attribute("aria-expanded", "true")
     tall = page.evaluate("() => document.documentElement.scrollHeight - innerHeight")
     assert tall > NOTCH, f"the fleet's outline is {tall} px taller than its window, proving nothing"
@@ -3536,7 +3536,7 @@ def test_a_fold_of_many_lists_twelve_and_one_row_for_the_rest(
         outlined(page)
         fold = row(page, "f:moving")
         assert said_of(fold).startswith(f"At work {working} cells"), said_of(fold)
-        fold.locator(".line").click()
+        fold.locator(".line .name").click()
         more = row(page, "more:f:moving")
         assert said_of(more) == f"And {working - LISTED} more cells", said_of(more)
         cells = page.locator("#outline .small.cell")
