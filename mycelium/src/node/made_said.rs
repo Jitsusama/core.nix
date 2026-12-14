@@ -187,6 +187,30 @@ fn by_read<'a>(asked: &'a MadeSaid, place: &str) -> Result<&'a str, String> {
     Ok(by)
 }
 
+/// Lets go of the link of `made`, for `why`, without releasing it, as one
+/// its provider says is stopped, which keeps what lanes left there: it
+/// is said as `ends` says, reading stopped or leaving the realm's
+/// machines, and takes no start, but the book keeps it standing, so a
+/// node started again before its time dials it again. Nothing is said
+/// of one `unbook` had linked once more, which says so itself
+/// ([`Shared::unbook`]).
+pub(super) fn unlinked(
+    made: &Made,
+    why: &str,
+    ends: Box<dyn FnOnce(jiff::Timestamp) + Send>,
+    unbook: Box<dyn FnOnce() -> bool + Send>,
+) {
+    ends(jiff::Timestamp::now());
+    if unbook() {
+        return;
+    }
+    said!(
+        "{} isn't dialled again until the node starts again, nor released, so what it \
+         holds is kept: {why}",
+        made.machine
+    );
+}
+
 /// What `Shared::answer` says of the two asks of a node's makes,
 /// each answered ahead of it by the function named.
 pub(super) const ANSWERED_BY: &str = "answered by `machines_asked_later` or `made_said`";
@@ -273,6 +297,39 @@ impl<S: Store> Shared<S> {
         self.lock().makers.dialling.insert(made.place.clone());
         // The loop runs for as long as the node answers anything.
         let _ = self.to_dial.send((made, unwanted));
+    }
+
+    /// Has `made` dialled once this node's own asking had its
+    /// provider start it ([`Shared::started_again`]): sent to be
+    /// dialled where nothing keeps it linked and no dial of it is
+    /// on its way, and left to what keeps it linked where that
+    /// runs still, as a start said beside it is
+    /// ([`Self::started_said`]), so a make has one keeper. A
+    /// maker's stop is kept while a keeper waits to dial again, so
+    /// a machine reads stopped, and is asked for, beside one.
+    pub(in crate::node) fn dial_started(&self, made: Made) {
+        let machine = &made.machine;
+        let mut inner = self.lock();
+        let booked = inner.booked.get(machine);
+        if booked.is_some_and(|(place, _)| *place == made.place) {
+            let now = StartSaid::Beside(tokio::time::Instant::now());
+            inner.makers.started.insert(made.place.clone(), now);
+            drop(inner);
+            said!(
+                "{machine} has a link kept, which dials it as its wait ends, so nothing \
+                 dials it beside that"
+            );
+            return;
+        }
+        if inner.makers.dialling.contains(&made.place) {
+            drop(inner);
+            said!("{machine} is being dialled already, so it is dialled once and not twice");
+            return;
+        }
+        drop(inner);
+        // Nothing is told on this Notify, so it is never let go as
+        // unwanted. The loop runs as long as the node answers.
+        self.dial_made(made, Arc::new(Notify::new()));
     }
 
     /// Says `made` left as what keeps it linked lets it go
@@ -621,23 +678,27 @@ impl<S: Store> Shared<S> {
     }
 
     /// Takes away `made`'s booking, where the machine of its name is still
-    /// booked at its place rather than for a make of the same name since.
-    pub(super) fn unbook(&self, made: &Made) {
+    /// booked at its place rather than for a make of the same name since,
+    /// and answers whether it had the make linked once more, a start said
+    /// beside its keeper being owed a dial.
+    pub(super) fn unbook(&self, made: &Made) -> bool {
         let mut inner = self.lock();
         let owed = inner.makers.started.remove(&made.place) == Some(StartSaid::Owed);
-        if inner
+        let ours = inner
             .booked
             .get(&made.machine)
-            .is_some_and(|(place, _)| *place == made.place)
-        {
-            inner.booked.remove(&made.machine);
-            inner.promised.remove(&made.machine);
-            inner.ends.remove(&made.machine);
-            self.demand.unbooked(made);
-            drop(inner);
-            if owed {
-                self.linked_once_more(made);
-            }
+            .is_some_and(|(place, _)| *place == made.place);
+        if !ours {
+            return false;
         }
+        inner.booked.remove(&made.machine);
+        inner.promised.remove(&made.machine);
+        inner.ends.remove(&made.machine);
+        self.demand.unbooked(made);
+        drop(inner);
+        if owed {
+            self.linked_once_more(made);
+        }
+        owed
     }
 }

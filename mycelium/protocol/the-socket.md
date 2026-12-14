@@ -4273,10 +4273,12 @@ there once it links, as a booking below says: `PROGRAM start PLACE`,
 told who asks in `MYCELIUM_ASKER` as a make is, given five minutes.
 The program starts only a machine it stopped and still keeps, for
 whom it serves, and ends with a failure otherwise, saying why on its
-standard error. Once it ends well the node dials the machine again
-and the start waits for its link as one waits for a machine just
-made, so a machine that kept its lanes is used before another is made
-beside it. Linked, a machine made or started again is given 15
+standard error. Once it ends well the node dials the machine again,
+or leaves it to what keeps it linked still or to a dial of it on its
+way, as after a maker's word below, so one keeper keeps a make
+linked; and the start waits for its link as one waits for a machine
+just made, so a machine that kept its lanes is used before another is
+made beside it. Linked, a machine made or started again is given 15
 minutes more to be handed what its own record says a session there would
 lack, where that alone keeps the start off it: a made machine's tokens
 come to it from elsewhere, by a timer of ten minutes where this was

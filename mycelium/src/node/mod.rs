@@ -94,6 +94,7 @@ mod line_kept;
 pub use kept_told::AfterBoot;
 mod made_again;
 mod made_said;
+use made_said::unlinked;
 mod placed;
 use placed::{placed_as, rather_a_cutter};
 mod returning;
@@ -4680,7 +4681,7 @@ struct Keeping {
     /// Says, whole, that the machine is stopped since the time given, on
     /// its provider's words, unless a make of its name was booked since.
     stops: SaysStopped,
-    unbook: Box<dyn FnOnce() + Send>,
+    unbook: Box<dyn FnOnce() -> bool + Send>,
     /// Run as what keeps the machine linked ends, however it ends.
     ended: made_said::AtEnd,
     /// How it is used now, so a room made for agents is let go once it
@@ -4930,26 +4931,6 @@ async fn keep_made(
             made.machine
         );
     }
-}
-
-/// Lets go of the link of `made`, for `why`, without releasing it, as one
-/// its provider says is stopped, which keeps what lanes left there: it
-/// is said as `ends` says, reading stopped or leaving the realm's
-/// machines, and takes no start, but the book keeps it standing, so a
-/// node started again before its time dials it again.
-fn unlinked(
-    made: &Made,
-    why: &str,
-    ends: Box<dyn FnOnce(jiff::Timestamp) + Send>,
-    unbook: Box<dyn FnOnce() + Send>,
-) {
-    ends(jiff::Timestamp::now());
-    unbook();
-    said!(
-        "{} isn't dialled again until the node starts again, nor released, so what it \
-         holds is kept: {why}",
-        made.machine
-    );
 }
 
 /// How long releasing a machine is given in all, its asks again and their
@@ -72425,9 +72406,11 @@ esac
     }
 
     /// Osprey as its provider stopped it, whatever asking to start it
-    /// again stands.
+    /// again stands: no dial of it is on its way, the node's loop having
+    /// booked what it was sent and its keeper ended on the stop.
     fn osprey_is_stopped(skiff: &Shared<Memory>) {
         osprey_reads(skiff, reads_stopped);
+        skiff.lock().makers.dialling.clear();
     }
 
     /// `osprey` as it reads once its provider stopped it.
