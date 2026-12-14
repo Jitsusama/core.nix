@@ -6,7 +6,10 @@
 import { basename } from "node:path";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { sessionKeyOf, withSession } from "../../../lib/core/session/index.ts";
-import { PERSON_TALKED } from "../../../lib/internal/priority/typed.ts";
+import {
+	PERSON_ANSWERED,
+	PERSON_TALKED,
+} from "../../../lib/internal/priority/typed.ts";
 import { startAgainOf } from "../../../lib/internal/reload/start-again.ts";
 import {
 	APPROVAL_GONE,
@@ -21,6 +24,7 @@ import { userTextOf } from "../../../lib/internal/session/driven.ts";
 import { isMoveTarget } from "../../../lib/internal/session/move.ts";
 import type { RestartAsk } from "../../../lib/internal/session/park.ts";
 import { turnedAway } from "../../../lib/internal/session/turned-away.ts";
+import { SEEN } from "../../../lib/internal/session/wants.ts";
 import { answerSteerWaiting, saySteered } from "../../../lib/jobs/steer.ts";
 import { loadedQuest } from "../../../lib/mesh/address.ts";
 import {
@@ -90,6 +94,21 @@ function fillPrompt(ctx: ExtensionContext | undefined, text: string): void {
 		`Your prompt already has words in it, so this was left out of it: ${text}`,
 		"info",
 	);
+}
+
+/**
+ * Whether `one` is an answer of the person's own to what a session
+ * asked: a pick or their words on a look or a row of its. Word that
+ * they only saw a look answers nothing it asked; a to-do they marked
+ * and an approval they took back are acts on other things.
+ */
+function isOwnAnswer(one: Steer): boolean {
+	const { given, want } = one;
+	if (given === undefined) return false;
+	if (want?.startsWith(TO_DO_WANT) || want?.startsWith(APPROVAL_WANT)) {
+		return false;
+	}
+	return "other" in given || given.value !== SEEN;
 }
 
 /** Steering for this peer, from the person's inboxes. */
@@ -187,6 +206,14 @@ export function createSteerer(m: MeshState) {
 		// tells an answer taken from one lost (WCJQSG's b49dc87a).
 		if (one.id) {
 			markAnswer(inbox, one.id, m.peer?.session ?? "", taken, new Date(), why);
+		}
+		// An answer of their own that was taken answers what the session
+		// asked of them, as a line typed to it does: said on the bus with
+		// when it was given, so nothing goes on saying the session needs
+		// them while the turn their answer started runs.
+		if (taken && isOwnAnswer(one)) {
+			const at = steerWrittenAt(one);
+			m.pi.events?.emit(PERSON_ANSWERED, at === undefined ? {} : { at });
 		}
 	};
 

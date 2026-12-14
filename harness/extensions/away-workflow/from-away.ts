@@ -11,11 +11,23 @@
  * count from when they were written, not taken: a session parked or
  * restarting takes words written before the person left. They answer
  * what the session asked, as a typed line does.
+ *
+ * An answer of their own to a look or a row of the session's comes as
+ * an extension's message too, and the mesh says that on the bus as
+ * well. It answers what the session asked from when it was given, as
+ * their words do, and is no typed line: a pick says nothing of where
+ * they are. Until 14 December nothing heard it, so a question stood
+ * in a session's presence for as long as the turn its answer started
+ * ran, fourteen minutes that day, and every list said it needed them.
  */
 
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { sessionKeyOf, withSession } from "../../lib/core/session/index.ts";
-import { PERSON_TALKED, talkedAt } from "../../lib/internal/priority/typed.ts";
+import {
+	PERSON_ANSWERED,
+	PERSON_TALKED,
+	talkedAt,
+} from "../../lib/internal/priority/typed.ts";
 import type { HereWants } from "./here.ts";
 import type { NoticeKind } from "./notices.ts";
 
@@ -41,12 +53,12 @@ export interface FromAway {
  * says, answering how to stop hearing.
  */
 export function hearFromAway(bus: Bus, away: FromAway): () => void {
-	return bus.on(PERSON_TALKED, (said) => {
+	const heard = (typed: boolean) => (said: unknown) => {
 		const session = away.session();
 		const at = talkedAt(said);
 		if (!(session && at)) return;
 		withSession(sessionKeyOf(session), () => {
-			away.typed(at);
+			if (typed) away.typed(at);
 			// Only what their words answered: a notice for a want that
 			// first stood after they were written stays with it.
 			const ended = away.here.wrote(at.getTime());
@@ -54,5 +66,12 @@ export function hearFromAway(bus: Bus, away: FromAway): () => void {
 				ended.map((kind) => (kind === "question" ? "asked" : "blocked")),
 			);
 		});
-	});
+	};
+	const stops = [
+		bus.on(PERSON_TALKED, heard(true)),
+		bus.on(PERSON_ANSWERED, heard(false)),
+	];
+	return () => {
+		for (const stop of stops) stop();
+	};
 }
