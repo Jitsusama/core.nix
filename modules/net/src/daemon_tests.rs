@@ -174,7 +174,7 @@ fn met(mut hearing: Hearing, reads: &[Read], start: u64, apart: u64, away: bool)
         .map(|read| {
             let (modem, switch) = match *read {
                 Read::Modem => (true, Err("no report".to_owned())),
-                Read::Switch(ago) => (false, answering(now - ago)),
+                Read::Switch(ago) => (false, Ok(answering(now - ago))),
                 Read::Neither => (false, Err("no report".to_owned())),
             };
             let meets_away = hearing.round(modem, &switch, away, now);
@@ -184,14 +184,14 @@ fn met(mut hearing: Hearing, reads: &[Read], start: u64, apart: u64, away: bool)
         .collect()
 }
 
-fn answering(read_at: u64) -> Result<switch::Report, String> {
-    Ok(switch::Report {
+fn answering(read_at: u64) -> switch::Report {
+    switch::Report {
         schema: switch::SCHEMA.to_owned(),
         read_at,
         state: SourceState::Answering,
         reason: None,
         status: None,
-    })
+    }
 }
 
 #[test]
@@ -342,18 +342,18 @@ fn a_switch_report_is_heard_only_fresh_by_the_wall_clock_in_this_nets_shape() {
         })
     };
     let cases = [
-        ("written this round", answering(NOW - 20), true),
+        ("written this round", Ok(answering(NOW - 20)), true),
         (
             "stamped as a slow reader's round began",
-            answering(NOW - REPORTED),
+            Ok(answering(NOW - REPORTED)),
             true,
         ),
         (
             "left from before a suspend",
-            answering(NOW - REPORTED - 1),
+            Ok(answering(NOW - REPORTED - 1)),
             false,
         ),
-        ("written ahead of the clock", answering(NOW + 1), false),
+        ("written ahead of the clock", Ok(answering(NOW + 1)), false),
         (
             "of another schema",
             report("net.switch/0", NOW, SourceState::Answering),
