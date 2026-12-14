@@ -358,6 +358,11 @@ Scope {
     // made, said as it stands, not a change under the owner's eyes
     // (Steady.js's making, which says how far that reaches).
     property bool catchesUp: false
+    // Whether a step into it lists the parts its vocabulary names after
+    // its own rows. One whose rows are all it lists, as Agents' are the
+    // eight the agents daemon serves, says false, and its parts are found
+    // by typing in it, as they are from home.
+    property bool partsListed: true
     // What the held row and what it holds said last, and each row's own
     // line then by its key, so a step compares the held row's own line
     // with what it read before the step, its crumb drawn from it.

@@ -221,7 +221,9 @@
         "shape:quest": "quest",
         "shape:repository": "repository",
         "shape:ties": "working together",
-        "shape:tree": "tree"
+        "shape:tree": "tree",
+        "unlisted": "the link named a network Networks doesn't list",
+        "unlistedWhy": "no node of yours says a network by that name"
       },
       "term": "Agents/network"
     },

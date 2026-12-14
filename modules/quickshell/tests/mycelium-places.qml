@@ -589,7 +589,8 @@ ShellRoot {
     }
 
     // A link's walk to a cell Cells doesn't list: Cells, then its page, which Cells offers
-    // through the step into it and until the page is left.
+    // through the step into it and, the page left by -, for as long as Cells is held, so
+    // the - lands on the row he came by; it goes once Cells is left.
     function walked() {
         const walk = places.cellWalk("WRCK01", "Reef Wreck");
         Expect.same("a link's walk to a cell is Cells, then its page, keyed as its rows are",
@@ -603,7 +604,10 @@ ShellRoot {
             names(places.rowsOf("cells")));
         theLauncher.held = into.concat([{ row: walk[1] }]);
         theLauncher.held = into;
-        Expect.expect("and no more once the page was held and is left", !offered(),
+        Expect.expect("and still once the page was held and is left for Cells", offered(),
+            names(places.rowsOf("cells")));
+        theLauncher.held = [into[0]];
+        Expect.expect("and no more once Cells is left", !offered(),
             names(places.rowsOf("cells")));
         // The walk's name is what the shell had to hand; the page's head is the daemon's.
         places.cellWalk("WRCK01", "Reef Wreck");

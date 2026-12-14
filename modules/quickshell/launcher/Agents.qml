@@ -402,7 +402,8 @@ Provider {
             return provider.lineOpened(KeysServed.keyServed(one.key, ready.servedBy));
         if (act === "answer")
             return provider.sessionAct(asking, "talk");
-        const talk = provider.talking(one.ask.address, row.name ?? "");
+        const whom = talkedTo(ready, row);
+        const talk = provider.talking(one.ask.address, whom);
         return thing({
             key: KeysServed.keyServed(one.key, ready.servedBy),
             verb: Words.verb(one.key),
@@ -410,7 +411,7 @@ Provider {
             glyph: Words.glyph(one.key),
             hue: "action",
             ask: Words.of(one.key).ask ?? "",
-            chip: row.name ?? "",
+            chip: whom,
             // Kept by whom it goes to until its talk is delivered, as the tree's Talk kept
             // them, so a switch of the shell loses nothing he was typing.
             draft: String(one.ask.address).toUpperCase(),
@@ -427,9 +428,19 @@ Provider {
                 }));
                 talk.said(text);
                 provider.told = (Words.of("orchestrators").said ?? {}).sent
-                    ?.replace("{name}", row.name ?? "") ?? "";
+                    ?.replace("{name}", whom) ?? "";
             }
         });
+    }
+    // Whom a served row's Talk is with, by name: the row's own where the
+    // row is the cell, and its page's head where the Talk is a row of the
+    // cell's page, which is named for the act, so an answer there is said
+    // to be the cell's and never Talk's.
+    function talkedTo(ready, row) {
+        const named = String(row?.name ?? "");
+        if (row?.kind !== "act")
+            return named;
+        return String(ready?.held[`head:${ready.place}`]?.head?.name ?? "") || named;
     }
 
     // Let Them Start lifts Joel's stop on agents' starts, so only his own
@@ -667,6 +678,9 @@ Provider {
     // is it catching up: Agents opened just after sessions ended and one
     // began showed the ended dimmed on top and the one begun last.
     catchesUp: true
+    // Its rows are the daemon's eight alone (the seam's top), so Quests, Queue, Runs, AI
+    // Spend, Budgets and Spec are found by typing here, never listed after them.
+    partsListed: false
     LazyLoader {
         id: rowsLink
         active: !!Quickshell.env("XDG_RUNTIME_DIR")
@@ -813,12 +827,9 @@ Provider {
     // it makes itself, Budgets and Spec, are said too, though listed as
     // parts, so a new head or axes from their daemons shows where it's held.
     // A place a step holds says its rows a round trip after it's held, so
-    // each change in one (`places.moved`) says them again too.
-    readonly property var everyRow: provider.wanted ? everyRowNow() : null
-    function everyRowNow() {
-        void places.moved;
-        return everything().concat([budgets, spec].filter(row => row !== null));
-    }
+    // each change in one says them again too (everything's `places.moved`).
+    readonly property var everyRow: provider.wanted
+        ? everything().concat([budgets, spec].filter(row => row !== null)) : null
     onEveryRowChanged: {
         if (everyRow !== null)
             changedTo(everyRow);
@@ -4062,6 +4073,8 @@ Provider {
     // them, as a category Agents is in, shows them made again once held.
     readsAfreshUnwanted: readNow
     function everything() {
+        // Read so what binds to its rows hears a change in a place a step holds too.
+        void places.moved;
         return opened() ? places.rows() : [];
     }
     // The names its row says after its own, the top's parts in the

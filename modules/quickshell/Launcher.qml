@@ -114,6 +114,7 @@ import "launcher/CommandRow.js" as CommandRow
 import "launcher/KeysHeld.js" as KeysHeld
 import "launcher/Awaited.js" as Awaited
 import "launcher/Thread.js" as Thread
+import "launcher/TalkTo.js" as TalkTo
 import "launcher/RowsPlace.js" as RowsPlace
 import "launcher/Reached.js" as Reached
 import "launcher/Headings.js" as Headings
@@ -1431,7 +1432,7 @@ Scope {
             // shows them, so Agents leads on to Quests.
             const from = held.length > 0 ? held[held.length - 1].row.from : null;
             const rows = held.length === 0 ? categories.concat(home())
-                : from ? offered.concat(partsOf(from)) : offered;
+                : from ? offered.concat(partsListed(from)) : offered;
             const row = rows.find(one => steadyId(one) === step) ?? null;
             const listedAt = listed ? matches.findIndex(one => steadyId(one) === step) : -1;
             if (listedAt >= 0)
@@ -1742,7 +1743,7 @@ Scope {
             const making = things ? row.verbs : row.targets;
             const made = making ? making() ?? [] : [];
             const own = things || copiesOnly(row) ? led(row, made) : made;
-            const places = things && row.from ? partsOf(row.from) : [];
+            const places = things && row.from ? partsListed(row.from) : [];
             return things ? own.concat(places, partsIn(row)) : own;
         } catch (error) {
             return [];
@@ -2143,9 +2144,9 @@ Scope {
     // climbs back out the same way. Only the first word said names one (TalkTo.js). The
     // shell holds no list of every network, so the daemon is asked whether one is called so
     // (the seam's A Network by Its Name) and the answer here says only that it was; the
-    // page opens a round trip on. A name no network has opens nothing, as it never did,
-    // and where the daemon can't tell yet the walk rests in Networks, which lists what it
-    // has heard of by then.
+    // page opens a round trip on. A name no network has opens Networks with the foot saying
+    // it lists none so called, and where the daemon can't tell yet the walk rests in
+    // Networks unsaid, which lists what it has heard of by then.
     function showNetwork(said) {
         const agents = collections.find(one => one.settings.name === "agents") ?? null;
         const name = TalkTo.named(said);
@@ -2156,9 +2157,17 @@ Scope {
         if (inUse())
             return inUseSaid;
         return networkAsked(agents, name, named => {
-            const rows = named === false ? [] : agents.networkWalk(name, named === true);
-            if (rows.length > 0)
-                walkedTo(rows, name);
+            const rows = agents.networkWalk(name, named === true);
+            if (rows.length === 0)
+                return;
+            // A name the node says no network has opens Networks with the foot saying so,
+            // as a machine Machines doesn't list does (showMachine), so his click never
+            // goes nowhere unsaid. The words are Networks' own, never the name.
+            if (named === false) {
+                const words = Words.of("agents:networks").said ?? {};
+                toldThat(words.unlisted ?? "", words.unlistedWhy ?? "");
+            }
+            walkedTo(rows, name);
         });
     }
 
@@ -3305,6 +3314,13 @@ Scope {
     function partsOf(source) {
         return Words.of(source.settings.name).parts.map(id => resolved(id))
             .filter(row => row !== null);
+    }
+
+    // Those of them a step into it lists: none where its rows are all it
+    // lists (Provider.qml's partsListed), so its parts are only found by
+    // what's typed in it.
+    function partsListed(source) {
+        return source.partsListed === false ? [] : partsOf(source);
     }
 
     // Rows found by what's typed, inside a step, a category or a
@@ -6782,7 +6798,7 @@ Scope {
         // agent running still leads to its Quests and Runs. A row
         // saying what it holds when empty, as Waiting on You does, is a
         // place stepped into however little it holds.
-        const places = things && row.from ? partsOf(row.from).length : 0;
+        const places = things && row.from ? partsListed(row.from).length : 0;
         if (Held.offers(into, places, row.empty) === null)
             return false;
         if (meant)
@@ -7814,7 +7830,7 @@ Scope {
             into: (thing, at, steps) => {
                 const things = asThing(thing, at === 0 || collects(steps[at - 1]));
                 return Held.offers(inside(thing, things),
-                    things && thing.from ? partsOf(thing.from).length : 0, thing.empty);
+                    things && thing.from ? partsListed(thing.from).length : 0, thing.empty);
             },
             // A place still being made as its source catches up with the
             // opening takes its rows as offered, in its own order.
@@ -13273,7 +13289,7 @@ Scope {
     // lists itself is listed once, where it lists it (Parts.js).
     function listedWhole(from) {
         return Steady.listedOnce(refreshListed, { source: from, kind: "whole" },
-            () => Parts.withParts(everythingOf(from), partsOf(from),
+            () => Parts.withParts(everythingOf(from), partsListed(from),
                 Words.of(from.settings.name).lead === "parts"), held);
     }
 

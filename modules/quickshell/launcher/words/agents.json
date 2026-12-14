@@ -316,7 +316,7 @@
       "id": "agents:start",
       "in": "agents",
       "name": "On a Quest",
-      "once": ["Start a Session"],
+      "words": ["start a session"],
       "verb": "more",
       "glyph": "agent",
       "tells": {
@@ -518,7 +518,9 @@
         "shape:file": "file",
         "shape:group": "group",
         "shape:orchestration": "orchestration",
-        "shape:outside": "outside"
+        "shape:outside": "outside",
+        "unlisted": "the link named a network Networks doesn't list",
+        "unlistedWhy": "no node of yours says a network by that name"
       }
     },
     { "id": "agents:working-together", "in": "agents", "name": "Working Together" },
@@ -683,19 +685,19 @@
       "id": "agents:standing:moving",
       "in": "agents:standing",
       "name": "Moving",
-      "once": ["Working"]
+      "words": ["working"]
     },
     {
       "id": "agents:standing:quiet",
       "in": "agents:standing",
       "name": "Quiet",
-      "once": ["Listening"]
+      "words": ["listening"]
     },
     {
       "id": "agents:standing:dormant",
       "in": "agents:standing",
       "name": "Dormant",
-      "once": ["Parked"]
+      "words": ["parked"]
     },
     {
       "id": "agents:standing:unreachable",
@@ -707,7 +709,7 @@
       "id": "agents:standing:ended",
       "in": "agents:standing",
       "name": "Ended",
-      "once": ["Recent"]
+      "words": ["recent"]
     },
     {
       "id": "agents:cells",

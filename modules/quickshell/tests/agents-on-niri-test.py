@@ -640,8 +640,9 @@ def test_talk_to_opens_a_sessions_talk_empty_and_sends_nothing_until_joel_does(
 
     A cell on the realm's map asks it (XUBK2E, 2026-11-15 [2b5c927a]): it lands where Return
     on the session's row does, and words after the address are never typed in, so a page can't
-    say anything for Joel. An address no session has is said as one the launcher hasn't, and
-    opens nothing. Whom each word names is tests/talk-to.qml's.
+    say anything for Joel. An address no session has may be a network's name, which only the
+    agents daemon can tell, so the answer says it was asked, and once the daemon says none is
+    called that, nothing opens. Whom each word names is tests/talk-to.qml's.
     """
     inbox = STEER / "LISTEN"
     steered = set(inbox.glob("*.json"))
@@ -657,8 +658,20 @@ def test_talk_to_opens_a_sessions_talk_empty_and_sends_nothing_until_joel_does(
         assert (shown["typed"], shown["mode"]) == ("", "insert"), shown
         shell.close_launcher()
     assert set(inbox.glob("*.json")) == steered, sorted(inbox.glob("*.json"))
+    since = shell.mark()
     did = followed(shell, "talkTo", "GONE42", quiet=False)
-    assert did == {"error": "the launcher has nothing called GONE42"}, did
+    assert did == {
+        "done": False,
+        "said": "asked Agents whether a network is called GONE42",
+    }, did
+    # The answer is the daemon's, a round trip on, and the shell's line says it came.
+    shell.launcher_until(
+        lambda shown: (
+            'Agents knows no network called "GONE42"' in launcher_on_niri.logged_since(shell, since)
+            and not shown["open"]
+        )
+    )
+    time.sleep(LINK_QUIET)
     assert not shell.showing()["open"], shell.showing()
 
 
@@ -1463,7 +1476,8 @@ def test_a_listening_cells_park_on_its_page_lands_on_return_and_a_second_sends_i
 
     Parking ends its program to give back its memory until a message or a key wakes it, so
     it's never done by the Return that found it. The node parks it by a steer, as it pauses
-    one. It's laid here and taken away after, since a cell parked stands dormant for every
+    one, and the page stays held, as after any ask a daemon serves, so its rows show what
+    became of it. It's laid here and taken away after, since a cell parked stands dormant for every
     case after this one.
     """
     lay("DROWSY", "Drowsy Quest", {"state": "listening", "busy": False})
@@ -1484,13 +1498,13 @@ def test_a_listening_cells_park_on_its_page_lands_on_return_and_a_second_sends_i
         )
         assert not any(inbox.glob("*.json")), "the first Return parked the session"
         shell.send_key("ret")
-        shell.launcher_until(lambda shown: not shown["open"])
         deadline = time.monotonic() + 10
         while not any(inbox.glob("*.json")):
             assert time.monotonic() < deadline, "nothing reached the listening session's inbox"
             time.sleep(0.1)
         told = [json.loads(one.read_text()) for one in inbox.glob("*.json")]
         assert [(one["act"], one["from"]) for one in told] == [("park", "joel")], told
+        assert shell.showing()["held"] == ["agents", "Cells", "Drowsy Quest"], shell.showing()
     finally:
         for one in inbox.glob("*.json"):
             one.unlink()
@@ -1502,7 +1516,10 @@ def test_a_listening_cells_park_on_its_page_lands_on_return_and_a_second_sends_i
 def test_a_paused_cells_resume_on_its_page_lands_on_return_and_a_second_sends_it(
     shell: Shell,
 ) -> None:
-    """A paused cell's Return goes to it; Resume on its page lands, and a second Return resumes."""
+    """A paused cell's Return goes to it; Resume on its page lands, and a second Return resumes.
+
+    The page stays held after, as after any ask a daemon serves.
+    """
     row = found(shell, "paused quest", "Paused Quest")
     assert row["verb"] == "go to", row
     shell.close_launcher()
@@ -1526,7 +1543,6 @@ def test_a_paused_cells_resume_on_its_page_lands_on_return_and_a_second_sends_it
         )
     )
     shell.send_key("ret")
-    shell.launcher_until(lambda shown: not shown["open"])
     inbox = STEER / "PAUSED"
     deadline = time.monotonic() + 10
     while not any(inbox.glob("*.json")):
@@ -1534,6 +1550,8 @@ def test_a_paused_cells_resume_on_its_page_lands_on_return_and_a_second_sends_it
         time.sleep(0.1)
     told = [json.loads(one.read_text()) for one in inbox.glob("*.json")]
     assert [one["act"] for one in told] == ["resume"], told
+    assert shell.showing()["held"] == ["agents", "Cells", "Paused Quest"], shell.showing()
+    shell.close_launcher()
     # A line told from anywhere, naming the quest, says who hears it before it's sent, then
     # reaches that session's inbox as a talk does.
     asked = {"ask": "tell", "window": None, "quest": "QEST-20261107-PAUSED"}
@@ -2631,14 +2649,17 @@ def test_talk_to_a_network_opens_agents_saying_once_it_has_no_one_lead(shell: Sh
 def test_network_opens_networks_for_one_the_realm_has_and_nothing_for_one_it_hasnt(
     shell: Shell,
 ) -> None:
-    """Network and a network's name opens its page under Networks, and nothing for a name none has.
+    """Network and a network's name opens its page under Networks, and Networks for a name none has.
 
     A mycelium: link to a network on the realm's map asks it (XUBK2E, 2026-11-15 [2b5c927a]).
     The shell holds no list of every network, so it asks the daemon whether one is called so
     (the seam's A Network by Its Name) and the link is told only that it asked; the walk
     comes a round trip on, to the network's page under Networks, whether Networks lists it
-    or keeps it at rest behind its shape's fold, and - climbs out to Networks. Only the
-    first word names one; a name no network has opens nothing.
+    or keeps it at rest behind its shape's fold, and - climbs out to Networks, onto the row
+    it came by, which stands there while Networks is held. Only the first word names one.
+    A name no network has opens Networks with the foot saying it lists none so called, in
+    Networks' own words, never the name, which a page chose, so the click never goes
+    nowhere unsaid (B3QV1X, 2026-12-14 [f1a88955]).
     """
     for said, name in (("repo.core-nix", "repo.core-nix"), ("harbour go", "harbour")):
         did = followed(shell, "network", said, quiet=False)
@@ -2656,10 +2677,20 @@ def test_network_opens_networks_for_one_the_realm_has_and_nothing_for_one_it_has
         )
         # What a link opened drops every key for a moment, which starts as it opens.
         time.sleep(LINK_QUIET)
+        shell.normal()
         shell.send_chars("-")
-        shell.launcher_until(
-            lambda shown: shown["held"] == ["agents", "Networks"] and shown["rows"] == NETWORKS
-        )
+
+        def climbed(shown: Json, name: str = name) -> bool:
+            """Say whether Networks is held on the row the link came by, its own rows after."""
+            selected = shown["selected"] or {}
+            others = [row for row in shown["rows"] if row != selected.get("name")]
+            return bool(
+                shown["held"] == ["agents", "Networks"]
+                and selected.get("is") == f"network:{name}"
+                and others == NETWORKS
+            )
+
+        shell.launcher_until(climbed)
         shell.close_launcher()
     since = shell.mark()
     did = followed(shell, "network", "repo.gone", quiet=False)
@@ -2669,11 +2700,17 @@ def test_network_opens_networks_for_one_the_realm_has_and_nothing_for_one_it_has
     }, did
     # The answer is the daemon's, a round trip on, and the shell's line says it came.
     shell.launcher_until(
-        lambda _shown: (
+        lambda shown: (
             "Agents knows no network called" in launcher_on_niri.logged_since(shell, since)
+            and shown["open"]
+            and shown["held"] == ["agents", "Networks"]
+            # The foot keeps each phrase whole with no-break spaces.
+            and "no node of yours says a network by that name"
+            in " ".join(shown["saying"]).replace("\xa0", " ")
+            and "repo.gone" not in " ".join(shown["saying"])
         )
     )
-    assert not shell.showing()["open"], shell.showing()
+    shell.close_launcher()
 
 
 def at_place(held: list[str]) -> Callable[[Json], bool]:

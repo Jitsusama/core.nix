@@ -99,6 +99,16 @@ Scope {
         return home?.held?.["summary:mycelium"]?.summary ?? null;
     }
 
+    // The top is read once as the daemon first tells Home's record, though nothing shows
+    // it: a link from outside walks by its parts' rows, and one followed before the launcher
+    // was first opened found none to walk by, so it opened nothing. Its parts never change,
+    // and an opening brings what each says up to now.
+    readonly property bool told: summary !== null
+    onToldChanged: {
+        if (told && !served)
+            top.link?.refresh();
+    }
+
     // What Home's row says at its right as items, each giving way by what it keeps, as a
     // served row's side does; none before the record is told.
     function homeItems() {
@@ -360,10 +370,13 @@ Scope {
             heldLately.push(place);
         }
         const held = (maker.launcher?.held ?? []).map(step => step.row?.key ?? "");
+        // A door stands in its part while that part is held, so - from its page lands on
+        // the row he came by, as it does from any step, though the part lists no such row,
+        // as Networks lists none of a network at rest; it goes once the part is left.
         for (const part of Object.keys(doors)) {
             if (held.includes(doors[part].key))
                 delete walked[part];
-            else if (!walked[part])
+            else if (!walked[part] && !held.includes(partRow(part)?.key ?? ""))
                 delete doors[part];
         }
         while (heldLately.length > keptMost) {

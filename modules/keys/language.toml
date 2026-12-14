@@ -1062,6 +1062,17 @@ changes = true
 guarded = true
 range = true
 
+# A cell that stands quiet asked to give its memory back until a message
+# wakes it. Nothing is lost by it, since Wake starts it where it parked, and
+# the cell may still refuse and say why in its own window, so it asks
+# nothing. Park.
+[acts.park]
+command = "park"
+short = "par"
+kinds = ["list"]
+changes = true
+guarded = true
+
 # Words written to whoever sent a notice or a mail, in a prompt on its card
 # unless they follow the command: sent, they can't be taken back, but the
 # words written and sent were the asking. Reply, and Reply All as :reply all.
