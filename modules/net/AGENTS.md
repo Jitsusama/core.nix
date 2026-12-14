@@ -242,7 +242,11 @@ the service to look at, and eero's devices stay as last read.
   at its address is never kept in its place (a cabled TV saying only
   its Wi-Fi address is then not remembered while it's silent): a minute
   it's silent, or answers as something else, keeps its name, role and
-  model and says it isn't answering as a TV. A TV
+  model and says it isn't answering as a TV. So does a minute a TV
+  answers there by another's hardware address, so a stranger can't
+  rename it even for the minute. The address is the answer's own word
+  for itself, so this stops a bystander, not a box that copies the
+  TV's address. A TV
   asleep stays on eero's list but goes silent, so silence leaves the
   source answering, with the time it last answered, across a suspend
   too; a daemon starting while every TV sleeps names the source, with

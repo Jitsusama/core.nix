@@ -640,6 +640,28 @@ fn a_strangers_tv_at_the_tvs_address_is_never_remembered_as_it() {
 }
 
 #[test]
+fn a_strangers_tv_at_the_tvs_address_never_renames_it_for_the_minute() {
+    let mut heard = Heard::new();
+    remember(&mut heard, MAC.into(), Reply::Page(answer()));
+    let stranger = answer().replace(MAC, OTHER).replace("Living Room", "Lobby");
+    let asked = remember(&mut heard, MAC.into(), Reply::Page(stranger));
+    let (source, found) = read(vec![asked], NOW);
+    let [tv] = found.as_slice() else {
+        panic!("the TV should be kept as one: {found:?}");
+    };
+    assert_eq!(
+        (tv.name.as_deref(), tv.television.answering, &tv.detail),
+        (Some("Living Room"), false, &None),
+        "the stranger's answer was said as the home TV's"
+    );
+    assert_eq!(
+        source.and_then(|source| source.reason),
+        Some("Living Room: a TV answers there by another's hardware address".into()),
+        "the stranger isn't said"
+    );
+}
+
+#[test]
 fn a_tv_answers_as_itself_only_by_its_own_hardware_address() {
     // A TV says its address in capitals; eero lists it in small letters.
     let shouting = answer().replace(MAC, "02:00:00:00:00:AB");
