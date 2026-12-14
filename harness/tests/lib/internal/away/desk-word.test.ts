@@ -192,20 +192,27 @@ describe("a press at the desk that says the person is back", () => {
 		expect(mark()).toBe("here");
 	});
 
-	it("marks nothing where a leave newer than the one the press was shown stands, and ends 22", () => {
+	it("marks here where the mark is dated under a second after the time the press was shown, as a time cut short is", () => {
 		publishMachineWord({ since: LEFT.toISOString() }, LEFT, word);
 
-		const answer = pressed("someone", LEFT.getTime() - 1);
+		expect(pressed("someone", LEFT.getTime() - 999).status).toBe(0);
+	});
+
+	it("marks nothing where the mark is dated after the leave the press was shown, whenever that absence began, and ends 22", () => {
+		const began = new Date(LEFT.getTime() - 3_600_000).toISOString();
+		publishMachineWord({ since: began }, LEFT, word);
+
+		const answer = pressed("someone", LEFT.getTime() - 1000);
 
 		expect(answer).toEqual({
 			status: 22,
 			line: `nothing was marked: the word at ${word} says they left at 2026-12-12T09:00:00.000Z, after the leave this press was shown, so that one stands: the press on a line that shows it says they are back`,
 		});
-		expect(readMachineWord(word)?.away).toEqual({ since: LEFT.toISOString() });
+		expect(readMachineWord(word)?.away).toEqual({ since: began });
 		expect(mark()).toBe("away");
 	});
 
-	it("marks here where the word's leave is no time it can weigh, as a press shown none does", () => {
+	it("marks here where no mark says when they left, as a press shown no leave does", () => {
 		mkdirSync(join(dir, "away"));
 		writeFileSync(
 			word,
