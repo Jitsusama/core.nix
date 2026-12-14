@@ -2,7 +2,11 @@
 # line takes the shape every command's does (../terminal-kit), and its
 # daemon serves as every daemon does (../daemon-serve), and its tests time
 # their steps by the test pace (../test-pace), so the source is cut from
-# the modules folder holding them all, and built from this one.
+# the modules folder holding them all, and built from this one. The test
+# pace is taken as its library alone, not its own tests, since net's tests
+# run as it builds: a change to how the pace times a step makes a new net,
+# which a machine builds again and restarts at its next switch, but a
+# change to the pace's own tests doesn't.
 #
 # With `house`, the source holds the made-up house the network page is
 # tried on (site/tests/net.json), for the one test that holds it to what
@@ -37,7 +41,7 @@ rustPlatform.buildRustPackage rec {
         ../terminal-kit/Cargo.toml
         ../terminal-kit/src
         ../test-pace/Cargo.toml
-        ../test-pace/src
+        ../test-pace/src/lib.rs
       ]
       ++ lib.optionals house [ ./site/tests/net.json ]
     );
