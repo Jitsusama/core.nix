@@ -21,6 +21,15 @@ async fn tern_released(dir: &Path) -> Shared<Memory> {
     shared
 }
 
+/// What `shared` refuses a word of `place` with where its book
+/// holds no make standing there.
+fn no_make_at(place: &str) -> Result<(bool, String), String> {
+    Err(format!(
+        "skiff's book holds no make standing at \"{place}\", so nothing is kept of it: \
+         `mycelium machines` lists the machines this node knows"
+    ))
+}
+
 // The maker did nothing wrong by saying it twice, and no make
 // stands to judge its asker by, so whoever asks is answered alike.
 #[tokio::test]
@@ -52,4 +61,30 @@ async fn a_release_said_once_more_is_answered_as_not_kept_whoever_asks() {
         1,
         "and the log says who said it once more"
     );
+}
+
+// The answer tells of a release the book holds and of nothing
+// else, so it is no way to ask what places there are.
+#[tokio::test]
+async fn a_release_said_of_a_place_the_book_never_held_is_refused_as_it_was() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = tern_released(dir.path()).await;
+    assert_eq!(
+        maker_says(&shared, ("wren-place", "released", BY), made::PERSON).await,
+        no_make_at("wren-place"),
+        "the book keeps a release, and none of this place"
+    );
+}
+
+#[tokio::test]
+async fn a_stop_or_a_start_said_of_a_make_released_is_refused_as_it_was() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = tern_released(dir.path()).await;
+    for said in ["stopped", "started"] {
+        assert_eq!(
+            maker_says(&shared, ("tern-place", said, BY), made::PERSON).await,
+            no_make_at("tern-place"),
+            "{said} of a machine that is gone keeps and answers nothing"
+        );
+    }
 }

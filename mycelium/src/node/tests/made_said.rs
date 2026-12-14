@@ -93,6 +93,12 @@ fn asking_begun(shared: &Shared<Memory>, made: &Made, asking: StartedAgain) {
     (inner.makers.asking).insert(made.machine.clone(), made.place.clone());
 }
 
+/// The place a node's own asking of `machine`'s provider to start
+/// it again is kept as being of, none where no asking's is kept.
+fn asking_of(shared: &Shared<Memory>, machine: &str) -> Option<String> {
+    shared.lock().makers.asking.get(machine).cloned()
+}
+
 /// What a stand-in provider runs to end a start with `code` once
 /// `let_end` is there, or a minute on where it never is.
 fn ends_once_let(let_end: &Path, code: u8) -> String {
