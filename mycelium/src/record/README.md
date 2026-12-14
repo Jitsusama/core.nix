@@ -8,4 +8,6 @@ that file grows no further:
 - `landing.rs`: what a session says it landed, a change merged, an
   item of its plan done or an approving review it posted on
   another's change, as its record keeps it.
+- `want.rs`: what a session waits on its person for, as its presence
+  says it.
 - `tests/`: the cases of these parts, a file each.
