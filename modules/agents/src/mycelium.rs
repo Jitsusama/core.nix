@@ -536,7 +536,7 @@ mod tests {
         );
         // Lately leads with them newest first: SKIF01 answered a minute
         // after KELP01, LAMP02's answer says a time a year ahead, which
-        // counts as now, and REEF02's says none, so it comes last.
+        // leads until he reads it, and REEF02's says none, so it comes last.
         let ahead = json!({"stage": "replied", "at": "2027-12-14T12:00:00.000Z", "text": "Lit."});
         let untimed = json!({"stage": "replied", "text": "Counted."});
         let four = contract::inputs_but(|realm| {
@@ -558,7 +558,7 @@ mod tests {
                 .map(|(_, address)| *address)
                 .collect::<Vec<_>>(),
             ["LAMP02", "SKIF01", "KELP01", "REEF02"],
-            "the newest answer first, one ahead of the clock as now, one with no time last"
+            "the newest answer first by its session's own word, one with no time last"
         );
     }
 

@@ -291,6 +291,49 @@ mod tests {
     }
 
     #[test]
+    fn an_ask_he_put_off_is_its_rows_note_but_where_the_cell_is_stuck_or_out_of_reach() {
+        let noted = |change: &dyn Fn(&mut serde_json::Value), stands: &str| {
+            let mut inputs =
+                contract::inputs_but(|realm| change(&mut realm["session"]["s-lamp01"]));
+            let now = u128::try_from(contract::now_ms()).expect("a moment after 1970");
+            let _ = (inputs.put_off).put("LAMP01 approval 2026-12-14T11:56:00.000Z", "", now);
+            let place = format!("lens/standing/{stands}");
+            let made = contract::made_of(&inputs, &place, &[]);
+            made[&format!("row:{place}:cell:LAMP01")]["row"]["note"][0]["said"].clone()
+        };
+        assert_eq!(
+            noted(
+                &|lamp| {
+                    lamp["presence"]["busy"] = serde_json::json!(true);
+                    lamp["presence"]["state"] = serde_json::json!("busy");
+                },
+                "moving"
+            ),
+            "relight at dusk?",
+            "one moving past the ask he put off still says the ask"
+        );
+        assert_eq!(
+            noted(
+                &|lamp| {
+                    lamp["stuck"] = serde_json::json!({"case": "gone", "why": "its host is gone",
+                        "since": "2026-12-14T11:58:00.000Z"});
+                },
+                "stuck"
+            ),
+            "its host is gone",
+            "one stuck says why, which is what holds it now"
+        );
+        assert_eq!(
+            noted(
+                &|lamp| lamp["standing"] = serde_json::json!("unreachable"),
+                "unreachable"
+            ),
+            "last asked: relight at dusk?",
+            "one out of reach says it as what it last asked"
+        );
+    }
+
+    #[test]
     fn only_a_cell_that_listens_in_reach_is_offered_park() {
         let mut quiet = 0;
         for stands in crate::standing::STANDINGS {

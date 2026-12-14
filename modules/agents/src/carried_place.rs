@@ -4,20 +4,24 @@
 //! Health's Carried steps in to it and the old top need not be read.
 //!
 //! A carry that is stuck or was refused leads in the alert's role, since
-//! it is the one that may want him; the rest come newest first. Each is
-//! named as its cell's row is where the realm holds the cell, and then
-//! steps in to that cell's page. The headline counts them by how they
-//! stand, as the old row's side did.
+//! it is the one that may want him; then one too long on its way, in
+//! the warning's, which is what Health's Carried calls worth a look; the
+//! rest come newest first. Each is named as its cell's row is where the
+//! realm holds the cell, and then steps in to that cell's page. The
+//! headline counts them by how they stand, as the old row's side did.
+//! Fifty rows at the most: nothing searches the carries, so past that
+//! the last row only says how many more the headline counted.
 
 use std::cmp::Reverse;
 use std::collections::HashMap;
 
 use serde_json::{Value, json};
 
+use crate::health::CARRY_LATE_MS;
 use crate::ready::{self, Made};
 use crate::realm::Realm;
 use crate::tally::Tally;
-use crate::{carries, cell_row, cells_place, page};
+use crate::{carries, cell_row, cells_place, clock, page};
 
 /// The place's name.
 pub const PLACE: &str = "carried";
@@ -27,19 +31,44 @@ fn ill(carry: &Value) -> bool {
     matches!(carry["state"].as_str(), Some("stuck" | "refused"))
 }
 
+/// Whether `carry` has been on its way longer than Health's Carried
+/// lets one be before it calls it worth a look.
+fn late(carry: &Value, now_ms: i64) -> bool {
+    let ordered = clock::ms_of(&carry["at"]);
+    matches!(carry["state"].as_str(), Some("ordered" | "carrying"))
+        && ordered.is_some_and(|at| now_ms.saturating_sub(at) > CARRY_LATE_MS)
+}
+
+/// Where `carry` comes among the rest: the ill, then the late, then
+/// the others, each newest first.
+fn rank(carry: &Value, now_ms: i64) -> u8 {
+    if ill(carry) {
+        0
+    } else if late(carry, now_ms) {
+        1
+    } else {
+        2
+    }
+}
+
 /// The row of `carry`: today's row of it whole, named as its cell's row
 /// where the realm holds the cell, which it then steps in to.
 fn row(realm: &Realm, carry: &Value, titles: &HashMap<&str, &str>) -> Value {
     let words = &realm.inputs.words;
-    let cell = carry["address"].as_str().and_then(|one| realm.cell(one));
+    // A carry that names no address is no cell's: the realm's lookup
+    // would hand it whichever cell goes by none.
+    let address = carry["address"].as_str().filter(|one| !one.is_empty());
+    let cell = address.and_then(|one| realm.cell(one));
     let name = cell.map_or_else(
         || carries::unnamed(carry, titles, words),
         |cell| cell_row::name(realm, cell),
     );
     let by = cell_row::carrier(realm, carry);
     let mut row = carries::listed(carry, PLACE, &name, by, words);
-    if ill(carry) {
-        row["hue"] = json!("alert");
+    match rank(carry, realm.now_ms) {
+        0 => row["hue"] = json!("alert"),
+        1 => row["hue"] = json!("warning"),
+        _ => {}
     }
     // A door: the cell's page is another thing's own place.
     if let (Some(cell), Some(acts)) = (cell, row["acts"].as_array_mut()) {
@@ -58,23 +87,41 @@ pub fn made(realm: &Realm, rest: &[String]) -> Option<Made> {
     let mut carries: Vec<&Value> = (realm.inputs.carries.records())
         .map(|(_, carry)| carry)
         .collect();
-    carries.sort_by_key(|carry| (!ill(carry), Reverse(carry["at"].as_str().unwrap_or(""))));
+    carries.sort_by_key(|carry| {
+        let at = Reverse(carry["at"].as_str().unwrap_or(""));
+        (rank(carry, realm.now_ms), at)
+    });
     let titles: HashMap<&str, &str> = (realm.inputs.quests.records())
         .filter_map(|(_, quest)| Some((quest["id"].as_str()?, quest["title"].as_str()?)))
         .collect();
-    let rows: Vec<Value> = carries
-        .iter()
+    let shown = if carries.len() > page::MOST_FOLDED {
+        page::MOST_FOLDED - 1
+    } else {
+        carries.len()
+    };
+    let mut rows: Vec<Value> = (carries.iter().take(shown))
         .map(|carry| row(realm, carry, &titles))
         .collect();
+    if carries.len() > shown {
+        let count = (carries.len() - shown).to_string();
+        let name = words.agents.fill("moreCount", &[("count", &count)]);
+        let more = page::heading(PLACE, "more", &name).with("hue", "muted");
+        rows.push(more.made());
+    }
     let side = carries::group_side(&carries, words);
-    let said = if side.is_empty() {
+    // One in a state these words don't know is counted in no group,
+    // so a day of only such says how many there were, never none.
+    let said = if carries.is_empty() {
         words.agents.word("none").to_owned()
+    } else if side.is_empty() {
+        let count = carries.len().to_string();
+        words.agents.fill("todayCount", &[("count", &count)])
     } else {
         Tally::said(&side)
     };
     let head = json!({"name": words.names.word("carried"), "said": said});
     Some(Made {
-        rows: page::bounded(PLACE, rows, &words.places),
+        rows,
         beside: vec![ready::head(PLACE, &head)],
     })
 }
@@ -107,46 +154,44 @@ mod tests {
     }
 
     #[test]
-    fn a_carry_stuck_or_refused_leads_in_alert_and_the_rest_come_newest_first() {
+    fn the_ill_lead_in_alert_then_the_late_in_warning_and_the_rest_newest_first() {
         let inputs = contract::inputs_but(|realm| {
-            realm["carry"]["s-dory01:2026-12-14T06:00:00.000Z"] = json!({"kind": "carry",
-                "at": "2026-12-14T06:00:00.000Z", "by": "TIDE01", "session": "s-dory01",
+            // The stuck one is the newer, so newest first among the ill
+            // is told from refused before stuck.
+            realm["carry"]["s-dory01:2026-12-14T08:00:00.000Z"] = json!({"kind": "carry",
+                "at": "2026-12-14T08:00:00.000Z", "by": "TIDE01", "session": "s-dory01",
                 "address": "DORY01", "quest": "QEST-20261210-DORY01", "from": "dory",
                 "to": "osprey", "why": "dory is going away", "state": "stuck",
                 "stuck": "never answered from osprey"});
-            realm["carry"]["s-hlog01:2026-12-14T08:00:00.000Z"] = json!({"kind": "carry",
-                "at": "2026-12-14T08:00:00.000Z", "by": "person", "session": "s-hlog01",
+            realm["carry"]["s-hlog01:2026-12-14T06:00:00.000Z"] = json!({"kind": "carry",
+                "at": "2026-12-14T06:00:00.000Z", "by": "person", "session": "s-hlog01",
                 "address": "HLOG01", "quest": "QEST-20261201-HLOG01", "from": "harbour",
                 "to": "skiff", "state": "refused", "refused": "skiff is out of reach"});
+            // Twenty minutes on its way, past Health's ten.
+            realm["carry"]["s-chan01:2026-12-14T11:40:00.000Z"] = json!({"kind": "carry",
+                "at": "2026-12-14T11:40:00.000Z", "by": "person", "session": "s-chan01",
+                "address": "CHAN01", "quest": "", "from": "harbour", "to": "heron",
+                "state": "carrying"});
         });
         let rows = listed(&inputs);
-        let (ill, well) = rows.split_at(2);
+        let led: Vec<(&str, &Value)> = rows.iter().map(|(key, hue)| (key.as_str(), hue)).collect();
         assert_eq!(
-            ill,
+            led,
             [
-                (
-                    "s-hlog01:2026-12-14T08:00:00.000Z".to_owned(),
-                    json!("alert")
-                ),
-                (
-                    "s-dory01:2026-12-14T06:00:00.000Z".to_owned(),
-                    json!("alert")
-                ),
+                ("s-dory01:2026-12-14T08:00:00.000Z", &json!("alert")),
+                ("s-hlog01:2026-12-14T06:00:00.000Z", &json!("alert")),
+                ("s-chan01:2026-12-14T11:40:00.000Z", &json!("warning")),
+                ("s-gull01:2026-12-14T11:58:00.000Z", &json!("program")),
+                ("s-kelp01:2026-12-14T09:30:00.000Z", &json!("program")),
+                ("s-skif01:2026-12-13T20:00:00.000Z", &json!("program")),
             ],
-            "the refused and the stuck lead, the newer first, in the alert's role"
-        );
-        assert!(
-            well.iter().all(|(_, hue)| hue == "program")
-                && well
-                    .windows(2)
-                    .all(|pair| pair[0].0.split_once(':').map(|at| at.1)
-                        > pair[1].0.split_once(':').map(|at| at.1)),
-            "the rest follow newest first: {well:?}"
+            "the ill lead newest first in alert, then one too long on its way in warning, \
+             then the rest newest first, one just ordered among them"
         );
         let made = contract::made_of(&inputs, PLACE, &[]);
         assert_eq!(
             made["head:carried"]["head"]["said"],
-            "1 refused \u{b7} 1 stuck \u{b7} 1 on its way \u{b7} 1 arrived \u{b7} 1 back",
+            "1 refused \u{b7} 1 stuck \u{b7} 2 on their way \u{b7} 1 arrived \u{b7} 1 back",
             "the headline counts them by how they stand, the ill first"
         );
     }
@@ -168,7 +213,39 @@ mod tests {
     }
 
     #[test]
-    fn past_fifty_carries_the_rest_are_said_to_be_found() {
+    fn a_carry_in_a_state_no_word_knows_is_listed_and_counted_never_none() {
+        let inputs = contract::inputs_but(|realm| {
+            realm["carry"] = json!({"s-kelp01:2026-12-14T09:30:00.000Z": {"kind": "carry",
+                "at": "2026-12-14T09:30:00.000Z", "by": "person", "session": "s-kelp01",
+                "address": "KELP01", "quest": "", "from": "harbour", "to": "tern",
+                "state": "drifting"}});
+        });
+        let made = contract::made_of(&inputs, PLACE, &[]);
+        assert_eq!(
+            (made.len(), &made["head:carried"]["head"]["said"]),
+            (2, &json!("1 today")),
+            "its row stands under a headline that counts it"
+        );
+    }
+
+    #[test]
+    fn a_carry_of_no_cell_here_goes_by_its_quests_title() {
+        let mut inputs = contract::inputs();
+        inputs
+            .quests
+            .took(&json!({"records": [{"key": "quest:QEST-20261214-GULL01",
+            "id": "QEST-20261214-GULL01", "title": "Gull Watch"}]}));
+        let made = contract::made_of(&inputs, PLACE, &[]);
+        let row = &made["row:carried:s-gull01:2026-12-14T11:58:00.000Z"]["row"];
+        assert_eq!(
+            (&row["name"], &row["acts"]),
+            (&json!("Gull Watch"), &json!([])),
+            "named by its quest where the realm holds no such cell, with no page to step in to"
+        );
+    }
+
+    #[test]
+    fn past_fifty_carries_the_last_row_says_how_many_more_and_promises_no_search() {
         let inputs = contract::inputs_but(|realm| {
             for at in 0..70 {
                 let when = format!("2026-12-14T07:{:02}:{:02}.000Z", at / 60, at % 60);
@@ -179,7 +256,26 @@ mod tests {
             }
         });
         let made = contract::made_of(&inputs, PLACE, &[]);
-        let rows = made.values().filter(|record| record["kind"] == "row");
-        assert_eq!(rows.count(), 50, "an answer holds fifty rows at the most");
+        let mut rows: Vec<&Value> = (made.values())
+            .filter(|record| record["kind"] == "row")
+            .map(|record| &record["row"])
+            .collect();
+        rows.sort_by_key(|row| row["order"].as_i64());
+        assert_eq!(rows.len(), 50, "an answer holds fifty rows at the most");
+        let last = rows[49];
+        assert_eq!(
+            (&last["kind"], &last["name"], &last["hue"], &last["acts"]),
+            (
+                &json!("heading"),
+                &json!("24 More"),
+                &json!("muted"),
+                &json!([])
+            ),
+            "forty-nine carries, then how many more of the seventy-three, with no act"
+        );
+        assert_eq!(
+            made["head:carried"]["head"]["said"], "1 on its way \u{b7} 1 arrived \u{b7} 71 back",
+            "and the headline still counts every one"
+        );
     }
 }
