@@ -16392,7 +16392,7 @@ mod tests {
     const KEPT_FIRST: &str = "QEST-20261206-KEPTQS";
     const KEPT_SECOND: &str = "QEST-20261206-KEPTQT";
 
-    /// Tern, a room whose node reads its seats' quests, and skiff, its
+    /// Tern, a room whose node reads its sessions' quests, and skiff, its
     /// home, with what skiff holds of a quest's file read by `home`.
     fn kept_from(tern: &Machine, path: &str) -> PathBuf {
         tern.places.quests.join(KEPT_FIRST).join(path)
@@ -16415,8 +16415,8 @@ mod tests {
             .collect()
     }
 
-    // 6 Dec: a room's node reads its seats' quests as another user, and
-    // one file a seat had made for itself alone failed every look there,
+    // 6 Dec: a room's node reads its sessions' quests as another user, and
+    // one file a session had made for itself alone failed every look there,
     // each second, for as long as the file stood: no quest of that room's
     // reached home, and the journal said so 60 times a minute.
     #[test]
@@ -16552,7 +16552,7 @@ mod tests {
             "while the rest of the quest crosses"
         );
 
-        // The seat gives the folder its bits again, having changed a
+        // The session gives the folder its bits again, having changed a
         // file in it and made another. Nothing is heard of bits changing,
         // so it is the look again, once due, that finds them.
         shut.open();
@@ -16582,7 +16582,7 @@ mod tests {
         );
     }
 
-    // A file the ledger never held, made by a seat for itself alone, as
+    // A file the ledger never held, made by a session for itself alone, as
     // the room's was: it is not shared until it can be read, and home is
     // not told the room has said all it holds while it stands so.
     #[test]
@@ -25913,7 +25913,7 @@ mod tests {
     }
 
     // On 5 December QEST-20261023-Y2YBTS, shared to a room only so a
-    // seat on a quest under it could read its README, sent 94.6 MB of
+    // session on a quest under it could read its README, sent 94.6 MB of
     // a gallery's images up the home line, and handovers of 466 MB sit
     // in quests shared so. A worker given a quest only to read is sent
     // its README, its journey, its documents, its log and each small
@@ -26012,14 +26012,14 @@ mod tests {
     }
 
     // On 5 December a held start seated QEST-20261115-FZ9MFJ on a room
-    // given it only to read, so nothing its seat wrote of the record
+    // given it only to read, so nothing its session wrote of the record
     // came home; the one gift that takes a worker's writing home was
     // the carry's, which sent the handover whole with it then, 133
-    // MB of one that day up the home line. A seat's gift takes home what the
-    // worker writes of the record and sends it what a reader is sent:
-    // neither the handover nor an attachment past 256 KiB. A share
-    // that says nothing of writing leaves it, and given the quest to
-    // write whole, the worker is sent the rest.
+    // MB of one that day up the home line. A session's gift takes home what
+    // the worker writes of the record and sends it what a reader is sent:
+    // neither the handover nor an attachment past 256 KiB. A share that
+    // says nothing of writing leaves it, and given the quest to write
+    // whole, the worker is sent the rest.
     #[test]
     fn a_share_that_gives_a_session_gives_writing_and_sends_no_handover() {
         let (skiff, _) = read_by_tern(&[("note.md", 6)]);
@@ -26254,7 +26254,7 @@ mod tests {
         assert_eq!(said.len(), 1, "named again, it is said no more: {said:?}");
     }
 
-    /// A file a seat on tern would write of [`QUEST`] that is none of
+    /// A file a session on tern would write of [`QUEST`] that is none of
     /// its journal of a day, which is taken of a reader.
     const WRITTEN_ON_TERN: &str = "record/attachments/notes-of-tern.md";
 
@@ -26273,8 +26273,8 @@ mod tests {
             .collect()
     }
 
-    // On 7 December 2026 the mark that gave a room its seat's quest
-    // to write was written again empty, and for three days the seat
+    // On 7 December 2026 the mark that gave a room its session's quest
+    // to write was written again empty, and for three days the session
     // there journalled into a record that never came home: the log
     // said of it only what it says of every room that reads a quest,
     // so nobody was told, and the cell moved on 10 December landed
@@ -26340,7 +26340,7 @@ mod tests {
             logged()
         );
 
-        // Another change, said as a seat's next line would be.
+        // Another change, said as a session's next line would be.
         let more = said_at(b"a line\nand one more\n", made.version.changed_on("tern"));
         let says = BTreeMap::from([(WRITTEN_ON_TERN.to_owned(), more)]);
         near.hear(holds_of_it(says))
@@ -26402,8 +26402,8 @@ mod tests {
             "by what that one Holds named: {told:?}"
         );
 
-        // A seat given and taken back with no word of tern's between,
-        // as a seat that sits idle has none: the link's look finds it.
+        // A session given and taken back with no word of tern's between,
+        // as a session that sits idle has none: the link's look finds it.
         skiff
             .places
             .give_a_session("tern", QUEST)
@@ -26519,7 +26519,7 @@ mod tests {
 
     // What the telling above must not widen to: a room that reads a
     // quest says every file it holds at each link, and its harness
-    // writes a log and a handover there whether or not a seat writes
+    // writes a log and a handover there whether or not a session writes
     // the record.
     #[test]
     fn a_reader_is_told_of_for_no_copy_behind_and_no_file_a_worker_may_not_write() {
@@ -26800,7 +26800,7 @@ mod tests {
     }
 
     // A room that journalled for days into two quests it only read
-    // was given seats on them on 10 December 2026, and four minutes
+    // was given sessions on them on 10 December 2026, and four minutes
     // on the machine that gave them had taken nothing: a worker says
     // a file only as it changes, so what it said before the gift
     // was heard by nobody.
@@ -27076,7 +27076,7 @@ mod tests {
         );
         drop(second);
 
-        // A seat given and then only the reading again, each by a
+        // A session given and then only the reading again, each by a
         // hand's word, until the mark's time has moved: the clock
         // that stamps a file may be coarser than two words apart.
         let mark = skiff.places.state.join("given").join("tern").join(QUEST);
@@ -27405,7 +27405,7 @@ mod tests {
 
     /// Skiff holding [`QUEST`] under [`ONE_ABOVE`] and that under
     /// [`TWO_ABOVE`], whose record holds more than its README, and
-    /// tern, a worker given a seat on [`QUEST`], with each one's end
+    /// tern, a worker given a session on [`QUEST`], with each one's end
     /// of their link, having talked once.
     fn given_a_session_under_two() -> (Machine, Machine, Exchange, Exchange) {
         let skiff = Machine::new("skiff");
@@ -27436,7 +27436,7 @@ mod tests {
         (skiff, tern, near, far)
     }
 
-    // On 10 December 2026 a seat moved to a room read its
+    // On 10 December 2026 a session moved to a room read its
     // orchestrator's standing rules from a copy as old as its move:
     // no gift of a quest brought a worker anything above it, and the
     // room had been started with no quest of that line shared by name.
@@ -27549,7 +27549,7 @@ mod tests {
         );
     }
 
-    // The room a seat is moved to is given the quest while the room
+    // The room a session is moved to is given the quest while the room
     // it leaves still writes it, README and all.
     #[test]
     fn a_second_worker_given_a_quest_another_writes_is_served_what_that_one_is() {
@@ -27752,7 +27752,7 @@ mod tests {
 
     // The security register's read of this change (2fabb601): the
     // walk at a gift went up through READMEs that workers write, so
-    // the seat of a quest above could have a later seat under it
+    // the session of a quest above could have a later session under it
     // served any quest this machine holds.
     #[test]
     fn a_gift_under_a_quest_a_worker_writes_goes_above_it_by_that_workers_kept_line() {
@@ -28029,7 +28029,7 @@ mod tests {
     }
 
     // A quest served for its README alone is none given: no outbox
-    // file of it is asked for, where one of the seat's own quest is.
+    // file of it is asked for, where one of the session's own quest is.
     #[test]
     fn a_sessions_outbox_file_of_a_quest_above_is_asked_for_no_more_than_before() {
         let (skiff, _tern, mut near, _far) = given_a_session_under_two();
@@ -28100,7 +28100,7 @@ mod tests {
     }
 
     // A quest given the worker by name is served as that gift says,
-    // though it stands above its seat too: its own journal there is
+    // though it stands above its session too: its own journal there is
     // taken, as of any quest it is given only to read.
     #[test]
     fn a_quest_above_a_session_that_is_given_by_name_too_is_served_as_that_gift_says() {
@@ -28785,7 +28785,7 @@ mod tests {
     }
 
     // What stayed home was let go as the Holds that names it was made,
-    // so a look that failed on a later quest lost it, and the seat given
+    // so a look that failed on a later quest lost it, and the session given
     // the quest to write was never said its handover (council 000079).
     // It is let go once the look that says it stands, and at no look
     // after is it said again (council 000081).
@@ -28858,7 +28858,7 @@ mod tests {
 
     // Council 000081: nothing held what stayed home to stay so where
     // the writing was taken back before a look stood. Let go at the
-    // reader's next look as if said, it was never said the seat given
+    // reader's next look as if said, it was never said the session given
     // the quest to write again.
     #[test]
     fn what_stayed_home_stays_so_for_a_writing_taken_back_before_a_look_stood() {
@@ -28913,7 +28913,7 @@ mod tests {
     }
 
     // Council 000085: an ask refused a worker that only reads since was
-    // said on neither end, so nothing told why its seat lacked the file,
+    // said on neither end, so nothing told why its session lacked the file,
     // and nothing held the log's line of what stays home to the first
     // look that leaves a file there where such an ask was kept before.
     #[test]
@@ -29098,7 +29098,7 @@ mod tests {
     // HBZALA's row 512150c5, left by the change that seats a room for
     // a carry: such a machine may ask by name any file of a scratch
     // folder the quest shares, and the look for one naming a secret
-    // was made once, as the seat was given, and of the handover alone.
+    // was made once, as the session was given, and of the handover alone.
     #[test]
     fn a_machine_given_a_session_for_a_carry_is_sent_no_file_naming_a_secret_it_asks_by_name() {
         const PLAN: &str = "scratch/notes/plan.md";
@@ -29125,7 +29125,7 @@ mod tests {
             named(&mut near, PLAN),
             "a file of a shared scratch folder it asks by name is said to it"
         );
-        // By hand: with the look for a secret made only as the seat
+        // By hand: with the look for a secret made only as the session
         // is given, this leg fails.
         assert!(
             !named(&mut near, LOGIN),
@@ -29145,7 +29145,7 @@ mod tests {
             "and the log says each refused, and why: {said:?}"
         );
 
-        // By hand: with a seat a person gave judged as the carry's
+        // By hand: with a session a person gave judged as the carry's
         // own, this leg fails.
         skiff.places.give_a_session("tern", QUEST).expect("by hand");
         assert!(
@@ -29155,7 +29155,7 @@ mod tests {
 
         // Unpinned by the change that made the mark: a machine seated
         // as one that began the quest too writes its record home and
-        // is answered no gate. By hand: with such a seat answered its
+        // is answered no gate. By hand: with such a session answered its
         // gates, this leg fails.
         let osprey = Machine::new("osprey");
         skiff.places.begun_beside("osprey", QUEST).expect("marked");
@@ -29172,7 +29172,7 @@ mod tests {
 
     // Council 000013 of 6 December: a name was judged only as it was
     // first asked, so one a person's gift answered was said and sent
-    // on once that gift was taken back and the seat was a carry's
+    // on once that gift was taken back and the session was a carry's
     // own; and a mark that couldn't be read was judged as a person's.
     #[test]
     fn a_name_a_persons_gift_answered_is_judged_again_once_the_session_is_a_carrys() {
@@ -29283,7 +29283,7 @@ mod tests {
         );
     }
 
-    // Council 000013 of 6 December: the seat's mark was made empty
+    // Council 000013 of 6 December: the session's mark was made empty
     // and then written, and an empty one reads as a gift to read, so
     // a node stopped between the two left a gift nobody made, which
     // its next start took for a person's.
@@ -33554,7 +33554,7 @@ mod tests {
     // Where this machine holds no README of the quest, one whose
     // first line a look would read no end of is not taken, and the
     // worker, which holds the only copy, is waited on for it, the
-    // wait saying why and that the seat ends it by ending that line
+    // wait saying why and that the session ends it by ending that line
     // sooner.
     #[test]
     fn a_readme_not_taken_for_its_first_line_is_waited_on_and_the_wait_says_why() {
@@ -36404,8 +36404,8 @@ mod tests {
 
     // 5 December: a room's start shared a quest above its lanes' to the
     // room to read, as `mycelium share --to` does without `--write`, and
-    // a seat on that room already wrote the quest. The share emptied the
-    // write mark, so what the seat wrote of it after stayed on the room
+    // a session on that room already wrote the quest. The share emptied the
+    // write mark, so what the session wrote of it after stayed on the room
     // with nobody told.
     #[test]
     fn a_share_without_write_leaves_a_write_mark_as_it_stands() {
@@ -36690,7 +36690,7 @@ mod tests {
         );
     }
 
-    // The same council: a carry's own taking back of the seat it gave
+    // The same council: a carry's own taking back of the session it gave
     // kept the time too, and was then read as a person's word.
     #[test]
     fn a_carrys_own_taking_back_of_its_session_keeps_no_time() {
@@ -36837,7 +36837,7 @@ mod tests {
     }
 
     // Council 000086, 7 December 2026, on a taking back held against
-    // a room's own seats until a person gives the quest by hand
+    // a room's own sessions until a person gives the quest by hand
     // again: that it was so given is kept beside the time, and a carry
     // out of this machine makes the mark a person's `--write` does. So
     // each word that takes the gift away takes that with it, or a
@@ -36908,7 +36908,7 @@ mod tests {
         assert!(!lifted(), "nor does one that holds no time");
     }
 
-    // The same council: a seat's own refused as its mark was made was
+    // The same council: a session's own refused as its mark was made was
     // told its quest is judged anew when carried again, which mends
     // nothing for it, and neither when the quest was taken back nor
     // what gives it again.
@@ -36967,7 +36967,7 @@ mod tests {
     }
 
     // The same council: nothing reached the gift's second look, made
-    // as the mark is, so with it gone, or with a seat's own marked as
+    // as the mark is, so with it gone, or with a session's own marked as
     // a told carry is, every test passed.
     #[test]
     fn a_sessions_own_mark_is_made_only_under_a_persons_gift_since_the_taking_back() {
@@ -37000,7 +37000,7 @@ mod tests {
         assert!(marked(), "under a person's gift it is made");
         unmark();
         // The gift gone and what kept it left behind, and then a
-        // carry's own seat where the gift stood.
+        // carry's own session where the gift stood.
         fs::remove_file(places.state.join("given/tern").join(QUEST)).expect("the gift gone");
         let refused = own(kept);
         assert!(
@@ -44027,7 +44027,7 @@ mod tests {
         );
     }
 
-    // The seat that owns mycelium, 5 December: a worker's file is no
+    // The session that owns mycelium, 5 December: a worker's file is no
     // larger than sixteen mebibytes and no more than eight are asked of
     // it at once, but nothing bounded what it wrote of a quest in all,
     // so a worker that kept naming new files filled this machine's disk
@@ -45209,7 +45209,7 @@ mod tests {
     }
 
     // KP0L6A's ruling 3a85153c: a worker given a quest only to read is
-    // sent no attachment past 256 KiB, and a seat that needs the large
+    // sent no attachment past 256 KiB, and a session that needs the large
     // ones could be sent them only by being given the quest to write,
     // which gives it far more. A mark of `attachments` in `given` gives
     // a reader the quest's attachments whole: what stayed home of them
@@ -45422,7 +45422,7 @@ mod tests {
 
     // Council 000099: the log's line of what stays home said of a
     // reader given its attachments whole that each large attachment
-    // stays home, when none does, and whoever wonders why a seat lacks
+    // stays home, when none does, and whoever wonders why a session lacks
     // a file reads that line first.
     #[test]
     fn the_log_names_no_attachment_as_home_from_a_reader_given_them_whole() {
@@ -47540,7 +47540,7 @@ mod tests {
         }
     }
 
-    // A room holds seats, and its disk is theirs. What it took of a
+    // A room holds sessions, and its disk is theirs. What it took of a
     // carry's handover from a room beside it was bounded only by that
     // disk, so a room could fill another's a file at a time. It is held
     // to what a scratch folder named for sharing may hold, as the room

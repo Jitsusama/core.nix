@@ -979,7 +979,7 @@ mod tests {
         );
     }
 
-    // A seat is served the README of each quest kept above its own as
+    // A session is served the README of each quest kept above its own as
     // it was given it, so a wait counts those, and none a README
     // written since names.
     #[test]
@@ -1177,7 +1177,7 @@ mod tests {
         }
     }
 
-    // The owner seat's ruling of 10 December 2026 (a06137f0): a file
+    // The owner session's ruling of 10 December 2026 (a06137f0): a file
     // of over 256 KiB straight under a folder of the handover that
     // no done file names stays home from a worker, and what stays is
     // said where the cell that waits reads it. The wait counts
@@ -1638,7 +1638,7 @@ mod tests {
     /// A worker given a quest only to read needs its README, its journey,
     /// its documents and the briefs they cite, so a wait for it counts
     /// nothing of the quest's handover and no attachment past 256 KiB:
-    /// QEST-20261023-Y2YBTS, shared to a room so a seat on a quest under
+    /// QEST-20261023-Y2YBTS, shared to a room so a session on a quest under
     /// it could read its README, had the room's start wait on 115 MB of
     /// a gallery's images (5 December). One given the quest to write is
     /// waited for whole, as a machine of the person's is.
@@ -2330,7 +2330,7 @@ mod tests {
 
     // A wait counts what the link sends, and the link sends a worker
     // given a quest only to read nothing of a scratch folder named for
-    // the seats that write it (K205V7's finding 93b5a03a, 5 December):
+    // the sessions that write it (K205V7's finding 93b5a03a, 5 December):
     // counted one, the wait would read behind for good.
     #[test]
     fn a_wait_for_a_reader_counts_nothing_of_a_named_scratch_folder() {

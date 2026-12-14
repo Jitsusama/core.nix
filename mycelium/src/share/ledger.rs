@@ -1980,8 +1980,8 @@ mod tests {
         fs::write(path, text).expect("the file written");
     }
 
-    // 6 Dec: a room's node, which reads its seats' quests as another
-    // user, met one file a seat had made for itself alone, and each look
+    // 6 Dec: a room's node, which reads its sessions' quests as another
+    // user, met one file a session had made for itself alone, and each look
     // failed whole for as long as it stood, so no quest of the room's
     // reached home. A scan that stopped at such a path would, had it gone
     // on, also have taken every file under a folder it couldn't list as
@@ -2004,7 +2004,7 @@ mod tests {
         }
         ledger.scan(&quest, "skiff").expect("scanned");
         let held = ledger.files.clone();
-        // A seat changes a file and makes a new one, both for itself
+        // A session changes a file and makes a new one, both for itself
         // alone, and keeps a folder to itself; the README changes too.
         write(&quest, "attachments/c.md", "two, and longer");
         write(&quest, "attachments/new.md", "new");
