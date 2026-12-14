@@ -234,7 +234,7 @@ fn a_pass_says_what_it_gives_way_to() {
          room again",
         "the line of a pass that gave way to a thaw"
     );
-    let hold = Way::Hold(PathBuf::from("/run/holds/build"));
+    let hold = mark();
     assert_eq!(
         hold.said(),
         "this pass gives way to the writers' hold /run/holds/build keeps",
@@ -398,12 +398,40 @@ fn the_other_disks_are_measured_as_the_machine_measures_them() {
 
 /// What says a hold stands, by the file named, once `stands` says so,
 /// counting each look in `looked`.
-fn held(stands: &Rc<Cell<bool>>, looked: &Rc<Cell<u32>>) -> Box<dyn Fn() -> Option<PathBuf>> {
+fn held(stands: &Rc<Cell<bool>>, looked: &Rc<Cell<u32>>) -> Box<dyn Fn() -> Option<Way>> {
     let (stands, looked) = (Rc::clone(stands), Rc::clone(looked));
     Box::new(move || {
         looked.set(looked.get() + 1);
-        stands.get().then(|| PathBuf::from("/run/holds/build"))
+        stands.get().then(mark)
     })
+}
+
+/// A mark's hold, by the mark's file.
+fn mark() -> Way {
+    Way::Mark(PathBuf::from("/run/holds/build"))
+}
+
+// The bar words a giving way itself, in a few words of its own, from
+// the kind alone: the guard's phrase is as long as a sentence and, for
+// a thaw, holds a name its writer chose. A mark's hold and a call's
+// are worded alike in the guard's lines and apart there.
+#[test]
+fn a_way_says_its_kind_in_a_word_and_a_call_apart_from_a_mark() {
+    let call = Way::Call(PathBuf::from("/run/user/1000/calls-heard"));
+    let kinds = [short(), thaw(), mark(), call.clone()].map(|way| way.kind());
+    assert_eq!(
+        serde_json::to_value(kinds).unwrap(),
+        serde_json::json!(["short", "thaw", "mark", "call"]),
+        "the word a status says each kind of giving way by"
+    );
+    assert_eq!(
+        [mark().to(), call.to()],
+        [
+            "the writers' hold /run/holds/build keeps",
+            "the writers' hold /run/user/1000/calls-heard keeps"
+        ],
+        "a call's hold and a mark's were named unlike in a pass's line"
+    );
 }
 
 // A step heeds a writers' hold as it begins and nothing looks while a
@@ -429,7 +457,7 @@ fn a_pass_a_hold_keeps_off_gives_way_to_a_hold_begun_since() {
         "a pass found a way with none there"
     );
     stands.set(true);
-    let hold = Way::Hold(PathBuf::from("/run/holds/build"));
+    let hold = mark();
     assert_eq!(
         giving.glances(),
         Some(hold.clone()),
@@ -577,9 +605,8 @@ fn a_rest_ends_for_a_thaw_and_the_pass_before_its_next_thing() {
 fn a_rest_ends_for_a_hold_begun_in_it_and_the_pass_before_its_next_thing() {
     let clock = FakeClock::default();
     let at = clock.clone();
-    let giving = GivingWay::new(Band::Healthy, Vec::new()).heeding(Box::new(move || {
-        (at.at() >= 7.0).then(|| PathBuf::from("/run/holds/build"))
-    }));
+    let giving = GivingWay::new(Band::Healthy, Vec::new())
+        .heeding(Box::new(move || (at.at() >= 7.0).then(mark)));
     let (rested, stops) = paced(&clock, Band::Healthy, giving, First::Pacer);
     crate::assert_exactly(rested, 7.0);
     assert!(stops, "a pass whose rest ended for a hold went on");

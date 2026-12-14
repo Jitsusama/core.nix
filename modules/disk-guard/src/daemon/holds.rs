@@ -3,6 +3,7 @@
 
 use super::Guard;
 use crate::calls::{Call, Heard, LONGEST};
+use crate::giving_way::Way;
 use std::cell::RefCell;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -44,11 +45,12 @@ impl Looks {
         }
     }
 
-    /// The file that keeps a hold now, where one stands: a mark first,
-    /// and else the account's file that says a call is on.
-    pub(super) fn held(&self) -> Option<PathBuf> {
+    /// The hold that stands now, where one does, by the file that
+    /// keeps it: a mark first, and else the account's file that says a
+    /// call is on.
+    pub(super) fn held(&self) -> Option<Way> {
         if let Some(mark) = standing(&self.marks) {
-            return Some(mark.to_owned());
+            return Some(Way::Mark(mark.to_owned()));
         }
         let runtimes = self.runtimes.as_ref()?;
         let now = self.began.0 + self.began.1.elapsed().as_secs_f64();
@@ -56,7 +58,7 @@ impl Looks {
         let mut call = self.call.borrow_mut();
         call.look(&heard, now);
         let file = call.file(now).filter(|_| call.holds(now));
-        file.map(Path::to_owned)
+        file.map(|file| Way::Call(file.to_owned()))
     }
 }
 
@@ -112,6 +114,7 @@ impl Guard {
 mod tests {
     use super::Looks;
     use crate::calls::{Call, LONGEST, heard};
+    use crate::giving_way::Way;
     use std::fs;
     use std::time::SystemTime;
 
@@ -129,8 +132,8 @@ mod tests {
         );
         fs::write(&marks[1], "").unwrap();
         assert_eq!(
-            looks.held().as_deref(),
-            Some(marks[1].as_path()),
+            looks.held(),
+            Some(Way::Mark(marks[1].clone())),
             "a pass didn't find the mark made since it began"
         );
         fs::remove_file(&marks[1]).unwrap();
@@ -153,9 +156,9 @@ mod tests {
         );
         fs::write(&file, "on\n").unwrap();
         assert_eq!(
-            looks.held().as_deref(),
-            Some(file.as_path()),
-            "a pass didn't find the call begun since it began"
+            looks.held(),
+            Some(Way::Call(file.clone())),
+            "a pass didn't find the call begun since it began, as a call"
         );
     }
 
@@ -173,8 +176,8 @@ mod tests {
         call.look(&heard(dir.path(), SystemTime::now()), 0.0);
         let looks = Looks::new(&[], Some(dir.path()), call.clone(), LONGEST - 60.0);
         assert_eq!(
-            looks.held().as_deref(),
-            Some(file.as_path()),
+            looks.held(),
+            Some(Way::Call(file.clone())),
             "a pass didn't find a call that still holds"
         );
         let looks = Looks::new(&[], Some(dir.path()), call, LONGEST + 60.0);

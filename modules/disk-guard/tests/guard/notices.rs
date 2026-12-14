@@ -44,6 +44,7 @@ pub(crate) fn pass(at: f64, band: Band, end: &str, freed: u64) -> LastPass {
         unmeasured: 0,
         failing: None,
         gave_way: None,
+        way: None,
     }
 }
 

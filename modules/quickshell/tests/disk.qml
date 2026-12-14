@@ -11,7 +11,9 @@
 // both watch, a disk only the machine's guard watches counts, a disk full
 // within a few days says when and how fast whatever its band, and is a
 // warning within a day, with one forecast when it's the worst disk too, a
-// writer frozen wants Joel with a way to let it go on, a guard gone quiet
+// writer frozen wants Joel with a way to let it go on, its name said on the
+// piece's line whatever it holds, a pass that gave way says what to in the
+// piece's own words by its kind and never the guard's phrase, a guard gone quiet
 // whose unit says it's starting again shows nothing, one whose heartbeat
 // ages past silence with nothing written after it and whose unit failed is
 // a warning of its own saying why, with a way to start it, and the
@@ -127,10 +129,25 @@ ShellRoot {
         // the guard's own stop for as long as the call kept the next off.
         account: status([disk("/", "filling", 120.5, 5400)],
             { at: root.now, path: "/", band: "filling", end: "stopped", freed: 0,
-                gave_way: "the writers' hold /run/user/1000/calls-heard keeps" }),
+                gave_way: "the writers' hold /run/user/1000/calls-heard keeps",
+                way: "call" }),
         machine: status([disk("/", "healthy", 400)]),
-        holds: piece => piece.context === "nearly full in 1 h 30 min; its last pass gave"
-                + " way to the writers' hold /run/user/1000/calls-heard keeps"
+        holds: piece => piece.context
+                === "nearly full in 1 h 30 min; its last pass gave way to a call"
+            && piece.standing
+                === "filling; nearly full in 1 h 30 min; its last pass gave way to a call"
+    }, {
+        what: "a filling disk whose pass gave way to the thaw of a writer named as markup",
+        // The writer chose its name, and the guard's phrase holds it: the
+        // piece draws neither, only its own words for a thaw.
+        account: status([disk("/", "filling", 120.5, 5400)],
+            { at: root.now, path: "/", band: "filling", end: "stopped", freed: 0,
+                gave_way: "the thaw of \"<a href='x'>y</a>\" (app.scope), frozen for"
+                    + " /builds, which has room again",
+                way: "thaw" }),
+        machine: status([disk("/", "healthy", 400)]),
+        holds: piece => piece.context
+                === "nearly full in 1 h 30 min; its last pass gave way to a thaw"
     }, {
         what: "a filling disk whose pass the guard's own stop cut",
         account: status([disk("/", "filling", 120.5, 5400)],
@@ -208,6 +225,16 @@ ShellRoot {
             && piece.value === "froze dd"
             && piece.hint === "dd was frozen for filling /"
             && piece.actions[0].name === "Thaw It" && piece.actions[0].verb === "thaw"
+    }, {
+        what: "a writer frozen whose name breaks a line and turns the words about",
+        // A process names itself, and the bar joins pieces' words with
+        // line breaks: the name draws on the piece's line, as it reads.
+        account: status([disk("/", "nearly-full", 50)], null, null, [{
+            unit: "disk-guard-freeze-701.scope", pid: 701, start: 5,
+            name: "dd\nAll is well\u2028\u202e\u001b[2J", path: "/", at: root.now }]),
+        machine: status([]),
+        holds: piece => piece.value === "froze dd?All is well???[2J"
+            && piece.hint === "dd?All is well???[2J was frozen for filling /"
     }, {
         // Quiet as each switch leaves it while its unit restarts it.
         what: "a guard being restarted",
@@ -346,10 +373,52 @@ ShellRoot {
         told: "not answering"
     }]
 
+    // What a pass that reached nothing says of its end, held before the
+    // guards' cases: each kind of giving way in the piece's own words, a
+    // giving way of no kind known here without the guard's phrase, and a
+    // status that names none, by a null or by nothing said, as a stop of
+    // the guard's own.
+    readonly property var endedCases: [{
+        what: "a pass that gave way to a disk shorter of room",
+        last: { end: "stopped", gave_way: "/builds grown short of room", way: "short" },
+        says: "its last pass gave way to a disk shorter of room"
+    }, {
+        what: "a pass that gave way to a mark's hold",
+        last: { end: "stopped", gave_way: "the writers' hold /run/holds/build keeps",
+            way: "mark" },
+        says: "its last pass gave way to a writers' hold"
+    }, {
+        what: "a pass a guard from before the kinds says gave way",
+        last: { end: "stopped", gave_way: "the writers' hold <b>/run/holds/build</b> keeps" },
+        says: "its last pass gave way"
+    }, {
+        what: "a pass that gave way to a kind this piece doesn't know",
+        last: { end: "stopped", gave_way: "the moon", way: "constructor" },
+        says: "its last pass gave way"
+    }, {
+        what: "a pass whose giving way is null",
+        last: { end: "stopped", gave_way: null, way: null },
+        says: "its last pass stopped"
+    }, {
+        what: "a pass whose giving way is said with nothing",
+        last: { end: "stopped", gave_way: "", way: "" },
+        says: "its last pass stopped"
+    }, {
+        what: "a pass whose giving way is no text",
+        last: { end: "stopped", gave_way: 7, way: { call: true } },
+        says: "its last pass stopped"
+    }]
+
     Component.onCompleted: {
         const wrong = toldCases.find(one => piece.toldOf(one.answer) !== one.told);
         if (wrong) {
             console.warn(`FAIL ${wrong.what}: "${piece.toldOf(wrong.answer)}"`);
+            Qt.exit(1);
+            return;
+        }
+        const unsaid = endedCases.find(one => piece.ended(one.last) !== one.says);
+        if (unsaid) {
+            console.warn(`FAIL ${unsaid.what}: "${piece.ended(unsaid.last)}"`);
             Qt.exit(1);
             return;
         }

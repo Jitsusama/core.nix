@@ -3,6 +3,7 @@
 //! which are each near 800 lines.
 
 use crate::band::Band;
+use crate::giving_way::{Kind, Way};
 use serde::Serialize;
 use std::path::PathBuf;
 
@@ -26,6 +27,10 @@ pub struct LastPass {
     /// guard stopped» for as long as a call keeps the next pass off.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub gave_way: Option<String>,
+    /// Which kind of thing that was, in a word, for a reader that
+    /// words it itself: the bar says it in a few words of its own.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub way: Option<Kind>,
 }
 
 impl LastPass {
@@ -50,13 +55,15 @@ impl LastPass {
             unmeasured,
             failing,
             gave_way: None,
+            way: None,
         }
     }
 
     /// This pass as one that ended for `to`, where it gave way.
     #[must_use]
-    pub fn gave_way(mut self, to: Option<String>) -> LastPass {
-        self.gave_way = to;
+    pub fn gave_way(mut self, to: Option<&Way>) -> LastPass {
+        self.gave_way = to.map(Way::to);
+        self.way = to.map(Way::kind);
         self
     }
 

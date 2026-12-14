@@ -107,7 +107,7 @@ Piece {
     // Only critically full or frozen wants Joel, and then at once.
     wants: criticallyFull || frozen.length > 0
     now: wants
-    value: frozen.length > 0 ? "froze " + frozen.map(writer => writer.name).join(", ")
+    value: frozen.length > 0 ? "froze " + frozen.map(writer => plain(writer.name)).join(", ")
         : short || !silent ? valueItems.map(item => item.said).join(" \u00b7 ")
         : "guard stopped"
     // How the worst disk stands, then its room, "nearly full \u00b7 8.59 GB
@@ -121,7 +121,7 @@ Piece {
         }])
 
     title: "Disks"
-    hint: frozen.length > 0 ? `${frozen[0].name} was frozen for filling ${frozen[0].path}`
+    hint: frozen.length > 0 ? `${plain(frozen[0].name)} was frozen for filling ${frozen[0].path}`
         : short ? `${worst.path} is short of room: ${shown(worst.free)} free`
         : accountStopped ? "The disk guard stopped, so nothing keeps the disks from filling"
         : machineStopped ? "The machine's disk guard stopped, so nothing keeps the disks"
@@ -145,15 +145,40 @@ Piece {
                 : last.end === "exhausted" ? "nothing more is safe to take"
                 : last.end === "stalled" ? "deleting stopped freeing space"
                 : last.end === "relisting" ? "Nix's garbage is to be listed again"
-                // A pass that only gave way is no stop of the guard's own:
-                // its status names what it gave way to.
-                : typeof last.gave_way === "string"
-                    ? `its last pass gave way to ${last.gave_way}`
-                : `its last pass ${last.end}`);
+                : ended(last));
         }
         if (silent)
             parts.push(stoppedFor((accountStopped ? account : machine).unit.result));
         return parts.join("; ");
+    }
+    // A name another process chose, as the piece says it. A writer names
+    // itself, and the bar joins its pieces' words with line breaks: a line
+    // break, a control or a mark that turns a run of text about would draw
+    // a line of the name's own or reverse the piece's words, so each is
+    // said as a question mark.
+    function plain(name) {
+        return String(name).replace(
+            /[\u0000-\u001f\u007f-\u009f\u061c\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g,
+            "?");
+    }
+    // What a pass that reached nothing says of how it ended. One that only
+    // gave way is no stop of the guard's own, and says what it gave way to
+    // in the bar's own few words, by the kind its status names: the guard's
+    // phrase for it is as long as a sentence and, for a thaw, holds a name
+    // its writer chose, so it is never drawn here. The pass gave way in the
+    // past, so nothing here says that a hold still stands. A guard from
+    // before the kinds names only its phrase, and a later one may name a
+    // kind unknown here: each says only that the pass gave way.
+    function ended(last) {
+        const said = text => typeof text === "string" && text !== "";
+        const to = last.way === "short" ? "a disk shorter of room"
+            : last.way === "thaw" ? "a thaw"
+            : last.way === "mark" ? "a writers' hold"
+            : last.way === "call" ? "a call"
+            : null;
+        return to !== null ? `its last pass gave way to ${to}`
+            : said(last.way) || said(last.gave_way) ? "its last pass gave way"
+            : `its last pass ${last.end}`;
     }
     // How the guard stands, in a phrase, beside the launcher's Disk: the
     // band the worst file system is in and what its last pass did, such as

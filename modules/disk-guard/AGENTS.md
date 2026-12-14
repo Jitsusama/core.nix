@@ -596,7 +596,11 @@ or launchd, and [`home.nix`][2] the account's.
   the thing at hand as a stop would, and ends `stopped` before the
   next thing or the batch's measure, its line and its row in the
   journal (`gave_way`) naming the disk, the writer or the hold's
-  file. The status keeps the same words with its last pass, so
+  file. The status keeps the same words with its last pass, and
+  beside them which kind of thing it was in a word (`way`: `short`,
+  `thaw`, `mark` or `call`), which the bar says in a few words of its
+  own, since the phrase is as long as a sentence and for a thaw holds
+  a name its writer chose; so
   `disk-guard status` says them after how it ended, and the notice
   of a disk still short tells a pass that gave way as one, the guard
   coming back after what it gave way to, and asks nothing short of
