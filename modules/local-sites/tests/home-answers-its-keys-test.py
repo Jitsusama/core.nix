@@ -19,7 +19,8 @@ own tint from the kit. It passes the web-design skill's page checks at a
 phone's width and a desk's in both looks, which wait for a face still on its
 way before they measure, and anything it logs fails it. A
 document whose head is a hero rather than a head answers a tap on its shown
-keys too. The server, the browser and the tab are
+keys too. With scripts off it still stands, its title in a face the kit
+brought. The server, the browser and the tab are
 modules/local-sites/tests/live_page.py's.
 """
 
@@ -49,9 +50,7 @@ SITES = [
     {"path": "osprey/", "name": "Osprey", "what": "How it went.", "kind": "record"},
 ]
 NAMES = [site["name"] for site in SITES]
-# A document on the kit's script whose header is a hero, as one-kit's is. The
-# build sandbox has no font a key's letter can be drawn in, and the kit's own
-# faces don't load there, so each key is given a box of its own to be tapped.
+# A document on the kit's script whose header is a hero, as one-kit's is.
 DOCUMENT = """<!doctype html>
 <html lang="en">
 <head>
@@ -61,7 +60,6 @@ DOCUMENT = """<!doctype html>
 <link rel="stylesheet" href="../kit/theme.css">
 <link rel="stylesheet" href="../kit/base.css">
 <link rel="stylesheet" href="/local-sites/kit/switch.css">
-<style>.keys kbd { display: inline-block; min-inline-size: 1em; min-block-size: 1em; }</style>
 <script type="module" src="/local-sites/kit/document.js"></script>
 </head>
 <body>
@@ -136,6 +134,11 @@ CARD = """() => {
 }"""
 # The reader's own size of type, which the list is set in on every page, in px.
 MEDIUM = 16
+# Each face the page asked for once all are settled, as its family and how it
+# ended, but for the stand-ins, which name a face of the machine's own.
+FACES_SAID = """() => document.fonts.ready.then(() => [...document.fonts]
+  .filter((face) => !face.family.includes("Stand-in"))
+  .map((face) => `${face.family}:${face.status}`))"""
 # The name of the site whose link says it's the cursor.
 CURSOR = '.sites a[aria-current="true"] .name'
 # Longer than the kit's 600 ms for a second g to count as the pair.
@@ -422,3 +425,20 @@ def test_the_skills_checks_wait_for_a_face_on_its_way(
     held[0].fulfill(path=Path(os.environ["WEB_KIT"]) / "fonts" / "fraunces.woff2")
     opened.passes_the_skills_checks()
     opened.close()
+
+
+def test_with_scripts_off_the_home_stands_in_the_kits_faces(browser: Browser, home: str) -> None:
+    """A tab with scripts off reads the home, its title set in a face the kit brought.
+
+    On a machine with no font at all such a tab loses every face the kit names
+    and dies laying out the title, so the checks keep a font at hand as a
+    person's machine does.
+    """
+    context = browser.new_context(java_script_enabled=False)
+    page = context.new_page()
+    page.goto(home)
+    lost = [face for face in page.evaluate(FACES_SAID) if face.endswith(":error")]
+    assert not lost, f"with scripts off the home lost a face the kit brought: {lost}"
+    tall = page.evaluate("() => document.querySelector('h1').getBoundingClientRect().height")
+    assert tall > 0, "with scripts off the home's title was laid with no height"
+    context.close()
