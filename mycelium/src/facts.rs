@@ -19,10 +19,12 @@ use crate::update;
 use crate::within;
 
 mod attended;
+mod booted;
 mod hardware;
 mod keeps_unattended;
 mod kit;
 pub use attended::Attended;
+pub use booted::Booted;
 pub use hardware::{Accelerator, AcceleratorKind, Power};
 pub use keeps_unattended::KeepsUnattended;
 pub use kit::{Kit, kit};
@@ -641,6 +643,15 @@ pub struct Machine {
         deserialize_with = "here_mark_heard"
     )]
     pub here_mark: Option<HereMark>,
+    /// When it booted and what its network carried since, as its
+    /// kernel says them ([`Booted`]). None of a Mac, from a node too
+    /// old to say, and where the word is in no shape known here.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "booted::heard"
+    )]
+    pub booted: Option<Booted>,
 }
 
 /// The runs a machine takes for the machines beside it: what a worker
@@ -1467,6 +1478,7 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
         talked: None,
         // Only a node says it, of the file it is told of.
         here_mark: None,
+        booted: Booted::read(&sources.procs),
     }
 }
 
