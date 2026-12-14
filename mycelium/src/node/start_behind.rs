@@ -51,6 +51,7 @@ impl<S: Store> Shared<S> {
         let read = asking_hold::Asking {
             stood,
             surface: None,
+            session: None,
         };
         asking.sprout_asking = Some(Arc::new(read));
         asking.start(asked).await
