@@ -1064,6 +1064,14 @@ areas sharing one would hide one from a reader:
   without it; a wake, which leaves no line, is answered none; and
   a steer that is refused has the line of its surface said all the
   same.
+- `bid_asked.rs`: what a node keeps of a bid a surface asks at its
+  socket. One asked at a surface the node proves is kept and answered
+  as kept, the node writing who bids and when, and a list of the kind
+  says it; a later one takes the place of the one held and is stamped
+  later; one from a surface that isn't proved, one that names its
+  surface in no word, an agent's, and one whose change or word a
+  bidding can't hold are each refused saying why, and nothing is
+  kept.
 - `business.rs`: what a node says it has on each machine it links
   itself. How many sessions it holds there, none whose end was heard;
   how many parked ones, said apart, so their room is none with

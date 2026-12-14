@@ -1,0 +1,221 @@
+//! What a node keeps of a bid a surface asks at its socket: the
+//! bidding, written with the node's own person and instant, of an ask
+//! whose surface it proves, and nothing of any other, each refused
+//! saying why. The kernel's folder of processes, the program and what
+//! the machine declares are the stand-ins a sprout's surface is
+//! proved against (`sprout_said::surface`).
+
+use super::sprout_said::surface::{UNIT, grouped, skiff_proving};
+use super::*;
+use crate::record::bidding::{Bidding, Mode};
+use crate::wire::{Bid, Reply};
+
+/// The change each case bids on.
+const TIDE: &str = "https://harbour.example/tide/pull/12";
+
+/// A bid of `mode` on `change`, made by a press, that says `surface`
+/// asks it.
+fn bid(change: &str, mode: &str, surface: &str) -> Bid {
+    let said = json!({"change": change, "mode": mode, "by": "press", "surface": surface});
+    serde_json::from_value(said).expect("a bid reads")
+}
+
+/// What `skiff` answers `bid`, waited on no longer than a case waits
+/// for any answer.
+async fn asked(skiff: &Shared<Memory>, bid: Bid) -> Reply {
+    tokio::time::timeout(PATIENCE, skiff.bid_asked(bid))
+        .await
+        .expect("a bid is answered within the case's patience")
+}
+
+/// The bidding `skiff` lists for `change`, where one stands: its
+/// record's fields, the interface's own three taken off.
+fn held(skiff: &Shared<Memory>, change: &str) -> Option<Bidding> {
+    let listed = daemon::Holds::records(skiff, "bidding").expect("the node holds the kind");
+    listed.into_values().find_map(|record| {
+        let mut fields = record.value();
+        let said = fields.as_object_mut()?;
+        said.retain(|name, _| !["key", "kind", "heard"].contains(&name.as_str()));
+        let bid = serde_json::from_value::<Bidding>(fields).ok()?;
+        (bid.change == change).then_some(bid)
+    })
+}
+
+/// The bidding `answer` says was kept.
+fn kept(answer: Reply) -> Bidding {
+    match answer {
+        Ok(Response::Bidding(kept)) => kept,
+        other => panic!("wanted the bidding as kept: {other:?}"),
+    }
+}
+
+/// Why `answer` refused, where it kept nothing for [`TIDE`] on `skiff`.
+fn refused(skiff: &Shared<Memory>, answer: Reply) -> String {
+    let why = answer.expect_err("wanted a refusal");
+    assert_eq!(held(skiff, TIDE), None, "a bid refused ({why}) was kept");
+    why
+}
+
+/// Skiff under a new folder, everything a surface is proved by
+/// standing, its asker judged `by`; the folder is kept with it.
+fn proving(by: By) -> (Shared<Memory>, PathBuf, tempfile::TempDir) {
+    let kept = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(kept.path()).expect("its whole path");
+    (skiff_proving(&dir, by), dir, kept)
+}
+
+// The press the launcher's row makes: the node writes who bids and
+// when, the ask saying neither, and answers the bidding as it keeps
+// it, which a list of the kind then says.
+#[tokio::test]
+async fn a_bid_at_a_proved_surface_is_kept_and_answered_as_kept() {
+    let (skiff, _, _dir) = proving(By::Person);
+    let before = jiff::Timestamp::now();
+    let answered = kept(asked(&skiff, bid(TIDE, "show", "launcher")).await);
+    assert_eq!(
+        (answered.change.as_str(), answered.person.as_str()),
+        (TIDE, "person"),
+        "it is kept for the change as said and the node's own person"
+    );
+    assert_eq!(
+        (
+            answered.mode,
+            answered.by.as_str(),
+            answered.surface.as_str()
+        ),
+        (Mode::Show, "press", "launcher"),
+        "it says what was bid, how, and the surface proved"
+    );
+    assert!(
+        answered.at >= before && answered.at <= jiff::Timestamp::now(),
+        "it is stamped by the node's clock as it was asked: {}",
+        answered.at
+    );
+    assert_eq!(held(&skiff, TIDE), Some(answered.clone()), "it is held");
+    let listed = daemon::Holds::records(&skiff, "bidding").expect("the node holds the kind");
+    let ids: Vec<&String> = listed.keys().collect();
+    let id = format!("bidding:{}", json!([TIDE, "person"]));
+    assert_eq!(
+        ids,
+        [&id],
+        "a list of the kind says it, by its change and person"
+    );
+}
+
+// A later press on the same change is the person's newer say: it
+// takes the place of the one held, and is never stamped at or before
+// it, so wherever both reach, the newer stands.
+#[tokio::test]
+async fn a_later_bid_takes_the_place_of_the_one_held() {
+    let (skiff, _, _dir) = proving(By::Person);
+    let post = kept(asked(&skiff, bid(TIDE, "post", "launcher")).await);
+    let decline = kept(asked(&skiff, bid(TIDE, "decline", "launcher")).await);
+    assert!(
+        decline.at > post.at,
+        "the later bid is stamped {}, no later than the one it follows, {}",
+        decline.at,
+        post.at
+    );
+    assert_eq!(
+        held(&skiff, TIDE).map(|held| held.mode),
+        Some(Mode::Decline),
+        "a decline stands as the bidding held"
+    );
+}
+
+// Any process of the account may say a surface's word. Said from
+// another unit it proves nothing, and a bid is the person's say only
+// where it is proved, so nothing is kept and the refusal says why.
+#[tokio::test]
+async fn a_bid_from_a_surface_that_isnt_proved_is_refused_and_nothing_is_kept() {
+    let (skiff, dir, _dir) = proving(By::Person);
+    let found = "app.slice/app-kitty-2830.scope";
+    grouped(
+        &dir,
+        &format!("/user.slice/user-1000.slice/user@1000.service/{found}"),
+    );
+    let why = refused(&skiff, asked(&skiff, bid(TIDE, "post", "launcher")).await);
+    assert_eq!(
+        why,
+        format!(
+            "no bidding is kept: the surface launcher isn't proved: its asker runs in the unit \
+             {found}, not in {UNIT}, which this machine declares as proving its surfaces; a \
+             bidding is kept only of a press at a surface this node proves"
+        )
+    );
+}
+
+// What is said for a surface in any other shape than its word is
+// never said back, as a sprout's isn't.
+#[tokio::test]
+async fn a_bid_that_names_its_surface_in_no_word_is_refused_and_never_said_back() {
+    let (skiff, _, _dir) = proving(By::Person);
+    for surface in ["", "Launcher", "the launcher", &"a".repeat(33)] {
+        let why = refused(&skiff, asked(&skiff, bid(TIDE, "post", surface)).await);
+        assert_eq!(
+            why,
+            "no bidding is kept: a bid names the surface that asks it in one word of lowercase \
+             letters, 32 at most",
+            "of a surface said as {surface:?}"
+        );
+    }
+}
+
+// An agent's process is never the person: one the kernel tells runs
+// in an agents' unit is refused as any ask of the person's alone is,
+// and one judged an agent's by another mark proves no surface.
+#[tokio::test]
+async fn an_agents_bid_is_refused_and_nothing_is_kept() {
+    let (skiff, dir, _dir) = proving(By::Person);
+    grouped(
+        &dir,
+        "/user.slice/user-1000.slice/user@1000.service/agents.slice/pi-host-7.service",
+    );
+    let why = refused(&skiff, asked(&skiff, bid(TIDE, "post", "launcher")).await);
+    assert_eq!(
+        why,
+        "this asks from pi-host-7.service, an agent's, so it can't bid on a change: only the \
+         person's own login does"
+    );
+    let (skiff, _, _dir) = proving(By::Agent(crate::declared::Kind::Fence));
+    let why = refused(&skiff, asked(&skiff, bid(TIDE, "post", "launcher")).await);
+    assert_eq!(
+        why,
+        "no bidding is kept: the surface launcher isn't proved: its asker is an agent's \
+         process; a bidding is kept only of a press at a surface this node proves"
+    );
+}
+
+// The key is the change's address whole, so one a reader couldn't
+// spell again is refused and never mended, each refusal naming the
+// field and what is wrong with it.
+#[tokio::test]
+async fn a_bid_a_bidding_cant_hold_is_refused_naming_its_field() {
+    let (skiff, _, _dir) = proving(By::Person);
+    let long = format!("https://harbour.example/{}", "a".repeat(300));
+    for (change, wrong) in [
+        ("", "`change` is 1 to 300 letters"),
+        (long.as_str(), "`change` is 1 to 300 letters"),
+        (
+            " https://harbour.example/tide/pull/12",
+            "`change` begins or ends with a blank",
+        ),
+        (
+            "https://harbour.example/tide/pull/12\n",
+            "`change` holds a letter that doesn't show",
+        ),
+        (
+            "https://harbour.example/tide\u{200b}/pull/12",
+            "`change` holds a letter that doesn't show",
+        ),
+    ] {
+        let why = asked(&skiff, bid(change, "post", "launcher")).await;
+        let why = why.expect_err("wanted a refusal");
+        assert_eq!(why, format!("no bidding is kept: {wrong}"), "of {change:?}");
+        assert_eq!(held(&skiff, change), None, "a change refused was kept");
+    }
+    let mut wordless = bid(TIDE, "post", "launcher");
+    wordless.by = String::new();
+    let why = refused(&skiff, asked(&skiff, wordless).await);
+    assert_eq!(why, "no bidding is kept: `by` is 1 to 64 letters");
+}
