@@ -42,7 +42,9 @@ pub type Answer = String;
 
 /// What a box did when asked this minute. A TV asleep says nothing, so
 /// only a reply that isn't a TV's page (an error, a redirect or more than
-/// a TV says) counts as it answering as something else.
+/// a TV says), or a TV's page that doesn't give the hardware address of
+/// a TV heard as itself (`read`), counts as it answering as something
+/// else.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Reply {
     /// It answered with a page, as its text.
@@ -98,6 +100,35 @@ pub fn answered_by(answer: &str, mac: &str) -> bool {
             .as_str()
             .is_some_and(|own| own.eq_ignore_ascii_case(mac))
     })
+}
+
+/// While the last record took this machine as away, refuses each page in
+/// `asked` that doesn't give the hardware address eero lists its box by,
+/// so a box at a TV's address on another network is never taken for a
+/// TV, heard as itself before or not.
+pub fn while_away(asked: &mut [Asked]) {
+    for one in asked {
+        if let Reply::Page(page) = &one.reply
+            && !answered_by(page, &one.mac)
+        {
+            one.reply = Reply::Refused(
+                "what answers at its address isn't it, as this machine is away".to_owned(),
+            );
+        }
+    }
+}
+
+/// Why a TV's `answer` isn't taken for the one heard as itself before:
+/// it gives no hardware address, or another's; each with the way back.
+fn not_its(answer: &str) -> String {
+    let gives = serde_json::from_str::<Value>(answer)
+        .is_ok_and(|said| said["device"]["wifiMac"].is_string());
+    let what = if gives {
+        "by another's hardware address"
+    } else {
+        "giving no hardware address"
+    };
+    format!("a TV answers there {what}, so it's taken for this one once it gives its own")
 }
 
 /// One Samsung box asked this minute: what it answered, and its last
@@ -268,12 +299,13 @@ fn forget_unknown(heard: &mut Heard, eero: &Value) {
 /// Each TV as it answered, or as it last answered while it's silent, and
 /// the source, or none when no box has answered as a TV. The source is
 /// unreachable only while no TV answers as one and a TV it has heard
-/// answers as something else; a TV that's silent is asleep, so the source
-/// still answers. A TV heard as itself before that now answers with
-/// another's hardware address keeps its own name and model, said as not
-/// answering as itself, so whatever holds its address can't rename it
-/// for the minute. One never heard as itself, as a cabled TV that gives
-/// only its Wi-Fi address, is taken as it answers.
+/// answers as something else, or as a TV giving another's hardware
+/// address or none; a TV that's silent is asleep, so the source still
+/// answers. A TV heard as itself before that now answers so keeps its
+/// own name and model, said as not answering as itself, so whatever
+/// holds its address can't rename it for the minute. One never heard as
+/// itself, as a cabled TV that gives only its Wi-Fi address, is taken as
+/// it answers, but while this machine is away (`while_away`).
 pub fn read(asked: Vec<Asked>, now: u64) -> (Option<Source>, Vec<Found>) {
     let mut found = Vec::new();
     let mut answering = false;
@@ -285,7 +317,7 @@ pub fn read(asked: Vec<Asked>, now: u64) -> (Option<Source>, Vec<Found>) {
                     if one.earlier.is_none() || answered_by(&answer, &one.mac) {
                         Ok(tv)
                     } else {
-                        Err("a TV answers there by another's hardware address".to_owned())
+                        Err(not_its(&answer))
                     }
                 });
                 (heard, true)
@@ -369,12 +401,12 @@ fn television(mac: String, answer: &str) -> Result<Found, String> {
         Some(Value::Object(device)) => device,
         _ => Map::new(),
     };
-    let kind = device.get("type").and_then(Value::as_str);
-    if kind != Some(A_TV) {
-        return Err(format!(
-            "its answer isn't a TV's: it says it's {}",
-            kind.unwrap_or("nothing")
-        ));
+    // Said in net's own words, never the box's, so whatever answers
+    // can't put its words in the record.
+    match device.get("type").and_then(Value::as_str) {
+        Some(A_TV) => {}
+        Some(_) => return Err("its answer isn't a TV's: it says it's another kind".into()),
+        None => return Err("its answer isn't a TV's: it says no kind".into()),
     }
     for key in LEFT_OUT_OF_DEVICE {
         device.remove(key);
