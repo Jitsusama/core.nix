@@ -347,6 +347,11 @@ mod tests {
             (Role::Receiver, device.receiver.is_some(), "a receiver's"),
             (Role::Printer, device.printer.is_some(), "a printer's ink"),
             (Role::Television, device.television.is_some(), "a TV's"),
+            (
+                Role::Thermostat,
+                device.thermostat.is_some(),
+                "a thermostat's",
+            ),
         ] {
             assert_eq!(
                 device.roles.contains(&role),

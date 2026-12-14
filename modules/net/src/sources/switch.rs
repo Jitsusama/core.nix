@@ -473,6 +473,7 @@ fn device(status: &Status, read_at: u64) -> Device {
         receiver: None,
         printer: None,
         television: None,
+        thermostat: None,
         speed: None,
         path: None,
         detail,

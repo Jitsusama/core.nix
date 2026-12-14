@@ -11,15 +11,16 @@ derived from what's read.
 ## The Words
 
 A device is one box, and its roles are what it does: modem, router,
-access point, switch, receiver, printer, television or client
-(docs/glossary.md's Network words). One eero is one device with the
+access point, switch, receiver, printer, television, thermostat or
+client (docs/glossary.md's Network words). One eero is one device with the
 router and access point roles, listed once. Each vendor is a source
 behind those roles: eero's record (the eero daemon's), the cable modem's
 status pages, the switch's web page, a Sony receiver's UPnP answers, an
-HP printer's status pages, an Apple TV's AirPlay answer and a Samsung
-TV's own page. No vendor's command reads another vendor's equipment, so
-the modem, the switch, the receiver, the printer, the Apple TV and the
-TV are net's alone, and `eero` keeps only what's eero's.
+HP printer's status pages, an Apple TV's AirPlay answer, a Samsung
+TV's own page and a paired HomeKit accessory's own answers. No
+vendor's command reads another vendor's equipment, so the modem, the
+switch, the receiver, the printer, the Apple TV, the TV and the
+thermostat are net's alone, and `eero` keeps only what's eero's.
 
 ## The Record
 
@@ -48,7 +49,9 @@ TV are net's alone, and `eero` keeps only what's eero's.
 - `devices`: each device's generic fields, its ports and radios, a
   role's own block (a modem's channels and log, a receiver's volume and
   what it's doing, a printer's ink and what it's doing, a television's
-  power), a client's `speed`
+  power, a thermostat's temperature, humidity, what it's doing, mode,
+  set points and room sensors, with whether it answered and when it
+  was read), a client's `speed`
   each way as eero counts it, now and at its busiest in eero's last hour
   with when, and `detail`, every
   field each source gives about it in the source's own words.
@@ -213,6 +216,18 @@ the service to look at, and eero's devices stay as last read.
   one listing no devices, asks no TV and forgets none. The answer stays as
   `detail.samsung`, but for its ids and the addresses eero gives. The
   daemon only reads it: keys are pressed by the command, below.
+- The `homekit` source: each HomeKit accessory paired with this machine
+  (below), and only those, so a house with none paired names no such
+  source. Each minute the daemon asks each one eero lists on, at the
+  address eero gives, over a session its pairing verifies afresh, and
+  reads `/accessories` (`src/homekit/heard.rs`); the pairing is opened
+  once while the daemon runs. `src/sources/homekit.rs` makes eero's
+  device for it a thermostat, its figures in °C whatever its screen
+  shows. One heard once keeps its last reading while it's silent, or
+  while eero stops listing it, said as not answering with when it was
+  read, until its pairing is gone. A thermostat never sleeps, so the
+  source is unreachable while none answers, saying why. The daemon only
+  reads it: a set point is changed by the command, below.
 
 It listens on nothing and asks nothing outside the home network. Away
 from home the modem doesn't answer, and the record says so while eero's
@@ -392,7 +407,8 @@ words is `said.rs`, and what the line carried over the last day is
   channels and log, a receiver's volume and what it's doing, a
   printer's ink, what it's doing and the pages it has printed, a
   television's power, that the TV didn't say it, or that it isn't
-  answering as a TV, then what each source says that those didn't, in
+  answering as a TV, a thermostat's figures, its room sensors and,
+  while it's silent, when it last read, then what each source says that those didn't, in
   the source's words. A list of records or a series of readings is left
   to `--json`, which keeps every source's detail whole, but for a
   printer's statuses, read field by field as HP names them; its usage

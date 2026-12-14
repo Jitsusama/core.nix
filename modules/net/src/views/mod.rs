@@ -10,6 +10,7 @@
 mod carried;
 mod device;
 mod said;
+mod thermostat;
 // The uplink is read only on Linux (../uplink).
 #[cfg(target_os = "linux")]
 mod uplink;
@@ -40,6 +41,7 @@ fn role_words(role: Role) -> &'static str {
         Role::Receiver => "receiver",
         Role::Printer => "printer",
         Role::Television => "television",
+        Role::Thermostat => "thermostat",
         Role::Client => "client",
     }
 }

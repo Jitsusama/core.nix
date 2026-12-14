@@ -57,6 +57,14 @@
       "read_at": 1794702033,
       "since": null,
       "reason": null
+    },
+    {
+      "name": "homekit",
+      "what": "the HomeKit accessories paired with this machine, read each minute",
+      "state": "answering",
+      "read_at": 1794702033,
+      "since": null,
+      "reason": null
     }
   ],
   "devices": [
@@ -3544,7 +3552,7 @@
     {
       "id": "mac:02:00:00:00:00:0d",
       "name": "thermostat 1",
-      "roles": ["client"],
+      "roles": ["thermostat"],
       "source": "eero",
       "read_at": 1794702000,
       "vendor": "ecobee inc",
@@ -3580,6 +3588,24 @@
           "room_mbps": 11.93,
           "unmeasured": 1
         }
+      },
+      "thermostat": {
+        "answering": true,
+        "read_at": 1794702033,
+        "temperature_c": 21.9,
+        "humidity": 47.0,
+        "running": "heating",
+        "mode": "heat",
+        "target_c": 22.0,
+        "heat_below_c": 20.0,
+        "cool_above_c": 25.0,
+        "sensors": [
+          {
+            "name": "Bedroom",
+            "temperature_c": 20.5,
+            "occupied": false
+          }
+        ]
       },
       "speed": {
         "down_mbps": 0.0001323,

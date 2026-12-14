@@ -7,12 +7,14 @@
 //! - `kept`: the pairing, sealed for this account.
 //! - `http`, `session`: HTTP inside the encrypted session.
 //! - `thermostat`: what a thermostat says, and how it's told.
+//! - `heard`: what the daemon reads of each paired one each minute.
 //!
 //! An accessory takes one pairing at a time from a controller outside an
 //! Apple home, so pairing here needs it disconnected from any home first;
 //! its own app, which goes through its maker's servers, is untouched.
 
 pub mod discover;
+pub mod heard;
 pub mod http;
 pub mod kept;
 pub mod pairing;
@@ -98,11 +100,11 @@ fn mac(device: &Device) -> Result<&str, Failure> {
 }
 
 /// Where the accessory listens now, refused where it says nothing.
-fn advertised(device: &Device, address: IpAddr) -> Result<discover::Advertised, Failure> {
+fn advertised(name: &str, address: IpAddr) -> Result<discover::Advertised, Failure> {
     discover::ask(address).map_err(|error| {
         Failure::new(
             Exit::Unavailable,
-            format!("{} didn't answer as a HomeKit accessory", device.name),
+            format!("{name} didn't answer as a HomeKit accessory"),
         )
         .because(error.to_string())
     })
@@ -126,13 +128,9 @@ fn word_for(device: &Device) -> String {
     terminal_kit::failure::shell_word(&device.id).into_owned()
 }
 
-fn connected(device: &Device, address: IpAddr, port: u16) -> Result<TcpStream, Failure> {
+fn connected(name: &str, address: IpAddr, port: u16) -> Result<TcpStream, Failure> {
     let unreached = |error: io::Error| {
-        Failure::new(
-            Exit::Unavailable,
-            format!("{} can't be reached", device.name),
-        )
-        .because(because(&error))
+        Failure::new(Exit::Unavailable, format!("{name} can't be reached")).because(because(&error))
     };
     let stream =
         TcpStream::connect_timeout(&SocketAddr::new(address, port), ANSWERED).map_err(unreached)?;
@@ -143,9 +141,9 @@ fn connected(device: &Device, address: IpAddr, port: u16) -> Result<TcpStream, F
     Ok(stream)
 }
 
-/// Why a pairing exchange with `device` didn't end, said for Joel.
-fn missed(device: &Device, missed: Missed) -> Failure {
-    let name = &device.name;
+/// Why a pairing exchange with the accessory `name` didn't end, said for
+/// Joel.
+fn missed(name: &str, missed: Missed) -> Failure {
     match missed {
         Missed::Unreached(error) => {
             Failure::new(Exit::TryAgain, format!("{name} broke off")).because(because(&error))
@@ -192,8 +190,7 @@ fn missed(device: &Device, missed: Missed) -> Failure {
     }
 }
 
-fn unopened(device: &Device, why: &Unopened) -> Failure {
-    let name = &device.name;
+fn unopened(name: &str, why: &Unopened) -> Failure {
     let because = match why {
         Unopened::Unseen(error) | Unopened::Unrun(error) => error.to_string(),
         Unopened::Unserved => {
@@ -231,7 +228,7 @@ pub fn pair(context: &Context, device: &Device, typed: &str) -> Result<(), Failu
     })?;
     let mac = mac(device)?;
     if kept::open(mac)
-        .map_err(|why| unopened(device, &why))?
+        .map_err(|why| unopened(&device.name, &why))?
         .is_some()
     {
         return Err(Failure::new(
@@ -250,19 +247,19 @@ pub fn pair(context: &Context, device: &Device, typed: &str) -> Result<(), Failu
         .because(error.to_string())
     })?;
     let address = address(device)?;
-    let advertised = advertised(device, address)?;
+    let advertised = advertised(&device.name, address)?;
     if !advertised.pairable {
-        return Err(missed(device, Missed::Said(Missed::UNAVAILABLE)));
+        return Err(missed(&device.name, Missed::Said(Missed::UNAVAILABLE)));
     }
     let random = SystemRandom::new();
-    let controller = Controller::new(&random).map_err(|why| missed(device, why))?;
-    let mut stream = connected(device, address, advertised.port)?;
+    let controller = Controller::new(&random).map_err(|why| missed(&device.name, why))?;
+    let mut stream = connected(&device.name, address, advertised.port)?;
     let waiting = context.wait(&format!("pairing with {}", device.name)).ok();
     let paired = pairing::setup(&mut Plain(&mut stream), &code, &controller, &random);
     let accessory = match paired {
         Ok(accessory) => accessory,
         Err(why) => {
-            let failure = missed(device, why);
+            let failure = missed(&device.name, why);
             if let Some(waiting) = waiting {
                 let _ = waiting.failed(&format!("{} didn't pair", device.name));
             }
@@ -297,7 +294,7 @@ pub fn pair(context: &Context, device: &Device, typed: &str) -> Result<(), Failu
 fn session(device: &Device) -> Result<Session<TcpStream>, Failure> {
     let mac = mac(device)?;
     let pairing = kept::open(mac)
-        .map_err(|why| unopened(device, &why))?
+        .map_err(|why| unopened(&device.name, &why))?
         .ok_or_else(|| {
             Failure::new(
                 Exit::Usage,
@@ -305,34 +302,39 @@ fn session(device: &Device) -> Result<Session<TcpStream>, Failure> {
             )
             .try_this(format!("net devices {} pair <code>", word_for(device)))
         })?;
-    let address = address(device)?;
-    let advertised = advertised(device, address)?;
-    let mut stream = connected(device, address, advertised.port)?;
+    verified(&device.name, &pairing, address(device)?)
+}
+
+/// A verified session with the accessory `name` at `address`, by
+/// `pairing`.
+fn verified(name: &str, pairing: &Pairing, address: IpAddr) -> Result<Session<TcpStream>, Failure> {
+    let advertised = advertised(name, address)?;
+    let mut stream = connected(name, address, advertised.port)?;
     let keys = pairing::verify(
         &mut Plain(&mut stream),
         &pairing.controller,
         &pairing.accessory,
         &SystemRandom::new(),
     )
-    .map_err(|why| missed(device, why))?;
+    .map_err(|why| missed(name, why))?;
     Ok(Session::new(stream, keys))
 }
 
-fn broke(device: &Device, error: &io::Error) -> Failure {
-    Failure::new(Exit::TryAgain, format!("{} broke off", device.name)).because(because(error))
+fn broke(name: &str, error: &io::Error) -> Failure {
+    Failure::new(Exit::TryAgain, format!("{name} broke off")).because(because(error))
 }
 
-/// The thermostat `device` says it is now, over `session`.
-fn read(device: &Device, session: &mut Session<TcpStream>) -> Result<Thermostat, Failure> {
+/// The thermostat the accessory `name` says it is now, over `session`.
+fn read(name: &str, session: &mut Session<TcpStream>) -> Result<Thermostat, Failure> {
     let response = session
         .ask("GET", "/accessories", None)
-        .map_err(|error| broke(device, &error))?;
+        .map_err(|error| broke(name, &error))?;
     if response.status != 200 {
         return Err(Failure::new(
             Exit::Unavailable,
             format!(
-                "{} answered its accessory list with HTTP {}",
-                device.name, response.status
+                "{name} answered its accessory list with HTTP {}",
+                response.status
             ),
         ));
     }
@@ -340,7 +342,7 @@ fn read(device: &Device, session: &mut Session<TcpStream>) -> Result<Thermostat,
         .ok()
         .as_ref()
         .and_then(thermostat::read)
-        .ok_or_else(|| Failure::new(Exit::Usage, format!("{} isn't a thermostat", device.name)))
+        .ok_or_else(|| Failure::new(Exit::Usage, format!("{name} isn't a thermostat")))
 }
 
 /// The lowest and highest set point taken, in °C: wider than any home
@@ -415,7 +417,7 @@ fn writes(thermostat: &Thermostat, asked: &Asked) -> Vec<(Option<At>, Value)> {
 pub fn thermostat(context: &Context, device: &Device, words: &[&str]) -> Result<(), Failure> {
     let asked = asked(words)?;
     let mut session = session(device)?;
-    let mut now = read(device, &mut session)?;
+    let mut now = read(&device.name, &mut session)?;
     let writes = writes(&now, &asked);
     if !writes.is_empty() {
         let values: Option<Vec<(At, Value)>> = writes
@@ -431,14 +433,14 @@ pub fn thermostat(context: &Context, device: &Device, words: &[&str]) -> Result<
         let body = thermostat::written(&values).to_string();
         let response = session
             .ask("PUT", "/characteristics", Some(body.as_bytes()))
-            .map_err(|error| broke(device, &error))?;
+            .map_err(|error| broke(&device.name, &error))?;
         if !matches!(response.status, 200 | 204) {
             return Err(
                 Failure::new(Exit::Refused, format!("{} refused the change", device.name))
                     .because(String::from_utf8_lossy(&response.body).into_owned()),
             );
         }
-        now = read(device, &mut session)?;
+        now = read(&device.name, &mut session)?;
     }
     said(context, &answer(device, &now), &view(device, &now))
 }
