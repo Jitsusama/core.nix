@@ -217,12 +217,13 @@ the service to look at, and eero's devices stay as last read.
   sweeps an hour, the hourly one among them; a doubling sweep that
   finds apps starts the hour over, as does a list of apps it owned to
   coming back empty, but not asks a sweep left to make again answered
-  later. A failed look at a TV keeping apps
-  as its own counts toward the hour, so one that says nothing of those
-  few is swept within it; at a TV owning to none it isn't counted,
-  since that count is when it's next swept, so one whose sweeps keep
-  failing is swept each minute until one answers, at most a second or
-  two of asks, as a TV never looked at is. Each look between asks
+  later. A failed look at a TV keeping apps as its own, or asks a
+  sweep left to make again, counts toward the hour, so one that says
+  nothing of those few is swept whole within it; at a TV owning to
+  none and holding none it isn't counted, since that count is when
+  it's next swept, so one whose sweeps keep failing is swept each
+  minute until one answers, at most a second or two of asks, as a TV
+  never looked at is. Each look between asks
   after only those not answered already,
   so a minute on an input costs one ask an app it has, and an app
   installed while it stays on is found within the hour. A look asks
@@ -265,24 +266,33 @@ the service to look at, and eero's devices stay as last read.
   while no other TV answers as itself. While the last record took this
   machine as away (at its start, the record a daemon before it left,
   as far as its sources carry an outage: five minutes, past a restart
-  after a failed round), or while no round has heard the modem or the
-  switch in the last two minutes by the wall clock, as at a boot away
-  before any record says so or a lid closed at home opened elsewhere,
-  such a page is refused whether the TV was heard as itself or not,
-  said as met away, so a cabled TV is taken as it answers only at
-  home, and nothing such a round hears is kept. The switch is heard
-  only from a report of its schema written in those two minutes, so
-  one left in /run before a suspend says nothing. One missed modem
-  read a minute after a round heard home is a hiccup and stays home,
-  so a home whose switch doesn't answer keeps its TVs; a round met
-  away costs every screen's app and memory and a cabled TV for the
-  round, so at home it comes only after two rounds hearing neither,
-  or a first round after a wake that misses the modem. Away is judged
-  by the modem and the switch, so a network elsewhere that answers
-  JSON at the modem's address reads as home. A record dated ahead of
-  the clock says nothing at the start, as it carries nothing. The
-  commands judge by the record alone, so in a boot away's first
-  minutes `press` and `apps` still take the TV's address as home.
+  after a failed round), or while two rounds running have heard
+  neither the modem nor the switch, or none has in the last three
+  minutes by the wall clock, as at a boot away before any record says
+  so or a lid closed at home opened elsewhere, such a page is refused
+  whether the TV was heard as itself or not, said as met away, so a
+  cabled TV is taken as it answers only at home, and nothing such a
+  round hears is kept. The journal says once each time rounds turn to
+  meeting TVs as away, and back. The switch is heard only from a
+  report of its schema stamped in the last five minutes, its reader
+  stamping a round as it begins, so one left in /run before a longer
+  suspend says nothing; a start takes its record's hearing of the
+  switch by the report's own stamp the same way. One missed modem read
+  after a round heard home is a hiccup and stays home, however long
+  the round's reads took, so a home whose switch doesn't answer keeps
+  its TVs; a round met away costs every screen's app and memory and a
+  cabled TV for the round, so at home it comes only after two rounds
+  hearing neither, or a first round after a wake, or after a start
+  whose record heard neither in the last three minutes, that misses
+  the modem. A move to another network with the lid open is met as
+  home for that one round. Away is judged by the modem and the switch,
+  so a network elsewhere that answers JSON at the modem's address
+  reads as home. A record dated ahead of the clock says nothing at the
+  start, as it carries nothing. The commands judge by the record alone,
+  so in a boot away's first minutes, and for the few after a wake
+  elsewhere until the record's sources say both unheard, `press` and
+  `apps` still take the TV's address as home, a first press trusting
+  whatever answers there.
   The address is the answer's own word for itself, so this stops a
   bystander, not a box that copies the TV's address, which is kept as
   the TV for as long as it answers. A TV
