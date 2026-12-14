@@ -32388,7 +32388,7 @@ mod tests {
     // but a gate, whatever gates this machine answers, and its node
     // is handed nothing: the session, ended on the room by then,
     // starts nowhere. A room's end refuses to carry so for that
-    // (`a_room_carries_none_back_to_the_machine_that_made_it`).
+    // (`a_worker_machine_carries_none_back_to_the_machine_that_made_it`).
     #[tokio::test]
     async fn a_carried_sessions_start_is_refused_a_worker_as_each_start_of_its_is() {
         let home = || arrival("tern", "skiff", "01b2");
