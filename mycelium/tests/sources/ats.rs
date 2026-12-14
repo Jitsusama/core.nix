@@ -263,7 +263,7 @@ const READS_A_SESSIONS_AT: &[(&str, &str)] = &[
         "whether a session was heard from since its turn began",
     ),
     (
-        "node/worker/rouse/seat.rs",
+        "node/worker/rouse/session_judged.rs",
         "which end under a name was written last, and what it left",
     ),
     (

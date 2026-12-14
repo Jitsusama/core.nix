@@ -83,12 +83,12 @@ impl<S: Store> Shared<S> {
             if !kept.allows(now) {
                 return Woke::Left;
             }
-            let seat = Parked {
+            let parked = Parked {
                 session: session.to_owned(),
                 addresses: Vec::new(),
                 wake: file.to_owned(),
             };
-            if let Err(error) = crate::wake::wake(&seat, &line, now_ms()) {
+            if let Err(error) = crate::wake::wake(&parked, &line, now_ms()) {
                 kept.woke.pop_back();
                 if kept.told.unwoken.insert(session.to_owned()) {
                     said!("couldn't wake {session}, parked here, for {line}: {error}");
