@@ -1407,16 +1407,34 @@ def test_a_paused_cells_glyph_is_never_drawn_in_a_live_ones_colour(shell: Shell)
     opened(shell)
     shell.type_in("quest")
     names = ("Listening Quest", "Paused Quest")
-    shell.launcher_until(lambda shown: all(name in shown["rows"] for name in names))
+
+    # The listening cell is 84% full, and that warning is the colour its mark wears here: a
+    # row that holds more is quiet but for one (Choice.qml's glyph). So its row is waited for
+    # until it says how full it is. The case before may have just laid its record again, as
+    # the fold's does, and a cell found is asked for again as it changes and said anew in
+    # place, a moment after it's listed: read at its first frame it wore the muted mark of a
+    # cell with nothing to warn of, and the warning's a moment later, in 13 of 40 turns of
+    # the two cases run one after the other (2026-12-14).
+    def both_as_they_stand(shown: Json) -> bool:
+        reads = [str(thing["reads"]) for thing in shown["things"]]
+        return any(said.startswith("Listening Quest \u00b7 84% full") for said in reads) and any(
+            said.startswith("Paused Quest \u00b7 paused") for said in reads
+        )
+
+    shell.launcher_until(both_as_they_stand)
     laid = json.loads(shell.as_account(shell.ipc("laidOut")))
-    inks = {
-        name: row["words"][0]["ink"]
+    drawn = {
+        name: row
         for row in laid["rows"]
         for name in names
         if any(word["text"] == name for word in row["words"])
     }
-    assert set(inks) == set(names), laid["rows"]
-    assert inks["Paused Quest"] != inks["Listening Quest"], f"paused looks live: {inks}"
+    assert set(drawn) == set(names), laid["rows"]
+    inks = {name: row["words"][0]["ink"] for name, row in drawn.items()}
+    # Said with what each row read as: the two inks alone said nothing of why a live cell
+    # looked paused.
+    told = {name: (row["reads"], inks[name]) for name, row in drawn.items()}
+    assert inks["Paused Quest"] != inks["Listening Quest"], f"paused looks live: {told}"
 
 
 def test_a_part_that_does_nothing_wears_its_mark_as_quietly_as_those_beside_it(
