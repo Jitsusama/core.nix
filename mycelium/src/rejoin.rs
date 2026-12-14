@@ -1714,7 +1714,7 @@ mod tests {
         let pressed = tokio::time::sleep(Duration::from_secs(60));
 
         rejoin(
-            "a-room-whose-name-runs-as-long-as-one-does",
+            "a-rook-whose-name-runs-as-long-as-one-does",
             &mut joining,
             Waits::default(),
             pressed,
