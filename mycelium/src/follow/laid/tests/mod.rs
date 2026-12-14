@@ -177,24 +177,24 @@ fn a_record_the_branch_holds_is_laid_whole_as_the_follower_reads_it() {
 
 #[test]
 fn a_record_laid_already_is_left_and_one_that_changed_is_laid_over_it() {
-    let room = PlayedMachine::new();
+    let skiff = PlayedMachine::new();
     let mut branch = Fake::holding(Kind::Harness, record(Kind::Harness, ON, HARNESS));
-    room.lays(&mut branch);
-    let first = fs::metadata(room.file(Kind::Harness)).expect("laid").ino();
-    let lines = room.lays(&mut branch);
+    skiff.lays(&mut branch);
+    let first = fs::metadata(skiff.file(Kind::Harness)).expect("laid").ino();
+    let lines = skiff.lays(&mut branch);
     assert_eq!(
         did(&lines)[1],
         (Kind::Harness, Did::Same, Some(ON)),
         "the same record isn't laid again"
     );
-    let second = fs::metadata(room.file(Kind::Harness)).expect("laid").ino();
+    let second = fs::metadata(skiff.file(Kind::Harness)).expect("laid").ino();
     assert_eq!(first, second, "the file laid is the one left there");
     let next = "/nix/store/cccccccccccccccccccccccccccccccc-harness-0.2.0";
     branch.holds(Kind::Harness, record(Kind::Harness, OFF, next));
-    let lines = room.lays(&mut branch);
+    let lines = skiff.lays(&mut branch);
     assert_eq!(did(&lines)[1], (Kind::Harness, Did::Laid, Some(OFF)));
     assert_eq!(
-        room.laid(Kind::Harness),
+        skiff.laid(Kind::Harness),
         Some(record(Kind::Harness, OFF, next)),
         "a record that changed replaces the one laid"
     );
@@ -202,10 +202,10 @@ fn a_record_laid_already_is_left_and_one_that_changed_is_laid_over_it() {
 
 #[test]
 fn what_the_branch_lacks_leaves_what_is_laid() {
-    let room = PlayedMachine::new();
+    let skiff = PlayedMachine::new();
     let held = record(Kind::Mycelium, ON, MYCELIUM);
-    room.lays(&mut Fake::holding(Kind::Mycelium, held.clone()));
-    let lines = room.lays(&mut Fake::default());
+    skiff.lays(&mut Fake::holding(Kind::Mycelium, held.clone()));
+    let lines = skiff.lays(&mut Fake::default());
     assert_eq!(
         did(&lines),
         [
@@ -216,11 +216,11 @@ fn what_the_branch_lacks_leaves_what_is_laid() {
     );
     assert!(!lines.iter().any(Line::failed), "which fails no run");
     assert_eq!(
-        room.laid(Kind::Mycelium),
+        skiff.laid(Kind::Mycelium),
         Some(held),
         "and takes no machine off the build it follows"
     );
-    assert_eq!(room.laid(Kind::Harness), None, "nor lays what none named");
+    assert_eq!(skiff.laid(Kind::Harness), None, "nor lays what none named");
     let said = serde_json::to_value(&lines[1]).expect("a line");
     assert_eq!(
         said,
