@@ -38,7 +38,10 @@
 //! terminal and none on a line of his window (Joel, 14 December
 //! 2026, named a zone no checkout had and was sent to a list of
 //! 2,738 places). The line says the places the node found nearest,
-//! where it found any, and that Up has what he typed.
+//! where it found any, and that Up has what he typed. A repository
+//! named by a host the node doesn't know is refused by the same
+//! code, in words that say how one is named, and those are kept;
+//! so are the node's of work that named no place.
 
 use std::path::Path;
 use std::process::Command;
@@ -188,12 +191,19 @@ fn asked(
         String::from_utf8_lossy(&said.stdout),
         String::from_utf8_lossy(&said.stderr),
     );
-    answer(&answered, &erred)
+    answer(&answered, &erred, sprout.place.as_deref())
 }
 
 /// The line's parts for a sprout that didn't start, and why.
 fn unsprouted(why: &str) -> Vec<String> {
     vec!["not sprouted".to_owned(), one_line(why).into_owned()]
+}
+
+/// Whether `place` names a repository by its host, as
+/// `github:owner/name` does and no zone or folder of his: the node
+/// reads one so by its colon (mycelium's src/sprout.rs).
+fn hosted(place: &str) -> bool {
+    place.contains(':')
 }
 
 /// The line's parts for a place that names none the node knows:
@@ -216,8 +226,10 @@ fn unnamed(nearest: &Value) -> Vec<String> {
 
 /// What the command's answer says: the last line it wrote that is
 /// JSON, as the node answers a sprout, else the first thing it wrote
-/// of what went wrong.
-fn answer(answered: &str, erred: &str) -> Result<Started, Vec<String>> {
+/// of what went wrong. A refusal is said in the node's words, but
+/// for one that wants a place and one of the zone or folder `place`
+/// that names none.
+fn answer(answered: &str, erred: &str, place: Option<&str>) -> Result<Started, Vec<String>> {
     let read = |line: &str| serde_json::from_str::<Value>(line).ok();
     let Some(said) = answered.lines().rev().find_map(read) else {
         let wrote = erred.lines().map(str::trim).find(|line| !line.is_empty());
@@ -242,7 +254,8 @@ fn answer(answered: &str, erred: &str) -> Result<Started, Vec<String>> {
     if refused["code"].as_str() == Some(NEEDS_FOLDER) {
         return Err(UNPLACED.map(str::to_owned).to_vec());
     }
-    if refused["code"].as_str() == Some(NO_SUCH_PLACE) {
+    let named = place.is_some_and(|place| !hosted(place));
+    if named && refused["code"].as_str() == Some(NO_SUCH_PLACE) {
         return Err(unnamed(&refused["nearest"]));
     }
     let why = refused["why"].as_str().or_else(|| said["Err"].as_str());
@@ -285,6 +298,11 @@ mod tests {
             words: "mend the gate's hinge".to_owned(),
             place: None,
         }
+    }
+
+    /// What an answer says of work asked into a zone.
+    fn answer(answered: &str, erred: &str) -> Result<Started, Vec<String>> {
+        super::answer(answered, erred, Some("//system/scm/modreef"))
     }
 
     fn gate() -> Started {
