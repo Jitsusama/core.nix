@@ -1574,6 +1574,76 @@
       "what": "receptor"
     },
     {
+      "ask": "which job?",
+      "empty": "Nothing queued.",
+      "glyph": "timed",
+      "id": "jobs",
+      "name": "Queue",
+      "noun": "jobs",
+      "said": {
+        "behind": "behind a VM test",
+        "benchmark": "benchmark",
+        "build": "build",
+        "capped": "capped",
+        "first": "put first",
+        "heldUp": "the processors {percent}% held up",
+        "holds": "holds {gib} GiB",
+        "inLine": "{place} in line",
+        "memory": "waits for memory",
+        "more": "and {more} more",
+        "needs": "needs {gib} GiB",
+        "none": "nothing queued",
+        "over": "{over} min over",
+        "quick": "quick",
+        "ranFor": "for {ran} min",
+        "ranOf": "{ran} of {last} min",
+        "running": "{count} running",
+        "silent": "not answering",
+        "spare": "{gib} GiB to spare",
+        "vm-check": "VM check",
+        "vm-test": "VM test",
+        "vms": "waits for a VM",
+        "waiting": "{count} waiting",
+        "wasted": "{minutes} min waited with room today"
+      },
+      "term": "Machine/queue",
+      "what": "job"
+    },
+    {
+      "glyph": "agent",
+      "id": "agents:start",
+      "in": "agents",
+      "name": "Start a Session",
+      "tells": {
+        "holding": "A new session, in one of the quests still open."
+      },
+      "verb": "more"
+    },
+    {
+      "glyph": "agent",
+      "id": "agents:budgets",
+      "in": "agents",
+      "name": "Budgets",
+      "term": "Agents/budget",
+      "verb": "more"
+    },
+    {
+      "glyph": "agent",
+      "id": "agents:spec",
+      "in": "agents",
+      "name": "Spec",
+      "term": "Agents/Spec",
+      "verb": "more"
+    },
+    {
+      "answers": ["asked", "asked for"],
+      "glyph": "agent",
+      "id": "agents:asked-for",
+      "in": "agents",
+      "name": "Asked For",
+      "term": "Agents/Asked For"
+    },
+    {
       "id": "asked:row",
       "in": "asked",
       "said": {

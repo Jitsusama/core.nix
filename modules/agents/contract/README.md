@@ -859,7 +859,14 @@ in the last day, and why its last was refused.
 
 A check whose source is silent, too old to be a reading of now, or not
 on this machine has `held.health` `unread`, says "…" in `muted`, and is
-no ill. Machines is judged by `system status`'s own
+no ill. Unread it wears neither the tick nor caution, since a well not
+known isn't said, but the mark of the place it judges as the words mark
+that place: Cells `agents:cells`, Machines `agents:machines`, Queue the
+launcher's Queue (`jobs`), Receptors `receptors`, Starts
+`agents:start`, since it judges whether a cell may start, Carried the
+agents' own, since what is carried is a cell, and Budgets, Spec and
+Asked For their places' (`agents:budgets`, `agents:spec`,
+`agents:asked-for`). Machines is judged by `system status`'s own
 code over the node's machines. It and Queue are unread while the node's
 watch of its machines is away, or has said no machine yet, and Queue
 while no machine's queue is read: what a node last said is no reading
