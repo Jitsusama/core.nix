@@ -129,12 +129,15 @@ How this repository keeps Joel's repository standard:
   lines before and after.
   Among the checks a merge does wait for, `mycelium-passes-clippy` also
   runs the command's own tests, those in `src/main.rs` and under
-  `src/main/`, those of
-  `tests/sources/`, which read the source alone, and those of
-  `tests/written.rs` and `tests/mission_written.rs`, which read the
-  protocol's pages against what the
-  crate makes public, and no other test, so a red there is clippy's
+  `src/main/`, and those of
+  `tests/sources/`, which read the source alone, and no other test,
+  so a red there is clippy's
   or those tests', and its last lines say which. Another,
+  `mycelium-says-its-pages`, runs `tests/written.rs` and
+  `tests/mission_written.rs`, which read the protocol's pages against
+  what the crate makes public, from the one source that holds the
+  pages, so a head of pages alone builds it and no other check that
+  runs a test. Another,
   `mycelium-type-checks-for-a-mac`, type-checks the crate for a Mac
   on Linux, its tests and benches with it, linking nothing and
   running no test, so a line only a Mac compiles is read before it

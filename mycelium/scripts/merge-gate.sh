@@ -176,6 +176,7 @@ checks=(
   merge-gate-fits-the-tree
   merge-gate-holds
   mycelium-passes-clippy
+  mycelium-says-its-pages
   mycelium-type-checks-for-a-mac
   names-stay-out
   nix-is-clean
