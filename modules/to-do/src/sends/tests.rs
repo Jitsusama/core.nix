@@ -372,8 +372,8 @@ fn a_done_that_ends_unsent_is_told_the_journal_whole() {
     assert_eq!(
         unsent(&done(1)),
         "<6>the done given on \"Q:a\" ended before it was known to reach the session \
-         SKIFF1, which says that to-do no longer or in other words: it is his word no \
-         longer, and where that session says the to-do again its row waits on him",
+         SKIFF1, which says that to-do no longer, or words it otherwise: it is his word \
+         no longer, and where that session says the to-do again its row waits on him",
         "which done, whose, and what becomes of it"
     );
 }

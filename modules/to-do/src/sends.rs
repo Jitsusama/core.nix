@@ -162,12 +162,12 @@ fn reached(done: &Done, misses: u32) -> String {
 }
 
 /// What the journal is told of `done` let go before it was known to
-/// reach its session, as that session says its to-do no longer, or in
-/// other words.
+/// reach its session, as that session says its to-do no longer, or
+/// words it otherwise.
 pub fn unsent(done: &Done) -> String {
     format!(
         "<6>the done given on {:?} ended before it was known to reach the session {}, \
-         which says that to-do no longer or in other words: it is his word no longer, \
+         which says that to-do no longer, or words it otherwise: it is his word no longer, \
          and where that session says the to-do again its row waits on him",
         done.key, done.address
     )
