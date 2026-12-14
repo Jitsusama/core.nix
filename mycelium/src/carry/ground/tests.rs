@@ -234,7 +234,7 @@ fn a_fence_that_cant_be_told_refuses_the_carry() {
             &Guarded::of(&[])
         ),
         Err(
-            "this machine declares no strictly fenced session, so tern's can't be \
+            "skiff declares no strictly fenced session, so tern's can't be \
                  judged against it"
                 .to_owned()
         ),
@@ -281,7 +281,7 @@ fn a_fenced_session_never_lands_looser() {
         ),
         Err(
             "tern's strictly fenced session opens builders big and secrets cloud, \
-                 which here's doesn't, so the session would land looser there"
+                 which skiff's doesn't, so the session would land looser"
                 .to_owned()
         ),
         "a machine whose doors are wider names each"

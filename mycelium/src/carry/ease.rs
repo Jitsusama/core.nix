@@ -1884,6 +1884,8 @@ pub(super) mod tests {
     use crate::facts::{self, Readiness, Sources};
     use crate::room::{Limit, Pressure, Room, Takes};
 
+    mod looser;
+
     pub(in crate::carry) const NOW: &str = "2026-11-16T08:00:00Z";
 
     pub(in crate::carry) fn now() -> Timestamp {

@@ -37149,8 +37149,8 @@ esac
             (
                 &["remote", "cloud"][..],
                 chose("s-harbour", "tern"),
-                "tern's strictly fenced session opens builders cloud, which here's doesn't, so \
-                 the session would land looser there",
+                "tern's strictly fenced session opens builders cloud, which skiff's doesn't, so \
+                 the session would land looser",
             ),
             (
                 &["remote"][..],
@@ -39777,8 +39777,8 @@ esac
         assert_eq!(
             to("tern").await,
             Err(
-                "tern's strictly fenced session opens builders cloud, which here's \
-                 doesn't, so the session would land looser there"
+                "tern's strictly fenced session opens builders cloud, which skiff's \
+                 doesn't, so the session would land looser"
                     .to_owned()
             ),
             "a machine whose fence opens a builder here's doesn't"
@@ -52232,8 +52232,8 @@ exec sleep 30 >/dev/null 2>&1
         );
         let looser = Some(
             "this asks as a strictly fenced agent, so it runs nothing on looser ground: \
-             tern's strictly fenced session opens builders cloud, which here's doesn't, so \
-             the session would land looser there"
+             tern's strictly fenced session opens builders cloud, which skiff's doesn't, so \
+             the session would land looser"
                 .to_owned(),
         );
         assert_eq!(
@@ -52838,7 +52838,7 @@ exec sleep 30 >/dev/null 2>&1
         // Here runs a command in its fence, so only tern's ground is judged.
         declares_runs(&socket, true);
         let looser = "tern refuses: tern's strictly fenced session opens builders cloud, which \
-                      here's doesn't, so the session would land looser there";
+                      skiff's doesn't, so the session would land looser";
         // Work that would rather go to tern, so ranking alone would send it
         // there: only its looser ground keeps it here.
         let toward_tern = Work {
@@ -52927,8 +52927,8 @@ exec sleep 30 >/dev/null 2>&1
             ask(socket.clone(), Request::Start(start(tern(), Vec::new()))).await,
             Err(
                 "this asks as a strictly fenced agent, so it starts nothing on looser ground: \
-                 tern's strictly fenced session opens builders cloud, which here's doesn't, \
-                 so the session would land looser there"
+                 tern's strictly fenced session opens builders cloud, which skiff's doesn't, \
+                 so the session would land looser"
                     .to_owned()
             ),
             "an agent naming a looser machine is told that alone, as spawn quotes it"
@@ -53020,8 +53020,8 @@ exec sleep 30 >/dev/null 2>&1
             ask(socket.clone(), start(&["pi", "--session", "s-gone"], both)).await,
             Err(
                 "this asks as a strictly fenced agent, so it starts nothing on looser ground: \
-                 tern's strictly fenced session opens builders cloud, which here's doesn't, so \
-                 the session would land looser there"
+                 tern's strictly fenced session opens builders cloud, which skiff's doesn't, so \
+                 the session would land looser"
                     .to_owned()
             ),
             "one naming two machines is no reopening, so it is held to its asker's ground"
@@ -53036,7 +53036,7 @@ exec sleep 30 >/dev/null 2>&1
         assert!(
             matches!(&unnamed, Err(why) if why.contains(
                 "tern refuses: tern's strictly fenced session opens builders cloud, which \
-                 here's doesn't"
+                 skiff's doesn't"
             )),
             "one naming no machine is placed on its asker's ground: {unnamed:?}"
         );
@@ -53088,8 +53088,8 @@ exec sleep 30 >/dev/null 2>&1
             ask(socket.clone(), reopen("s-other")).await,
             Err(
                 "this asks as a strictly fenced agent, so it starts nothing on looser ground: \
-                 tern's strictly fenced session opens builders cloud, which here's doesn't, so \
-                 the session would land looser there; s-other is reopened from fenced ground \
+                 tern's strictly fenced session opens builders cloud, which skiff's doesn't, so \
+                 the session would land looser; s-other is reopened from fenced ground \
                  only by an agent of QEST-20261007-OTHER1, one its orchestrator started, or \
                  the person"
                     .to_owned()
@@ -54408,8 +54408,8 @@ esac
             ask(socket.clone(), reopen("s-theirs")).await,
             Err(
                 "this asks as a strictly fenced agent, so it starts nothing on looser ground: \
-                 tern's strictly fenced session opens builders cloud, which here's doesn't, \
-                 so the session would land looser there; s-theirs is reopened from fenced \
+                 tern's strictly fenced session opens builders cloud, which skiff's doesn't, \
+                 so the session would land looser; s-theirs is reopened from fenced \
                  ground only by an agent of QEST-20261108-OSPHT4, one its orchestrator \
                  started, or the person"
                     .to_owned()
@@ -55718,10 +55718,10 @@ esac
         assert_eq!(
             shared.offered_on_ground(vec![loose, bare_shape], strict),
             Err(
-                "this asks as a strictly fenced agent, so no machine is made for it where it \
-                 would land looser or run nothing: loose's strictly fenced session opens builders cloud, which here's \
-                 doesn't, so the session would land looser there; bare declares no fence, so \
-                 the session can't be told to land as strictly fenced there"
+                "this asks as a strictly fenced agent, so no machine is made for it where it would \
+                 land looser or run nothing: loose's strictly fenced session opens builders cloud, \
+                 which skiff's doesn't, so the session would land looser; bare declares no fence, \
+                 so the session can't be told to land as strictly fenced there"
                     .to_owned()
             ),
             "and where every offer is looser, it says why of each before any is made"
