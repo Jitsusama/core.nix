@@ -24,8 +24,8 @@ use std::time::Duration;
 /// A guard's configuration with two commands on `folder`, each due
 /// again once the home's stamp says something new, that each note
 /// their run in `ran` and then, once `ran` holds more than `spared`
-/// runs, make `mark`, a writers' hold the guard heeds, as a build
-/// begun beside a pass does.
+/// runs, make `mark` saying `on`, a writers' hold the guard heeds, as
+/// a build begun beside a pass does, or an account's word of a call.
 fn marking(home: &Home, folder: &Path, (ran, spared): (&Path, usize), mark: &Path) -> Config {
     fs::create_dir_all(mark.parent().unwrap()).unwrap();
     let stamp = home.root.join("stamp");
@@ -34,7 +34,7 @@ fn marking(home: &Home, folder: &Path, (ran, spared): (&Path, usize), mark: &Pat
     let mut marks = config.sources["gc"].clone();
     if let Source::Producer { command, path, .. } = &mut marks {
         command[2] = format!(
-            "{} && [ \"$(wc -l < {})\" -le {spared} ] || touch {}",
+            "{} && [ \"$(wc -l < {})\" -le {spared} ] || echo on > {}",
             command[2],
             ran.display(),
             mark.display()
@@ -122,6 +122,28 @@ fn a_guard_s_forecast_reach_on_a_filling_disk_gives_way_to_a_hold_begun_beside_i
         (row["end"].as_str(), row["gave_way"].as_str()),
         (Some("stopped"), Some(hold.as_str())),
         "a forecast's reach on a filling disk didn't end for the hold, or didn't name it: {row}"
+    );
+}
+
+// A pass is handed the accounts' word of a call as it is the marks: a
+// call an account's calls-heard says began beside the pass ends it,
+// and its row names that account's file.
+#[test]
+fn a_guard_s_pass_gives_way_to_a_call_an_account_says_began_beside_it() {
+    let home = Home::new();
+    let (ran, runtimes) = (home.root.join("ran"), home.root.join("run"));
+    let heard = runtimes.join("1000/calls-heard");
+    let mut config = marking(&home, &home.root, (&ran, 0), &heard);
+    config.writer_holds = Vec::new();
+    config.calls_heard = Some(runtimes);
+    let mut guard = home.guard(config);
+    guard.step(&tick(), &CALM).unwrap();
+    let row = last_pass(&home, "upkeep");
+    let hold = format!("the writers' hold {} keeps", heard.display());
+    assert_eq!(
+        (runs(&ran), row["end"].as_str(), row["gave_way"].as_str()),
+        (1, Some("stopped"), Some(hold.as_str())),
+        "a pass went on under a call begun beside it, or its row didn't name the file: {row}"
     );
 }
 
@@ -229,11 +251,14 @@ impl disk_guard::freeze::Freeze for Thaws {
 // thaw a pass gave way to is the next step's first work. It keeps the
 // thaw then too: a step saves as it ends, and a guard restarted in a
 // pass would find the writer frozen still and take its own thaw, on a
-// disk filled again, for one made by hand.
+// disk filled again, for one made by hand. The step's first pass here
+// is a clear somebody asked for, which comes before upkeep's and gives
+// way to nothing, so a thaw behind it would wait it out whole.
 #[test]
 fn a_step_thaws_a_writer_whose_disk_has_room_before_any_pass_of_it() {
     let home = Home::new();
-    let ran = home.root.join("ran");
+    let (ran, cache) = (home.root.join("ran"), home.root.join("cache"));
+    fs::create_dir_all(cache.join("inner")).unwrap();
     let (kept, seen) = (home.root.join("state/memory.json"), home.root.join("seen"));
     let frozen = Frozen {
         unit: "disk-guard-freeze-700.scope".to_owned(),
@@ -249,26 +274,33 @@ fn a_step_thaws_a_writer_whose_disk_has_room_before_any_pass_of_it() {
     };
     disk_guard::state::save(&kept, &memory).unwrap();
     let thawed_before = Rc::new(Cell::new(None));
-    // Its command copies what the guard has kept as the pass runs it.
+    // Its command copies what the guard has kept as the step's first
+    // pass runs it.
     let mut config = six_hourly(&home, &ran, Vec::new());
-    if let Some(Source::Producer { command, .. }) = config.sources.get_mut("gc") {
+    if let Some(Source::Producer { command, path, .. }) = config.sources.get_mut("gc") {
         command[2] = format!(
-            "{} && cat {} > {}",
+            "{} && [ -e {seen} ] || cat {} > {seen}",
             command[2],
             kept.display(),
-            seen.display()
+            seen = seen.display()
         );
+        cache.join("inner").clone_into(path);
     }
     let mut guard = home.guard(config);
+    disk_guard::clears::ask(&home.root.join("state"), &cache, 0.0).unwrap();
     guard.freeze_with(Box::new(Thaws {
         marker: ran.clone(),
         thawed_before: Rc::clone(&thawed_before),
     }));
     guard.step(&tick(), &CALM).unwrap();
+    let first = home
+        .journal()
+        .into_iter()
+        .find(|line| line["event"] == "pass");
     assert_eq!(
-        runs(&ran),
-        1,
-        "the step ran no pass for the thaw to come before"
+        first.map(|pass| pass["why"].clone()),
+        Some("clear".into()),
+        "the step's first pass wasn't the clear asked for, for the thaw to come before"
     );
     assert_eq!(
         thawed_before.get(),
