@@ -50,7 +50,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"PlaceToStart": work}` | `{"Placement": placement}`, as `"Place"` for a start, counted here as one |
 | `{"Start": {"work", "folder", "strict", "command", "may_cost", "once", "title", "owner", "made_by"}}` | `{"Started": {"machine", "held", "folder", "attach", "launched"?, "tree"?, "no_starter"?}}` |
 | `{"Takes": {"starts", "ordered", "proven", "told"}}` | `{"Placement": placement}`, the last start's, placed as `"Start"` would, or a refusal; starts nothing |
-| `{"Sprout": {"words", "folder", "from", "on", "cwd", "needs", "tolerates", "model", "typed", "behind", "quest", "unattended", "once"}}` | `{"Started": {"machine", "held", "folder", "attach", "address"?, "launched"?, "tree"?}}`, as for `"Start"` and with the address its session is present as, or `{"Refused": {"code", "why"}}` |
+| `{"Sprout": {"words", "folder", "from", "on", "cwd", "needs", "tolerates", "model", "typed", "behind", "quest", "unattended", "once", "surface"}}` | `{"Started": {"machine", "held", "folder", "attach", "address"?, "launched"?, "tree"?}}`, as for `"Start"` and with the address its session is present as, or `{"Refused": {"code", "why"}}` |
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut", "origin"}]}`, where work can begin, as the asker sees the disk |
 | `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares", "holds", "copies", "copies_in"}}`, the folders the node was started with, and the names it is told the machine that keeps copies says |
 | `{"Guarded": {}}` | `{"Guarded": [network]}`, the networks the node was started to guard, in the order given, an empty list where it was given none |
@@ -2832,6 +2832,18 @@ a lent machine that doesn't say so is refused (Carrying a Quest); a
 build before the word reads none and says none, and one of the
 person's own machines needs none. Said in any shape but `true`, it
 is read as not said, with all else the machine declares.
+Where given, `proves_surfaces` says what this machine's node proves
+a surface by (`"Sprout"`'s `surface`, below), as `{"unit":
+"background.slice/agents.service", "program":
+"/etc/profiles/per-user/wren/bin/agents"}`. `unit` is the unit the
+one program whose word of a surface is taken runs in, as the path
+below the person's service manager, whole. `program` is that
+program, a whole path, which may be a link only the system writes:
+the node reads where it leads at each proof, so a switch that moves
+the program moves nothing declared. Said in any other shape, with a
+unit that is empty or opens with a slash, or with a program that is
+no whole path, it declares none and spoils nothing else; a build
+from before the word reads none and says none.
 Where true, `arrives_fenced` says the launcher a worker machine declares
 for its fence makes a carry's arrival a session where a worker machine
 beside asks it, as an agent's start in that fence, so whoever sets what
@@ -6412,7 +6424,56 @@ N` and nothing is begun. A node from before `once` at this socket
 refuses a sprout that says it, as any field it doesn't know, and
 begins nothing; no command sends this socket a name until every
 node reads one, and `mycelium sprout --once` asked of it is refused
-by the command itself. The person's sprout
+by the command itself.
+`surface` is which of the person's surfaces asks, as its asker says
+it: one word of 1 to 32 lowercase letters, such as `"launcher"`. The
+node keeps the word only of an asker it proves to be the program its
+machine declares as proving its surfaces (`proves_surfaces`, above).
+That asker is the person's by every mark the node reads of who asks;
+the kernel's control group of the process at its connection ends,
+below the person's service manager, in the unit declared, whole; the
+kernel names as that process's program the file the declared path
+leads to, read at each proof; and the process is still the one that
+connected. That program answers for each surface that asks through
+it, and the node proves it alone. The log says one line of each
+sprout that says a surface, once who asks is judged, whether the
+sprout then starts or is refused: `a sprout is asked by the surface
+launcher: its asker runs in the unit background.slice/agents.service
+as the program this machine declares as proving its surfaces`, or `a
+sprout says the surface launcher asks it, and the word is dropped:
+WHY; it goes on as one that named no surface`. WHY is the first of
+these that holds: `its asker is an agent's process`; `what this
+machine declares gave no answer as it was read`; `this machine
+declares nothing as proving its surfaces`; `this machine's kernel
+names no unit of a process`, as on a Mac, whose node proves no
+surface; `nothing names the process that asks it`; `the unit its
+asker runs in couldn't be read: ERROR`; `its asker runs in the unit
+FOUND, not in DECLARED, which this machine declares as proving its
+surfaces`, or `its asker runs in no unit of the person's service
+manager, not in DECLARED, which this machine declares as proving its
+surfaces`; `DECLARED, the program this machine declares as proving
+its surfaces, leads nowhere: ERROR`; `the program its asker runs
+couldn't be read: ERROR`; `its asker runs the program FOUND, not
+LED, where DECLARED leads, which this machine declares as proving
+its surfaces`; `the process that asked can't be told from one that
+took its number since`. What is said for a surface in any other
+shape is never said back: `a sprout names the surface that asks it
+in no word of lowercase letters, 32 at most, and the word is
+dropped; it goes on as one that named no surface`. A dropped word
+refuses nothing: the sprout is judged and started as one that named
+none. From a switch that moves the declared link until the program
+it leads to is started again, the program still running is the old
+one and its word is dropped, for the seconds that takes. This build
+keeps a proved word nowhere and tells it to no session: the line is
+all it leaves. As all of who asks, the proof is a fence against
+habit and mistakes, not a boundary: a process of the account that no
+fence holds can set itself in that unit and run that program. A
+sprout refused before who asks is read says no line of its surface,
+and a worker's sprout (The Worker Socket) names none. A node from
+before `surface` refuses a sprout that says it, as any field it
+doesn't know, naming the field, and begins nothing, so an asker that
+says it asks again without it.
+The person's sprout
 needing `cloud`, which names no fence, declares the agent fence,
 `{"kind": "fence", "from": "spawn"}`. A worker machine takes the start
 relayed to it as an agent's, and
