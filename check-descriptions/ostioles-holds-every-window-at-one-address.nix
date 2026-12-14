@@ -3,10 +3,12 @@
   socket says it and under its window's key: a window open before the daemon started is in its
   first answer, one opened after is told to a watch, what a window says of itself anew is told,
   one whose socket went or that was killed is told gone, the window touched last is listed first,
-  a record said under another window's key is no window's and neither is a socket that a process
-  other than the one it's named for listens on, a window that never answers holds up no answer,
-  names it follows no longer keep no window out however many there are, a name laid over and over
-  is said to the journal once, a folder that can't be watched is said so, it answers on the socket
-  systemd hands it, and it answers the examples the page of what an ostiole answers keeps of it as
-  they read
+  a record said under another window's key or naming another's process is no window's and neither
+  is a socket that a process other than the one it's named for listens on, a window that takes no
+  connection, never answers or answers a letter at a time holds up no answer past a second, one
+  that says more than is taken is read no further, names it follows no longer keep no window out
+  however many there are, a name laid over and over is said to the journal once, a folder that
+  can't be watched is said so and watched anew once it can be, it answers on the socket systemd
+  hands it, and it answers the examples the page of what an ostiole answers keeps of it as they
+  read
 ''

@@ -16,8 +16,9 @@
 //! It reads nothing on a clock. The kernel says when a window's socket is
 //! made or goes (folder.rs), each window says when its record moves
 //! (follows.rs), and one loop here takes both and hands daemon-serve the
-//! records whole, the window he touched last ahead (held.rs). It takes no
-//! act yet: a cell is still shown in a window by that window's own door.
+//! records whole, the window he touched last ahead (held.rs), and only
+//! where what it took moved them. It takes no act yet: a cell is still
+//! shown in a window by that window's own door.
 //!
 //! Its socket is answered only once what is open when it starts has been
 //! heard, each window's record or its watch's end: asked for the windows
@@ -36,20 +37,22 @@
 //! window out. What that program makes the daemon tell the journal is
 //! paced by its kind (journal.rs), so it crowds the journal no more.
 //! What it can still do is lay a socket under its own number and say
-//! any record there, at any rate, each told to every watcher.
+//! any record there that names it: each that reads otherwise than its
+//! last is told to every watcher, as fast as the loop takes them and no
+//! faster (lib.rs).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
-use std::sync::mpsc::{self, Sender};
+use std::sync::mpsc::{self, SyncSender};
 
 use daemon_serve::serve::{self, Shared};
-use ostioles::Heard;
 use ostioles::follows::{self, Stop, Window};
 use ostioles::held::Windows;
 use ostioles::interface::DOMAIN;
 use ostioles::journal::Journal;
+use ostioles::{Heard, UNTAKEN};
 use serde_json::{Value, json};
 use terminal_kit::{Exit, Failure, Help};
 
@@ -164,48 +167,53 @@ struct Daemon {
     /// one ends, the lowest first. As many as the folder holds names.
     waiting: BTreeSet<u32>,
     /// Where each following hands what it hears.
-    tell: Sender<Heard>,
+    tell: SyncSender<Heard>,
     journal: Arc<Journal>,
 }
 
 impl Daemon {
-    /// Takes one thing heard.
-    fn take(&mut self, heard: Heard) {
+    /// Takes one thing heard, answering whether what is served may read
+    /// otherwise for it: a window's record, or how the folder stands.
+    fn take(&mut self, heard: Heard) -> bool {
         match heard {
             Heard::Open(open) => {
+                let mut moved = self.folder != Folder::Watched;
                 self.folder = Folder::Watched;
                 self.waiting.retain(|process| open.contains(process));
                 for process in self.windows.followed() {
                     if !open.contains(&process) {
-                        self.went(process);
+                        moved |= self.went(process);
                     }
                 }
                 for process in open {
                     self.came(process);
                 }
+                moved
             }
-            Heard::Came(process) => self.came(process),
+            Heard::Came(process) => {
+                self.came(process);
+                false
+            }
             Heard::Went(process) => self.went(process),
             Heard::Unwatched(why) => {
                 let unwatched = Folder::Unwatched(why);
-                if self.folder != unwatched
-                    && let Folder::Unwatched(why) = &unwatched
-                {
+                let moved = self.folder != unwatched;
+                if moved && let Folder::Unwatched(why) = &unwatched {
                     self.journal.say(WARNING, "unwatched", why.clone());
                 }
                 self.folder = unwatched;
+                moved
             }
             Heard::Said {
                 process,
                 turn,
                 answer,
-            } => {
-                self.windows.said(process, turn, &answer);
+            } => self.windows.said(process, turn, &answer),
+            Heard::Ended { process, turn } => self.windows.ended(process, turn),
+            Heard::Left { process, turn } => {
+                self.left(process, turn);
+                false
             }
-            Heard::Ended { process, turn } => {
-                self.windows.ended(process, turn);
-            }
-            Heard::Left { process, turn } => self.left(process, turn),
         }
     }
 
@@ -247,14 +255,16 @@ impl Daemon {
         }
     }
 
-    /// Lets the window of `process` go, its socket having gone.
-    fn went(&mut self, process: u32) {
+    /// Lets the window of `process` go, its socket having gone,
+    /// answering whether it was followed.
+    fn went(&mut self, process: u32) -> bool {
         if let Some((_, stop)) = self.stops.remove(&process) {
             stop.now();
         }
-        self.windows.went(process);
+        let followed = self.windows.went(process);
         self.waiting.remove(&process);
         self.next();
+        followed
     }
 
     /// Takes the following `turn` of `process`'s window as ended, its
@@ -309,7 +319,7 @@ fn hold(asked: Asked) -> Result<(), Failure> {
         .because(why.to_string())
     })?;
     let shared = Shared::new(DOMAIN, Box::new(|_| None));
-    let (tell, told) = mpsc::channel();
+    let (tell, told) = mpsc::sync_channel(UNTAKEN);
     ostioles::folder::watch(windows.clone(), tell.clone());
     let mut daemon = Daemon {
         sockets: windows,
@@ -323,8 +333,11 @@ fn hold(asked: Asked) -> Result<(), Failure> {
     // The socket, until it's answered.
     let mut unanswered = Some(listener);
     while let Ok(heard) = told.recv() {
-        daemon.take(heard);
-        shared.change(daemon.windows.records(), daemon.sources());
+        if daemon.take(heard) {
+            shared.change(daemon.windows.records(), daemon.sources());
+        }
+        // Asked each time, since a window heard settles it and moves
+        // nothing served where its watch only ended.
         if daemon.settled()
             && let Some(listener) = unanswered.take()
         {
@@ -417,7 +430,7 @@ mod tests {
     /// by itself.
     fn daemon() -> Daemon {
         // What its followings hand on is heard by no loop here.
-        let (tell, _) = mpsc::channel();
+        let (tell, _) = mpsc::sync_channel(UNTAKEN);
         Daemon {
             sockets: PathBuf::from("/nowhere/portal/windows"),
             folder: Folder::Starting,
@@ -514,6 +527,68 @@ mod tests {
         daemon.take(Heard::Went(1));
 
         assert_eq!(running(&daemon), (2..=most()).collect::<Vec<u32>>());
+    }
+
+    /// What the window of `process` answers its watch, touched at
+    /// `touched`.
+    fn said(process: u32, turn: u64, touched: u64) -> Heard {
+        let record = json!({"key": format!("window:{process}"), "kind": "window",
+            "process": process, "touched": touched});
+        Heard::Said {
+            process,
+            turn,
+            answer: json!({"id": 2, "records": [record]}),
+        }
+    }
+
+    #[test]
+    fn what_is_served_moves_only_as_a_record_or_the_folder_does() {
+        let mut daemon = daemon();
+
+        assert!(
+            daemon.take(Heard::Open(vec![7])),
+            "a folder watched from now moved nothing served"
+        );
+        assert!(
+            daemon.take(said(7, 1, 1000)),
+            "a window's first record moved nothing served"
+        );
+        assert!(
+            !daemon.take(said(7, 1, 1000)),
+            "a record said as it read is served anew"
+        );
+        assert!(
+            daemon.take(said(7, 1, 2000)),
+            "a record that reads otherwise moved nothing served"
+        );
+        assert!(
+            !daemon.take(Heard::Came(8)),
+            "a window with no record yet is served anew"
+        );
+        assert!(
+            !daemon.take(Heard::Left {
+                process: 8,
+                turn: 2,
+            }),
+            "a following that ended is served anew"
+        );
+        assert!(
+            daemon.take(Heard::Went(7)),
+            "a window that went moved nothing served"
+        );
+    }
+
+    #[test]
+    fn a_folder_unwatched_for_the_same_reason_again_moves_nothing_served() {
+        let mut daemon = daemon();
+        let unwatched = || Heard::Unwatched("the folder is a link".to_owned());
+
+        assert!(daemon.take(unwatched()), "its reason is served");
+
+        assert!(
+            !daemon.take(unwatched()),
+            "the same reason is served anew every two seconds"
+        );
     }
 
     #[test]

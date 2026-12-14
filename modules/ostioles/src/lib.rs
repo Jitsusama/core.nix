@@ -8,7 +8,9 @@
 //!
 //! The folder's watch and each following hand what they hear to the
 //! daemon's one loop (main.rs) as a [`Heard`], which is all that moves
-//! what is served.
+//! what is served. No more than [`UNTAKEN`] wait on the loop at once:
+//! whoever hands it another waits until it has taken one, so a window
+//! is read no faster than what it says is served.
 
 use serde_json::Value;
 
@@ -18,6 +20,12 @@ pub mod held;
 pub mod interface;
 pub mod journal;
 pub mod socket;
+
+/// The most the loop is yet to take at once. A window says a record as
+/// often as it likes, and what it said that the loop hasn't taken is
+/// kept until it has: with no bound a window that says them faster than
+/// they're served would grow the daemon without end.
+pub const UNTAKEN: usize = 64;
 
 /// What the daemon's loop is told.
 #[derive(Debug)]

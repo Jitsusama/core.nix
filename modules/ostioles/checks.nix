@@ -17,13 +17,16 @@ onLinux {
   # before the daemon started is in its first answer, one opened after is
   # told to a watch as its own socket says it, what it says anew is told,
   # one whose socket went or that was killed is told gone, the window
-  # touched last is listed first, a record under another window's key is
-  # no window's and neither is a socket another process listens on, a
-  # window that never answers holds up no answer, names it follows no
-  # longer keep no window out, a name laid over and over is the journal's
-  # once, a folder that can't be watched is said so, it answers on the
-  # socket systemd hands it, and it answers the examples the page of what
-  # an ostiole answers keeps of it as they read.
+  # touched last is listed first, a record under another window's key or
+  # naming another's process is no window's and neither is a socket
+  # another process listens on, a window that takes no connection, never
+  # answers or answers a letter at a time holds up no answer past a
+  # second, one that says more than is taken is read no further, names it
+  # follows no longer keep no window out, a name laid over and over is
+  # the journal's once, a folder that can't be watched is said so and
+  # watched anew once it can be, it answers on the socket systemd hands
+  # it, and it answers the examples the page of what an ostiole answers
+  # keeps of it as they read.
   ostioles-holds-every-window-at-one-address = pkgs.callPackage ./package.nix { };
   # clippy finds nothing in the ostioles daemon, its tests included.
   ostioles-passes-clippy = passesClippy "ostioles-passes-clippy" (pkgs.callPackage ./package.nix { });

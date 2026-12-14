@@ -159,7 +159,11 @@ waited on for as long as it runs.
 A socket in the windows' folder is a window's only where the process
 that listens on it is the one it is named for, which the daemon reads
 from the kernel as it connects: one another process listens on is
-followed no further. That holds a name to its maker and no more. Any
+followed no further. That holds a name to its maker and no more: a
+process that listens under its own number, hands the socket to another
+and ends has left a name that still passes for as long as the other
+holds it. A record is held only where its `process` is that number
+too; its `terminal` is held to nothing. Any
 program of his account can still lay a socket under its own number and
 say what it likes there, the order it is listed in included, so the
 page says who may ask and not yet who may be a window.

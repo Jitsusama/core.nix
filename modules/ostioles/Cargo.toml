@@ -16,12 +16,14 @@ publish = false
 daemon-serve = { path = "../daemon-serve" }
 # The process that listens on a window's socket, as the kernel names it
 # to whoever connects (SO_PEERCRED), which says whether the socket is
-# the window's its name says.
+# the window's its name says; and the windows' folder opened as a folder
+# and no link.
 libc = "0.2"
 # inotify, which says when a window's socket is made or goes, so no clock
-# looks for one; and the account the daemon runs as, which the windows'
-# folder is held to.
-rustix = { version = "1.1", features = ["fs", "process"] }
+# looks for one; the account the daemon runs as, which the windows'
+# folder is held to; and a socket told how long to wait before it is
+# connected, which the standard library's can't be.
+rustix = { version = "1.1", features = ["fs", "net", "process"] }
 serde_json = "1.0"
 # The shape every command of ours takes: its flags, help, errors and exits.
 terminal-kit = { path = "../terminal-kit" }

@@ -20,8 +20,10 @@
 //! on it is the one it is named for (socket.rs), so a socket another
 //! process listens on is followed no further and the journal says which.
 //! A watch is waited on for its first answer one second and no longer,
-//! so a socket that takes a connection and says nothing ends its watch
-//! like one that hung up; after that first answer a window says more
+//! from before its socket is connected to until that answer's last
+//! letter, so a socket that takes no connection, takes one and says
+//! nothing, or says an answer that never ends, ends its watch like one
+//! that hung up; after that first answer a window says more
 //! only as its record moves, and is waited on for as long as it runs. A
 //! line past the longest a window says ends the watch too, said to the
 //! journal once. And a following whose socket went is ended there and
@@ -32,13 +34,16 @@
 //! loop counts the followings that still run and no name it follows no
 //! longer keeps a window out. What one tells the journal is paced by
 //! its kind (journal.rs), since a name is any program's to lay again.
+//! And one whose window says more than the loop has taken waits on the
+//! loop before it reads on (lib.rs), so nothing a window says is kept
+//! past a few answers of it.
 
 use std::io::{self, BufReader, Write};
 use std::net::Shutdown;
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::Sender;
+use std::sync::mpsc::SyncSender;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -64,9 +69,10 @@ const PATIENCE: Duration = Duration::from_secs(30);
 /// answering, and tried afresh, rather than one hanging up on each watch.
 const STOOD: Duration = Duration::from_secs(2);
 
-/// How long a watch is waited on for its first answer: a window answers
-/// as its socket takes the connection, so one that hasn't in a second
-/// isn't answering, and is tried again like one that hung up.
+/// How long a watch is waited on for its first answer, its connection
+/// taken and that answer said whole: a window answers as its socket
+/// takes the connection, so one that hasn't in a second isn't
+/// answering, and is tried again like one that hung up.
 const ANSWERS: Duration = Duration::from_secs(1);
 
 /// Where the kernel keeps a folder for each process that lives, by its
@@ -148,7 +154,7 @@ pub struct Window {
 /// # Errors
 ///
 /// The thread couldn't be started.
-pub fn follow(window: Window, to: Sender<Heard>, journal: Arc<Journal>) -> io::Result<()> {
+pub fn follow(window: Window, to: SyncSender<Heard>, journal: Arc<Journal>) -> io::Result<()> {
     let followed = move || {
         let (process, turn) = (window.process, window.turn);
         followed(&window, &to, &mut |kind, line| {
@@ -207,7 +213,7 @@ impl Tries {
 
 /// How one watch of a window ended.
 enum Ended {
-    /// It couldn't be opened, hung up, answered nothing in time, was
+    /// It couldn't be opened, hung up, didn't answer in time, was
     /// refused or said something outside the interface: tried again.
     Dropped,
     /// It said a line past the longest a window says.
@@ -221,8 +227,9 @@ enum Ended {
 
 /// Holds one watch of `window` open, handing each answer to `to` and
 /// telling `tries` of it, until it ends, and says how it ended.
-fn watched(window: &Window, to: &Sender<Heard>, tries: &mut Tries) -> Ended {
-    let Ok(stream) = UnixStream::connect(&window.socket) else {
+fn watched(window: &Window, to: &SyncSender<Heard>, tries: &mut Tries) -> Ended {
+    let first_by = Instant::now() + ANSWERS;
+    let Ok(stream) = socket::reached(&window.socket, ANSWERS) else {
         return Ended::Dropped;
     };
     if !window.stop.holds(&stream) {
@@ -237,16 +244,12 @@ fn watched(window: &Window, to: &Sender<Heard>, tries: &mut Tries) -> Ended {
     if writeln!(&stream, "{hello}\n{watch}").is_err() {
         return Ended::Dropped;
     }
-    let first_by = Instant::now() + ANSWERS;
     let mut lines = BufReader::new(&stream);
     let mut answered = false;
     loop {
         // Only its first answer is waited on by a clock.
-        let wait = (!answered).then(|| first_by.saturating_duration_since(Instant::now()));
-        if wait.is_some_and(|wait| wait.is_zero()) || stream.set_read_timeout(wait).is_err() {
-            return Ended::Dropped;
-        }
-        let line = match socket::line(&mut lines) {
+        let by = (!answered).then_some(first_by);
+        let line = match socket::line(&mut lines, by) {
             Line::Said(line) => line,
             Line::TooLong => return Ended::SaidTooMuch,
             Line::Ended | Line::Silent => return Ended::Dropped,
@@ -279,7 +282,11 @@ fn watched(window: &Window, to: &Sender<Heard>, tries: &mut Tries) -> Ended {
 /// Follows `window` until it's gone or given up, telling `journal` why,
 /// and which kind of line that is, where a person reading it would want
 /// to know.
-fn followed(window: &Window, to: &Sender<Heard>, journal: &mut dyn FnMut(&'static str, String)) {
+fn followed(
+    window: &Window,
+    to: &SyncSender<Heard>,
+    journal: &mut dyn FnMut(&'static str, String),
+) {
     let (process, turn) = (window.process, window.turn);
     let mut tries = Tries::begun(Instant::now());
     let mut said_too_much = false;
@@ -341,11 +348,13 @@ fn followed(window: &Window, to: &Sender<Heard>, journal: &mut dyn FnMut(&'stati
 mod tests {
     use std::io::Write;
     use std::os::unix::net::UnixListener;
+    use std::sync::atomic::AtomicU64;
     use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 
     use serde_json::{Value, json};
 
     use super::*;
+    use crate::UNTAKEN;
 
     /// How long a case waits on a following, which is well past the
     /// second a following itself waits on a window, however busy the
@@ -405,6 +414,27 @@ mod tests {
         });
     }
 
+    /// A window standing in at the socket named for `named` in
+    /// `sockets`, which answers its first watch and then says its record
+    /// again and again for as long as it's read, counting each said.
+    fn flooding(sockets: &Path, named: u32) -> Arc<AtomicU64> {
+        let listener =
+            UnixListener::bind(sockets.join(named.to_string())).expect("its socket is made");
+        let said = Arc::new(AtomicU64::new(0));
+        let count = Arc::clone(&said);
+        thread::spawn(move || {
+            let (mut stream, _) = listener.accept().expect("a connection is taken");
+            let record = records(named, 1);
+            // A following that hung up is written no more.
+            let mut written = writeln!(stream, "{}", hello());
+            while written.is_ok() {
+                written = writeln!(stream, "{record}");
+                count.fetch_add(1, Ordering::SeqCst);
+            }
+        });
+        said
+    }
+
     /// A socket named for `named` in `sockets` that takes no connection:
     /// its queue holds one, and the one answered with is in it.
     fn full(sockets: &Path, named: u32) -> (UnixListener, UnixStream) {
@@ -461,7 +491,7 @@ mod tests {
     /// A following of `window` on a thread of its own: what it hands on,
     /// and what it tells the journal.
     fn following(window: Window) -> (Receiver<Heard>, Receiver<String>) {
-        let (to, heard) = mpsc::channel();
+        let (to, heard) = mpsc::sync_channel(UNTAKEN);
         let (tells, journal) = mpsc::channel();
         thread::spawn(move || {
             followed(&window, &to, &mut |_, line| {
@@ -554,6 +584,38 @@ mod tests {
         assert!(
             matches!(first, Ok(Heard::Ended { .. })),
             "a socket whose queue is full was waited on to take the watch: {first:?}"
+        );
+    }
+
+    #[test]
+    fn a_window_that_says_more_than_is_taken_is_read_no_further() {
+        let own = std::process::id();
+        let sockets = sockets("flooding");
+        let said = flooding(&sockets, own);
+
+        // Nothing it hands on is taken.
+        let (_heard, _journal) = following(at(&sockets, own));
+
+        // It says no more once what it said fills the connection, which
+        // is a few thousand records: the same count half a second apart
+        // is a window written to a stop, and a busy host only has it
+        // seen later.
+        let by = Instant::now() + WAITS;
+        let mut before = said.load(Ordering::SeqCst);
+        let stopped = loop {
+            thread::sleep(Duration::from_millis(500));
+            let now = said.load(Ordering::SeqCst);
+            if now == before && now > 0 {
+                break true;
+            }
+            if Instant::now() >= by {
+                break false;
+            }
+            before = now;
+        };
+        assert!(
+            stopped,
+            "a window nobody took the answers of was read on, {before} records of it kept"
         );
     }
 

@@ -4,7 +4,9 @@
 //! A window's record is held as its window says it, whole, under the key
 //! the window gives it, which is the key its socket's name makes
 //! ([`key_of`]): a record said at one window's socket under another's key
-//! is no window's, and isn't held. That its socket is the process's its
+//! is no window's, and isn't held; nor is one whose `process` is another
+//! than its socket's, since that field is what a program signals or
+//! reads the window by. That its socket is the process's its
 //! name says is the following's to hold (follows.rs), before anything it
 //! says comes here. A window's daemon tells a change as the
 //! record whole (daemon-serve's `change`), so each one said replaces the
@@ -86,7 +88,8 @@ impl Windows {
         let key = key_of(process);
         let its = |records: &Value| {
             let records = records.as_array()?;
-            records.iter().find(|record| own(record, &key)).cloned()
+            let own = |record: &&Value| own(record, &key, process);
+            records.iter().find(own).cloned()
         };
         let now = if let Some(records) = answer.get("records") {
             its(records)
@@ -140,9 +143,10 @@ impl Windows {
     }
 }
 
-/// Whether `record` is the window's own: a window, under its socket's key.
-fn own(record: &Value, key: &str) -> bool {
-    record["key"] == key && record["kind"] == WINDOW
+/// Whether `record` is the window's own: a window, under its socket's
+/// key, of its socket's process.
+fn own(record: &Value, key: &str, process: u32) -> bool {
+    record["key"] == key && record["kind"] == WINDOW && record["process"] == process
 }
 
 /// Whether `answer` says the record of `key` went.

@@ -14,18 +14,20 @@
 //! One found there is held to the same: a link, or a folder of another
 //! account's, is a place somebody else chose, and isn't watched; one of
 //! this account's open to others is closed to them, as a window's own
-//! door does with its folder.
+//! door does with its folder. It is opened once, as a folder and no
+//! link, and both are done to what was opened, so a link laid in its
+//! place between the two closes nothing it points at.
 //! Where it can't be made or watched, or the kernel says the folder went
 //! or that it dropped what it had to say, the daemon's loop is told why
 //! and it is set up again two seconds on: the one clock kept here, and
 //! only while the folder isn't watched.
 
-use std::fs::{DirBuilder, Permissions};
+use std::fs::{DirBuilder, OpenOptions, Permissions};
 use std::io;
 use std::mem::MaybeUninit;
-use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
+use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::Sender;
+use std::sync::mpsc::SyncSender;
 use std::thread;
 use std::time::Duration;
 
@@ -40,7 +42,7 @@ const AGAIN: Duration = Duration::from_secs(2);
 /// Watches `folder` on a thread of its own, telling `to` every window's
 /// socket in it and then each made or gone, until the loop it tells has
 /// ended.
-pub fn watch(folder: PathBuf, to: Sender<Heard>) {
+pub fn watch(folder: PathBuf, to: SyncSender<Heard>) {
     thread::spawn(move || {
         loop {
             let Err(why) = watched(&folder, &to) else {
@@ -58,18 +60,12 @@ pub fn watch(folder: PathBuf, to: Sender<Heard>) {
 /// Watches `folder` and tells `to` of it for as long as it can be:
 /// done once `to` has gone, and an error once the folder can't be
 /// watched on.
-fn watched(folder: &Path, to: &Sender<Heard>) -> io::Result<()> {
+fn watched(folder: &Path, to: &SyncSender<Heard>) -> io::Result<()> {
     DirBuilder::new()
         .recursive(true)
         .mode(0o700)
         .create(folder)?;
-    let found = std::fs::symlink_metadata(folder)?;
-    if !found.is_dir() || found.uid() != getuid().as_raw() {
-        return Err(io::Error::other(
-            "it is a link or another account's, and no folder of this account's own",
-        ));
-    }
-    std::fs::set_permissions(folder, Permissions::from_mode(0o700))?;
+    own(folder)?;
     let notify = inotify::init(CreateFlags::CLOEXEC)?;
     let made = WatchFlags::CREATE | WatchFlags::MOVED_TO;
     let went = WatchFlags::DELETE | WatchFlags::MOVED_FROM;
@@ -114,6 +110,27 @@ fn watched(folder: &Path, to: &Sender<Heard>) -> io::Result<()> {
     }
 }
 
+/// Holds `folder` to a folder of this account's own, closed to every
+/// other: an error where it is a link, no folder or another account's.
+fn own(folder: &Path) -> io::Result<()> {
+    let not_its_own = || {
+        io::Error::other("it is a link or another account's, and no folder of this account's own")
+    };
+    let opened = OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW)
+        .open(folder)
+        .map_err(|why| match why.raw_os_error() {
+            // What the kernel says of a link, and of what is no folder.
+            Some(libc::ELOOP | libc::ENOTDIR) => not_its_own(),
+            _ => why,
+        })?;
+    if opened.metadata()?.uid() != getuid().as_raw() {
+        return Err(not_its_own());
+    }
+    opened.set_permissions(Permissions::from_mode(0o700))
+}
+
 /// The process of each window's socket in `folder`.
 fn listed(folder: &Path) -> io::Result<Vec<u32>> {
     let mut processes = Vec::new();
@@ -139,9 +156,10 @@ pub fn process_of(name: &str) -> Option<u32> {
 #[cfg(test)]
 mod tests {
     use std::os::unix::fs::PermissionsExt;
-    use std::sync::mpsc;
+    use std::sync::mpsc::{self, Receiver};
 
     use super::*;
+    use crate::UNTAKEN;
 
     /// How long a case waits on the folder's watch, which says what is
     /// in a folder as soon as it has listed it, however busy the host
@@ -156,12 +174,18 @@ mod tests {
         place
     }
 
+    /// The watch of `folder`, by what it tells the loop.
+    fn watching(folder: &Path) -> Receiver<Heard> {
+        let (to, heard) = mpsc::sync_channel(UNTAKEN);
+        watch(folder.to_owned(), to);
+        heard
+    }
+
     #[test]
     fn a_folder_that_isnt_there_is_made_the_accounts_alone() {
         let folder = place("made").join("portal/windows");
-        let (to, heard) = mpsc::channel();
 
-        watch(folder.clone(), to);
+        let heard = watching(&folder);
 
         let first = heard
             .recv_timeout(WAITS)
@@ -188,9 +212,8 @@ mod tests {
         std::fs::create_dir(&folder).expect("the folder is made");
         std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(0o755))
             .expect("it is opened to others");
-        let (to, heard) = mpsc::channel();
 
-        watch(folder.clone(), to);
+        let heard = watching(&folder);
 
         heard
             .recv_timeout(WAITS)
@@ -212,27 +235,36 @@ mod tests {
         let place = place("link");
         let elsewhere = place.join("elsewhere");
         std::fs::create_dir(&elsewhere).expect("another folder is made");
+        std::fs::set_permissions(&elsewhere, std::fs::Permissions::from_mode(0o755))
+            .expect("it is opened to others");
         std::fs::write(elsewhere.join("4312"), "").expect("a name is left there");
         let folder = place.join("windows");
         std::os::unix::fs::symlink(&elsewhere, &folder).expect("a link is laid");
-        let (to, heard) = mpsc::channel();
 
-        watch(folder, to);
+        let heard = watching(&folder);
 
         let first = heard
             .recv_timeout(WAITS)
             .expect("the watch says how it stands");
         assert!(
-            matches!(first, Heard::Unwatched(_)),
+            matches!(&first, Heard::Unwatched(why) if why.contains("it is a link")),
             "a folder somebody else chose the place of was watched: {first:?}"
+        );
+        let mode = std::fs::metadata(&elsewhere)
+            .expect("what it points at is there")
+            .permissions()
+            .mode();
+        assert_eq!(
+            mode & 0o777,
+            0o755,
+            "what the link points at was closed to others"
         );
     }
 
     #[test]
     fn a_folder_that_went_is_said_so_and_then_made_and_watched_anew() {
         let folder = place("went").join("windows");
-        let (to, heard) = mpsc::channel();
-        watch(folder.clone(), to);
+        let heard = watching(&folder);
         heard
             .recv_timeout(WAITS)
             .expect("the watch says how it stands");
