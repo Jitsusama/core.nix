@@ -224,7 +224,9 @@ mod tests {
         assert_eq!(like("//x/orldtree"), [""; 0], "one that holds none whole");
         let begun = alike(ZONES.into_iter(), "//x/kelpi");
         assert_eq!(begun, ["//system/kelpie"], "one begun, and kelp held");
-        // A step of three letters is held by too much to mean it.
+        // A step of four letters is held, and one of three is held
+        // by too much to mean it.
+        assert_eq!(like("//x/coldreef"), ["//system/reef"], "reef, held");
         assert_eq!(like("//system/scm/legit"), [""; 0], "git, held in legit");
     }
 

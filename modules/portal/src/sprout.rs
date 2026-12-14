@@ -523,12 +523,12 @@ mod tests {
         let why = "gh in gh:joel/reef is no host and no forge this node knows: name the \
                    repository by its host, as `<host>:<owner>/<repo>`, or its folder";
         let refused = json!({"Refused": {"code": "no_such_place", "why": why}});
-        let refuses = format!("echo '{refused}'");
+        let script = format!("echo '{refused}'");
         let into = |place: Option<&str>| {
             let place = place.map(str::to_owned);
             let sprout = Sprout { place, ..mend() };
             let brief = Duration::from_secs(20);
-            asked(stand_in(&refuses), work(), &sprout, None, brief).expect_err("it was refused")
+            asked(stand_in(&script), work(), &sprout, None, brief).expect_err("it was refused")
         };
         let hosted = into(Some("gh:joel/reef"));
         assert_eq!(hosted, unsprouted(why), "how a repository is named");
