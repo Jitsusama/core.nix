@@ -85,3 +85,51 @@ fn a_link_says_whether_it_carries_entries_asked_as_a_session() {
         );
     }
 }
+
+// An ask that names no session, or one in no id's shape, is none
+// at all: nothing is left of it that a node could answer as the
+// person's.
+#[test]
+fn entries_asked_as_no_session_are_no_request() {
+    let longer = format!(r#""asker":"{}","#, "a".repeat(65));
+    let shapes = [
+        ("left out", ""),
+        ("twice", r#""asker":"s-osprey-01","asker":"s-osprey-01","#),
+        ("as a number", r#""asker":7,"#),
+        ("as null", r#""asker":null,"#),
+        ("as nothing", r#""asker":"","#),
+        ("in capitals", r#""asker":"S-OSPREY","#),
+        ("with a blank", r#""asker":"s osprey","#),
+        ("in 65 characters", longer.as_str()),
+    ];
+    for (how, asker) in shapes {
+        let line = format!(
+            r#"{{"EntriesAs":{{{asker}"from":"tern","asked":{{"session":"s-tern-02"}}}}}}"#
+        );
+        let read = written(&line);
+        assert!(
+            read.is_err(),
+            "wanted no request of an asker said {how}: {read:?}"
+        );
+    }
+}
+
+// The ask a link's end makes for the person stays as it was: one
+// that bears an asking session stands, and that key is left out of
+// what is written back.
+#[test]
+fn entries_asked_for_a_machine_stand_and_say_no_asking_session() {
+    let line = r#"{"EntriesFor":{"from":"tern","asker":"s-osprey-01",
+        "asked":{"session":"s-tern-02"},"proven":true,"made":true}}"#;
+    let stands = json!({"EntriesFor": {
+        "from": "tern",
+        "asked": {"session": "s-tern-02"},
+        "proven": true,
+        "made": true,
+    }});
+    assert_eq!(
+        written(line),
+        Ok(stands),
+        "wanted the ask to stand with its asking session left out"
+    );
+}

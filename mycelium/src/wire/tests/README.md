@@ -32,7 +32,10 @@ What `../../wire.rs`'s cases keep apart from themselves for its length:
 - `entries_as.rs`: a session's entries asked as a session, written
   back as read, the kept line among them; and the word by which a
   link says it carries such an ask, read where said and written as
-  none where left out.
+  none where left out. And that such an ask naming no session, or
+  one in no id's shape, is no request; and that the ask a link's
+  end makes for the person stands, an asking session left out of
+  what is written back.
 - `folders.rs`: what a node says of the folders it keeps, as the
   socket reads its answer and writes it back.
 - `made_said.rs`: a maker's word of a machine it made and the
