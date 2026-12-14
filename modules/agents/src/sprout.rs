@@ -67,9 +67,9 @@ const BEFORE_SURFACES: &str = "not a request: unknown field `surface`";
 /// the word.
 pub const UNSURFACED: &str = "agents: the node here reads no `surface` on a sprout, so the \
      launcher's new work is asked for again without it and starts as it did before, read \
-     as his only by what he types to it: each start says the word first, so the first \
-     after the node is updated keeps it; no more of these are told of until the agents \
-     daemon starts again";
+     as the person's only by what they type to it: each start says the word first, so the \
+     first after the node is updated keeps it; no more of these are told of until the \
+     agents daemon starts again";
 
 /// Whether the journal was told [`UNSURFACED`] since the daemon began.
 static UNSURFACED_TOLD: AtomicBool = AtomicBool::new(false);
@@ -534,7 +534,7 @@ mod tests {
         );
         let unsprouted = |why: &str| json!({"error": {"code": "unsprouted", "message": why}});
         let key = "not a request: unknown field `needs`, expected `words`";
-        let unproved = "no `surface` is proved here: unknown field `surface`";
+        let unproved = "skiff said: not a request: unknown field `surface`, expected `words`";
         let mut judged = unsprouted("say where it works");
         judged["error"]["refusal"] = json!("needs_folder");
         let others = [
