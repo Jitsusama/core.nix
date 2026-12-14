@@ -15,8 +15,9 @@ draws none for it; that the foot says which network in its own line, with no con
 added; that Escape, a press on open ground and minus each let the cell go first and then
 the network, the foot saying so and the address following; that a name no network bears
 is said so over the whole map; that the address changing is followed and a reading keeps
-the network; and that the outline keeps it, its cells leading each list and the rest
-standing back.
+the network; that the outline keeps it, its cells leading each list and the rest
+standing back; and that stepping out of the outline with no network held says nothing
+of one.
 """
 
 import re
@@ -42,6 +43,7 @@ from map_live import (
     home,
     mark,
     visiting,
+    visiting_the_fleet,
 )
 from playwright.sync_api import Browser, Page, expect
 
@@ -390,6 +392,24 @@ def test_the_outline_keeps_the_network_its_cells_leading_and_the_rest_standing_b
     expect(page.locator("#outline .cells a").first, "a mark still stands back").to_have_css(
         "opacity", "1"
     )
+
+
+def test_stepping_out_of_the_outline_with_no_network_held_says_nothing_of_one(
+    browser: Browser, fleet_served: Served
+) -> None:
+    """With nothing open and no network held, Escape, the left arrow and h let nothing go."""
+    with visiting_the_fleet(browser, fleet_served, OWN_SIZE) as tab:
+        page = tab.page
+        page.keyboard.press(".")
+        expect(page.locator("html"), ". didn't show the outline").to_have_attribute(
+            "data-view", "outline", timeout=SOON_MS
+        )
+        before = (foot(page).inner_text(), page.url)
+        for key in ["Escape", "ArrowLeft", "h"]:
+            page.keyboard.press(key)
+            page.evaluate("() => new Promise(requestAnimationFrame)")
+            after = (foot(page).inner_text(), page.url)
+            assert after == before, f"{key} with no network held left {after}, from {before}"
 
 
 def test_a_name_no_network_bears_is_said_so_over_the_whole_map(

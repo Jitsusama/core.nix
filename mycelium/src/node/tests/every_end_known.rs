@@ -499,7 +499,7 @@ async fn a_holds_end_is_the_end_of_the_session_it_is_for_on_a_machine() {
     let again = [
         "bash",
         "pi-session-reap",
-        "/home/seat",
+        "/home/held",
         "fence",
         "--session",
         reopened.as_str(),

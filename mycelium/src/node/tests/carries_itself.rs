@@ -505,21 +505,21 @@ async fn a_hold_whose_wake_cant_be_said_proves_no_session() {
 // can't be read. Asked of that reading itself, so nothing waits its turn.
 #[tokio::test]
 async fn a_hold_said_strict_or_no_longer_said_or_unread_at_its_carrys_turn_is_refused() {
-    use super::super::worker::carry::seated_at_its_turn as seated;
+    use super::super::worker::carry::fence_proved_at_its_turn as fence_proved;
     use crate::declared::Kind;
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let room = weighed::skiff_given_a_session(dir.path(), &store).await;
     let session = ("5e551011", "01b2");
-    let fenced = seated(&room.room, &room.holdings, session);
+    let fenced = fence_proved(&room.room, &room.holdings, session);
     hold::say_fenced(&room.held, "5e551011", Kind::Strict).expect("said strict");
-    let strict = seated(&room.room, &room.holdings, session);
+    let strict = fence_proved(&room.room, &room.holdings, session);
     fs::remove_file(hold::fenced(&room.held, "5e551011")).expect("its word is gone");
-    let unsaid = seated(&room.room, &room.holdings, session);
+    let unsaid = fence_proved(&room.room, &room.holdings, session);
     let before = crate::lines::said().len();
     fs::set_permissions(&room.held, fs::Permissions::from_mode(0o777))
         .expect("opened to every account");
-    let unread = seated(&room.room, &room.holdings, session);
+    let unread = fence_proved(&room.room, &room.holdings, session);
     let why = "the fence this node started 5e551011 in can't be read as its seat's carry is \
                asked: ";
     let lines = crate::lines::said();

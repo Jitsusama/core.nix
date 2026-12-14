@@ -415,7 +415,6 @@ impl Lander {
 /// One landing, by the session that landed it.
 fn landing(lander: &Lander, one: &Value, now: i64) -> (String, Option<i64>, Value) {
     let key = lander.key_of(one);
-    let url = text(one, "url");
     let what = text(one, "what");
     let what = if what.is_empty() {
         text(one, "ref")
@@ -428,6 +427,15 @@ fn landing(lander: &Lander, one: &Value, now: i64) -> (String, Option<i64>, Valu
     // says: it is listed so he sees what was said in his name.
     let approval = approval::of(one);
     let asks = approval.is_none() && tries(&person);
+    // Where Return goes: the page of the change it approved, which the
+    // node's record of a landing keeps and its drawer names, else the
+    // landing's own page.
+    let url = approval
+        .as_ref()
+        .and_then(approval::page)
+        .map(str::to_owned)
+        .or_else(|| Some(text(one, "url")).filter(|url| url.starts_with("https://")))
+        .unwrap_or_default();
     // Named by what it asks Joel to do, the line's first sentence, where
     // it asks anything, since that's what he scans To Try for; else by
     // what landed (VKCF3Z, c2d01d53). The same wherever it's listed, as
@@ -445,7 +453,7 @@ fn landing(lander: &Lander, one: &Value, now: i64) -> (String, Option<i64>, Valu
         "what": what,
         "person": person,
         "tries": asks && at.is_some_and(|at| now - at < TRY_FOR_MS),
-        "url": if url.starts_with("https://") { url } else { String::new() },
+        "url": url,
         "quest": text(one, "quest"),
         "repo": text(one, "repo"),
         "machine": text(one, "machine"),
@@ -453,11 +461,8 @@ fn landing(lander: &Lander, one: &Value, now: i64) -> (String, Option<i64>, Valu
     });
     // The one ask that takes the review back rides its record whole,
     // while it can be taken back, so the shell sends nothing it made.
-    if let Some(mut approval) = approval {
-        if let Some(ask) = approval::withdraw(&key, &approval, lander.lives) {
-            approval["withdraw"] = ask;
-        }
-        said["approval"] = approval;
+    if let Some(approval) = approval {
+        said["approval"] = approval::offered(&key, approval, lander.lives);
     }
     (key, at, said)
 }
@@ -636,36 +641,40 @@ fn drawer<S: BuildHasher>(
     })
 }
 
+/// The facts an approval's drawer may draw, by the names the launcher's
+/// words give them under `agents:`, in the order they are drawn.
+pub(crate) const APPROVAL_FACTS: [&str; 3] = [
+    "approval-author",
+    "approval-withdrawn",
+    "approval-not-withdrawn",
+];
+
 /// What a landing's drawer says of the review it approved for him
 /// (`approval`, as approval.rs serves it): its author, and once his
 /// taking it back was answered, when it was taken back or why the host
 /// wouldn't. Each only where the vocabulary names it, so one from before
 /// these words draws no fact with no label.
 fn approved(approval: &Value, words: &Words) -> Vec<Value> {
+    // In APPROVAL_FACTS' order: its author, when it was taken back, and
+    // the host's words why it wasn't.
     let withdrawn = &approval["withdrawn"];
     let taken = withdrawn["at"]
         .as_i64()
         .filter(|_| withdrawn["taken"] == true);
     let facts = [
-        (
-            "approval-author",
-            approval["author"].as_str().map(|by| json!({"value": by})),
-        ),
-        (
-            "approval-withdrawn",
-            taken.map(|at| json!({"value": "", "at": {"at": at, "as": "dated"}})),
-        ),
-        (
-            "approval-refused",
-            withdrawn["why"].as_str().map(|why| json!({"value": why})),
-        ),
+        approval["author"].as_str().map(|by| json!({"value": by})),
+        taken.map(|at| json!({"value": "", "at": {"at": at, "as": "dated"}})),
+        withdrawn["why"].as_str().map(|why| json!({"value": why})),
     ];
-    let named = facts.into_iter().filter_map(|(id, fact)| {
-        let label = words.names.word(id);
-        let mut fact = fact.filter(|_| !label.is_empty())?;
-        fact["label"] = json!(label);
-        Some(fact)
-    });
+    let named = APPROVAL_FACTS
+        .into_iter()
+        .zip(facts)
+        .filter_map(|(id, fact)| {
+            let label = words.names.word(id);
+            let mut fact = fact.filter(|_| !label.is_empty())?;
+            fact["label"] = json!(label);
+            Some(fact)
+        });
     named.collect()
 }
 

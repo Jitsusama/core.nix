@@ -3828,8 +3828,8 @@ async fn arrival_asked_of_tern(skiff: &Shared<Memory>, refusal: Option<&str>) ->
 /// it nothing of.
 fn nothing_started_on_tern() -> String {
     format!(
-        "{}tern starts no arrival for skiff: nothing read here says the end that made \
-         tern told of a carry of {QUEST} from skiff to it",
+        "{}tern starts no arrival for skiff: nothing tern read says the end that made it \
+         told of a carry of {QUEST} from skiff to it",
         crate::wire::NOTHING_STARTED
     )
 }

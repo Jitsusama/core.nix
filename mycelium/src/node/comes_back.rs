@@ -571,14 +571,14 @@ impl<S: Store> Shared<S> {
         self.before_swept(&folder, &kept);
         let mut kept: HashMap<String, Line> =
             (kept.into_iter().map(|line| (line.id.clone(), line))).collect();
-        let seated = self.session_holds(&folder, &boot, sessions, &mut kept);
-        let seats: HashMap<&str, &str> = (kept.values())
-            .filter(|line| seated.contains(&line.id))
+        let stood_in = self.session_holds(&folder, &boot, sessions, &mut kept);
+        let in_hold: HashMap<&str, &str> = (kept.values())
+            .filter(|line| stood_in.contains(&line.id))
             .map(|line| (line.session.as_str(), line.id.as_str()))
             .collect();
         let (mut away, mut over) = (None, None);
         for line in kept.values() {
-            if seated.contains(&line.id) {
+            if stood_in.contains(&line.id) {
                 continue;
             }
             let Ok(lies) = hold::lies(&self.held, &line.id) else {
@@ -587,7 +587,7 @@ impl<S: Store> Shared<S> {
             // By its own hold alone: a session's id is its seat's own
             // word, so one said in another hold takes no line of a
             // hold that still lies here.
-            if let Some(newer) = seats.get(line.session.as_str()).filter(|_| !lies) {
+            if let Some(newer) = in_hold.get(line.session.as_str()).filter(|_| !lies) {
                 self.stands_in_newer(&folder, line, newer);
                 continue;
             }

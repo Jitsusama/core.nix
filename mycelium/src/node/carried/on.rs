@@ -114,7 +114,7 @@ impl<S: Store> Shared<S> {
     /// for the quest and from the shares [`Self::own_carrys_quest`]
     /// read. It is kept as carried by itself before it is told, as an
     /// ordered one is. What `going` holds is let go once the carry
-    /// has ended. `seated` is the fence this node said it started the
+    /// has ended. `kind` is the fence this node said it started the
     /// hold of a room's seat in, where its worker socket proved the
     /// seat by that hold ([`ForWhom::AHold`]), and none for a session
     /// that asks on the node's own socket. Its caller holds the lock
@@ -128,7 +128,7 @@ impl<S: Store> Shared<S> {
     /// this hour ([`Self::came_back_its_most`]).
     pub(in crate::node) async fn carry_its_own(
         &self,
-        (sessions, target, seated): (&[Session], &Session, Option<crate::declared::Kind>),
+        (sessions, target, kind): (&[Session], &Session, Option<crate::declared::Kind>),
         (address, said): (&str, &serde_json::Value),
         (shares, quest, recorded): (Arc<Places>, String, bool),
         (vouched, going): (Vouched, Option<Box<dyn Send>>),
@@ -144,7 +144,7 @@ impl<S: Store> Shared<S> {
         // this carry's, not passed over as an earlier one's.
         let began = jiff::Timestamp::now();
         let asks = asks_in(vouched.by, vouched.unfenced.is_some());
-        let for_whom = match seated {
+        let for_whom = match kind {
             Some(started) => ForWhom::AHold(asks, started),
             None => ForWhom::AnAgent(asks),
         };

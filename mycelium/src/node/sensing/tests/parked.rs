@@ -468,3 +468,57 @@ async fn a_unit_the_node_finds_unmoved_wakes_nothing_a_lane_moved() {
     );
     gathering.abort();
 }
+
+// A cell its host is waking hears what it senses by its own wait, so
+// a question asked of it too, at its park, is a turn spent for
+// nothing.
+#[tokio::test(start_paused = true)]
+async fn a_cell_already_waking_is_woken_by_no_move() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let dir = fs::canonicalize(dir.path()).expect("its real path");
+    let dir = dir.as_path();
+    let shared = sensing_node(dir);
+    let (open, why) = Open::read(shared.sensing.file.as_deref(), &shared.runs.declarers);
+    assert_eq!(why, None, "the node's table is taken");
+    let mine = format!("{TERN}/12");
+    let host = (70, 700);
+    hosts_above_a_bubblewrap(dir, host, "work-background", "cccccc", 71);
+    let mut running = presence("CCCCCC", Some(host), &[&mine]);
+    running["owner"]["host"] = json!("work-background");
+    running["fence"] = json!("none");
+    shared.store.start_here("cccccc", running, true);
+    shared.gather_senses_once(&open).await;
+    let (parked, wake) = parked_by_host(dir, "CCCCCC", "work-background", &[&mine]);
+    shared.store.start_here("cccccc", parked, false);
+    shared.gather_senses_once(&open).await;
+    let mut waking = presence("CCCCCC", None, &[&mine]);
+    waking["fence"] = json!("none");
+    waking["state"] = json!("listening");
+    shared.store.start_here("cccccc", waking, true);
+    shared.gather_senses_once(&open).await;
+    assert_eq!(
+        covered(&shared.sensing),
+        [format!("wanted:{mine}")],
+        "waking with its marker standing, it is held"
+    );
+    let gathering = tokio::spawn(shared.clone().gather_senses());
+    // The gathering takes its first turn, so what moves next comes after it.
+    tokio::time::sleep(Duration::from_secs(1)).await;
+
+    let moved = json!({"unit": mine, "fields": {"draft": "no"}});
+    let found = shared.sensing.tray.found("changes", &[moved], 2_000);
+    assert_eq!(
+        found.map(|found| found.moved),
+        Ok(1),
+        "what it senses moves"
+    );
+    // Past the most a wake is drawn off by.
+    tokio::time::sleep(Duration::from_secs(31)).await;
+    assert_eq!(
+        questions_to(&shared, "@CCCCCC").len(),
+        0,
+        "one already waking is woken by none"
+    );
+    assert!(!wake.exists(), "nor is its wake file written");
+    gathering.abort();
+}

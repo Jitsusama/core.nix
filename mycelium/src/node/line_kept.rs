@@ -121,7 +121,7 @@ pub(super) fn keepers_of<'a>(kept: &Kept, session: &str, ended: &'a [Line]) -> V
 /// stands in, and each hold lying here.
 #[derive(Debug, Default)]
 struct Found {
-    seats: BTreeSet<(String, Option<String>)>,
+    present: BTreeSet<(String, Option<String>)>,
     holds: BTreeSet<String>,
 }
 
@@ -138,7 +138,7 @@ impl JudgedBefore {
     /// lacked; `found` is the one before from here on either way.
     fn anew(&self, found: Found) -> bool {
         let mut last = self.last.lock().unwrap_or_else(PoisonError::into_inner);
-        let anew = !found.seats.is_subset(&last.seats) || !found.holds.is_subset(&last.holds);
+        let anew = !found.present.is_subset(&last.present) || !found.holds.is_subset(&last.holds);
         *last = found;
         anew
     }
@@ -159,12 +159,12 @@ impl<S: Store> Shared<S> {
     /// that falls before the minute's look.
     pub(super) fn keep_sessions_lines(&self, lying: &[hold::Held]) {
         let inner = self.lock();
-        let seats = (inner.state.each_session())
+        let present = (inner.state.each_session())
             .filter(|one| one.machine == self.machine && stands(one) && !hosted(one))
             .map(|one| (one.id.clone(), one.held.clone()))
             .collect();
         let holds = lying.iter().map(|hold| hold.id.clone()).collect();
-        if !self.kept_sessions.anew(Found { seats, holds }) {
+        if !self.kept_sessions.anew(Found { present, holds }) {
             return;
         }
         let sessions = inner.state.sessions();
@@ -180,10 +180,10 @@ impl<S: Store> Shared<S> {
         let named: Vec<(String, String)> = (kept.values())
             .map(|line| (line.session.clone(), line.id.clone()))
             .collect();
-        let unnamed = |hold: &hold::Held, seat: &Session| {
+        let unnamed = |hold: &hold::Held, there: &Session| {
             let named = named
                 .iter()
-                .filter(|(session, _)| session == easing::id(seat));
+                .filter(|(session, _)| session == easing::id(there));
             named.into_iter().all(|(_, id)| *id == hold.id)
         };
         self.session_where(&folder, &boot, &sessions, &mut kept, unnamed);
@@ -359,13 +359,13 @@ impl<S: Store> Shared<S> {
         let lying = hold::held(&self.held);
         // Read once for all the holds, under the book's own lock.
         let starters = self.starts.starters().but_shared(claims(sessions));
-        let mut seated = HashSet::new();
+        let mut stood_in = HashSet::new();
         for hold in &lying {
             let session = here(hold).or_else(|| self.resumed_alone(hold, &lying, sessions));
             let Some(session) = session else {
                 continue;
             };
-            seated.insert(hold.id.clone());
+            stood_in.insert(hold.id.clone());
             if !keeps(hold, session) {
                 continue;
             }
@@ -377,7 +377,7 @@ impl<S: Store> Shared<S> {
             self.keep_line(lines, &line);
             kept.insert(hold.id.clone(), line);
         }
-        seated
+        stood_in
     }
 
     /// The session `hold` runs though nothing seats it there, among
@@ -418,7 +418,7 @@ impl<S: Store> Shared<S> {
         (!twice).then_some(one)
     }
 
-    /// The line of `hold`, seen in `boot` with `seat` standing in it,
+    /// The line of `hold`, seen in `boot` with `one` standing in it,
     /// given the line kept of it `before`, if any: the fence it ran
     /// in never loosens, and the model's words stay as they were,
     /// while the same session stands there. Its starter is
@@ -432,14 +432,14 @@ impl<S: Store> Shared<S> {
         &self,
         boot: &str,
         hold: &hold::Held,
-        seat: &Session,
+        one: &Session,
         before: Option<&Line>,
         starter: Option<&str>,
     ) -> Line {
-        let session = easing::id(seat).to_owned();
+        let session = easing::id(one).to_owned();
         let before = before.filter(|line| line.session == session);
         // One it says that this build can't read is taken as strict.
-        let said = (seat.presence.get("fence"))
+        let said = (one.presence.get("fence"))
             .map(|kind| serde_json::from_value::<Kind>(kind.clone()).unwrap_or(Kind::Strict));
         let known = [
             said,
@@ -461,11 +461,11 @@ impl<S: Store> Shared<S> {
             boot: boot.to_owned(),
             since: hold.since.clone(),
             folder: hold.folder.clone(),
-            cwd: ran_in(seat),
+            cwd: ran_in(one),
             parked: hold.parked,
             session,
-            address: seat.address.clone(),
-            quest: seat.quest.clone(),
+            address: one.address.clone(),
+            quest: one.quest.clone(),
             ran,
             flags,
             ended: None,

@@ -403,19 +403,27 @@ pub(crate) fn is_set(value: &Value) -> bool {
 /// Where a session's first job waiting its turn stands in the machine's
 /// queue (Jobs.of), by pi's id for the session.
 pub fn in_line(jobs: &[Value], session: &str) -> Option<u64> {
-    if session.is_empty() {
-        return None;
-    }
-    jobs.iter()
-        .filter(|job| job.pointer("/owner/session").and_then(Value::as_str) == Some(session))
-        .find(|job| job.get("state").and_then(Value::as_str) == Some("waiting"))
-        .map(|job| job.get("place").and_then(Value::as_u64).unwrap_or(0))
+    let place = |job: &Value| job.get("place").and_then(Value::as_u64).unwrap_or(0);
+    waiting(jobs, session).next().map(place)
 }
 
-/// The same where the job says its place: a waiting job that says none
-/// waits all the same, and has no place in line to put in to words.
+/// The place of a session's first waiting job that says one: a waiting
+/// job that says none waits all the same, and has no place in line to
+/// put in to words.
 pub fn place_in_line(jobs: &[Value], session: &str) -> Option<u64> {
-    in_line(jobs, session).filter(|place| *place > 0)
+    waiting(jobs, session)
+        .filter_map(|job| job.get("place").and_then(Value::as_u64))
+        .find(|place| *place > 0)
+}
+
+/// A session's jobs waiting their turn, by pi's id for the session.
+fn waiting<'a>(jobs: &'a [Value], session: &'a str) -> impl Iterator<Item = &'a Value> {
+    jobs.iter()
+        .filter(move |job| {
+            let owner = job.pointer("/owner/session").and_then(Value::as_str);
+            !session.is_empty() && owner == Some(session)
+        })
+        .filter(|job| job.get("state").and_then(Value::as_str) == Some("waiting"))
 }
 
 /// A place in a line as it's said: 1 as "1st", 12 as "12th", 22 as "22nd".

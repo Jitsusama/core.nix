@@ -15,6 +15,7 @@ each a module of it:
 - `session.rs`: a session's record made its cell. What the cell says
   of it, who started it and who asked for it, and each address it
   goes by.
+- `session/`: the cases of `session.rs` that stand out of it.
 - `titled.rs`: what a network is called. What gives one a title, its
   team, its quest, its repository's own name or what most of a
   network of ties' cells share; else what is reckoned, its cells'

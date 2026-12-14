@@ -3662,6 +3662,41 @@ Provider {
             return;
         rowsKind.ask({ ask: "read", keys: [key] });
     }
+    // His Withdraw on a review a session approved for him: the ask its
+    // landing's record carries goes to the daemon whole, which steers the
+    // session that approved (modules/agents/src/approval.rs). Only his own
+    // Return sends it (Sprouting.fromJoel), since it speaks to the change's
+    // host in his name: asked from outside it is refused to the walk and
+    // said in the journal alone. Sent, the row says how it went once its
+    // session answers; refused, he is told why on the foot; and where no
+    // answer came, the daemon gone, the journal alone says it isn't known.
+    function withdrawReview(one) {
+        const launcher = provider.launcher ?? null;
+        const doing = Landed.withdrawal(one, Sprouting.fromJoel(launcher),
+            Words.of("verb:agents:landed:withdraw").said?.outside);
+        if (doing === null)
+            return;
+        if (doing.ask === undefined) {
+            launcher?.walkRefused(doing.refused);
+            console.info(`launcher: a review wasn't taken back: ${doing.refused}`);
+            return;
+        }
+        const said = Words.of("agents:landed").said ?? {};
+        const told = answer => {
+            const unsent = Landed.unsentOf(answer, said);
+            if (unsent === null)
+                console.info("launcher: a Withdraw got no answer from the agents daemon, so "
+                    + "whether the review was taken back isn't known: its row in Landed says "
+                    + "how it stands once its session answers");
+            else if (unsent !== "")
+                launcher.tellOnOpen([[one.name ?? one.what, unsent, Theme.alert]]);
+        };
+        // No daemon to ask is an answer of none, said as any that never came.
+        if (rowsKind)
+            rowsKind.ask(doing.ask, told);
+        else
+            told(null);
+    }
     // Joel's words on a landing go to the quest that landed it, or its
     // session, as a finding the agents daemon sends and keeps
     // (modules/agents/src/feedback.rs), so what he makes of it reaches
@@ -3915,6 +3950,7 @@ Provider {
         const said = Words.of("agents:landed").said ?? {};
         const clock = at => Moment.clock(new Date(at));
         const when = {
+            approval: said,
             clock: clock,
             day: at => When.day(at, Date.now(), {
                 yesterday: String(said.yesterday ?? ""),
@@ -4045,6 +4081,9 @@ Provider {
             : windowedBy(one) ? "session" : "";
         const parts = one => [
             one.url !== "" ? act("change", { later: true, run: toChange(one) }) : null,
+            Landed.withdrawOf(one) !== null ? act("withdraw", Object.assign({
+                run: () => provider.withdrawReview(one)
+            }, Words.ending("verb:agents:landed:withdraw"))) : null,
             windowed(one) ? act("session", { later: true, run: toSession(one) }) : null,
             act("feedback", {
                 ask: Words.of("verb:agents:landed:feedback").ask ?? "",

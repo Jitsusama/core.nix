@@ -10896,7 +10896,7 @@ mod tests {
         holding["leases"] = json!([]);
         lay(&presence, "s-held", &holding, false);
         lay(&presence, "s-other", &says("s-old"), false);
-        lay(&presence, "s-seat", &says("s-seat"), true);
+        lay(&presence, "s-anothers", &says("s-anothers"), true);
         assert_eq!(read_of_store(&store), ["s-old"], "and no other does");
         let said = said_with("is read as none, as each such file");
         assert_eq!(said, 1, "said once for them all");
@@ -10979,11 +10979,11 @@ mod tests {
         let mode = |path: &Path, mode: u32| {
             fs::set_permissions(path, fs::Permissions::from_mode(mode)).expect("its mode");
         };
-        let seats = json!({"session": "s-seat", "machine": "tern"});
-        lay(&presence, "s-seat", &seats, true);
+        let says = json!({"session": "s-own", "machine": "tern"});
+        lay(&presence, "s-own", &says, true);
         assert_eq!(
             read_of_store(&store),
-            ["s-seat"],
+            ["s-own"],
             "its own, read as it stands"
         );
         mode(&presence, 0o775);
@@ -10991,7 +10991,7 @@ mod tests {
         let closed = || said_with("read only from this node's own copy");
         assert_eq!(closed(), 1, "and the log says it is closed");
         mode(&presence, 0o755);
-        assert_eq!(read_of_store(&store), ["s-seat"], "its own again, it reads");
+        assert_eq!(read_of_store(&store), ["s-own"], "its own again, it reads");
         mode(&root, 0o775);
         assert_eq!(read_of_store(&store), [""; 0], "a shared root closes it");
         assert_eq!(closed(), 2, "said each time it turns");
@@ -11011,7 +11011,7 @@ mod tests {
         // Its own again, the copies go: one left would stand again,
         // were the folder shared once more, for a session let go since.
         mode(&root, 0o755);
-        assert_eq!(read_of_store(&store), ["s-near", "s-seat"], "as it stands");
+        assert_eq!(read_of_store(&store), ["s-near", "s-own"], "as it stands");
         assert!(!own.join("s-near.json").exists(), "its copy is let go");
         store.remove_presence("s-near", "tern").expect("let go");
         mode(&root, 0o775);
