@@ -10,9 +10,11 @@
   side is its row's own items, what needs him in the ink that row says it in; Code lists the
   door last inside its repository, after the repository's own rows; Return through one keeps
   where it was pressed; Its Cell is second among a row's acts, opens that cell's page, and is
-  absent where no address is known; a shut launcher watches nothing and no door says a row
-  it held, nor an opened one a repository's until its watch has answered; and Machine's
-  Cells, once an opening found cells here, stands unread wherever the launcher is, marked
-  as found by its place alone, and says its row again only in Machine by that opening's own
-  answer
+  absent where no address is known; Code lists the repository he is in again only where its
+  door says something else than it was listed saying; a shut launcher watches nothing and
+  no door says a row it held; opened again, a repository's door an earlier answer found
+  stands unread until this opening's answer, one no answer found isn't drawn, and one kept
+  is forgotten once an answer names no network of it; and Machine's Cells, once an opening
+  found cells here, stands unread wherever the launcher is, marked as found by its place
+  alone, and says its row again only in Machine by that opening's own answer
 ''

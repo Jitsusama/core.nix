@@ -62,17 +62,40 @@ Provider {
         const own = made?.verbs;
         if (row.kind !== "repository" || key === "" || typeof own !== "function")
             return made;
-        const inside = () => provider.doors?.withRepositoryDoor(own(), key) ?? own();
+        provider.doorKeys[made.servedKey] = key;
+        const inside = () => {
+            provider.doorListed[key] = provider.doorSaid(key);
+            return provider.doors?.withRepositoryDoor(own(), key) ?? own();
+        };
         return Object.assign(made, { verbs: inside, targets: inside });
     }
 
-    // The repository he's in is listed again as its cells move, so its
-    // door says how they stand now, and joins once Agents has answered.
+    // What the door of the repository keyed `key` says now, written out,
+    // and what each said as its repository was last listed, written in
+    // place so that listing one tells nothing.
+    function doorSaid(key) {
+        return JSON.stringify(provider.doors?.repositorySays(key) ?? null);
+    }
+    readonly property var doorListed: ({})
+    // The key each repository's door goes by, by the key its row is
+    // served by, which a step into it says.
+    readonly property var doorKeys: ({})
+
+    // The repository he's in is listed again as its door comes to say
+    // something else than it was listed saying, so it joins once Agents
+    // has answered and says how its cells stand now. Another network's
+    // movement lists nothing again, nor does his own under a search of the
+    // repository's files more than its door's line changes.
     Connections {
         target: provider.doors
 
         function onRepositoriesMoved() {
-            if (provider.filesAhead !== "")
+            if (provider.filesAhead === "")
+                return;
+            const key = (provider.launcher.held ?? [])
+                .map(step => provider.doorKeys[step.row?.servedKey ?? ""])
+                .find(known => known !== undefined);
+            if (key !== undefined && provider.doorSaid(key) !== provider.doorListed[key])
                 provider.changed();
         }
     }

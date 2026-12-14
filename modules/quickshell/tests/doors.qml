@@ -199,8 +199,19 @@ ShellRoot {
         settings: ({ name: "doors" })
         onRepositoriesMoved: root.moved += 1
     }
-    // How often Code was told a repository's door may have moved.
+    // How often Code was told a repository's door may have moved, and how
+    // often Code told the launcher its rows changed.
     property int moved: 0
+    property int relisted: 0
+    Connections {
+        target: theCode
+
+        function onChanged() {
+            root.relisted += 1;
+        }
+    }
+    // A repository no answer has ever named.
+    readonly property string gone: "github:joel/gone"
 
     // This machine's row in Machines, as its side says it.
     readonly property string harbour: "1 needs you \u00b7 5 cells \u00b7 19% of 16 cores"
@@ -319,7 +330,8 @@ ShellRoot {
         Expect.same("it opens this machine's page by the name the node calls it",
             [theLauncher.walked?.trail, theLauncher.walked?.spot], [["collection:agents",
                 "row:mycelium:machines", "machine:harbour"], ""]);
-        Expect.same("Tab and Ctrl+] keep where they left themselves", theLauncher.tagsBack, []);
+        Expect.same("followed by Ctrl+], the launcher keeps where it left by itself",
+            theLauncher.tagsBack, []);
         door.returns.run();
         Expect.same("Return through it keeps where it was pressed, as a row of its own",
             [door.returns.key, theLauncher.tagsBack.map(one => one.here)],
@@ -362,6 +374,18 @@ ShellRoot {
         Expect.same("the door comes after the repository's own rows",
             keys(doors.withRepositoryDoor([{ key: "pull" }, { key: "files" }], kelp)),
             ["pull", "files", `verb:code:cells:${kelp}`]);
+        const before = root.relisted;
+        listed(kelp);
+        doors.repositoriesMoved();
+        Expect.same("told a network moved with its door saying the same, Code lists nothing again",
+            root.relisted, before);
+        theCode.doorListed[kelp] = "null";
+        doors.repositoriesMoved();
+        Expect.same("and lists the repository he's in again where it was listed with no door",
+            root.relisted, before + 1);
+        doors.networkKept[gone] = "repo.gone";
+        Expect.same("a door kept from an earlier answer is forgotten once one names no network "
+            + "of it", [doors.repositoryDoor(gone), gone in doors.networkKept], [null, false]);
         moving.returns.run();
         Expect.same("it opens the cells of its network, under the network's page",
             [theLauncher.walked?.trail, theLauncher.tagsBack.length], [["collection:agents",
@@ -407,15 +431,21 @@ ShellRoot {
             [doors.repositoryDoor(kelp), doors.things.map(door => door.side)],
             [null, ["\u2026"]]);
         theLauncher.open = true;
-        Expect.same("opened again, a door waits for the watch's own answer",
-            doors.repositoryDoor(kelp), null);
+        const kept = doors.repositoryDoor(kelp);
+        Expect.same("opened again, a door an earlier answer found stands unread, so a way back "
+            + "finds its row, and opens the network it did", [kept?.key, kept?.side],
+            [`verb:code:cells:${kelp}`, "\u2026"]);
+        Expect.same("and one no answer found isn't drawn", doors.repositoryDoor(nets), null);
         wait("the doors again");
     }
 
-    // Opened again in Code, the door comes back once the watch answers.
+    // Opened again in Code, the door says its line once the watch answers.
     function again() {
-        if (doors.repositoryDoor(kelp) === null)
+        const door = doors.repositoryDoor(kelp);
+        if ((door?.side ?? "\u2026") === "\u2026")
             return;
+        Expect.same("its figures come with this opening's own answer", door.side,
+            "1 needs you \u00b7 1 stuck \u00b7 3 of 7 moving");
         Expect.same("the watches are held again", watching(),
             ["row of networks", "row of networks/rest/repository"]);
         theLauncher.held = [{ row: { key: "category:computer", category: { id: "computer" } } }];

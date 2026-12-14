@@ -1687,12 +1687,13 @@ Provider {
     // read, whether or not the shell holds a session of it, as a landing's cell may have
     // ended; to the page of the machine the node calls `name`; and to the cells of the
     // network the node calls `name`, which are its page's Cells, stepped to through that
-    // page so `-` climbs to it. None where the daemon serves no such part of the top.
+    // page so `-` climbs to it. None where the daemon serves no such part of the top. A
+    // name is written into a place as the daemon writes one (Mycelium.js's part).
     function cellWalk(address, name) {
         return places.cellWalk(address, name);
     }
     function machineWalk(name) {
-        return places.pageWalk("machines", `machine/${name}`, {
+        return places.pageWalk("machines", `machine/${Mycelium.part(name)}`, {
             key: `machine:${name}`,
             name: name,
             glyph: Theme.glyph.computer,
@@ -1703,7 +1704,7 @@ Provider {
         const walk = places.networkWalk(name);
         if (walk.length === 0)
             return [];
-        const page = `network/${name}`;
+        const page = `network/${Mycelium.part(name)}`;
         return walk.concat([places.partWalk(page, `lens/${page}`, {
             key: `row:${page}:cells`,
             name: Words.name("agents:cells"),

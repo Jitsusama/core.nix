@@ -13,17 +13,22 @@
 //   quest's session or an agent's window, holds the act Its Cell, which
 //   opens that cell's page.
 //
-// A door is followed as Ctrl+] is, by Return, Tab and Ctrl+] alike, so
-// Ctrl+O and Ctrl+T come back to the row it was pressed on and no place is
-// lost. One with nothing behind it isn't drawn: no row says "0 cells".
+// A door is followed as Ctrl+] is, by Return and Ctrl+] alike, so Ctrl+O
+// and Ctrl+T come back to the row it was pressed on and no place is lost.
+// Tab, which goes into a row's own parts, finds none in a door. One with
+// nothing behind it isn't drawn: no row says "0 cells".
 //
 // Each reads a place the agents daemon already serves, over a watch of its
 // own held only while its host shows: Machines while he's in Machine, and
 // Networks with its fold of repositories at rest while he's in Code. The
-// daemon makes a place once however many watch it, so a door costs no
-// making Agents doesn't already pay for, and a host draws its own rows at
-// once. A repository's door is last inside it, so it joins when the
-// answer comes and moves nothing. Machine's stands among Machine's rows,
+// daemon makes a place only while something watches it, so in a host
+// these three are made for the doors alone, as the realm moves, and each
+// is a connection more to the daemon for the shell's life; a host draws
+// its own rows at once all the same, and a door is made again, and its
+// host told, only as what it says changes. A repository's door is last
+// inside it, so it joins when the answer comes and moves nothing, and
+// one known from an earlier answer stands there unread until this one's,
+// so a way back finds the row it left. Machine's stands among Machine's rows,
 // and the launcher makes a step's rows before the step is held, so a row
 // offered only in Machine would join last at every opening: it's offered
 // wherever the launcher is, unread, once an opening found cells here, is
@@ -129,7 +134,7 @@ Provider {
     // Goes through a door: into Agents by the rows `walk` gives, made as
     // it's pressed since a walk offers its page to Agents, as one jump, so
     // Ctrl+O comes back in one. `tagged` keeps where it was pressed for
-    // Ctrl+T, which the launcher does itself for Tab and Ctrl+]. Where the
+    // Ctrl+T, which the launcher does itself for Ctrl+]. Where the
     // daemon serves no such part now, it lands in Agents itself rather
     // than nowhere, since a press must never do nothing.
     function through(walk, tagged) {
@@ -208,14 +213,26 @@ Provider {
     // node hasn't said this machine holds a cell.
     readonly property string machineKey: "cells:here"
     readonly property string unread: String(Words.of("agents").said?.unread ?? "")
-    readonly property var machineDoor: {
+    // What it says, written out: Machines tells every machine's row as its
+    // rate moves, and a door made anew each time would have the launcher
+    // join all its choices again for a row that says the same (it hears a
+    // source's rows change, not what they say). Empty where there's none.
+    readonly property string machineSays: {
         const name = provider.hereName;
         if (name === "")
-            return null;
+            return "";
         const row = Doors.hereOf(provider.fresh(machines));
+        return JSON.stringify({
+            name: name,
+            items: row === null ? [{ said: provider.unread }] : machines.itemsOf(row)
+        });
+    }
+    readonly property var machineDoor: {
+        if (provider.machineSays === "")
+            return null;
+        const says = JSON.parse(provider.machineSays);
         return Object.assign(provider.door(provider.machineKey, provider.machineKey,
-            row === null ? [{ said: provider.unread }] : machines.itemsOf(row),
-            agents => agents.machineWalk(name)), { placedOnly: true });
+            says.items, agents => agents.machineWalk(says.name)), { placedOnly: true });
     }
     things: machineDoor === null ? [] : [machineDoor]
     onThingsChanged: changed()
@@ -224,20 +241,40 @@ Provider {
     // network's row as Networks says it, or for one whose cells all rest
     // how many they are and when it was last heard from, as its fold
     // says it. It opens that network's cells. Null for a repository no
-    // cell works in, and until the watch has answered.
+    // cell works in. Until both watches of this opening have answered, one
+    // an earlier answer found stands unread, as Machine's does, so Ctrl+O
+    // back to it finds its row still there; any other is null till then.
     readonly property string repositoryVerb: "verb:code:cells"
-    function repositoryDoor(key) {
+    // The network each repository's door last opened, by the repository's
+    // key, kept for the shell's life and written in place, so keeping one
+    // tells nothing; forgotten once an answer holds no network of it.
+    readonly property var networkKept: ({})
+    // What a repository's door says now: the network it opens and its
+    // side's items, or null where it has none.
+    function repositorySays(key) {
         if (!provider.inCode)
             return null;
         const moving = Doors.networkOf(provider.fresh(networks), key);
         const row = moving ?? Doors.networkOf(provider.fresh(rested), key);
-        if (row === null)
-            return null;
+        if (row === null) {
+            if ([networks, rested].every(ready => ready.link?.answeredThisWatch === true))
+                delete provider.networkKept[key];
+            const kept = provider.networkKept[key];
+            return kept === undefined ? null
+                : { name: kept, items: [{ said: provider.unread }] };
+        }
         const counted = moving ? [] : rested.itemsOf({ side: (row.note ?? []).slice(0, 1) });
-        const name = String(row.held.name);
-        return provider.door(`${provider.repositoryVerb}:${key}`, provider.repositoryVerb,
-            counted.concat((moving ? networks : rested).itemsOf(row)),
-            agents => agents.networkCellsWalk(name));
+        provider.networkKept[key] = String(row.held.name);
+        return {
+            name: provider.networkKept[key],
+            items: counted.concat((moving ? networks : rested).itemsOf(row))
+        };
+    }
+    function repositoryDoor(key) {
+        const says = provider.repositorySays(key);
+        return says === null ? null
+            : provider.door(`${provider.repositoryVerb}:${key}`, provider.repositoryVerb,
+                says.items, agents => agents.networkCellsWalk(says.name));
     }
 
     // A repository's own `rows` with its door after them (Doors.js).

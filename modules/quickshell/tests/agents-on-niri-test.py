@@ -2927,7 +2927,8 @@ def test_machines_cells_is_a_door_to_this_machines_page_in_agents(shell: Shell) 
     shell.launcher_until(placed)
     shell.normal()
     shell.down_to("Cells")
-    assert "cell" in shell.showing()["selected"]["side"], shell.showing()["selected"]
+    # It stands unread from the opening's first frame, its figures a watch's answer later.
+    shell.launcher_until(lambda shown: "cell" in (shown["selected"] or {}).get("side", ""))
     shell.send_key("ret")
     shell.launcher_until(lambda shown: shown["held"] == ["agents", "Machines", name])
     shell.normal()
