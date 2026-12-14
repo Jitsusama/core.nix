@@ -82,12 +82,29 @@ const GAME_CONSOLE: &str = "game_console";
 /// calls it generic.
 const STEAM_DECK: &str = "steamdeck";
 
-/// Whether a device is a game console, by eero's kind or its own name.
+/// The kinds eero gives a device it doesn't know, where the name a
+/// device gives itself may say what it is.
+const UNKNOWN: [&str; 2] = ["generic", "unknown_computer"];
+
+/// Whether a device is a game console, by eero's kind, or by its own name
+/// where eero gives it no kind it knows: a host name is the device's own
+/// choice, so it never outranks a kind eero knows.
 fn a_game_console(kind: Option<&str>, hostname: Option<&str>) -> bool {
-    kind == Some(GAME_CONSOLE)
-        || hostname
-            .and_then(|name| name.get(..STEAM_DECK.len()))
-            .is_some_and(|start| start.eq_ignore_ascii_case(STEAM_DECK))
+    let named = hostname
+        .and_then(|name| name.get(..STEAM_DECK.len()))
+        .is_some_and(|start| start.eq_ignore_ascii_case(STEAM_DECK));
+    kind == Some(GAME_CONSOLE) || (named && kind.is_none_or(|kind| UNKNOWN.contains(&kind)))
+}
+
+/// The game consoles off the network, as eero lists them, the last on
+/// first; a device listed both on and off between two of eero's reads is
+/// on, so isn't among them.
+pub(crate) fn consoles_away(model: &HomeNetwork) -> impl Iterator<Item = &DeviceOff> {
+    model
+        .devices_off
+        .iter()
+        .filter(|device| a_game_console(device.kind.as_deref(), device.hostname.as_deref()))
+        .filter(|device| !model.devices.iter().any(|now| now.mac == device.mac))
 }
 
 /// The bands eero names a backhaul's radio by, each said as the node's
@@ -604,11 +621,13 @@ fn device_row(
         ),
         None => (items([this_machine, item(signal)]), items(link)),
     };
+    // Found by what it's marked as, so a Deck eero calls generic is found
+    // as a game console on, as it is away.
     let mut keywords: Vec<String> = [
         Some(device.mac.clone()),
         device.hostname.clone(),
         device.address.clone(),
-        Some(kind.replace('_', " ").trim().to_owned()),
+        Some(worded(marked)),
     ]
     .into_iter()
     .flatten()
@@ -633,16 +652,16 @@ fn device_row(
     })
 }
 
+/// eero's word for a kind as a person types it: "game console".
+fn worded(kind: &str) -> String {
+    kind.replace('_', " ").trim().to_owned()
+}
+
 /// The game consoles away that were last on `node`, or on no node eero
-/// lists where it's none, the last on first, as eero lists them. A
-/// device listed both on and off between two of eero's reads is on.
+/// lists where it's none, the last on first, as eero lists them.
 fn away(model: &HomeNetwork, node: Option<&Node>, words: &Words) -> Vec<Value> {
     let on = |device: &DeviceOff, one: &Node| device.node.as_deref() == Some(one.id.as_str());
-    model
-        .devices_off
-        .iter()
-        .filter(|device| a_game_console(device.kind.as_deref(), device.hostname.as_deref()))
-        .filter(|device| !model.devices.iter().any(|now| now.mac == device.mac))
+    consoles_away(model)
         .filter(|device| match node {
             Some(node) => on(device, node),
             None => !model.nodes.iter().any(|listed| on(device, listed)),
@@ -653,9 +672,10 @@ fn away(model: &HomeNetwork, node: Option<&Node>, words: &Words) -> Vec<Value> {
 
 /// A game console's row while it's off the network: away at its side,
 /// and after its name when it was last on and its model, so one put away
-/// reads as away rather than gone. It opens no drawer and no map, since
-/// eero says no more of it than this. No other device gone out is a row,
-/// since a phone's coming and going is no news.
+/// reads as away rather than gone. Its drawer says what eero still knows
+/// of it (drawers/away.rs); it holds no map, since the map draws only
+/// what's on. No other device gone out is a row, since a phone's coming
+/// and going is no news.
 fn away_row(device: &DeviceOff, words: &Words) -> Value {
     let last_on = device
         .last_active
@@ -664,14 +684,14 @@ fn away_row(device: &DeviceOff, words: &Words) -> Value {
         .map(|seconds| {
             time::said(
                 seconds * 1000,
-                Form::Came,
+                Form::Moment,
                 words.say("eero:device", "lastOn"),
             )
         });
-    let keywords: Vec<&str> = [
-        Some(device.mac.as_str()),
-        device.hostname.as_deref(),
-        Some("game console"),
+    let keywords: Vec<String> = [
+        Some(device.mac.clone()),
+        device.hostname.clone(),
+        Some(worded(GAME_CONSOLE)),
     ]
     .into_iter()
     .flatten()
@@ -682,6 +702,7 @@ fn away_row(device: &DeviceOff, words: &Words) -> Value {
         "thing": format!("eero:device:{}", device.mac), "place": PLACE, "kind": "device",
         "name": called::off(device, words.say("eero:device", "made")), "glyph": "gamepad",
         "hue": "machine", "depth": 1,
+        "drawer": drawers::away_key(&device.mac),
         "side": items([item(words.say("eero:device", "away"))]),
         "note": items(
             last_on
@@ -727,5 +748,5 @@ fn profile_row(model: &HomeNetwork, profile: &Profile, words: &Words) -> Value {
 }
 
 #[cfg(test)]
-#[path = "rows_tests.rs"]
+#[path = "rows_tests/mod.rs"]
 pub(crate) mod tests;
