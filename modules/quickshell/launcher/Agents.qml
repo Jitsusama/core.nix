@@ -3668,8 +3668,11 @@ Provider {
     // Return sends it (Sprouting.fromJoel), since it speaks to the change's
     // host in his name: asked from outside it is refused to the walk and
     // said in the journal alone. Sent, the row says how it went once its
-    // session answers; refused, he is told why on the foot; and where no
-    // answer came, the daemon gone, the journal alone says it isn't known.
+    // session answers; refused, he is told why on the foot. Where no
+    // daemon is connected nothing is written, and the journal says it
+    // wasn't sent; where one was and it went before answering, or
+    // answered neither that it was sent nor why not, the journal says it
+    // isn't known. Neither has a sentence for the foot.
     function withdrawReview(one) {
         const launcher = provider.launcher ?? null;
         const doing = Landed.withdrawal(one, Sprouting.fromJoel(launcher),
@@ -3685,17 +3688,18 @@ Provider {
         const told = answer => {
             const unsent = Landed.unsentOf(answer, said);
             if (unsent === null)
-                console.info("launcher: a Withdraw got no answer from the agents daemon, so "
-                    + "whether the review was taken back isn't known: its row in Landed says "
-                    + "how it stands once its session answers");
+                console.info("launcher: a Withdraw got no answer from the agents daemon that "
+                    + "says it was sent or why not, so whether the review was taken back "
+                    + "isn't known: its row in Landed says how it stands once its session "
+                    + "answers");
             else if (unsent !== "")
                 launcher.tellOnOpen([[one.name ?? one.what, unsent, Theme.alert]]);
         };
-        // No daemon to ask is an answer of none, said as any that never came.
-        if (rowsKind)
+        if (Landed.written(rowsKind))
             rowsKind.ask(doing.ask, told);
         else
-            told(null);
+            console.info("launcher: a Withdraw wasn't sent, the agents daemon not being "
+                + "connected: Withdraw on its row sends it once that daemon answers again");
     }
     // Joel's words on a landing go to the quest that landed it, or its
     // session, as a finding the agents daemon sends and keeps

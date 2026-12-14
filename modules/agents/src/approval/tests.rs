@@ -373,7 +373,7 @@ fn listed(records: &[Value]) -> Vec<&Value> {
 }
 
 #[test]
-fn its_return_opens_the_change_it_approved_where_its_landing_names_no_page() {
+fn its_return_opens_the_change_it_approved_ahead_of_a_page_its_landing_names() {
     let one = said(&json!({}));
     let session = presence(std::slice::from_ref(&one));
     let (records, _) = landed(
@@ -413,8 +413,7 @@ fn its_return_opens_the_change_it_approved_where_its_landing_names_no_page() {
             json!("https://example.org/core/pull/7")
         ),
         "a change named by no page a browser opens gives none, or its landing's own page \
-         where that names one; the page of the change it approved stands ahead of that, \
-         so Return opens what its drawer names"
+         where that names one; the page of the change it approved stands ahead of that"
     );
 }
 

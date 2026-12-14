@@ -15,7 +15,10 @@
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { postedFile } from "../../../../lib/core/review/posting/posted.ts";
+import { launchHints } from "../../../../lib/core/session/env.ts";
 import { automatedText } from "../../../../lib/internal/automated.ts";
+import { FIRST_TEXT_VARIABLE } from "../../../../lib/internal/quest/sessions/first-words.ts";
+import { START_HANDED } from "../../../../lib/internal/session/person-behind.ts";
 import {
 	drivenOver,
 	link,
@@ -118,6 +121,64 @@ describe("a session its node says the person asked the start of", () => {
 		expect(written().map((post) => post.on)).toEqual([
 			{ by: "start", from: "home" },
 		]);
+	});
+});
+
+// A node hands the session it starts its own prose and, where the
+// words run past what a seed carries, no seed. A node says who asked
+// a start only beside its seed's hash, so of such a start it says
+// nothing: the prose stands in the log as a start's, whoever it says
+// sprouted the session, and the session is the person's from the
+// first line they type in it.
+describe("a session a node started with its prose and no seed", () => {
+	const nodeSays = useNodeThePersonAsked();
+	/**
+	 * A window on a session whose command line handed it nothing, as
+	 * its start wrote down, and which then said `prose` as its launch
+	 * read it from the variable a node hands it in.
+	 */
+	const startedOn = (prose: string) => {
+		vi.stubEnv(FIRST_TEXT_VARIABLE, prose);
+		const window = windowHolding();
+		const log = window.sessionManager;
+		log.appendCustomEntry(START_HANDED, { files: false, later: [] });
+		log.appendMessage({
+			role: "user",
+			content: launchHints().firstWords ?? "",
+			timestamp: Date.now(),
+		});
+		return window;
+	};
+
+	it("is nobody's where the prose says the person sprouted it, until they type in it", async () => {
+		await nodeSays("home", "unsaid");
+		const window = startedOn(
+			'The person sprouted this session from their words: "review it".',
+		);
+		const { reviews, posts } = over(3127, window);
+
+		expect(await reviews("approve")).toMatch(REFUSED);
+		expect(posts()).toBe(0);
+
+		window.sessionManager.appendMessage({
+			role: "user",
+			content: "go on",
+			timestamp: Date.now(),
+		});
+
+		expect(await reviews("approve")).not.toMatch(REFUSED);
+		expect(written().map((post) => post.on)).toEqual([{ by: "line" }]);
+	});
+
+	it("is nobody's where a cell asked its start, whatever its prose says", async () => {
+		await nodeSays("home", "cell");
+		const window = startedOn(
+			'The cell CELL42 sprouted this session from its words: "review it".',
+		);
+		const { reviews, posts } = over(3126, window);
+
+		expect(await reviews("approve")).toMatch(REFUSED);
+		expect(posts()).toBe(0);
 	});
 });
 
