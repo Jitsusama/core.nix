@@ -15,6 +15,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { MeshState } from "../../../extensions/mesh-workflow/peer/mesh.ts";
 import { createSteerer } from "../../../extensions/mesh-workflow/peer/steerer.ts";
 import {
+	inOwnWords,
 	PERSON_ANSWERED,
 	talkedAt,
 } from "../../../lib/internal/priority/typed.ts";
@@ -94,17 +95,19 @@ function answered(
 	one: ReturnType<typeof sessionHolding>,
 	look: Look,
 	given: GivenAnswer,
+	over: { from?: string; file?: string } = {},
 ): void {
 	createSteerer(one.m).answerFromAway(
 		{
 			text: "",
 			act: "answer",
-			from: "joel",
+			from: over.from ?? "joel",
 			look: look.id,
 			given,
 			...(look.raised === undefined ? {} : { raised: look.raised }),
-			at: PICKED,
-			file: "f",
+			// The launcher writes no time: its file's name says when.
+			...(over.file === undefined ? { at: PICKED } : {}),
+			file: over.file ?? "f",
 			id: "a1",
 		},
 		inboxOf(folder(), ADDRESS),
@@ -129,6 +132,38 @@ describe("an answer of the person's own from away", () => {
 		const said = saidAnswered(one);
 		expect(said, "said once").toHaveLength(1);
 		expect(talkedAt(said[0])?.toISOString(), "when they picked").toBe(PICKED);
+		expect(said.map(inOwnWords), "a pick is no line of theirs").toEqual([
+			false,
+		]);
+	});
+
+	it("is dated by the name of its file where it says no time", () => {
+		const looks = folder();
+		const look = pointAt(looks, asking, { session: SESSION });
+		const one = sessionHolding(looks);
+
+		answered(
+			one,
+			look,
+			{ value: "Go Ahead" },
+			{ file: `${Date.parse(PICKED)}-ab12.json` },
+		);
+
+		expect(
+			saidAnswered(one).map((said) => talkedAt(said)?.toISOString()),
+		).toEqual([PICKED]);
+	});
+
+	// A peer's answer is told to the session as any answer is, and is
+	// no word of its person's.
+	it("is not said for an answer somebody else wrote", () => {
+		const looks = folder();
+		const look = pointAt(looks, asking, { session: SESSION });
+		const one = sessionHolding(looks);
+
+		answered(one, look, { value: "Go Ahead" }, { from: "P9R1KI" });
+
+		expect(saidAnswered(one)).toEqual([]);
 	});
 
 	it("is said for words of their own on a look that takes them", () => {
@@ -151,7 +186,7 @@ describe("an answer of the person's own from away", () => {
 
 		answered(one, look, { other: "go, but leave the title" });
 
-		expect(saidAnswered(one)).toHaveLength(1);
+		expect(saidAnswered(one).map(inOwnWords)).toEqual([true]);
 	});
 
 	// Opening a page is no answer to what a reply asked of them.
@@ -165,7 +200,10 @@ describe("an answer of the person's own from away", () => {
 		expect(saidAnswered(one)).toEqual([]);
 	});
 
-	it("is not said for an answer that nothing took", () => {
+	// A pick that comes for a look the session took back is told to it,
+	// since nothing else will act on it, and answers nothing the session
+	// asks now; a second such pick is taken by nothing.
+	it("is not said for a pick on a look the session took back", () => {
 		const looks = folder();
 		const look = pointAt(looks, asking, { session: SESSION });
 		withdrawLook(looks, { session: SESSION }, look.kind, look.target);
@@ -174,9 +212,6 @@ describe("an answer of the person's own from away", () => {
 		answered(one, look, { value: "Go Ahead" });
 		answered(one, look, { value: "Not Yet" });
 
-		expect(
-			saidAnswered(one),
-			"the first is told to the agent, the second taken by nothing",
-		).toHaveLength(1);
+		expect(saidAnswered(one)).toEqual([]);
 	});
 });

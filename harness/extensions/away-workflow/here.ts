@@ -76,9 +76,11 @@ export interface HereWants {
 	/**
 	 * Their line arrived, written at `at`: what asked for them is
 	 * answered. Answers with the kinds it ended, which leaves out one
-	 * that first stood after their words were written.
+	 * that first stood after their words were written. `awaited` is
+	 * whether they wait on the reply as on a typed line's: a pick's
+	 * reply answers no line of theirs, and is listed as none.
 	 */
-	wrote(at: number): readonly KeptKind[];
+	wrote(at: number, awaited?: boolean): readonly KeptKind[];
 	/** A run settled on `text` with them not away, in a session they can read. */
 	settled(ctx: ExtensionContext, text: string, now?: number): void;
 	/**
