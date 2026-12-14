@@ -517,6 +517,7 @@ pub(crate) mod tests {
         for none in [
             json!({"ask": "named"}),
             json!({"ask": "named", "network": 7}),
+            json!({"ask": "named", "network": ""}),
         ] {
             assert_eq!(
                 asks.answer(&none, 0),

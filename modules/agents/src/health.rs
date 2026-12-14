@@ -63,7 +63,18 @@ const CHECKS: [(&str, &str); 9] = [
 const OUT_OF_REACH: &str = "out of reach";
 
 /// How long a carry may be on its way before it is worth a look.
-pub const CARRY_LATE_MS: i64 = 10 * 60 * 1000;
+const CARRY_LATE_MS: i64 = 10 * 60 * 1000;
+
+/// Whether `carry` has been on its way, ordered or carrying, longer
+/// than it may be before it is worth a look, at `now_ms`. The one rule
+/// this check and the place it steps in to both read
+/// (`carried_place.rs`), so the row that warns and the carry marked
+/// there are never two.
+pub fn carry_late(carry: &Value, now_ms: i64) -> bool {
+    let ordered = clock::ms_of(&carry["at"]);
+    matches!(carry["state"].as_str(), Some("ordered" | "carrying"))
+        && ordered.is_some_and(|at| now_ms.saturating_sub(at) > CARRY_LATE_MS)
+}
 
 /// How one check reads, as its source judged it: how it stands, what its
 /// row says, and the place it steps in to where that isn't its usual.
@@ -467,13 +478,8 @@ fn carried(survey: &Survey, carries: &[Value]) -> Reading {
     if !failed.is_empty() {
         return Reading::new(Health::Bad, Spoken::dotted(&failed));
     }
-    let late = carries
-        .iter()
-        .filter(|carry| state(carry, "ordered") || state(carry, "carrying"))
-        .filter(|carry| {
-            let ordered = clock::ms_of(&carry["at"]);
-            ordered.is_some_and(|at| survey.now.saturating_sub(at) > CARRY_LATE_MS)
-        })
+    let late = (carries.iter())
+        .filter(|carry| carry_late(carry, survey.now))
         .count();
     if late > 0 {
         let said = counted("underWay", late).unwrap_or_default();
@@ -781,6 +787,29 @@ mod tests {
         assert_eq!(
             starts(survey.spoken, true),
             Reading::new(Health::Watch, "stopped")
+        );
+    }
+
+    #[test]
+    fn a_carry_is_late_past_ten_minutes_on_its_way_and_never_once_it_landed() {
+        let now = crate::contract::now_ms();
+        let late = |state: &str, at: &str| carry_late(&json!({"state": state, "at": at}), now);
+        assert!(
+            !late("carrying", "2026-12-14T11:50:00.000Z")
+                && !late("ordered", "2026-12-14T12:05:00Z"),
+            "ten minutes to the second is no look yet, nor is one stamped ahead"
+        );
+        assert!(
+            late("carrying", "2026-12-14T11:49:59.999Z") && late("ordered", "2026-12-14T09:00:00Z"),
+            "a moment past ten minutes is, ordered or carrying"
+        );
+        assert!(
+            !late("arrived", "2026-12-14T09:00:00Z") && !late("stuck", "2026-12-14T09:00:00Z"),
+            "one that landed or went wrong is not on its way"
+        );
+        assert!(
+            !late("carrying", "soon"),
+            "and one whose time can't be read isn't called late on no evidence"
         );
     }
 
