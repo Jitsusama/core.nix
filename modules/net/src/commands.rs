@@ -117,6 +117,7 @@ fn forget() -> Help {
         "forget",
         "unpair a HomeKit accessory, each side forgetting the other",
     )
+    .argument("[here]", "forget it here alone, where it can't be reached")
     .example(
         "net devices Hall forget",
         "the thermostat forgets this machine and takes a new pairing",
@@ -133,7 +134,12 @@ fn forget() -> Help {
     )
     .exit(
         Exit::Unavailable,
-        "there's no record of the home network yet",
+        "it can't be reached, so its pairing is kept, or there's no record yet",
+    )
+    .exit(Exit::TryAgain, "it broke off, so its pairing is kept")
+    .exit(
+        Exit::Refused,
+        "what answered isn't it, or it refused, so its pairing is kept",
     )
     .exit(Exit::Config, "XDG_RUNTIME_DIR isn't set")
 }

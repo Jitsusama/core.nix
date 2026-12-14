@@ -145,10 +145,12 @@ pub fn forget(mac: &str) -> io::Result<bool> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
-    fn pairing() -> Pairing {
+    /// A made-up pairing, which the minute's tests (`heard_tests.rs`)
+    /// keep too.
+    pub(crate) fn pairing() -> Pairing {
         Pairing {
             controller: Controller {
                 id: "0A1B2C3D-0000-0000-0000-000000000001".to_owned(),

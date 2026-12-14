@@ -424,6 +424,19 @@ fn an_accessory_under_another_name_than_it_paired_with_is_refused() {
 }
 
 #[test]
+fn an_accessory_that_no_longer_knows_this_machine_refuses_at_m4() {
+    // Paired with another controller since, as a reset and a fresh
+    // pairing leave it: it refuses net's proof in M4 rather than M2.
+    let (mut accessory, kept) = paired(&controller());
+    let missed = verify(&mut accessory, &controller(), &kept, &SystemRandom::new());
+    assert!(
+        matches!(missed, Err(Missed::Said(Missed::AUTHENTICATION))),
+        "it no longer knows this machine: {missed:?}"
+    );
+    assert_eq!(accessory.keys, None, "it left no session keys");
+}
+
+#[test]
 fn a_verify_answer_that_wont_open_is_refused() {
     let controller = controller();
     let (mut accessory, kept) = paired(&controller);

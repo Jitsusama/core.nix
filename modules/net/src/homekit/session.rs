@@ -6,7 +6,7 @@
 //! little-endian bytes, from zero (HAP's section 6.5.2).
 
 use std::io::{self, Read, Write};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use super::http::{self, Response};
 use super::pairing::{Exchange, Keys, opened, sealed};
@@ -25,6 +25,8 @@ pub struct Session<S> {
     heard: u64,
     /// How long a whole answer may take.
     whole: Duration,
+    /// When the answer being read must be whole by, while one is.
+    by: Option<Instant>,
 }
 
 fn counted(count: u64) -> [u8; 12] {
@@ -41,6 +43,7 @@ impl<S: Read + Write> Session<S> {
             sent: 0,
             heard: 0,
             whole: http::WHOLE,
+            by: None,
         }
     }
 
@@ -67,13 +70,46 @@ impl<S: Read + Write> Session<S> {
         self.stream.flush()
     }
 
+    /// How many bytes of `buffer` the stream filled before it ended, each
+    /// read checked against the answer's deadline, so a peer trickling a
+    /// byte inside each read's own wait is still held to the whole
+    /// answer's, inside a frame as between them.
+    fn filled(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+        let mut at = 0;
+        while at < buffer.len() {
+            if self.by.is_some_and(|by| Instant::now() >= by) {
+                return Err(io::Error::new(
+                    io::ErrorKind::TimedOut,
+                    format!(
+                        "its answer wasn't whole within {} seconds",
+                        self.whole.as_secs()
+                    ),
+                ));
+            }
+            match self.stream.read(&mut buffer[at..]) {
+                Ok(0) => break,
+                Ok(read) => at += read,
+                Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
+                Err(error) => return Err(error),
+            }
+        }
+        Ok(at)
+    }
+
     /// The plain bytes of the next frame the accessory sends; none at its
     /// end of the connection.
     pub fn receive(&mut self) -> io::Result<Vec<u8>> {
+        let cut = || {
+            io::Error::new(
+                io::ErrorKind::UnexpectedEof,
+                "the accessory stopped inside a frame",
+            )
+        };
         let mut length = [0; 2];
-        match self.stream.read_exact(&mut length) {
-            Err(error) if error.kind() == io::ErrorKind::UnexpectedEof => return Ok(Vec::new()),
-            other => other?,
+        match self.filled(&mut length)? {
+            0 => return Ok(Vec::new()),
+            2 => {}
+            _ => return Err(cut()),
         }
         let size = usize::from(u16::from_le_bytes(length));
         if size > FRAME {
@@ -83,7 +119,9 @@ impl<S: Read + Write> Session<S> {
             ));
         }
         let mut frame = vec![0; size + TAG];
-        self.stream.read_exact(&mut frame)?;
+        if self.filled(&mut frame)? < frame.len() {
+            return Err(cut());
+        }
         let plain =
             opened(&self.keys.read, counted(self.heard), &length, &frame).ok_or_else(|| {
                 io::Error::new(
@@ -100,8 +138,17 @@ impl<S: Read + Write> Session<S> {
     pub fn ask(&mut self, method: &str, path: &str, body: Option<&[u8]>) -> io::Result<Response> {
         let kind = body.map(|_| "application/hap+json");
         self.send(&http::request(method, path, kind, body.unwrap_or_default()))?;
+        self.answer()
+    }
+
+    /// The accessory's answer to what was just sent, whole within
+    /// `whole`, however its bytes trickle in.
+    fn answer(&mut self) -> io::Result<Response> {
         let whole = self.whole;
-        http::response(|| self.receive(), whole)
+        self.by = Some(Instant::now() + whole);
+        let answer = http::response(|| self.receive(), whole);
+        self.by = None;
+        answer
     }
 
     /// The stream under the session, for a test to read what was sent.
@@ -116,8 +163,7 @@ impl<S: Read + Write> Exchange for Session<S> {
     fn post(&mut self, path: &str, body: &[u8]) -> io::Result<Vec<u8>> {
         let request = http::request("POST", path, Some("application/pairing+tlv8"), body);
         self.send(&request)?;
-        let whole = self.whole;
-        let response = http::response(|| self.receive(), whole)?;
+        let response = self.answer()?;
         if response.status != 200 {
             return Err(io::Error::other(format!(
                 "it answered {path} with HTTP {}",
@@ -182,6 +228,57 @@ pub(crate) mod tests {
             b"",
             "then the connection ends"
         );
+    }
+
+    /// An accessory that sends a byte a millisecond, each well inside any
+    /// read's own wait, and takes whatever it's sent.
+    struct Trickling(Cursor<Vec<u8>>);
+
+    impl Read for Trickling {
+        fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+            std::thread::sleep(Duration::from_millis(1));
+            let end = buffer.len().min(1);
+            self.0.read(&mut buffer[..end])
+        }
+    }
+
+    impl Write for Trickling {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn a_frame_trickled_in_is_held_to_the_whole_answers_time() {
+        // One full frame, which a byte a millisecond takes a second to
+        // send: the answer's 20 ms is passed inside it.
+        let mut accessory = Session::new(Cursor::new(Vec::new()), mirrored());
+        accessory.send(&[b'a'; FRAME]).expect("sealed");
+        let mut wire = accessory.stream;
+        wire.set_position(0);
+        let mut ours =
+            Session::new(Trickling(wire), keys()).whole_within(Duration::from_millis(20));
+        let began = Instant::now();
+        let error = ours.ask("GET", "/accessories", None).expect_err("too slow");
+        assert_eq!(error.kind(), io::ErrorKind::TimedOut, "{error}");
+        assert!(
+            began.elapsed() < Duration::from_millis(500),
+            "it gave up inside the frame, not after it: {:?}",
+            began.elapsed()
+        );
+    }
+
+    #[test]
+    fn a_frame_cut_short_is_refused() {
+        let mut wire = sent(b"heat to 21");
+        wire.truncate(wire.len() - 1);
+        let mut theirs = Session::new(Cursor::new(wire), mirrored());
+        let error = theirs.receive().expect_err("cut short");
+        assert_eq!(error.kind(), io::ErrorKind::UnexpectedEof, "{error}");
     }
 
     #[test]

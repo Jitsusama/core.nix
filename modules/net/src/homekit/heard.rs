@@ -5,12 +5,13 @@
 //! house with none paired asks nothing.
 //!
 //! Each pairing is opened once while the daemon runs, so the minute
-//! doesn't start systemd-creds each time, and opened afresh after a
-//! verify it fails, since it may have been made again; one that won't
-//! open as a pairing isn't tried again until its file changes. Each
-//! accessory's last reading is kept, so a minute it's silent keeps what
-//! it last said with when it said it rather than dropping it from the
-//! record. Each step waits `HEARD`, as long as any other source's read.
+//! doesn't start systemd-creds each time, and opened afresh after the
+//! accessory says at verify that it no longer knows this machine, since
+//! it may have been paired again; one merely off or silent keeps it. One
+//! that won't open as a pairing isn't tried again until its file changes.
+//! Each accessory's last reading is kept, so a minute it's silent keeps
+//! what it last said with when it said it rather than dropping it from
+//! the record. Each step waits `HEARD`, as long as any other source's read.
 
 use std::collections::BTreeMap;
 use std::net::IpAddr;
@@ -20,8 +21,12 @@ use serde_json::Value;
 
 use super::kept::{self, Pairing};
 use super::thermostat::Thermostat;
-use super::{HEARD, read, unopened, verified};
+use super::{HEARD, read, unopened, verifying};
 use crate::television::kept::Unopened;
+
+/// What the minute's reasons call a paired accessory, which is a
+/// thermostat so far.
+const NAME: &str = "the thermostat";
 
 /// A thermostat's figures and when they were read.
 #[derive(Debug, Clone, PartialEq)]
@@ -50,10 +55,14 @@ pub struct Heard {
 }
 
 /// Each device eero lists on with an address, by its hardware address and
-/// that address; none for a record with no device list, which is no
-/// record of who's on.
+/// that address; none for a record with no device list, or an empty one,
+/// which is no record of who's on: a home with a thermostat paired has at
+/// least it and this machine on.
 fn on(eero: &Value) -> Option<Vec<(String, String)>> {
-    let devices = eero.get("devices")?.as_array()?;
+    let devices = eero
+        .get("devices")?
+        .as_array()
+        .filter(|devices| !devices.is_empty())?;
     Some(
         devices
             .iter()
@@ -123,24 +132,48 @@ pub fn paired(mac: &str) -> bool {
 /// The thermostat with hardware address `mac` as it says it is now, at
 /// `address`, read at `now`; its pairing opened once and kept in `heard`.
 pub fn read_now(heard: &mut Heard, mac: &str, address: &str, now: u64) -> Result<Reading, String> {
-    const NAME: &str = "the thermostat";
     let address: IpAddr = address
         .parse()
         .map_err(|_| format!("eero lists it at {address}, which isn't an address"))?;
+    let pairing = opened(heard, mac, || changed(mac), || kept::open(mac))?;
+    let mut session = match verifying(NAME, pairing, address, HEARD) {
+        Ok(session) => session,
+        Err(why) => {
+            if why.forgot_us() {
+                heard.pairings.remove(mac);
+            }
+            return Err(why.said(NAME).to_string());
+        }
+    };
+    let thermostat = read(NAME, &mut session).map_err(|failure| failure.to_string())?;
+    Ok(Reading {
+        thermostat,
+        read_at: now,
+    })
+}
+
+/// The pairing for `mac`, opened by `open` once and kept in `heard`. One
+/// that wouldn't open as a pairing is said so again, without opening it,
+/// until its file has changed, as `changed` tells; systemd-creds not
+/// answering may pass, so that's tried again the next minute.
+fn opened<'a>(
+    heard: &'a mut Heard,
+    mac: &str,
+    changed: impl FnOnce() -> Option<SystemTime>,
+    open: impl FnOnce() -> Result<Option<Pairing>, Unopened>,
+) -> Result<&'a Pairing, String> {
     if !heard.pairings.contains_key(mac) {
-        let changed = changed(mac);
+        let changed = changed();
         if let Some((at, why)) = heard.damaged.get(mac)
             && *at == changed
         {
             return Err(why.clone());
         }
-        let pairing = match kept::open(mac) {
+        let pairing = match open() {
             Ok(Some(pairing)) => pairing,
             Ok(None) => return Err("its pairing is gone".to_owned()),
             Err(why) => {
                 let said = unopened(NAME, &why).to_string();
-                // Only a file that won't open as a pairing stays so until
-                // it changes; systemd-creds not answering may pass.
                 if matches!(why, Unopened::Unsealed | Unopened::Unread) {
                     heard
                         .damaged
@@ -152,19 +185,7 @@ pub fn read_now(heard: &mut Heard, mac: &str, address: &str, now: u64) -> Result
         heard.damaged.remove(mac);
         heard.pairings.insert(mac.to_owned(), pairing);
     }
-    let pairing = &heard.pairings[mac];
-    let mut session = match verified(NAME, pairing, address, HEARD) {
-        Ok(session) => session,
-        Err(failure) => {
-            heard.pairings.remove(mac);
-            return Err(failure.to_string());
-        }
-    };
-    let thermostat = read(NAME, &mut session).map_err(|failure| failure.to_string())?;
-    Ok(Reading {
-        thermostat,
-        read_at: now,
-    })
+    Ok(&heard.pairings[mac])
 }
 
 /// When the pairing file for `mac` last changed, none where it can't be

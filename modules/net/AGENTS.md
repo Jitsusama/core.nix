@@ -221,12 +221,14 @@ the service to look at, and eero's devices stay as last read.
   source. Each minute the daemon asks each one eero lists on, at the
   address eero gives, over a session its pairing verifies afresh, and
   reads `/accessories` (`src/homekit/heard.rs`), each step held to 2 s
-  as a modem page is, and the whole of an answer to 6 s, so one that
-  half-answers holds the round no longer than any source. The pairing
-  is opened once while the daemon runs, and again after a verify it
-  fails, since it may have been made anew; one whose file won't open as
-  a pairing isn't tried again until the file changes. A minute eero's
-  record lists no devices asks none and forgets none.
+  as a modem page is, and the whole of an answer to 6 s, inside a frame
+  as between them, so one that half-answers holds the round no longer
+  than any source. The pairing is opened once while the daemon runs,
+  and again only after the accessory refuses verify's proof, since it
+  may have been paired anew; one merely off keeps it, so the minute
+  doesn't start systemd-creds. One whose file won't open as a pairing
+  isn't tried again until the file changes. A minute eero's record
+  lists no devices, or an empty list, asks none and forgets none.
   `src/sources/homekit.rs` makes eero's
   device for it a thermostat, its figures in °C whatever its screen
   shows. One heard once keeps its last reading while it's silent, or
@@ -331,7 +333,7 @@ Its tests talk to a TV played on a local socket without TLS
 
 ## HomeKit Accessories
 
-`net devices NAME pair [CODE]`, `net devices NAME forget` and
+`net devices NAME pair [CODE]`, `net devices NAME forget [here]` and
 `net devices NAME thermostat` (`src/homekit/`) pair a HomeKit accessory
 with this machine directly, as a controller of its own rather than
 through an Apple home, unpair it, and read or set a thermostat through
@@ -340,10 +342,14 @@ wait 20 s at each step, since pair-setup's proof is slow work for an
 accessory. `pair` with no code reads it from standard input, prompting
 when a person is there, so the code stays out of the shell's history
 and an agent can pipe it. `forget` removes this machine's pairing on
-the accessory, over a verified session, then the kept pairing; one that
-won't verify or won't open is forgotten here anyway, and the answer
-says to disconnect it on the accessory's screen. A pairing that merely
-can't be opened now, systemd-creds not answering, is never deleted.
+the accessory, over a verified session, then the kept pairing. One that
+refuses verify's proof, so no longer knows this machine, or a pairing
+that won't open, is forgotten here anyway, and the answer says to
+disconnect it on the accessory's screen. One that can't be reached, or
+what answers at its address but can't prove it's the accessory, keeps
+the pairing and fails, offering `forget here`, which forgets it here
+alone. A pairing that merely can't be opened now, systemd-creds not
+answering, is never deleted.
 They answer `net.paired/1` (`device`, `accessory`), `net.forgotten/1`
 (`device`, `accessory_forgot`, `why_not`) and `net.thermostat/1`
 (`device`, `temperature_c`,

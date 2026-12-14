@@ -147,6 +147,16 @@ fn a_minute_eero_cant_be_read_asks_none_and_forgets_none() {
         asked.is_empty(),
         "a record listing no devices said who isn't on: {asked:?}"
     );
+    let asked = ask(
+        &mut heard,
+        Some(&json!({"devices": []})),
+        thermostat_paired,
+        |_, _, _| panic!("a thermostat was asked of an empty device list"),
+    );
+    assert!(
+        asked.is_empty(),
+        "an empty device list said every thermostat gone: {asked:?}"
+    );
     let asked = ask(&mut heard, Some(&listed), thermostat_paired, |_, _, _| {
         Err("it broke off".to_owned())
     });
@@ -155,4 +165,74 @@ fn a_minute_eero_cant_be_read_asks_none_and_forgets_none() {
         Some(reading(21.5, 100)),
         "its last reading was forgotten"
     );
+}
+
+/// Tells a file's change time, made up: `at` seconds past the epoch.
+fn changed_at(at: u64) -> impl FnOnce() -> Option<SystemTime> {
+    move || Some(SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(at))
+}
+
+fn never_opened() -> Result<Option<Pairing>, Unopened> {
+    panic!("the pairing was opened again")
+}
+
+#[test]
+fn a_pairing_is_opened_once_and_kept() {
+    let mut heard = Heard::default();
+    let kept = kept::tests::pairing();
+    let first = opened(&mut heard, THERMOSTAT, changed_at(1), || {
+        Ok(Some(kept.clone()))
+    })
+    .expect("it opens")
+    .clone();
+    assert_eq!(first, kept, "the pairing opened is the one kept");
+    let again = opened(&mut heard, THERMOSTAT, changed_at(2), never_opened)
+        .expect("it's kept")
+        .clone();
+    assert_eq!(again, kept, "the next minute used the one it holds");
+}
+
+#[test]
+fn a_damaged_pairing_isnt_opened_again_until_its_file_changes() {
+    let mut heard = Heard::default();
+    let first = opened(&mut heard, THERMOSTAT, changed_at(1), || {
+        Err(Unopened::Unsealed)
+    })
+    .expect_err("damaged");
+    let again =
+        opened(&mut heard, THERMOSTAT, changed_at(1), never_opened).expect_err("still damaged");
+    assert_eq!(again, first, "the same file is said damaged as before");
+    let kept = kept::tests::pairing();
+    let mended = opened(&mut heard, THERMOSTAT, changed_at(2), || {
+        Ok(Some(kept.clone()))
+    })
+    .expect("a changed file is opened")
+    .clone();
+    assert_eq!(mended, kept, "the pairing made anew is used");
+    assert!(
+        heard.damaged.is_empty(),
+        "it's still held damaged: {:?}",
+        heard.damaged
+    );
+}
+
+#[test]
+fn systemd_creds_not_answering_is_tried_again_the_next_minute() {
+    let mut heard = Heard::default();
+    let unserved = opened(&mut heard, THERMOSTAT, changed_at(1), || {
+        Err(Unopened::Unserved)
+    })
+    .expect_err("unserved");
+    assert!(
+        heard.damaged.is_empty(),
+        "{unserved} was held as a damaged file"
+    );
+    let mut tried = false;
+    let kept = kept::tests::pairing();
+    opened(&mut heard, THERMOSTAT, changed_at(1), || {
+        tried = true;
+        Ok(Some(kept.clone()))
+    })
+    .expect("it opens now");
+    assert!(tried, "the same file wasn't tried again");
 }
