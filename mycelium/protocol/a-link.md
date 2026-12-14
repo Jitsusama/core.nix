@@ -1925,13 +1925,20 @@ The lines are:
     to that node, and the asking end says
     `{"Feed": {"ask", "feed"}}`, `feed` a `{"Piece": base64}` or
     `"End"` as at the socket, only against that word: one piece for
-    each, the first too. So a run the far node refused was sent none
-    of its input, one piece at most is on its way, and the end asked
-    waits on its node for none. A `Feed` said with no `FeedTaken`
+    each, the first too. So where the end asked says that word only
+    as its node takes a piece, a run the far node refused was sent
+    none of its input, one piece at most is on its way, and the end
+    asked waits on its node for none; a word said sooner is paid as
+    any other, since nothing tells the asking end which it is. A
+    `Feed` said with no `FeedTaken`
     before it stops the run, its asker told why. A `FeedTaken` said
     again is paid as a `fed` written again is (The Socket, `Carry`):
     nothing more while the asking end waits on its asker for the
     piece the first is owed, and the next piece once that one went.
+    An end of this build counts one piece owed however often it said
+    the word, so the piece a second word is paid reaches it out of
+    turn and stops the run, in words that say a piece was sent before
+    the end that runs it said it takes one.
     The asking end waits 180 seconds (`SILENT_AFTER`, the time a
     link may be silent) for each `FeedTaken`, the first from when it
     asks the run and each after from the piece it said, on a link
