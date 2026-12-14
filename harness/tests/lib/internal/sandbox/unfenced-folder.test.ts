@@ -229,6 +229,12 @@ describe("a working folder the sandbox won't let commands write", () => {
 			`in ${led}, which lies in ${join(home, ".local/state/tideline")}, a place it hides`,
 		);
 		expect(
+			emptiedFolder(join(home, ".local/state/tideline"), home, hides),
+			"the place itself",
+		).toBe(
+			`The fence runs no command in ${join(home, ".local/state/tideline")}, a place it hides: the command would find that folder empty. Start the session in the folder it works on.`,
+		);
+		expect(
 			emptiedFolder(join(home, ".local/state"), home, hides),
 			"a folder that holds the place",
 		).toBeUndefined();
@@ -248,6 +254,46 @@ describe("a working folder the sandbox won't let commands write", () => {
 			unfencedFolder(beside, home, ASKED, { mac: false, hides }),
 			"a folder beside it",
 		).toBeUndefined();
+	});
+
+	// A fenced command can lay a link where a hidden folder isn't there
+	// yet. The fence leaves such a link shown, or empties where it leads,
+	// and never the folders its target holds, so a link at a hidden place
+	// stops no command: one leading to the home would stop them all.
+	it("is no folder a link at a hidden place leads to or holds, and one in a place named past the home's link", () => {
+		const hides = [".local/state/tideline/", ".local/share/shoal/"];
+		const inside = join(home, ".local/state/tideline/skiff");
+		const work = join(home, "kestrel");
+		mkdirSync(inside, { recursive: true });
+		mkdirSync(work, { recursive: true });
+		mkdirSync(join(home, ".local/share"), { recursive: true });
+		symlinkSync(home, join(home, ".local/share/shoal"));
+
+		expect(emptiedFolder(home, home, hides), "the home").toBeUndefined();
+		expect(emptiedFolder(work, home, hides), "a folder in it").toBeUndefined();
+		expect(
+			emptiedFolder(join(home, ".local/share/shoal/kestrel"), home, hides),
+			"a folder named through the link",
+		).toBeUndefined();
+
+		const linked = join(dirname(home), "tern-home");
+		symlinkSync(home, linked);
+		try {
+			expect(
+				emptiedFolder(inside, linked, hides),
+				"a home named by its link, the folder as it really lies",
+			).toContain("a place it hides");
+			expect(
+				emptiedFolder(
+					join(linked, ".local/state/tideline/skiff"),
+					home,
+					hides,
+				),
+				"the folder named by the home's link, the home as it really lies",
+			).toContain("a place it hides");
+		} finally {
+			rmSync(linked);
+		}
 	});
 
 	it("is one holding or inside a path the fence hides or keeps read-only, and not a tree the work tool cut", () => {
