@@ -1017,9 +1017,13 @@ impl Engine {
         let known: Vec<String> = {
             let mut held = self.held();
             held.retain(|id, one| one.state != State::Waiting || ids.contains(id));
+            // Each such row is one that ended: an answer is owed only
+            // once its row was said ended, every end saying so before
+            // it answers, and a row that waits on a file gone went
+            // in the line above.
             for id in &gone {
                 if let Some(one) = held.get_mut(id) {
-                    one.freed = !matches!(one.state, State::Waiting | State::Releasing);
+                    one.freed = true;
                 }
             }
             let holds = held.iter().filter(|(_, one)| !one.freed);
@@ -1557,11 +1561,16 @@ impl Engine {
         said["started"] = json!(started);
         said["ended"] = json!(self.now());
         self.tell(6, &format!("{} {} {}", ask.id, state.name(), said["exit"]));
-        self.answer(&ask.id, &said);
+        // The row is said ended before the answer is tried, as every
+        // other end does it: an answer the folder doesn't take is owed
+        // from that moment, and a look that let it go for an ask gone
+        // found the row still releasing, which it must never give up,
+        // so the row kept its id for its five minutes.
         if let Some(one) = self.held().get_mut(&ask.id) {
             one.state = state;
             one.since_ms = self.now();
         }
+        self.answer(&ask.id, &said);
         self.changed();
     }
 
