@@ -21,7 +21,7 @@ use std::io::{self, BufRead, BufReader, Write};
 use std::os::unix::net::UnixStream;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
@@ -51,20 +51,29 @@ const SILENT: &str =
     "the node didn't answer in time; it may still start it, so look in Agents before asking again";
 
 /// The surface a sprout the shell asked comes from, as the node is told
-/// it. The node keeps the word only where it proves the asker is this
-/// daemon, in the unit and of the program the machine declares for it
-/// (mycelium's declared.rs), and this daemon says it only for an asker it
-/// proved itself (asker.rs), so the word reaches a start's record by two
-/// proofs and nothing an asker says.
+/// it. What the word says is that the shell's own process asked this
+/// daemon, which is what asker.rs proves of its peer, and the node keeps
+/// it only where it proves the asker is this daemon, in the unit and of
+/// the program the machine declares for it (mycelium's declared.rs). It
+/// says nothing an asker's own line says. Whether the ask was the
+/// person's own Return is the shell's to hold (the launcher's
+/// Sprouting.js refuses a walk from outside), and a start the shell's
+/// talk line or a link's offer began is the shell's as well.
 const LAUNCHER: &str = "launcher";
 
-/// How a node from before the word refuses a sprout that says its
-/// surface: as a request it can't read, naming the key, so nothing of it
-/// began (mycelium's wire/sprout.rs reads no key it doesn't know).
-const BEFORE_SURFACES: &str = "not a request: unknown field `surface`";
+/// How a node refuses a line it couldn't read as a request, whatever
+/// kept it from reading, so that nothing of it began. A node from before
+/// the word refuses a sprout that says its surface so: naming the key
+/// (mycelium's wire/sprout.rs reads no key it doesn't know), or, where
+/// the line's opening names a secret, in fixed words that name none
+/// (mycelium's node/secret.rs).
+const UNREAD: &str = "not a request";
 
-/// What the journal is told, once, where the node here is from before
-/// the word.
+/// The least the second ask waits, where the first left nothing.
+const LEAST: Duration = Duration::from_secs(1);
+
+/// What the journal is told, once, where the node here read the sprout
+/// only without the word.
 pub const UNSURFACED: &str = "agents: the node here reads no `surface` on a sprout, so the \
      launcher's new work is asked for again without it and starts as it did before, read \
      as the person's only by what they type to it: each start says the word first, so the \
@@ -169,16 +178,30 @@ fn named<'a>(said: &'a Value, field: &str) -> Result<Option<&'a str>, String> {
 /// told of in the journal once ([`UNSURFACED`]).
 pub fn answer(said: &Value, asker: Result<(), String>, node: Option<&Path>) -> Value {
     answered(said, asker, node, &mut |line| {
-        if !UNSURFACED_TOLD.swap(true, Ordering::Relaxed) {
-            eprintln!("{line}");
-        }
+        once(&UNSURFACED_TOLD, || eprintln!("{line}"));
     })
 }
 
-/// [`answer`], telling `told` each time the node asked is from before the
-/// word. The sprout is written with the surface the shell is; a node that
-/// refuses it for that key alone began nothing, so the same sprout is
-/// written once more without it, and starts as the launcher's did before.
+/// Does `say` the first time `told` is asked of, and never after.
+fn once(told: &AtomicBool, say: impl FnOnce()) {
+    if !told.swap(true, Ordering::Relaxed) {
+        say();
+    }
+}
+
+/// What a second ask may wait, `spent` of `patience` gone on the first,
+/// so the two end within the one wait the launcher is told of; a moment
+/// ([`LEAST`]) where nothing is left.
+fn left(patience: Duration, spent: Duration) -> Duration {
+    patience.saturating_sub(spent).max(LEAST)
+}
+
+/// [`answer`], telling `told` each time the node asked read the sprout
+/// only without its surface. The sprout is written with the surface the
+/// shell is; a node that couldn't read that line began nothing, so the
+/// same sprout is written once more without the word, and starts as the
+/// launcher's did before. The journal is told only where the node then
+/// read it, since a line it reads neither way says nothing of the word.
 /// No other answer is asked again, a silence least of all, since the
 /// work may have begun.
 fn answered(
@@ -199,11 +222,15 @@ fn answered(
     } else {
         PATIENCE
     };
-    let surfaced = asked(node, &surfaced(&request, LAUNCHER), patience);
-    let replied = match surfaced {
-        Ok(reply) if before_surfaces(&reply) => {
-            told(UNSURFACED);
-            asked(node, &request, patience)
+    let began = Instant::now();
+    let first = asked(node, &surfaced(&request, LAUNCHER), patience);
+    let replied = match first {
+        Ok(reply) if unread(&reply) => {
+            let again = asked(node, &request, left(patience, began.elapsed()));
+            if again.as_ref().is_ok_and(|reply| !unread(reply)) {
+                told(UNSURFACED);
+            }
+            again
         }
         other => other,
     };
@@ -232,12 +259,13 @@ fn surfaced(request: &Value, surface: &str) -> Value {
     surfaced
 }
 
-/// Whether `reply` is how a node from before the word refuses a sprout
-/// that says its surface ([`BEFORE_SURFACES`]), and no other refusal.
-fn before_surfaces(reply: &Value) -> bool {
+/// Whether `reply` is the node's own refusal of a line it couldn't read
+/// ([`UNREAD`]), and so of nothing begun: not one its judging made, nor
+/// another machine's it passes on, which has that machine's name ahead.
+fn unread(reply: &Value) -> bool {
     reply["Err"]
         .as_str()
-        .is_some_and(|why| why.starts_with(BEFORE_SURFACES))
+        .is_some_and(|why| why.starts_with(UNREAD))
 }
 
 /// The code and words of a refusal its judging made, as the node says
@@ -412,11 +440,10 @@ mod tests {
         }
     }
 
-    /// A node at a socket of its own, answering one line with `reply`,
-    /// and what it was asked.
     /// A node standing in at a socket named for `name`, which answers
-    /// each ask it is sent with the next of `replies`, hangs up once
-    /// they are spent and gives back the lines it was sent.
+    /// each ask it is sent with the next of `replies`, hanging up with
+    /// no word where that is empty, and gives back the lines it was sent
+    /// once they are spent.
     fn nodes(
         name: &str,
         replies: Vec<&'static str>,
@@ -431,7 +458,9 @@ mod tests {
                 let mut answering = stream.try_clone().expect("a stream to answer on");
                 let mut line = String::new();
                 BufReader::new(stream).read_line(&mut line).expect("a line");
-                writeln!(answering, "{reply}").expect("the sprout answered");
+                if !reply.is_empty() {
+                    writeln!(answering, "{reply}").expect("the sprout answered");
+                }
                 line
             });
             sent.collect()
@@ -516,56 +545,153 @@ mod tests {
         );
     }
 
-    #[test]
-    fn only_a_node_from_before_surfaces_is_asked_twice_and_told_of() {
-        let mut told = Vec::new();
-        let (socket, asked) = nodes("told", vec![BEFORE, STARTED]);
-        let answer = answered(&ask(&json!({})), Ok(()), Some(&socket), &mut |line| {
-            told.push(line.to_owned());
+    /// How such a node answers where the line's opening names a secret
+    /// (mycelium's node/secret.rs): in fixed words that name no key.
+    const BEFORE_NAMING_A_SECRET: &str = concat!(
+        r#"{"Err": "not a request: a line that named a secret's value "#,
+        r#"didn't read as one, and is quoted nowhere"}"#,
+    );
+
+    /// A line the node reads with the word or without it no better.
+    const NEVER_READ: &str = r#"{"Err": "not a request: unknown field `needs`, expected `words`"}"#;
+
+    /// Another machine's refusal as the node passes it on, its name ahead.
+    const QUOTED: &str =
+        r#"{"Err": "skiff said: not a request: unknown field `surface`, expected `words`"}"#;
+
+    /// What the launcher's plain ask is answered by the node at `socket`,
+    /// and how often the journal was told its one line.
+    fn told_of(socket: &Path) -> (Value, usize) {
+        let mut told = 0;
+        let answer = answered(&ask(&json!({})), Ok(()), Some(socket), &mut |line| {
+            assert_eq!(line, UNSURFACED, "the journal's one line");
+            told += 1;
         });
+        (answer, told)
+    }
+
+    /// The lines the node standing in at `socket` was sent, once it ends.
+    fn sent(socket: &Path, stood: thread::JoinHandle<Vec<String>>) -> Vec<Value> {
+        let lines = stood.join().expect("the node stood in");
+        let _ = std::fs::remove_file(socket);
+        let read = |line: &String| serde_json::from_str(line).expect("a line of JSON");
+        lines.iter().map(read).collect()
+    }
+
+    fn unsprouted(why: &str) -> Value {
+        json!({"error": {"code": "unsprouted", "message": why}})
+    }
+
+    #[test]
+    fn a_node_that_reads_the_sprout_only_without_its_surface_is_told_of_and_asked_so_anew() {
+        let started = json!({"sprouted": {"machine": "osprey", "held": "h1"}});
+        for (name, before) in [("told", BEFORE), ("secret", BEFORE_NAMING_A_SECRET)] {
+            let (socket, stood) = nodes(name, vec![before, STARTED, before, STARTED]);
+            let twice = [told_of(&socket), told_of(&socket)];
+            assert_eq!(
+                twice,
+                [(started.clone(), 1), (started.clone(), 1)],
+                "{name}: the work starts each time, and the journal is told of each"
+            );
+            let surfaced: Vec<bool> = sent(&socket, stood)
+                .iter()
+                .map(|line| line["Sprout"]["surface"] == "launcher")
+                .collect();
+            assert_eq!(
+                surfaced,
+                [true, false, true, false],
+                "{name}: each start says the word first, whatever the node made of the last"
+            );
+        }
+    }
+
+    #[test]
+    fn a_line_the_node_reads_neither_way_is_its_answer_and_told_of_nowhere() {
+        let (socket, stood) = nodes("neither", vec![NEVER_READ, NEVER_READ]);
+        let why = "not a request: unknown field `needs`, expected `words`";
         assert_eq!(
-            (&answer["sprouted"]["machine"], told),
-            (&json!("osprey"), vec![UNSURFACED.to_owned()]),
-            "the journal's line, once for the node met"
+            told_of(&socket),
+            (unsprouted(why), 0),
+            "the node's words, and no line saying it reads no surface, which isn't known"
         );
-        let _ = (
-            asked.join().expect("the node stood in"),
-            std::fs::remove_file(&socket),
+        assert_eq!(
+            sent(&socket, stood).len(),
+            2,
+            "asked with the word and without it"
         );
-        let unsprouted = |why: &str| json!({"error": {"code": "unsprouted", "message": why}});
-        let key = "not a request: unknown field `needs`, expected `words`";
-        let unproved = "skiff said: not a request: unknown field `surface`, expected `words`";
+    }
+
+    #[test]
+    fn a_node_that_took_the_sprout_and_hung_up_is_not_asked_again() {
+        // The start is there for an ask that must not come: one that did
+        // would be answered it, and the answer below would be no silence.
+        let (socket, stood) = nodes("hung", vec!["", STARTED]);
+        assert_eq!(
+            told_of(&socket),
+            (silent(), 0),
+            "silence is the answer, since the work may have begun"
+        );
+        // The case's own line ends the stand-in's wait.
+        let ended = asked(&socket, &json!("the case's own"), PATIENCE);
+        assert!(ended.is_ok(), "the stand-in answered the case's line");
+        let lines = sent(&socket, stood);
+        assert_eq!(
+            (lines.len(), &lines[1]),
+            (2, &json!("the case's own")),
+            "the sprout was sent once, and the next line is the case's"
+        );
+    }
+
+    #[test]
+    fn an_answer_the_node_made_of_a_sprout_it_read_is_asked_once() {
         let mut judged = unsprouted("say where it works");
         judged["error"]["refusal"] = json!("needs_folder");
+        let quoted = "skiff said: not a request: unknown field `surface`, expected `words`";
         let others = [
             (
-                STARTED.to_owned(),
+                STARTED,
                 json!({"sprouted": {"machine": "osprey", "held": "h1"}}),
             ),
-            (json!({"Err": key}).to_string(), unsprouted(key)),
             (
-                r#"{"Refused": {"code": "needs_folder", "why": "say where it works"}}"#.to_owned(),
+                r#"{"Refused": {"code": "needs_folder", "why": "say where it works"}}"#,
                 judged,
             ),
-            (json!({"Err": unproved}).to_string(), unsprouted(unproved)),
+            (QUOTED, unsprouted(quoted)),
         ];
         for (at, (reply, wanted)) in others.into_iter().enumerate() {
-            let mut told = 0;
-            let reply: &'static str = Box::leak(reply.into_boxed_str());
-            let (socket, asked) = nodes(&format!("other-{at}"), vec![reply]);
-            let answer = answered(&ask(&json!({})), Ok(()), Some(&socket), &mut |_| told += 1);
+            let (socket, stood) = nodes(&format!("other-{at}"), vec![reply]);
             // One asked again finds its node gone or silent, and says that
             // in place of the node's answer.
             assert_eq!(
-                (answer, told),
+                told_of(&socket),
                 (wanted, 0),
-                "any other answer is the answer, asked once and told of nowhere"
+                "reply {at} is the answer, and the journal is told nothing"
             );
-            let _ = (
-                asked.join().expect("the node stood in"),
-                std::fs::remove_file(&socket),
-            );
+            assert_eq!(sent(&socket, stood).len(), 1, "reply {at}: asked once");
         }
+    }
+
+    #[test]
+    fn the_journal_is_told_once_however_often_such_a_node_is_met() {
+        let (told, mut said) = (AtomicBool::new(false), 0);
+        for _ in 0..3 {
+            once(&told, || said += 1);
+        }
+        assert_eq!(said, 1, "told the first time, and never after");
+    }
+
+    #[test]
+    fn the_second_ask_waits_what_the_first_left_of_the_whole() {
+        let secs = Duration::from_secs;
+        assert_eq!(
+            [
+                left(secs(50), secs(20)),
+                left(secs(50), secs(50)),
+                left(secs(50), secs(70))
+            ],
+            [secs(30), LEAST, LEAST],
+            "what is left of the wait, and a moment where nothing is"
+        );
     }
 
     #[test]
