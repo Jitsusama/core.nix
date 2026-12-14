@@ -2,11 +2,14 @@
 //! ostioles: hello says the folder it follows answers; a window open
 //! before the daemon started is in its first answer; one opened after is
 //! told to a watch, as its own socket says it, nulls and all, under its
-//! own key; what a window says of itself anew is told; a window that
-//! ended, and one killed with its socket left behind, is told gone; the
-//! window touched last is listed first; a record said at one window's
-//! socket under another's key is no window's; and, started as systemd
-//! starts it, it answers on the socket handed to it.
+//! own key; what a window says of itself anew is told; a window whose
+//! socket went, and one killed with its socket left behind, is told gone;
+//! the window touched last is listed first; a record said at one window's
+//! socket under another's key is no window's, and neither is a socket
+//! named for a process other than the one that listens on it; a window
+//! that never answers holds up no answer; a folder that can't be watched
+//! is said so; and, started as systemd starts it, it answers on the
+//! socket handed to it.
 //!
 //! A window standing in is this test program run again as a process of
 //! its own (`a_window_standing_in`), since a window's socket is named for
@@ -15,6 +18,7 @@
 //! socket of its own number in the folder it's told, and takes one ask no
 //! ostiole does, `says`, by which a case moves what it says of itself.
 
+use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -34,6 +38,10 @@ const WINDOWS: &str = "OSTIOLES_TEST_WINDOWS";
 /// and process: JSON, a field named `key` said in place of its own.
 const SAYS: &str = "OSTIOLES_TEST_SAYS";
 
+/// Names the process a window standing in names its socket and its key
+/// for, where that is to be another's than its own.
+const NAMED_FOR: &str = "OSTIOLES_TEST_NAMED_FOR";
+
 /// A window as its own socket's hello names it.
 const WINDOW: Domain = Domain {
     name: "ostiole-window",
@@ -50,7 +58,10 @@ fn a_window_standing_in() {
     let Some(folder) = std::env::var_os(WINDOWS) else {
         return;
     };
-    let process = std::process::id();
+    let process = match std::env::var(NAMED_FOR) {
+        Ok(named) => named.parse().expect("a process is named by its number"),
+        Err(_) => std::process::id(),
+    };
     let says = std::env::var(SAYS).expect("a window standing in is told what it says");
     let says = serde_json::from_str(&says).expect("what it says is JSON");
     let record = Arc::new(Mutex::new(said_first(process, &says)));
@@ -116,6 +127,8 @@ fn on(address: &str, touched: u64) -> Value {
 /// A window standing in, killed once it's dropped.
 struct Window {
     child: Child,
+    /// The process its socket and its key are named for.
+    named: u32,
     socket: PathBuf,
 }
 
@@ -123,27 +136,46 @@ impl Window {
     /// A window opened in `windows` that says `says` of itself, once its
     /// socket is there.
     fn open(windows: &Path, says: &Value) -> Window {
-        let child = Command::new(std::env::current_exe().expect("this test has a path"))
+        Window::started(windows, says, None)
+    }
+
+    /// A program that is no window of `process`'s, which lays a socket
+    /// in `windows` under that process's number and says `says` there
+    /// under its key.
+    fn posing_as(windows: &Path, process: u32, says: &Value) -> Window {
+        Window::started(windows, says, Some(process))
+    }
+
+    fn started(windows: &Path, says: &Value, posing_as: Option<u32>) -> Window {
+        let mut command = Command::new(std::env::current_exe().expect("this test has a path"));
+        command
             .args([STANDING_IN, "--exact", "--ignored", "--quiet"])
             .env(WINDOWS, windows)
             .env(SAYS, says.to_string())
-            .stdout(Stdio::null())
-            .spawn()
-            .expect("a window standing in starts");
-        let socket = windows.join(child.id().to_string());
-        let window = Window { child, socket };
+            .stdout(Stdio::null());
+        if let Some(process) = posing_as {
+            command.env(NAMED_FOR, process.to_string());
+        }
+        let child = command.spawn().expect("a window standing in starts");
+        let named = posing_as.unwrap_or(child.id());
+        let socket = windows.join(named.to_string());
+        let window = Window {
+            child,
+            named,
+            socket,
+        };
         until("the window's socket never came", || window.socket.exists());
         window
     }
 
     /// The key its record is served by.
     fn key(&self) -> String {
-        format!("window:{}", self.child.id())
+        format!("window:{}", self.named)
     }
 
     /// Its record whole, as it says it once it says `says`.
     fn record(&self, says: &Value) -> Value {
-        said_first(self.child.id(), says)
+        said_first(self.named, says)
     }
 
     /// Has it say `fields` of itself from now.
@@ -153,10 +185,10 @@ impl Window {
         assert_eq!(said["said"], true, "the window took what it says: {said}");
     }
 
-    /// Ends it as an ostiole ends by itself: its socket goes, then it.
-    fn ends(mut self) {
+    /// Takes its socket away, as an ostiole does as it ends, while it
+    /// runs on and keeps every connection it has.
+    fn takes_its_socket_away(&self) {
         std::fs::remove_file(&self.socket).expect("its socket goes");
-        self.is_killed();
     }
 
     /// Kills it outright, its socket left where it was, and waits for it
@@ -308,7 +340,11 @@ fn what_a_window_says_anew_is_told() {
     window.says(&turned);
 
     let told = client.changed(&window.key());
-    assert_eq!(told["shows"], Value::Null, "the cell it shows: {told}");
+    assert_eq!(
+        told.get("shows"),
+        Some(&Value::Null),
+        "the cell it shows, said as none and not left out: {told}"
+    );
     assert_eq!(told["opening"], "B3QV1X", "the cell it opens: {told}");
     assert_eq!(told["touched"], 6000, "when it was touched: {told}");
     assert_eq!(
@@ -319,16 +355,19 @@ fn what_a_window_says_anew_is_told() {
 }
 
 #[test]
-fn a_window_that_ended_is_told_gone() {
-    let running = Running::start("ended");
+fn a_window_whose_socket_went_is_told_gone_though_it_runs_on() {
+    let running = Running::start("went");
     let (mut client, _) = running.watching();
     let window = Window::open(&running.windows(), &on("K7QF2M", 5000));
-    let key = window.key();
-    client.changed(&key);
+    client.changed(&window.key());
 
-    window.ends();
+    window.takes_its_socket_away();
 
-    assert_eq!(client.gone(), [json!(key)], "the window that ended");
+    assert_eq!(
+        client.gone(),
+        [json!(window.key())],
+        "the window whose socket went"
+    );
 }
 
 #[test]
@@ -379,6 +418,59 @@ fn a_record_under_another_windows_key_is_no_windows() {
         running.listed().contains(&window.key())
     });
     assert_eq!(running.listed(), [window.key()]);
+}
+
+#[test]
+fn a_socket_named_for_another_process_is_no_windows() {
+    let running = Running::start("anothers-name");
+    // This test's own process lives, and is no window.
+    let _posing = Window::posing_as(&running.windows(), std::process::id(), &on("K7QF2M", 9000));
+    let window = Window::open(&running.windows(), &on("B3QV1X", 5000));
+
+    // The one posing opened first and was touched last, so it would be
+    // listed by now, and ahead, were it listed at all.
+    until(
+        "the window that listens at its own name was never listed",
+        || running.listed().contains(&window.key()),
+    );
+    assert_eq!(running.listed(), [window.key()]);
+}
+
+#[test]
+fn a_window_that_never_answers_holds_up_no_answer() {
+    // A socket this test's own process listens on and never answers.
+    let (running, _silent) = Running::through("silent", &[], |windows| {
+        std::fs::create_dir_all(windows).expect("the windows' folder is made");
+        UnixListener::bind(windows.join(std::process::id().to_string()))
+            .expect("a socket is made there")
+    });
+
+    let said = running
+        .daemon
+        .client()
+        .ask(&json!({"id": 1, "ask": "list", "kind": "window"}));
+
+    assert_eq!(said["records"], json!([]), "what it was answered: {said}");
+}
+
+#[test]
+fn a_folder_that_cant_be_watched_is_said_so() {
+    // A file where the folder's own folder would be, so none can be made.
+    let (running, ()) = Running::through("unwatched", &[], |windows| {
+        let above = windows.parent().expect("the folder is in another");
+        std::fs::write(above, "").expect("a file is left in its place");
+    });
+
+    let mut client = running.daemon.client();
+    let hello = client.ask(&json!({"id": 1, "ask": "hello"}));
+    let listed = client.ask(&json!({"id": 2, "ask": "list", "kind": "window"}));
+
+    assert_eq!(
+        hello["sources"],
+        json!({"windows": "not answering"}),
+        "how the windows' folder stands: {hello}"
+    );
+    assert_eq!(listed["records"], json!([]), "what it lists: {listed}");
 }
 
 #[test]

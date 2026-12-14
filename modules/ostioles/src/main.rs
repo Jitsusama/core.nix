@@ -30,13 +30,12 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
 
 use daemon_serve::serve::{self, Shared};
 use ostioles::Heard;
-use ostioles::follows::{self, Window};
+use ostioles::follows::{self, Stop, Window};
 use ostioles::held::Windows;
 use ostioles::interface::DOMAIN;
 use serde_json::{Value, json};
@@ -124,7 +123,7 @@ struct Daemon {
     folder: Folder,
     windows: Windows,
     /// What stops each window's following once its socket went.
-    stops: BTreeMap<u32, Arc<AtomicBool>>,
+    stops: BTreeMap<u32, Arc<Stop>>,
     /// Where each following hands what it hears.
     tell: Sender<Heard>,
 }
@@ -173,7 +172,7 @@ impl Daemon {
         let Some(turn) = self.windows.found(process) else {
             return;
         };
-        let stop = Arc::new(AtomicBool::new(false));
+        let stop = Arc::new(Stop::default());
         self.stops.insert(process, Arc::clone(&stop));
         let window = Window {
             socket: self.sockets.join(process.to_string()),
@@ -181,13 +180,19 @@ impl Daemon {
             turn,
             stop,
         };
-        follows::follow(window, self.tell.clone());
+        if let Err(why) = follows::follow(window, self.tell.clone()) {
+            eprintln!(
+                "<3>ostioles: the window of process {process} isn't followed, since no \
+                 thread could be started for it: {why}"
+            );
+            self.went(process);
+        }
     }
 
     /// Lets the window of `process` go, its socket having gone.
     fn went(&mut self, process: u32) {
         if let Some(stop) = self.stops.remove(&process) {
-            stop.store(true, Ordering::Relaxed);
+            stop.now();
         }
         self.windows.went(process);
     }
@@ -306,5 +311,108 @@ mod tests {
         let refused = asked(&words(&["socket"]), None).err();
 
         assert_eq!(refused.map(|failure| failure.exit), Some(Exit::Config));
+    }
+
+    #[test]
+    fn the_windows_flag_with_no_folder_after_it_is_asked_wrongly() {
+        let refused = asked(
+            &words(&["socket", "--windows"]),
+            Some("/run/user/1000".into()),
+        )
+        .err();
+
+        assert_eq!(
+            refused.map(|failure| failure.exit),
+            Some(Exit::Usage),
+            "the login's folder was followed in place of the one meant"
+        );
+    }
+
+    #[test]
+    fn a_word_past_the_socket_is_asked_wrongly() {
+        let refused = asked(
+            &words(&["socket", "/tmp/windows"]),
+            Some("/run/user/1000".into()),
+        )
+        .err();
+
+        assert_eq!(
+            refused.map(|failure| failure.exit),
+            Some(Exit::Usage),
+            "a word it takes nothing by was passed over"
+        );
+    }
+
+    /// A daemon that has heard nothing yet, over a folder no socket is
+    /// in, so each window it's told of is found and its following ends
+    /// by itself.
+    fn daemon() -> Daemon {
+        // What its followings hand on is heard by no loop here.
+        let (tell, _) = mpsc::channel();
+        Daemon {
+            sockets: PathBuf::from("/nowhere/portal/windows"),
+            folder: Folder::Starting,
+            windows: Windows::default(),
+            stops: BTreeMap::new(),
+            tell,
+        }
+    }
+
+    #[test]
+    fn nothing_is_settled_until_the_folder_says_what_is_in_it() {
+        let mut daemon = daemon();
+        assert!(!daemon.settled(), "it settled having heard nothing");
+        assert_eq!(daemon.sources(), json!({"windows": {"state": "starting"}}));
+
+        daemon.take(Heard::Open(Vec::new()));
+
+        assert!(
+            daemon.settled(),
+            "a folder with no window in it is all heard"
+        );
+        assert_eq!(daemon.sources(), json!({"windows": {"state": "answering"}}));
+    }
+
+    #[test]
+    fn a_window_found_is_waited_on_until_its_watch_says_or_ends() {
+        let mut daemon = daemon();
+
+        daemon.take(Heard::Open(vec![7]));
+        assert!(
+            !daemon.settled(),
+            "it settled before its one window was heard"
+        );
+        daemon.take(Heard::Ended {
+            process: 7,
+            turn: 1,
+        });
+
+        assert!(daemon.settled(), "a window whose watch ended is heard");
+    }
+
+    #[test]
+    fn a_folder_listed_anew_lets_go_what_is_no_longer_in_it() {
+        let mut daemon = daemon();
+        daemon.take(Heard::Open(vec![7, 8]));
+
+        daemon.take(Heard::Open(vec![8, 9]));
+
+        assert_eq!(daemon.windows.followed(), [8, 9]);
+    }
+
+    #[test]
+    fn a_folder_that_cant_be_watched_is_said_with_why_and_holds_up_no_answer() {
+        let mut daemon = daemon();
+
+        daemon.take(Heard::Unwatched("the folder is a link".to_owned()));
+
+        assert_eq!(
+            daemon.sources(),
+            json!({"windows": {"state": "not answering", "reason": "the folder is a link"}})
+        );
+        assert!(
+            daemon.settled(),
+            "a folder that can't be watched is all heard"
+        );
     }
 }

@@ -122,7 +122,95 @@ pub fn process_of(name: &str) -> Option<u32> {
 
 #[cfg(test)]
 mod tests {
+    use std::os::unix::fs::PermissionsExt;
+    use std::sync::mpsc;
+
     use super::*;
+
+    /// How long a case waits on the folder's watch, which says what is
+    /// in a folder as soon as it has listed it, however busy the host
+    /// is; only a case that fails waits it out.
+    const WAITS: Duration = Duration::from_secs(10);
+
+    /// A place of a case's own, with nothing in it.
+    fn place(case: &str) -> PathBuf {
+        let place = std::env::temp_dir().join(format!("ostioles-w-{case}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&place);
+        std::fs::create_dir_all(&place).expect("the case's place is made");
+        place
+    }
+
+    #[test]
+    fn a_folder_that_isnt_there_is_made_the_accounts_alone() {
+        let folder = place("made").join("portal/windows");
+        let (to, heard) = mpsc::channel();
+
+        watch(folder.clone(), to);
+
+        let first = heard
+            .recv_timeout(WAITS)
+            .expect("the watch says how it stands");
+        assert!(
+            matches!(&first, Heard::Open(open) if open.is_empty()),
+            "{first:?}"
+        );
+        let mode = std::fs::metadata(&folder)
+            .expect("it was made")
+            .permissions()
+            .mode();
+        assert_eq!(
+            mode & 0o777,
+            0o700,
+            "its mode, in octal: {:o}",
+            mode & 0o777
+        );
+    }
+
+    #[test]
+    fn a_folder_found_open_to_others_is_made_the_accounts_alone() {
+        let folder = place("looser").join("windows");
+        std::fs::create_dir(&folder).expect("the folder is made");
+        std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(0o755))
+            .expect("it is opened to others");
+        let (to, heard) = mpsc::channel();
+
+        watch(folder.clone(), to);
+
+        heard
+            .recv_timeout(WAITS)
+            .expect("the watch says how it stands");
+        let mode = std::fs::metadata(&folder)
+            .expect("it is there")
+            .permissions()
+            .mode();
+        assert_eq!(
+            mode & 0o777,
+            0o700,
+            "its mode, in octal: {:o}",
+            mode & 0o777
+        );
+    }
+
+    #[test]
+    fn a_link_where_the_folder_would_be_is_not_watched() {
+        let place = place("link");
+        let elsewhere = place.join("elsewhere");
+        std::fs::create_dir(&elsewhere).expect("another folder is made");
+        std::fs::write(elsewhere.join("4312"), "").expect("a name is left there");
+        let folder = place.join("windows");
+        std::os::unix::fs::symlink(&elsewhere, &folder).expect("a link is laid");
+        let (to, heard) = mpsc::channel();
+
+        watch(folder, to);
+
+        let first = heard
+            .recv_timeout(WAITS)
+            .expect("the watch says how it stands");
+        assert!(
+            matches!(first, Heard::Unwatched(_)),
+            "a folder somebody else chose the place of was watched: {first:?}"
+        );
+    }
 
     #[test]
     fn a_socket_is_named_for_its_process() {

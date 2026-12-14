@@ -320,4 +320,16 @@ mod tests {
 
         assert_eq!(keys(&windows), ["window:2", "window:1"]);
     }
+
+    #[test]
+    fn a_window_that_says_no_whole_number_of_when_is_served_after_those_that_do() {
+        let mut unsaid = window(1, 0, true, 0);
+        unsaid["touched"] = Value::Null;
+        unsaid["since"] = json!("lately");
+        let mut halved = window(2, 0, true, 40);
+        halved["touched"] = json!(9000.5);
+        let windows = holding(&[unsaid, halved, window(3, 1000, false, 10)]);
+
+        assert_eq!(keys(&windows), ["window:3", "window:2", "window:1"]);
+    }
 }
