@@ -9,7 +9,7 @@
 //! takes the ask only from an asker it judges the person, and puts it
 //! to the link that reaches the room now: it dials none and asks
 //! nothing again. The stop the person says of that machine's own
-//! starts reaches each room by the same ask ([`super::rooms_stopped`]).
+//! starts reaches each room by the same ask ([`super::machines_stopped`]).
 
 use super::asker::Processes;
 use super::braked::ItsMakers;
@@ -129,7 +129,7 @@ impl<S: Store> Shared<S> {
         }
         // On the room's turn, so the word the person says of it by
         // name and what their stop said here asks of it never cross.
-        let turn = self.rooms.turn(machine);
+        let turn = self.machines_stopped.turn(machine);
         let _turn = turn.lock().await;
         let ended = self.asked_of(machine, act).await;
         self.machine_said_by_name(machine, act, &ended);
