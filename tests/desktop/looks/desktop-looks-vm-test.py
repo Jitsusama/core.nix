@@ -955,9 +955,10 @@ def figures_in_the_drawer(desktop: Desktop, title: str, shot: str) -> None:
             and shown["drawer"]["nerd"] == folded
         )
     )
-    # Its row says how it stands, in the ink of a context that full, and its note its step.
+    # Its row says how full first, the word its ink warns of, then how it stands, and its
+    # note its step.
     selected = desktop.showing()["selected"]
-    assert selected["side"] == "moving", f"at {shot}: {selected}"
+    assert selected["side"] == "84% full · moving", f"at {shot}: {selected}"
     assert selected["hue"] == "warning", f"at {shot}: {selected}"
     assert selected["note"] == "edit Drawer.qml", f"at {shot}: {selected}"
     # Context draws Meter's stroke after its value, at Joel's scales both.
