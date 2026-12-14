@@ -908,14 +908,13 @@ mod tests {
 
     #[test]
     fn selecting_takes_normal_s_keys_and_its_own_but_the_ones_that_give_the_cell_the_keys() {
-        // `viw` is in his hand: there i and a begin an object and
-        // type nothing, and Return, which would give the cell the
-        // keys as normal's, is refused, and so is Insert, which
-        // begins nothing over his editor's selection. I and A give
-        // them, as his editor's end a selection and type. A put
-        // over a selection is a change, and said to be none, by
-        // each of its three keys.
-        let not = ["Return", "Insert", "p", "P", "Ctrl+V"].map(one);
+        // `viw` is in his hand: there i and a begin an object and type nothing, and
+        // Return, which would give the cell the keys as normal's, is refused, and so
+        // is Insert, which begins nothing over his editor's selection. I and A give
+        // them, as his editor's end a selection and type; O, which gives them with
+        // nothing selected, is said to change nothing there. A put over a selection
+        // is a change, and said to be none, by each of its three keys.
+        let not = ["Return", "Insert", "O", "p", "P", "Ctrl+V"].map(one);
         says_not_here_but_where_listed(selecting, &["", SELECTING], &not);
     }
 
@@ -1307,7 +1306,7 @@ mod tests {
             assert_eq!(modes.mode, Mode::Normal, "{run}");
             said += usize::from(!message.is_empty());
         }
-        assert_eq!((said, CHANGES.lines().count()), (63, 66), "the runs read");
+        assert_eq!((said, CHANGES.lines().count()), (61, 64), "the runs read");
     }
 
     /// Neovim's own word on its put in a terminal's buffer, the

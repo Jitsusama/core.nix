@@ -3560,7 +3560,7 @@ mod tests {
         );
         let head = rows[6].trim();
         assert!(
-            head.starts_with("g I  ") && head.ends_with("  in Normal"),
+            head.starts_with("O  ") && head.ends_with("  in Normal"),
             "{head:?}"
         );
         assert!(!rows[7].contains("in Normal"), "{:?}", rows[7]);
