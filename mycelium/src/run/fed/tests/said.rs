@@ -90,11 +90,11 @@ fn a_list_handed_in_counts_apart_from_every_other() {
     );
 }
 
-// The log's bound is the log's alone: an asker past it is answered
-// what the first was, word for word, though the log says nothing
-// of it.
+// The log's bound is the log's alone: an asker past it is still
+// answered in full, by the name it asked of, though the log says
+// nothing of it.
 #[test]
-fn an_asker_the_log_says_nothing_of_is_answered_as_the_first_was() {
+fn an_asker_past_the_logs_bound_is_answered_in_full_and_the_log_left_be() {
     let said = Said::new();
     refused_for(Unmatched::NotFed, &said, MACHINES_SAID + 1);
     let before = crate::lines::said().len();
