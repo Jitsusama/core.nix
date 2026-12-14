@@ -394,7 +394,10 @@ impl Inputs {
 
     /// The titles of what a quest waits on Joel for, as For You says them:
     /// what he can do now, then what he can't yet, each in the to-do
-    /// daemon's order, and nothing done.
+    /// daemon's order, and nothing done. Whose quest a to-do counts for is
+    /// `joels::quest_of`'s to say, as for who waits on him: one a session
+    /// on another machine said counts only where that session keeps the
+    /// quest.
     fn needs(&self, quest: &str) -> Vec<String> {
         let mut waiting: Vec<(bool, i64, String)> = self
             .to_dos
@@ -403,7 +406,7 @@ impl Inputs {
                 let said = |path| record.pointer(path).and_then(Value::as_str);
                 let state = said("/state")?;
                 let title = said("/item/title").filter(|title| !title.is_empty())?;
-                (state != "done" && said("/item/quest") == Some(quest)).then(|| {
+                (state != "done" && crate::joels::quest_of(record) == Some(quest)).then(|| {
                     let order = record.get("order").and_then(Value::as_i64).unwrap_or(0);
                     (state != "now", order, title.to_owned())
                 })

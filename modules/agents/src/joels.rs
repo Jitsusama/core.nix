@@ -10,18 +10,22 @@ use std::collections::{HashMap, HashSet};
 
 use serde_json::Value;
 
-use crate::address::shaped;
+use crate::address::{capitals, shaped};
 use crate::session::{Session, is_set};
 
 /// Who has something Joel can do now, by every name a session's presence
 /// might give them: a quest, or a session's own address (Waiting.standing);
-/// and the instant that is judged at, which a want riding out its machine's
+/// apart from those, the addresses of the sessions on other machines that
+/// say a to-do now (`sayers`), which only an address a presence goes by
+/// is matched to, since a folder or a quest may bear the same letters and
+/// be another's; and the instant that is judged at, which a want riding out its machine's
 /// redial is weighed by (`Session::rides`), with the sessions elsewhere he
 /// could join before their machines went out of reach (`joined_still`)
 /// and when each was last heard in reach (ride.rs's `reached_still`).
 #[derive(Debug, Default)]
 pub struct JoelCan {
     names: HashSet<String>,
+    sayers: HashSet<String>,
     at: i64,
     joined: HashSet<String>,
     reached: HashMap<String, i64>,
@@ -30,6 +34,12 @@ pub struct JoelCan {
 impl JoelCan {
     pub fn contains(&self, name: &str) -> bool {
         self.names.contains(name)
+    }
+
+    /// Whether the session that goes by `address` says a to-do now on
+    /// another machine.
+    pub fn said_by(&self, address: &str) -> bool {
+        self.sayers.contains(address)
     }
 
     /// The same, judged at `now_ms`, in milliseconds since 1970. One never
@@ -84,52 +94,82 @@ impl JoelCan {
     /// words. Counted as the folder's, a far session that named another
     /// quest made every session of that quest read as waiting on him
     /// (0AC8C136, 2026-12-14). Such a record counts only for its
-    /// sayer's address, and for its quest where the quest's address is
-    /// the sayer's; one nobody can be named for counts for nothing, and
-    /// so does one whose sayer goes by no address's shape, a quest's
-    /// name among them. The sayer's address is taken as said: a
-    /// presence's addresses are matched to these names letter for
-    /// letter (`asks_joel`), so one in small letters keeps no quest
-    /// that capitals name. A
-    /// record that bears `of` and no `far` is read the same, as a to-do
-    /// daemon from before it laid `far` writes one.
+    /// sayer, by the address it goes by, and for its quest where the
+    /// sayer keeps it (`quest_of`); one nobody can be named for counts
+    /// for nothing, and so does one whose sayer goes by no address's
+    /// shape, a quest's name among them. The sayer is kept apart from
+    /// the names (`sayers`): among them, every session that owned a
+    /// folder or a quest of the sayer's letters read as waiting on him
+    /// too (a council, 2026-12-14). Its address is taken as said: a
+    /// presence's addresses are matched to it letter for letter
+    /// (`asks_joel`), so one in small letters keeps no quest that
+    /// capitals name.
     pub fn from_to_dos<'a>(records: impl IntoIterator<Item = &'a Value>) -> Self {
         let mut names = HashSet::new();
+        let mut sayers = HashSet::new();
         for record in records {
             if record.get("state").and_then(Value::as_str) != Some("now") {
                 continue;
             }
-            let said = |field| record.pointer(field).and_then(Value::as_str);
-            let quest = said("/item/quest").filter(|quest| !quest.is_empty());
-            let kept_by = |quest: &str| quest.rsplit('-').next().unwrap_or(quest).to_uppercase();
-            let sayer = said("/of").map(|of| of.split('/').next().unwrap_or_default());
-            let far = sayer.is_some() || record.get("far").and_then(Value::as_bool) == Some(true);
-            if far {
-                let Some(sayer) = sayer.filter(|sayer| shaped(sayer)) else {
-                    continue;
-                };
-                names.insert(sayer.to_owned());
-                if let Some(quest) = quest.filter(|quest| kept_by(quest) == sayer) {
-                    names.insert(quest.to_owned());
-                    names.insert(kept_by(quest));
-                }
+            if let Some(quest) = quest_of(record) {
+                names.insert(quest.to_owned());
+            }
+            if far(record) {
+                sayers.extend(sayer(record).map(str::to_owned));
                 continue;
             }
-            if let Some(quest) = quest {
-                names.insert(quest.to_owned());
-                names.insert(kept_by(quest));
-            }
-            if let Some(owner) = said("/item/owner/address") {
-                names.insert(owner.to_owned());
-            }
+            names.extend(quest_of(record).map(kept_by));
+            let owner = record
+                .pointer("/item/owner/address")
+                .and_then(Value::as_str);
+            names.extend(owner.map(str::to_owned));
         }
         Self {
             names,
+            sayers,
             at: 0,
             joined: HashSet::new(),
             reached: HashMap::new(),
         }
     }
+}
+
+/// Whether a session on another machine said a to-do record: one bearing
+/// `of`, who says it, or a `far` that isn't false. The to-do daemon lays
+/// both on each such record and neither on the folder's own, and one
+/// from before it laid `far` wrote `of` alone. Either in a shape nobody
+/// reads (an `of` that is no text, a `far` that is no yes or no) still
+/// marks the record: taken for the folder's own, it would count for
+/// every session of the quest it names, the reading that counts for
+/// most, on the word of a record nobody could read.
+fn far(record: &Value) -> bool {
+    record.get("of").is_some() || record.get("far").is_some_and(|far| far != false)
+}
+
+/// The address of the session on another machine that said a to-do: what
+/// `of` holds before its first slash (its address, a slash and its name),
+/// where that has an address's shape.
+fn sayer(record: &Value) -> Option<&str> {
+    let of = record.get("of").and_then(Value::as_str)?;
+    of.split('/').next().filter(|sayer| shaped(sayer))
+}
+
+/// The address the harness keeps a quest's file by: its id's last part,
+/// in the capitals addresses are matched by.
+fn kept_by(quest: &str) -> String {
+    capitals(quest.rsplit('-').next().unwrap_or(quest))
+}
+
+/// The quest a to-do record counts for: the one it names, and where a
+/// session on another machine said it (`far`), only where that session
+/// keeps the quest, since the quest on such a record is the sayer's own
+/// word. Whether a session reads as waiting on Joel and what a quest's
+/// drawer and its Close count both ask this, so the two can't disagree
+/// on whose a to-do is.
+pub fn quest_of(record: &Value) -> Option<&str> {
+    let quest = record.pointer("/item/quest").and_then(Value::as_str)?;
+    let its_own = !far(record) || sayer(record).is_some_and(|sayer| sayer == kept_by(quest));
+    (its_own && !quest.is_empty()).then_some(quest)
 }
 
 /// The sessions elsewhere that can be joined from here, by address: each
@@ -176,7 +216,9 @@ pub fn asks_a_secret(wants: &Value) -> bool {
 /// waits for, or a run stuck without him, only his keys answer. An action
 /// stands only while its quest, or the session itself, has something he
 /// can do now (`joel_can`), since a presence mirrors every item it keeps,
-/// ready or not. A question is his whoever carries its session: the
+/// ready or not: by a name it owns or an address it goes by, or, for a
+/// to-do it says on another machine, by an address it goes by alone,
+/// never by a name it owns. A question is his whoever carries its session: the
 /// harness keeps in the one want a presence leads with only what it marks
 /// his (`forPerson`, its lib/mesh/want.ts), so one standing there is
 /// already its verdict, and the rule on who orchestrates a session that
@@ -216,9 +258,12 @@ pub fn asks_joel(presence: Option<&Value>, joel_can: &JoelCan) -> bool {
             .filter_map(Value::as_str)
     };
     match wants.get("kind").and_then(Value::as_str) {
-        Some("action") => names("owns")
-            .chain(names("addresses").filter(|name| shaped(name)))
-            .any(|name| joel_can.contains(name)),
+        Some("action") => {
+            names("owns").any(|name| joel_can.contains(name))
+                || names("addresses")
+                    .filter(|name| shaped(name))
+                    .any(|name| joel_can.contains(name) || joel_can.said_by(name))
+        }
         Some(SECRET_ASK) => false,
         _ => true,
     }
