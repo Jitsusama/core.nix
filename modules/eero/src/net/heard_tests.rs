@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
+use super::super::Thermostat;
 use super::{Flip, Read, Standing, flip, heard, standing};
 
 /// A path of the test's own named `name`, nothing at it yet.
@@ -130,6 +131,15 @@ fn a_schema_not_nets_is_quoted_escaped_and_cut_at_forty_characters() {
         format!("it names its schema {forty:?}, cut short,"),
         "forty-one characters aren't cut to forty"
     );
+    // The widest escapes, forty of them, still leave a short line.
+    let widest = "\u{202e}".repeat(41);
+    let why = refused("quoted.json", &json!({"schema": widest, "concerns": []}))
+        .expect("a schema not net's is refused");
+    assert!(
+        why.len() < 600,
+        "forty escapes made a line of {} bytes",
+        why.len()
+    );
 }
 
 #[test]
@@ -154,6 +164,45 @@ fn concerns_that_arent_kinds_and_words_are_refused() {
     }
 }
 
+/// That the thermostat `mac`, which net writes as `written`, is drawn as
+/// `drawn` figure for figure, each one written, so a figure net renames
+/// can't pass as one both sides leave out.
+fn holds_figures(mac: &str, written: &Value, drawn: &Thermostat) {
+    let figures = [
+        ("temperature_c", drawn.temperature_c),
+        ("humidity", drawn.humidity),
+        ("target_c", drawn.target_c),
+        ("heat_below_c", drawn.heat_below_c),
+        ("cool_above_c", drawn.cool_above_c),
+    ];
+    for (figure, drawn) in figures {
+        let net_writes = written[figure].as_f64();
+        assert!(
+            net_writes.is_some(),
+            "net's golden thermostat {mac} has no {figure}"
+        );
+        assert_eq!(drawn, net_writes, "eero draws {mac}'s {figure} otherwise");
+    }
+    let words = [("running", &drawn.running), ("mode", &drawn.mode)];
+    for (word, drawn) in words {
+        let net_writes = written[word].as_str();
+        assert!(
+            net_writes.is_some(),
+            "net's golden thermostat {mac} has no {word}"
+        );
+        assert_eq!(
+            drawn.as_deref(),
+            net_writes,
+            "eero draws {mac}'s {word} otherwise"
+        );
+    }
+    assert_eq!(
+        drawn.sensors.len(),
+        written["sensors"].as_array().map_or(0, Vec::len),
+        "eero draws {mac}'s sensors otherwise"
+    );
+}
+
 #[test]
 #[ignore = "run beside net's golden record by eero-hears-nets-own-record (checks.nix), \
             since the daemon is built without it"]
@@ -169,37 +218,61 @@ fn nets_own_golden_record_is_heard_as_nets() {
         .as_array()
         .and_then(|concerns| concerns.iter().find(|concern| concern["kind"] != "ceiling"))
         .and_then(|concern| concern["says"].as_str());
+    assert!(
+        worst.is_some(),
+        "net's golden record finds nothing worth a look"
+    );
+    assert!(
+        whole["concerns"]
+            .as_array()
+            .is_some_and(|concerns| concerns.iter().any(|concern| concern["kind"] == "ceiling")),
+        "net's golden record holds no ceiling for a worst to be read past"
+    );
     assert_eq!(
         (net.quiet, net.worst.as_deref()),
         (false, worst),
         "net's own record reads as quiet or another worst"
     );
     // Each device net reads over its own interface is heard by its
-    // address, as the rows take it.
+    // address, as the rows take it, each figure as net writes it.
     let devices = whole["devices"]
         .as_array()
         .expect("net's record lists devices");
-    let mut reads = 0;
+    let (mut thermostats, mut televisions) = (0, 0);
     for device in devices {
-        let (thermostat, television) = (
-            !device["thermostat"].is_null(),
-            !device["television"].is_null(),
-        );
-        if !thermostat && !television {
+        let (thermostat, television) = (&device["thermostat"], &device["television"]);
+        if thermostat.is_null() && television.is_null() {
             continue;
         }
-        reads += 1;
         let mac = device["macs"][0]
             .as_str()
             .expect("a device read has an address");
         let said = net.devices.of(mac);
         assert_eq!(
             said.map(|said| (said.thermostat.is_some(), said.television.is_some())),
-            Some((thermostat, television)),
+            Some((!thermostat.is_null(), !television.is_null())),
             "net's {mac} isn't heard as net reads it"
         );
+        if let Some(drawn) = said.and_then(|said| said.thermostat.as_ref()) {
+            thermostats += 1;
+            holds_figures(mac, thermostat, drawn);
+        }
+        if let Some(drawn) = said.and_then(|said| said.television.as_ref()) {
+            televisions += 1;
+            let written = (
+                television["power"].as_str(),
+                television["answering"].as_bool(),
+            );
+            assert!(written.0.is_some(), "net's golden TV {mac} says no power");
+            assert_eq!(
+                (drawn.power.as_deref(), Some(drawn.answering)),
+                written,
+                "eero draws TV {mac} otherwise than net writes it"
+            );
+        }
     }
-    assert!(reads >= 2, "net's golden record reads no thermostat and TV");
+    assert!(thermostats >= 1, "net's golden record reads no thermostat");
+    assert!(televisions >= 1, "net's golden record reads no TV");
     // net reads an all-clear the same, its concerns an empty list.
     let mut clear = whole;
     clear["concerns"] = json!([]);
@@ -225,12 +298,16 @@ fn a_read_leaves_the_record_standing_and_says_why_once_a_kind() {
     let moved = Read::Unread("it isn't JSON: EOF at line 1 column 9".to_owned());
     let later = Read::Unread("it names its schema \"net.network/2\"".to_owned());
     let json_said = Some("it isn't JSON: EOF at line 1 column 1");
+    // A schema holding a colon is still a kind of its own, whole.
+    let colon = Read::Unread("it names its schema \"net:3\"".to_owned());
+    let colon_said = Some("it names its schema \"net:2\"");
     let rows = [
         // First told, then not again while its kind holds, whatever
         // column serde names; a reason of another kind is told afresh.
         (Some((fresh, None)), false, &torn, unread, true),
         (Some((unread, json_said)), false, &moved, unread, false),
         (Some((unread, json_said)), false, &later, unread, true),
+        (Some((unread, colon_said)), false, &colon, unread, true),
         // Going old says only that; the first write after says why
         // afresh, so the journal's last word isn't a stopped net.
         (Some((unread, json_said)), true, &torn, old, false),

@@ -508,10 +508,17 @@ They answer `net.paired/1` (`device`, `accessory`), `net.forgotten/1`
   TXT says whether it's open to pairing (`sf`'s lowest bit), and may
   come in a datagram apart from the SRV, so the two are joined by
   their instance's name, the instance whose SRV came first being the
-  accessory's. Only pair reads the TXT, so only pair waits for it,
-  asking that instance's TXT by name at each round after; verify, and
-  every act after it, ends its ask at the port. An ask is four rounds
-  of half a second, each read waiting only what's left of its round.
+  accessory's, and nothing else being kept once it is. Only pair reads
+  the TXT (`advert`), so only pair waits for it, asking that instance's
+  TXT by its name as written beside every instance at each round
+  after, two rounds at least; verify, and every act after it, ends its
+  ask at the port (`listening`). An ask is four rounds of half a
+  second, or six where the SRV comes in the last, each read waiting
+  only what's left of its round. A datagram is taken as the
+  accessory's by its source address alone, so a sender on the link
+  forging that address and answering first is taken for the
+  accessory: it can refuse a pair or miss a read, but never pairs, as
+  pair-setup and verify prove the accessory.
 - Pairing is HAP's pair-setup: SRP-6a over RFC 5054's 3072-bit group with
   SHA-512 proves the eight-digit code both ways (`srp.rs`), then each
   side hands the other its long-term Ed25519 key, signed, sealed under

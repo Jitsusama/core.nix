@@ -1,7 +1,8 @@
 # net, built from this directory, its tests run as it builds. Its command
 # line takes the shape every command's does (../terminal-kit), and its
-# daemon serves as every daemon does (../daemon-serve), so the source is
-# cut from the modules folder holding it, and built from this one.
+# daemon serves as every daemon does (../daemon-serve), and its tests time
+# their steps by the test pace (../test-pace), so the source is cut from
+# the modules folder holding them all, and built from this one.
 #
 # With `house`, the source holds the made-up house the network page is
 # tried on (site/tests/net.json), for the one test that holds it to what
@@ -35,6 +36,8 @@ rustPlatform.buildRustPackage rec {
         ../daemon-serve/src
         ../terminal-kit/Cargo.toml
         ../terminal-kit/src
+        ../test-pace/Cargo.toml
+        ../test-pace/src
       ]
       ++ lib.optionals house [ ./site/tests/net.json ]
     );
