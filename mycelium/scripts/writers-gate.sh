@@ -371,6 +371,17 @@ echo "main is fetched from ${reads}, as git reads ${named} by this checkout's" \
 if [[ -n ${RED_FIRST_CARGO:-} ]]; then
   echo "RED_FIRST_CARGO names ${RED_FIRST_CARGO:0:200}: red-first runs that as cargo" >> "${L}"
 fi
+# A program named to cargo as its compiler, or as what it runs one
+# through, compiles in rustc's place, and one that builds nothing
+# leaves cargo saying the crate compiled over an earlier build's test
+# programs. A machine may build truly through one, so each is left
+# set and said.
+for name in RUSTC RUSTC_WRAPPER RUSTC_WORKSPACE_WRAPPER CARGO_BUILD_RUSTC \
+  CARGO_BUILD_RUSTC_WRAPPER CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER; do
+  [[ -z ${!name:-} ]] ||
+    echo "${name} is set where this was asked, to «${!name:0:200}», and is left set: cargo" \
+      "compiles by it" >> "${L}"
+done
 if [[ -n ${git_named} ]]; then
   echo "set where this was asked, and unset here:${git_named}: git answers for the" \
     "checkout this is run in, by the settings its files hold" >> "${L}"

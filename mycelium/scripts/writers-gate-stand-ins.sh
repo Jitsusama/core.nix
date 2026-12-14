@@ -59,10 +59,14 @@ said() {
 }
 # A build says the crate compiled, as cargo does of a tree it builds,
 # or what a case orders in its place, and ends as ordered. How cargo
-# was told to say its words is kept.
+# was told to say its words is kept, and what each name it takes a
+# compiler by, or what runs one, held as the build was asked.
 built() {
   echo "$1 quiet=${CARGO_TERM_QUIET:-unset} colour=${CARGO_TERM_COLOR:-unset}" \
     >> "${STUB}/cargo-told"
+  echo "$1 ${RUSTC:-none} ${RUSTC_WRAPPER:-none} ${RUSTC_WORKSPACE_WRAPPER:-none}" \
+    "${CARGO_BUILD_RUSTC:-none} ${CARGO_BUILD_RUSTC_WRAPPER:-none}" \
+    "${CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER:-none}" >> "${STUB}/cargo-by"
   said "$1-build" "   Compiling mycelium v0.1.0 (${PWD})"
   ordered "$1-build"
 }
