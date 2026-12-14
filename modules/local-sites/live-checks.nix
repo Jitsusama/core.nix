@@ -242,6 +242,14 @@ onLinux {
   # receptor's faint line to each cell that listens to it. And a
   # receptor's words (listens-live-test.py): who listens under its name,
   # and said aside once it is opened.
+  # And a cell out of reach (out-of-reach-live-test.py), on node.json's
+  # realm told that one of its machines no longer answers: its mark drawn
+  # unlike every other mark's, in the pixels the browser drew, at a desk
+  # and at a phone's smallest in both looks, its ring cut in two in the
+  # soft ink while its machine's row wears the alert's, its place and its
+  # tie kept, out of reach said under its name, to a screen reader and,
+  # with since when, once it is opened, and the outline listing it in a
+  # group of its own with every cell counted once.
   # The node's feed is the one home.nix declares for a machine in a realm, so
   # the server under test passes the page exactly what a machine's does, and
   # dropping a field of a forage the map draws (its cell, purpose, documents
@@ -274,7 +282,7 @@ onLinux {
         PYTHONPATH = "${./tests}:${tests}";
         PYTEST_ADDOPTS = "-p live_page -p map_live";
       }
-      "${tests}/map-reads-live-test.py ${tests}/fleet-reads-live-test.py ${tests}/list-reads-live-test.py ${tests}/names-rest-live-test.py ${tests}/view-steps-live-test.py ${tests}/lets-go-live-test.py ${tests}/listens-live-test.py";
+      "${tests}/map-reads-live-test.py ${tests}/fleet-reads-live-test.py ${tests}/list-reads-live-test.py ${tests}/names-rest-live-test.py ${tests}/view-steps-live-test.py ${tests}/lets-go-live-test.py ${tests}/listens-live-test.py ${tests}/out-of-reach-live-test.py";
   # The disk's page, built on the theme's own web kit as a machine builds it,
   # read in headless Chromium through the server beside a stand-in
   # disk-account daemon (modules/disk-guard/site/tests/disk-reads-live-test.py):
