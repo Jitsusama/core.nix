@@ -115,7 +115,7 @@ fn the_daemons_socket_says_the_launcher_pressed_what_its_shell_asks() {
         serde_json::from_str::<Value>(&ask).unwrap_or(Value::Null)
     });
     let mut asking = UnixStream::connect(&socket).expect("the daemon takes a connection");
-    let ask = json!({"id": 1, "ask": "pause", "address": "P9R1KI"});
+    let ask = json!({"id": 1, "ask": "pause", "address": "P9R1KI", "keyed": true});
     writeln!(asking, "{ask}").expect("the act is asked");
     let mut line = String::new();
     BufReader::new(&asking)
@@ -134,6 +134,71 @@ fn the_daemons_socket_says_the_launcher_pressed_what_its_shell_asks() {
         answer["steered"],
         json!({"machine": "here", "surface": "launcher"}),
         "and the shell is answered the surface the node laid: {answer}"
+    );
+}
+
+/// The same act from the same connection, which a stand-in says is the
+/// shell's, with no word that a key of his made it, as the shell sends
+/// one a walk from outside or a terminal's `launcher do` asked for: it
+/// is steered through the node's interface, naming no surface.
+#[test]
+fn the_daemons_socket_marks_nothing_its_shell_sends_for_a_walk() {
+    let folder = std::env::temp_dir().join(format!("agents-shell-walked-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).expect("a folder for the sockets");
+    let at_node = folder.join("node.sock");
+    let node = UnixListener::bind(&at_node).expect("a node's socket");
+    let (told, _heard) = mpsc::channel();
+    let answers = own(
+        told.clone(),
+        Some(at_node.clone()),
+        Routes::default(),
+        (Landings::default(), Wants::default()),
+        folder.join("feedback"),
+    );
+    let shared = Shared::new(DOMAIN, Box::new(|_| None));
+    let keeping = Keeping::read(&folder.join(starts::FILE), clock::now_ms());
+    let stood = Arc::new(starts_stopped::Told::new(told.clone()));
+    let presses = Presses {
+        answers,
+        shell: |_| Ok(()),
+    };
+    sprouts_for_the_shell(
+        &shared,
+        Some(at_node),
+        keeping,
+        told,
+        (stood, Said::default()),
+        presses,
+    );
+    let socket = folder.join("agents.sock");
+    let listener = serve::listen(&socket).expect("the daemon's socket");
+    serve::accept(shared, listener);
+    let standing_in = thread::spawn(move || {
+        let (stream, _) = node.accept().expect("the act asks the node");
+        let mut answering = stream.try_clone().expect("a stream to answer on");
+        let mut asks = BufReader::new(stream).lines();
+        let first = asks.next().expect("a first line").expect("a line");
+        // Whatever it was asked by, it answers both ways, so the case
+        // ends on what it asserts and not on a wait.
+        let both =
+            r#"{"id": 2, "steered": {"machine": "here"}, "Ok": {"Steered": {"machine": "here"}}}"#;
+        writeln!(answering, r#"{{"id": 1, "hello": {{}}}}"#).expect("the hello answered");
+        writeln!(answering, "{both}").expect("the steer answered");
+        first
+    });
+    let mut asking = UnixStream::connect(&socket).expect("the daemon takes a connection");
+    let ask = json!({"id": 1, "ask": "talk", "address": "P9R1KI", "text": "go on"});
+    writeln!(asking, "{ask}").expect("the talk is asked");
+    let mut line = String::new();
+    BufReader::new(&asking)
+        .read_line(&mut line)
+        .expect("an answer");
+    let first = standing_in.join().expect("the node stood in");
+    let _ = std::fs::remove_dir_all(&folder);
+    assert!(
+        first.contains(r#""hello""#),
+        "a talk no key of his made goes through the interface, unmarked: {first}"
     );
 }
 
@@ -185,7 +250,7 @@ fn the_daemons_socket_steers_an_act_it_cant_prove_pressed_and_marks_none() {
         (first, steer)
     });
     let mut asking = UnixStream::connect(&socket).expect("the daemon takes a connection");
-    let ask = json!({"id": 1, "ask": "pause", "address": "P9R1KI"});
+    let ask = json!({"id": 1, "ask": "pause", "address": "P9R1KI", "keyed": true});
     writeln!(asking, "{ask}").expect("the act is asked");
     let mut line = String::new();
     BufReader::new(&asking)

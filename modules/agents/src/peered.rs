@@ -73,8 +73,11 @@ pub const PEERED: [&str; 15] = [
 /// where `shell`, what asker.rs made of its connection, took it for the
 /// shell's, and none otherwise. None refuses nothing: the press is
 /// steered as one that names no surface, as every press was.
-pub fn pressed_on(shell: Result<(), String>) -> Option<&'static str> {
-    shell.ok().map(|()| asker::LAUNCHER)
+pub fn pressed_on(
+    _said: &Value,
+    shell: impl FnOnce() -> Result<(), String>,
+) -> Option<&'static str> {
+    shell().ok().map(|()| asker::LAUNCHER)
 }
 
 /// Start New Work, asked of `node` for the shell or a portal, and where
@@ -104,7 +107,8 @@ pub fn sprouts_for_the_shell(
         &PEERED,
         Box::new(move |said, stream| {
             if acts::PRESSED.contains(&said["ask"].as_str().unwrap_or("")) {
-                return (presses.answers)(said, pressed_on((presses.shell)(stream)));
+                let surface = pressed_on(said, || (presses.shell)(stream));
+                return (presses.answers)(said, surface);
             }
             if said["ask"] == places::ASK {
                 return Some(places::answer(|| asker::the_shell(stream), node.as_deref()));
@@ -197,15 +201,40 @@ mod tests {
 
     #[test]
     fn only_a_press_the_shell_made_is_said_as_the_launchers() {
+        let keyed = json!({"ask": "talk", "keyed": true});
         assert_eq!(
-            pressed_on(Ok(())),
+            pressed_on(&keyed, || Ok(())),
             Some("launcher"),
-            "the shell's own press is the launcher's"
+            "the shell's own press, made by a key of his, is the launcher's"
         );
         assert_eq!(
-            pressed_on(Err(asker::UNPROVED.to_owned())),
+            pressed_on(&keyed, || Err(asker::UNPROVED.to_owned())),
             None,
             "one nothing proved the shell's names no surface, and is refused nothing"
+        );
+    }
+
+    #[test]
+    fn an_ask_the_shell_sends_for_a_walk_is_no_press_of_his() {
+        for unkeyed in [json!(null), json!(false), json!("true"), json!(1)] {
+            let mut said = json!({"ask": "talk"});
+            if !unkeyed.is_null() {
+                said["keyed"] = unkeyed.clone();
+            }
+            assert_eq!(
+                pressed_on(&said, || Ok(())),
+                None,
+                "the shell's ask with keyed as {unkeyed} names no surface: a walk made it"
+            );
+        }
+        let mut asked = false;
+        let _ = pressed_on(&json!({"ask": "talk"}), || {
+            asked = true;
+            Ok(())
+        });
+        assert!(
+            !asked,
+            "who sent an ask no key made isn't asked of the kernel"
         );
     }
 }
