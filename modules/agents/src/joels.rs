@@ -366,19 +366,43 @@ mod tests {
             far("QEST-20261113-KELP02", "kelp02/s", "kelp02"),
             far("QEST-20261114-ROCK01", "QEST-20261107-HARBOR/s", "ROCK01"),
             far("QEST-20261115-EBB001", "DRIFT1/", "DRIFT1"),
+            far("QEST-20261119-PIER01", "SKIFF2/a/b", "SKIFF2"),
+            json!({"state": "now", "far": false,
+                "item": {"quest": "QEST-20261116-TIDE01", "owner": {"address": "GULL01"}}}),
+            json!({"state": "now", "of": 7,
+                "item": {"quest": "QEST-20261117-CRAB01", "owner": {"address": "CRAB01"}}}),
+            json!({"state": "now", "far": "true",
+                "item": {"quest": "QEST-20261118-MOLE01", "owner": {"address": "MOLE01"}}}),
         ];
         let can = JoelCan::from_to_dos(&records);
+        // What a session reads as is asked of `asks_joel`, as the rows
+        // ask it: a set that held a sayer's address read as counting for
+        // the sayer alone, where every session that owned a folder or a
+        // quest of that name was his too (a council, 2026-12-14).
+        let waits = |owns: &[&str], addresses: &[&str]| {
+            let presence =
+                json!({"wants": {"kind": "action"}, "owns": owns, "addresses": addresses});
+            asks_joel(Some(&presence), &can)
+        };
+        let owning = |name: &str| waits(&[name], &["P"]);
+        let going_by = |name: &str| waits(&[], &[name]);
         for name in [
-            "QEST-20261106-reef01",
-            "REEF01",
-            "SKIFF1",
-            "TERN01",
-            "LAVER1",
-            "DRIFT1",
+            "REEF01", "SKIFF1", "TERN01", "LAVER1", "DRIFT1", "SHOAL1", "kelp02", "SKIFF2",
         ] {
             assert!(
-                can.contains(name),
-                "{name} is its sayer's own, a quest or an address, and has something now"
+                going_by(name),
+                "a session that goes by {name}, who says a to-do elsewhere, has something now"
+            );
+            assert!(
+                !owning(name),
+                "a session that owns a folder or a quest named {name}, and goes by another \
+                 address, has nothing of the to-do a session elsewhere says by that address"
+            );
+        }
+        for quest in ["QEST-20261106-reef01", "QEST-20261110-SHOAL1"] {
+            assert!(
+                owning(quest),
+                "a session of {quest} has something now, its keeper having said the to-do"
             );
         }
         for name in [
@@ -386,58 +410,75 @@ mod tests {
             "HARBOR",
             "QEST-20261108-KELP01",
             "KELP01",
+            "QEST-20261119-PIER01",
+            "PIER01",
         ] {
             assert!(
-                !can.contains(name),
+                !owning(name) && !going_by(name),
                 "{name} is a quest a session elsewhere named that isn't its own, and has nothing"
             );
         }
         assert!(
-            !can.contains("OSPREY"),
+            !owning("OSPREY") && !going_by("OSPREY"),
             "an owner's address the sayer doesn't go by has nothing: its sayer alone is counted"
         );
         for name in ["QEST-20261109-WRACK1", "WRACK1", ""] {
             assert!(
-                !can.contains(name),
+                !owning(name) && !going_by(name),
                 "{name:?} was said by a session that gives no address, and has nothing"
             );
         }
         for name in ["QEST-20261111-DULSE1", "DULSE1"] {
             assert!(
-                !can.contains(name),
+                !owning(name) && !going_by(name),
                 "{name} was said elsewhere by a session nobody can name, and has nothing"
             );
         }
         for name in ["QEST-20261112-NORI01", "NORI01"] {
             assert!(
-                !can.contains(name),
+                !owning(name) && !going_by(name),
                 "{name} isn't its sayer's own on a record that names a sayer and bears no mark \
                  of being said elsewhere, as a to-do daemon before that mark writes, and has \
                  nothing"
             );
         }
-        assert!(
-            can.contains("kelp02"),
-            "a sayer whose address is in small letters has something now, by it as said"
-        );
         for name in ["QEST-20261113-KELP02", "KELP02"] {
             assert!(
-                !can.contains(name),
+                !owning(name) && !going_by(name),
                 "{name} is kept by an address in capitals, which a sayer in small letters \
                  doesn't go by, and has nothing"
             );
         }
-        for name in ["QEST-20261114-ROCK01", "ROCK01"] {
+        for name in ["QEST-20261114-ROCK01", "ROCK01", "QEST-20261107-HARBOR"] {
             assert!(
-                !can.contains(name),
-                "{name} was said by a session whose address is a quest's name and no \
-                 address, and has nothing, as the quest it gave for an address has none"
+                !owning(name) && !going_by(name),
+                "{name} has nothing of a to-do whose sayer gave a quest's name for an address"
             );
         }
-        for name in ["QEST-20261110-SHOAL1", "SHOAL1"] {
+        for name in ["QEST-20261115-EBB001", "EBB001"] {
             assert!(
-                can.contains(name),
-                "{name} is its sayer's own where the sayer gives an address and no name after it"
+                !owning(name) && !going_by(name),
+                "{name} is a quest its sayer doesn't keep, said with no name after the \
+                 address, and has nothing"
+            );
+        }
+        for name in ["QEST-20261116-TIDE01", "TIDE01", "GULL01"] {
+            assert!(
+                owning(name) || going_by(name),
+                "{name} has something now by a record marked as not said elsewhere, which is \
+                 the folder's own"
+            );
+        }
+        for name in [
+            "QEST-20261117-CRAB01",
+            "CRAB01",
+            "QEST-20261118-MOLE01",
+            "MOLE01",
+        ] {
+            assert!(
+                !owning(name) && !going_by(name),
+                "{name} has nothing by a record whose mark of being said elsewhere is in no \
+                 shape that is read: it names no sayer, and isn't taken for the folder's own"
             );
         }
     }

@@ -2292,6 +2292,31 @@ mod tests {
     }
 
     #[test]
+    fn a_quests_needs_leave_out_what_a_session_elsewhere_said_that_isnt_its_keeper() {
+        let mut inputs = inputs();
+        inputs.to_dos.took(&json!({"records": [
+            {"key": "to-do:QEST-20261107-HARBOR:a", "state": "now", "order": 1,
+             "far": true, "of": "SKIFF1/s-skiff",
+             "item": {"title": "Skiff's", "quest": "QEST-20261107-HARBOR"}},
+            {"key": "to-do:QEST-20261107-HARBOR:b", "state": "later", "order": 2,
+             "far": true, "of": "HARBOR/s-harbor",
+             "item": {"title": "Its Keeper's", "quest": "QEST-20261107-HARBOR"}},
+            {"key": "to-do:QEST-20261107-HARBOR:c", "state": "now", "order": 3,
+             "far": true, "of": "/s-nobody",
+             "item": {"title": "Nobody's", "quest": "QEST-20261107-HARBOR"}},
+            {"key": "to-do:QEST-20261107-HARBOR:d", "state": "now", "order": 4,
+             "item": {"title": "The Folder's", "quest": "QEST-20261107-HARBOR"}}
+        ]}));
+        assert_eq!(
+            inputs.needs("QEST-20261107-HARBOR"),
+            ["The Folder's", "Its Keeper's"],
+            "a quest's drawer and its Close count the folder's to-dos and those its keeper \
+             said elsewhere, and none a session elsewhere said that isn't its keeper: the \
+             quest on such a record is that session's own word"
+        );
+    }
+
+    #[test]
     fn no_window_listed_keeps_the_places_as_they_were() {
         let mut inputs = inputs();
         inputs.boot = "this-one".into();
