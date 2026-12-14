@@ -1265,13 +1265,15 @@ mod tests {
         let mut inputs = Inputs::default();
         inputs.hear(Heard::Carries(json!({"records": []})), &paths);
         assert!(!inputs.networks_read, "another watch's answer isn't theirs");
-        inputs.hear(Heard::Networks(json!({"changes": []})), &paths);
+        inputs.hear(Heard::Networks(json!({"changed": []})), &paths);
         assert!(!inputs.networks_read, "nor is one that says no records");
         inputs.hear(Heard::Networks(json!({"records": []})), &paths);
         assert!(
             inputs.networks_read && inputs.networks.records().next().is_none(),
             "an answer of no network is still an answer"
         );
+        inputs.hear(Heard::Networks(json!({"changed": []})), &paths);
+        assert!(inputs.networks_read, "and once read they stay read");
     }
 
     // The floor between makings holds what the fleet says of itself

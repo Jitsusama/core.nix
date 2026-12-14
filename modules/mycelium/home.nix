@@ -400,7 +400,7 @@ let
   '';
   # What a machine may say of itself, and the flows between realms
   # (declares.nix).
-  inherit (import ./declares.nix { inherit lib isLinux name; }) declares flow;
+  inherit (import ./declares.nix { inherit lib isLinux name; }) declares flow provesSurfaces;
   # The flows a realm's node keeps: each realm its text may cross into,
   # and each whose text it takes.
   flowsOf =
@@ -1045,6 +1045,7 @@ in
         so it must fence its own commands, as pi does.
       '';
     };
+    inherit provesSurfaces;
     # Internal, so no machine widens it; only a test sets it otherwise. An
     # agent asking as fenced runs strict, which is stricter than it needs,
     # never looser; a Mac runs its strict for either, which writes the
