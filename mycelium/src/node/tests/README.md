@@ -57,6 +57,21 @@ areas sharing one would hide one from a reader:
   `run_fed/waited.rs` holds the wait on a fed run's asker, for as
   long as it comes further and no longer than a ceiling on the
   whole, and the cases of that wait by itself.
+- `fed_wait.rs`: a start that waits for a machine to be fed, with
+  consts and helpers that its cases alone read. More cases of this
+  wait, and those of a start asked beside one that waits, are in
+  `../mod.rs` still. `fed_wait/starts.rs` holds the wait itself: a
+  start a machine was started again for waits for it to be fed and
+  goes on once it is, and one that tolerates what the machine
+  lacks, or that something else refuses too, waits for no feeding.
+  `fed_wait/unfed.rs` holds what the wait goes on through and what
+  ends it, how long a machine left unfed is kept so, what has one
+  waited for again, and that one watch stands for a machine however
+  many starts waited. `fed_wait/anew.rs` holds a machine kept as
+  unfed anew and what watches it, a machine left unfed that links
+  lacking other names, and the asking for a machine stopped as a
+  start waited, stopped after it linked, or up before a start
+  would ask.
 - `apart.rs`: a lend handed here while no link reaches the machine
   that handed it. It stands past when it would with a link, in the same
   day's count, said in the log once and not each lend. A link back

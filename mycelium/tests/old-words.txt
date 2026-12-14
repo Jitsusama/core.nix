@@ -49,7 +49,7 @@ src/node/demand/mod.rs 2
 src/node/end_how.rs 2
 src/node/ended/every.rs 2
 src/node/ended/every/how.rs 2
-src/node/mod.rs 242
+src/node/mod.rs 239
 src/node/run_beside.rs 13
 src/node/secret_asks.rs 6
 src/node/sensed/found.rs 2
@@ -63,6 +63,7 @@ src/node/tests/desked.rs 4
 src/node/tests/drawn_waits.rs 2
 src/node/tests/end_how.rs 1
 src/node/tests/entries_asked.rs 5
+src/node/tests/fed_wait/unfed.rs 3
 src/node/tests/joined_there.rs 1
 src/node/tests/lent_line.rs 8
 src/node/tests/made_as_copies.rs 5
