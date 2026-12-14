@@ -32,7 +32,7 @@ use terminal_kit::layout::blanked;
 
 use crate::clock;
 use crate::feedback::Landings;
-use crate::tell::Routes;
+use crate::tell::{Heard, Routes};
 
 /// The shell's ask that takes an approval back, by its landing's key.
 pub const WITHDRAW: &str = "withdraw-review";
@@ -68,11 +68,12 @@ fn worded(value: &Value, most: usize) -> String {
 /// where it says them; and once the session answered his taking it
 /// back, `withdrawn`: when, in milliseconds since 1970 or null, whether
 /// it was `taken` back, and the host's words `why` not. None where the
-/// landing says no approval or names no change.
+/// landing says no approval, names no change, or says no time it landed
+/// that reads as one, since that time is what names it to its session.
 pub fn of(one: &Value) -> Option<Value> {
     let said = &one["approval"];
     let change = worded(&said["change"], CHANGE_MOST);
-    if !said.is_object() || change.is_empty() {
+    if !said.is_object() || change.is_empty() || clock::ms_of(&one["at"]).is_none() {
         return None;
     }
     let mut approval = json!({"change": change});
@@ -98,16 +99,25 @@ pub fn of(one: &Value) -> Option<Value> {
     Some(approval)
 }
 
-/// When `one`, a landing as said, says his taking its approval back was
-/// answered, in milliseconds, or none where it says no answer: the
-/// saying with the later answer is the one to hold, and any answer is
-/// later than none, since the session says the same landing again to
-/// say it.
-pub fn answered_at(one: &Value) -> Option<i64> {
-    let withdrawn = &one["approval"]["withdrawn"];
-    withdrawn
-        .is_object()
-        .then(|| clock::ms_of(&withdrawn["at"]).unwrap_or(0))
+/// How far `one`, a landing as said, stands: 0 where it says no
+/// approval, 1 approved and unanswered, 2 answered that the host
+/// wouldn't take it back, 3 taken back; and when it says that was
+/// answered, in milliseconds, 0 where it says no time. Of two sayings
+/// of one landing the one that stands further is the one to hold, and
+/// of two alike the one answered later, since its session says the
+/// same landing again to say each answer: so a copy that dropped the
+/// approval gives way to one that bears it, and a taking back is never
+/// unsaid by a refusal, however late that says it was.
+pub fn stands(one: &Value) -> (u8, i64) {
+    let Some(approval) = of(one) else {
+        return (0, 0);
+    };
+    let withdrawn = &approval["withdrawn"];
+    if !withdrawn.is_object() {
+        return (1, 0);
+    }
+    let rank = if withdrawn["taken"] == true { 3 } else { 2 };
+    (rank, withdrawn["at"].as_i64().unwrap_or(0))
 }
 
 /// The ask a landing's record carries while its approval can be taken
@@ -151,11 +161,14 @@ pub fn steer_of(
             ));
         }
         let address = landing["session"]["address"].as_str().unwrap_or("");
-        let heard = routes.by_address(address).ok_or_else(|| {
+        // Only the session whose own address it is: one that merely
+        // lists it, as a successor does, approved nothing.
+        let own = |heard: &Heard| heard.to.eq_ignore_ascii_case(address);
+        let heard = routes.by_address(address).filter(own).ok_or_else(|| {
             format!(
-                "the session that approved {change} runs no longer, and only it could \
-                 take its review back, so nothing was sent: open the change and dismiss \
-                 the review on its page"
+                "the session that approved {change} isn't reached now, ended or on a \
+                 machine out of reach, and only it could take its review back, so nothing \
+                 was sent: open the change and dismiss the review on its page"
             )
         })?;
         let at = landing["at"].as_str().unwrap_or("");

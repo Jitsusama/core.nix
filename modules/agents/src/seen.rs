@@ -175,8 +175,12 @@ impl Seen {
         // it closed, so beside the same session running again it would
         // take back all that one landed since.
         let alive = matches!(session.lives(), Lives::Running | Lives::Parked);
+        // A review's landing said again to answer his taking it back
+        // (approval.rs) is as old as the review, and says nothing of
+        // what its session landed since.
         let oldest = said
             .iter()
+            .filter(|(_, one, _)| approval::stands(one).0 < 2)
             .filter_map(|(_, _, at)| *at)
             .min()
             .filter(|_| alive);
@@ -203,10 +207,10 @@ impl Seen {
             }
             // One kept is kept as it was first said, but for a review
             // approved for him, which its session says again to say how
-            // his taking it back went (approval.rs): the saying answered
-            // later takes the place of the one kept.
+            // his taking it back went (approval.rs): the saying that
+            // stands further takes the place of the one kept.
             let kept = self.by.get(&key);
-            if kept.is_some_and(|kept| approval::answered_at(one) <= approval::answered_at(kept)) {
+            if kept.is_some_and(|kept| approval::stands(one) <= approval::stands(kept)) {
                 continue;
             }
             let mut kept = one.clone();
@@ -545,6 +549,27 @@ mod tests {
             !seen.take(Session(&again), NOON + 600_000)
                 && !seen.take(Session(&first), NOON + 600_000),
             "the same saying again moved what's kept, or the one before it took its place"
+        );
+    }
+
+    #[test]
+    fn an_approval_said_again_takes_back_nothing_its_session_landed_since() {
+        let mut seen = Seen::default();
+        let approved = |withdrawn: Value| {
+            let mut one = landing(1);
+            one["approval"] = json!({"change": "o#1", "withdrawn": withdrawn});
+            one
+        };
+        let all = session(&[approved(Value::Null), landing(2), landing(3)]);
+        seen.take(Session(&all), NOON + 600_000);
+        let answer = json!({"at": NOON + 300_000, "how": "dismissed"});
+        let again = session(&[approved(answer), landing(3)]);
+        seen.take(Session(&again), NOON + 600_000);
+        assert_eq!(
+            refs(&seen),
+            ["o#1", "o#2", "o#3"],
+            "the second, said no longer and newer than the review, is kept: the review's \
+             landing said again says nothing of what landed since"
         );
     }
 }

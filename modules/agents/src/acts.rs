@@ -93,6 +93,14 @@ pub fn done(steer: Result<Value, String>, node: &Path) -> Value {
     }
 }
 
+/// The answer to an act on a machine that runs no node: why it wasn't
+/// asked, where `steer` says so, since that holds whatever would have
+/// carried it; else that nothing here steers it.
+pub fn nodeless(steer: Result<Value, String>) -> Value {
+    let none = || "this machine runs no node to steer it through".to_owned();
+    refused(&steer.err().unwrap_or_else(none))
+}
+
 fn refused(why: &str) -> Value {
     json!({"error": {"code": "unsteered", "message": why}})
 }

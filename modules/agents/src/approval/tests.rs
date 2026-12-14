@@ -7,6 +7,7 @@ use std::collections::HashMap;
 use super::*;
 use crate::acts;
 use crate::carried::Carried;
+use crate::feedback::Landings;
 use crate::feedback::tests::{hearing, held, running};
 use crate::landed::{Reading, drawn, landed};
 use crate::row::Words;
@@ -100,28 +101,53 @@ fn a_withdrawal_says_when_and_whether_it_was_taken_back_and_the_hosts_words_wher
 }
 
 #[test]
-fn the_saying_answered_later_is_the_one_to_hold() {
-    let at = |more: Value| answered_at(&said(&more));
-    let (unanswered, refused, dismissed) = (
-        at(json!({})),
-        at(json!({"withdrawn": {"at": "2026-12-14T05:20:00.000Z", "how": "no"}})),
-        at(json!({"withdrawn": {"at": "2026-12-14T05:21:00.000Z", "how": "dismissed"}})),
-    );
+fn a_saying_stands_further_once_answered_and_furthest_once_taken_back() {
+    let stood = |more: Value| stands(&said(&more));
+    let refused = |at: &str| stood(json!({"withdrawn": {"at": at, "how": "no"}}));
+    let dismissed = stood(json!({"withdrawn": {"at": "2026-12-14T05:20:00.000Z",
+        "how": "dismissed"}}));
+    let mut plain = said(&json!({}));
+    plain["approval"] = Value::Null;
     assert_eq!(
         (
-            unanswered,
-            refused,
-            unanswered < refused,
-            refused < dismissed
+            stands(&plain),
+            stood(json!({})),
+            refused("2026-12-14T05:20:00.000Z"),
+            dismissed
         ),
-        (None, Some(1_797_225_600_000), true, true),
-        "none while unanswered, then each answer by its own time"
+        (
+            (0, 0),
+            (1, 0),
+            (2, 1_797_225_600_000),
+            (3, 1_797_225_600_000)
+        ),
+        "no approval, one unanswered, one the host refused and one taken back, each \
+         answer with its own time"
+    );
+    assert!(
+        refused("2026-12-14T05:19:00.000Z") < refused("2026-12-14T05:21:00.000Z")
+            && refused("2026-12-14T05:21:00.000Z") < dismissed,
+        "a later refusal stands past an earlier one, and none past a taking back, \
+         however late it says it was"
     );
     assert_eq!(
-        at(json!({"withdrawn": {"how": "dismissed"}})),
-        Some(0),
-        "an answer saying no time is still later than none"
+        stood(json!({"withdrawn": {"how": "dismissed"}})),
+        (3, 0),
+        "one taken back that says no time still stands past any refusal"
     );
+}
+
+#[test]
+fn a_landing_that_says_no_time_it_landed_serves_no_approval() {
+    for at in [json!("soon"), json!(""), Value::Null] {
+        let mut timeless = said(&json!({}));
+        timeless["at"] = at.clone();
+        assert_eq!(
+            (of(&timeless), stands(&timeless)),
+            (None, (0, 0)),
+            "its time is what names it to its session, and {at} names nothing"
+        );
+    }
 }
 
 #[test]
@@ -164,6 +190,12 @@ fn his_withdraw_is_an_answer_steered_to_the_session_that_approved() {
         steer_of(&pause, &landings, &routes, 7),
         None,
         "any other ask isn't its"
+    );
+    let lister = json!({"standing": "running", "presence": {"addresses": ["KELP", "SKIFF"],
+        "owns": ["QEST-1-KELP"], "questInfo": {"id": "QEST-1-KELP", "title": "The Kelp Quest"}}});
+    assert!(
+        steer_of(&ask, &landings, &hearing(&[lister]), 7).is_some_and(|steer| steer.is_err()),
+        "a session that only lists the address approved nothing, and is steered nothing"
     );
     let asked = |said: &Value| acts::steer_for(said, (&landings, &routes), 1_797_225_600_000);
     assert_eq!(
@@ -208,13 +240,69 @@ fn a_withdraw_it_cant_send_says_why_and_what_takes_the_review_back() {
              as a landing's record carries it",
             "the review on https://example.org/core/pull/7 was taken back already, so \
              nothing was sent: its row as it reads now says when",
-            "the session that approved https://example.org/core/pull/7 runs no longer, and \
-             only it could take its review back, so nothing was sent: open the change and \
-             dismiss the review on its page"
+            "the session that approved https://example.org/core/pull/7 isn't reached now, \
+             ended or on a machine out of reach, and only it could take its review back, so \
+             nothing was sent: open the change and dismiss the review on its page"
         ]
         .map(|why| Some(why.to_owned())),
         "each says what was wrong and what he can do from where he stands"
     );
+    let unsent = why(&taken, &routes).unwrap_or_default();
+    assert_eq!(
+        (
+            acts::nodeless(Err(unsent.clone())),
+            acts::nodeless(Ok(json!({})))["error"]["message"].as_str()
+        ),
+        (
+            json!({"error": {"code": "unsteered", "message": unsent}}),
+            Some("this machine runs no node to steer it through")
+        ),
+        "on a machine with no node, why it wasn't asked is still what he is told, and \
+         an act that could be asked says there is no node"
+    );
+}
+
+#[test]
+fn the_ask_a_listed_record_carries_steers_the_session_that_said_its_landing() {
+    let one = said(&json!({}));
+    let session = presence(std::slice::from_ref(&one));
+    let sessions = [Session(&session)];
+    let (records, _) = landed(std::iter::empty(), &sessions, &Reading::default(), SOON);
+    let landings = Landings::default();
+    landings.hold(records.iter());
+    let routes = hearing(&[running("SKIFF", "QEST-1-KELP", "The Kelp Quest")]);
+    let ask = listed(&records)[0]["approval"]["withdraw"].clone();
+    let steer = steer_of(&ask, &landings, &routes, 1_797_225_600_000);
+    let steer = steer.and_then(Result::ok).unwrap_or_default();
+    assert_eq!(
+        (&steer["address"], &steer["steer"]["want"]),
+        (&json!("SKIFF"), &json!(format!("approval:{AT}"))),
+        "the record's own ask, sent whole, finds the landing as Landed holds it and \
+         steers its session by the landing's time: {ask}"
+    );
+}
+
+#[test]
+fn a_saying_that_bears_the_approval_is_listed_past_a_copy_that_dropped_it() {
+    for reference in ["core.nix#7", "a change with no number"] {
+        let mut one = said(&json!({}));
+        one["ref"] = json!(reference);
+        let mut bare = kept(&one);
+        bare["approval"] = Value::Null;
+        let session = presence(std::slice::from_ref(&one));
+        let (sessions, node) = ([Session(&session)], [bare]);
+        let (records, held) = landed(node.iter(), &sessions, &Reading::default(), SOON);
+        let listing = listed(&records);
+        assert_eq!(
+            (
+                listing.len(),
+                held.len(),
+                listing.first().map(|one| &one["approval"]["change"])
+            ),
+            (1, 1, Some(&json!("https://example.org/core/pull/7"))),
+            "one landing, with its approval, though the node's copy of {reference} says none"
+        );
+    }
 }
 
 /// The session `s`, going by SKIFF, whose presence says `landings`.
@@ -291,7 +379,14 @@ fn the_saying_that_answers_his_withdraw_is_the_one_listed_whichever_holds_it() {
     let unanswered = said(&json!({}));
     let answered = said(&json!({"withdrawn": {"at": "2026-12-14T05:20:00.000Z",
         "how": "dismissed"}}));
-    for (node, says) in [(&unanswered, &answered), (&answered, &unanswered)] {
+    let refused = said(&json!({"withdrawn": {"at": "2026-12-14T05:30:00.000Z",
+        "how": "the host said no"}}));
+    for (node, says) in [
+        (&unanswered, &answered),
+        (&answered, &unanswered),
+        (&answered, &refused),
+        (&refused, &answered),
+    ] {
         let session = presence(std::slice::from_ref(says));
         let (sessions, node) = ([Session(&session)], [kept(node)]);
         let (records, held) = landed(node.iter(), &sessions, &Reading::default(), SOON);
@@ -305,7 +400,7 @@ fn the_saying_that_answers_his_withdraw_is_the_one_listed_whichever_holds_it() {
             ),
             (1, 1, &json!(true), None),
             "one landing, taken back and with no ask left, whether the node's copy or the \
-             presence says so"
+             presence says so, and whatever the other says, a later refusal too"
         );
     }
 }
@@ -372,6 +467,28 @@ fn its_drawer_says_its_author_his_words_and_how_taking_it_back_went() {
             ]
         ),
         "once answered: when it was taken back, or the host's words why it wasn't"
+    );
+    let mut asking = said(&json!({}));
+    asking["person"] = json!("After the next switch, open Agents.");
+    let session = presence(&[asking]);
+    let sessions = [Session(&session)];
+    let (mut records, _) = landed(std::iter::empty(), &sessions, &Reading::default(), SOON);
+    let (ids, carried) = (HashMap::<&str, &str>::new(), Carried::default());
+    drawn(&mut records, &words, &ids, &carried);
+    let asks = records.iter().find(|one| one["kind"] == "landed-drawer");
+    let asks = asks.map(|one| one["drawer"].clone()).unwrap_or_default();
+    assert_eq!(
+        (&asks["title"], &asks["body"], after(&asks).first()),
+        (
+            &json!("Approved core.nix#7"),
+            &json!(
+                "It went on your words: approve it once the checks pass\n\nAfter the next \
+                 switch, open Agents."
+            ),
+            Some(&json!({"label": "Author", "value": "kelp"}))
+        ),
+        "one whose line would ask him to try is drawn as an approval all the same, its \
+         line after the words it went on"
     );
     let unworded = drawer(json!({}), &Words::default());
     assert_eq!(

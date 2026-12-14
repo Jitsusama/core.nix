@@ -362,8 +362,7 @@ fn own(
             let _ = told.send(Heard::Asked);
             let answer = match &node {
                 Some(node) => acts::done(steer, node),
-                None => json!({"error": {"code": "unsteered",
-                    "message": "this machine runs no node to steer it through"}}),
+                None => acts::nodeless(steer),
             };
             if node_took(&answer) {
                 let _ = told.send(Heard::Asked);

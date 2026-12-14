@@ -466,33 +466,33 @@ fn landing(lander: &Lander, one: &Value, now: i64) -> (String, Option<i64>, Valu
 type Listed = (String, Option<i64>, Value);
 
 /// Where each landing is listed, by its key, none for one not worth
-/// Joel's reading, and when it says his taking its approval back was
-/// answered.
-type Placed = HashMap<String, (Option<usize>, Option<i64>)>;
+/// Joel's reading, and how far the saying held of it stands
+/// (approval.rs's `stands`).
+type Placed = HashMap<String, (Option<usize>, (u8, i64))>;
 
 /// Lists `one` among `all` where it's worth Joel's reading: the first
-/// saying of a landing, and in its place a later saying of the same
-/// that answers his taking its approval back later (approval.rs), since
-/// its session says the same landing again to say so, and the node, the
+/// saying of a landing, and in its place a saying of the same whose
+/// approval stands further (approval.rs), since its session says the
+/// same landing again to answer his taking it back, and the node, the
 /// daemon's own file and the presence may each hold another saying.
-/// `placed` keeps, by key, where each is listed and how late it answers.
+/// `placed` keeps, by key, where each is listed and how far it stands.
 fn list((all, placed): (&mut Vec<Listed>, &mut Placed), lander: &Lander, one: &Value, now: i64) {
     let key = lander.key_of(one);
-    let answered = approval::answered_at(one);
-    match placed.get(&key).copied() {
-        None => {
-            let at = worth_reading(one).then(|| {
-                all.push(landing(lander, one, now));
-                all.len() - 1
-            });
-            placed.insert(key, (at, answered));
-        }
-        Some((Some(at), before)) if answered > before => {
-            all[at] = landing(lander, one, now);
-            placed.insert(key, (Some(at), answered));
-        }
-        Some(_) => {}
+    let stands = approval::stands(one);
+    let before = placed.get(&key).copied();
+    if before.is_some_and(|(_, before)| stands <= before) {
+        return;
     }
+    let at = if let Some(at) = before.and_then(|(at, _)| at) {
+        all[at] = landing(lander, one, now);
+        Some(at)
+    } else {
+        worth_reading(one).then(|| {
+            all.push(landing(lander, one, now));
+            all.len() - 1
+        })
+    };
+    placed.insert(key, (at, stands));
 }
 
 /// A landing's `try` record, where it waits in To Try or was read since.
@@ -608,7 +608,7 @@ fn drawer<S: BuildHasher>(
             "title": text(one, "what"),
             "eyebrow": eyebrow,
             "facts": facts,
-            "body": went_on(approval, words).unwrap_or(person),
+            "body": told(approval, person, words),
             "nerd": said(vec![(kind, reference), ("task", quest)]),
         });
     }
@@ -669,18 +669,25 @@ fn approved(approval: &Value, words: &Words) -> Vec<Value> {
     named.collect()
 }
 
-/// The words of his an approval went on, as its drawer's body says
-/// them, in the vocabulary's sentence where it has one and bare where
-/// it has none; none for a landing that approved nothing or went on no
-/// words of his.
-fn went_on(approval: &Value, words: &Words) -> Option<String> {
-    let on = approval["on"].as_str()?;
+/// The drawer's body of a landing that asks him nothing: the words of
+/// his an approval went on, in the vocabulary's sentence where it has
+/// one and bare where it has none, and after them the session's own
+/// line for him, `person`, each only where there is one.
+fn told(approval: &Value, person: String, words: &Words) -> String {
+    let Some(on) = approval["on"].as_str() else {
+        return person;
+    };
     let sentence = words.landed.fill("approvedOn", &[("words", on)]);
-    Some(if sentence.is_empty() {
+    let on = if sentence.is_empty() {
         on.to_owned()
     } else {
         sentence
-    })
+    };
+    if person.is_empty() {
+        on
+    } else {
+        format!("{on}\n\n{person}")
+    }
 }
 
 /// What sessions landed: the harness's (`kept`, the node's `landing`

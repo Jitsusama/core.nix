@@ -97,5 +97,5 @@
   while a page or a drawer shows a hold; and a review a session approved for
   him is listed with the one ask that takes it back, never waits in To Try, is taken back by an
   answer steered to the session that approved and found by its landing alone, says why where
-  that can't be sent, and reads as the latest saying of it answers
+  that can't be sent, and reads taken back once any saying of it says so
 ''
