@@ -297,7 +297,7 @@ fn what_answers_at_the_tvs_address_unlike_it_or_not_on_or_naming_two_apps_is_sai
             Unacted::Unsure("Netflix".to_owned(), 1),
             Exit::TryAgain,
             "net can't tell yet whether Netflix is running on Living",
-            "Living says it isn't by one of its ids, and 1 more of them went unanswered",
+            "Living says it isn't by one of its ids, and didn't say of 1 more of them",
             format!("net devices {word} apps"),
         ),
         (
@@ -332,7 +332,7 @@ fn an_unfound_app_is_not_found_or_worth_trying_again_where_its_ids_went_unanswer
         (
             2,
             Exit::TryAgain,
-            format!("{looked}, and 2 of net's ids for it went unanswered"),
+            format!("{looked}, and 2 of the ids it may be went unanswered"),
         ),
     ] {
         let failure = unnamed(&tv, "Disney", unsure).json(false);

@@ -49,7 +49,7 @@ impl Watched {
     /// Its room and its band as the status says them: as a pass of
     /// this step left them where one measured, and as the step
     /// measured them otherwise. None of a disk the step couldn't
-    /// measure, whatever a pass left before it.
+    /// measure, which is said as last measured (`told_by`).
     pub(in crate::daemon) fn as_left(&self) -> Option<(Space, Band)> {
         let stepped = (self.space?, self.band);
         Some(self.left.unwrap_or(stepped))
@@ -60,6 +60,18 @@ impl Watched {
     /// said, or the last step's own where none left one.
     pub(in crate::daemon) fn spend_left(&mut self) -> Band {
         self.left.take().map_or(self.band, |(_, band)| band)
+    }
+
+    /// Its band as last known before any pass of a step, which a thaw
+    /// judges by: the step's own where it measured, which spent what
+    /// was left, and what the status last said of it where the step
+    /// couldn't, whose own band is from before the last pass. None
+    /// where nothing has measured it yet, as a guard just started
+    /// finds a disk it can't measure: the band it starts in stands
+    /// for no measure, and thawed by it a writer would fill a disk
+    /// that may be full.
+    pub(in crate::daemon) fn known_band(&self) -> Option<Band> {
+        self.as_left().or(self.left).map(|(_, band)| band)
     }
 
     /// Whether the last pass to measure it left it out of critically

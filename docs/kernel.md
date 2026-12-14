@@ -248,7 +248,8 @@ Preemption stays switchable at boot, with `preempt=`, because nixpkgs keeps
 `PREEMPT_DYNAMIC` on. The rest of what a developer needs is already in
 nixpkgs's configuration: KVM, user namespaces and overlayfs for containers,
 BTF, BPF, sched_ext, kprobes, uprobes and ftrace for tracing, PSI for
-systemd-oomd, and multi-gen LRU for memory.
+systemd-oomd, and multi-gen LRU for memory, which the memory module turns
+off at boot and a trial can turn on.
 
 ### Built In or a Module
 

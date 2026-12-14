@@ -1640,17 +1640,6 @@
     },
     {
       "glyph": "agent",
-      "id": "agents:start",
-      "in": "agents",
-      "name": "On a Quest",
-      "tells": {
-        "holding": "A new session, in one of the quests still open."
-      },
-      "verb": "more",
-      "words": ["start a session"]
-    },
-    {
-      "glyph": "agent",
       "id": "agents:budgets",
       "in": "agents",
       "name": "Budgets",

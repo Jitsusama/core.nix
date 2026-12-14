@@ -716,7 +716,7 @@ fn a_give_unnoted_is_rationed_apart_from_a_machine_of_no_name() {
 }
 
 #[test]
-fn a_give_marks_a_name_an_eye_may_misread_whether_or_not_it_names_words_to_type() {
+fn a_give_says_a_machine_and_its_realm_one_way_whether_or_not_it_names_words_to_type() {
     let said = "(perhaps not to the letter) 'room'\\'' (in work) '\\''x' \
                 (in (perhaps not to the letter) 'wo'\\''rk')";
     let given = Carried {
@@ -762,5 +762,31 @@ fn a_give_marks_a_name_an_eye_may_misread_whether_or_not_it_names_words_to_type(
         "and a name holding a backslash is spelled as the rule spells it for a shell, \
          its backslash doubled outside the quotes, under its mark, on a line \
          nobody types from too: one spelling of a marked name on every line"
+    );
+    let unnaming = Carried {
+        machine: "nothing".to_owned(),
+        realm: Some("All".to_owned()),
+        ..escaped
+    };
+    assert_eq!(
+        carried_line(&unnaming, 0),
+        "gave 'nothing' (in 'All') the stop joel-1",
+        "and a machine or a realm that calls itself by a word for no name is \
+         said in quotes, so the line isn't read as saying no machine was given \
+         the stop, or that it was given in every realm"
+    );
+    let again = Carried {
+        name: "3".to_owned(),
+        gift: Gift::Resume,
+        failed: Some("no".to_owned()),
+        by_hand: Some("a person ends it by hand".to_owned()),
+        ..unnaming
+    };
+    assert!(
+        carried_line(&again, AGAIN_MS)
+            .starts_with("<4>couldn't give 'nothing' (in 'All') the resume of '3',"),
+        "on a line that names words to type as well, where a stop that reads \
+         as a count stands in quotes too: {}",
+        carried_line(&again, AGAIN_MS)
     );
 }

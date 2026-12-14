@@ -138,7 +138,7 @@ fn a_pass_that_gave_way_on_a_disk_that_filled_under_it_is_told_by_its_own_measur
     );
 }
 
-// A disk the step couldn't measure is in no status. Its pass is sent
+// A disk nothing has measured yet is in no status. Its pass is sent
 // to the desktop by what the pass itself measured, and only a pass
 // that measured nothing by the band it was aimed in, which is all that
 // is known: one that measured filling there is sent nowhere.
@@ -278,9 +278,9 @@ fn a_writer_whose_thaw_a_pass_gave_way_to_is_named_as_a_notice_names_any() {
 }
 
 // The pass's measure stands, and its notice with it, on either side
-// of a step that can't measure the disk: the status holds none of a
-// disk it couldn't measure, and a notice went, or stayed for good, by
-// whether the disk was in it. A pass on a disk in no status is taken
+// of a step that holds none of the disk, as one does that can't look
+// its folder up: a notice went, or stayed for good, by whether the
+// disk was in the status. A pass on a disk in no status is taken
 // back once a step measures the disk as less, and a disk that leaves
 // the status unmeasured takes nothing back.
 #[test]
@@ -298,13 +298,14 @@ fn a_pass_s_measure_stands_across_a_step_that_holds_none_of_its_disk() {
     assert_eq!(
         (change(&listed, &unlisted), change(&unlisted, &measured)),
         (None, Some(Change::Withdraw)),
-        "a disk its pass found critically full was taken back by a step that couldn't \
-         measure it, or not by the step that next measured it filling"
+        "a disk its pass found critically full was taken back by a step that held none \
+         of it, or not by the step that next measured it filling"
     );
     // A step that has looked since holds none of the disk where it is
-    // watched no longer, or where a later step couldn't measure it:
-    // the pass's measure is the older by then, and its aim is no
-    // measure, so nothing is told of the disk. An image unmounted
+    // watched no longer: the pass's measure is the older by then, and
+    // its aim is no measure, so nothing is told of the disk. One a
+    // later step can't measure is held as last measured, and told by
+    // that. An image unmounted
     // nearly full kept its notice until some other pass ended.
     let looked = Status {
         remeasured: true,
@@ -597,12 +598,12 @@ fn a_guard_s_reach_that_gives_way_on_a_disk_filled_under_it_is_told_by_its_own_m
     );
 }
 
-// What the desktop is told across such a step: nothing. Its disk
-// measured filling since the pass, the status then holds none of it,
-// and by the pass's own measure the step pressed a critically full
-// disk on a desktop told it was filling.
+// What the desktop is told across a step that holds none of a disk
+// measured filling since its pass, as one does that can't look its
+// folder up: nothing. By the pass's own measure the step pressed a
+// critically full disk on a desktop told it was filling.
 #[test]
-fn a_step_that_cant_measure_a_disk_measured_since_its_pass_presses_nothing() {
+fn a_step_that_holds_none_of_a_disk_measured_since_its_pass_presses_nothing() {
     let gave = LastPass {
         measured: Some(Band::CriticallyFull),
         ..pass(3.0, Band::NearlyFull, "stopped", 0)
@@ -621,7 +622,7 @@ fn a_step_that_cant_measure_a_disk_measured_since_its_pass_presses_nothing() {
             change(&unmeasured, &measured)
         ),
         (None, None),
-        "a step that couldn't measure a disk measured filling since its pass, or the next \
-         that could, told the desktop something"
+        "a step that held none of a disk measured filling since its pass, or the next \
+         that measured it, told the desktop something"
     );
 }

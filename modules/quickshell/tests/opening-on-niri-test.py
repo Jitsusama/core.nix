@@ -3649,6 +3649,15 @@ def test_a_kept_opening_wakes_its_sources_a_frame_apart(shell: Shell) -> None:
     assert not slices[-1]["spent"], f"the last slice said it ended on its budget: {slices}"
     # Where the waking ends, by the shell's own word: in a turn that wakes none, a wait on.
     assert woke[0]["endedApart"] is True, f"the waking ended in its last slice's turn: {woke}"
+    # The fill, its find and each slice take the daemons' lines' share of the thread while the
+    # opening is felt, so a line read behind one waits for the thread to rest: the shell names
+    # those it charged, in order. The felt watch may end before the last of this many slices,
+    # so not each slice is.
+    charged = cast("list[str]", woke[0].get("charged", []))
+    assert charged[:2] == ["fill", "find"], f"the fill, then its find, weren't charged: {woke}"
+    assert "slice" in charged[2:], f"no slice of the waking was charged to the share: {woke}"
+    ran = charged.count("slice") + charged.count("refresh")
+    assert ran <= len(woke[0]["slices"]), f"more slices were charged than ran: {woke}"
 
 
 def test_what_waits_on_one_frame_runs_a_turn_apart(shell: Shell) -> None:

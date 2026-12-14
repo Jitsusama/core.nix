@@ -3878,6 +3878,7 @@ fn a_disk_mounted_by_a_name_that_isnt_utf8_is_told_by_its_text() {
         filesystems: vec![FilesystemStatus {
             waiting: false,
             held: false,
+            unmeasured: None,
             path: disk.clone(),
             band: Band::Filling,
             free: 200,
@@ -3988,6 +3989,7 @@ fn a_status_whose_estimates_only_drift_is_no_news() {
     let disk = |forecast: Option<f64>, fill: f64, full_in: f64, says: &str| FilesystemStatus {
         waiting: false,
         held: false,
+        unmeasured: None,
         path: PathBuf::from("/"),
         band: Band::Healthy,
         free: 500,
@@ -4320,25 +4322,13 @@ fn what_a_guard_left_moved_aside_by_a_name_that_isnt_utf8_is_emptied() {
     assert_eq!(resumptions, 1, "what was resumed was resumed again");
 }
 
-#[test]
-fn a_fresh_measure_moves_the_band_a_status_shows() {
-    use disk_guard::band::Space;
-    use disk_guard::config::Bands;
-    use disk_guard::daemon::FilesystemStatus;
-    let bands = Bands {
-        filling: Size::Percent(25.0),
-        nearly_full: Size::Percent(10.0),
-        critically_full: Size::Percent(4.0),
-        target: Size::Percent(35.0),
-    };
-    let space = |free| Space {
-        total: 1000,
-        free,
-        btrfs: None,
-    };
-    let mut status = FilesystemStatus {
+/// A filling disk as a status says it, forecast to fill a minute
+/// after 1900 at ten bytes a second.
+fn filling_disk() -> disk_guard::daemon::FilesystemStatus {
+    disk_guard::daemon::FilesystemStatus {
         waiting: false,
         held: false,
+        unmeasured: None,
         path: PathBuf::from("/"),
         band: Band::Filling,
         free: 200,
@@ -4352,8 +4342,61 @@ fn a_fresh_measure_moves_the_band_a_status_shows() {
         floor_at: None,
         says: String::new(),
         exhausted: false,
+    }
+}
+
+/// A healthy disk as a status says it, above the floor Nix keeps
+/// and forecast to reach it a minute after 1900.
+fn above_nixs_floor() -> disk_guard::daemon::FilesystemStatus {
+    disk_guard::daemon::FilesystemStatus {
+        waiting: false,
+        held: false,
+        unmeasured: None,
+        path: PathBuf::from("/"),
+        band: Band::Healthy,
+        free: 500,
+        total: 1000,
+        size: 1000,
+        used: 500,
+        forecast: None,
+        fill_per_hour: Some(36_000.0),
+        full_at: None,
+        nix_floor: Some(100),
+        floor_at: Some(1960.0),
+        says: String::new(),
+        exhausted: false,
+    }
+}
+
+#[test]
+fn a_fresh_measure_moves_the_band_a_status_shows() {
+    use disk_guard::band::Space;
+    use disk_guard::config::Bands;
+    let bands = Bands {
+        filling: Size::Percent(25.0),
+        nearly_full: Size::Percent(10.0),
+        critically_full: Size::Percent(4.0),
+        target: Size::Percent(35.0),
+    };
+    let space = |free| Space {
+        total: 1000,
+        free,
+        btrfs: None,
+    };
+    // A beat measures during a long pass, and what it measures is
+    // unmeasured no longer, whatever the step before the pass found.
+    let mut status = disk_guard::daemon::FilesystemStatus {
+        unmeasured: Some(disk_guard::daemon::Unmeasured {
+            since: 1800.0,
+            why: "no room read".to_owned(),
+        }),
+        ..filling_disk()
     };
     status.measured(&space(210), &bands, 1900.0, None);
+    assert_eq!(
+        status.unmeasured, None,
+        "a disk a beat measured is still said as unmeasured"
+    );
     assert_eq!(status.band, Band::Filling);
     assert_eq!(status.free, 210);
     assert_eq!(status.used, 790);
@@ -4414,30 +4457,13 @@ fn a_fresh_measure_moves_the_band_a_status_shows() {
 fn a_fresh_measure_drops_a_forecast_whose_moment_has_passed() {
     use disk_guard::band::Space;
     use disk_guard::config::Bands;
-    use disk_guard::daemon::FilesystemStatus;
     let bands = Bands {
         filling: Size::Percent(25.0),
         nearly_full: Size::Percent(10.0),
         critically_full: Size::Percent(4.0),
         target: Size::Percent(35.0),
     };
-    let mut status = FilesystemStatus {
-        waiting: false,
-        held: false,
-        path: PathBuf::from("/"),
-        band: Band::Filling,
-        free: 200,
-        total: 1000,
-        size: 1000,
-        used: 800,
-        forecast: Some(60.0),
-        fill_per_hour: Some(36_000.0),
-        full_at: Some(1960.0),
-        nix_floor: None,
-        floor_at: None,
-        says: String::new(),
-        exhausted: false,
-    };
+    let mut status = filling_disk();
     let space = Space {
         total: 1000,
         free: 200,
@@ -4472,7 +4498,6 @@ fn a_fresh_measure_drops_a_forecast_whose_moment_has_passed() {
 fn a_fresh_measure_above_nixs_floor_says_when_it_reaches_it() {
     use disk_guard::band::Space;
     use disk_guard::config::Bands;
-    use disk_guard::daemon::FilesystemStatus;
     let bands = Bands {
         filling: Size::Percent(25.0),
         nearly_full: Size::Percent(10.0),
@@ -4484,23 +4509,7 @@ fn a_fresh_measure_above_nixs_floor_says_when_it_reaches_it() {
         free,
         btrfs: None,
     };
-    let mut status = FilesystemStatus {
-        waiting: false,
-        held: false,
-        path: PathBuf::from("/"),
-        band: Band::Healthy,
-        free: 500,
-        total: 1000,
-        size: 1000,
-        used: 500,
-        forecast: None,
-        fill_per_hour: Some(36_000.0),
-        full_at: None,
-        nix_floor: Some(100),
-        floor_at: Some(1960.0),
-        says: String::new(),
-        exhausted: false,
-    };
+    let mut status = above_nixs_floor();
     status.measured(&space(490), &bands, 1900.0, None);
     assert_eq!(
         status.says,
@@ -4553,23 +4562,7 @@ fn a_fresh_measures_machine_sentence_says_what_its_own_does() {
         free,
         btrfs: None,
     };
-    let mut status = FilesystemStatus {
-        waiting: false,
-        held: false,
-        path: PathBuf::from("/"),
-        band: Band::Healthy,
-        free: 500,
-        total: 1000,
-        size: 1000,
-        used: 500,
-        forecast: None,
-        fill_per_hour: Some(36_000.0),
-        full_at: None,
-        nix_floor: Some(100),
-        floor_at: Some(1960.0),
-        says: String::new(),
-        exhausted: false,
-    };
+    let mut status = above_nixs_floor();
     let at_rate = |said: &str| said.split("At this rate").nth(1).map(str::to_owned);
     let agrees = |status: &FilesystemStatus, why: &str| {
         let said = machine(&[status.told(1900.0)], None);
@@ -4596,25 +4589,8 @@ fn a_fresh_measures_machine_sentence_says_what_its_own_does() {
 /// it, in its own sentence and the machine's, and to full at or under it.
 #[test]
 fn a_status_tells_the_time_to_nixs_floor_and_otherwise_to_full() {
-    use disk_guard::daemon::FilesystemStatus;
     use disk_guard::words::{filesystem, machine};
-    let mut status = FilesystemStatus {
-        waiting: false,
-        held: false,
-        path: PathBuf::from("/"),
-        band: Band::Healthy,
-        free: 500,
-        total: 1000,
-        size: 1000,
-        used: 500,
-        forecast: None,
-        fill_per_hour: Some(36_000.0),
-        full_at: None,
-        nix_floor: Some(100),
-        floor_at: Some(1960.0),
-        says: String::new(),
-        exhausted: false,
-    };
+    let mut status = above_nixs_floor();
     let floor = "it reaches the 100 B Nix keeps free in 1 m";
     let said = filesystem(&status.told(1900.0), None);
     assert!(said.contains(floor), "its own sentence: {said}");

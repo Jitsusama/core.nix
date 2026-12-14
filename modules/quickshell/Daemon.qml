@@ -441,10 +441,10 @@ Scope {
     }
 
     // A line read is heard at once, but for one read while an opening is
-    // felt and the daemons' lines have had their share of the thread for
-    // now (Hearing.linesWait): that one is held, with any read after it,
-    // and heard in the order read once the share is free again
-    // (linesHeardLater). Every daemon the opening woke answers within a few
+    // felt and the daemons' lines, or the opening's own work, have had
+    // their share of the thread for now (Hearing.linesWait): that one is
+    // held, with any read after it, and heard in the order read once the
+    // share is free again (linesHeardLater). Every daemon the opening woke answers within a few
     // milliseconds of the rest, and each answer's socket is read in the
     // one turn of the shell's loop, so their lines ran back to back with
     // no key or frame let in between: 17 ms of one turn hearing programs,
@@ -475,7 +475,7 @@ Scope {
     // was read. Nothing binds to it, so it's changed in place.
     property var linesHeld: []
     // Those held are heard while the share has room, and the rest wait
-    // on for the next stretch.
+    // on for the thread to have rested.
     function linesHeardLater() {
         while (linesHeld.length > 0) {
             const wait = Hearing.linesWait(KeyTimes.now());
@@ -533,7 +533,7 @@ Scope {
             Hearing.ended(was);
             if (Hearing.listening()) {
                 const now = KeyTimes.now();
-                Hearing.linesTook(now - began);
+                Hearing.linesTook(now - began, now);
                 Hearing.noted("hearing", notedAs, began, now);
             }
         }

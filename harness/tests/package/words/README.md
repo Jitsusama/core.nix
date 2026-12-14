@@ -4,4 +4,6 @@ What the package writes for people and models: its markdown names only
 what exists, every folder says what it holds, a skill's frontmatter fits,
 a count is said with its noun properly, a refusal of a gh or git command
 says what to do instead, and its prose, in markdown and code, keeps to
-the glyph rules.
+the glyph rules. A rule taught in several places (a message saved as
+a draft, a branch's push, when a review is posted) is taught the same
+in each.

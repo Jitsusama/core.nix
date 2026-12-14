@@ -55,9 +55,10 @@ impl Hold {
     }
 
     /// A copy of the file this holds the folder by, as a child
-    /// started while it is held keeps one.
-    pub(crate) fn copied(&self) -> Option<File> {
-        self.0.as_ref().and_then(|held| held.try_clone().ok())
+    /// started while it is held keeps one, or why there is none.
+    pub(crate) fn copied(&self) -> std::io::Result<File> {
+        let unheld = || Err(std::io::Error::other("the folder isn't held"));
+        self.0.as_ref().map_or_else(unheld, File::try_clone)
     }
 
     /// This, which a case needs to hold the folder.
@@ -344,7 +345,10 @@ pub(crate) mod tests {
     /// it, by an unlock as a hold does ([`Hold`]'s drop). A child
     /// another case's thread started meanwhile keeps a copy of the
     /// file until it runs its program, and by a close alone would
-    /// read as holding the folder to whoever asks next.
+    /// read as holding the folder to whoever asks next. `other` is
+    /// an open of its own: given a copy of the file a hold is kept
+    /// by ([`Hold::copied`]), this would find that hold its own and
+    /// let the holder's go.
     pub(crate) fn held_by_another(other: &File) -> bool {
         let asked = other.try_lock();
         if asked.is_ok() {

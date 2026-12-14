@@ -48,7 +48,12 @@ where the ask was read, and nothing is kept:
   `by` and its 64;
 - ``no bidding is kept: `change` holds a letter that doesn't show``,
   or ``… `change` begins or ends with a blank``;
-- `no bidding is kept: 4096 stand, each bid later than this one`.
+- `no bidding is kept: 4096 stand, each bid later than this one`;
+- `no bidding is kept: this node's file of biddings couldn't be
+  written (WHY), so what it held stands; ask again once it can be`;
+- `no bidding is kept: this node couldn't read its file of biddings
+  when it started and has left it as it is; its log says why, and it
+  keeps a bid once the file is put right and it starts again`.
 
 The record reads a `surface` of up to 64 letters where the ask takes
 32 lowercase: the ask's bound is the surface word's own, and the
@@ -56,13 +61,16 @@ record's is wider, so one written where that word is longer still
 reads here.
 
 The node keeps its biddings in `biddings-<realm>.json` beside
-`carries.jsonl`, written whole before the ask is answered. Each stands
-30 days from its `at`, and at most 4096 stand, the one bid longest ago
-going first; a bidding gone is a review held for the person, never one
-posted. A file that doesn't parse is moved aside as the node starts,
-as `biddings-<realm>.json.bad.<millis>`; one that can't be opened, or
-moved, is left as it is and never written, so what is bid is kept only
-while the node runs. An entry that reads as no bidding is left out by
+`carries.jsonl`, written whole before the ask is answered. A bid the
+file can't take is refused and what the node held stands, in memory
+as in the file, so what it answers as kept is what its next start
+reads. Each stands 30 days from its `at`, and at most 4096 stand, the
+one bid longest ago going first; a bidding gone is a review held for
+the person, never one posted. A file that doesn't parse is moved
+aside as the node starts, as `biddings-<realm>.json.bad.<millis>`;
+one that can't be opened, or moved, is left as it is and never
+written, and every bid is refused until it is put right and the node
+starts again. An entry that reads as no bidding is left out by
 itself, and the log says how many were.
 
 Of two biddings for one change the later `at` stands. Of two bid at

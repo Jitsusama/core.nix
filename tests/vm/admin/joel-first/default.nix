@@ -11,7 +11,6 @@ let
     builtins.toJSON {
       python = "${pkgs.python3}/bin/python3";
       frames = "${./stand-in-shell.py}";
-      heap = "${../swap-in-heap.py}";
       work = "${./stand-in-work.py}";
     }
   );

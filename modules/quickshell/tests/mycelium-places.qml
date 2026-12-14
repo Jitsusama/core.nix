@@ -43,7 +43,12 @@ ShellRoot {
             drawer: "drawer:health:starts-stopped",
             acts: [{ key: "verb:details", step: "drawer" },
                 { key: "verb:agents:starts:let", ask: { ask: "let-them-start" } }] } })
-    readonly property var records: JSON.parse(seam.text()).concat([stopped])
+    // Starts' own row holds its step in only while that row stands under it, so here it
+    // does, as the daemon serves it stopped; the seam's, with nothing under it, has no act.
+    readonly property var records: JSON.parse(seam.text()).map(one =>
+        one.key !== "row:health:starts" ? one : Object.assign({}, one, {
+            row: Object.assign({}, one.row, { acts: [{ key: "verb:more", step: "rows" }] })
+        })).concat([stopped])
     function record(key) {
         return records.find(one => one.key === key);
     }

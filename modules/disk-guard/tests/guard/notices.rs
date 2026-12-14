@@ -14,6 +14,7 @@ pub(crate) fn status(bands: &[(&str, Band, u64)], last: Option<LastPass>) -> Sta
             .map(|&(path, band, free)| FilesystemStatus {
                 waiting: false,
                 held: false,
+                unmeasured: None,
                 path: PathBuf::from(path),
                 band,
                 free: free * GIB,

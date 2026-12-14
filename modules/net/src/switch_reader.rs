@@ -439,7 +439,7 @@ fn journalled(report: &Report) -> String {
 }
 
 fn agent() -> Agent {
-    Agent::config_builder()
+    crate::sources::at_home()
         .timeout_global(Some(PAGE))
         .user_agent("Mozilla/5.0")
         // Signed out, the switch answers 401 with its sign-in page, which
