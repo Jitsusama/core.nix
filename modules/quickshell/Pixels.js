@@ -35,6 +35,13 @@ function cell(size, cells, ratio) {
     return Math.max(1, Math.round((size * ratio) / cells));
 }
 
+// About how tall the margin's cat sits in a gap between windows of `gap`
+// logical pixels, seven eighths of it (modules/margin-cat/MarginCat.js's
+// STANDS), for the empty places to draw her at the size she is there.
+function sits(gap) {
+    return (gap * 7) / 8;
+}
+
 // How far to move something at `at` logical pixels so it starts on one of
 // the screen's pixels at `ratio`: at 1.5 a logical pixel is a pixel and a
 // half, so a drawing at an odd one would split every edge.

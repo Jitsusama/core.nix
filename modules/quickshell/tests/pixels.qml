@@ -36,7 +36,8 @@ QtObject {
         // the empty places' cat is the margin's at the margin's size (Joel,
         // 2026-12-14: "higher fidelity pixel art").
         check("the empty places' cat is drawn at the margin's cat's own size at each scale",
-            [1, 1.5, 2].map(ratio => Pixels.cell(28, 32, ratio)), [1, 1, 2]);
+            [1, 1.5, 2].map(ratio => Pixels.cell(Pixels.sits(32), 32, ratio)), [1, 1, 2]);
+        check("which is seven eighths of the gap, as she sits in it", Pixels.sits(32), 28);
         check("never none", Pixels.cell(1, 32, 1), 1);
 
         // At 1.5 a logical pixel is a pixel and a half, so one at 11 starts

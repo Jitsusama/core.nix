@@ -18,11 +18,10 @@ Item {
     // Its rows, top to bottom, each a string with a letter for each pixel's
     // shade (Theme.tone) and . for clear.
     property var rows: []
-    // About how tall she sits: seven eighths of the gap between windows, as
-    // she does in it (modules/margin-cat/MarginCat.js's STANDS), which at
-    // the theme's gap of 32 is two of the screen's pixels to each of hers
-    // at 2 and one at 1.5 and at 1.
-    readonly property real size: Theme.gap * 7 / 8
+    // About how tall she sits: as she does in the gap between windows
+    // (Pixels.sits), which at the theme's gap of 32 is two of the screen's
+    // pixels to each of hers at 2 and one at 1.5 and at 1.
+    readonly property real size: Pixels.sits(Theme.gap)
 
     // The window's own ratio, which a fractional scale sets, rather than
     // the screen's, as Hairline.qml reads it: the screen says a whole one.
