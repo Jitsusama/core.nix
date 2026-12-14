@@ -704,8 +704,9 @@ impl Guard {
             whole_read: read_between(read_before, whole_so_far()),
             left_for_sessions,
             // Of a pass that ended for it: one that finishes only
-            // rested no more.
-            gave_way: (giving.found().filter(|_| report.end == End::Stopped)).map(|way| way.to()),
+            // rested no more, whatever stop cut it.
+            gave_way: (giving.ends_for().filter(|_| report.end == End::Stopped))
+                .map(|way| way.to()),
         };
         let line = Line::Pass(Passed::of(&report, &spent, beside));
         if let Err(error) = self.journal.write(&line) {

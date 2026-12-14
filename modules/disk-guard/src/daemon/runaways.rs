@@ -426,6 +426,13 @@ impl Guard {
                 tick,
             );
         }
+        // Kept now: the step saves as it ends, after surveys and passes
+        // that take minutes, and a guard restarted in one would find
+        // the writer frozen still, take its own thaw on a disk filled
+        // again for one made by hand, and never freeze it again.
+        if was.0 != self.memory.frozen {
+            self.kept_or_told();
+        }
         was
     }
 

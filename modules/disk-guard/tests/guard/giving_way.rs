@@ -125,6 +125,11 @@ fn a_pass_keeps_on_while_no_other_disk_is_worse_than_it_was_or_than_its_own() {
         None,
         "a pass on a critically full disk gave way to one less short of room"
     );
+    assert_eq!(
+        way(Band::Filling, other(Band::Healthy, false), Band::Filling),
+        None,
+        "a pass gave way to a disk grown only as short of room as its own"
+    );
 }
 
 // A writer frozen for a disk is thawed as a step begins once the disk
@@ -415,7 +420,11 @@ fn a_pass_a_hold_keeps_off_gives_way_to_a_hold_begun_since() {
         2,
         "an ask just after a look, which measures no disk, looked for no hold"
     );
-    assert_eq!(giving.found(), None, "a pass found a way with none there");
+    assert_eq!(
+        giving.ends_for(),
+        None,
+        "a pass found a way with none there"
+    );
     stands.set(true);
     let hold = Way::Hold(PathBuf::from("/run/holds/build"));
     assert_eq!(
@@ -429,7 +438,11 @@ fn a_pass_a_hold_keeps_off_gives_way_to_a_hold_begun_since() {
         Some(hold.clone()),
         "a hold found didn't stand"
     );
-    assert_eq!(giving.found(), Some(hold), "what a pass found wasn't kept");
+    assert_eq!(
+        giving.ends_for(),
+        Some(hold),
+        "what a pass found wasn't kept"
+    );
     assert_eq!(
         looked.get(),
         3,
@@ -628,5 +641,12 @@ fn a_pass_that_asks_ends_for_what_it_finds_or_says_once_that_it_rests_no_more() 
         finishes.asked(),
         (false, None),
         "a pass that finishes ended, or said again that it rests no more"
+    );
+    // What a stop then cuts is no pass that gave way, though it found
+    // the disk short: its row counts among the passes cut so.
+    assert_eq!(
+        (finishes.looks(), finishes.ends_for()),
+        (Some(short()), None),
+        "a pass that finishes lost what it found, or is told as ending for it"
     );
 }

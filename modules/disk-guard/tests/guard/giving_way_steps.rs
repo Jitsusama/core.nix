@@ -167,11 +167,15 @@ impl disk_guard::freeze::Freeze for Thaws {
 // A writer frozen for a disk with room again was thawed as a step
 // ended, after every survey and pass of the step: on 13 December one
 // pass took 1252 seconds. A step thaws before any of them, so the
-// thaw a pass gave way to is the next step's first work.
+// thaw a pass gave way to is the next step's first work. It keeps the
+// thaw then too: a step saves as it ends, and a guard restarted in a
+// pass would find the writer frozen still and take its own thaw, on a
+// disk filled again, for one made by hand.
 #[test]
 fn a_step_thaws_a_writer_whose_disk_has_room_before_any_pass_of_it() {
     let home = Home::new();
     let ran = home.root.join("ran");
+    let (kept, seen) = (home.root.join("state/memory.json"), home.root.join("seen"));
     let frozen = Frozen {
         unit: "disk-guard-freeze-700.scope".to_owned(),
         pid: 700,
@@ -184,9 +188,19 @@ fn a_step_thaws_a_writer_whose_disk_has_room_before_any_pass_of_it() {
         frozen: vec![frozen],
         ..Default::default()
     };
-    disk_guard::state::save(&home.root.join("state/memory.json"), &memory).unwrap();
+    disk_guard::state::save(&kept, &memory).unwrap();
     let thawed_before = Rc::new(Cell::new(None));
-    let mut guard = home.guard(six_hourly(&home, &ran, Vec::new()));
+    // Its command copies what the guard has kept as the pass runs it.
+    let mut config = six_hourly(&home, &ran, Vec::new());
+    if let Some(Source::Producer { command, .. }) = config.sources.get_mut("gc") {
+        command[2] = format!(
+            "{} && cat {} > {}",
+            command[2],
+            kept.display(),
+            seen.display()
+        );
+    }
+    let mut guard = home.guard(config);
     guard.freeze_with(Box::new(Thaws {
         marker: ran.clone(),
         thawed_before: Rc::clone(&thawed_before),
@@ -201,5 +215,11 @@ fn a_step_thaws_a_writer_whose_disk_has_room_before_any_pass_of_it() {
         thawed_before.get(),
         Some(true),
         "a frozen writer whose disk had room waited for the step's pass, or wasn't thawed"
+    );
+    let seen: disk_guard::state::Memory = disk_guard::state::load(&seen).unwrap().unwrap();
+    assert_eq!(
+        seen.frozen,
+        Vec::new(),
+        "a thaw was kept only as its step ended, after the step's pass"
     );
 }

@@ -498,8 +498,13 @@ impl Guard {
     /// room, a thaw, and a writers' hold where one would have kept the
     /// pass from starting. A clear somebody asked for finishes, resting
     /// no more: its ask is spent whatever its pass did, and no hold
-    /// keeps it off.
+    /// keeps it off. A pass is as short of room as the worse of its
+    /// aim and its disk: the garbage's own aims as upkeep does on a
+    /// disk of any band, and one a hold didn't keep from starting on a
+    /// nearly full disk gives way to none, nor to a thaw.
     pub(super) fn gives_way(&self, now: f64, device: u64, band: Band, why: Why) -> GivingWay {
+        let measured = self.watched.get(&device).map(|watched| watched.band);
+        let band = measured.map_or(band, |measured| band.max(measured));
         let giving = GivingWay::new(band, self.elsewhere(device));
         let heeds = match why {
             Why::Clear => return giving.finishing(),

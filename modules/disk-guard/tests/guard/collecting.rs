@@ -1407,6 +1407,19 @@ fn a_writers_hold_stops_a_kept_listing_s_deletes_until_it_ends() {
     step_later_until(&store, &mut guard, 660.0, &CALM, |_, _| !old.exists());
 }
 
+// The garbage's own pass aims as upkeep does whatever its disk reads,
+// and a hold keeps no pass off a nearly full disk: one let start under
+// a hold that stands must not give way to it as to one begun since.
+#[test]
+fn a_nearly_full_store_s_garbage_goes_under_a_writers_hold_that_stood_before_its_pass() {
+    let store = Store::new();
+    let old = store.dead("aaa-old", 10.0 * DAY, 4096);
+    fs::write(store.root.join("listed"), "").unwrap();
+    let mark = marked(&store);
+    let mut guard = store.guard(store.config_keeping("100%", "100%", &writer_holds(&mark)));
+    step_later_until(&store, &mut guard, 0.0, &CALM, |_, _| !old.exists());
+}
+
 #[test]
 fn a_collect_asked_under_a_writers_hold_waits_rather_than_failing() {
     // A refusal reads as a failed pass to the user daemon, which then says

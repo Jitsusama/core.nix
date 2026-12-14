@@ -601,7 +601,13 @@ or launchd, and [`home.nix`][2] the account's.
   a collection, a clear asked for, a producer's news, an ended
   tree's) still comes first, and a pass among them gives way in its
   turn. A clear somebody asked for finishes, resting no more, since
-  its ask is spent by its pass however that ends, and heeds no hold.
+  its ask is spent by its pass however that ends, and heeds no hold;
+  a stop that cuts it is no giving way, and its row names none. A
+  pass is as short of room as the worse of its aim and its disk, so
+  the garbage's own pass on a nearly full disk, which aims as upkeep
+  does, gives way to no hold and no thaw. A thaw is kept as it is
+  made, since a step saves as it ends and a guard restarted in a
+  pass would take its own thaw for one made by hand.
   An ended tree's pass that gave way leaves what it hadn't taken to
   upkeep's next survey.
   `src/giving_way.rs` holds it. Passes on a nearly or critically full disk never

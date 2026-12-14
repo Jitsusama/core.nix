@@ -192,8 +192,15 @@ impl GivingWay {
     }
 
     /// What the pass has found to give way to, looking no further.
-    pub fn found(&self) -> Option<Way> {
+    fn found(&self) -> Option<Way> {
         self.way.borrow().clone()
+    }
+
+    /// What the pass ends for, of what it has found, looking no
+    /// further: nothing for one that finishes, which only rests no
+    /// more, so a stop that cuts it isn't told as its giving way.
+    pub fn ends_for(&self) -> Option<Way> {
+        self.found().filter(|_| !self.finishes)
     }
 
     /// What a pass that asks before its next thing does: whether it
