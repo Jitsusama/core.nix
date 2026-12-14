@@ -259,6 +259,36 @@ def ledge_holds(letters: int, puppy: str | None) -> Callable[[str], bool]:
     return holds
 
 
+# The scales Joel's screens are seen at, his desk's monitor then his laptop, as niri spells
+# them: where a design's shots are judged.
+JOELS_SCALES = ("1.5", "2")
+
+
+def shot_at_joels_scales(
+    desktop: Desktop,
+    name: str,
+    ready: Callable[[str], object] = lambda _since: None,
+    timeout: timedelta = timedelta(seconds=10),
+    *,
+    ticking: str = "",
+) -> None:
+    """Shoot the screen at each of Joel's scales, as `name` and the scale it's at.
+
+    Each once `ready` says what's shot stands at that scale, given a mark laid before the
+    scale changed to wait from, since what's drawn is laid out again as the scale changes.
+    How long a shot waits, and what in it ticks, are the shot's own. Back at 1 however a
+    shot ends, since a scale left at 2 would lay out every case after it at his laptop's size.
+    """
+    try:
+        for scale in JOELS_SCALES:
+            since = desktop.mark()
+            desktop.as_account(f"niri msg output winit scale {scale}")
+            ready(since)
+            desktop.shoot(f"{name}-at-{scale.replace('.', '-')}", timeout, ticking=ticking)
+    finally:
+        desktop.as_account("niri msg output winit scale 1")
+
+
 def changed_where(before: bytes, now: bytes) -> str:
     """Say where two of QEMU's pictures of the screen differ, as the box around it all."""
     box = ImageChops.difference(

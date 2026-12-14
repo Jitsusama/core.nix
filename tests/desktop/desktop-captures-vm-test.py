@@ -375,11 +375,11 @@ def the_mark_in(frame: Image.Image, marked: Image.Image, unmarked: Image.Image) 
     """Fail unless a recording's frame holds the margin's mark, as the screen recording does.
 
     The mark is where the screen while recording and before it differ along the top edge,
-    above the card. The frame must be at least twice nearer the one than the other there:
-    the corner's screen is pixel art a device pixel wide, which the recording's encoder
-    softens, so a frame holding it whole measured 26.6 from the screen while recording and
-    78.6 from before (2026-12-14), where the row's line drawing was four times nearer.
+    above the card. The frame must be at least twice nearer the one than the other there.
     """
+    # Twice, where the row's line drawing was four times nearer: the corner's screen is pixel
+    # art a device pixel wide, which the recording's encoder softens, so a frame holding it
+    # whole measured 26.6 from the screen while recording and 78.6 from before (2026-12-14).
     top = (0, 0, frame.width, MARGIN_HIGH)
     frame, marked, unmarked = frame.crop(top), marked.crop(top), unmarked.crop(top)
     mark = the_mark_between(marked, unmarked)

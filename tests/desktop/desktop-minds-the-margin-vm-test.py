@@ -32,6 +32,7 @@ from desktop_session import (
     margin_forgets,
     margin_sets,
     margin_spares,
+    shot_at_joels_scales,
 )
 
 if TYPE_CHECKING:
@@ -46,9 +47,6 @@ AWAKE = "\U000f0176"
 # How long the same wait lasts before the VM's margin marks it, in seconds,
 # as tests/desktop/desktop.nix sets the Lag piece's `lasts`.
 LAG_LASTS = 3600
-
-# The scales Joel's screens are seen at, which a design's shots are judged at.
-JOELS_SCALES = ("1.5", "2")
 
 # Whether Keep Awake holds something, and whether it holds the lid.
 HELD = "systemd-inhibit --list --no-pager | grep -F 'Keep Awake'"
@@ -246,17 +244,7 @@ def test_a_camera_opened_is_said_then_shows_in_the_margin_and_the_launcher_says_
         " && mv /run/camera-holders/.camera /run/camera-holders/camera"
     )
     desktop.reported("sets margin ", margin_sets(("camera", "onAir", "muted")), since)
-    try:
-        machine.wait_until_fails(desktop.in_session(MARGIN), timeout=timedelta(seconds=10))
-    except Exception:
-        # What the margin last said it holds, beside the surface that stayed.
-        print(
-            desktop.as_account(
-                "journalctl --user --unit=quickshell --no-pager --output=cat"
-                f" --after-cursor={shlex.quote(since)} | grep -a margin | tail -n 20"
-            )
-        )
-        raise
+    machine.wait_until_fails(desktop.in_session(MARGIN), timeout=timedelta(seconds=10))
     machine.wait_until_succeeds(desktop.notice_kept('.app == "Camera" and .withdrawn'))
 
 
@@ -483,10 +471,15 @@ def test_now_shows_the_notices_and_a_critical_one_unread_lights_for_yous_tray(
     since = desktop.mark()
     for_you_lit(desktop, "Paula")
     desktop.reported("sets margin ", margin_sets(("forYou", "wants", "strong")), since)
-    # Shot once the cat has laid it, on the floor of this empty workspace.
+    # The margin counts what's for him and the cat lays it (MarginSays.qml), two modules only
+    # a shell running both joins. Shot once she has laid it, on the floor of this empty
+    # workspace, with no puppy by it, since a notice put away unread is nobody waiting on his
+    # answer; read, it's gone from beside her too.
     desktop.reported("sits cat ", ledge_holds(1, None), since)
     desktop.shoot("margin-for-you")
+    since = desktop.mark()
     for_you_read(desktop)
+    desktop.reported("sits cat ", ledge_holds(0, None), since)
 
 
 def says_each_thing_once(desktop: Desktop) -> None:
@@ -746,26 +739,6 @@ def test_whats_playing_is_held_for_the_launcher_and_a_media_key_shows_what_it_is
     desktop.as_account("systemctl --user stop player")
 
 
-def test_something_for_joel_lies_as_a_letter_beside_the_cat(desktop: Desktop) -> None:
-    """Something for Joel lies as a letter beside the cat on his window's edge, and goes read.
-
-    The margin counts what's for him and the cat lays it (MarginSays.qml), two modules only a
-    shell running both joins: without it nothing at the top says something is for him (Joel,
-    2026-12-14: "i need to have some indication that something needs me"). A notice put away
-    unread is nobody waiting on his answer, so no puppy stands by it.
-    """
-    under = desktop.opened("Under the Ledge")
-    try:
-        since = desktop.mark()
-        for_you_lit(desktop, "Lena")
-        desktop.reported("sits cat ", ledge_holds(1, None), since)
-        since = desktop.mark()
-        for_you_read(desktop)
-        desktop.reported("sits cat ", ledge_holds(0, None), since)
-    finally:
-        desktop.close(under)
-
-
 def test_the_corners_things_are_shot_together_and_beside_a_letter(desktop: Desktop) -> None:
     """The moon and a camera are shot in the corner, then with something for Joel beside them.
 
@@ -790,20 +763,18 @@ def test_the_corners_things_are_shot_together_and_beside_a_letter(desktop: Deskt
             margin_sets(("quiet", "leftOn", "muted"), ("camera", "onAir", "strong")),
             since,
         )
-        for scale in JOELS_SCALES:
-            desktop.as_account(f"niri msg output winit scale {scale}")
-            desktop.shoot(f"margin-corner-at-{scale.replace('.', '-')}")
-        # Notices show again, so one put away unread is something for him beside the camera.
+        shot_at_joels_scales(desktop, "margin-corner")
+        # Notices show again, so one put away unread is something for him beside the camera,
+        # which the cat lays beside her anew at each scale.
         desktop.as_account("qs ipc call quiet toggle")
-        for scale in JOELS_SCALES:
-            laid = desktop.mark()
-            desktop.as_account(f"niri msg output winit scale {scale}")
-            for_you_lit(desktop, f"Beside at {scale}")
-            desktop.reported("sits cat ", ledge_holds(1, None), laid)
-            desktop.shoot(f"margin-for-you-beside-a-camera-at-{scale.replace('.', '-')}")
-            for_you_read(desktop, "camera")
+        for_you_lit(desktop, "Beside")
+        shot_at_joels_scales(
+            desktop,
+            "margin-for-you-beside-a-camera",
+            lambda laid: desktop.reported("sits cat ", ledge_holds(1, None), laid),
+        )
+        for_you_read(desktop, "camera")
     finally:
-        desktop.as_account("niri msg output winit scale 1")
         machine.succeed(f": > {held}.new && mv {held}.new {held}")
         desktop.close(under)
         machine.wait_until_fails(desktop.in_session(MARGIN), timeout=timedelta(seconds=30))
