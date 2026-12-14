@@ -3669,10 +3669,10 @@ Provider {
     // host in his name: asked from outside it is refused to the walk and
     // said in the journal alone. Sent, the row says how it went once its
     // session answers; refused, he is told why on the foot. Where no
-    // daemon is connected nothing is written, and the journal says it
-    // wasn't sent; where one was and it went before answering, or
-    // answered neither that it was sent nor why not, the journal says it
-    // isn't known. Neither has a sentence for the foot.
+    // daemon is connected nothing is written, and the foot and the
+    // journal say it wasn't sent; where one was and it went before
+    // answering, or answered neither that it was sent nor why not, the
+    // foot says no answer came and the journal that it isn't known.
     function withdrawReview(one) {
         const launcher = provider.launcher ?? null;
         const doing = Landed.withdrawal(one, Sprouting.fromJoel(launcher),
@@ -3685,21 +3685,34 @@ Provider {
             return;
         }
         const said = Words.of("agents:landed").said ?? {};
-        const told = answer => {
-            const unsent = Landed.unsentOf(answer, said);
-            if (unsent === null)
-                console.info("launcher: a Withdraw got no answer from the agents daemon that "
-                    + "says it was sent or why not, so whether the review was taken back "
-                    + "isn't known: its row in Landed says how it stands once its session "
-                    + "answers");
-            else if (unsent !== "")
-                launcher.tellOnOpen([[one.name ?? one.what, unsent, Theme.alert]]);
+        const name = Landed.named(one);
+        const told = (wrote, answer) => {
+            const foot = Landed.footOf(wrote, answer, said);
+            if (foot !== "")
+                launcher?.tellOnOpen([[name, foot, Theme.alert]]);
         };
-        if (Landed.written(rowsKind))
-            rowsKind.ask(doing.ask, told);
-        else
-            console.info("launcher: a Withdraw wasn't sent, the agents daemon not being "
-                + "connected: Withdraw on its row sends it once that daemon answers again");
+        if (!Landed.written(rowsKind)) {
+            console.info(`launcher: a Withdraw on "${name}" wasn't sent, the agents daemon ${
+                ""}not being connected: Withdraw on its row sends it once that daemon ${
+                ""}answers again`);
+            told(false, null);
+            return;
+        }
+        rowsKind.ask(doing.ask, answer => {
+            const unheard = Landed.unheard(answer);
+            if (unheard !== null)
+                console.info(`launcher: a Withdraw on "${name}" was sent to its node, which ${
+                    ""}gave the agents daemon no answer ("${unheard}"), so whether the ${
+                    ""}review was taken back isn't known: its row in Landed says how it ${
+                    ""}stands once its session answers, and Withdraw there sends it again ${
+                    ""}while it reads approved`);
+            else if (Landed.unsentOf(answer, said) === null)
+                console.info(`launcher: a Withdraw on "${name}" got no answer from the agents ${
+                    ""}daemon that says it was sent or why not, so whether the review was ${
+                    ""}taken back isn't known: its row in Landed says how it stands once ${
+                    ""}its session answers`);
+            told(true, answer);
+        });
     }
     // Joel's words on a landing go to the quest that landed it, or its
     // session, as a finding the agents daemon sends and keeps
