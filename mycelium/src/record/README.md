@@ -5,6 +5,11 @@ what it wants of its person, what its plan is doing, a message, an
 event. Its parts that stand by themselves are here, a file each, so
 that file grows no further:
 
+- `bidding.rs`: what a person bids of a post in their name on a
+  change, to post, to show them first or to decline, as a node keeps
+  it: by its change and its person, with the surface it was made at
+  and when, read whole or not at all, and replaced only by one bid
+  later.
 - `landing.rs`: what a session says it landed, a change merged, an
   item of its plan done, an approving review it posted on another's
   change or what else it posted on one, as its record keeps it.

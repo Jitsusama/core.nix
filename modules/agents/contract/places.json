@@ -2825,7 +2825,7 @@
         }
       ],
       "depth": 0,
-      "glyph": "",
+      "glyph": "document",
       "hue": "program",
       "key": "row:cell/TIDE01:work",
       "kind": "part",
@@ -2899,11 +2899,16 @@
     "row": {
       "acts": [
         {
+          "key": "verb:details",
+          "step": "drawer"
+        },
+        {
           "copy": "PLAN-20261203-TIDE01",
           "key": "verb:copy"
         }
       ],
       "depth": 1,
+      "drawer": "drawer:cell:TIDE01:plan",
       "key": "row:cell/TIDE01:plan",
       "kind": "figure",
       "name": "Plan",
@@ -4754,6 +4759,20 @@
   },
   {
     "drawer": {
+      "facts": [
+        {
+          "name": "Journey",
+          "said": "Take the tide gauge's readings over the almanac's",
+          "words": true
+        }
+      ],
+      "title": "Plan"
+    },
+    "key": "drawer:cell:TIDE01:plan",
+    "kind": "drawer"
+  },
+  {
+    "drawer": {
       "body": "counts the kelp beds each tide",
       "eyebrow": "on tern · cell",
       "facts": [
@@ -4763,12 +4782,10 @@
           "words": true
         },
         {
-          "at": {
-            "as": "clock",
-            "at": 1797249120000
-          },
+          "as": "moment",
+          "at": 1797249120000,
           "name": "Its Answer",
-          "said": "Yes, to the north mark.",
+          "said": "Yes, to the north mark. · {time}",
           "words": true
         },
         {

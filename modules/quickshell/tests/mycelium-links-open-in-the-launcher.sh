@@ -98,6 +98,10 @@ opening 'mycelium:cell/DAHTNJ/carry/now?to=skiff' '[ipc][call][launcher][carryTo
 opening 'mycelium:network/repo.core-nix' '[ipc][call][launcher][network][repo.core-nix]'
 # The system page's Open in the Launcher, on a machine's row.
 opening 'mycelium:machine/osprey?from=system' '[ipc][call][launcher][machine][osprey]'
+# A place of Agents, as a cell's page and Health are, by the words the
+# launcher's place reads.
+opening 'mycelium:cell/DAHTNJ/page' '[ipc][call][launcher][place][cell/DAHTNJ/page]'
+opening 'mycelium:health' '[ipc][call][launcher][place][health]'
 # The map's Start New Work from a cell: the words decoded once, the cell
 # kept only as an address, each after a fixed word so neither is a flag.
 opening 'mycelium:sprout?words=tidy%20the%20rows%20%26%20more&from=TERN02' \
@@ -150,6 +154,7 @@ machine 1
 network 1
 newWork 2
 newWorkOn 3
+place 1
 talkTo 1'
 # Each function of the handler and how many arguments it takes.
 handles=$(sed -n '/^    IpcHandler {$/,/^    }$/p' "$launcher" |
@@ -177,8 +182,7 @@ fi
 # session isn't held, from whether any was heard: it asks and does nothing.
 shown_by='carryTo carryWalk carryless concat find freshen goneSaid goTo info intoAgentsToTell
 inUse join landed linked map name of reached steadyId String toldGone toldThat typedShown'
-walked_by='carryWalk heldAt includes keyServed map named offered rowAt served toUpperCase
-walkedTo'
+walked_by='carryServed carryWalk cellWalk footName heldAt named toUpperCase'
 told_by='carryless of'
 carries='\?\.\(|\]\(|\)\(|(^|[^A-Za-z])node\.|carryHome|carryBack|CarryBack\.carry([^A-Za-z]|$)'
 # Whether what stands at "$1" in the launcher's file "$2", named "$3", is
@@ -200,7 +204,7 @@ only_calls() {
 }
 only_calls 'carryTo(said)' "$launcher" carryTo "$shown_by"
 only_calls 'carryWalk(said)' "$agents" "Agents' carryWalk" "$walked_by"
-only_calls 'carryless(unlisted)' "$agents" "Agents' carryless" "$told_by"
+only_calls 'carryless()' "$agents" "Agents' carryless" "$told_by"
 # toldGone, which carryTo asks for a session no longer here, is held
 # whole, each statement as it stands, with what it asks beneath it: it
 # words that the session is gone and hands the word to toldNothing, which
@@ -397,6 +401,7 @@ return;
 }
 provider.heard(session.address);
 Sessions.goTo(going);
+places.went(session.address);
 } }),
 WANTED
 shows=$(sed -n '/^    function carryTo(said) {$/,/^    }$/p' "$launcher")

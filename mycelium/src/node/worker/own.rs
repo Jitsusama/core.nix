@@ -18,6 +18,7 @@ use crate::hold::Held;
 use crate::store::Store;
 
 mod started;
+mod steers;
 pub(super) use started::{Started, started, tell_started};
 
 /// The most a command named for a hold may be, in bytes, as a sprout's
@@ -562,7 +563,9 @@ fn unnamed<S: Store>(shared: &Shared<S>, client: (i32, Option<u64>)) -> Reply {
 /// stands already is left, a link there isn't followed, and nothing
 /// waits on a pipe in its place. No ask takes the mark back: a seat
 /// whose quit then fails stays marked until its run next ends. Its
-/// log says which hold was marked.
+/// log says which hold was marked. The steers that wake the session
+/// presenting in that hold are told its holder then too, before the
+/// program quits ([`steers::tell`]).
 pub(super) fn park<S: Store>(shared: &Shared<S>, client: (i32, Option<u64>)) -> Reply {
     let held = &shared.held;
     let id = asker_hold(held, client, &shared.processes)?;
@@ -578,6 +581,7 @@ pub(super) fn park<S: Store>(shared: &Shared<S>, client: (i32, Option<u64>)) -> 
         return Err(format!("{id} couldn't be marked parked: {error}"));
     }
     said!("{id}, held here, was marked parked by the worker's session in it");
+    steers::tell(shared, &id);
     Ok(Said::Parked)
 }
 

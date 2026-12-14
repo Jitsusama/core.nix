@@ -2,6 +2,8 @@
 
 use super::*;
 
+mod ended;
+
 #[test]
 fn bn_and_bp_go_round_the_buffers_by_number_and_keep_the_keys() {
     let mut opened = opened_in("echo ready; sleep 30", (60, 15));

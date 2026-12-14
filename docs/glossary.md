@@ -148,15 +148,21 @@ a network keeps the meaning Agents' table gives it.
 
 ## Agents
 
-The models working for Joel, what they work on, and what they cost. Its
-sessions stand in one tree, each under its orchestrator, the orchestrators
-closed at its end. Its places are Quests, Orchestrators, the Queue, Runs
-and AI spend, then Budgets, how each budget stands, and Spec, how the
-agents deliver against the bars Joel set, always last. A
-session can be talked to, gone to, paused and stopped, and a closed
-orchestrator reopened; a quest can start a session, orchestrate, go first in
-the queue and conclude. The trees, checkouts and changes agents work in are
-[Code](#code)'s words.
+The models working for Joel, what they work on, and what they cost. It
+holds the mycelium whole as eight parts in one order: Cells, Networks,
+Machines, AI Spend, Footprint, Health, Landed and Start New Work. A
+network, a machine and a cell each have a page of the same parts, only
+those it has, and no cell stands under another. Cells lists the ones that
+need Joel, his favourites and the ones he was with lately, then a count
+for each way a cell stands; typing finds any other. Quests, Runs and the
+Queue are found from the cell, the spend or the check they belong to, and
+by typing; Budgets and Spec, how the agents deliver against the bars Joel
+set, are checks of Health. A cell can be gone to, talked to, peeked at,
+mapped, paused, resumed, woken, carried home, stopped and closed, and an
+ended one reopened from Cells' Ended; a quest can start a session,
+orchestrate, go first in the queue and conclude. A cell once said to be
+working is moving, one listening is quiet and one parked is dormant. The
+trees, checkouts and changes agents work in are [Code](#code)'s words.
 
 | Word | Means | Not | In code |
 | ---- | ----- | --- | ------- |
@@ -418,7 +424,7 @@ screens themselves are the machine's, in Machine.
 | letter | a letter lying on the cat's ledge, one for each thing that's for Joel, four at most; where the cat is on no screen, one standing in the corner for what needs him now | | `MarginSays.letters`, `things.nix`'s `letter` |
 | margin's cat | the small cat sitting in the gap above the column Joel is in, which says nothing | | `modules/margin-cat`, `MarginCat.qml`, `MarginCatScreen.qml` |
 | margin's puppy | a second small animal in the gap beside the cat, which visits her at play and stands on duty | | `MarginCatPuppy.js`, `MarginCatLetters.js`, `animals.nix`'s `puppySitting`, `puppyBowing` and `puppyPawsUp` |
-| puppy on duty | the margin's puppy standing with its forepaws on the first letter beside the cat while somebody waits on Joel's answer, until he answers or sends it off, or on him in a meeting begun that he made or answered, where no card says so | | `MarginSays.waited`, `MarginCatLedge.qml` |
+| puppy on duty | the margin's puppy standing with its forepaws on the first letter beside the cat while somebody waits on Joel's answer, until he answers or sends it off, or on him in a meeting begun that he's in with others, where no card says so | | `MarginSays.waited`, `MarginCatLedge.qml` |
 | cat's ledge | the stretch of her window's top edge beside the cat's seat where her letters lie and the puppy on duty stands | | `MarginCatLedge.qml`, `MarginCatLetters.js`'s `laid` |
 | meter | a level shown while it changes, such as the volume | overlay | `Meter.qml` |
 | card | the one frame the launcher and the arrival line's notice are drawn in, all it holds the inset from its edge | | `Card.qml` |

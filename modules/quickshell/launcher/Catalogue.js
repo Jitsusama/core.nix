@@ -376,15 +376,15 @@ function acts(row) {
 }
 
 // Whether what a row holds is listed too, at `depth` below home, inside
-// `above`, the row holding it, or null at home.
+// `above`, the row holding it, or null at home. A row a daemon serves
+// says of itself what those collections are known by: `whole`, as Agents'
+// Cells, whose cells are listed but not what each holds, or `list`, as a
+// lens of them, listed only as a place.
 function descends(row, depth, above) {
-    if (depth >= DEEPEST) {
+    if (depth >= DEEPEST || (above && (WHOLE.has(above.opens) || above.whole === true))) {
         return false;
     }
-    if (row.opens && LISTS.has(row.opens)) {
-        return false;
-    }
-    if (above && WHOLE.has(above.opens)) {
+    if ((row.opens && LISTS.has(row.opens)) || row.list === true) {
         return false;
     }
     return !String(row.key ?? "").startsWith("shortcut-level:");
@@ -403,7 +403,7 @@ function followsInto(row, depth, above) {
     if (row.opens && LONG.has(row.opens)) {
         return false;
     }
-    return !(above && WHOLE.has(above.opens));
+    return !(above && (WHOLE.has(above.opens) || above.whole === true));
 }
 
 // Whether a row is a place, which the look for where a row lives goes

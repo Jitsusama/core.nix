@@ -72,16 +72,28 @@ pub fn find<'a>(network: &'a Network, word: &str) -> Result<&'a Device, Failure>
 /// one's address isn't taken for it, and by its own name only after.
 pub fn find_at<'a>(network: &'a Network, word: &str, now: u64) -> Result<&'a Device, Failure> {
     let devices = &network.devices;
+    // A hardware address is found bare or as the id net gave it, so an
+    // id said while a console was off still finds it once its address
+    // is another's too, docked.
+    let hardware = word.strip_prefix("mac:").unwrap_or(word);
     let at = |device: &&Device| {
         device.addresses.iter().any(|address| address == word)
-            || device.macs.iter().any(|mac| mac.eq_ignore_ascii_case(word))
+            || device
+                .macs
+                .iter()
+                .any(|mac| mac.eq_ignore_ascii_case(hardware))
     };
     let by_id = devices.iter().find(|device| device.id == word);
     if let Some(device) = by_id.or_else(|| devices.iter().find(at)) {
         return Ok(device);
     }
-    let addressed =
-        |off: &Offline| off.id == word || off.macs.iter().any(|mac| mac.eq_ignore_ascii_case(word));
+    let addressed = |off: &Offline| {
+        off.id == word
+            || off
+                .macs
+                .iter()
+                .any(|mac| mac.eq_ignore_ascii_case(hardware))
+    };
     if let Some(off) = offline::refusal(network, now, addressed) {
         return Err(off);
     }

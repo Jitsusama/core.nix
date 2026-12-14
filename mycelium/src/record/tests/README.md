@@ -3,6 +3,12 @@
 `../../record.rs` holds its own cases in its `mod tests`; those of a
 part that stands by itself are here, a file each:
 
+- `bidding.rs`: what a node keeps of a person's bidding on a change,
+  read from its text. Written again as it was said; each mode by its
+  word; none where its mode is another word, no surface was proved,
+  its change or person is past its bound, its time is no instant or
+  it says more than this node knows; and replaced only by one bid
+  later, whatever offset each says its time by.
 - `landing.rs`: what a record keeps of a landing a session says,
   read out of a presence as a node reads one from another machine.
 - `want.rs`: what a record keeps of its session's want. Its id, the

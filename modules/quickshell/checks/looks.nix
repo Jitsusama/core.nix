@@ -198,9 +198,11 @@
   # A row's graph is ten braille characters over a dim track of every dot, a bar
   # filling from the left, a spark from the right with the newest last and a
   # strip a reading for each member, in the warning colour at 95% or when it
-  # says it warns; rows' graphs stand in one column, and a figure wears no
-  # glyph, as modules/quickshell/tests/graphs.qml draws them through Quickshell
-  # in the theme's own face and sizes, at a panel's width.
+  # says it warns; rows' graphs stand in one column, a side of items beside one
+  # gives way by whole items before the name is cut, a name too long for the
+  # column keeps its graph out of it, and a figure wears no glyph, as
+  # modules/quickshell/tests/graphs.qml draws them through Quickshell in the
+  # theme's own face and sizes, at a panel's width.
   the-launchers-graphs-draw-in-braille =
     let
       machine = graphical.config;

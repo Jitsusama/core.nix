@@ -147,6 +147,15 @@ QtObject {
         const parked = { key: "lantern", side: "parked" };
         check(failures, "one held till it's done is drawn as it will be till then",
             read(Becoming.laid([parked], { lantern: waking }, reads).rows), "lantern:listening*");
+        // One that keeps what its row says beside what changes makes it of the row its
+        // source makes now, as a cell woken keeps what it spent.
+        const keeping = Object.assign({}, waking, {
+            row: now => ({ side: now.side.replace("parked", "listening") }),
+            done: row => row !== null && !row.side.startsWith("parked")
+        });
+        check(failures, "one made of its source's row keeps what that says beside",
+            read(Becoming.laid([{ key: "lantern", side: "parked, $4" }], { lantern: keeping },
+                reads).rows), "lantern:listening, $4*");
         const working = Becoming.laid([{ key: "lantern", side: "working" }],
             { lantern: waking }, reads);
         check(failures, "and is agreed however it comes back done, as it is",

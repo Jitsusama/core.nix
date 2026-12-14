@@ -41,10 +41,15 @@ pub fn judged_as_carried(claimed: Option<Kind>, shown: Kind) -> Option<Kind> {
     as_shown(claimed, shown, "").ok().flatten()
 }
 
+/// The machine that judges a carry's ground: its name, which a refusal
+/// says and nothing is judged by, and what it declares of itself.
+pub type Judge<'a> = (&'a str, Option<&'a Declared>);
+
 /// Whether a session running in the fence `kind`, as its presence says,
-/// may be carried from here, as this machine declares itself, to `to`,
-/// as `there` last said itself where the realm knows it. Refused, saying
-/// why, where the ground there is looser or can't be told.
+/// may be carried from `here`, this machine by its name and as it
+/// declares itself, to `to`, as `there` last said itself where the realm
+/// knows it. Refused, saying why and which machine judged, where the
+/// ground there is looser or can't be told.
 ///
 /// # Errors
 ///
@@ -52,7 +57,7 @@ pub fn judged_as_carried(claimed: Option<Kind>, shown: Kind) -> Option<Kind> {
 /// machine declares no fence for `kind`, or its doors for it are wider.
 pub fn firm(
     kind: Option<Kind>,
-    here: Option<&Declared>,
+    here: Judge<'_>,
     to: &str,
     there: Option<&Machine>,
     guarded: &Guarded,
@@ -256,14 +261,15 @@ pub fn worker_takes(
 }
 
 /// Why a machine that would declare `there` is looser ground than this
-/// one, as `here` declares it, for a session in the fence `kind`; none
-/// where it is as firm. A machine not yet made is judged by what its
-/// offer says it would declare, so none is made, and paid for, only to be
-/// refused once it links.
+/// one, which `here` gives by its name and as it declares itself, for a
+/// session in the fence `kind`; none where it is as firm. What is said
+/// names both. A machine not yet made is judged by what its offer says
+/// it would declare, so none is made, and paid for, only to be refused
+/// once it links.
 #[must_use]
 pub fn looser_offered(
     kind: Kind,
-    here: Option<&Declared>,
+    here: Judge<'_>,
     to: &str,
     there: Option<&Declared>,
 ) -> Option<String> {
@@ -284,7 +290,8 @@ pub fn looser(kind: Kind, here: Option<&Declared>, this: &str, machines: &[Machi
         .iter()
         .filter(|machine| machine.name != this)
         .filter_map(|machine| {
-            let why = stands(Some(kind), here, &machine.name, machine.declared.as_ref()).err()?;
+            let there = machine.declared.as_ref();
+            let why = stands(Some(kind), (this, here), &machine.name, there).err()?;
             Some(Miss {
                 machine: machine.name.clone(),
                 because: vec![Because::Refuses(Taint {
@@ -645,12 +652,13 @@ fn said_word(word: &str) -> String {
 }
 
 /// Whether `there`, what `to` declares as it last said itself, runs
-/// sessions in the fence `kind` with no door wider than this machine's,
-/// as `here` declares it, but those here's `accepts` allows for `to` by
-/// name.
+/// sessions in the fence `kind` with no door wider than those of `here`,
+/// the machine that judges, as it declares itself, but those its
+/// `accepts` allows for `to` by name. A refusal that weighs the two
+/// names both.
 fn stands(
     kind: Option<Kind>,
-    here: Option<&Declared>,
+    (this, here): Judge<'_>,
     to: &str,
     there: Option<&Declared>,
 ) -> Result<(), String> {
@@ -669,15 +677,15 @@ fn stands(
         .and_then(|declared| declared.fence.as_ref())
         .and_then(|fences| fences.get(&kind))
         .ok_or_else(|| {
-            format!("this machine declares no {kind} session, so {to}'s can't be judged against it")
+            format!("{this} declares no {kind} session, so {to}'s can't be judged against it")
         })?;
     let opened = wider(theirs, ours, ours.accepts.get(to));
     if opened.is_empty() {
         Ok(())
     } else {
         Err(format!(
-            "{to}'s {kind} session opens {}, which here's doesn't, so the session would land \
-             looser there",
+            "{to}'s {kind} session opens {}, which {this}'s doesn't, so the session would land \
+             looser",
             opened.join(" and ")
         ))
     }

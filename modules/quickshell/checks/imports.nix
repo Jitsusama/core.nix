@@ -104,6 +104,7 @@
     "GivingBack.js"
     "Hearing.js"
     "Kept.js"
+    "Ostioles.js"
     "PiSource.js"
     "Places.js"
     "Reopening.js"
@@ -316,6 +317,11 @@
   "launcher/Media.js" = [ "Music.js" ];
   "launcher/Moment.js" = [ "launcher/Numbers.js" ];
   "launcher/Most.js" = [ "launcher/Order.js" ];
+  "launcher/MyceliumPlaces.qml" = [
+    "Fuzzy.js"
+    "launcher/Mycelium.js"
+    "launcher/ReadyRows.js"
+  ];
   "launcher/NameOrWords.js" = [ "Fuzzy.js" ];
   "launcher/Nearby.js" = [ "launcher/Order.js" ];
   "launcher/NeedsYou.js" = [ "launcher/Ago.js" ];

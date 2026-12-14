@@ -7344,10 +7344,20 @@ by, naming that one, since carries are kept and told together by it.
 A session on another machine is steered through the link reaching it. A
 parked session counts as running on its machine, since it reads its
 inbox as it wakes, so what is said is there before it is woken. The node
-there then wakes it, when it parked this boot, by writing its holder's
+of that machine, where it is the one that was asked, then wakes it,
+when it parked this boot, by writing its holder's
 `<id>.wake`: the holder's it knows, else the one the session's presence
 names as `wake`, taken only as a holder's in a realm's `.held` folder
-beside its own. For a `park` whose `at` reads as a time no later
+beside its own. The far end of a link writes the inbox and no wake:
+there the session's holder wakes it as the steer lands, where the
+hold's `<id>.steers` names it as one that wakes (see A Held Session);
+as the harness writes that file, a `pause`, a `stop` or a `park` a
+link carried wakes none and is read at the session's next start.
+Until 14 December 2026 this page said the node there wakes it, which
+was so of no link's far end, and a session parked on a machine whose
+sessions run as an account of their own had no `<id>.steers`, so a
+steer a link carried to it woke nothing (see The Worker Socket,
+`ParkOwn`). For a `park` whose `at` reads as a time no later
 than its own clock the node writes no wake, since it asks what is
 already so, and the park is put in its inbox as any steer is and
 waits there; one dated ahead wakes as any steer does, since it would
