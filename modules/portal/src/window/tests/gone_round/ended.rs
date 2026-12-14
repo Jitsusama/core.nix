@@ -106,6 +106,43 @@ fn buffers_whose_sessions_end_together_are_said_by_how_many() {
     assert_eq!(told(&heard), each, "each end, by its number");
 }
 
+/// Hears the node say the session at `address` ended and what it
+/// does about bringing it back, as it says of every session of a
+/// machine that started again.
+fn says_returning(opened: &mut Opened, address: &str, returning: &str) {
+    let state = json!({"key": format!("session:{address}"), "kind": "session",
+        "state": "ended", "machine": "kestrel", "at": "2026-12-08T11:48:00.000Z",
+        "returning": {"state": returning}});
+    let heard = Told::Reach(Answered::States(Some(vec![state])));
+    opened.window.hear(heard).expect("it hears");
+}
+
+/// A machine that starts again ends every session it ran, and its
+/// node says of each that it ended and that it is brought back. He
+/// starts his machines again at every update: said and counted as
+/// ended, every buffer of his would be, each time, minutes before
+/// it came back.
+#[test]
+fn a_session_the_node_brings_back_is_no_end_until_the_node_lets_it_go() {
+    let (mut opened, heard) = on_the_gate_of_three("buffer-returns");
+    opened.window.theme = marked();
+    let rooms = ("ROOMS1", "Rooms Link");
+    lets_go(&mut opened, &["ROOMS1"]);
+    for returning in ["waits", "asked"] {
+        says_returning(&mut opened, "ROOMS1", returning);
+        let note = &opened.window.modes.note;
+        assert_eq!(*note, None, "one that {returning} said ended");
+        assert_eq!(told(&heard), [""; 0], "one that {returning} journalled");
+        assert_eq!(counted(&mut opened), "", "one that {returning} counted");
+    }
+    // The node keeps it no more: now it has ended, and is said so.
+    says_returning(&mut opened, "ROOMS1", "let-go");
+    notes(&opened, &["Rooms Link ended", ":b 3 says what it was"]);
+    let ended = [entry(3, rooms, "its session ended")];
+    assert_eq!(told(&heard), ended, "the end of one let go");
+    assert_eq!(counted(&mut opened), "# 1", "one let go");
+}
+
 /// The window's theme with a mark for what stopped, which the
 /// count of ended buffers wears.
 fn marked() -> Theme {
