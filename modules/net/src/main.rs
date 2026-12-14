@@ -100,6 +100,10 @@ fn run(context: &Context) -> Result<(), Failure> {
             let network = record()?;
             television::apps::apps(context, &network, named(&network, name)?)
         }
+        ["devices" | "device", name, "apps", act, app] => {
+            let network = record()?;
+            television::apps::open::act(context, &network, named(&network, name)?, act, app)
+        }
         ["devices" | "device", name, "wake"] => {
             let network = record()?;
             television::wake(context, &network, named(&network, name)?)
