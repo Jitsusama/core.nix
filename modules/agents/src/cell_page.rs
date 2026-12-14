@@ -305,9 +305,12 @@ impl<'a> Page<'_, 'a> {
         let item = item.map(|item| item.to_string()).unwrap_or_default();
         let tree = presence["trees"].get(0);
         let repository = tree.and_then(|tree| tree["repo"].as_str()).unwrap_or("");
-        // A tree names its repository as Code keys it (`github:owner/name`,
-        // or `local:` and a folder), which the step keeps whole.
-        let short = repository.rsplit(['/', ':']).next().unwrap_or("");
+        // A tree names its repository by the harness's key
+        // (`github:owner/name`, or `local:` and a folder's name), which
+        // the step keeps whole. Its short name is cut by the one rule a
+        // network of a repository is matched to one by, so a folder's
+        // name keeps a colon in it.
+        let short = crate::network_repository::named(repository);
         let branch = tree.and_then(|tree| tree["branch"].as_str()).unwrap_or("");
         let jobs: Vec<&Value> = (self.realm.known.jobs.iter())
             .filter(|job| {
@@ -515,16 +518,26 @@ impl<'a> Page<'_, 'a> {
         // cell and reads as him in no spelling, and `made_by` and a
         // presence are a session's own writing.
         let session = self.session();
-        let other =
-            |by: &&str| shaped(by) && !session.addresses().any(|own| own.eq_ignore_ascii_case(by));
+        // The cell itself is the address it goes by, and no other it
+        // lists: a presence is its session's own writing, so were a
+        // listed address its own it could un-say who started it by
+        // listing them.
+        let own = |by: &str| session.address().eq_ignore_ascii_case(by);
+        let other = |by: &&str| shaped(by) && !own(by);
         let his = |by: &&str| {
             ["joel", "person"]
                 .iter()
                 .any(|he| he.eq_ignore_ascii_case(by))
         };
         // A cell by its row's name; an address no cell goes by as an
-        // address is said, in capitals.
-        let cell = |by: &str| match self.realm.cell(by) {
+        // address is said, in capitals. The realm finds a cell by an
+        // address it only lists too, which names nobody here: whoever
+        // lists another's address would else be said to have started.
+        let goes_by = |by: &str| {
+            let found = self.realm.cell(by);
+            found.filter(|cell| cell.session.address().eq_ignore_ascii_case(by))
+        };
+        let cell = |by: &str| match goes_by(by) {
             Some(cell) => {
                 let row = cell_row::row(self.realm, cell, &self.place, None);
                 Says::words(row["name"].as_str().unwrap_or(by))
@@ -533,10 +546,22 @@ impl<'a> Page<'_, 'a> {
         };
         let booked = &session.0["started_by"];
         let booked = booked.as_str().or_else(|| booked["address"].as_str());
+        // The cell itself asking is none, as the node's own record of a
+        // cell drops an asker that names it, and sessions of one quest
+        // share an address, so one may truly start another. Any other
+        // word there the page can name nobody from (an address past
+        // this crate's twelve letters, a shape or a spelling a later
+        // node writes) names nobody. The node's own reader takes such
+        // a word as none, which costs it nothing; here none would let
+        // the session's own claim of an orchestrator stand in for a
+        // word of the node's, so it is held apart.
         let read = &session.0["asked_by"];
         let he = read.as_str() == Some("person");
-        let asker = read["cell"].as_str().filter(other);
-        let leads = Some(session.led_by()).filter(|by| !he && other(by) && !his(by));
+        let asking = (read.as_object().filter(|said| said.len() == 1))
+            .and_then(|said| said.get("cell")?.as_str());
+        let asker = asking.filter(other);
+        let unnamed = !read.is_null() && !he && !asking.is_some_and(own);
+        let leads = Some(session.led_by()).filter(|by| !he && !unnamed && other(by) && !his(by));
         let by = match booked.filter(other).or(asker).or(leads) {
             Some(by) => cell(by),
             None if he => Says::words(words.agents.word("you")),

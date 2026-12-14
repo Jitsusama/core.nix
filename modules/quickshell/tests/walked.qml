@@ -5,7 +5,8 @@
 // Catalogue.js by this file as the shell's folder holds them, with the key
 // language's commands as commands.json and Agents' words and On's as
 // agents.json and on.json, and tests/lib's Beside.js and Expect.js, and
-// runs `qml walked.qml` offscreen, after catalogue.qml beside it. Each case is a promise pi-ask's tool leans on:
+// runs `qml walked.qml` offscreen, after catalogue.qml beside it. Each
+// case is a promise pi-ask's tool leans on:
 // a place asked open is said opened only where the walk got, an act is his
 // own Return's alone by the one rule both walks from outside ask
 // (hisAlone), weighed by its cost as d weighs it (Operators.js) under the
@@ -156,6 +157,8 @@ QtObject {
         // and of Return's act alike, as the launcher's own ask is.
         expect("a row marked sure, its Return's act plain, is his alone",
             his({ name: "Tide", sure: true, returns: { run: does } }, "open"), true);
+        expect("so is a plain row whose Return's act is marked sure",
+            his({ name: "Tide", returns: { sure: true, run: does } }, "open"), true);
         expect("so is a row the launcher asks before, its Return's act plain",
             his({ name: "Tide", confirm: true, returns: { run: does } }, "open"), true);
         // What a walk ends or starts is read of the command, whatever the
@@ -180,6 +183,14 @@ QtObject {
             [{ gone: true }, { figure: true }, { heldBy: "an organisation" }]
                 .map(more => his(Object.assign({ run: does }, more), "disconnect")),
             [false, false, false]);
+        // A command the language doesn't name has no flags to read, so
+        // what the act's own words mark an ending holds it, whatever it
+        // takes or holds, as a daemon's act under a verb of its own does.
+        expect("an act its words mark an ending is his alone under a command unnamed",
+            [his({ run: does, given: does, act: "ending" }, "ebb"),
+                his({ run: does, ends: "clear", verbs: () => [] }, "ebb"),
+                his({ run: does }, "ebb")],
+            [true, true, false]);
         expect("an ending act under the row holding it is his alone",
             his({ name: "Tide", returns: { run: does, undo: does } }, "disconnect"), true);
         // The command is the one the vocabulary names the act's key by,

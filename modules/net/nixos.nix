@@ -57,6 +57,11 @@ in
         RuntimeDirectory = "net-switch";
         RuntimeDirectoryMode = "0755";
         UMask = "0022";
+        # The hardware address the switch first served its status from,
+        # kept across boots: the password goes to no other box at its
+        # address, as one on another network may hold it.
+        StateDirectory = "net-switch";
+        StateDirectoryMode = "0700";
         # It reaches the switch and nothing else: no other address, no name
         # lookup, no other kind of socket.
         IPAddressDeny = "any";

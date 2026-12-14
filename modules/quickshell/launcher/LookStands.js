@@ -96,10 +96,10 @@ function choicesOf(given) {
 }
 
 // Whether a look of `kind` at `target` is opened here by its address: a page or a pull
-// request on the web, or a page of this machine's own sites.
+// request on the web, or a page of this machine's own sites, whichever of the two its
+// session called it, as a want's look is read (LookCopies.js's kindAt).
 function opensHere(kind, target) {
-    return (ON_THE_WEB.includes(kind) && WEB.test(target))
-        || (kind === "page" && LookCopies.sitePage(target));
+    return ON_THE_WEB.includes(kind) && (WEB.test(target) || LookCopies.sitePage(target));
 }
 
 // The look's record, as its file would hold it, that `given`, one of `session`'s
@@ -124,12 +124,13 @@ function record(session, given) {
         ? LookCopies.whole(given.copy, Looks.questOf(session)) : null;
     const whole = named !== null && (named.picture || WORDS.test(named.path)) ? named : null;
     const raised = Number.isInteger(given.raised) && given.raised > 0 ? given.raised : null;
+    const shown = whole === null ? "terminal" : given.kind;
     const one = {
         v: 1,
         id: `${KNOWN}${address}:${own}`,
         said: own,
         title,
-        kind: web || whole !== null ? given.kind : "terminal",
+        kind: web ? LookCopies.kindAt(given.kind, target) : shown,
         target: web ? target : address,
         state: "waiting",
         at: new Date(at).toISOString(),

@@ -60,8 +60,8 @@ Scope {
     // says the share withholds a yes; by default that it wants Joel's own key press.
     property var whyWithheld: null
     // Whether an act refuses a walk from outside itself, `(act)` to true, as Asks withholds a
-    // yes in its own words; such an act is left to run for a walk and be told, never offered
-    // (Reached.js's hisAlone). By default none does.
+    // yes in its own words; such an act, and a row whose Return does it, is left to run for
+    // a walk and be told, never offered (Reached.js's hisAlone). By default none does.
     property var walkWithheld: null
     // The keys of rows the place is about to draw more of, its selected row's, so the daemon
     // reads their drawers and inside rows only while they're ahead (ready-rows.md's Notes).
@@ -1443,7 +1443,11 @@ Scope {
             verb: verbOf(first),
             run: ofActs.run,
             actsOnly: !insideAfterActs && Beneath.actsOnly(acts, row.actsOnly)
-        }, Ready.leaving(first), firstOwn ? { returns: firstOwn } : {},
+        }, Ready.leaving(first), firstOwn ? { returns: firstOwn }
+            // Return does the first act served, so the row refuses a walk where that act's
+            // own row does (actRow): unmarked, an ask's row was offered on his screen for
+            // the yes its Release It refused (a council, 2026-12-14).
+            : { refusesWalks: refusesWalk(first) },
             // Return's act asking for words asks the first in the field, the row its chip.
             firstOwn || Forms.fieldsOf(first).length === 0 ? {}
                 : fieldOf(key, first, 0, first.ask, row.name ?? ""),
@@ -1728,10 +1732,17 @@ Scope {
             copies: Ready.actForm(one) === "copy"
                 ? () => Ready.copyOf(one, Date.now(), timeWords) : undefined,
             alone: Forms.copyAsked(one),
-            refusesWalks: typeof walkWithheld === "function" && walkWithheld(one) === true,
+            refusesWalks: refusesWalk(one),
             undo: Ready.actForm(one.undo) === "ask" ? () => act(key, one.undo) : undefined,
             run: () => act(key, one)
         }, Confirm.asking(one), Words.ending(one.key), worded, asks));
+    }
+
+    // Whether a served act refuses a walk from outside itself, as its place says
+    // (walkWithheld): read of Return's act before every other ground a walk is held by
+    // (launcher/Reached.js's hisAlone), so only true itself says so.
+    function refusesWalk(one) {
+        return typeof walkWithheld === "function" && walkWithheld(one) === true;
     }
 
     // Does an act the row of `key` serves: copies its words, opens its link

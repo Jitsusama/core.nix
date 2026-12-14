@@ -130,8 +130,8 @@ async fn a_reason_that_took_back_is_forgotten_where_a_look_finds_the_budget_stan
     // A lend that names nothing to hand, and one that names a budget
     // its file doesn't hold: each takes back, by a road of its own.
     let faults: [fn(&str) -> String; 2] = [
-        |lend| lend.replace("\"hands\":\"room\",", ""),
-        |lend| lend.replace("\"hands\":\"room\"", "\"hands\":\"gone\""),
+        |lend| lend.replace("\"hands\":\"agents\",", ""),
+        |lend| lend.replace("\"hands\":\"agents\"", "\"hands\":\"gone\""),
     ];
     for (before, fault) in faults.into_iter().enumerate() {
         let dir = tempfile::tempdir().expect("a temporary folder");

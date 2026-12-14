@@ -112,6 +112,8 @@ PRINTER = "mac:00:00:5e:00:53:10"
 OFFICE = "mac:00:00:5e:00:53:11"
 TERN = "mac:00:00:5e:00:53:21"
 WREN = "mac:00:00:5e:00:53:22"
+# The game console off the network, which the house says under its storeys.
+DECK = "mac:00:00:5e:00:53:50"
 # A device anyone on the Wi-Fi may name, with markup in the name it chose.
 TV = "mac:00:00:5e:00:53:30"
 TV_NAME = "<b>Den</b> TV"
@@ -135,7 +137,10 @@ WITH_A_T = 5
 # writing the same module a few bytes longer, passes, and a module or a face more doesn't. The
 # elements are 68 in the list of keys and its switch, 24 in the document's head, 24 in the page's
 # head, 58 in the outline's four rows and their drawings and 11 round them, with two of room.
-BUDGET = Budget(files=38, kilobytes=495, elements=187)
+# The quiet line of game consoles off the network, its watch, drawing and sheet, brought the
+# kilobytes to 495.5 (507,398 bytes) on 14 December 2026, before the few hundred more that draw
+# it only while its feed is live, so they're held at 497, about a kilobyte of room again.
+BUDGET = Budget(files=38, kilobytes=497, elements=187)
 # What stands in the outline's place while it draws no row.
 UNANSWERED = "Net isn't answering, so no device is drawn."
 NAMELESS = "Net is answering, and has named no device yet."
@@ -823,11 +828,13 @@ def test_while_eero_isnt_answering_the_house_says_once_it_is_as_last_read_and_wh
     )
     expect(said, "it was said more than once").to_have_count(1)
     # Under the house it speaks of, the last thing in the outline, in the quiet role, on no
-    # ground, so the joins between the storeys and the line in run whole.
+    # ground, so the joins between the storeys and the line in run whole; the consoles off the
+    # network are their own quiet line between the storeys and the line in.
     order = house_page.evaluate(
         "() => [...document.querySelectorAll('#outline > *')].map((each) => each.className)"
     )
-    assert [each.split()[0] for each in order] == ["node", "node", "node", "node", "fact"], order
+    placed = [each.split()[0] for each in order]
+    assert placed == ["node", "node", "node", "away", "node", "fact"], order
     quiet = house_page.evaluate(
         """() => {
           const look = (selector) => getComputedStyle(document.querySelector(selector));
@@ -2052,9 +2059,12 @@ def test_an_age_told_from_before_1970_keeps_its_own_moment_through_each_round(
     expect(joined, "the device didn't say it joined before 1970").to_have_text(
         re.compile(r"^\d+ years ago$"), timeout=PACE_MS
     )
-    ages = [str(since), str(BEFORE_1970_S), str(since)]
+    # The console off the network says when it was last on, between the storeys and the line in.
+    last_on = net_daemon.records["away"][f"away:{DECK}"]["since"]
+    ages = [str(since), str(BEFORE_1970_S), str(last_on), str(since)]
     assert network_page.evaluate(AGES_MOMENTS) == ages, (
-        "the ages drawn aren't the device's read, when it joined and eero's last read"
+        "the ages drawn aren't the device's read, when it joined, when the console off was last "
+        "on and eero's last read"
     )
     network_page.evaluate(ROWS_MARKED)
     # Each round reads the modem anew, which the house with the line in shut says nothing of:

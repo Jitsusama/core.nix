@@ -337,15 +337,20 @@ fn a_search_at_five_thousand_cells_costs_a_small_share_of_a_making_of_the_rows()
         );
         // One a builder left past the two seconds a search waits is
         // answered as unanswered, and passed over: the quickest that
-        // found a cell is what is held.
-        if answer["found"].as_u64().is_some_and(|found| found > 0) {
-            quickest = quickest.min(took);
+        // answered is what is held, and each answered finds a cell.
+        if answer["error"]["code"] == "unanswered" {
+            continue;
         }
+        assert!(
+            answer["found"].as_u64().is_some_and(|found| found > 0),
+            "{words:?} finds a cell: {answer}"
+        );
+        quickest = quickest.min(took);
     }
     assert!(
         quickest < making / 2,
-        "the quickest search that found a cell took {quickest:?}, or none did, where one \
-         making of the rows takes {making:?}"
+        "the quickest search answered took {quickest:?}, or all three went unanswered, \
+         where one making of the rows takes {making:?}"
     );
     let _ = std::fs::remove_dir_all(&folder);
 }

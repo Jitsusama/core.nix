@@ -43,6 +43,13 @@ impl Record {
         &self.file
     }
 
+    /// Whether the last write failed, for a file written only on a change
+    /// to try again until it's kept.
+    #[must_use]
+    pub const fn failing(&self) -> bool {
+        self.failing.is_some()
+    }
+
     /// Writes `contents` whole, answering with what to say of it, as
     /// `heard` says.
     pub fn keep(&mut self, contents: &str) -> Option<String> {
