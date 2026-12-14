@@ -3688,7 +3688,8 @@ What each studio round settled, newest first, with the reason.
   isn't critical had only its card to say it had come, so those Desktop
   lists lie as one calm letter, however many, which comes at his pause;
   under Do Not Disturb the moon stands and none lies. One its sender
-  marked low lays none, nor does one of a sender kept to `history`, a
+  marked low lays none, nor does one of a sender kept to `history`,
+  which For You counts for nothing however urgent it says it is, a
   to-do's own, which is For You's letter already, or Slack's while
   Slack says its own. With no card to carry what can't wait, what needs
   him now lies at once, through his typing: a piece that says `now` (a
@@ -3698,7 +3699,7 @@ What each studio round settled, newest first, with the reason.
   place to nothing held back behind it. A session's ask is not among
   them: it and its puppy wait for his keys to rest, as every other
   letter does, with no longest wait. A meeting isn't either, since
-  making its start critical would show it through Do Not Disturb: its
+  a critical start would draw its card through Do Not Disturb: its
   letter lies from a reminder come within the hour before, where it lay
   from ten minutes before, and from its start the puppy comes up at his
   next pause, as for an ask, since its notice sounds nothing, as it
@@ -3706,11 +3707,12 @@ What each studio round settled, newest first, with the reason.
   to a row, a critical notice of pi's that had no card, from a session
   neither here nor to reopen, is listed in Desktop and counted once,
   and one naming no session, as a host gone down, even before the node
-  has answered. What sounds is as it was and not ruled on here: a
-  notice knocks or alarms as if its card had shown, silent wherever it
+  has answered, which is waited on a minute and no longer. What sounds
+  is as it was and not ruled on here: a notice knocks or alarms as if
+  its card had shown, silent wherever it
   was. A notice its sender asked not to be kept is kept after all where
-  it's critical or sounds, and stays kept when said again, since
-  nothing else would say it; any other, as niri's of a screenshot or
+  it's critical or sounds, and stays kept when said again, on disk and
+  in History as any other, since nothing else would say it; any other, as niri's of a screenshot or
   who joined a call, is never seen, as under Do Not Disturb before, and
   the capture is in the launcher's Capture. What failed at his own word
   waits to be seen: a window's recording, a photo or a video that
