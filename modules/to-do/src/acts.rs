@@ -60,6 +60,32 @@ struct Far {
     field: &'static str,
     said: String,
     at: u64,
+    /// Whether it is a done still to hand over: given for a session that
+    /// had ended, or owed one that ended since, and owed once that
+    /// session says the saying again.
+    waits: bool,
+}
+
+impl Far {
+    /// His done on the to-do `key` that `of` says, as it is owed.
+    fn done(&self, key: &str, of: &str) -> Done {
+        Done {
+            key: key.to_owned(),
+            of: of.to_owned(),
+            address: of.split('/').next().unwrap_or_default().to_owned(),
+            raised: self.raised,
+            at: self.at,
+        }
+    }
+}
+
+/// Owes `done` its session through `sends`; where that lets one go to
+/// keep to the most, the journal is told and his word on it forgotten.
+fn owe(far: &mut BTreeMap<(String, String), Far>, sends: &Sends, done: Done) {
+    if let Some(let_go) = sends.owe(done) {
+        eprintln!("{}", sends::let_go(&let_go));
+        far.remove(&(let_go.key, let_go.of));
+    }
 }
 
 /// The to-dos as last told, by key, so an act finds what its to-do says,
@@ -306,13 +332,18 @@ impl Acts {
         if let Some(sends) = self.sends.get() {
             // A session that has ended takes nothing: what was owed it
             // is sent no more and stays his word, as a done given once
-            // it had ended does.
+            // it had ended does, and waits for it to run again.
             let ended = |done: &Done| {
                 let says = afar.get(&done.key).filter(|says| says.of == done.of);
                 says.is_some_and(|says| says.gone)
             };
-            sends.keep(|done| !ended(done));
+            let waiting = sends.keep(|done| !ended(done));
             let mut far = self.far.lock().unwrap_or_else(PoisonError::into_inner);
+            for done in waiting {
+                if let Some(word) = far.get_mut(&(done.key, done.of)) {
+                    word.waits = true;
+                }
+            }
             let unsent = sends.keep(|done| {
                 let says = afar.get(&done.key).filter(|says| says.of == done.of);
                 let word = far.get(&(done.key.clone(), done.of.clone()));
@@ -325,7 +356,22 @@ impl Acts {
             // said again after would be told done with nothing sent and
             // no row to come back.
             for done in unsent {
+                eprintln!("{}", sends::unsent(&done));
                 far.remove(&(done.key, done.of));
+            }
+            // A session that ended and runs again, under the saying he
+            // answered, is owed the done it never took.
+            let back = far.iter().filter(|(_, word)| word.waits);
+            let back = back.filter_map(|((key, of), word)| {
+                let says = afar.get(key).filter(|says| &says.of == of && !says.gone)?;
+                let same = says.raised == word.raised && steady(&says.said) == steady(&word.said);
+                same.then(|| word.done(key, of))
+            });
+            for done in back.collect::<Vec<_>>() {
+                if let Some(word) = far.get_mut(&(done.key.clone(), done.of.clone())) {
+                    word.waits = false;
+                }
+                owe(&mut far, sends, done);
             }
             drop(far);
         }
@@ -416,21 +462,15 @@ impl Acts {
             field,
             said,
             at,
+            waits: field == "done" && says.gone,
         };
+        let owed = (field == "done" && !says.gone).then(|| word.done(item, &says.of));
         let mut far = self.far.lock().unwrap_or_else(PoisonError::into_inner);
         far.insert((item.to_owned(), says.of.clone()), word);
         if let Some(sends) = self.sends.get() {
             sends.keep(|done| (done.key.as_str(), &done.of) != (item, &says.of));
-            let owed = (field == "done" && !says.gone).then(|| Done {
-                key: item.to_owned(),
-                of: says.of.clone(),
-                address: says.of.split('/').next().unwrap_or_default().to_owned(),
-                raised: says.raised,
-                at,
-            });
-            if let Some(let_go) = owed.and_then(|done| sends.owe(done)) {
-                eprintln!("{}", sends::let_go(&let_go));
-                far.remove(&(let_go.key, let_go.of));
+            if let Some(done) = owed {
+                owe(&mut far, sends, done);
             }
         }
         drop(far);

@@ -31,10 +31,13 @@ use crate::acts::Wake;
 use crate::looked::iso;
 use crate::owed::{BACK, Book, Done, FIRST, MOST, SLOWEST};
 
-/// How long the node is given to answer: past the 30 s it gives a far
+/// What is said of a node that gave no answer in the time it had.
+const SILENT: &str = "the node gave no answer in time";
+
+/// How long the node is given to answer, in all: past the 30 s it gives a far
 /// machine to take a steer (mycelium's `link/starts.rs`), so a slow
-/// link's answer is heard and not taken for none, which sent the same
-/// done again while the first was still on its way.
+/// link's answer is heard and not taken for none: else the same done
+/// is sent again while the first is still on its way.
 const PATIENCE: Duration = Duration::from_secs(35);
 
 /// The most characters of the node's own words said on to the journal.
@@ -42,6 +45,9 @@ const WORDS: usize = 200;
 
 /// What hands a done to its session, or says why it couldn't.
 pub type Hand = Box<dyn Fn(&Done) -> Result<(), String> + Send + Sync>;
+
+/// What tells the journal a line.
+pub type Say = Box<dyn Fn(&str) + Send + Sync>;
 
 /// What reads the time.
 pub type Clock = Box<dyn Fn() -> Instant + Send + Sync>;
@@ -63,6 +69,7 @@ pub struct Sends {
     hand: Hand,
     wake: Wake,
     clock: Clock,
+    say: Say,
 }
 
 /// The node's ask that hands `done` to its session: a steer by the
@@ -83,22 +90,26 @@ pub fn steer_of(done: &Done) -> Value {
 }
 
 /// Asks the node at `node` what `ask` says, after the hello every
-/// client of the interface opens with, giving it `patience` for each
-/// line, and says whether it steered. Why not is said as it happened:
+/// client of the interface opens with, giving it `patience` for the
+/// whole answer however many lines come before it, and says whether it
+/// steered. Why not is said as it happened:
 /// what the node said, in its own words cut and then blanked, or that it
 /// gave no answer in time, hung up, or couldn't be asked.
 fn steered(node: &Path, ask: &Value, patience: Duration) -> Result<(), String> {
     let failed = |why: io::Error| match why.kind() {
-        io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut => {
-            "the node gave no answer in time".to_owned()
-        }
-        _ => format!("the node couldn't be asked: {why}"),
+        io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut => SILENT.to_owned(),
+        _ => format!("the node couldn't be asked or heard: {why}"),
     };
+    let until = Instant::now() + patience;
     let mut stream = UnixStream::connect(node).map_err(failed)?;
-    stream.set_read_timeout(Some(patience)).map_err(failed)?;
     writeln!(stream, "{}\n{ask}", json!({"id": 1, "ask": "hello"})).map_err(failed)?;
     let mut lines = BufReader::new(stream);
     loop {
+        let left = until.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return Err(SILENT.to_owned());
+        }
+        (lines.get_ref().set_read_timeout(Some(left))).map_err(failed)?;
         let mut line = String::new();
         if lines.read_line(&mut line).map_err(failed)? == 0 {
             return Err("the node hung up before answering".to_owned());
@@ -122,8 +133,10 @@ fn steered(node: &Path, ask: &Value, patience: Duration) -> Result<(), String> {
 }
 
 /// What the journal is told of the first send of `done` that wasn't
-/// handed over, `why` as [`steered`] says it.
+/// handed over, `why` as [`steered`] says it, blanked whole, since
+/// part of it may be an error's own words.
 fn missed(done: &Done, why: &str) -> String {
+    let why = blanked(why);
     format!(
         "<4>a done given on {:?} hasn't reached the session {}, which says that to-do on \
          another machine: {why}. It is sent again by itself, at once when the node says \
@@ -148,6 +161,18 @@ fn reached(done: &Done, misses: u32) -> String {
     )
 }
 
+/// What the journal is told of `done` let go before it was known to
+/// reach its session, as that session says its to-do no longer, or in
+/// other words.
+pub fn unsent(done: &Done) -> String {
+    format!(
+        "<6>the done given on {:?} ended before it was known to reach the session {}, \
+         which says that to-do no longer or in other words: it is his word no longer, \
+         and where that session says the to-do again its row waits on him",
+        done.key, done.address
+    )
+}
+
 /// What the journal is told of `done` let go to keep to [`MOST`].
 pub fn let_go(done: &Done) -> String {
     format!(
@@ -165,22 +190,25 @@ fn late_of(book: &Book, now: Instant) -> Vec<(String, String)> {
 }
 
 impl Sends {
-    /// What sends through `hand`, reads the time by `clock`, and calls
-    /// `wake` as a done turns late or stops being so.
-    pub fn new(hand: Hand, wake: Wake, clock: Clock) -> Arc<Self> {
+    /// What sends through `hand`, reads the time by `clock`, calls
+    /// `wake` as a done turns late, stops being so or is handed over,
+    /// and tells the journal by `say`.
+    pub fn new(hand: Hand, (wake, say): (Wake, Say), clock: Clock) -> Arc<Self> {
         Arc::new(Sends {
             held: Mutex::default(),
             stir: Condvar::new(),
             hand,
             wake,
             clock,
+            say,
         })
     }
 
     /// What sends through the node at `node`, on a thread of its own.
     pub fn through(node: PathBuf, wake: Wake) -> Arc<Self> {
         let hand: Hand = Box::new(move |done| steered(&node, &steer_of(done), PATIENCE));
-        let sends = Self::new(hand, wake, Box::new(Instant::now));
+        let say: Say = Box::new(|line| eprintln!("{line}"));
+        let sends = Self::new(hand, (wake, say), Box::new(Instant::now));
         let turning = Arc::clone(&sends);
         thread::spawn(move || turning.run());
         sends
@@ -216,7 +244,7 @@ impl Sends {
     }
 
     /// Keeps only what `told` says is still owed, and gives those let
-    /// go, none of which reached its session.
+    /// go, none of which is known to have reached its session.
     pub fn keep(&self, told: impl Fn(&Done) -> bool) -> Vec<Done> {
         let mut held = self.held();
         let let_go = held.book.keep(told);
@@ -235,30 +263,42 @@ impl Sends {
         late_of(&self.held().book, (self.clock)())
     }
 
-    /// One turn: sends each that is due, one at a time, weighing after
-    /// each which are late, since a send may take the node's whole
-    /// patience. Gives when to turn next, none while nothing waits, and
-    /// what to tell the journal.
-    pub fn turn(&self) -> (Option<Instant>, Vec<String>) {
-        let mut lines = Vec::new();
-        let due = self.held().book.due((self.clock)());
-        for done in due {
+    /// One turn: sends each that is due, one at a time and each once,
+    /// telling the journal as each returns. The book is read anew before
+    /// each send, since a send may take the node's whole patience: one
+    /// let go meanwhile, as by his put-off, is sent no more, one given
+    /// meanwhile goes next, and one refused whose wait ran out behind a
+    /// slow send waits for the next turn. Gives when to turn next, none
+    /// while nothing waits.
+    pub fn turn(&self) -> Option<Instant> {
+        let mut tried: Vec<Done> = Vec::new();
+        while let Some(done) = self.next_due(&tried) {
             let handed = (self.hand)(&done);
             let misses = (self.held().book).sent(&done, (self.clock)(), handed.is_ok());
-            match (misses, handed) {
-                (Some(1), Err(why)) => lines.push(missed(&done, &why)),
-                (Some(misses @ 1..), Ok(())) => lines.push(reached(&done, misses)),
+            match (misses, &handed) {
+                (Some(1), Err(why)) => (self.say)(&missed(&done, why)),
+                (Some(misses @ 1..), Ok(())) => (self.say)(&reached(&done, misses)),
                 _ => {}
             }
-            self.weighed();
+            self.weighed(handed.is_ok());
+            tried.push(done);
         }
-        (self.weighed(), lines)
+        self.weighed(false)
+    }
+
+    /// The first due now, as the book stands, that this turn hasn't
+    /// `tried`.
+    fn next_due(&self, tried: &[Done]) -> Option<Done> {
+        let due = self.held().book.due((self.clock)());
+        due.into_iter().find(|done| !tried.contains(done))
     }
 
     /// Takes anew which are owed so long that their rows are back, and
-    /// wakes the loop where one turned late or stopped being so. Gives
-    /// when to turn next, none while nothing waits.
-    fn weighed(&self) -> Option<Instant> {
+    /// wakes the loop where one turned late or stopped being so, or was
+    /// `handed` over: a telling made while its send was under way may
+    /// have said it late, whatever was weighed last. Gives when to turn
+    /// next, none while nothing waits.
+    fn weighed(&self, handed: bool) -> Option<Instant> {
         let now = (self.clock)();
         let mut held = self.held();
         let late = late_of(&held.book, now);
@@ -266,7 +306,7 @@ impl Sends {
         held.late = late;
         let next = held.book.next(now);
         drop(held);
-        if moved {
+        if moved || handed {
             (self.wake)();
         }
         next
@@ -276,10 +316,7 @@ impl Sends {
     /// due or something stirs.
     fn run(&self) {
         loop {
-            let (next, lines) = self.turn();
-            for line in lines {
-                eprintln!("{line}");
-            }
+            let next = self.turn();
             let mut held = self.held();
             while !held.stirred {
                 let Some(next) = next else {

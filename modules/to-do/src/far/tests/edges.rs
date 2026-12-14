@@ -156,6 +156,17 @@ fn only_a_change_of_a_session_elsewhere_says_its_machine_is_reached() {
         "a change of one elsewhere says its address, and one of a session whose \
          address is none, or of one here, says nothing"
     );
+    let stood = |said: &mut Said, state: &str| {
+        let moved = change(&skiff, &json!({"state": state}));
+        let _ = said.heard(&moved);
+        said.spoke(&Heard::Sessions(moved))
+    };
+    assert_eq!(
+        (stood(&mut said, "unreachable"), stood(&mut said, "running")),
+        (Vec::new(), vec!["SKIFF1".to_owned()]),
+        "nor does the change that says its machine is out of reach, and the one that \
+         says it runs again does"
+    );
     let unheld = change(&far("OTHER1", &json!([])), &json!({"heard": 2}));
     assert_eq!(
         (

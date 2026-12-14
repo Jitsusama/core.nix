@@ -103,10 +103,13 @@ impl Book {
         (self.owed.len() > MOST).then(|| self.owed.remove(0).done)
     }
 
-    /// Those to send at `now`.
+    /// Those to send at `now`, those never sent before those refused, so
+    /// one just given isn't held behind every one a machine out of reach
+    /// holds up.
     pub fn due(&self, now: Instant) -> Vec<Done> {
-        let due = self.owed.iter().filter(|one| one.due <= now);
-        due.map(|one| one.done.clone()).collect()
+        let mut due: Vec<&Owed> = self.owed.iter().filter(|one| one.due <= now).collect();
+        due.sort_by_key(|one| one.misses > 0);
+        due.into_iter().map(|one| one.done.clone()).collect()
     }
 
     /// When the next is due, or when the next row comes back, whichever
@@ -161,7 +164,9 @@ impl Book {
 
     /// Keeps only what `told` says is still that saying of that
     /// session's to-do: one its session says no longer, or says anew, is
-    /// owed nothing. Gives those let go, none of which was handed over.
+    /// owed nothing. Gives those let go, none of which is known to have
+    /// been handed over: a send under way as one is let go may still put
+    /// it.
     pub fn keep(&mut self, told: impl Fn(&Done) -> bool) -> Vec<Done> {
         let owed = std::mem::take(&mut self.owed);
         let (kept, let_go): (Vec<Owed>, Vec<Owed>) =
@@ -283,8 +288,9 @@ mod tests {
             "refused twice and waiting ten seconds, its session said again hurries it"
         );
         book.sent(&done("Q:a"), after(began, 10), false);
+        let said_again = (11..29).filter(|at| book.reached("SKIFF1", after(began, *at)));
         assert!(
-            !book.reached("SKIFF1", after(began, 11)) && book.due(after(began, 29)).is_empty(),
+            said_again.count() == 0 && book.due(after(began, 29)).is_empty(),
             "the hurried send refused too, its session said again hurries nothing: the \
              twenty seconds after it run whole"
         );
@@ -292,6 +298,31 @@ mod tests {
         assert!(
             book.reached("SKIFF1", after(began, 31)) && !book.due(after(began, 35)).is_empty(),
             "and once a wait has run whole, its session said again hurries the next send"
+        );
+    }
+
+    #[test]
+    fn one_never_sent_is_due_before_one_refused_and_one_handed_over_frees_its_place() {
+        let began = Instant::now();
+        let mut book = Book::default();
+        book.owe(done("Q:a"), began);
+        book.sent(&done("Q:a"), began, false);
+        book.owe(done("Q:b"), after(began, 5));
+        assert_eq!(
+            book.due(after(began, 5)),
+            [done("Q:b"), done("Q:a")],
+            "the one just given goes before the one refused, though it was owed later"
+        );
+        book.sent(&done("Q:a"), after(began, 5), true);
+        for at in 0..MOST - 1 {
+            let key = format!("Q:{at:02}");
+            assert_eq!(book.owe(done(&key), after(began, 6)), None, "{key} fits");
+        }
+        assert_eq!(
+            book.owe(done("Q:one-more"), after(began, 7)),
+            Some(done("Q:b")),
+            "the most count only those waiting: the one handed over held no place, and \
+             the one let go is the longest still waiting"
         );
     }
 

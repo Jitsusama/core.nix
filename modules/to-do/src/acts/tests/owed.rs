@@ -31,9 +31,15 @@ fn his_done_is_owed_its_session_and_a_minute_unsent_its_row_is_back_saying_so() 
     let none = Settled::default();
     let shown = shown();
     let skiffs = Some((SKIFF, shown.as_str()));
+    let before = crate::acts::now_ms();
     asked(&acts, "done", "Q:far", skiffs);
     stood.turned_after(0);
     let given = stood.given.lock().expect("the given").clone();
+    let gave = given.first().map_or(0, |done| done.at);
+    assert!(
+        (before..=crate::acts::now_ms()).contains(&gave),
+        "the done says when he gave it: {gave}, asked at or after {before}"
+    );
     let sent = |done: &Done| (done.key.clone(), done.of.clone(), done.address.clone());
     assert_eq!(
         given.iter().map(sent).collect::<Vec<_>>(),
@@ -52,12 +58,12 @@ fn his_done_is_owed_its_session_and_a_minute_unsent_its_row_is_back_saying_so() 
     stood.turned_after(60);
     let owed = record(&acts)["owed"].clone();
     assert_eq!(
+        (far(&acts, &none, &afar()), &owed["machine"], &owed["since"]),
         (
-            far(&acts, &none, &afar()),
-            &owed["machine"],
-            owed["since"].as_str().map(str::len)
+            Value::Null,
+            &json!("harbour"),
+            &json!(crate::looked::iso(i64::try_from(gave).unwrap_or(0)))
         ),
-        (Value::Null, &json!("harbour"), Some(24)),
         "a minute unsent it is his word no longer, and its record says it is owed, \
          since when and on which machine: {owed}"
     );
@@ -96,7 +102,7 @@ fn a_done_unsent_whose_to_do_leaves_one_telling_is_his_word_no_longer_as_it_retu
 }
 
 #[test]
-fn a_done_is_owed_no_longer_once_put_off_or_said_anew_and_never_to_a_session_gone() {
+fn a_done_is_owed_no_longer_once_put_off_or_its_to_do_is_said_anew_or_otherwise() {
     let stood = Stood::refusing("harbour is out of reach");
     let acts = sending(&stood);
     let shown = shown();
@@ -117,6 +123,11 @@ fn a_done_is_owed_no_longer_once_put_off_or_said_anew_and_never_to_a_session_gon
     };
     tell(&acts, &afar_as(reworded));
     assert_eq!(
+        far(&acts, &Settled::default(), &afar()),
+        Value::Null,
+        "ended unsent, it is his word no longer once the words he answered are back"
+    );
+    assert_eq!(
         (stood.turned_after(600), stood.counted().0),
         (Vec::new(), 2),
         "its session wording the to-do otherwise under the same count is owed nothing: \
@@ -127,15 +138,28 @@ fn a_done_is_owed_no_longer_once_put_off_or_said_anew_and_never_to_a_session_gon
     stood.turned_after(0);
     tell(&acts, &afar_as(saying(SKIFF, 2)));
     assert_eq!(
+        far(&acts, &Settled::default(), &afar()),
+        Value::Null,
+        "nor once its session said the to-do anew, should the first saying come back"
+    );
+    assert_eq!(
         (stood.turned_after(600), stood.counted().0),
         (Vec::new(), 3),
         "its session saying the to-do anew is owed nothing of the saying before"
     );
+}
+
+#[test]
+fn a_done_for_a_session_that_ended_is_kept_and_sent_once_it_runs_again() {
+    let stood = Stood::refusing("harbour is out of reach");
+    let acts = sending(&stood);
+    let shown = shown();
+    let skiffs = Some((SKIFF, shown.as_str()));
     let gone = Sayer {
         gone: true,
         ..saying(SKIFF, 1)
     };
-    tell(&acts, &afar());
+    let his = |told: &Afar| far(&acts, &Settled::default(), told)["said"].clone();
     asked(&acts, "done", "Q:far", skiffs);
     stood.turned_after(0);
     tell(&acts, &afar_as(gone.clone()));
@@ -143,11 +167,21 @@ fn a_done_is_owed_no_longer_once_put_off_or_said_anew_and_never_to_a_session_gon
         (
             stood.turned_after(600),
             stood.counted().0,
-            &far(&acts, &Settled::default(), &afar_as(gone.clone()))["said"]
+            his(&afar_as(gone.clone()))
         ),
-        (Vec::new(), 4, &json!("done")),
+        (Vec::new(), 1, json!("done")),
         "its session ending while a done is owed it is sent no more, the done his word still"
     );
+    tell(&acts, &afar());
+    stood.turned_after(0);
+    assert_eq!(
+        stood.counted().0,
+        2,
+        "that session running again under the saying he answered is sent the done it \
+         was owed as it ended"
+    );
+    asked(&acts, "notNow", "Q:far", skiffs);
+    tell(&acts, &afar_as(gone.clone()));
     assert_eq!(
         asked(&acts, "done", "Q:far", skiffs),
         (json!(true), Value::Null),
@@ -157,10 +191,27 @@ fn a_done_is_owed_no_longer_once_put_off_or_said_anew_and_never_to_a_session_gon
         (
             stood.turned_after(600),
             stood.counted().0,
-            &far(&acts, &Settled::default(), &afar_as(gone))["said"]
+            his(&afar_as(gone.clone()))
         ),
-        (Vec::new(), 4, &json!("done")),
+        (Vec::new(), 2, json!("done")),
         "and kept as his word, sent nowhere and never said late"
+    );
+    tell(&acts, &afar());
+    stood.turned_after(0);
+    assert_eq!(
+        stood.counted().0,
+        3,
+        "and is sent once that session runs again, though it was never owed before"
+    );
+    asked(&acts, "notNow", "Q:far", skiffs);
+    tell(&acts, &afar_as(gone));
+    asked(&acts, "done", "Q:far", skiffs);
+    tell(&acts, &afar_as(saying(SKIFF, 2)));
+    assert_eq!(
+        (stood.turned_after(600), stood.counted().0),
+        (Vec::new(), 3),
+        "a session that runs again saying the to-do anew is sent nothing of the saying \
+         he answered"
     );
 }
 
@@ -198,5 +249,39 @@ fn past_the_most_owed_the_longest_owed_is_his_word_no_longer() {
         ),
         (crate::owed::MOST, false, true, true),
         "one more than the most owed lets the first go, his word on it with it"
+    );
+}
+
+#[test]
+fn a_done_let_go_while_its_send_is_awaited_is_his_word_no_longer_whatever_the_send_made() {
+    let stood = Stood::refusing("harbour is out of reach");
+    *stood.hands.lock().expect("the answer") = Ok(());
+    let acts = sending(&stood);
+    let shown = shown();
+    asked(&acts, "done", "Q:far", Some((SKIFF, shown.as_str())));
+    let telling = Arc::clone(&acts);
+    let reworded: Box<dyn FnOnce() + Send> = Box::new(move || {
+        let reworded = Sayer {
+            said: r#"["Said otherwise"]"#.to_owned(),
+            ..saying(SKIFF, 1)
+        };
+        tell(&telling, &afar_as(reworded));
+    });
+    (stood.during.lock().expect("what is done meanwhile")).push(reworded);
+    assert_eq!(
+        (
+            stood.turned_after(0),
+            stood.counted().0,
+            far(&acts, &Settled::default(), &afar())
+        ),
+        (Vec::new(), 1, Value::Null),
+        "its to-do worded otherwise while the node was asked, the send that was under \
+         way isn't called back and may have put it, but it is his word no longer and \
+         nothing says it reached"
+    );
+    assert_eq!(
+        (stood.turned_after(600), stood.counted().0),
+        (Vec::new(), 1),
+        "and it is sent no more"
     );
 }
