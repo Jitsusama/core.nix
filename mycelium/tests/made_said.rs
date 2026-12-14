@@ -237,3 +237,22 @@ fn made_ends_as_not_now_where_no_node_took_its_word_or_answered_it() {
         "and that the word may be said once more: {failed}"
     );
 }
+
+// Where no node answered, the call that says the word once more is
+// one the command reads: a place that opens with a dash follows two
+// dashes in it.
+#[test]
+fn made_names_a_call_that_follows_two_dashes_where_its_place_opens_with_a_dash() {
+    let home = tempfile::tempdir().expect("a home");
+    let words = ["--by", BY, "--", "-h", "released"];
+    let (printed, failed, code) = made_run(home.path(), &words);
+    assert_eq!(code, Some(75), "no node to say it to: {failed}");
+    assert_eq!(printed, "", "and prints nothing");
+    assert!(
+        failed.contains(
+            "it may be said once more, `mycelium made --by WORDS -- -h released`, which \
+             moves nothing twice"
+        ),
+        "the call it names says the word of that place: {failed}"
+    );
+}
