@@ -47,6 +47,7 @@ use terminal_kit::layout::one_line;
 use talk::Part;
 
 mod broken;
+mod ended;
 mod far;
 mod marked;
 mod notes;
@@ -259,9 +260,10 @@ impl Page {
 }
 
 /// The lines an entry holds: none unless it is something said to
-/// the session, something its model said, a call that failed or a
-/// summary the model was given in place of the talk. What a tool
-/// printed for a call that passed is no line, by the megabyte.
+/// the session, something its model said, a call that failed, a
+/// command he ran, a turn that ended early (`ended`) or a summary
+/// the model was given in place of the talk. What a tool printed
+/// for a call that passed is no line, by the megabyte.
 fn held(entry: &talk::Entry) -> Vec<(Kind, String)> {
     let lines = |part: &Part| match part {
         Part::Person(typed) => typed_at(typed, entry.at),
@@ -274,6 +276,8 @@ fn held(entry: &talk::Entry) -> Vec<(Kind, String)> {
         // command's first output.
         Part::Result { tool, printed, .. } => line(Kind::Failed, &format!("{tool} {printed}")),
         Part::Compacted { tokens, .. } => vec![(Kind::Compacted, compacted(*tokens))],
+        Part::Ran { command, code } => ended::ran(command, *code, entry.at),
+        Part::Halted { failed, said } => ended::halted(*failed, said),
     };
     entry.parts.iter().flat_map(lines).collect()
 }
@@ -717,7 +721,7 @@ mod tests {
             nameless,
             json!({"type": "message", "id": "e4", "message": {"role": "user", "content": 7}}),
             json!({"type": "message", "id": "e5", "message": {"role": "assistant",
-                "content": [], "stopReason": "aborted"}}),
+                "content": [], "stopReason": "stop"}}),
         ];
         assert_eq!(page(&entries), [""; 0], "entries that are nobody's words");
         // A line a log is still being written, or was cut short in.
