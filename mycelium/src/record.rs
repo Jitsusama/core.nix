@@ -634,6 +634,8 @@ pub enum State {
 
 #[cfg(test)]
 mod tests {
+    mod landing;
+
     use serde_json::json;
 
     use super::Session;
