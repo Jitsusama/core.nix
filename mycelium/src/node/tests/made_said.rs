@@ -84,6 +84,12 @@ fn starts_kept(shared: &Shared<Memory>) -> usize {
     shared.lock().makers.started.len()
 }
 
+/// The start said beside a keeper that `shared` keeps of `made`.
+fn start_kept(shared: &Shared<Memory>, made: &Made) -> Option<crate::node::made_said::StartSaid> {
+    let its = crate::node::made_said::mark(made);
+    shared.lock().makers.started.get(&its).copied()
+}
+
 /// Stands `asking` as an asking of this node's to have the provider
 /// of `made` start it again, as [`Shared::started_again`] begins
 /// one.
@@ -503,7 +509,7 @@ async fn a_release_said_where_nothing_keeps_the_make_linked_writes_the_book_and_
         again,
         Ok((
             false,
-            "tern is released already, so nothing more is kept".to_owned()
+            "the make at \"tern-place\" is released already, so nothing more is kept".to_owned()
         )),
         "a second word finds the make released, and keeps nothing more"
     );
@@ -546,6 +552,16 @@ async fn a_makers_word_is_refused_naming_the_call_where_the_book_cant_be_read_or
                 "so nothing is kept: ask again, `mycelium made tern-place stopped --by WORDS`"
             ),
         "the refusal ends on the call: {unread}"
+    );
+    let unread = maker_says(&shared, ("tern-place", "released", BY), made::PERSON)
+        .await
+        .expect_err("nor does it say a release is kept already");
+    assert!(
+        unread.starts_with("the book of machines made can't be read (")
+            && unread.ends_with(
+                "so nothing is kept: ask again, `mycelium made tern-place released --by WORDS`"
+            ),
+        "a release said of it is refused alike: {unread}"
     );
 }
 

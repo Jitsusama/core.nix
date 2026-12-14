@@ -11,12 +11,15 @@ use crate::wire::{MadeKept, MadeSaid, MadeWord, Reply, Response};
 
 impl<S: Store> Shared<S> {
     /// Answers a release said of `place` where no make stands
-    /// there and the newest line this realm's book keeps of the
-    /// place is a release: unkept, whoever asks, since the book
-    /// says it already and a maker whose first answer was lost
-    /// says it once more. Any other word, a place the book never
-    /// held and a book that can't be read are `refused` as they
-    /// were, so the answer is no way to ask what places there are.
+    /// there, no line cut short may hide one there and the newest
+    /// line this realm's book keeps of the place is a release:
+    /// unkept, whoever asks, since the book says it already and a
+    /// maker whose first answer was lost says it once more. Any
+    /// other word, a place the book never held, one a line cut
+    /// short may hide a make at and a book that can't be read are
+    /// `refused` as they were. The answer names the place its
+    /// asker said and no machine, so all it tells one who guesses
+    /// a place is that a make there was released.
     pub(super) async fn said_once_more(
         &self,
         asked: &MadeSaid,
@@ -37,7 +40,10 @@ impl<S: Store> Shared<S> {
              nothing is kept",
             who.escape_debug()
         );
-        let words = format!("{machine} is released already, so nothing more is kept");
+        let words = format!(
+            "the make at \"{}\" is released already, so nothing more is kept",
+            place.escape_debug()
+        );
         Ok(Response::MadeSaid(unkept(words)))
     }
 
