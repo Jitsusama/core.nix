@@ -504,10 +504,10 @@ fn the_password_is_in_no_report() {
 
 #[test]
 fn a_switch_that_doesnt_answer_reads_as_unreachable() {
-    let listener = TcpListener::bind("127.0.0.1:0").expect("a loopback port");
-    let address = listener.local_addr().expect("its address").to_string();
-    drop(listener);
-    let report = round(&agent(), &address, Some(PASSWORD), 10);
+    // Port 0 is one nothing can listen on, so the kernel refuses it every
+    // time; a port freed by a listener of this test's own could be taken by
+    // another case's switch, running beside it, before the round reached it.
+    let report = round(&agent(), "127.0.0.1:0", Some(PASSWORD), 10);
     assert_eq!(report.state, SourceState::Unreachable);
     assert_eq!(
         report.reason.as_deref(),

@@ -504,7 +504,10 @@ pub fn pass(
         }
         report.actions.extend(taking.actions);
         let listed: u64 = taking.freeing.iter().map(|taken| taken.size).sum();
-        if taking.stopped {
+        // Asked again once the batch is done: a rest in its last take
+        // may have found what the pass gives way to, or a stop come,
+        // and the measure that follows may wait out a commit.
+        if taking.stopped || reclaimer.stopping() {
             // A stop can't wait for a commit.
             report.unmeasured = unmeasured.listed() + listed;
             report.end = End::Stopped;

@@ -284,8 +284,8 @@ pub(super) enum Ender {
 pub(super) type Starts = std::cell::OnceCell<Option<HashMap<i32, String>>>;
 
 /// The refusal of a word of how lines fare with `machine` from a
-/// process that `why` says isn't proved its link's end, which the
-/// log says once in [`REFUSAL_SAID_EVERY`], as `watched` keeps.
+/// process that `why` says isn't proved its link's end. The log says
+/// one in [`REFUSAL_SAID_EVERY`], as `watched` keeps, and so one cause.
 fn refused_word(machine: &str, why: &str, now: Instant, watched: &mut Watched) -> String {
     let named = match store::folders::safe(machine) {
         Ok(named) if named.len() <= NAME_MOST => named,
@@ -297,7 +297,7 @@ fn refused_word(machine: &str, why: &str, now: Instant, watched: &mut Watched) -
     let lately = |said: Instant| now.saturating_duration_since(said) < REFUSAL_SAID_EVERY;
     if !watched.refused.is_some_and(lately) {
         watched.refused = Some(now);
-        said!("mycelium: {refusal}; said once an hour, however many are refused");
+        said!("mycelium: {refusal}; said of one an hour, whatever the causes of the rest");
     }
     refusal
 }
@@ -579,11 +579,14 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// # Errors
     ///
     /// Why it may not, in words that follow «the process that said
-    /// how lines fare with a machine»: there with the step that
-    /// judged it no person's. Where nothing marks it an agent's as
-    /// it is listed again, that is `unlisted`, what the judging kept
-    /// of a listing that told nothing or a hold remembered by an id
-    /// alone, or else a hold or a listing, unnamed.
+    /// how lines fare with a machine»: where the kernel's own folder
+    /// tells of processes, the cause it isn't proved its link's end
+    /// ([`Self::says_for_none_because`]); where a listing does, the
+    /// step that judged it no person's. Where nothing marks it an
+    /// agent's as it is listed again, that is `unlisted`, what the
+    /// judging kept of a listing that told nothing or a hold
+    /// remembered by an id alone, or else a hold or a listing,
+    /// unnamed.
     fn says_as_end_of(
         &self,
         machine: &str,
@@ -594,11 +597,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         if matches!(self.processes.kernel(), Processes::Folder(_)) {
             return (self.ends_link_with(machine, claims))
                 .map(|(pid, ticks)| Ender::Claiming(pid, ticks))
-                .ok_or_else(|| {
-                    "is a session's or a fence's, or holds no claim on it as the end of its \
-                     link does"
-                        .to_owned()
-                });
+                .ok_or_else(|| self.says_for_none_because(claims));
         }
         if machine.len() > NAME_MOST || store::folders::safe(machine).is_err() {
             return Err("ends no link, since none is with a machine so named".to_owned());

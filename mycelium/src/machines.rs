@@ -932,7 +932,7 @@ mod tests {
     // and of one machine asked for by name whenever it has taken any, so
     // the person sees their machines pass work between them.
     #[test]
-    fn a_machine_running_for_the_rooms_beside_it_says_so() {
+    fn a_machine_running_for_the_worker_machines_beside_it_says_so() {
         let running = kestrel_running(&json!({"going": {"osprey": 1, "tern": 2}, "ran": 7}));
         let now = "kestrel runs 3 commands for the machines beside it now (osprey 1, tern 2), \
                    and has taken 7 since its node started";
@@ -1000,15 +1000,15 @@ mod tests {
         // Another machine's word is bounded where it is read: a name
         // with none going, one not named as a machine is and any past
         // sixteen are left out.
-        let mut rooms = serde_json::Map::new();
-        for room in 10..40 {
-            rooms.insert(format!("r{room}"), json!(1));
+        let mut machines = serde_json::Map::new();
+        for machine in 10..40 {
+            machines.insert(format!("r{machine}"), json!(1));
         }
-        rooms.insert("quiet".to_owned(), json!(0));
-        rooms.insert("../up\u{1b}[2J".to_owned(), json!(1));
-        rooms.insert("a".repeat(65), json!(1));
-        rooms.insert("a@lab".to_owned(), json!(1));
-        let many = kestrel_running(&json!({"going": rooms, "ran": 40}));
+        machines.insert("quiet".to_owned(), json!(0));
+        machines.insert("../up\u{1b}[2J".to_owned(), json!(1));
+        machines.insert("a".repeat(65), json!(1));
+        machines.insert("a@lab".to_owned(), json!(1));
+        let many = kestrel_running(&json!({"going": machines, "ran": 40}));
         let drawn = one(&many, &look(400));
         assert!(
             drawn.contains("kestrel runs 16 commands") && drawn.contains("(a@lab 1, r10 1,"),
@@ -1317,13 +1317,13 @@ mod tests {
 
     #[test]
     fn a_line_under_the_rows_says_how_many_machines_in_reach_run_the_newest_build_said() {
-        let mut heron = built(&room("heron", &[]), "2026-11-12T16:40:00Z");
+        let mut heron = built(&worker("heron", &[]), "2026-11-12T16:40:00Z");
         heron.state = Readiness::Unreachable;
         let machines = [
             built(&kestrel(), "2026-11-12T15:10:00Z"),
-            built(&room("tern", &["wren"]), "2026-11-12T15:10:00Z"),
-            built(&room("wren", &["tern"]), "2026-11-11T09:30:00Z"),
-            room("gull", &[]),
+            built(&worker("tern", &["wren"]), "2026-11-12T15:10:00Z"),
+            built(&worker("wren", &["tern"]), "2026-11-11T09:30:00Z"),
+            worker("gull", &[]),
             heron,
         ];
         assert_eq!(
@@ -1364,8 +1364,8 @@ mod tests {
     fn where_every_machine_in_reach_runs_one_build_the_line_names_none() {
         let machines = [
             built(&kestrel(), "2026-11-10T08:00:00Z"),
-            built(&room("tern", &[]), "2026-11-10T08:00:00Z"),
-            built(&room("wren", &[]), "2026-11-10T08:00:00Z"),
+            built(&worker("tern", &[]), "2026-11-10T08:00:00Z"),
+            built(&worker("wren", &[]), "2026-11-10T08:00:00Z"),
         ];
         assert_eq!(
             builds_line(&machines).as_deref(),
@@ -1384,8 +1384,8 @@ mod tests {
             ("skiff", "2026-11-09T23:00:00Z"),
             ("osprey", "2026-11-12T11:00:00Z"),
         ];
-        machines.extend(older.map(|(name, at)| built(&room(name, &[]), at)));
-        machines.extend([room("plover", &[]), room("dunlin", &[])]);
+        machines.extend(older.map(|(name, at)| built(&worker(name, &[]), at)));
+        machines.extend([worker("plover", &[]), worker("dunlin", &[])]);
         assert_eq!(
             builds_line(&machines).as_deref(),
             Some(
@@ -1404,9 +1404,9 @@ mod tests {
     fn a_build_said_from_more_than_a_day_after_now_is_counted_apart_and_no_newest() {
         let machines = [
             built(&kestrel(), "2026-11-12T15:10:00Z"),
-            built(&room("tern", &[]), "2026-11-13T17:00:00Z"),
-            built(&room("wren", &[]), "2026-11-13T17:00:01Z"),
-            built(&room("gull", &[]), "2026-12-25T00:00:00Z"),
+            built(&worker("tern", &[]), "2026-11-13T17:00:00Z"),
+            built(&worker("wren", &[]), "2026-11-13T17:00:01Z"),
+            built(&worker("gull", &[]), "2026-12-25T00:00:00Z"),
         ];
         assert_eq!(
             builds_line(&machines).as_deref(),
@@ -1421,15 +1421,15 @@ mod tests {
     #[test]
     fn no_line_says_builds_where_none_is_said_or_one_machine_alone_is_in_reach() {
         let said = built(&kestrel(), "2026-11-12T15:10:00Z");
-        let mut heron = built(&room("heron", &[]), "2026-11-12T15:10:00Z");
+        let mut heron = built(&worker("heron", &[]), "2026-11-12T15:10:00Z");
         heron.state = Readiness::Unreachable;
         // What a build from a tree with no commit to time says.
         let unsaid = |machine: &Machine| built(machine, "1970-01-01T00:00:00Z");
         for machines in [
-            vec![kestrel(), room("tern", &[])],
+            vec![kestrel(), worker("tern", &[])],
             vec![said.clone()],
             vec![said, heron],
-            vec![unsaid(&kestrel()), unsaid(&room("tern", &[]))],
+            vec![unsaid(&kestrel()), unsaid(&worker("tern", &[]))],
         ] {
             assert_eq!(builds_line(&machines), None, "{machines:?}");
         }
@@ -1442,7 +1442,7 @@ mod tests {
 
     #[test]
     fn a_name_in_the_builds_line_is_held_to_one_line_and_drawn_unmarked() {
-        let odd = room("te\u{1b}]0;x\u{7}rn\r\nwr\u{fdd0}en", &[]);
+        let odd = worker("te\u{1b}]0;x\u{7}rn\r\nwr\u{fdd0}en", &[]);
         let machines = [
             built(&kestrel(), "2026-11-12T15:10:00Z"),
             built(&odd, "2026-11-11T09:30:00Z"),
@@ -1481,7 +1481,7 @@ mod tests {
             ("heron", "2026-11-12T15:10:51Z"),
             ("skiff", "2026-11-09T23:00:00Z"),
         ];
-        machines.extend(older.map(|(name, at)| built(&room(name, &[]), at)));
+        machines.extend(older.map(|(name, at)| built(&worker(name, &[]), at)));
         assert_eq!(
             builds_line(&machines).as_deref(),
             Some(
@@ -1508,8 +1508,8 @@ mod tests {
     fn builds_a_minute_cannot_tell_apart_are_said_to_the_second() {
         let machines = [
             built(&kestrel(), "2026-11-12T15:10:59Z"),
-            built(&room("tern", &[]), "2026-11-12T15:10:51Z"),
-            built(&room("wren", &[]), "2026-11-11T09:30:00Z"),
+            built(&worker("tern", &[]), "2026-11-12T15:10:51Z"),
+            built(&worker("wren", &[]), "2026-11-11T09:30:00Z"),
         ];
         assert_eq!(
             builds_line(&machines).as_deref(),
@@ -1528,7 +1528,7 @@ mod tests {
     fn builds_of_one_minute_earlier_this_week_are_said_to_the_second() {
         let machines = [
             built(&kestrel(), "2026-11-11T09:30:40Z"),
-            built(&room("tern", &[]), "2026-11-11T09:30:05Z"),
+            built(&worker("tern", &[]), "2026-11-11T09:30:05Z"),
         ];
         assert_eq!(
             builds_line(&machines).as_deref(),
@@ -1543,7 +1543,7 @@ mod tests {
     fn piped_builds_of_one_minute_are_said_to_the_second_in_their_whole_stamps() {
         let machines = [
             built(&kestrel(), "2026-11-12T15:10:59Z"),
-            built(&room("tern", &[]), "2026-11-12T15:10:51Z"),
+            built(&worker("tern", &[]), "2026-11-12T15:10:51Z"),
         ];
         let drawn = table(&machines, &[], &look(crate::swarm::WHOLE));
         let line = drawn.lines().find(|line| line.contains("newest build"));
@@ -1563,8 +1563,8 @@ mod tests {
     fn one_machine_that_says_a_build_from_too_far_ahead_is_named() {
         let machines = [
             built(&kestrel(), "2026-11-12T15:10:00Z"),
-            built(&room("tern", &[]), "2026-11-12T15:10:00Z"),
-            built(&room("wren", &[]), "2026-11-15T09:30:00Z"),
+            built(&worker("tern", &[]), "2026-11-12T15:10:00Z"),
+            built(&worker("wren", &[]), "2026-11-15T09:30:00Z"),
         ];
         assert_eq!(
             builds_line(&machines).as_deref(),
@@ -1581,8 +1581,8 @@ mod tests {
     fn builds_of_one_day_long_past_are_told_apart_and_another_year_s_says_its_year() {
         let machines = [
             built(&kestrel(), "2026-11-01T12:00:00Z"),
-            built(&room("tern", &[]), "2026-11-01T09:00:00Z"),
-            built(&room("gull", &[]), "2025-11-01T12:00:00Z"),
+            built(&worker("tern", &[]), "2026-11-01T09:00:00Z"),
+            built(&worker("gull", &[]), "2025-11-01T12:00:00Z"),
         ];
         assert_eq!(
             builds_line(&machines).as_deref(),
@@ -1602,16 +1602,16 @@ mod tests {
     // something was off and not where to look.
     #[test]
     fn machines_that_say_a_build_from_too_far_ahead_are_named_four_at_most() {
-        let mut wren = room("wren", &[]);
+        let mut wren = worker("wren", &[]);
         // No time at all, as a build can't say and a lie can.
         wren.revision = Some(u64::MAX);
         let machines = [
             built(&kestrel(), "2026-11-12T15:10:00Z"),
-            built(&room("tern", &[]), "2026-11-13T17:00:01Z"),
+            built(&worker("tern", &[]), "2026-11-13T17:00:01Z"),
             wren,
-            built(&room("gull", &[]), "2026-12-25T00:00:00Z"),
-            built(&room("heron", &[]), "2027-01-01T00:00:00Z"),
-            built(&room("skiff", &[]), "2100-01-01T00:00:00Z"),
+            built(&worker("gull", &[]), "2026-12-25T00:00:00Z"),
+            built(&worker("heron", &[]), "2027-01-01T00:00:00Z"),
+            built(&worker("skiff", &[]), "2100-01-01T00:00:00Z"),
         ];
         assert_eq!(
             builds_line(&machines).as_deref(),
@@ -1629,9 +1629,9 @@ mod tests {
     #[test]
     fn where_no_build_said_can_be_the_newest_the_line_says_so_and_who_says_what() {
         let machines = [
-            room("gull", &[]),
-            built(&room("tern", &[]), "2026-11-13T17:00:01Z"),
-            built(&room("wren", &[]), "2026-12-25T00:00:00Z"),
+            worker("gull", &[]),
+            built(&worker("tern", &[]), "2026-11-13T17:00:01Z"),
+            built(&worker("wren", &[]), "2026-12-25T00:00:00Z"),
         ];
         assert_eq!(
             line_opening(&machines, "No machine in reach").as_deref(),
@@ -1777,13 +1777,13 @@ mod tests {
     }
 
     /// Osprey as a worker `name`d, in reach, linking `links` itself.
-    fn room(name: &str, links: &[&str]) -> Machine {
-        let mut room = osprey();
-        room.name = name.to_owned();
-        room.worker = true;
-        room.updated = None;
-        room.links = links.iter().map(|name| (*name).to_owned()).collect();
-        room
+    fn worker(name: &str, links: &[&str]) -> Machine {
+        let mut machine = osprey();
+        machine.name = name.to_owned();
+        machine.worker = true;
+        machine.updated = None;
+        machine.links = links.iter().map(|name| (*name).to_owned()).collect();
+        machine
     }
 
     /// `machine` as one this node reached as no worker, a worker machine
@@ -1802,21 +1802,21 @@ mod tests {
 
     /// Kestrel, then four workers: tern linking two, wren one, gull none,
     /// and heron out of reach since it said it links tern.
-    fn net_of_rooms() -> Vec<Machine> {
-        let mut heron = room("heron", &["tern"]);
+    fn net_of_worker_machines() -> Vec<Machine> {
+        let mut heron = worker("heron", &["tern"]);
         heron.state = Readiness::Unreachable;
         vec![
             kestrel(),
-            room("tern", &["gull", "wren"]),
-            room("wren", &["tern"]),
-            room("gull", &[]),
+            worker("tern", &["gull", "wren"]),
+            worker("wren", &["tern"]),
+            worker("gull", &[]),
             heron,
         ]
     }
 
     #[test]
-    fn a_room_s_row_says_how_many_it_links_and_a_line_under_them_says_the_net() {
-        let drawn = table(&net_of_rooms(), &[], &look(120));
+    fn a_worker_machine_s_row_says_how_many_it_links_and_a_line_under_them_says_the_net() {
+        let drawn = table(&net_of_worker_machines(), &[], &look(120));
         let head: Vec<&str> = drawn.lines().take(9).collect();
         assert_eq!(
             head,
@@ -1846,12 +1846,12 @@ mod tests {
         // Named as long as a provider names a machine, so little else fits.
         let long = |name: &str| format!("{name}-provider-skiff-1796532548");
         let (tern, wren) = (long("tern"), long("wren"));
-        let rooms = [
+        let machines = [
             kestrel(),
-            room(&tern, &[wren.as_str()]),
-            room(&wren, &[tern.as_str()]),
+            worker(&tern, &[wren.as_str()]),
+            worker(&wren, &[tern.as_str()]),
         ];
-        let drawn = table(&rooms, &[], &look(80));
+        let drawn = table(&machines, &[], &look(80));
         let lines: Vec<&str> = drawn.lines().collect();
         assert_eq!(
             lines[..5],
@@ -1869,7 +1869,7 @@ mod tests {
             "{drawn}"
         );
         // At sixty the names, their state and what they link still fit.
-        let drawn = table(&rooms, &[], &look(60));
+        let drawn = table(&machines, &[], &look(60));
         let lines: Vec<&str> = drawn.lines().collect();
         assert!(
             lines[0].starts_with("machine                                  state  links")
@@ -1878,7 +1878,7 @@ mod tests {
             "{drawn}"
         );
         for width in [20, 40, 60] {
-            let drawn = table(&rooms, &[], &look(width));
+            let drawn = table(&machines, &[], &look(width));
             let long: Vec<&str> = drawn
                 .lines()
                 .filter(|line| drawn_width(line) > width)
@@ -1895,7 +1895,7 @@ mod tests {
     #[test]
     fn where_no_machine_links_another_no_column_says_so_and_the_net_s_line_counts_none() {
         let drawn = table(
-            &[kestrel(), room("tern", &[]), room("wren", &[])],
+            &[kestrel(), worker("tern", &[]), worker("wren", &[])],
             &[],
             &look(120),
         );
@@ -1913,13 +1913,13 @@ mod tests {
             "{drawn}"
         );
         // Fewer than two worker machines in reach make no net to say.
-        let mut gone = room("tern", &["wren"]);
+        let mut gone = worker("tern", &["wren"]);
         gone.state = Readiness::Stopped;
-        for rooms in [
+        for machines in [
             vec![kestrel(), osprey(), gone.clone()],
-            vec![kestrel(), room("wren", &[]), gone],
+            vec![kestrel(), worker("wren", &[]), gone],
         ] {
-            let drawn = table(&rooms, &[], &look(120));
+            let drawn = table(&machines, &[], &look(120));
             assert!(
                 !drawn.contains("Worker machines in reach") && !drawn.contains("links"),
                 "{drawn}"
@@ -1928,15 +1928,15 @@ mod tests {
     }
 
     #[test]
-    fn drawn_by_a_room_s_own_node_the_rows_count_and_no_line_says_the_net() {
+    fn drawn_by_a_worker_machine_s_own_node_the_rows_count_and_no_line_says_the_net() {
         // A worker machine's node holds neither its own links nor
         // another's link with it: wren and gull link tern here, and say
         // only each other.
         let beside = [
-            declared(room("wren", &["gull"])),
-            declared(room("gull", &["wren"])),
+            declared(worker("wren", &["gull"])),
+            declared(worker("gull", &["wren"])),
         ];
-        let from_tern: Vec<Machine> = std::iter::once(declared(room("tern", &[])))
+        let from_tern: Vec<Machine> = std::iter::once(declared(worker("tern", &[])))
             .chain(beside.clone())
             .collect();
         let drawn = table(&from_tern, &[], &look(120));
@@ -1955,22 +1955,22 @@ mod tests {
     }
 
     #[test]
-    fn a_room_links_another_only_where_what_it_names_is_a_room_in_reach_beside_it() {
-        let counted = |rooms: &[Machine]| {
-            let drawn = table(rooms, &[], &look(120));
+    fn a_worker_machine_links_another_only_where_what_it_names_is_one_in_reach_beside_it() {
+        let counted = |machines: &[Machine]| {
+            let drawn = table(machines, &[], &look(120));
             drawn
                 .lines()
                 .find_map(|line| line.strip_prefix("Worker machines in reach that link another "))
                 .map(str::to_owned)
         };
-        let mut heron = room("heron", &[]);
+        let mut heron = worker("heron", &[]);
         heron.state = Readiness::Unreachable;
         // Tern names itself, a machine that is no worker machine, one
         // out of reach and one this node holds nothing of.
         let alone = [
             kestrel(),
-            room("tern", &["tern", "kestrel", "heron", "gull"]),
-            room("wren", &[]),
+            worker("tern", &["tern", "kestrel", "heron", "gull"]),
+            worker("wren", &[]),
             heron,
         ];
         assert_eq!(counted(&alone).as_deref(), Some("themselves: 0 of 2."));
@@ -1983,14 +1983,14 @@ mod tests {
         // this node's own is one and reached it as no worker.
         let beside = [
             kestrel(),
-            room("tern", &["wren"]),
-            declared(room("wren", &["tern"])),
+            worker("tern", &["wren"]),
+            declared(worker("wren", &["tern"])),
         ];
         assert_eq!(counted(&beside).as_deref(), Some("themselves: 2 of 2."));
     }
 
     #[test]
-    fn one_room_names_the_machines_it_links_and_the_build_it_took() {
+    fn one_worker_machine_names_the_machines_it_links_and_the_build_it_took() {
         // As a node keeps it, so the words drawn are the fact's own.
         let took = |ended: &str, why: Option<&str>| {
             crate::take::Taken {
@@ -2002,7 +2002,7 @@ mod tests {
             }
             .value()
         };
-        let mut tern = room("tern", &["gull", "wren"]);
+        let mut tern = worker("tern", &["gull", "wren"]);
         tern.taken = Some(took(crate::take::TOOK, None));
         assert_eq!(
             one(&tern, &look(100)),
@@ -2038,10 +2038,10 @@ mod tests {
     }
 
     #[test]
-    fn what_a_room_says_it_links_and_took_acts_on_no_terminal_and_passes_no_edge() {
+    fn what_a_worker_machine_says_it_links_and_took_acts_on_no_terminal_and_passes_no_edge() {
         // A machine says the names it links and its take's words itself.
         let wide = "港湾のノード".repeat(10);
-        let mut tern = room("tern", &["wren\u{1b}]0;x\u{7}", wide.as_str(), "gu\r\nll"]);
+        let mut tern = worker("tern", &["wren\u{1b}]0;x\u{7}", wide.as_str(), "gu\r\nll"]);
         tern.taken = Some(json!({
             "kind": "myc\u{7}elium", "ended": "took\r\n\u{1b}[2J", "at": "2026-11-12T16:40:07Z",
             "path": "/nix/store/0c3f4a9b2d1e8f7a6b5c4d3e2f1a0b9c-my\u{1b}[2Jcelium-0.1.0",
@@ -2072,7 +2072,7 @@ mod tests {
     #[test]
     fn a_take_says_each_part_its_fact_holds_and_nothing_where_it_holds_none() {
         let said = |taken: serde_json::Value| {
-            let mut tern = room("tern", &[]);
+            let mut tern = worker("tern", &[]);
             tern.taken = Some(taken);
             one(&tern, &look(100))
                 .lines()

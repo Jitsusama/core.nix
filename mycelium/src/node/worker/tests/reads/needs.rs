@@ -435,7 +435,7 @@ fn kestrel_says(machine: &Shared<Memory>, talked: &Value) {
 // machine by what that machine says of it, where it says, and by its
 // own count where it doesn't.
 #[tokio::test]
-async fn a_room_orders_a_subjects_fits_by_what_each_cells_own_machine_says_it_talked() {
+async fn a_worker_machine_orders_a_subjects_fits_by_what_each_cells_own_machine_says_it_talked() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let machine = worker_machine(dir.path(), Some("\"fence\""));
     for (session, address) in [("0e11", "KELP01"), ("0e12", "TERN01"), ("0e13", "GULL01")] {
@@ -472,7 +472,7 @@ async fn a_room_orders_a_subjects_fits_by_what_each_cells_own_machine_says_it_ta
 // cells holds, and a count for it, set where that cell of the room's
 // stands among a subject's fits.
 #[tokio::test]
-async fn a_machines_count_orders_no_cell_of_the_rooms_own_at_the_same_address() {
+async fn a_machines_count_orders_no_cell_of_the_worker_machines_own_at_the_same_address() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let machine = worker_machine(dir.path(), Some("\"fence\""));
     let mut eases = presence("01c3", "EASES1");
@@ -776,7 +776,7 @@ async fn of_two_machines_holders_at_an_address_the_first_stands_and_one_parked_u
 // What a machine says its cells talked orders this node's hubs and is
 // served to nobody: a hold that reads the machines here reads no count.
 #[tokio::test]
-async fn a_room_serves_no_machines_count_of_its_cells_talk() {
+async fn a_worker_machine_serves_no_machines_count_of_its_cells_talk() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let machine = worker_machine(dir.path(), Some("\"fence\""));
     kestrel_says(&machine, &json!({"KELP01": 0.5}));

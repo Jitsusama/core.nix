@@ -68,7 +68,7 @@ pub(crate) fn line(
 
 /// Whether a read that ended as `kind` says only that nothing came
 /// yet: it timed out, or a signal ended it.
-fn waits_on(kind: io::ErrorKind) -> bool {
+pub(crate) fn waits_on(kind: io::ErrorKind) -> bool {
     use io::ErrorKind::{Interrupted, TimedOut, WouldBlock};
     matches!(kind, Interrupted | TimedOut | WouldBlock)
 }

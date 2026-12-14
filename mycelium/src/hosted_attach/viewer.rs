@@ -6,7 +6,9 @@
 //! The names are the host's to understand: here they are held to a shape
 //! and passed on, and a name grants nothing, saying only what its viewer
 //! draws or does. A session held here is joined through its holder, which
-//! takes no features, so that join never reads the variable.
+//! takes no features of a host's: that join names its viewer's own to the
+//! holder instead, where the holder's record says it reads them
+//! ([`crate::hold::attach::join_here`]).
 
 use std::ffi::OsStr;
 use std::io;

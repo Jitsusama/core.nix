@@ -12,7 +12,9 @@ use serde_json::{Value, json};
 
 use super::super::{message, presence};
 use super::rouse::{hold_of, lands, line, looked, woken_for};
-use super::rouse_home::{ITS, goes_by_elsewhere, grouped_room, led_room, wakes_none};
+use super::rouse_home::{
+    ITS, goes_by_elsewhere, grouped_worker_machine, led_worker_machine, wakes_none,
+};
 use crate::node::Shared;
 use crate::store::Store as _;
 use crate::store::memory::Memory;
@@ -47,7 +49,7 @@ pub(super) fn news(after: i64) -> Value {
 async fn a_leader_that_parked_lends_its_other_names_and_one_whose_park_ended_lends_none() {
     for here in [false, true] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let (shared, _holdings) = led_room(dir.path(), Some("alt002")).await;
+        let (shared, _holdings) = led_worker_machine(dir.path(), Some("alt002")).await;
         let (_, wake, _) = hold_of(&shared);
         let lays = |ended: bool| {
             let mut said = presence("0a11", "7WRKR1");
@@ -85,7 +87,7 @@ async fn a_leader_that_parked_lends_its_other_names_and_one_whose_park_ended_len
 #[tokio::test]
 async fn a_leader_that_ended_goes_by_no_other_name_for_its_last_question() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (shared, _holdings) = led_room(dir.path(), Some("alt002")).await;
+    let (shared, _holdings) = led_worker_machine(dir.path(), Some("alt002")).await;
     let (_, wake, _) = hold_of(&shared);
     let mut ended = presence("0a11", "7WRKR1");
     ended["addresses"] = json!(["7WRKR1", "ALT002"]);
@@ -111,7 +113,7 @@ async fn news_of_one_of_two_ended_sessions_that_each_named_a_leader_is_the_leade
 {
     for (first, later, wakes) in [("OTHER1", "3WRKR5", true), ("3WRKR5", "OTHER1", false)] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let (shared, _holdings) = grouped_room(dir.path()).await;
+        let (shared, _holdings) = grouped_worker_machine(dir.path()).await;
         let (_, wake, _) = hold_of(&shared);
         for (id, leader) in [("0a11", first), ("0b22", later)] {
             let mut led = presence(id, "7WRKR1");
@@ -136,7 +138,7 @@ async fn news_of_one_of_two_ended_sessions_that_each_named_a_leader_is_the_leade
 #[tokio::test]
 async fn a_leader_out_of_reach_lends_its_other_names_where_none_in_reach_goes_by_the_one_said() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (shared, _holdings) = led_room(dir.path(), Some("alt002")).await;
+    let (shared, _holdings) = led_worker_machine(dir.path(), Some("alt002")).await;
     let (_, wake, _) = hold_of(&shared);
     let mut far = presence("0a11", "7WRKR1");
     far["addresses"] = json!(["7WRKR1", "ALT002"]);
@@ -157,7 +159,7 @@ async fn news_of_a_session_out_of_reach_is_its_leaders_though_an_ended_one_besid
 {
     for ended_as in ["0e99", "0011"] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let (shared, _holdings) = grouped_room(dir.path()).await;
+        let (shared, _holdings) = grouped_worker_machine(dir.path()).await;
         let (_, wake, _) = hold_of(&shared);
         let mut ended = presence(ended_as, "7WRKR1");
         ended["orchestratedBy"] = json!("OTHER1");
@@ -185,7 +187,7 @@ async fn news_of_a_session_out_of_reach_is_its_leaders_though_an_ended_one_besid
 async fn news_of_a_session_is_its_leaders_though_ended_ones_read_before_and_after_it_named_another()
 {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (shared, _holdings) = grouped_room(dir.path()).await;
+    let (shared, _holdings) = grouped_worker_machine(dir.path()).await;
     let (_, wake, _) = hold_of(&shared);
     for ended_as in ["0011", "0e99"] {
         let mut ended = presence(ended_as, "7WRKR1");
@@ -214,7 +216,7 @@ async fn news_of_a_session_that_parked_is_its_leaders_though_an_ended_one_beside
 {
     for ended_as in ["0e99", "0011"] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let (shared, _holdings) = grouped_room(dir.path()).await;
+        let (shared, _holdings) = grouped_worker_machine(dir.path()).await;
         let (_, wake, _) = hold_of(&shared);
         let mut ended = presence(ended_as, "7WRKR1");
         ended["orchestratedBy"] = json!("OTHER1");
@@ -247,7 +249,7 @@ async fn news_of_a_session_parked_in_reach_is_its_leaders_though_one_out_of_reac
     for (here, boot) in [(false, "an-earlier-boot"), (true, this.as_str())] {
         for far_as in ["0e99", "0011"] {
             let dir = tempfile::tempdir().expect("a temporary folder");
-            let (shared, _holdings) = grouped_room(dir.path()).await;
+            let (shared, _holdings) = grouped_worker_machine(dir.path()).await;
             let (_, wake, _) = hold_of(&shared);
             let mut led = presence("0a11", "7WRKR1");
             led["orchestratedBy"] = json!("3WRKR5");
@@ -279,7 +281,7 @@ async fn news_of_a_session_parked_in_reach_is_its_leaders_though_one_out_of_reac
 async fn a_seat_is_led_by_each_name_of_each_session_out_of_reach_that_goes_by_the_one_it_says() {
     for under in ["ALT002", "ALT003"] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let (shared, _holdings) = led_room(dir.path(), Some("LEAD01")).await;
+        let (shared, _holdings) = led_worker_machine(dir.path(), Some("LEAD01")).await;
         let (_, wake, _) = hold_of(&shared);
         for (id, other) in [("0a11", "ALT002"), ("0b22", "ALT003")] {
             let mut far = presence(id, "LEAD01");
@@ -328,7 +330,7 @@ async fn a_name_a_session_parked_here_a_boot_ago_listed_is_no_name_of_a_later_le
         return;
     };
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (shared, _holdings) = led_room(dir.path(), Some("LEAD01")).await;
+    let (shared, _holdings) = led_worker_machine(dir.path(), Some("LEAD01")).await;
     let (_, wake, _) = hold_of(&shared);
     before["addresses"] = json!(["OLD002", "LEAD01"]);
     shared.store.start_here("0e99", before, false);
@@ -359,7 +361,7 @@ async fn a_leader_parked_here_a_boot_ago_lends_its_names_for_a_question_let_go_b
         return;
     };
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (shared, _holdings) = led_room(dir.path(), Some("alt002")).await;
+    let (shared, _holdings) = led_worker_machine(dir.path(), Some("alt002")).await;
     let (_, wake, _) = hold_of(&shared);
     before["addresses"] = json!(["7WRKR1", "ALT002"]);
     shared.store.start_here("0a11", before, false);
@@ -385,7 +387,7 @@ async fn news_of_a_session_parked_here_a_boot_ago_is_its_leaders_though_an_ended
             return;
         };
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let (shared, _holdings) = grouped_room(dir.path()).await;
+        let (shared, _holdings) = grouped_worker_machine(dir.path()).await;
         let (_, wake, _) = hold_of(&shared);
         let mut ended = presence(ended_as, "7WRKR1");
         ended["orchestratedBy"] = json!("OTHER1");
@@ -413,7 +415,7 @@ async fn news_of_a_session_is_its_leaders_though_one_parked_here_a_boot_ago_name
             return;
         };
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let (shared, _holdings) = grouped_room(dir.path()).await;
+        let (shared, _holdings) = grouped_worker_machine(dir.path()).await;
         let (_, wake, _) = hold_of(&shared);
         before["orchestratedBy"] = json!("OTHER1");
         shared.store.start_here(parked_as, before, false);
@@ -439,7 +441,7 @@ async fn news_of_a_session_is_its_leaders_though_one_parked_here_a_boot_ago_name
 #[tokio::test]
 async fn a_name_a_session_out_of_reach_listed_is_no_name_of_a_leader_in_reach() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (shared, _holdings) = led_room(dir.path(), Some("LEAD01")).await;
+    let (shared, _holdings) = led_worker_machine(dir.path(), Some("LEAD01")).await;
     let (_, wake, _) = hold_of(&shared);
     let mut far = presence("0e99", "OLD002");
     far["addresses"] = json!(["OLD002", "LEAD01"]);
@@ -472,7 +474,7 @@ async fn a_name_a_session_out_of_reach_lends_is_dropped_where_one_in_reach_goes_
         ("0011", "LEAD01"),
     ] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let (shared, _holdings) = led_room(dir.path(), Some("LEAD01")).await;
+        let (shared, _holdings) = led_worker_machine(dir.path(), Some("LEAD01")).await;
         let (_, wake, _) = hold_of(&shared);
         let mut far = presence(far_as, "LEAD01");
         far["addresses"] = json!(["LEAD01", "OLD002", "ALT003"]);
@@ -504,7 +506,7 @@ async fn a_name_a_session_out_of_reach_lends_is_dropped_where_one_in_reach_goes_
 async fn a_session_out_of_reach_whose_presence_says_it_ended_lends_no_name() {
     for parked in [true, false] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let (shared, _holdings) = led_room(dir.path(), Some("LEAD01")).await;
+        let (shared, _holdings) = led_worker_machine(dir.path(), Some("LEAD01")).await;
         let (_, wake, _) = hold_of(&shared);
         let mut far = presence("0e99", "LEAD01");
         far["addresses"] = json!(["LEAD01", "OLD002"]);
@@ -534,7 +536,7 @@ async fn a_session_out_of_reach_whose_presence_says_it_ended_lends_no_name() {
 async fn news_of_a_session_out_of_reach_is_its_leaders_though_one_there_that_ended_named_another() {
     for ended_as in ["0e99", "0011"] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let (shared, _holdings) = grouped_room(dir.path()).await;
+        let (shared, _holdings) = grouped_worker_machine(dir.path()).await;
         let (_, wake, _) = hold_of(&shared);
         let mut ended = presence(ended_as, "7WRKR1");
         ended["orchestratedBy"] = json!("OTHER1");
@@ -560,7 +562,7 @@ async fn news_of_a_session_out_of_reach_is_its_leaders_though_one_there_that_end
 async fn news_of_a_session_in_reach_is_its_leaders_though_one_out_of_reach_named_another() {
     for far_as in ["0e99", "0011"] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let (shared, _holdings) = grouped_room(dir.path()).await;
+        let (shared, _holdings) = grouped_worker_machine(dir.path()).await;
         let (_, wake, _) = hold_of(&shared);
         let mut far = presence(far_as, "7WRKR1");
         far["orchestratedBy"] = json!("OTHER1");
@@ -586,7 +588,7 @@ async fn news_of_a_session_in_reach_is_its_leaders_though_one_out_of_reach_named
 async fn news_of_a_session_in_reach_that_says_none_leads_it_is_no_leaders_by_a_word_out_of_reach() {
     for far_as in ["0e99", "0011"] {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let (shared, _holdings) = grouped_room(dir.path()).await;
+        let (shared, _holdings) = grouped_worker_machine(dir.path()).await;
         let (_, wake, _) = hold_of(&shared);
         let mut far = presence(far_as, "7WRKR1");
         far["orchestratedBy"] = json!("3WRKR5");
@@ -623,7 +625,7 @@ async fn news_of_a_session_is_its_leaders_though_one_beside_it_says_a_word_that_
     let words = ["", "7WRKR1 and more", "7WRKR1\tmore", "7WRKR1\nmore"];
     for word in words.into_iter().chain([long.as_str(), wide.as_str()]) {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let (shared, _holdings) = grouped_room(dir.path()).await;
+        let (shared, _holdings) = grouped_worker_machine(dir.path()).await;
         let (_, wake, _) = hold_of(&shared);
         let mut led = presence("0a11", "7WRKR1");
         led["orchestratedBy"] = json!("3WRKR5");

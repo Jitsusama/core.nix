@@ -72,7 +72,7 @@ async fn lists_none(person: &Shared<Memory>, stopped: bool) {
 // resume, where before it read as stopped, and then stopped still
 // for good.
 #[tokio::test]
-async fn the_list_names_no_room_released_once_no_link_reaches_it() {
+async fn the_list_names_no_worker_machine_released_once_no_link_reaches_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = works_here(dir.path());
     let person = persons(&shared);
@@ -92,7 +92,7 @@ async fn the_list_names_no_room_released_once_no_link_reaches_it() {
 // answer names it no longer, where before it read as not known
 // stopped for as long as the stop stood.
 #[tokio::test]
-async fn the_list_names_no_room_released_since_the_stop_reached_it() {
+async fn the_list_names_no_worker_machine_released_since_the_stop_reached_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (book, made) = stopped_wren_and_ended(dir.path(), false).await;
     book.released(&made, "its work ended")
@@ -105,7 +105,7 @@ async fn the_list_names_no_room_released_since_the_stop_reached_it() {
 // named as stopped still. One released is owed a resume nothing
 // can bring it, and was named so for as long as the record stood.
 #[tokio::test]
-async fn the_list_names_no_room_released_while_it_is_owed_a_resume() {
+async fn the_list_names_no_worker_machine_released_while_it_is_owed_a_resume() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (book, made) = stopped_wren_and_ended(dir.path(), true).await;
     let shared = works_here(dir.path());

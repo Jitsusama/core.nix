@@ -226,13 +226,47 @@ pub(super) fn keeper_held<T>(look: impl FnOnce(&mut Keeper<Raw>) -> T) -> T {
 /// it gives no answer what it last gave is read, or nothing known
 /// where it gave nothing yet, which its log is told. One ask waits
 /// that long for each silence, and none after it until the file
-/// answers.
+/// answers. A reader that must tell a file never read from one that
+/// declares nothing asks [`known`].
 #[must_use]
 pub fn kept(file: &Path) -> Option<Declared> {
-    keeper_held(|keeper| {
-        let raw = asked(keeper, file, Raw::of, ANSWERS_WITHIN, Instant::now())?;
-        super::takes_fault_kept(|fault| raw.declared(file, fault))
-    })
+    known(file).ok().flatten()
+}
+
+/// That what a file declares isn't known: the reading of it was
+/// given up on, or ended with no answer, and none of it is kept. A
+/// file that isn't there, or that says nothing a reader takes, is
+/// known to declare nothing, and is never said so.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NotKnown;
+
+/// What the configuration at `file` declares, read and waited on as
+/// [`kept`] reads it, for a reader that judges otherwise where
+/// nothing is known of the file than where it declares nothing.
+///
+/// # Errors
+///
+/// [`NotKnown`] while the file has given no answer and no reading of
+/// it is kept.
+pub fn known(file: &Path) -> Result<Option<Declared>, NotKnown> {
+    keeper_held(|keeper| known_of(keeper, file, Raw::of, ANSWERS_WITHIN, Instant::now()))
+}
+
+/// What `file` declares by the reading `keeper` keeps of it once it
+/// is asked one by `reads` at `now`, waited on `within`, as [`known`]
+/// says.
+fn known_of<F>(
+    keeper: &mut Keeper<Raw>,
+    file: &Path,
+    reads: F,
+    within: Duration,
+    now: Instant,
+) -> Result<Option<Declared>, NotKnown>
+where
+    F: Fn(&Path) -> Raw + Clone + Send + 'static,
+{
+    let raw = asked(keeper, file, reads, within, now).ok_or(NotKnown)?;
+    Ok(super::takes_fault_kept(|fault| raw.declared(file, fault)))
 }
 
 /// What `keeper` keeps of `file` once it is asked a reading by

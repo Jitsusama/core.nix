@@ -47,7 +47,7 @@ fn begun(link: &Shared<Memory>) -> Vec<Value> {
 // keeps for the room that asked alone, never in the scratch of the
 // quest named, which that room's word alone would else open.
 #[tokio::test]
-async fn a_room_runs_what_its_links_end_let_on_the_word_of_which_machine_made_both() {
+async fn a_worker_machine_runs_what_its_links_end_let_on_the_word_of_which_machine_made_both() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let link = a_machine_sharing(dir.path());
     let says = "echo ${FENCED:-unfenced}; pwd -P; echo \"$TMPDIR\"";

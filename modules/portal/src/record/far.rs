@@ -41,6 +41,10 @@
 //! as the terminal went on being resized, or a byte came now and
 //! then.
 //!
+//! Once the whole record is read the node is asked to follow it,
+//! and says each entry as the log gains it (`follows`). A node
+//! that follows nothing is asked every other second, as it was.
+//!
 //! The reader says one log: the logs a session rolled over from are
 //! not said, so a log that names one starts the page later than the
 //! talk did, and the page says so first.
@@ -53,11 +57,13 @@ use std::time::Duration;
 use serde_json::Value;
 use terminal_kit::layout::cut;
 
+use self::follows::Follows;
 use self::newest::{Earlier, Wants};
 use super::Page;
 use crate::node::waited::line;
 use crate::wrote;
 
+mod follows;
 mod newest;
 
 /// How long the node may say no whole line in the middle of an
@@ -111,6 +117,7 @@ pub struct Far {
     /// How many times running the node gave no block of the talk
     /// before the entries read.
     stumbles: usize,
+    follows: Follows,
 }
 
 /// What is done with the page at each piece of an answer that
@@ -168,6 +175,7 @@ impl Far {
             given: Some(Vec::new()),
             earlier: None,
             stumbles: 0,
+            follows: Follows::default(),
         };
         let mut from = None;
         let mut asked = far.asks(&Wants::Newest, shows)?;
@@ -201,6 +209,8 @@ impl Far {
     /// Asks the node for a block of the entries before those read,
     /// where any is, and for what the record gained since the last
     /// entry read, and says whether that changed the page's lines.
+    /// Where the node follows the record, what it gained is heard
+    /// and not asked for.
     ///
     /// # Errors
     ///
@@ -212,6 +222,9 @@ impl Far {
         // else stop the page following its session.
         let joined = self.back();
         let turned = self.stumbled(joined.is_err());
+        if let Some(heard) = self.follows() {
+            return Ok(joined? || turned || heard);
+        }
         let asked = self.asks(&Wants::Gained, &mut |_| Ok(()))?;
         if let Some(failed) = asked.failed {
             return Err(io::Error::other(failed));
@@ -523,14 +536,15 @@ pub(super) mod tests {
     pub(in crate::record::far) const ENDED: &str = "\"Ended\"";
 
     /// The record of `s1` as the node at `socket` says it, shown to
-    /// no one as it comes.
+    /// no one as it comes, and asked for what it gains: a follow
+    /// has cases of its own (`follows`).
     pub(in crate::record::far) fn read(socket: &Path) -> io::Result<Far> {
-        Far::of(socket, "s1", &mut |_| Ok(()))
+        Far::of(socket, "s1", &mut |_| Ok(())).map(Far::unfollowed)
     }
 
     /// What a stand-in node is given as a line to say nothing for
     /// [`PAUSED`] where it stands.
-    const PAUSE: &str = "pause";
+    pub(in crate::record::far) const PAUSE: &str = "pause";
     const PAUSED: Duration = Duration::from_millis(300);
 
     /// What it is given as a line to say a byte that ends no line

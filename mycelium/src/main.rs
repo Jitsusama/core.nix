@@ -10508,12 +10508,12 @@ const GUARDED_AT_MOST: u64 = 64 << 10;
 /// The networks the node at `socket` guards, by one ask of it as a
 /// command that judges a machine does ([`Guarded::asked`]): that none
 /// answered, where none serves there, and where what serves there
-/// doesn't take the ask whole, or answer it whole in no more than
-/// [`GUARDED_AT_MOST`] bytes, each within the time a look at its
-/// health waits, however little at a time either moves.
+/// doesn't take a connection and the ask whole, or answer it whole
+/// in no more than [`GUARDED_AT_MOST`] bytes, each within the time a
+/// look at its health waits, however little at a time either moves.
 fn guarded_by(socket: &Path) -> Guarded {
     Guarded::asked(|request| {
-        let mut node = Client::connect_whole_within(socket, HEALTH_WITHIN, GUARDED_AT_MOST).ok()?;
+        let mut node = Client::connect_bounded(socket, HEALTH_WITHIN, GUARDED_AT_MOST).ok()?;
         node.ask(request).ok()?.ok()
     })
 }
@@ -10522,12 +10522,12 @@ fn guarded_by(socket: &Path) -> Guarded {
 /// time after: asked only of what runs as `account`, judged on the
 /// connection the ask is put on; the socket's folder, looked at as the
 /// link began, is not looked at again. What runs as another account is
-/// asked nothing and read as none answered. The ask is waited on whole
-/// no longer than `each` or a look at its health, its answer as long again.
+/// asked nothing and read as none answered. The connect and ask are waited on
+/// whole no longer than `each` or a look at its health, the answer no longer.
 fn guarded_by_its_node(socket: &Path, account: u32, each: std::time::Duration) -> Guarded {
     Guarded::read_by(|request| {
         let within = each.min(HEALTH_WITHIN);
-        let mut node = Client::connect_whole_within(socket, within, GUARDED_AT_MOST).ok()?;
+        let mut node = Client::connect_bounded(socket, within, GUARDED_AT_MOST).ok()?;
         runs_as(&node, account).ok()?;
         node.ask(request).ok()?.ok()
     })
@@ -11049,9 +11049,9 @@ fn attach(dir: &Path, id: &str, joining: Joining) -> io::Result<()> {
         return Err(ended_for(dir, id, joining));
     }
     let runtime = runtime()?;
-    let joined = runtime.block_on(hold::attach::join_here(&socket));
-    // Typing is read on a thread of its own, waiting on a key nobody will
-    // press now.
+    let named = hold::attach::viewer_here(matches!(joining, Joining::Here));
+    let joined = runtime.block_on(hold::attach::join_here(&socket, named.as_deref()));
+    // Typing is read on a thread of its own, waiting on a key nobody presses now.
     runtime.shutdown_background();
     match joined {
         Err(error) if gone_before_joining(&error) => return Err(ended_for(dir, id, joining)),

@@ -10,7 +10,7 @@ a module of it, with its helpers.
 - `left_out.rs`: a presence file that never reads, so that every
   whole reading leaves a file out. A session that left is held as
   told of for ten minutes and then let go, so it is told of anew
-  when it comes back, and a table that filled has room again.
+  when it comes back, and a table that filled has places again.
 - `paced.rs`: the pace of the lines, 512 in any ten minutes whatever
   sessions they are of. One past them is held back and counted, the
   count said once in ten minutes, and is said once it may be where

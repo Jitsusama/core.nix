@@ -170,7 +170,7 @@ async fn a_programs_carry_is_asked_only_to_a_machine_given_the_quest_to_write() 
 // A reason is owed, and held here to what the room would hold it to,
 // so a program learns at once, of its own node, that it said none.
 #[tokio::test]
-async fn a_programs_carry_with_no_reason_that_holds_is_asked_of_no_room() {
+async fn a_programs_carry_with_no_reason_that_holds_is_asked_of_no_worker_machine() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (_socket, mut tern) = skiff_asked_by_a_unit(dir.path(), "tern\nwren\n").await;
     let long = "x".repeat(1100);

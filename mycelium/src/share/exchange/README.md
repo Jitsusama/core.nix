@@ -7,12 +7,16 @@ in its own `tests`, under `tests/`, and:
   README and its ledger say.
 - `kept_word.rs`: what a worker says it holds of a quest, kept on its
   link to hear at a later look.
+- `made_here.rs`: the quests a worker machine keeps that nothing
+  ever shared, which its node shares itself as its link to the
+  machine that made it looks.
 - `passed_by.rs`: a quest whose ledger is there and can't be read,
   passed by at each look of a link and said as the last look that
   stood said it, or by its id alone as a quest above others, until
   its ledger reads.
-- `quest_looked.rs`: a look's walk of one shared quest, and what the
-  look gathers of each as it goes.
+- `quest_looked.rs`: a look's walk of one shared quest, what the
+  look gathers of each as it goes, and how it says the quests it
+  shares.
 - `seat_shared.rs`: how a quest stands once a seat of its room asked
   the room's node to share it, and what that seat is told of it.
 - `spent.rs`: whether a quest shared only as one above others is

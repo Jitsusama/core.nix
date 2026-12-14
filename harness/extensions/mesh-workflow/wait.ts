@@ -12,10 +12,11 @@
  * Every item says how it will be known done, so it clears itself: the
  * desktop's daemon runs its check or hears its signal and says so in
  * its verdicts, which this side applies as the session starts and as
- * each run ends. Until the daemon has written any, nothing judges a
- * check or a signal, so the answer says the owner moves the item on
- * itself: on 31 October QGB4ON's item waiting on a switch stayed not
- * ready past that switch, read as a fault in how commits compare.
+ * each run ends. Until the daemon has written any, the session judges
+ * its own checks (peer/own-checks.ts) and nothing hears a signal, so
+ * the answer says the owner moves such an item on itself: on 31
+ * October QGB4ON's item waiting on a switch stayed not ready past that
+ * switch, read as a fault in how commits compare.
  */
 
 import { existsSync } from "node:fs";
@@ -39,6 +40,7 @@ import {
 	waitingOff,
 	withVerdicts,
 } from "../../lib/mesh/waiting.ts";
+import { judgingOwn, type OwnJudging } from "./peer/own-checks.ts";
 
 /** Where what waits on the person is kept, and whose it is here. */
 export interface Waiting {
@@ -50,6 +52,8 @@ export interface Waiting {
 	window(): string | undefined;
 	/** This session, as an item it raises names it. */
 	owner?(): Owner | undefined;
+	/** The fence this session's commands run in, by name, or "" for none. */
+	fence?(): string;
 	/**
 	 * Run a change to a quest's file under that quest's lock, so two
 	 * sessions on one quest never each drop the other's item. Left out,
@@ -82,6 +86,8 @@ export interface SettleWatch {
 	settledOff(): Promise<WaitingItem[]>;
 	/** Whether anything it raised still waits. */
 	watching(): boolean;
+	/** Its own checks, judged where nothing else judges them. */
+	readonly own?: OwnJudging;
 }
 
 /**
@@ -150,13 +156,14 @@ export function watchSettling(waiting: Waiting): SettleWatch {
 			}
 		},
 		watching: () => (known?.items.size ?? 0) > 0,
+		own: judgingOwn(waiting),
 	};
 }
 
 /** What a session is told when what it raised for the person settles. */
 export function settledText(items: readonly WaitingItem[]): string {
 	const named = items.map((one) => `${one.id} (${one.title})`).join(", ");
-	return `${SETTLED_OPENS}${named}. The desktop found ${items.length === 1 ? "it" : "them"} done, or the person cleared ${items.length === 1 ? "it" : "them"}. Carry on with what waited on ${items.length === 1 ? "it" : "them"}.`;
+	return `${SETTLED_OPENS}${named}. A check or the desktop found ${items.length === 1 ? "it" : "them"} done, or the person cleared ${items.length === 1 ? "it" : "them"}. Carry on with what waited on ${items.length === 1 ? "it" : "them"}.`;
 }
 
 /**
@@ -372,6 +379,7 @@ export function waitOnPerson(
 	const window = waiting.window();
 	const machine = params.machine?.trim();
 	const owner = waiting.owner?.();
+	const fenceNow = waiting.fence?.() ?? "";
 	const { before, items, item } = locked(() => {
 		const before = waitingOf(waiting.folder, quest);
 		const was = before.find((one) => one.id === id);
@@ -397,7 +405,9 @@ export function waitOnPerson(
 					}
 				: {}),
 			steps,
-			...(owner ? { owner } : {}),
+			...(owner
+				? { owner, wrote: { session: owner.session, fence: fenceNow } }
+				: {}),
 			raisedAt: was?.raisedAt ?? now.toISOString(),
 			// Its time, so a settle and a raise again give no number twice.
 			said: Math.max(sayings(was) + 1, now.getTime()),
@@ -444,20 +454,30 @@ function awaitsSignin(
 }
 
 /**
- * What the owner must do itself while no daemon judges checks and
- * signals: say it again with ready: true once it is ready, and settle it
- * with done: true once it is done. Nothing for what only the person says.
+ * What stands in for the desktop's daemon while it judges nothing: the
+ * session runs a check itself (peer/own-checks.ts), and a signal, which
+ * nothing hears, is the owner's to say: again with ready: true once it
+ * is ready, and done: true once it is done. Nothing for what only the
+ * person says.
  */
 function unjudgedOf(readyWhen: Knowing | undefined, doneWhen: Knowing): string {
-	const judged = (knowing: Knowing | undefined) =>
-		knowing !== undefined && !("by" in knowing);
+	const waits = (kind: "check" | "signal", knowing: Knowing | undefined) =>
+		knowing !== undefined && kind in knowing;
+	const own =
+		waits("check", readyWhen) || waits("check", doneWhen)
+			? " No desktop's daemon judges checks here, so this session runs its own while it runs: as it starts, as each run of it ends and on its clock between. Once it has ended nothing judges them: say the item again from the session that takes it up, or settle it with done: true."
+			: "";
 	const moves = [
-		...(judged(readyWhen) ? ["say it again with ready: true once it is"] : []),
-		...(judged(doneWhen) ? ["settle it with done: true once it is done"] : []),
+		...(waits("signal", readyWhen)
+			? ["say it again with ready: true once it is"]
+			: []),
+		...(waits("signal", doneWhen)
+			? ["settle it with done: true once it is done"]
+			: []),
 	];
 	return moves.length === 0
-		? ""
-		: ` Nothing judges checks or signals yet, since the desktop's daemon hasn't written its verdicts, so ${moves.join(", and ")}.`;
+		? own
+		: `${own} Nothing hears signals yet, since the desktop's daemon hasn't written its verdicts, so ${moves.join(", and ")}.`;
 }
 
 /** How an item will be known done, in a few words. */

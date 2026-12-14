@@ -231,22 +231,9 @@
         property real markedSince: 0
       '';
       source = singleton "PiSource.qml" "property var markKind: null";
-      # No key since the shell started, as a shell that has seen no
-      # stillness says it, until a case says otherwise. A case that says
-      # the machine slept has the weighing forget keys in use, once, as
-      # the shell's own does over a line gone unsaid.
-      still = singleton "Still.qml" ''
-        property var all: ({ state: { word: "here", since: 0, stillFrom: 0 } })
-        property bool inUse: false
-        property bool locked: false
-        property bool asleep: false
-        function weigh() {
-            if (asleep) {
-                asleep = false;
-                inUse = false;
-            }
-        }
-      '';
+      # What the shell keeps of his keys, with a weighing a case can say
+      # finds the machine slept.
+      still = ../tests/stand-ins/marked-away-still.qml;
       options = singleton "Options.qml" ''
         property var sounds: ({ addressed: "knock.oga" })
         property var backDoor: ({ says: [], there: [] })

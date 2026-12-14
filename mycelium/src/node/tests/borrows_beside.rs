@@ -77,7 +77,7 @@ async fn unreached(shared: &Shared<Memory>, machine: &str) {
 // the rooms beside it at once where its ask finds no link to its
 // lender, and never while one stands, whatever that lender answers.
 #[tokio::test(start_paused = true)]
-async fn a_machine_no_link_to_its_lender_reaches_borrows_of_the_room_beside_it_at_once() {
+async fn a_machine_no_link_to_its_lender_reaches_borrows_of_the_worker_machine_beside_it_at_once() {
     let (lend, _) = asked_and_refused_as_stopping();
     let shared = borrowing_from("osprey");
     let tern = shared.asks.lending_as("tern", vec![an_answer()]);
@@ -121,7 +121,7 @@ async fn a_machine_no_link_to_its_lender_reaches_borrows_of_the_room_beside_it_a
 // said. One that can't be asked a lend at all, as one too old to lend,
 // is passed over as the others are: it once ended the lend 503 there.
 #[tokio::test(start_paused = true)]
-async fn where_no_room_beside_it_lends_the_wait_for_its_lender_runs_on_and_names_each() {
+async fn where_no_worker_machine_beside_it_lends_the_wait_for_its_lender_runs_on_and_names_each() {
     let (lend, _) = asked_and_refused_as_stopping();
     let shared = borrowing_from("osprey");
     let kept = refusing(429, "tern lends skiff, a room beside it, no more for now");
@@ -253,7 +253,7 @@ fn stands(status: u16, kept: &str) -> Lent {
 // which no other test borrows from, as what it last said is kept by
 // the lender's name.
 #[tokio::test(start_paused = true)]
-async fn a_machine_its_lender_cut_off_asks_no_room_beside_it_while_no_link_reaches_that_lender() {
+async fn a_machine_its_lender_cut_off_asks_no_machine_beside_while_no_link_reaches_that_lender() {
     let (lend, _) = asked_and_refused_as_stopping();
     let shared = borrowing_from("wren");
     let tern = shared.asks.lending_as("tern", vec![an_answer()]);

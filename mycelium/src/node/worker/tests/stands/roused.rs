@@ -18,7 +18,7 @@ use tokio::sync::mpsc;
 use super::super::{message, presence, reads, worker_within};
 use super::kept::{rests, said_as};
 use super::rouse::{
-    hold_of, kept, lands, line, looked, more_parked, parked_room, parks_again, woken_for,
+    hold_of, kept, lands, line, looked, more_parked, parked_worker_machine, parks_again, woken_for,
 };
 use super::{P4242, connects, says};
 use crate::link::membership::{Membership as _, Realm};
@@ -103,7 +103,7 @@ pub(super) fn floor_kept(shared: &Shared<Memory>) -> i64 {
 #[tokio::test(start_paused = true)]
 async fn a_node_started_again_wakes_for_what_landed_while_none_ran_and_for_nothing_settled() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (shared, holdings) = parked_room(dir.path()).await;
+    let (shared, holdings) = parked_worker_machine(dir.path()).await;
     let (hold, wake, _) = hold_of(&shared);
     let first = lands(&shared, &sent(3_000, &["@3WRKR5"])).await;
     assert_eq!(woken_for(&wake), Some(first));
@@ -149,7 +149,7 @@ async fn a_node_started_again_wakes_for_what_landed_while_none_ran_and_for_nothi
 #[tokio::test]
 async fn a_node_started_again_keeps_the_floor_before_it_until_it_has_read_its_store() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (before, _holdings) = parked_room(dir.path()).await;
+    let (before, _holdings) = parked_worker_machine(dir.path()).await;
     let (_, wake, _) = hold_of(&before);
     let now = jiff::Timestamp::now().as_millisecond();
     let floor = format!("until {}\n", now - 1_200_000);
@@ -174,7 +174,7 @@ async fn a_node_started_again_keeps_the_floor_before_it_until_it_has_read_its_st
 #[tokio::test]
 async fn a_node_started_again_judges_no_line_stamped_far_ahead_of_its_clock() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (before, _holdings) = parked_room(dir.path()).await;
+    let (before, _holdings) = parked_worker_machine(dir.path()).await;
     let (_, wake, _) = hold_of(&before);
     kept(&before, &sent(-120_000, &["@3WRKR5"]));
 
@@ -198,7 +198,7 @@ async fn a_node_started_again_judges_no_line_stamped_far_ahead_of_its_clock() {
 #[tokio::test]
 async fn a_line_a_running_nodes_watch_lost_wakes_its_session_whenever_it_was_sent() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (shared, _holdings) = parked_room(dir.path()).await;
+    let (shared, _holdings) = parked_worker_machine(dir.path()).await;
     let (_, wake, _) = hold_of(&shared);
     shared.read_messages();
     looked(&shared).await;
@@ -220,7 +220,7 @@ async fn a_line_a_running_nodes_watch_lost_wakes_its_session_whenever_it_was_sen
 #[tokio::test]
 async fn a_node_started_again_judges_no_line_sent_long_before_the_one_before_last_looked() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (shared, _holdings) = parked_room(dir.path()).await;
+    let (shared, _holdings) = parked_worker_machine(dir.path()).await;
     let (_, wake, _) = hold_of(&shared);
     kept(&shared, &sent(660_000, &["@3WRKR5"]));
     let near = kept(&shared, &sent(540_000, &["@3WRKR5"]));
@@ -288,7 +288,7 @@ async fn a_line_still_owed_holds_the_floor_back_an_hour_at_most_and_an_ended_ses
 #[tokio::test]
 async fn a_line_kept_for_a_session_yet_to_present_holds_no_floor_back() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (shared, _holdings) = parked_room(dir.path()).await;
+    let (shared, _holdings) = parked_worker_machine(dir.path()).await;
     let (_, wake, _) = hold_of(&shared);
     // Both landed long since and were judged by the node that ran
     // then: one sent nine minutes back to a seat that isn't here,
@@ -348,7 +348,7 @@ async fn a_line_from_a_long_stop_is_read_again_by_a_node_started_twice_before_it
 /// and the seat presents to the second and parks at once.
 async fn woken_after_a_stop_and_two_starts(floor: i64, landed: i64) -> bool {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (before, holdings) = parked_room(dir.path()).await;
+    let (before, holdings) = parked_worker_machine(dir.path()).await;
     let (hold, wake, _) = hold_of(&before);
     // The seat is woken and runs on as its node ends, which settled
     // a line for it and left its floor that far back.
@@ -421,7 +421,7 @@ fn a_node_says_once_that_it_let_go_lines_yet_to_be_judged() {
 #[tokio::test(start_paused = true)]
 async fn a_line_yet_to_be_judged_holds_the_floor_back_once_a_nodes_first_minutes_are_past() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (shared, _holdings) = parked_room(dir.path()).await;
+    let (shared, _holdings) = parked_worker_machine(dir.path()).await;
     shared.read_messages();
     looked(&shared).await;
     shared.store.refuse_presences(&["05f6"]);
@@ -450,7 +450,7 @@ async fn a_line_yet_to_be_judged_holds_the_floor_back_once_a_nodes_first_minutes
 #[tokio::test]
 async fn a_line_settled_for_one_session_is_still_owed_another_in_the_node_started_after() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (shared, _holdings) = parked_room(dir.path()).await;
+    let (shared, _holdings) = parked_worker_machine(dir.path()).await;
     let (_, wake, _) = hold_of(&shared);
     let beside = more_parked(&shared, 1);
     let mark = beside[0].with_extension("kept");
@@ -478,7 +478,7 @@ async fn a_line_settled_for_one_session_is_still_owed_another_in_the_node_starte
 #[tokio::test]
 async fn a_session_a_short_reading_left_out_keeps_what_it_is_owed() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (shared, holdings) = parked_room(dir.path()).await;
+    let (shared, holdings) = parked_worker_machine(dir.path()).await;
     let (_, wake, mark) = hold_of(&shared);
     // Round council-20261206T222456442-000068 (F16): short both ways
     // a reading comes up short, one that isn't whole and one that is
@@ -549,7 +549,7 @@ async fn a_session_a_short_reading_left_out_keeps_what_it_is_owed() {
 #[tokio::test(start_paused = true)]
 async fn a_session_owed_more_lines_than_are_kept_is_owed_the_newest_and_keeps_its_place() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (shared, _holdings) = parked_room(dir.path()).await;
+    let (shared, _holdings) = parked_worker_machine(dir.path()).await;
     let (_, wake, mark) = hold_of(&shared);
     let beside = more_parked(&shared, 1);
     let beside_mark = beside[0].with_extension("kept");
@@ -591,7 +591,7 @@ async fn a_session_owed_more_lines_than_are_kept_is_owed_the_newest_and_keeps_it
 #[tokio::test]
 async fn a_node_keeps_the_newest_lines_to_judge_again_and_the_newest_it_settled() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (shared, _holdings) = parked_room(dir.path()).await;
+    let (shared, _holdings) = parked_worker_machine(dir.path()).await;
     let (_, wake, _) = hold_of(&shared);
     shared.store.refuse_presences(&["05f6"]);
     shared.read_sessions();
@@ -678,7 +678,7 @@ async fn a_line_counts_as_taken_by_when_the_judgement_that_read_its_session_bega
 #[tokio::test]
 async fn a_node_with_nothing_kept_beside_its_holds_judges_no_line_its_store_held() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (before, _holdings) = parked_room(dir.path()).await;
+    let (before, _holdings) = parked_worker_machine(dir.path()).await;
     let (_, wake, _) = hold_of(&before);
     fs::remove_file(before.held.join("roused")).expect("the node before kept a floor");
     kept(&before, &sent(660_000, &["@3WRKR5"]));
@@ -715,7 +715,7 @@ async fn a_node_with_nothing_kept_beside_its_holds_judges_no_line_its_store_held
 #[tokio::test]
 async fn what_was_settled_is_read_only_in_a_folder_of_holds_that_is_the_nodes_alone() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (before, _holdings) = parked_room(dir.path()).await;
+    let (before, _holdings) = parked_worker_machine(dir.path()).await;
     let (_, wake, _) = hold_of(&before);
     kept(&before, &sent(1_000, &["@3WRKR5"]));
     let open = |mode| {
@@ -742,7 +742,7 @@ async fn what_was_settled_is_read_only_in_a_folder_of_holds_that_is_the_nodes_al
 #[tokio::test]
 async fn what_was_settled_that_opens_with_no_floor_is_said_and_one_far_back_is_read() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (before, _holdings) = parked_room(dir.path()).await;
+    let (before, _holdings) = parked_worker_machine(dir.path()).await;
     let (_, wake, _) = hold_of(&before);
     let asked = kept(&before, &sent(1_000, &["@3WRKR5"]));
     fs::write(before.held.join("roused"), "since 12\n").expect("no floor");
@@ -770,7 +770,7 @@ async fn what_was_settled_that_opens_with_no_floor_is_said_and_one_far_back_is_r
 #[tokio::test]
 async fn a_node_that_can_keep_nothing_beside_its_holds_says_so_once_and_wakes_all_the_same() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (before, _holdings) = parked_room(dir.path()).await;
+    let (before, _holdings) = parked_worker_machine(dir.path()).await;
     let (_, wake, _) = hold_of(&before);
     let settled = before.held.join("roused");
     fs::remove_file(&settled).expect("the node before kept a floor");

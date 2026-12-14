@@ -115,7 +115,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use daemon_serve::serve::{self, Shared};
 use daemon_serve::watch;
 use inotify::{Inotify, WatchDescriptor, WatchMask, Watches};
-use serde_json::{Value, json};
+use serde_json::json;
 use terminal_kit::{Exit, Failure, Help};
 
 use acts::Acts;
@@ -147,10 +147,11 @@ enum Woken {
     /// What the receptors keep changed, or their folder came or went:
     /// told the shell, judging nothing.
     Caught,
-    /// What the node's watch said of its sessions: judged only where
-    /// it changes a to-do one on another machine says, since a
-    /// session's presence is written every few seconds.
-    Far(Value),
+    /// What a watch of the node's said, of its sessions or of the
+    /// realm's machines: judged only where it changes a to-do a session
+    /// on another machine says, since a session's presence is written
+    /// every few seconds.
+    Far(far::Heard),
     Signal,
     Journal(String),
     Ran {
@@ -1058,7 +1059,15 @@ fn run(
         follow_journal(tools.journalctl, unit, tell.clone());
     }
     if let Some(node) = sockets.node {
-        watch::follow(node, "session", Woken::Far, tell.clone());
+        let sessions = |answer| Woken::Far(far::Heard::Sessions(answer));
+        watch::follow(node.clone(), "session", sessions, tell.clone());
+        // Its machines are said whole once and then only as one comes,
+        // goes or is named otherwise, which is all that says which of
+        // them this one is: a machine's measures move each few seconds,
+        // and none of them is read here.
+        let machines = |answer| Woken::Far(far::Heard::Machines(answer));
+        let named = json!({"kind": "machine", "when": ["name"]});
+        watch::follow_asking(node, named, machines, tell.clone());
     }
     let heard = caught::Caught::default().opening_reviews_at(paths.reviews_at.clone());
     if let Some(folder) = &paths.caught {
@@ -1187,8 +1196,8 @@ fn wake(daemon: &mut Daemon, woken: &Receiver<Woken>) -> io::Result<()> {
         let mut caught = false;
         for woke in first.into_iter().chain(woken.try_iter()) {
             let woke = match woke {
-                Woken::Far(answer) => {
-                    judge |= daemon.far.heard(&answer);
+                Woken::Far(heard) => {
+                    judge |= daemon.far.took(&heard);
                     for line in daemon.far.told() {
                         eprintln!("<4>{line}");
                     }

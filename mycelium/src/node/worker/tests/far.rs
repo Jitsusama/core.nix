@@ -156,7 +156,7 @@ pub(super) fn record_of(quest: &str) -> Value {
 // index holds none. KP0L6A's brief, change four: "a node that doesn't
 // hold a quest asks the node it hangs from."
 #[tokio::test]
-async fn a_quest_a_rooms_node_doesnt_hold_is_asked_of_the_machine_it_hangs_from() {
+async fn a_quest_a_worker_machines_node_doesnt_hold_is_asked_of_the_machine_it_hangs_from() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let machine = hanging(dir.path(), "\"fence\"");
     let carry = json!({"Carry": {"machine": "osprey", "reopens": true, "hyphae": true}});
@@ -279,7 +279,7 @@ async fn answered(
 // council 000033 found a third refused at once, which failed a
 // session reading three quests together.
 #[tokio::test]
-async fn a_rooms_node_asks_the_machine_it_hangs_from_for_two_quests_at_once() {
+async fn a_worker_machines_node_asks_the_machine_it_hangs_from_for_two_quests_at_once() {
     let (short, long) = (
         tempfile::tempdir().expect("a temporary folder"),
         tempfile::tempdir().expect("another"),
@@ -488,7 +488,7 @@ pub(super) async fn first_handed(
 // list a document under are asked of anyone, and the log names a
 // quest only once it is answered.
 #[tokio::test]
-async fn only_what_a_record_could_name_is_asked_of_the_machine_a_room_hangs_from() {
+async fn only_what_a_record_could_name_is_asked_of_the_machine_a_worker_machine_hangs_from() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let machine = hanging(dir.path(), "\"fence\"");
     let carry = json!({"Carry": {"machine": "osprey", "reopens": true, "hyphae": true}});

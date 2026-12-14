@@ -337,7 +337,7 @@ async fn a_lift_asked_at_the_machines_own_socket_is_told_the_command_that_lifts(
 // plain word, which a command could read as an option, stands in it
 // as `MACHINE`, in what the room refuses and in the mark it lays.
 #[tokio::test]
-async fn a_room_named_as_no_plain_word_stands_as_machine_in_the_command_it_names() {
+async fn a_worker_machine_named_as_no_plain_word_stands_as_machine_in_the_command_it_names() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (mut skiff, links) = skiff_a_machine(dir.path());
     skiff.machine = "-skiff".to_owned();

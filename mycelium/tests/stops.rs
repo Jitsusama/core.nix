@@ -78,7 +78,7 @@ fn answer(ended: &str) -> String {
 // work reached no room. The tool that hears one asks this command,
 // for each room, to have the room's node keep its record.
 #[test]
-fn stops_asks_this_machines_node_to_have_a_room_keep_a_record_or_drop_one() {
+fn stops_asks_this_machines_node_to_have_a_worker_machine_keep_a_record_or_drop_one() {
     let home = tempfile::tempdir().expect("a home");
     let answers = ["\"kept\"", "\"kept\"", "\"dropped\"", "\"dropped\""];
     let answers = answers.map(answer).to_vec();
@@ -267,7 +267,7 @@ fn stops_fails_as_any_command_does_where_no_node_here_answers_and_asks_none_agai
 // a status of its own: `refused` is a room's answer, and this says
 // nothing of whether the room is in reach.
 #[test]
-fn stops_refuses_unasked_what_no_room_keeps() {
+fn stops_refuses_unasked_what_no_worker_machine_keeps() {
     let home = tempfile::tempdir().expect("a home");
     let asked = node(home.path(), Vec::new());
     let long = format!("{{\"id\":\"a\",\"words\":\"{}\"}}", "w".repeat(40_000));

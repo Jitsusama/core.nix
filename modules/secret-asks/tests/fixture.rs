@@ -42,6 +42,7 @@ fn held(id: &str, asked_ms: i64, state: State, uncommitted: u64) -> Held {
         },
         state,
         since_ms: asked_ms + 60_000,
+        freed: false,
     }
 }
 

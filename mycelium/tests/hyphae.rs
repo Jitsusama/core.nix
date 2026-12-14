@@ -215,7 +215,7 @@ fn on_a_machine(home: &Path, socket: &Path, words: &[&str]) -> (Output, String) 
 
 /// What `mycelium hyphae` and `words` did as a room's process, told
 /// the worker socket at `socket`, with what it printed.
-fn on_a_room(home: &Path, socket: &Path, words: &[&str]) -> (Output, String) {
+fn on_a_worker_machine(home: &Path, socket: &Path, words: &[&str]) -> (Output, String) {
     let mut args = vec!["hyphae"];
     args.extend(words);
     let ran = room::roomed(home, socket, "work", &args, "");
@@ -342,7 +342,7 @@ fn a_machine_reads_quests_through_the_worker_socket_it_was_told() {
     let (home, socket) = home();
     let asked = stand_in(&socket, worker);
 
-    let (ran, printed) = on_a_room(home.path(), &socket, &["list", "-o", "json"]);
+    let (ran, printed) = on_a_worker_machine(home.path(), &socket, &["list", "-o", "json"]);
     assert!(ran.status.success(), "it lists them: {ran:?}");
     assert_eq!(
         line(&printed),
@@ -355,7 +355,7 @@ fn a_machine_reads_quests_through_the_worker_socket_it_was_told() {
         "a connection's first and only ask"
     );
 
-    let (ran, printed) = on_a_room(home.path(), &socket, &["list"]);
+    let (ran, printed) = on_a_worker_machine(home.path(), &socket, &["list"]);
     assert!(ran.status.success(), "it lists them for a person: {ran:?}");
     assert!(
         printed.contains("3 more") && printed.contains(&format!("--after {KESTRL}")),
@@ -363,7 +363,7 @@ fn a_machine_reads_quests_through_the_worker_socket_it_was_told() {
     );
     taken(&asked);
 
-    let (ran, printed) = on_a_room(
+    let (ran, printed) = on_a_worker_machine(
         home.path(),
         &socket,
         &["list", "--after", KESTRL, "-o", "json"],
@@ -376,7 +376,7 @@ fn a_machine_reads_quests_through_the_worker_socket_it_was_told() {
         "the next page is asked from after the last"
     );
 
-    let (ran, printed) = on_a_room(home.path(), &socket, &["show", KESTRL, "--json"]);
+    let (ran, printed) = on_a_worker_machine(home.path(), &socket, &["show", KESTRL, "--json"]);
     assert!(ran.status.success(), "it shows the quest: {ran:?}");
     assert_eq!(line(&printed), json!({"record": kestrl()}));
     assert_eq!(
@@ -385,7 +385,7 @@ fn a_machine_reads_quests_through_the_worker_socket_it_was_told() {
         "the quest is asked alone"
     );
 
-    let (ran, printed) = on_a_room(home.path(), &socket, &["show", KESTRL, "README.md"]);
+    let (ran, printed) = on_a_worker_machine(home.path(), &socket, &["show", KESTRL, "README.md"]);
     assert!(ran.status.success(), "it reads the document: {ran:?}");
     assert_eq!(printed, README, "the document, whole and nothing else");
     assert_eq!(
@@ -430,11 +430,11 @@ fn worker_that_read(asked: &Value) -> Value {
 // quest exactly as the copy of the machine that made the room (our
 // councils 000059 and 000065).
 #[test]
-fn a_person_on_a_room_is_told_which_machine_a_quest_it_doesnt_hold_was_read_from() {
+fn a_person_on_a_worker_machine_is_told_which_machine_a_quest_it_doesnt_hold_was_read_from() {
     let (home, socket) = home();
     let _asked = stand_in(&socket, worker_that_read);
 
-    let (ran, printed) = on_a_room(home.path(), &socket, &["list"]);
+    let (ran, printed) = on_a_worker_machine(home.path(), &socket, &["list"]);
     assert!(ran.status.success(), "it lists them: {ran:?}");
     let lines: Vec<&str> = printed.lines().collect();
     assert_eq!(
@@ -447,7 +447,7 @@ fn a_person_on_a_room_is_told_which_machine_a_quest_it_doesnt_hold_was_read_from
         "what the node holds, then each quest read elsewhere with its machine, escaped"
     );
 
-    let (ran, printed) = on_a_room(home.path(), &socket, &["show", OSPREY]);
+    let (ran, printed) = on_a_worker_machine(home.path(), &socket, &["show", OSPREY]);
     assert!(ran.status.success(), "it shows the quest: {ran:?}");
     let lines: Vec<&str> = printed.lines().collect();
     assert_eq!(
@@ -464,7 +464,7 @@ fn a_person_on_a_room_is_told_which_machine_a_quest_it_doesnt_hold_was_read_from
 
     // A document is printed whole and nothing else, so whose copy
     // it is goes where no pipe of the document takes it.
-    let (ran, printed) = on_a_room(home.path(), &socket, &["show", OSPREY, "README.md"]);
+    let (ran, printed) = on_a_worker_machine(home.path(), &socket, &["show", OSPREY, "README.md"]);
     assert!(ran.status.success(), "it reads the document: {ran:?}");
     assert_eq!(printed, README, "the document, whole and nothing else");
     let told = String::from_utf8_lossy(&ran.stderr);
@@ -479,7 +479,7 @@ fn a_refusal_and_a_document_kept_home_are_said_and_fail() {
     let (home, socket) = home();
     let _asked = stand_in(&socket, worker);
 
-    let (ran, printed) = on_a_room(home.path(), &socket, &["list", "--after", OSPREY]);
+    let (ran, printed) = on_a_worker_machine(home.path(), &socket, &["list", "--after", OSPREY]);
     assert!(!ran.status.success(), "a refusal fails: {ran:?}");
     assert_eq!(printed, "", "and prints nothing");
     let told = String::from_utf8_lossy(&ran.stderr);
@@ -492,14 +492,14 @@ fn a_refusal_and_a_document_kept_home_are_said_and_fail() {
         "and a refusal is no older node's: {told}"
     );
 
-    let (ran, _) = on_a_room(home.path(), &socket, &["show", OSPREY, "-o", "json"]);
+    let (ran, _) = on_a_worker_machine(home.path(), &socket, &["show", OSPREY, "-o", "json"]);
     assert!(!ran.status.success(), "a quest not held fails: {ran:?}");
     assert!(
         String::from_utf8_lossy(&ran.stderr).contains("this machine holds no such quest"),
         "in the node's own words: {ran:?}"
     );
 
-    let (ran, printed) = on_a_room(home.path(), &socket, &["show", KESTRL, PLAN]);
+    let (ran, printed) = on_a_worker_machine(home.path(), &socket, &["show", KESTRL, PLAN]);
     assert!(!ran.status.success(), "a document kept home isn't read");
     assert_eq!(printed, "", "and nothing is printed as the document");
     let told = String::from_utf8_lossy(&ran.stderr);
@@ -508,7 +508,8 @@ fn a_refusal_and_a_document_kept_home_are_said_and_fail() {
         "a person is told which and why: {told}"
     );
 
-    let (ran, printed) = on_a_room(home.path(), &socket, &["show", KESTRL, PLAN, "--json"]);
+    let (ran, printed) =
+        on_a_worker_machine(home.path(), &socket, &["show", KESTRL, PLAN, "--json"]);
     assert!(ran.status.success(), "asked as JSON, the node answered");
     assert_eq!(
         line(&printed),
@@ -553,7 +554,7 @@ fn an_answer_that_is_none_fails_in_words() {
             said.push(b'\n');
         }
         saying(&socket, said);
-        let (ran, _) = on_a_room(home.path(), &socket, &["list", "-o", "json"]);
+        let (ran, _) = on_a_worker_machine(home.path(), &socket, &["list", "-o", "json"]);
         let told = told(&ran);
         assert!(told.contains(why), "case {at} is told {why}: {told}");
     }
@@ -582,7 +583,7 @@ fn an_answer_that_is_none_fails_in_words() {
     let socket = home.path().join("no-id.sock");
     let page = br#"{"Ok": {"Hyphae": {"records": [{"id": "x; echo steered"}], "more": 2}}}"#;
     saying(&socket, [&page[..], b"\n"].concat());
-    let (ran, printed) = on_a_room(home.path(), &socket, &["list"]);
+    let (ran, printed) = on_a_worker_machine(home.path(), &socket, &["list"]);
     assert!(ran.status.success(), "the page is listed: {ran:?}");
     assert!(
         printed.ends_with("\n2 more\n") && !printed.contains("--after"),
@@ -639,7 +640,7 @@ fn a_person_is_shown_a_quest_with_nothing_that_steers() {
 // word at all, where a room's node refuses what is no quest's id, and
 // said the node lists no quest where it lists none after the one named.
 #[test]
-fn a_machine_lists_from_after_a_quests_id_as_a_room_does() {
+fn a_machine_lists_from_after_a_quests_id_as_a_worker_machine_does() {
     let (home, socket) = home();
     let asked = stand_in(&socket, node);
 

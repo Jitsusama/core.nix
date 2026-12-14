@@ -327,11 +327,11 @@ impl Table {
     }
 
     /// Tells the log at `now` that whys are held back and how many
-    /// were since it was last told so, where any were and
-    /// [`ANEW_AFTER`] has passed since it was: so each why held back
-    /// is counted in one line, said at the judgement that held it
-    /// back or at the first one [`ANEW_AFTER`] or more from the last
-    /// such line.
+    /// were that no such line counted before, where any were and
+    /// [`ANEW_AFTER`] has passed since the last such line, if there
+    /// was one: so each why held back is counted in one line, said
+    /// at the judgement that held it back or at the first one
+    /// [`ANEW_AFTER`] or more from the last such line.
     fn tells_held(&mut self, now: Instant) {
         let waited =
             (self.held_at).is_none_or(|at| now.saturating_duration_since(at) >= ANEW_AFTER);
@@ -342,8 +342,9 @@ impl Table {
         self.held_at = Some(now);
         said!(
             "this node says no more than {WHYS_MOST} lines in ten minutes of a mission \
-             that is not kept, so it held {held} back since it last said so: each is said \
-             once it may be, where its session's presence still says that mission then"
+             that is not kept, so it held {held} back, counted in no line before this one: \
+             each is said once it may be, where its session's presence still says that \
+             mission then"
         );
     }
 

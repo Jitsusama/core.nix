@@ -2501,6 +2501,7 @@ fn size_of(size: Size) -> pty_process::Size {
 #[cfg(test)]
 mod tests {
     mod named_again;
+    mod resumes;
     mod viewers;
 
     use std::cell::RefCell;
@@ -2517,6 +2518,7 @@ mod tests {
     use super::super::{attach, held as listed, name_next, name_resume, next, steers};
     use super::*;
     use crate::record::Window;
+    use resumes::{resumes_kept, resumes_now};
 
     /// How long a test waits for what it expects to show before failing.
     /// Each wait ends as soon as it is met, so only a failure waits this
@@ -2671,40 +2673,6 @@ mod tests {
                 })
             }
         }
-    }
-
-    /// The day file `root`'s timings keep today.
-    fn kept_today(root: &Path) -> PathBuf {
-        root.join(timings::FOLDER)
-            .join(format!("{}.jsonl", jiff::Zoned::now().date()))
-    }
-
-    /// The resumes kept in `root`'s timings today, as they stand.
-    fn resumes_now(root: &Path) -> Vec<timings::Record> {
-        fs::read_to_string(kept_today(root))
-            .unwrap_or_default()
-            .lines()
-            .filter_map(|line| serde_json::from_str(line).ok())
-            .collect()
-    }
-
-    /// The resumes kept in `root`'s timings today, once there are at
-    /// least `count`; a test whose holder has ended checks there are no
-    /// more.
-    async fn resumes_kept(root: &Path, count: usize) -> Vec<timings::Record> {
-        let day = kept_today(root);
-        let mut look = tokio::time::interval(Duration::from_millis(20));
-        tokio::time::timeout(PATIENCE, async {
-            loop {
-                let kept = resumes_now(root);
-                if kept.len() >= count {
-                    return kept;
-                }
-                look.tick().await;
-            }
-        })
-        .await
-        .unwrap_or_else(|_| panic!("{count} resumes were never kept in {}", day.display()))
     }
 
     /// The steps `record` names, in order.

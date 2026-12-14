@@ -12,7 +12,7 @@ use super::*;
 // each neighbour whose name sorts first about once a minute though
 // the neighbour's own dial stood here.
 #[tokio::test(start_paused = true)]
-async fn a_way_that_keeps_no_name_rests_on_the_room_beside_whose_link_took_its_own_over() {
+async fn a_way_that_keeps_no_name_rests_on_the_machine_beside_whose_link_took_its_own_over() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let mut machine = room_beside(dir.path(), "wrentit", Wren::Nameless);
     // Wren's own dial is down as this node starts, so its way to
@@ -37,7 +37,7 @@ async fn a_way_that_keeps_no_name_rests_on_the_room_beside_whose_link_took_its_o
 // The rest is the greater name's alone, over such a way too: the
 // room whose name sorts first dials on, whoever took its link over.
 #[tokio::test(start_paused = true)]
-async fn a_way_that_keeps_no_name_is_dialled_on_by_the_room_whose_name_sorts_first() {
+async fn a_way_that_keeps_no_name_is_dialled_on_by_the_worker_machine_whose_name_sorts_first() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let mut machine = room_beside(dir.path(), "skiff", Wren::Nameless);
     machine.theirs = None;

@@ -44,7 +44,7 @@ async fn a_machine_named_only_by_machines_whose_links_would_rest_is_kept() {
 // One no room names is kept, however empty, beside one a kept room
 // names, which would rest.
 #[tokio::test]
-async fn a_machine_that_no_room_names_is_kept_beside_one_that_would_rest() {
+async fn a_machine_that_no_worker_machine_names_is_kept_beside_one_that_would_rest() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let names = ["gull", "heron", "kestrel", "tern", "wren"];
@@ -75,7 +75,7 @@ async fn a_machine_that_no_room_names_is_kept_beside_one_that_would_rest() {
 // Nor is its word of a room taken: home's way in releases no such
 // machine, so a room it alone names is named by nobody.
 #[tokio::test]
-async fn a_machine_that_is_no_worker_is_kept_and_its_word_names_no_room() {
+async fn a_machine_that_is_no_worker_is_kept_and_its_word_names_no_worker_machine() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let machines_played = [
@@ -315,7 +315,7 @@ async fn the_whole_in_a_line_counts_each_machine_by_what_keeps_it_first() {
 // for over three minutes may have dropped each link it named, so a
 // room it alone names is named by nobody (council 000012).
 #[tokio::test]
-async fn a_machine_this_node_has_not_heard_for_minutes_names_no_room() {
+async fn a_machine_this_node_has_not_heard_for_minutes_names_no_worker_machine() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let names = ["gull", "heron", "kestrel", "tern", "wren"];
@@ -346,7 +346,7 @@ async fn a_machine_this_node_has_not_heard_for_minutes_names_no_room() {
 // unknown, and names no room beside it, since its links may have
 // dropped since.
 #[tokio::test]
-async fn a_machine_whose_own_word_is_old_is_kept_and_its_word_names_no_room() {
+async fn a_machine_whose_own_word_is_old_is_kept_and_its_word_names_no_worker_machine() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let names = ["gull", "heron", "kestrel", "tern", "wren"];
@@ -449,7 +449,7 @@ async fn a_machine_its_provider_keeps_for_good_is_not_kept_as_leaving() {
 // keeps the teller's link for nothing, so it is none of what it
 // tells (council 000012).
 #[tokio::test]
-async fn a_room_that_tells_only_of_a_machine_this_node_links_is_not_kept_for_it() {
+async fn a_worker_machine_that_tells_only_of_a_machine_this_node_links_is_not_kept_for_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let names = ["heron", "tern", "wren"];

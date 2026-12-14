@@ -20,4 +20,5 @@ its length:
   piece more said. A piece it didn't say it takes lets the run go, its asker
   told why. More than five mebibytes cross the two together and
   come at the link's end the same. Its folder `fed/` holds a run
-  that doesn't say it is fed and comes with input.
+  that doesn't say it is fed and comes with input, and a piece
+  that isn't base64.

@@ -6,6 +6,8 @@
 use super::*;
 use crate::todo::{Knowing, Sandbox};
 
+mod edges;
+
 /// A session on another machine whose presence says `items`.
 fn far(address: &str, items: &Value) -> Value {
     json!({
@@ -22,12 +24,13 @@ fn home() -> Value {
         "machine": "laptop", "state": "running", "presence": {"session": "s-HOME01"}})
 }
 
-/// The to-dos `sessions` say, heard beside a session of this machine's.
+/// The to-dos `sessions` say, heard beside a session of this machine's,
+/// which the node has named laptop.
 fn listed(sessions: &[Value]) -> Vec<ToDo> {
     let home = home();
     let mut heard: Vec<&Value> = sessions.iter().collect();
     heard.push(&home);
-    todos(&heard, home_of(&heard)).0
+    todos(&heard, Some("laptop")).todos
 }
 
 fn sign_in() -> Value {
@@ -192,7 +195,7 @@ fn a_signal_is_laid_only_of_an_item_that_names_this_machine() {
     };
     let alone = |sessions: &[Value]| {
         let heard: Vec<&Value> = sessions.iter().collect();
-        todos(&heard, home_of(&heard)).0
+        todos(&heard, None).todos
     };
     assert_eq!(
         [Some("laptop"), Some("LapTop")].map(|name| judged(name, listed)),
@@ -207,37 +210,272 @@ fn a_signal_is_laid_only_of_an_item_that_names_this_machine() {
     assert_eq!(
         judged(Some("laptop"), alone),
         (false, false),
-        "nor does any while the node names no session of this machine's"
+        "nor does any while the node has named no machine as this one"
+    );
+    let mut undated = sign_in();
+    undated.as_object_mut().unwrap().remove("raisedAt");
+    let mut unread = sign_in();
+    unread["raisedAt"] = json!("yesterday");
+    for item in [undated, unread] {
+        let todo = &listed(&[far("SKIFF1", &json!([item]))])[0];
+        assert_eq!(
+            (todo.item.get("doneWhen"), todo.judged()),
+            (None, false),
+            "nor one that says no time it was raised at, which every boot there was came after"
+        );
+    }
+}
+
+#[test]
+fn this_machine_is_the_one_the_node_says_is_here_and_its_name_is_kept_once_heard() {
+    let machines = |here: &str| {
+        json!({"id": 2, "records": [
+            {"key": "machine:a-nameless", "name": "", "here": true},
+            {"key": "machine:harbour", "name": "harbour", "here": here == "harbour"},
+            {"key": "machine:laptop", "name": "laptop", "here": here == "laptop"},
+        ]})
+    };
+    let session = far("SKIFF1", &json!([sign_in()]));
+    let judged = |said: &Said| said.todos().iter().map(ToDo::judged).collect::<Vec<_>>();
+    let mut early = Said::default();
+    let _ = early.heard(&json!({"id": 2, "records": [session.clone(), home()]}));
+    assert_eq!(
+        judged(&early),
+        [true],
+        "until the node names this machine, it is the machine it says a session here is on"
+    );
+    assert!(
+        early.named(&machines("harbour")),
+        "and the name it gives the machine here is taken over that"
+    );
+    let mut unplaced = home();
+    unplaced["machine"] = json!("");
+    let mut said = Said::default();
+    let _ = said.took(&Heard::Sessions(
+        json!({"id": 2, "records": [session, unplaced]}),
+    ));
+    assert_eq!(
+        judged(&said),
+        [false],
+        "none is judged before this machine is named"
+    );
+    assert!(
+        !said.named(&machines("")),
+        "machines of which none here has a name move nothing"
+    );
+    assert!(
+        said.took(&Heard::Machines(machines("laptop"))),
+        "its to-dos read otherwise once this machine is named"
+    );
+    assert_eq!(judged(&said), [true], "one that names it is judged");
+    assert!(
+        !said.named(&machines("laptop")),
+        "said again, nothing moves"
+    );
+    let changed = said.named(&json!({"id": 2, "records": []}));
+    assert_eq!(
+        (changed, judged(&said)),
+        (false, vec![true]),
+        "and its name is kept, unmoved, should the node say no machine is here"
+    );
+    let _ = said.named(&machines("laptop"));
+    let changed = said.named(&json!({"id": 2, "gone": ["machine:laptop"]}));
+    assert_eq!(
+        (changed, judged(&said)),
+        (false, vec![true]),
+        "and kept as the machine here goes, one here with no name giving none"
+    );
+    let _ = said.named(&machines("laptop"));
+    let renamed = json!({"id": 2, "changed": [{"key": "machine:laptop", "name": "desk"}]});
+    assert!(
+        said.named(&renamed),
+        "a name that changes comes as that change alone"
+    );
+    assert_eq!(judged(&said), [false], "and is followed");
+    assert!(said.named(&machines("laptop")), "until one is named again");
+    assert_eq!(judged(&said), [true], "which is followed too");
+}
+
+#[test]
+fn an_items_words_are_held_to_what_its_harness_says_them_in() {
+    let long = "é".repeat(NAME_MOST + 5);
+    let mut item = sign_in();
+    item["title"] = json!(format!("Sign\nin\u{1b}[2J\u{2028}\u{202e}{long}"));
+    item["why"] = json!("y".repeat(WHY_MOST + 1));
+    item["when"] = json!(long);
+    item["steps"] = json!(["one", 2, long, "4", "5", "6", "7", "8", "9", "10"]);
+    item["minutes"] = json!(MINUTES_MOST + 1);
+    item["at"] = json!("x".repeat(TIME_MOST + 1));
+    item["said"] = json!("three");
+    item["ready"] = json!("yes");
+    let mut session = far("SKIFF1", &json!([item]));
+    session["address"] = json!("X\n<2>forged");
+    session["presence"]["session"] = json!(format!("s\n{long}"));
+    session["machine"] = json!("har\u{202e}bour");
+    let todo = &listed(&[session])[0];
+    let count = |name: &str| todo.item[name].as_str().map(|text| text.chars().count());
+    let title = todo.item["title"].as_str().unwrap_or_default();
+    assert!(
+        title.starts_with("Sign in [2J  éé") && count("title") == Some(NAME_MOST),
+        "a title is one line of two hundred characters at most, a line separator and a \
+         mark that turns its direction each a space as a control character is: {title}"
+    );
+    assert_eq!(
+        (count("why"), count("when")),
+        (Some(WHY_MOST), Some(NAME_MOST)),
+        "why it waits and when are cut to their most"
+    );
+    let steps = todo.item["steps"].as_array().expect("its steps");
+    assert_eq!(
+        (
+            steps.len(),
+            &steps[0],
+            &steps[7],
+            steps[1].as_str().map(|step| step.chars().count())
+        ),
+        (STEPS_MOST, &json!("one"), &json!("9"), Some(NAME_MOST)),
+        "the first eight steps that are words, each a line of its most"
+    );
+    for unsaid in ["minutes", "at", "said", "ready"] {
+        assert_eq!(
+            todo.item.get(unsaid),
+            None,
+            "{unsaid} past its bound or of another kind"
+        );
+    }
+    assert_eq!(
+        todo.item["owner"],
+        json!({"session": "", "address": ""}),
+        "its session's own words are names too, each whole or none: an address that isn't \
+         one, an id with a line break and a machine whose name turns its line"
     );
 }
 
 #[test]
-fn this_machines_name_is_the_first_a_session_here_says_and_is_kept_once_heard() {
-    let mut unnamed = home();
-    unnamed["key"] = json!("session:s-AAAAAA");
-    unnamed["machine"] = json!("");
-    let home = home();
+fn a_word_said_at_its_bound_is_laid_as_said() {
     assert_eq!(
-        home_of(&[&unnamed, &home]),
-        Some("laptop"),
-        "a session here that names no machine hides no later one that does"
+        (NAME_MOST, WHY_MOST, TIME_MOST, STEPS_MOST, MINUTES_MOST),
+        (200, 400, 64, 8, 10_080),
+        "the bounds the harness's presence-to-dos.ts holds what it says to"
     );
-    let session = far("SKIFF1", &json!([sign_in()]));
-    let judged = |said: &Said| said.todos().iter().map(ToDo::judged).collect::<Vec<_>>();
+    let mut edge = sign_in();
+    edge["id"] = json!("i".repeat(NAME_MOST));
+    edge["minutes"] = json!(MINUTES_MOST);
+    edge["at"] = json!("x".repeat(TIME_MOST));
+    edge["machine"] = json!("m".repeat(NAME_MOST));
+    let todo = &listed(&[far("SKIFF1", &json!([edge.clone()]))])[0];
+    let laid = |name: &str| todo.item.get(name);
+    assert_eq!(
+        (laid("id"), laid("minutes"), laid("at")),
+        (edge.get("id"), edge.get("minutes"), edge.get("at")),
+        "an id, the minutes and a time at their most"
+    );
+    assert_eq!(
+        todo.item["where"]["machine"], edge["machine"],
+        "and a machine's name at its"
+    );
+}
+
+#[test]
+fn an_item_whose_name_is_no_name_names_nothing() {
+    let mut named = sign_in();
+    named["id"] = json!("i".repeat(NAME_MOST + 1));
+    let mut odd = sign_in();
+    odd["id"] = json!({"an": "object"});
+    let mut broken = sign_in();
+    broken["id"] = json!("sign-in\n<2>forged");
+    let mut turned = sign_in();
+    turned["id"] = json!("sign\u{202e}in");
+    let mut unseen = sign_in();
+    unseen["id"] = json!("sign-in\u{200b}");
+    let mut untitled = sign_in();
+    (untitled["id"], untitled["title"]) = (json!("untitled"), json!("\u{200b} "));
+    let mut numbered = sign_in();
+    numbered["id"] = json!(5);
+    let mut placed = sign_in();
+    placed["id"] = json!("placed");
+    placed["machine"] = json!("m".repeat(NAME_MOST + 1));
+    let items = json!([
+        named, odd, broken, turned, unseen, untitled, numbered, placed
+    ]);
+    let session = far("SKIFF1", &items);
+    let todos = listed(std::slice::from_ref(&session));
+    let keys: Vec<&str> = todos.iter().map(|todo| todo.key.as_str()).collect();
+    assert_eq!(
+        keys,
+        ["QEST-1-REEF:5", "QEST-1-REEF:placed"],
+        "an id too long, of no kind an id is, with a line break, a mark that turns its line \
+         or a character that draws nothing has its item passed over, not known by its \
+         title; so has one whose title draws nothing; and a number is an id"
+    );
+    assert_eq!(
+        (todos[1].item.get("where"), todos[1].judged()),
+        (None, false),
+        "and a machine's name too long is no machine: nothing is judged here of it"
+    );
+    let mut quested = sign_in();
+    quested["quest"] = json!("QEST\n<2>forged");
+    let mut forged = far("SKIFF2", &json!([quested]));
+    forged["presence"]["quest"] = json!("QEST\n<2>forged");
     let mut said = Said::default();
-    let _ = said.heard(&json!({"id": 2, "records": [session]}));
+    let _ = said.heard(&whole(&forged));
     assert_eq!(
-        judged(&said),
-        [false],
-        "none is judged before the name is heard"
+        (said.todos().len(), said.told()),
+        (0, vec![ODD.to_owned()]),
+        "a quest that is no name lists nothing though its session says it too, and the \
+         journal is told"
     );
-    let _ = said.heard(&json!({"id": 2, "records": [session, home]}));
-    assert_eq!(judged(&said), [true], "one is once a session here names it");
-    let changed = said.heard(&json!({"id": 2, "records": [session]}));
+    let _ = said.heard(&whole(&session));
     assert_eq!(
-        (changed, judged(&said)),
-        (false, vec![true]),
-        "and stays so, unmoved, once this machine's sessions have gone"
+        (said.todos().len(), said.told()),
+        (2, Vec::new()),
+        "once a run, whoever says the next"
+    );
+}
+
+const ODD: &str = "a session on another machine says a to-do whose quest or id is no name, \
+                   which isn't listed, and no more of these are told of until the to-do \
+                   daemon starts again";
+
+const OVER_ALL: &str = "sessions on other machines say more than 256 to-dos in all, and only \
+                        256 are listed, each session's first ones before any session's later ones";
+
+#[test]
+fn no_more_than_256_are_listed_in_all_and_the_journal_is_told_once_a_run() {
+    let sessions = seventeen();
+    let fewer = json!({"id": 2, "records": sessions[1..]});
+    let mut said = Said::default();
+    assert!(said.heard(&fewer), "sixteen sessions' are judged");
+    assert_eq!(
+        (said.todos().len(), said.told()),
+        (MOST_IN_ALL, Vec::new()),
+        "256 said are 256 listed, and the journal is told nothing"
+    );
+    let all = json!({"id": 2, "records": sessions});
+    assert!(
+        said.heard(&all),
+        "a seventeenth session's first ones take the place of the others' last"
+    );
+    assert_eq!(
+        (said.todos().len(), said.told()),
+        (MOST_IN_ALL, vec![OVER_ALL.to_owned()]),
+        "272 said are 256 listed, and the journal is told"
+    );
+    let keys: Vec<&str> = said.todos().iter().map(|todo| todo.key.as_str()).collect();
+    let held = |id: usize| keys.contains(&format!("QEST-1-REEF:item-{id}").as_str());
+    assert_eq!(
+        [356, 370, 371, 115, 131].map(held),
+        [true, true, false, true, false],
+        "each session's first fifteen, the session whose keys are the last among them, and \
+         of their sixteenths only the first by key"
+    );
+    assert!(keys.is_sorted(), "told in the order of their keys");
+    let _ = said.heard(&fewer);
+    let _ = said.heard(&all);
+    assert_eq!(
+        said.told(),
+        Vec::<String>::new(),
+        "and more than 256 said again is told of no second time"
     );
 }
 
@@ -275,6 +513,17 @@ fn an_item_of_another_quest_than_its_session_has_loaded_is_passed_over() {
         Vec::<String>::new(),
         "and one that says no quest has none taken"
     );
+}
+
+/// Seventeen sessions of sixteen items each, numbered from 100, so the
+/// order of their keys is their numbers', and the first session by its
+/// record's key says the last of them.
+fn seventeen() -> Vec<Value> {
+    let session = |at: usize| {
+        let from = 100 + (16 - at) * 16;
+        far(&format!("SKIFF{at:02}"), &items(from..from + 16))
+    };
+    (0..17).map(session).collect()
 }
 
 /// As many items as `ids`, each named item- and its number.

@@ -6,7 +6,9 @@
 //! each given two seconds: the modem's pages, and a receiver's description
 //! and the SOAP actions that only ask (src/sources/sony.rs), each only at
 //! the receiver's own address and never following a redirect, and a
-//! printer's four status pages (src/sources/hp.rs). The switch
+//! printer's four status pages (src/sources/hp.rs), and each `HomeKit`
+//! accessory paired with this machine, over the session its pairing
+//! verifies (src/homekit/heard.rs). The switch
 //! it reads from its reader's report, never from the switch itself, since
 //! signing in to the switch takes a password this account never holds.
 //! Each minute's swinging figures are kept for a day in
@@ -32,6 +34,7 @@ use ureq::Agent;
 use crate::awake;
 use crate::collect::{self, Said};
 use crate::history::{self, Moment};
+use crate::homekit::heard;
 use crate::model::{self, Kept};
 use crate::record::Record;
 use crate::room;
@@ -116,6 +119,9 @@ pub fn run() -> Result<(), String> {
     let (agent, at_home) = agents();
     // Each TV's last answer, so a minute it's silent keeps its name.
     let mut tvs = samsung::Heard::new();
+    // Each paired accessory's pairing and last reading, so a minute it's
+    // silent keeps what it said.
+    let mut accessories = heard::Heard::default();
     // Each source as the last minute that named it said it.
     let mut kept = last_sources(&record);
     let mut record = Record::at(record);
@@ -130,30 +136,18 @@ pub fn run() -> Result<(), String> {
     let mut switch_stamp = awake::Stamp::default();
     loop {
         let heard = read_eero(&eero);
-        let receivers = heard
-            .as_ref()
-            .map(sony::listed)
-            .unwrap_or_default()
-            .into_iter()
-            .map(|(mac, address)| (mac, read_receiver(&at_home, &address)))
-            .collect();
-        let printers = heard
-            .as_ref()
-            .map(hp::listed)
-            .unwrap_or_default()
-            .into_iter()
-            .map(|(mac, address)| (mac, read_printer(&at_home, &address)))
-            .collect();
-        let apple_tvs = heard
-            .as_ref()
-            .map(airplay::listed)
-            .unwrap_or_default()
-            .into_iter()
-            .map(|(mac, address)| (mac, read_apple_tv(&at_home, &address)))
-            .collect();
+        let receivers = each(&heard, sony::listed, |at| read_receiver(&at_home, at));
+        let printers = each(&heard, hp::listed, |at| read_printer(&at_home, at));
+        let apple_tvs = each(&heard, airplay::listed, |at| read_apple_tv(&at_home, at));
         let televisions = samsung::ask(&mut tvs, &heard, |address| {
             read_television(&at_home, address)
         });
+        let thermostats = heard::ask(
+            &mut accessories,
+            heard.as_ref().ok(),
+            heard::paired,
+            |kept, mac, at| heard::read_now(kept, mac, at, time::now()),
+        );
         let modem = read_modem(&agent);
         let switch = read_switch(Path::new(switch::REPORT));
         // Taken once every read is in, so the round's time and the ages it
@@ -176,6 +170,7 @@ pub fn run() -> Result<(), String> {
             printers,
             apple_tvs,
             televisions,
+            thermostats,
         };
         let mut network = collect::carried(said, now, &mut kept);
         let earlier = history::read(figures.file(), network.collected_at);
@@ -194,6 +189,26 @@ pub fn run() -> Result<(), String> {
         held.network(&network);
         thread::sleep(EVERY);
     }
+}
+
+/// What each device of a maker's eero lists answered, through `read`,
+/// which asks the one at an address, by its hardware address; none in a
+/// minute eero's record couldn't be read.
+fn each<T>(
+    heard: &Result<Value, String>,
+    listed: fn(&Value) -> Vec<(String, String)>,
+    read: impl Fn(&str) -> T,
+) -> Vec<(String, T)> {
+    heard
+        .as_ref()
+        .map(listed)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|(mac, address)| {
+            let answer = read(&address);
+            (mac, answer)
+        })
+        .collect()
 }
 
 /// Each source as the record a daemon before this one wrote said it, so a

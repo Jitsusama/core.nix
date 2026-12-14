@@ -135,7 +135,8 @@ async fn a_pi_older_than_the_one_its_profile_names_isnt_taken() {
         ended,
         Err(format!(
             "{} is revision 1999, older than the 2000 pi's profile names, so it isn't \
-             taken: a take never goes back to an older build",
+             taken: a take never goes back to an older build; take one of revision 2000 \
+             or later",
             path.display()
         )),
         "a pi is held to the pi its own profile names"

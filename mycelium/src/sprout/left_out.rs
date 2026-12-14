@@ -266,10 +266,10 @@ impl RefusedAt {
     /// key and no word the asker typed, save that a task of the
     /// node's that fell is said in its own words as they came, which
     /// its panic has written to the node's standard error already;
-    /// and it is said once an ask, to
-    /// sixty in the hour from the first at each socket and then at
-    /// most one a minute, counted apart ([`RefusalLine`]), where it
-    /// is said ([`Self::say`]) or written ([`Self::tell`]).
+    /// and it is said once an ask, to sixty in the hour from the
+    /// first at each socket and then at most one a minute, counted
+    /// apart ([`RefusalLine`]), where it is said ([`Self::say`]) or
+    /// written ([`Self::tell`]).
     #[must_use]
     pub fn said(self, why: &str) -> String {
         format!("{}: {why}", self.counted_as().opening())

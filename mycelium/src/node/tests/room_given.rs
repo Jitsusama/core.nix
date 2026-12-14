@@ -13,7 +13,7 @@ use super::room_eases::{
     skiff_over_with_a_session_to_choose,
 };
 use super::seated::QUEST;
-use super::weighed::skiff_seated;
+use super::weighed::skiff_given_a_session;
 use super::*;
 
 /// What a room says of a seat that says no quest by a quest's id.
@@ -58,10 +58,10 @@ async fn skiff_whose_session_says(
 // none of itself is carried nowhere, though kestrel said tern was
 // given it: the seat would end for a start tern refuses.
 #[tokio::test]
-async fn a_machines_carry_refuses_a_quest_the_room_shares_none_of_itself() {
+async fn a_machines_carry_refuses_a_quest_the_worker_machine_shares_none_of_itself() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let machine = skiff_seated(dir.path(), &store).await;
+    let machine = skiff_given_a_session(dir.path(), &store).await;
     assert_eq!(
         machine.carry_to_ease(&its_session_to_tern(), None).await,
         Err(format!(
@@ -227,7 +227,7 @@ async fn a_machines_look_carries_nothing_where_what_its_maker_gave_cant_be_read(
 async fn a_record_that_cant_be_read_is_said_once_each_time_the_fault_comes() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let machine = skiff_seated(dir.path(), &store).await;
+    let machine = skiff_given_a_session(dir.path(), &store).await;
     shares_its_quest(dir.path());
     let mark = dir
         .path()

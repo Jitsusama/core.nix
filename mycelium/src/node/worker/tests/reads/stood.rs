@@ -389,7 +389,7 @@ async fn an_ask_of_its_own_machines_take_waits_its_turn_among_the_reads() {
 // a room slow to answer kept each seat from its own room's word,
 // which is read here and crosses no link.
 #[tokio::test]
-async fn an_ask_of_its_own_machines_take_waits_on_no_room_beside() {
+async fn an_ask_of_its_own_machines_take_waits_on_no_worker_machine_beside() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let machine = worker_machine(dir.path(), Some("\"fence\""));
     let (mut lines, mut writing) = carried(&machine, &beside("dunlin")).await;
@@ -418,7 +418,7 @@ async fn an_ask_of_its_own_machines_take_waits_on_no_room_beside() {
 // nobody and held the turn every other seat waits on. One gone by
 // its turn has no room asked for it.
 #[tokio::test]
-async fn a_session_gone_by_its_turn_has_no_room_asked_for_it() {
+async fn a_session_gone_by_its_turn_has_no_worker_machine_asked_for_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let machine = worker_machine(dir.path(), Some("\"fence\""));
     let (mut lines, mut writing) = carried(&machine, &beside("godwit")).await;
@@ -503,7 +503,7 @@ async fn a_session_that_ends_its_sending_once_it_asked_of_a_machine_beside_hears
 // had crossed the link by then. It is looked at again once the turn
 // is had, before any room is asked.
 #[tokio::test]
-async fn a_hold_that_said_strict_as_its_ask_waited_has_no_room_asked_for_it() {
+async fn a_hold_that_said_strict_as_its_ask_waited_has_no_worker_machine_asked_for_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let machine = worker_machine(dir.path(), Some("\"fence\""));
     let (mut lines, mut writing) = carried(&machine, &beside("plover")).await;

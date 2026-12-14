@@ -27,7 +27,7 @@ const QUEST: &str = "QEST-20261106-KP0L6A";
 
 /// Skiff as a room that keeps its carries and shares a scratch, in
 /// `dir`.
-fn carrying_room(dir: &std::path::Path) -> Shared<Memory> {
+fn carrying_worker_machine(dir: &std::path::Path) -> Shared<Memory> {
     let mut shared = reads::worker_machine(dir, None);
     shared.carries = dir.join("carries.jsonl");
     shared.scratch = Some(dir.join("scratch"));
@@ -103,7 +103,7 @@ async fn a_session_no_carry_took_from_here_stands_past_its_close_as_it_did() {
     ];
     for (case, lays) in cases {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let shared = carrying_room(dir.path());
+        let shared = carrying_worker_machine(dir.path());
         let holdings = Holdings::default();
         let present = connects(&shared, &holdings, Some(500));
         let answer = present.be(presence(SEAT, "3WRKR5"));
@@ -128,7 +128,7 @@ async fn a_session_no_carry_took_from_here_stands_past_its_close_as_it_did() {
 #[tokio::test]
 async fn a_seat_whose_session_was_carried_from_here_is_let_go_as_it_closes_in_a_hold_that_lives() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let shared = carrying_room(dir.path());
+    let shared = carrying_worker_machine(dir.path());
     let holdings = Holdings::default();
     let present = connects(&shared, &holdings, Some(500));
     let answer = present.be(presence(SEAT, "3WRKR5"));
@@ -161,7 +161,7 @@ async fn a_seat_whose_session_was_carried_from_here_is_let_go_as_it_closes_in_a_
 async fn a_carried_session_that_stood_while_the_carries_were_unread_goes_at_the_look_that_reads_them()
  {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let shared = carrying_room(dir.path());
+    let shared = carrying_worker_machine(dir.path());
     let holdings = Holdings::default();
     let present = connects(&shared, &holdings, Some(500));
     let answer = present.be(presence(SEAT, "3WRKR5"));
@@ -193,7 +193,7 @@ async fn a_carried_session_that_stood_while_the_carries_were_unread_goes_at_the_
 async fn a_session_started_again_in_place_while_its_carry_is_in_flight_is_told_of_to_nobody_and_is_one_session()
  {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let shared = carrying_room(dir.path());
+    let shared = carrying_worker_machine(dir.path());
     let holdings = Holdings::default();
     let present = connects(&shared, &holdings, Some(500));
     let answer = present.be(presence(SEAT, "3WRKR5"));
@@ -238,7 +238,7 @@ async fn a_session_started_again_in_place_while_its_carry_is_in_flight_is_told_o
 async fn a_session_brought_back_after_its_carry_failed_before_a_start_is_the_one_session_and_stands()
  {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let shared = carrying_room(dir.path());
+    let shared = carrying_worker_machine(dir.path());
     let holdings = Holdings::default();
     let present = connects(&shared, &holdings, Some(500));
     let answer = present.be(presence(SEAT, "3WRKR5"));

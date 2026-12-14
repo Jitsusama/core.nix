@@ -78,7 +78,7 @@ fn answer(ended: &str) -> String {
 // and until 10 December 2026 that word reached no room: this command
 // asks this machine's node to have a room's node stop its own.
 #[test]
-fn starts_asks_this_machines_node_to_have_a_room_stop_resume_or_list_its_starts() {
+fn starts_asks_this_machines_node_to_have_a_worker_machine_stop_resume_or_list_its_starts() {
     let home = tempfile::tempdir().expect("a home");
     let begun = "{\"folder\":\"/work/harbour\",\"session\":\"s-harbour\"}";
     let answers = vec![

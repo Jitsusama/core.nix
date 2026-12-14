@@ -343,7 +343,7 @@ async fn looks_after_one_to(
 // the step that the failure arose there, and such a share holds the
 // room as a failed start does; the look says the share, not a start.
 #[tokio::test]
-async fn a_share_the_room_never_held_holds_that_machine() {
+async fn a_share_the_worker_machine_never_held_holds_that_machine() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let socket = dir.path().join("skiff").join("work.sock");
     let (lines, said) = looks_after_one_where(&socket, ("share", "there")).await;

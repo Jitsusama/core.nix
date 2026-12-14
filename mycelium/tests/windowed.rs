@@ -889,7 +889,7 @@ fn says_all(says: &mpsc::Sender<String>, lines: &[&str]) {
 /// The session `id` as a node lists it on `machine`, held as `ke57`
 /// there and standing as `state`, with the `words` that join it from
 /// here.
-fn seat_on(machine: &str, id: &str, state: &str, words: &[String]) -> serde_json::Value {
+fn session_on(machine: &str, id: &str, state: &str, words: &[String]) -> serde_json::Value {
     serde_json::json!({
         "id": id,
         "address": "HARBOR",
@@ -904,9 +904,9 @@ fn seat_on(machine: &str, id: &str, state: &str, words: &[String]) -> serde_json
 }
 
 /// The session `id` as a node says it changed once it is listed on
-/// kestrel ([`seat_on`]).
+/// kestrel ([`session_on`]).
 fn on_kestrel(id: &str, state: &str, words: &[String]) -> String {
-    let session = seat_on("kestrel", id, state, words);
+    let session = session_on("kestrel", id, state, words);
     serde_json::json!({"SessionChanged": {"session": session}}).to_string()
 }
 
@@ -1556,10 +1556,10 @@ fn a_join_waiting_for_a_window_runs_no_words_but_a_join_of_where_its_session_mov
 
     // Its own text, spelling a join out after a program of its own.
     let spelt = ["sh", "-c", &shell, "attach", "--on", "kestrel", "--", "x"];
-    refused(&seat_on("kestrel", "0e50", "idle", &owned(&spelt)), 1);
+    refused(&session_on("kestrel", "0e50", "idle", &owned(&spelt)), 1);
 
     // A join of another machine than the one it is listed on.
-    refused(&seat_on("osprey", "0e50", "idle", &words), 1);
+    refused(&session_on("osprey", "0e50", "idle", &words), 1);
 
     // Words shaped as a node's, run by this very program, of a
     // session listed in no hold: a session's own text is said of
@@ -1568,13 +1568,13 @@ fn a_join_waiting_for_a_window_runs_no_words_but_a_join_of_where_its_session_mov
     let unheld = [
         this, "attach", "--on", "kestrel", "ke57", "--", "sh", "-c", &shell,
     ];
-    let mut session = seat_on("kestrel", "0e50", "idle", &owned(&unheld));
+    let mut session = session_on("kestrel", "0e50", "idle", &owned(&unheld));
     session.as_object_mut().expect("a session").remove("held");
     refused(&session, 2);
 
     // A join with no words to run after its `--`.
     let bare = [this, "attach", "--on", "osprey", "ke57", "--"];
-    refused(&seat_on("osprey", "0e50", "idle", &owned(&bare)), 2);
+    refused(&session_on("osprey", "0e50", "idle", &owned(&bare)), 2);
 
     // The node's words, naming another program than this one: they
     // are taken, and the program is not.
@@ -1583,7 +1583,7 @@ fn a_join_waiting_for_a_window_runs_no_words_but_a_join_of_where_its_session_mov
     program(&other, "mycelium", &shell);
     let mut named = words.clone();
     named[0] = other.join("mycelium").display().to_string();
-    moves(&seat_on("kestrel", "0e50", "idle", &named));
+    moves(&session_on("kestrel", "0e50", "idle", &named));
     let record = home.path().join("r/mycelium/harbour.held/words1.json");
     says(&record, |said| said["command"] == serde_json::json!(words));
     waits("the join of kestrel watches the node");
@@ -1638,7 +1638,7 @@ fn a_join_started_again_as_its_last_window_goes_follows_the_session_a_carry_took
     // The carry: from here on the node lists the session on kestrel
     // alone, to whoever asks or watches.
     let words = kestrel_words(home.path());
-    let there = seat_on("kestrel", "0e50", "idle", &words);
+    let there = session_on("kestrel", "0e50", "idle", &words);
     let all = serde_json::json!({"SessionsChanged": {"sessions": [there]}});
     *node.lists.lock().expect("no thread panicked") = all.to_string();
     drop(first);
@@ -1707,7 +1707,7 @@ fn a_join_with_a_window_open_follows_its_session_to_the_machine_a_carry_took_it_
     )]);
     *node.carries.lock().expect("no thread panicked") = listing(&carries);
     let words = kestrel_words(home.path());
-    let there = seat_on("kestrel", "0e50", "idle", &words);
+    let there = session_on("kestrel", "0e50", "idle", &words);
     let all = serde_json::json!({"SessionsChanged": {"sessions": [there]}});
     *node.lists.lock().expect("no thread panicked") = all.to_string();
     node.says
@@ -1793,7 +1793,7 @@ fn a_join_whose_words_ended_as_a_carry_took_its_session_waits_and_follows_it() {
     // The session arrives: the node lists it on kestrel to each watch
     // that begins, and ends those that stood, as a node replaced does.
     let words = kestrel_words(home.path());
-    let there = seat_on("kestrel", "0e50", "idle", &words);
+    let there = session_on("kestrel", "0e50", "idle", &words);
     let all = serde_json::json!({"SessionsChanged": {"sessions": [there]}});
     *node.lists.lock().expect("no thread panicked") = all.to_string();
     node.hangs_up();
@@ -2084,7 +2084,7 @@ fn a_join_that_waits_on_a_carry_keeps_another_session_its_node_lists_in_the_hold
         "carrying"
     )]);
     *node.carries.lock().expect("no thread panicked") = listing(&carries);
-    let mut another = seat_on("skiff", "0e51", "idle", &[]);
+    let mut another = session_on("skiff", "0e51", "idle", &[]);
     another["held"] = "5e55".into();
     let lists = serde_json::json!({"SessionsChanged": {"sessions": [another]}});
     *node.lists.lock().expect("no thread panicked") = lists.to_string();
@@ -2143,7 +2143,7 @@ fn a_carry_that_lists_its_session_once_the_wait_is_over_is_followed_all_the_same
     // The session arrives: the node lists it on kestrel to each watch
     // that begins, and ends those that stood, as a node replaced does.
     let there = kestrel_words(home.path());
-    let session = seat_on("kestrel", "0e50", "idle", &there);
+    let session = session_on("kestrel", "0e50", "idle", &there);
     let all = serde_json::json!({"SessionsChanged": {"sessions": [session]}});
     *node.lists.lock().expect("no thread panicked") = all.to_string();
     // A watch asked as this is said may have been answered with the
@@ -2560,7 +2560,7 @@ fn a_join_that_follows_from_a_wait_on_a_carry_starts_on_the_terminal_as_it_was()
     sees(&mut first, CLOSES);
 
     let there = kestrel_words(home.path());
-    let session = seat_on("kestrel", "0e50", "idle", &there);
+    let session = session_on("kestrel", "0e50", "idle", &there);
     let all = serde_json::json!({"SessionsChanged": {"sessions": [session]}});
     *node.lists.lock().expect("no thread panicked") = all.to_string();
     let modes = home.path().join("modes");
@@ -2707,7 +2707,7 @@ fn a_window_whose_way_drops_stays_while_its_session_is_listed_where_it_is_joined
     let (node, mut holder, _first) = open_on_a_skiff_that_goes_down(home.path(), "claim1", "5");
     let words = kestrel_words(home.path());
     let one: serde_json::Value = serde_json::from_str(&listed()).expect("a change");
-    let claimed = seat_on("kestrel", "0e50", "idle", &words);
+    let claimed = session_on("kestrel", "0e50", "idle", &words);
     let all = serde_json::json!({"SessionsChanged": {
         "sessions": [one["SessionChanged"]["session"], claimed],
     }});
@@ -2752,7 +2752,7 @@ fn a_window_on_a_machine_gone_down_follows_its_session_where_a_carry_took_it() {
     )]);
     *node.carries.lock().expect("no thread panicked") = listing(&carries);
     let words = kestrel_words(home.path());
-    let there = seat_on("kestrel", "0e50", "idle", &words);
+    let there = session_on("kestrel", "0e50", "idle", &words);
     let all = serde_json::json!({"SessionsChanged": {"sessions": [there]}});
     *node.lists.lock().expect("no thread panicked") = all.to_string();
     skiff_goes_down(home.path());
@@ -2782,7 +2782,7 @@ fn a_window_on_a_machine_gone_down_follows_a_session_no_carry_records_at_its_sec
     let home = short_home();
     let (node, _holder, mut first) = open_on_a_skiff_that_goes_down(home.path(), "down2", "2000");
     let words = kestrel_words(home.path());
-    let there = seat_on("kestrel", "0e50", "idle", &words);
+    let there = session_on("kestrel", "0e50", "idle", &words);
     let all = serde_json::json!({"SessionsChanged": {"sessions": [there]}});
     *node.lists.lock().expect("no thread panicked") = all.to_string();
     skiff_goes_down(home.path());
@@ -2815,7 +2815,7 @@ fn a_window_on_a_machine_gone_down_follows_at_its_second_ask_where_its_carries_l
     )]);
     *node.carries.lock().expect("no thread panicked") = listing(&carries);
     let words = kestrel_words(home.path());
-    let there = seat_on("kestrel", "0e50", "idle", &words);
+    let there = session_on("kestrel", "0e50", "idle", &words);
     let all = serde_json::json!({"SessionsChanged": {"sessions": [there]}});
     *node.lists.lock().expect("no thread panicked") = all.to_string();
     skiff_goes_down(home.path());
@@ -2862,7 +2862,7 @@ fn a_join_with_a_window_open_follows_no_session_listed_elsewhere_until_a_carry_s
     waits("the join, its window open, watches the node");
 
     let words = kestrel_words(home.path());
-    let there = seat_on("kestrel", "0e50", "idle", &words);
+    let there = session_on("kestrel", "0e50", "idle", &words);
     let all = serde_json::json!({"SessionsChanged": {"sessions": [there]}});
     *node.lists.lock().expect("no thread panicked") = all.to_string();
     node.says
@@ -2950,7 +2950,7 @@ fn follows_to_kestrel_on(name: &str, carries: &serde_json::Value) -> bool {
     // listing leads to.
     let before = node.asked.load(Ordering::SeqCst);
     let words = kestrel_words(home.path());
-    let there = seat_on("kestrel", "0e50", "idle", &words);
+    let there = session_on("kestrel", "0e50", "idle", &words);
     let all = serde_json::json!({"SessionsChanged": {"sessions": [there]}});
     *node.lists.lock().expect("no thread panicked") = all.to_string();
     let says_kestrel = || {
@@ -3207,7 +3207,7 @@ fn a_join_with_a_window_open_watches_its_node_again_after_it_said_the_session_le
     )]);
     *node.carries.lock().expect("no thread panicked") = listing(&carries);
     let words = kestrel_words(home.path());
-    let there = seat_on("kestrel", "0e50", "idle", &words);
+    let there = session_on("kestrel", "0e50", "idle", &words);
     let all = serde_json::json!({"SessionsChanged": {"sessions": [there]}});
     *node.lists.lock().expect("no thread panicked") = all.to_string();
     node.says
@@ -3311,7 +3311,7 @@ fn a_window_opened_before_its_session_is_listed_is_told_it_once_it_is_and_follow
     // The carry: from here on the node lists the session on kestrel
     // alone, to whoever asks or watches.
     let words = kestrel_words(home.path());
-    let there = seat_on("kestrel", "0e50", "idle", &words);
+    let there = session_on("kestrel", "0e50", "idle", &words);
     let all = serde_json::json!({"SessionsChanged": {"sessions": [there]}});
     *node.lists.lock().expect("no thread panicked") = all.to_string();
     drop(first);
@@ -3357,9 +3357,9 @@ fn a_join_whose_watch_for_its_session_ended_watches_again_and_keeps_its_holds_ow
 
     // Neither is its hold's: one of another hold of that machine,
     // and one of a hold of that id on another.
-    let mut far = seat_on("kestrel", "0e52", "idle", &[]);
+    let mut far = session_on("kestrel", "0e52", "idle", &[]);
     far["held"] = "5e55".into();
-    for session in [seat_on("skiff", "0e51", "idle", &[]), far] {
+    for session in [session_on("skiff", "0e51", "idle", &[]), far] {
         let change = serde_json::json!({"SessionChanged": {"session": session}});
         node.says
             .send(change.to_string())
@@ -3712,17 +3712,17 @@ fn a_join_started_with_a_window_on_its_hold_keeps_the_session_the_node_lists_the
     ssh_that_stays(home.path());
     let node = node_saying(&home.path().join("node.sock"));
     let in_its_hold = |id: &str, state: &str| {
-        let mut session = seat_on("skiff", id, state, &[]);
+        let mut session = session_on("skiff", id, state, &[]);
         session["held"] = "5e55".into();
         session
     };
-    let mut far = seat_on("kestrel", "0e52", "idle", &[]);
+    let mut far = session_on("kestrel", "0e52", "idle", &[]);
     far["held"] = "5e55".into();
     let sessions = [
         in_its_hold("0e4e", "idle"),
         in_its_hold("0e50", "idle"),
         in_its_hold("0e4f", "ended"),
-        seat_on("skiff", "0e51", "idle", &[]),
+        session_on("skiff", "0e51", "idle", &[]),
         far,
     ];
     let all = serde_json::json!({"SessionsChanged": {"sessions": sessions}});
@@ -3780,7 +3780,7 @@ fn a_hold_that_ends_takes_the_session_its_join_kept_with_it() {
     drop(first);
     waits("the join started again watches the node");
 
-    let mut over = seat_on("skiff", "0e50", "ended", &[]);
+    let mut over = session_on("skiff", "0e50", "ended", &[]);
     over["held"] = "5e55".into();
     let change = serde_json::json!({"SessionChanged": {"session": over}});
     node.says

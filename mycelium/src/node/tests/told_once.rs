@@ -10,10 +10,12 @@
 //! session from here that hasn't landed, failed or stood stuck.
 
 use super::carried_beside::as_its_links_end;
-use super::carries_itself::{asks as session_asks, carry_to, skiff_seated_alone, told_its_session};
+use super::carries_itself::{
+    asks as session_asks, carry_to, skiff_given_a_session_alone, told_its_session,
+};
 use super::seated::QUEST;
 use super::weighed::{
-    WEIGHED, asks_heron, handed, heron_given, refused, skiff_seated, weighs_beside,
+    WEIGHED, asks_heron, handed, heron_given, refused, skiff_given_a_session, weighs_beside,
     weighs_when_told,
 };
 use super::*;
@@ -76,7 +78,7 @@ fn its_session_refuses(dir: &Path) {
 async fn a_carry_of_another_session_on_its_way_holds_no_seat_back() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let machine = skiff_seated(dir.path(), &store).await;
+    let machine = skiff_given_a_session(dir.path(), &store).await;
     let _stops = Stops(machine.stopped.clone());
     heron_given(dir.path());
     let session = said_of_itself(dir.path());
@@ -107,7 +109,7 @@ async fn a_carry_of_another_session_on_its_way_holds_no_seat_back() {
 async fn a_seats_own_carry_its_session_refused_holds_no_programs_back() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let machine = skiff_seated(dir.path(), &store).await;
+    let machine = skiff_given_a_session(dir.path(), &store).await;
     let _stops = Stops(machine.stopped.clone());
     heron_given(dir.path());
     let said = session_asks(&machine, carry_to("tern")).await;
@@ -131,7 +133,7 @@ async fn a_seats_own_carry_its_session_refused_holds_no_programs_back() {
 async fn a_seats_own_carry_its_session_refused_reads_on_its_way_no_more() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let machine = skiff_seated(dir.path(), &store).await;
+    let machine = skiff_given_a_session(dir.path(), &store).await;
     let _stops = Stops(machine.stopped.clone());
     heron_given(dir.path());
     let said = session_asks(&machine, carry_to("tern")).await;
@@ -210,7 +212,7 @@ fn timed_before_its_node(dir: &Path) {
 async fn a_carry_told_before_this_node_began_and_never_left_holds_no_asking_back() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let machine = skiff_seated(dir.path(), &store).await;
+    let machine = skiff_given_a_session(dir.path(), &store).await;
     let _stops = Stops(machine.stopped.clone());
     heron_given(dir.path());
     let said = session_asks(&machine, carry_to("tern")).await;
@@ -232,7 +234,7 @@ async fn a_carry_told_before_this_node_began_and_never_left_holds_no_asking_back
 async fn a_carry_whose_line_says_no_run_is_read_by_when_it_was_ordered() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let machine = skiff_seated(dir.path(), &store).await;
+    let machine = skiff_given_a_session(dir.path(), &store).await;
     let _stops = Stops(machine.stopped.clone());
     heron_given(dir.path());
     let said = session_asks(&machine, carry_to("tern")).await;
@@ -258,7 +260,7 @@ async fn a_carry_whose_line_says_no_run_is_read_by_when_it_was_ordered() {
 async fn a_carry_this_node_told_holds_its_session_though_timed_before_the_node_began() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let machine = skiff_seated(dir.path(), &store).await;
+    let machine = skiff_given_a_session(dir.path(), &store).await;
     let _stops = Stops(machine.stopped.clone());
     heron_given(dir.path());
     let said = session_asks(&machine, carry_to("tern")).await;
@@ -282,7 +284,7 @@ async fn a_carry_this_node_told_holds_its_session_though_timed_before_the_node_b
 async fn asked_once_kept_as(as_kept: impl Fn(&mut Value, i64)) -> (Answer, usize) {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let machine = skiff_seated(dir.path(), &store).await;
+    let machine = skiff_given_a_session(dir.path(), &store).await;
     let _stops = Stops(machine.stopped.clone());
     heron_given(dir.path());
     let said = session_asks(&machine, carry_to("tern")).await;
@@ -382,7 +384,7 @@ async fn a_carry_this_node_tells_is_kept_saying_when_its_run_began() {
     let before = jiff::Timestamp::now().as_millisecond();
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let machine = skiff_seated(dir.path(), &store).await;
+    let machine = skiff_given_a_session(dir.path(), &store).await;
     let _stops = Stops(machine.stopped.clone());
     let said = session_asks(&machine, carry_to("tern")).await;
     assert!(said.get("Ok").is_some(), "its own carry is made: {said}");
@@ -413,7 +415,7 @@ async fn a_carry_this_node_tells_is_kept_saying_when_its_run_began() {
 async fn a_session_is_told_no_carry_where_those_kept_cant_be_read_nor_where_they_are() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let machine = skiff_seated(dir.path(), &store).await;
+    let machine = skiff_given_a_session(dir.path(), &store).await;
     let _stops = Stops(machine.stopped.clone());
     fs::create_dir_all(dir.path().join("carries.jsonl")).expect("a folder where they are kept");
     let said = session_asks(&machine, carry_to("tern")).await;
@@ -436,7 +438,7 @@ async fn a_session_is_told_no_carry_where_those_kept_cant_be_read_nor_where_they
 async fn a_session_told_a_programs_carry_is_told_none_of_its_own_meanwhile() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let machine = skiff_seated(dir.path(), &store).await;
+    let machine = skiff_given_a_session(dir.path(), &store).await;
     let _stops = Stops(machine.stopped.clone());
     heron_given(dir.path());
     let session = said_of_itself(dir.path());
@@ -469,7 +471,7 @@ async fn a_session_told_a_programs_carry_is_told_none_of_its_own_meanwhile() {
 async fn a_session_told_its_own_carry_is_told_no_programs_meanwhile() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let machine = skiff_seated(dir.path(), &store).await;
+    let machine = skiff_given_a_session(dir.path(), &store).await;
     let _stops = Stops(machine.stopped.clone());
     heron_given(dir.path());
     let said = session_asks(&machine, carry_to("tern")).await;
@@ -501,7 +503,7 @@ async fn a_session_told_its_own_carry_is_told_no_programs_meanwhile() {
 async fn a_yes_to_a_sessions_own_carry_lets_none_once_a_programs_was_told() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
-    let machine = skiff_seated_alone(dir.path(), &store).await;
+    let machine = skiff_given_a_session_alone(dir.path(), &store).await;
     let _stops = Stops(machine.stopped.clone());
     heron_given(dir.path());
     let (mut asks, says) = weighs_when_told(&machine, "tern").await;

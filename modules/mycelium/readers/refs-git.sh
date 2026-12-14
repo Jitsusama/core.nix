@@ -4,7 +4,8 @@
 # repository. sense-reader runs it as `refs-git read` through a wrapper
 # that adds the repository's URL, hands it the wanted units on its input,
 # a JSON line each as `{"unit", "fields"}`, and takes on its output what
-# each branch holds now, a JSON line each as `{"unit", "fields", "ends"}`.
+# each branch holds now, a JSON line each as `{"unit", "fields"}`: the
+# node holds a line of a source its table says to those two alone.
 #
 # A unit is `refs/WORD/BRANCH`, WORD naming the repository as the reader's
 # table does and BRANCH the rest. A branch that stands is said with its
@@ -125,5 +126,5 @@ while IFS= read -r unit; do
 	ref="refs/heads/${unit#refs/*/}"
 	head=$(awk -v ref="$ref" '$2 == ref { print $1; exit }' <<<"$heads")
 	[ -z "$head" ] || jq -cn --arg unit "$unit" --arg head "$head" \
-		'{unit: $unit, fields: {head: $head}, ends: false}'
+		'{unit: $unit, fields: {head: $head}}'
 done <<<"$units"

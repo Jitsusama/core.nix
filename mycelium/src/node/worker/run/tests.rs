@@ -191,7 +191,7 @@ async fn a_session_runs_a_command_on_a_machine_beside_its_own_for_the_quest_its_
 // placed. Named its own room, it is told what does run a command
 // there: its session, itself.
 #[tokio::test]
-async fn a_run_names_a_room_beside_this_one_and_no_other_machine() {
+async fn a_run_names_a_worker_machine_beside_this_one_and_no_other_machine() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (skiff, _given, _book) = skiff_beside_machines(dir.path());
     let tern = skiff.asks.running_as("tern", Vec::new());

@@ -184,6 +184,7 @@ export function meshWorkflow(
 		);
 		const handing = createHanding(m);
 		const waits = createWaits(m);
+		m.atRunEnd.push(() => void waits.judgeOwn());
 		const hearing = createHearing(m, handing);
 		const steerer = createSteerer(m);
 		registerCommands(m, handing);

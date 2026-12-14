@@ -23,14 +23,19 @@
   folder doesn't take, an ask's that ran out or a no's, is written once it does, no sooner
   than five seconds after the try that failed, its ask read as ended once and never taken
   in again, tried at once where the clock went back, and a try that fails again in a
-  folder that lists waits five seconds more and says no second line; what is owed ends,
-  the ask's mark going with it, where the ask's file is gone, which the journal is told
-  and which leaves an ask put up again since standing, or a folder is put in the answer's
-  way at either place, in a line that says the answer is let go; and while one is owed,
+  folder that lists waits five seconds more and says no second line, or in other words
+  says those once; what is owed ends,
+  the ask's mark going with it, where the ask's file is gone, which the journal is told,
+  with why where the mark can't be taken away,
+  and which leaves an ask put up again since standing, to be read by the look after though
+  the ended row of the one before it is still held, or a folder is put in the answer's
+  way at either place, in an error's line that names the ask and that place and says the
+  answer is let go and the ask's file taken away; and while one is owed,
   the folder listing or not, or the folder can't be listed, the tidy names a time to look
   again by a second or more away and inside a minute, at which the answer's turn has
-  come though the clock ran as it worked; the daemon's own loop and watch run in no case,
-  and a try that fails again in other words is not laid; a yes while
+  come though the clock ran as it worked, that turn itself where a look came inside the
+  answer's pause, and now where the clock is behind its last try; the daemon's own loop
+  and watch run in no case; a yes while
   locked reads nothing; a yes past the
   ask's wait ends it as unanswered and tells its watchers; a no refuses; and each line it says to
   the journal reaches the journal's socket in fields of its own at its own level, waits on no

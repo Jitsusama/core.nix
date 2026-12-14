@@ -11,7 +11,7 @@
 //! it says of its screen, and where it says it is parked it reads
 //! as ended and no more: a look weighs no such session at all.
 
-use super::carries_itself::skiff_room;
+use super::carries_itself::skiff_worker_machine;
 use super::room_eases::{as_a_machine_beside, shares_its_quest};
 use super::seated::QUEST;
 use super::*;
@@ -128,7 +128,7 @@ async fn a_machines_look_chooses_no_presence_naming_it_whatever_host_it_says() {
         for (state, unwatched, why) in cases {
             let dir = tempfile::tempdir().expect("a temporary folder");
             let store = Memory::default();
-            let machine = skiff_room(dir.path(), &store);
+            let machine = skiff_worker_machine(dir.path(), &store);
             shares_its_quest(dir.path());
             let mut says = claiming(state, QUEST, "fence");
             says["wake"] = json!(hold::wake(&machine.held, "5e551011"));

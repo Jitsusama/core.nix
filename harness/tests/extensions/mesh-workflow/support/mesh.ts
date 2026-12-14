@@ -12,7 +12,7 @@
 
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterEach, beforeEach, expect, vi } from "vitest";
 import {
 	type MeshPaths,
@@ -35,6 +35,7 @@ import {
 	type Presence,
 } from "../../../../lib/mesh/presence.ts";
 import { folderTransport } from "../../../../lib/mesh/transport.ts";
+import { verdictsFile } from "../../../../lib/mesh/waiting.ts";
 import { alongside } from "../../../support/turn-end.ts";
 
 /** The session every test starts, by its id. */
@@ -530,4 +531,13 @@ export function crossedIn(over: Record<string, unknown>): string {
 		}),
 	);
 	return id;
+}
+
+/**
+ * Write a daemon's own verdicts for the waiting `folder`, of nothing
+ * yet: with the file there, a daemon judges.
+ */
+export function daemonJudges(folder: string): void {
+	mkdirSync(dirname(verdictsFile(folder)), { recursive: true });
+	writeFileSync(verdictsFile(folder), JSON.stringify({ v: 1, items: {} }));
 }

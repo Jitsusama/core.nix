@@ -1146,7 +1146,7 @@ fn a_machine_that_takes_runs_is_said_apart_from_one_under_its_key_that_takes_non
 // over, is what a room's lack looks like, and that sentence and the
 // flags held still said each takes only work that tolerates its key.
 #[test]
-fn rooms_that_lack_a_thing_beside_a_hot_machine_are_said_to_take_runs() {
+fn worker_machines_that_lack_a_thing_beside_a_hot_machine_are_said_to_take_runs() {
     let mut hot = machine("kestrel", 0.9, 28, 1.75);
     hot.over = true;
     let flags = hot_while("kestrel", &["osprey", "tern"]);

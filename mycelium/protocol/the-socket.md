@@ -518,9 +518,14 @@ refuses the run, that piece reached the link's process and none
 crossed the link. A fed run's input so goes to whoever holds that
 machine's `Carry`, as every ask the node makes of that machine
 does. A `feed` written with no `fed` before it has the
-link let the run go, its asker told that a piece came out of turn,
-and one for a run that ended or was let go is dropped. A `fed`
-written of a run the link hasn't answered is paid no piece. One
+link let the run go, its asker told that a piece came out of turn.
+One whose piece isn't base64 has the link let the run go too, that
+machine's end hearing the input stop with no end said, and its
+asker told that the run was stopped before its input ended, may
+have acted on what it read till then, and who to tell: only the
+node's own code can write such a piece. One for a run that ended
+or was let go is dropped. A `fed` written of a run the link
+hasn't answered is paid no piece. One
 written again while the node still waits on its asker for the piece
 the first is owed is paid nothing more. One the node reads after
 that piece went is paid the next, whether or not the link had taken
@@ -755,10 +760,10 @@ only that it is longer than 240 bytes. A node says 512 such lines in
 any ten minutes and no more, whatever sessions they are of, since a
 session's id is its writer's to pick: one past them is held back,
 its session keeping its place, and the log is told how many were
-held back since it last said so, once in ten minutes. A line held
-back is said once it may be, where its session's presence stands
-and fails that way still; of a session that left first, that count
-is all the log holds. A node keeps what it said of
+held back and counted in no such line before, once in ten minutes.
+A line held back is said once it may be, where its session's
+presence stands and fails that way still; of a session that left
+first, that count is all the log holds. A node keeps what it said of
 1,024 sessions at once and no more: while it keeps that many it says
 no other session's, saying so once, and again only after it has had
 room and filled again, ten minutes or more from when it last said
@@ -3770,11 +3775,12 @@ all of it. Where that machine's launcher runs the start as another
 account than the node's (`--worker-uid`, below), the node can't write
 that account's home and makes nothing: the start begins in that home,
 unless the folder stands there, as a start with no tree does on a
-room, whose launcher begins it there whatever folder it names, and
-the log says the line above of a folder that machine hasn't. A room
-and the person's machine so differ in where such work begins, unless
-the room declares the program that makes such a folder (`trees`'s
-`own`, above), which its launcher runs. Nothing takes the folder away when
+worker machine, whose launcher begins it there whatever folder it
+names, and the log says the line above of a folder that machine
+hasn't. A worker machine and the person's machine so differ in where
+such work begins, unless the worker machine declares the program that
+makes such a folder (`trees`'s `own`, above), which its launcher
+runs. Nothing takes the folder away when
 its session ends. A node from before this refuses the start as
 naming a folder it hasn't, and a strict start naming no machine is
 then placed again on the asking node's machine, which makes it.
@@ -4161,25 +4167,25 @@ The program starts only a machine it stopped and still keeps, for
 whom it serves, and ends with a failure otherwise, saying why on its
 standard error. Once it ends well the node dials the machine again
 and the start waits for its link as one waits for a machine just
-made, so a room that kept its lanes is used before another is made
+made, so a machine that kept its lanes is used before another is made
 beside it. Linked, a machine made or started again is given 15
 minutes more to be handed what its own record says a session there would
-lack, where that alone keeps the start off it: a room's tokens come
-to it from elsewhere, by a timer of ten minutes where this was seen,
-so minutes after it is up, and a start judged on its first word
-would be refused with the room standing empty. A start that
+lack, where that alone keeps the start off it: a made machine's tokens
+come to it from elsewhere, by a timer of ten minutes where this was
+seen, so minutes after it is up, and a start judged on its first word
+would be refused with the machine standing empty. A start that
 tolerates the lack waits for nothing, and neither does one that
 something else keeps off the machine too, whose refusal no feed
 would mend. The wait goes on through a link
 that drops and through a record of the machine that can't be read,
-neither of which says whether the room was fed, and the start goes
-on the moment the room no longer says it lacks a thing the start
+neither of which says whether the machine was fed, and the start goes
+on the moment the machine no longer says it lacks a thing the start
 minds. It ends at once where the machine is stopped or its own
 record says it left the realm, which no feed reaches, and the
 refusal says that alone: `osprey was started again, but was stopped
-as its room waited to be handed what it lacks, and is kept as it
-stands`, or that it `left the realm as its room waited to be handed
-what it lacks`. The wait wakes for a leaving as the time the
+as it waited to be handed what it lacks, and is kept as it stands`,
+or that it `left the realm as it waited to be handed what it
+lacks`. The wait wakes for a leaving as the time the
 machine's record names comes due, and looks once more as its own
 time runs out: a stop, a leaving or a feeding the node was told
 nothing of since the wait last woke ends it as any does, and is said
@@ -4187,80 +4193,80 @@ so too. One stopped so, or at
 any time after a start that waited on it saw it link, is started
 again for the next start it would take, however lately its provider
 was asked. The node's
-log is told as the wait begins, with what the room lacks, and as it
-ends: `osprey's room no longer says a session there would lack
-delta, 70s on`, `osprey wasn't handed what its room lacks within
+log is told as the wait begins, with what the machine lacks, and as it
+ends: `osprey's own record no longer says a session there would
+lack delta, 70s on`, `osprey wasn't handed what it lacks within
 900s`, that it was stopped or left, or that it was out of reach or
 its record couldn't be read as its time ran out; and once where
 the wait goes on with no record of the machine, `osprey's record
 can't be read 40s into the wait`. Whoever asked is told nothing
 meanwhile and has most often stopped waiting for an answer by then.
-A refusal after the time ran out says `its room was given 900s to be
+A refusal after the time ran out says `osprey was given 900s to be
 handed what it lacks`, and where the machine was out of reach then,
 `and it was out of reach as they ran out`, or where its record
 couldn't be read, `its record can't be read` and `nothing says
 whether it was`: nothing is kept of either, which may have been
-fed since. A room given its time and left
+fed since. A machine given its time and left
 unfed is not waited for again within the hour while it lacks all it
 lacked then, in whatever order it says them and whatever it lacks
 beside: the next start it links for that minds a thing it lacked
 then is judged at once, and its refusal
-says `its room was given 900s before to be handed what it lacks, and
+says `osprey was given 900s before to be handed what it lacks, and
 lacks the same still`, naming the time it was given, or of one that
 lacks more beside, `and lacks delta still`, naming what it was
-given that time for. A start that minds only what the room lacks
+given that time for. A start that minds only what the machine lacks
 beside waits, since no time was given for that. The hour ends
-sooner where the room, up still, is seen to say no longer a thing
+sooner where the machine, up still, is seen to say no longer a thing
 it lacked: handed any of it, its feed works and was late, so the
 next start it links for waits again. One that lacks more beside was
-handed nothing, and is kept as it was. Only what a room says
+handed nothing, and is kept as it was. Only what a machine says
 between links shows that, since its first word at a link is always
 that it lacks what it has not yet been handed. It is kept by the
 machine's name and only while the node runs, so a machine made under
 a name of its own is always given its time. Two things are not
-waited for. A room whose node links
+waited for. A machine whose node links
 before its harness has said anything of what it lacks is taken at
 that word. And the time is given for the start a machine was made or
 woken for. A start asked meanwhile that is placed nowhere, and that
-what the room lacks alone keeps off it, waits beside that one for
-what is left of the room's time, where before it went on to a make,
+what the machine lacks alone keeps off it, waits beside that one for
+what is left of the machine's time, where before it went on to a make,
 one machine for each such start: the log says `waits beside the start
-it linked for`. It holds nothing back for good: the start goes on
-as any does, to a make where it may cost, once the room no longer
-says it lacks the thing, its machine stopped or left, another
+that machine linked for`. It holds nothing back for good: the start
+goes on as any does, to a make where it may cost, once the machine no
+longer says it lacks the thing, it is stopped or leaves, another
 machine would take the start, counted there as the wait ends so one
-place takes one such start, or the room's time is out, and a
+place takes one such start, or the machine's time is out, and a
 refusal after a wait that ran out says so, `it waited beside the
-start MACHINE linked for, whose room was given 900s to be handed
+start MACHINE linked for, and MACHINE was given 900s to be handed
 delta and wasn't seen to be`. A refusal after a wait that anything
 else ended says that last too, so a start refused late is told what
 it waited for and how long: `it waited beside the start MACHINE
 linked for until MACHINE was stopped, 840s in all`, `until MACHINE
-left the realm`, `until MACHINE's room no longer said a session
-there would lack delta` or `until OTHER would take it`. A start that
-may not cost waits the
-same, the room being the one place it has. Who asks such a start is
+left the realm`, `until MACHINE's own record no longer said a
+session there would lack delta` or `until OTHER would take it`. A
+start that may not cost waits the
+same, the machine being the one place it has. Who asks such a start is
 read once, before it waits, and held for all it does after, as a
 make's asker is told as it was though it ends meanwhile: its asker
 has most often ended by the time the wait is over, and read again
 then the person's own start was told as `unknown`'s, refused the
-room it had waited for and sent on to a make. The room's time is said
-only while a start it linked for waits, answered or not, so a start
+machine it had waited for and sent on to a make. The machine's time is
+said only while a start it linked for waits, answered or not, so a start
 asked after that waits beside none. One that waits beside already
-waits on for what was left of the room's time as its wait began,
-though the start the room linked for is dropped meanwhile: the room
-is handed what it lacks over its link, whatever becomes of that
-start. Where the room is never handed it, every start beside it
+waits on for what was left of the machine's time as its wait began,
+though the start the machine linked for is dropped meanwhile: the
+machine is handed what it lacks over its link, whatever becomes of that
+start. Where the machine is never handed it, every start beside it
 goes on in the moment its time runs out, each to a make of its own
 where it may cost, and each machine made so is given its own time
 anew, being made under a name of its own: a refusal then comes as
 late as the wait, the link and that second time together. The log
-says each start as it goes on, with the room it waited beside,
-`osprey's room wasn't seen to be handed delta in what was left of
-its 900s`, so makes that come together are read back to the room
+says each start as it goes on, with the machine it waited beside,
+`osprey wasn't seen to be handed delta in what was left of its
+900s`, so makes that come together are read back to the machine
 that wasn't fed. Any other start asked after the
-room linked is judged on the
-room's word as it stands (one asked again under the same name joins
+machine linked is judged on the
+machine's word as it stands (one asked again under the same name joins
 the first). One that costs is started only for a
 start that says it `may_cost`. Where none is started the start goes
 on to a make, and a
@@ -5067,7 +5073,7 @@ or `"person"`, as `mycelium start --made-by ADDRESS` or `mycelium start
 address, and one start saying both, and `--made-by person` names a cell
 of that name. `mycelium fork` gives a start none yet, and `mycelium
 sprout` none but where a worker's session sprouts onto a sibling machine
-(`--on ROOM --in ZONE`): the node gives that start the asking session's
+(`--on MACHINE --in ZONE`): the node gives that start its asker's
 address itself, as it found it. A line does not say which of the two
 gave its `made_by`, so a reader trusts neither further than a word. A
 start joined to an earlier one of its name, as `--once` joins it, keeps
@@ -6740,19 +6746,20 @@ machine for; the quests above those shared with it, which a link's
 end withholds from it; what the end of a link refuses to be asked
 by an end that didn't make its machine and isn't known to be one
 of the person's lasting machines; what a worker's end tells a
-held machine of its own sessions, unless that machine made the
-worker: no more of them than it tells a worker, each as a worker
-beside it reads one, until an answer judges the machine, which is
-then told the rest, a session it was told before the hold ending
-there for no hold, and which saves what is said and guards
-nothing, a machine that says no reach being told whole; and in
-placement its refusal of work that names no worker and the pin of
-work asked on it. Not held by
-it is what a worker's end sends a held machine of its sessions'
-lines: each goes to it as it went before a reach held any
-machine, since a line kept from it would have to outlast its
-hour, its link and that end to cost it nothing once the hold
-lifts. Nor is what an end keeps of a machine that is itself held: each
+held machine of its own sessions and sends it of their lines,
+unless that machine made the worker: no more of them than it tells
+a worker, each as a worker beside it reads one, and no line a
+worker can't use or whose sayer it is left untold of, until an
+answer judges the machine or it declares what no reach holds,
+which is then told and sent the rest
+where it is judged one of the person's own and no more where it is
+judged a worker, a session it was told before the hold ending
+there for no hold and a line kept from it held by no hour within
+the count the link's page gives, and which saves what is said and
+guards nothing, a machine that says no reach being told whole; and
+in placement its refusal of work that names no worker and the pin
+of work asked on it. Not held by it is what an end keeps of a
+machine that is itself held: each
 session that machine says is kept as told until an answer judges
 it, since nothing asks it again for one left out. Nor is what an
 end whose own machine is held tells and keeps: it tells every
@@ -7291,7 +7298,7 @@ dropped; a stop goes to the link that is up as it is asked, or ends
 node lets rest has nothing on it for a stop to hold, a stop said
 for every machine would dial every one at rest at once, and whatever
 asked holds the stop and asks again ([RETRIES.md](../RETRIES.md), 12).
-A room that links after a stop was said is told of it at that
+A worker machine that links after a stop was said is told of it at that
 asker's next look, and holds nothing until then.
 
 And every way it ends is told apart, since what asks acts on which
@@ -7323,7 +7330,7 @@ on this side ended `refused` as the machine's own does, and what asks
 read every 65 as the machine in reach, which a machine out of reach
 would have been asked by every minute. On 77, 78, 76 and 64 nothing on
 this road will keep the record however often it is asked, so what
-asks falls back to the road it had before, a command run on the room
+asks falls back to the road it had before, a command run on that machine
 as the person's; on 69 and 75 it asks again, and on 65 it says why
 and asks no more.
 
@@ -8166,7 +8173,7 @@ A build a worker machine proved stays with that machine unless its take
 asked otherwise. **A build goes onward only where its take asked for
 that, and only to the machines the take names**, which `mycelium take
 --onward MACHINE,MACHINE` says: a `"Take"` request and a link's `Take`
-frame carry `"to": [ROOM, ...]`, the machines' names, and each end that
+frame carry `"to": [MACHINE, ...]`, the machines' names; each end that
 hands a take on hands on the names as it heard them. A worker machine
 that proves such a build asks those of the machines named that stand
 beside it, in its reach, each asked a take that names the same machines,
@@ -8468,12 +8475,12 @@ whose far end something proved, by the key it came in by or by this
 node's dial of a line of its SSH file, as that machine hears one only of
 an end something proved. To any other the link writes nothing, so an end
 that only says a machine's name learns no path and holds no turn, and it
-answers its node `HERE passes no build on to ROOM: nothing proved it is
-ROOM, neither the key this link came in by nor this node's dial of a
-line of its SSH file`, which ends that machine's turn as a refusal does.
-A take a client asked is held by none of that: the machine that made a
-worker machine may dial it by a program, which proves no name, and that
-machine judges that take itself.
+answers its node `HERE passes no build on to MACHINE: nothing proved it
+is MACHINE, neither the key this link came in by nor this node's dial of
+a line of its SSH file`, which ends that machine's turn as a refusal
+does. A take a client asked is held by none of that: the machine that
+made a worker machine may dial it by a program, which proves no name,
+and that machine judges that take itself.
 
 **A build goes to one machine at a time.** The machines are asked in the
 order of their names, each only once the one before it answered, and a
@@ -8508,9 +8515,9 @@ dropped again between the look that found it and the ask, heard nothing,
 so it is asked again once the machines' facts have moved and its turn
 comes, three times at most for a proof; an ask that reached its link is
 never asked again, however it ended. The node's log says each ask and
-how it ended, `take passed on to ROOM: mycelium at PATH, which this node
-proved`, `take passed on to ROOM ended: mycelium at PATH: ENDING` and,
-of an ask that never left, `take passed on to ROOM never left: mycelium
+its end, `take passed on to MACHINE: mycelium at PATH, which this node
+proved`, `take passed on to MACHINE ended: mycelium at PATH: ENDING` and
+of one that never left, `take passed on to MACHINE never left: mycelium
 at PATH: WHY`; and once why a build is passed no further, `take passed
 on no further: mycelium at PATH, which this node proved: WHY`, which as
 the five minutes end says `it asked N machines in them`, or `it asked N of
@@ -9172,22 +9179,25 @@ too, and such a node reads one that says it as one that doesn't.
 That a node is unattended is a flag on its command line rather than
 a word declared, since a file can fail to be read, and its node says
 it to its realm as its machine's `attended`.
-No machine's node is started so yet, a room's among them. A room,
-a machine made from a basin, is one by one of three words
+No machine's node is started so yet, a worker machine's among them.
+A worker machine, a machine made from a basin, is one by one of
+three words
 ([The Worker Socket](the-socket/the-worker-socket.md#the-worker-socket)). This flag is the first
-of them, and tells no room while none is started with it; a room
-as it runs is told by the record its node reads of the machine
-that made it, where it declares itself a worker. So at a room's
-own socket the end of the link its maker dialled, a process of the
+of them, and tells no worker machine while none is started with it;
+a worker machine as it runs is told by the record its node reads of
+the machine that made it, where it declares itself a worker. So at a
+worker machine's own socket the end of the link its maker dialled, a
+process of the
 node's own account that nothing marks an agent's, is judged the
 person as any such asker is, and what keeps an agent from being
 judged so there is that its sessions run as an account of their
-own, which can't open that socket. A relay to a room is weighed by
-that record, flag or no flag: every relay but its maker's is taken
-as an agent's ([A Link](a-link.md#a-link)). What else these pages say of a
+own, which can't open that socket. A relay to a worker machine is
+weighed by that record, flag or no flag: every relay but its maker's
+is taken as an agent's ([A Link](a-link.md#a-link)). What else these
+pages say of a
 node where no person works, of who is judged at its own socket and
-of a lend kept through a start, holds of a room only once its node
-is started so. A
+of a lend kept through a start, holds of a worker machine only once
+its node is started so. A
 `by` the request says only makes it stricter, and an agent runs
 fenced at least. An agent's run goes only where an ordered carry could
 land it (A Carry an Orchestrator Orders): placement is offered only
@@ -9569,7 +9579,7 @@ nothing: cores a machine's own standing work keeps busy never come
 free, and nothing here waits or asks again, so an asker bounds its own
 wait. Whatever started the command reads it as any other 75: a run
 around it asks its own command again of the next machine, and a
-holder parks it. A room heard lately that says its runs in hand but
+holder parks it. A machine heard lately that says its runs in hand but
 can't count the cores they take, as while a run there said none,
 counts as one that lacks them free: what takes its cores is runs that
 end. A machine that misses for anything besides, one out of reach,
