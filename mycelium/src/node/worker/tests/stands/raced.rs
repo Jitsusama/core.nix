@@ -282,7 +282,7 @@ async fn woken_for_the_last_to_land(
 // store held as it started the time its id says, where that is
 // before the read.
 #[tokio::test(start_paused = true)]
-async fn the_lines_let_go_over_the_most_kept_are_the_first_to_reach_the_room() {
+async fn the_lines_let_go_over_the_most_kept_are_the_first_to_reach_the_worker_machine() {
     for (stamped, others, stored, what) in [
         (300_000, (2_900, -1), false, "stamped before all it held"),
         (1_000, (-1_000, -1_000), false, "behind 256 stamped ahead"),

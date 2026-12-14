@@ -149,7 +149,7 @@ async fn the_trees_that_waited_for_a_dropped_link_begin_once_it_is_back() {
 // failed at once on a dropped link. The look reads the carry's
 // bookings too.
 #[tokio::test(start_paused = true)]
-async fn the_trees_of_a_carry_wait_for_a_dropped_link_to_the_room_its_sessions_make_booked() {
+async fn the_trees_of_a_carry_wait_for_a_dropped_link_to_the_machine_its_sessions_make_booked() {
     let agent = By::Agent(crate::declared::Kind::Fence);
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (shared, _tern) = carrying_to_tern_filled(dir.path(), false).await;
@@ -188,7 +188,7 @@ async fn the_trees_of_a_carry_wait_for_a_dropped_link_to_the_room_its_sessions_m
 // too, and is asked of that room once its link is back, by the
 // carry's line, said once.
 #[tokio::test(start_paused = true)]
-async fn a_carried_sessions_arrival_waits_for_a_dropped_link_to_the_room_its_make_booked() {
+async fn a_carried_sessions_arrival_waits_for_a_dropped_link_to_the_machine_its_make_booked() {
     let agent = By::Agent(crate::declared::Kind::Fence);
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (shared, _tern) = carrying_to_tern(dir.path(), Some("HARBOR")).await;

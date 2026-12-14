@@ -391,7 +391,7 @@ async fn a_machine_whose_answer_told_nothing_is_asked_again_at_the_persons_next_
 }
 
 #[tokio::test]
-async fn a_node_started_again_lets_go_at_the_resume_the_room_the_one_before_stopped() {
+async fn a_node_started_again_lets_go_at_the_resume_the_worker_machine_the_one_before_stopped() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let before = works_here(dir.path());
     let mut link = carried(&before, &carries()).await;
@@ -626,7 +626,7 @@ async fn lists_none(person: &Shared<Memory>, stopped: bool) {
 }
 
 #[tokio::test]
-async fn the_list_names_no_room_where_no_stop_was_said() {
+async fn the_list_names_no_worker_machine_where_no_stop_was_said() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = works_here(dir.path());
     let person = persons(&shared);
@@ -638,7 +638,7 @@ async fn the_list_names_no_room_where_no_stop_was_said() {
 }
 
 #[tokio::test]
-async fn the_list_names_no_room_once_each_is_let_go() {
+async fn the_list_names_no_worker_machine_once_each_is_let_go() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = works_here(dir.path());
     let person = persons(&shared);
@@ -651,7 +651,7 @@ async fn the_list_names_no_room_once_each_is_let_go() {
 }
 
 #[test]
-fn an_answer_that_names_no_room_is_read_as_one_from_before_any_was_named() {
+fn an_answer_that_names_no_worker_machine_is_read_as_one_from_before_any_was_named() {
     let answer = json!({"Starts": {"stopped": true, "newest": []}});
     let read: Response = serde_json::from_value(answer.clone()).expect("the answer is read");
     assert_eq!(
@@ -706,7 +706,7 @@ async fn the_stops_own_answer_names_a_machine_made_here_that_no_link_reaches() {
 
 // No stop stands, so no room is owed one, made here or not.
 #[tokio::test]
-async fn the_list_names_no_room_made_here_where_no_stop_stands() {
+async fn the_list_names_no_worker_machine_made_here_where_no_stop_stands() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = works_here(dir.path());
     let person = persons(&shared);
@@ -721,7 +721,7 @@ async fn the_list_names_no_room_made_here_where_no_stop_stands() {
 
 // A room the node released stands in its book no more.
 #[tokio::test]
-async fn the_stops_answer_names_no_room_the_node_released() {
+async fn the_stops_answer_names_no_worker_machine_the_node_released() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = works_here(dir.path());
     let person = persons(&shared);

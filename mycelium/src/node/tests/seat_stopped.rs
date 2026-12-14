@@ -61,7 +61,7 @@ async fn a_sessions_own_carry_is_refused_while_the_person_holds_agents_starts() 
 // room beside is being asked is seen once that room has said yes,
 // before the seat is told.
 #[tokio::test]
-async fn a_sessions_own_carry_sees_the_persons_stop_made_while_its_room_was_asked() {
+async fn a_sessions_own_carry_sees_the_persons_stop_made_while_its_worker_machine_was_asked() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let machine = skiff_given_a_session_alone(dir.path(), &store).await;

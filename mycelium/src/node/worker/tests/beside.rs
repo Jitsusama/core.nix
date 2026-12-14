@@ -125,7 +125,7 @@ where
 // was given the quest; never every room it links, since any of them
 // could answer a record for a quest it was never given.
 #[tokio::test]
-async fn a_quest_is_asked_of_the_room_beside_that_the_makers_record_says_was_given_it() {
+async fn a_quest_is_asked_of_the_worker_machine_beside_that_the_makers_record_says_was_given_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let mut machine = hanging(dir.path(), "\"fence\"");
     let places = shares_in(dir.path());
@@ -207,7 +207,7 @@ async fn a_quest_is_asked_of_the_room_beside_that_the_makers_record_says_was_giv
 // taken while it may yet come: what it refuses, no room beside is
 // asked to say otherwise.
 #[tokio::test(start_paused = true)]
-async fn a_room_beside_is_asked_once_the_machine_hung_from_has_said_nothing_a_while() {
+async fn a_worker_machine_beside_is_asked_once_the_machine_hung_from_has_said_nothing_a_while() {
     let asks = Asks::default();
     let mut osprey = asks.quests_asked_of("osprey");
     let mut tern = asks.quests_asked_of("tern");
@@ -262,7 +262,7 @@ async fn a_room_beside_is_asked_once_the_machine_hung_from_has_said_nothing_a_wh
 // record under another key is no answer, from a room beside as from
 // the machine the node hangs from.
 #[tokio::test(start_paused = true)]
-async fn rooms_beside_are_waited_on_no_longer_than_the_machine_hung_from() {
+async fn worker_machines_beside_are_waited_on_no_longer_than_the_machine_hung_from() {
     let asks = Asks::default();
     let mut osprey = asks.quests_asked_of("osprey");
     let mut tern = asks.quests_asked_of("tern");
@@ -412,7 +412,7 @@ async fn the_one_wait_begins_as_the_machine_hung_from_is_asked() {
 // looked at names no machine, so none beside is asked, and the log
 // says once that it couldn't be.
 #[tokio::test]
-async fn a_record_that_cant_be_looked_at_has_no_room_beside_asked() {
+async fn a_record_that_cant_be_looked_at_has_no_worker_machine_beside_asked() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let mut machine = hanging(dir.path(), "\"fence\"");
     let places = shares_in(dir.path());
@@ -449,7 +449,7 @@ async fn a_record_that_cant_be_looked_at_has_no_room_beside_asked() {
 // its answer is the one taken where both have come, and the asks
 // still out are let go.
 #[tokio::test(start_paused = true)]
-async fn the_word_of_the_machine_hung_from_stands_though_a_room_beside_was_asked() {
+async fn the_word_of_the_machine_hung_from_stands_though_a_worker_machine_beside_was_asked() {
     let asks = Asks::default();
     let mut osprey = asks.quests_asked_of("osprey");
     let mut tern = asks.quests_asked_of("tern");
@@ -486,7 +486,7 @@ async fn the_word_of_the_machine_hung_from_stands_though_a_room_beside_was_asked
 // The same: a room beside that refuses ends nothing, so the machine
 // a node hangs from is waited on as long as it ever was.
 #[tokio::test(start_paused = true)]
-async fn a_room_beside_that_refuses_leaves_the_machine_hung_from_waited_on() {
+async fn a_worker_machine_beside_that_refuses_leaves_the_machine_hung_from_waited_on() {
     let asks = Asks::default();
     let mut osprey = asks.quests_asked_of("osprey");
     let mut tern = asks.quests_asked_of("tern");
@@ -512,7 +512,7 @@ async fn a_room_beside_that_refuses_leaves_the_machine_hung_from_waited_on() {
 // asked then too (KP0L6A 42c233e0: "where that machine doesn't answer
 // or isn't linked").
 #[tokio::test(start_paused = true)]
-async fn a_room_beside_is_asked_as_soon_as_the_machine_hung_from_cant_answer() {
+async fn a_worker_machine_beside_is_asked_as_soon_as_the_machine_hung_from_cant_answer() {
     let beside = ["tern".to_owned()];
     // No link reaches osprey.
     let asks = Asks::default();
@@ -581,7 +581,7 @@ async fn a_room_beside_is_asked_as_soon_as_the_machine_hung_from_cant_answer() {
 // beside that holds the quest unasked. These are the words a link
 // refuses in (src/link/mod.rs, where its tests hold them).
 #[tokio::test(start_paused = true)]
-async fn a_room_beside_is_asked_where_the_machine_hung_from_answers_no_quest_at_all() {
+async fn a_worker_machine_beside_is_asked_where_the_machine_hung_from_answers_no_quest_at_all() {
     let beside = ["tern".to_owned()];
     let asks = Asks::default();
     let mut tern = asks.quests_asked_of("tern");
@@ -915,7 +915,7 @@ async fn a_machine_whose_maker_no_link_reaches_reads_a_quest_through_the_machine
 // and where one of those asked can't answer now, the session is told
 // to ask again.
 #[tokio::test]
-async fn a_quest_no_room_beside_answers_is_refused_with_how_many_were_asked() {
+async fn a_quest_no_worker_machine_beside_answers_is_refused_with_how_many_were_asked() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = a_machine(dir.path());
     let mut links = Vec::new();
@@ -987,7 +987,7 @@ async fn a_quest_no_room_beside_answers_is_refused_with_how_many_were_asked() {
 // asks the rooms beside it alone, where its node said only that its
 // index holds no such quest.
 #[tokio::test]
-async fn a_room_that_hangs_from_no_machine_reads_a_quest_through_the_rooms_beside_it() {
+async fn a_worker_machine_that_hangs_from_no_machine_reads_a_quest_through_those_beside_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let mut machine = a_machine(dir.path());
     machine.lends_from = None;
@@ -1403,7 +1403,7 @@ async fn a_machine_that_hangs_from_none_asks_the_machines_beside_it_for_two_ques
 // learned from nothing in it that the quest was worth asking for
 // again.
 #[tokio::test(start_paused = true)]
-async fn a_refusal_that_names_the_rooms_beside_says_to_ask_again_where_any_machine_said_so() {
+async fn a_refusal_that_names_the_machines_beside_says_to_ask_again_where_any_machine_said_so() {
     let beside = ["tern".to_owned()];
     let asks = Asks::default();
     let mut tern = asks.quests_asked_of("tern");

@@ -58,7 +58,7 @@ async fn skiff_whose_session_says(
 // none of itself is carried nowhere, though kestrel said tern was
 // given it: the seat would end for a start tern refuses.
 #[tokio::test]
-async fn a_machines_carry_refuses_a_quest_the_room_shares_none_of_itself() {
+async fn a_machines_carry_refuses_a_quest_the_worker_machine_shares_none_of_itself() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let machine = skiff_given_a_session(dir.path(), &store).await;

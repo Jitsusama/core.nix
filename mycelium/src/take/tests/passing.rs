@@ -341,7 +341,7 @@ async fn a_build_that_stands_unproved_is_told_to_its_node_as_none() {
 }
 
 #[tokio::test]
-async fn a_mark_beside_the_link_holds_a_proved_build_to_its_room() {
+async fn a_mark_beside_the_link_holds_a_proved_build_to_its_worker_machine() {
     let (tern, _, path) = restarted_on("jjj-mycelium");
     let Started::Proving(was) = started::started(&tern.given) else {
         panic!("its first start proves it");
@@ -402,7 +402,7 @@ fn a_mark_that_cant_be_read_for_what_it_is_holds_too() {
 // machine in reach, sessions that said no to a restart among them, so
 // a proof whose take asked for no passing passes its build to none.
 #[tokio::test]
-async fn a_build_proved_is_passed_to_no_room_where_its_take_asked_for_no_passing() {
+async fn a_build_proved_is_passed_to_no_worker_machine_where_its_take_asked_for_no_passing() {
     let (tern, _, path) = restarted_on("jjj-mycelium");
     let Started::Proving(was) = started::started(&tern.given) else {
         panic!("its first start proves it");
@@ -494,7 +494,7 @@ async fn a_build_is_passed_once_to_each_machine_that_comes_into_reach_within_fiv
 // A proof that finds no machine to ask says so, or a log couldn't tell
 // that from a node that never heard of its proof.
 #[tokio::test(start_paused = true)]
-async fn a_proof_that_finds_no_room_to_ask_says_so_as_its_five_minutes_end() {
+async fn a_proof_that_finds_no_worker_machine_to_ask_says_so_as_its_five_minutes_end() {
     let take = a_build();
     let path = take.path.display().to_string();
     let (_machines, moved) = watch::channel(0_u64);
@@ -526,7 +526,7 @@ async fn a_proof_that_finds_no_room_to_ask_says_so_as_its_five_minutes_end() {
 // as links do while they come back after a restart, is asked again:
 // it heard nothing.
 #[tokio::test(start_paused = true)]
-async fn a_room_whose_ask_never_left_is_asked_again_as_the_machines_move() {
+async fn a_worker_machine_whose_ask_never_left_is_asked_again_as_the_machines_move() {
     let take = a_build();
     let path = take.path.display().to_string();
     let (machines, moved) = watch::channel(0_u64);
@@ -577,7 +577,7 @@ async fn a_room_whose_ask_never_left_is_asked_again_as_the_machines_move() {
 // A proof whose one machine took no ask doesn't close as having found
 // none to ask.
 #[tokio::test(start_paused = true)]
-async fn a_proof_whose_every_ask_never_left_says_so_and_not_that_it_found_no_room() {
+async fn a_proof_whose_every_ask_never_left_says_so_and_not_that_it_found_no_worker_machine() {
     let take = a_build();
     let path = take.path.display().to_string();
     let (machines, moved) = watch::channel(0_u64);
@@ -605,7 +605,7 @@ async fn a_proof_whose_every_ask_never_left_says_so_and_not_that_it_found_no_roo
 // A build is one kind of machine's, and a machine of another kind
 // would fetch it whole only to refuse it, each time any proved one.
 #[test]
-fn a_room_of_another_kind_of_machine_is_passed_nothing() {
+fn a_worker_machine_of_another_kind_of_machine_is_passed_nothing() {
     let another = if std::env::consts::ARCH == "aarch64" {
         "x86_64"
     } else {
@@ -658,7 +658,7 @@ async fn a_machine_that_passes_to_none_says_why_and_asks_nothing() {
 }
 
 #[test]
-fn how_a_take_passed_on_ended_is_said_as_its_room_answered() {
+fn how_a_take_passed_on_ended_is_said_as_its_worker_machine_answered() {
     let ending = |reply: Reply| {
         said_as_ended("tern", &a_build(), &reply)
             .rsplit_once("-mycelium: ")

@@ -536,7 +536,7 @@ async fn sessions_an_earlier_link_kept_of_the_machine_that_dials_in_are_let_go_a
 // back. What that machine says of a person there changes nothing
 // this end sends, so nothing is said of it.
 #[tokio::test]
-async fn a_room_says_it_sends_the_machine_that_dials_in_no_line_though_a_person_works_there() {
+async fn a_worker_says_it_sends_the_machine_that_dials_in_no_line_though_a_person_works_there() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let machine = dir.path().join("room");
     let skiff = Memory::default();

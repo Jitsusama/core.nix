@@ -252,7 +252,7 @@ fn the_log_says_which_hold_read_whose_open_view() {
 // own sessions: the machine it hangs from holds the quest whole and
 // knows who works on it.
 #[tokio::test]
-async fn a_room_that_hangs_from_a_machine_asks_it_for_a_view_of_a_quest_it_holds_too() {
+async fn a_worker_machine_that_hangs_from_a_machine_asks_it_for_a_view_of_a_quest_it_holds_too() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let machine = hanging(dir.path(), "\"fence\"");
     let carry = json!({"Carry": {"machine": "osprey", "reopens": true, "hyphae": true}});

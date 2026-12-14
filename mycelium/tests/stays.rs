@@ -23,7 +23,7 @@ const STANDS: &str = "{\"Ok\":{\"Stays\":{\"machine\":\"tern\",\"stands\":\"as t
 // it stay on the build it runs with one word, and lifts that with
 // another, where a login to the room laid a file before.
 #[test]
-fn stays_asks_this_machines_node_to_lay_a_rooms_mark_and_lift_lifts_it() {
+fn stays_asks_this_machines_node_to_lay_a_worker_machines_mark_and_lift_lifts_it() {
     let home = tempfile::tempdir().expect("a home");
     let runtime = home.path().join("r").join("mycelium");
     fs::DirBuilder::new()
@@ -83,7 +83,7 @@ fn stays_asks_this_machines_node_to_lay_a_rooms_mark_and_lift_lifts_it() {
 // answer and the command ended 0, so whatever goes on only once a
 // room is held went on past a room that wasn't.
 #[test]
-fn stays_fails_and_prints_nothing_where_the_room_is_not_said_to_be_held() {
+fn stays_fails_and_prints_nothing_where_the_worker_machine_is_not_said_to_be_held() {
     let home = tempfile::tempdir().expect("a home");
     let runtime = home.path().join("r").join("mycelium");
     fs::DirBuilder::new()

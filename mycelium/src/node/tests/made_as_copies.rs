@@ -395,7 +395,7 @@ fn a_make_under_that_name_the_realm_lists_in_reach_is_let_go_in_the_book_at_its_
 }
 
 #[tokio::test]
-async fn the_name_of_the_machine_that_keeps_copies_is_named_no_room() {
+async fn the_name_of_the_machine_that_keeps_copies_is_named_no_worker_machine() {
     use crate::wire::AgentMachinesAct;
     let dir = tempfile::tempdir().expect("a temporary folder");
     let shared = made_for(dir.path(), &[]);
