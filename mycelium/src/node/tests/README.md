@@ -930,7 +930,12 @@ areas sharing one would hide one from a reader:
   or names a folder that isn't here, a home folder or a forge
   unknown here, so no word it named is said; and an agent's whose
   folders can't be read in the refusal's own words. The clause of
-  each of the ten codes is held word for word.
+  each of the ten codes is held word for word. And a sprout judged
+  while what its machine declares isn't known, its file having
+  given no answer: an agent's refused in words that name the
+  machine, the person's begun where he asked and said by its id
+  as moved by no rule the machine declares, and neither said of
+  one judged where that is known.
 - `business.rs`: what a node says it has on each machine it links
   itself. How many sessions it holds there, none whose end was heard;
   how many parked ones, said apart, so their room is none with

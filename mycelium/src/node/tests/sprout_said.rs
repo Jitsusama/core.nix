@@ -586,6 +586,54 @@ fn said_once_started(judged: &sprout::Sprouted, held: &str) -> String {
     String::from_utf8(log).expect("words")
 }
 
+// A rule a machine declares begins an agent's work where the rule
+// says, and a reading of that machine's file given up on was read
+// as a file that declares nothing, so the work began unmoved and
+// nothing said so. While what the machine declares isn't known an
+// agent's sprout that would begin is refused, in words that name
+// the machine and say where the silent file is named.
+#[test]
+fn an_agents_sprout_is_refused_while_what_its_machine_declares_isnt_known() {
+    let (_place, home) = a_home();
+    let agent = By::Agent(crate::declared::Kind::Fence);
+    let refused = judged_on_osprey(agent, &home, &Err(crate::declared::NotKnown));
+    assert_eq!(
+        refused,
+        Err(Answer::Err(
+            "what osprey declares isn't known, the reading of its file having given no \
+             answer, so a rule it declares for where a sprout's work begins can't be applied. \
+             Sprout again in a moment; if it goes on, osprey's node's log names the file that \
+             gave none."
+                .to_owned()
+        )),
+        "an agent's sprout is refused, naming the machine and where its silent file is named"
+    );
+}
+
+// The person named the place, so his sprout begins where he asked
+// while what the machine declares isn't known, and the node's log
+// says by the sprout's id that no rule the machine declares moved it.
+#[test]
+fn the_persons_sprout_begins_where_he_asked_and_is_said_unruled_while_it_isnt_known() {
+    let (_place, home) = a_home();
+    let (judged, moved) = judged_on_osprey(By::Person, &home, &Err(crate::declared::NotKnown))
+        .expect("the person's sprout begins while what the machine declares isn't known");
+    assert_eq!(
+        (judged.start.folder.clone(), moved),
+        (Some(PathBuf::from("src/rows")), None),
+        "it begins in the folder he asked from, moved by no rule"
+    );
+    let said = said_once_started(&judged, "held-1");
+    let unruled = " on osprey, held as held-1: what osprey declares wasn't known as this was \
+                   judged, the reading of its file having given no answer, so no rule it \
+                   declares moved this work";
+    assert!(
+        said.lines()
+            .any(|line| line.starts_with("sprout sprout-") && line.ends_with(unruled)),
+        "a line by the sprout's id says no rule the machine declares moved its work: {said}"
+    );
+}
+
 // Where what the machine declares is known, a machine that declares
 // nothing among them, a sprout is judged as it always was and no
 // line says a rule went unapplied.
