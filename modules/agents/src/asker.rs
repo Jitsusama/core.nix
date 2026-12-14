@@ -59,7 +59,8 @@ use std::io;
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 use std::os::unix::net::UnixStream;
 use std::path::Path;
-use std::process::Command;
+use std::process::{Command, Output};
+use std::time::Duration;
 
 /// The names quickshell's program goes by: Nix's wrapper runs the real
 /// one under this name, and an unwrapped build runs as itself.
@@ -278,11 +279,26 @@ pub fn takes(
     Ok(main_pid()? == seen.pid)
 }
 
+/// How long the account's manager is waited on to name a unit's main
+/// process. A press or a start waits on it on its own connection, and a
+/// manager that never answered held that connection for good.
+const MANAGER_PATIENCE: Duration = Duration::from_secs(2);
+
 /// The main process of this account's `unit`, as its manager says it.
 fn main_pid_of(unit: &str) -> io::Result<u32> {
-    let said = Command::new("systemctl")
-        .args(["--user", "show", "--property=MainPID", "--value", unit])
-        .output()?;
+    let mut asked = Command::new("systemctl");
+    asked.args(["--user", "show", "--property=MainPID", "--value", unit]);
+    main_pid_said(unit, said_within(asked, MANAGER_PATIENCE))
+}
+
+/// What `command` said.
+fn said_within(mut command: Command, _patience: Duration) -> io::Result<Output> {
+    command.output()
+}
+
+/// The main process the manager's answer `said` names for `unit`.
+fn main_pid_said(unit: &str, said: io::Result<Output>) -> io::Result<u32> {
+    let said = said?;
     if !said.status.success() {
         return Err(io::Error::other(format!(
             "systemd couldn't say the main process of {unit}: {}",

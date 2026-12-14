@@ -85,7 +85,9 @@ pub const PEERED: [&str; 15] = [
 pub fn pressed_on(
     said: &Value,
     shell: impl FnOnce() -> Result<(), String>,
+    journal: impl FnOnce(String),
 ) -> Option<&'static str> {
+    let _ = journal;
     (said["keyed"] == Value::Bool(true) && shell().is_ok()).then_some(asker::LAUNCHER)
 }
 
@@ -117,7 +119,11 @@ pub fn sprouts_for_the_shell(
         &PEERED,
         Box::new(move |said, stream| {
             if acts::PRESSED.contains(&said["ask"].as_str().unwrap_or("")) {
-                let surface = pressed_on(said, || (presses.shell)(stream));
+                let surface = pressed_on(
+                    said,
+                    || (presses.shell)(stream),
+                    |line| eprintln!("{line}"),
+                );
                 return (presses.answers)(said, surface);
             }
             if said["ask"] == places::ASK {
@@ -213,14 +219,46 @@ mod tests {
     fn only_a_press_the_shell_made_is_said_as_the_launchers() {
         let keyed = json!({"ask": "talk", "keyed": true});
         assert_eq!(
-            pressed_on(&keyed, || Ok(())),
+            pressed_on(&keyed, || Ok(()), |_| ()),
             Some("launcher"),
             "the shell's own press, made by a key of his, is the launcher's"
         );
         assert_eq!(
-            pressed_on(&keyed, || Err(asker::UNPROVED.to_owned())),
+            pressed_on(&keyed, || Err(asker::UNPROVED.to_owned()), |_| ()),
             None,
             "one nothing proved the shell's names no surface, and is refused nothing"
+        );
+    }
+
+    #[test]
+    fn a_keyed_press_from_no_shell_is_said_in_the_journal_by_its_ask() {
+        let keyed = json!({"ask": "talk", "keyed": true, "text": "words the sender chose"});
+        let mut lines = Vec::new();
+        let surface = pressed_on(
+            &keyed,
+            || Err(asker::UNPROVED.to_owned()),
+            |line| lines.push(line),
+        );
+        assert_eq!(surface, None, "it names no surface all the same");
+        assert_eq!(
+            lines,
+            [format!(
+                "agents: a talk whose sender said a key of the person's made it is steered \
+                 naming no surface, since the sender wasn't shown to be the shell: {}",
+                asker::UNPROVED
+            )],
+            "one line names the ask and why, and nothing else the sender wrote"
+        );
+        let mut quiet = Vec::new();
+        let _ = pressed_on(&keyed, || Ok(()), |line| quiet.push(line));
+        let _ = pressed_on(
+            &json!({"ask": "talk"}),
+            || Err(asker::UNPROVED.to_owned()),
+            |line| quiet.push(line),
+        );
+        assert!(
+            quiet.is_empty(),
+            "the shell's own press, and one no key made, say nothing: {quiet:?}"
         );
     }
 
@@ -232,16 +270,20 @@ mod tests {
                 said["keyed"] = unkeyed.clone();
             }
             assert_eq!(
-                pressed_on(&said, || Ok(())),
+                pressed_on(&said, || Ok(()), |_| ()),
                 None,
                 "the shell's ask with keyed as {unkeyed} names no surface: a walk made it"
             );
         }
         let mut asked = false;
-        let _ = pressed_on(&json!({"ask": "talk"}), || {
-            asked = true;
-            Ok(())
-        });
+        let _ = pressed_on(
+            &json!({"ask": "talk"}),
+            || {
+                asked = true;
+                Ok(())
+            },
+            |_| (),
+        );
         assert!(
             !asked,
             "who sent an ask no key made isn't asked of the kernel"
