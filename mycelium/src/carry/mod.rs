@@ -1434,18 +1434,17 @@ fn gift_said(hands: &mut impl Hands, quest: &str, to: &str) -> String {
 /// each [`STILL_EVERY`] with how long it has; a look that can't tell
 /// what `to` holds is waited on as one that found each owed, and said
 /// as what it was where the wait ends on it. The wait is the share
-/// step's own ([`Hands::hold_wait`]), and
-/// begins afresh where fewer are owed than at any look before, or
-/// the quest is seen to cross as a wait for its starts sees it
-/// ([`Crossed::look`]), so a large quest's handover isn't given up
-/// on while its files still arrive there.
+/// step's own ([`Hands::hold_wait`]), and begins afresh where fewer are
+/// owed than at any look before, or the quest is seen to cross as a
+/// wait for its starts sees it ([`Crossed::look`]), so a large quest's
+/// handover isn't given up on while its files still arrive there.
 ///
 /// Where the wait ends with `to` having said of none that it holds
 /// it, the failure arose there ([`Arose::There`]): a machine that
 /// takes no handover is that machine's to mend. Where the node of
 /// `here`, the machine carried from, stopped, or what `to` holds
-/// couldn't be told, it says nothing of where. What it gives: that
-/// node by its machine's name where it stopped.
+/// couldn't be told, it says nothing of where. It names that node by
+/// its machine's name.
 fn held_there(
     hands: &mut impl Hands,
     (quest, here, to): (&str, &str, &str),
@@ -1653,8 +1652,8 @@ fn unheld(
 /// fails, as at a node too busy to answer, is one more wait, judged by
 /// the last look that read, and said in the end where the last look
 /// failed. A wait cut short as `here`'s node stops says only that, as
-/// nothing follows from it of the starts. What it gives: that node by
-/// its machine's name. With nothing started there, there is nothing to
+/// nothing follows from it of the starts. It names that node by its
+/// machine's name. With nothing started there, there is nothing to
 /// look for. Once each has run, it answers how many of them were
 /// parked there, never seen running.
 ///
