@@ -496,6 +496,52 @@ mod tests {
     }
 
     #[test]
+    fn a_pressed_act_with_no_node_says_it_wasnt_done() {
+        let gone = std::env::temp_dir().join("agents-acts-pressed-no-node.sock");
+        let steer =
+            steer_of(&json!({"ask": "pause", "address": "p9r1ki"}), 7).expect("pause is an act");
+        let answer = done_by(steer, &gone, Some("launcher"));
+        assert_eq!(
+            answer["error"]["code"],
+            json!("unsteered"),
+            "a press never sent is said not done: {answer}"
+        );
+    }
+
+    #[test]
+    fn a_pressed_act_sent_to_a_node_that_hung_up_is_unanswered() {
+        let socket = std::env::temp_dir().join(format!(
+            "agents-acts-pressed-mute-{}.sock",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&socket);
+        let listener = UnixListener::bind(&socket).expect("a socket to stand in for the node");
+        let node = thread::spawn(move || {
+            let (stream, _) = listener.accept().expect("the press asks the node");
+            // It takes the steer, then hangs up without a word.
+            let mut asks = BufReader::new(stream).lines();
+            asks.next().expect("a steer").expect("a line")
+        });
+        let steer =
+            steer_of(&json!({"ask": "pause", "address": "p9r1ki"}), 7).expect("pause is an act");
+        let answer = done_by(steer, &socket, Some("launcher"));
+        let ask = node.join().expect("the node stood in");
+        let _ = std::fs::remove_file(&socket);
+        assert!(ask.contains("P9R1KI"), "the node was sent the steer: {ask}");
+        assert_eq!(
+            answer["error"]["code"],
+            json!("unanswered"),
+            "a press sent but never answered may have gone: {answer}"
+        );
+        assert!(
+            answer["error"]["message"]
+                .as_str()
+                .is_some_and(|why| why.contains("it hung up before answering")),
+            "it says the node hung up, as an act's answer does: {answer}"
+        );
+    }
+
+    #[test]
     fn an_act_sent_to_a_node_that_hung_up_is_unanswered() {
         let socket =
             std::env::temp_dir().join(format!("agents-acts-mute-{}.sock", std::process::id()));

@@ -75,6 +75,8 @@ struct Stood {
     folder: PathBuf,
     node: UnixListener,
     socket: PathBuf,
+    /// What keeps whom he spoke to.
+    asks: Arc<asks::Asks>,
     /// Held so what the answers tell the daemon's loop has a hearer.
     _heard: mpsc::Receiver<Heard>,
 }
@@ -96,7 +98,7 @@ fn stood(name: &str, shell: Option<Shell>) -> Stood {
         folder.join("feedback"),
     );
     let kept = folder.join("kept.json");
-    let (shared, _, answers) = answered_by(answers, (&kept, Some(&at_node)), &told);
+    let (shared, asks, answers) = answered_by(answers, (&kept, Some(&at_node)), &told);
     let keeping = Keeping::read(&folder.join(starts::FILE), clock::now_ms());
     let starts = Arc::new(starts_stopped::Told::new(told.clone()));
     let presses = match shell {
@@ -118,8 +120,20 @@ fn stood(name: &str, shell: Option<Shell>) -> Stood {
         folder,
         node,
         socket,
+        asks,
         _heard: heard,
     }
+}
+
+/// Stands in for a node asked one steer as its own socket says one:
+/// answers it `reply`, and gives the line it was asked by.
+fn wire_asked(node: &UnixListener, reply: &str) -> Value {
+    let (stream, _) = node.accept().expect("the press asks the node");
+    let mut answering = stream.try_clone().expect("a stream to answer on");
+    let mut asks = BufReader::new(stream).lines();
+    let ask = asks.next().expect("a steer").expect("a line");
+    writeln!(answering, "{reply}").expect("the steer answered");
+    serde_json::from_str::<Value>(&ask).unwrap_or(Value::Null)
 }
 
 /// A row's act on the daemon's own socket, from a connection a stand-in
@@ -135,15 +149,8 @@ fn the_daemons_socket_says_the_launcher_pressed_what_its_shell_asks() {
         socket,
         ..
     } = stood("shell-pressed", Some(|_| Ok(())));
-    let standing_in = thread::spawn(move || {
-        let (stream, _) = node.accept().expect("the act asks the node");
-        let mut answering = stream.try_clone().expect("a stream to answer on");
-        let mut asks = BufReader::new(stream).lines();
-        let ask = asks.next().expect("a steer").expect("a line");
-        let laid = r#"{"Ok":{"Steered":{"machine":"here","surface":"launcher"}}}"#;
-        writeln!(answering, "{laid}").expect("the steer answered");
-        serde_json::from_str::<Value>(&ask).unwrap_or(Value::Null)
-    });
+    let laid = r#"{"Ok":{"Steered":{"machine":"here","surface":"launcher"}}}"#;
+    let standing_in = thread::spawn(move || wire_asked(&node, laid));
     let mut asking = UnixStream::connect(&socket).expect("the daemon takes a connection");
     let ask = json!({"id": 1, "ask": "pause", "address": "P9R1KI", "keyed": true});
     writeln!(asking, "{ask}").expect("the act is asked");
@@ -164,6 +171,40 @@ fn the_daemons_socket_says_the_launcher_pressed_what_its_shell_asks() {
         answer["steered"],
         json!({"machine": "here", "surface": "launcher"}),
         "and the shell is answered the surface the node laid: {answer}"
+    );
+}
+
+/// A talk the shell's key pressed is answered by its connection, apart
+/// from the daemon's own asks, and still keeps whom he spoke to, which
+/// is what puts a cell he talked to among those he was with lately.
+#[test]
+fn a_talk_pressed_on_the_daemons_socket_keeps_whom_he_spoke_to() {
+    let Stood {
+        folder,
+        node,
+        socket,
+        asks,
+        ..
+    } = stood("shell-spoke", Some(|_| Ok(())));
+    let told = r#"{"Ok":{"Steered":{"machine":"here"}}}"#;
+    let standing_in = thread::spawn(move || wire_asked(&node, told));
+    let mut asking = UnixStream::connect(&socket).expect("the daemon takes a connection");
+    let ask = json!({"id": 1, "ask": "talk", "address": "P9R1KI", "text": "go on",
+        "keyed": true});
+    writeln!(asking, "{ask}").expect("the talk is asked");
+    let mut line = String::new();
+    BufReader::new(&asking)
+        .read_line(&mut line)
+        .expect("an answer");
+    let _ = standing_in.join().expect("the node stood in");
+    let _ = std::fs::remove_dir_all(&folder);
+    let desk = asks.desk();
+    let now = i64::try_from(clock::now_ms()).unwrap_or(i64::MAX);
+    let with: Vec<&str> = desk.lately(now).map(|(address, _)| address).collect();
+    assert_eq!(
+        with,
+        ["P9R1KI"],
+        "he was with the session he spoke to, answered {line}"
     );
 }
 
