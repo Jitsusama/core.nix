@@ -5,7 +5,11 @@
 //! just did are those Notices.qml never counts as missed, read from
 //! senders.json beside this crate. A chat program the machine says who's
 //! Joel in (`addressed`) sounds only for what's to him, and counts the
-//! rest without a card ([`crate::addressed`]).
+//! rest without a card ([`crate::addressed`]). The machine may keep every
+//! sender to a level too (`jitsusama.quickshell.notices.reach`), as it
+//! does where no notice is drawn over Joel's windows: what a notice
+//! sounds is then what it would have sounded were its card shown, so
+//! taking the card away takes no bell with it.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -19,6 +23,10 @@ use crate::notice::{Notice, Urgency};
 /// as waiting but never shown, shown as a card, or shown as a card that
 /// stays until it's answered.
 const LEVELS: [&str; 4] = ["history", "count", "card", "urgent"];
+
+/// The entry of the levels home.nix writes that is no sender's: the most
+/// any notice reaches, whoever sent it.
+const EVERY: &str = "*";
 
 /// The category the safe word's daemon (modules/pineapple) sends its
 /// stops, alerts and asks to resume in.
@@ -50,6 +58,14 @@ pub struct Reach {
     pub urgent: bool,
 }
 
+impl Reach {
+    /// Whether its card shows now: at a level that shows one, and while
+    /// Quiet holds notices only one that stays.
+    fn shows(&self, quiet: bool) -> bool {
+        self.shown && (self.urgent || !quiet)
+    }
+}
+
 pub fn reach(level: &str) -> Reach {
     let at = LEVELS.iter().position(|one| *one == level);
     Reach {
@@ -72,6 +88,9 @@ pub struct Senders {
 pub struct Judge {
     /// Each sender's level, by its name in lower case.
     pub levels: BTreeMap<String, String>,
+    /// The most any notice reaches, or none where each reaches as far as
+    /// its sender's level lets it.
+    pub most: Option<String>,
     pub senders: Senders,
     /// What's to Joel, by the sender's name in lower case, for those the
     /// machine says it of.
@@ -80,10 +99,14 @@ pub struct Judge {
 
 impl Judge {
     /// The levels as home.nix writes them, `{ "<sender>": "<level>" }`,
+    /// with the most any reaches under `*` where the machine sets one,
     /// and the senders as senders.json says them.
     pub fn read(levels: &str, senders: &str) -> Result<Judge, serde_json::Error> {
+        let mut levels: BTreeMap<String, String> = serde_json::from_str(levels)?;
+        let most = levels.remove(EVERY);
         Ok(Judge {
-            levels: serde_json::from_str(levels)?,
+            levels,
+            most,
             senders: serde_json::from_str(senders)?,
             addressed: BTreeMap::new(),
         })
@@ -105,7 +128,9 @@ impl Judge {
     /// From a sender the machine says who's Joel in, one not to him is
     /// counted at most, and one to him that's shown `chimes`, so the shell
     /// sounds it. One the safe word sends, critical, `alarms`, so the shell
-    /// sounds it even while notices are held or a call is on.
+    /// sounds it even while notices are held or a call is on. Where the
+    /// machine keeps every sender to a level, the notice is held and
+    /// counted by that level, and sounds as it would have without it.
     pub fn judge(&self, notice: &mut Notice, quiet: bool) {
         let name = notice.app.to_lowercase();
         let to = self
@@ -136,18 +161,26 @@ impl Judge {
         } else {
             kept
         };
-        let level = reached(kept, notice.urgency == Urgency::Critical);
+        let asked = reached(kept, notice.urgency == Urgency::Critical);
+        // Whether its card shows where the machine keeps no sender back:
+        // what it sounds follows this, so a machine that draws no card
+        // rings as one that does.
+        let shown = reach(asked).shows(quiet);
+        let level = match &self.most {
+            Some(most) => at_most(Some(asked), most),
+            None => asked,
+        };
         let reach = reach(level);
         level.clone_into(&mut notice.level);
         notice.urgent = reach.urgent;
-        notice.held = !reach.shown || (quiet && !reach.urgent);
-        notice.chimes = to == Some(To::Him) && !notice.held;
+        notice.held = !reach.shows(quiet);
+        notice.chimes = to == Some(To::Him) && shown;
         // Someone stopping Joel's agents with his safe word is heard
         // through Quiet and a call, since someone is unhappy with what
-        // they did (2026-11-14); one its level keeps from the screen
-        // stays as quiet as he set it.
+        // they did (2026-11-14); one its sender's level keeps from the
+        // screen stays as quiet as he set it.
         notice.alarms =
-            notice.category == SAFE_WORD && notice.urgency == Urgency::Critical && !notice.held;
+            notice.category == SAFE_WORD && notice.urgency == Urgency::Critical && shown;
         notice.missed = reach.counted
             && notice.urgency != Urgency::Low
             && !self.senders.answering.contains(&name)
@@ -335,6 +368,65 @@ mod tests {
         assert_eq!(at_most(Some("card"), "count"), "count");
         assert_eq!(at_most(Some("history"), "count"), "history");
         assert_eq!(at_most(Some("nonsense"), "count"), "count");
+    }
+
+    /// The same judge on a machine that draws no card: every sender kept
+    /// to a count.
+    fn cardless() -> Judge {
+        let mut judge = addressing();
+        judge.most = Some("count".into());
+        judge
+    }
+
+    #[test]
+    fn the_most_any_reaches_is_read_from_the_levels_and_is_no_senders() {
+        let judge = Judge::read(r#"{"*": "count", "loud": "card"}"#, "{}").expect("they read");
+        assert_eq!(judge.most.as_deref(), Some("count"));
+        assert_eq!(judge.levels.keys().collect::<Vec<_>>(), ["loud"]);
+        let none = Judge::read(r#"{"loud": "card"}"#, "{}").expect("they read");
+        assert_eq!(none.most, None);
+    }
+
+    #[test]
+    fn kept_to_a_count_none_is_shown_and_each_is_counted_as_its_level_says() {
+        let mut normal = from("mail", Urgency::Normal);
+        let mut critical = from("mail", Urgency::Critical);
+        let mut chatty = from("Chatty", Urgency::Critical);
+        for notice in [&mut normal, &mut critical, &mut chatty] {
+            cardless().judge(notice, false);
+        }
+        // Level, held, missed and urgent, for each.
+        let judged = |one: &Notice| (one.level.clone(), one.held, one.missed, one.urgent);
+        assert_eq!(judged(&normal), ("count".into(), true, true, false));
+        assert_eq!(judged(&critical), ("count".into(), true, true, false));
+        assert_eq!(judged(&chatty), ("history".into(), true, false, false));
+    }
+
+    #[test]
+    fn kept_to_a_count_each_sounds_as_it_would_were_its_card_shown() {
+        let stop = || Notice {
+            category: "pineapple.stop".into(),
+            ..from("pineapple", Urgency::Critical)
+        };
+        // Whether it chimes and whether it alarms, not quiet and then quiet.
+        let sounds = |notice: &dyn Fn() -> Notice| {
+            [false, true].map(|quiet| {
+                let mut one = notice();
+                cardless().judge(&mut one, quiet);
+                assert!(one.held, "{} was shown", one.app);
+                (one.chimes, one.alarms)
+            })
+        };
+        let direct = || said("[work] from Grace", "lunch?");
+        let busy = || said("[work] in #busy", "Grace: lunch?");
+        assert_eq!(sounds(&direct), [(true, false), (false, false)]);
+        assert_eq!(sounds(&busy), [(false, false), (false, false)]);
+        assert_eq!(sounds(&stop), [(false, true), (false, true)]);
+        let mut kept = stop();
+        let mut levels = cardless();
+        levels.levels.insert("pineapple".into(), "history".into());
+        levels.judge(&mut kept, false);
+        assert!(!kept.alarms, "a stop its sender's level keeps back sounded");
     }
 
     #[test]

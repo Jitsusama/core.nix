@@ -1095,6 +1095,27 @@ in
     '';
   };
 
+  options.jitsusama.quickshell.notices.reach = lib.mkOption {
+    type = lib.types.enum [
+      "history"
+      "count"
+      "card"
+      "urgent"
+    ];
+    default = "count";
+    description = ''
+      The furthest any notice reaches, whoever sent it, in the levels a
+      sender's has (`notices.senders.<name>.level`). At a count, nothing is
+      drawn over Joel's windows as a notice comes (2026-12-14: "i really
+      don't like large popups with notices taking up my screen so much"):
+      it waits as a letter beside the margin's cat, and its words are where
+      Super+N opens them. It sounds as it would were its card shown, by
+      its sender's level and the rest as before, so no bell goes with the
+      card. At a card or urgent, the arrival line shows cards as far as
+      that, and what's playing for its moment.
+    '';
+  };
+
   options.jitsusama.quickshell.notices.senders = lib.mkOption {
     type = lib.types.attrsOf (
       lib.types.submodule {
@@ -2304,6 +2325,12 @@ in
               readonly property var notices: ${
                 object {
                   inherit (config.jitsusama.quickshell.notices) away;
+                  # Whether the arrival line shows anything: the notices
+                  # daemon holds each notice back by the reach itself.
+                  cards = lib.elem config.jitsusama.quickshell.notices.reach [
+                    "card"
+                    "urgent"
+                  ];
                   # The senders the daemon judges by who Joel is in them, in
                   # lower case, whose pieces are muted until one is to him.
                   addressed =

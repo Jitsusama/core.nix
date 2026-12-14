@@ -23,13 +23,17 @@
 let
   package = pkgs.callPackage ./package.nix { };
   # Each sender's level by its name in lower case, as the shell reads
-  # them; an account without the shell sets none, and every sender
-  # reaches a card.
+  # them, and under `*`, which is no sender's name, the furthest any
+  # notice reaches (`jitsusama.quickshell.notices.reach`, src/judged.rs);
+  # an account without the shell sets none, and every sender reaches a
+  # card.
+  reach = config.jitsusama.quickshell.notices.reach or null;
   levels = pkgs.writeText "notices-levels.json" (
     builtins.toJSON (
       lib.mapAttrs' (name: sender: lib.nameValuePair (lib.toLower name) sender.level) (
         config.jitsusama.quickshell.notices.senders or { }
       )
+      // lib.optionalAttrs (reach != null) { "*" = reach; }
     )
   );
   # Who Joel is in each chat program's notices that says so, by its name
