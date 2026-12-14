@@ -326,12 +326,15 @@ async fn a_line_counts_against_the_pace_for_ten_minutes_from_its_own_saying_to_t
 }
 
 // A session held back that leaves and is back inside its ten minutes
-// takes up what it is owed with what it was told, so its line is
+// takes up what it is owed with what it was told, so its holding is
 // counted once. And a count is the last line of its judgement, but
 // of no judgement before the whys it counts: it waits ten minutes
-// from the count before it, and a why it counts may be said first.
+// from the count before it, so here the why it counts is said a
+// minute before it. That last step holds what a node does and no
+// order anyone wants: such a count tells of a line to come where
+// none is, and a mend of that moves this step with it.
 #[tokio::test(start_paused = true)]
-async fn one_held_back_that_leaves_and_returns_is_counted_once_and_a_count_may_follow_its_why() {
+async fn one_held_back_that_leaves_and_returns_is_counted_once_and_a_later_count_follows_its_why() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let store = Memory::default();
     let skiff = started(dir.path(), &store);
