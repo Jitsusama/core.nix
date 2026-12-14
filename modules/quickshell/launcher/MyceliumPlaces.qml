@@ -246,9 +246,10 @@ Scope {
     property bool stoodIn: false
     // Home lists one row of what's found, the best or the one picked before for what's
     // typed (`learned`, as the launcher gives its gathering), so only that row is made
-    // there, said with how many more were found and how to list them all (`whole`), which
-    // a step into it does. Every cell an answer found was made at each letter typed at
-    // home, fifty at the most and each with its Return (a council, 2026-12-14).
+    // there, said with how many more were found, the keys of them all (`keys`), which the
+    // launcher counts its picks among, and how to list them all (`whole`), which a step
+    // into it does. Every cell an answer found was made at each letter typed at home,
+    // fifty at the most and each with its Return (a council, 2026-12-14).
     function search(typed, learned) {
         const ready = cells;
         const asked = Fuzzy.words(typed).join(" ");
@@ -269,7 +270,8 @@ Scope {
                 .map(found => places.foundDoor(found.row, found.key));
             const grade = answer.keys.length > 0 ? 0 : 3;
             return one ? { rows: rows, grade: grade, more: answer.keys.length - rows.length,
-                whole: whole } : { rows: rows, grade: grade };
+                keys: () => ready.foundHolding(answer, 0), whole: whole }
+                : { rows: rows, grade: grade };
         }
         const need = Fuzzy.letters(Fuzzy.words(typed));
         const holds = item => !!item && (item.mask & need) === need;
@@ -286,16 +288,17 @@ Scope {
             return { rows: rows, grade: rows.length > 0 ? 0 : 3, stands: true };
         }
         // At home the one that stood there stands on while it holds what's typed, made as
-        // it is; past it each is made only until one holds. How many more stand with it
-        // is counted from what was served, so its right reads on as it did.
+        // it is; past it each is made only until one holds. Which stand with it is read
+        // from what was served, so its right counts on as it did.
+        const holding = ready.foundHolding(last, need);
         const order = [ready.foundBest(last, learned)].concat(last.keys)
             .filter(key => key !== null);
         for (const key of order) {
             const rows = ready.foundKeyed(last, [key]).filter(standing)
                 .map(found => places.foundDoor(found.row, found.key));
             if (rows.length > 0)
-                return { rows: rows, grade: 0, stands: true, whole: whole,
-                    more: Math.max(0, ready.foundHolding(last, need) - rows.length) };
+                return { rows: rows, grade: 0, stands: true, whole: whole, keys: () => holding,
+                    more: Math.max(0, holding.length - rows.length) };
         }
         return { rows: [], grade: 3, stands: true };
     }

@@ -1368,15 +1368,20 @@ Scope {
     function foundBest(answer, learned) {
         return Found.best(answer.keys, learned, key => foundMadeAs(answer, key));
     }
-    // How many of an answer's rows hold every letter of `need` (Fuzzy.letters) in their
-    // name or in the words they're also found by, counted from what's served, so no row
-    // is made to say how many stand for an answer asked.
+    // The keys the rows of an answer are made with, of those that hold every letter of
+    // `need` (Fuzzy.letters; none, and each does) in their name or in the words they're
+    // also found by, read from what's served, so no row is made to say which were found
+    // or how many stand for an answer asked.
     function foundHolding(answer, need) {
-        const holds = text => (Fuzzy.letters([String(text ?? "").toLowerCase()]) & need) === need;
-        return answer.keys.filter(key => {
+        const holds = text => need === 0
+            || (Fuzzy.letters([String(text ?? "").toLowerCase()]) & need) === need;
+        const out = [];
+        for (const key of answer.keys) {
             const row = Ready.rowOf(Found.foundRecord(answer, held, key));
-            return row !== null && (holds(row.name) || holds(Ready.keywordsOf(row.keywords)));
-        }).length;
+            if (row !== null && (holds(row.name) || holds(Ready.keywordsOf(row.keywords))))
+                out.push(KeysServed.keyMade(row, key, ready.servedBy));
+        }
+        return out;
     }
 
     // The key a row names its drawer by where it's served apart, the row the watch serves or

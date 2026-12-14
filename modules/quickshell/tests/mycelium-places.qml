@@ -639,6 +639,9 @@ ShellRoot {
             [names(home.rows), home.more, home.grade, theAgents.tally.rows - early],
             [["Chart the Reef"], 2, 0, 0]);
         const picked = places.cells.foundMadeAs(places.cells.found, "row:cells:cell:WRCK01");
+        Expect.same("with the keys of all it found, which its picks are counted among, no row made",
+            [home.keys().length, home.keys().includes(picked), theAgents.tally.rows - early],
+            [3, true, 0]);
         const learned = places.search("reef", { [picked]: { weight: 1 } });
         Expect.same("one picked before for what's typed takes its place, the one row made",
             [names(learned.rows), learned.more, learned.rows[0].key === picked,
@@ -667,7 +670,8 @@ ShellRoot {
             [["Reef Wreck"], true, true, true]);
         const stoodHome = places.search("reef w", {});
         Expect.same("at home the first of them that holds the letters stands, the rest counted",
-            [names(stoodHome.rows), stoodHome.stands, stoodHome.more], [["Reef Wreck"], true, 0]);
+            [names(stoodHome.rows), stoodHome.stands, stoodHome.more, stoodHome.keys()],
+            [["Reef Wreck"], true, 0, [wreck.key]]);
         const stoodIn = places.stoodIn;
         Expect.same("and the answer had, as it is again for the letters before, stands for none",
             places.search("reef").stands, undefined);

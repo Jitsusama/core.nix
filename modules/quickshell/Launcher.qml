@@ -3626,8 +3626,9 @@ Scope {
             const madeBefore = Fuzzy.keptSoFar();
             // At home one of its rows is listed, so it's told what was picked before for
             // these letters, by which a place may make that one row alone (Provider.qml's
-            // gather): it then says how many `more` it found and lists them all as
-            // they're stepped into (`whole`).
+            // gather): it then says how many `more` it found, the `keys` of them all, which
+            // the picks are counted among (orderedOf), and lists them all as they're
+            // stepped into (`whole`).
             const said = part ?? source.gather(letters, among ? null : picks.weights(letters));
             took[source.settings.name] = Date.now() - asked;
             if (Fuzzy.keptSoFar() > madeBefore)
@@ -3662,7 +3663,8 @@ Scope {
                 tier: Rank.gatheredTier(best, letters, Fuzzy.match(best.prepared
                     ?? Fuzzy.prepare(best.name ?? ""), Fuzzy.words(letters), false).score >= 0),
                 verbs: () => typeof said.whole === "function"
-                    ? learnedFirst(said.whole(), letters) : found
+                    ? learnedFirst(said.whole(), letters) : found,
+                foundKeys: typeof said.keys === "function" ? said.keys : null
             };
             const gathered = Object.assign({}, best, foundAs);
             // Listed while its source's answer is asked, it only stands for that answer,
@@ -8692,9 +8694,17 @@ Scope {
         const here = {};
         for (const f of found)
             here[f.choice.key] = Rank.leastOf(f.choice);
-        for (const row of gathered)
-            for (const member of row.verbs())
-                here[member.key] = Rank.leastOf(member);
+        // One whose source made its best alone says the keys of all it found, so they're
+        // counted with none of them made, each as a row Return takes back: listing them
+        // here made a dozen cells found at every letter typed at home (2026-12-14).
+        for (const row of gathered) {
+            if (row.foundKeys)
+                for (const key of row.foundKeys())
+                    here[key] = Rank.leastOf({});
+            else
+                for (const member of row.verbs())
+                    here[member.key] = Rank.leastOf(member);
+        }
         const latched = picks.latched(letters, Rank.foundNow(here),
             Joined.rowsNamed(namedAs, Rank.plainly(letters)));
         const ordered = Rank.order(found, {
