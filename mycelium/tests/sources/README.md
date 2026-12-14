@@ -22,6 +22,8 @@ cases of those helpers; each other file is a module of it by subject:
 - `opens.rs`: the files a process holds open are read by what the
   kernel says of them, and none is looked at but one named as a
   session's log or one said to be locked as a machine's claim is.
+  And a harness's folder is asked its owner and mode as opened,
+  and by its name only to open it and to say why it didn't open.
 - `reads.rs`: no test under `src` reads the source or what is written.
 - `said.rs`: a hidden value's bytes reached by name, stderr only
   through the log's writer, the link and the exchange through `said!`.
