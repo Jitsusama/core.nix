@@ -5,6 +5,7 @@ use super::put_off::{Silences, Turn, forget, owed_since, turn_for};
 use super::quest_trees::{held_trees, pinned_trees, spent_trees};
 use super::steps::save_memory;
 use super::{Guard, WRITING_WINDOW, Watched};
+use crate::WARNING_LEVEL;
 use crate::band::Band;
 use crate::clock::Tick;
 use crate::config::Source;
@@ -241,9 +242,11 @@ fn adopt_the_frozen(
 pub(super) struct LeftBehind {
     /// When it was last made, a minute apart, as each look asks systemd.
     at: Option<f64>,
-    /// Why the last couldn't read who runs, as told: said once until
-    /// its reason changes, a look reads or none is due one.
-    unread: Option<String>,
+    /// Whether the last couldn't read who runs: said once, until who
+    /// runs reads again at a look or at a step's own sample. Its reason
+    /// is no part of it, since with descriptors short the file that
+    /// fails is another at each look.
+    unread: bool,
 }
 
 /// How long after a first failed look at the guard's own scopes it's tried
@@ -480,27 +483,28 @@ impl Guard {
         };
         let (memory, watched) = (&mut self.memory, &self.watched);
         let left = &mut self.left_behind;
+        // Who runs read at this step's own sample: a look that fails
+        // after it is another outage, and is said.
+        left.unread &= samples.is_none();
         if !left.at.is_some_and(|at| tick.wall - at < REFREEZE_AFTER) {
             match adopt_the_frozen(freeze.as_mut(), memory, &self.processes, watched, tick.wall) {
-                // With none due a look, none waits on one unread: a
-                // failure after this is another, and is said.
-                Ok(false) => left.unread = None,
+                Ok(false) => {}
                 Ok(true) => {
                     *left = LeftBehind {
                         at: Some(tick.wall),
-                        unread: None,
+                        unread: false,
                     }
                 }
                 Err(error) => {
-                    if left.unread.as_ref() != Some(&error) {
+                    if !left.unread {
                         say!(
-                            "disk-guard: reading who runs: {error}; what a freeze left \
-                             behind waits"
+                            "{WARNING_LEVEL}disk-guard: reading who runs: {error}; what a \
+                             freeze left behind waits"
                         );
                     }
                     *left = LeftBehind {
                         at: Some(tick.wall),
-                        unread: Some(error),
+                        unread: true,
                     };
                 }
             }
@@ -587,8 +591,8 @@ impl Guard {
             Err(error) => {
                 if self.writers.went_unread() {
                     say!(
-                        "disk-guard: reading who writes: {error}; the writers seen before \
-                         stand, and none is frozen until they read"
+                        "{WARNING_LEVEL}disk-guard: reading who writes: {error}; the writers \
+                         seen before stand, and none is frozen until they read"
                     );
                 }
                 None

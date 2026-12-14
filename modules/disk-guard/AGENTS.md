@@ -1214,16 +1214,25 @@ or launchd, and [`home.nix`][2] the account's.
   group whether it starts, ends or holds plain words, so a writer in a
   group that isn't text is frozen as any other. A step that can't list
   who runs, or can't read a file that is there of one that does (its
-  stat, what it wrote or its group), takes nobody for gone, since its
+  stat or what it wrote), takes nobody for gone, since its
   process may write still: who was seen stands, none is frozen at that
-  step, and the guard says so once until a sample reads; the look for
-  what a freeze left behind says its own failure once until its reason
-  changes or a look reads. A process whose files are refused is another
+  step, and the guard says so once, as a warning, until a sample
+  reads; the look for what a freeze left behind says its own failure
+  once, as a warning, until who runs reads again at a look or at a
+  step's sample, whatever file fails meanwhile, since with descriptors
+  short that is another at each look. A group that won't read fails no
+  sample: a process can nest its own group until the kernel refuses
+  to tell a path that long, and would so end every freeze while it
+  lived, so it is counted with no group known, which nothing
+  freezes. A process whose stat or writes are refused is another
   account's, or one `/proc` is mounted to hide, and is left out as none
   of this guard's to sample. Known and left: a process of the account's
   own that makes itself undumpable refuses its files as another
-  account's does, so it is never named or frozen and what it writes is
-  outside the whole another writer is judged against. A freeze
+  account's does, which is routine, so failing a sample for it would
+  end every freeze: it is never named or frozen, one the guard
+  remembered is forgotten as one gone, and what it writes is
+  outside the whole another writer is judged against, so a lesser
+  writer can be judged to have written more than half. A freeze
   systemd cancels is asked for again, as systemd may cancel one while a
   writer just moved in settles. A freeze given up on counts as frozen
   while systemd says the scope is freezing, as one slower than the guard

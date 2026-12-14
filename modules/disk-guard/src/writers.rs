@@ -165,22 +165,35 @@ impl Writers {
 ///
 /// # Errors
 ///
-/// The listing, or the file of a process that is there, that wouldn't
-/// read for any other reason, and why. Its process may run and write
-/// still, so a list without it would say it gone: its writes would
+/// The listing, or the `stat` or `io` of a process that is there, that
+/// wouldn't read for any other reason, and why. Its process may run and
+/// write still, so a list without it would say it gone: its writes would
 /// leave the whole another writer is judged against, and whoever
 /// remembers a writer only while it lives would forget it. A listing
 /// that fails would say so of every writer at once.
 pub fn sample(proc: &Path) -> io::Result<Vec<Sample>> {
-    let listed = |error: io::Error| named(proc, &error);
-    let entries = match fs::read_dir(proc) {
-        Ok(entries) => entries,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(error) => return Err(listed(error)),
-    };
+    match fs::read_dir(proc) {
+        Ok(entries) => sample_of(proc, entries),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Vec::new()),
+        Err(error) => Err(named(proc, &error)),
+    }
+}
+
+/// Every process among `entries`, what `proc` lists, as `sample` tells
+/// them. The listing is handed in so a case can cut one short, which
+/// no folder of files does on asking.
+///
+/// # Errors
+///
+/// As `sample` fails: an entry that won't list fails the whole, since
+/// every process listed after it would else read as gone at once.
+pub fn sample_of(
+    proc: &Path,
+    entries: impl Iterator<Item = io::Result<fs::DirEntry>>,
+) -> io::Result<Vec<Sample>> {
     let mut samples = Vec::new();
     for entry in entries {
-        let entry = entry.map_err(listed)?;
+        let entry = entry.map_err(|error| named(proc, &error))?;
         let Some(pid) = entry
             .file_name()
             .to_str()
@@ -243,17 +256,25 @@ fn sampled(dir: &Path, pid: u32, told: &str) -> io::Result<Option<Sample>> {
     // asked whether it starts, ends or holds plain words: so it is
     // read as its stat is, and a writer in a group of no text is
     // frozen as any other.
-    let Some(cgroup) = its(dir, "cgroup")? else {
+    //
+    // A group that won't read fails no sample, unlike what a process
+    // wrote: a process can nest its own group until the kernel refuses
+    // to tell a path that long, and would so end every freeze for as
+    // long as it lived. It is counted with no group known, which
+    // nothing freezes.
+    let cgroup = match proc_files::told(dir.join("cgroup")) {
+        Ok(None) => return Ok(None),
+        Ok(Some(told)) => told
+            .lines()
+            .find_map(|line| line.strip_prefix("0::").map(str::to_owned)),
+        Err(_) => None,
+    };
+    // A folder whose files just read tells its owner, unless its
+    // process ended since.
+    let Ok(folder) = fs::metadata(dir) else {
         return Ok(None);
     };
-    let cgroup = cgroup
-        .lines()
-        .find_map(|line| line.strip_prefix("0::").map(str::to_owned));
-    let uid = match fs::metadata(dir) {
-        Ok(folder) => folder.uid(),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
-        Err(error) => return Err(named(dir, &error)),
-    };
+    let uid = folder.uid();
     Ok(Some(Sample {
         pid,
         start,

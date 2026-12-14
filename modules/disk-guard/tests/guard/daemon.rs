@@ -5604,11 +5604,21 @@ const GIB: u64 = 1 << 30;
 /// Steps `guard` as a runaway writer fills its disk: a step with nothing
 /// to take, then one 30 seconds later after 2 GiB more.
 fn running_away(home: &Home, guard: &mut Guard, cgroup: &str) {
+    running_away_from(home, guard, cgroup, wall());
+}
+
+/// As `running_away`, its first step at the time `start`, so a case that
+/// turns on the seconds between its steps gives them all.
+fn running_away_from(home: &Home, guard: &mut Guard, cgroup: &str, start: f64) {
     home.writer(700, cgroup, 0);
-    guard.step(&tick(), &CALM).unwrap();
+    let first = Tick {
+        wall: start,
+        ..tick()
+    };
+    guard.step(&first, &CALM).unwrap();
     home.writer(700, cgroup, 2 * GIB);
     let later = Tick {
-        wall: wall() + 30.0,
+        wall: start + 30.0,
         monotonic: 3630.0,
         ..tick()
     };
@@ -5752,14 +5762,30 @@ pub(crate) fn its_scope() -> String {
 }
 
 /// A guard whose freeze of pid 700 failed, so the writer is left behind.
-pub(crate) fn left_by_a_failed_freeze(home: &Home, manager: &Manager) -> Guard {
+fn left_by_a_failed_freeze(home: &Home, manager: &Manager) -> Guard {
+    left_by_a_failed_freeze_from(home, manager, wall())
+}
+
+/// As `left_by_a_failed_freeze`, the writer first seen at the time
+/// `start` and left behind half a minute on.
+pub(crate) fn left_by_a_failed_freeze_from(home: &Home, manager: &Manager, start: f64) -> Guard {
     manager
         .fails
         .store(true, std::sync::atomic::Ordering::Relaxed);
     let mut guard = home.guard(home.critically_full(true));
     guard.freeze_with(Box::new(manager.clone()));
-    running_away(home, &mut guard, &app(uid()));
+    running_away_from(home, &mut guard, &app(uid()), start);
     guard
+}
+
+impl Home {
+    /// A guard on this home's disk with room, freezing through `manager`
+    /// and remembering what the last guard here kept.
+    pub(crate) fn roomy(&self, manager: &Manager) -> Guard {
+        let mut guard = self.guard(self.critically_full(false));
+        guard.freeze_with(Box::new(manager.clone()));
+        guard
+    }
 }
 
 #[test]
@@ -5867,7 +5893,7 @@ fn cut_short(home: &Home, manager: &Manager) -> serde_json::Value {
 }
 
 /// The tick `i` half-minutes past the first a writer was seen running away.
-pub(crate) fn steps_on(i: f64) -> Tick {
+fn steps_on(i: f64) -> Tick {
     Tick {
         wall: wall() + 30.0 + 30.0 * i,
         monotonic: 3630.0 + 30.0 * i,
@@ -5877,9 +5903,7 @@ pub(crate) fn steps_on(i: f64) -> Tick {
 
 /// A guard on a disk with room, freezing through `manager`, after a step.
 fn roomy_stepped(home: &Home, manager: &Manager) {
-    let mut roomy = home.guard(home.critically_full(false));
-    roomy.freeze_with(Box::new(manager.clone()));
-    roomy.step(&tick(), &CALM).unwrap();
+    home.roomy(manager).step(&tick(), &CALM).unwrap();
 }
 
 /// That a guard on a disk with room thaws pid 700's scope at its step,
@@ -5969,16 +5993,14 @@ fn a_look_that_couldnt_read_who_runs_is_made_again_and_takes_the_writer_up() {
     let mut guard = home.guard(home.critically_full(true));
     guard.freeze_with(Box::new(manager.clone()));
     guard.step(&resting(0.0), &CALM).unwrap();
-    fs::remove_dir(&stat).unwrap();
-    home.writer(700, &its_scope(), 2 * GIB);
-    // The look that failed is made again a minute on, not at each step.
-    guard.step(&resting(30.0), &CALM).unwrap();
     let taken = home.memory()["frozen"].clone();
     assert_eq!(
         taken,
         serde_json::json!([]),
-        "looked again within the minute"
+        "taken up with who runs unread"
     );
+    fs::remove_dir(&stat).unwrap();
+    home.writer(700, &its_scope(), 2 * GIB);
     guard.step(&resting(60.0), &CALM).unwrap();
     let taken = &home.memory()["frozen"];
     assert_eq!(taken[0]["pid"], 700, "the look wasn't made again: {taken}");
