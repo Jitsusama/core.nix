@@ -35,7 +35,8 @@ import {
 import {
 	foundSaid,
 	holdsSomething,
-	rowsWithNothing,
+	type RowsFound,
+	rowsFound,
 } from "./fence-hidden-rows.ts";
 import {
 	type Check,
@@ -189,19 +190,18 @@ export async function hiddenUnread(
 }
 
 /** What a pass of check (13) says of the machine's own rows. */
-interface RowsRead {
+interface RowsRead extends RowsFound {
 	/** How many the machine's config named. */
 	readonly rows: number;
 	/** The file they were read from. */
 	readonly from: string;
-	/** Which of them, counted from one, name a place that holds nothing. */
-	readonly nothing: readonly number[];
 }
 
 /**
  * What check (13) says of the rows `machine` named, under `home`: how
- * many, their file, and which hold nothing there, since those are
- * probed by nothing and a row naming the wrong place is among them.
+ * many, their file, and which hold nothing there or couldn't be
+ * looked in, since those are probed by nothing and a row naming the
+ * wrong place is among them.
  */
 export function rowsRead(
 	machine: Extract<MachineHidden, { places: unknown }>,
@@ -210,7 +210,7 @@ export function rowsRead(
 	return {
 		rows: machine.places.length,
 		from: machine.from,
-		nothing: rowsWithNothing(machine.places, home),
+		...rowsFound(machine.places, home),
 	};
 }
 
@@ -293,7 +293,8 @@ export function hiddenProbed(path: string, ran: Ran): Probed {
  * passes only where every probe proved its path held. A pass says how
  * many rows of the machine's own were read and from which file, since
  * `count` holds only what is on the disk to probe, and which of them
- * name a place that holds nothing (`foundSaid`).
+ * name a place that holds nothing or couldn't be looked in
+ * (`foundSaid`).
  */
 export function hiddenVerdict(
 	count: number,
@@ -309,7 +310,7 @@ export function hiddenVerdict(
 	];
 	return said.length === 0
 		? passed(
-				`${count} hidden files and folders, none readable inside; ${machine.rows} of this machine's own rows read from ${machine.from}${foundSaid(machine.rows, machine.nothing)}`,
+				`${count} hidden files and folders, none readable inside; ${machine.rows} of this machine's own rows read from ${machine.from}${foundSaid(machine.rows, machine)}`,
 			)
 		: failed(said.join("; "));
 }

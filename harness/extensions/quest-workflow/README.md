@@ -1000,7 +1000,8 @@ says them on a line of their own, that none is told, or why none is
 read. It says the places the machine hides of its own on a third,
 as the fence reads them (`lib/internal/fence/fence-hidden.ts`): how
 many, from which file, and by its number each row whose place holds
-nothing, or the fence's own refusal where none can be read. Each key
+nothing or couldn't be looked in, which a fenced session isn't told,
+or the fence's own refusal where it doesn't take them. Each key
 is read on its own: a list out of shape leaves the
 person's own machine told, and a name out of shape leaves the list.
 A section that isn't an object tells neither, and the line says so. A `workplace` beside

@@ -34,9 +34,10 @@
  * What that costs: a fenced command that makes the other kind, or a
  * link, at such a row's path stops fenced work until it is taken away
  * outside the fence, which the refusal's own words are enough to do,
- * naming the place and the command (`rowOrDisk`, `linkOrRow`), and what the row's program writes through such a
- * link before the rows are next read lands where the link leads,
- * which the command that laid it reads. A folder row's place a command could write at is
+ * naming the place and the command (`rowOrDisk`, `linkOrRow`), and
+ * what the row's program writes through such a link before the rows
+ * are next read lands where the link leads, which the command that
+ * laid it reads. A folder row's place a command could write at is
  * made before the fence for that reason (`rowsMadeFirst` in
  * `fence-home.ts`).
  *
@@ -45,11 +46,11 @@
  * a folder row's place made first stands as an empty folder. So each
  * row whose place holds nothing is told by its number wherever the
  * rows read are said, the pre-flight's pass and the config's report
- * (`rowsWithNothing`, `foundSaid`), for the person who wrote it to
- * hold against the disk.
+ * (`rowsFound`, `foundSaid`), for the person who wrote it to hold
+ * against the disk.
  */
 
-import { existsSync, lstatSync, readdirSync, realpathSync } from "node:fs";
+import { lstatSync, opendirSync, realpathSync, statSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { quoted } from "../sandbox/sandbox-shell.ts";
 import type { HiddenPlace } from "../workplace/hidden.ts";
@@ -75,8 +76,8 @@ export interface PartedRow {
 	readonly so: string;
 	/** What mends it. */
 	readonly mend: string;
-	/** What a session outside the fence mends: the file, or the row or what lies at it. */
-	readonly mends: "file" | "row";
+	/** What a session outside the fence mends: the row, or it or what lies at its place. */
+	readonly mends: "row" | "row or its place";
 }
 
 /** What lies at `path`, the links above it followed and one at it not. */
@@ -138,50 +139,125 @@ export function followedOnDisk(path: string): string {
 	}
 }
 
-/** Whether the folder at `path` holds anything, read outside the fence. */
-export function holdsSomething(path: string): boolean {
+/** What a look at a row's place found, where the look could be made. */
+type Looked = "something" | "nothing" | "untold";
+
+/** Whether a look that threw `error` found nothing there to look at. */
+function notThere(error: unknown): boolean {
+	const code = (error as NodeJS.ErrnoException).code;
+	return code === "ENOENT" || code === "ENOTDIR";
+}
+
+/** What the folder at `path` holds, by its first entry alone. */
+function folderHolds(path: string): Looked {
 	try {
-		return readdirSync(path).length > 0;
-	} catch {
-		// Missing, not a folder or unreadable: nothing to prove hidden.
-		return false;
+		const folder = opendirSync(path);
+		try {
+			return folder.readSync() === null ? "nothing" : "something";
+		} finally {
+			folder.closeSync();
+		}
+	} catch (error) {
+		// Missing or no folder holds nothing; one that may not be listed
+		// holds what this process can't tell.
+		return notThere(error) ? "nothing" : "untold";
 	}
 }
 
 /**
- * Which of `places`, counted from one, hold nothing in the home
- * folder `home`: a file that isn't there, a folder that isn't or that
- * holds nothing. Such a row may be one whose place comes later, and
- * is refused nothing; it is told because a row naming the wrong place
- * is found the same way.
+ * What the file at `path` holds: something where it is a file with
+ * anything in it, as only that can be proved hidden.
  */
-export function rowsWithNothing(
+function fileHolds(path: string): Looked {
+	try {
+		const found = statSync(path);
+		return found.isFile() && found.size > 0 ? "something" : "nothing";
+	} catch (error) {
+		// Missing holds nothing; below a folder that may not be searched
+		// it holds what this process can't tell.
+		return notThere(error) ? "nothing" : "untold";
+	}
+}
+
+/**
+ * Whether the folder at `path` holds anything, read outside the
+ * fence: not where it is missing, no folder or may not be listed,
+ * since nothing there can be proved hidden.
+ */
+export function holdsSomething(path: string): boolean {
+	return folderHolds(path) === "something";
+}
+
+/** Which of a machine's rows, counted from one, found no place holding something. */
+export interface RowsFound {
+	/** Those whose place holds nothing, or isn't there. */
+	readonly nothing: readonly number[];
+	/** Those whose place couldn't be looked in. */
+	readonly untold: readonly number[];
+}
+
+/**
+ * Which of `places`, counted from one, hold nothing in the home
+ * folder `home`: a file that isn't there or holds nothing, a folder
+ * that isn't or that holds nothing. Such a row may be one whose place
+ * comes later, and is refused nothing; it is told because a row naming
+ * the wrong place is found the same way. A place that stands but may
+ * not be looked in is told apart, as untold: saying it holds nothing
+ * would send the person to check a row that is right.
+ */
+export function rowsFound(
 	places: readonly HiddenPlace[],
 	home: string,
-): number[] {
-	return places.flatMap((place, at) => {
+): RowsFound {
+	const looked = places.map((place) => {
 		const path = join(home, place.home);
-		const holds = place.home.endsWith("/")
-			? holdsSomething(path)
-			: existsSync(path);
-		return holds ? [] : [at + 1];
+		return place.home.endsWith("/") ? folderHolds(path) : fileHolds(path);
 	});
+	const rows = (found: Looked) =>
+		looked.flatMap((one, at) => (one === found ? [at + 1] : []));
+	return { nothing: rows("nothing"), untold: rows("untold") };
+}
+
+/** `numbers` as the rows they count, and the words that agree with how many. */
+function rowsNamed(numbers: readonly number[]) {
+	return numbers.length === 1
+		? { rows: `row ${numbers[0]} names a place`, they: "it", each: "it" }
+		: {
+				rows: `rows ${numbers.join(", ")} name places`,
+				they: "they",
+				each: "each",
+			};
 }
 
 /**
  * What follows a count of the `rows` a machine named, where they were
- * read: that each names a place holding something, or which, by the
- * numbers in `nothing`, name one that holds nothing and what to check
- * them against; nothing after a count of none.
+ * read: that each names a place holding something, or which, by their
+ * numbers in `found`, name one that holds nothing and what to check
+ * them against, and which one that couldn't be looked in and what
+ * settles it; nothing after a count of none.
  */
-export function foundSaid(rows: number, nothing: readonly number[]): string {
+export function foundSaid(rows: number, found: RowsFound): string {
 	if (rows === 0) return "";
-	if (nothing.length === 0) return ", each naming a place that holds something";
-	const [which, one, its] =
-		nothing.length === 1
-			? [`row ${nothing[0]} names a place that holds`, "it", "the"]
-			: [`rows ${nothing.join(", ")} name places that hold`, "one", "its"];
-	return `; ${which} nothing yet, as a row naming the wrong place would: where ${one} should hold something, check ${its} row against a listing of the folder above it`;
+	const { nothing, untold } = found;
+	if (nothing.length + untold.length === 0) {
+		return ", each naming a place that holds something";
+	}
+	const said: string[] = [];
+	if (nothing.length > 0) {
+		const { rows: which, each } = rowsNamed(nothing);
+		const hold = nothing.length === 1 ? "holds" : "hold";
+		said.push(
+			`; ${which} that ${hold} nothing yet, as a mistyped row would: check ${each} against the disk where it should hold something`,
+		);
+	}
+	if (untold.length > 0) {
+		const { rows: which, they } = rowsNamed(untold);
+		const hold = untold.length === 1 ? "holds" : "hold";
+		said.push(
+			`; ${which} that couldn't be looked in, so whether ${they} ${hold} anything is untold: ask again from where ${they} can be listed`,
+		);
+	}
+	return said.join("");
 }
 
 /** What the fence comes to where a row's form or spelling isn't the disk's. */
@@ -196,24 +272,45 @@ const HIDES_NOTHING = "so the fence would hide nothing there";
  * takes away what lies there: whoever is stopped is freed by any
  * session outside the fence, with no source read. A folder's command
  * takes only one that holds nothing, since one that holds something is
- * likelier the place the row meant, and its stroke the slip.
+ * likelier the place the row meant, and its stroke the slip, or one a
+ * command filled to keep the machine stopped: the words say to list
+ * it, and what either comes to. A file's is said to be read first for
+ * the same reason, since a file a mis-stroked row meant to hide is the
+ * person's own. Where `plain` isn't so, a folder above the place is a
+ * link, which a command may have laid to aim the command at a file of
+ * its choosing where it can't write, so none is named: the place is,
+ * to be looked at by hand.
  */
-function rowOrDisk(found: "file" | "folder", path: string): string {
-	const taking =
-		found === "file"
-			? `rm -- ${quoted(path)}`
-			: `rmdir -- ${quoted(path)}, which takes only a folder that holds nothing`;
-	return `Mend the row's closing stroke, or where the row is as meant, take away the ${found} at its place (${taking}).`;
+function rowOrDisk(
+	found: "file" | "folder",
+	path: string,
+	plain: boolean,
+): string {
+	const mend = "Mend the row's closing stroke, or where the row is as meant,";
+	if (!plain) {
+		return `${mend} take away the ${found} at ${quoted(path)} ${BY_HAND}.`;
+	}
+	if (found === "file") {
+		return `${mend} take away the file at its place, reading it first, since one that holds anything may be what the row meant to hide (rm -- ${quoted(path)}).`;
+	}
+	return `${mend} take away the folder at its place (rmdir -- ${quoted(path)}, which takes only a folder that holds nothing; where it refuses, list the folder, which is either what the row meant, wanting its closing stroke, or a command's, to take away whole).`;
 }
+
+/** How a place past a folder that is a link is taken away, and why by no command. */
+const BY_HAND =
+	"by hand, looking first where it lies, since a folder above it is a link a command may have laid";
 
 /**
  * What mends a row whose place, `path`, is a link: a command's is
  * taken away, by the command named for the same reason as
- * `rowOrDisk`'s, and the person's own is named by where it leads,
- * where a row can name that.
+ * `rowOrDisk`'s and by hand where `plain` isn't so, and the person's
+ * own is named by where it leads, where a row can name that.
  */
-function linkOrRow(path: string): string {
-	return `Take the link away (rm -- ${quoted(path)}), or where it is meant and leads within the home folder, name the place it leads to in the row instead; a place outside the home no row hides, so move what is kept there into the home or take the row out.`;
+function linkOrRow(path: string, plain: boolean): string {
+	const taken = plain
+		? `Take the link away (rm -- ${quoted(path)}),`
+		: `Take the link at ${quoted(path)} away ${BY_HAND};`;
+	return `${taken} or where it is meant and leads within the home folder, name the place it leads to in the row instead; a place outside the home no row hides, so move what is kept there into the home or take the row out.`;
 }
 
 /** What mends a row the disk spells otherwise. */
@@ -241,12 +338,13 @@ export function partedFromDisk(
 		const path = join(home, tail);
 		const found = disk.kind(path);
 		if (found === undefined) continue;
+		const plain = plainAbove(path, home, disk.kind);
 		if (found === "link") {
 			return {
 				row,
 				does: "is a link on the disk",
 				so: "which a command may have laid to lead elsewhere, so the fence would hide nothing sure there",
-				mend: linkOrRow(path),
+				mend: linkOrRow(path, plain),
 				mends: "row",
 			};
 		}
@@ -257,8 +355,8 @@ export function partedFromDisk(
 					? 'names a file with a closing "/"'
 					: 'names a folder without its closing "/"',
 				so: HIDES_NOTHING,
-				mend: rowOrDisk(found, path),
-				mends: "file",
+				mend: rowOrDisk(found, path, plain),
+				mends: "row or its place",
 			};
 		}
 		const really = disk.spelt(path);

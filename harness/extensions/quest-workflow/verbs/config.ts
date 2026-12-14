@@ -24,14 +24,16 @@ import {
 } from "../../../lib/internal/fence/fence-hidden.ts";
 import {
 	foundSaid,
-	rowsWithNothing,
+	rowsFound,
 } from "../../../lib/internal/fence/fence-hidden-rows.ts";
+import { askedSandbox } from "../../../lib/internal/fence/fence-stage.ts";
 import { thisMachine } from "../../../lib/internal/machine/machine.ts";
 import { dataDir, packageConfigPath } from "../../../lib/internal/paths.ts";
 import { appendJourneyByPath } from "../../../lib/internal/quest/documents/append-journey.ts";
 import { parseQuestFrontMatter } from "../../../lib/internal/quest/documents/frontmatter.ts";
 import { mutateQuestFrontMatter } from "../../../lib/internal/quest/fields/mutate.ts";
 import { stewards } from "../../../lib/internal/quest/fields/orchestration.ts";
+import { SANDBOX_NAMES } from "../../../lib/internal/sandbox/sandbox.ts";
 import {
 	isOwnMachine,
 	type SettledWorkplace,
@@ -474,18 +476,31 @@ function timedProjectsSaid(place: SettledWorkplace): string {
  * home this pi was started with, and which of them name a place that
  * holds nothing, so the person who named them can see they took, and
  * that each found its place, without a fence laid to probe them. Where
- * they can't be read it is the fence's own refusal, which says what
- * mends it.
+ * the fence doesn't take them it is the fence's own refusal, which
+ * says what mends it, and which may have read every row: a place the
+ * disk contradicts is refused after the rows are read.
+ *
+ * Which rows hold something is said to a session outside the fence
+ * alone, by `fenced`. A fenced session's commands see each hidden
+ * folder laid empty, and the fence keeps from them whether one holds
+ * anything; and a pi started inside a fence would read every folder
+ * row's place as holding nothing.
  */
-function hiddenSaid(machine: MachineHidden, home: string): string {
+function hiddenSaid(
+	machine: MachineHidden,
+	home: string,
+	fenced: boolean,
+): string {
 	if ("refused" in machine) {
-		return `Places this machine hides of its own: none read, since ${machine.refused}`;
+		return `Places this machine hides of its own: not taken, since ${machine.refused}`;
 	}
 	const rows = machine.places.length;
 	if (rows === 0) {
 		return `Places this machine hides of its own: none told in ${machine.from}`;
 	}
-	const found = foundSaid(rows, rowsWithNothing(machine.places, home));
+	const found = fenced
+		? "; which of them hold anything is said to a session outside the fence alone"
+		: foundSaid(rows, rowsFound(machine.places, home));
 	return `Places this machine hides of its own: ${rows}, read from ${machine.from}${found}`;
 }
 
@@ -514,7 +529,11 @@ async function configReport(): Promise<QuestResult> {
 	lines.push(
 		ownMachineSaid(place),
 		timedProjectsSaid(place),
-		hiddenSaid(machineHidden(home), home),
+		hiddenSaid(
+			machineHidden(home),
+			home,
+			askedSandbox(process.env, SANDBOX_NAMES).name !== undefined,
+		),
 	);
 	if (section.warning) lines.push(`Warning: ${section.warning}`);
 	lines.push(`A quest's own: ${USAGE}`);

@@ -358,15 +358,18 @@ describe("a machine's rows held against the disk", () => {
 			(place: string) =>
 				`is a link on the disk (${configOf(home)}), which a command may have laid to lead elsewhere, so the fence would hide nothing sure there and nothing fenced runs. Take the link away (rm -- ${place}), or where it is meant and leads within the home folder, name the place it leads to in the row instead; a place outside the home no row hides, so move what is kept there into the home or take the row out. No fenced session can mend that row:`,
 		],
-	])("names the place as one word to a shell, whatever it holds, in %s command", (_what, row, lay, said) => {
-		naming([{ home: row }]);
-		lay(join(home, ".local/state/skiff's nest"));
+	])(
+		"names the place as one word to a shell, whatever it holds, in %s command",
+		(_what, row, lay, said) => {
+			naming([{ home: row }]);
+			lay(join(home, ".local/state/skiff's nest"));
 
-		expect(machineHidden(home, { env: {} })).toEqual({
-			refused: `row 1 of the places this machine hides of its own ${said(`'${home}/.local/state/skiff'\\''s nest'`)} a session outside the fence does. Sessions outside the fence run as they did.`,
-			read: [{ home: row }],
-		});
-	});
+			expect(machineHidden(home, { env: {} })).toEqual({
+				refused: `row 1 of the places this machine hides of its own ${said(`'${home}/.local/state/skiff'\\''s nest'`)} a session outside the fence does. Sessions outside the fence run as they did.`,
+				read: [{ home: row }],
+			});
+		},
+	);
 
 	// A command can lay a link at a folder above a row's place that
 	// isn't there yet, and the wrong kind then found at the row's place
@@ -387,18 +390,21 @@ describe("a machine's rows held against the disk", () => {
 			(place: string) =>
 				`is a link on the disk (${configOf(home)}), which a command may have laid to lead elsewhere, so the fence would hide nothing sure there and nothing fenced runs. Take the link at ${place} away by hand, looking first where it lies, since a folder above it is a link a command may have laid; or where it is meant and leads within the home folder, name the place it leads to in the row instead; a place outside the home no row hides, so move what is kept there into the home or take the row out. No fenced session can mend that row:`,
 		],
-	])("names no command for %s past a folder that is a link", (_what, lay, said) => {
-		const row = { home: ".local/state/kestrel/skiff/" };
-		naming([row]);
-		fs.mkdirSync(join(home, "osprey"));
-		fs.symlinkSync(join(home, "osprey"), join(home, ".local/state/kestrel"));
-		lay(join(home, "osprey/skiff"));
+	])(
+		"names no command for %s past a folder that is a link",
+		(_what, lay, said) => {
+			const row = { home: ".local/state/kestrel/skiff/" };
+			naming([row]);
+			fs.mkdirSync(join(home, "osprey"));
+			fs.symlinkSync(join(home, "osprey"), join(home, ".local/state/kestrel"));
+			lay(join(home, "osprey/skiff"));
 
-		expect(machineHidden(home, { env: {} })).toEqual({
-			refused: `row 1 of the places this machine hides of its own ${said(`'${home}/.local/state/kestrel/skiff'`)} a session outside the fence does. Sessions outside the fence run as they did.`,
-			read: [row],
-		});
-	});
+			expect(machineHidden(home, { env: {} })).toEqual({
+				refused: `row 1 of the places this machine hides of its own ${said(`'${home}/.local/state/kestrel/skiff'`)} a session outside the fence does. Sessions outside the fence run as they did.`,
+				read: [row],
+			});
+		},
+	);
 
 	it("take a row whose place lies past a folder that is a link", () => {
 		fs.mkdirSync(join(home, "tern/tideline"), { recursive: true });

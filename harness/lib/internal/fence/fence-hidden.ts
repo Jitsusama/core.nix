@@ -496,10 +496,11 @@ function standsAt(path: string): boolean {
  * names rows too, where nothing reads them. A row is said by its
  * number, and nothing of a file's own text is in the words but one
  * thing: where the wrong kind or a link lies at a row's place, that
- * place, in the command that takes it away (`rowOrDisk` in
- * `fence-hidden-rows.ts`). It was read in the list's shape by then,
- * one line with nothing unseen in it, as a row's route is before a
- * refused read is told it.
+ * place, in the command that takes it away or, past a folder that is
+ * a link, alone (`rowOrDisk` in `fence-hidden-rows.ts`). It was read
+ * in the list's shape by then, one line with no control or format
+ * character in it, as a row's route is before a refused read is told
+ * it; a character that only looks like another is not among those.
  */
 export function machineHidden(
 	home: string = homedir(),
