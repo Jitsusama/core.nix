@@ -760,3 +760,23 @@ fn the_count_of_lines_unread_goes_with_a_file_emptied_or_gone() {
          kept under the key a history before this one holds it by"
     );
 }
+
+// A count a history before this one kept under those letters is said
+// by this one: it is seeded here and read through `rent`, which takes
+// nothing in, so the count said is the one kept and not one this
+// build wrote.
+#[test]
+fn a_count_kept_by_a_history_before_this_one_is_said() {
+    let dir = tempfile::tempdir().expect("a folder is made");
+    let renting = renting_at(&dir.path().join("samples.jsonl"));
+    let (history, zone) = (History::memory(), Zone::utc());
+    history
+        .set_meta("rent_unread", "3")
+        .expect("the count is kept");
+    let rent = rent(&history, &renting, &zone, NOW).expect("the hours read");
+    assert!(
+        rent.notes.contains(&lines_unread(3)),
+        "a count of lines unread that a history before this one kept wasn't said: {:?}",
+        rent.notes
+    );
+}

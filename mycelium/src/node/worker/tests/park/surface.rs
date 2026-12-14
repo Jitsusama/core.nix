@@ -48,9 +48,8 @@ async fn told_asked(line: Value) -> Value {
 #[tokio::test]
 async fn a_start_its_own_node_counted_tells_of_no_asker_without_a_surface_it_proved() {
     let mut a_cells = the_persons(Some(json!("launcher")));
-    if let Some(asked) = a_cells.as_object_mut() {
-        asked.insert("by".to_owned(), json!({"cell": "OSPREY"}));
-    }
+    let keys = a_cells.as_object_mut().expect("who asked is said in keys");
+    keys.insert("by".to_owned(), json!({"cell": "OSPREY"}));
     for asked in [
         the_persons(None),
         the_persons(Some(json!("Launcher"))),
@@ -88,9 +87,8 @@ async fn a_session_is_told_the_surface_its_own_node_proved_asked_its_start() {
 async fn a_session_is_told_the_surface_its_makers_node_proved_and_which_machine_said_so() {
     let asked = the_persons(Some(json!("launcher")));
     let mut wanted = asked.clone();
-    if let Some(wanted) = wanted.as_object_mut() {
-        wanted.insert("from".to_owned(), json!("kestrel"));
-    }
+    let keys = wanted.as_object_mut().expect("who asked is said in keys");
+    keys.insert("from".to_owned(), json!("kestrel"));
     assert_eq!(
         told_asked(kept_saying(&asked, Some("kestrel"))).await,
         wanted,

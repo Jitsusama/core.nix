@@ -9,6 +9,14 @@ use super::*;
 /// gathering.
 const PAST_A_DRAW: Duration = rousing::DRAWN_WITHIN.saturating_add(GATHERED_EVERY);
 
+/// With [`PAST_A_DRAW`] before it, past the least time between two
+/// wakes of a cell, by one turn of the gathering.
+const PAST_WOKEN_APART: Duration = rousing::WOKEN_APART.saturating_sub(rousing::DRAWN_WITHIN);
+
+/// Past the least time between two wakes and the longest draw, by one
+/// turn of the gathering.
+const PAST_A_SECOND_WAKE: Duration = rousing::WOKEN_APART.saturating_add(PAST_A_DRAW);
+
 /// A case's gathering, let go however the case ends.
 struct Gathering(tokio::task::JoinHandle<()>);
 
@@ -219,7 +227,7 @@ async fn a_parked_cell_is_woken_once_a_while_for_what_it_senses() {
     shared.store.start_here("cccccc", parked, false);
     shared.gather_senses_once(&open).await;
     let _gathering = Gathering(tokio::spawn(shared.clone().gather_senses()));
-    tokio::time::sleep(Duration::from_secs(1)).await;
+    tokio::time::sleep(GATHERED_EVERY).await;
     let asked = |shared: &Shared<Memory>| -> Vec<(String, Value)> {
         let store = &shared.store;
         let ids = store.message_ids(0).into_iter();
@@ -260,7 +268,7 @@ async fn a_parked_cell_is_woken_once_a_while_for_what_it_senses() {
         1,
         "no cell is woken twice in two minutes"
     );
-    tokio::time::sleep(Duration::from_secs(90)).await;
+    tokio::time::sleep(PAST_WOKEN_APART).await;
     assert_eq!(
         asked(&shared).len(),
         2,
@@ -304,7 +312,7 @@ async fn gathering_for_a_cell_parked_sensing(
     shared.store.start_here("cccccc", parked, false);
     shared.gather_senses_once(&open).await;
     let gathering = Gathering(tokio::spawn(shared.clone().gather_senses()));
-    tokio::time::sleep(Duration::from_secs(1)).await;
+    tokio::time::sleep(GATHERED_EVERY).await;
     (gathering, wake)
 }
 
@@ -453,7 +461,6 @@ async fn a_unit_the_node_finds_unmoved_wakes_nothing_a_lane_moved() {
         Ok(1),
         "its own word moves it"
     );
-    // Past the most a wake is drawn off by.
     tokio::time::sleep(PAST_A_DRAW).await;
     assert_eq!(
         questions_to(&shared, "@CCCCCC").len(),
@@ -467,9 +474,7 @@ async fn a_unit_the_node_finds_unmoved_wakes_nothing_a_lane_moved() {
     assert!(lane.is_ok(), "a lane moves another unit: {lane:?}");
     let found = tray.found("changes", &[said(12)], now());
     assert_eq!(found.map(|found| found.same), Ok(1), "the first stands");
-    // Past the least between two wakes, and the most one is drawn
-    // off by.
-    tokio::time::sleep(Duration::from_secs(151)).await;
+    tokio::time::sleep(PAST_A_SECOND_WAKE).await;
     let asked = questions_to(&shared, "@CCCCCC");
     assert_eq!(
         asked.len(),
@@ -510,7 +515,7 @@ async fn a_cell_already_waking_is_woken_by_no_move() {
     );
     let _gathering = Gathering(tokio::spawn(shared.clone().gather_senses()));
     // The gathering takes its first turn, so what moves next comes after it.
-    tokio::time::sleep(Duration::from_secs(1)).await;
+    tokio::time::sleep(GATHERED_EVERY).await;
 
     let moved = json!({"unit": mine, "fields": {"draft": "no"}});
     let found = shared.sensing.tray.found("changes", &[moved], 2_000);
@@ -519,7 +524,6 @@ async fn a_cell_already_waking_is_woken_by_no_move() {
         Ok(1),
         "what it senses moves"
     );
-    // Past the most a wake is drawn off by.
     tokio::time::sleep(PAST_A_DRAW).await;
     assert_eq!(
         questions_to(&shared, "@CCCCCC").len(),

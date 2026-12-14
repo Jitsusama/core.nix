@@ -188,11 +188,15 @@ it painted at under half what it is with no network held, read off the
 canvas; the keys stand on its lead, or on no cell where the map draws
 none for it; the foot says which network and no control is added;
 Escape, a press on open ground and minus let go a layer a press, the
-address following; a name no network bears is said so over the whole
+address following, and two quick presses that let a network go step
+the view no closer; a name no network bears is said so over the whole
 map; a node that hasn't told its networks, its watch broken or refused,
+whether the page saw it break or joined it broken,
 is waited on with the address kept and nothing said of the name, and
 the network taken once it tells them; a network the node stops telling
-is let go, said to be none and off the address; the address changing is
+is said to be none, the address kept, and held again once told; his
+first act, a key or the wheel, ends the wait on a name the node doesn't
+tell, which is then taken no more; the address changing is
 followed
 and a reading keeps the network;
 and the outline keeps it, its cells leading each list. The page fades

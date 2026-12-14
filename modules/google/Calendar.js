@@ -87,6 +87,20 @@ function lettered(meeting, now) {
         || (telling(meeting, now) !== "" && meeting.start - told(meeting, now) <= SOON);
 }
 
+// Whether its letter lies: as its mark does where a card says its
+// reminders (`cards`), and as `lettered` says where none does.
+function lies(meeting, now, cards) {
+    return cards ? marked(meeting, now) : lettered(meeting, now);
+}
+
+// Whether the people in it are waiting on him, which brings the puppy:
+// from its start, where no card says it, and only for one he made or
+// answered, since an invitation he hasn't answered is anybody's to send
+// and nobody waits on him in one he never said he'd come to.
+function awaited(meeting, now, cards) {
+    return !cards && telling(meeting, now) === "start" && meeting.answer !== "waiting";
+}
+
 // What its notice tells by now, which says it again each time it changes:
 // its last reminder come, by its minutes ("10 min"), "start" once it
 // starts, and nothing before its first reminder.

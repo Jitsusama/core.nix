@@ -32,7 +32,7 @@ Piece {
     // them for Desktop: Slack while its daemon answers.
     readonly property var answering: Facts.all.filter(fact => fact.piece?.present
         && fact.piece.answers).map(fact => fact.piece.lately)
-    letters: !Options.notices.cards && Lately.calm(missed, answering) ? 1 : 0
+    letters: !Options.notices.cards && Lately.calm(missed, answering, Quiet.on) ? 1 : 0
     collected: letters === 0
     hue: "voice"
     // Who sent what's waiting, each with how many, under Now's row

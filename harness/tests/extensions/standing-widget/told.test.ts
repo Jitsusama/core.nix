@@ -465,6 +465,23 @@ describe("whether a landing is a change merged", () => {
 
 		expect(isMerge(approved), "an approval merges nothing").toBe(false);
 	});
+
+	it("is not, for a post the session made in the person's name", () => {
+		expect(
+			isMerge({
+				at: "",
+				ref: "Harbour/world#3301 posts",
+				what: "Reviewed Harbour/world#3301",
+				posted: {
+					kind: "review",
+					change: "https://github.com/Harbour/world/pull/3301",
+					on: "line",
+					posts: 1,
+				},
+			}),
+			"a review merges nothing",
+		).toBe(false);
+	});
 });
 
 describe("whether the Landed line is behind a landing", () => {

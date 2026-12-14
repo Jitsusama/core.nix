@@ -11,18 +11,28 @@
 (() => {
   const layers = "dialog[open], [popover]:popover-open";
   // Every layer up, in the page's tree and in each open shadow root under it.
+  // A root is told by its kind of node: one made in a frame's document is no
+  // ShadowRoot of this window's, and a form answers with a control so named.
   const up = (root) => {
     const found = [...root.querySelectorAll(layers)];
     for (const element of root.querySelectorAll("*")) {
-      if (element.shadowRoot instanceof ShadowRoot) {
+      if (element.shadowRoot?.nodeType === Node.DOCUMENT_FRAGMENT_NODE) {
         found.push(...up(element.shadowRoot));
       }
     }
     return found;
   };
   // The layers up as this ran, before any probe asked for a Keys list, so
-  // each was shown before the list.
-  const rested = new Set(up(document));
+  // each was shown before the list. A browser that can't read `layers`
+  // keeps none, and is still left the words below, all most probes ask.
+  const atRest = () => {
+    try {
+      return up(document);
+    } catch {
+      return [];
+    }
+  };
+  const rested = new Set(atRest());
   globalThis.webSkill = {
     // Text kept for a screen reader alone, clipped to a pixel, isn't shown:
     // `element` or a box round it, up to `root`, is clipped away. A wrapper
@@ -56,7 +66,9 @@
     // last can't be read from a page, so another one up beside the list,
     // in a shadow root too, is named and nothing is closed, unless it was
     // up as this file ran: that one was shown before the list and is asked
-    // after it. A sheet round the list as drawn, by a slot too, is taken as
+    // after it. (Two up at a load close on one key, so a list bare in the
+    // first goes too; where a person showed each by a key, only the second
+    // closes, and that page is passed.) A sheet round the list as drawn, by a slot too, is taken as
     // shown before it, as a page shows one: a real Escape then closes the
     // list whatever the sheet is, and naming a sheet that stays would fail
     // each such page for the one that shows its sheet after the list in
@@ -92,13 +104,18 @@
           : "its dialog isn't modal, which no Escape closes: open it by showModal()";
       }
       // Whether `layer` is round the heading as it is drawn: out through
-      // the slot that shows it and the host of each shadow root.
+      // the slot that shows it and the host of each shadow root. A form
+      // answers for its parent with a control named parentNode, whose own
+      // parent is the form again, so the layer is asked first whether it
+      // holds where the walk stands, and the walk stops where it has been.
       const round = (layer) => {
+        const walked = new Set();
         let at = heading;
-        while (at !== null && at !== layer) {
+        while (at !== null && !layer.contains(at) && !walked.has(at)) {
+          walked.add(at);
           at = at.assignedSlot ?? at.parentNode ?? at.host ?? null;
         }
-        return at === layer;
+        return at !== null && layer.contains(at);
       };
       const beside = up(document).some(
         (layer) => !(passed(layer) || rested.has(layer) || round(layer)),

@@ -3,13 +3,16 @@
 //! {...}}`, for cadence-spec (../../spec) to serve. The shell never rereads
 //! a file rewritten each tick (Joel, 2026-11-10: "the daemons need to be
 //! the data layer"), so the daemon holds the socket and asks this for the
-//! rows only while Spec is watched, at most once in five minutes.
+//! rows only while Spec is watched, at most once in five minutes but
+//! for one try after a read that stopped.
 //!
 //! A read that finds no figure anywhere, as when the account's records
 //! can't be reached, says nothing of how Joel stands, so it prints nothing
-//! and exits 1, and the daemon keeps the rows it last served (80ECO2,
-//! 2026-11-14, 2768bcbb). Each read says how much processor it took, the
-//! figure 80ECO2 asked to be held under a second.
+//! and exits 1, and the daemon heads Spec unread and serves no rows
+//! until a read makes them; it once kept the rows it last served
+//! (80ECO2, 2026-11-14, 2768bcbb), before a headline could say it was
+//! unread. Each read says how much processor it took, the figure 80ECO2
+//! asked to be held under a second.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -41,7 +44,7 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), Failure> {
     let axes = read(&gather(&folder, &state_home, now_ms() / 1000));
     let ended = if read_nothing(&axes) {
         Err(Failure::new(Exit::Failed, "the axes read nothing")
-            .because("no reading found a figure, so Spec keeps its last rows"))
+            .because("no reading found a figure, so Spec is said unread"))
     } else {
         let made = served::made(&axes, &titles(&quests, &axes), &words);
         println!("{}", json!({"rows": made.rows, "head": made.head}));

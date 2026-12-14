@@ -8,7 +8,9 @@
 //! Where the talk gives none of it, why is said and the read asks
 //! again itself, after twice as long each time, until it comes:
 //! whoever draws the talk keeps no clock for it, and two that
-//! draw one wait alike. A newest stretch said again takes the
+//! draw one wait alike. An ask made while one is still owed is
+//! that same ask tried at once: it counts as a try, and the one
+//! stretch answers both. A newest stretch said again takes the
 //! place of all that was said before it, asks among them: he went
 //! back in the talk, or its log was written anew. Dropped, the
 //! read stops.
@@ -176,7 +178,9 @@ pub enum Said {
     Lacked(Why),
     /// The talk can't be read from its newest, or one that was
     /// read no longer says what it gains. Said once, and the
-    /// talk is tried again until it is read.
+    /// talk is tried again until it is read. A stretch owed of a
+    /// talk that was read goes on being asked for meanwhile, at
+    /// its own pace.
     Stopped(Why),
     /// A talk that stopped, and was kept as it was read, says
     /// what it gains again. One read anew says its newest
@@ -596,6 +600,24 @@ mod tests {
         // Left twice as long thirty times it would never come.
         let (capped, _) = took(30, Duration::from_millis(2));
         assert!(capped < SOON, "no longer than the most: {capped:?}");
+    }
+
+    #[test]
+    fn a_stretch_asked_for_while_it_is_owed_is_tried_at_once_and_comes_the_once() {
+        let mut kept = Some(Kept(VecDeque::new(), None, 2));
+        let open = move || kept.take().map(|kept| (kept, nothing())).ok_or(Why::Absent);
+        // Left to the read alone, it is tried after a minute.
+        let (beat, again) = (Duration::from_millis(1), Duration::from_secs(60));
+        let most = NEVER;
+        let (talk, said) = paced(open, Pace { beat, again, most });
+        assert_eq!(next(&said).0, "newest", "its newest stretch");
+        for _ in 0..3 {
+            talk.earlier();
+        }
+        let heard: Vec<_> = (0..3).map(|_| next(&said).0).collect();
+        assert_eq!(heard, ["lacked", "lacked", "earlier"], "each ask a try");
+        let quiet = said.recv_timeout(QUICK * 40);
+        assert_eq!(quiet, Err(RecvTimeoutError::Timeout), "a stretch an ask");
     }
 
     /// A talk that gives none of the stretch before its newest,

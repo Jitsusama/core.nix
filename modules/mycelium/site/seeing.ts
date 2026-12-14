@@ -25,8 +25,11 @@ interface Held {
   /** The cell opened, and the one the keys hold. */
   readonly open: string | null;
   readonly cursor: string | null;
-  /** The marks that stand while the rest step back; none while every mark stands. */
-  readonly found: ReadonlySet<string> | null;
+  /**
+   * The marks that stand while the rest step back, none while every mark stands: asked
+   * as a draw reads them, since they are worked out of the whole web at each ask.
+   */
+  readonly found: () => ReadonlySet<string> | null;
   /** Whether the outline stands in the map's place. */
   readonly outlined: boolean;
 }
@@ -144,7 +147,7 @@ class Seeing {
     if (web === undefined || places === undefined || frame === undefined) {
       return;
     }
-    const scene = { web, places, frame, view: this.#glide.view, open, found, settled };
+    const scene = { web, places, frame, view: this.#glide.view, open, found: found(), settled };
     stage.draw({ ...scene, cursor: pointer.shown(cursor), bare: bare() });
     map.dataset["state"] = settled ? "settled" : "gliding";
     map.dataset["marks"] = String(stage.shown.size);

@@ -8832,7 +8832,7 @@ pub(crate) mod tests {
         let cutting = |shape: &str, hourly: &str| {
             let mut one = offer(shape, hourly, None, &["work"]);
             one.facts.declared.as_mut().expect("declared").trees = Some(
-                crate::declared::Trees::cut_by("/nix/store/cut/bin/room-world-tree"),
+                crate::declared::Trees::cut_by("/nix/store/cut/bin/worker-world-tree"),
             );
             one
         };
