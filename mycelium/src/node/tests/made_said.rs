@@ -89,12 +89,14 @@ fn starts_kept(shared: &Shared<Memory>) -> usize {
 fn asking_begun(shared: &Shared<Memory>, made: &Made, asking: StartedAgain) {
     let mut inner = shared.lock();
     (inner.starting_again).insert(made.machine.clone(), asking);
+    (inner.makers.asking).insert(made.machine.clone(), made.place.clone());
 }
 
 /// The places a node that asks [`LENDER`] says it sent to be dialled
 /// as it starts with `book`.
 fn places_sent(book: &Book, to_dial: &mpsc::UnboundedSender<(Made, Arc<Notify>)>) -> Vec<String> {
-    redial_standing(book, &[LENDER.to_owned()], &Memory::default(), to_dial)
+    let sent = redial_standing(book, &[LENDER.to_owned()], &Memory::default(), to_dial);
+    sent.into_iter().map(|(_, place)| place).collect()
 }
 
 /// The machines of the makes `dialled` holds, in order, each taken.
