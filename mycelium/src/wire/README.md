@@ -8,6 +8,8 @@ What `../wire.rs` keeps apart from itself for its length:
   socket is asked of them and answers by the word they are to have.
 - `asked.rs`: who asked a start, as the node that counted it says
   it, and how those words are read.
+- `bid.rs`: what the person bids on a change, as a surface asks the
+  node to keep it.
 - `entries.rs`: what is asked of a session's entries and of a recall,
   for this machine and for the machine at a link's other end, and
   what a node says of the entries as its reader says them.

@@ -18,6 +18,12 @@ What `../../wire.rs`'s cases keep apart from themselves for its length:
   who is behind its asker twice, or as no yes or no, is none at
   all, as is a sprout that names its surface twice or as no text,
   where one that names it as nothing names none.
+- `bid.rs`: what a surface asks as the person bids on a change:
+  read as asked and written back the same; no ask with a field left
+  out, with its person or its instant named, or in a mode this node
+  doesn't know. And the bidding the node answers: what the bid said
+  by the same names, its person and its instant with it, written as
+  read.
 - `folders.rs`: what a node says of the folders it keeps, as the
   socket reads its answer and writes it back.
 - `made_said.rs`: a maker's word of a machine it made and the
