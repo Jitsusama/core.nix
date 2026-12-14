@@ -111,6 +111,7 @@ pub(crate) const PRESENCE: Kept = Only(&[
     ("ended", Whole),
     ("footer", Whole),
     ("paused", Whole),
+    ("pausedBy", Whole),
     ("questInfo", Only(&[("short", Whole), ("title", Whole)])),
     ("repo", Whole),
     ("shares", Whole),
