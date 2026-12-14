@@ -7,35 +7,24 @@
 // and goes back down, the puppy's coming, its stand and its leave, and
 // what her plays keep off.
 import QtQuick
+import "Cases.js" as Cases
 import "MarginCat.js" as MarginCat
 import "MarginCatDrawings.js" as Drawings
 import "MarginCatLetters.js" as Letters
 import "MarginCatPlays.js" as Plays
 
 QtObject {
-    // A test that throws ends as a failure, rather than leaving qml running.
+    // Cases.js runs them and keeps each that fails or throws, so qml ends failed on one.
     Component.onCompleted: {
-        try {
-            run();
-        } catch (error) {
-            console.warn(`the test threw: ${error}`);
-            Qt.exit(1);
-        }
-    }
-
-    function run() {
-        const failures = [];
-        const expect = (name, got, want) => {
-            if (JSON.stringify(got) !== JSON.stringify(want))
-                failures.push(`${name}: ${JSON.stringify(got)}, not ${JSON.stringify(want)}`);
-        };
-        lies(expect);
-        sides(expect);
-        leans(expect);
-        rises(expect);
-        duty(expect);
-        seats(expect);
-        plays(expect);
+        const failures = Cases.failed(expect => {
+            lies(expect);
+            sides(expect);
+            leans(expect);
+            rises(expect);
+            duty(expect);
+            seats(expect);
+            plays(expect);
+        });
         for (const failure of failures)
             console.warn(failure);
         Qt.exit(failures.length === 0 ? 0 : 1);

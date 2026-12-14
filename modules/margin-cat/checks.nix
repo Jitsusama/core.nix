@@ -47,6 +47,7 @@ onLinux {
           ./MarginCatStacked.js
           ./MarginCatTiles.js
           ./MarginCatWays.js
+          ./tests/Cases.js
           ./tests/Seated.js
           ./tests/margin-cat.qml
           ./tests/margin-cat-chases.qml
