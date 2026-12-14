@@ -8,7 +8,11 @@
 //!
 //! One name more is the acting name, on which the server serves only what
 //! Nix built (files.rs) and never a document a session wrote, so that a
-//! browser gives a page there an origin no document shares.
+//! browser gives a page there an origin no document shares. The origin a
+//! feed's handshake says then tells a page that may act from every other,
+//! which is the first thing the gate asks of an act (gate.rs). A browser
+//! can't forge an origin; any process here that reaches the port can say
+//! any.
 
 /// The names and port a request must name the server by.
 #[derive(Debug, Clone)]
@@ -18,6 +22,9 @@ pub struct Door {
     acting: Option<String>,
     port: u16,
 }
+
+/// Why no page may act on a server given no acting name.
+const NAMELESS: &str = "no page may act: this server is given no name for those that may";
 
 impl Door {
     /// A door for the server reached by `names` on `port`.
@@ -61,9 +68,16 @@ impl Door {
             .is_some_and(|host| self.hosts(host))
     }
 
-    /// Why the page a WebSocket's `Origin` names may not act.
-    pub fn bars(&self, _origin: &str) -> Option<String> {
-        None
+    /// Why the page a WebSocket's `Origin` names may not act, in the words
+    /// it is refused in, or none where the acting name served it.
+    pub fn bars(&self, origin: &str) -> Option<String> {
+        let acting = self.acting.as_deref().ok_or(NAMELESS);
+        let page = acting.map(|name| format!("http://{name}:{}", self.port));
+        match page {
+            Ok(page) if page.eq_ignore_ascii_case(origin) => None,
+            Ok(page) => Some(format!("only a page at {page} may act")),
+            Err(nameless) => Some(nameless.to_owned()),
+        }
     }
 
     /// Where `path` is on the first of the plain names, which serve the

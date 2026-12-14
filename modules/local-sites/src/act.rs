@@ -1,23 +1,54 @@
-//! An act a page may ask done, and the steer the node is asked for it.
+//! An act: the one thing a page may ask done. A page names an act from
+//! the closed list here, the session it is for by its address, and words
+//! where the act is a talk; the gate decides whether it may (gate.rs), and
+//! the steer the node is asked is written here whole, as the launcher's
+//! daemon writes its own (modules/agents/src/acts.rs), so nothing a page
+//! says beyond those three reaches the node: no `from`, no `by`, no steer
+//! of its own making. The node takes the server for the person's own
+//! login, so each steer says it is from him, and what a page is answered
+//! tells an act never sent from one sent and unanswered, which may have
+//! gone.
 
 use std::fmt;
 use std::time::Duration;
 
 use serde_json::{Value, json};
 
-/// Every act a feed may take for a page.
+/// Every act a feed may take for a page: each a steer the node knows by
+/// the same name, but a talk, which is words. Not `answer`, which names
+/// what it answers by a field no record a page reads holds yet, and none
+/// of the steers that move a session or its work (`carry`, `move`,
+/// `fill`).
 pub const ACTS: [&str; 7] = ["pause", "resume", "wake", "park", "stop", "close", TALK];
 
 /// The act that says words to a session.
 pub const TALK: &str = "talk";
 
-/// The most bytes a talk's words may be.
+/// The act that carries only when it was asked and by whom.
+const PARK: &str = "park";
+
+/// Who every steer written here is from, in the word the launcher's
+/// daemon says, which the node reads as the person.
+const PERSON: &str = "joel";
+
+/// The most bytes a talk's words may be. The node holds a steer's words
+/// to no length (`Steer::new` in mycelium/src/steer.rs counts none, and a
+/// line of its daemon interface is read to its end), so the bound is the
+/// server's own: the most the node gives a value it does bound, a
+/// secret's (`VALUE_MOST` in mycelium/src/wire.rs), which is far past
+/// what a person types into a page.
 pub const TALK_MOST: usize = 64 * 1024;
 
-/// How long the node has to take the connection and answer an act.
+/// How long the node has, from the ask, to take the connection and answer
+/// an act, as the launcher's daemon gives it: the page waits on the
+/// answer to say what happened, and the node answers one in milliseconds.
 pub const PATIENCE: Duration = Duration::from_secs(5);
 
-/// An act the gate passed.
+/// The most characters of the node's own words a page is told.
+const WORDS: usize = 200;
+
+/// An act the gate passed: its name, one of [`ACTS`], the address of the
+/// session it is for, in capitals, and a talk's words.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Act {
     pub name: &'static str,
@@ -26,30 +57,106 @@ pub struct Act {
 }
 
 impl Act {
-    /// What the node is asked for the act at `now`, and its talk's id.
-    pub fn steer(&self, _now: u128) -> (Value, Option<String>) {
-        (Value::Null, None)
+    /// What the node is asked for the act at `now`, milliseconds since the
+    /// epoch, and the id of the talk it opens, where it is one. A park
+    /// says when it was asked and nothing more, or the node refuses it;
+    /// a talk goes under an id of its own, by which what became of its
+    /// words is found.
+    pub fn steer(&self, now: u128) -> (Value, Option<String>) {
+        let (steer, talk) = match (self.name, &self.text) {
+            (TALK, Some(text)) => {
+                let id = format!("talk-{now}");
+                (json!({"text": text, "id": id, "from": PERSON}), Some(id))
+            }
+            (PARK, _) => {
+                let seconds = i64::try_from(now / 1000).unwrap_or(i64::MAX);
+                let at = terminal_kit::time::rfc3339(seconds);
+                (json!({"act": PARK, "at": at, "from": PERSON}), None)
+            }
+            (name, _) => (json!({"act": name, "from": PERSON}), None),
+        };
+        let asked = json!({"ask": "steer", "address": self.address, "steer": steer});
+        (asked, talk)
     }
 
-    /// What the page is answered under its `id` for the act.
-    pub fn answer(&self, _id: &Value, _talk: Option<&str>, _said: Result<Value, Missed>) -> Value {
-        Value::Null
+    /// What the page is answered under its `id` for the act, whose talk
+    /// went under `talk`, from what the node `said`: `acted` with the
+    /// machine the steer was put on, or an error saying why not.
+    pub fn answer(&self, id: &Value, talk: Option<&str>, said: Result<Value, Missed>) -> Value {
+        let error = |code, why: &str| daemon_serve::asks::error(id, code, why);
+        let said = match said {
+            Ok(said) => said,
+            Err(missed) => return error(missed.code(), &missed.to_string()),
+        };
+        if let Some(refused) = said.get("error") {
+            let named = |part| refused.get(part).and_then(Value::as_str);
+            let why = named("message").or_else(|| named("code"));
+            let why: String = why
+                .unwrap_or("it gave no reason")
+                .chars()
+                .take(WORDS)
+                .collect();
+            return error("node-refused", &why);
+        }
+        let Some(steered) = said.get("steered") else {
+            return error(
+                "unanswered",
+                &Missed::sent("the node's answer said neither that it steered nor why not")
+                    .to_string(),
+            );
+        };
+        let mut acted = json!({
+            "act": self.name,
+            "address": self.address,
+            "machine": steered.get("machine").and_then(Value::as_str),
+        });
+        if let Some(talk) = talk {
+            acted["talk"] = json!(talk);
+        }
+        json!({"id": id, "acted": acted})
     }
 }
 
-/// Why the node gave an act no answer.
+/// Why the node gave an act no answer, and whether the steer had been
+/// sent it by then, so it may have been put.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Missed;
+pub struct Missed {
+    sent: bool,
+    why: String,
+}
 
 impl Missed {
-    /// The steer never left.
-    pub fn unsent(_why: impl fmt::Display) -> Self {
-        Self
+    /// The steer never left: nothing was written to the node.
+    pub fn unsent(why: impl fmt::Display) -> Self {
+        Self {
+            sent: false,
+            why: why.to_string(),
+        }
     }
 
     /// The steer was written to the node, which then gave no answer.
-    pub fn sent(_why: impl fmt::Display) -> Self {
-        Self
+    pub fn sent(why: impl fmt::Display) -> Self {
+        Self {
+            sent: true,
+            why: why.to_string(),
+        }
+    }
+
+    /// The code a page is told it by, as the launcher's daemon names the
+    /// two (modules/agents/src/acts.rs).
+    fn code(&self) -> &'static str {
+        if self.sent { "unanswered" } else { "unsteered" }
+    }
+}
+
+impl fmt::Display for Missed {
+    fn fmt(&self, to: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let how = if self.sent {
+            "sent, no answer, so it may have gone"
+        } else {
+            "never sent"
+        };
+        write!(to, "{how}: {}", self.why)
     }
 }
 

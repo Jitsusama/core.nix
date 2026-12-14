@@ -2,8 +2,8 @@
 //! browser reaches it by, the acting name beside them, the folder of
 //! documents sessions write, the folders Nix built that it serves at
 //! their own paths, and each feed a page may read, with the kinds and
-//! fields that feed may show. One JSON file written by Nix, so nothing a
-//! page asks can widen it.
+//! fields that feed may show and the acts it takes. One JSON file written
+//! by Nix, so nothing a page asks can widen it.
 
 use std::collections::BTreeMap;
 use std::net::SocketAddr;
@@ -12,6 +12,8 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use serde_json::Value;
+
+use crate::act::ACTS;
 
 /// Everything the server serves, as its module declared it.
 #[derive(Debug, Clone)]
@@ -24,7 +26,7 @@ pub struct Config {
     pub names: Vec<String>,
     /// The acting name, such as `live.localhost`, apart from `names`:
     /// nothing a session wrote is served under it, so its pages share an
-    /// origin with no document.
+    /// origin with no document. No page may act where none is named.
     pub acting: Option<String>,
     /// The folder of documents sessions write, served below every mount.
     pub documents: PathBuf,
@@ -48,7 +50,8 @@ pub struct Feed {
     /// past that on a machine, which the module's `silent` names, and for
     /// a test, which can't wait the server's time out.
     pub silent: Option<Duration>,
-    /// The acts a page may ask of its daemon.
+    /// The acts a page the acting name served may ask of its daemon, each
+    /// one of [`ACTS`]; a feed naming none takes no act.
     pub acts: Vec<String>,
 }
 
@@ -211,11 +214,22 @@ fn feed_of(name: &str, said: &Value, runtime: Option<&Path>) -> Result<Feed, Str
         })
         .transpose()?
         .map(Duration::from_millis);
+    let acts = said.get("acts").filter(|acts| !acts.is_null());
+    let acts = acts
+        .map(|acts| words(Some(acts)).ok_or_else(|| format!("feed {name}'s acts aren't names")))
+        .transpose()?
+        .unwrap_or_default();
+    if let Some(other) = acts.iter().find(|act| !ACTS.contains(&act.as_str())) {
+        return Err(format!(
+            "feed {name}'s acts names {other}, which is none of {}",
+            ACTS.join(", ")
+        ));
+    }
     Ok(Feed {
         socket,
         kinds,
         silent,
-        acts: Vec::new(),
+        acts,
     })
 }
 

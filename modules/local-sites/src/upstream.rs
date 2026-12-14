@@ -38,7 +38,11 @@
 //! An ask asked once waits for its daemon on a thread of its own too
 //! (page.rs), which a socket that takes no connection holds for as long
 //! as it takes none: so only [`ASKS`] of them wait on one feed's daemon
-//! at a time, and the next is told so at once.
+//! at a time, and the next is told so at once. An act a page asks (act.rs)
+//! waits the same way and counts among them. While one waits for its
+//! daemon's answer, a second for the same session is refused, so a press
+//! made twice steers once; and each is given a millisecond of its own to
+//! name a talk by.
 //!
 //! A page is told three things, each a JSON line carrying its watch's id:
 //! the daemon's own `records`, `changed` and `gone`, trimmed to what the
@@ -199,7 +203,7 @@ impl Followed {
 }
 
 /// Now, in milliseconds since the epoch, as a page is told a `since`.
-fn now() -> u128 {
+pub fn now() -> u128 {
     let now = SystemTime::now().duration_since(UNIX_EPOCH);
     now.map_or(0, |now| now.as_millis())
 }
@@ -211,13 +215,17 @@ type Named = (String, String);
 pub type Leave = Arc<()>;
 
 /// Every daemon watch the server holds, by feed and kind, the one clock
-/// their tries are timed by, and the leave each feed gives its asks.
+/// their tries are timed by, the leave each feed gives its asks, the acts
+/// that wait on a daemon, by its socket and the session's address, and
+/// the last millisecond an act was given.
 #[derive(Debug)]
 pub struct Upstreams {
     followed: Mutex<BTreeMap<Named, Arc<Mutex<Followed>>>>,
     next: Mutex<u64>,
     clock: Arc<Clock>,
     asks: Mutex<BTreeMap<String, Leave>>,
+    acts: Mutex<BTreeMap<(PathBuf, String), Leave>>,
+    acted: Mutex<u128>,
 }
 
 impl Upstreams {
@@ -232,6 +240,8 @@ impl Upstreams {
             next: Mutex::default(),
             clock: Clock::start()?,
             asks: Mutex::default(),
+            acts: Mutex::default(),
+            acted: Mutex::default(),
         })
     }
 
@@ -245,14 +255,26 @@ impl Upstreams {
     }
 
     /// Leave to ask the daemon at `socket` to act on the session at
-    /// `address`.
-    pub fn leave_to_act(&self, _socket: &Path, _address: &str) -> Option<Leave> {
-        Some(Leave::default())
+    /// `address`, held until that act is answered, or none while another
+    /// act for the same session still waits on its answer.
+    pub fn leave_to_act(&self, socket: &Path, address: &str) -> Option<Leave> {
+        let mut acts = self.acts.lock().unwrap_or_else(PoisonError::into_inner);
+        // An act answered has let its leave go, and is forgotten here.
+        acts.retain(|_, leave| Arc::strong_count(leave) > 1);
+        let named = (socket.to_owned(), address.to_owned());
+        if acts.contains_key(&named) {
+            return None;
+        }
+        Some(Arc::clone(acts.entry(named).or_default()))
     }
 
-    /// The millisecond an act asked at `now` is given.
+    /// The millisecond an act asked at `now`, milliseconds since the
+    /// epoch, is given: `now`, or the first after the last given, so no
+    /// two talks this server opens go under one id.
     pub fn acted_at(&self, now: u128) -> u128 {
-        now
+        let mut last = self.acted.lock().unwrap_or_else(PoisonError::into_inner);
+        *last = now.max(last.saturating_add(1));
+        *last
     }
 
     /// A number no reader or watch of this server has been given.

@@ -14,7 +14,11 @@
 # never sees. It answers only its own names on loopback and opens a feed
 # only to its own pages. Under one name more, live.localhost, it serves
 # the mounts and the feeds alone, never a document or the home, so a page
-# there shares its origin with nothing a session wrote.
+# there shares its origin with nothing a session wrote. Only such a page
+# may ask a feed to act, and only an act the feed names (acts); no feed
+# here names one yet. A browser can't say another page's origin, but any
+# process on this machine that reaches the port can, so an act is as open
+# as the port is.
 #
 # The home is built from sites.json, a row per site, which sessions write:
 # home/home.py writes the list, its llms.txt and Markdown twin, and each
@@ -193,6 +197,30 @@ let
           which refuses a time outside them as it starts.
         '';
       };
+      acts = lib.mkOption {
+        type = lib.types.listOf (
+          lib.types.enum [
+            "pause"
+            "resume"
+            "wake"
+            "park"
+            "stop"
+            "close"
+            "talk"
+          ]
+        );
+        default = [ ];
+        description = ''
+          The acts a page may ask the feed's daemon to do to a session, named
+          by its address: each of these but talk as the steer of its name,
+          and talk as words said to it. The server writes each as a steer
+          from Joel (src/act.rs), so a feed naming any lets a page steer his
+          sessions as he does. Only a page on the acting name,
+          http://${acting}:${toString port}, may ask one, since no document is
+          served there; a page on any other name is refused, as is every
+          act on a feed that names none.
+        '';
+      };
     };
   };
   root = "%h/.local/share/jitsusama/sites";
@@ -347,8 +375,9 @@ in
     default = { };
     description = ''
       The daemons a page may read live, each at /feed/<name>, with the
-      kinds and fields of each it may read. A page reads and never acts:
-      the server passes only hello, get, list, watch, unwatch and health.
+      kinds and fields of each it may read. The server passes only hello,
+      get, list, watch, unwatch and health, and, from a page on the acting
+      name alone, an act the feed names in its acts.
     '';
   };
 

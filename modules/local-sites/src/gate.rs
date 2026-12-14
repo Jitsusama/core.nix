@@ -1,9 +1,22 @@
-//! What a page may ask a feed. A page reads and never acts: of the daemon
-//! interface (docs/daemons.md) it may say `hello`, `get`, `list`, `watch`,
-//! `unwatch` and `health`, and only of the kinds and fields its feed
-//! declares. Anything else is answered with an error naming why, rather
-//! than passed on, so no page can steer a session or update a machine
-//! through a daemon that would let a local client do so.
+//! What a page may ask a feed. Every page reads: of the daemon interface
+//! (docs/daemons.md) it may say `hello`, `get`, `list`, `watch`, `unwatch`
+//! and `health`, and only of the kinds and fields its feed declares. One
+//! ask more is the server's own, `act`: an act from the closed list its
+//! feed declares, the address of the session it is for, and a talk's
+//! words. It is passed only for a page the acting name served, by the
+//! origin its feed's handshake said (door.rs), on a feed that takes that
+//! act, for an address of an address's shape, and a talk with words short
+//! enough; each is asked in that order and refused in its own words. What
+//! is passed is those three and nothing else of the page's line, and the
+//! server writes the steer itself (act.rs). Anything else is answered
+//! with an error naming why, rather than passed on, so no page can update
+//! a machine, carry a session or say whom a steer is from through a
+//! daemon that would let a local client do so.
+//!
+//! The origin tells a page from a document only in a browser. Any process
+//! on this machine that reaches the server's port can say any origin, so
+//! an act is as open as the port is: what the gate stops is a document a
+//! session wrote, and a page elsewhere, acting through Joel's browser.
 
 use serde_json::{Value, json};
 
@@ -26,14 +39,15 @@ pub enum Passed {
     Unwatch { id: Value },
     /// An ask the daemon answers once, as it's to be sent.
     Once { id: Value, asked: Value },
-    /// An act the page may ask.
+    /// An act the page may ask, for the server to write as a steer.
     Act { id: Value, act: Act },
     /// Refused, with the answer saying why.
     Refused(Value),
 }
 
-/// What a page's line `line` comes to on `feed`.
-pub fn pass(feed: &Feed, _barred: Option<&str>, line: &str) -> Passed {
+/// What a page's line `line` comes to on `feed`, for a page that `barred`
+/// bars from acting, in the words it says, or that nothing bars.
+pub fn pass(feed: &Feed, barred: Option<&str>, line: &str) -> Passed {
     let Ok(said) = serde_json::from_str::<Value>(line) else {
         return Passed::Refused(error(
             &Value::Null,
@@ -104,13 +118,81 @@ pub fn pass(feed: &Feed, _barred: Option<&str>, line: &str) -> Passed {
                 },
             }
         }
+        "act" => match act(feed, barred, &said) {
+            Ok(act) => Passed::Act { id, act },
+            Err(why) => Passed::Refused(error(&id, "refused", &why)),
+        },
         "" => Passed::Refused(error(&id, "not-an-ask", "a line names its ask")),
         other => Passed::Refused(error(
             &id,
             "refused",
-            &format!("a page reads and never acts, so it can't ask {other}"),
+            &format!("a page reads, and acts only by the ask `act`, so it can't ask {other}"),
         )),
     }
+}
+
+/// The most letters an address has, as the launcher's daemon holds one
+/// (modules/agents/src/address.rs) and the kit reads one (kit/cell.ts).
+const ADDRESS_MOST: usize = 12;
+
+/// The act `said` asks, where the page may ask it of `feed`, or why not:
+/// the first of who asks, what the feed takes, whom it is for and what a
+/// talk says that doesn't hold. Only the act's name, its address and a
+/// talk's words are read, so nothing else `said` holds is passed on.
+fn act(feed: &Feed, barred: Option<&str>, said: &Value) -> Result<Act, String> {
+    if let Some(why) = barred {
+        return Err(why.to_owned());
+    }
+    if feed.acts.is_empty() {
+        return Err("this feed takes no act".to_owned());
+    }
+    let named = said.get("act").and_then(Value::as_str);
+    let Some(name) = ACTS.into_iter().find(|act| Some(*act) == named) else {
+        return Err(format!(
+            "an act is one of {}, named as `act`",
+            ACTS.join(", ")
+        ));
+    };
+    if !feed.acts.iter().any(|act| act == name) {
+        return Err(format!("this feed takes no {name}"));
+    }
+    let address = match said.get("address") {
+        Some(Value::String(address)) if !address.is_empty() => address,
+        None | Some(Value::Null | Value::String(_)) => {
+            return Err(format!("{name} names the session it's for, as `address`"));
+        }
+        Some(_) => return Err(misshaped(name)),
+    };
+    if address.len() > ADDRESS_MOST || !address.bytes().all(|byte| byte.is_ascii_alphanumeric()) {
+        return Err(misshaped(name));
+    }
+    let text = said.get("text").and_then(Value::as_str);
+    let text = match text.filter(|_| name == TALK) {
+        Some(text) if text.trim().is_empty() => None,
+        Some(text) if text.len() > TALK_MOST => {
+            let long = text.len();
+            return Err(format!(
+                "a talk says {TALK_MOST} bytes at most, and this says {long}"
+            ));
+        }
+        said => said,
+    };
+    if name == TALK && text.is_none() {
+        return Err("a talk has words to say, as `text`".to_owned());
+    }
+    Ok(Act {
+        name,
+        address: address.to_ascii_uppercase(),
+        text: text.map(str::to_owned),
+    })
+}
+
+/// Why `name` isn't asked for an address that has no address's shape.
+fn misshaped(name: &str) -> String {
+    format!(
+        "{name} names an address out of shape: one is ASCII letters and digits, \
+         {ADDRESS_MOST} at most"
+    )
 }
 
 /// A record trimmed to what its feed shows of its kind: nothing of a kind

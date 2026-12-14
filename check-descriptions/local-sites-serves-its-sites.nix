@@ -6,6 +6,12 @@
   daemon, serves on its acting name only what Nix built and each feed, sending a document's
   path and the home to the first plain name, and forbids the framing of every answer there,
   even one it has no thread for, and of none on a plain name,
+  refuses an act from a page on a plain name, which still reads, and on a feed that names
+  none, sends each of the seven acts a page on the acting name asks as the steer it writes
+  itself, with nothing else the page said, refuses a second act for a session while the first
+  waits, tells an act never sent from one sent and unanswered, each within five seconds,
+  tells the node's own refusal with its why, counts an act among the asks a daemon may keep
+  waiting, tells an act it has no thread for so,
   says a missing daemon broken with why, through an outage whose reason changes tells
   each page the new reason once, since the first break, and a page that joins the reason as it
   then stands, holds back a reason that changes again inside ten seconds of the last, and says

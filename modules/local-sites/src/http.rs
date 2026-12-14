@@ -29,7 +29,7 @@ use tungstenite::handshake::server::{ErrorResponse, Request, Response};
 use crate::config::{Config, Feed};
 use crate::door::Door;
 use crate::files::{self, Found};
-use crate::page;
+use crate::page::{self, Opened};
 use crate::upstream::Upstreams;
 
 /// The most a request's head may hold.
@@ -166,6 +166,9 @@ pub fn unthreaded(server: &Server, mut stream: TcpStream) {
 
 fn open(server: &Server, asker: Asker, (name, feed): (&String, &Feed)) {
     let door = &server.door;
+    // Why the page may not act, kept from the origin its handshake says,
+    // which is all the gate is told of who asks.
+    let mut barred = None;
     let unframed = |headers: &mut tungstenite::http::HeaderMap| {
         if asker.acting {
             let policy = tungstenite::http::HeaderValue::from_static(UNFRAMED.1);
@@ -181,7 +184,8 @@ fn open(server: &Server, asker: Asker, (name, feed): (&String, &Feed)) {
             .headers()
             .get("origin")
             .and_then(|origin| origin.to_str().ok());
-        if origin.is_some_and(|origin| door.admits(origin)) {
+        if let Some(origin) = origin.filter(|origin| door.admits(origin)) {
+            barred = door.bars(origin);
             unframed(response.headers_mut());
             Ok(response)
         } else {
@@ -193,7 +197,8 @@ fn open(server: &Server, asker: Asker, (name, feed): (&String, &Feed)) {
         }
     };
     if let Ok(socket) = tungstenite::accept_hdr(asker.stream, admitted) {
-        page::serve(socket, name, feed, &server.upstreams);
+        let opened = Opened { name, feed, barred };
+        page::serve(socket, &opened, &server.upstreams);
     }
 }
 
