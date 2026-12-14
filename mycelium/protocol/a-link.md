@@ -1338,7 +1338,7 @@ The lines are:
    on, which no worker by its way in is sent: `paused`, of `usage`
    only `turns.last.at`, when the session's last turn ended, and
    with a stub its `waits`. A worker machine's node counts a team's
-   stuck by the first, dates an idle lane by the second and tells none
+   paused by the first, dates an idle lane by the second and tells none
    idle that waits, each of a lane its own book says one of its
    cells started or owns, which is more than the teller can know
    works with that machine; and a hub on one worker machine starts lanes

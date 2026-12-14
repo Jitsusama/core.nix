@@ -115,12 +115,20 @@ without regard to case: the living sessions answering to it as
 its `title` as a served `quest` names it (else its lead's), the name it
 goes by in the swarm as `swarm` where that quest gives one, the team it
 sits `within` by its lead's orchestrator, and `counts` of its members
-as `needs-you` (wanting their person), `stuck` (paused or parked),
-`moving` and `quiet`. Its `worst` is the worst of its own and of every
-team within it. Its `bridges` are repositories another team's sessions
-work in too, its `liaisons` its sessions hearing another team's
-`orchestration.<address>` group, and `landed` its newest landing. A
-session answering to nobody and leading nothing is in no team.
+as `needs-you` (wanting their person), `stuck` (parked by a hold
+while its record says it runs), `paused` (its person, or a cell for
+them, paused it, as its presence says by a `state` of `paused`, or by
+`paused` true, which one that parked since says beside its `state` of
+`parked`), `moving` and `quiet`, one that runs and wants its person
+counted `needs-you` though it is paused. A session that parked while
+paused stays a member, counted `paused`: on the node's own machine
+while a hold is left to wake it, on any other by its presence's word.
+Its `worst` is the worst of its own and of every team within it,
+`paused` after `stuck` and before `moving`. Its `bridges` are
+repositories another team's sessions work in too, its `liaisons` its
+sessions hearing another team's `orchestration.<address>` group, and
+`landed` its newest landing. A session answering to nobody and leading
+nothing is in no team.
 
 The `network` kind holds each network of the realm, keyed by its name
 as the mesh names its group, such as `repo.skiff` or `machines`, made
@@ -143,7 +151,8 @@ lives; its `glyph` where its team says one, the network
 it is `within`, its `cells` and the `machines` they run on, the
 machines' own network's `builders` beside its machines, a network of
 ties' `bridges`, and `counts` of its sessions as `needs-you`, `stuck`,
-`moving`, `quiet`, `dormant` and `unreachable`. A network of ties is
+`paused`, `moving`, `quiet`, `dormant` and `unreachable`, each as its
+cell stands, so `stuck` counts none. A network of ties is
 each `woven` record two sessions or more of the realm's, dormant ones
 among them, are in, named
 `ties.<name>` where no other network has that name, holding only
@@ -280,8 +289,9 @@ when the person can, or `alert`, a look now; it names no ink, which
 is the viewer's to choose, and buys no place, a part giving way by
 its rank alone; one with any other key or any other tone, or past a
 bound, is not said at all, and its cell says the rest
-as it would), `standing` (`needs-you`, `stuck`, `moving`, `quiet`,
-`dormant` or `unreachable`: a session whose record's `state` is
+as it would), `standing` (`needs-you`, `paused`, `moving`, `quiet`,
+`dormant` or `unreachable`, and never `stuck`, which a team's
+`counts` alone say: a session whose record's `state` is
 `unreachable`, and whose presence says no `ended`, stands
 `unreachable` whether it ran or had parked, since no wake reaches it
 and nothing says how it stands there; beside it the cell says
@@ -290,8 +300,22 @@ out where it bears none, or one that is no whole number or no time,
 and `parked`, true and said only of such a session that had parked;
 a list of cells drawn says `out of reach` on such a cell's line,
 while the tables head no column for it and `--standing` names no
-`unreachable`; `unreachable_since` and `parked` change while a cell
-lives, as `standing` does), `doing`, `asks`, `asked` (the whole
+`unreachable`; a session in reach whose presence says it is paused,
+by either word a team reads, stands `paused`, one that runs and
+wants its person `needs-you` first, and one that parked while paused
+`paused` and not `dormant`; one standing `paused` says as its `doing`
+what it was at, where it says; however such a cell stands it says
+`paused`, true and said of no other cell, so a reader offers a
+resume by that key and not by `standing`; beside it the cell says
+`paused_by`, the address in upper case of the cell that paused it,
+left out where its person did and where its presence's `pausedBy` is
+no address or the node was told none, as of a session a link told it
+as a stub, and `parked`, true and said only of one that parked
+since; a list of cells drawn says `paused` on the line of a cell
+standing so, while the tables head no column for it, and
+`--standing` takes `paused`; `unreachable_since`, `paused`,
+`paused_by` and `parked` change while a cell lives, as `standing`
+does), `doing`, `asks`, `asked` (the whole
 text its want asks in, where the session says one: its lines and
 paragraphs kept, nothing else that steers a terminal, cut past 4096
 characters to end in a space and `[...]`), `repo`,
