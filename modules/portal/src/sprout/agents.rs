@@ -1,20 +1,41 @@
 //! New work asked of the agents daemon, where one listens: the
 //! launcher's daemon asks the node for a start as Joel's own, and
 //! says to the node which of his surfaces asked, which it reads of
-//! its asker from the kernel and takes no asker's word for. The
-//! window asks it nothing yet: the cases here say what it is to
-//! ask and how each answer is to be read, and until it does every
-//! start is the node's command's to ask.
+//! its asker from the kernel and takes no asker's word for. A start
+//! asked by the node's command says no surface, and reads as his
+//! only by what he then types to its session (Joel, 14 December
+//! 2026, of his window: "we should really use pi as an API that
+//! ostiole and mycelium and my entire OS engage with"). So the
+//! window asks the daemon first, on the socket its unit makes under
+//! the login's runtime folder, one line of JSON each way, and the
+//! command only where the daemon isn't there to ask.
+//!
+//! Not there is: no runtime folder, as on a Mac; nothing listening;
+//! a daemon with no such ask, or one that keeps it for the launcher;
+//! a daemon that doesn't take this window for a surface of his,
+//! runs no node, or runs another realm's. So is a window started
+//! with a node's socket, since the daemon asks only its own node,
+//! and a place spelled as the daemon takes none: it takes a whole
+//! path or one plain word, and the command reads a repository
+//! named by its host and a folder below his home as well.
+//!
+//! Once the daemon has the line, the work is its to answer for and
+//! is never asked again by the command, whatever follows: a daemon
+//! that says the node gave it no answer in time, one that hangs up
+//! and one that says nothing in time may each have started it, and
+//! a second ask could start it twice. The line then says what the
+//! command's own silence says: that it may have started, and what
+//! lists it once it has.
 
 use std::ffi::OsString;
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, ErrorKind, Write};
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
-use super::{LISTED, Road, Sprout, Started};
+use super::{LISTED, Road, Sprout, Started, begun, judged, unsprouted};
 use crate::cells::Asks;
 use crate::folders;
 
@@ -26,6 +47,28 @@ const SOCKET: &str = "daemons/agents.sock";
 /// first, and then says the node was silent; this is a little past
 /// that, so its word comes before the window stops waiting.
 pub(super) const ANSWERS: Duration = Duration::from_secs(500);
+
+/// How long the daemon has to take the line.
+const TAKES: Duration = Duration::from_secs(5);
+
+/// The number the ask bears, which its answer says back.
+const ID: u64 = 1;
+
+/// The daemon's codes for an ask it didn't send its node, each of
+/// which leaves the work the command's to ask.
+const ABSENT: [&str; 4] = ["unknown-ask", "unproved", "no-node", "other-realm"];
+
+/// What a daemon from before it took the window's asks says of one,
+/// under the code it refuses a start by (the agents daemon's
+/// asker.rs): it asked its node nothing.
+const LAUNCHERS: &str = "only the launcher starts new work here";
+
+/// The daemon's code for a start it or its node refused.
+const UNSPROUTED: &str = "unsprouted";
+
+/// The daemon's code for a node it wrote to that gave no line in
+/// time.
+const UNANSWERED: &str = "unanswered";
 
 /// What follows, on the line, each way the daemon may have started
 /// the work and not said so.
@@ -48,11 +91,124 @@ pub(super) fn listens(runtime: Option<OsString>) -> Option<PathBuf> {
     Some(folders::named(runtime)?.join(SOCKET))
 }
 
+/// Whether `place` is one plain word, as the daemon takes a place's
+/// name (its sprout.rs): letters, figures, `-`, `_` and `.`, opening
+/// with no `-` and not dots alone.
+fn plain(place: &str) -> bool {
+    let lettered = |byte: u8| byte.is_ascii_alphanumeric() || b"-_.".contains(&byte);
+    let dots = place.bytes().all(|byte| byte == b'.');
+    !place.starts_with('-') && !dots && place.len() <= 200 && place.bytes().all(lettered)
+}
+
+/// The line that asks the daemon for `sprout`, of the realm the
+/// window reads its cells from, on a cloud machine as the command
+/// is asked for it.
+///
+/// # Errors
+///
+/// Why it is no ask of the daemon's: a node's socket was given, or
+/// the place is spelled as the daemon takes none.
+fn request(asks: Asks, sprout: &Sprout) -> Result<Value, String> {
+    if asks.socket.is_some() {
+        return Err("the window was given a node's socket, and agents asks its own node".into());
+    }
+    let mut ask = json!({"id": ID, "ask": "sprout", "text": sprout.words, "needs": ["cloud"]});
+    if let Some(place) = sprout.place.as_deref() {
+        if !place.starts_with('/') && !plain(place) {
+            return Err(format!(
+                "agents takes a place as a whole path or one plain word, and {place} is neither"
+            ));
+        }
+        ask["folder"] = json!(place);
+    }
+    if let Some(realm) = asks.realm {
+        ask["realm"] = json!(realm);
+    }
+    Ok(ask)
+}
+
+/// The line's parts for work the daemon took and may have started,
+/// `said` being what is known of it.
+fn unknown(said: String) -> Asked {
+    Asked::Answered(Err(vec![said, MAYBE.to_owned(), LISTED.to_owned()]))
+}
+
 /// Asks the daemon listening at `socket` to have `sprout` started,
 /// which it has `within` to answer.
 pub(super) fn ask(socket: Option<&Path>, asks: Asks, sprout: &Sprout, within: Duration) -> Asked {
-    let _unasked = (socket, asks, sprout, within);
-    Asked::Absent("the window asks agents nothing yet".to_owned())
+    let Some(socket) = socket else {
+        return Asked::Absent("no runtime folder is named for agents to listen in".into());
+    };
+    let request = match request(asks, sprout) {
+        Ok(request) => request,
+        Err(why) => return Asked::Absent(why),
+    };
+    let mut stream = match UnixStream::connect(socket) {
+        Ok(stream) => stream,
+        Err(why) => return Asked::Absent(format!("agents isn't at {}: {why}", socket.display())),
+    };
+    // A line it didn't take whole is no ask: nothing reads half of one.
+    let sent = stream.set_write_timeout(Some(TAKES));
+    if let Err(why) = sent.and_then(|()| writeln!(stream, "{request}")) {
+        return Asked::Absent(format!("agents took no line: {why}"));
+    }
+    answered(stream, sprout.place.as_deref(), within)
+}
+
+/// What the daemon answers the ask on `stream`, having `within` to:
+/// the first line that bears the ask's number, whatever else it
+/// says before.
+fn answered(stream: UnixStream, place: Option<&str>, within: Duration) -> Asked {
+    let until = Instant::now() + within;
+    let late = || unknown(format!("agents hasn't answered in {} s", within.as_secs()));
+    let mut lines = BufReader::new(stream);
+    // Kept across reads: a line may come in parts, a wait between.
+    let mut line = String::new();
+    loop {
+        let left = until.saturating_duration_since(Instant::now());
+        if left.is_zero() || lines.get_ref().set_read_timeout(Some(left)).is_err() {
+            return late();
+        }
+        match lines.read_line(&mut line) {
+            Ok(0) => return unknown("agents hung up before it answered".to_owned()),
+            Ok(_) => {}
+            Err(why) if matches!(why.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) => {
+                return late();
+            }
+            Err(why) => return unknown(format!("agents couldn't be heard: {why}")),
+        }
+        let said = serde_json::from_str::<Value>(&line).unwrap_or_default();
+        if said["id"] == json!(ID) {
+            return read(&said, place);
+        }
+        line.clear();
+    }
+}
+
+/// What the daemon's answer says of work asked into `place`: a
+/// start, as the node said it whole; that the daemon asked its node
+/// nothing; or a refusal, the node's read as the command's is.
+fn read(said: &Value, place: Option<&str>) -> Asked {
+    if let Some(begun) = begun(&said["sprouted"], Road::Agents) {
+        return Asked::Answered(Ok(begun));
+    }
+    let error = &said["error"];
+    let code = error["code"].as_str().unwrap_or_default();
+    let message = error["message"].as_str().unwrap_or_default();
+    if ABSENT.contains(&code) || (code == UNSPROUTED && message == LAUNCHERS) {
+        return Asked::Absent(format!("agents answered {code}: {message}"));
+    }
+    if code == UNANSWERED {
+        return unknown("the node hasn't answered agents in time".to_owned());
+    }
+    let plainly = || {
+        Some(message)
+            .filter(|said| !said.is_empty())
+            .map(unsprouted)
+    };
+    let why = judged(&error["refused"], place).or_else(plainly);
+    let why = why.unwrap_or_else(|| unsprouted("agents answered no start"));
+    Asked::Answered(Err(why))
 }
 
 #[cfg(test)]

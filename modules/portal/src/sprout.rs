@@ -17,6 +17,12 @@
 //! the words names where, and so does `++in=PLACE` before them for
 //! any other folder or place, as the command's `--in` does.
 //!
+//! The agents daemon is asked first, where one listens, and the
+//! command only where it isn't there to ask (agents.rs): the daemon
+//! tells the node that the window asked, where the command tells
+//! it of no surface of his, and a start says which of the two it
+//! was asked by.
+//!
 //! The work is asked to need a cloud machine (`--need=cloud`), since
 //! the window has no word for a machine: the node weighs how new a
 //! room's image is only for work that needs a cloud machine, so a

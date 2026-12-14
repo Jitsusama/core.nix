@@ -17,6 +17,10 @@
 //! the session is asked after then as well, and whichever names a
 //! cell first shows it.
 //!
+//! The line says where it started, and that the node's command was
+//! asked for it where the agents daemon wasn't there to ask
+//! (sprout/agents.rs): work the daemon asked for says no road.
+//!
 //! Work that named no place and has no repository to begin in is
 //! not lost to a refusal, and he isn't asked where: it is asked
 //! again with no repository, and the line says so. The line asked
@@ -51,13 +55,19 @@ use crate::cells::{self, Cell};
 use crate::modes::Mode;
 use crate::places;
 use crate::reach::Sprouting;
-use crate::sprout::{self, Sprout, Started};
+use crate::sprout::{self, Road, Sprout, Started};
 use crate::window::{By, Window};
 
 /// What the line's note says as new work is asked, and as work
 /// that begins in no repository is.
 const ASKED: [&str; 2] = ["sprouting", "its cell opens once it's here"];
 const UNHOUSED: [&str; 2] = ["sprouting with no repository", ASKED[1]];
+
+/// What the line says of work the node's command was asked for,
+/// the agents daemon not being there to ask: its session reads as
+/// his own only by what he types to it (sprout/agents.rs), and the
+/// journal says why the daemon wasn't asked.
+const BY_COMMAND: &str = "by the command, not through agents";
 
 /// What the line says first of work asked in another zone than the
 /// one he named, which names none: nothing where none was taken.
@@ -224,7 +234,9 @@ impl<Out: Write> Window<Out> {
         };
         let on = format!("sprouted on {}", cut(&started.machine, NAMED));
         let unnamed = started.address.is_none();
-        let parts: Vec<&str> = first.chain([on.as_str(), ASKED[1]]).collect();
+        let by = (started.by == Road::Command).then_some(BY_COMMAND);
+        let parts = first.chain([on.as_str()]).chain(by).chain([ASKED[1]]);
+        let parts: Vec<&str> = parts.collect();
         self.notes(&parts);
         self.awaited.cells.push(Awaited {
             started,
