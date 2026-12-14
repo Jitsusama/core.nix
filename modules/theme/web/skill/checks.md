@@ -78,7 +78,8 @@ through axe-core and its own console.
    Interface Holds): no paragraph or caption of eight words or more
    stands free on the working surface with no figure, time or link in
    it, since that is a legend or help, outside a row, a drawer, the
-   head, the close and an empty place's own line; no three words or more
+   head, the close and an empty place's own line, and but for one that
+   only wraps such a thing, as a foot wraps its status; no three words or more
    are drawn twice within one window's height, but in two of a kind, as
    two rows of a list; the first row to act on, one that is or holds
    something to press or that its list's keys reach, or the walked map,

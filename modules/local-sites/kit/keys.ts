@@ -3,9 +3,9 @@
 // where Joel types, whose keys are the field's. `?` and F1 open and close the
 // page's list of its keys wherever focus is, and a press outside its sheet
 // closes it, which is a finger's Escape. Open, a list that asks for it
-// holds focus itself, so nothing in it is ringed until Tab goes in. The
-// rest are the page's own, looked up in its table, and give way on a
-// control with keys of its own.
+// holds focus itself, so nothing in it is ringed until Tab goes in, and
+// is given it once for each opening. The rest are the page's own, looked
+// up in its table, and give way on a control with keys of its own.
 // No line on the page says them: the head's one "?" opens the same list by
 // the browser's own command (head.css), which is a finger's way in, and by
 // this script in a browser from before those commands.
@@ -111,6 +111,14 @@ function rest(dialog: HTMLDialogElement): void {
   }
 }
 
+/**
+ * The lists this script opened and rested at once, each until the browser
+ * next says it toggled. The browser says so a task later, and a Tab or a
+ * scroll made in between is the reader's: resting the list again there
+ * would take it back.
+ */
+const restedAtOnce = new WeakSet<HTMLDialogElement>();
+
 /** Opens `dialog` as a modal when it's shut, and shuts it when it's open. */
 function toggle(dialog: HTMLDialogElement): void {
   if (dialog.open) {
@@ -118,17 +126,23 @@ function toggle(dialog: HTMLDialogElement): void {
   } else {
     dialog.showModal();
     rest(dialog);
+    restedAtOnce.add(dialog);
   }
 }
 
 /**
  * Rests focus on `dialog` when the browser opens it itself, at a press of
  * the control that names it: none of the page's script runs then, and the
- * browser says the list opened once it has. Ends when the function
- * returned is called.
+ * browser says the list opened once it has. It says the same of a list
+ * this script opened, which was rested as it opened and is left as it now
+ * stands. Ends when the function returned is called.
  */
 function answerOpened(dialog: HTMLDialogElement): () => void {
-  const opened = (): void => rest(dialog);
+  const opened = (): void => {
+    if (!restedAtOnce.delete(dialog)) {
+      rest(dialog);
+    }
+  };
   dialog.addEventListener("toggle", opened);
   return () => dialog.removeEventListener("toggle", opened);
 }
@@ -184,20 +198,25 @@ interface Landed extends Tap {
  * Closes `dialog` on a press outside its sheet, as Escape and ? do: the list
  * holds no work, and a finger has no Escape. The page under an open list
  * takes no press, so one outside the sheet is told as a press on the dialog
- * itself, as one on the sheet's own edge round its rows is, and where it
- * began says which. A press that began on the sheet and ended off it, as a
- * drag across its words does, closes nothing. Ends when the function
- * returned is called.
+ * itself, as one on the sheet's own edge round its rows is, and so is the
+ * click of a press that began on one side of that edge and ended on the
+ * other. Only where it stood against the sheet's box tells them apart, so
+ * a press closes the list where it both began and ended off the sheet: a
+ * drag off its words closes nothing, and neither does a press let go on
+ * it. Ends when the function returned is called.
  */
 function answerOutside(dialog: HTMLDialogElement): () => void {
   let outside = false;
-  const began = ({ target, clientX, clientY }: Landed): void => {
+  const off = ({ target, clientX, clientY }: Landed): boolean => {
     const { left, right, top, bottom } = dialog.getBoundingClientRect();
     const across = clientX < left || clientX > right;
-    outside = target === dialog && (across || clientY < top || clientY > bottom);
+    return target === dialog && (across || clientY < top || clientY > bottom);
   };
-  const pressed = ({ target }: Tap): void => {
-    if (outside && target === dialog) {
+  const began = (press: Landed): void => {
+    outside = off(press);
+  };
+  const pressed = (press: Landed): void => {
+    if (outside && off(press)) {
       dialog.close();
     }
     outside = false;
