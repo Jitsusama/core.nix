@@ -416,6 +416,32 @@ mod tests {
     }
 
     #[test]
+    fn a_place_that_names_none_is_said_with_the_nearest_and_no_command_to_type() {
+        let refusal = |nearest: &[&str]| {
+            let why = "no checkout or zone here is named //system/scm/modreef: `mycelium places` \
+                       lists them";
+            json!({"Refused": {"code": "no_such_place", "why": why, "nearest": nearest}})
+                .to_string()
+        };
+        let none = answer(&refusal(&[]), "").expect_err("no place is named so");
+        let unnamed = "not sprouted: no place here has that name";
+        let kept = ": and Up has it as typed";
+        assert_eq!(none, [unnamed, kept], "with none near it");
+        // One refused by a node from before it said which are near.
+        let older = "{\"Refused\":{\"code\":\"no_such_place\",\"why\":\"none is named so\"}}";
+        let older = answer(older, "").expect_err("no place is named so");
+        assert_eq!(older, [unnamed, kept], "with no word of what is near");
+        let near = ["//system/reef", " //areas/reef\nflat ", "", "//deep/reef", "//x/reef"];
+        let near = answer(&refusal(&near), "").expect_err("no place is named so");
+        let nearest = "the nearest: //system/reef, //areas/reef flat, //deep/reef";
+        assert_eq!(near, [unnamed, nearest, kept], "three at most, each on a line");
+        let typed = |why: &[String]| why.iter().any(|part| part.contains("mycelium"));
+        assert!(!typed(&none) && !typed(&near), "a command he is to type");
+        // It is no want of a place, which the window asks him for.
+        assert!(!super::unplaced(&none), "{none:?} is for want of a place");
+    }
+
+    #[test]
     fn the_session_that_holds_a_start_is_the_one_whose_record_names_its_hold() {
         let sessions = [
             json!({"key": "session:s1", "held": "0a0a0a0a", "machine": "kestrel"}),

@@ -181,6 +181,31 @@ mod tests {
     }
 
     #[test]
+    fn a_zone_whose_last_step_holds_a_zone_s_whole_lists_it_where_none_ends_as_it_does() {
+        let zones = [
+            "//system/scm/worldtree",
+            "//areas/tools/worldtree",
+            "//system/scm/worldtree-machines/desk",
+            "//system/scm/git",
+            "//system/reef",
+        ];
+        let like = |typed: &str| alike(zones.into_iter(), typed);
+        // A step with letters before a zone's own, or after it: the
+        // one under his own step before first.
+        let held = ["//system/scm/worldtree", "//areas/tools/worldtree"];
+        assert_eq!(like("//system/scm/modworldtree"), held, "letters before");
+        let other = ["//areas/tools/worldtree", "//system/scm/worldtree"];
+        assert_eq!(like("//areas/tools/WorldTrees"), other, "letters after");
+        // One that holds no zone's step whole lists none, and where
+        // one begins as his does, none held is listed with it.
+        assert_eq!(like("//x/worldtre"), [""; 0], "one that holds none whole");
+        let begun = alike(ZONES.into_iter(), "//x/kelpi");
+        assert_eq!(begun, ["//system/kelpie"], "one begun, and kelp held");
+        // A step of three letters is held by too much to mean it.
+        assert_eq!(like("//system/scm/legit"), [""; 0], "git, held in legit");
+    }
+
+    #[test]
     fn nothing_is_listed_for_what_is_no_zone_or_ends_as_none_does() {
         // A folder's path and a checkout's name are no zone.
         assert_eq!(like("/home/joel/kelp"), [""; 0]);
