@@ -77,7 +77,8 @@ impl Unmatched {
     /// one of that name, so the log is bounded by more than once a
     /// machine: a name is said by its first [`NAME_SAID`] bytes,
     /// [`MACHINES_SAID`] machines a kind are said by name, the next
-    /// by one closing line, and those after it by nothing.
+    /// by one closing line that says its kind, and those after it by
+    /// nothing.
     #[must_use]
     pub fn refused_as(self, said: &Said, machine: &str) -> String {
         let mut name = crate::take::told::plain(machine);
@@ -88,20 +89,20 @@ impl Unmatched {
         let mut said = said.0.lock().unwrap_or_else(PoisonError::into_inner);
         let of_this = said.iter().filter(|(kind, _)| *kind == self).count();
         if of_this <= MACHINES_SAID && said.insert((self, name.clone())) {
+            let how = match self {
+                Self::NoInput => "says it is fed and came with no input",
+                Self::NotFed => "does not say it is fed and came with input",
+            };
             if of_this == MACHINES_SAID {
                 said!(
-                    "runs asked of more machines were refused here so; no more is said of \
-                     them while this process runs"
+                    "runs asked of more machines were refused here so, each as one that {how}; \
+                     no more is said of them while this process runs"
                 );
             } else {
-                let how = match self {
-                    Self::NoInput => "it says it is fed and came with no input",
-                    Self::NotFed => "it does not say it is fed and came with input",
-                };
                 said!(
                     "a run to be asked of {name} was refused here and nothing was asked of \
-                     it: {how}, which only this node's own code can make; said once of {name} \
-                     while this process runs"
+                     it: it {how}, which only this node's own code can make; said once of \
+                     {name} while this process runs"
                 );
             }
         }
