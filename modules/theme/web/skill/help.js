@@ -1,5 +1,6 @@
 // The gate's probe for a page's keys (checks.md), beside gate.js and run the
-// same way: whole, as one expression in the page as published. It holds a
+// same way: whole, as one expression in the page as published, after
+// seen.js. It holds a
 // page of either kind to keys that take no room. The skill once asked every page
 // for a line of key help and the switch in its head, and a page that carried
 // both was turned down on 11 December 2026: "navigation, controls key help,
@@ -142,33 +143,10 @@
     if (inWords && !framing) {
       missing.push(keyHelp);
     }
-    // A browser closes a modal <dialog>, and puts away a popover it
-    // dismisses, on a real Escape by its own hand, which a made-up key never
-    // reaches. So once the page has heard that key, sent with its old number
-    // since a script may still tell Escape by that alone, the probe does the
-    // browser's part, and only where a real Escape would: not where the page
-    // refused the key, on a dialog no request closes, or on a manual
-    // popover. `kept` is what keeps such a list up, "" where nothing the
-    // probe can see does; a page that hides its own on the key has done so
-    // by then.
-    const pressed = { key: "Escape", code: "Escape", keyCode: 27, which: 27 };
-    const heard = (page.activeElement ?? page.body).dispatchEvent(
-      new KeyboardEvent("keydown", { ...pressed, bubbles: true, cancelable: true }),
-    );
-    const dialog = heading.closest("dialog:modal");
-    const card = dialog === null ? heading.closest("[popover]:popover-open") : null;
-    let kept = "";
-    if (!heard) {
-      const refused = "the page's own keydown refused the key, so a browser closes nothing";
-      kept = dialog || card ? `${refused}: hide the list there, or let the key through` : "";
-    } else if (dialog?.closedBy === "none") {
-      kept = 'its dialog is closedby="none", which no Escape closes: leave closedby out';
-    } else if (card?.popover === "manual") {
-      kept = "its popover is manual, which no Escape puts away: write popover alone";
-    } else {
-      dialog?.requestClose?.();
-      card?.hidePopover();
-    }
+    // Escape is pressed, and the browser's part of it done, by the one rule
+    // the first probe shares (seen.js, run before this): `kept` is what
+    // keeps the list up, "" where nothing that rule can see does.
+    const kept = globalThis.webSkill.escaped(heading);
     if (!(await within(() => !shown(heading)))) {
       missing.push(
         "a Keys list that closes when asked: it stayed open, and is over the page for " +

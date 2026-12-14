@@ -289,7 +289,7 @@ fn a_kept_last_sample_ahead_of_the_clock_is_let_go() {
 }
 
 /// The month's rent as the hours kept say it at `NOW`.
-fn month(history: &History, renting: &Renting) -> f64 {
+pub(super) fn month(history: &History, renting: &Renting) -> f64 {
     let rent = rent(history, renting, &Zone::utc(), NOW).expect("the hours read");
     round(rent.month)
 }
@@ -594,37 +594,6 @@ fn a_kept_last_sample_ahead_is_let_go_once_the_file_read_again_is_passed() {
         (early, cut, take(&history, &renting, NOW, MOST)),
         (Ok(0), Ok(0), Ok(1)),
         "a last sample kept ahead of the clock stood on past the file read again"
-    );
-}
-
-// A last sample kept ahead of the clock is said as that, with its
-// stamp and the clock's reading in one form, year and all and both in
-// UTC whatever the zone, so how far apart they are shows at a glance,
-// since which of the two is wrong isn't known; where the notes
-// said no sample had been read yet, which sent a reader to the sampler
-// and not to the clock.
-#[test]
-fn a_kept_last_sample_ahead_of_the_clock_is_said_and_not_as_no_sample() {
-    let dir = tempfile::tempdir().expect("a folder is made");
-    let renting = renting_at(&dir.path().join("samples.jsonl"));
-    let history = History::memory();
-    let zone = Zone::named("America/Vancouver").expect("a zone off UTC");
-    add(&renting.samples, line(-600.0, "RUNNING").as_bytes());
-    let early = take(&history, &renting, NOW + 36_000.0, MOST);
-    let rent = rent(&history, &renting, &zone, NOW).expect("the hours read");
-    let ahead = "The last sample counted is stamped 2026-10-15T00:30:00Z, ahead of the clock, \
-                 which reads 2026-10-14T14:30:00Z to the minute: nothing is said of now, and \
-                 a file read from its start counts nothing older than that stamp.";
-    let none = "No sample has been read yet, so nothing is counted.";
-    assert_eq!(
-        (
-            early,
-            rent.notes.iter().any(|note| note == ahead),
-            rent.notes.iter().any(|note| note == none)
-        ),
-        (Ok(0), true, false),
-        "a last sample kept ahead of the clock wasn't said as that: {:?}",
-        rent.notes
     );
 }
 

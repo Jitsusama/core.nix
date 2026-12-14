@@ -122,12 +122,71 @@ lettered=$(LC_ALL=C.UTF-8 "${shell}" "${script}" read letter.txt)
 [[ ${lettered} == *" by caf\\xc3\\xa9 (GFP_NOWAIT)" ]] ||
   wrong "under a UTF-8 locale letter.txt made '${lettered}'"
 
-# The kernel's own word for a name it has forgotten is shown by its
-# escapes as any name is, and a name holding a line break is cut there:
-# what came before the break is a line unread.
-wake '<...>' 4 GFP_NOWAIT >forgotten.txt
-says "${opening}woken 1 for order 4; \
-of them 1 for order 4 by \\x3c...\\x3e (GFP_NOWAIT)" forgotten.txt
+# One wake as the kernel prints it where it has no name for the waker:
+# its own word in the name's place, then the pid.
+nameless() {
+  printf '   <...>-%s   [003] ..... 1.6: %s: nid=0 order=4 gfp_flags=GFP_NOWAIT\n' \
+    "$1" mm_vmscan_wakeup_kswapd
+}
+
+# A waker the kernel has no name for is said by its pid, which the line
+# still holds: two such wakers are two, and one of them twice is counted
+# as one. A program that names itself pid and a number, and one whose
+# name only opens with the kernel's word, are shown by their escapes, so
+# no name reads as a pid.
+{
+  nameless 9
+  nameless 4242
+  nameless 4242
+  wake 'pid 9' 4 GFP_NOWAIT
+  wake '<...>-5' 4 GFP_NOWAIT
+} >forgotten.txt
+says "${opening}woken 5 for order 4; \
+of them 2 for order 4 by pid 4242 (GFP_NOWAIT), \
+1 for order 4 by \\x3c...\\x3e-5 (GFP_NOWAIT), 1 for order 4 by pid 9 (GFP_NOWAIT), \
+1 for order 4 by pid\\x209 (GFP_NOWAIT)" forgotten.txt
+
+# The kernel learns a name after the wake, so a program's first wake
+# often comes with none and its next with one: both are said under the
+# name, once. A pid no later line names stays a pid, and a name that came
+# before is not handed to a later wake with none.
+{
+  nameless 4242
+  nameless 4242
+  printf '   cargo-4242   [003] ..... 1.7: %s: nid=0 order=4 gfp_flags=GFP_NOWAIT\n' \
+    mm_vmscan_wakeup_kswapd
+  printf '   rustc-4242   [003] ..... 1.8: %s: nid=0 order=4 gfp_flags=GFP_NOWAIT\n' \
+    mm_vmscan_wakeup_kswapd
+  printf '   make-99   [003] ..... 1.8: %s: nid=0 order=4 gfp_flags=GFP_NOWAIT\n' \
+    mm_vmscan_wakeup_kswapd
+  nameless 99
+  nameless 8
+} >learned.txt
+says "${opening}woken 7 for order 4; \
+of them 3 for order 4 by cargo (GFP_NOWAIT), 1 for order 4 by make (GFP_NOWAIT), \
+1 for order 4 by pid 8 (GFP_NOWAIT), 1 for order 4 by pid 99 (GFP_NOWAIT), \
+1 for order 4 by rustc (GFP_NOWAIT)" learned.txt
+
+# Thirty-two pids with no name are said apart in a spell and the rest as
+# one, so programs started by the hundred leave a named waker its place:
+# forty wake once each before one wakes five times.
+{
+  for n in $(seq 101 140); do
+    nameless "${n}"
+  done
+  for n in 1 2 3 4 5; do
+    wake cargo 4 GFP_NOWAIT
+  done
+} >crowd.txt
+says "${opening}woken 45 for order 4; \
+of them 8 for order 4 by other pids (GFP_NOWAIT), 5 for order 4 by cargo (GFP_NOWAIT), \
+1 for order 4 by pid 101 (GFP_NOWAIT), 1 for order 4 by pid 102 (GFP_NOWAIT), \
+1 for order 4 by pid 103 (GFP_NOWAIT), 1 for order 4 by pid 104 (GFP_NOWAIT), \
+1 for order 4 by pid 105 (GFP_NOWAIT), 1 for order 4 by pid 106 (GFP_NOWAIT), \
+and 26 more under other names" crowd.txt
+
+# A name holding a line break is cut there: what came before the break
+# is a line unread.
 wake $'ab\ncd' 4 GFP_NOWAIT >broken.txt
 says "${opening}woken 1 for order 4; \
 of them 1 for order 4 by cd (GFP_NOWAIT); 1 lines unread" broken.txt
