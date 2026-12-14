@@ -1389,15 +1389,21 @@ The lines are:
    it where this
    one ends in order or its end is killed past that writing; one said
    since is within that link's reach. That link's opening comes before
-   the machine says its reach there. Until it does, a line handed on
-   is held as from any end yet to say its machine, by its hour again,
-   so a link that ends before the machine says its reach may keep
-   one past its hour for no link after; one held for want of its
-   sayer's presence alone is sent at that opening, and may be let go
-   there; a machine whose first word there declares nothing is
-   sent each as one of the person's own is; and an end whose node has
-   yet to say its own machine a worker as that link opens sends each
-   handed line, as it sends every line. One that comes while 4096
+   the machine says its reach there. Its first catch-up, the machine
+   yet to say anything of itself, leaves in hand each line it was
+   handed that it would hold as from an end yet to say its machine,
+   or send to one untold of its sayer: none in hand is set aside by
+   an hour, so a link that ends before the machine says its reach
+   keeps each for the link after, and the reach, said a moment on as
+   a rule, holds each again. A catch-up after the first, the machine
+   silent still, judges each as from any end yet to say its machine:
+   by its hour again, and one held for want of its sayer's presence
+   alone is sent then, and may be let go there. A machine whose first
+   word there declares nothing is sent each as one of the person's
+   own is; one that says itself a worker before that first catch-up
+   is held from by the hour; and an end whose node has yet to say its
+   own machine a worker as that link opens sends each handed line, as
+   it sends every line. One that comes while 4096
    are held so is held as from a worker, an hour and for no link
    after. The log says, as the first hold of a link begins, what the
    machine is told and sent meanwhile and who to ask, and while a
