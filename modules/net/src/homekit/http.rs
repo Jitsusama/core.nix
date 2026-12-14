@@ -72,8 +72,31 @@ pub fn response(
     }
 }
 
-fn unlike(why: &str) -> io::Error {
-    io::Error::new(io::ErrorKind::InvalidData, why.to_owned())
+/// Why bytes that reached HTTP aren't an HTTP answer. Inside the session
+/// they reach it only once they opened under its key, so this, unlike a
+/// frame the session refused, is the proven accessory's own answer.
+#[derive(Debug)]
+struct Unlike(&'static str);
+
+impl std::fmt::Display for Unlike {
+    fn fmt(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        out.write_str(self.0)
+    }
+}
+
+impl std::error::Error for Unlike {}
+
+/// The error for bytes that aren't an HTTP answer, for `why`.
+pub(super) fn unlike(why: &'static str) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, Unlike(why))
+}
+
+/// Whether `error` is HTTP's own word that what came isn't an answer,
+/// rather than the bytes failing to come or to open.
+pub fn is_unlike(error: &io::Error) -> bool {
+    error
+        .get_ref()
+        .is_some_and(<dyn std::error::Error + Send + Sync>::is::<Unlike>)
 }
 
 /// The response `held` makes up, none while it's still short.
@@ -83,15 +106,23 @@ fn parsed(held: &[u8]) -> io::Result<Option<Response>> {
     };
     let header = std::str::from_utf8(&held[..end]).map_err(|_| unlike("its head isn't text"))?;
     let mut lines = header.split("\r\n");
-    // HTTP's status is three digits, the first of them 1 to 9, so a
-    // longer or shorter number, a sign or a leading 0 is no status, and
-    // the answer isn't HTTP.
+    // An HTTP answer opens with HTTP's version, then a status of three
+    // ASCII digits, the first of them not 0: a longer or shorter number,
+    // a sign or a leading 0 is no status, and another protocol's line is
+    // no HTTP. The words may be spaced by more than one blank.
     let status = lines
         .next()
-        .and_then(|line| line.split(' ').nth(1))
-        .filter(|code| code.len() == 3 && code.bytes().all(|digit| digit.is_ascii_digit()))
+        .map(str::split_ascii_whitespace)
+        .and_then(|mut words| match words.next() {
+            Some(version) if version.starts_with("HTTP/") => words.next(),
+            _ => None,
+        })
+        .filter(|code| {
+            code.len() == 3
+                && code.bytes().all(|digit| digit.is_ascii_digit())
+                && !code.starts_with('0')
+        })
         .and_then(|code| code.parse().ok())
-        .filter(|status| *status >= 100)
         .ok_or_else(|| unlike("it doesn't start with an HTTP status"))?;
     let mut length = None;
     let mut chunked = false;
@@ -260,6 +291,37 @@ mod tests {
         );
         assert_eq!(response.expect("whole").body, b"a");
         assert!(asked == 2, "it was called whole before its closing line");
+    }
+
+    #[test]
+    fn a_status_line_is_read_by_its_words_whatever_its_version_or_spacing() {
+        let lines: [(&[u8], u16); 4] = [
+            (b"HTTP/1.0 200 OK\r\n\r\n", 200),
+            (b"HTTP/1.1 204\r\n\r\n", 204),
+            (b"HTTP/1.1  470  Odd\r\n\r\n", 470),
+            (b"HTTP/1.1\t100 Continue\r\n\r\n", 100),
+        ];
+        for (line, status) in lines {
+            let shown = String::from_utf8_lossy(line).into_owned();
+            assert_eq!(
+                heard(&[line]).map(|answer| answer.status).ok(),
+                Some(status),
+                "{shown:?} misread"
+            );
+        }
+    }
+
+    #[test]
+    fn only_http_s_own_word_that_an_answer_isnt_one_is_said_so() {
+        let error = heard(&[b"SSH-2.0-OpenSSH\r\n\r\n"]).expect_err("not HTTP");
+        assert!(is_unlike(&error), "HTTP's refusal isn't its own: {error}");
+        // A frame the session refused carries the same kind, but isn't
+        // HTTP's word.
+        let refused = io::Error::new(io::ErrorKind::InvalidData, "a frame didn't open");
+        assert!(
+            !is_unlike(&refused),
+            "a refused frame is said as HTTP's word"
+        );
     }
 
     #[test]
