@@ -1,7 +1,7 @@
 //! The tests of what the person's stop of agents' starts keeps of a
 //! room whose machine is gone for good: one the node's book holds
 //! released, with none made under its name since, that no link
-//! reaches. They lean on the node and links of `rooms_stopped.rs`.
+//! reaches. They lean on the node and links of `machines_stopped.rs`.
 //!
 //! The node keeps which rooms its stop stopped until each is let go
 //! at the resume, asked as it links. A machine released links no
@@ -10,7 +10,7 @@
 //! stopped still, owed a resume nothing could bring it, ever after.
 
 use super::carried::carried;
-use super::rooms_stopped::{
+use super::machines_stopped::{
     answered, carries, lists, made_here, persons, stand, starts, stopped_with_ours, works_here,
     wren, wren_ended,
 };

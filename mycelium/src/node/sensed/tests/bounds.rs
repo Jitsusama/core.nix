@@ -1,12 +1,12 @@
 //! What a node's log says of a room past a bound on what rooms ask
 //! of, and what such an ask leaves standing, on the helpers of
-//! `rooms.rs` and `refusals.rs`.
+//! `machines.rs` and `refusals.rs`.
 
 use std::path::Path;
 use std::time::Duration;
 
+use super::machines::{asked_by_its_link, asked_under, asks_as, told_to};
 use super::refusals::{FULL, SHARE, said_of, terns};
-use super::rooms::{asked_by_its_link, asked_under, asks_as, told_to};
 use super::*;
 
 /// A repository whose changes the table of `asked_by_its_link`
