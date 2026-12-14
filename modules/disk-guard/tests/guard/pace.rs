@@ -29,6 +29,21 @@ impl Clock for FakeClock {
     }
 }
 
+/// A clock that moves a microsecond at every read, as a machine's
+/// moves between any two, and by what the pacer sleeps.
+struct Ticking(Cell<f64>);
+
+impl Clock for Ticking {
+    fn now(&self) -> f64 {
+        self.0.set(self.0.get() + 1e-6);
+        self.0.get()
+    }
+
+    fn sleep(&mut self, how_long: Duration) {
+        self.0.set(self.0.get() + how_long.as_secs_f64());
+    }
+}
+
 /// A probe whose syncs take as long as `took` says at the clock's time.
 struct FakeProbe {
     clock: FakeClock,
@@ -334,6 +349,28 @@ fn a_rest_cut_at_once_is_no_rest_and_one_cut_under_strain_says_its_strain() {
     assert_eq!(cut.rests, 1, "a rest cut under strain wasn't one rest");
     crate::assert_exactly(cut.rested, 40.0);
     crate::assert_exactly(cut.strained, 10.0);
+}
+
+// A machine's clock moves between any two reads of it, where the other
+// cases' moves only as the pacer sleeps: counted by whether the clock
+// had moved, every rest cut at its first look was a rest, on every
+// machine, and no case here could tell.
+#[test]
+fn a_rest_cut_at_its_first_look_is_none_on_a_clock_that_moves_at_every_read() {
+    let mut pacer = Pacer::paced(
+        pacing(2),
+        Box::new(Ticking(Cell::new(0.0))),
+        None,
+        Box::new(|| ()),
+        Box::new(|| true),
+    );
+    pacer.rest();
+    let none = pacer.so_far();
+    assert_eq!(
+        none.rests, 0,
+        "a rest that slept none was counted for the moment its look took"
+    );
+    crate::assert_exactly(none.rested, 0.0);
 }
 
 /// A stop waits, blocked, for the guard to take it between passes, and

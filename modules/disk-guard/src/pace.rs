@@ -282,9 +282,12 @@ impl Pacer {
         // A rest a hurry or a stop ended at its first look slept none,
         // and counted as one would pull the length of a rest down. By
         // whether it slept, since a machine's clock moves between any
-        // two reads of it: every such rest counted as one before.
+        // two reads of it: every such rest counted as one before, and
+        // its look's own moment as resting.
         self.done.rests += usize::from(slept);
-        self.done.rested += ended - began;
+        if slept {
+            self.done.rested += ended - began;
+        }
         // From the rest's own length, as the item's four minutes are
         // counted, and not from the look that found it over: a look is a
         // second and a sync, which is slowest on a strained disk.

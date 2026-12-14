@@ -358,12 +358,15 @@ fn resting(home: &Home) -> Config {
     config
 }
 
-/// The room of a disk of 100 GiB with `free` GiB of them free.
+/// The room of a disk of 100 MiB with `free` MiB of them free: so
+/// small that no real disk reads short against its bands, and a pass
+/// that asked the kernel in the stand-in's place would rest on any
+/// machine where these cases say it rests none.
 fn room(free: u64) -> Space {
-    const GIB: u64 = 1 << 30;
+    const MIB: u64 = 1 << 20;
     Space {
-        total: 100 * GIB,
-        free: free * GIB,
+        total: 100 * MIB,
+        free: free * MIB,
         btrfs: None,
     }
 }
@@ -409,12 +412,15 @@ fn a_guard_s_pass_gives_way_to_a_second_disk_grown_short_whose_reach_comes_next(
         .filter(|line| line["event"] == "pass")
         .map(|line| line["why"].as_str().unwrap_or_default().to_owned())
         .collect();
-    // The second disk's upkeep, due as the step's own measure found it
-    // healthy, takes nothing cold: its reach is the next step's.
+    // A step decides its passes as it begins: the second disk's is the
+    // upkeep its measure then, healthy, made due, which takes nothing
+    // cold, and its reach is the next step's. Recorded so the next
+    // assertion reads a reach the next step ran, not as a rule that a
+    // step must not reach for a disk it gave way to.
     assert_eq!(
         (ran.join(" "), old.exists()),
         ("reach upkeep".to_owned(), true),
-        "the step of a pass that gave way ran the second disk's reach too"
+        "the step's passes weren't the two decided as it began, or its upkeep took cold scratch"
     );
     // Nothing is left for the first disk's next pass to rest after.
     for entry in &entries {
@@ -458,12 +464,44 @@ fn a_guard_s_clear_asked_for_finishes_beside_a_second_disk_grown_short() {
         "a clear asked for gave way to a second disk grown short, or said it did: {row}"
     );
     assert_eq!(
-        row["rests"], 0,
-        "a clear beside a second disk grown short went on resting: {row}"
+        (row["band"].as_str(), row["rests"].as_u64()),
+        (Some("filling"), Some(0)),
+        "a clear beside a second disk grown short went on resting, or began hurried: {row}"
     );
     assert_ne!(
         row["end"], "stopped",
         "a clear asked for was cut short: {row}"
+    );
+}
+
+// A clear whose disk's room refuses to read ends its step with the
+// error, and a step that ends so writes no status: the telling begun
+// before the clear's survey is ended first, or the disk would say it
+// clears until the next step's status.
+#[test]
+fn a_guard_s_clear_whose_disk_s_room_wont_read_stops_telling_of_it() {
+    let home = Home::new();
+    home.cold_scratch("one");
+    let mut guard = Guard::new(resting(&home), &home.places()).unwrap();
+    // Refuses once the status tells of the clear at work, which it does
+    // from before the clear's survey: so not to the step's own measure.
+    let status = home.root.join("status.json");
+    guard.measure_with(Arc::new(move |_| {
+        let told = fs::read_to_string(&status).unwrap_or_default();
+        let told: serde_json::Value = serde_json::from_str(&told).unwrap_or_default();
+        if told["passing"]["why"] == "clear" {
+            return Err(std::io::Error::other("no room read"));
+        }
+        Ok(room(25))
+    }));
+    disk_guard::clears::ask(&home.root.join("state"), &home.root.join("scratch"), 0.0).unwrap();
+    let ended = guard
+        .step(&tick(), &CALM)
+        .map_err(|error| error.to_string());
+    assert_eq!(
+        (ended.is_err(), home.status()["passing"].clone()),
+        (true, serde_json::Value::Null),
+        "a clear whose disk's room wouldn't read left its disk saying it clears: {ended:?}"
     );
 }
 
@@ -487,5 +525,16 @@ fn a_guard_s_resting_pass_hurries_once_its_own_disk_reads_nearly_full() {
         (left, row["rests"].as_u64()),
         (0, Some(0)),
         "a pass rested on a disk that became nearly full under it: {row}"
+    );
+    // A pass begun nearly full rests none either, and its row says the
+    // band it ended in: its actions' lines say the one it began in.
+    let began: Vec<_> = (home.journal().into_iter())
+        .filter(|line| line["event"] == "action")
+        .map(|line| line["band"].clone())
+        .collect();
+    assert_eq!(
+        began,
+        ["filling", "filling"],
+        "the pass began hurried, so it showed no rest cut short"
     );
 }
