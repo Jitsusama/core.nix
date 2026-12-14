@@ -11,6 +11,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { packageConfigPath } from "../../../../lib/internal/paths.ts";
+import { isPost, THREADS } from "../../support/asked-review.ts";
 import {
 	activate,
 	type ExecAnswers,
@@ -89,12 +90,14 @@ const over = (author: string, signedIn?: string, more: ExecAnswers = {}) => {
 		)) as { content: { text: string }[] };
 		return answer.content.map((part) => part.text).join("\n");
 	};
-	const posts = () =>
-		stub.commands.filter((command) => command.includes("POST")).length;
+	const posts = () => stub.commands.filter(isPost).length;
 	return { call, posts };
 };
 
 const NOT_POSTED = "nothing is posted here";
+
+/** An answer in the one thread a host holds, as `review_say` takes one. */
+const ANSWER = { action: "reply", thread: 1, body: "Agreed." };
 
 describe("a change the person did not write, by an author not on his list", () => {
 	it("says at its first read that it is read and drafted for him, and posted on by nobody", async () => {
@@ -267,29 +270,27 @@ describe("a change his sessions may post on", () => {
 		expect(posts()).toBe(1);
 	});
 
-	it("is one by an author he listed, commented on as today", async () => {
+	it("is one by an author he listed, answered in a thread as today", async () => {
 		listing([{ author: "robin" }]);
-		const { call, posts } = over("Robin");
+		const { call } = over("Robin", "joel", THREADS);
 
 		const seen = await call("review_see", { action: "change" });
-		await call("review_say", { action: "comment", body: "Thanks for this." });
+		const said = await call("review_say", ANSWER);
 
 		expect(seen).not.toContain(NOT_POSTED);
-		expect(posts()).toBe(1);
+		expect(said).toContain("replied to T1");
 	});
 });
 
 describe("a listed author's change, its entry scoped to paths", () => {
 	const PROJECT = "areas/platforms/their-project";
 	const scoped = () => listing([{ author: "sasha", paths: [PROJECT] }]);
-	const comment = { action: "comment", body: "Thanks for this." };
 
 	it("is posted on where the one file it adds lies inside them", async () => {
 		scoped();
-		const { call, posts } = over(
-			"sasha",
-			"joel",
-			diff(
+		const { call } = over("sasha", "joel", {
+			...THREADS,
+			...diff(
 				[
 					`diff --git a/${PROJECT}/y.rb b/${PROJECT}/y.rb`,
 					"new file mode 100644",
@@ -301,10 +302,9 @@ describe("a listed author's change, its entry scoped to paths", () => {
 					"",
 				].join("\n"),
 			),
-		);
+		});
 
-		expect(await call("review_say", comment)).not.toMatch(/^⊘/);
-		expect(posts()).toBe(1);
+		expect(await call("review_say", ANSWER)).toContain("replied to T1");
 	});
 
 	it("is not where it moves a file in from outside them, which it also touches", async () => {
@@ -323,7 +323,7 @@ describe("a listed author's change, its entry scoped to paths", () => {
 			),
 		);
 
-		expect(await call("review_say", comment)).toMatch(
+		expect(await call("review_say", ANSWER)).toMatch(
 			/^⊘ sasha wrote this change, and their entry .* which this one doesn't/,
 		);
 		expect(posts()).toBe(0);
@@ -399,9 +399,7 @@ describe("a change whose host won't say who is signed in", () => {
 
 		expect(seen).toContain("host didn't say who is signed in");
 		expect(said).toMatch(/^⊘ This change's host didn't say who is signed in/);
-		expect(stub.commands.filter((command) => command.includes("POST"))).toEqual(
-			[],
-		);
+		expect(stub.commands.filter(isPost)).toEqual([]);
 	});
 });
 
@@ -423,7 +421,7 @@ describe("a comment that queues a merge, on a change by an author he listed", ()
 		expect(posts()).toBe(0);
 	});
 
-	it("is not posted in a batch either, and none of the batch is sent", async () => {
+	it("is not weighed in a batch beside a loose comment, which is refused first, and none of the batch is sent", async () => {
 		listing([{ author: "robin" }]);
 		const { call, posts } = over("robin");
 
@@ -438,20 +436,36 @@ describe("a comment that queues a merge, on a change by an author he listed", ()
 			GATED,
 		);
 
+		// No row is laid for a merge whose batch can't go as written.
+		expect(refused).toMatch(/^⊘ No top-level comment/);
+		expect(refused).not.toContain("Held for");
+		expect(posts()).toBe(0);
+	});
+
+	it("is not posted in a batch beside an answer either, and none of the batch is sent", async () => {
+		listing([{ author: "robin" }]);
+		const { call, posts } = over("robin");
+
+		const refused = await call(
+			"review_say",
+			{ items: [ANSWER, { action: "comment", body: "/merge" }] },
+			GATED,
+		);
+
 		expect(refused).toMatch(MERGES);
 		expect(posts()).toBe(0);
 	});
 
 	it("is posted where the command is only spoken of, since only the command itself merges", async () => {
 		listing([{ author: "robin" }]);
-		const { call, posts } = over("robin");
+		const { call } = over("robin", "joel", THREADS);
 
 		const said = await call("review_say", {
-			action: "comment",
+			action: "reply",
+			thread: 1,
 			body: "Comment /merge once the checks pass and it will queue.",
 		});
 
-		expect(said).not.toMatch(/^⊘/);
-		expect(posts()).toBe(1);
+		expect(said).toContain("replied to T1");
 	});
 });
