@@ -33,7 +33,7 @@ fn lock_in(home: &Home) -> PathBuf {
 /// times its count was asked for, and another opening of its lock.
 fn counting_beside_a_mark(home: &Home) -> (Guard, PathBuf, Arc<AtomicUsize>, fs::File) {
     let (guard, mark, asked) = counting_where_a_mark_may_lie(home, true);
-    fs::write(&mark, "").unwrap();
+    crate::writers_marks::laid_at(&mark, NIGHT);
     (guard, mark, asked, fs::File::open(lock_in(home)).unwrap())
 }
 
@@ -98,7 +98,7 @@ fn a_pass_says_that_it_begins_before_it_reads_and_what_it_read_as_it_ends() {
     // Its first count reads until it is told to stop.
     until(&mut guard, NIGHT, &|| asked.load(Ordering::Relaxed) == 1);
     heard_only(&heard, &[&begins()]);
-    fs::write(&mark, "").unwrap();
+    crate::writers_marks::laid_at(&mark, NIGHT);
     until(&mut guard, NIGHT, &|| !walks(&home, "account").is_empty());
     let since = format!(
         "reading since {} ended, having read ",
@@ -346,7 +346,7 @@ fn a_wait_that_ended_is_said_anew_where_the_night_goes_on_into_another() {
     heard_only(&heard, &[&waits]);
     flock(&other, FlockOperation::Unlock).unwrap();
     until(&mut guard, NIGHT, &|| asked.load(Ordering::Relaxed) == 1);
-    fs::write(&mark, "").unwrap();
+    crate::writers_marks::laid_at(&mark, NIGHT);
     until(&mut guard, NIGHT, &|| !walks(&home, "account").is_empty());
     let stood_down = [&waits, &begins(), "stands down for", "reading since"];
     heard_only(&heard, &stood_down);
@@ -390,7 +390,7 @@ fn a_count_holds_its_lock_while_it_reads_and_lets_it_go_as_its_pass_ends() {
         Err(rustix::io::Errno::WOULDBLOCK),
         "the count reads, and another took its lock"
     );
-    fs::write(&mark, "").unwrap();
+    crate::writers_marks::laid_at(&mark, NIGHT);
     until(&mut guard, NIGHT, &|| !walks(&home, "account").is_empty());
     let asked_after = flock(&other, FlockOperation::NonBlockingLockExclusive);
     assert_eq!(asked_after, Ok(()), "its pass over, the lock is still held");
@@ -446,7 +446,7 @@ fn a_mark_laid_after_a_steps_look_stands_the_count_down_with_its_lock_in_hand() 
     // after the step's look and just before it asks its lock.
     let laid = mark.clone();
     let laying: Moving = Arc::new(move |_| {
-        fs::write(&laid, "").unwrap();
+        crate::writers_marks::laid_at(&laid, NIGHT);
         None
     });
     guard.moving_with(laying);
@@ -480,19 +480,48 @@ fn a_mark_laid_after_a_steps_look_stands_the_count_down_with_its_lock_in_hand() 
 #[test]
 fn a_mark_found_with_the_lock_in_hand_is_no_older_for_a_night_asleep() {
     let home = Home::new();
-    let (mut guard, mark, asked) = counting_where_a_mark_may_lie(&home, false);
+    let (guard, asked) = found_with_the_lock_in_hand_after_a_night(&home, true);
+    assert!(
+        !guard.counting(),
+        "a count began beside a mark the machine was awake five seconds for"
+    );
+    assert_eq!(asked.load(Ordering::Relaxed), 0, "something was counted");
+}
+
+// And by the clock as the step read it: a mark that look is the first
+// to find, the machine awake nine hours since its file's time, holds
+// nothing, where read against no clock it is ahead of it and holds.
+#[test]
+fn a_mark_found_with_the_lock_in_hand_is_as_old_as_the_night_awake() {
+    let home = Home::new();
+    let (guard, asked) = found_with_the_lock_in_hand_after_a_night(&home, false);
+    assert!(
+        guard.counting() || asked.load(Ordering::Relaxed) > 0,
+        "no count began beside a mark the machine was awake nine hours for"
+    );
+}
+
+/// A guard of `home` whose evening step began no count, after its
+/// morning's step nine hours on, the machine `asleep` between them or
+/// awake, and how many times its count was asked for. The morning's
+/// look with the lock in hand is the first to find a mark, laid as it
+/// asks whether the disk moves and dated a minute after the evening's
+/// step.
+fn found_with_the_lock_in_hand_after_a_night(
+    home: &Home,
+    asleep: bool,
+) -> (Guard, Arc<AtomicUsize>) {
+    let (mut guard, mark, asked) = counting_where_a_mark_may_lie(home, false);
     let night = 9.0 * 3600.0;
     // The evening's step finds its disk moving, so it begins no count.
-    // The morning's finds it still, and the mark is laid as it asks,
-    // dated a minute after the evening's step.
+    // The morning's finds it still.
     let (laid, evening) = (mark.clone(), Arc::new(AtomicBool::new(true)));
     let asked_in = Arc::clone(&evening);
     let laying: Moving = Arc::new(move |_| {
         if asked_in.load(Ordering::Relaxed) {
             return Some("balance".to_owned());
         }
-        fs::write(&laid, "").unwrap();
-        crate::writers_marks::dated(&laid, NIGHT - night + 60.0);
+        crate::writers_marks::laid_at(&laid, NIGHT - night + 60.0);
         None
     });
     guard.moving_with(laying);
@@ -502,17 +531,21 @@ fn a_mark_found_with_the_lock_in_hand_is_no_older_for_a_night_asleep() {
         "the evening's step began a count, or laid the mark"
     );
     evening.store(false, Ordering::Relaxed);
-    let morning = Tick {
-        suspended: night - 5.0,
-        ..tick(NIGHT, 2)
+    let woke = tick(NIGHT, 2);
+    let morning = if asleep {
+        Tick {
+            suspended: night - 5.0,
+            ..woke
+        }
+    } else {
+        Tick {
+            monotonic: woke.monotonic - 5.0 + night,
+            ..woke
+        }
     };
     guard.step(&morning, &CALM).unwrap();
     assert!(mark.exists(), "the case laid no mark in the morning's step");
-    assert!(
-        !guard.counting(),
-        "a count began beside a mark the machine was awake five seconds for"
-    );
-    assert_eq!(asked.load(Ordering::Relaxed), 0, "something was counted");
+    (guard, asked)
 }
 
 // The lock's folder is its account's runtime one, which is gone while

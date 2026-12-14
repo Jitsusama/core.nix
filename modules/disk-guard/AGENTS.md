@@ -2954,7 +2954,11 @@ or launchd, and [`home.nix`][2] the account's.
   touched, and it is as old as the machine was awake for since, by the
   record of that the guard keeps in its memory (`clock::Awake`): a mark
   laid as the lid closed is no older for the night, to the guard that
-  finds it on waking or to one started since. Its age runs on the
+  finds it on waking or to one started since. Time before the
+  machine's boot counts whole, off or not, since no holder lives
+  through a boot and that record counts a machine off as one asleep:
+  a mark its dead holder left a minute before two days off held four
+  hours of the boot that found it. Its age runs on the
   guard's own time from there, as a call's does, so no setting of the
   clock moves it. A mark that is a link is as old as the
   link and never as what it names, which something else may keep fresh,
@@ -2962,17 +2966,27 @@ or launchd, and [`home.nix`][2] the account's.
   mark's file and its age, that one holds nothing more, and again only
   after it was touched to a time that holds, was gone and back, or
   another file was put in its place. A mark that won't read holds
-  nothing while it doesn't, and is as old as it was once it reads
-  again: only one that isn't there is forgotten. A mark
+  nothing while it doesn't, which the log says once as a warning with
+  why, since its holder believes it holds, and is as old as it was
+  once it reads again: only one that isn't there is forgotten. A mark
   whose time is ahead of the clock holds four hours from when the guard
-  first saw it. Five things are known and left: a guard started again
+  first saw it, and its line says its age is counted from there; one
+  touched between a step's reading of the clock and its look is found
+  so too. Eight things are known and left: a guard started again
   says a mark too old again; a mark dated ahead of the clock holds four
   hours again after each such start; a file moved, copied or linked
   into place with an old time holds nothing from its first second, and
   one copied over a mark already said too old, keeping its time, isn't
   said; a clock stepped forward between a touch and the look that finds
   it adds the step to the mark's age, as does time before the guard's
-  record begins; and whoever can write a
+  record begins; a clock set back takes its step off the age of a
+  mark a guard started since is the first to find; time the machine
+  was awake with no guard running, before a sleep, is counted after
+  the sleep, so a mark touched between the two reads to a guard
+  started on waking as old as that time; another file is told from
+  the same by its inode number alone, so a mark taken down and laid
+  anew with an old time, the filesystem handing the number back, is
+  not said again; and whoever can write a
   mark's file can hold the guard's tidying short of nearly full for as
   long as it keeps touching it, which is what a mark is for. A mark's
   age goes by its modification time and not its change time, which

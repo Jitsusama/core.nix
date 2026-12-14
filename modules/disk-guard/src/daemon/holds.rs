@@ -11,7 +11,7 @@ use std::fs;
 use std::io;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
-use std::time::{Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Instant, SystemTime};
 
 /// What the guard has seen of each writers' mark that stands: a mark
 /// another program leaves while it reads or writes the disk hard. One
@@ -25,12 +25,18 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 /// touched, and is as old as the machine has been awake since, by
 /// the guard's record of when it was: a mark laid before a night
 /// asleep and found after it, by this guard or one started since, is
-/// no older for the night. From there its age runs on the guard's own
+/// no older for the night. The time before the machine's boot counts
+/// whole, powered off or not: no holder lives through a boot, and a
+/// mark its dead holder left would else hold four hours of every boot
+/// that found it young. From there its age runs on the guard's own
 /// time, which no setting of the clock moves and the machine's sleep
 /// adds nothing to, so a clock set back under one holds it no longer.
 #[derive(Clone, Default)]
 pub(super) struct WritersMarks {
     seen: BTreeMap<PathBuf, MarkSeen>,
+    /// Each mark that wouldn't read at the last look, with why, and
+    /// whether the log was told: once for as long as it won't.
+    unread: BTreeMap<PathBuf, (String, bool)>,
 }
 
 /// What the guard's steps keep from look to look of the two things
@@ -122,10 +128,15 @@ impl WritersMarks {
                 Err(error) => {
                     if error.kind() == io::ErrorKind::NotFound {
                         self.seen.remove(mark);
+                        self.unread.remove(mark);
+                    } else {
+                        let why = || (error.to_string(), false);
+                        self.unread.entry(mark.clone()).or_insert_with(why);
                     }
                     continue;
                 }
             };
+            self.unread.remove(mark);
             let (age, by_its_file) = (found.aged, found.by_its_file);
             let said = found.said || age > LONGEST;
             let unsaid = !found.said;
@@ -141,6 +152,24 @@ impl WritersMarks {
             }
         }
         (holds, aged)
+    }
+
+    /// What the log is told of each mark that wouldn't read at the
+    /// last look and wasn't told of yet: its holder believes it holds,
+    /// and nothing else says that it doesn't.
+    pub(super) fn unread_untold(&mut self) -> Vec<String> {
+        let untold = self.unread.iter_mut().filter(|(_, (_, told))| !told);
+        untold
+            .map(|(mark, (why, told))| {
+                *told = true;
+                format!(
+                    "{}disk-guard: the writers' mark {} won't read ({why}), so it holds \
+                     nothing until it does",
+                    crate::WARNING_LEVEL,
+                    mark.display()
+                )
+            })
+            .collect()
     }
 
     /// The first of the `marks` that holds at the guard's own time
@@ -195,13 +224,19 @@ impl WritersMarks {
 impl MarkSeen {
     /// A mark first found at the guard's own time `now`, or found
     /// touched: as old as the machine was awake for since its `file`'s
-    /// time.
+    /// time, and where that is before the machine's boot, as old as
+    /// the clock says the boot began after it and awake since.
     fn at(file: File, by: By<'_>, now: f64) -> MarkSeen {
+        let booted = by.awake.booted();
+        let before = booted.filter(|booted| file.modified < *booted);
         MarkSeen {
             file,
             at: now,
-            // None where its time is ahead of the clock.
-            aged: by.awake.since(file.modified, by.wall),
+            // No age where its time is ahead of the clock.
+            aged: before.map_or_else(
+                || by.awake.since(file.modified, by.wall),
+                |booted| booted - file.modified + by.awake.since(booted, by.wall),
+            ),
             by_its_file: file.modified <= by.wall,
             said: false,
         }
@@ -214,9 +249,12 @@ fn says(aged: &Aged) -> String {
     let since = if aged.by_its_file {
         format!("was last touched {hours:.1} hours ago")
     } else {
+        // A mark touched between a step's reading of the clock and
+        // its look is found so too, a moment ahead: the line says
+        // what was found, and no fault of the clock's.
         format!(
-            "has stood {hours:.1} hours since the guard first saw it, its file saying no \
-             time the clock has reached"
+            "has stood {hours:.1} hours since the guard first saw it, its file's time \
+             being ahead of the clock's as the guard found it"
         )
     };
     format!(
@@ -224,13 +262,6 @@ fn says(aged: &Aged) -> String {
          and a mark holds for {} hours, so it holds nothing until it is touched again",
         LONGEST / 3600.0
     )
-}
-
-/// The clock's reading now, in wall seconds: none before 1970, which
-/// every file's time is then ahead of.
-fn wall_now() -> f64 {
-    let since = SystemTime::now().duration_since(UNIX_EPOCH);
-    since.map_or(0.0, |since| since.as_secs_f64())
 }
 
 /// A pass's own look for a writers' hold: a step heeds holds as it
@@ -282,7 +313,7 @@ impl Looks {
         let now = self.began.0 + self.began.1.elapsed().as_secs_f64();
         let by = By {
             awake: &self.awake,
-            wall: wall_now(),
+            wall: super::wall_now(),
         };
         if let Some(mark) = self.seen.held(&self.marks, by, now) {
             return Some(Way::Mark(mark.to_owned()));
@@ -336,6 +367,9 @@ impl Guard {
         let (mark, aged) = marks.look(&self.config.writer_holds, by, now);
         for aged in &aged {
             say!("{}", says(aged));
+        }
+        for unread in marks.unread_untold() {
+            say!("{unread}");
         }
         let heard = self
             .config

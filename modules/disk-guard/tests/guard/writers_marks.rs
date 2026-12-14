@@ -17,6 +17,12 @@ pub(crate) fn dated(mark: &Path, at: f64) {
     file.set_modified(then).unwrap();
 }
 
+/// Lays `mark` as its holder did at the wall time `at`.
+pub(crate) fn laid_at(mark: &Path, at: f64) {
+    fs::write(mark, "").unwrap();
+    dated(mark, at);
+}
+
 /// Sets `mark`'s own modification time to `ago` seconds before now.
 fn touched(mark: &Path, ago: f64) {
     dated(mark, wall() - ago);
@@ -115,6 +121,50 @@ fn a_guard_says_once_of_each_touch_that_a_mark_is_too_old_to_hold() {
         aged.len() == 2 && aged.iter().all(names),
         "steps over a mark too old, touched once to a time that holds and once to one that \
          doesn't, said this of it: {aged:?}"
+    );
+}
+
+/// Set where the case below runs again as a process of its own.
+const UNREAD: &str = "DISK_GUARD_TEST_MARK_UNREAD_SAID";
+
+// A mark that won't read holds nothing, and its holder believes it
+// holds: the guard's log says so once, as a warning with why, however
+// many steps find it so.
+#[test]
+fn a_guard_says_once_that_a_mark_won_t_read_and_holds_nothing() {
+    if std::env::var_os(UNREAD).is_some() {
+        let home = Home::new();
+        // A file stands where the mark's folder would.
+        let mark = home.root.join("velocity-hold/disk-writers");
+        fs::write(mark.parent().unwrap(), "").unwrap();
+        let cold = home.cold_scratch("run-1");
+        let mut guard = home.guard(held_by(&home, &mark, "0%"));
+        for step in 0..3 {
+            guard.step(&tick_at(60.0 * f64::from(step)), &CALM).unwrap();
+        }
+        assert!(!cold.exists(), "a mark that won't read held a pass");
+        let line = format!("{MARK}{}", mark.display());
+        disk_guard::tell(&mut std::io::stderr(), format_args!("{line}"));
+        return;
+    }
+    let case = "writers_marks::a_guard_says_once_that_a_mark_won_t_read_and_holds_nothing";
+    let said = crate::quests_unread::said_in(case, UNREAD, "all");
+    let mark = (said.lines())
+        .find_map(|line| line.strip_prefix(MARK))
+        .expect("the case run again said no mark");
+    let unread: Vec<_> = (said.lines())
+        .filter(|line| line.contains("so it holds nothing until it does"))
+        .collect();
+    let warning = disk_guard::WARNING_LEVEL;
+    let line = format!(
+        "{warning}disk-guard: the writers' mark {mark} won't read (Not a directory (os error \
+         20)), so it holds nothing until it does"
+    );
+    assert_eq!(
+        unread,
+        [line.as_str()],
+        "three steps over a mark that won't read didn't say once, as a warning, that it \
+         holds nothing and why"
     );
 }
 

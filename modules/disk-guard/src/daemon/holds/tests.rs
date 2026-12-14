@@ -138,15 +138,18 @@ fn a_mark_holds_four_hours_from_its_file_s_time_and_is_said_too_old_once() {
         "a mark said too old, its time set to another too old, was said again or held"
     );
     // Taken down and left again as old as it was: another holder's,
-    // for all the guard knows, so it is said again.
-    fs::remove_file(mark).unwrap();
+    // for all the guard knows, so it is said again. The same file
+    // moved aside and back, since only a mark forgotten while it was
+    // gone is found afresh: a file made anew may be another to the
+    // filesystem and found so whatever was kept of the last.
+    let aside = dir.path().join("aside");
+    fs::rename(mark, &aside).unwrap();
     assert_eq!(
         seen.look(&marks, by(at(0.0)), then + 1.0),
         (None, Vec::new()),
         "a mark taken down held, or was said"
     );
-    fs::write(mark, "").unwrap();
-    touch(mark, at(30.0));
+    fs::rename(&aside, mark).unwrap();
     assert_eq!(
         seen.look(&marks, by(at(LONGEST + 33.0)), then + 2.0),
         (None, vec![aged(LONGEST + 3.0)]),
@@ -249,9 +252,9 @@ fn a_mark_too_old_is_said_by_its_file_its_age_and_what_its_age_counts_from() {
     assert_eq!(
         says(&aged(4.5 * 3600.0, false)),
         "disk-guard: /run/holds/build has stood 4.5 hours since the guard first saw it, \
-         its file saying no time the clock has reached, counting no time the guard \
-         knows the machine slept, and a mark holds for 4 hours, so it holds nothing \
-         until it is touched again"
+         its file's time being ahead of the clock's as the guard found it, counting no \
+         time the guard knows the machine slept, and a mark holds for 4 hours, so it \
+         holds nothing until it is touched again"
     );
 }
 
@@ -455,7 +458,7 @@ fn a_mark_found_after_a_sleep_is_no_older_for_the_sleep() {
         (Some(mark), Vec::new()),
         "a mark laid a minute before a night asleep held nothing to the first look after it"
     );
-    // Its holder touches it and the machine sleeps again before a look.
+    // Its holder's touch is found dated ten seconds before the sleep.
     touch(mark, at(-10.0));
     assert_eq!(
         seen.look(&marks, slept(&awake, woke), 1006.0),
@@ -603,6 +606,23 @@ fn a_mark_that_won_t_read_is_as_old_as_it_was_once_it_reads_again() {
         (None, Vec::new()),
         "a mark that wouldn't read held, or was said"
     );
+    // Its holder believes it holds: the log is told once that it
+    // doesn't, and why.
+    let wont = |mark: &Path| {
+        format!(
+            "{}disk-guard: the writers' mark {} won't read (Not a directory (os error 20)), \
+             so it holds nothing until it does",
+            crate::WARNING_LEVEL,
+            mark.display()
+        )
+    };
+    let both = vec![wont(&marks[1]), wont(&marks[0])];
+    let (untold, again) = (seen.unread_untold(), seen.unread_untold());
+    assert_eq!(
+        (untold, again),
+        (both.clone(), Vec::new()),
+        "marks that wouldn't read weren't each told of once, with why"
+    );
     fs::remove_file(&folder).unwrap();
     fs::rename(&aside, &folder).unwrap();
     let (holds, aged) = seen.look(&marks, looked, LONGEST + 1.0);
@@ -615,6 +635,71 @@ fn a_mark_that_won_t_read_is_as_old_as_it_was_once_it_reads_again() {
     assert_eq!(
         aged[0].mark, marks[1],
         "the mark said wasn't the one dated ahead"
+    );
+    // One that won't read anew, having read since, is told of anew,
+    // and so is one that was gone since: an outage ends with either.
+    fs::remove_file(&marks[1]).unwrap();
+    for (now, told) in [(2.0, &both), (4.0, &both)] {
+        fs::rename(&folder, &aside).unwrap();
+        fs::write(&folder, "").unwrap();
+        seen.look(&marks, looked, LONGEST + now);
+        assert_eq!(
+            &seen.unread_untold(),
+            told,
+            "marks that wouldn't read anew, one having read since and one gone since, \
+             weren't each told of anew"
+        );
+        fs::remove_file(&folder).unwrap();
+        fs::rename(&aside, &folder).unwrap();
+        seen.look(&marks, looked, LONGEST + now + 1.0);
+        assert_eq!(
+            seen.unread_untold(),
+            Vec::<String>::new(),
+            "a mark that reads, or one that isn't there, was told of as not reading"
+        );
+    }
+}
+
+// No holder lives through a boot, and the record of when the machine
+// was awake counts one off as it counts one asleep. Aged by the
+// record alone, a mark its dead holder left a minute before the
+// machine went off for two days was a minute old to the boot that
+// found it, and held four hours of it.
+#[test]
+fn a_mark_from_before_the_machine_s_boot_is_as_old_as_the_clock_says() {
+    let dir = tempfile::tempdir().unwrap();
+    let marks = [dir.path().join("mark")];
+    let mark = marks[0].as_path();
+    fs::write(mark, "").unwrap();
+    touch(mark, at(-60.0));
+    let days = 2.0 * 86_400.0;
+    let wall = |at: SystemTime| at.duration_since(UNIX_EPOCH).unwrap().as_secs_f64();
+    let mut awake = Awake::default();
+    for (at, monotonic, boot) in [(at(0.0), 1000.0, "one"), (at(days), 65.0, "two")] {
+        awake.observe(&Tick {
+            wall: wall(at),
+            monotonic,
+            suspended: 0.0,
+            boot: boot.to_owned(),
+        });
+    }
+    let aged = Aged {
+        mark,
+        age: days + 60.0,
+        by_its_file: true,
+    };
+    assert_eq!(
+        WritersMarks::default().look(&marks, slept(&awake, at(days)), 65.0),
+        (None, vec![aged]),
+        "a mark touched a minute before two days off held the boot after them, or wasn't \
+         said as old as the clock says"
+    );
+    // One touched since the boot is as old as the machine was awake.
+    touch(mark, at(days - 5.0));
+    assert_eq!(
+        WritersMarks::default().look(&marks, slept(&awake, at(days)), 65.0),
+        (Some(mark), Vec::new()),
+        "a mark touched since the boot held nothing"
     );
 }
 
