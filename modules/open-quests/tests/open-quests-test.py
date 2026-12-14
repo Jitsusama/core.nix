@@ -518,6 +518,8 @@ def a_quest_that_ended_again_ended_the_second_time(kept: Kept) -> None:
     # this one kept, is let go under its own day too: its word is no mark of this one's.
     marked = {"day": day_of(now - 5 * DAY), "said": "another's mark", "seen": now - DAY}
     damaged["ended"][str(kept.quests / near)] = {"at": now - 20 * DAY} | marked
+    # Nor does a time for the last pass that is none: no pass is behind it.
+    damaged["at"] = "soon"
     record.write_text(json.dumps(damaged))
     left = left_after(kept, *seen)
     assert list(left) == [ENDED, long_ago, today, since, near]
@@ -762,9 +764,11 @@ def a_folder_of_documents_unlisted_holds_no_end(kept: Kept) -> None:
         for name in modes:
             ended_at(kept, name, now - HOUR / 2, updated=day_of(now))
         found.append(ends_after(kept, record))
-        # A plan written while its folder stood open between two passes can't be asked
-        # after still, and goes by when its folder changed: its quest ended as that
-        # session left. So did the other's, once its folder opened and showed its plan.
+        # A folder opened and shut again between two passes may have had a plan written
+        # in it, as this one had. No plan in it can be asked after still, and each goes
+        # by when its folder changed, which the opening and the shutting did and the
+        # writing didn't: its quest ended as that session left. So did the other's, once
+        # its folder opened and showed its plan.
         shut.chmod(0o755)
         (shut / "PLAN_1.md").write_text(plan("build", "- [ ] 1. Left"))
         shut.chmod(0o444)
@@ -808,7 +812,7 @@ def a_clock_set_behind_keeps_no_end_and_says_so_once(kept: Kept) -> None:
     assert sorted(ends) == sorted(str(kept.quests / name) for name in names)
 
 
-def an_end_kept_under_another_clock_is_weighed_as_any(kept: Kept) -> None:
+def the_pass_after_one_under_a_clock_ahead_takes_nothing_anew(kept: Kept) -> None:
     record = kept.root / "state" / "seen.json"
     seen = ["--seen", str(record)]
     now = time.time()
@@ -831,9 +835,9 @@ def an_end_kept_under_another_clock_is_weighed_as_any(kept: Kept) -> None:
     put = (minute(now - HOUR), minute(now - HOUR / 4))
     assert (left[late]["moved"], left[between]["moved"]) == put
     # That pass ran under a clock behind the last pass's, so it took nothing anew of what
-    # either held, and neither did one set five minutes behind it, no further back than
-    # each README's date, which kept each end as it was. The plan those listed ended its
-    # quest once more as the session left, and no more as another sat down.
+    # either held. One set five minutes behind it, no further back than each README's
+    # date, let no end go and kept each as it was. The plan the first of them listed
+    # ended its quest once more as the session left, and no more as another sat down.
     ran = kept.run(*seen, through=clock_off(kept, "-5m"))
     assert (ran.returncode, "dated ahead" in ran.stderr) == (0, False), ran.stderr
     for name in (late, between):
@@ -848,26 +852,55 @@ def an_end_kept_under_another_clock_is_weighed_as_any(kept: Kept) -> None:
 
 
 def a_pass_under_a_clock_behind_the_last_takes_nothing_anew(kept: Kept) -> None:
-    seen = ["--seen", str(kept.root / "state" / "seen.json")]
+    record = kept.root / "state" / "seen.json"
+    seen = ["--seen", str(record)]
     now = time.time()
-    # A quest ended two months ago, and a session sat down on it 25 days ago: past the
-    # three weeks by a clock that is right, and inside them by one five days behind.
-    ended_at(kept, ENDED, now - 60 * DAY, updated=day_of(now - 60 * DAY))
+    twice = "QEST-20261203-TWICE0"
+    behind = "clock reads behind the last pass's"
+    # Two quests ended two months ago, and a session sat down on each 25 days ago: past
+    # the three weeks by a clock that is right, and inside them by one five days behind.
+    for name in (ENDED, twice):
+        ended_at(kept, name, now - 60 * DAY, updated=day_of(now - 60 * DAY))
     assert left_after(kept, *seen) == {}
-    ended_at(kept, ENDED, now - 25 * DAY, updated=day_of(now - 25 * DAY), sessions=SITTING)
+    for name in (ENDED, twice):
+        ended_at(kept, name, now - 25 * DAY, updated=day_of(now - 25 * DAY), sessions=SITTING)
     assert left_after(kept, *seen) == {}
     # A plan written by hand since is one no pass could show, and none spends it.
     (kept.quests / ENDED / "plans").mkdir()
     (kept.quests / ENDED / "plans" / "PLAN_1.md").write_text(plan("build", "- [ ] 1. New"))
-    assert left_after(kept, *seen) == {}
-    # A pass under a clock five days behind lists the quest, and no pass after it does.
+    ran = kept.run(*seen)
+    assert (ran.returncode, behind in ran.stderr, kept.left()) == (0, False, {}), ran.stderr
+    # A pass under a clock five days behind lists the quest, and says once that it runs
+    # behind the last pass, though another program kept that pass's time.
+    was = json.loads(record.read_text())
+    record.write_text(json.dumps(was | {"program": "another"}))
     ran = kept.run(*seen, through=clock_off(kept, "-5d"))
     assert (ran.returncode, "since told" in ran.stderr) == (0, True), ran.stderr
-    assert kept.left()[ENDED]["moved"] == minute(now - 25 * DAY)
+    (told,) = [line for line in ran.stderr.splitlines() if behind in line]
+    ran_at, last_at = (
+        calendar.timegm(time.strptime(at, "%Y-%m-%dT%H:%MZ"))
+        for at in told.rpartition(": ")[2].split(" after ")
+    )
+    assert abs(last_at - ran_at - 5 * DAY) <= 2 * 60, told
+    assert {name: line["moved"] for name, line in kept.left().items()} == {
+        ENDED: minute(now - 25 * DAY)
+    }
+    # The second pass under that clock is behind none. A plan written in the other quest
+    # between the two is listed by it and taken as held.
+    (kept.quests / twice / "plans").mkdir()
+    (kept.quests / twice / "plans" / "PLAN_1.md").write_text(plan("build", "- [ ] 1. New"))
+    ran = kept.run(*seen, through=clock_off(kept, "-5d"))
+    assert (ran.returncode, behind in ran.stderr) == (0, False), ran.stderr
+    assert sorted(kept.left()) == sorted([ENDED, twice])
+    # No pass under a right clock lists either. The first of those passes took nothing
+    # anew of what its quest held, so the next session to sit down ended that quest; the
+    # second did, and what it listed is listed no more.
     assert left_after(kept, *seen) == {}
-    # It took nothing anew of what the quest held, so the next session to sit down ended it.
-    ended_at(kept, ENDED, now - HOUR, updated=day_of(now), sessions=SITTING)
-    assert left_after(kept, *seen)[ENDED]["moved"] == minute(now - HOUR)
+    for name in (ENDED, twice):
+        ended_at(kept, name, now - HOUR, updated=day_of(now), sessions=SITTING)
+    assert {name: line["moved"] for name, line in left_after(kept, *seen).items()} == {
+        ENDED: minute(now - HOUR)
+    }
 
 
 def an_end_an_earlier_program_kept_is_weighed_by_its_pass(kept: Kept) -> None:
@@ -2090,7 +2123,7 @@ def main() -> None:
         a_document_no_pass_could_show_waits_for_the_next_write,
         a_folder_of_documents_unlisted_holds_no_end,
         a_clock_set_behind_keeps_no_end_and_says_so_once,
-        an_end_kept_under_another_clock_is_weighed_as_any,
+        the_pass_after_one_under_a_clock_ahead_takes_nothing_anew,
         a_pass_under_a_clock_behind_the_last_takes_nothing_anew,
         an_end_an_earlier_program_kept_is_weighed_by_its_pass,
         a_late_pass_counts_what_it_didnt_read_of_a_quest_that_ended,
