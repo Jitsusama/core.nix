@@ -249,6 +249,10 @@ const READS_A_SESSIONS_AT: &[(&str, &str)] = &[
     ),
     ("node/network.rs", "when an address was last heard"),
     (
+        "node/session_made.rs",
+        "when a session was heard, as the record made of it says",
+    ),
+    (
         "node/standing.rs",
         "whether a session elsewhere was written since this machine booted",
     ),

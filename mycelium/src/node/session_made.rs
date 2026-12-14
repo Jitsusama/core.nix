@@ -1,0 +1,82 @@
+//! A session's record as the daemon interface holds it, and what it
+//! is made of: the session as its presence says it, with what only
+//! this node knows of it laid beside.
+
+use std::collections::BTreeMap;
+
+use super::{Shared, json_of, millis_at, standing, worker};
+use crate::daemon;
+use crate::record::Session;
+use crate::store::Store;
+
+/// What a session's record is made of, and all of it: a record made of
+/// the same says the same.
+#[derive(PartialEq)]
+pub(super) struct Shown {
+    /// The session, as its presence says it.
+    session: Session,
+    /// When it was heard: now, where its time reads as none, so such a
+    /// record is made again at each ask, as it always was.
+    heard: i64,
+    /// Whether it runs on this machine.
+    here: bool,
+    /// How it stands ([`standing::standing`]), where it's shown at all.
+    standing: Option<&'static str>,
+    /// The strictest fence the node has seen it in, for one fenced here.
+    fence: Option<crate::declared::Kind>,
+}
+
+/// A session as the daemon interface holds it: its fields, whether it
+/// runs here, how it stands (`standing`) where it's shown at all, the
+/// fence it was seen in (`fence_shown`), and the digest of what a shut
+/// launcher reads of it (`told`).
+fn session_record(shown: &Shown) -> (String, serde_json::Value) {
+    #[cfg(test)]
+    super::SESSIONS_MADE.set(super::SESSIONS_MADE.get() + 1);
+    let kind = "session";
+    let mut fields = json_of(&shown.session);
+    if let Some(fields) = fields.as_object_mut() {
+        fields.insert("here".to_owned(), shown.here.into());
+        if let Some(stands) = shown.standing {
+            fields.insert("standing".to_owned(), stands.into());
+        }
+        if let Some(fence) = shown.fence {
+            fields.insert("fence_shown".to_owned(), serde_json::json!(fence));
+        }
+    }
+    let told = standing::told(&fields);
+    if let Some(fields) = fields.as_object_mut() {
+        fields.insert("told".to_owned(), told.into());
+    }
+    let record = daemon::record(kind, &shown.session.id, shown.heard, fields);
+    (daemon::key(kind, &shown.session.id), record)
+}
+
+impl<S: Store> Shared<S> {
+    /// The realm's sessions as the daemon interface holds them, each
+    /// record the one last made of it ([`daemon::Made`]) while all it
+    /// says stands: its presence, how it stands given the sessions
+    /// parked here, and the fence the node has seen it in. What each
+    /// is made of is read first, so nothing is asked of the node
+    /// while the records are made.
+    pub(super) fn session_records(&self) -> BTreeMap<String, daemon::Record> {
+        let parked = worker::stands::parked_here(&self.parked, &self.held);
+        let sessions = self.lock().state.sessions();
+        let shown: Vec<(String, Shown)> = sessions
+            .into_iter()
+            .map(|session| {
+                let here = session.machine == self.machine;
+                let shown = Shown {
+                    heard: millis_at(&session.at),
+                    here,
+                    standing: standing::standing(&session, here, &parked, &self.boot),
+                    fence: (self.fences.strictest(&session.id).ok())
+                        .filter(|kind| here && *kind > crate::declared::Kind::None),
+                    session,
+                };
+                (shown.session.id.clone(), shown)
+            })
+            .collect();
+        self.sessions_made.records(shown, session_record)
+    }
+}
