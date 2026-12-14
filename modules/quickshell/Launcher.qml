@@ -3535,6 +3535,9 @@ Scope {
     // typed kept. One letter finds too much of a collection to be worth a
     // row.
     property var gathered: []
+    // The id of the row that stood for each source's answer at the listing of the key typed
+    // last, by the source's name. A plain object, so keeping one notifies nothing.
+    readonly property var stoodAtHome: ({})
 
     function gathering(letters, among) {
         // What each collection took, in milliseconds, for a key that's slow
@@ -3542,6 +3545,10 @@ Scope {
         // search them doesn't say what the key before it took.
         const took = {};
         listsTook = took;
+        // A key's own listing begins what stands for each source's answer afresh.
+        if (!steadying)
+            for (const name of Object.keys(stoodAtHome))
+                delete stoodAtHome[name];
         if (letters.replace(/\s+/g, "").length < 2)
             return [];
         const rows = [];
@@ -3595,6 +3602,18 @@ Scope {
                 verbs: () => found
             };
             const gathered = Object.assign({}, best, foundAs);
+            // Listed while its source's answer is asked, it only stands for that answer,
+            // whose best takes its place once it comes (Awaited.js's stoodTakes). Not in
+            // `foundAs`, which a step held in the row keeps.
+            const stands = said.stands === true;
+            const stood = Awaited.stoodTakes(stoodAtHome[source.settings.name], stands,
+                steadyId(gathered));
+            if (stood.stood !== undefined)
+                stoodAtHome[source.settings.name] = stood.stood;
+            if (stands)
+                gathered.stands = true;
+            if (stood.as !== null)
+                gathered.steadyAs = stood.as;
             // One with no act of its own, only more inside (an
             // orchestrator, a device), lands inside it on Return, its
             // collection's crumb before its own, as the approved proposal's
@@ -6605,7 +6624,8 @@ Scope {
     // Given `gaveWay`, an answer there only while nothing else was has given
     // way to what was found since, and goes (Steady.js's standing).
     function steadied(found, gaveWay) {
-        const shown = Steady.standing(matches, gaveWay === true);
+        const shown = Awaited.stoodLeft(Steady.standing(matches, gaveWay === true), found,
+            pairedId);
         // As onOffer finds each, but indexed once, so a change to one row
         // isn't a walk of every row offered for every row shown.
         const renamed = Steady.renamed(shown, found,
@@ -11084,7 +11104,7 @@ Scope {
         // report tells no process of his that.
         function made(): string {
             return JSON.stringify({ rows: root.tallies(), looked: root.tallies("looked"),
-                sought: root.tallies("sought"), turned: root.tallies("turned"),
+                sought: root.tallies("sought"), told: root.tallies("told"),
                 lately: Options.reports ? root.tallies("lately") : {},
                 refreshes: root.refreshesDone, paced: root.refreshesPaced,
                 keyed: root.refreshesKeyed, walked: root.livesMade, composed: root.rowsMade,

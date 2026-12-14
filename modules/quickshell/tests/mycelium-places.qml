@@ -289,7 +289,7 @@ ShellRoot {
     function next() {
         if (waiting === "the top")
             top();
-        else if (waiting === "Cells' rows")
+        else if (waiting.startsWith("Cells' rows"))
             cells();
         else if (waiting === "the page's rows")
             page();
@@ -385,6 +385,16 @@ ShellRoot {
         const rows = root.cellsRow.verbs();
         if (rows.length < 14)
             return;
+        // A cell's acts are made ahead of the arrow that would land on its row, a turn after
+        // the rows of the place held: Talk is no cell's Return here but The Void's, so Tide
+        // Tables' is made by nothing but its acts.
+        if (!made.includes("verb:agent:talk TIDE01")) {
+            root.waiting = "Cells' rows, each cell's acts made ahead of an arrow";
+            return;
+        }
+        Expect.expect("acts made ahead are counted as a telling's, no key's",
+            theAgents.tally.told >= 10, theAgents.tally.told);
+        const ahead = theAgents.tally.rows;
         Expect.same("Cells is watched once its step is held", watching(),
             ["row+head of cells", "row+head of mycelium", "summary of mycelium"]);
         Expect.same("a headline with no side leaves the field its ask", places.headSaid, "");
@@ -407,6 +417,8 @@ ShellRoot {
             ["verb:agent:switch", "verb:agent:talk", "verb:details", "verb:more",
                 "verb:agent:favourite", "verb:agent:map", "verb:agent:pause", "verb:agent:carry",
                 "verb:agent:stop", "verb:copy"]);
+        Expect.same("which landing on its row makes none of, made ahead as they were",
+            theAgents.tally.rows - ahead, 0);
         Expect.same("a count steps to its lens", named(rows, "Moving").watches,
             "lens/standing/moving");
         Expect.same("the catalogue lists Cells whole and a lens only as a place",

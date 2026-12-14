@@ -234,6 +234,10 @@ Scope {
     // for that answer, as the emoji of Emoji's last one do
     // (EmojiSearch.js's whileAsked). An answer come late then takes their
     // place rather than coming in under them (Launcher.qml's moreFoundNow).
+    // Home lists one row of a source's, its best find, so there its search
+    // says of each listing whether that only stands (`stands` beside `rows`),
+    // and the answer's best takes the place of the one that stood (Awaited.js's
+    // stoodTakes).
     property bool standsForItsAnswer: false
     // Whether its search of these letters waits on an answer it asks a
     // daemon for, asked now if it isn't yet, so the launcher holds the
@@ -915,9 +919,13 @@ Scope {
     // binding that read its open or cataloguing would be made again by
     // every opening. Agents counts the sessions it looks through to find
     // each landing's (`sought`), for the check that a landing read finds
-    // them once rather than once a landing.
+    // them once rather than once a landing. The rows made as a telling of
+    // its daemon's was taken, by whoever reads its rows as they change, are
+    // counted apart (`told`, ReadyRows.qml's took), so a check of what a
+    // key makes can leave out what a daemon's own clock did: Agents' top
+    // says the machine's footprint, which moves with nothing changed.
     readonly property var tally: ({
-        rows: 0, looked: 0, sought: 0, lately: [], shut: true, walked: false
+        rows: 0, looked: 0, sought: 0, told: 0, lately: [], shut: true, walked: false
     })
     readonly property int tallyKept: 16
     function tallied(fields) {

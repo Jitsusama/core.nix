@@ -2110,6 +2110,12 @@ Provider {
     function searchRests() {
         places.searchRests();
     }
+    // The cells listed while the answer is asked are the last words' finds that still hold
+    // the letters (MyceliumPlaces.qml's search), which only stand for it: an answer come
+    // late takes their place rather than coming in under them. Taken in place, «lat 4999»
+    // typed among 5,000 cells stood on the fifty «lat 49» found for as long as it stayed
+    // typed, the one cell asked for never listed (a hand run, 2026-12-14).
+    standsForItsAnswer: true
 
     // Starting a session on a quest, Start New Work's second row (Joel,
     // 2026-10-28: "i'm also not able to start an orchestrator agent

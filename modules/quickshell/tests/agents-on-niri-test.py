@@ -8013,3 +8013,65 @@ def test_dd_on_sessions_to_reopen_in_for_you_puts_the_last_boots_off(shell: Shel
         assert "Sessions to Reopen" not in shell.showing()["rows"], shell.showing()["rows"]
     finally:
         shell.close_launcher()
+
+
+# How many cells make the daemon's answer to a search come after its key was listed: it
+# answered among 5,000 in 160 to 400 ms on a build machine, where a key waits 8.
+MANY_CELLS = 2000
+
+
+def test_an_answer_come_late_takes_the_place_of_the_cells_that_stood_for_it(shell: Shell) -> None:
+    """A cell's name typed among thousands lists that cell, its answer come after its key.
+
+    While an answer is asked, the cells the words before found that still hold the letters
+    stand for it. Among 5,000 cells the answer came 235 ms after the last key, and was taken
+    in place, under the fifty «lat 49» had found: «lat 4999» stood on Lat 4901 Quest for as
+    long as it stayed typed, the one cell asked for never listed (a hand run, 2026-12-14).
+    At home, where Agents has one row, the best of what stood stayed dimmed under the cursor
+    with the cell asked for below it, so Return went nowhere: «lat 1998» among 2,000 led
+    with Lat 1990 Quest. The tree of sessions matched what the shell held, so it listed what
+    was typed at once. After the case above, since the cells laid here stay as ended ones
+    for the rest of the run.
+    """
+    last = f"Lat {MANY_CELLS - 1:04d} Quest"
+    words = last.removesuffix(" Quest").lower()
+    try:
+        for at in range(MANY_CELLS):
+            lay(f"LAT{at:04d}", f"Lat {at:04d} Quest", {"state": "listening", "busy": False})
+        deadline = time.monotonic() + 60
+        while (
+            rows_answer({"ask": "search", "place": "cells", "words": "lat"}).get("found")
+            != MANY_CELLS
+        ):
+            assert time.monotonic() < deadline, f"the daemon never found {MANY_CELLS} cells"
+            time.sleep(0.5)
+        opened(shell)
+        since = shell.mark()
+        shell.type_in(words, selecting=last)
+        shell.launcher_until(lambda shown: shown["typed"] == words and shown["rows"] == [last])
+        # Come inside the key's wait, the answer was listed by the key itself, and this
+        # held nothing of what a late one does.
+        journal_says(shell, since, f'agents answered "{words}"')
+        shell.close_launcher()
+        # A key at a time, so each letter's answer finds the last one's best standing.
+        shell.as_account(shell.ipc("toggle"))
+        shell.launcher_ready()
+        since = shell.mark()
+        for letter in words:
+            shell.send_chars(letter)
+        shell.launcher_until(
+            lambda shown: (
+                shown["typed"] == words
+                and shown["rows"] == [last]
+                and shown["selected"]["name"] == last
+            )
+        )
+        journal_says(shell, since, f'agents answered "{words}"')
+    finally:
+        for at in range(MANY_CELLS):
+            (PRESENCE / f"lat{at:04d}.json").unlink(missing_ok=True)
+        shell.close_launcher()
+        deadline = time.monotonic() + 60
+        while any(key.startswith("session:s-lat") for key in held_by_node()):
+            assert time.monotonic() < deadline, "the node still holds the cells laid"
+            time.sleep(0.5)

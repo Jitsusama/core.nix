@@ -397,6 +397,9 @@ Scope {
         // connection stood in for that notes nothing gives no time.
         const notes = over === null && typeof link?.noting === "function";
         const placing = notes ? link.noting() : -1;
+        // The rows its readers make as they're told, before this returns, are the telling's
+        // and no key's, so its provider counts them apart (its tally's `told`).
+        const madeBefore = maker?.tally?.rows ?? 0;
         const said = [];
         const dropped = [];
         const moved = {};
@@ -463,6 +466,8 @@ Scope {
         aheadSoon();
         if (notes)
             link.noted("telling", telling);
+        if (maker?.tally)
+            maker.tally.told += maker.tally.rows - madeBefore;
     }
 
     // The row the record of `key` holds, as served or typed for, or null.

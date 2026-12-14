@@ -172,9 +172,17 @@ ShellRoot {
             standIn.open = true;
             Expect.expect("opened again, it makes none that reads the same",
                 documents.tally.rows === opened, documents.tally.rows - opened);
+            const toldBy = documents.tally.told;
             tell([row("d2", "Roadmap, Revised", 2048), drawer("d2", "Roadmap, Revised")]);
             Expect.expect("and one changed, only it", documents.tally.rows - opened === 1,
                 documents.tally.rows - opened);
+            // A row made as its telling is taken is counted as the telling's, so a check of
+            // what a key makes can leave it out: a held arrow in a fold of Agents' cells was
+            // held to the two rows the daemon's own clock told again (2026-12-14).
+            Expect.same("counted as the telling's", documents.tally.told - toldBy, 1);
+            const afterTold = documents.tally.told;
+            void titles();
+            Expect.same("and a read after it is no telling's", documents.tally.told, afterTold);
             Expect.expect("as it reads now", titles() === "Quarterly Plan, Roadmap, Revised",
                 titles());
             const ahead = documents.tally.rows;

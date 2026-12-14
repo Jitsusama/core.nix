@@ -177,6 +177,19 @@ def ranked(times: list[float], share: float) -> float:
     return ordered[max(0, math.ceil(share * len(ordered)) - 1)]
 
 
+def told(before: Json, after: Json, name: str) -> int:
+    """Give the rows a source made between two counts with no key asking for them.
+
+    Those are the rows made as a telling of its daemon was taken, and a cell's acts made
+    ahead for it (Provider.qml's `told`): the agents daemon says the machine's footprint and
+    its machines on a clock of its own, the stand-ins frozen or not, and a frozen turn in a
+    fold of Agents' cells made those two rows again with no key asking (2026-12-14). They
+    are left out only of what a key made: a place nobody sees making rows as it's told is
+    what the unseen are held to.
+    """
+    return int(after["told"].get(name, 0) - before["told"].get(name, 0))
+
+
 class Turns:
     """Turns of a held arrow in one place, the changes running and frozen in turn."""
 
@@ -191,6 +204,9 @@ class Turns:
         # while frozen, which only the keys could have asked for, by source.
         self.unseen_made: dict[str, int] = {}
         self.keys_made: dict[str, int] = {}
+        # The last rows a source had made as the last frozen turn ended, by key, so a count
+        # that should be none says which rows they were.
+        self.keys_made_last: dict[str, list[str]] = {}
         self.agents_made: list[int] = []
         self.walked: dict[str, int] = {}
         # Refreshes while things changed, counted from before a turn's keys until its last key's
@@ -349,7 +365,9 @@ class Turns:
         self.turned.append(self.went(shown, after["drawn"] - before["drawn"]))
         if self.frozen:
             for name in ("agents", "people"):
-                self.keys_made[name] = self.keys_made.get(name, 0) + rows_of(name)
+                keyed = rows_of(name) - told(before, after, name)
+                self.keys_made[name] = self.keys_made.get(name, 0) + keyed
+                self.keys_made_last[name] = list(after["lately"].get(name, []))
             return
         for name in self.unseen:
             self.unseen_made[name] = self.unseen_made.get(name, 0) + rows_of(name)
@@ -386,7 +404,8 @@ class Turns:
         )
         assert not any(self.unseen_made.values()), f"{at}, unseen, {self.unseen_made} rows made"
         assert not any(self.keys_made.values()), (
-            f"{at}, arrows that only move made {self.keys_made} rows"
+            f"{at}, arrows that only move made {self.keys_made} rows, the last of them "
+            f"{self.keys_made_last}"
         )
         # Where a row lives is looked for only on Ctrl+]'s press, which no turn makes, so none
         # is: the walk that kept it for every row was made again on most openings and after each

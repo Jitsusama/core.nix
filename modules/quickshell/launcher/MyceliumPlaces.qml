@@ -228,7 +228,9 @@ Scope {
             ? ready.foundKeyed(ready.found) : [];
         const rows = last.filter(one => holds(one.row.prepared) || holds(one.row.also))
             .map(one => places.foundDoor(one.row, one.key));
-        return { rows: rows, grade: rows.length > 0 ? 0 : 3 };
+        // These only stand for the answer asked, which home is told so the best of them
+        // gives its place to the answer's (Awaited.js's stoodTakes).
+        return { rows: rows, grade: rows.length > 0 ? 0 : 3, stands: true };
     }
 
     // A cell found by typing is a door: it is met outside its own place, so Tab and Ctrl+]
@@ -387,6 +389,7 @@ Scope {
                 heldLately.splice(at, 1);
             heldLately.push(place);
         }
+        actsSoon();
         const held = (maker.launcher?.held ?? []).map(step => step.row?.key ?? "");
         // A door stands in its part while that part is held, so - from its page lands on
         // the row he came by, as it does from any step, though the part lists no such row,
@@ -449,6 +452,59 @@ Scope {
         return typeof actMade === "function" ? actMade(ready, key, one, row) ?? null : null;
     }
 
+    // A cell's acts are made as its row is first landed on, eight rows a cell, so a held
+    // arrow paid for 40 in one frozen turn of the keeps-up test, its cells told again before
+    // it (2026-12-14), where the tree's rows were wrapped ahead of the key that would pay
+    // for them. So those of a place he holds are made ahead, a few cells' a frame after the
+    // one that drew their rows. A place not held waits until it is; a row let go since is
+    // passed over, as is one a search found, which is made apart; and the oldest owed go
+    // past `actsKept`, so a place never held again holds nothing. They're counted as a
+    // telling's (the provider's tally's `told`), being no key's.
+    readonly property var actsOwed: []
+    property bool actsWaiting: false
+    property int actsEachFrame: 2
+    readonly property int actsKept: 512
+    function owes(ready, key, acts) {
+        actsOwed.push({ place: ready.place, key: key, acts: acts });
+        if (actsOwed.length > actsKept)
+            actsOwed.shift();
+        // After this turn, the row made by then, which a launcher with no frame to wait for
+        // would otherwise be asked of before it is.
+        Qt.callLater(actsSoon);
+    }
+    function actsSoon() {
+        if (actsWaiting || !open || typeof maker.launcher?.afterFrame !== "function"
+            || !actsOwed.some(owed => wanted.includes(owed.place)))
+            return;
+        actsWaiting = true;
+        maker.launcher.afterFrame(() => {
+            actsWaiting = false;
+            if (typeof maker.felt === "function")
+                maker.felt("ahead", actsAhead);
+            else
+                actsAhead();
+        });
+    }
+    function actsAhead() {
+        if (!open)
+            return;
+        const before = maker.tally?.rows ?? 0;
+        let count = 0;
+        for (const owed of actsOwed.splice(0)) {
+            if (watched[owed.place]?.made[owed.key]?.operands !== owed.acts)
+                continue;
+            if (count >= Math.max(1, actsEachFrame) || !wanted.includes(owed.place)) {
+                actsOwed.push(owed);
+                continue;
+            }
+            count += 1;
+            owed.acts();
+        }
+        if (maker.tally)
+            maker.tally.told += maker.tally.rows - before;
+        actsSoon();
+    }
+
     // The rows a step into a row shows where Agents lists more than its acts (`under`).
     function beneath(ready, row, key) {
         const more = typeof under === "function" ? under(row) ?? null : null;
@@ -479,6 +535,8 @@ Scope {
         const cell = row.kind === "cell" ? { operands: acted(ready, row, key),
             returnsFirst: first !== null && first.to !== to && first.step !== "drawer" }
             : beneath(ready, row, key);
+        if (row.kind === "cell")
+            owes(ready, key, cell.operands);
         if (how === "under")
             return stood(paged(ready.thing(row, key, Object.assign(stepping(to), cell)),
                 ready, row), row);
