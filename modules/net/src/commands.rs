@@ -60,7 +60,7 @@ fn devices() -> Help {
         .exit(Exit::NotFound, "no device goes by that name or address")
         .exit(
             Exit::Unavailable,
-            "there's no record of the home network yet",
+            "there's no record of the home network yet, or the device is off it",
         )
         .exit(Exit::Config, "XDG_RUNTIME_DIR isn't set")
         .subcommand(press())

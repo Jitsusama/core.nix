@@ -3,7 +3,7 @@
 
 use std::sync::Mutex;
 
-use super::tests::{app, its_apps, screen_of_a_tv, taken};
+use super::tests::{app, its_apps, on, screen_of_a_tv, taken};
 use super::*;
 
 /// Time enough for any made-up TV's answers.
@@ -337,6 +337,41 @@ fn a_tv_owning_apps_owns_them_through_asks_left_to_make_again() {
         ),
         "a TV watched on an app stopped owning to its apps as they went a look at a time, \
          so their going waited out the old count"
+    );
+}
+
+#[test]
+fn a_tv_whose_leftover_asks_keep_failing_is_swept_at_doubling_gaps_and_the_hour() {
+    // A sweep just after a wake heard no app, and left `x` unsaid; `x`
+    // then fails at every ask, while the TV answers every other.
+    let ids = ["a", "b", "x", "d", "e"];
+    let asked = Mutex::new(Vec::new());
+    let ask = |id: &'static str| -> Result<Option<App>, String> {
+        asked.lock().expect("held").push(id);
+        if id == "x" {
+            return Err("it refused to say: 500".to_owned());
+        }
+        Ok(None)
+    };
+    let mut screens = Screens::default();
+    screens.look(&mut [on()], false, |_, _| {
+        Ok(Screen {
+            installed: Some(vec!["x".to_owned()]),
+            ..Screen::default()
+        })
+    });
+    let mut swept = Vec::new();
+    for minute in 1..=RESWEEP {
+        screens.look(&mut [on()], false, |_, last| looked(&ids, last, AMPLE, ask));
+        if taken(&asked).len() > 1 {
+            swept.push(minute);
+        }
+    }
+    assert_eq!(
+        swept,
+        [1, 2, 4, 8, 16, 32, RESWEEP],
+        "a TV asked only after a leftover that keeps failing wasn't swept whole at the \
+         doubling gaps and the hour"
     );
 }
 

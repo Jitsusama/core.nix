@@ -2,9 +2,11 @@
 //! ends what one that failed told, apart from `status` and `passes`,
 //! which are each near 800 lines.
 
+use super::super::Watched;
 use crate::band::Band;
-use crate::giving_way::{Kind, Way};
+use crate::giving_way::Way;
 use serde::Serialize;
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 /// The last pass that ended, as the status keeps it.
@@ -25,14 +27,14 @@ pub struct LastPass {
     /// short of room, a thaw or a writers' hold: such a pass stopped
     /// as it is meant to, and without this its notice reads «The
     /// guard stopped» for as long as a call keeps the next pass off.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub gave_way: Option<String>,
-    /// Which kind of thing that was, in a word, for a reader that
-    /// words it itself: the bar says it in a few words of its own.
-    /// The two are set together, by `gave_way` alone: a status with
-    /// the words and no kind reads as an earlier guard's.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub way: Option<Kind>,
+    /// The status says it under two keys, and neither where it gave
+    /// way to nothing: `gave_way`, the words a pass's line says, and
+    /// `way`, which kind of thing that was in a word, for a reader
+    /// that words it itself as the bar does. Kept as one thing, so no
+    /// status says the words and no kind, which reads as an earlier
+    /// guard's.
+    #[serde(flatten)]
+    pub gave_way: Option<Way>,
     /// The worst band a measure of the pass's own found its disk in,
     /// where it measured. The status's band of the disk is the step's,
     /// from before the pass, and a disk can fill under one; `band`
@@ -64,7 +66,6 @@ impl LastPass {
             unmeasured,
             failing,
             gave_way: None,
-            way: None,
             measured,
         }
     }
@@ -72,9 +73,17 @@ impl LastPass {
     /// This pass as one that ended for `to`, where it gave way.
     #[must_use]
     pub fn gave_way(mut self, to: Option<&Way>) -> LastPass {
-        self.gave_way = to.map(Way::to);
-        self.way = to.map(Way::kind);
+        self.gave_way = to.cloned();
         self
+    }
+
+    /// Whether a step has measured this pass's disk, among `watched`,
+    /// since the pass ended, and holds that measure: a disk watched
+    /// anew has had no pass since and no measure either.
+    pub(in crate::daemon) fn remeasured(&self, watched: &BTreeMap<u64, Watched>) -> bool {
+        let here =
+            |disk: &Watched| disk.path == self.path && !disk.passed_since && disk.space.is_some();
+        watched.values().any(here)
     }
 
     /// Whether this pass ends what `failed` told of its disk: it freed

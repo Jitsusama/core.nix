@@ -53,6 +53,10 @@ pub struct Status {
     /// The last things cleared, newest first.
     pub cleared: Vec<ClearedStatus>,
     pub last: Option<LastPass>,
+    /// Whether a step has measured the last pass's disk since that pass
+    /// ended: from then the disk is told by the step's measure alone.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub remeasured: bool,
     /// The pass running as this was written, if one is. `last` is the one
     /// before it, which says nothing of what this one has cleared since.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -604,6 +608,7 @@ impl Guard {
             filesystems,
             cleared,
             last: self.last.clone(),
+            remeasured: (self.last.as_ref()).is_some_and(|last| last.remeasured(&self.watched)),
             passing: self.passing.clone(),
             failed: self.failed.clone(),
             frozen: self.memory.frozen.clone(),

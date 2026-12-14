@@ -40,8 +40,9 @@ pub struct Network {
     #[serde(default)]
     pub concerns: Vec<Concern>,
     /// The game consoles off the network now, each with when it was last
-    /// on; left out while there are none.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    /// on; an empty list while there are none, as `net devices` says it,
+    /// and none read from a record written before net kept them.
+    #[serde(default)]
     pub offline: Vec<Offline>,
 }
 

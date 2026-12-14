@@ -123,9 +123,11 @@ impl<Out: Write> Window<Out> {
     /// take its place while he is away from it (focus.rs), which a
     /// window always has a time for, or to draw a record's page
     /// once it has come (recording/pouring.rs), or to look at the
-    /// wait for the session shown (finding/rejoined.rs).
+    /// wait for the session shown (finding/rejoined.rs), or to say
+    /// he looks at it once a focus gained has stood (focus.rs).
     pub fn wakes(&self) -> Option<Instant> {
-        let looks = Some(self.focus.looks());
+        let looks = Some(self.focus.looks()).into_iter();
+        let looks = looks.chain(self.focus.settles());
         let comes = self.record_comes(Instant::now());
         let waits = self.rejoins.wakes().into_iter().chain(self.counts_on());
         waits.chain(looks).chain(comes).min()

@@ -1116,7 +1116,11 @@ in
       doesn't wait for his pause. It sounds as it would were its card shown, by
       its sender's level and the rest as before, so no bell goes with the
       card. At a card or urgent, the arrival line shows cards as far as
-      that, and what's playing for its moment.
+      that, and what's playing for its moment. At the history no notice
+      is told of at all, a critical one included: none lays a letter or
+      is counted. Where no card is drawn, a notice its sender asked not
+      to be kept is kept all the same where it's critical or sounds,
+      since nothing else would say it.
     '';
   };
 

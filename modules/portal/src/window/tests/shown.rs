@@ -24,6 +24,16 @@ fn runs_on(state: &State) -> Option<String> {
     std::fs::read_to_string(state.0.join("portal/open").join(named)).ok()
 }
 
+/// Has the window's terminal gain the focus and keep it as long
+/// as makes that his look.
+fn comes_to_look(opened: &mut Opened) {
+    let came = Instant::now();
+    let stood = Told::Woke(came + Duration::from_secs(2));
+    for told in [Told::Terminal(Event::FocusGained, came), stood] {
+        opened.window.hear(told).expect("it hears");
+    }
+}
+
 #[test]
 fn the_cell_shown_is_said_from_the_window_s_opening_and_only_while_he_looks_at_it() {
     let (opens, state) = showing("shows-looked", "echo ready; sleep 30", Came::Named);
@@ -58,10 +68,53 @@ fn the_cell_shown_is_said_from_the_window_s_opening_and_only_while_he_looks_at_i
         None,
         "said by what it heard"
     );
-    let gained = Told::Terminal(Event::FocusGained, Instant::now());
-    opened.window.hear(gained).expect("it hears");
+    comes_to_look(&mut opened);
     assert_eq!(shown_under(&state, "kitty-4242").as_deref(), Some("GATE01"));
     assert_eq!(shown_under(&state, "GATE01").as_deref(), Some("GATE01"));
+}
+
+#[test]
+fn a_focus_gained_is_his_look_once_it_has_stood_or_at_a_key_of_his_and_not_as_it_passes() {
+    let (opens, state) = showing("shows-stood", "echo ready; sleep 30", Came::Named);
+    let mut opened = window_on(opens, (60, 9));
+    opened.until("ready");
+    let mut hears = |told: Told| {
+        opened.window.hear(told).expect("it hears");
+        (shown_under(&state, "GATE01"), opened.window.wakes())
+    };
+    let began = Instant::now();
+    let at = |ms: u64| began + Duration::from_millis(ms);
+    // The focus passes over the window on its way to another, as
+    // the pointer carries it where the focus follows the pointer.
+    hears(Told::Terminal(Event::FocusLost, at(0)));
+    let (shown, wakes) = hears(Told::Terminal(Event::FocusGained, at(1000)));
+    assert_eq!(shown, None, "a focus just gained was said as his look");
+    let woken = wakes.is_some_and(|wakes| wakes <= at(3000));
+    assert!(woken, "it isn't woken to say his look: {wakes:?}");
+    let moved = MouseEvent {
+        kind: MouseEventKind::Moved,
+        column: 3,
+        row: 3,
+        modifiers: KeyModifiers::NONE,
+    };
+    let (shown, _) = hears(Told::Terminal(Event::Mouse(moved), at(1500)));
+    assert_eq!(shown, None, "the pointer crossing it was said as his look");
+    hears(Told::Terminal(Event::FocusLost, at(2300)));
+    let (shown, _) = hears(Told::Woke(at(3000)));
+    assert_eq!(shown, None, "a focus that passed was said as his look");
+    // One that stands is his look.
+    hears(Told::Terminal(Event::FocusGained, at(5000)));
+    let (shown, wakes) = hears(Told::Woke(at(6999)));
+    assert_eq!(shown, None, "said before the focus had stood");
+    assert_eq!(wakes, Some(at(7000)), "when it's woken to say his look");
+    let (shown, _) = hears(Told::Woke(at(7000)));
+    assert_eq!(shown.as_deref(), Some("GATE01"), "a focus that stood");
+    // And a key of his is one at once.
+    hears(Told::Terminal(Event::FocusLost, at(8000)));
+    hears(Told::Terminal(Event::FocusGained, at(9000)));
+    let key = Event::Key(KeyEvent::new(KeyCode::Char('j'), KeyModifiers::NONE));
+    let (shown, _) = hears(Told::Terminal(key, at(9100)));
+    assert_eq!(shown.as_deref(), Some("GATE01"), "a key of his");
 }
 
 #[test]
@@ -88,8 +141,7 @@ fn the_journal_says_each_time_what_the_shell_is_told_of_where_he_looks_changes()
     let lost = Told::Terminal(Event::FocusLost, Instant::now());
     opened.window.hear(lost).expect("it hears");
     assert_eq!(next(), None, "the keys gone still was said again");
-    let gained = Told::Terminal(Event::FocusGained, Instant::now());
-    opened.window.hear(gained).expect("it hears");
+    comes_to_look(&mut opened);
     let back = next().expect("the keys coming back");
     assert!(
         back.starts_with("MESSAGE=says he looks at GATE01 (")
@@ -263,8 +315,7 @@ fn a_cell_he_didn_t_name_is_said_under_the_terminal_s_name_alone_as_is_the_next_
     );
     assert_eq!(runs_on(&state).as_deref(), Some("4242 MIRROR\n"));
     assert_eq!(shown_under(&state, "kitty-4242"), None, "said unlooked at");
-    let gained = Told::Terminal(Event::FocusGained, Instant::now());
-    opened.window.hear(gained).expect("it hears");
+    comes_to_look(&mut opened);
     assert_eq!(shown_under(&state, "kitty-4242").as_deref(), Some("MIRROR"));
     assert_eq!(shown_under(&state, "MIRROR"), None, "nor is this one named");
     // Nothing is said once it ends.
