@@ -499,6 +499,27 @@ mod tests {
     }
 
     #[test]
+    fn a_host_no_node_knows_and_work_that_named_no_place_are_told_in_the_node_s_words() {
+        // The same code refuses a repository named by a host no
+        // node knows, in words that say how one is named.
+        let why = "gh in gh:joel/reef is no host and no forge this node knows: name the \
+                   repository by its host, as `<host>:<owner>/<repo>`, or its folder";
+        let refused = json!({"Refused": {"code": "no_such_place", "why": why}});
+        let refuses = format!("echo '{refused}'");
+        let into = |place: Option<&str>| {
+            let place = place.map(str::to_owned);
+            let sprout = Sprout { place, ..mend() };
+            let brief = Duration::from_secs(20);
+            asked(stand_in(&refuses), work(), &sprout, None, brief).expect_err("it was refused")
+        };
+        let hosted = into(Some("gh:joel/reef"));
+        assert_eq!(hosted, unsprouted(why), "how a repository is named");
+        assert_eq!(into(None), unsprouted(why), "of work that named no place");
+        let zone = into(Some("//system/scm/modreef"));
+        assert_eq!(zone[0], UNNAMED[0], "of a zone that names none");
+    }
+
+    #[test]
     fn the_session_that_holds_a_start_is_the_one_whose_record_names_its_hold() {
         let sessions = [
             json!({"key": "session:s1", "held": "0a0a0a0a", "machine": "kestrel"}),
