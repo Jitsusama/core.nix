@@ -1,6 +1,8 @@
 //! `net devices NAME forget [here]`: unpairing an accessory, and what
 //! net forgets here by what the accessory answered.
 
+use std::io;
+
 use serde_json::json;
 use terminal_kit::layout::spaced;
 use terminal_kit::{Context, Exit, Failure};
@@ -249,13 +251,26 @@ impl Unverified {
             .because(
                 "HomeKit gives that error when pairing anew, so it says no more of forgetting",
             ),
-            // A sealed answer that opened yet isn't HTTP is the proven
-            // accessory's, not a break, so it's said as unreadable; one
-            // whose frame didn't open is a break.
+            // A sealed answer that opened yet won't read as HTTP, or as
+            // HTTP net holds, is the proven accessory's, not a break, so
+            // it's said as unreadable.
             Unverified::Removing(Missed::Unreached(error)) if http::is_unlike(&error) => {
                 Failure::new(
                     Exit::TryAgain,
-                    format!("{name} answered with what isn't HTTP"),
+                    format!("{name} answered with what net can't read as HTTP"),
+                )
+                .because(error.to_string())
+            }
+            // A frame the session refused, its tag failed or its length
+            // past HAP's, proved nothing, so its loss names no sender:
+            // only the session's refusals carry this kind here, HTTP's own
+            // being caught above.
+            Unverified::Removing(Missed::Unreached(error))
+                if error.kind() == io::ErrorKind::InvalidData =>
+            {
+                Failure::new(
+                    Exit::TryAgain,
+                    format!("the session with {name} lost an answer"),
                 )
                 .because(error.to_string())
             }
