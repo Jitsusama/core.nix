@@ -22,7 +22,7 @@ use crate::row::Words;
 use crate::session::{self, Session};
 use crate::standing::Standing;
 use crate::tally::Tally;
-use crate::{cell_row, cells_place, clock, drawer, figures, mission, ready};
+use crate::{cell_row, cells_place, clock, drawer, figures, mission, ready, surveyed};
 
 /// The first part of the place's name, ahead of the cell's address.
 pub const PLACE: &str = "cell";
@@ -174,8 +174,10 @@ impl<'a> Page<'_, 'a> {
         let mut part = self.part(PART, PART, side);
         part["glyph"] = json!(words.part_glyphs.word("cells"));
         if full > 0.0 {
-            part["graph"] = json!({"shape": "bar", "values": [full],
-                "warn": cell_row::hue(self.cell, self.realm) == "warning"});
+            // A bar draws a share, and warns of what it draws: a context
+            // four-fifths full, whatever its cell's standing wears.
+            part["graph"] = json!({"shape": "bar", "values": [full / 100.0],
+                "warn": !figures::full(usage, &words.agents).is_empty()});
         }
         let waits = drawer::line(Some(presence), "waitingOn")
             .map(|(said, _)| said)
@@ -233,7 +235,9 @@ impl<'a> Page<'_, 'a> {
         let next = presence.pointer("/doing/next").and_then(Value::as_str);
         let tree = presence["trees"].get(0);
         let repository = tree.and_then(|tree| tree["repo"].as_str()).unwrap_or("");
-        let short = repository.rsplit('/').next().unwrap_or("");
+        // A tree names its repository as Code keys it (`github:owner/name`,
+        // or `local:` and a folder), which the step keeps whole.
+        let short = repository.rsplit(['/', ':']).next().unwrap_or("");
         let branch = tree.and_then(|tree| tree["branch"].as_str()).unwrap_or("");
         let jobs: Vec<&Value> = (self.realm.known.jobs.iter())
             .filter(|job| {
@@ -399,31 +403,28 @@ impl<'a> Page<'_, 'a> {
         rows
     }
 
-    /// Networks: those the node says hold this cell, by name. Each
-    /// network's own row is its place's to make.
+    /// Networks: those the node says hold this cell, the first by name
+    /// and the rest counted, each its own row under the part as its
+    /// place makes it (surveyed.rs).
     fn networks(&self) -> Vec<Value> {
         let words = self.words();
         let address = self.session().address();
-        let titles: Vec<&str> = (self.realm.inputs.networks.records())
-            .filter(|(_, network)| {
-                (network["cells"].as_array().into_iter().flatten())
-                    .filter_map(Value::as_str)
-                    .any(|one| one.eq_ignore_ascii_case(address))
-            })
-            .filter_map(|(_, network)| network["title"].as_str())
-            .collect();
+        let parent = self.key("networks");
+        let (rows, held) = surveyed::networks_of(self.realm, address, &self.place, &parent);
+        let first = rows.first().and_then(|row| row["name"].as_str());
         let mut side = Vec::new();
-        if let Some(first) = titles.first() {
+        if let Some(first) = first {
             side.push(json!({"said": first, "keep": 2}));
         }
-        if titles.len() > 1 {
-            let more = (titles.len() - 1).to_string();
+        if held > 1 {
+            let more = (held - 1).to_string();
             side.push(json!({"said": words.agents.fill("more", &[("count", &more)]), "keep": 1}));
         }
         if side.is_empty() {
             side.push(json!({"said": words.agents.word("none")}));
         }
-        vec![self.part("networks", "networks", side)]
+        let part = self.part("networks", "networks", side);
+        std::iter::once(part).chain(rows).collect()
     }
 
     /// Its machine, a step in to that machine's own page, which says how
@@ -467,6 +468,8 @@ impl<'a> Page<'_, 'a> {
                 Some(watch) => {
                     let said = watch["sessionsOver"][id][period]["said"].as_str();
                     let today = watch["sessions"][id].as_str().filter(|_| period == "today");
+                    // The watch says a span under a cent as no words,
+                    // which the figure then says as none.
                     said.or(today).map_or(Says::Unread, Says::words)
                 }
             }
@@ -477,27 +480,17 @@ impl<'a> Page<'_, 'a> {
         };
         let (today, hour) = (over("today"), over("hour"));
         let mut side = Vec::new();
-        if let Some(today) = said(&today) {
+        if let Some(today) = said(&today).filter(|today| !today.is_empty()) {
             side.push(json!({"said": words.agents.fill("today", &[("spent", &today)]), "keep": 2}));
         }
         if side.is_empty() {
             side.push(json!({"said": words.agents.word("unread")}));
         }
-        let runs: Option<f64> = watch.and_then(|watch| {
-            let helpers = watch["helpers"][id].as_array()?;
-            Some(
-                helpers
-                    .iter()
-                    .filter_map(|one| one["dollars"].as_f64())
-                    .sum(),
-            )
-        });
-        // Its own is what's left of the day's once its runs' are taken,
-        // never under nothing where the two were read a moment apart.
-        let own = watch
-            .and_then(|watch| watch["sessionsOver"][id]["today"]["dollars"].as_f64())
-            .zip(runs)
-            .map(|(all, runs)| ready_rows::money::dollars((all - runs).max(0.0)));
+        // Spend-watch says what went on its councils and fleets in words
+        // alone ("councils $4.00"), so its runs are said as it says
+        // them, and what is left as its own is no figure it gives:
+        // not read until it says one, never worked out of words.
+        let runs = watch.map(|watch| drawer::helpers(Some(watch), id));
         let budget = inputs.budgets.as_ref().and_then(|budgets| {
             let name = budgets["sessions"][id].as_str()?;
             let all = budgets["budgets"].as_array()?;
@@ -515,13 +508,11 @@ impl<'a> Page<'_, 'a> {
             figure("spend:hour", "spend:hour", hour),
             figure("spend:week", "spend:week", over("week")),
             figure("spend:month", "spend:month", over("month")),
-            figure("spend:own", "own", own.map_or(Says::Unread, Says::words)),
+            figure("spend:own", "own", Says::Unread),
             figure(
                 "spend:runs",
                 "spend:runs",
-                runs.map_or(Says::Unread, |runs| {
-                    Says::words(ready_rows::money::dollars(runs))
-                }),
+                runs.map_or(Says::Unread, Says::words),
             ),
             figure("spend:tokens", "tokens", Says::words(self.usage("tokens"))),
             figure("spend:cache", "cache", Says::words(self.usage("cache"))),
@@ -536,12 +527,33 @@ impl<'a> Page<'_, 'a> {
         ]
     }
 
-    /// Footprint: what the cell holds of its machine, which nothing
-    /// here reads yet, so each figure says so and keeps its row.
+    /// Footprint: what the cell holds of its machine, the processors
+    /// it keeps busy and its memory, where its hold was read; the holds
+    /// are read only while a place that shows one is watched, so the
+    /// page asks for them. Nothing reads the rest yet, so each of those
+    /// figures says so and keeps its row.
     fn footprint(&self) -> Vec<Value> {
         const PART: &str = "footprint";
-        let unread = json!({"said": self.words().agents.word("unread")});
-        let mut part = self.part(PART, PART, vec![unread]);
+        let words = self.words();
+        self.realm.inputs.measured.wants_holds();
+        let held = self.realm.hold(self.cell).map(|hold| {
+            let cores = words.places.figure(hold.cores);
+            let cores = words.footprint.fill("cores", &[("count", &cores)]);
+            (cores, words.places.bytes(hold.memory))
+        });
+        let side = match &held {
+            Some((cores, memory)) => vec![
+                json!({"said": cores, "keep": 2}),
+                json!({"said": memory, "keep": 1}),
+            ],
+            None => vec![json!({"said": words.agents.word("unread")})],
+        };
+        let says = |id: &str| match (&held, id) {
+            (Some((cores, _)), "processor") => Says::words(cores),
+            (Some((_, memory)), "memory") => Says::words(memory),
+            _ => Says::Unread,
+        };
+        let mut part = self.part(PART, PART, side);
         part["hue"] = json!("machine");
         let figures = [
             "processor",
@@ -554,8 +566,9 @@ impl<'a> Page<'_, 'a> {
         ];
         std::iter::once(part)
             .chain(figures.into_iter().map(|id| {
+                let says = says(id);
                 let id = format!("footprint:{id}");
-                self.figure(Some(PART), &id, &id, Says::Unread)
+                self.figure(Some(PART), &id, &id, says)
             }))
             .collect()
     }
@@ -637,7 +650,11 @@ pub fn made(realm: &Realm, rest: &[String]) -> Option<ready::Made> {
     let [address] = rest else {
         return None;
     };
-    let cell = realm.cell(address)?;
+    // A page is told to whoever watches the place it's keyed by, so one
+    // asked for by another spelling of its cell's address, or by one the
+    // cell only lists after its own, is no page: its watch would be
+    // answered nothing.
+    let cell = (realm.cell(address)).filter(|cell| cell.session.address() == address)?;
     let page = Page {
         realm,
         cell,
@@ -685,7 +702,8 @@ fn fact(mut fact: Value) -> Value {
 /// The drawer of the cell at `address`: its session's drawer as today's
 /// rows make it, under the cell's key, saying where it runs.
 pub fn drawer(realm: &Realm, address: &str) -> Option<Value> {
-    let cell = realm.cell(address)?;
+    // By the address its key is made of alone, as its page is.
+    let cell = (realm.cell(address)).filter(|cell| cell.session.address() == address)?;
     let inputs = realm.inputs;
     let words = &inputs.words;
     let needs = |quest: &str| inputs.needs(quest);
@@ -718,12 +736,7 @@ mod tests {
 
     #[test]
     fn a_cells_page_is_made_as_the_contract_writes_it() {
-        // A network's own row is its place's to make, so those under
-        // Networks are written as they're to be and made by nothing yet.
-        let unbuilt = ["ties.reef02", "repo.kelp", "orchestration.tide01"]
-            .map(|name| ready::key("cell/TIDE01", &format!("network:{name}")));
-        let unbuilt: Vec<&str> = unbuilt.iter().map(String::as_str).collect();
-        contract::holds_but("cell/TIDE01", &["drawer:cell:TIDE01"], &unbuilt);
+        contract::holds("cell/TIDE01", &["drawer:cell:TIDE01"]);
     }
 
     #[test]
@@ -750,6 +763,11 @@ mod tests {
                 "no page for a cell the realm doesn't hold"
             );
             assert!(made(&realm, &[]).is_none(), "nor for no cell");
+            assert!(
+                made(&realm, &["tide01".to_owned()]).is_none()
+                    && drawer(&realm, "tide01").is_none(),
+                "nor by another spelling of its address, which its keys wouldn't be told by"
+            );
         });
     }
 }

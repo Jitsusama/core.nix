@@ -12,6 +12,7 @@ dependencies = [
  "ready-rows",
  "serde",
  "serde_json",
+ "system",
  "terminal-kit",
 ]
 
@@ -143,6 +144,15 @@ dependencies = [
  "proc-macro2",
  "quote",
  "unicode-ident",
+]
+
+[[package]]
+name = "system"
+version = "0.1.0"
+dependencies = [
+ "daemon-serve",
+ "serde_json",
+ "terminal-kit",
 ]
 
 [[package]]

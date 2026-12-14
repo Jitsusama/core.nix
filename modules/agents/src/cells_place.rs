@@ -156,10 +156,17 @@ fn more_need(beyond: usize, realm: &Realm) -> Value {
     })
 }
 
+/// How many cells standing at the top lead the favourites, at the most.
+/// A cell says of itself that it stands there, so however many say it,
+/// most of the group stays his own stars.
+const TOP_MOST: usize = 3;
+
 /// The cells he starred that haven't ended: those standing at the top,
-/// which lead always, then each in the order starred.
+/// which lead always, `TOP_MOST` of them at the most, then each in the
+/// order starred.
 fn favourites<'r, 'a>(realm: &'r Realm<'a>) -> Vec<&'r Cell<'a>> {
     let at_top = realm.live().filter(|cell| cell.session.at_top().is_some());
+    let at_top = at_top.take(TOP_MOST);
     let starred = realm
         .desk
         .favourites()

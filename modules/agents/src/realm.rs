@@ -12,6 +12,7 @@ use crate::inputs::Inputs;
 use crate::row::Known;
 use crate::session::Session;
 use crate::standing::{Standing, stood};
+use crate::survey::Hold;
 
 /// A cell: a session as the node tells of it, and how it stands.
 #[derive(Clone, Copy)]
@@ -63,11 +64,16 @@ impl<'a> Realm<'a> {
         // Stable, so cells standing alike keep the node's order until a
         // list orders them further by what it shows.
         cells.sort_by_key(|cell| cell.stands);
+        // The first kept, so a live cell is found before an ended one
+        // that went by the same address; and each by its own address
+        // before any by one it only lists after, which is a weaker
+        // claim and may be another cell's own (session.rs).
         let mut found = HashMap::new();
         for (at, cell) in cells.iter().enumerate() {
+            found.entry(capitals(cell.session.address())).or_insert(at);
+        }
+        for (at, cell) in cells.iter().enumerate() {
             for address in cell.session.addresses() {
-                // The first kept, so a live cell is found before an ended
-                // one that went by the same address.
                 found.entry(capitals(address)).or_insert(at);
             }
         }
@@ -108,6 +114,23 @@ impl<'a> Realm<'a> {
     /// The cells that haven't ended, which every count of the live is of.
     pub fn live(&self) -> impl Iterator<Item = &Cell<'a>> {
         self.cells.iter().filter(|cell| cell.stands.lives())
+    }
+
+    /// What `cell` holds of its machine, processors busy and memory,
+    /// where something read it: on this machine by its own control
+    /// group, else as the daemon was told of it.
+    pub fn hold(&self, cell: &Cell) -> Option<Hold> {
+        let measured = &self.inputs.measured;
+        let read = measured.hold(cell.session.0);
+        read.or_else(|| measured.told_holds.get(cell.session.id()).copied())
+    }
+
+    /// Since when the node hasn't answered, in the wall's milliseconds,
+    /// while it doesn't: what it last said still stands in every place,
+    /// and each head says beside its line that it is old (page.rs's
+    /// `hushed`).
+    pub fn away(&self) -> Option<i64> {
+        self.inputs.measured.away
     }
 
     /// The cell that goes by `address`, a live one before an ended one.
@@ -154,20 +177,24 @@ pub(crate) mod tests {
                 "s-d",
                 live(json!({"addresses": ["NEEDS1"], "wants": {"kind": "approval"}})),
             ),
+            (
+                "s-e",
+                live(json!({"addresses": ["NEEDS2", "MOVES1"], "wants": {"kind": "approval"}})),
+            ),
         ]);
         inputs.knowing(0, |known| {
             let realm = Realm::of(&inputs, known, 0);
             let said: Vec<&str> = realm.cells().iter().map(|cell| cell.stands.id()).collect();
             assert_eq!(
                 said,
-                ["needs", "moving", "quiet", "ended"],
+                ["needs", "needs", "moving", "quiet", "ended"],
                 "the cells, ended ones too, in the order of the standings"
             );
-            assert_eq!(realm.live().count(), 3, "an ended cell isn't live");
+            assert_eq!(realm.live().count(), 4, "an ended cell isn't live");
             assert_eq!(
                 realm.cell("MOVES1").map(|cell| cell.stands),
                 Some(Standing::Moving),
-                "a cell is found by its address"
+                "a cell is found by its own address, ahead of one that lists it after its own"
             );
             assert_eq!(realm.standing(Standing::Quiet).count(), 1);
         });

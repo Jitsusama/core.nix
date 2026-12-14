@@ -51,11 +51,19 @@ pub const MAKERS: Makers = Makers {
         (crate::cells_place::PLACE, crate::cells_place::made),
         (crate::cell_page::PLACE, crate::cell_page::made),
         (crate::lens::PLACE, crate::lens::made),
+        ("networks", crate::surveyed::networks),
+        ("network", crate::surveyed::network),
+        ("machines", crate::surveyed::machines),
+        ("machine", crate::surveyed::machine),
+        ("health", crate::surveyed::health),
+        ("footprint", crate::surveyed::footprint),
     ],
     keyed: &[
         (crate::mycelium::SUMMARY, crate::mycelium::summary),
         (crate::mycelium::DRAWER, crate::mycelium::drawer),
         (crate::cell_page::DRAWER, crate::cell_page::drawer),
+        (crate::network_page::DRAWER, crate::surveyed::network_drawer),
+        (crate::machine_page::DRAWER, crate::surveyed::machine_drawer),
     ],
 };
 
@@ -201,6 +209,9 @@ impl Ready {
                 .makers
                 .place(name)
                 .and_then(|(maker, rest)| maker(realm, &rest))
+                // Here, so every place's headline says a node away the
+                // same way, whoever made it.
+                .map(|made| crate::page::hushed(realm, made))
                 .unwrap_or_default();
             told(
                 self.places

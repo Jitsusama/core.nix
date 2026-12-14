@@ -14,6 +14,7 @@ use crate::inputs::Inputs;
 use crate::ready::{Ready, Watched};
 use crate::realm::Realm;
 use crate::row::Words;
+use crate::starts_stopped::Stood;
 
 /// The rows of every place, as the shell draws them.
 const PLACES: &str = include_str!("../contract/places.json");
@@ -69,6 +70,20 @@ pub fn inputs() -> Inputs {
     inputs.sessions.took(&records(&realm, "session"));
     inputs.jobs.took(&records(&realm, "job"));
     inputs.networks.took(&records(&realm, "network"));
+    inputs.stood = realm.get("starts").map(|starts| Stood {
+        stopped: starts["stopped"] == true,
+        newest: Vec::new(),
+    });
+    // The machines as the node says them, and what another machine's
+    // node would say its cells hold of it, which none carries yet.
+    let held =
+        |kind: &str| serde_json::from_value(realm[kind].clone()).expect("the realm's holds read");
+    let measured = &mut inputs.measured;
+    measured.machines.took(&records(&realm, "machine"));
+    measured.told_holds = held("hold");
+    measured.told_slices = held("slice");
+    measured.busy_shares =
+        serde_json::from_value(realm["busy"].clone()).expect("the realm's busy shares read");
     inputs
 }
 
@@ -100,7 +115,12 @@ fn written(place: &str, keys: &[&str]) -> BTreeMap<String, Value> {
 /// The records of `place` and those `keys` name, as the daemon makes
 /// them of the contract's realm, by key.
 pub fn made(place: &str, keys: &[&str]) -> BTreeMap<String, Value> {
-    let inputs = inputs();
+    made_of(&inputs(), place, keys)
+}
+
+/// The same, of the realm as `inputs` say it: the contract's, but for
+/// what a case changed of it.
+pub fn made_of(inputs: &Inputs, place: &str, keys: &[&str]) -> BTreeMap<String, Value> {
     let (desk, named) = (desk(), named());
     let now = now_ms();
     let mut watched = Watched::default();
@@ -109,7 +129,7 @@ pub fn made(place: &str, keys: &[&str]) -> BTreeMap<String, Value> {
         watched.add((*key).to_owned());
     }
     let moved = inputs.knowing(u128::try_from(now).unwrap_or(0), |known| {
-        let realm = Realm::of(&inputs, known, now).at(&desk).named(&named);
+        let realm = Realm::of(inputs, known, now).at(&desk).named(&named);
         Ready::default().take(&realm, &watched)
     });
     moved
@@ -119,17 +139,48 @@ pub fn made(place: &str, keys: &[&str]) -> BTreeMap<String, Value> {
         .collect()
 }
 
-/// Fails, saying which records differ and how, unless the daemon makes
-/// `place` and the records `keys` name exactly as the contract writes
-/// them.
-pub fn holds(place: &str, keys: &[&str]) {
-    holds_but(place, keys, &[]);
+/// Every graph's values under `record`, with the key each was found by.
+fn graphed<'a>(record: &'a Value, found: &mut Vec<&'a Value>) {
+    match record {
+        Value::Object(fields) => {
+            for (name, held) in fields {
+                if name == "graph" {
+                    found.extend(held["values"].as_array().into_iter().flatten());
+                }
+                graphed(held, found);
+            }
+        }
+        Value::Array(items) => items.iter().for_each(|item| graphed(item, found)),
+        _ => {}
+    }
 }
 
-/// The same, but for the records at `unbuilt`, which the contract
-/// writes as they're to be and nothing makes so yet: each keeps its
-/// place among the rows, and what it says is held once it's built.
-pub fn holds_but(place: &str, keys: &[&str], unbuilt: &[&str]) {
+/// Fails unless what the contract writes of `place` is what a shell can
+/// draw, which no row brought to the file from what the daemon makes
+/// holds by being the same: a graph's values are shares, none under
+/// nothing or over one, and no two rows share a place in the order.
+fn sound(place: &str, written: &BTreeMap<String, Value>) {
+    let mut orders = BTreeMap::new();
+    for (key, record) in written {
+        let mut values = Vec::new();
+        graphed(record, &mut values);
+        let shares = values.iter().all(|value| {
+            value
+                .as_f64()
+                .is_some_and(|share| (0.0..=1.0).contains(&share))
+        });
+        assert!(shares, "{key} draws a graph of values that aren't shares");
+        if let Some(order) = record["row"]["order"].as_i64() {
+            let before = orders.insert(order, key);
+            assert_eq!(before, None, "{key} shares its order in {place}");
+        }
+    }
+}
+
+/// Fails, saying which records differ and how, unless the daemon makes
+/// `place` and the records `keys` name exactly as the contract writes
+/// them, and what it writes is sound.
+pub fn holds(place: &str, keys: &[&str]) {
     let written = written(place, keys);
     let made = made(place, keys);
     assert!(
@@ -147,16 +198,12 @@ pub fn holds_but(place: &str, keys: &[&str], unbuilt: &[&str]) {
             })
             .collect();
         rows.sort();
-        rows.into_iter()
-            .map(|(_, key)| key)
-            .filter(|key| !unbuilt.contains(&key.as_str()))
-            .collect()
+        rows.into_iter().map(|(_, key)| key).collect()
     };
     let differing: Vec<&String> = written
         .keys()
         .chain(made.keys().filter(|key| !written.contains_key(*key)))
         .filter(|key| made.get(*key) != written.get(*key))
-        .filter(|key| !unbuilt.contains(&key.as_str()))
         .collect();
     let none = Value::Null;
     let said: Vec<String> = differing
@@ -189,8 +236,9 @@ pub fn holds_but(place: &str, keys: &[&str], unbuilt: &[&str]) {
         said.join("\n"),
         whole.join("\n")
     );
+    sound(place, &written);
     // Held last, so a place that differs says how before it says its
-    // order does; a row left unbuilt keeps its place all the same.
+    // order does or that it's unsound.
     assert_eq!(
         order(&made),
         order(&written),

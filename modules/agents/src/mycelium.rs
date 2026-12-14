@@ -9,9 +9,9 @@
 //! whole (`summary:mycelium`), the only thing made while the launcher
 //! is shut, and each part's drawer (`drawer:mycelium:<part>`).
 //!
-//! A part is made by the module that knows it (`PARTS`). One whose
-//! module isn't built yet says "…", the kit's word for not read yet, so
-//! its row keeps its place and the eight stay eight.
+//! A part is made by the module that knows it (`PARTS`). One with
+//! nothing read of it yet says "…", the kit's word for not read yet,
+//! so its row keeps its place and the eight stay eight.
 
 use serde_json::{Value, json};
 
@@ -20,7 +20,7 @@ use crate::realm::{Cell, Realm};
 use crate::said::fill;
 use crate::standing::Standing;
 use crate::tally::Tally;
-use crate::{cell_row, cells_place, clock};
+use crate::{cell_row, cells_place, clock, surveyed};
 
 /// The place's name.
 pub const PLACE: &str = "mycelium";
@@ -80,14 +80,14 @@ const PARTS: [Listed; 7] = [
         word: "networks",
         to: "networks",
         hue: "program",
-        of: unread,
+        of: surveyed::networks_part,
     },
     Listed {
         id: "machines",
         word: "machines",
         to: "machines",
         hue: "machine",
-        of: unread,
+        of: surveyed::machines_part,
     },
     Listed {
         id: "spend",
@@ -101,14 +101,14 @@ const PARTS: [Listed; 7] = [
         word: "footprint",
         to: "footprint",
         hue: "machine",
-        of: unread,
+        of: surveyed::footprint_part,
     },
     Listed {
         id: "health",
         word: "health",
         to: "health",
         hue: "program",
-        of: unread,
+        of: surveyed::health_part,
     },
     Listed {
         id: "landed",
@@ -182,7 +182,11 @@ fn spend(realm: &Realm) -> Part {
     let today = watch["today"].as_str().unwrap_or("");
     let (dollars, stands) = today.split_once(" \u{b7} ").unwrap_or((today, ""));
     let (dollars, stands) = if realm.inputs.sharing {
-        ("", watch["quiet"][0]["side"].as_str().unwrap_or(""))
+        // The day's own line among the quiet ones, which a finding that
+        // wants a look comes ahead of.
+        let quiet = watch["quiet"].as_array().into_iter().flatten();
+        let day = quiet.into_iter().find(|line| line["key"] == "quiet:today");
+        ("", day.and_then(|line| line["side"].as_str()).unwrap_or(""))
     } else {
         (dollars, stands)
     };
@@ -340,9 +344,9 @@ pub fn made(realm: &Realm, rest: &[String]) -> Option<Made> {
 }
 
 /// Home's row for the whole: how many are moving and today's dollars,
-/// whether anything waits on him, and a drawer of every part's facts,
-/// which is titled by its row's own name, as a drawer that says no
-/// title is.
+/// whether anything waits on him, Map where the realm has one, and a
+/// drawer of every part's facts, which is titled by its row's own name,
+/// as a drawer that says no title is.
 pub fn summary(realm: &Realm, rest: &str) -> Option<Value> {
     if !rest.is_empty() {
         return None;
@@ -362,17 +366,23 @@ pub fn summary(realm: &Realm, rest: &str) -> Option<Value> {
     let mut side = vec![json!({"said": moving, "keep": 1})];
     side.extend(spent.map(|spent| json!({"said": spent, "keep": 2})));
     let facts: Vec<Value> = parts.into_iter().flat_map(|part| part.facts).collect();
-    Some(json!({
-        "key": SUMMARY,
-        "kind": "summary",
-        "summary": {
-            "said": Tally::said(&side),
-            "side": side,
-            "waits": tally.count(Standing::Needs) > 0,
-            "graph": tally.strip(),
-            "drawer": {"facts": facts},
-        },
-    }))
+    // Its line is what it last said; while the node doesn't answer its
+    // side leads with that, so Home says first that the rest is old.
+    let said = Tally::said(&side);
+    let away = crate::page::away(realm).into_iter().flatten();
+    let side: Vec<Value> = away.chain(side).collect();
+    let mut summary = json!({
+        "said": said,
+        "side": side,
+        "waits": tally.count(Standing::Needs) > 0,
+        "graph": tally.strip(),
+        "drawer": {"facts": facts},
+    });
+    // Home's row opens the whole on the realm's map, where there is one.
+    if let Some(map) = &realm.inputs.map {
+        summary["acts"] = json!([{"key": "verb:agent:map", "open": map}]);
+    }
+    Some(json!({"key": SUMMARY, "kind": "summary", "summary": summary}))
 }
 
 /// A cell's name as its row says it, and its row.
@@ -438,12 +448,7 @@ mod tests {
 
     #[test]
     fn the_top_is_made_as_the_contract_writes_it() {
-        // Each of these parts says "…" until its module is built, and
-        // the contract keeps its row as it's to be.
-        let unbuilt =
-            ["networks", "machines", "footprint", "health"].map(|id| ready::key(PLACE, id));
-        let unbuilt: Vec<&str> = unbuilt.iter().map(String::as_str).collect();
-        contract::holds_but(PLACE, &[SUMMARY, "drawer:mycelium:cells"], &unbuilt);
+        contract::holds(PLACE, &[SUMMARY, "drawer:mycelium:cells"]);
     }
 
     #[test]
@@ -479,14 +484,68 @@ mod tests {
     }
 
     #[test]
+    fn a_node_away_is_said_beside_every_headline_and_leads_homes_row() {
+        let mut inputs = contract::inputs();
+        let answering = contract::made_of(&inputs, "cells", &["summary:mycelium"]);
+        inputs.measured.away = Some(contract::now_ms() - 90_000);
+        let away = json!([
+            {"said": "tide not answering", "hue": "warning", "keep": 2},
+            {"as": "lasted", "at": contract::now_ms() - 90_000},
+        ]);
+        let watched = ["summary:mycelium"];
+        for place in ["mycelium", "cells", "lens/standing/moving", "cell/TIDE01"] {
+            let made = contract::made_of(&inputs, place, &watched);
+            let head = &made[&format!("head:{place}")]["head"];
+            assert_eq!(
+                head["side"], away,
+                "{place}'s headline says its node is away"
+            );
+        }
+        let made = contract::made_of(&inputs, "cells", &watched);
+        let home = |made: &std::collections::BTreeMap<String, Value>| {
+            made["summary:mycelium"]["summary"].clone()
+        };
+        let (was, is) = (home(&answering), home(&made));
+        let items = |side: &Value| side.as_array().cloned().unwrap_or_default();
+        let led: Vec<Value> = [items(&away), items(&was["side"])].concat();
+        assert_eq!(
+            items(&is["side"]),
+            led,
+            "Home's row leads with it, ahead of what its side said"
+        );
+        assert_eq!(
+            (&is["said"], &is["graph"]),
+            (&was["said"], &was["graph"]),
+            "and what it last said stands as it stood"
+        );
+        let rows = |made: &std::collections::BTreeMap<String, Value>| -> Vec<Value> {
+            let rows = made.iter().filter(|(key, _)| key.starts_with("row:"));
+            rows.map(|(_, record)| record.clone()).collect()
+        };
+        assert_eq!(rows(&made), rows(&answering), "no row moves for it");
+        assert!(
+            answering["head:cells"]["head"].get("side").is_none(),
+            "and a headline has no side while the node answers"
+        );
+    }
+
+    #[test]
     fn a_shared_screen_says_no_amount_and_no_watch_says_not_read_yet() {
         let mut inputs = contract::inputs();
         let now = contract::now_ms();
         inputs.sharing = true;
+        if let Some(quiet) = inputs.spend.as_mut().map(|watch| &mut watch["quiet"]) {
+            let finding = json!({"key": "quiet:finding:burn", "name": "Burn", "side": "91%"});
+            *quiet = json!([finding, quiet[0]]);
+        }
         inputs.knowing(0, |known| {
             let realm = Realm::of(&inputs, known, now);
             let said = Tally::said(&spend(&realm).side);
             assert!(!said.contains('$'), "no dollars while shared: {said}");
+            assert!(
+                said.starts_with("as usual"),
+                "how the day stands, not a finding that leads the quiet lines: {said}"
+            );
             let home = summary(&realm, "").expect("Home's row");
             assert_eq!(
                 home["summary"]["side"].as_array().map(Vec::len),
@@ -494,6 +553,25 @@ mod tests {
                 "nor on Home's row: {home}"
             );
         });
+        // Every place that says an amount, whole: no served word holds one.
+        let watched = ["drawer:cell:TIDE01", "summary:mycelium"];
+        for place in ["cell/TIDE01", "lens/costliest", "cells", "mycelium"] {
+            for (key, record) in contract::made_of(&inputs, place, &watched) {
+                assert!(
+                    !record.to_string().contains('$'),
+                    "{key} says an amount while the screen is shared: {record}"
+                );
+            }
+        }
+        let costliest = contract::made_of(&inputs, "lens/costliest", &[]);
+        let first = costliest
+            .values()
+            .min_by_key(|record| record["row"]["order"].as_i64().unwrap_or(i64::MAX));
+        assert_eq!(
+            first.map(|record| &record["row"]["held"]["standing"]),
+            Some(&json!("needs")),
+            "nor are the costliest ordered by what none may see"
+        );
         inputs.spend = None;
         inputs.knowing(0, |known| {
             let realm = Realm::of(&inputs, known, now);
