@@ -102,9 +102,11 @@ his shows is his to choose. The window reads who asked from the socket,
 never from the ask, and refuses `not-the-persons` where the asking
 process, or a process it descends from, carries `PI_BASH_CALL`,
 `SUBAGENT_SUPERVISOR` or `SUBAGENT_RUN_ID`, and where it can't read that.
-Nothing proves a caller that carries none is his launcher: a program of
-his account that he didn't run from a session can still move which cell a
-window shows, which is all it can do here.
+Nothing proves a caller that carries none is his launcher. The marks keep
+out a session's own ask and no more: a program of his account that
+descends from no session can still move which cell a window shows, which
+is all it can do here, and a session's unfenced command can start one
+through the login's service manager.
 
 ## The One Address
 
@@ -139,6 +141,12 @@ asks any.
 A window whose socket stands and hasn't answered a watch for thirty
 seconds is followed no longer, until its socket is made again or the
 daemon starts again: it is listed no more, and no show reaches it here.
+
+The page says who may ask and not yet who may be a window. A socket in
+the windows' folder is taken as a window's by its name: any program of
+his account can lay one there under a living process's number, and the
+daemon then serves its record and may pass a show to it, until the
+daemon reads from the socket which process listens there.
 
 ## The Line Door
 
