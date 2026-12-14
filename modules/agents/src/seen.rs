@@ -525,7 +525,7 @@ mod tests {
 
     /// The first landing as a review approved for him, answered as
     /// `withdrawn` says, or not yet where that's null.
-    fn approved(withdrawn: Value) -> Value {
+    fn approved(withdrawn: &Value) -> Value {
         let mut one = landing(1);
         one["approval"] = json!({"change": "o#1", "withdrawn": withdrawn});
         one
@@ -534,9 +534,9 @@ mod tests {
     #[test]
     fn a_landing_said_again_answering_his_withdraw_takes_the_place_of_the_one_kept() {
         let mut seen = Seen::default();
-        let first = session(&[approved(Value::Null)]);
+        let first = session(&[approved(&Value::Null)]);
         seen.take(Session(&first), NOON + 600_000);
-        let again = session(&[approved(json!({"at": NOON + 300_000, "how": "dismissed"}))]);
+        let again = session(&[approved(&json!({"at": NOON + 300_000, "how": "dismissed"}))]);
         assert!(
             seen.take(Session(&again), NOON + 600_000),
             "said again with his withdraw answered, what's kept wasn't told as moving"
@@ -563,13 +563,13 @@ mod tests {
         let mut seen = Seen::default();
         let bare = session(&[landing(1)]);
         seen.take(Session(&bare), NOON + 600_000);
-        let taken = session(&[approved(json!({"at": NOON + 300_000, "how": "dismissed"}))]);
+        let taken = session(&[approved(&json!({"at": NOON + 300_000, "how": "dismissed"}))]);
         assert!(
             seen.take(Session(&taken), NOON + 600_000),
             "a saying that bears the review didn't take the place of a copy that bore none"
         );
         let refused = json!({"at": NOON + 900_000, "how": "the host said no"});
-        let later = session(&[approved(refused)]);
+        let later = session(&[approved(&refused)]);
         let moved = seen.take(Session(&later), NOON + 960_000);
         let kept: Vec<&Value> = seen.records().collect();
         assert_eq!(
@@ -583,10 +583,10 @@ mod tests {
     fn an_approval_said_again_takes_back_nothing_its_session_landed_since() {
         for how in ["dismissed", "the host said no"] {
             let mut seen = Seen::default();
-            let all = session(&[approved(Value::Null), landing(2), landing(3)]);
+            let all = session(&[approved(&Value::Null), landing(2), landing(3)]);
             seen.take(Session(&all), NOON + 600_000);
             let answer = json!({"at": NOON + 300_000, "how": how});
-            let again = session(&[approved(answer), landing(3)]);
+            let again = session(&[approved(&answer), landing(3)]);
             seen.take(Session(&again), NOON + 600_000);
             assert_eq!(
                 refs(&seen),
@@ -601,9 +601,9 @@ mod tests {
     #[test]
     fn an_approval_not_yet_answered_still_tells_a_taking_back_newer_than_it() {
         let mut seen = Seen::default();
-        let all = session(&[approved(Value::Null), landing(2), landing(3)]);
+        let all = session(&[approved(&Value::Null), landing(2), landing(3)]);
         seen.take(Session(&all), NOON + 600_000);
-        let fewer = session(&[approved(Value::Null), landing(3)]);
+        let fewer = session(&[approved(&Value::Null), landing(3)]);
         seen.take(Session(&fewer), NOON + 600_000);
         assert_eq!(
             refs(&seen),
