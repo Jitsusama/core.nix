@@ -10,13 +10,13 @@ use std::collections::{HashMap, HashSet};
 
 use serde_json::Value;
 
-use crate::address::{capitals, shaped};
+use crate::address::{capitals, entries, listed, shaped};
 use crate::session::{Session, is_set};
 
 /// Who has something Joel can do now, by every name a session's presence
 /// might give them: a quest, or a session's own address (Waiting.standing);
 /// apart from those, the addresses of the sessions on other machines that
-/// say a to-do now (`sayers`), which only an address a presence goes by
+/// say a to-do now (`sayers`), which only a presence's own address
 /// is matched to, since a folder or a quest may bear the same letters and
 /// be another's, and the quests those sessions keep (`kept`), which only
 /// the quest a presence has loaded is matched to; and the instant that
@@ -39,8 +39,8 @@ impl JoelCan {
         self.names.contains(name)
     }
 
-    /// Whether the session that goes by `address` says a to-do now on
-    /// another machine.
+    /// Whether the session whose own address is `address` says a to-do
+    /// now on another machine.
     pub fn said_by(&self, address: &str) -> bool {
         self.sayers.contains(address)
     }
@@ -103,7 +103,7 @@ impl JoelCan {
     /// words. Counted as the folder's, a far session that named another
     /// quest made every session of that quest read as waiting on him
     /// (0AC8C136, 2026-12-14). Such a record counts only for its
-    /// sayer, by the address it goes by, and for its quest where the
+    /// sayer, by its own address, and for its quest where the
     /// sayer keeps it (`quest_of`); one nobody can be named for counts
     /// for nothing, and so does one whose sayer goes by no address's
     /// shape, a quest's name among them. The sayer is kept apart from
@@ -245,7 +245,9 @@ pub fn asks_a_secret(wants: &Value) -> bool {
 /// ready or not: by a name it owns or an address it goes by, or, for a
 /// to-do it says on another machine, by its own address alone (`own`),
 /// never by a name it owns, and for one the keeper of its quest says
-/// there, by the quest it has loaded alone (`loaded`). A question is
+/// there, by the quest it has loaded alone (`loaded`). The folder's own
+/// to-dos keep counting by any address listed: their names are this
+/// machine's own record, not a far session's word. A question is
 /// his whoever carries its session: the
 /// harness keeps in the one want a presence leads with only what it marks
 /// his (`forPerson`, its lib/mesh/want.ts), so one standing there is
@@ -299,18 +301,23 @@ pub fn asks_joel(presence: Option<&Value>, joel_can: &JoelCan) -> bool {
     }
 }
 
-/// The address a presence goes by as its own, as a session's is read
-/// (`Session::address`, which a case holds this to): the first it
-/// lists, or none. One it lists after is a weaker claim and may be
-/// another session's own, so a to-do that session says elsewhere
-/// counted for a session here that said nothing (a council,
-/// 2026-12-14). It is taken as it stands: a sayer is kept only in an
-/// address's shape (`sayer`), so a first entry out of that shape
-/// matches none.
+/// The address a presence goes by as its own, by the two readings a
+/// session's is made of (`Session::address`, which a case holds this
+/// to over every shape it lists): the first entry of its `addresses`
+/// where that is a list and the entry an address, or none. One it
+/// lists after is a weaker claim and may be another session's own, so
+/// a to-do that session says elsewhere counted for a session here that
+/// said nothing (a council, 2026-12-14). Read by a pointer, a record's
+/// key "0" was taken for a first entry, which no other reader of a
+/// presence takes (the next council, that day).
 fn own(presence: &Value) -> &str {
-    presence
-        .pointer("/addresses/0")
+    let session = presence
+        .get("session")
         .and_then(Value::as_str)
+        .unwrap_or("");
+    entries(session, presence.get("addresses"))
+        .first()
+        .and_then(|entry| listed(session, entry))
         .unwrap_or("")
 }
 
