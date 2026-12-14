@@ -223,7 +223,9 @@ the service to look at, and eero's devices stay as last read.
   coming back empty, but not asks a sweep left to make again answered
   later; a doubling sweep of one holding asks to make again asks those
   first in time, so a TV still slow carries the cut-short sweep on, and
-  what it keeps stays in the TV's own order. A failed
+  holds none of the rest it leaves unasked, since it said it hasn't
+  those, so a sweep needing three looks asks each app once; what it
+  keeps stays in the TV's own order. A failed
   look at a TV keeping apps as its own, or asks a sweep left to make
   again, counts toward the hour, so one that says nothing of those few
   is swept whole within it; a failed look at a doubling sweep of one
@@ -299,8 +301,9 @@ the service to look at, and eero's devices stay as last read.
   whose record heard neither in the last three minutes, that misses
   the modem. A move to another network, or a wake elsewhere from a lid
   shut under five minutes, is met as home for two rounds at most while
-  one daemon runs (a restart between takes its record's hearing again,
-  so holds one more): a report the switch's reader wrote
+  one daemon runs (each restart between takes its record's hearing
+  again, so holds one more round for each, while within five minutes
+  of the report's stamp): a report the switch's reader wrote
   after the last round at home is heard once, and the round after it
   is a hiccup; a reader slower than two rounds while the modem is down
   costs a round met away, said as no new report heard. Away is judged by
@@ -660,17 +663,24 @@ Wi-Fi radio but may sit in more than one dock, or on an adapter, each
 with an address of its own, so a console of a name, on or off, takes
 every wired address off of that name and one Wi-Fi address besides
 its own radio. One on Wi-Fi takes none, so two of one name on Wi-Fi
-are two consoles; one docked takes the Wi-Fi address last on longest
-ago, as it left Wi-Fi when it docked; and one off is said by its
-address last on latest, with that time. What name and medium can't
-tell apart is a second console of a name put away from a dock, beside
-one of its name: it's taken for another dock of that one's. And once a
-console has sat docked a week, eero has dropped its own Wi-Fi address,
-so a second of its name put away from Wi-Fi is taken for it until the
-first leaves its dock: eero's record says nothing of when a device on
-joined, which could tell them apart. The fold also needs both rows
-named alike in eero's app: a nickname on one alone keeps a docked
-console listed off too, until both carry it. eero
+are two consoles. One on takes only an address last on before it
+joined, by eero's `first_active` (when it came on this time, as eero
+wrote it in December 2026), give or take ten minutes, since one last
+on later was on beside it, so it's another console's; so one docked
+takes the Wi-Fi address it left as it docked, the latest last on
+before it joined, whichever of two of its name was put away first, and
+a second's dock unplugged while it was on stays listed. One off is said
+by its address last on latest, with that time. What the times can't
+tell apart is a second console of a name put away, from a dock or from
+Wi-Fi, before one of its name joined: it's taken for that one's. So
+once a console has sat docked a week, eero has dropped its own Wi-Fi
+address, and a second of its name put away from Wi-Fi before it docked
+is taken for it until the first leaves its dock. A row eero gives no
+time can't be placed, so it's taken last, by any console of its name;
+and a console on with no time takes the latest. The fold also needs
+both rows named alike in eero's app: a nickname on one alone keeps a
+docked console listed off too, until both carry it. Each guess it
+makes hides a console off rather than listing one twice. eero
 listed only devices seen in the last seven days when asked on 14
 December 2026 (the oldest of 24 a week back), so a visitor's console
 leaves within the week; that is eero's doing as seen, not net's. A

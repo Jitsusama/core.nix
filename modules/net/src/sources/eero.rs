@@ -121,12 +121,15 @@ pub fn read(record: Result<Value, String>, now: u64, age: Option<u64>) -> Read {
 /// an adapter, each with an address of its own. So a console of a name,
 /// on or off, takes every wired address off of that name, and one Wi-Fi
 /// address besides its own radio: one on Wi-Fi takes none, so two of one
-/// name on Wi-Fi are two consoles, and one docked takes the Wi-Fi address
-/// last on longest ago, as it left Wi-Fi when it docked. So the rows are
-/// taken oldest first, and a console off is said by its address last on
-/// latest, with that time, and listed last on first.
+/// name on Wi-Fi are two consoles. A console on takes only an address
+/// last on before it joined, by eero's `first_active`, give or take
+/// `OVERLAP`, since one last on later was on beside it and is another
+/// console's; so one docked takes the Wi-Fi address it left when it
+/// docked, the latest before it joined. So the rows are taken last on
+/// first, those with no time last, and a console off is said by its
+/// address last on latest, with that time, and listed last on first.
 fn folded(devices: &mut [Device], mut off: Vec<(Offline, bool)>) -> Vec<Offline> {
-    off.sort_by_key(|(off, _)| off.since);
+    off.sort_by_key(|(off, _)| Reverse(off.since));
     let mut docked: Vec<usize> = Vec::new();
     let mut kept: Vec<Off> = Vec::new();
     for (off, wired) in off {
@@ -139,6 +142,7 @@ fn folded(devices: &mut [Device], mut off: Vec<(Offline, bool)>) -> Vec<Offline>
             .find(|(at, device)| {
                 (wired || (device.radios.is_empty() && !docked.contains(at)))
                     && same_console(&device.roles, &device.name, &off)
+                    && joined_after(device, off.since)
             })
             .map(|(at, _)| at);
         if let Some(at) = on {
@@ -180,6 +184,22 @@ impl Off {
             self.off.macs.extend(other.macs);
         }
     }
+}
+
+/// How long a console's address may be heard after it joined by another
+/// and still be its own: a Wi-Fi radio eero heard a moment after the
+/// console docked.
+const OVERLAP: u64 = 600;
+
+/// Whether `device` joined after an address of it was last on at
+/// `last`, give or take `OVERLAP`: so where eero gave either no time.
+fn joined_after(device: &Device, last: Option<u64>) -> bool {
+    let said = device.detail.get(NAME);
+    let joined = said
+        .and_then(|said| text(said, "first_active"))
+        .and_then(time::parse);
+    last.zip(joined)
+        .is_none_or(|(last, joined)| last <= joined.saturating_add(OVERLAP))
 }
 
 /// Whether a device of `roles` and `name` is the console `off` by them:
