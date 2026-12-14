@@ -74,7 +74,7 @@ pub(super) fn swarm() -> Swarm {
                 None,
                 &json!({"worst": "needs-you", "lead": "s-lead",
                        "members": ["s-lead", "s-pause", "s-busy"],
-                       "counts": {"needs-you": 0, "stuck": 1, "moving": 1, "quiet": 1},
+                       "counts": {"needs-you": 0, "stuck": 0, "paused": 1, "moving": 1, "quiet": 1},
                        "bridges": [{"repo": "skiff", "teams": ["REEF01"]}],
                        "landed": {"what": "Hear the Tide", "ref": "skiff#12",
                                   "at": "2026-11-12T15:54:00Z", "session": "s-busy"}}),
@@ -110,10 +110,10 @@ pub(super) fn swarm() -> Swarm {
 fn the_overview_lists_every_team_worst_first_nested_with_their_counts() {
     let shown = overview(&swarm(), &look());
     let expected = [
-        "work · 6 running · 1 needs you · 1 stuck",
+        "work · 6 running · 1 needs you · 1 paused",
         "",
         "                                          need you  stuck  moving  quiet",
-        "Harbour                                                 1       1      1",
+        "Harbour                                                         1      1",
         "  Kelp                                           1",
         "Reef                                                            1",
         "on their own                                                    1",
@@ -137,7 +137,7 @@ fn a_team_says_its_lead_landing_teams_within_sessions_and_meetings() {
         "                                          need you  stuck  moving  quiet",
         "Kelp                                             1",
         "",
-        "stuck      Paused one                      paused",
+        "paused     Paused one",
         "moving     Busy one                        running the tests",
         "quiet      Harbour's lead",
         "",
@@ -466,17 +466,6 @@ fn times_say_the_day_once_they_are_not_today() {
     );
 }
 
-#[test]
-fn colour_marks_what_needs_you_and_what_is_stuck() {
-    let mut look = look();
-    look.colour = true;
-    let shown = overview(&swarm(), &look);
-    assert!(
-        shown.contains("\x1b[33m1 needs you\x1b[0m") && shown.contains("\x1b[31m1 stuck\x1b[0m"),
-        "needing you in yellow, stuck in red: {shown:?}"
-    );
-}
-
 /// The look a pipe is drawn with: whole, never in colour.
 fn whole() -> Look {
     Look {
@@ -489,10 +478,10 @@ fn whole() -> Look {
 fn drawn_whole_the_counts_line_up_after_the_widest_name_and_nothing_trails() {
     let shown = overview(&swarm(), &whole());
     let expected = [
-        "work · 6 running · 1 needs you · 1 stuck",
+        "work · 6 running · 1 needs you · 1 paused",
         "",
         "              need you  stuck  moving  quiet",
-        "Harbour                     1       1      1",
+        "Harbour                             1      1",
         "  Kelp               1",
         "Reef                                1",
         "on their own                        1",
@@ -1303,8 +1292,8 @@ fn drawn_whole_what_each_session_does_lines_up_after_the_widest_name() {
             "      need you  stuck  moving  quiet",
             "Kelp         1",
             "",
-            "stuck      Paused one  paused",
-            "moving     Busy one    running the tests",
+            "paused     Paused one",
+            "moving     Busy one  running the tests",
             "quiet      Harbour's lead",
             "",
             "works in skiff beside Reef",

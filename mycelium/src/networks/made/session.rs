@@ -500,4 +500,137 @@ mod tests {
             "the one that runs is a cell, and is told of no double"
         );
     }
+
+    /// What a paused session says it was at.
+    const STEP: &str = "Mending the nets";
+
+    // A pause is its person's doing, or a cell's for them, and a resume
+    // ends it: its cell says so in a word of its own, by either word a
+    // presence says a pause with, and still says what it was at.
+    #[test]
+    fn a_paused_session_stands_paused_and_says_what_it_was_doing() {
+        for presence in [json!({"state": "paused"}), json!({"paused": true})] {
+            let mut held = on_tern("HELD01", 1, "idle", &presence);
+            held["step"] = json!(STEP);
+            let cell = said(&held);
+            assert_eq!(
+                (&cell["standing"], &cell["doing"]),
+                (&json!("paused"), &json!(STEP)),
+                "it stands paused, and says what it was at: {cell}"
+            );
+            assert_eq!(
+                (cell.get("paused_by"), cell.get("parked")),
+                (None, None),
+                "one its person paused, up still, names no cell and no park: {cell}"
+            );
+        }
+    }
+
+    // Woken, one that parked while paused is paused still, so its cell
+    // stands paused rather than dormant, and says it parked so a reader
+    // knows a resume has to wake it first.
+    #[test]
+    fn a_paused_session_that_parked_stands_paused_and_says_it_parked() {
+        let presence = json!({"state": "parked", "paused": true});
+        let mut naps = on_tern("NAPS01", 1, "ended", &presence);
+        naps["step"] = json!(STEP);
+        let cell = said(&naps);
+        assert_eq!(
+            (&cell["standing"], &cell["parked"], &cell["doing"]),
+            (&json!("paused"), &json!(true), &json!(STEP)),
+            "it stands paused, says it parked, and what it was at: {cell}"
+        );
+    }
+
+    #[test]
+    fn a_session_a_cell_paused_says_which_cell() {
+        let by_a_cell = json!({"state": "paused", "pausedBy": "kelp01"});
+        let cell = said(&on_tern("HELD01", 1, "idle", &by_a_cell));
+        assert_eq!(
+            cell["paused_by"],
+            json!("KELP01"),
+            "the cell that paused it, by its address in upper case: {cell}"
+        );
+        let by_words = json!({"state": "paused", "pausedBy": "the tide went out"});
+        let cell = said(&on_tern("HELD01", 1, "idle", &by_words));
+        assert_eq!(
+            (&cell["standing"], cell.get("paused_by")),
+            (&json!("paused"), None),
+            "what is no address names no cell, and it stands paused still: {cell}"
+        );
+    }
+
+    // A paused session that asks its person stands by what it asks,
+    // and a resume is still what ends its pause: so a cell says it is
+    // paused in a key of its own, whatever it stands as.
+    #[test]
+    fn a_paused_cell_says_it_is_paused_whatever_it_stands_as() {
+        let by_a_cell = json!({"state": "paused", "pausedBy": "kelp01"});
+        let mut asks = on_tern("ASKS01", 1, "idle", &by_a_cell);
+        asks["wants"] = json!({"kind": "question", "since": SAID, "said": "which?"});
+        let held = on_tern("HELD01", 2, "idle", &json!({"state": "paused"}));
+        let runs = on_tern("RUNS01", 3, "busy", &json!({}));
+        let cells = [asks, held, runs].map(|record| said(&record));
+        let stood: Vec<&Value> = cells.iter().map(|cell| &cell["standing"]).collect();
+        let paused: Vec<&Value> = cells.iter().map(|cell| &cell["paused"]).collect();
+        assert_eq!(
+            stood,
+            [&json!("needs-you"), &json!("paused"), &json!("moving")],
+            "the one that asks stands by its ask, the next paused, the last moving"
+        );
+        assert_eq!(
+            paused,
+            [&json!(true), &json!(true), &Value::Null],
+            "each paused one says so, however it stands, and the one that runs says nothing"
+        );
+        assert_eq!(
+            cells[0]["paused_by"],
+            json!("KELP01"),
+            "the one that asks names the cell that paused it too: {}",
+            cells[0]
+        );
+    }
+
+    #[test]
+    fn a_network_counts_its_paused_cells() {
+        let held = on_tern("HELD01", 1, "idle", &json!({"state": "paused"}));
+        let busy = on_tern("BUSY01", 2, "busy", &json!({}));
+        let paused = |sessions: &[Value]| {
+            let mycelium = with_tern(sessions);
+            let machines = mycelium.networks.iter().find(|one| one.name == "machines");
+            machines.and_then(|machines| machines.counts.get("paused").copied())
+        };
+        assert_eq!(
+            (paused(&[held, busy.clone()]), paused(&[busy])),
+            (Some(1), Some(0)),
+            "a network counts its paused cells, and one with none says so"
+        );
+    }
+
+    #[test]
+    fn a_drawn_list_says_a_paused_session_is_paused() {
+        let held = on_tern("HELD01", 1, "idle", &json!({"state": "paused"}));
+        let drawn = drawn(&with_tern(&[held]));
+        let line = drawn.lines().find(|line| line.contains("HELD01"));
+        assert_eq!(
+            line.map(|line| line.contains("paused")),
+            Some(true),
+            "its line is drawn and says it is paused: {drawn}"
+        );
+    }
+
+    // A list of cells is asked for by the words they stand by, so the
+    // paused ones are listed by theirs.
+    #[test]
+    fn a_list_of_cells_is_asked_for_by_the_word_paused() {
+        let held = on_tern("HELD01", 1, "idle", &json!({"state": "paused"}));
+        let mycelium = with_tern(&[held]);
+        let paused = ["paused".to_owned()];
+        let listed = mycelium.cell("HELD01").map(|cell| cell.stands_as(&paused));
+        assert_eq!(
+            (crate::networks::STANDINGS.contains(&"paused"), listed),
+            (true, Some(true)),
+            "`paused` is a word a list is asked by, and it lists the paused one"
+        );
+    }
 }

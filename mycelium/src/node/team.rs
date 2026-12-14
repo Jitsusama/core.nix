@@ -554,7 +554,7 @@ mod tests {
         );
         assert_eq!(
             team["counts"],
-            json!({"needs-you": 0, "stuck": 0, "moving": 1, "quiet": 2}),
+            json!({"needs-you": 0, "stuck": 0, "paused": 0, "moving": 1, "quiet": 2}),
             "its lead and its two living sessions counted, the ended one not"
         );
         assert_eq!(
@@ -671,7 +671,7 @@ mod tests {
         let harbour = &teams["HARBOR"];
         assert_eq!(
             harbour["counts"],
-            json!({"needs-you": 0, "stuck": 0, "moving": 2, "quiet": 0}),
+            json!({"needs-you": 0, "stuck": 0, "paused": 0, "moving": 2, "quiet": 0}),
             "only its own sessions counted"
         );
         assert_eq!(
@@ -682,7 +682,7 @@ mod tests {
     }
 
     #[test]
-    fn a_parked_or_paused_session_is_stuck() {
+    fn a_session_parked_by_a_hold_is_stuck_and_a_paused_one_paused() {
         let mut paused = session("paused", State::Idle, (Some("HARBOR"), None), &[]);
         paused.presence = json!({"paused": true}).into();
         let sessions = [
@@ -693,8 +693,8 @@ mod tests {
         let teams = worked_out(&sessions, &[], &["parked"]);
         assert_eq!(
             teams["HARBOR"]["counts"],
-            json!({"needs-you": 0, "stuck": 2, "moving": 0, "quiet": 1}),
-            "paused and parked both stuck"
+            json!({"needs-you": 0, "stuck": 1, "paused": 1, "moving": 0, "quiet": 1}),
+            "the parked one stuck, the paused one paused"
         );
         assert_eq!(teams["HARBOR"]["lead"], Value::Null, "no session leads it");
     }

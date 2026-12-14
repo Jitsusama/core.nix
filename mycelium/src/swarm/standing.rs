@@ -147,9 +147,9 @@ impl Standing {
 mod tests {
     use serde_json::json;
 
-    use crate::swarm::Swarm;
     use crate::swarm::steers::{Act, aim};
-    use crate::swarm::tests::swarm;
+    use crate::swarm::tests::{look, swarm, team_of};
+    use crate::swarm::{Swarm, overview, team};
 
     /// The harbour's swarm with one more session, which parked: addressed
     /// `address`, titled `title`, a member of Harbour, and paused as it
@@ -236,6 +236,162 @@ mod tests {
             reached(&swarm, Act::Pause, "harbour"),
             Ok(["LEAD", "BUSY", "ASK"].map(str::to_owned).to_vec()),
             "and a pause of its team passes it by"
+        );
+    }
+
+    /// The harbour's swarm, its busy session paused as a presence's
+    /// state says it.
+    fn with_busy_paused() -> Swarm {
+        let mut swarm = swarm();
+        swarm.sessions[2]["presence"] = json!({"state": "paused"});
+        swarm
+    }
+
+    /// The line of the team view of Harbour in `swarm` that names
+    /// `title`, or the whole view where none does.
+    fn line_of(swarm: &Swarm, title: &str) -> Result<String, String> {
+        let shown = team(swarm, "harb", &look())?;
+        let line = shown.lines().find(|line| line.contains(title));
+        line.map(str::to_owned).ok_or(shown)
+    }
+
+    // Woken, one that parked while paused is paused still. A resume of
+    // its team that passed it by would leave it so with nothing said.
+    #[test]
+    fn a_teams_resume_reaches_a_session_that_parked_paused() {
+        let swarm = with_a_park("NAPS", "Napping one", true);
+        assert_eq!(
+            reached(&swarm, Act::Resume, "harbour"),
+            Ok(["PAUSE", "NAPS"].map(str::to_owned).to_vec()),
+            "the paused one that runs, then the one that parked paused"
+        );
+    }
+
+    #[test]
+    fn a_resume_and_words_by_its_address_reach_a_session_that_parked_paused() {
+        let swarm = with_a_park("NAPS", "Napping one", true);
+        let words = Act::Say {
+            words: "Hi".to_owned(),
+            now: false,
+        };
+        for (act, asked) in [(Act::Resume, "NAPS"), (words, "naps")] {
+            assert_eq!(
+                reached(&swarm, act, asked),
+                Ok(vec!["NAPS".to_owned()]),
+                "one that parked paused is found by its address, typed as {asked}"
+            );
+        }
+    }
+
+    // A pause that changes nothing is refused, and a person who meant
+    // the other is handed it, whole, to copy.
+    #[test]
+    fn a_pause_of_one_paused_already_says_how_to_resume_it() {
+        assert_eq!(
+            reached(&with_busy_paused(), Act::Pause, "BUSY"),
+            Err("Busy one is paused already: \
+                 `mycelium --realm work swarm resume BUSY` resumes it"
+                .to_owned()),
+            "of one that runs"
+        );
+        assert_eq!(
+            reached(
+                &with_a_park("NAPS", "Napping one", true),
+                Act::Pause,
+                "NAPS"
+            ),
+            Err("Napping one is paused already: \
+                 `mycelium --realm work swarm resume NAPS` resumes it"
+                .to_owned()),
+            "and of one that parked paused"
+        );
+    }
+
+    #[test]
+    fn a_team_lists_a_session_that_parked_paused_as_paused() {
+        let line = line_of(&with_a_park("NAPS", "Napping one", true), "Napping one");
+        assert_eq!(
+            line.as_ref().map(|line| line.starts_with("paused")),
+            Ok(true),
+            "it is listed among its team's sessions, and said paused: {line:?}"
+        );
+    }
+
+    #[test]
+    fn a_session_paused_by_its_presences_state_is_listed_paused_with_what_it_was_at() {
+        let line = line_of(&with_busy_paused(), "Busy one");
+        assert_eq!(
+            line.as_ref().map(|line| (
+                line.starts_with("paused"),
+                line.ends_with("running the tests")
+            )),
+            Ok((true, true)),
+            "it is said paused, and what it was at is said still: {line:?}"
+        );
+    }
+
+    // Colour says what to look at before it is read. A pause is its
+    // person's own doing, so the count of the paused takes none.
+    #[test]
+    fn colour_marks_what_needs_you_and_what_is_stuck_and_not_what_is_paused() {
+        let mut swarm = swarm();
+        swarm.teams[0]["counts"]["stuck"] = json!(1);
+        let look = crate::swarm::Look {
+            colour: true,
+            ..look()
+        };
+        let shown = overview(&swarm, &look);
+        assert!(
+            shown.contains("\x1b[33m1 needs you\x1b[0m"),
+            "how many need you in yellow: {shown:?}"
+        );
+        assert!(
+            shown.contains("\x1b[31m    1\x1b[0m"),
+            "a count of the stuck in red: {shown:?}"
+        );
+        assert!(
+            shown.contains("\x1b[0m · 1 paused\x1b[0m\n"),
+            "the paused said after them, in the head's own weight alone: {shown:?}"
+        );
+    }
+
+    /// The titles of the teams an overview of `teams` lists, in its
+    /// order.
+    fn listed(teams: &[(&str, &str, serde_json::Value)]) -> Vec<String> {
+        let swarm = Swarm {
+            realm: "work".to_owned(),
+            teams: (teams.iter())
+                .map(|(address, title, fields)| team_of(address, title, None, fields))
+                .collect(),
+            sessions: Vec::new(),
+        };
+        let shown = overview(&swarm, &look());
+        (shown.lines())
+            .filter_map(|line| line.split_whitespace().next())
+            .filter(|first| teams.iter().any(|(_, title, _)| *title == *first))
+            .map(str::to_owned)
+            .collect()
+    }
+
+    #[test]
+    fn the_overview_lists_a_team_whose_worst_is_paused_ahead_of_one_moving() {
+        let moving = json!({"worst": "moving", "counts": {"moving": 5}});
+        let paused = json!({"worst": "paused", "counts": {"paused": 1}});
+        assert_eq!(
+            listed(&[("ANCHOR", "Anchor", moving), ("BUOY01", "Buoy", paused)]),
+            ["Buoy", "Anchor"],
+            "a paused session waits on its person, so its team is read first"
+        );
+    }
+
+    #[test]
+    fn the_overview_counts_a_teams_paused_sessions_in_its_size() {
+        let one = json!({"worst": "paused", "counts": {"paused": 1}});
+        let two = json!({"worst": "paused", "counts": {"paused": 2}});
+        assert_eq!(
+            listed(&[("ANCHOR", "Anchor", one), ("BUOY01", "Buoy", two)]),
+            ["Buoy", "Anchor"],
+            "of two that stand alike the larger is first, its paused counted"
         );
     }
 }
