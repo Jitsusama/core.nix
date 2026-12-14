@@ -374,7 +374,8 @@ impl<S: Store> End<S> {
                 self.runs.entered.insert(id, entered);
                 let asks = Frame::Entries {
                     ask: id,
-                    asked: which,
+                    asked: which.entries,
+                    asker: which.asker,
                 };
                 (asks, Response::Entering { machine })
             }

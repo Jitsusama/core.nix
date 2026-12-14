@@ -15,7 +15,7 @@ in milliseconds.
 | `watch` with `kind`, and `keys`, `when` and `deep` | `records` whole, then `changed` and `gone` |
 | `unwatch` | nothing; the watch with that `id` ends |
 | `health` | `state`, and each linked machine and served file, and the lend, as a source; a machine's state is `answering`, `refused` with `why`, or `stopped` with `why`, its provider's words, for one stopped on purpose, which is never read as broken |
-| `steer` with `address` and `steer` | `steered` with the `machine` whose session's inbox has it |
+| `steer` with `address` and `steer` | `steered` with the `machine` whose session's inbox has it, or that judged it where a wake or a park written nowhere leaves no line there |
 | `update` with `machine` | `updated`, the ending its updater said, as `Updated` gives it |
 | `carry` with `quest` and `to`, and `why` where a program asks | `carried`, where its sessions went, as `mycelium carry` says it; said with `why`, what the worker machine's node answered once its seat was told |
 | `recall` with `sessions`, and `most` and `within` | `recalled`, what a machine's reader found in each session read, `unread`, each session not read, and `unread_why`, why each wasn't |
@@ -76,10 +76,16 @@ again. `carry-stuck` is a session whose carry this node ordered and
 judges stuck: `since` is the moment the carry counted so, `of` is
 how it stands, as the carry's own record says it, and it stands
 over `gone`. The key is in `told`, and `hello` names it among a
-session's `live` fields. It is laid on the record alone: no field of
-`Sessions`'s answer and no frame of a link carries it, so another
-machine's record of the session says none, and a node from before
-this word says none of any.
+session's `live` fields. A record of a session another machine runs
+says `stuck` as that machine's node said it, whole, words this node
+doesn't know among them, where the store keeps that word beside the
+session's presence; what this node itself finds of the session
+stands over it. No field of `Sessions`'s answer carries the key and
+no frame of a link carries it, so another machine's record of the
+session says none; a node from before this word says none of any. A
+word of more than 1024 bytes from another machine is not kept: the
+session's presence stands without it, and the log says so once while
+it stays so.
 Its `told` is a digest of what a shut launcher reads of the record, so
 a change whose records carry no new `told` tells a shut one nothing it
 reads. Of its `presence` the digest holds these fields and no other:
@@ -1836,7 +1842,7 @@ line a recall asked over a link has there too, said once between
 them. None names a session. A
 node from before this word answers the error it has for a line it
 can't read. The end of a link asks it of its node for each `Entries`
-frame it hands on (frame 33).
+frame it hands on that names no asker (frame 33).
 
 The end of a link asks its machine's node a session's entries for a
 session on the machine at the link's other end as `{"EntriesAs":

@@ -63,7 +63,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"EntriesFor": {"from", "asked", "proven", "made"}}` | `{"Entering": {"machine"}}`, then an `Entered` a line, as `Entries` is answered: what this machine's reader says of the log a session here writes, asked by this machine's end of a link for the machine at its other end; only the machine this one reads as its maker is answered |
 | `{"EntriesAs": {"from", "asker", "asked", "proven", "made"}}` | an `Err`: what `EntriesFor` asks, asked by this machine's end of a link for the session `asker` on the machine at its other end, an ask of its own so that none is answered as the person's; a node that judges no such ask refuses it, naming whose quest to ask (The Daemon Interface) |
 | `{"Fork": {"session", "words"}}` | `{"Forked": {"session", "address", "from", "started"}}`, the new session, once present, and its start as `"Started"` says it |
-| `{"Steer": {"address", "steer", "proven", "surface"}}` | `{"Steered": {"machine", "by", "carries_on", "carries_with", "surface"}}`, where it was put, who ordered a carry, whether the node carries it on, whether with those it named, and the surface the node laid on its line |
+| `{"Steer": {"address", "steer", "proven", "surface"}}` | `{"Steered": {"machine", "by", "carries_on", "carries_with", "surface"}}`, where it was put, or judged where a wake or a park written nowhere leaves no line, who ordered a carry, whether the node carries it on, whether with those it named, and the surface the node laid on its line |
 | `{"Orchestrates": {"heads", "quests"}}` | `"Orchestrated"`, recorded (A Carry an Orchestrator Orders) |
 | `{"Free": {"quest"}}` | `"Orchestrated"`, freed, from the person's own login |
 | `{"Starts": {"act"}}` | `{"Starts": {"stopped", "newest", "rooms"?}}`, `stop`, `resume` or `list` from the person's own login |
@@ -446,8 +446,9 @@ for an arrival that machine is asked whether it would let,
 they stand there, `{"StartsOf": act}` for the starts agents ask of
 that machine, to stop, resume or list,
 `{"Entries": {"session", "after"?, "follow"?, "last"?, "before"?,
-"lean"?}}` for a session's
-entries that machine is asked to say, or `"Update"`, and the
+"lean"?, "asker"?}}` for a session's
+entries that machine is asked to say, `asker` the id of the session
+that asks them where one does, or `"Update"`, and the
 link writes back `{"ask", "reply"}` with the other end's reply. Beside a
 `Start` whose asker waits only so long the node writes `"within"` too,
 how many milliseconds more that asker waits as the line is written,
@@ -593,7 +594,15 @@ ask of a room's starts`.
 A link says `entries` as it connects too, since one older can't
 read an `Entries`, and to one that doesn't the node answers that ask
 itself as `<machine>'s link here is too old to carry a session's
-entries`. Such an ask's `reply` is the link's own, as a run's is:
+entries`. A link says `entries_as` as it connects where it hands on
+which session asks them, since one older reads the line passing
+over its `asker` and its end asks the entries as the person's own;
+to one that doesn't the node answers an ask that names one itself
+as `<machine>'s link is too old to carry entries asked as a
+session; it carries them once this machine's way in starts a newer
+build and that machine dials again; until then ask the quest of
+the session they are of`.
+Such an ask's `reply` is the link's own, as a run's is:
 `{"Ok": {"Entering": {"machine"}}}`, or an `Err` saying why the
 other end is asked none, as where it is too old to be asked one or
 the link drops first. The link writes
@@ -2267,14 +2276,23 @@ or its `bin` can't be listed, the node refuses it, still starting but
 putting the kit on the path of nothing it starts, and says why at its
 start and in its machine's `kit`. A tool an agent could replace would
 otherwise run as every session and run that asks for it, other
-machines' among them. A kit it carries goes on each path as the folder
-it resolved to when checked, so a link repointed since changes nothing
-until the node starts again; a kit the configuration moves is best
-named by its store path, so moving it restarts the node. The check
-reaches only what the node starts from then on: a session already held
-keeps the path it was started with, a kit since refused among it,
-until it ends, and one held by an older node keeps the words it was
-started with.
+machines' among them. A kit it carries goes on a run's path as the
+folder it resolved to when checked, so a link repointed since changes
+nothing for a run until the node starts again. A session the node
+holds is told the kit by the path the node was given, read as its
+hold starts: where that is a link, the session's path follows it for
+as long as it is held, so what is laid behind the link later is what
+the session finds, and a machine laid anew is one its held sessions
+find the tools of. The check found that no account but root could
+repoint that path; what it leads to later is checked by nobody until
+the node starts again. Where the path can't be read as a hold starts,
+that hold is told the folder checked and keeps it, and the node's log
+says so, once until the path reads again. A kit named by its store
+path moves only as the node is started again, and a session held
+through that keeps the kit before. The check reaches only what the
+node starts from then on: a session already held keeps the words it
+was started with, a kit since refused among them, until it ends, and
+one held by an older node keeps the folder it was started with.
 
 Its `room` is the room it has for more work, as the harness's machine
 queue says it, since that queue is what starts work there: `said_at`,
@@ -4730,10 +4748,11 @@ says what it did, once, at the node's own socket, a maker's word:
 `{"MadeSaid": {"place", "said", "by"}}`, as `mycelium made PLACE
 stopped|started|released --by WORDS` asks it. `place` is the place the
 make's line gave, one line of at most 200 characters; the command
-takes one that opens with a dash as a place, but for one that is a
-flag of its own or `--`, so no call says a word of such a place: `-h`
-and `--help` print its help and end 0, and any other, as `-o`, `--by`
-or `--json`, ends 64. `said` is
+takes one that opens with a dash as a place where it is written after
+`--`, as `mycelium made --by WORDS -- PLACE SAID`; written bare, one
+that is a flag of the command's own, a cluster of its short letters
+or `--` is read as that flag: `-h` and `--help` print its help and end
+0, and any other, as `-o`, `--by` or `--json`, ends 64. `said` is
 `stopped`, `started` or `released`. `by` is who or what did it, in the
 maker's own words: one line of at most 200 characters once the blanks
 at its ends are gone, holding no character a log line writes as an
@@ -4767,9 +4786,11 @@ reach, and of one whose record isn't there or can't be written; for
 is on its way, which writes the book itself once a dial says the
 machine gone, and while this node is itself letting the make go, which
 writes the book as the make's provider answers; for `released` said
-once more, by whoever asks, where no make stands at the place and the
-newest line this realm's book keeps of the place is a release, the
-book saying so already; for `started` while
+once more, by whoever asks, where no make stands at the place, no line
+cut short may hide one there and the newest line this realm's book
+keeps of the place is a release (another realm's make at the place
+is no part of that reading), the book saying so already, in words
+that name the place and no machine; for `started` while
 this node is itself letting the make go; for `stopped` and `started`
 where a later make of the machine's name stands at another place, in
 the book or booked, a release of such a make being kept in the book
@@ -7006,7 +7027,30 @@ presences of its machine say: within 120 seconds, and 180 more
 where its start carries a zone, which a worker machine cuts a tree for
 first. One not present by then, or whose program ended first where it
 started here, is answered an error saying which and what came of
-it. That `"Started"` says `address`, the address the session was
+it. Where it started here and how its program ended reads, the error
+says `it started on MACHINE as HELD, which HOW at WHEN before a
+session of it was present`, then what its asker can do: under a
+name, that the name stays (above); under none, `; a sprout asked
+again naming another machine begins it elsewhere`, since asked again
+of this machine it would end the same. Last it may say the one last
+line that program drew, `; its last line: "LINE"`: 200 characters at
+the most, in quotes, a quote in it and each control, separator and
+format character written as its escape, so the program's words never
+run into the node's own. The line is told to the asker of that start
+alone, and only where all of these hold: no key was typed in its
+hold, which what it drew may echo; the program did not end as asked;
+the kept end says its hold began no earlier than the node counted
+the start, so it is that start's; the start is still waited on; and
+the kept end's tail is whole (A Held Session): its file says no
+`unread` and was written half a second ago or more, the wait a
+holder from before that key takes between its two writes. A kept end
+not yet whole is read again each 250 ms, for 2 s at the most, and one
+still not whole then is told as no line: a line or none, never an
+early one. The node's log says how and when the program ended and
+never the line; the rest of what it drew stays with the machine's
+login, which `mycelium holds HELD` reads. A start on another machine
+is told no line. That `"Started"` says `address`, the address the
+session was
 present as, read off the watch that proved it and never one the
 start's own answer came with, so what opens a cell is said only
 once the cell can be opened. Where the node lists more than one
@@ -7406,7 +7450,8 @@ steer inbox of the session going by `address` on the machine it runs on:
 `park` says when it was asked as `at` and carries only `at` and `from`
 beside its act, or is refused; the session parks itself as it reads
 it. A node wakes no session already parked for one dated no later
-than its own clock (below).
+than its own clock, and writes it nowhere where that session rests
+parked (below).
 A steer whose `from` is `machine`, in those letters, may say `by`,
 the program of the machine's that wrote it: a lower-case letter, then
 at most 39 lower-case letters, digits or dashes, as the harness keeps
@@ -7486,8 +7531,36 @@ sessions run as an account of their own had no `<id>.steers`, so a
 steer a link carried to it woke nothing (see The Worker Socket,
 `ParkOwn`). For a `park` whose `at` reads as a time no later
 than its own clock the node writes no wake, since it asks what is
-already so, and the park is put in its inbox as any steer is and
-waits there; one dated ahead wakes as any steer does, since it would
+already so. Where each session on its machine that says the address,
+listed by it or not, rests parked, the node writes the park nowhere
+either and answers it as put, saying no `surface`, since no line bears
+who asked. A file of it would wait unread until something else woke the
+session, and be read then against a clock that may have moved. A session
+rests parked where all of this is so. By what the node last heard of it,
+it has ended, in no host. As the node reads once the steer is judged, a
+holder that runs would wake it, found as it is for a steer that wakes
+(below); that holder's own record says its program is parked; no
+`<id>.wake` stands for it; the node, having ended each turn its session
+is done with, holds no turn for it, waiting or running; and no steer
+waits unread in the inbox of any address it says or is listed by. A park
+dated no later than the clock that was put in an inbox earlier is not
+counted as waiting there; an address whose inbox can't be listed, or
+whose name is no inbox's, counts as one where a steer waits. Where any
+of that is not so, the park is put in its inbox as any steer is and
+waits there, as it is for a session parked in a host, which its host
+wakes, and as it is while the node's last reading of the presences
+came up short or left one out, since one it missed may say the address.
+This does not hold while a holder starts its program, whatever
+started it, a wake, a key in its window or its own next try: until its
+record says its program runs or the node holds its turn, a park judged
+is written nowhere though its session is starting. Nor does it hold for
+a session that has started outside its holder, or has newly said the
+address, until the node hears of it: a park judged before then is
+written nowhere though that session would have read it. A park a link
+carried is written by the link's far end, which asks the node nothing. A
+node from before this word (14 December 2026) writes each such park, and
+no order of nodes is owed. A park
+dated ahead wakes as any steer does, since it would
 be read at a later start and park the session before it did what
 woke it, and so does one whose `at` the node reads as no time, since
 a reader may read one there. A node from before this word (14 December

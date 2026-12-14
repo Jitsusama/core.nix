@@ -57,7 +57,7 @@ const LINE: usize = 1 << 20;
 /// cadence-spec answers a watch at once with what it holds, so one that
 /// took the watch and says nothing is stuck, as one systemd holds the
 /// socket for and can't start.
-const UNANSWERED: u32 = 2;
+pub const UNANSWERED: u32 = 2;
 
 /// For how long a headline told is a reading of now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -134,6 +134,14 @@ impl Headline {
 /// How many readings found run out are kept for a place, so that one
 /// of them served again is known for the old count it is.
 const SPENT: usize = 8;
+
+/// How the journal says a place held unread came to a reading again:
+/// cadence served it another that stands.
+const REREAD: &str = "is read again";
+
+/// The same, where the reading was served ahead of this clock and no
+/// answer of cadence's marks the moment it came to stand.
+const REACHED: &str = "stands again, this clock having reached the second its reading was made";
 
 /// What the follower tells its hearer.
 #[derive(Debug, PartialEq)]
@@ -403,8 +411,9 @@ impl<T: Fn(Said) -> bool, J: FnMut(&str)> Follower<'_, T, J> {
     /// A place found so is looked at again each pace too: another
     /// reading served it ahead of this clock, set back since cadence
     /// made it, comes to stand as the clock reaches that second, and
-    /// no answer of cadence's marks the moment. False where the hearer
-    /// has gone.
+    /// no answer of cadence's marks the moment; and one the clock has
+    /// passed whole, with no pace inside its span, ran out unseen and
+    /// is kept as one that did. False where the hearer has gone.
     fn lapses(&mut self, held: &Held) -> bool {
         let now_ms = (self.now)();
         for place in PLACES {
@@ -412,9 +421,12 @@ impl<T: Fn(Said) -> bool, J: FnMut(&str)> Follower<'_, T, J> {
                 continue;
             };
             if self.spent.iter().any(|(spent, _)| *spent == place) {
-                let stands = self.stands_again(place, &served, now_ms);
-                if stands && !(self.tell)(Said::Head(place, Some(served))) {
-                    return false;
+                if self.stands_again(place, &served, now_ms, REACHED) {
+                    if !(self.tell)(Said::Head(place, Some(served))) {
+                        return false;
+                    }
+                } else if !self.ran_out_on(place, &served) && served.ran_out(now_ms) {
+                    self.keeps(place, &served);
                 }
                 continue;
             }
@@ -451,11 +463,30 @@ impl<T: Fn(Said) -> bool, J: FnMut(&str)> Follower<'_, T, J> {
         kept.any(|(_, stands)| *stands == served.stands)
     }
 
+    /// Keeps `served` among the readings `place` ran out on, the
+    /// newest [`SPENT`] of them.
+    fn keeps(&mut self, place: &'static str, served: &Headline) {
+        let of_place = |(spent, _): &(&str, Stands)| *spent == place;
+        self.spent.push((place, served.stands));
+        let kept = self.spent.iter().filter(|one| of_place(one)).count();
+        let oldest = self.spent.iter().position(of_place);
+        if let Some(oldest) = oldest.filter(|_| kept > SPENT) {
+            self.spent.remove(oldest);
+        }
+    }
+
     /// Whether `served` gives `place`, found run out, a reading again:
     /// cadence says it read, it is none of those the place ran out on
     /// and it stands now. The place is then held unread no longer,
-    /// which the journal is told.
-    fn stands_again(&mut self, place: &'static str, served: &Headline, now_ms: i64) -> bool {
+    /// which the journal is told with `how` it came to: [`REREAD`] or
+    /// [`REACHED`].
+    fn stands_again(
+        &mut self,
+        place: &'static str,
+        served: &Headline,
+        now_ms: i64,
+        how: &str,
+    ) -> bool {
         let stands = served.read() && served.of_now(now_ms).is_some();
         if !stands || self.ran_out_on(place, served) {
             return false;
@@ -463,7 +494,7 @@ impl<T: Fn(Said) -> bool, J: FnMut(&str)> Follower<'_, T, J> {
         self.spent.retain(|(spent, _)| *spent != place);
         let socket = self.socket.display();
         (self.journal)(&format!(
-            "agents: cadence's headline of {place} at {socket} is read again"
+            "agents: cadence's headline of {place} at {socket} {how}"
         ));
         true
     }
@@ -474,19 +505,15 @@ impl<T: Fn(Said) -> bool, J: FnMut(&str)> Follower<'_, T, J> {
     /// back in its span by a clock set back, is still that old count,
     /// and another as old says nothing new.
     fn reread(&mut self, place: &'static str, served: Headline) -> Headline {
-        let of_place = |(spent, _): &&(&str, Stands)| *spent == place;
-        let Some(oldest) = self.spent.iter().position(|one| of_place(&one)) else {
+        if !self.spent.iter().any(|(spent, _)| *spent == place) {
             return served;
-        };
+        }
         let now_ms = (self.now)();
-        if self.stands_again(place, &served, now_ms) {
+        if self.stands_again(place, &served, now_ms, REREAD) {
             return served;
         }
         if !self.ran_out_on(place, &served) && served.ran_out(now_ms) {
-            self.spent.push((place, served.stands));
-            if self.spent.iter().filter(of_place).count() > SPENT {
-                self.spent.remove(oldest);
-            }
+            self.keeps(place, &served);
         }
         let stands = Stands::Never;
         Headline { stands, ..served }
@@ -1507,6 +1534,9 @@ mod tests {
             true
         };
         let note = |line: &str| noted.borrow_mut().push(line.to_owned());
+        // Each case begins at second 640, whatever a case before it on
+        // this thread left the clock at.
+        SET.set(640_000);
         let mut reading = follower(shows, tell, note);
         (reading.reads, reading.now) = (true, set);
         reading
@@ -1636,9 +1666,49 @@ mod tests {
             [
                 "stood until second 600 and it is second 640, so Health holds it unread \
                  until cadence reads it again",
-                "is read again"
+                "stands again, this clock having reached the second its reading was made"
             ],
             "and the journal says it read again, once"
+        );
+    }
+
+    #[test]
+    fn a_reading_served_ahead_that_the_clock_passes_whole_is_kept_as_run_out() {
+        let (kept, wanted) = (Kept::default(), Wanted::default());
+        let mut reading = called(&wanted, &kept);
+        let served = [head("spec", 1), read("spec", 600)];
+        let mut held = Held::default();
+        held.took(&json!({"records": served}));
+        assert!(reading.lapses(&held), "its hearer stays");
+        // Served ahead, made at second 720; then the clock leaps past
+        // its last second with no pace inside its span.
+        let ahead = Headline {
+            head: served[0]["head"].clone(),
+            stands: through(1100),
+        };
+        reading.reread("spec", ahead);
+        held.took(&json!({"changed": [read("spec", 1100)]}));
+        SET.set(1_101_000);
+        assert!(reading.lapses(&held) && reading.lapses(&held), "two paces");
+        assert_eq!(
+            reading.spent,
+            [("spec", through(600)), ("spec", through(1100))],
+            "it ran out unseen, and is kept as one that did, once"
+        );
+        // The clock comes back into its span.
+        SET.set(800_000);
+        assert!(reading.lapses(&held), "a pace");
+        drop(reading);
+        let (said, noted) = kept;
+        assert_eq!(
+            said.into_inner(),
+            [told("spec", &served[0], Stands::Never)],
+            "the place stays unread: that span's count is an old one by then"
+        );
+        assert_eq!(
+            noted.into_inner().len(),
+            1,
+            "and the journal has the one lapse"
         );
     }
 
@@ -1656,34 +1726,33 @@ mod tests {
         held.took(&json!({"records": served}));
         assert!(reading.lapses(&held), "its hearer stays");
         let of = |until: u64| Headline {
-            head: served[0]["head"].clone(),
+            head: served[2]["head"].clone(),
             stands: through(until),
         };
         let none = |until: u64| Headline {
             stands: Stands::Never,
             ..of(until)
         };
-        // Eight more of Spec's, each run out as it is served.
-        for until in 401..=408 {
-            assert_eq!(reading.reread("spec", of(until)), none(until), "{until}");
+        // Eight more of Asked For's, each run out as it is served. Its
+        // oldest is the second kept, behind Spec's one: a ninth that
+        // pushed the first kept out would take Spec's.
+        for until in 391..=398 {
+            assert_eq!(reading.reread("asked", of(until)), none(until), "{until}");
         }
-        let newest = (401..=408).map(|until| ("spec", through(until)));
-        let newest: Vec<_> = [("asked", through(390))]
-            .into_iter()
-            .chain(newest)
-            .collect();
+        let newest = (391..=398).map(|until| ("asked", through(until)));
+        let newest: Vec<_> = [("spec", through(400))].into_iter().chain(newest).collect();
         assert_eq!(
             reading.spent, newest,
-            "the ninth pushes Spec's oldest out, and never Asked For's one"
+            "the ninth pushes Asked For's oldest out, and never Spec's one"
         );
         // One of the eight served again, the clock set back into it.
-        SET.set(405_000);
+        SET.set(395_000);
         assert_eq!(
             [
-                reading.reread("spec", of(405)),
-                reading.reread("spec", of(405))
+                reading.reread("asked", of(395)),
+                reading.reread("asked", of(395))
             ],
-            [none(405), none(405)],
+            [none(395), none(395)],
             "a kept one is the old count it was, though it stands by the clock"
         );
         assert_eq!(reading.spent, newest, "and isn't kept twice");

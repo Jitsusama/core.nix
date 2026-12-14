@@ -91,6 +91,10 @@ pub(in crate::link) fn cannot_carry(asked: &Asked, said: &Hello) -> Option<&'sta
         ),
         Asked::Run(..) => (said.runs, "run commands"),
         Asked::Lend(..) => (said.lends, "lend model calls"),
+        Asked::Entries(which, _) if which.asker.is_some() => (
+            said.entries && said.entries_as,
+            "say a session's entries to the session that asks",
+        ),
         Asked::Entries(..) => (said.entries, "say a session's entries"),
         Asked::Carry { .. } => (said.carries, "carry sessions"),
         Asked::End {
@@ -135,16 +139,23 @@ pub(in crate::link) fn refusal(asked: &Asked, why: &str, other: &str) -> String 
     if !a_cells(asked) || why.ends_with(crate::acts::TELLS) {
         return why.to_owned();
     }
-    format!("{why}: {}", roads::of_an_older_end(other))
+    // A session's entries have a road meanwhile, which no other ask
+    // a cell makes of an older end has.
+    let meanwhile = match asked {
+        Asked::Entries(..) => "; until then ask the quest of the session they are of",
+        _ => "",
+    };
+    format!("{why}: {}{meanwhile}", roads::of_an_older_end(other))
 }
 
 /// Whether `asked` says a cell made it, by a word a node proved or
 /// counted: a start or a reopening its node counted as a cell's; an
 /// end of a hold by a session, by its starter or by that starter's
-/// orchestrator. One that says the person asked isn't, and neither
-/// is one that says nothing of a cell, which the person may be the
-/// asker of: a start no node counted, a steer, a carry, a lend, a
-/// session's entries, a quest's view, whose `by` is words for a
+/// orchestrator; a session's entries that say which session asks.
+/// One that says the person asked isn't, and neither is one that
+/// says nothing of a cell, which the person may be the asker of: a
+/// start no node counted, a steer, a carry, a lend, a session's
+/// entries naming no asker, a quest's view, whose `by` is words for a
 /// log, and a run, whatever it says: its node says an agent asks it
 /// wherever it couldn't tell who did, and sends the person's own to
 /// a room as an agent's.
@@ -158,12 +169,12 @@ fn a_cells(asked: &Asked) -> bool {
             Asker::Session(_) | Asker::Starter(_) | Asker::Orphaned(_) => true,
             Asker::Person => false,
         },
+        Asked::Entries(which, _) => which.asker.is_some(),
         Asked::Run(..)
         | Asked::Steer(_)
         | Asked::Carry { .. }
         | Asked::Hypha { .. }
         | Asked::Lend(..)
-        | Asked::Entries(..)
         | Asked::Update
         | Asked::Stood
         | Asked::Stays { .. }

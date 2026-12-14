@@ -160,9 +160,28 @@ function awaited(stage) {
 // once he had moved to another row his words found, since moving the
 // selection changes neither (two councils, 2026-12-14). The steps are
 // asked though no reply of Ask's is known to stand a step in: what
-// answers there is each place's to say, and this rule isn't.
-function stoodOnAsked(posed, typed, deep, onReply) {
-    return deep === 0 && posed !== "" && typed.trim() === posed && onReply === true;
+// answers there is each place's to say, and this rule isn't. His talk
+// line up over the launcher (`talking`) has his keys, so he stands on
+// nothing under it; a caller that doesn't say is taken as talking.
+// The terms come named, as heard's do, so a call can't hand one in
+// another's place.
+function stoodOnAsked(stood) {
+    return stood.deep === 0 && stood.posed !== "" && stood.typed.trim() === stood.posed
+        && stood.onReply === true && stood.talking === false;
+}
+
+// Whether Ask's reply is the row under his Return: the `answer` that
+// stands is the one `ask` made and no other source's, and the row
+// `selected` is one Ask itself answered, by the asker the row names
+// (Launcher.qml's answered) and not by the mark every answered row
+// bears, which a place's answer listed beside Ask's would bear too.
+// The line's head is never Ask's: its reply always has parts
+// (launcher/Ask.qml's rows), so it stands as a row. Read here and not
+// in the launcher so each term has a case: there, a fault of any one
+// left every check green.
+function onAsksReply(answer, ask, selected) {
+    return answer !== null && answer.asker === ask && selected !== null
+        && selected.answered === true && selected.asker === ask;
 }
 
 // Who hears that an act did nothing, as the launcher `stands`, in its

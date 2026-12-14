@@ -1,8 +1,8 @@
 //! The samples file taken in, and what the hours kept then say of rent.
 
 use super::odd_tests::{a_line, lines, month};
-use super::said_tests::{AGAIN, AHEAD_OF, NEVER, STANDS, UNREAD, UNREAD_AWAY, left, told};
-use super::said_tests::{held, let_go, stamped_ahead};
+use super::said_tests::{AGAIN, AHEAD_OF, NEVER, STANDS, UNREAD, left, told};
+use super::said_tests::{begun, held, let_go, stamped_ahead};
 use super::*;
 use crate::rent::tests::{machine, renting, sample};
 use std::io::Write;
@@ -303,9 +303,10 @@ pub(super) fn unknown(dir: &Path) -> (Renting, History) {
 // a pass of this watch leaves: other hands took the row, or a build
 // that keeps it under other letters. A file begun again under it
 // counts every span it holds over the hours kept, and the pass says
-// so; taken for a history that counted nothing, it said that none is
-// counted again, over a month's rent trebled (round 000417, F6). The
-// notes say the same of it, and not that no sample was read.
+// so, after the line of the place it forgot, as it takes a first
+// sample; taken for a history that counted nothing, it said that none
+// is counted again, over a month's rent trebled (round 000417, F6).
+// The notes say the same of it, and not that no sample was read.
 #[test]
 fn a_history_with_hours_and_no_last_sample_says_what_is_counted_again() {
     let dir = tempfile::tempdir().expect("a folder is made");
@@ -315,13 +316,11 @@ fn a_history_with_hours_and_no_last_sample_says_what_is_counted_again() {
     let rent = rent(&history, &renting, &Zone::utc(), NOW).expect("the hours read");
     let noted = rent.notes.last().cloned();
     let again = told(&history, &renting);
+    let mut said = left(AGAIN.0, 2 * a_line(), AGAIN.1, UNREAD);
+    said.push(begun(0));
     assert_eq!(
         (again, told(&history, &renting), month(&history, &renting)),
-        (
-            (Ok(2), left(AGAIN.0, 2 * a_line(), AGAIN.1, UNREAD)),
-            (Ok(0), Vec::new()),
-            2.625
-        ),
+        ((Ok(2), said), (Ok(0), Vec::new()), 2.625),
         "under hours kept and no last sample, a file begun again didn't count its spans \
          again, or the pass said none was, or said it twice"
     );
@@ -363,17 +362,10 @@ fn a_file_back_under_a_last_sample_that_does_not_read_is_said_as_it_counts_again
         (away, back, month(&history, &renting))
     };
     let quiet = || (Ok(0), Vec::new());
-    let begun = format!(
-        "the machines' samples file samples is read from its start, where no place in it \
-         was kept; {UNREAD}"
-    );
     let wanted = |what, next| {
         (
-            [
-                (Ok(0), left(what, 2 * a_line(), next, UNREAD_AWAY)),
-                quiet(),
-            ],
-            [(Ok(1), vec![begun.clone()]), quiet()],
+            [(Ok(0), left(what, 2 * a_line(), next, UNREAD)), quiet()],
+            [(Ok(1), vec![begun(0)]), quiet()],
             1.75,
         )
     };
@@ -389,10 +381,10 @@ fn a_file_back_under_a_last_sample_that_does_not_read_is_said_as_it_counts_again
 }
 
 // A last sample stamped ahead of the clock keeps a file begun again
-// from counting anything it holds as that reading begins, and the
-// pass says that: said as a mark that stands, the journal's one line
-// read as nothing lost where the file's spans were dropped (round
-// 000417, F21).
+// from counting anything it holds as that reading begins, while the
+// stamp stays ahead, and the pass says that: said as a mark that stands, the
+// journal's one line read as nothing lost where the file's spans
+// were dropped (round 000417, F21).
 #[test]
 fn a_file_begun_again_under_a_last_sample_ahead_of_the_clock_says_nothing_is_counted() {
     let dir = tempfile::tempdir().expect("a folder is made");
@@ -515,8 +507,9 @@ fn a_file_begun_again_is_said_once_and_known_at_the_next_pass() {
 // file and holds a last sample that doesn't read, as no sample at all
 // or as one whose stamp is no time, counts the file's spans again:
 // three samples, two spans, over the one counted before. The pass
-// that begins the file says so, once, by what it reads of the history
-// itself; the pass after says nothing, the place forgotten.
+// that begins the file says the place forgotten and then, as it
+// takes a first sample, the count, once, by what it reads of the
+// history itself; the pass after says nothing.
 #[test]
 fn a_file_begun_again_under_a_last_sample_that_does_not_read_says_what_is_counted_again() {
     let read = |unstamped: bool| {
@@ -534,11 +527,9 @@ fn a_file_begun_again_under_a_last_sample_that_does_not_read_says_what_is_counte
         let again = told(&history, &renting);
         (again, told(&history, &renting), month(&history, &renting))
     };
-    let counted_again = (
-        (Ok(2), left(AGAIN.0, 2 * a_line(), AGAIN.1, UNREAD)),
-        (Ok(0), Vec::new()),
-        2.625,
-    );
+    let mut said = left(AGAIN.0, 2 * a_line(), AGAIN.1, UNREAD);
+    said.push(begun(0));
+    let counted_again = ((Ok(2), said), (Ok(0), Vec::new()), 2.625);
     assert_eq!(
         [read(true), read(false)],
         [counted_again.clone(), counted_again],

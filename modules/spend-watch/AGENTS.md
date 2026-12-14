@@ -282,9 +282,11 @@ feed speaks.
   The reader in this repository, the agents daemon's
   (`modules/agents/src/rent.rs`), holds both: it says rent unread
   where the mark is set or no hour is said. No `rent` at all is an account
-  that rents nothing, with four exceptions a reader holds itself: a
-  watch built before unread rent was written at all writes none on
-  hold, so the held row is rent unread too; that build writes none
+  that rents nothing, with four exceptions: a watch built before
+  unread rent was written at all writes none on hold, which nothing
+  in the collection tells from a hold over a config that rents
+  nothing, so a reader takes it as renting nothing too, as the
+  agents daemon's does, and can't hold it; that build writes none
   either on a pass whose hours can't be summed, which no row tells
   and only its journal says; until a pass or a hold's
   turn of this run has written, the last run's `rent` or lack of it
@@ -338,23 +340,41 @@ feed speaks.
   with what of the last sample stands: of a file begun again, of one
   emptied and of one gone. It says it once the forgetting is kept:
   while the history can't be written the place stays kept, and each
-  pass says the line again above its own failing. Of a file emptied
-  or gone nothing is counted then, so a second count is said as what
-  comes if the file holds again what was counted, and under a last
-  sample stamped ahead of the clock, as what holds whichever clock
-  the pass that reads it again has. The pass that takes a line of a
-  file begun with no place kept, under no last sample that reads,
-  says that it counts again: once, as it goes to count, and again
-  only while the history can't be written; a pass that takes no
-  line of such a file says nothing. Each such line opens `the
-  machines' samples file`, where a pass that failed says `taking in
-  the machines' samples:` after it, neither holding the other. What
-  of the last sample stands only words these lines, so hours that
-  can't be asked fail no pass and are taken for kept. Nothing is
-  said where the place kept was no number and a last sample reads,
-  as only other hands leave it, so a quiet journal isn't proof of
-  that history. The file's writer only adds lines, so a line of a
-  place forgotten is rare.
+  pass says the line again above its own failing. That line claims
+  no count, whatever became of the file: the pass that says it may
+  take nothing, as of a file emptied, gone or holding no whole line
+  yet, so a second count is said as what comes if the file read from
+  its start holds what was counted, and under a last sample stamped
+  ahead of the clock, as what a reading from the file's start passes
+  over: all the file holds as that reading begins while the stamp
+  stays ahead, and every sample at or before it once it no longer
+  is. The count itself is said by the pass that makes it: the one
+  that takes a first sample with no last sample in hand, where none
+  is kept that reads or where one stamped ahead was let go for a
+  line past the length the file had as its reading began. It says
+  how many bytes in it took that sample, that the span up to it
+  isn't counted, and that any span after it counted before is
+  counted again, once, as it takes it, and again only while the
+  history can't be written; a pass that takes no sample says nothing
+  of a count. A sample taken past a place that was kept, as under a
+  last sample a build of another shape left, has nothing after it
+  that was read before: there the line tells of the one span lost.
+  Every line of this kind speaks of counting again, so the one to
+  search the journal for is `has a sample taken`. Under a stamp
+  ahead the pass that passes a file's samples over says nothing in
+  the journal; the notes say it. Each such line opens `the machines'
+  samples file`, where a pass that failed says `taking in the
+  machines' samples:` after it, neither holding the other. What of
+  the last sample stands only words these lines, so asking it fails
+  no pass: hours that can't be asked are taken for kept, and a file
+  gone has its place forgotten under them. A file there under such
+  hours still fails its taking in at each pass, as it goes to keep a
+  span, after the line of the sample it took; the summing that
+  follows fails on them too and says why. Nothing is said where the
+  place kept was no number and a last sample reads, as only other
+  hands leave it, so a quiet journal isn't proof of that history.
+  The file's writer only adds lines, so a line of a place forgotten
+  is rare.
 - **Waste.** Each cache write gets a cause: a compaction, a pause longer
   than the cache lives, a fresh session, a model change. Rebuilt context is
   the money a session spent having again what it had. Some is how an

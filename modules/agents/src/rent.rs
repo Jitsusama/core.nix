@@ -73,8 +73,9 @@ impl<'a> Rent<'a> {
     /// rent that is no reading of now: the notes alone, which say why
     /// while spend-watch still runs, and none where it holds no rent
     /// at all. A watch on hold that writes no rent rents nothing: one
-    /// that rents marks its rent unread there, and one built before
-    /// the mark, which wrote none, is switched out with this daemon
+    /// that rents marks its rent unread there, and the file an older
+    /// build left, which wrote none on hold, is not told from that
+    /// until this build's watch writes it again
     /// (modules/spend-watch/AGENTS.md, Rent).
     #[must_use]
     pub fn lapsed(spend: Option<&Value>, now_ms: i64) -> Option<Vec<String>> {
@@ -131,7 +132,8 @@ fn held(spend: Option<&Value>) -> Option<&Value> {
 /// Whether `spend` is the collection a spend-watch on hold writes: its
 /// findings hold the one line keyed `held`
 /// (modules/spend-watch/src/collection.rs). Such a one read no day, so
-/// what it leaves unsaid is unread, of rent and of spend alike.
+/// the spend it leaves unsaid is unread; rent it says unread it marks so
+/// itself, and rent it leaves out altogether it has none of (`lapsed`).
 pub fn on_hold(spend: &Value) -> bool {
     let findings = spend["findings"].as_array();
     findings.is_some_and(|said| said.iter().any(|one| one["key"] == "held"))
@@ -442,7 +444,7 @@ mod tests {
     #[test]
     fn a_note_past_what_a_drawer_holds_is_cut_with_the_mark_of_one() {
         // Letters of two bytes, as spend-watch's own notes hold: a cut
-        // by bytes would count short, or fall inside one.
+        // by bytes would keep half as many.
         let long = "\u{e9}".repeat(NOTE + 40);
         let spend = json!({"rent": {"seen": "2026-12-14T11:48:10Z", "hours": [5.0],
             "notes": (0..NOTES + 3).map(|_| long.clone()).collect::<Vec<_>>()}});

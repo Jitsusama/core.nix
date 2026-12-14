@@ -4237,7 +4237,7 @@ impl<S: Store> End<S> {
             Frame::Unrun { ask } => drop(self.runs.here.remove(&ask)),
             Frame::Feed { ask, feed } => self.fed_here(ask, feed),
             Frame::FeedTaken { ask } => self.runs.feed_taken(ask),
-            Frame::Entries { ask, asked } => self.entries_here(ask, asked),
+            Frame::Entries { ask, asked, asker } => self.entries_here(ask, asked, asker),
             Frame::Unentries { ask } => self.runs.entering.let_go(ask),
             Frame::Lend { ask, lend } => self.lend_here(ask, lend),
             Frame::Hypha {
@@ -4353,7 +4353,7 @@ impl<S: Store> End<S> {
             Frame::Stays { ask, lift } => Some(self.brake_refused(*ask, *lift)),
             Frame::Stops { ask, act } => Some(self.stop_refused(*ask, act)),
             Frame::StartsOf { ask, act } => Some(self.starts_of_refused(*ask, *act)),
-            Frame::Entries { ask, .. } => Some(self.entries_refused(*ask)),
+            Frame::Entries { ask, asker, .. } => self.entries_refused(*ask, asker.as_deref()),
             Frame::Take { ask, kind, .. } => self.build_refused(*ask, *kind, frame),
             Frame::Carry { ask, .. } => Some(self.refused(*ask, "carries nothing for")),
             Frame::End { ask, by, .. } => self.end_refused(*ask, by),
@@ -9078,15 +9078,7 @@ mod tests {
         );
         // A frame said while shares still wait goes ahead of them too.
         sender.send(Ok(share("four"))).expect("sent");
-        let presence = Frame::Presence {
-            session: "later".to_owned(),
-            body: json!({"session": "later"}),
-            leases: None,
-            held: None,
-            started_by: None,
-            held_before: Vec::new(),
-            returning: None,
-        };
+        let presence = Frame::presence("later", json!({"session": "later"}));
         sender.send(Ok(presence.clone())).expect("sent");
         let mut heard = Vec::new();
         for _ in 0..3 {
@@ -9725,15 +9717,7 @@ mod tests {
                 body: json!({}),
                 path: Vec::new(),
             },
-            Frame::Presence {
-                session: "a".to_owned(),
-                body: json!({"session": "a"}),
-                leases: None,
-                held: None,
-                started_by: None,
-                held_before: Vec::new(),
-                returning: None,
-            },
+            Frame::presence("a", json!({"session": "a"})),
             Frame::Ended {
                 session: "a".to_owned(),
             },
@@ -11090,15 +11074,10 @@ mod tests {
         let ended = Frame::Ended {
             session: "s-moved".to_owned(),
         };
-        let next = Frame::Presence {
-            session: "s-next".to_owned(),
-            body: json!({"session": "s-next", "addresses": ["NEXT01"]}),
-            leases: None,
-            held: None,
-            started_by: None,
-            held_before: Vec::new(),
-            returning: None,
-        };
+        let next = Frame::presence(
+            "s-next",
+            json!({"session": "s-next", "addresses": ["NEXT01"]}),
+        );
         says(far, &[ended, next]).await;
         let kept = || skiff.presences().iter().any(|one| one.session == "s-next");
         let settled = within_patience(async {
@@ -11181,15 +11160,10 @@ mod tests {
         session: &str,
         address: &str,
     ) {
-        let theirs = Frame::Presence {
-            session: session.to_owned(),
-            body: json!({"session": session, "addresses": [address]}),
-            leases: None,
-            held: None,
-            started_by: None,
-            held_before: Vec::new(),
-            returning: None,
-        };
+        let theirs = Frame::presence(
+            session.to_owned(),
+            json!({"session": session, "addresses": [address]}),
+        );
         says(far, &[theirs]).await;
         let kept = within_patience(async {
             while !skiff.presences().iter().any(|one| one.session == session) {
@@ -11965,15 +11939,8 @@ mod tests {
             },
             None,
         );
-        let said = |id: &str| Frame::Presence {
-            session: id.to_owned(),
-            body: json!({"session": id, "title": "own"}),
-            leases: None,
-            held: None,
-            started_by: None,
-            held_before: Vec::new(),
-            returning: None,
-        };
+        let said =
+            |id: &str| Frame::presence(id.to_owned(), json!({"session": id, "title": "own"}));
         says(
             &mut far_writing,
             &[
@@ -12142,15 +12109,7 @@ mod tests {
                     messages: Vec::new(),
                     living: Some(Vec::new()),
                 },
-                Frame::Presence {
-                    session: "lane".to_owned(),
-                    body: json!({"session": "lane", "groups": ["#quest/a/b"]}),
-                    leases: None,
-                    held: None,
-                    started_by: None,
-                    held_before: Vec::new(),
-                    returning: None,
-                },
+                Frame::presence("lane", json!({"session": "lane", "groups": ["#quest/a/b"]})),
             ],
         )
         .await;
@@ -12268,15 +12227,10 @@ mod tests {
             None,
         );
         let mut said = opening("tern").to_vec();
-        said.push(Frame::Presence {
-            session: "lane".to_owned(),
-            body: json!({"session": "lane", "groups": ["#quest/a/b"]}),
-            leases: None,
-            held: None,
-            started_by: None,
-            held_before: Vec::new(),
-            returning: None,
-        });
+        said.push(Frame::presence(
+            "lane",
+            json!({"session": "lane", "groups": ["#quest/a/b"]}),
+        ));
         says(&mut far_writing, &said).await;
         let mut lines = BufReader::new(far_reading).lines();
         let doing = |does: &'static str| {
@@ -12356,15 +12310,10 @@ mod tests {
             None,
         );
         let mut said = opening("tern").to_vec();
-        said.push(Frame::Presence {
-            session: "lane".to_owned(),
-            body: json!({"session": "lane", "groups": ["#quest/a/b"]}),
-            leases: None,
-            held: None,
-            started_by: None,
-            held_before: Vec::new(),
-            returning: None,
-        });
+        said.push(Frame::presence(
+            "lane",
+            json!({"session": "lane", "groups": ["#quest/a/b"]}),
+        ));
         says(&mut far_writing, &said).await;
         let mut lines = BufReader::new(far_reading).lines();
         let heard = heard_until(&mut lines, |frame| {
@@ -12604,15 +12553,10 @@ mod tests {
     /// What tern, a worker, says of a session of its own that works on
     /// `quest`.
     fn lane_on(quest: &str) -> Frame {
-        Frame::Presence {
-            session: "lane".to_owned(),
-            body: json!({"session": "lane", "quest": quest, "groups": []}),
-            leases: None,
-            held: None,
-            started_by: None,
-            held_before: Vec::new(),
-            returning: None,
-        }
+        Frame::presence(
+            "lane",
+            json!({"session": "lane", "quest": quest, "groups": []}),
+        )
     }
 
     // A worker reads whole a session that works in a quest one of its
@@ -13514,15 +13458,10 @@ mod tests {
         // whole: what every session is judged by has moved, and each
         // is judged again and stands for half a minute more.
         time_passes(Duration::from_secs(45)).await;
-        let lane = Frame::Presence {
-            session: "tern01".to_owned(),
-            body: json!({"session": "tern01", "groups": ["#quest/q01"]}),
-            leases: None,
-            held: None,
-            started_by: None,
-            held_before: Vec::new(),
-            returning: None,
-        };
+        let lane = Frame::presence(
+            "tern01",
+            json!({"session": "tern01", "groups": ["#quest/q01"]}),
+        );
         says(&mut far_writing, &[lane]).await;
         heard_until(&mut lines, |frame| presence_of(frame, "cell01")).await;
         built::taken("judged");
@@ -14242,15 +14181,7 @@ mod tests {
     fn sibling_opening(terns: Value) -> Vec<Frame> {
         let mut said = opening("tern").to_vec();
         said.push(tern_declaring(Some(declares(true))));
-        said.push(Frame::Presence {
-            session: "tern01".to_owned(),
-            body: terns,
-            leases: None,
-            held: None,
-            started_by: None,
-            held_before: Vec::new(),
-            returning: None,
-        });
+        said.push(Frame::presence("tern01", terns));
         said
     }
 
@@ -14576,15 +14507,10 @@ mod tests {
             },
             None,
         );
-        let terns = Frame::Presence {
-            session: "tern01".to_owned(),
-            body: json!({"session": "tern01", "addresses": [], "groups": shared}),
-            leases: None,
-            held: None,
-            started_by: None,
-            held_before: Vec::new(),
-            returning: None,
-        };
+        let terns = Frame::presence(
+            "tern01",
+            json!({"session": "tern01", "addresses": [], "groups": shared}),
+        );
         says(&mut far_writing, &opens_saying("tern", vec![terns])).await;
         until(&skiff, |store| lives_on(store, "tern01", "tern")).await;
         let mut lines = BufReader::new(far_reading).lines();
@@ -14619,15 +14545,10 @@ mod tests {
             },
             None,
         );
-        let terns = Frame::Presence {
-            session: "tern01".to_owned(),
-            body: json!({"session": "tern01", "addresses": [], "groups": shared}),
-            leases: None,
-            held: None,
-            started_by: None,
-            held_before: Vec::new(),
-            returning: None,
-        };
+        let terns = Frame::presence(
+            "tern01",
+            json!({"session": "tern01", "addresses": [], "groups": shared}),
+        );
         says(&mut far_writing, &opens_saying("tern", vec![terns])).await;
         until(&skiff, |store| lives_on(store, "tern01", "tern")).await;
         let mut lines = BufReader::new(far_reading).lines();
@@ -16470,15 +16391,10 @@ mod tests {
                     messages: Vec::new(),
                     living: Some(Vec::new()),
                 },
-                Frame::Presence {
-                    session: "relay1".to_owned(),
-                    body: json!({"session": "relay1", "relayedFrom": "osprey"}),
-                    leases: None,
-                    held: None,
-                    started_by: None,
-                    held_before: Vec::new(),
-                    returning: None,
-                },
+                Frame::presence(
+                    "relay1",
+                    json!({"session": "relay1", "relayedFrom": "osprey"}),
+                ),
                 present("own001"),
             ],
         )
@@ -16766,15 +16682,10 @@ mod tests {
         let early = heard_until(&mut lines, |frame| message_of(frame, &unknown)).await;
         says(
             &mut far_writing,
-            &[Frame::Presence {
-                session: "kestrel-1".to_owned(),
-                body: json!({"session": "kestrel-1", "addresses": ["20KSI7"]}),
-                leases: None,
-                held: None,
-                started_by: None,
-                held_before: Vec::new(),
-                returning: None,
-            }],
+            &[Frame::presence(
+                "kestrel-1",
+                json!({"session": "kestrel-1", "addresses": ["20KSI7"]}),
+            )],
         )
         .await;
         heard_until(&mut lines, |frame| message_of(frame, &held)).await;
@@ -16791,14 +16702,11 @@ mod tests {
         // once a session already there says again with the address it is
         // for, not only with a session's first presence.
         let (skiff, _skiff_end, mut far_writing, mut lines) = skiff_knowing_osprey().await;
-        let kestrel = |addresses: Value| Frame::Presence {
-            session: "kestrel-1".to_owned(),
-            body: json!({"session": "kestrel-1", "addresses": addresses}),
-            leases: None,
-            held: None,
-            started_by: None,
-            held_before: Vec::new(),
-            returning: None,
+        let kestrel = |addresses: Value| {
+            Frame::presence(
+                "kestrel-1",
+                json!({"session": "kestrel-1", "addresses": addresses}),
+            )
         };
         says(&mut far_writing, &[kestrel(json!(["7ARV2T"]))]).await;
         let held = recent(0, "16V6F4", 0);
@@ -16824,14 +16732,11 @@ mod tests {
         // a far session takes the address they are for, whatever order
         // the link came to hold them in.
         let (skiff, _skiff_end, mut far_writing, mut lines) = skiff_knowing_osprey().await;
-        let kestrel = |addresses: Value| Frame::Presence {
-            session: "kestrel-1".to_owned(),
-            body: json!({"session": "kestrel-1", "addresses": addresses}),
-            leases: None,
-            held: None,
-            started_by: None,
-            held_before: Vec::new(),
-            returning: None,
+        let kestrel = |addresses: Value| {
+            Frame::presence(
+                "kestrel-1",
+                json!({"session": "kestrel-1", "addresses": addresses}),
+            )
         };
         says(&mut far_writing, &[kestrel(json!(["7ARV2T"]))]).await;
         let held: Vec<String> = (0..12).rev().map(|n| recent(0, "16V6F4", n)).collect();
@@ -16871,14 +16776,11 @@ mod tests {
         // the minute. One that names more peers than a link keeps of
         // it is still held, and still goes.
         let (skiff, _skiff_end, mut far_writing, mut lines) = skiff_knowing_osprey().await;
-        let kestrel = |addresses: Value| Frame::Presence {
-            session: "kestrel-1".to_owned(),
-            body: json!({"session": "kestrel-1", "addresses": addresses}),
-            leases: None,
-            held: None,
-            started_by: None,
-            held_before: Vec::new(),
-            returning: None,
+        let kestrel = |addresses: Value| {
+            Frame::presence(
+                "kestrel-1",
+                json!({"session": "kestrel-1", "addresses": addresses}),
+            )
         };
         let reached_by = |address: &'static str| {
             move |store: &Memory| {
@@ -16961,15 +16863,10 @@ mod tests {
 
     /// Kestrel's one session's presence, listing `addresses`.
     fn kestrel_listing(addresses: &[&str]) -> Frame {
-        Frame::Presence {
-            session: "kestrel-1".to_owned(),
-            body: json!({"session": "kestrel-1", "addresses": addresses}),
-            leases: None,
-            held: None,
-            started_by: None,
-            held_before: Vec::new(),
-            returning: None,
-        }
+        Frame::presence(
+            "kestrel-1",
+            json!({"session": "kestrel-1", "addresses": addresses}),
+        )
     }
 
     /// Waits until `store` holds kestrel's session as listing `address`.
@@ -17135,15 +17032,10 @@ mod tests {
         early.extend(heard_until(&mut lines, |frame| message_of(frame, &marker)).await);
         says(
             &mut far_writing,
-            &[Frame::Presence {
-                session: "kestrel-1".to_owned(),
-                body: json!({"session": "kestrel-1", "addresses": ["20KSI7"]}),
-                leases: None,
-                held: None,
-                started_by: None,
-                held_before: Vec::new(),
-                returning: None,
-            }],
+            &[Frame::presence(
+                "kestrel-1",
+                json!({"session": "kestrel-1", "addresses": ["20KSI7"]}),
+            )],
         )
         .await;
         heard_until(&mut lines, |frame| message_of(frame, &held)).await;
@@ -17194,15 +17086,10 @@ mod tests {
         let early = heard_until(&mut lines, |frame| message_of(frame, &later)).await;
         says(
             &mut far_writing,
-            &[Frame::Presence {
-                session: "kestrel-1".to_owned(),
-                body: json!({"session": "kestrel-1", "addresses": ["20KSI7"]}),
-                leases: None,
-                held: None,
-                started_by: None,
-                held_before: Vec::new(),
-                returning: None,
-            }],
+            &[Frame::presence(
+                "kestrel-1",
+                json!({"session": "kestrel-1", "addresses": ["20KSI7"]}),
+            )],
         )
         .await;
         heard_until(&mut lines, |frame| message_of(frame, &held)).await;
@@ -17554,15 +17441,8 @@ mod tests {
             heard_first_presence_of(&skiff, "16V6F4").await;
         // Kestrel says a session that lives here, which the store
         // refuses and the link holds to put again.
-        let lives_here = |session: &str| Frame::Presence {
-            session: session.to_owned(),
-            body: json!({"session": session}),
-            leases: None,
-            held: None,
-            started_by: None,
-            held_before: Vec::new(),
-            returning: None,
-        };
+        let lives_here =
+            |session: &str| Frame::presence(session.to_owned(), json!({"session": session}));
         let unkept = || said_past(before, "of the presences kestrel said unkept here");
 
         says(&mut far_writing, &[lives_here("16V6F4")]).await;
@@ -17972,15 +17852,10 @@ mod tests {
                 &json!({"session": "tern-1", "addresses": ["2AF2DH"]}),
             )
             .expect("a memory store puts");
-        let kestrel = Frame::Presence {
-            session: "kestrel-1".to_owned(),
-            body: json!({"session": "kestrel-1", "addresses": ["20KSI7"]}),
-            leases: None,
-            held: None,
-            started_by: None,
-            held_before: Vec::new(),
-            returning: None,
-        };
+        let kestrel = Frame::presence(
+            "kestrel-1",
+            json!({"session": "kestrel-1", "addresses": ["20KSI7"]}),
+        );
         let held = recent(5_400_000, "16V6F4", 0);
         said(&skiff, &held, "@20KSI7");
         let marker = recent(0, "16V6F4", 1);
@@ -18070,15 +17945,10 @@ mod tests {
         let asked = heard_until(&mut lines, |frame| message_of(frame, &missed)).await;
         says(
             &mut far_writing,
-            &[Frame::Presence {
-                session: "kestrel-1".to_owned(),
-                body: json!({"session": "kestrel-1", "addresses": ["20KSI7"]}),
-                leases: None,
-                held: None,
-                started_by: None,
-                held_before: Vec::new(),
-                returning: None,
-            }],
+            &[Frame::presence(
+                "kestrel-1",
+                json!({"session": "kestrel-1", "addresses": ["20KSI7"]}),
+            )],
         )
         .await;
         heard_until(&mut lines, |frame| message_of(frame, &held)).await;
@@ -18614,15 +18484,8 @@ mod tests {
         // The session comes to live here, so kestrel's word of it is
         // kestrel's to say no longer.
         skiff.start_here("kest01", json!({"session": "kest01"}), true);
-        let titled = |title: &str| Frame::Presence {
-            session: "kest01".to_owned(),
-            body: json!({"session": "kest01", "title": title}),
-            leases: None,
-            held: None,
-            started_by: None,
-            held_before: Vec::new(),
-            returning: None,
-        };
+        let titled =
+            |title: &str| Frame::presence("kest01", json!({"session": "kest01", "title": title}));
         says(
             &mut far_writing,
             &[titled("one"), titled("two"), present("kest02")],
@@ -18755,15 +18618,8 @@ mod tests {
 
         // The session comes to live here before kestrel says it again.
         skiff.start_here("kest01", json!({"session": "kest01"}), true);
-        let titled = |title: &str| Frame::Presence {
-            session: "kest01".to_owned(),
-            body: json!({"session": "kest01", "title": title}),
-            leases: None,
-            held: None,
-            started_by: None,
-            held_before: Vec::new(),
-            returning: None,
-        };
+        let titled =
+            |title: &str| Frame::presence("kest01", json!({"session": "kest01", "title": title}));
         let refused = "refused kest01 from kestrel";
         says(&mut far_writing, &[titled("one"), present("kest03")]).await;
         until(&skiff, |store| lives_on(store, "kest03", "kestrel")).await;
@@ -18896,14 +18752,11 @@ mod tests {
             },
             None,
         );
-        let own = |session: &str, address: &str| Frame::Presence {
-            session: session.to_owned(),
-            body: json!({"session": session, "addresses": [address], "groups": []}),
-            leases: None,
-            held: None,
-            started_by: None,
-            held_before: Vec::new(),
-            returning: None,
+        let own = |session: &str, address: &str| {
+            Frame::presence(
+                session.to_owned(),
+                json!({"session": session, "addresses": [address], "groups": []}),
+            )
         };
         let said = vec![
             own("wren02", "W2W2W2"),
@@ -18978,15 +18831,10 @@ mod tests {
             None,
         );
         let word = recent(0, "W1W1W1", 1);
-        let own = Frame::Presence {
-            session: "wren01".to_owned(),
-            body: json!({"session": "wren01", "addresses": ["W1W1W1"], "groups": []}),
-            leases: None,
-            held: None,
-            started_by: None,
-            held_before: Vec::new(),
-            returning: None,
-        };
+        let own = Frame::presence(
+            "wren01",
+            json!({"session": "wren01", "addresses": ["W1W1W1"], "groups": []}),
+        );
         let said = vec![signed(&word, "W1W1W1"), own];
         says(&mut far_writing, &opens_saying("wren", said)).await;
         until(&skiff, |store| store.message(&word).is_some()).await;
@@ -19036,14 +18884,11 @@ mod tests {
             },
             None,
         );
-        let lane = |session: &str, addresses: &[&str]| Frame::Presence {
-            session: session.to_owned(),
-            body: json!({"session": session, "addresses": addresses, "groups": []}),
-            leases: None,
-            held: None,
-            started_by: None,
-            held_before: Vec::new(),
-            returning: None,
+        let lane = |session: &str, addresses: &[&str]| {
+            Frame::presence(
+                session.to_owned(),
+                json!({"session": session, "addresses": addresses, "groups": []}),
+            )
         };
         // One word comes ahead of its sender's presence, as a link
         // opens, and waits for it; one comes after. One is signed
@@ -23340,15 +23185,7 @@ mod tests {
                 body: json!({"id": "another"}),
                 path: Vec::new(),
             },
-            Frame::Presence {
-                session: "launcher".to_owned(),
-                body: json!({"session": "not-launcher"}),
-                leases: None,
-                held: None,
-                started_by: None,
-                held_before: Vec::new(),
-                returning: None,
-            },
+            Frame::presence("launcher", json!({"session": "not-launcher"})),
             Frame::Message {
                 id: good.clone(),
                 body: json!({"id": good, "to": ["@WCJQSG"]}),
@@ -24149,15 +23986,7 @@ mod tests {
     fn a_workers_frames(quest: &str, message: &str) -> Vec<Frame> {
         let start: Box<Start> =
             serde_json::from_value(json!({"work": {}, "command": ["pi"]})).expect("a start");
-        let presence = |session: &str, body: Value| Frame::Presence {
-            session: session.to_owned(),
-            body,
-            leases: None,
-            held: None,
-            started_by: None,
-            held_before: Vec::new(),
-            returning: None,
-        };
+        let presence = |session: &str, body: Value| Frame::presence(session.to_owned(), body);
         vec![
             Frame::Hello(realm("tern").hello()),
             Frame::Have {
@@ -24965,15 +24794,10 @@ mod tests {
 
     /// A presence of `session` listing `addresses`, as a worker says it.
     fn reached_by(session: &str, addresses: &[&str]) -> Frame {
-        Frame::Presence {
-            session: session.to_owned(),
-            body: json!({"session": session, "addresses": addresses}),
-            leases: None,
-            held: None,
-            started_by: None,
-            held_before: Vec::new(),
-            returning: None,
-        }
+        Frame::presence(
+            session.to_owned(),
+            json!({"session": session, "addresses": addresses}),
+        )
     }
 
     #[tokio::test]
@@ -26586,15 +26410,10 @@ mod tests {
         // next judges what waits.
         let hub = json!({"session": "hub", "addresses": ["QUEST1"]});
         skiff.miss_start("hub", hub, true);
-        let lane = Frame::Presence {
-            session: "lane".to_owned(),
-            body: json!({"session": "lane", "addresses": ["C0FFEE12", "QUEST1"]}),
-            leases: None,
-            held: None,
-            started_by: None,
-            held_before: Vec::new(),
-            returning: None,
-        };
+        let lane = Frame::presence(
+            "lane",
+            json!({"session": "lane", "addresses": ["C0FFEE12", "QUEST1"]}),
+        );
         says(&mut far_writing, &[lane, message(&after, "C0FFEE12")]).await;
         until(&skiff, |store| store.message(&after).is_some()).await;
         assert!(
@@ -26670,15 +26489,10 @@ mod tests {
             .expect("tern's session kept");
         until(&skiff, |store| store.message(&looked).is_some()).await;
 
-        let lane = Frame::Presence {
-            session: "lane".to_owned(),
-            body: json!({"session": "lane", "addresses": ["C0FFEE12", "QUEST1"]}),
-            leases: None,
-            held: None,
-            started_by: None,
-            held_before: Vec::new(),
-            returning: None,
-        };
+        let lane = Frame::presence(
+            "lane",
+            json!({"session": "lane", "addresses": ["C0FFEE12", "QUEST1"]}),
+        );
         says(&mut far_writing, &[lane, message(&after, "C0FFEE12")]).await;
         until(&skiff, |store| store.message(&after).is_some()).await;
         assert!(
@@ -26759,15 +26573,7 @@ mod tests {
             "it was let go at its time, kept nowhere: {gone}"
         );
 
-        let presence = Frame::Presence {
-            session: "one".to_owned(),
-            body: json!({"session": "one", "addresses": ["LOOKED"]}),
-            leases: None,
-            held: None,
-            started_by: None,
-            held_before: Vec::new(),
-            returning: None,
-        };
+        let presence = Frame::presence("one", json!({"session": "one", "addresses": ["LOOKED"]}));
         says(&mut far_writing, &[presence, signed(&looked, "LOOKED")]).await;
         until(&skiff, |store| store.message(&looked).is_some()).await;
         let kept = skiff.message(&looked).expect("it is kept");
@@ -26796,15 +26602,10 @@ mod tests {
         let (_skiff_end, _far_reading, mut far_writing) = a_lane_saying(&skiff, &["QUEST1"]).await;
         let once_on = |session: &str, own: &[&str]| {
             let addresses = [&["OLDER1", "QUEST1"], own].concat();
-            Frame::Presence {
-                session: session.to_owned(),
-                body: json!({"session": session, "addresses": addresses}),
-                leases: None,
-                held: None,
-                started_by: None,
-                held_before: Vec::new(),
-                returning: None,
-            }
+            Frame::presence(
+                session.to_owned(),
+                json!({"session": session, "addresses": addresses}),
+            )
         };
         let lanes = [
             once_on("lane-a5e1c97f", &["A5E1C97F"]),
@@ -26922,14 +26723,11 @@ mod tests {
     // first, it is taken as its sender's once that one lists it.
     #[tokio::test(start_paused = true)]
     async fn one_that_waited_as_a_name_taken_since_goes_at_its_time_saying_who_holds_it() {
-        let lane = || Frame::Presence {
-            session: "lane".to_owned(),
-            body: json!({"session": "lane", "addresses": ["C0FFEE12", "QUEST1"]}),
-            leases: None,
-            held: None,
-            started_by: None,
-            held_before: Vec::new(),
-            returning: None,
+        let lane = || {
+            Frame::presence(
+                "lane",
+                json!({"session": "lane", "addresses": ["C0FFEE12", "QUEST1"]}),
+            )
         };
         let hub = json!({"session": "hub", "addresses": ["QUEST1"]});
         let after = recent(0, "C0FFEE12", 4);
@@ -27144,28 +26942,18 @@ mod tests {
 
     /// A worker's lane, heard by the address SAK9FZ.
     fn lane() -> Frame {
-        Frame::Presence {
-            session: "lane01".to_owned(),
-            body: json!({"session": "lane01", "addresses": ["SAK9FZ"]}),
-            leases: None,
-            held: None,
-            started_by: None,
-            held_before: Vec::new(),
-            returning: None,
-        }
+        Frame::presence(
+            "lane01",
+            json!({"session": "lane01", "addresses": ["SAK9FZ"]}),
+        )
     }
 
     /// A worker's lane `session`, heard by `addresses`.
     fn lane_of(session: &str, addresses: &[&str]) -> Frame {
-        Frame::Presence {
-            session: session.to_owned(),
-            body: json!({"session": session, "addresses": addresses}),
-            leases: None,
-            held: None,
-            started_by: None,
-            held_before: Vec::new(),
-            returning: None,
-        }
+        Frame::presence(
+            session.to_owned(),
+            json!({"session": session, "addresses": addresses}),
+        )
     }
 
     /// `frame`, a presence, saying `value` under `key` too.
@@ -29537,15 +29325,10 @@ mod tests {
 
         let began = tokio::time::Instant::now();
         let relayed = with(lane(), stubs::RELAYED_FROM, json!("kestrel"));
-        let anothers = Frame::Presence {
-            session: "lane03".to_owned(),
-            body: json!({"session": "lane04", "addresses": ["SAK9G3"]}),
-            leases: None,
-            held: None,
-            started_by: None,
-            held_before: Vec::new(),
-            returning: None,
-        };
+        let anothers = Frame::presence(
+            "lane03",
+            json!({"session": "lane04", "addresses": ["SAK9G3"]}),
+        );
         let said = [ends("lane01"), ends("lane03"), ends("lane05")];
         says(&mut tern_writing, &said).await;
         says(&mut tern_writing, &[relayed, anothers]).await;
@@ -29655,15 +29438,7 @@ mod tests {
             },
             None,
         );
-        let said = |id: &str, body: Value| Frame::Presence {
-            session: id.to_owned(),
-            body,
-            leases: None,
-            held: None,
-            started_by: None,
-            held_before: Vec::new(),
-            returning: None,
-        };
+        let said = |id: &str, body: Value| Frame::presence(id.to_owned(), body);
         says(
             &mut far_writing,
             &[
@@ -29716,15 +29491,7 @@ mod tests {
             },
             None,
         );
-        let said = |id: &str, body: Value| Frame::Presence {
-            session: id.to_owned(),
-            body,
-            leases: None,
-            held: None,
-            started_by: None,
-            held_before: Vec::new(),
-            returning: None,
-        };
+        let said = |id: &str, body: Value| Frame::presence(id.to_owned(), body);
         says(
             &mut far_writing,
             &[
@@ -29797,15 +29564,11 @@ mod tests {
                 living: Some(Vec::new()),
             },
         ];
-        frames.extend(bodies.into_iter().map(|(id, body)| Frame::Presence {
-            session: id.to_owned(),
-            body,
-            leases: None,
-            held: None,
-            started_by: None,
-            held_before: Vec::new(),
-            returning: None,
-        }));
+        frames.extend(
+            bodies
+                .into_iter()
+                .map(|(id, body)| Frame::presence(id.to_owned(), body)),
+        );
         says(&mut far_writing, &frames).await;
         let held = tokio::time::timeout(PATIENCE, async {
             while skiff.told_reads_failed() < 2 {
@@ -29921,15 +29684,7 @@ mod tests {
                     messages: Vec::new(),
                     living: Some(Vec::new()),
                 },
-                Frame::Presence {
-                    session: "moved".to_owned(),
-                    body: session,
-                    leases: None,
-                    held: None,
-                    started_by: None,
-                    held_before: Vec::new(),
-                    returning: None,
-                },
+                Frame::presence("moved", session),
             ],
         )
         .await;
@@ -30008,15 +29763,7 @@ mod tests {
             },
             None,
         );
-        let said = |id: &str, address: &str| Frame::Presence {
-            session: id.to_owned(),
-            body: session(id, address),
-            leases: None,
-            held: None,
-            started_by: None,
-            held_before: Vec::new(),
-            returning: None,
-        };
+        let said = |id: &str, address: &str| Frame::presence(id.to_owned(), session(id, address));
         says(
             &mut far_writing,
             &[
@@ -30098,15 +29845,7 @@ mod tests {
             },
             None,
         );
-        let said = |id: &str, address: &str| Frame::Presence {
-            session: id.to_owned(),
-            body: session(id, address),
-            leases: None,
-            held: None,
-            started_by: None,
-            held_before: Vec::new(),
-            returning: None,
-        };
+        let said = |id: &str, address: &str| Frame::presence(id.to_owned(), session(id, address));
         says(
             &mut far_writing,
             &[
@@ -30164,15 +29903,7 @@ mod tests {
         );
         let (_skiff_end, _far_reading, mut far_writing) =
             skiff_over(skiff.clone(), |connection| connection, None);
-        let said = |id: &str| Frame::Presence {
-            session: id.to_owned(),
-            body: json!({"session": id}),
-            leases: None,
-            held: None,
-            started_by: None,
-            held_before: Vec::new(),
-            returning: None,
-        };
+        let said = |id: &str| Frame::presence(id.to_owned(), json!({"session": id}));
         says(
             &mut far_writing,
             &[
@@ -30217,15 +29948,7 @@ mod tests {
         };
         let (_wren_end, _wren_reading, mut wren_writing) = skiff_over(skiff.clone(), worker, None);
         let (_tern_end, _tern_reading, mut tern_writing) = skiff_over(skiff.clone(), worker, None);
-        let said = |id: &str, address: &str| Frame::Presence {
-            session: id.to_owned(),
-            body: session(id, address),
-            leases: None,
-            held: None,
-            started_by: None,
-            held_before: Vec::new(),
-            returning: None,
-        };
+        let said = |id: &str, address: &str| Frame::presence(id.to_owned(), session(id, address));
         let hello = |machine: &str| {
             [
                 Frame::Hello(realm(machine).hello()),
@@ -30278,15 +30001,7 @@ mod tests {
         };
         let (_wren_end, _wren_reading, mut wren_writing) = skiff_over(skiff.clone(), worker, None);
         let (_tern_end, _tern_reading, mut tern_writing) = skiff_over(skiff.clone(), worker, None);
-        let said = |id: &str, address: &str| Frame::Presence {
-            session: id.to_owned(),
-            body: session(id, address),
-            leases: None,
-            held: None,
-            started_by: None,
-            held_before: Vec::new(),
-            returning: None,
-        };
+        let said = |id: &str, address: &str| Frame::presence(id.to_owned(), session(id, address));
         let hello = |machine: &str| {
             [
                 Frame::Hello(realm(machine).hello()),
@@ -30326,15 +30041,10 @@ mod tests {
 
     /// A worker's presence of `session`, answering to `address`.
     fn planted(session: &str, address: &str) -> Frame {
-        Frame::Presence {
-            session: session.to_owned(),
-            body: json!({"session": session, "addresses": [address]}),
-            leases: None,
-            held: None,
-            started_by: None,
-            held_before: Vec::new(),
-            returning: None,
-        }
+        Frame::presence(
+            session.to_owned(),
+            json!({"session": session, "addresses": [address]}),
+        )
     }
 
     /// A message `id` from `from`, to the worker's own session.
@@ -30365,15 +30075,10 @@ mod tests {
     ///
     /// [`kept_named`]: crate::link::presence::heard::names::kept_named
     fn kept_as(session: &str, addresses: &[&str], taken: &[&str]) -> Option<Value> {
-        let frame = Frame::Presence {
-            session: session.to_owned(),
-            body: json!({"session": session, "addresses": addresses}),
-            leases: None,
-            held: None,
-            started_by: None,
-            held_before: Vec::new(),
-            returning: None,
-        };
+        let frame = Frame::presence(
+            session.to_owned(),
+            json!({"session": session, "addresses": addresses}),
+        );
         let taken: Vec<String> = taken.iter().map(|&name| name.to_owned()).collect();
         match kept_named("tern", &frame, &taken) {
             None => Some(json!(addresses)),
@@ -30850,15 +30555,10 @@ mod tests {
                     messages: Vec::new(),
                     living: Some(Vec::new()),
                 },
-                Frame::Presence {
-                    session: "lane01".to_owned(),
-                    body: json!({"session": "lane01", "addresses": addresses}),
-                    leases: None,
-                    held: None,
-                    started_by: None,
-                    held_before: Vec::new(),
-                    returning: None,
-                },
+                Frame::presence(
+                    "lane01",
+                    json!({"session": "lane01", "addresses": addresses}),
+                ),
             ],
         )
         .await;
@@ -33605,15 +33305,10 @@ mod tests {
 
     /// A worker's word of its session `id`, listing `addresses`.
     fn present_as(id: &str, addresses: &[&str]) -> Frame {
-        Frame::Presence {
-            session: id.to_owned(),
-            body: json!({"session": id, "addresses": addresses}),
-            leases: None,
-            held: None,
-            started_by: None,
-            held_before: Vec::new(),
-            returning: None,
-        }
+        Frame::presence(
+            id.to_owned(),
+            json!({"session": id, "addresses": addresses}),
+        )
     }
 
     // A session answers to the addresses it lists, and its id, as the
@@ -35422,15 +35117,7 @@ mod tests {
 
     /// The presence of `session`, saying nothing but its name.
     fn present(session: &str) -> Frame {
-        Frame::Presence {
-            session: session.to_owned(),
-            body: json!({"session": session}),
-            leases: None,
-            held: None,
-            started_by: None,
-            held_before: Vec::new(),
-            returning: None,
-        }
+        Frame::presence(session.to_owned(), json!({"session": session}))
     }
 
     /// Says each of `frames` over `writing`, as the far end of a link.
@@ -51339,15 +51026,10 @@ mod tests {
     /// A presence of `session`, living on tern, that lists `addresses`
     /// and hears `groups`, as tern says it.
     fn terns(session: &str, addresses: &[&str], groups: &[&str]) -> Frame {
-        Frame::Presence {
-            session: session.to_owned(),
-            body: json!({"session": session, "addresses": addresses, "groups": groups}),
-            leases: None,
-            held: None,
-            started_by: None,
-            held_before: Vec::new(),
-            returning: None,
-        }
+        Frame::presence(
+            session.to_owned(),
+            json!({"session": session, "addresses": addresses, "groups": groups}),
+        )
     }
 
     /// Whether any of `heard` carries a message of `ids`.
@@ -57126,15 +56808,10 @@ mod tests {
                     living: Some(Vec::new()),
                 },
                 // Its body names another session, so the store refuses it.
-                Frame::Presence {
-                    session: "a\nkestrel\u{202e}".to_owned(),
-                    body: json!({"session": "other", "addresses": ["OTHER1"]}),
-                    leases: None,
-                    held: None,
-                    started_by: None,
-                    held_before: Vec::new(),
-                    returning: None,
-                },
+                Frame::presence(
+                    "a\nkestrel\u{202e}",
+                    json!({"session": "other", "addresses": ["OTHER1"]}),
+                ),
             ],
         )
         .await;
@@ -57170,15 +56847,7 @@ mod tests {
                     messages: Vec::new(),
                     living: Some(Vec::new()),
                 },
-                Frame::Presence {
-                    session: "moved".to_owned(),
-                    body: session,
-                    leases: None,
-                    held: None,
-                    started_by: None,
-                    held_before: Vec::new(),
-                    returning: None,
-                },
+                Frame::presence("moved", session),
             ],
         )
         .await;

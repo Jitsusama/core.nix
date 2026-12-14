@@ -286,14 +286,36 @@ QtObject {
         // row under his Return. Gone from it, by a letter more, a step
         // into anything or a move to another row his words found, an
         // offer took his place while the question he had left still
-        // answered (two councils, 2026-12-14).
+        // answered (two councils, 2026-12-14). His talk line up over the
+        // launcher has his keys, so he stands on nothing under it.
         expect("an offer comes only where he stands on the question he put",
-            [["why so?", "why so?", 0, true], ["why so?", " why so? ", 0, true],
-                ["why so?", "why so? x", 0, true], ["why so?", "", 0, true],
-                ["why so?", "why so?", 1, true], ["", "", 0, true],
-                ["why so?", "why so?", 0, false]]
-                .map(one => Reached.stoodOnAsked(one[0], one[1], one[2], one[3])),
-            [true, true, false, false, false, false, false]);
+            [["why so?", "why so?", 0, true, false], ["why so?", " why so? ", 0, true, false],
+                ["why so?", "why so? x", 0, true, false], ["why so?", "", 0, true, false],
+                ["why so?", "why so?", 1, true, false], ["", "", 0, true, false],
+                ["why so?", "why so?", 0, false, false], ["why so?", "why so?", 0, true, true],
+                ["why so?", "why so?", 0, true, undefined]]
+                .map(one => ({ posed: one[0], typed: one[1], deep: one[2], onReply: one[3],
+                    talking: one[4] }))
+                .map(stood => Reached.stoodOnAsked(stood)),
+            [true, true, false, false, false, false, false, false, false]);
+        // Ask's reply is the row under his Return where the answer that
+        // stands is Ask's own and the row selected is one Ask itself
+        // answered, by the asker the row names: a row another source
+        // answered, listed beside it, passed as Ask's on the mark every
+        // answered row bears (a council, 2026-12-14). The line's head is
+        // no row of Ask's, whose reply always has parts. Each term was
+        // written into the launcher with no case of its own, where a
+        // fault of it stayed green (a hand fault, 2026-12-14).
+        const asks = { name: "ask" };
+        const reply = { asker: asks };
+        const row = { answered: true, asker: asks };
+        expect("Ask's reply is under his Return only as a row Ask itself answered",
+            [[reply, row], [reply, { answered: true, asker: { name: "battery" } }],
+                [reply, { answered: true }], [reply, { asker: asks }],
+                [reply, { name: "head" }], [{ asker: { name: "meaning" } }, row],
+                [null, row], [reply, null]]
+                .map(one => Reached.onAsksReply(one[0], asks, one[1])),
+            [true, false, false, false, false, false, false, false]);
         // Said offered only where the walk got and the act's row is the
         // one under his Return: a place reached whose rows lack it leaves
         // another selected, or none, which the answer would have him

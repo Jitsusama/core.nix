@@ -1,5 +1,6 @@
-// What the disk piece says of a frozen writer and of a pass that gave
-// way (Disk.qml), worked out here, where a case reaches it in Qt's own
+// What the disk piece says of a frozen writer, of a pass that gave
+// way and of a disk no step can measure (Disk.qml), worked out here,
+// where a case reaches it in Qt's own
 // engine with no guard, daemon or bus behind it (tests/disk-words.qml).
 .pragma library
 .import "AwayMark.js" as AwayMark
@@ -40,6 +41,12 @@ const NARROW = [[0x2006, 0x2006], [0x2008, 0x200a], [0x202f, 0x202f]];
 // A space of any width, and a letter past the plain ones.
 const SPACE = /\s/;
 const PAST_PLAIN = /[^\u0020-\u007e]/;
+// How long a guard goes unable to measure a disk before the row says
+// so, in seconds: as long as the guard waits before it says a disk
+// measures again (`SETTLED` in modules/disk-guard/src/daemon/outage.rs).
+// A measure that fails once reads at the next step, and a row that
+// turned with each would say nothing.
+const SETTLED = 60;
 
 // Whether the character `code` is within one of `ranges`.
 function among(ranges, code) {
@@ -144,6 +151,79 @@ function frozenFor(writers) {
     const one = name === NAMELESS ? `A writer with no name was frozen for filling ${disk}`
         : `A writer was frozen for filling ${disk}: ${name}`;
     return writers.length > 1 ? `${one}, and ${writers.length - 1} more` : one;
+}
+
+// Whether its guard's status says no step of its can measure `disk`.
+// A guard keeps such a disk as last measured, with since when
+// (`unmeasured` in modules/disk-guard), so its room and its band are
+// that old. The guard writes an object or nothing; whatever else
+// stands there says so too, since held figures read as measured are
+// the worse mistake.
+function unmeasured(disk) {
+    const said = disk?.unmeasured;
+    return said !== undefined && said !== null;
+}
+
+// How long no step has measured `disk`, in seconds at `now`, or null
+// where its status gives no time, or one yet to come: an age made up
+// would be said as known.
+function unmeasuredFor(disk, now) {
+    const since = disk?.unmeasured?.since;
+    return typeof since === "number" && since <= now ? now - since : null;
+}
+
+// Each guard's own word, among `statuses`, of each disk it says it
+// can't measure. A disk both watch is here once for each that can't,
+// since each clears its own and a pass is due only for a disk its
+// guard measured.
+function unmeasuredAmong(statuses) {
+    return statuses.reduce((all, status) => all.concat(status?.filesystems ?? []), [])
+        .filter(unmeasured);
+}
+
+// The one of `disks`, each unmeasured, that the row says at `now`:
+// of those gone `SETTLED` or with no time given, the one that `leads`,
+// or null.
+function unmeasuredLead(disks, now, leads) {
+    const settled = disk => {
+        const lasted = unmeasuredFor(disk, now);
+        return lasted === null || lasted >= SETTLED;
+    };
+    return disks.filter(settled)
+        .reduce((first, disk) => first === null || leads(disk, first) ? disk : first, null);
+}
+
+// The one of `dark`, the disks no guard measures as the row says
+// them, that the row says unmeasured at `now`, or null: of those some
+// guard's own word among `words` says so of, with one such word gone
+// `SETTLED` or with no time given, the one that `leads`. Each is its
+// own entry where that says so, so its room and its age are one
+// guard's, and else the word of the guard that does: a guard gone
+// quiet left figures with no word.
+function unmeasuredUnseen(dark, words, now, leads) {
+    const said = disk => {
+        const own = words.filter(word => word.path === disk.path);
+        const settled = unmeasuredLead(own, now, () => false) !== null;
+        return settled ? (unmeasured(disk) ? disk : own[0]) : null;
+    };
+    return dark.map(said).filter(disk => disk !== null)
+        .reduce((first, disk) => first === null || leads(disk, first) ? disk : first, null);
+}
+
+// A disk's `path` as a line says it. It is a status's own text, so it
+// is said in plain characters, and one that is no text, or none a
+// line shows, as a disk with no name.
+function pathSaid(path) {
+    const at = typeof path === "string" ? AwayMark.plain(path) : "";
+    return at === "" ? "a disk" : at;
+}
+
+// What the row says of the unmeasured disk at `path`: which disk,
+// unless it is the one the row speaks for (`leads`), and that one
+// guard of two can't, unless none measures it (`alone`).
+function unmeasuredSaid(path, leads, alone) {
+    const where = leads ? "" : `${pathSaid(path)} `;
+    return `${where}unmeasured${alone ? "" : " by one guard"}`;
 }
 
 // What a pass that reached nothing says of how it ended. One that only

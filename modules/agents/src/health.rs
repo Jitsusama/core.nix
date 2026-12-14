@@ -1,7 +1,9 @@
 //! Health (the place `health`): nine checks in one order always (Cells,
 //! Machines, Queue, Receptors, Starts, Carried, Budgets, Spec, Asked
 //! For), each good, worth a look or bad, each stepping in to the place
-//! that holds what it judges, then Pause All Agents.
+//! that holds what it judges, then Pause All Agents. Starts has no such
+//! place: it steps in to the row under it, which stands there only
+//! while starts are stopped, and has no act otherwise.
 //!
 //! Machines is judged by `system status`'s own code (the `system`
 //! crate's parts), handed the node's records in the form its owner
@@ -121,6 +123,11 @@ pub struct Signs<'a> {
     pub spec: Option<Reading>,
     /// How what was asked for reads, by its daemon's.
     pub asked: Option<Reading>,
+    /// Whether cadence's headlines are followed here and not in hand
+    /// for no fault of cadence's: their watch isn't held, or was asked
+    /// a moment ago and hasn't answered yet (measured.rs). Spec and
+    /// Asked For are unread then, and no ill of them is ruled out.
+    pub awaited: bool,
 }
 
 /// No check's reading in hand yet: every one of them says "…".
@@ -132,19 +139,28 @@ pub static UNREAD_SIGNS: Signs<'static> = Signs {
     budgets: None,
     spec: None,
     asked: None,
+    awaited: false,
 };
 
 /// One check: its id, where it steps in to, and how it reads, none while
 /// nothing has read it.
 struct Check {
     id: &'static str,
-    to: Option<String>,
+    steps: Steps,
     reading: Option<Reading>,
     /// What the headline says of it where that is shorter than its row.
     brief: Option<String>,
-    /// Whether a row stands under it, for one that steps in to no
-    /// place of its own: with nothing under it, it has no step.
-    holds: bool,
+}
+
+/// Where Return on a check steps in to.
+enum Steps {
+    /// The place that holds what it judges.
+    To(String),
+    /// The row under it, for one with no place of its own.
+    Under,
+    /// Nowhere: it has no place of its own and nothing under it, and a
+    /// step that lands on no row is no act.
+    Nowhere,
 }
 
 impl Check {
@@ -152,10 +168,9 @@ impl Check {
         let own = reading.as_ref().and_then(|reading| reading.to.clone());
         Self {
             id,
-            to: own.or_else(|| Some(to.to_owned())),
+            steps: Steps::To(own.unwrap_or_else(|| to.to_owned())),
             reading,
             brief: None,
-            holds: false,
         }
     }
 
@@ -188,8 +203,10 @@ fn checks(survey: &Survey) -> Vec<Check> {
         // The row that lifts a stop stands under Starts only while
         // starts are stopped (`starts_stopped.rs`).
         Check {
-            to: None,
-            holds: signs.starts_stopped == Some(true),
+            steps: match signs.starts_stopped {
+                Some(true) => Steps::Under,
+                _ => Steps::Nowhere,
+            },
             ..Check::of(
                 "starts",
                 "",
@@ -220,16 +237,17 @@ pub fn place(survey: &Survey) -> Made {
     let asked = json!({"ask": {"ask": "pause", "scope": "all"}});
     let pause = page::act(spoken, PLACE, "pause-all", ("agents:pause-all", asked));
     rows.push(pause.after_a_gap().with("sure", true).made());
-    let glance = glance_of(spoken, &checks);
+    let glance = glance_of(spoken, &checks, survey.signs.awaited);
     page::headed(PLACE, &glance, rows)
 }
 
-/// Health at a glance, as Agents' top says it: "all well", else the two
-/// worst checks and how many more, each in its hue, with a strip of the
-/// nine, a stroke a check by how it reads.
+/// Health at a glance, as Agents' top says it and as its own head does,
+/// the two made by the one rule from the one reading: "all well", else
+/// the two worst checks and how many more, each in its hue, with a
+/// strip of the nine, a stroke a check by how it reads.
 #[must_use]
 pub fn glance(survey: &Survey) -> Glance {
-    glance_of(survey.spoken, &checks(survey))
+    glance_of(survey.spoken, &checks(survey), survey.signs.awaited)
 }
 
 /// How high the strip draws a check: bad the tallest, one worth a look
@@ -243,26 +261,33 @@ fn stroke(health: Health) -> f64 {
     }
 }
 
-fn glance_of(spoken: &Spoken, checks: &[Check]) -> Glance {
+/// `awaited` says cadence's headlines are followed and not yet in hand
+/// (`Signs::awaited`). An ill that is read leads all the same.
+fn glance_of(spoken: &Spoken, checks: &[Check], awaited: bool) -> Glance {
     let mut ill: Vec<&Check> = checks.iter().filter(|check| check.ill()).collect();
     // The worst first; checks alike keep their order.
     ill.sort_by_key(|check| std::cmp::Reverse(check.health()));
     let Some(worst) = ill.first() else {
         // With the node away, or before it has said a machine, its
         // machines are unread, and an ill among them is not ruled out:
-        // nothing ill is then not well. Another check unread holds
-        // nothing back: its source may not be on this machine at all,
-        // and Health would then never say all is well.
+        // nothing ill is then not well. So it is while cadence's
+        // headlines are awaited, which may say an ill in a moment.
+        // Another check unread holds nothing back: its source may not
+        // be on this machine at all, and Health would then never say
+        // all is well.
         let machines_read = checks
             .iter()
             .any(|check| check.id == "machines" && check.health() != Health::Unread);
-        let well = if machines_read {
-            spoken.word("agents:health/allWell")
-        } else {
-            spoken.unread()
-        };
+        if machines_read && !awaited {
+            return Glance {
+                side: vec![said(spoken.word("agents:health/allWell"))],
+                ..Glance::default()
+            };
+        }
+        // Unread wears the place's own mark, muted, as a check does.
         return Glance {
-            side: vec![said(well)],
+            side: vec![said(spoken.unread())],
+            hue: Some(page::MUTED),
             ..Glance::default()
         };
     };
@@ -342,17 +367,18 @@ fn row(spoken: &Spoken, check: &Check) -> Row {
         Health::Unread => "unread",
         read => read.word(),
     };
-    let row = Row::new(PLACE, check.id, "check", &name(spoken, check.id))
+    // One with no act serves none, as every part with nothing under it
+    // does, and not the lack of any: one shape for the shell to read.
+    let acts = match &check.steps {
+        Steps::To(place) => vec![page::step_to(place)],
+        Steps::Under => vec![page::step()],
+        Steps::Nowhere => Vec::new(),
+    };
+    Row::new(PLACE, check.id, "check", &name(spoken, check.id))
         .marked(mark, hue)
         .side(vec![side])
-        .with("held", json!({"health": held}));
-    // A step that lands on no row is a Return that does nothing, so a
-    // check with no place of its own and nothing under it has no act.
-    match check.to.as_deref() {
-        Some(place) => row.acts(vec![page::step_to(place)]),
-        None if check.holds => row.acts(vec![page::step()]),
-        None => row,
-    }
+        .acts(acts)
+        .with("held", json!({"health": held}))
 }
 
 /// Cells: worth a look while one is stuck.
@@ -542,6 +568,7 @@ mod tests {
             }),
             spec: good("all in spec"),
             asked: good("all with someone on it"),
+            awaited: false,
         }
     }
 
@@ -620,6 +647,38 @@ mod tests {
             json!("Machines 1 out of reach \u{b7} Cells 1 stuck"),
             "a check not read is not among the ill"
         );
+    }
+
+    #[test]
+    fn each_check_unread_reads_its_mark_from_its_own_place_and_no_other() {
+        // The launcher's words mark six of these places alike, so each
+        // thing is given its own id for a mark: a check that read its
+        // mark from another place would then wear that place's name.
+        let mut words: Value = serde_json::from_str(crate::said::LAUNCHERS).expect("the words");
+        for thing in words["things"].as_array_mut().into_iter().flatten() {
+            thing["glyph"] = thing["id"].clone();
+        }
+        let spoken = Spoken::from_vocabulary(&words.to_string()).expect("the words read");
+        let read = Read::new();
+        let survey = Survey {
+            machines: Vec::new(),
+            signs: &UNREAD_SIGNS,
+            spoken: &spoken,
+            ..read.survey()
+        };
+        let made = place(&survey);
+        let unread = [
+            ("machines", "agents:machines"),
+            ("queue", "jobs"),
+            ("receptors", "receptors"),
+            ("starts", "agents:start-new-work"),
+            ("carries", "agents"),
+            ("budgets", "agents:budgets"),
+            ("spec", "agents:spec"),
+            ("asked", "agents:asked-for"),
+        ];
+        let worn = unread.map(|(id, _)| check(&made, id)["glyph"].clone());
+        assert_eq!(worn, unread.map(|(_, place)| json!(place)));
     }
 
     #[test]
@@ -796,8 +855,8 @@ mod tests {
         let glance = glance(&well);
         assert_eq!(
             (glance.head(), glance.hue),
-            (json!({"said": "\u{2026}"}), None),
-            "with its machines unread nothing ill is not all well"
+            (json!({"said": "\u{2026}"}), Some("muted")),
+            "with its machines unread nothing ill is not all well, and is said muted"
         );
     }
 
@@ -886,18 +945,18 @@ mod tests {
                 signs: &signs,
                 ..read.survey()
             };
-            check(&place(&survey), "starts").get("acts").cloned()
+            check(&place(&survey), "starts")["acts"].clone()
         };
         assert_eq!(
             acts(Some(true)),
-            Some(json!([{"key": "verb:more", "step": "rows"}])),
+            json!([{"key": "verb:more", "step": "rows"}]),
             "stopped, it steps in to the row under it"
         );
         assert_eq!(
             [acts(Some(false)), acts(None)],
-            [None, None],
+            [json!([]), json!([])],
             "while agents may start, or before the node has said, nothing stands under \
-             it and a step would land on no row"
+             it and a step would land on no row: no act, served as none"
         );
     }
 
@@ -975,10 +1034,35 @@ mod tests {
              nothing back, and there is no strip to draw"
         );
         assert_eq!(
-            glance_of(survey.spoken, &[]).head(),
+            glance_of(survey.spoken, &[], false).head(),
             json!({"said": "\u{2026}"}),
             "with no check of its machines at all, nothing ill is not all well"
         );
         assert_eq!(glance.hue, None);
+        // Cadence's headlines asked and not yet in hand, or not watched.
+        let awaited = Signs {
+            awaited: true,
+            ..UNREAD_SIGNS.clone()
+        };
+        let waiting = Survey {
+            signs: &awaited,
+            ..survey
+        };
+        let glance = super::glance(&waiting);
+        assert_eq!(
+            (glance.head(), glance.hue),
+            (json!({"said": "\u{2026}"}), Some("muted")),
+            "while cadence may yet say an ill, nothing ill read is not all well"
+        );
+        let stuck = Survey {
+            signs: &awaited,
+            ..read.survey()
+        };
+        let glance = super::glance(&stuck);
+        assert_eq!(
+            (glance.side[0]["said"].clone(), glance.hue),
+            (json!("Machines 1 out of reach"), Some("alert")),
+            "an ill that is read leads all the same, in its hue"
+        );
     }
 }

@@ -1,20 +1,25 @@
 //! A cell shown because a caller at the portal's door asked for it.
 
 use super::super::*;
-use crate::door;
+use crate::door::{self, Came, Code, Refusal};
+
+/// Where a window says what came of an ask from outside.
+type Answered = mpsc::Receiver<Result<Came, Refusal>>;
+
+/// A refusal as the window makes one: its code and its words.
+fn refused(code: Code, words: &str) -> Result<Came, Refusal> {
+    let words = words.to_owned();
+    Err(Refusal { code, words })
+}
 
 /// Asks the window from outside to show the cell at `address`, as
 /// the door does, and gives where it says what came of it.
-fn asks_outside(opened: &mut Opened, address: &str) -> mpsc::Receiver<Result<(), String>> {
+fn asks_outside(opened: &mut Opened, address: &str) -> Answered {
     asked_outside_at(opened, address, Instant::now())
 }
 
 /// Asks it so as a door that heard its caller at `at`.
-fn asked_outside_at(
-    opened: &mut Opened,
-    address: &str,
-    at: Instant,
-) -> mpsc::Receiver<Result<(), String>> {
+fn asked_outside_at(opened: &mut Opened, address: &str, at: Instant) -> Answered {
     let (answer, answered) = mpsc::channel();
     let asked = door::Asked {
         address: address.to_owned(),
@@ -37,7 +42,8 @@ fn a_cell_asked_for_from_outside_is_shown_with_the_keys_the_window_s_and_says_so
     opened.asked();
     opened.gathers();
     let answered = asks_outside(&mut opened, "mirror");
-    assert_eq!(answered.try_recv(), Ok(Ok(())), "a cell the node holds");
+    let begun = Ok(Ok(Came::Opening));
+    assert_eq!(answered.try_recv(), begun, "a cell the node holds");
     assert_eq!(opened.asked(), ["join MIRROR"], "what the node was asked");
     let opening = [
         "opening The Mirror Builds",
@@ -85,7 +91,7 @@ fn a_cell_the_window_can_t_show_is_refused_from_outside_and_his_typing_is_left()
         assert_eq!(modes.note, None, "{what} said something on the line");
     };
     let answered = asks_outside(&mut opened, "NOPE01");
-    let none = Err("it holds no cell at NOPE01".to_owned());
+    let none = refused(Code::NoCell, "it holds no cell at NOPE01");
     assert_eq!(
         answered.try_recv(),
         Ok(none),
@@ -94,7 +100,8 @@ fn a_cell_the_window_can_t_show_is_refused_from_outside_and_his_typing_is_left()
     left(&opened, "a cell it holds none of");
     // The cell shown already is shown: nothing of his is moved.
     let answered = asks_outside(&mut opened, "GATE01");
-    assert_eq!(answered.try_recv(), Ok(Ok(())), "the cell shown already");
+    let shown = Ok(Ok(Came::Shown));
+    assert_eq!(answered.try_recv(), shown, "the cell shown already");
     left(&opened, "the cell shown already");
     // A caller that gave up before the window answered is told
     // nothing, and the window goes on.
@@ -113,7 +120,7 @@ fn a_cell_the_window_can_t_show_is_refused_from_outside_and_his_typing_is_left()
     let long = door::PATIENCE + Duration::from_secs(1);
     if let Some(since) = Instant::now().checked_sub(long) {
         let answered = asked_outside_at(&mut opened, "MIRROR", since);
-        let late = Err("its window heard too late to answer".to_owned());
+        let late = refused(Code::TooLate, "its window heard too late to answer");
         assert_eq!(answered.try_recv(), Ok(late), "an ask heard late");
         left(&opened, "an ask heard late");
     }
@@ -121,7 +128,8 @@ fn a_cell_the_window_can_t_show_is_refused_from_outside_and_his_typing_is_left()
     let silent = Told::Node(Heard::Silent);
     opened.window.hear(silent).expect("it hears");
     let answered = asks_outside(&mut opened, "NOPE01");
-    let silent = Err("its node isn't answering, and it holds no cell at NOPE01".to_owned());
+    let words = "its node isn't answering, and it holds no cell at NOPE01";
+    let silent = refused(Code::NodeSilent, words);
     assert_eq!(answered.try_recv(), Ok(silent), "asked of a silent node");
 }
 
@@ -134,7 +142,8 @@ fn a_cell_asked_for_from_outside_over_a_list_has_the_list_left_for_it() {
     opened.finds();
     assert!(opened.window.sought().is_some(), "no list floated");
     let answered = asks_outside(&mut opened, "GATE01");
-    assert_eq!(answered.try_recv(), Ok(Ok(())), "the cell under the list");
+    let shown = Ok(Ok(Came::Shown));
+    assert_eq!(answered.try_recv(), shown, "the cell under the list");
     assert!(opened.window.sought().is_none(), "the list stayed over it");
     assert!(in_normal(&opened), "the keys aren't the window's");
     notes(&opened, &["shown from outside"]);
@@ -142,11 +151,8 @@ fn a_cell_asked_for_from_outside_over_a_list_has_the_list_left_for_it() {
     opened.finds();
     opened.asked();
     let answered = asks_outside(&mut opened, "MIRROR");
-    assert_eq!(
-        answered.try_recv(),
-        Ok(Ok(())),
-        "another cell than the list's"
-    );
+    let opening = Ok(Ok(Came::Opening));
+    assert_eq!(answered.try_recv(), opening, "another cell than the list's");
     assert!(
         opened.window.sought().is_none(),
         "the list stayed as it opens"

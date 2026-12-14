@@ -1551,8 +1551,8 @@ pub fn said_at_start(file: &Path, declarers: &[u32]) -> String {
 /// path of every session and fenced run the node starts, other machines'
 /// asks among them, so a tool an agent could replace would run as
 /// everything that asks for it; refusing leaves each the path its login
-/// profile gives. The folder carried is the one checked, so a link
-/// repointed since changes nothing until the node starts again.
+/// profile gives. The folder carried is the one checked; what a hold
+/// is told of a link repointed since is [`Kit::for_a_hold`]'s.
 #[must_use]
 pub fn kit_checked(kit: &Path, declarers: &[u32]) -> Kit {
     let refused = |why: String| Kit::Refused {
@@ -1606,7 +1606,7 @@ pub fn kit_said_at_start(kit: &Kit) -> String {
             given.display().to_string().escape_debug(),
             controls_escaped(why)
         ),
-        Kit::Carried(folder) => {
+        Kit::Carried(folder) | Kit::Followed { folder, .. } => {
             let tools: Vec<String> = crate::facts::kit(folder)
                 .map(|listed| listed.tools)
                 .unwrap_or_default()

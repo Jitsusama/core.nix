@@ -285,8 +285,14 @@ holding a space, as one broken across two lines does, is counted too.
 
 - Measures: `crowded`
 - Target: 0 machines over their room while another has room, one with no session on it
-  aside: its node holds nothing running and no session a realm lists sits on it. None is set
-  aside while a pi host here resumes, whose sessions are listed as ended until each is back.
+  aside and named: its node says now that it holds nothing running and no session a realm
+  lists sits on it. One that is off, stopped on its provider's word, is named and not
+  judged: nothing is on it to move. One out of reach, or said stopped while it runs still,
+  is judged by what a link last carried, and its line says so. This machine isn't set aside
+  while a pi host
+  here resumes, whose sessions are listed as ended until each is back, nor where its hosts
+  couldn't be listed; none is where a realm's sessions went unread, a session names no
+  machine, or no node names this machine in such an hour, and the line says which.
 - Joel, 21 Nov: "I need more machines ... i need for sessions to take less resources and i need
   more things to run them on"
 - Over costs him: the machine under his hands slows while another sits with room to spare.
