@@ -4,6 +4,8 @@
 //! cost, the machine's own otherwise, and neither where its make is
 //! in doubt.
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use serde_json::{Value, json};
 
 use super::*;
@@ -107,9 +109,10 @@ fn a_machine_whose_make_is_in_doubt_is_shown_no_cost_and_no_name() {
     );
 }
 
-// A made machine that has declared nothing is left so: what it
-// declares stays unknown, never made up to carry its cost, while one
-// that declares anything carries it.
+// A made machine that has declared nothing, whose make marks no
+// reach and no taint, is left so: what it declares stays unknown,
+// never made up to carry its cost, while one that declares anything
+// carries it.
 #[test]
 fn a_made_machine_that_declares_nothing_is_not_made_to_declare_by_its_cost() {
     let demand = Demand::of(demand::Given::default(), "work");
@@ -127,6 +130,72 @@ fn a_made_machine_that_declares_nothing_is_not_made_to_declare_by_its_cost() {
         shown(&demand, saying_its_own("tern"), &Doubt::None).0,
         makers_cost(),
         "though the cost is kept for it"
+    );
+}
+
+// A made machine that has declared nothing, whose make marks a
+// reach, is said to declare that reach, as its marks have it, and
+// then carries its maker's cost and name beside it.
+#[test]
+fn a_silent_machine_its_make_marks_declares_by_them_and_carries_its_makers_cost_and_name() {
+    let demand = Demand::of(demand::Given::default(), "work");
+    let marking = json!({
+        "called": "the first cloud machine",
+        "marks": {"reach": ["cove"], "taints": []},
+    });
+    demand.booked(&made_saying("tern", &marking));
+    let mut silent = saying_its_own("tern");
+    silent.declared = None;
+
+    demand.mark(&mut silent, &Doubt::None);
+
+    let said = serde_json::to_value(&silent.declared).expect("what it declares");
+    assert_eq!(
+        (&said["reach"], &said["costs"], &said["called"]),
+        (
+            &json!(["cove"]),
+            &makers_cost(),
+            &json!("the first cloud machine")
+        ),
+        "it declares what its marks say, with its maker's cost and name"
+    );
+}
+
+// A doubt that names a machine, what is left of a line cut short,
+// shows neither word of it though this node keeps no make of it:
+// the machine's own word is taken out too.
+#[test]
+fn a_doubt_that_names_a_machine_no_make_is_kept_of_shows_neither_word_of_it() {
+    let demand = Demand::of(demand::Given::default(), "work");
+    let doubt = Doubt::Of {
+        machines: BTreeMap::from([("tern".to_owned(), BTreeSet::from([None]))]),
+        why: "a line was cut short".to_owned(),
+    };
+
+    assert_eq!(
+        shown(&demand, saying_its_own("tern"), &doubt),
+        (Value::Null, Value::Null),
+        "named by the doubt, it shows neither its maker's word nor its own"
+    );
+    assert_eq!(
+        shown(&demand, saying_its_own("skiff"), &doubt),
+        (own_cost(), json!("a name of its own")),
+        "and a machine the doubt doesn't name shows its own"
+    );
+}
+
+// Where the whole book is in doubt, a machine this node keeps no
+// make of shows its own word, as its marks are left its own: only a
+// machine booked here is in that doubt.
+#[test]
+fn a_machine_no_make_is_kept_of_shows_its_own_word_while_the_whole_book_is_in_doubt() {
+    let demand = Demand::of(demand::Given::default(), "work");
+    let doubt = Doubt::Any("it can't be read".to_owned());
+
+    assert_eq!(
+        shown(&demand, saying_its_own("tern"), &doubt),
+        (own_cost(), json!("a name of its own")),
+        "no make of it kept, it says what it says itself"
     );
 }
 

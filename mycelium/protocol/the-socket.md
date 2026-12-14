@@ -2514,9 +2514,14 @@ machine it didn't make, reached by a `--via` whose `--via-marks` say a
 cost, that cost stands the same way. Of any other machine its own
 configuration may say them, and a node that neither made a machine
 nor marks it so says of it only what the machine says itself. Of a
-machine whose make a node can't be sure of, that node says neither,
-and a machine that declares nothing is given neither. One nobody says
-is left out, and so is one said in a
+machine whose make a node can't be sure of, one that what is left of a
+line it couldn't read names, or one it keeps a make of while its book
+can't be read, that node says neither; a machine it keeps no make of
+says its own while the whole book can't be read. A machine that
+declares nothing is given neither for its cost or its name alone: one
+whose marks, its make's or its `--via-marks`, say a reach or a taint
+is already said to declare those, and carries its maker's cost and
+name beside them. One nobody says is left out, and so is one said in a
 shape a reader doesn't read, a cost that is no decimal written out in
 a three-letter currency or a name that is empty, longer, of more than
 a line or of a character that isn't drawn, with all else the machine
@@ -4610,7 +4615,9 @@ machine by name, which no offer meets. The program writes one JSON line,
 where it is, as `--via` names it, the name its node will say for
 itself, and when its provider ends it whatever else happens; and, where
 it has one, `"called"`, a name a person can say for the machine, which
-its `declared` then says as its maker's word. A name in a shape that
+its `declared` then says as its maker's word. A node from before that
+key refuses a line that holds it, the machine already made, so a
+program says it only to a node that reads it. A name in a shape that
 isn't read leaves the machine made and kept with none, said in the
 node's log by machine. The node
 dials it as it would `--via PROGRAM:PLACE`, waits up to five minutes

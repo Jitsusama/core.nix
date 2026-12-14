@@ -142,9 +142,11 @@ impl Shown {
 /// as its `maker` does, each over the machine's own word where the
 /// maker says it, and the machine's own left where the maker says
 /// none. Where its make is `doubted` it says neither, since whose
-/// word would show isn't known. A machine that declares nothing is
-/// left so: what it declares stays unknown, never made up to carry
-/// a cost.
+/// word would show isn't known. A machine that declares nothing as
+/// this is asked is left so: what it declares stays unknown, never
+/// made up to carry a cost. One [`marked`] has already made declare,
+/// by a reach or a taint of its marks, carries its maker's word of
+/// both.
 pub(super) fn shown(machine: &mut facts::Machine, maker: Option<&Shown>, doubted: bool) {
     let Some(declared) = &mut machine.declared else {
         return;
