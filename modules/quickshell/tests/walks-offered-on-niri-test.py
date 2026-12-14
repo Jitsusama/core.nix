@@ -15,15 +15,15 @@ from __future__ import annotations
 
 import functools
 import json
+import os
 import shlex
 import time
+from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
 import launcher_on_niri
 
 if TYPE_CHECKING:
-    from pathlib import Path
-
     from launcher_on_niri import Json, Shell
 
 # The Home Network's act that tests the line, as the eero daemon serves it
@@ -56,8 +56,9 @@ HELD_AGAIN = "would zzyx ever begin?"
 # A third, and what he types on from it: a question still, so Ask's row stays under Return.
 HELD_LEFT = "would zzyx stay put?"
 TYPED_ON = " or go?"
-# One whose words find the speed test's row too, below Ask's, for him to move to.
-HELD_BESIDE = "speed test?"
+# One the meaning daemon's stand-in is told means a thing too, which then stands below Ask's
+# row for him to move to: a question's letters find nothing, so only a meaning puts a row there.
+HELD_BESIDE = "would zzyx sit beside?"
 # What Ask's row is named while its question is asked and nothing is said yet (Ask.qml).
 ASKING = "\u2026"
 # Words a run gives with the speed test, which takes none.
@@ -139,6 +140,33 @@ def asked_and_waiting(shell: Shell, question: str) -> None:
     shell.type_in(question, "Ask")
     shell.send_key("ret")
     shell.launcher_until(lambda shown: (shown["selected"] or {}).get("name") == ASKING)
+
+
+def meant_thing() -> str:
+    """Give the key of a thing the launcher has told the meaning daemon's stand-in of."""
+    known = Path(os.environ["XDG_RUNTIME_DIR"]) / "meaning-known"
+    deadline = time.monotonic() + WITHIN
+    while True:
+        told = known.read_text().splitlines() if known.exists() else []
+        things = [key for key in told if not key.startswith("spot:")]
+        if things:
+            return things[0]
+        assert time.monotonic() < deadline, f"the launcher told the meaning daemon nothing: {told}"
+        time.sleep(AGAIN)
+
+
+def row_beside_asks(shell: Shell) -> str:
+    """Wait for a row to stand below Ask's, and give its name."""
+    asked = Path(os.environ["XDG_RUNTIME_DIR"]) / "meaning-asked"
+    deadline = time.monotonic() + WITHIN
+    while True:
+        beside = [name for name in shell.showing()["rows"] if name != ASKING]
+        if beside:
+            return str(beside[0])
+        searched = asked.read_text().splitlines() if asked.exists() else []
+        waited = time.monotonic() < deadline
+        assert waited, f"no row came to stand beside Ask's; the stand-in was asked: {searched}"
+        time.sleep(AGAIN)
 
 
 def test_a_catalogue_run_from_a_shut_launcher_opens_nothing(shell: Shell) -> None:
@@ -262,20 +290,25 @@ def test_a_run_once_he_has_moved_to_another_row_offers_nothing(shell: Shell) -> 
     had moved to (a council, 2026-12-14).
     """
     entry = speed_test(shell)
-    asked_and_waiting(shell, HELD_BESIDE)
-    beside = [name for name in shell.showing()["rows"] if name != ASKING]
-    assert beside, f"nothing stands beside Ask's row to move to: {shell.showing()['rows']}"
-    shell.down_to(beside[0])
-    before = acted(shell)
-    did = cast("Json", json.loads(shell.as_account(shell.ipc("run", shlex.quote(entry["id"])))))
-    assert "offered" not in did, f"the run was offered though he was on another row: {did}"
-    assert GONE_ON in str(did.get("said", "")), f"the run didn't say he had gone on: {did}"
-    now = shell.showing()
-    assert now["held"] == [], f"the run stepped him in: {now['held']}"
-    selected = (now["selected"] or {}).get("name")
-    assert selected == beside[0], f"the run moved him from {beside[0]} to {selected}"
-    assert now["typed"] == HELD_BESIDE, f"the run took what he typed: {now['typed']!r}"
-    assert acted(shell) == before, f"eero was asked it: {eero_said(shell).read_text()}"
+    means = Path(os.environ["XDG_RUNTIME_DIR"]) / "meaning-means.json"
+    means.write_text(json.dumps({HELD_BESIDE: [meant_thing()]}))
+    try:
+        asked_and_waiting(shell, HELD_BESIDE)
+        beside = row_beside_asks(shell)
+        shell.down_to(beside)
+        before = acted(shell)
+        ran = shell.ipc("run", shlex.quote(entry["id"]))
+        did = cast("Json", json.loads(shell.as_account(ran)))
+        assert "offered" not in did, f"the run was offered though he was on another row: {did}"
+        assert GONE_ON in str(did.get("said", "")), f"the run didn't say he had gone on: {did}"
+        now = shell.showing()
+        assert now["held"] == [], f"the run stepped him in: {now['held']}"
+        selected = (now["selected"] or {}).get("name")
+        assert selected == beside, f"the run moved him from {beside} to {selected}"
+        assert now["typed"] == HELD_BESIDE, f"the run took what he typed: {now['typed']!r}"
+        assert acted(shell) == before, f"eero was asked it: {eero_said(shell).read_text()}"
+    finally:
+        means.unlink(missing_ok=True)
 
 
 def test_a_run_once_his_ask_is_stopped_offers_nothing(shell: Shell) -> None:
