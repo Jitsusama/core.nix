@@ -31,6 +31,9 @@ rustPlatform.buildRustPackage rec {
       ./tests/acts.rs
       # eero asked what Tab offers where a name goes, over a record.
       ./tests/tab.rs
+      # net's own golden record, heard as net's, so the schema eero reads
+      # it by can't drift from the one net writes.
+      ../net/tests/network.json
       ../daemon-serve/Cargo.toml
       ../daemon-serve/src
       ../ready-rows/Cargo.toml

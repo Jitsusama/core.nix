@@ -57,6 +57,7 @@ fn an_app_on_screen_whose_first_ask_failed_is_asked_again_in_the_same_look() {
         running: vec!["a".to_owned(), "b".to_owned()],
         installed: Some(its_apps()),
         since_swept: 0,
+        owned: true,
     };
     let screen = looked(&["a", "b", "c", "d"], &last, AMPLE, |id| {
         asked.lock().expect("held").push(id);
@@ -158,9 +159,12 @@ fn a_first_round_that_takes_the_time_keeps_the_tvs_apps_for_the_next_look() {
         running: vec!["a".to_owned()],
         installed: Some(vec!["a".to_owned(), "b".to_owned(), "c".to_owned()]),
         since_swept: 0,
+        owned: true,
     };
     // The first ask starts well within the bound and answers only once
-    // it has passed, so the second round finds no time left.
+    // it has passed, so the second round finds no time left. Two
+    // seconds is the margin for a builder slow to start that first
+    // ask: one starved past it leaves `a` unasked and fails here.
     let within = Duration::from_secs(2);
     let by = Instant::now() + within;
     let screen = looked_by(&["a", "b", "c"], &last, by, within, |id| {
@@ -220,6 +224,37 @@ fn a_tv_that_said_it_has_no_app_is_swept_again() {
     );
 }
 
+#[test]
+fn a_doubling_sweep_starts_the_hour_over_only_where_it_finds_apps() {
+    let ids = ["a", "b", "c", "d", "e"];
+    let last = Screen {
+        installed: Some(Vec::new()),
+        since_swept: 3,
+        ..Screen::default()
+    };
+    let (shown, asked) = (Mutex::new("an input"), Mutex::new(Vec::new()));
+    let found = looked(&ids, &last, AMPLE, screen_of_a_tv(&shown, &asked));
+    // Only `a` answers with no app; the rest leave asks to make again.
+    let unsure = looked(&ids, &last, AMPLE, |id| match id {
+        "a" => Ok(None),
+        _ => Err("an ask broke off".to_owned()),
+    })
+    .expect("an answer came");
+    // The next look's asks, made again, each say the TV hasn't it: no
+    // app it owned to went, so the hour runs on.
+    let answered = looked(&ids, &unsure, AMPLE, |_| Ok(None));
+    assert_eq!(
+        (
+            found.map(|screen| screen.since_swept),
+            unsure.since_swept,
+            answered.map(|screen| (screen.installed, screen.since_swept))
+        ),
+        (Ok(0), 4, Ok((Some(Vec::new()), 5))),
+        "a doubling sweep that found apps didn't start the hour, or one that found none did, \
+         or its asks answered at the next look did"
+    );
+}
+
 /// The looks, of `looks` from `last`, at which a TV saying it hasn't
 /// any app asked after was asked anything.
 fn sweeps_of_a_tv_with_none(last: Screen, looks: u32) -> Vec<u32> {
@@ -259,6 +294,7 @@ fn a_tv_whose_own_apps_all_go_is_swept_from_the_next_look() {
     let last = Screen {
         installed: Some(its_apps()),
         since_swept: 40,
+        owned: true,
         ..Screen::default()
     };
     assert_eq!(

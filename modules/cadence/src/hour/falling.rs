@@ -154,6 +154,41 @@ pub fn falling(kept: &[Hour], this: Hour) -> Measure {
     }
 }
 
+/// Why the fall of a hand's hour handed no named work goes unjudged.
+const BY_HAND: &str = "unjudged in a hand's hour handed no named work: his rule on landings, \
+                       which the timer's hour judges, is in none of its counts, so it is held \
+                       against no hour and isn't kept";
+
+/// Whether `measures` are those of a hand's hour that sends and was
+/// handed no named work ([`to_see::untold`]): his rule on landings,
+/// which every timer's hour judges, red or not, is left unjudged.
+fn by_hand(measures: &[Measure]) -> bool {
+    measures.iter().any(to_see::untold)
+}
+
+/// The fall's measure for the hour at `now` whose `measures` these are,
+/// against the hours `before`, and the hours to keep after it. A hand's
+/// hour handed no named work ([`by_hand`]) counts one red line fewer
+/// wherever his rule is red, with nothing fixed: judged on that count
+/// it read as a fall and marked the keeper's ask back in, which the
+/// next timed hour ended as fallen (its round, F14), and kept it held a
+/// later hour to a count one short, or one unjudged line too many. So
+/// its fall goes unjudged, saying why, and it isn't kept.
+#[must_use]
+pub fn judged(before: &[Hour], measures: &[Measure], now: i64) -> (Measure, Vec<Hour>) {
+    let this = hour(measures, now);
+    let fall = falling(before, this);
+    if by_hand(measures) {
+        let unjudged = Measure {
+            target: None,
+            behind: vec![BY_HAND.to_owned()],
+            ..fall
+        };
+        return (unjudged, before.to_vec());
+    }
+    (fall, kept(before, this))
+}
+
 /// When `at`, in seconds, was, as a moment in UTC, since it lies a week
 /// back, where the card's local clock alone would leave the day unsaid.
 fn when(at: i64) -> String {
@@ -389,6 +424,57 @@ mod tests {
             falling(&[before], hour(&measures, NOW)).target,
             None,
             "a line gone unread beside a shown-only one was taken for a line fixed"
+        );
+    }
+
+    /// His rule on landings is judged by every timer's hour. A hand's
+    /// hour that sends, handed no named work, leaves it unjudged, so
+    /// where the rule is red it counts one red line fewer with nothing
+    /// fixed. Against a week back that held as many unjudged, it was
+    /// judged on that count and read as a fall. Its fall goes unjudged,
+    /// saying why, and it isn't kept. An hour whose file of named work
+    /// didn't read is the timer's own: the file's line is red in it,
+    /// and it is judged and kept as one told of a file that reads is.
+    #[test]
+    fn a_hands_hour_handed_no_named_work_is_neither_judged_nor_kept() {
+        use to_see::tests::{HOUR, TEN, mesh, put};
+        let dir = tempfile::tempdir().expect("the test's folder");
+        for nth in 1..=3 {
+            let said = mesh("WRITER1", &format!("core.nix#{nth}"), Some("none"), false);
+            put(dir.path(), "2026-12-06", TEN + nth * HOUR, "WRITER1", &said);
+        }
+        let there = crate::mesh::Mesh {
+            root: dir.path().to_owned(),
+        };
+        let now = (TEN + 4 * HOUR) / 1000;
+        let none = dir.path().join("named.json");
+        std::fs::write(&none, "{}").expect("a file naming no work");
+        let none = none.to_string_lossy().into_owned();
+        // A week back two lines were red and one went unjudged.
+        let then = Hour {
+            at: now - WEEK,
+            red: 2,
+            unjudged: 1,
+            seen: 2,
+        };
+        let fell = |told: Option<&str>| {
+            let told = |_: &str| told.map(str::to_owned);
+            let (lines, file) = to_see::measures(&there, now, "O", true, told);
+            let mut all = vec![past("a")];
+            all.extend(lines);
+            all.extend(file);
+            let (fall, keeps) = judged(&[then], &all, now);
+            (fall.now, fall.target, fall.behind == [BY_HAND], keeps.len())
+        };
+        assert_eq!(
+            [fell(Some(&none)), fell(None), fell(Some(""))],
+            [
+                (2.0, Some(1.0), false, 2),
+                (1.0, None, true, 1),
+                (2.0, Some(1.0), false, 2)
+            ],
+            "a hand's hour handed no named work was judged on one red line fewer or kept, \
+             or a timer's hour, its file read or unread, wasn't judged and kept"
         );
     }
 

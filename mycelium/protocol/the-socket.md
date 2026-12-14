@@ -4941,7 +4941,8 @@ left out of every other line, so one an older node wrote, or wrote
 again, says none, `asked` who
 its maker's node said asked it, kept of that machine's relay, or what
 this node said asked a sprout it counted for a session of its own,
-with how the asking hold stood, and of no other start (see
+with how the asking hold stood, or for the person by a surface it
+proved, with that surface, and of no other start (see
 `"Start"`), `sprouted_from` the hold
 here whose session sprouted it through the worker socket (The Worker
 Socket),
@@ -5325,6 +5326,24 @@ to it, so between a newer node and an older one a start begins as it did
 and no session is told who asked. A session reads it by `StartedOwn`
 (The Worker Socket).
 
+Of the person's sprout whose surface that node proved (`"Sprout"`'s
+`surface`, below), `asked` says `"surface": WORD` beside its three
+keys: the one word the sprout said, 1 to 32 lowercase letters, such
+as `"launcher"`. It is that node's own proof, never an asker's word,
+and is worth what the proof is, a fence against habit and mistakes
+and no boundary. No node says it of a cell's ask, of a plain start
+or of a sprout whose word it dropped. A node keeps it only inside an
+`asked` it otherwise keeps, of the person's ask and in that shape:
+said of a cell's ask, in any other shape or twice, that key is left
+out and the `asked` stands without it. The node that counts such a
+sprout keeps on
+its own line the `asked` it said, which it keeps of no other start
+it counts for the person, so the session that start begins reads
+there who asked and by which surface (`StartedOwn`, The Worker
+Socket). A node from before the key passes over it inside an `asked`
+it otherwise keeps, so a session there is told who asked and no
+surface.
+
 A `"Start"` a cell's session asks at a node's own socket may say
 `"behind": true`: that session's word that the person is behind it,
 as a sprout says it (`"Sprout"`). The node takes the word off the
@@ -5497,7 +5516,8 @@ costs an `asked` all three keys, as a `joined` said twice or as no
 count does. A worker machine keeps them on its line by the very rule it
 keeps `asked` by, and a node that counts such a sprout, at either
 socket, keeps on its line the `asked` it said where that says how the
-hold stood, which it keeps of no other start it counts itself.
+hold stood, which it keeps of no other start it counts itself but
+the person's sprout whose surface it proved, above.
 
 A start a node relays for a carry's arrival may carry `starter`, the
 cell that node's book of starts names the starter of the hold the
@@ -6458,15 +6478,23 @@ its surfaces, leads nowhere: ERROR`; `the program its asker runs
 couldn't be read: ERROR`; `its asker runs the program FOUND, not
 LED, where DECLARED leads, which this machine declares as proving
 its surfaces`; `the process that asked can't be told from one that
-took its number since`. What is said for a surface in any other
+took its number since`. FOUND and LED are written with each line
+break and each letter that draws nothing as its escape, such as
+`\n`: a process names the unit it runs in and the path of its
+program, and one said as it is would begin a line of its own in the
+log. What is said for a surface in any other
 shape is never said back: `a sprout names the surface that asks it
 in no word of lowercase letters, 32 at most, and the word is
 dropped; it goes on as one that named no surface`. A dropped word
 refuses nothing: the sprout is judged and started as one that named
 none. After a switch that moves the declared link, the program still
 running is the old one, and its word is dropped until it is started
-again. The node keeps a proved word nowhere and tells it to no
-session: the line is all it leaves. As all of who asks, the proof is
+again. The node says a proved word in the `asked` of the start that
+sprout makes and keeps it on that start's line (a start's `asked`,
+above), where the session it begins reads it (`StartedOwn`, The
+Worker Socket); it keeps the word nowhere else, and of a sprout
+that makes no start the log's line is all it leaves. As all of who
+asks, the proof is
 a fence against habit and mistakes, not a boundary: a process of the
 account that no fence holds can set itself in that unit and run that
 program. A sprout refused before who asks is read says no line of
@@ -7256,7 +7284,9 @@ steer inbox of the session going by `address` on the machine it runs on:
 `--steer` names, under a temporary name renamed to end in `.json`. A
 `park` says when it was asked as `at` and carries only `at` and `from`
 beside its act, or is refused; the session parks itself as it reads
-it. A steer whose `from` is `machine`, in those letters, may say `by`,
+it. A node wakes no session already parked for one dated no later
+than its own clock (below).
+A steer whose `from` is `machine`, in those letters, may say `by`,
 the program of the machine's that wrote it: a lower-case letter, then
 at most 39 lower-case letters, digits or dashes, as the harness keeps
 it of such a steer and of no other. It is written with the rest
@@ -7298,7 +7328,16 @@ inbox as it wakes, so what is said is there before it is woken. The node
 there then wakes it, when it parked this boot, by writing its holder's
 `<id>.wake`: the holder's it knows, else the one the session's presence
 names as `wake`, taken only as a holder's in a realm's `.held` folder
-beside its own. An ended session whose presence never said parked
+beside its own. For a `park` whose `at` reads as a time no later
+than its own clock the node writes no wake, since it asks what is
+already so, and the park is put in its inbox as any steer is and
+waits there; one dated ahead wakes as any steer does, since it would
+be read at a later start and park the session before it did what
+woke it, and so does one whose `at` the node reads as no time, since
+a reader may read one there. A node from before this word (14 December
+2026) wakes for
+every park, and no order of nodes is owed. An ended session whose
+presence never said parked
 counts too where a park marker of this boot names a running holder
 whose own record says its program is parked, and is woken through it.
 So is one whose presence said parked but names no such file, where a

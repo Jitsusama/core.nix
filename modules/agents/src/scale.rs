@@ -187,14 +187,12 @@ fn cells_with_nothing_typed_answers_within_fifty_rows() {
             "Cells at {size} cells"
         );
         let (made, _) = made(size, "cells", &Desk::default());
-        let answered = |row: &&Value| {
-            let side = row["row"]["side"].as_array();
-            side.is_some_and(|side| side.iter().any(|item| item["said"] == "answered"))
-        };
+        // No made-up cell says a usage, so nothing leads the word.
+        let answered = |row: &&Value| row["row"]["side"][0]["said"] == "answered";
         assert_eq!(
             made.iter().filter(answered).count(),
             lately,
-            "each of those twenty says that it answered, at {size} cells"
+            "each of those twenty says first that it answered, at {size} cells"
         );
     }
 }
@@ -305,6 +303,51 @@ fn a_search_lists_fifty_however_many_it_finds() {
         assert_eq!(listing(5), 5, "a `most` under fifty lists fewer");
         assert_eq!(listing(5000), 50, "and one over it still lists fifty");
     }
+}
+
+/// A search asked on the daemon's socket at five thousand cells costs
+/// a small share of one making of today's rows, which is why the loop
+/// answers it first (watching.rs's `weighed`, whose own case holds
+/// that order): about 30 ms against 440 to 570 in a release build
+/// (2026-12-14), a seventeenth. Held as the quickest of three asks
+/// against half of one making timed in the same case, so the bound
+/// means the same however the case is built, and a busy builder that
+/// slows an ask, or each of them several times over, fails nothing;
+/// only all three left unanswered do. It holds what a search costs
+/// and not when it is answered: its loop owes no making.
+#[test]
+fn a_search_at_five_thousand_cells_costs_a_small_share_of_a_making_of_the_rows() {
+    let (measured, making) = std::sync::mpsc::channel();
+    let (mut asked, folder) = crate::watching::tests::daemon("scale-search", move || {
+        let (inputs, now) = held(5_000);
+        let began = std::time::Instant::now();
+        drop(inputs.made_as(u128::try_from(now).unwrap_or(0)));
+        let _ = measured.send(began.elapsed());
+        inputs
+    });
+    let making = making.recv().expect("the loop says what a making took");
+    let mut quickest = making;
+    for words in ["s", "shoal 4999", "c04999"] {
+        let began = std::time::Instant::now();
+        let answer = asked(json!({"id": words, "ask": "search", "place": "cells",
+            "words": words}));
+        let took = began.elapsed();
+        println!(
+            "a search for {words:?} of 5000 cells on the socket in {took:?}; a making {making:?}"
+        );
+        // One a builder left past the two seconds a search waits is
+        // answered as unanswered, and passed over: the quickest that
+        // found a cell is what is held.
+        if answer["found"].as_u64().is_some_and(|found| found > 0) {
+            quickest = quickest.min(took);
+        }
+    }
+    assert!(
+        quickest < making / 2,
+        "the quickest search that found a cell took {quickest:?}, or none did, where one \
+         making of the rows takes {making:?}"
+    );
+    let _ = std::fs::remove_dir_all(&folder);
 }
 
 #[test]

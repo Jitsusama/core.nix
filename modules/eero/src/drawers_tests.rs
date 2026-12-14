@@ -189,6 +189,7 @@ fn every_row_names_the_drawer_served_beside_it() {
     let map = crate::rows::Map {
         page: "http://sites.localhost:8484/network/",
         worst: None,
+        quiet: false,
     };
     let told = crate::rows::tests::told();
     let rows = crate::rows::rows(&model, &words, &numbers, Some(&map), &told);

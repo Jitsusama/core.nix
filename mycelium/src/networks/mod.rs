@@ -47,7 +47,7 @@ pub use doubled::Doubles;
 pub use shape::Shape;
 
 pub(crate) use made::begun;
-pub use made::{FORMED, MOST_SUBJECTS, Reach, SUBJECT_MOST, read, read_here, read_roomed};
+pub use made::{FORMED, MOST_SUBJECTS, Reach, SUBJECT_MOST, read, read_here, read_on_worker};
 pub use made::{LIVE, LeadBy, TitleBy, subject_key, subjects};
 pub use shown::{cell, cells, network, overview};
 pub use subjects::Subjects;

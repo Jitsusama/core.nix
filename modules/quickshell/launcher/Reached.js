@@ -4,6 +4,8 @@
 // catalogueRunWalked). Apart from the launcher, so tests/catalogue.qml
 // holds it in Qt's own engine; Catalogue.js, beside it, is full.
 .pragma library
+.import "Catalogue.js" as Catalogue
+.import "../Operators.js" as Operators
 
 // Whether what's held (`held`, its steps' steady ids) ends on the place,
 // all of `ids` deep. A place can refuse its step, as Passwords does while
@@ -24,6 +26,37 @@ function reached(held, ids) {
 // every check passing (a council, 2026-12-14).
 function weighed(act, command) {
     return [{ undo: act.undo, costly: act.costly, leaves: act.leaves ?? "", command }];
+}
+
+// Whether a row is done only with his own Return, so the catalogue says
+// so and neither walk from outside does it unasked (Launcher.qml's
+// onlyHis): read of the act its Return does (`returns`), by the word the
+// row shows, by what d would ask before under the command the act is
+// `named` by (as Catalogue.js's named gives it, `how.table` the key
+// language's), by what it ends, `how.off` saying it is :set's no form of
+// an option whose off ends what it holds, and by `sure`, the mark of the
+// row a step shows to ask him to be sure. Return there does it since
+// stepping in was the asking, and a walk steps in for him; an ending act
+// that says its undo is passed by d, since u puts it back, and a walk
+// keeps nothing for u. A folder's Clear and a device's Disconnect It
+// were each done from outside so (a council, 2026-12-14). An act the
+// vocabulary names no command for is still weighed by its word alone.
+function hisAlone(row, named, how) {
+    const act = row?.returns ?? row;
+    return Catalogue.disruptive(row) || asksSure(act, named)
+        || Operators.asks(weighed(act, named.command), how.table)
+        || Catalogue.endsSomething(act, named, how.off);
+}
+
+// Whether an act is the row a step shows to ask him to be sure: one
+// marked `sure` that isn't a choice answering what was asked (the
+// language's :answer). A choice is marked so too, since stepping into
+// what asks was the asking, but its act refuses a walk in its own words,
+// which say what works and open nothing on his screen: held his alone,
+// a session's choice opened his launcher at any program's asking and
+// told the walk only that it was ready (this change's gate, 2026-12-14).
+function asksSure(act, named) {
+    return act.sure === true && named.command !== "answer";
 }
 
 // Why an act walked from outside wasn't done, from what the launcher was

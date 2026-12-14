@@ -308,9 +308,45 @@ fn rent_unread_says_too_that_the_samples_were_not_taken_in() {
     );
 }
 
+// Samples that weren't taken in this pass leave the hours kept before
+// saying their rent: read, so not marked, with its twenty hours, its
+// month and its rate as the pass before said them, and why the
+// samples weren't taken in beside them. Marked unread there, a month
+// of kept hours went unsaid the moment the samples' path couldn't be
+// read.
+#[test]
+fn samples_not_taken_in_leave_the_kept_hours_saying_their_rent_unmarked() {
+    let dir = tempfile::tempdir().expect("a folder is made");
+    let renting = renting_at(&dir.path().join("samples.jsonl"));
+    let (history, zone) = (History::memory(), Zone::utc());
+    for minutes in [40.0, 25.0, 10.0] {
+        add(&renting.samples, line(minutes, "RUNNING").as_bytes());
+    }
+    let opens = "The samples weren't taken in this pass, so nothing new is counted: ";
+    let said = |renting: &Renting| {
+        let rent = pass(&history, Some(renting), &zone, NOW).expect("rent is said");
+        let untaken = rent.notes.iter().filter(|note| note.starts_with(opens));
+        (
+            (rent.unread, rent.hours.len(), untaken.count()),
+            (round(rent.month), rent.rate.map(round)),
+        )
+    };
+    assert_eq!(
+        (said(&renting), said(&renting_at(dir.path()))),
+        (
+            ((false, 20, 0), (1.75, Some(3.5))),
+            ((false, 20, 1), (1.75, Some(3.5)))
+        ),
+        "rent over samples not taken in was marked unread, lost the hours kept before, \
+         or didn't say why beside them"
+    );
+}
+
 // The end of why is cut by letters, never bytes, and marked as cut,
 // and why that fits is said whole: a path may hold letters of more
-// than one byte, which a cut by bytes would count short or split.
+// than one byte, which a cut by bytes would count short or split. Why
+// of just the most letters said is whole and unmarked, and one letter
+// more is cut by that one and marked.
 #[test]
 fn the_end_of_why_is_cut_by_letters_and_marked_only_when_cut() {
     let long = "é".repeat(WHY) + "fin";
@@ -324,6 +360,17 @@ fn the_end_of_why_is_cut_by_letters_and_marked_only_when_cut() {
         ),
         (WHY + 1, true, true, "short"),
         "why wasn't cut to its last letters and marked, or why that fits was cut: {cut}"
+    );
+    let (fits, over) = ("é".repeat(WHY), "é".repeat(WHY + 1));
+    let cut = ending(&over);
+    assert_eq!(
+        (
+            ending(&fits) == fits,
+            cut.chars().count(),
+            cut.starts_with('…')
+        ),
+        (true, WHY + 1, true),
+        "why of just the most letters was cut or marked, or one letter more wasn't: {cut}"
     );
 }
 

@@ -56,11 +56,12 @@ impl<'a> Session<'a> {
         )
     }
 
-    /// Its own address, the first its presence names, or none: none too
-    /// where that first has no address's shape, since one it only lists
-    /// after is a weaker claim (cells.rs) and may be another session's
-    /// own, which it would then be keyed, shown and closed as. The first
-    /// of the same list `addresses` reads, so it's always one of those.
+    /// The address it goes by, the first its presence names: its quest's
+    /// where one is loaded, which sessions of one quest share, so only
+    /// `id` tells those apart. None where that first has no address's
+    /// shape: one listed after is a weaker claim (cells.rs) and may be
+    /// another's own, which it would be keyed, shown and closed as. The
+    /// first of the list `addresses` reads, so always one of those.
     pub fn address(self) -> &'a str {
         self.listing()
             .first()
@@ -274,7 +275,7 @@ impl<'a> Session<'a> {
             .presence()
             .and_then(|presence| presence.get("hosted"))
             .is_some_and(|hosted| !matches!(hosted, Value::Null | Value::Bool(false)));
-        let id = self.said("session").unwrap_or("");
+        let id = self.id();
         let plain = !id.is_empty() && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-');
         if hosted && plain {
             format!("pi-hosted.{id}")

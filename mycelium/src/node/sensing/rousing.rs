@@ -43,7 +43,7 @@ use crate::wake::Parked;
 use crate::wire::Draft;
 
 /// The longest a wake is put off by its draw.
-const DRAWN_WITHIN: Duration = Duration::from_secs(30);
+pub(super) const DRAWN_WITHIN: Duration = Duration::from_secs(30);
 
 /// The least time between two wakes of one cell.
 const WOKEN_APART: Duration = Duration::from_secs(120);

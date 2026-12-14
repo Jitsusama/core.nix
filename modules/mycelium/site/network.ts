@@ -101,8 +101,22 @@ function unknownWords(name: string): string {
   return `No network is named ${brief(name, SAID.rest)}.`;
 }
 
+/**
+ * What the foot says of a network held by `name` that the node, having
+ * said its networks, tells of none by. Nothing while it tells of one, with
+ * none held, or before it has said them, when one may yet be told.
+ */
+function untoldWords(
+  networks: readonly Network[] | null | undefined,
+  name: string | null,
+): string | undefined {
+  const told = networks ?? null;
+  const stands = told === null || name === null || told.some((each) => each.name === name);
+  return stands ? undefined : unknownWords(name);
+}
+
 /** What the foot says as the network is let go, which a screen reader hears. */
 const NETWORK_LET_GO = "No network held.";
 
 export type { Holding, Network };
-export { holdingOf, NETWORK_LET_GO, networksOf, networkWords, ownOf, unknownWords };
+export { holdingOf, NETWORK_LET_GO, networksOf, networkWords, ownOf, unknownWords, untoldWords };

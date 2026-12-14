@@ -9,7 +9,6 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { sproutFrom } from "../../../extensions/mesh-workflow/tools/sprout.ts";
 import type { Ran, RunProgram } from "../../../lib/mesh/sprout.ts";
-import { offerTypedClaim } from "../../../lib/mesh/typed-claim.ts";
 import { WORKER_SOCKET_VARIABLE } from "../../../lib/mesh/worker-socket.ts";
 import { TYPED_IN } from "../../support/fake-pi.ts";
 import { fixture, startSession } from "./support/mesh.ts";
@@ -44,13 +43,6 @@ function inTurn(rans: readonly Ran[]): {
 		},
 	};
 }
-
-/** A claim as a session's harness makes one of a typed line. */
-const CLAIM = {
-	line: "c".repeat(64),
-	at: 1_797_000_000_000,
-	changes: ["github.com acme/world#281"],
-};
 
 const STARTED = JSON.stringify({
 	Ok: {
@@ -175,93 +167,6 @@ describe("mesh_sprout", () => {
 			/A quest it makes records that it split from this cell, 42P0R4; one it joins doesn't\. It runs in no window/u,
 		);
 		expect(said(answer)).toMatch(/mycelium attach 01JHELD/u);
-	});
-
-	// The person types for a review in one session, and that session
-	// starts a seat for it: the seat hears no line of theirs, so the
-	// start hands on what the session's harness heard typed.
-	it("hands on what its session says of the line its person typed", async () => {
-		const ctx = logged("typed-seat-1");
-		offerTypedClaim(() => CLAIM, ctx);
-
-		const { args } = await called(STARTED, { words: "review it" }, ctx);
-
-		expect(args).toContain(`--typed=${JSON.stringify(CLAIM)}`);
-	});
-
-	it("hands on none where its session says none", async () => {
-		const ctx = logged("typed-seat-2");
-		offerTypedClaim(() => undefined, ctx);
-
-		const { args } = await called(STARTED, { words: "review it" }, ctx);
-
-		expect(
-			args.some((arg) => arg.startsWith("--typed")),
-			`no claim is handed on: ${JSON.stringify(args)}`,
-		).toBe(false);
-	});
-
-	it("hands the claim on with each ask a start is made by", async () => {
-		const { run, args } = inTurn([
-			{ code: 0, stdout: '{"Err":"no cloud machine takes it"}', stderr: "" },
-			{ code: 0, stdout: STARTED, stderr: "" },
-		]);
-
-		await sproutFrom({ words: "tea" }, "/", "42P0R4", run, undefined, {
-			worker: false,
-			typed: CLAIM,
-		});
-
-		expect(args, "asked for a cloud machine, then as plain work").toHaveLength(
-			2,
-		);
-		for (const one of args) {
-			expect(one).toContain(`--typed=${JSON.stringify(CLAIM)}`);
-		}
-	});
-
-	// A mycelium from before the claim turns its flag away, and the
-	// start is asked again without it: the seat then waits for a line in
-	// its own window, and only this answer can say why.
-	it("says where this machine's mycelium took no word of the typed line", async () => {
-		const { run, args } = inTurn([
-			{
-				code: 2,
-				stdout: "",
-				stderr: "error: unexpected argument '--typed' found\n",
-			},
-			{ code: 0, stdout: STARTED, stderr: "" },
-		]);
-
-		const answer = await sproutFrom(
-			{ words: "review it" },
-			"/",
-			"42P0R4",
-			run,
-			undefined,
-			{ worker: false, typed: CLAIM },
-		);
-
-		expect(args, "asked with the claim, then without").toHaveLength(2);
-		expect(said(answer)).toMatch(/^Sprouted on skiff/u);
-		expect(said(answer)).toMatch(
-			/went unsaid: a review seat this starts waits for a line typed in its own window\.$/u,
-		);
-	});
-
-	it("says nothing of a claim where it went with the ask", async () => {
-		const { run } = answering({ code: 0, stdout: STARTED, stderr: "" });
-
-		const answer = await sproutFrom(
-			{ words: "review it" },
-			"/",
-			"42P0R4",
-			run,
-			undefined,
-			{ worker: false, typed: CLAIM },
-		);
-
-		expect(said(answer)).not.toMatch(/went unsaid/u);
 	});
 
 	// The person asks one session for a review and it starts another

@@ -38,7 +38,11 @@ with `wake` naming the wake file of the one hold the kernel shows the
 connection's process below here, where it shows one, so the session
 is listed as held there and a node that relayed its start finds its
 starter. A presence's own `wake` is never taken, since the presence
-proves nothing. It lets the presence go as the connection closes,
+proves nothing. It says `byNode`, `true`, of each presence it keeps
+so, and of one it kept for a parked hold as a node started since
+takes it up, whatever the presence said of that: this machine's
+node presents the session itself, so the presence goes when that
+node's process does. It lets the presence go as the connection closes,
 unless the connection's process ran below a hold the node still
 keeps, as found when it last presented: a hold starts its program
 again in place, as the same session on a new connection, so there the
@@ -632,11 +636,19 @@ know there as it takes `"unknown"`. Where the book's line keeps who
 the node that relayed the start said asked it (a start's `asked`,
 kept of its maker's relay alone), the answer says it too, as
 `"asked": {"by": "person" | {"cell": "<address>"}, "at":
-<milliseconds>, "words": "<hash>", "from": "<machine>"}`: `by`, `at`
-and `words` as that node said them, `at` by its own clock, and `from`
-the machine that said so, the one that made this one. It is there
-to tell a seed by, so it is left out of a start whose line keeps
-no hash of one. Where that
+<milliseconds>, "words": "<hash>", "surface": "<word>", "from":
+"<machine>"}`: `by`, `at` and `words` as that node said them, `at`
+by its own clock, `surface` only where that node proved which of
+the person's surfaces asked (a start's `asked`, The Socket), and
+`from` the machine that said so, the one that made this one. It is
+there to tell a seed by, so it is left out of a start whose line
+keeps no hash of one. Of the person's sprout this node counted
+itself and proved the surface of, the answer says `asked` too, with
+that `surface` and no `from`, since no other machine said so. Of
+every other start this node counted it says none: who asked alone
+is the book's word for the person, above, and too little to tell a
+session by; such a session reads `asked_of` where its line keeps
+how the asking hold stood, below. Where that
 line keeps how the hold its start was asked from stood (a start's
 `asked`, The Socket), the answer says that apart, as
 `"asked_of": {"address": "<address>", "at": <milliseconds>,
@@ -658,9 +670,10 @@ person. `typed` is never answered without `asked_of`. Beside them
 it says `"behind": true`, a key of its own, where the asking session
 said the person is behind it, as the line keeps it: that session's
 word alone too, which proves nothing of a person, left out where it
-said nothing, and never answered without `asked_of`. Of a sprout
-this node counted itself the answer says `asked_of` and no `asked`,
-which stays its maker's word alone. Each is the
+said nothing, and never answered without `asked_of`. Of a cell's
+sprout this node counted itself the answer says `asked_of` and no
+`asked`, which it says of a start it counted only with a surface
+it proved, above. Each is the
 hold's first start's, and the node says it only until the hold may
 have begun another program by a road the node sees. A process below
 the hold's program may ask the node to name what the hold starts

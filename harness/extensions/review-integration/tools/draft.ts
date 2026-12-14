@@ -34,12 +34,10 @@ import {
 	targetKey,
 	type Verdict,
 } from "../../../lib/core/review/index.ts";
-import { asItStands } from "../../../lib/core/review/posting/as-shown.ts";
 import { sessionCwd } from "../../../lib/core/session/index.ts";
 import { draftDir, reviewEngine } from "../engine.ts";
-import { type ReadSays, saidOnRead } from "../posting.ts";
+import { saidOnRead } from "../posting.ts";
 import { anchorLabel, GLYPH, readSaysLine } from "../render.ts";
-import { noteDrafted, noteShown } from "../typed.ts";
 import { decideFinding } from "./draft-decide.ts";
 import { walkFixes } from "./draft-fixes.ts";
 import { planOrPublish, publishStack } from "./draft-publish.ts";
@@ -112,7 +110,7 @@ function isEmpty(draft: ReviewDraft): boolean {
 }
 
 /** `answer`, with what a read says of posting on its change after it. */
-function withLine(answer: Answer, posting: ReadSays): Answer {
+function withLine(answer: Answer, posting: string): Answer {
 	return {
 		...answer,
 		content: [...answer.content, { type: "text", text: readSaysLine(posting) }],
@@ -169,8 +167,6 @@ export async function runDraft(
 			// without opening it: once, since after them it isn't empty.
 			const begun = isEmpty(reopened);
 			const answer = await act(reopened);
-			// From here a word of theirs to post may be about it.
-			if (!isEmpty(reopened)) noteDrafted(ctx, reopened.state.id);
 			if (!begun || isEmpty(reopened)) return answer;
 			const posting = await saidOnRead(bound, ctx);
 			return posting ? withLine(answer, posting) : answer;
@@ -183,8 +179,7 @@ export async function runDraft(
 		try {
 			if (params.action === "open" || params.action === "show") {
 				// Said as the draft opens, so it is written from its first
-				// line for the person alone, or toward a publish where an
-				// ask of theirs may reach its change.
+				// line for the person alone.
 				const posting = await saidOnRead(bound, ctx);
 				const lines = draftLines(draft);
 				return say(posting ? `${lines}\n${readSaysLine(posting)}` : lines, {
@@ -292,12 +287,8 @@ export async function runDraft(
 
 			if (params.action === "render") {
 				const document = draft.render();
-				// What the person's word to post reaches is what was shown:
-				// what a publish sends, first, where a window that paints
-				// only the top of a long answer still holds it; the document;
-				// and the head it was shown against.
-				const read = await bound?.proposal().catch(() => null);
-				noteShown(ctx, asItStands(draft.state, read?.headCommit));
+				// What a publish sends, first, where a window that paints
+				// only the top of a long answer still holds it.
 				return say(
 					`${GLYPH.document} ${renderSends(draft.state)}\n\n${document.markdown}`,
 				);

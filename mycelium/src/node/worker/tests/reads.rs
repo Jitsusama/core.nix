@@ -37,7 +37,7 @@ mod words;
 /// below its program 4242, another lane's beside it, and one of tern's.
 /// Its node said it started 5e551011 in the fence `said` names, if any.
 pub(super) fn worker_machine(dir: &Path, said: Option<&str>) -> Shared<Memory> {
-    room_below(dir, said, Some(P4242))
+    worker_below(dir, said, Some(P4242))
 }
 
 /// Says, in `dir`'s stand-in for `/proc`, that this process started
@@ -52,7 +52,7 @@ pub(super) fn started(dir: &Path, ticks: u64) {
 
 /// [`worker_machine`], with this process below `program`: 4242 is the program of
 /// 5e551011, 4343 of b0b0d1ce, and none is in no hold.
-pub(super) fn room_below(dir: &Path, said: Option<&str>, program: Option<u32>) -> Shared<Memory> {
+pub(super) fn worker_below(dir: &Path, said: Option<&str>, program: Option<u32>) -> Shared<Memory> {
     let store = Memory::default();
     store.start_here("01a1", presence("01a1", "4UHC5Q"), true);
     let mut another = presence("01b2", "OTHER1");
@@ -676,11 +676,11 @@ async fn a_process_that_took_a_senders_number_marks_no_hold_strict() {
 #[tokio::test]
 async fn the_hold_that_reads_is_the_one_the_asking_process_runs_in() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let nowhere = room_below(dir.path(), Some("\"fence\""), None);
+    let nowhere = worker_below(dir.path(), Some("\"fence\""), None);
     let why = refused(&nowhere, json!("Sessions")).await;
     assert!(why.contains("runs in no hold"), "below no hold: {why}");
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let beside = room_below(dir.path(), Some("\"fence\""), Some(P4343));
+    let beside = worker_below(dir.path(), Some("\"fence\""), Some(P4343));
     let said = dir.path().join("held").join("b0b0d1ce.fenced");
     fs::write(&said, "\"strict\"").expect("its fence is said");
     fs::set_permissions(&said, fs::Permissions::from_mode(0o600))

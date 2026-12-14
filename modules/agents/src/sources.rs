@@ -320,8 +320,11 @@ impl Inputs {
     /// most once a second, what Joel asks and all that's heard just after
     /// at once, and a window, a file or an inbox that moved at once too.
     /// The loop's own weighing, the floor told of the making it lets
-    /// run, here so that it's run as the loop runs it.
-    pub fn weighed(
+    /// run, here so that it's run as the loop runs it. The loop asks it
+    /// of the places (watching.rs's `weighed`), which answer their
+    /// searches with it, so nothing outside the crate can weigh a turn
+    /// and leave a search waiting.
+    pub(crate) fn weighed(
         &mut self,
         said: Vec<Heard>,
         (still, floor): (&mut Still, &mut Floor),
@@ -717,7 +720,7 @@ fn took<T: PartialEq>(held: &mut T, now: T) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use std::collections::HashMap;
     use std::fs;
     use std::sync::mpsc;
@@ -730,7 +733,7 @@ mod tests {
     use crate::reopen::Kept;
     use crate::talks::Talk;
 
-    fn paths_in(folder: &Path) -> Paths {
+    pub(crate) fn paths_in(folder: &Path) -> Paths {
         Paths {
             spend: folder.join("collection.json"),
             budgets: folder.join("budgets.json"),

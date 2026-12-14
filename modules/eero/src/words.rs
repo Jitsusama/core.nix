@@ -228,7 +228,7 @@ const SAID: &[(&str, &[&str])] = &[
     ),
     ("verb:eero:speedtest", &["note", "testing"]),
     ("eero:sqm", &["note"]),
-    (rows::MAP, &["note"]),
+    (rows::MAP, &["note", "quiet"]),
 ];
 
 /// The things whose glyph a row wears.

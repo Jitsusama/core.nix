@@ -19,7 +19,7 @@ import { Glide } from "./glide.ts";
 import { actedOn, LET_GO, Pointer } from "./held.ts";
 import { hearKeys } from "./keymap.ts";
 import type { Now } from "./model.ts";
-import { holdingOf, NETWORK_LET_GO, networkWords, ownOf, unknownWords } from "./network.ts";
+import { holdingOf, NETWORK_LET_GO, networkWords, ownOf, untoldWords } from "./network.ts";
 import { Outlining } from "./outlining.ts";
 import { element, footStands, frameOf, mapParts, markAt, windowChanges } from "./page.ts";
 import { Placing } from "./placing.ts";
@@ -152,6 +152,12 @@ function sayNear(): void {
 
 /** Draws the page as it stands: its foot, and the map or the outline in its place. */
 function draw(arrived = false): void {
+  // A network the node tells of no more, or never did, is let go and said to be none.
+  const ended = untoldWords(now?.networks, network);
+  if (ended !== undefined) {
+    [network, note] = [null, ended];
+    addressing.says(open, network);
+  }
   sayFoot();
   const { places, frame } = placing;
   if (now === undefined || web === undefined || places === undefined || frame === undefined) {
@@ -247,11 +253,9 @@ function takeNetwork(name: string): void {
   showOutline(false);
   network = name;
   const held = holding();
-  network = held === undefined ? null : name;
-  [cursor, last, open] = [held?.lead ?? null, undefined, null];
-  note = held === undefined ? unknownWords(name) : "";
+  [cursor, last, open, note] = [held?.lead ?? null, undefined, null, ""];
   addressing.says(open, network);
-  // A view fitted to no marks is the whole web.
+  // A view fitted to no marks is the whole web, which a name let go as it is drawn keeps.
   hands.fit(held?.own ?? []);
   draw();
 }

@@ -1,9 +1,12 @@
-//! Waking a parked session by its holder's wake file, and what is
-//! said where the folder of holds that file lies in is there and
-//! can't be read.
+//! Waking a parked session by its holder's wake file, which steers
+//! wake none, and what is said where the folder of holds that file
+//! lies in is there and can't be read.
 
 use std::path::Path;
 use std::{fs, io};
+
+use jiff::Timestamp;
+use serde_json::{Map, Value};
 
 use crate::hold;
 
@@ -12,6 +15,46 @@ use crate::hold;
 /// none of them is taken as gone. One that isn't there holds none.
 pub(super) fn shut(folder: &Path) -> bool {
     fs::symlink_metadata(folder).is_ok() && !hold::can_be_read(folder)
+}
+
+/// Whether a node wakes no session already parked for a steer saying
+/// `body`, as of `now`: a park whose `at` reads as a time no later than
+/// `now`, which asks what is already so. A park dated ahead of `now`
+/// could take hold at a later start, so the node wakes for it; so it
+/// does for one whose `at` reads as no time here, since its reader may
+/// read a time there, and for a pause and a stop, since either may say
+/// no time.
+pub(super) fn asleep(body: &Map<String, Value>, now: Timestamp) -> bool {
+    let at = body.get("at").and_then(Value::as_str);
+    body.get("act").and_then(Value::as_str) == Some(super::PARK)
+        && at.is_some_and(|at| at.parse().is_ok_and(|at: Timestamp| at <= now))
+}
+
+impl super::Steer {
+    /// Whether it leaves a parked session asleep as of now ([`asleep`]).
+    #[must_use]
+    pub fn leaves_asleep(&self) -> bool {
+        asleep(&self.body, Timestamp::now())
+    }
+}
+
+/// Whether `path` counts as a steer waiting unread as of `now`: a JSON
+/// file not still being written under a dotted name, but a park a
+/// node wakes no parked session for ([`asleep`]). One that can't be
+/// read, or holds no JSON object, counts.
+pub(super) fn waits(path: &Path, now: Timestamp) -> bool {
+    let whole = |name: &str| !name.starts_with('.');
+    let left_asleep = |said: Vec<u8>| {
+        serde_json::from_slice::<Map<String, Value>>(&said).is_ok_and(|body| asleep(&body, now))
+    };
+    path.is_file()
+        && path.extension().is_some_and(|ext| ext == "json")
+        && path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(whole)
+        // One that can't be read counts, since what it asks can't be told.
+        && !fs::read(path).is_ok_and(left_asleep)
 }
 
 /// Wakes the session whose wake file is `file`, for the steer left for

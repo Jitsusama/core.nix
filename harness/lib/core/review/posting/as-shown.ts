@@ -49,20 +49,3 @@ export function asItStands(state: Marked, head?: string): DraftAsShown {
 		...(head === undefined ? {} : { head }),
 	};
 }
-
-/**
- * Whether a draft shown against the head `shown` now stands on
- * another: both read, and not the same. A head either reading could
- * not tell says nothing.
- */
-export function headMoved(shown?: string, now?: string): boolean {
-	return shown !== undefined && now !== undefined && shown !== now;
-}
-
-/** What is said where a review goes on a later head than it was shown against. */
-export const MOVED = {
-	/** To the person, after what is being posted. */
-	told: ". Commits were pushed to it since it was shown.",
-	/** To the session, after what was posted. */
-	said: " Commits were pushed to the change after the draft was shown, and the review went on the newer head.",
-};
