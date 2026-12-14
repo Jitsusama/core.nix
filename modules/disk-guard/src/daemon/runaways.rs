@@ -269,9 +269,12 @@ fn adopt_the_unrecorded(
 
 /// The record of `sample`, frozen in `unit`: its disk the fullest it has a
 /// file open on, which says when it's thawed, or on none thawed at once.
-/// A disk nothing has measured ranks over every band: taken for the
-/// healthy one it starts as, it lost to a roomy disk beside it, and
-/// the writer was thawed onto a disk that may be full.
+/// A disk nothing has measured ranks over a roomy one: taken for the
+/// healthy one it starts as, it lost to that one, and the writer was
+/// thawed at once onto a disk that may be full. It ranks under one
+/// known short of room, the stronger word of the two: held for the
+/// unmeasured one, the writer was thawed as soon as that one read
+/// roomy, onto the disk known to be full, and never frozen again.
 pub(super) fn taken_as_frozen(
     processes: &Path,
     watched: &BTreeMap<u64, Watched>,
@@ -281,9 +284,10 @@ pub(super) fn taken_as_frozen(
 ) -> Frozen {
     let open = |(disk, _): &(&u64, &Watched)| writes_on(processes, sample.pid, **disk);
     let disks = watched.iter().filter(open);
-    let fullest = disks.max_by_key(|(_, disk)| {
-        let known = disk.known_band();
-        (known.is_none(), known)
+    let fullest = disks.max_by_key(|(_, disk)| match disk.known_band() {
+        Some(short) if short >= Band::NearlyFull => (2, Some(short)),
+        None => (1, None),
+        roomy => (0, roomy),
     });
     let path = fullest.map(|(_, disk)| disk.path.clone());
     Frozen {
