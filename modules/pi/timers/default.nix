@@ -120,10 +120,15 @@ in
     # doing. Most of what it holds as it reads them is the logs' own
     # pages, charged to the unit: at 4 GiB it gives those back itself
     # rather than leaving the machine to reclaim them from everything
-    # else, which stalled other work each morning. What it can't give
-    # back is far under 5 GiB, with no swap to hide in, so a run past
-    # that is one gone wrong, and its day shows in the next morning's
-    # report as the day before.
+    # else, which stalled other work each morning. Node reads those two
+    # marks as the machine's memory and would allow itself a heap of
+    # about 2 GiB, which is what a morning's run holds, so its heap is
+    # said: 3 GiB, under the first mark, so that a run that outgrows it
+    # ends on node's own word. What else it can't give back has no swap
+    # to hide in and ends it at 5 GiB; between the marks a run is only
+    # slowed, so half an hour ends that. A run ended any of these ways
+    # writes no report for its morning, and the next reads the same
+    # week of logs.
     systemd.user.services.pi-measure = {
       Unit = {
         Description = "Writes the pi harness's daily measure";
@@ -131,21 +136,21 @@ in
       };
       Service = {
         Type = "oneshot";
-        ExecStart = "${lib.getExe pkgs.nodejs} ${measure}";
+        ExecStart = "${lib.getExe pkgs.nodejs} --max-old-space-size=3072 ${measure}";
         Slice = "background.slice";
         MemoryHigh = "4G";
         MemoryMax = "5G";
         MemorySwapMax = 0;
+        TimeoutStartSec = "30min";
       };
     };
     systemd.user.timers.pi-measure = {
       Unit.Description = "Writes the pi harness's measure every morning";
       Timer = {
-        # Seven past, and up to ten minutes on, so it never starts on a
-        # tenth minute, where the timers that run every five, ten and
-        # fifteen minutes all start at once.
+        # Seven past, within ten seconds: between the marks where the
+        # timers that run every five, ten and fifteen minutes start.
         OnCalendar = "*-*-* 06:07:00";
-        RandomizedDelaySec = "10min";
+        AccuracySec = "10s";
         # A morning slept through runs once the machine wakes.
         Persistent = true;
       };
