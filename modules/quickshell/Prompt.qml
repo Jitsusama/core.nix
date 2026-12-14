@@ -527,13 +527,15 @@ Item {
     // opens, with no change or half-pressed key left from before, and a
     // modal line opens on the find, so typing finds at once. That find is
     // a fresh /, going down, whatever way the last one opened went. Given
-    // `staying`, a mode it stands in already, it stays there, as a card that
-    // landed in normal does when it's filled (WakeTurns.takenIn).
+    // `staying`, the mode it stands in, it stays there, as a card that landed
+    // in normal does when it's filled (WakeTurns.takenIn); given any other,
+    // or none, it opens on the find.
     function take(staying) {
         changes = [];
         findsBack = false;
         standing = QueryKeys.rest();
-        mode = staying ? staying : typingMode;
+        if (staying !== mode)
+            mode = typingMode;
         input.forceActiveFocus();
         woken();
     }

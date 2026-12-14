@@ -5054,9 +5054,13 @@ Scope {
         talkPicked = -1;
         noteKeys();
     }
+    // How many times the line's mode has turned, for the check that a fill
+    // landing in normal turns it no more than the landing its card made.
+    property int modeTurned: 0
     Connections {
         target: prompt
         function onModeChanged() {
+            root.modeTurned += 1;
             root.readSelectedActions();
             // The foot's room starts again for each mode, which changes
             // what it draws, so the glance never gives way to keys a mode
@@ -12367,6 +12371,8 @@ Scope {
             // The line's mode, find, insert or normal, and where its caret
             // is, between letters on a line and on one in normal.
             mode: prompt.mode,
+            // How many times that mode has turned since the shell started.
+            turned: root.modeTurned,
             // What leads the line, the find's / at every depth, and its hue
             // by the theme's role, and a held thing's glyph after it.
             sigil: prompt.cellMark,
@@ -13726,7 +13732,11 @@ Scope {
         // spent: its own fill took the place and the landing before
         // opening, and any other way in never fills, so they would send a
         // later kept opening's fill into a place, or onto a row, it never
-        // asked for.
+        // asked for. The landing is read first, for the mode the keys are
+        // taken in further down (WakeTurns.takenIn): read there, it was
+        // spent already, and a fill that landed in normal took the find
+        // and turned back all the same (a council, 2026-12-14).
+        const landing = landsOnFill;
         openInto = "";
         landsOnFill = null;
         markOpen(open);
@@ -13919,7 +13929,7 @@ Scope {
             tall = sizedFor(homeFound ? matches : homeKept);
             // Before niri hands over the keys, so the first one lands. A
             // fill that lands in normal takes them there (WakeTurns.takenIn).
-            prompt.take(WakeTurns.takenIn(fillOpening, landsOnFill, prompt.mode));
+            prompt.take(WakeTurns.takenIn(fillOpening, landing, prompt.mode));
             lap("keys");
             // The gutter as wide as every place's.
             gutterDigits = leastDigits;
