@@ -6,7 +6,7 @@
 
 use super::*;
 
-mod surface;
+pub(super) mod surface;
 
 /// Keeps what `skiff` logs from here on in memory, and answers what
 /// reads it whole.

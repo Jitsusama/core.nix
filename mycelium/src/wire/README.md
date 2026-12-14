@@ -31,6 +31,9 @@ What `../wire.rs` keeps apart from itself for its length:
 - `starts_act.rs`: what a node's book of starts is asked to do.
 - `taking.rs`: the starts a carry would ask, as a node is asked
   whether it would take them.
+- `tell.rs`: a steer as a socket is asked for it, which is the
+  session it is for, what is said to it, and what its asker says of
+  the asking.
 - `tests/`: cases of `../wire.rs` kept apart from it for its length.
 - `typed.rs`: what a session asking a start says the person typed
   to it, and how that word is read.

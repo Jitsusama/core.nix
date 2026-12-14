@@ -156,7 +156,7 @@ impl<S: Store> Shared<S> {
             // Said whether the sprout starts or not: what is proved
             // is its asker, and a word dropped is dropped either way.
             if let Some(surface) = &surface {
-                said!("{}", surface.line());
+                said!("{}", surface.line("sprout"));
             }
             (
                 surface.and_then(super::asker::surface::Read::proved),
