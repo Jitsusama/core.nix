@@ -619,7 +619,17 @@ def states() -> list[dict[str, object]]:
 # presence, which no session here does. Said whole, so an ask that changes is
 # answered as no lines at all and the walk says so, rather than passing on a
 # list nobody asked for.
-WANTS = ["kind", "since", "said", "asked", "ask.look", "ask.choices", "ask.raised"]
+WANTS = [
+    "kind",
+    "since",
+    "said",
+    "asked",
+    "ask.look",
+    "ask.choices",
+    "ask.raised",
+    "ask.allowOther",
+    "ask.recommended",
+]
 FIELDS = ["here", "presence.strip", "presence.looks", "events"]
 LINES = [*FIELDS, *(f"wants.{field}" for field in WANTS)]
 
