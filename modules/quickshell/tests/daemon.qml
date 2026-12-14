@@ -1008,8 +1008,8 @@ ShellRoot {
             what: "while the launcher listens the daemons' lines share the thread with the"
                 + " opening's own work: a line read once a run of either has taken its most is"
                 + " held with those read after it until the thread has rested as long as the run"
-                + " took, a tick at most, each heard in the order read in a turn of its own while"
-                + " the share is"
+                + " took, its wait said a tick at a time, each heard in the order read in a turn"
+                + " of its own while the share is"
                 + " spent, marked as heard from its reading and noted from its hearing, and none"
                 + " waits while the launcher doesn't listen",
             run: () => {
@@ -1021,13 +1021,15 @@ ShellRoot {
                 Hearing.linesTook(5, 105);
                 share.push(Hearing.linesWait(105));
                 Hearing.linesTook(3, 108);
-                share.push(Hearing.linesWait(108), Hearing.linesWait(115.5),
+                share.push(Hearing.linesWait(108), Hearing.linesWait(115.7),
                     Hearing.linesWait(116));
                 // One line of 20 ms is never cut short, and is rested from
-                // for a tick, 16 ms, the longest rest there is.
+                // for 20, its wait said a tick at a time; 9 ms of the
+                // opening's own work inside that rest ends it no sooner.
                 Hearing.linesTook(20, 136);
-                share.push(Hearing.linesWait(136), Hearing.linesWait(148),
-                    Hearing.linesWait(152));
+                share.push(Hearing.linesWait(136));
+                const charged = [Hearing.workTook(137, 146)];
+                share.push(Hearing.linesWait(146), Hearing.linesWait(156));
                 // Two short pieces with the loop let round between them,
                 // 2 ms apart here, are two runs, and neither is rested from;
                 // a third begun half a ms after the second joins its run.
@@ -1040,7 +1042,7 @@ ShellRoot {
                 // line read behind it rests as long. After 4 ms of it, a
                 // line of 4 begun a whole ms later is a run of its own,
                 // and one heard straight after that makes a run of 8.
-                const charged = [Hearing.workTook(200, 209)];
+                charged.push(Hearing.workTook(200, 209));
                 share.push(Hearing.linesWait(209), Hearing.linesWait(218));
                 charged.push(Hearing.workTook(300, 304));
                 Hearing.linesTook(4, 309);
@@ -1080,8 +1082,8 @@ ShellRoot {
                         .filter(span => span.name === "hearing a line from noted-child");
                 root.linesCharge = 0;
                 const noted = root.linesNoted;
-                return root.lineShare === "0 0 8 1 0 16 4 0 0 10 9 0 0 8 0 0 0 0; work charged "
-                    + "true true false"
+                return root.lineShare === "0 0 8 1 0 16 10 0 0 10 9 0 0 8 0 0 0 0; work charged "
+                    + "true true true false"
                     && root.linesAtOnce === "11 heard, 2 held"
                     && root.linesTold.map(told => told.n).join(" ") === "11 12 13"
                     && root.linesLeft.join(" ") === "2 1 0"
