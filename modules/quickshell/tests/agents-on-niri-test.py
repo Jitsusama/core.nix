@@ -463,8 +463,11 @@ def followed(shell: Shell, verb: str, said: str, *, quiet: bool = True) -> Json:
 
 
 # What a live cell's page ends with, its acts as the agents daemon serves them: one held here
-# has a window to go to, and the daemon was told of the realm's map.
-ACTS = ["Go To", "Talk", "Favourite", "Map", "Pause", "Close"]
+# has a window to go to, and the daemon was told of the realm's map. One that listens is
+# offered Park after Pause, since it has no turn to lose.
+ACTS = ["Go To", "Talk", "Favourite", "Map", "Pause", "Park", "Close"]
+# What every cell's page holds before the acts its standing gives it.
+ALWAYS = ["Go To", "Talk", "Favourite", "Map"]
 
 
 def into_page(shell: Shell, name: str) -> list[str]:
@@ -1373,6 +1376,74 @@ def test_a_found_cells_drawer_beside_the_one_drawn_comes_with_its_key(shell: She
              if (shown["drawer"] or {}).get("row") == row
              and not shown["drawer"].get("wanted")]  # fmt: skip
     assert not short, f"{names[1]}'s row was drawn before its drawer: {short}"
+
+
+def test_every_act_a_sessions_row_held_stands_on_its_cells_page_by_how_it_stands(
+    shell: Shell,
+) -> None:
+    """Each act today's row of a session held is on its cell's page, as its standing allows.
+
+    A session's row held its acts a step in and on its drawer's line; the places hold them
+    on its cell's page, so none is lost with the tree (B3QV1X: nothing he could read before
+    is lost; the seam's "Where Today's Acts Go"). One that listens is paused or parked, one
+    paused resumed, one busy paused or stopped, each closed; one parked is only woken,
+    which its own case holds. Carry Home is offered only on a cell another machine holds,
+    which no node here has, so the fixture's stand-in holds it (mycelium-places.qml).
+    """
+    for name, theirs in (
+        ("Listening Quest", ["Pause", "Park", "Close"]),
+        ("Paused Quest", ["Resume", "Close"]),
+        (ORCHESTRATING, ["Pause", "Stop", "Close"]),
+    ):
+        rows = into_page(shell, name)
+        acts = [*ALWAYS, *theirs]
+        assert rows[-len(acts) :] == acts, (name, rows)
+        # Each is worded, none a row drawn blank for want of its word.
+        assert "" not in rows, (name, rows)
+        shell.close_launcher()
+
+
+def test_a_listening_cells_park_on_its_page_lands_on_return_and_a_second_sends_it(
+    shell: Shell,
+) -> None:
+    """Park on a listening cell's page lands on Return, and a second Return parks it.
+
+    Parking ends its program to give back its memory until a message or a key wakes it, so
+    it's never done by the Return that found it. The node parks it by a steer, as it pauses
+    one. It's laid here and taken away after, since a cell parked stands dormant for every
+    case after this one.
+    """
+    lay("DROWSY", "Drowsy Quest", {"state": "listening", "busy": False})
+    inbox = STEER / "DROWSY"
+    try:
+        rows = into_page(shell, "Drowsy Quest")
+        assert rows[-len(ACTS) :] == ACTS, rows
+        shell.down_to("Park")
+        row = shell.showing()["selected"]
+        assert row["told"][:1] == ["\u21b5 park"], row
+        shell.send_key("ret")
+        shell.launcher_until(
+            lambda shown: (
+                shown["mode"] == "normal"
+                and (shown["selected"] or {}).get("told", [])[:1] == ["\u21b5 park"]
+                and not shown["landedFresh"]
+            )
+        )
+        assert not any(inbox.glob("*.json")), "the first Return parked the session"
+        shell.send_key("ret")
+        shell.launcher_until(lambda shown: not shown["open"])
+        deadline = time.monotonic() + 10
+        while not any(inbox.glob("*.json")):
+            assert time.monotonic() < deadline, "nothing reached the listening session's inbox"
+            time.sleep(0.1)
+        told = [json.loads(one.read_text()) for one in inbox.glob("*.json")]
+        assert [(one["act"], one["from"]) for one in told] == [("park", "joel")], told
+    finally:
+        for one in inbox.glob("*.json"):
+            one.unlink()
+        (PRESENCE / "drowsy.json").unlink(missing_ok=True)
+        shell.close_launcher()
+        left_the_node("s-drowsy")
 
 
 def test_a_paused_cells_resume_on_its_page_lands_on_return_and_a_second_sends_it(
@@ -6748,10 +6819,7 @@ def test_a_drawer_reads_an_answer_only_once_it_leads_with_it(shell: Shell) -> No
         # The daemon holds the answer, unread, before any stay is weighed.
         shell.launcher_until(lambda _: "answer" in agents_at_home(shell))
         shell.close_launcher()
-        shell.as_account(shell.ipc("collection", "agents"))
-        shell.launcher_ready()
-        shell.launcher_until(lambda shown: "Folding Quest" in shown["rows"])
-        shell.type_in("folds", selecting="Folding Quest")
+        found(shell, "folding", "Folding Quest")
         shell.launcher_until(
             lambda shown: drawn(shown) == (True, ["Needs You For"], LONG_ASK_DRAWN)
         )
@@ -7424,9 +7492,7 @@ def test_a_talk_to_an_asking_cell_shows_its_question_and_answers_it_from_return(
     inbox.mkdir(parents=True, exist_ok=True)
     steered = set(inbox.glob("*.json"))
     try:
-        shell.as_account(shell.ipc("collection", "agents"))
-        shell.launcher_ready()
-        shell.launcher_until(lambda shown: "Choosing Quest" in shown["rows"])
+        found(shell, "choosing", "Choosing Quest")
         shell.close_launcher()
         did = followed(shell, "talkTo", "CHOOSE")
         assert did["done"], did

@@ -488,9 +488,13 @@ def test_a_held_arrow_keeps_up_while_sessions_and_people_change(
             for step in ("Cells", "Moving"):
                 desktop.down_to(step)
                 desktop.step_in()
-            desktop.launcher_until(lambda shown: shown["held"] == ["agents", "Cells", "Moving"])
-            listed = desktop.showing()["count"]
-            assert listed >= LISTED, f"Moving lists {listed} cells, not the {LISTED} a list holds"
+            # Its rows come a round trip after the step, so they're waited for, not read at
+            # the frame the step lands.
+            desktop.launcher_until(
+                lambda shown: (
+                    shown["held"] == ["agents", "Cells", "Moving"] and shown["count"] >= LISTED
+                )
+            )
         for at in range(TURNS):
             turns.freeze(frozen=at % 2 == 1)
             turns.turn()
