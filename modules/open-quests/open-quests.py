@@ -62,8 +62,11 @@ didn't hold, or changed since, was written, however it came there and whatever d
 was given: one written, one moved in alone or in a folder of them, and one given another
 date or mode, which is shown once more. A file under no document's name is none, and a
 document taken away is none written. A folder of them that can't be listed goes by its
-own name and time, and a document that can't be asked after by its folder's time. No
-clock is asked, so a pass under a clock set wrong weighs as any does. The harness writes
+own name and time, and a document that can't be asked after by its folder's time, so
+each counts once as its folder is shut and once as it opens. No clock is asked whether a
+document was written. Whether a pass lists a quest is by its clock, so one that runs
+under a clock behind the last pass's keeps nothing anew of what a quest held: what it
+lists no pass after may, and the README's next write shows it once more. The harness writes
 no README that would say what it says already, as a second stamp of a day is, so a plan a
 session writes after it sat down moves the plan's file and no other: an end held from
 before its README's last write is weighed at every pass, and not only as the README is
@@ -71,11 +74,17 @@ written, while that write is inside the three weeks. Past them a pass could show
 for it, so the end stands unweighed until the README is next written, and what was
 written is found then: what a quest held is kept anew only by a pass that lists it as
 ended anew, so an end let go to where no pass lists it spends nothing. A quest let go with
-its README as it was is said once a pass, with the file that told. An end an earlier
-program kept with the time of its pass and nothing of what the quest held is weighed by
-that time: where nothing of the quest changed since, what it holds now is kept with it;
-where something did, or that time is ahead of the clock, it is let go where that lists
-the quest and weighed so again where not. One opened and ended again between
+its README as it was is said once a pass, with the file that told, however many they
+are. An end an earlier program kept with the time of its pass and nothing of what the
+quest held is weighed by that time, once: a document changed since, and every document
+of a folder changed since, is one the quest didn't hold, as all of them are where that
+time is ahead of the clock, and the rest is kept as held from then on. A folder changes
+as a document is taken out of it too, and as a file that is none is put in, so such an
+end is weighed more loosely than one kept with what the quest held, towards showing. An
+end no pass kept, as one whose record is lost or can't be read, is kept with all the
+quest holds as the pass finds it, listed or not: no time tells a document written after
+such an end from one a copy or a restore laid, so one written by hand past the three
+weeks and before that pass is not found. One opened and ended again between
 two passes, with no line and no document changed, is held so too: that second end is
 given up, and what the quest left is what it left before. Any
 other README written again lets go of the end, on the same day as on another: a line ticked
@@ -411,7 +420,7 @@ MOST_AHEAD_NAMED = 3
 # Of these a pass names every one: each has a file of its own that told.
 ANEW = (
     "an ended quest is shown as ended when its README was last written, which no write "
-    "of it since told, since it holds a document it didn't hold so as its end was kept"
+    "of it since told, since it holds a document that the record of its end doesn't hold so"
 )
 TOO_DEAR = "it alone takes over half the time a pass reads in, so none reads it until it changes"
 LINES_LEFT = "this pass went on too long to weigh every line said: those not got to are left out"
@@ -951,11 +960,13 @@ class Seen:
         self.was: Json = {}
         self.now: Json = {}
         # When each ended quest ended, by its folder, with the day its README named then,
-        # what it said, its times, when the pass that first kept it ran and what the quest
-        # held as a pass last listed it: a time and a day at the least, whatever program
-        # kept them.
+        # what it said, its times, what the quest held as a pass last took that and when
+        # that pass ran: a time and a day at the least, whatever program kept them.
         self.ended_was: dict[str, Json] = {}
         self.ended_now: dict[str, Json] = {}
+        # When the last pass that kept anything ran, by its clock, and when this one does.
+        self.last: float | None = None
+        self.ran: float | None = None
         # The ended quests whose README the system dates ahead of this pass's clock too.
         self.ahead: list[tuple[str, float]] = []
         # Those whose end this pass let go with their README as it was, each with what told.
@@ -968,6 +979,7 @@ class Seen:
             return
         with contextlib.suppress(OSError, ValueError, RecursionError):
             kept = json.loads(path.read_text(encoding="utf-8"))
+            self.last = moment(kept.get("at")) if isinstance(kept, dict) else None
             files = kept.get("files") if isinstance(kept, dict) else None
             if isinstance(files, dict) and kept.get("program") == self.program:
                 self.was = files
@@ -1039,9 +1051,12 @@ class Seen:
         where no kept end stands, unless the last pass saw the quest open, and where one
         stands that was kept under another day. Where the system's time is ahead of the
         clock as well, the pass's own time stands for this pass and is kept by none. What
-        the quest held is kept with its end, anew where no end was kept and where this
-        pass lists the quest as ended anew, and as it was kept otherwise: an end let go
-        to where no pass lists it is weighed by what the quest held before.
+        the quest held is kept with its end. It is taken anew where no end was kept,
+        listed or not: no time tells a document written after such an end from one a copy
+        or a restore laid. It is taken anew where this pass lists the quest as ended anew
+        too, unless the pass runs under a clock behind the last pass's: what such a pass
+        lists, no pass after may. Otherwise what was kept is: an end let go to where no
+        pass lists it is weighed by what the quest held before.
         """
         day = readme["fields"].get("updated", "")
         times = [readme["moved"], readme["changed"]]
@@ -1060,10 +1075,12 @@ class Seen:
                 at = min(at, day_over(day))
         elif not self.was_open(folder):
             at = min(at, day_over(day))
-        if kept is None or (not stood and at >= now - LEFT_FOR):
-            end["holds"] = held(folder)
+        behind = self.last is not None and now < self.last
+        if kept is None or (not stood and at >= now - LEFT_FOR and not behind):
+            end["holds"] = holdings(folder)
         else:
             end["seen"], end["holds"] = kept["seen"], had
+        self.ran = now
         if wrote <= now:
             self.ended_now[str(folder)] = {"at": at} | end
         else:
@@ -1082,9 +1099,10 @@ class Seen:
         nothing kept, and where that end is past the three weeks. An end kept with no
         word of what the README said stands only while the README names the day it was
         kept under. One kept with nothing of what the quest held, as an earlier program
-        kept it, is weighed by when that program's pass ran: where nothing changed since,
-        what the quest holds now is given to keep, and where something did and letting go
-        would show nothing, nothing is, so the next README written finds it.
+        kept it, is weighed once by when that program's pass ran: what that time can say
+        the quest held then is given to keep, all of it where nothing changed since and
+        none of it where the time is ahead of this pass's, so what it can't say is found
+        here where letting go shows it, and at the next README written where not.
         """
         same = kept["wrote"] == end["wrote"]
         had = kept["holds"]
@@ -1095,14 +1113,15 @@ class Seen:
         idle = same and (kept["at"] >= unkept or unkept < end["seen"] - LEFT_FOR)
         if idle and had is not None:
             return True, had
-        has = held(folder)
-        what = changed(had, has) if had is not None else changed_since(folder, has, kept, end)
-        if what is None:
-            return True, has if had is None else had
-        if idle:
-            return True, None
+        has = holdings(folder)
+        if had is None:
+            ahead = kept["seen"] > end["seen"]
+            had = {} if ahead else vouched(folder, has, kept["seen"])
+        new = changed(had, has)
+        if not new or idle:
+            return True, had
         if same:
-            self.anew.append(f"{folder.name} for {what}")
+            self.anew.append(f"{folder.name} for {new[0]}")
         return False, had
 
     def tell(self) -> None:
@@ -1151,7 +1170,12 @@ class Seen:
             for name, end in self.ended_was.items()
             if name not in self.ended_now and there(name)
         }
-        kept = {"program": self.program, "files": last | self.now, "ended": ended | self.ended_now}
+        kept = {
+            "program": self.program,
+            "files": last | self.now,
+            "ended": ended | self.ended_now,
+            "at": self.last if self.ran is None else self.ran,
+        }
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
             lay(self.path, json.dumps(kept).encode(), 0o600)
@@ -1232,10 +1256,11 @@ def moment(kept: object) -> float | None:
 def kept_end(kept: object) -> Json | None:
     """Give what a record holds of a quest's end where it is a time and a day, or nothing.
 
-    With them go what its README said then, its times, when the pass that first kept the
-    end ran and what the quest held. A record that holds none of them gives words no
-    README says, times no file has, the end itself for when it was kept, and nothing
-    for what the quest held.
+    With them go what its README said then, its times, what the quest held and when the
+    pass that last took that ran: a pass that lets an end go to where it lists nothing
+    carries both on. A record that holds none of them gives words no README says, times
+    no file has, the end itself for when that pass ran, and nothing for what the quest
+    held.
     """
     if not isinstance(kept, dict):
         return None
@@ -1298,13 +1323,16 @@ def changed_at(path: pathlib.Path) -> float | None:
         return None
 
 
-def held(folder: pathlib.Path) -> Json:
+def holdings(folder: pathlib.Path) -> Json:
     """Give what a quest holds that a pass would list, each with when it last changed.
 
     Each document by its name under the quest, and each folder of them that can't be
     listed, which may hold any. What a pass turns away by its name or its kind it lists
     no line of, and is none. A document that can't be asked after goes by when its
-    folder changed: nothing is written in a folder that can't be searched until it can.
+    folder changed: nothing is written in a folder that can't be searched until it is
+    opened, which changes it, as shutting it again does. Every end kept is weighed by
+    these names: a program that takes another folder or another name for a document,
+    or spells one otherwise, shows each ended quest that holds such a one once more.
     """
     found, _, unlisted = documents(folder)
     holds: Json = {str(path.relative_to(folder)): changed_at(path) for path in unlisted}
@@ -1314,31 +1342,32 @@ def held(folder: pathlib.Path) -> Json:
     return holds
 
 
-def changed(had: Json, has: Json) -> str | None:
-    """Give a document a quest holds that it didn't hold, or not as it is, or none."""
-    for name, at in has.items():
-        if name not in had or had[name] != at:
-            return str(name)
-    return None
+def changed(had: Json, has: Json) -> list[str]:
+    """Give the documents a quest holds that it didn't hold, or not as they are."""
+    return [str(name) for name, at in has.items() if name not in had or had[name] != at]
 
 
-def changed_since(folder: pathlib.Path, has: Json, kept: Json, end: Json) -> str | None:
-    """Give what of a quest changed since an earlier program's pass kept its end, or none.
+def vouched(folder: pathlib.Path, has: Json, since: float) -> Json:
+    """Give what of a quest's documents a time alone can say the quest held then.
 
-    That program kept the time of its pass and nothing of what the quest held, so a
-    document tells by its time, and a folder of them by its own, which moves as one is
-    put in it whatever times that one bears. A pass that ran after this one by the
-    clock tells nothing of what changed since, so all of it may have.
+    Where nothing was kept of what a quest held, a document tells by when the system
+    last changed it, and by when it changed the folder the document is in, which moves
+    as one is put in it whatever times that one bears. A folder moves as a document is
+    taken out too, and as a file that is none is put in, so by a time alone each of
+    those counts for every document of the folder, where an end kept with what the
+    quest held counts neither: looser, and towards showing.
     """
-    since = kept["seen"]
-    if since > end["seen"]:
-        return "a pass that kept its end under a clock ahead of this one"
-    folders = sorted({name.partition("/")[0] for name in has if "/" in name})
-    times = has | {name: changed_at(folder / name) for name in folders}
-    for name, at in times.items():
-        if at is None or at > since:
-            return str(name)
-    return None
+
+    def after(at: float | None) -> bool:
+        return at is None or at > since
+
+    folders = {name.partition("/")[0] for name in has if "/" in name}
+    moved = {name for name in folders if after(changed_at(folder / name))}
+    return {
+        name: at
+        for name, at in has.items()
+        if not after(at) and name.partition("/")[0] not in moved
+    }
 
 
 def day_over(day: str) -> float:
