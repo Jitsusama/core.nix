@@ -280,7 +280,7 @@ impl<S: Store> Shared<S> {
             return Some(held);
         }
         let seat = Self::seat_of(session).filter(|_| self.launches_as.is_some())?;
-        self.seats.sits(&session.id, seat).then_some(seat)
+        self.in_holds.sits(&session.id, seat).then_some(seat)
     }
 
     /// Whether `session`, one here, runs in a hold this node's book

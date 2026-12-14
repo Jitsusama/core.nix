@@ -14890,8 +14890,8 @@ onLinux {
         # src/node/worker/own.rs), so by the comments
         # read its seat is still told who asked it;
         # `names` and `first_of` of
-        # src/node/ended/seats.rs, which say whose the
-        # session is, were not read. What a cell is
+        # src/node/ended/sessions_held.rs, which say whose
+        # the session is, were not read. What a cell is
         # told of its quest gains the other living
         # sessions of the quest and the one that holds
         # its purpose (`forage_cells`; `doubles` of

@@ -54,12 +54,12 @@
 //! the command its hold starts next (`AgainOwn`), any session's, and
 //! the holder keeps it as the hold's command from its next start. So
 //! the node marks a hold as it finds it for such an ask, before
-//! anything of the naming is written ([`Seats::name`]), and no
+//! anything of the naming is written ([`SessionsHeld::name`]), and no
 //! command of a marked hold seats a session: what was seated there
 //! before stays, and nothing is moved there. A naming of the hold's
 //! own session again, and nothing more, marks none: the session its
 //! command names ([`names`]), or where that names none the seat
-//! taken first there ([`Seats::first_of`]). It is that session
+//! taken first there ([`SessionsHeld::first_of`]). It is that session
 //! started again in place, and moves nothing. A node whose seats
 //! can't be read knows of no mark, so it takes no hold's command as
 //! its starter's word and marks each hold it sees.
@@ -84,7 +84,7 @@
 //! 000016 F16). So the node keeps what each session last said in
 //! its seat, its presence's own word and not the node's keeping of
 //! it, and a hold's end is no word of its seat later than that
-//! ([`Seats::spoke_of`]): one that said nothing there since it left
+//! ([`SessionsHeld::spoke_of`]): one that said nothing there since it left
 //! is kept as having left.
 //!
 //! What this does not close: a session of another machine that a
@@ -129,7 +129,7 @@ const NAMING: [&str; 2] = ["--session", "--session-id"];
 
 /// A session's seat, as the file keeps it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-struct Seat {
+struct SessionHeld {
     session: String,
     hold: String,
     /// When the node took it as that hold's.
@@ -234,7 +234,7 @@ pub struct Hold<'a> {
 
 #[derive(Debug)]
 struct Kept {
-    seats: BTreeMap<String, Seat>,
+    sessions_held: BTreeMap<String, SessionHeld>,
     /// The holds whose program named the command they start next,
     /// each with when the node last knew of it, living or kept as
     /// ended, to within [`SEEN_EVERY`]. A marked hold the holder's
@@ -260,7 +260,7 @@ struct Kept {
 
 /// The seats a node keeps.
 #[derive(Debug)]
-pub struct Seats {
+pub struct SessionsHeld {
     kept: Mutex<Kept>,
     file: Option<PathBuf>,
     /// Held while the file is written, so two writes never cross: a
@@ -310,13 +310,13 @@ pub fn named_by(command: &[String]) -> Vec<&str> {
         .collect()
 }
 
-impl Seats {
+impl SessionsHeld {
     /// None kept, and kept in `file` from here on where one is named;
     /// `first` where no node here kept seats before.
     #[must_use]
     pub fn keeping_in(file: Option<PathBuf>, first: bool) -> Self {
         let kept = Kept {
-            seats: BTreeMap::new(),
+            sessions_held: BTreeMap::new(),
             named: BTreeMap::new(),
             live: BTreeSet::new(),
             claims: BTreeMap::new(),
@@ -367,10 +367,10 @@ impl Seats {
             return Ok(Self::keeping_in(Some(file), true));
         };
         let lines = || bytes.split(|byte| *byte == b'\n');
-        let mut seats = BTreeMap::<String, Seat>::new();
-        for one in lines().filter_map(|line| serde_json::from_slice::<Seat>(line).ok()) {
-            if (seats.get(&one.session)).is_none_or(|kept| kept.since <= one.since) {
-                seats.insert(one.session.clone(), one);
+        let mut sessions_held = BTreeMap::<String, SessionHeld>::new();
+        for one in lines().filter_map(|line| serde_json::from_slice::<SessionHeld>(line).ok()) {
+            if (sessions_held.get(&one.session)).is_none_or(|kept| kept.since <= one.since) {
+                sessions_held.insert(one.session.clone(), one);
             }
         }
         let mut named = BTreeMap::<String, jiff::Timestamp>::new();
@@ -379,7 +379,7 @@ impl Seats {
             *seen = one.seen.max(*seen);
         }
         let kept = Kept {
-            seats,
+            sessions_held,
             named,
             live: BTreeSet::new(),
             claims: BTreeMap::new(),
@@ -446,9 +446,9 @@ impl Seats {
     /// Whether the seat of `session` is a hold that lived here at
     /// the last look.
     #[must_use]
-    pub fn seat_lives(&self, session: &str) -> bool {
+    pub fn hold_lives(&self, session: &str) -> bool {
         let kept = self.lock();
-        (kept.seats.get(session)).is_some_and(|seat| kept.live.contains(&seat.hold))
+        (kept.sessions_held.get(session)).is_some_and(|held_in| kept.live.contains(&held_in.hold))
     }
 
     /// Takes in one look, at `now`: each of `found`, a session with the
@@ -492,9 +492,9 @@ impl Seats {
             // another time for it.
             let mut present = BTreeSet::new();
             for one in found {
-                let seat = kept.seats.get_mut(one.session);
-                if let Some(seat) = seat.filter(|seat| seat.hold == one.hold) {
-                    seat.spoke = one.spoke.or(seat.spoke);
+                let held_in = kept.sessions_held.get_mut(one.session);
+                if let Some(held_in) = held_in.filter(|held_in| held_in.hold == one.hold) {
+                    held_in.spoke = one.spoke.or(held_in.spoke);
                     present.insert(one.session.to_owned());
                 }
             }
@@ -506,17 +506,17 @@ impl Seats {
                     continue;
                 };
                 let trusted = !kept.named.contains_key(hold.id);
-                let seat = kept.seats.get_mut(one.session);
-                let unseated = seat.is_none();
-                if let Some(seat) = seat.filter(|seat| seat.hold == hold.id) {
-                    moved |= seat.hosted != one.hosted;
-                    seat.hosted = one.hosted;
+                let held_in = kept.sessions_held.get_mut(one.session);
+                let unheld = held_in.is_none();
+                if let Some(held_in) = held_in.filter(|held_in| held_in.hold == hold.id) {
+                    moved |= held_in.hosted != one.hosted;
+                    held_in.hosted = one.hosted;
                     continue;
                 }
                 let found_first = first && !one.left && began_in(one.session, hold.since);
-                let begins = unseated && (fresh(one.session, now) || found_first);
+                let begins = unheld && (fresh(one.session, now) || found_first);
                 if begins || (trusted && names(hold.command, one.session)) {
-                    let seat = Seat {
+                    let held_in = SessionHeld {
                         session: one.session.to_owned(),
                         hold: hold.id.to_owned(),
                         since: now,
@@ -525,8 +525,8 @@ impl Seats {
                         spoke: one.spoke,
                         left: None,
                     };
-                    kept.present.insert(seat.session.clone());
-                    kept.seats.insert(seat.session.clone(), seat);
+                    kept.present.insert(held_in.session.clone());
+                    kept.sessions_held.insert(held_in.session.clone(), held_in);
                     moved = true;
                 }
             }
@@ -547,8 +547,8 @@ impl Seats {
                 keep
             };
             kept.named.retain(|hold, seen| keeps(hold, seen));
-            kept.seats
-                .retain(|_, seat| keeps(&seat.hold, &mut seat.seen));
+            kept.sessions_held
+                .retain(|_, held_in| keeps(&held_in.hold, &mut held_in.seen));
             kept.unwritten |= moved;
             kept.claim(live, over);
         }
@@ -562,7 +562,7 @@ impl Seats {
     /// ([`super::every::Gone::spoke`]).
     #[must_use]
     pub fn spoke_of(&self, session: &str) -> Option<jiff::Timestamp> {
-        (self.lock().seats.get(session)).map(|seat| seat.spoke.unwrap_or(seat.since))
+        (self.lock().sessions_held.get(session)).map(|one| one.spoke.unwrap_or(one.since))
     }
 
     /// Takes in what one look, at `now`, saw of the leaving of each
@@ -587,14 +587,14 @@ impl Seats {
             let mut moved = false;
             let most = by(now, LEFT_WITHIN);
             for (session, leaving) in seen {
-                let Some(seat) = kept.seats.get_mut(*session) else {
+                let Some(one) = kept.sessions_held.get_mut(*session) else {
                     continue;
                 };
-                let spoke = seat.spoke.unwrap_or(seat.since);
-                let was = seat.left.take();
+                let spoke = one.spoke.unwrap_or(one.since);
+                let was = one.left.take();
                 let stands = was.as_ref().is_some_and(|went| went.until >= spoke);
                 let left = (leaving.beside.as_ref()).filter(|left| left.until >= spoke);
-                seat.left = match (left, &was) {
+                one.left = match (left, &was) {
                     (Some(left), Some(went)) if stands => Some(Went {
                         until: went.until,
                         to: went.to.clone().or_else(|| named(left.to.as_ref())),
@@ -606,7 +606,7 @@ impl Seats {
                     (None, Some(_)) if stands => was.clone(),
                     (None, _) => None,
                 };
-                moved |= seat.left != was;
+                moved |= one.left != was;
             }
             kept.unwritten |= moved;
         }
@@ -621,7 +621,7 @@ impl Seats {
     #[must_use]
     pub fn with_left(&self, session: &str, mut seen: Leaving) -> Leaving {
         let kept = self.lock();
-        let Some(went) = (kept.seats.get(session)).and_then(|seat| seat.left.as_ref()) else {
+        let Some(went) = (kept.sessions_held.get(session)).and_then(|one| one.left.as_ref()) else {
             return seen;
         };
         let said = seen.left.take();
@@ -636,14 +636,15 @@ impl Seats {
     /// Whether `hold` is the seat of `session`.
     #[must_use]
     pub fn sits(&self, session: &str, hold: &str) -> bool {
-        (self.lock().seats.get(session)).is_some_and(|seat| seat.hold == hold)
+        (self.lock().sessions_held.get(session)).is_some_and(|held_in| held_in.hold == hold)
     }
 
     /// The hold that is the seat of `session`, and whether it last
     /// said there that it is a conversation a host runs.
     #[must_use]
-    pub fn seat_of(&self, session: &str) -> Option<(String, bool)> {
-        (self.lock().seats.get(session)).map(|seat| (seat.hold.clone(), seat.hosted))
+    pub fn hold_of(&self, session: &str) -> Option<(String, bool)> {
+        (self.lock().sessions_held.get(session))
+            .map(|held_in| (held_in.hold.clone(), held_in.hosted))
     }
 
     /// Whether `hold` is the seat of `session` and of no other
@@ -653,8 +654,8 @@ impl Seats {
     #[must_use]
     pub fn sits_alone(&self, session: &str, hold: &str) -> bool {
         let kept = self.lock();
-        let mut its = (kept.seats.values()).filter(|seat| seat.hold == hold);
-        its.next().is_some_and(|seat| seat.session == session) && its.next().is_none()
+        let mut its = (kept.sessions_held.values()).filter(|held_in| held_in.hold == hold);
+        its.next().is_some_and(|one| one.session == session) && its.next().is_none()
     }
 
     /// The sessions whose seat `hold` is, less each conversation a
@@ -662,8 +663,9 @@ impl Seats {
     #[must_use]
     pub fn of(&self, hold: &str) -> Vec<String> {
         let kept = self.lock();
-        let its = (kept.seats.values()).filter(|seat| seat.hold == hold && !seat.hosted);
-        its.map(|seat| seat.session.clone()).collect()
+        let its =
+            (kept.sessions_held.values()).filter(|held_in| held_in.hold == hold && !held_in.hosted);
+        its.map(|one| one.session.clone()).collect()
     }
 
     /// The session whose seat `hold` was first, where the node took
@@ -677,10 +679,10 @@ impl Seats {
     #[must_use]
     pub fn first_of(&self, hold: &str) -> Option<String> {
         let kept = self.lock();
-        let mut its: Vec<&Seat> = (kept.seats.values())
-            .filter(|seat| seat.hold == hold)
+        let mut its: Vec<&SessionHeld> = (kept.sessions_held.values())
+            .filter(|held_in| held_in.hold == hold)
             .collect();
-        its.sort_by_key(|seat| seat.since);
+        its.sort_by_key(|one| one.since);
         let first = its.first()?;
         let alone = its.get(1).is_none_or(|next| next.since != first.since);
         (alone && !first.hosted).then(|| first.session.clone())
@@ -698,8 +700,8 @@ impl Seats {
             }
             kept.unwritten = false;
             let mut said = String::new();
-            for seat in kept.seats.values() {
-                said.push_str(&serde_json::to_string(seat).map_err(io::Error::other)?);
+            for one in kept.sessions_held.values() {
+                said.push_str(&serde_json::to_string(one).map_err(io::Error::other)?);
                 said.push('\n');
             }
             for (hold, seen) in &kept.named {
@@ -726,19 +728,22 @@ impl Kept {
     /// while its hold lives and names the session still, and while
     /// that hold is neither living nor kept as ended.
     fn claim(&mut self, live: &[Hold<'_>], over: &[&str]) {
-        let seats = &self.seats;
+        let sessions_held = &self.sessions_held;
         self.claims.retain(|session, hold| {
             let stands = match live.iter().find(|one| one.id == hold.as_str()) {
                 Some(one) => names(one.command, session),
                 None => !over.contains(&hold.as_str()),
             };
-            stands && seats.get(session).is_some_and(|seat| seat.hold != *hold)
+            stands
+                && sessions_held
+                    .get(session)
+                    .is_some_and(|held_in| held_in.hold != *hold)
         });
-        for seat in self.seats.values() {
+        for held_in in self.sessions_held.values() {
             let claims = (live.iter())
-                .find(|hold| hold.id != seat.hold && names(hold.command, &seat.session));
+                .find(|hold| hold.id != held_in.hold && names(hold.command, &held_in.session));
             if let Some(hold) = claims {
-                (self.claims).insert(seat.session.clone(), hold.id.to_owned());
+                (self.claims).insert(held_in.session.clone(), hold.id.to_owned());
             }
         }
     }
@@ -764,17 +769,17 @@ fn began_in(id: &str, since: &str) -> bool {
         .is_some_and(|(session, hold)| session.as_millisecond() >= hold.as_millisecond())
 }
 
-/// What `file` keeps of the seats ([`Seats::kept_in`]), or, where it
+/// What `file` keeps of the seats ([`SessionsHeld::kept_in`]), or, where it
 /// can't be read, none, not as the first here to keep them and
-/// trusting no hold's command ([`Seats::trusting_none`]), which the
+/// trusting no hold's command ([`SessionsHeld::trusting_none`]), which the
 /// log says.
 #[must_use]
-pub fn kept_in(file: &Path) -> Seats {
-    Seats::kept_in(file.to_path_buf()).unwrap_or_else(|error| {
+pub fn kept_in(file: &Path) -> SessionsHeld {
+    SessionsHeld::kept_in(file.to_path_buf()).unwrap_or_else(|error| {
         said!(
             "the seats of the holds here can't be read, so this node takes a session as a \
              hold's only as it sees it begin there, and notes no end of any other: {error}"
         );
-        Seats::keeping_in(Some(file.to_path_buf()), false).trusting_none()
+        SessionsHeld::keeping_in(Some(file.to_path_buf()), false).trusting_none()
     })
 }
