@@ -32,6 +32,8 @@ mod hypha;
 pub use hypha::{AskedBy, Document, FROM_ITS_START, Hypha, HyphaPiece, Kept, Piece};
 mod joined;
 pub use joined::{Afar, Joined};
+mod made_said;
+pub use made_said::{BY_LONGEST, MadeKept, MadeSaid, MadeWord};
 mod none_joined;
 pub use none_joined::NoneJoined;
 mod ran;
@@ -656,6 +658,9 @@ pub enum Request {
     /// As [`Self::Rooms`], by the word it is to have: answered in that
     /// word too ([`Response::AgentMachines`]).
     AgentMachines(AgentMachines),
+    /// What the program that made a machine did to it, said once at
+    /// the node's own socket ([`MadeSaid`]).
+    MadeSaid(MadeSaid),
     /// What the session asking, as the kernel and pi's records prove it,
     /// orchestrates by the node's record, changing nothing. Its own
     /// request, so a node too old to know it refuses it rather than
@@ -2473,6 +2478,8 @@ pub enum Response {
     },
     /// As [`Self::Rooms`], to a request by the word it is to have.
     AgentMachines(AgentMachinesNamed),
+    /// Whether a maker's word was kept, and why ([`MadeKept`]).
+    MadeSaid(MadeKept),
     /// Events follow, one per line.
     Watching,
     /// What moved follows, a line each time some of it does.
