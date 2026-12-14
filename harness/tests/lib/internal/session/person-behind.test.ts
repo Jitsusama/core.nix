@@ -4,6 +4,7 @@
  */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { type Host, installHost } from "../../../../lib/core/session/host.ts";
 import { automatedText } from "../../../../lib/internal/automated.ts";
 import {
 	personBehind,
@@ -140,6 +141,33 @@ describe("what a start writes to its log of what it was handed", () => {
 			startHandedFor([said("hello")], []),
 			startHandedFor([said("hello")], ["--session", "seat-1"]),
 		]).toEqual([{ files: false, later: [] }, undefined, undefined, undefined]);
+	});
+
+	// A pi host's command line is its own launch line. On 14 December
+	// each hosted log kept it as a start's first words, which plain pi's
+	// log never held, and the host's cases beside plain pi failed on it.
+	it("is a start that handed nothing in a pi host, whatever the host's own command line holds", () => {
+		const launch = '{"packageDir":"/opt/pi","stateDir":"/state"}';
+		const uninstall = installHost({
+			kind: "pi-durable",
+			key: "work-background",
+			owner: { pid: process.pid, startedAt: 1 },
+		} as unknown as Host);
+		const argv = process.argv;
+		process.argv = [...argv.slice(0, 2), launch];
+		try {
+			expect([startHandedFor([]), startHandedFor([said("hello")])]).toEqual([
+				{ files: false, later: [] },
+				undefined,
+			]);
+			expect(
+				personSpokeIn([said(launch)]),
+				"a line that reads as the host's launch line is still a line",
+			).toBe(true);
+		} finally {
+			process.argv = argv;
+			uninstall();
+		}
 	});
 });
 
