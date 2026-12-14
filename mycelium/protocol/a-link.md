@@ -4585,12 +4585,16 @@ Three seams shape a link:
   carried the end out hears the return. An end carried out with no
   link standing is named in the log as it goes, and its session's
   return is a new presence to the next link. A node that said an end
-  and has no link standing 20 seconds after that word has the end
-  carried out then, and its session's next try is a new presence; one
-  whose link stands by then, or dropped having said no end, has each
-  session its next link's `Have` leaves out held 60 seconds from that
-  `Have`, and their next try is no more than 30 seconds after it
-  listens, however long it was gone. The
+  of a session no `Have` had left out has it carried out 20 seconds
+  after that word where the link that heard it stands still, or
+  dropped and no link with the machine stands then, and its
+  session's next try is a new presence; a word that a session a
+  `Have` had left out ended moves nothing of the hold that `Have`
+  began. A node whose link dropped and is made anew inside those 20
+  seconds, or dropped having said no end, has each session the new
+  link's `Have` leaves out held 60 seconds from that `Have` while
+  that link stands, and their next try is no more than 30 seconds
+  after it listens, however long it was gone. The
   sessions a `Have` left out are said in one line once the last is
   settled, or as the link ends, with how many were still held then.
   While an end is

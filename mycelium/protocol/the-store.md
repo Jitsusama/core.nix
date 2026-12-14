@@ -1049,8 +1049,8 @@ node's first `Have` left out for 60 seconds, two turns of those 30,
 before it carries its end out. Until 14 December 2026 it held one 20
 seconds: a worker machine that read 50,000 messages for 28.8 seconds
 answered the try at 15 seconds after 29, so its rows ended there and
-came back, at each start of its node. A session whose end its node
-said before it went is held 20 seconds from that word still.
+came back, at each start of its node. How long a session whose end
+its node said before it went is held is said in A Link, below.
 
 One link at a time carries a machine's sessions into a store: it claims
 that machine first, by a lock in `~/.local/state/mycelium/claims/`. A
