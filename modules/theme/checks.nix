@@ -516,14 +516,14 @@ in
       ];
       home = account machine;
       colours = pkgs.writeText "osaka-jade-colours" (lib.concatLines (lib.attrValues osakaJade));
+      page = home.xdg.configFile."kitty/theme.conf".source;
+      # Said where the page isn't whole; a Flexoki Light that gained a picture
+      # would say it too, and this would want a theme without one.
+      clear = "Flexoki Light has no desktop picture, and its terminal's page isn't whole.";
     in
     pkgs.runCommandLocal "a-theme-changes-everything" { nativeBuildInputs = [ pkgs.ripgrep ]; } ''
       test ${lib.escapeShellArg home.jitsusama.theme.colours.background} = '#FFFCF0'
-      if ! grep -qx 'background_opacity 1' ${home.xdg.configFile."kitty/theme.conf".source}; then
-        echo "Flexoki Light, with no picture behind the desktop, doesn't keep its terminal's"
-        echo "page whole; if it has gained a picture, this wants a theme without one."
-        exit 1
-      fi
+      grep -qx 'background_opacity 1' ${page} || { echo ${lib.escapeShellArg clear}; exit 1; }
       $BASH ${./a-theme-changes-everything-test.sh} ${./a-theme-changes-everything.sh} ${colours}
       $BASH ${./a-theme-changes-everything.sh} ${colours} \
         ${home.home-files}/ ${home.home.sessionVariables.GLAMOUR_STYLE}
