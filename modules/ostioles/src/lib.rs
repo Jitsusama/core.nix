@@ -20,6 +20,7 @@ pub mod follows;
 pub mod held;
 pub mod interface;
 pub mod journal;
+pub mod show;
 pub mod socket;
 pub mod tries;
 

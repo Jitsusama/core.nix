@@ -30,7 +30,11 @@ onLinux {
   # can't be and watched anew once it can be, it answers on the socket
   # systemd hands
   # it, and it answers the examples the page of what an ostiole answers
-  # keeps of it as they read.
+  # keeps of it as they read. A show of a cell goes to a window already
+  # on it, else the one touched last, or the one named, and is said back
+  # as that window answered it; with none open it's refused, a window
+  # that ended is passed over, and one that says nothing is the only one
+  # tried.
   ostioles-holds-every-window-at-one-address = pkgs.callPackage ./package.nix { };
   # clippy finds nothing in the ostioles daemon, its tests included.
   ostioles-passes-clippy = passesClippy "ostioles-passes-clippy" (pkgs.callPackage ./package.nix { });

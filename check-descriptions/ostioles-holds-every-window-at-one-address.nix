@@ -11,5 +11,9 @@
   however many there are and a place is free only once its thread has ended, a name laid over
   and over is said to the journal once, a folder that can't be watched is said so for each reason
   it can't be and watched anew once it can be, it answers on the socket systemd hands it, and it
-  answers the examples the page of what an ostiole answers keeps of it as they read
+  answers the examples the page of what an ostiole answers keeps of it as they read; and a show
+  of a cell asked of it goes to a window already on the cell, else to the one touched last, or to
+  the one named, is said back as that window answered or refused it, is refused at once where no
+  window is open, passes over a window that ended, and tries no second window where the first
+  took it and said nothing
 ''

@@ -14,6 +14,12 @@
 //! answer; and, started as systemd starts it, it answers on the socket
 //! handed to it.
 //!
+//! And a show of a cell asked of it: with no window open it's refused;
+//! it goes to the window touched last, which then says the cell; a
+//! window already on the cell takes it instead; a window named takes it,
+//! and one named that isn't open is refused; what a window refuses is
+//! said in its own words; and it's passed on in a frame's time.
+//!
 //! The page of what an ostiole answers keeps examples beside it, each an
 //! ask and its answer (modules/portal/contract/asks.jsonl). Those of the
 //! one address are asked of the daemon here and must be answered as they
@@ -26,7 +32,9 @@
 //! its process and a window that ends is a process that ended. It serves
 //! through daemon-serve, as an ostiole does, one `window` record at the
 //! socket of its own number in the folder it's told, and takes one ask no
-//! ostiole does, `says`, by which a case moves what it says of itself.
+//! ostiole does, `says`, by which a case moves what it says of itself. A
+//! show it takes as an ostiole does: it says the cell from then, and
+//! answers as shown, or refuses in the words it was started with.
 
 use std::fs::File;
 use std::os::unix::net::UnixListener;
@@ -40,6 +48,7 @@ use daemon_serve::asks::Domain;
 use daemon_serve::serve::{self, Shared};
 use ostioles::MOST;
 use serde_json::{Value, json};
+use test_pace::Timed;
 
 /// The case that is a window standing in, run only as another starts it.
 const STANDING_IN: &str = "a_window_standing_in";
@@ -54,6 +63,10 @@ const SAYS: &str = "OSTIOLES_TEST_SAYS";
 /// Names the process a window standing in names its socket and its key
 /// for, where that is to be another's than its own.
 const NAMED_FOR: &str = "OSTIOLES_TEST_NAMED_FOR";
+
+/// Names the refusal a window standing in answers every show with, its
+/// code and its words as JSON; one told none takes each show.
+const REFUSES: &str = "OSTIOLES_TEST_REFUSES";
 
 /// A window as its own socket's hello names it.
 const WINDOW: Domain = Domain {
@@ -78,18 +91,33 @@ fn a_window_standing_in() {
     let says = std::env::var(SAYS).expect("a window standing in is told what it says");
     let says = serde_json::from_str(&says).expect("what it says is JSON");
     let record = Arc::new(Mutex::new(said_first(process, &says)));
+    let refuses: Option<Value> = std::env::var(REFUSES)
+        .ok()
+        .map(|refusal| serde_json::from_str(&refusal).expect("what it refuses with is JSON"));
     // What serves its record, which its own ask reaches once it's made.
     let serving: Arc<OnceLock<Arc<Shared>>> = Arc::default();
     let own = {
         let (serving, record) = (Arc::clone(&serving), Arc::clone(&record));
         Box::new(move |said: &Value| {
-            if said["ask"] != "says" {
-                return None;
-            }
-            let mut record = record.lock().expect("its record is held");
-            laid_over(&mut record, &said["fields"]);
-            serving.get()?.change(vec![record.clone()], json!({}));
-            Some(json!({"said": true}))
+            let answer = match said["ask"].as_str()? {
+                "says" => {
+                    let mut record = record.lock().expect("its record is held");
+                    laid_over(&mut record, &said["fields"]);
+                    serving.get()?.change(vec![record.clone()], json!({}));
+                    json!({"said": true})
+                }
+                "show" => {
+                    if let Some(refusal) = &refuses {
+                        return Some(json!({"error": refusal}));
+                    }
+                    let mut record = record.lock().expect("its record is held");
+                    let shown = took(&mut record, &said["address"]);
+                    serving.get()?.change(vec![record.clone()], json!({}));
+                    json!({"shown": shown})
+                }
+                _ => return None,
+            };
+            Some(answer)
         })
     };
     let shared = Shared::new(WINDOW, own);
@@ -120,6 +148,13 @@ fn laid_over(record: &mut Value, fields: &Value) {
     for (field, value) in fields.as_object().into_iter().flatten() {
         record[field] = value.clone();
     }
+}
+
+/// Has `record` say the cell at `address` as the one its window shows,
+/// and answers what a window says of a show it took.
+fn took(record: &mut Value, address: &Value) -> Value {
+    record["shows"] = json!({"address": address, "session": null, "name": null, "machine": null});
+    json!({"window": record["key"], "terminal": record["terminal"], "state": "shown"})
 }
 
 /// What an ostiole on the cell at `address` says of itself, touched
@@ -156,25 +191,40 @@ impl Window {
     /// A window opened in `windows` that says `says` of itself, once its
     /// socket is there.
     fn open(windows: &Path, says: &Value) -> Window {
-        Window::started(windows, says, None)
+        Window::started(windows, says, None, None)
     }
 
     /// A program that is no window of `process`'s, which lays a socket
     /// in `windows` under that process's number and says `says` there
     /// under its key.
     fn posing_as(windows: &Path, process: u32, says: &Value) -> Window {
-        Window::started(windows, says, Some(process))
+        Window::started(windows, says, Some(process), None)
     }
 
-    fn started(windows: &Path, says: &Value, posing_as: Option<u32>) -> Window {
+    /// A window opened as `open` opens one, which answers every show
+    /// with `refusal`.
+    fn refusing(windows: &Path, says: &Value, refusal: &Value) -> Window {
+        Window::started(windows, says, None, Some(refusal))
+    }
+
+    fn started(
+        windows: &Path,
+        says: &Value,
+        posing_as: Option<u32>,
+        refusal: Option<&Value>,
+    ) -> Window {
         let mut command = Command::new(std::env::current_exe().expect("this test has a path"));
         command
             .args([STANDING_IN, "--exact", "--ignored", "--quiet"])
             .env(WINDOWS, windows)
             .env(SAYS, says.to_string())
+            .env_remove(REFUSES)
             .stdout(Stdio::null());
         if let Some(process) = posing_as {
             command.env(NAMED_FOR, process.to_string());
+        }
+        if let Some(refusal) = refusal {
+            command.env(REFUSES, refusal.to_string());
         }
         let child = command.spawn().expect("a window standing in starts");
         let named = posing_as.unwrap_or(child.id());
@@ -308,6 +358,41 @@ impl Running {
         let records = said["records"].as_array().cloned().unwrap_or_default();
         let key = |record: &Value| record["key"].as_str().unwrap_or_default().to_owned();
         records.iter().map(key).collect()
+    }
+
+    /// The daemon's answer to a show of the cell at `address`, in the
+    /// window `named` where one is.
+    fn shows(&self, address: &str, named: Option<&str>) -> Value {
+        let mut asked = json!({"id": 1, "ask": "show", "address": address});
+        if let Some(named) = named {
+            asked["window"] = json!(named);
+        }
+        self.daemon.client().ask(&asked)
+    }
+
+    /// The keys of the windows the daemon lists as showing the cell at
+    /// `address`.
+    fn showing(&self, address: &str) -> Vec<String> {
+        let said = self
+            .daemon
+            .client()
+            .ask(&json!({"id": 1, "ask": "list", "kind": "window"}));
+        let records = said["records"].as_array().cloned().unwrap_or_default();
+        let on = |record: &&Value| record["shows"]["address"] == address;
+        let key = |record: &Value| record["key"].as_str().unwrap_or_default().to_owned();
+        records.iter().filter(on).map(key).collect()
+    }
+
+    /// Two windows open and listed, the one touched earlier on the cell
+    /// K7QF2M and the one touched later, listed first, on B3QV1X.
+    fn with_two_windows(&self) -> (Window, Window) {
+        let earlier = Window::open(&self.windows(), &on("K7QF2M", 5000));
+        let later = Window::open(&self.windows(), &on("B3QV1X", 7000));
+        let both = [later.key(), earlier.key()];
+        until("the two windows were never listed, the later first", || {
+            self.listed() == both
+        });
+        (earlier, later)
     }
 }
 
@@ -757,5 +842,119 @@ fn the_pages_examples_of_the_one_address_are_answered_as_they_read() {
         answered,
         ["hello", "every window open, each as it says itself"],
         "the examples of the one address that were asked"
+    );
+}
+
+#[test]
+fn a_show_with_no_window_open_is_refused() {
+    let running = Running::start("show-none");
+
+    let said = running.shows("R8ZT4C", None);
+
+    assert_eq!(said["error"]["code"], "no-window", "{said}");
+}
+
+#[test]
+fn a_show_goes_to_the_window_touched_last_which_then_says_the_cell() {
+    let running = Running::start("show-touched-last");
+    let (_earlier, later) = running.with_two_windows();
+
+    let said = running.shows("R8ZT4C", None);
+
+    assert_eq!(
+        said["shown"],
+        json!({"window": later.key(), "terminal": 4242, "state": "shown"}),
+        "what the window touched last answered: {said}"
+    );
+    until("the window shown the cell never said it alone", || {
+        running.showing("R8ZT4C") == [later.key()]
+    });
+}
+
+#[test]
+fn a_window_already_on_the_cell_takes_its_show() {
+    let running = Running::start("show-on-the-cell");
+    let (earlier, _later) = running.with_two_windows();
+
+    let said = running.shows("K7QF2M", None);
+
+    assert_eq!(
+        said["shown"]["window"],
+        json!(earlier.key()),
+        "the window on the cell, though another was touched since: {said}"
+    );
+    assert_eq!(
+        running.showing("K7QF2M"),
+        [earlier.key()],
+        "the cell was shown in a second window"
+    );
+}
+
+#[test]
+fn a_show_naming_a_window_goes_to_it() {
+    let running = Running::start("show-named");
+    let (earlier, _later) = running.with_two_windows();
+
+    let said = running.shows("R8ZT4C", Some(&earlier.key()));
+
+    assert_eq!(
+        said["shown"]["window"],
+        json!(earlier.key()),
+        "the window named, though another was touched since: {said}"
+    );
+    until("the window named never said the cell alone", || {
+        running.showing("R8ZT4C") == [earlier.key()]
+    });
+}
+
+#[test]
+fn a_show_naming_a_window_not_open_is_refused() {
+    let running = Running::start("show-named-not-open");
+    let (_earlier, _later) = running.with_two_windows();
+
+    let said = running.shows("R8ZT4C", Some("window:1"));
+
+    assert_eq!(
+        said["error"]["code"], "no-window",
+        "two windows are open, and neither is the one named: {said}"
+    );
+}
+
+#[test]
+fn what_a_window_refuses_is_said_in_its_own_words() {
+    let running = Running::start("show-refused");
+    let refusal = json!({"code": "no-cell", "message": "its node holds no cell at R8ZT4C"});
+    let window = Window::refusing(&running.windows(), &on("K7QF2M", 5000), &refusal);
+    until("the window was never listed", || {
+        running.listed() == [window.key()]
+    });
+
+    let said = running.shows("R8ZT4C", None);
+
+    assert_eq!(said["error"], refusal, "the window's own refusal: {said}");
+}
+
+#[test]
+fn a_show_is_passed_on_in_a_frames_time() {
+    // A frame at sixty a second, which is what the daemon may add to a
+    // press: it holds the windows already, so a show is one connection
+    // made and one line each way.
+    const A_FRAME: Duration = Duration::from_millis(16);
+    let running = Running::start("show-in-a-frame");
+    let (_earlier, later) = running.with_two_windows();
+    let mut client = running.daemon.client();
+
+    let asked = Timed::start();
+    let said = client.ask(&json!({"id": 1, "ask": "show", "address": "R8ZT4C"}));
+
+    assert!(
+        asked.within(A_FRAME),
+        "a show passed to its window {}",
+        asked.said(A_FRAME)
+    );
+    assert_eq!(
+        said["shown"]["window"],
+        json!(later.key()),
+        "and it was the window touched last that took it: {said}"
     );
 }
