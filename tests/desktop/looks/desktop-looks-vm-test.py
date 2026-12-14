@@ -871,8 +871,7 @@ def orchestrators_page(desktop: Desktop, shot: str) -> None:
         lambda shown: (
             shown["drawer"]["shown"]
             and shown["drawer"]["title"] == title
-            # The eyebrow opens with the cell's own address, which is what says the drawer
-            # is this cell's; where it runs follows it.
+            # The eyebrow opens with the cell's address, which says whose drawer this is.
             and shown["drawer"]["eyebrow"].startswith(address)
             and shown["drawer"]["facts"] == ["Spent Today"]
             and shown["drawer"]["values"] == ["$3.10"]
