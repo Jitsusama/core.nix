@@ -317,21 +317,32 @@ pub(super) mod tests {
         move |_| said.to_owned()
     }
 
-    /// A reader that answers `said` only once its `Sender` says so or
-    /// is dropped, or by itself after [`HELD`].
+    /// A reader that reads as `reads` does only once its `Sender` says
+    /// so or is dropped, or by itself after [`HELD`].
+    pub(in crate::declared) fn held_as<R>(
+        reads: impl Fn(&Path) -> R + Clone + Send + 'static,
+    ) -> (
+        mpsc::Sender<()>,
+        impl Fn(&Path) -> R + Clone + Send + 'static,
+    ) {
+        let (lets_go, waits) = mpsc::channel::<()>();
+        let waits = Arc::new(Mutex::new(waits));
+        let reader = move |file: &Path| {
+            let _ = (waits.lock().expect("its own")).recv_timeout(HELD);
+            reads(file)
+        };
+        (lets_go, reader)
+    }
+
+    /// A reader that answers `said` only once it is let go, as
+    /// [`held_as`] holds one.
     fn held(
         said: &'static str,
     ) -> (
         mpsc::Sender<()>,
         impl Fn(&Path) -> String + Clone + Send + 'static,
     ) {
-        let (lets_go, waits) = mpsc::channel::<()>();
-        let waits = Arc::new(Mutex::new(waits));
-        let reader = move |_: &Path| {
-            let _ = (waits.lock().expect("its own")).recv_timeout(HELD);
-            said.to_owned()
-        };
-        (lets_go, reader)
+        held_as(answering(said))
     }
 
     /// A keeper that read `FILE` as `one` in time, and when it did.
@@ -545,6 +556,59 @@ pub(super) mod tests {
         assert_eq!(
             keeper.kept(Path::new(FILE)).map(String::as_str),
             Some("two")
+        );
+    }
+
+    // A reader that judges otherwise where nothing is known of a file
+    // is told the two apart: a reading given up on with none kept is
+    // not known, and no file that declares nothing.
+    #[test]
+    fn a_file_whose_reading_is_given_up_with_none_kept_isnt_known() {
+        let (lets_go, silent) = held_as(Raw::of);
+        let mut keeper = Keeper::new();
+        let known = known_of(
+            &mut keeper,
+            Path::new(FILE),
+            silent,
+            AT_ONCE,
+            Instant::now(),
+        );
+        assert_eq!(
+            known,
+            Err(NotKnown),
+            "a file that gave no answer, none of it kept, isn't known"
+        );
+        drop(lets_go);
+    }
+
+    // A file that isn't there answered: it is known, and declares
+    // nothing.
+    #[test]
+    fn a_file_that_isnt_there_is_known_to_declare_nothing() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let file = folder.path().join("declared.json");
+        let known = known_of(&mut Keeper::new(), &file, Raw::of, PATIENT, Instant::now());
+        assert_eq!(
+            known,
+            Ok(None),
+            "a file not there is known to declare nothing"
+        );
+    }
+
+    // And one that declares is known by what it declares.
+    #[test]
+    fn a_file_that_declares_is_known_by_what_it_declares() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let file = folder.path().join("declared.json");
+        let declared = serde_json::json!({
+            "reach": ["harbour"], "outlives": [], "costs_money": true, "taints": []
+        });
+        std::fs::write(&file, declared.to_string()).expect("the configuration is written");
+        let known = known_of(&mut Keeper::new(), &file, Raw::of, PATIENT, Instant::now());
+        assert_eq!(
+            known.map(|declared| declared.map(|declared| (declared.reach, declared.costs_money))),
+            Ok(Some((vec!["harbour".to_owned()], true))),
+            "a file that answered is known by what it declares"
         );
     }
 }
