@@ -14,3 +14,6 @@ a module of it, with its helpers.
   sessions they are of. One past them is held back and counted, the
   count said once in ten minutes, and is said once it may be where
   its session stands still.
+- `short.rs`: a reading that came up short. It lets no session go,
+  however long ago its line was said or readings have lacked it, and
+  a full table has no place again while readings come up short.
