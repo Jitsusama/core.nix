@@ -334,9 +334,10 @@ fn tables(history: &History) -> Result<(), String> {
 /// A file read before that the history no longer knows is read again
 /// from its start, and `say` is told so once the forgetting is kept,
 /// as it is of one emptied or gone, with what of the last sample
-/// stands to pass over what was counted (`place.rs`). One begun with
-/// no place kept, under no last sample that reads, is said by the
-/// pass that takes a line of it.
+/// stands to pass over what was counted (`place.rs`). That line claims
+/// no count; a first sample taken under no last sample that reads is
+/// said as it is taken, since what was counted before is then counted
+/// again.
 /// Only a plain file is read: the path is opened without waiting and
 /// what was opened is asked what it is, so a pipe there, which would
 /// wait for its writer and with it the whole watch, is never waited on;
@@ -386,8 +387,7 @@ fn took(
     let mut last: Option<Sample> = history
         .meta(LAST)
         .and_then(|line| serde_json::from_str::<Sample>(&line).ok());
-    let (read, unplaced) =
-        place::resumed(history, &mut file, length, (&renting.samples, now), say)?;
+    let read = place::resumed(history, &mut file, length, (&renting.samples, now), say)?;
     if kept(ANEW).is_some_and(|until| length < until) {
         history.set_meta(ANEW, &length.to_string())?;
     }
@@ -403,9 +403,7 @@ fn took(
         None if full && !gained.is_empty() => gained.len(),
         None => return Ok(0),
     };
-    if unplaced {
-        place::begins(history, (&renting.samples, now), say);
-    }
+    let recounts = place::recounts(history, now);
     // A reading from the file's start goes on, over as many passes as it
     // takes, until the length the file had as it began is passed.
     let until = if read == 0 {
@@ -440,6 +438,9 @@ fn took(
             let before = last
                 .as_ref()
                 .and_then(|last| Some((parse(&last.at)?, last)));
+            if recounts && before.is_none() {
+                say(place::recount(&renting.samples));
+            }
             match before {
                 Some((then, _)) if at <= then => continue,
                 Some((then, before)) if at - then <= UNSEEN => {
@@ -673,11 +674,11 @@ const HOURS_ALONE: &str = "No last sample is kept, though hours counted are, so 
                            of now: the next sample read takes its place, and a file read from \
                            its start is counted again.";
 
-/// What they say where no last sample is kept and the hours can't be
-/// asked: not that no sample was read, which is a history that
-/// counted nothing.
+/// How they open where no last sample is kept and the hours can't be
+/// asked, before the end of why: not that no sample was read, which
+/// is a history that counted nothing.
 const HOURS_UNREAD: &str = "No last sample is kept, and whether hours counted are couldn't be \
-                            read, so nothing is said of now.";
+                            read, so nothing is said of now: ";
 
 /// What the figures leave out or rest on, a sentence each, of the last
 /// sample counted, or where none speaks of now, why ([`unlisted`]).
@@ -717,7 +718,7 @@ fn notes(
         notes.push(match hours {
             Ok(false) => unlisted(kept, ahead, met),
             Ok(true) => HOURS_ALONE.to_owned(),
-            Err(_) => HOURS_UNREAD.to_owned(),
+            Err(error) => format!("{HOURS_UNREAD}{}.", ending(&error)),
         });
         return notes;
     };
