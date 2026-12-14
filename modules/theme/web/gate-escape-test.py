@@ -422,15 +422,19 @@ LEFT = {
         ANOTHER,
     ),
     "a modal dialog whose form holds a tip that holds a control named parentNode": (
-        '<dialog id="keys"><form><h2>Keys</h2>'
-        + f'<div id="tip" popover><p>A tip</p>{NAMED}</div></form></dialog>',
+        (
+            '<dialog id="keys"><form><h2>Keys</h2>'
+            f'<div id="tip" popover><p>A tip</p>{NAMED}</div></form></dialog>'
+        ),
         AS_A_SHEET + THEN_A_TIP,
         "",
         ANOTHER,
     ),
     "a popover whose form names two controls shadowRoot": (
-        '<div id="keys" popover><form><h2>Keys</h2>'
-        + '<input name="shadowRoot"><input name="shadowRoot"></form></div>',
+        (
+            '<div id="keys" popover><form><h2>Keys</h2>'
+            '<input name="shadowRoot"><input name="shadowRoot"></form></div>'
+        ),
         AS_A_CARD,
         "",
         "",
