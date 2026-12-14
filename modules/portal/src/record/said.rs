@@ -172,7 +172,8 @@ mod tests {
             "that the talk before is in no log here changes the first line",
         );
         let missing = format!("Missing : {MISSING}");
-        assert_eq!(said(&page), [&missing, "Person e5: Run the gate."]);
+        let lines = [&missing, "Person e5: Run the gate."];
+        assert_eq!(said(&page), lines, "what is said of the talk before");
         let unread = Said::Failed(Why::Unread("its log was cut short".to_owned()));
         assert!(
             !page.says(unread),
@@ -191,7 +192,7 @@ mod tests {
             page.says(Said::Newest(anew)),
             "a talk said anew changes the page"
         );
-        assert_eq!(said(&page), ["Person e7: Go back."]);
+        assert_eq!(said(&page), ["Person e7: Go back."], "the page anew");
         let same = stretch(&[typed("e7", "Go back.")], Before::Nothing);
         assert!(
             !page.says(Said::Newest(same)),
