@@ -51,5 +51,9 @@
   over, or with no presence, ended; and a place of the mycelium's is named by its parts with
   no colon of its own, made only while a watch holds its rows or its headline, a second page
   beside the first, its first answer holding its rows, and let go whole once its watch ends
-  or never came to be held, a record watched by key likewise
+  or never came to be held, a record watched by key likewise; and Cells and each lens of
+  cells are made of one made-up realm's records exactly as the contract with the shell
+  writes their rows, a cell's row the same wherever it's listed, every count of cells said
+  one way and its strip never past forty readings, the cells he starred kept in the order
+  starred and those he was with newest first, once each and for a week
 ''

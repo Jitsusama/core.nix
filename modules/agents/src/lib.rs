@@ -62,6 +62,12 @@
 //! - `realm`: the realm as one making reads it, each cell judged once.
 //! - `ready`: the mycelium's places, each made only while it's watched.
 //! - `watching`: which of those places the watches name, as each begins.
+//! - `desk`: the cells Joel starred and was with lately, kept by address.
+//! - `tally`: how many cells of a list stand each way, and how it's said.
+//! - `cell_row`: a cell's row, the same in every place that shows one.
+//! - `cells_place`: the place Cells, three groups of cells then counts.
+//! - `lens`: one list of cells for a holder, twelve rows then a fold.
+//! - `contract`: the seam with the shell, as the cases hold it.
 
 pub mod acts;
 pub mod address;
@@ -70,9 +76,14 @@ pub mod arrangement;
 pub mod asker;
 pub mod carried;
 pub mod carries;
+pub mod cell_row;
 pub mod cells;
+pub mod cells_place;
 pub mod clock;
 pub mod closed;
+#[cfg(test)]
+pub mod contract;
+pub mod desk;
 pub mod drawer;
 pub mod feedback;
 pub mod figures;
@@ -84,6 +95,7 @@ pub mod joels;
 pub mod kept_places;
 pub mod kept_titles;
 pub mod landed;
+pub mod lens;
 pub mod makings;
 pub mod mission;
 pub mod network_drawer;
@@ -113,6 +125,7 @@ pub mod starts;
 pub mod starts_stopped;
 pub mod summary;
 pub mod talks;
+pub mod tally;
 pub mod tell;
 pub mod top;
 pub mod tree;

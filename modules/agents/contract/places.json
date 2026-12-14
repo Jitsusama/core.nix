@@ -459,32 +459,6 @@
     "key": "row:cells:cell:REEF01",
     "kind": "row",
     "row": {
-      "key": "row:cells:cell:REEF01",
-      "place": "cells",
-      "kind": "cell",
-      "name": "Chart the Reef",
-      "order": 1024,
-      "depth": 0,
-      "thing": "cell:REEF01",
-      "note": [
-        {
-          "said": "land the survey tonight, or wait for the tide"
-        }
-      ],
-      "side": [
-        {
-          "said": "needs you",
-          "hue": "alert",
-          "keep": 2
-        },
-        {
-          "as": "lasted",
-          "at": 1797208140000
-        }
-      ],
-      "glyph": "waitsOnJoel",
-      "hue": "alert",
-      "drawer": "drawer:cell:REEF01",
       "acts": [
         {
           "key": "verb:agent:answer",
@@ -494,6 +468,10 @@
           "key": "verb:agent:switch"
         },
         {
+          "ask": {
+            "address": "REEF01",
+            "ask": "talk"
+          },
           "key": "verb:agent:talk"
         },
         {
@@ -506,57 +484,72 @@
           "to": "cell/REEF01"
         },
         {
+          "ask": {
+            "address": "REEF01",
+            "ask": "favourite"
+          },
           "key": "verb:agent:favourite"
         },
         {
-          "key": "verb:agent:map"
+          "key": "verb:agent:map",
+          "open": "https://tide.example/map#cell=REEF01"
         },
         {
+          "ask": {
+            "address": "REEF01",
+            "ask": "pause"
+          },
           "key": "verb:agent:pause"
         },
         {
+          "ask": {
+            "address": "REEF01",
+            "ask": "carry",
+            "quest": "QEST-20261201-REEF01",
+            "to": "harbour"
+          },
           "key": "verb:agent:carry"
         }
       ],
+      "depth": 0,
+      "drawer": "drawer:cell:REEF01",
+      "glyph": "waitsOnJoel",
       "held": {
         "address": "REEF01",
-        "session": "s-reef01",
+        "favourite": false,
         "machine": "osprey",
-        "standing": "needs",
-        "favourite": false
-      }
+        "session": "s-reef01",
+        "standing": "needs"
+      },
+      "hue": "alert",
+      "key": "row:cells:cell:REEF01",
+      "kind": "cell",
+      "name": "Chart the Reef",
+      "note": [
+        {
+          "said": "land the survey tonight, or wait for the tide"
+        }
+      ],
+      "order": 1024,
+      "place": "cells",
+      "side": [
+        {
+          "hue": "alert",
+          "keep": 2,
+          "said": "needs you"
+        },
+        {
+          "as": "lasted",
+          "at": 1797208140000
+        }
+      ],
+      "thing": "cell:REEF01"
     }
   },
   {
     "key": "row:cells:cell:LAMP01",
     "kind": "row",
     "row": {
-      "key": "row:cells:cell:LAMP01",
-      "place": "cells",
-      "kind": "cell",
-      "name": "Keep the Lamp Lit",
-      "order": 2048,
-      "depth": 0,
-      "thing": "cell:LAMP01",
-      "note": [
-        {
-          "said": "relight at dusk?"
-        }
-      ],
-      "side": [
-        {
-          "said": "needs you",
-          "hue": "alert",
-          "keep": 2
-        },
-        {
-          "as": "lasted",
-          "at": 1797209760000
-        }
-      ],
-      "glyph": "waitsOnJoel",
-      "hue": "alert",
-      "drawer": "drawer:cell:LAMP01",
       "acts": [
         {
           "key": "verb:agent:answer",
@@ -566,6 +559,10 @@
           "key": "verb:agent:switch"
         },
         {
+          "ask": {
+            "address": "LAMP01",
+            "ask": "talk"
+          },
           "key": "verb:agent:talk"
         },
         {
@@ -578,61 +575,82 @@
           "to": "cell/LAMP01"
         },
         {
+          "ask": {
+            "address": "LAMP01",
+            "ask": "favourite"
+          },
           "key": "verb:agent:favourite"
         },
         {
-          "key": "verb:agent:map"
+          "key": "verb:agent:map",
+          "open": "https://tide.example/map#cell=LAMP01"
         },
         {
+          "ask": {
+            "address": "LAMP01",
+            "ask": "pause"
+          },
           "key": "verb:agent:pause"
         },
         {
-          "key": "verb:agent:close"
+          "ask": {
+            "address": "LAMP01",
+            "ask": "close"
+          },
+          "askedAs": "LAMP01",
+          "costly": true,
+          "key": "verb:agent:close",
+          "leaves": "its folder stays."
         }
       ],
+      "depth": 0,
+      "drawer": "drawer:cell:LAMP01",
+      "glyph": "waitsOnJoel",
       "held": {
         "address": "LAMP01",
-        "session": "s-lamp01",
+        "favourite": false,
         "machine": "harbour",
-        "standing": "needs",
-        "favourite": false
-      }
+        "session": "s-lamp01",
+        "standing": "needs"
+      },
+      "hue": "alert",
+      "key": "row:cells:cell:LAMP01",
+      "kind": "cell",
+      "name": "Keep the Lamp Lit",
+      "note": [
+        {
+          "said": "relight at dusk?"
+        }
+      ],
+      "order": 2048,
+      "place": "cells",
+      "side": [
+        {
+          "hue": "alert",
+          "keep": 2,
+          "said": "needs you"
+        },
+        {
+          "as": "lasted",
+          "at": 1797209760000
+        }
+      ],
+      "thing": "cell:LAMP01"
     }
   },
   {
     "key": "row:cells:cell:VOID01",
     "kind": "row",
     "row": {
-      "key": "row:cells:cell:VOID01",
-      "place": "cells",
-      "kind": "cell",
-      "name": "The Void",
-      "order": 3072,
-      "depth": 0,
-      "thing": "cell:VOID01",
-      "note": [
-        {
-          "said": "hears what's said to nobody"
-        }
-      ],
-      "side": [
-        {
-          "said": "quiet",
-          "keep": 2
-        },
-        {
-          "as": "lasted",
-          "at": 1797202800000
-        }
-      ],
-      "glyph": "agent",
-      "hue": "program",
-      "drawer": "drawer:cell:VOID01",
       "acts": [
         {
           "key": "verb:agent:switch"
         },
         {
+          "ask": {
+            "address": "VOID01",
+            "ask": "talk"
+          },
           "key": "verb:agent:talk"
         },
         {
@@ -645,63 +663,75 @@
           "to": "cell/VOID01"
         },
         {
-          "key": "verb:agent:favourite",
-          "wordState": "favourite"
+          "key": "verb:agent:map",
+          "open": "https://tide.example/map#cell=VOID01"
         },
         {
-          "key": "verb:agent:map"
-        },
-        {
+          "ask": {
+            "address": "VOID01",
+            "ask": "pause"
+          },
           "key": "verb:agent:pause"
         },
         {
-          "key": "verb:agent:close"
+          "ask": {
+            "address": "VOID01",
+            "ask": "close"
+          },
+          "askedAs": "VOID01",
+          "costly": false,
+          "key": "verb:agent:close",
+          "leaves": "its folder stays."
         }
       ],
+      "depth": 0,
+      "drawer": "drawer:cell:VOID01",
       "gap": true,
+      "glyph": "agent",
       "held": {
         "address": "VOID01",
-        "session": "s-void01",
+        "favourite": true,
         "machine": "harbour",
-        "standing": "quiet",
-        "favourite": true
-      }
+        "session": "s-void01",
+        "standing": "quiet"
+      },
+      "hue": "program",
+      "key": "row:cells:cell:VOID01",
+      "kind": "cell",
+      "name": "The Void",
+      "note": [
+        {
+          "said": "hears what's said to nobody"
+        }
+      ],
+      "order": 3072,
+      "place": "cells",
+      "side": [
+        {
+          "keep": 2,
+          "said": "quiet"
+        },
+        {
+          "as": "lasted",
+          "at": 1797202800000
+        }
+      ],
+      "thing": "cell:VOID01"
     }
   },
   {
     "key": "row:cells:cell:TIDE01",
     "kind": "row",
     "row": {
-      "key": "row:cells:cell:TIDE01",
-      "place": "cells",
-      "kind": "cell",
-      "name": "Tide Tables",
-      "order": 4096,
-      "depth": 0,
-      "thing": "cell:TIDE01",
-      "note": [
-        {
-          "said": "thinking"
-        }
-      ],
-      "side": [
-        {
-          "said": "moving",
-          "keep": 2
-        },
-        {
-          "as": "lasted",
-          "at": 1797209640000
-        }
-      ],
-      "glyph": "agent",
-      "hue": "program",
-      "drawer": "drawer:cell:TIDE01",
       "acts": [
         {
           "key": "verb:agent:switch"
         },
         {
+          "ask": {
+            "address": "TIDE01",
+            "ask": "talk"
+          },
           "key": "verb:agent:talk"
         },
         {
@@ -714,65 +744,88 @@
           "to": "cell/TIDE01"
         },
         {
+          "ask": {
+            "address": "TIDE01",
+            "ask": "unfavourite"
+          },
           "key": "verb:agent:favourite",
           "wordState": "favourite"
         },
         {
-          "key": "verb:agent:map"
+          "key": "verb:agent:map",
+          "open": "https://tide.example/map#cell=TIDE01"
         },
         {
+          "ask": {
+            "address": "TIDE01",
+            "ask": "pause"
+          },
           "key": "verb:agent:pause"
         },
         {
+          "ask": {
+            "address": "TIDE01",
+            "ask": "carry",
+            "quest": "QEST-20261203-TIDE01",
+            "to": "harbour"
+          },
           "key": "verb:agent:carry"
         },
         {
+          "ask": {
+            "address": "TIDE01",
+            "ask": "stop"
+          },
           "key": "verb:agent:stop"
         }
       ],
+      "depth": 0,
+      "drawer": "drawer:cell:TIDE01",
+      "glyph": "agent",
       "held": {
         "address": "TIDE01",
-        "session": "s-tide01",
+        "favourite": true,
         "machine": "heron",
-        "standing": "moving",
-        "favourite": true
-      }
+        "session": "s-tide01",
+        "standing": "moving"
+      },
+      "hue": "program",
+      "key": "row:cells:cell:TIDE01",
+      "kind": "cell",
+      "name": "Tide Tables",
+      "note": [
+        {
+          "said": "thinking"
+        }
+      ],
+      "order": 4096,
+      "place": "cells",
+      "side": [
+        {
+          "keep": 2,
+          "said": "moving"
+        },
+        {
+          "as": "lasted",
+          "at": 1797209640000
+        }
+      ],
+      "thing": "cell:TIDE01"
     }
   },
   {
     "key": "row:cells:cell:SKIF01",
     "kind": "row",
     "row": {
-      "key": "row:cells:cell:SKIF01",
-      "place": "cells",
-      "kind": "cell",
-      "name": "Skiff Repairs",
-      "order": 5120,
-      "depth": 0,
-      "thing": "cell:SKIF01",
-      "note": [
-        {
-          "said": "landed charts#7"
-        }
-      ],
-      "side": [
-        {
-          "said": "quiet",
-          "keep": 2
-        },
-        {
-          "as": "lasted",
-          "at": 1797207600000
-        }
-      ],
-      "glyph": "agent",
-      "hue": "program",
-      "drawer": "drawer:cell:SKIF01",
       "acts": [
         {
           "key": "verb:agent:switch"
         },
         {
+          "ask": {
+            "address": "SKIF01",
+            "ask": "talk"
+          },
           "key": "verb:agent:talk"
         },
         {
@@ -785,62 +838,82 @@
           "to": "cell/SKIF01"
         },
         {
+          "ask": {
+            "address": "SKIF01",
+            "ask": "favourite"
+          },
           "key": "verb:agent:favourite"
         },
         {
-          "key": "verb:agent:map"
+          "key": "verb:agent:map",
+          "open": "https://tide.example/map#cell=SKIF01"
         },
         {
+          "ask": {
+            "address": "SKIF01",
+            "ask": "pause"
+          },
           "key": "verb:agent:pause"
         },
         {
-          "key": "verb:agent:close"
+          "ask": {
+            "address": "SKIF01",
+            "ask": "close"
+          },
+          "askedAs": "SKIF01",
+          "costly": false,
+          "key": "verb:agent:close",
+          "leaves": "its folder stays."
         }
       ],
+      "depth": 0,
+      "drawer": "drawer:cell:SKIF01",
       "gap": true,
+      "glyph": "agent",
       "held": {
         "address": "SKIF01",
-        "session": "s-skif01",
+        "favourite": false,
         "machine": "harbour",
-        "standing": "quiet",
-        "favourite": false
-      }
+        "session": "s-skif01",
+        "standing": "quiet"
+      },
+      "hue": "program",
+      "key": "row:cells:cell:SKIF01",
+      "kind": "cell",
+      "name": "Skiff Repairs",
+      "note": [
+        {
+          "said": "landed charts#7"
+        }
+      ],
+      "order": 5120,
+      "place": "cells",
+      "side": [
+        {
+          "keep": 2,
+          "said": "quiet"
+        },
+        {
+          "as": "lasted",
+          "at": 1797207600000
+        }
+      ],
+      "thing": "cell:SKIF01"
     }
   },
   {
     "key": "row:cells:cell:REEF02",
     "kind": "row",
     "row": {
-      "key": "row:cells:cell:REEF02",
-      "place": "cells",
-      "kind": "cell",
-      "name": "Reef Survey",
-      "order": 6144,
-      "depth": 0,
-      "thing": "cell:REEF02",
-      "note": [
-        {
-          "said": "running cargo test"
-        }
-      ],
-      "side": [
-        {
-          "said": "moving",
-          "keep": 2
-        },
-        {
-          "as": "lasted",
-          "at": 1797209880000
-        }
-      ],
-      "glyph": "agent",
-      "hue": "program",
-      "drawer": "drawer:cell:REEF02",
       "acts": [
         {
           "key": "verb:agent:switch"
         },
         {
+          "ask": {
+            "address": "REEF02",
+            "ask": "talk"
+          },
           "key": "verb:agent:talk"
         },
         {
@@ -853,64 +926,87 @@
           "to": "cell/REEF02"
         },
         {
+          "ask": {
+            "address": "REEF02",
+            "ask": "favourite"
+          },
           "key": "verb:agent:favourite"
         },
         {
-          "key": "verb:agent:map"
+          "key": "verb:agent:map",
+          "open": "https://tide.example/map#cell=REEF02"
         },
         {
+          "ask": {
+            "address": "REEF02",
+            "ask": "pause"
+          },
           "key": "verb:agent:pause"
         },
         {
+          "ask": {
+            "address": "REEF02",
+            "ask": "carry",
+            "quest": "QEST-20261204-REEF02",
+            "to": "harbour"
+          },
           "key": "verb:agent:carry"
         },
         {
+          "ask": {
+            "address": "REEF02",
+            "ask": "stop"
+          },
           "key": "verb:agent:stop"
         }
       ],
+      "depth": 0,
+      "drawer": "drawer:cell:REEF02",
+      "glyph": "agent",
       "held": {
         "address": "REEF02",
-        "session": "s-reef02",
+        "favourite": false,
         "machine": "heron",
-        "standing": "moving",
-        "favourite": false
-      }
+        "session": "s-reef02",
+        "standing": "moving"
+      },
+      "hue": "program",
+      "key": "row:cells:cell:REEF02",
+      "kind": "cell",
+      "name": "Reef Survey",
+      "note": [
+        {
+          "said": "running cargo test"
+        }
+      ],
+      "order": 6144,
+      "place": "cells",
+      "side": [
+        {
+          "keep": 2,
+          "said": "moving"
+        },
+        {
+          "as": "lasted",
+          "at": 1797209880000
+        }
+      ],
+      "thing": "cell:REEF02"
     }
   },
   {
     "key": "row:cells:cell:KELP01",
     "kind": "row",
     "row": {
-      "key": "row:cells:cell:KELP01",
-      "place": "cells",
-      "kind": "cell",
-      "name": "Kelp Count",
-      "order": 7168,
-      "depth": 0,
-      "thing": "cell:KELP01",
-      "note": [
-        {
-          "said": "counts the kelp beds each tide"
-        }
-      ],
-      "side": [
-        {
-          "said": "quiet",
-          "keep": 2
-        },
-        {
-          "as": "lasted",
-          "at": 1797192000000
-        }
-      ],
-      "glyph": "agent",
-      "hue": "warning",
-      "drawer": "drawer:cell:KELP01",
       "acts": [
         {
           "key": "verb:agent:switch"
         },
         {
+          "ask": {
+            "address": "KELP01",
+            "ask": "talk"
+          },
           "key": "verb:agent:talk"
         },
         {
@@ -923,25 +1019,65 @@
           "to": "cell/KELP01"
         },
         {
+          "ask": {
+            "address": "KELP01",
+            "ask": "favourite"
+          },
           "key": "verb:agent:favourite"
         },
         {
-          "key": "verb:agent:map"
+          "key": "verb:agent:map",
+          "open": "https://tide.example/map#cell=KELP01"
         },
         {
+          "ask": {
+            "address": "KELP01",
+            "ask": "pause"
+          },
           "key": "verb:agent:pause"
         },
         {
+          "ask": {
+            "address": "KELP01",
+            "ask": "carry",
+            "quest": "QEST-20261209-KELP01",
+            "to": "harbour"
+          },
           "key": "verb:agent:carry"
         }
       ],
+      "depth": 0,
+      "drawer": "drawer:cell:KELP01",
+      "glyph": "agent",
       "held": {
         "address": "KELP01",
-        "session": "s-kelp01",
+        "favourite": false,
         "machine": "tern",
-        "standing": "quiet",
-        "favourite": false
-      }
+        "session": "s-kelp01",
+        "standing": "quiet"
+      },
+      "hue": "warning",
+      "key": "row:cells:cell:KELP01",
+      "kind": "cell",
+      "name": "Kelp Count",
+      "note": [
+        {
+          "said": "counts the kelp beds each tide"
+        }
+      ],
+      "order": 7168,
+      "place": "cells",
+      "side": [
+        {
+          "keep": 2,
+          "said": "quiet"
+        },
+        {
+          "as": "lasted",
+          "at": 1797192000000
+        }
+      ],
+      "thing": "cell:KELP01"
     }
   },
   {
@@ -1149,36 +1285,15 @@
     "key": "row:lens/standing/moving:cell:REEF02",
     "kind": "row",
     "row": {
-      "key": "row:lens/standing/moving:cell:REEF02",
-      "place": "lens/standing/moving",
-      "kind": "cell",
-      "name": "Reef Survey",
-      "order": 1024,
-      "depth": 0,
-      "thing": "cell:REEF02",
-      "note": [
-        {
-          "said": "running cargo test"
-        }
-      ],
-      "side": [
-        {
-          "said": "moving",
-          "keep": 2
-        },
-        {
-          "as": "lasted",
-          "at": 1797209880000
-        }
-      ],
-      "glyph": "agent",
-      "hue": "program",
-      "drawer": "drawer:cell:REEF02",
       "acts": [
         {
           "key": "verb:agent:switch"
         },
         {
+          "ask": {
+            "address": "REEF02",
+            "ask": "talk"
+          },
           "key": "verb:agent:talk"
         },
         {
@@ -1191,64 +1306,87 @@
           "to": "cell/REEF02"
         },
         {
+          "ask": {
+            "address": "REEF02",
+            "ask": "favourite"
+          },
           "key": "verb:agent:favourite"
         },
         {
-          "key": "verb:agent:map"
+          "key": "verb:agent:map",
+          "open": "https://tide.example/map#cell=REEF02"
         },
         {
+          "ask": {
+            "address": "REEF02",
+            "ask": "pause"
+          },
           "key": "verb:agent:pause"
         },
         {
+          "ask": {
+            "address": "REEF02",
+            "ask": "carry",
+            "quest": "QEST-20261204-REEF02",
+            "to": "harbour"
+          },
           "key": "verb:agent:carry"
         },
         {
+          "ask": {
+            "address": "REEF02",
+            "ask": "stop"
+          },
           "key": "verb:agent:stop"
         }
       ],
+      "depth": 0,
+      "drawer": "drawer:cell:REEF02",
+      "glyph": "agent",
       "held": {
         "address": "REEF02",
-        "session": "s-reef02",
+        "favourite": false,
         "machine": "heron",
-        "standing": "moving",
-        "favourite": false
-      }
+        "session": "s-reef02",
+        "standing": "moving"
+      },
+      "hue": "program",
+      "key": "row:lens/standing/moving:cell:REEF02",
+      "kind": "cell",
+      "name": "Reef Survey",
+      "note": [
+        {
+          "said": "running cargo test"
+        }
+      ],
+      "order": 1024,
+      "place": "lens/standing/moving",
+      "side": [
+        {
+          "keep": 2,
+          "said": "moving"
+        },
+        {
+          "as": "lasted",
+          "at": 1797209880000
+        }
+      ],
+      "thing": "cell:REEF02"
     }
   },
   {
     "key": "row:lens/standing/moving:cell:TIDE01",
     "kind": "row",
     "row": {
-      "key": "row:lens/standing/moving:cell:TIDE01",
-      "place": "lens/standing/moving",
-      "kind": "cell",
-      "name": "Tide Tables",
-      "order": 2048,
-      "depth": 0,
-      "thing": "cell:TIDE01",
-      "note": [
-        {
-          "said": "thinking"
-        }
-      ],
-      "side": [
-        {
-          "said": "moving",
-          "keep": 2
-        },
-        {
-          "as": "lasted",
-          "at": 1797209640000
-        }
-      ],
-      "glyph": "agent",
-      "hue": "program",
-      "drawer": "drawer:cell:TIDE01",
       "acts": [
         {
           "key": "verb:agent:switch"
         },
         {
+          "ask": {
+            "address": "TIDE01",
+            "ask": "talk"
+          },
           "key": "verb:agent:talk"
         },
         {
@@ -1261,65 +1399,88 @@
           "to": "cell/TIDE01"
         },
         {
+          "ask": {
+            "address": "TIDE01",
+            "ask": "unfavourite"
+          },
           "key": "verb:agent:favourite",
           "wordState": "favourite"
         },
         {
-          "key": "verb:agent:map"
+          "key": "verb:agent:map",
+          "open": "https://tide.example/map#cell=TIDE01"
         },
         {
+          "ask": {
+            "address": "TIDE01",
+            "ask": "pause"
+          },
           "key": "verb:agent:pause"
         },
         {
+          "ask": {
+            "address": "TIDE01",
+            "ask": "carry",
+            "quest": "QEST-20261203-TIDE01",
+            "to": "harbour"
+          },
           "key": "verb:agent:carry"
         },
         {
+          "ask": {
+            "address": "TIDE01",
+            "ask": "stop"
+          },
           "key": "verb:agent:stop"
         }
       ],
+      "depth": 0,
+      "drawer": "drawer:cell:TIDE01",
+      "glyph": "agent",
       "held": {
         "address": "TIDE01",
-        "session": "s-tide01",
+        "favourite": true,
         "machine": "heron",
-        "standing": "moving",
-        "favourite": true
-      }
+        "session": "s-tide01",
+        "standing": "moving"
+      },
+      "hue": "program",
+      "key": "row:lens/standing/moving:cell:TIDE01",
+      "kind": "cell",
+      "name": "Tide Tables",
+      "note": [
+        {
+          "said": "thinking"
+        }
+      ],
+      "order": 2048,
+      "place": "lens/standing/moving",
+      "side": [
+        {
+          "keep": 2,
+          "said": "moving"
+        },
+        {
+          "as": "lasted",
+          "at": 1797209640000
+        }
+      ],
+      "thing": "cell:TIDE01"
     }
   },
   {
     "key": "row:lens/standing/moving:cell:LAMP02",
     "kind": "row",
     "row": {
-      "key": "row:lens/standing/moving:cell:LAMP02",
-      "place": "lens/standing/moving",
-      "kind": "cell",
-      "name": "Light the Beacon",
-      "order": 3072,
-      "depth": 0,
-      "thing": "cell:LAMP02",
-      "note": [
-        {
-          "said": "its job is 2nd in line"
-        }
-      ],
-      "side": [
-        {
-          "said": "moving",
-          "keep": 2
-        },
-        {
-          "as": "lasted",
-          "at": 1797209460000
-        }
-      ],
-      "glyph": "agent",
-      "hue": "program",
-      "drawer": "drawer:cell:LAMP02",
       "acts": [
         {
           "key": "verb:agent:switch"
         },
         {
+          "ask": {
+            "address": "LAMP02",
+            "ask": "talk"
+          },
           "key": "verb:agent:talk"
         },
         {
@@ -1332,28 +1493,72 @@
           "to": "cell/LAMP02"
         },
         {
+          "ask": {
+            "address": "LAMP02",
+            "ask": "favourite"
+          },
           "key": "verb:agent:favourite"
         },
         {
-          "key": "verb:agent:map"
+          "key": "verb:agent:map",
+          "open": "https://tide.example/map#cell=LAMP02"
         },
         {
+          "ask": {
+            "address": "LAMP02",
+            "ask": "pause"
+          },
           "key": "verb:agent:pause"
         },
         {
+          "ask": {
+            "address": "LAMP02",
+            "ask": "carry",
+            "quest": "QEST-20261205-LAMP02",
+            "to": "harbour"
+          },
           "key": "verb:agent:carry"
         },
         {
+          "ask": {
+            "address": "LAMP02",
+            "ask": "stop"
+          },
           "key": "verb:agent:stop"
         }
       ],
+      "depth": 0,
+      "drawer": "drawer:cell:LAMP02",
+      "glyph": "agent",
       "held": {
         "address": "LAMP02",
-        "session": "s-lamp02",
+        "favourite": false,
         "machine": "osprey",
-        "standing": "moving",
-        "favourite": false
-      }
+        "session": "s-lamp02",
+        "standing": "moving"
+      },
+      "hue": "program",
+      "key": "row:lens/standing/moving:cell:LAMP02",
+      "kind": "cell",
+      "name": "Light the Beacon",
+      "note": [
+        {
+          "said": "its job is 2nd in line"
+        }
+      ],
+      "order": 3072,
+      "place": "lens/standing/moving",
+      "side": [
+        {
+          "keep": 2,
+          "said": "moving"
+        },
+        {
+          "as": "lasted",
+          "at": 1797209460000
+        }
+      ],
+      "thing": "cell:LAMP02"
     }
   },
   {
@@ -1372,32 +1577,6 @@
     "key": "row:lens/network/repo.kelp:cell:REEF01",
     "kind": "row",
     "row": {
-      "key": "row:lens/network/repo.kelp:cell:REEF01",
-      "place": "lens/network/repo.kelp",
-      "kind": "cell",
-      "name": "Chart the Reef",
-      "order": 1024,
-      "depth": 0,
-      "thing": "cell:REEF01",
-      "note": [
-        {
-          "said": "land the survey tonight, or wait for the tide"
-        }
-      ],
-      "side": [
-        {
-          "said": "needs you",
-          "hue": "alert",
-          "keep": 2
-        },
-        {
-          "as": "lasted",
-          "at": 1797208140000
-        }
-      ],
-      "glyph": "waitsOnJoel",
-      "hue": "alert",
-      "drawer": "drawer:cell:REEF01",
       "acts": [
         {
           "key": "verb:agent:answer",
@@ -1407,6 +1586,10 @@
           "key": "verb:agent:switch"
         },
         {
+          "ask": {
+            "address": "REEF01",
+            "ask": "talk"
+          },
           "key": "verb:agent:talk"
         },
         {
@@ -1419,62 +1602,81 @@
           "to": "cell/REEF01"
         },
         {
+          "ask": {
+            "address": "REEF01",
+            "ask": "favourite"
+          },
           "key": "verb:agent:favourite"
         },
         {
-          "key": "verb:agent:map"
+          "key": "verb:agent:map",
+          "open": "https://tide.example/map#cell=REEF01"
         },
         {
+          "ask": {
+            "address": "REEF01",
+            "ask": "pause"
+          },
           "key": "verb:agent:pause"
         },
         {
+          "ask": {
+            "address": "REEF01",
+            "ask": "carry",
+            "quest": "QEST-20261201-REEF01",
+            "to": "harbour"
+          },
           "key": "verb:agent:carry"
         }
       ],
+      "depth": 0,
+      "drawer": "drawer:cell:REEF01",
+      "glyph": "waitsOnJoel",
       "held": {
         "address": "REEF01",
-        "session": "s-reef01",
+        "favourite": false,
         "machine": "osprey",
-        "standing": "needs",
-        "favourite": false
-      }
+        "session": "s-reef01",
+        "standing": "needs"
+      },
+      "hue": "alert",
+      "key": "row:lens/network/repo.kelp:cell:REEF01",
+      "kind": "cell",
+      "name": "Chart the Reef",
+      "note": [
+        {
+          "said": "land the survey tonight, or wait for the tide"
+        }
+      ],
+      "order": 1024,
+      "place": "lens/network/repo.kelp",
+      "side": [
+        {
+          "hue": "alert",
+          "keep": 2,
+          "said": "needs you"
+        },
+        {
+          "as": "lasted",
+          "at": 1797208140000
+        }
+      ],
+      "thing": "cell:REEF01"
     }
   },
   {
     "key": "row:lens/network/repo.kelp:cell:NETS01",
     "kind": "row",
     "row": {
-      "key": "row:lens/network/repo.kelp:cell:NETS01",
-      "place": "lens/network/repo.kelp",
-      "kind": "cell",
-      "name": "Mend the Nets",
-      "order": 2048,
-      "depth": 0,
-      "thing": "cell:NETS01",
-      "note": [
-        {
-          "said": "waits on Tide Tables's answer"
-        }
-      ],
-      "side": [
-        {
-          "said": "stuck",
-          "hue": "warning",
-          "keep": 2
-        },
-        {
-          "as": "lasted",
-          "at": 1797209280000
-        }
-      ],
-      "glyph": "agent",
-      "hue": "warning",
-      "drawer": "drawer:cell:NETS01",
       "acts": [
         {
           "key": "verb:agent:switch"
         },
         {
+          "ask": {
+            "address": "NETS01",
+            "ask": "talk"
+          },
           "key": "verb:agent:talk"
         },
         {
@@ -1487,61 +1689,81 @@
           "to": "cell/NETS01"
         },
         {
+          "ask": {
+            "address": "NETS01",
+            "ask": "favourite"
+          },
           "key": "verb:agent:favourite"
         },
         {
-          "key": "verb:agent:map"
+          "key": "verb:agent:map",
+          "open": "https://tide.example/map#cell=NETS01"
         },
         {
+          "ask": {
+            "address": "NETS01",
+            "ask": "pause"
+          },
           "key": "verb:agent:pause"
         },
         {
+          "ask": {
+            "address": "NETS01",
+            "ask": "carry",
+            "quest": "QEST-20261206-NETS01",
+            "to": "harbour"
+          },
           "key": "verb:agent:carry"
         }
       ],
+      "depth": 0,
+      "drawer": "drawer:cell:NETS01",
+      "glyph": "agent",
       "held": {
         "address": "NETS01",
-        "session": "s-nets01",
+        "favourite": false,
         "machine": "heron",
-        "standing": "stuck",
-        "favourite": false
-      }
+        "session": "s-nets01",
+        "standing": "stuck"
+      },
+      "hue": "warning",
+      "key": "row:lens/network/repo.kelp:cell:NETS01",
+      "kind": "cell",
+      "name": "Mend the Nets",
+      "note": [
+        {
+          "said": "waits on Tide Tables's answer"
+        }
+      ],
+      "order": 2048,
+      "place": "lens/network/repo.kelp",
+      "side": [
+        {
+          "hue": "warning",
+          "keep": 2,
+          "said": "stuck"
+        },
+        {
+          "as": "lasted",
+          "at": 1797209280000
+        }
+      ],
+      "thing": "cell:NETS01"
     }
   },
   {
     "key": "row:lens/network/repo.kelp:cell:REEF02",
     "kind": "row",
     "row": {
-      "key": "row:lens/network/repo.kelp:cell:REEF02",
-      "place": "lens/network/repo.kelp",
-      "kind": "cell",
-      "name": "Reef Survey",
-      "order": 3072,
-      "depth": 0,
-      "thing": "cell:REEF02",
-      "note": [
-        {
-          "said": "running cargo test"
-        }
-      ],
-      "side": [
-        {
-          "said": "moving",
-          "keep": 2
-        },
-        {
-          "as": "lasted",
-          "at": 1797209880000
-        }
-      ],
-      "glyph": "agent",
-      "hue": "program",
-      "drawer": "drawer:cell:REEF02",
       "acts": [
         {
           "key": "verb:agent:switch"
         },
         {
+          "ask": {
+            "address": "REEF02",
+            "ask": "talk"
+          },
           "key": "verb:agent:talk"
         },
         {
@@ -1554,64 +1776,87 @@
           "to": "cell/REEF02"
         },
         {
+          "ask": {
+            "address": "REEF02",
+            "ask": "favourite"
+          },
           "key": "verb:agent:favourite"
         },
         {
-          "key": "verb:agent:map"
+          "key": "verb:agent:map",
+          "open": "https://tide.example/map#cell=REEF02"
         },
         {
+          "ask": {
+            "address": "REEF02",
+            "ask": "pause"
+          },
           "key": "verb:agent:pause"
         },
         {
+          "ask": {
+            "address": "REEF02",
+            "ask": "carry",
+            "quest": "QEST-20261204-REEF02",
+            "to": "harbour"
+          },
           "key": "verb:agent:carry"
         },
         {
+          "ask": {
+            "address": "REEF02",
+            "ask": "stop"
+          },
           "key": "verb:agent:stop"
         }
       ],
+      "depth": 0,
+      "drawer": "drawer:cell:REEF02",
+      "glyph": "agent",
       "held": {
         "address": "REEF02",
-        "session": "s-reef02",
+        "favourite": false,
         "machine": "heron",
-        "standing": "moving",
-        "favourite": false
-      }
+        "session": "s-reef02",
+        "standing": "moving"
+      },
+      "hue": "program",
+      "key": "row:lens/network/repo.kelp:cell:REEF02",
+      "kind": "cell",
+      "name": "Reef Survey",
+      "note": [
+        {
+          "said": "running cargo test"
+        }
+      ],
+      "order": 3072,
+      "place": "lens/network/repo.kelp",
+      "side": [
+        {
+          "keep": 2,
+          "said": "moving"
+        },
+        {
+          "as": "lasted",
+          "at": 1797209880000
+        }
+      ],
+      "thing": "cell:REEF02"
     }
   },
   {
     "key": "row:lens/network/repo.kelp:cell:TIDE01",
     "kind": "row",
     "row": {
-      "key": "row:lens/network/repo.kelp:cell:TIDE01",
-      "place": "lens/network/repo.kelp",
-      "kind": "cell",
-      "name": "Tide Tables",
-      "order": 4096,
-      "depth": 0,
-      "thing": "cell:TIDE01",
-      "note": [
-        {
-          "said": "thinking"
-        }
-      ],
-      "side": [
-        {
-          "said": "moving",
-          "keep": 2
-        },
-        {
-          "as": "lasted",
-          "at": 1797209640000
-        }
-      ],
-      "glyph": "agent",
-      "hue": "program",
-      "drawer": "drawer:cell:TIDE01",
       "acts": [
         {
           "key": "verb:agent:switch"
         },
         {
+          "ask": {
+            "address": "TIDE01",
+            "ask": "talk"
+          },
           "key": "verb:agent:talk"
         },
         {
@@ -1624,65 +1869,88 @@
           "to": "cell/TIDE01"
         },
         {
+          "ask": {
+            "address": "TIDE01",
+            "ask": "unfavourite"
+          },
           "key": "verb:agent:favourite",
           "wordState": "favourite"
         },
         {
-          "key": "verb:agent:map"
+          "key": "verb:agent:map",
+          "open": "https://tide.example/map#cell=TIDE01"
         },
         {
+          "ask": {
+            "address": "TIDE01",
+            "ask": "pause"
+          },
           "key": "verb:agent:pause"
         },
         {
+          "ask": {
+            "address": "TIDE01",
+            "ask": "carry",
+            "quest": "QEST-20261203-TIDE01",
+            "to": "harbour"
+          },
           "key": "verb:agent:carry"
         },
         {
+          "ask": {
+            "address": "TIDE01",
+            "ask": "stop"
+          },
           "key": "verb:agent:stop"
         }
       ],
+      "depth": 0,
+      "drawer": "drawer:cell:TIDE01",
+      "glyph": "agent",
       "held": {
         "address": "TIDE01",
-        "session": "s-tide01",
+        "favourite": true,
         "machine": "heron",
-        "standing": "moving",
-        "favourite": true
-      }
+        "session": "s-tide01",
+        "standing": "moving"
+      },
+      "hue": "program",
+      "key": "row:lens/network/repo.kelp:cell:TIDE01",
+      "kind": "cell",
+      "name": "Tide Tables",
+      "note": [
+        {
+          "said": "thinking"
+        }
+      ],
+      "order": 4096,
+      "place": "lens/network/repo.kelp",
+      "side": [
+        {
+          "keep": 2,
+          "said": "moving"
+        },
+        {
+          "as": "lasted",
+          "at": 1797209640000
+        }
+      ],
+      "thing": "cell:TIDE01"
     }
   },
   {
     "key": "row:lens/network/repo.kelp:cell:LAMP02",
     "kind": "row",
     "row": {
-      "key": "row:lens/network/repo.kelp:cell:LAMP02",
-      "place": "lens/network/repo.kelp",
-      "kind": "cell",
-      "name": "Light the Beacon",
-      "order": 5120,
-      "depth": 0,
-      "thing": "cell:LAMP02",
-      "note": [
-        {
-          "said": "its job is 2nd in line"
-        }
-      ],
-      "side": [
-        {
-          "said": "moving",
-          "keep": 2
-        },
-        {
-          "as": "lasted",
-          "at": 1797209460000
-        }
-      ],
-      "glyph": "agent",
-      "hue": "program",
-      "drawer": "drawer:cell:LAMP02",
       "acts": [
         {
           "key": "verb:agent:switch"
         },
         {
+          "ask": {
+            "address": "LAMP02",
+            "ask": "talk"
+          },
           "key": "verb:agent:talk"
         },
         {
@@ -1695,28 +1963,72 @@
           "to": "cell/LAMP02"
         },
         {
+          "ask": {
+            "address": "LAMP02",
+            "ask": "favourite"
+          },
           "key": "verb:agent:favourite"
         },
         {
-          "key": "verb:agent:map"
+          "key": "verb:agent:map",
+          "open": "https://tide.example/map#cell=LAMP02"
         },
         {
+          "ask": {
+            "address": "LAMP02",
+            "ask": "pause"
+          },
           "key": "verb:agent:pause"
         },
         {
+          "ask": {
+            "address": "LAMP02",
+            "ask": "carry",
+            "quest": "QEST-20261205-LAMP02",
+            "to": "harbour"
+          },
           "key": "verb:agent:carry"
         },
         {
+          "ask": {
+            "address": "LAMP02",
+            "ask": "stop"
+          },
           "key": "verb:agent:stop"
         }
       ],
+      "depth": 0,
+      "drawer": "drawer:cell:LAMP02",
+      "glyph": "agent",
       "held": {
         "address": "LAMP02",
-        "session": "s-lamp02",
+        "favourite": false,
         "machine": "osprey",
-        "standing": "moving",
-        "favourite": false
-      }
+        "session": "s-lamp02",
+        "standing": "moving"
+      },
+      "hue": "program",
+      "key": "row:lens/network/repo.kelp:cell:LAMP02",
+      "kind": "cell",
+      "name": "Light the Beacon",
+      "note": [
+        {
+          "said": "its job is 2nd in line"
+        }
+      ],
+      "order": 5120,
+      "place": "lens/network/repo.kelp",
+      "side": [
+        {
+          "keep": 2,
+          "said": "moving"
+        },
+        {
+          "as": "lasted",
+          "at": 1797209460000
+        }
+      ],
+      "thing": "cell:LAMP02"
     }
   },
   {
@@ -1769,37 +2081,15 @@
     "key": "row:lens/machine/heron:cell:NETS01",
     "kind": "row",
     "row": {
-      "key": "row:lens/machine/heron:cell:NETS01",
-      "place": "lens/machine/heron",
-      "kind": "cell",
-      "name": "Mend the Nets",
-      "order": 1024,
-      "depth": 0,
-      "thing": "cell:NETS01",
-      "note": [
-        {
-          "said": "waits on Tide Tables's answer"
-        }
-      ],
-      "side": [
-        {
-          "said": "stuck",
-          "hue": "warning",
-          "keep": 2
-        },
-        {
-          "as": "lasted",
-          "at": 1797209280000
-        }
-      ],
-      "glyph": "agent",
-      "hue": "warning",
-      "drawer": "drawer:cell:NETS01",
       "acts": [
         {
           "key": "verb:agent:switch"
         },
         {
+          "ask": {
+            "address": "NETS01",
+            "ask": "talk"
+          },
           "key": "verb:agent:talk"
         },
         {
@@ -1812,61 +2102,81 @@
           "to": "cell/NETS01"
         },
         {
+          "ask": {
+            "address": "NETS01",
+            "ask": "favourite"
+          },
           "key": "verb:agent:favourite"
         },
         {
-          "key": "verb:agent:map"
+          "key": "verb:agent:map",
+          "open": "https://tide.example/map#cell=NETS01"
         },
         {
+          "ask": {
+            "address": "NETS01",
+            "ask": "pause"
+          },
           "key": "verb:agent:pause"
         },
         {
+          "ask": {
+            "address": "NETS01",
+            "ask": "carry",
+            "quest": "QEST-20261206-NETS01",
+            "to": "harbour"
+          },
           "key": "verb:agent:carry"
         }
       ],
+      "depth": 0,
+      "drawer": "drawer:cell:NETS01",
+      "glyph": "agent",
       "held": {
         "address": "NETS01",
-        "session": "s-nets01",
+        "favourite": false,
         "machine": "heron",
-        "standing": "stuck",
-        "favourite": false
-      }
+        "session": "s-nets01",
+        "standing": "stuck"
+      },
+      "hue": "warning",
+      "key": "row:lens/machine/heron:cell:NETS01",
+      "kind": "cell",
+      "name": "Mend the Nets",
+      "note": [
+        {
+          "said": "waits on Tide Tables's answer"
+        }
+      ],
+      "order": 1024,
+      "place": "lens/machine/heron",
+      "side": [
+        {
+          "hue": "warning",
+          "keep": 2,
+          "said": "stuck"
+        },
+        {
+          "as": "lasted",
+          "at": 1797209280000
+        }
+      ],
+      "thing": "cell:NETS01"
     }
   },
   {
     "key": "row:lens/machine/heron:cell:REEF02",
     "kind": "row",
     "row": {
-      "key": "row:lens/machine/heron:cell:REEF02",
-      "place": "lens/machine/heron",
-      "kind": "cell",
-      "name": "Reef Survey",
-      "order": 2048,
-      "depth": 0,
-      "thing": "cell:REEF02",
-      "note": [
-        {
-          "said": "running cargo test"
-        }
-      ],
-      "side": [
-        {
-          "said": "moving",
-          "keep": 2
-        },
-        {
-          "as": "lasted",
-          "at": 1797209880000
-        }
-      ],
-      "glyph": "agent",
-      "hue": "program",
-      "drawer": "drawer:cell:REEF02",
       "acts": [
         {
           "key": "verb:agent:switch"
         },
         {
+          "ask": {
+            "address": "REEF02",
+            "ask": "talk"
+          },
           "key": "verb:agent:talk"
         },
         {
@@ -1879,64 +2189,87 @@
           "to": "cell/REEF02"
         },
         {
+          "ask": {
+            "address": "REEF02",
+            "ask": "favourite"
+          },
           "key": "verb:agent:favourite"
         },
         {
-          "key": "verb:agent:map"
+          "key": "verb:agent:map",
+          "open": "https://tide.example/map#cell=REEF02"
         },
         {
+          "ask": {
+            "address": "REEF02",
+            "ask": "pause"
+          },
           "key": "verb:agent:pause"
         },
         {
+          "ask": {
+            "address": "REEF02",
+            "ask": "carry",
+            "quest": "QEST-20261204-REEF02",
+            "to": "harbour"
+          },
           "key": "verb:agent:carry"
         },
         {
+          "ask": {
+            "address": "REEF02",
+            "ask": "stop"
+          },
           "key": "verb:agent:stop"
         }
       ],
+      "depth": 0,
+      "drawer": "drawer:cell:REEF02",
+      "glyph": "agent",
       "held": {
         "address": "REEF02",
-        "session": "s-reef02",
+        "favourite": false,
         "machine": "heron",
-        "standing": "moving",
-        "favourite": false
-      }
+        "session": "s-reef02",
+        "standing": "moving"
+      },
+      "hue": "program",
+      "key": "row:lens/machine/heron:cell:REEF02",
+      "kind": "cell",
+      "name": "Reef Survey",
+      "note": [
+        {
+          "said": "running cargo test"
+        }
+      ],
+      "order": 2048,
+      "place": "lens/machine/heron",
+      "side": [
+        {
+          "keep": 2,
+          "said": "moving"
+        },
+        {
+          "as": "lasted",
+          "at": 1797209880000
+        }
+      ],
+      "thing": "cell:REEF02"
     }
   },
   {
     "key": "row:lens/machine/heron:cell:TIDE01",
     "kind": "row",
     "row": {
-      "key": "row:lens/machine/heron:cell:TIDE01",
-      "place": "lens/machine/heron",
-      "kind": "cell",
-      "name": "Tide Tables",
-      "order": 3072,
-      "depth": 0,
-      "thing": "cell:TIDE01",
-      "note": [
-        {
-          "said": "thinking"
-        }
-      ],
-      "side": [
-        {
-          "said": "moving",
-          "keep": 2
-        },
-        {
-          "as": "lasted",
-          "at": 1797209640000
-        }
-      ],
-      "glyph": "agent",
-      "hue": "program",
-      "drawer": "drawer:cell:TIDE01",
       "acts": [
         {
           "key": "verb:agent:switch"
         },
         {
+          "ask": {
+            "address": "TIDE01",
+            "ask": "talk"
+          },
           "key": "verb:agent:talk"
         },
         {
@@ -1949,29 +2282,73 @@
           "to": "cell/TIDE01"
         },
         {
+          "ask": {
+            "address": "TIDE01",
+            "ask": "unfavourite"
+          },
           "key": "verb:agent:favourite",
           "wordState": "favourite"
         },
         {
-          "key": "verb:agent:map"
+          "key": "verb:agent:map",
+          "open": "https://tide.example/map#cell=TIDE01"
         },
         {
+          "ask": {
+            "address": "TIDE01",
+            "ask": "pause"
+          },
           "key": "verb:agent:pause"
         },
         {
+          "ask": {
+            "address": "TIDE01",
+            "ask": "carry",
+            "quest": "QEST-20261203-TIDE01",
+            "to": "harbour"
+          },
           "key": "verb:agent:carry"
         },
         {
+          "ask": {
+            "address": "TIDE01",
+            "ask": "stop"
+          },
           "key": "verb:agent:stop"
         }
       ],
+      "depth": 0,
+      "drawer": "drawer:cell:TIDE01",
+      "glyph": "agent",
       "held": {
         "address": "TIDE01",
-        "session": "s-tide01",
+        "favourite": true,
         "machine": "heron",
-        "standing": "moving",
-        "favourite": true
-      }
+        "session": "s-tide01",
+        "standing": "moving"
+      },
+      "hue": "program",
+      "key": "row:lens/machine/heron:cell:TIDE01",
+      "kind": "cell",
+      "name": "Tide Tables",
+      "note": [
+        {
+          "said": "thinking"
+        }
+      ],
+      "order": 3072,
+      "place": "lens/machine/heron",
+      "side": [
+        {
+          "keep": 2,
+          "said": "moving"
+        },
+        {
+          "as": "lasted",
+          "at": 1797209640000
+        }
+      ],
+      "thing": "cell:TIDE01"
     }
   },
   {

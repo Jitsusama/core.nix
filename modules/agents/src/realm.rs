@@ -4,6 +4,10 @@
 //! made in a making reads the same judgement, so a count on one row can
 //! never disagree with the rows it steps in to.
 
+use std::collections::HashMap;
+
+use crate::address::capitals;
+use crate::desk::Desk;
 use crate::inputs::Inputs;
 use crate::row::Known;
 use crate::session::Session;
@@ -24,8 +28,16 @@ pub struct Realm<'a> {
     pub known: &'a Known<'a>,
     /// The moment it's judged at, in milliseconds.
     pub now_ms: i64,
+    /// What this desk alone knows: the cells he starred and was with.
+    pub desk: &'a Desk,
     cells: Vec<Cell<'a>>,
+    /// Where each cell is in `cells`, by each address it goes by in
+    /// capitals, so a network of a thousand cells finds each at once.
+    found: HashMap<String, usize>,
 }
+
+/// The desk of a realm made with none: it knows of no cell.
+static NO_DESK: Desk = Desk::new();
 
 impl<'a> Realm<'a> {
     /// The realm as `inputs` holds it, judged knowing `known` at `now_ms`
@@ -48,12 +60,28 @@ impl<'a> Realm<'a> {
         // Stable, so cells standing alike keep the node's order until a
         // list orders them further by what it shows.
         cells.sort_by_key(|cell| cell.stands);
+        let mut found = HashMap::new();
+        for (at, cell) in cells.iter().enumerate() {
+            for address in cell.session.addresses() {
+                // The first kept, so a live cell is found before an ended
+                // one that went by the same address.
+                found.entry(capitals(address)).or_insert(at);
+            }
+        }
         Self {
             inputs,
             known,
             now_ms,
+            desk: &NO_DESK,
             cells,
+            found,
         }
+    }
+
+    /// The same realm as `desk` knows it.
+    #[must_use]
+    pub fn at(self, desk: &'a Desk) -> Self {
+        Self { desk, ..self }
     }
 
     /// Every cell the node holds, ended ones too, in the order of the
@@ -74,7 +102,9 @@ impl<'a> Realm<'a> {
 
     /// The cell that goes by `address`, a live one before an ended one.
     pub fn cell(&self, address: &str) -> Option<&Cell<'a>> {
-        self.cells.iter().find(|cell| cell.session.goes_by(address))
+        self.found
+            .get(&capitals(address))
+            .and_then(|at| self.cells.get(*at))
     }
 }
 

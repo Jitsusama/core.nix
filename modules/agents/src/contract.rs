@@ -1,0 +1,204 @@
+//! The seam with the shell, held from the daemon's side: the rows of
+//! every place for one made-up realm (`contract/places.json`), which a
+//! case here makes from that realm's records (`contract/realm.json`) and
+//! a case of the shell's draws, so the two can't drift. Built only for
+//! the cases: this reads the two files and says where a place as made
+//! differs from the place as written.
+
+use std::collections::BTreeMap;
+
+use serde_json::{Value, json};
+
+use crate::desk::Desk;
+use crate::inputs::Inputs;
+use crate::ready::{Ready, Watched};
+use crate::realm::Realm;
+use crate::row::Words;
+
+/// The rows of every place, as the shell draws them.
+const PLACES: &str = include_str!("../contract/places.json");
+
+/// The records of the realm those rows are of.
+const REALM: &str = include_str!("../contract/realm.json");
+
+/// How many records that differ a failure says, and how many places of
+/// each.
+const SAID_MOST: usize = 12;
+const PLACES_MOST: usize = 6;
+
+/// The realm's records, by the kind of each.
+pub fn realm() -> Value {
+    serde_json::from_str(REALM).expect("the contract's realm reads")
+}
+
+/// The moment the contract's rows are made at, in milliseconds.
+pub fn now_ms() -> i64 {
+    realm()["now"].as_i64().expect("the realm says its moment")
+}
+
+/// The realm's records of `kind` as the node serves them, each keyed
+/// `<kind>:<id>`.
+fn records(realm: &Value, kind: &str) -> Value {
+    let records: Vec<Value> = realm[kind]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .map(|(id, record)| {
+            let mut record = record.clone();
+            record["key"] = json!(format!("{kind}:{id}"));
+            record
+        })
+        .collect();
+    json!({ "records": records })
+}
+
+/// What every source says of the contract's realm, with the launcher's
+/// words.
+pub fn inputs() -> Inputs {
+    let realm = realm();
+    let mut inputs = Inputs {
+        words: Words::from_vocabulary(crate::said::LAUNCHERS).expect("the launcher's words read"),
+        map: realm["map"].as_str().map(str::to_owned),
+        boot: realm["boot"].as_str().unwrap_or("").to_owned(),
+        restore: realm.get("restore").cloned(),
+        ..Inputs::default()
+    };
+    inputs.sessions.took(&records(&realm, "session"));
+    inputs.jobs.took(&records(&realm, "job"));
+    inputs.networks.took(&records(&realm, "network"));
+    inputs
+}
+
+/// What the desk knows of the contract's realm.
+pub fn desk() -> Desk {
+    serde_json::from_value(realm()["desk"].clone()).expect("the realm's desk reads")
+}
+
+/// The records of `place` and those `keys` name, as the contract writes
+/// them, by key.
+fn written(place: &str, keys: &[&str]) -> BTreeMap<String, Value> {
+    let all: Vec<Value> = serde_json::from_str(PLACES).expect("the contract's places read");
+    let rows = format!("row:{place}:");
+    let head = format!("head:{place}");
+    all.into_iter()
+        .filter_map(|record| {
+            let key = record["key"].as_str()?.to_owned();
+            (key.starts_with(&rows) || key == head || keys.contains(&key.as_str()))
+                .then_some((key, record))
+        })
+        .collect()
+}
+
+/// The records of `place` and those `keys` name, as the daemon makes
+/// them of the contract's realm, by key.
+pub fn made(place: &str, keys: &[&str]) -> BTreeMap<String, Value> {
+    let inputs = inputs();
+    let desk = desk();
+    let now = now_ms();
+    let mut watched = Watched::default();
+    watched.add(place.to_owned());
+    for key in keys {
+        watched.add((*key).to_owned());
+    }
+    let moved = inputs.knowing(u128::try_from(now).unwrap_or(0), |known| {
+        Ready::default().take(&Realm::of(&inputs, known, now).at(&desk), &watched)
+    });
+    moved
+        .changed
+        .into_iter()
+        .filter_map(|record| Some((record["key"].as_str()?.to_owned(), record)))
+        .collect()
+}
+
+/// Fails, saying which records differ and how, unless the daemon makes
+/// `place` and the records `keys` name exactly as the contract writes
+/// them.
+pub fn holds(place: &str, keys: &[&str]) {
+    let written = written(place, keys);
+    let made = made(place, keys);
+    assert!(
+        !written.is_empty(),
+        "the contract writes no record of {place}"
+    );
+    let order = |records: &BTreeMap<String, Value>| -> Vec<String> {
+        let mut rows: Vec<(i64, String)> = records
+            .values()
+            .filter_map(|record| {
+                Some((
+                    record["row"]["order"].as_i64()?,
+                    record["key"].as_str()?.to_owned(),
+                ))
+            })
+            .collect();
+        rows.sort();
+        rows.into_iter().map(|(_, key)| key).collect()
+    };
+    assert_eq!(
+        order(&made),
+        order(&written),
+        "the rows of {place}, in the order shown"
+    );
+    let differing: Vec<&String> = written
+        .keys()
+        .chain(made.keys().filter(|key| !written.contains_key(*key)))
+        .filter(|key| made.get(*key) != written.get(*key))
+        .collect();
+    let none = Value::Null;
+    let said: Vec<String> = differing
+        .iter()
+        .take(SAID_MOST)
+        .map(|key| {
+            let mut places = Vec::new();
+            differs(
+                "",
+                made.get(*key).unwrap_or(&none),
+                written.get(*key).unwrap_or(&none),
+                &mut places,
+            );
+            places.truncate(PLACES_MOST);
+            format!("{key}\n  {}", places.join("\n  "))
+        })
+        .collect();
+    // Each record as made, a line each, so a row ruled to change is
+    // brought to the contract's file from what the daemon makes.
+    let whole: Vec<String> = differing
+        .iter()
+        .filter_map(|key| made.get(*key))
+        .map(Value::to_string)
+        .collect();
+    assert!(
+        differing.is_empty(),
+        "{place} is made other than the contract writes it, in {} records:\n{}\n\
+         as made:\n{}",
+        differing.len(),
+        said.join("\n"),
+        whole.join("\n")
+    );
+}
+
+/// Adds to `places` each place `made` and `written` differ at, by its
+/// path from `at`, with what each holds there.
+fn differs(at: &str, made: &Value, written: &Value, places: &mut Vec<String>) {
+    match (made, written) {
+        (Value::Object(made), Value::Object(written)) => {
+            let keys: std::collections::BTreeSet<&String> =
+                made.keys().chain(written.keys()).collect();
+            for key in keys {
+                let (one, other) = (made.get(key), written.get(key));
+                differs(
+                    &format!("{at}/{key}"),
+                    one.unwrap_or(&Value::Null),
+                    other.unwrap_or(&Value::Null),
+                    places,
+                );
+            }
+        }
+        (Value::Array(made), Value::Array(written)) if made.len() == written.len() => {
+            for (index, (one, other)) in made.iter().zip(written).enumerate() {
+                differs(&format!("{at}/{index}"), one, other, places);
+            }
+        }
+        _ if made != written => places.push(format!("{at}: made {made}, written {written}")),
+        _ => {}
+    }
+}

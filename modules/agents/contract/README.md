@@ -7,7 +7,9 @@ graphed and cut to a screen. The shell draws them and words only clocks.
 realm, and both sides are tested against that one file: a daemon case makes
 the rows from the realm's records and a shell case draws them, so the two
 cannot drift. A change to a row's shape changes the file and this page in
-the same commit.
+the same commit. [`realm.json`](realm.json) holds that realm's records as
+the daemon's sources say them, by the kind of each, with the moment the
+rows are made at as `now`.
 
 Agents is the mycelium answering as one thing. It has four levels (the
 whole, a network, a machine, a cell) and every level is one page of the
@@ -175,7 +177,13 @@ serves from elsewhere, which the shell follows to its own: `spend`,
   (`verb:agent:favourite`, with `wordState: "favourite"` on a cell already
   one); Map; Pause or Resume; Carry Home; Stop; Close. An ended cell's
   first act is Reopen. One out of reach has no act that must reach it:
-  its Return is Peek.
+  its Return is Peek. A cell standing at the top, as The Void does, leads
+  the favourites always, so it has no Favourite to give or take.
+- Each act is served whole: beside its `key`, the `ask` the shell sends
+  back as it is (`{"ask": "pause", "address": "TIDE01"}`), or for Map
+  the link it opens as `open`. Go To, Peek, a step and the ask it answers
+  are the shell's to do and carry neither. Close says what stays as
+  `leaves`, whom it names as `askedAs`, and whether it is `costly`.
 
 Go To is one act wherever the cell runs. The shell does it: the cell's own
 window where it has one on this desk; else the ostiole last focused shows

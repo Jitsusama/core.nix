@@ -365,7 +365,7 @@ fn landed(presence: Option<&Value>) -> Option<(Vec<String>, Option<i64>)> {
 /// again here, since a presence says whatever its writer does, and a
 /// line with a break in it or of any length took the glance from the
 /// figures after it (a council, 2026-12-10).
-fn line(presence: Option<&Value>, part: &str) -> Option<(String, Option<i64>)> {
+pub(crate) fn line(presence: Option<&Value>, part: &str) -> Option<(String, Option<i64>)> {
     let line = presence?.get("strip")?.get(part)?;
     let said = one_line(text(Some(line), "/text"));
     (!said.is_empty()).then(|| (said, line.get("at").and_then(clock::ms_of)))
@@ -378,7 +378,7 @@ fn line(presence: Option<&Value>, part: &str) -> Option<(String, Option<i64>)> {
 /// of a cut. A line of unseen letters alone was said and drew nothing,
 /// and one that turns text round bent what the drawer drew after it (a
 /// council, 2026-12-11).
-fn one_line(said: &str) -> String {
+pub(crate) fn one_line(said: &str) -> String {
     let whole = terminal_kit::layout::spaced(said);
     if whole.chars().count() <= LINE {
         return whole;
@@ -532,6 +532,14 @@ fn landed_last(presence: Option<&Value>) -> [Fact; 2] {
             Fact::plain("landing-recorded", String::new()),
         ],
     }
+}
+
+/// What it landed last and when, as its drawer's first such fact says
+/// it (`landed_last`), for a cell's row to note; none where it has
+/// landed nothing it can say.
+pub(crate) fn last_landed(presence: Option<&Value>) -> Option<(String, Option<i64>)> {
+    let [last, _] = landed_last(presence);
+    (!last.value.is_empty()).then_some((last.value, last.at))
 }
 
 /// Its address, where it works and since when it's run are the eyebrow

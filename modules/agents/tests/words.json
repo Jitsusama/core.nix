@@ -58,7 +58,38 @@
         "turnTook": "{took} \u00b7 {out} out",
         "firstToken": "{took} first token",
         "tokensOf": "{sent} in \u00b7 {out} out",
-        "cacheRead": "{share}% read"
+        "cacheRead": "{share}% read",
+        "stuck": "stuck",
+        "moving": "moving",
+        "quiet": "quiet",
+        "dormant": "dormant",
+        "unreachable": "out of reach",
+        "ended": "ended",
+        "pausedCount": "{count} paused",
+        "unreachableCount": "{count} out of reach",
+        "endedCount": "{count} ended",
+        "movingOf": "{count} of {all} moving",
+        "cellCount": "1 cell",
+        "cellsCount": "{count} cells",
+        "more": "{count} more",
+        "none": "none",
+        "nothing": "nothing",
+        "unread": "\u2026",
+        "you": "you",
+        "todayCount": "{count} today",
+        "noneToday": "none today",
+        "thisTurn": "this turn {time}",
+        "onceToday": "once today",
+        "timesToday": "{count} times today",
+        "talksWith": "talks with {count}",
+        "startedCount": "started {count}",
+        "runningCount": "{count} running",
+        "waitingCount": "{count} waiting",
+        "runningToday": "{running} running \u00b7 {count} today",
+        "runningWaiting": "{running} running \u00b7 {waiting} waiting",
+        "planIn": "plan in {stage}",
+        "doneOf": "{count} of {all} done",
+        "next": "next: {item}"
       }
     },
     {
@@ -594,6 +625,174 @@
       "glyph": "close",
       "act": "ending",
       "ends": "close"
+    },
+    {
+      "id": "agents:address",
+      "in": "agents",
+      "name": "Address",
+      "states": { "several": { "name": "Addresses" } },
+      "term": "Agents/address"
+    },
+    { "id": "agents:at-rest", "in": "agents", "name": "At Rest", "term": "Agents/at rest" },
+    {
+      "id": "agents:standing:stuck",
+      "in": "agents:standing",
+      "name": "Stuck",
+      "term": "Agents/stuck"
+    },
+    { "id": "agents:standing:paused", "in": "agents:standing", "name": "Paused" },
+    { "id": "agents:standing:moving", "in": "agents:standing", "name": "Moving" },
+    { "id": "agents:standing:quiet", "in": "agents:standing", "name": "Quiet" },
+    { "id": "agents:standing:dormant", "in": "agents:standing", "name": "Dormant" },
+    {
+      "id": "agents:standing:unreachable",
+      "in": "agents:standing",
+      "name": "Out of Reach",
+      "term": "Agents/out of reach"
+    },
+    { "id": "agents:standing:ended", "in": "agents:standing", "name": "Ended" },
+    {
+      "glyph": "agent",
+      "id": "agents:cells",
+      "in": "agents",
+      "name": "Cells",
+      "said": {
+        "cell": "on {machine} · cell",
+        "eyebrow": "on {realm} · cells",
+        "lastAsked": "last asked: {ask}",
+        "toFind": "{count} more · type to find",
+        "toReopen": "{count} to reopen"
+      },
+      "term": "Agents/cell",
+      "verb": "more"
+    },
+    { "id": "agents:cells:need-you", "in": "agents:cells", "name": "Need You" },
+    {
+      "id": "agents:cells:lately",
+      "in": "agents:cells",
+      "name": "Lately",
+      "term": "Agents/lately"
+    },
+    { "id": "agents:work", "in": "agents", "name": "Work" },
+    {
+      "glyph": "cost",
+      "id": "agents:spend",
+      "in": "agents",
+      "name": "AI Spend",
+      "said": {
+        "aTurn": "{usual} · {high} at the 95th",
+        "anHour": "{rate} an hour",
+        "asUsual": "as usual",
+        "itsCells": "its cells {spent}",
+        "overUsual": "{share}% over the usual",
+        "thisHour": "{spent} this hour",
+        "underUsual": "{share}% under the usual",
+        "week": "week {share}%"
+      },
+      "term": "Agents/AI spend",
+      "verb": "more"
+    },
+    { "id": "agents:spend:today", "in": "agents:spend", "name": "Today" },
+    { "id": "agents:spend:hour", "in": "agents:spend", "name": "This Hour" },
+    { "id": "agents:spend:week", "in": "agents:spend", "name": "Week" },
+    { "id": "agents:spend:month", "in": "agents:spend", "name": "Month" },
+    { "id": "agents:spend:runs", "in": "agents:spend", "name": "Its Runs" },
+    { "id": "agents:spend:turn", "in": "agents:spend", "name": "A Turn" },
+    {
+      "glyph": "processor",
+      "id": "agents:footprint",
+      "in": "agents",
+      "name": "Footprint",
+      "said": {
+        "aDay": "{size} a day",
+        "atPeak": "{size} at its peak",
+        "busy": "{busy} of {cores} cores busy",
+        "busyOf": "{busy} of {cores} cores",
+        "busyToday": "{time} today",
+        "cores": "{count} cores",
+        "disk": "disk {share}%",
+        "held": "{size} held",
+        "noneShort": "none short",
+        "of": "{used} of {all}",
+        "readWritten": "{read} read · {written} written",
+        "share": "{share}%",
+        "shareOf": "{share}% of {all}",
+        "short": "{count} short",
+        "slice": "{cores} cores · {memory}",
+        "two": "{first} · {second}",
+        "written": "{size} written"
+      },
+      "term": "Agents/footprint",
+      "verb": "more"
+    },
+    {
+      "glyph": "processor",
+      "id": "agents:footprint:processor",
+      "in": "agents:footprint",
+      "name": "Processor",
+      "term": "Machine/processor"
+    },
+    {
+      "glyph": "memory",
+      "id": "agents:footprint:memory",
+      "in": "agents:footprint",
+      "name": "Memory",
+      "term": "Machine/memory"
+    },
+    {
+      "glyph": "disk",
+      "id": "agents:footprint:disk",
+      "in": "agents:footprint",
+      "name": "Disk",
+      "term": "Disk/disk"
+    },
+    {
+      "glyph": "traffic",
+      "id": "agents:footprint:traffic",
+      "in": "agents:footprint",
+      "name": "Traffic",
+      "term": "Network/traffic"
+    },
+    { "id": "agents:footprint:processes", "in": "agents:footprint", "name": "Processes" },
+    { "id": "agents:footprint:trees", "in": "agents:footprint", "name": "Its Trees" },
+    { "id": "agents:footprint:log", "in": "agents:footprint", "name": "Its Log" },
+    {
+      "glyph": "fine",
+      "id": "agents:health",
+      "in": "agents",
+      "name": "Health",
+      "said": { "allWell": "all well", "worst": "{check} {said}" },
+      "term": "Agents/health",
+      "verb": "more"
+    },
+    { "id": "agents:this-turn", "in": "agents", "name": "This Turn" },
+    { "id": "agents:since", "in": "agents", "name": "Since" },
+    { "id": "agents:last-spoke", "in": "agents", "name": "Last Spoke" },
+    { "id": "agents:mission", "in": "agents", "name": "Mission" },
+    { "id": "agents:plan", "in": "agents", "name": "Plan", "term": "Agents/plan" },
+    { "id": "agents:tree", "in": "agents", "name": "Tree" },
+    { "id": "agents:runs", "in": "agents", "name": "Runs", "term": "Agents/run" },
+    { "id": "agents:queue", "in": "agents", "name": "Queue", "term": "Machine/queue" },
+    { "id": "agents:talks-with", "in": "agents", "name": "Talks With" },
+    { "id": "agents:started-by", "in": "agents", "name": "Started By" },
+    { "id": "agents:folder", "in": "agents", "name": "Folder" },
+    {
+      "command": "answer",
+      "glyph": "reply",
+      "id": "verb:agent:answer",
+      "in": "agents",
+      "name": "Answer",
+      "verb": "answer"
+    },
+    {
+      "command": "favourite",
+      "glyph": "favourite",
+      "id": "verb:agent:favourite",
+      "in": "agents",
+      "name": "Favourite",
+      "states": { "favourite": { "verb": "unstar" } },
+      "term": "Agents/favourite",
+      "verb": "star"
     }
   ]
 }
