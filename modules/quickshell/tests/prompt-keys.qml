@@ -138,6 +138,15 @@ Item {
             verify(!line.keyActed, "a letter typed on the find");
         }
 
+        // Taking the keys stays in a mode only where the line stands in it.
+        function test_takingStaysOnlyInTheModeItStandsIn() {
+            toNormal();
+            line.take("normal");
+            compare(line.mode, "normal", "taken as normal while in normal");
+            line.take("visual");
+            compare(line.mode, "find", "taken as a mode it didn't stand in");
+        }
+
         function test_backspaceActsOnlyOnAnEmptyFind() {
             keyClick("a");
             keyClick(Qt.Key_Backspace);
