@@ -37,7 +37,7 @@ use terminal_kit::{Context, Exit, Failure};
 
 use crate::model::Device;
 use crate::television::kept::Unopened;
-use discover::{Needs, Pairable};
+use discover::Pairable;
 use forget::Unverified;
 pub use forget::{forget, here};
 use kept::Pairing;
@@ -121,16 +121,14 @@ fn mac(device: &Device) -> Result<&str, Failure> {
     })
 }
 
-/// Where the accessory listens now, and what else its caller `needs`,
-/// refused where it says nothing.
-fn advertised(name: &str, address: IpAddr, needs: Needs) -> Result<discover::Advertised, Failure> {
-    discover::ask(address, needs).map_err(|error| {
-        Failure::new(
-            Exit::Unavailable,
-            format!("{name} didn't answer as a HomeKit accessory"),
-        )
-        .because(error.to_string())
-    })
+/// The refusal of an act on the accessory `name`, which didn't say over
+/// mDNS where it listens, for the reason `error`.
+fn unadvertised(name: &str, error: &io::Error) -> Failure {
+    Failure::new(
+        Exit::Unavailable,
+        format!("{name} didn't answer as a HomeKit accessory"),
+    )
+    .because(error.to_string())
 }
 
 /// Why an exchange failed, said for Joel: a read's deadline passing as
@@ -145,7 +143,7 @@ fn because(error: &io::Error) -> String {
     }
 }
 
-/// The device as a try line names it: by its id, which `views::find`
+/// The device as a try line names it: by its id, which `views::find_at`
 /// takes first, made a single word for the shell.
 fn word_for(device: &Device) -> String {
     terminal_kit::failure::shell_word(&device.id).into_owned()
@@ -393,7 +391,8 @@ pub fn pair(context: &Context, device: &Device, typed: Option<&str>) -> Result<(
         .because(error.to_string())
     })?;
     let address = address(device)?;
-    let advertised = advertised(&device.name, address, Needs::Flags)?;
+    let advertised =
+        discover::advert(address).map_err(|error| unadvertised(&device.name, &error))?;
     open(&device.name, advertised.pairable)?;
     let random = SystemRandom::new();
     let controller = Controller::new(&random).map_err(|why| missed(&device.name, why))?;
@@ -472,9 +471,9 @@ fn verifying(
     address: IpAddr,
     wait: Duration,
 ) -> Result<Session<TcpStream>, Unverified> {
-    let advertised = advertised(name, address, Needs::Port).map_err(Unverified::Unreached)?;
-    let mut stream =
-        connected(name, address, advertised.port, wait).map_err(Unverified::Unreached)?;
+    let port = discover::listening(address)
+        .map_err(|error| Unverified::Unreached(unadvertised(name, &error)))?;
+    let mut stream = connected(name, address, port, wait).map_err(Unverified::Unreached)?;
     let keys = pairing::verify(
         &mut Plain(&mut stream, whole(wait)),
         &pairing.controller,

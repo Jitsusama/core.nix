@@ -22,7 +22,9 @@ regular file. Its documents are that `README.md`, its `JOURNEY.md`,
 and each regular file in `plans/`, `research/`, `briefs/` and
 `reports/` named as plainly and ending `.md`, such as
 `plans/PLAN-20261116-KESTRL.md`. Nothing else is a document:
-attachments, scratch, sessions and memory are never named. Nothing is
+scratch, sessions and memory are never named, and no record names an
+attachment, which is asked for by a name of its own
+([A Quest's Attachments](#a-quests-attachments)). Nothing is
 read through a link, so a quest's folder, a README, a documents'
 folder or a document that is one is passed over: each is looked at
 and opened from the folder that holds it, never by a path, so one
@@ -204,8 +206,10 @@ that folds case, is answered so each time. These are the terms a
 document is sent on (ISXEG8, 1 December), which hold for every way
 one is asked for:
 
-- Only a document the quest's hypha names is ever opened, so nothing
-  else is sent: no attachment, no scratch, no session and no memory.
+- Only a document the quest's hypha names is ever opened, or a file
+  of its attachments asked for by the name their list gives
+  ([A Quest's Attachments](#a-quests-attachments)), so nothing else
+  is sent: no scratch, no session and no memory.
   The quest's folder, the document's folder and the document are each
   opened from the folder holding them, as what they are and none
   through a link, so one swapped for a link or a pipe since the store
@@ -437,6 +441,70 @@ socket knows the two words yet, so no worker machine's session reads
 a document past one answer: its socket refuses the ask as none of
 its own, and the command says that refusal in the same words.
 
+#### A Quest's Attachments
+
+The name `attachments`, asked for as a document is, reads as the list
+of what that folder of the quest holds, and `attachments/NAME` or
+`attachments/FOLDER/NAME` reads as that file. Each is asked for by
+`Hypha` and by `HyphaPiece`, and by a worker machine's session of its
+worker socket, and each is held to every term a document is sent on:
+a quest that keeps its documents home keeps both home, nothing is
+reached through a link, and a text past one answer is read a piece
+an ask.
+
+The list is a text the node makes as it is asked and never keeps: a
+line a file, each line one JSON object,
+`{"name": "attachments/NOTES.md", "bytes": 7}`:
+
+- `name`: the name an ask for that file says;
+- `bytes`: how many bytes the file holds.
+
+The lines stand in order by name, byte for byte. The last line names
+no file, `{"unsaid": 0, "past": 0}`:
+
+- `unsaid`: how many files that were looked at are not said;
+- `past`: how many entries lie past the 4,096 looked at, counted to
+  4,096 and no further, so 4,096 there reads as that many or more.
+
+A later node may say more keys on a line, which a reader passes
+over. The folder and each folder in it are listed and none deeper,
+and neither is read where it is a link; a quest with no such folder
+lists none, by the last line alone. A file is not said where its
+name, or the name of the folder it stands in, isn't text, holds a
+control letter or says it holds a secret, as a carry judges the name
+of a handover's file; where its name whole is shaped like a token;
+or where its line would be past 1,000 bytes, which takes a name most
+of whose letters JSON writes as two. So no line is longer, and a
+list at its longest, 4,096 such lines and the last, is under
+4,096,100 bytes, within the 4 MiB a text is sent in. A list past
+256 KiB is answered `{"Kept": "Long"}` and read a piece an ask as a
+document is, and a file that came, went or changed its length under
+the read makes it another text, begun again.
+
+A file is asked for by the name the list gives. A name of more than
+two parts below `attachments`, one with a part that is empty, `.`,
+`..` or past 255 bytes, one that holds a control letter and one
+shaped like a token are refused as a document the hypha doesn't
+name, and so is a name of no file there, or of a link. A name any
+part of which says it holds a secret is answered
+`{"Kept": "Token"}`, unopened. A file that isn't text is refused
+`the attachment isn't text, and no ask sends one that isn't: tell
+your orchestrator, as a finding`. The log says the list and a file
+of it as it says a document, as `…'s attachments, which was sent`.
+
+A node from before attachments were read refuses their list, and
+each file of it, as a document the hypha doesn't name; a worker
+machine's node from before refuses both as
+`no quest's hypha names a document so` and asks no machine. A node
+that reads them never refuses the list so. Refused so,
+`mycelium hyphae show QUEST attachments` says in words of its own
+that the quest's attachments are not listed and that a node asked is
+from before, ending on `mycelium hyphae show QUEST --open`. Asked
+for one file and refused so, the command says that either the quest
+holds no attachment so named or a node asked is from before, and
+ends on `mycelium hyphae show QUEST attachments`, which lists them
+or says that a node is from before.
+
 #### A Hold That Reads as Here
 
 An end of a link asks its own node whether a session on the machine
@@ -484,7 +552,14 @@ found by the start that began it; one this node held no presence
 of in that hold, one let go for a later session of the hold, and
 a ninth of a hold whose eight are each present or whose start
 began strict, are found by no
-start here. And a session's id is its presence's own word, which no
+start here. A session is kept on the hold it named first, and on a
+start of a hold it names later only where that start says
+`carried`, `resumes` or `reopens` of it: so a presence written
+under a session's id, naming a hold started strict, makes that
+session strict in no other hold, and a session begun again by hand
+in a hold started strict is strict while it is asked of in that
+hold and no longer once it has left it.
+And a session's id is its presence's own word, which no
 node proves: a session in a hold this book has no start of, that
 says the id of a session the book brought in or back, or keeps for
 a hold, is answered `Yes`. Where the

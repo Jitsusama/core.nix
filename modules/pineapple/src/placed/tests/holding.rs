@@ -2,7 +2,6 @@
 //! its wait when another keeps it.
 
 use super::*;
-use std::fs::TryLockError;
 use std::time::Duration;
 
 /// What a holder waited out in 20 ms is said to have been.
@@ -17,7 +16,32 @@ const ONCE: &str = " since it was read; the command or connection that asked say
 /// Whether `folder` is held now, as another open of it finds it.
 fn held_now(folder: &Path) -> bool {
     let other = File::open(folder).expect("the folder opens");
-    matches!(other.try_lock(), Err(TryLockError::WouldBlock))
+    hold::tests::held_by_another(&other)
+}
+
+#[test]
+fn a_folder_let_go_is_free_though_a_copy_of_the_file_it_was_held_by_stays_open() {
+    let folder = scratch("hold-copied");
+    let looked = File::open(&folder).expect("the folder opens");
+    let copy = looked.try_clone().expect("a copy of the look's file");
+    let found = hold::tests::held_by_another(&looked);
+    drop(looked);
+    assert!(
+        !found && !held_now(&folder),
+        "a look that finds the folder free takes the hold to see, and lets go by \
+         an unlock, so a copy of its file left open, as a child started meanwhile \
+         keeps one until it runs its program, holds nothing: {found}"
+    );
+    let held = alone(&folder).sure();
+    let kept = held.copied().expect("a copy of the hold's file");
+    drop(held);
+    assert!(
+        !held_now(&folder),
+        "and a hold dropped lets go the same way, whatever copy of its file \
+         stays open"
+    );
+    drop((copy, kept));
+    let _ = fs::remove_dir_all(&folder);
 }
 
 /// What is said of `folder` gone on with unheld, for `why`.

@@ -13,7 +13,6 @@ use crate::config::Source;
 use crate::decide::{Decision, Fill};
 use crate::disk_reads::{Walk, Walked, read_between, whole_so_far};
 use crate::filesystem::Filesystem;
-use crate::giving_way::Way;
 use crate::host::{FRESH, Reclaim, Scan};
 use crate::journal::{Beside, Journal, Journaled, Line, Passed};
 use crate::pace::{Monotonic, Pacer, Probe};
@@ -257,6 +256,7 @@ impl Guard {
                     rest,
                     backing: crate::pool::backed_by(path),
                     reach: None,
+                    passed_since: false,
                 }
             });
             seen.insert(device, watched);
@@ -681,10 +681,15 @@ impl Guard {
         // Of a pass that ended for it: one that finishes only rested no
         // more, whatever stop cut it. A pass that found what it gives way
         // to is asked once more before anything else it does, and ends
-        // stopped there, so its end needs no reading here.
+        // stopped there, so its end needs no reading here: one that went
+        // on would be journalled, told and answered as having given way.
         let way = giving.ends_for();
-        let gave_way = way.as_ref().map(Way::to);
-        let ended = (&report.end, gave_way.as_ref().map(|_| band));
+        debug_assert!(
+            way.is_none() || report.end == End::Stopped,
+            "a pass that ended {:?} holds what it gave way to: {way:?}",
+            report.end
+        );
+        let ended = (&report.end, way.as_ref().map(|_| band));
         let answer = self.after_deletes(tick, (device, measured, why), collected, ended);
         // Only `passes` hands a pass a survey of every source: a producers'
         // or a clear's walks just their own, so it judges nothing else.
@@ -712,7 +717,7 @@ impl Guard {
             survey_read: surveyed.and_then(|walked| walked.read),
             whole_read: read_between(read_before, whole_so_far()),
             left_for_sessions,
-            gave_way: gave_way.clone(),
+            gave_way: way.clone(),
         };
         let line = Line::Pass(Passed::of(&report, &spent, beside));
         if let Err(error) = self.journal.write(&line) {
@@ -731,6 +736,10 @@ impl Guard {
     /// some, or found it better than filling, ends what failed.
     fn remember(&mut self, last: LastPass) {
         self.started.remove(&last.path);
+        let here = |disk: &&mut Watched| disk.path == last.path;
+        for disk in self.watched.values_mut().filter(here) {
+            disk.passed_since = true;
+        }
         self.failed = last.leaves(self.failed.take());
         self.last = Some(last);
     }

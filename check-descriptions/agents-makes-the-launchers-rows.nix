@@ -17,9 +17,13 @@
   where that can't be sent, reads taken back once any saying of it says so, serves no
   word of its session's or of why no ask can be sent, opens the change it approved where
   that names a page, draws only facts the vocabulary names; new work asked of the node says
-  the surface the shell is, a node that couldn't read that line asked once more without the
-  word, inside the one wait, and told of in the journal once where it then reads it, and a
-  silence or any other answer asked once; what a session is for, the purpose of
+  the surface proved of what asked, the shell or a portal in a terminal window of the
+  person's own, and nothing the ask says of one, a node that couldn't read that line asked
+  once more without the word, inside the one wait, and told of in the journal once where
+  it then reads it, and a silence or any other answer asked once; the node's refusal is
+  passed whole beside its words, and an ask that reached no node says by its code whether
+  what asked was neither surface, the machine runs no node or the ask named another
+  realm; what a session is for, the purpose of
   the mission on its record and never of its presence's own, with no mark in it that hides
   or turns a line, is its row's note after what it asks him, one out of reach saying only
   that, and its drawer's prose where it asks him nothing at length and stands at no top,
@@ -97,7 +101,8 @@
   those it started listed likewise under a heading of their own, the most urgent first,
   and a quest of no id's shape copied, stepped in to and reopened nowhere, its
   drawer leading with what he asked and its answer and naming one unread to read,
-  which its row says first until he has; only a cell that listens in reach is
+  which its row says first until he has, what it last chose peeked at from its
+  plan where its record says so; only a cell that listens in reach is
   offered Park, after Pause, and a park steers the node with when it was asked and
   nothing more, one with an ask open for him offered none; the
   contract's graphs draw shares and no two of a place's rows share an order; the ended

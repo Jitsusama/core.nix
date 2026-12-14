@@ -18,6 +18,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { packageConfigPath } from "../../../../lib/internal/paths.ts";
+import { isRecord } from "../../../../lib/internal/record.ts";
 import {
 	drivenOver,
 	link,
@@ -48,11 +49,12 @@ const over = (
 	const made = drivenOver(pull, ctx, more);
 	const { says } = made;
 	const reviews = (verdict = "approve") => made.reviewsAs(verdict);
-	/** Each landing the session said on pi's bus, oldest first. */
+	/** Each approval the session said as a landing on pi's bus, oldest first. */
 	const landings = () =>
 		made.stub.emitted
 			.filter((one) => one.event === LANDED)
-			.map((one) => one.data);
+			.map((one) => one.data)
+			.filter((one) => isRecord(one) && one.approval !== undefined);
 	/** The calls that asked the host to dismiss a review. */
 	const dismissals = () =>
 		made.stub.commands.filter((command) =>
@@ -75,7 +77,11 @@ const over = (
 	};
 	/** What the session wrote of its approvals for its own log, oldest first. */
 	const kept = () =>
-		made.stub.entries.filter((one) => one.customType.startsWith("review-"));
+		made.stub.entries.filter(
+			(one) =>
+				one.customType.startsWith("review-") &&
+				one.customType !== "review-posted",
+		);
 	// pi writes what an extension appends into the session's log; the
 	// stand-in keeps it apart, so it is carried over as pi would write it.
 	let carried = 0;

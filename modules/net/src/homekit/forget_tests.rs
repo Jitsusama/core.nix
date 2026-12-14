@@ -110,14 +110,11 @@ fn holds(rows: Vec<(Unverified, Exit, Offer, &str, &str)>) {
         let row = format!("{unasked:?}");
         let again = matches!(offer, Offer::Again);
         // Inside the session the accessory has proved itself, so every
-        // reason it gave is its own word, opening with its name; a break
-        // or a lost frame is none of its saying. Before the session, what
-        // only it could say is hedged as what answered at its address.
-        let own = match &unasked {
-            Unverified::Removing(Missed::Unreached(error)) => http::is_unlike(error),
-            Unverified::Removing(_) => true,
-            _ => false,
-        };
+        // reason opens with its name, a break included; a frame lost in
+        // the session is held apart, in its own case. Before the session,
+        // what only it could say is hedged as what answered at its
+        // address.
+        let own = matches!(unasked, Unverified::Removing(_));
         let hedged = matches!(
             unasked,
             Unverified::Missed(

@@ -1107,6 +1107,63 @@ class Desktop:  # The helpers every area shares, as one machine's desktop.
                 self.previous_row()
         self.launcher_until(lambda shown: (shown["selected"] or {}).get("name") == name)
 
+    def in_agents(self) -> None:
+        """Open the launcher on Agents, once it lists its top as the agents daemon serves it.
+
+        Its top is the daemon's eight parts, Cells first, each a place a step in.
+        """
+        self.as_account("qs ipc call launcher collection agents")
+        self.launcher_ready()
+        self.launcher_until(
+            lambda shown: shown["held"] == ["agents"] and shown["rows"][:1] == ["Cells"]
+        )
+
+    def cell_found(self, typed: str, name: str) -> Json:
+        """Open Agents, find a cell there by what's typed, and give its row.
+
+        Typing in Agents asks the agents daemon, which answers with the cells whose names
+        hold it, so one is found however it stands.
+        """
+        self.in_agents()
+        self.type_in(typed, selecting=name)
+        return cast("Json", self.showing()["selected"])
+
+    def cell_page(self, typed: str, name: str) -> list[str]:
+        """Open Agents, find a cell and go into its page by Ctrl+], and give the page's rows.
+
+        A cell's page is what's known of it, Standing first, and then its acts, which its
+        row held a step in before the places.
+        """
+        self.cell_found(typed, name)
+        self.follow()
+        self.launcher_until(
+            lambda shown: (
+                shown["held"] == ["agents", "Cells", name] and shown["rows"][:1] == ["Standing"]
+            )
+        )
+        return cast("list[str]", self.showing()["rows"])
+
+    def cells_ended(self, first: str = "Reopen Them All") -> None:
+        """Open Agents and step into Cells and its Ended, once `first` leads the rows there.
+
+        The sessions there are to reopen lead the cells that ended, Reopen Them All before
+        them while any waits. With no `first`, it waits only for the step, since Ended may
+        hold nothing.
+        """
+        self.in_agents()
+        self.step_in()
+        self.launcher_until(
+            lambda shown: shown["held"] == ["agents", "Cells"] and "Ended" in shown["rows"]
+        )
+        self.down_to("Ended")
+        self.step_in()
+        self.launcher_until(
+            lambda shown: (
+                shown["held"] == ["agents", "Cells", "Ended"]
+                and (first == "" or shown["rows"][:1] == [first])
+            )
+        )
+
     def row_starting(self, words: str) -> str:
         """Wait until the launcher lists a row whose name starts with the words, and give it.
 

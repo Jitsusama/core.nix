@@ -11,8 +11,9 @@ derived from what's read.
 ## The Words
 
 A device is one box, and its roles are what it does: modem, router,
-access point, switch, receiver, printer, television, thermostat or
-client (docs/glossary.md's Network words). One eero is one device with the
+access point, switch, receiver, printer, television, thermostat, game
+console or client (docs/glossary.md's Network words); not console, which
+the glossary keeps for the text screen. One eero is one device with the
 router and access point roles, listed once. Each vendor is a source
 behind those roles: eero's record (the eero daemon's), the cable modem's
 status pages, the switch's web page, a Sony receiver's UPnP answers, an
@@ -93,7 +94,7 @@ holds the types, and its tests hold the record to them both ways.
 `net daemon`, the user service `net` in background.slice, reads
 each source once a minute and writes the record whole, through
 `network.json.new` and a rename, so a view never reads half of one.
-It serves the same record on `$XDG_RUNTIME_DIR/daemons/net.sock`, which
+It serves the record on `$XDG_RUNTIME_DIR/daemons/net.sock`, which
 systemd holds for it, in the daemon interface every daemon speaks
 ([docs/daemons.md][daemons]), through daemon-serve. Each round hands
 daemon-serve the record split by kind ([`src/serve.rs`][serve]), so a
@@ -112,7 +113,9 @@ watch is told only what moved:
   watched, and only on Linux ([The Uplink](#the-uplink)).
 
 The record's `collected_at` isn't served: a device and a source carry
-their own `read_at`, and the internet its `measured_at`. Health says each
+their own `read_at`, and the internet its `measured_at`. Nor is its
+`offline`, which the file and the command line alone say, so a watch
+sees a console put away leave as its device goes. Health says each
 source's state, with its reason when it isn't answering.
 Each minute it also appends the figures that swing, each channel's losses
 and each radio's busy share, to `$XDG_STATE_HOME/net/day.jsonl`, and
@@ -211,17 +214,19 @@ the service to look at, and eero's devices stay as last read.
   app costs an ask or two. The first look after it wakes and the
   sixtieth look since ask after every app net knows, which says the
   apps it has, as do the 1st, 2nd, 4th, 8th, 16th and 32nd looks since
-  it first says it has none, so a TV that owns to its apps only once
-  awake is found within minutes and one that never does costs seven
+  it first says it has none, or while it owns to none and holds only
+  asks a sweep left to make again, so a TV that owns to its apps only
+  once awake is found within minutes and one that never does costs seven
   sweeps an hour, the hourly one among them; a doubling sweep that
   finds apps starts the hour over, as does a list of apps it owned to
   coming back empty, but not asks a sweep left to make again answered
-  later. A failed look at a TV keeping apps
-  as its own counts toward the hour, so one that says nothing of those
-  few is swept within it; at a TV owning to none it isn't counted,
-  since that count is when it's next swept, so one whose sweeps keep
-  failing is swept each minute until one answers, at most a second or
-  two of asks, as a TV never looked at is. Each look between asks
+  later. A failed look at a TV keeping apps as its own, or asks a
+  sweep left to make again, counts toward the hour, so one that says
+  nothing of those few is swept whole within it; at a TV owning to
+  none and holding none it isn't counted, since that count is when
+  it's next swept, so one whose sweeps keep failing is swept each
+  minute until one answers, at most a second or two of asks, as a TV
+  never looked at is. Each look between asks
   after only those not answered already,
   so a minute on an input costs one ask an app it has, and an app
   installed while it stays on is found within the hour. A look asks
@@ -264,24 +269,39 @@ the service to look at, and eero's devices stay as last read.
   while no other TV answers as itself. While the last record took this
   machine as away (at its start, the record a daemon before it left,
   as far as its sources carry an outage: five minutes, past a restart
-  after a failed round), or while no round has heard the modem or the
-  switch in the last two minutes by the wall clock, as at a boot away
-  before any record says so or a lid closed at home opened elsewhere,
-  such a page is refused whether the TV was heard as itself or not,
-  said as met away, so a cabled TV is taken as it answers only at
-  home, and nothing such a round hears is kept. The switch is heard
-  only from a report of its schema written in those two minutes, so
-  one left in /run before a suspend says nothing. One missed modem
-  read a minute after a round heard home is a hiccup and stays home,
-  so a home whose switch doesn't answer keeps its TVs; a round met
-  away costs every screen's app and memory and a cabled TV for the
-  round, so at home it comes only after two rounds hearing neither,
-  or a first round after a wake that misses the modem. Away is judged
-  by the modem and the switch, so a network elsewhere that answers
-  JSON at the modem's address reads as home. A record dated ahead of
-  the clock says nothing at the start, as it carries nothing. The
-  commands judge by the record alone, so in a boot away's first
-  minutes `press` and `apps` still take the TV's address as home.
+  after a failed round), or while two rounds running have heard
+  neither the modem nor the switch, or none has in the last three
+  minutes by the wall clock, as at a boot away before any record says
+  so or a lid closed at home opened elsewhere, such a page is refused
+  whether the TV was heard as itself or not, said as met away, so a
+  cabled TV is taken as it answers only at home, and nothing such a
+  round hears is kept. The journal says once each time rounds turn to
+  meeting TVs as away, with which of those held, and back. The switch
+  is heard only from a report of its schema stamped in the last five
+  minutes, its reader stamping a round as it begins, so one left in
+  /run before a longer suspend says nothing, and only where its stamp
+  has moved since the last report a round took, so one standing
+  unchanged counts as a miss; a start takes its record's hearing of
+  the switch by the report's own stamp the same way, and a first round
+  finding that same stamp takes nothing from it. One missed modem read
+  after a round heard home is a hiccup and stays home, through up to
+  two minutes of reads, so a home whose switch doesn't answer keeps
+  its TVs; a round met away costs every screen's app and memory and a
+  cabled TV for the round, so at home it comes only after two rounds
+  hearing neither, or a first round after a wake, or after a start
+  whose record heard neither in the last three minutes, that misses
+  the modem. A move to another network with the lid open is met as
+  home for that one round, as the report the switch's reader wrote
+  before it is a miss once taken; a reader slower than two rounds
+  while the modem is down costs a round met away. Away is judged by
+  the modem and the switch,
+  so a network elsewhere that answers JSON at the modem's address
+  reads as home. A record dated ahead of the clock says nothing at the
+  start, as it carries nothing. The commands judge by the record alone,
+  so in a boot away's first minutes, and for the few after a wake
+  elsewhere until the record's sources say both unheard, `press` and
+  `apps` still take the TV's address as home, a first press trusting
+  whatever answers there.
   The address is the answer's own word for itself, so this stops a
   bystander, not a box that copies the TV's address, which is kept as
   the TV for as long as it answers. A TV
@@ -507,10 +527,17 @@ They answer `net.paired/1` (`device`, `accessory`), `net.forgotten/1`
   TXT says whether it's open to pairing (`sf`'s lowest bit), and may
   come in a datagram apart from the SRV, so the two are joined by
   their instance's name, the instance whose SRV came first being the
-  accessory's. Only pair reads the TXT, so only pair waits for it,
-  asking that instance's TXT by name at each round after; verify, and
-  every act after it, ends its ask at the port. An ask is four rounds
-  of half a second, each read waiting only what's left of its round.
+  accessory's, and nothing else being kept once it is. Only pair reads
+  the TXT (`advert`), so only pair waits for it, asking that instance's
+  TXT by its name as written beside every instance at each round
+  after, two rounds at least; verify, and every act after it, ends its
+  ask at the port (`listening`). An ask is four rounds of half a
+  second, or up to six where the SRV comes late, each read waiting
+  only what's left of its round. A datagram is taken as the
+  accessory's by its source address alone, so a sender on the link
+  forging that address and answering before the accessory's SRV or its
+  TXT is taken for it: it can refuse a pair or miss a read, but never
+  pairs, as pair-setup and verify prove the accessory.
 - Pairing is HAP's pair-setup: SRP-6a over RFC 5054's 3072-bit group with
   SHA-512 proves the eight-digit code both ways (`srp.rs`), then each
   side hands the other its long-term Ed25519 key, signed, sealed under
@@ -579,8 +606,29 @@ and the same way away from home. `src/views/` draws each as a function
 of the record, the time, a pen and the room, so its tests set every
 width without a terminal; tables and facts come from the terminal kit.
 A device's page is `device.rs`, what its sources say in their own
-words is `said.rs`, and what the line carried over the last day is
-`carried.rs`.
+words is `said.rs`, what the line carried over the last day is
+`carried.rs`, and the game consoles off the network are `offline.rs`.
+
+A client is a game console where eero's kind says `game_console`, or
+where eero gives no kind, calls it generic or an unknown computer, and
+its host name starts `steamdeck`, SteamOS's own: a host name is the
+device's own choice, so it never outranks a kind eero knows. One eero
+lists as off the network is kept beside the devices in the record's
+`offline`, with `since`, when eero last saw it on, an empty list while
+there are none or eero's record can't be read, so a reader checks
+eero's source before taking it as none: it has no address, link or
+radio to draw, so the page draws no device for it. A device off that
+only joins, as a phone gone out, isn't kept. One that's on is kept on
+alone, by its address; and a console docked on a wire joins by the
+dock's address while eero keeps its Wi-Fi one off, or the other way
+about, so one off is the console on of its roles and name by the other
+of a wire and Wi-Fi, which takes its address, and two off so are one,
+last on first. Two of one name both on Wi-Fi are two consoles. eero
+listed only devices seen in the last seven days when asked on 14
+December 2026 (the oldest of 24 a week back), so a visitor's console
+leaves within the week; that is eero's doing as seen, not net's. A
+record with a `game-console` role can't be read by a net from before
+the role, which says so (69) until its daemon writes the record anew.
 
 - `net`: how each source answers and how long ago, how many devices do
   what, each concern but the ceilings in net's words beside its kind
@@ -588,9 +636,21 @@ words is `said.rs`, and what the line carried over the last day is
   line's speed rather than a fault, then what the line carried over the
   last day each way: its bytes, average, share of the line's speed and
   busiest hour, and the commands that go further.
+- `net` also names each game console off the network, with how long
+  ago it was last on.
 - `net devices`: one line per device, its roles, address, time up and
   model; a narrow terminal drops the model, then the time, then the
-  address.
+  address. Below it, a game console off the network is a line of its
+  own, with when it was last on, its roles and model, the model then
+  the roles giving way. `--json` lists them as `offline`.
+- A game console off the network asked for by name, hardware address
+  or id is refused (69) as off, saying how long ago eero last saw it
+  on, and from a record over five minutes old when that was read,
+  since it has nothing more to show. A device on is found by its id
+  first, then an address or hardware address, then by name, an off
+  console's id and hardware address coming before any name, so a
+  device named for one isn't taken for it; the same word finds a
+  console once it's back, by either address where it was docked.
 - `net devices NAME` (`device` too): one device in layers. What any
   device can say, its ports and radios, the links it's on, a modem's
   channels and log, a receiver's volume and what it's doing, a

@@ -140,9 +140,30 @@ function makingBound(within) {
 // the last step alone is its own. A place above the one shown holds
 // still, since a step below it is found by its row there, and so does a
 // list of many sources' rows, as home's is.
+// A step below its own is its place too where the row stepped into
+// watches a place as it's held (`watches`, as each of Agents' places is
+// watched only while a step holds it): the rows it held from the last
+// time stand until the watch answers, a frame after the step, and that
+// answer is the place being made as an opening's catch-up is. Held
+// still, the carries of an hour ago stood dimmed above today's.
 function shownPlace(steps, source) {
-    return steps.length > 0
-        && steps.findIndex(step => step.row.from === source) === steps.length - 1;
+    const last = steps.length - 1;
+    const own = steps.findIndex(step => step.row.from === source);
+    if (own < 0 || own === last) {
+        return own >= 0;
+    }
+    return !!steps[last].row.watches && steps.slice(own + 1).every(step => !step.row.from);
+}
+
+// The source a step with none of its own (`from`) is a place of: that
+// of the nearest step above it which has one, or null.
+function sourceOver(steps) {
+    for (let at = steps.length - 1; at >= 0; at -= 1) {
+        if (steps[at].row.from) {
+            return steps[at].row.from;
+        }
+    }
+    return null;
 }
 
 // The rows shown, held still as kept holds them, with no new one among

@@ -16,9 +16,10 @@ const SERVICE: [&[u8]; 3] = [b"_hap", b"_tcp", b"local"];
 
 /// What a caller needs of the advert. Verify, and every act after it,
 /// dials the port alone; only pair reads the TXT's flags, so only pair
-/// waits for a TXT sent apart from its SRV.
+/// waits for a TXT sent apart from its SRV. Each has an entry of its own,
+/// `listening` and `advert`, so no caller can wait for what it won't read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Needs {
+enum Needs {
     Port,
     Flags,
 }
@@ -83,40 +84,61 @@ fn said(txt: &[String], key: &str) -> Option<String> {
 
 /// The question for every `_hap._tcp` instance, asking a unicast answer.
 fn question() -> Vec<u8> {
-    asking(&SERVICE, 12)
+    asking(&[(SERVICE.to_vec(), 12)])
 }
 
-/// The question of DNS's record `kind` for the name `labels`, asking a
-/// unicast answer.
-fn asking<L: AsRef<[u8]>>(labels: &[L], kind: u8) -> Vec<u8> {
-    let mut out = vec![0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0];
-    for label in labels {
-        let label = label.as_ref();
-        // `read_name` takes no label past DNS's 63 bytes, and ours are
-        // far shorter.
-        out.push(u8::try_from(label.len()).unwrap_or(63));
-        out.extend(label);
+/// The questions, each of DNS's record kind for a name by its labels,
+/// asking unicast answers.
+fn asking(questions: &[(Vec<&[u8]>, u8)]) -> Vec<u8> {
+    let count = u8::try_from(questions.len()).unwrap_or(u8::MAX);
+    let mut out = vec![0, 0, 0, 0, 0, count, 0, 0, 0, 0, 0, 0];
+    for (labels, kind) in questions {
+        for label in labels {
+            // `read_name` takes no label past DNS's 63 bytes, and ours
+            // are far shorter.
+            out.push(u8::try_from(label.len()).unwrap_or(63));
+            out.extend(*label);
+        }
+        out.push(0);
+        // In class IN, with the top bit asking a unicast answer.
+        out.extend([0, *kind, 0x80, 1]);
     }
-    out.push(0);
-    // In class IN, with the top bit asking a unicast answer.
-    out.extend([0, kind, 0x80, 1]);
     out
 }
 
-/// The labels of the name at `at` in `packet`, lowered, as DNS compares
-/// names whatever their case, following compression; and where the record
-/// after it starts. None where it runs off the packet, loops, or uses a
-/// kind of label DNS never settled.
+/// Whether the names by their labels `one` and `other` are the same name,
+/// as DNS compares names, whatever their case.
+fn same_name(one: &[Vec<u8>], other: &[Vec<u8>]) -> bool {
+    one.len() == other.len()
+        && one
+            .iter()
+            .zip(other)
+            .all(|(label, again)| label.eq_ignore_ascii_case(again))
+}
+
+/// How long a name may be on the wire, by DNS (RFC 1035's section
+/// 2.3.4): its labels, each with its length, and the zero ending it.
+const NAME: usize = 255;
+
+/// The labels of the name at `at` in `packet` as they came, following
+/// compression, and where the record after it starts; `same_name`
+/// compares them. None where it runs off the packet, loops, passes
+/// DNS's `NAME`, or uses a kind of label DNS never settled.
 fn read_name(packet: &[u8], mut at: usize) -> Option<(Vec<Vec<u8>>, usize)> {
     let mut labels = Vec::new();
     let mut after = None;
+    let mut size = 1;
     for _ in 0..64 {
         let length = *packet.get(at)?;
         match length & 0xc0 {
             0 if length == 0 => return Some((labels, after.unwrap_or(at + 1))),
             0 => {
                 let label = packet.get(at + 1..at + 1 + usize::from(length))?;
-                labels.push(label.to_ascii_lowercase());
+                size += 1 + label.len();
+                if size > NAME {
+                    return None;
+                }
+                labels.push(label.to_vec());
                 at += 1 + usize::from(length);
             }
             0xc0 => {
@@ -145,7 +167,13 @@ const INSTANCES: usize = 16;
 /// its SRV and its TXT in datagrams of their own, so each fills in its
 /// own instance's half, and a half once heard stays as it came. The
 /// accessory is the instance whose SRV came first; another at the same
-/// address, as a bridge with children has, lends it nothing.
+/// address, as a bridge with children has, lends it nothing, and once
+/// the accessory is known nothing new is kept. Before then, an SRV of a
+/// new name finding every slot taken takes the first, which holds only a
+/// TXT as every slot does while no SRV is in, so names sent ahead of the
+/// accessory's can't crowd its SRV out; and a datagram's SRVs are heard
+/// before its TXTs, so its own TXT ahead of its SRV in one datagram
+/// isn't turned away by a full window.
 #[derive(Debug, Default)]
 struct Heard {
     instances: Vec<(Vec<Vec<u8>>, Half)>,
@@ -156,17 +184,27 @@ impl Heard {
     /// Takes in what the answer `packet` says of `_hap._tcp` instances;
     /// one that won't read adds nothing.
     fn hear(&mut self, packet: &[u8]) {
-        let Some(records) = records(packet) else {
+        let Some(mut records) = records(packet) else {
             return;
         };
+        records.sort_by_key(|(_, record)| matches!(record, Record::Txt(_)));
         for (owner, record) in records {
-            let at = match self.instances.iter().position(|(named, _)| *named == owner) {
-                Some(at) => at,
+            let known = self
+                .instances
+                .iter()
+                .position(|(named, _)| same_name(named, &owner));
+            let at = match known {
+                Some(at) if self.first.is_none_or(|first| first == at) => at,
+                None if self.first.is_some() => continue,
                 None if self.instances.len() < INSTANCES => {
                     self.instances.push((owner, Half::default()));
                     self.instances.len() - 1
                 }
-                None => continue,
+                None if matches!(record, Record::Port(_)) => {
+                    self.instances[0] = (owner, Half::default());
+                    0
+                }
+                Some(_) | None => continue,
             };
             let half = &mut self.instances[at].1;
             match record {
@@ -198,12 +236,20 @@ impl Heard {
             .is_some_and(|(_, half)| needs == Needs::Port || half.txt.is_some())
     }
 
-    /// The question the next round asks: once the accessory's SRV is in,
-    /// its own TXT, which a responder answers though it left it out of
-    /// the answer to every instance; before then, every instance.
+    /// The question the next round asks: every instance, and once the
+    /// accessory's SRV is in, its own TXT beside, which a responder
+    /// answers though it left it out of the answer to every instance.
+    /// The TXT is asked by the name as the accessory wrote it, for a
+    /// responder that compares names byte for byte, and the question
+    /// for every instance still goes, as the one every accessory is
+    /// known to answer. An ecobee asked both in one datagram answers the
+    /// TXT first (asked from an ephemeral port, 14 December).
     fn question(&self) -> Vec<u8> {
         match self.accessory() {
-            Some((owner, _)) => asking(owner, 16),
+            Some((owner, _)) => asking(&[
+                (SERVICE.to_vec(), 12),
+                (owner.iter().map(Vec::as_slice).collect(), 16),
+            ]),
             None => question(),
         }
     }
@@ -255,7 +301,7 @@ fn records(packet: &[u8]) -> Option<Vec<(Vec<Vec<u8>>, Record)>> {
                 .iter()
                 .rev()
                 .zip(SERVICE.iter().rev())
-                .all(|(label, service)| label.as_slice() == *service);
+                .all(|(label, service)| label.eq_ignore_ascii_case(service));
         if an_instance {
             match kind {
                 33 if data.len() >= 6 => {
@@ -292,12 +338,30 @@ const AGAIN: Duration = Duration::from_millis(500);
 /// in a few milliseconds, and one asleep on Wi-Fi in well under a second.
 const ROUNDS: usize = 4;
 
-/// What the accessory at `address` says of itself: at once where what's
-/// in is all the caller `needs`, and otherwise what came by the last
-/// round's end.
-pub fn ask(address: IpAddr, needs: Needs) -> io::Result<Advertised> {
+/// How many rounds at least ask the accessory's own TXT once its SRV is
+/// in, so an SRV coming late, even in the last round, has its TXT asked
+/// for and asked again where a datagram is lost: an ask is three seconds
+/// at most.
+const TXT_ROUNDS: usize = 2;
+
+/// Where the accessory at `address` listens, its SRV's port: verify's,
+/// and every act after it's, which dial the port alone.
+pub fn listening(address: IpAddr) -> io::Result<u16> {
+    ask(SocketAddr::new(address, 5353), Needs::Port).map(|advertised| advertised.port)
+}
+
+/// What the accessory at `address` says of itself, its TXT's flags with
+/// its port: pair's, which alone asks whether it takes a pairing.
+pub fn advert(address: IpAddr) -> io::Result<Advertised> {
+    ask(SocketAddr::new(address, 5353), Needs::Flags)
+}
+
+/// What the accessory answering mDNS at `at` says of itself: at once
+/// where what's in is all the caller `needs`, and otherwise what came by
+/// the last round's end.
+fn ask(at: SocketAddr, needs: Needs) -> io::Result<Advertised> {
     let socket = UdpSocket::bind(SocketAddr::new(
-        if address.is_ipv4() {
+        if at.is_ipv4() {
             IpAddr::from([0, 0, 0, 0])
         } else {
             IpAddr::from([0u16; 8])
@@ -306,37 +370,47 @@ pub fn ask(address: IpAddr, needs: Needs) -> io::Result<Advertised> {
     ))?;
     let mut buffer = [0; 9000];
     gather(
-        address,
+        at.ip(),
         needs,
-        |question| socket.send_to(question, (address, 5353)).map(|_| ()),
-        |until| {
-            // Each read waits only what's left of its round, so datagrams
-            // arriving through it can't stretch the round.
-            let left = until.saturating_duration_since(Instant::now());
-            if left.is_zero() {
-                return Ok(None);
-            }
-            socket.set_read_timeout(Some(left))?;
-            match socket.recv_from(&mut buffer) {
-                Ok((length, from)) => Ok(Some((buffer[..length].to_vec(), from.ip()))),
-                Err(error)
-                    if matches!(
-                        error.kind(),
-                        io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut
-                    ) =>
-                {
-                    Ok(None)
-                }
-                Err(error) => Err(error),
-            }
-        },
+        |question| socket.send_to(question, at).map(|_| ()),
+        |until| read_until(&socket, &mut buffer, until),
     )
+}
+
+/// The next datagram `socket` receives into `buffer`, and its sender,
+/// waiting no later than `until`: none once that has passed. Each read
+/// waits only what's left, so datagrams arriving through a round can't
+/// stretch it.
+fn read_until(
+    socket: &UdpSocket,
+    buffer: &mut [u8],
+    until: Instant,
+) -> io::Result<Option<(Vec<u8>, IpAddr)>> {
+    let left = until.saturating_duration_since(Instant::now());
+    // std refuses a read timeout of zero, so a round with nothing left
+    // ends here rather than with that refusal.
+    if left.is_zero() {
+        return Ok(None);
+    }
+    socket.set_read_timeout(Some(left))?;
+    match socket.recv_from(buffer) {
+        Ok((length, from)) => Ok(Some((buffer[..length].to_vec(), from.ip()))),
+        Err(error)
+            if matches!(
+                error.kind(),
+                io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut
+            ) =>
+        {
+            Ok(None)
+        }
+        Err(error) => Err(error),
+    }
 }
 
 /// `ask`'s rounds over `send`, which puts a question to the accessory,
 /// and `receive`, which gives the next datagram and its sender until the
 /// instant it's given, or none once that has passed. Only what `address`
-/// sends is heard.
+/// sends is heard. Each round's reads share the one deadline.
 fn gather(
     address: IpAddr,
     needs: Needs,
@@ -344,7 +418,8 @@ fn gather(
     mut receive: impl FnMut(Instant) -> io::Result<Option<(Vec<u8>, IpAddr)>>,
 ) -> io::Result<Advertised> {
     let mut heard = Heard::default();
-    for _ in 0..ROUNDS {
+    let (mut round, mut port_at) = (0, None);
+    while round < port_at.map_or(ROUNDS, |at: usize| ROUNDS.max(at + 1 + TXT_ROUNDS)) {
         send(&heard.question())?;
         let until = Instant::now() + AGAIN;
         while let Some((packet, from)) = receive(until)? {
@@ -353,8 +428,12 @@ fn gather(
                 if heard.enough(needs) {
                     return heard.advertised().ok_or_else(unsaid);
                 }
+                if heard.accessory().is_some() {
+                    port_at.get_or_insert(round);
+                }
             }
         }
+        round += 1;
     }
     heard.advertised().ok_or_else(unsaid)
 }

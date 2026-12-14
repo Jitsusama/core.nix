@@ -129,7 +129,10 @@ pub(in crate::node::worker) fn started<S: Store>(
         let from = one.relayed_from.clone();
         // Of a start this node counted, only a surface it proved is
         // its to say: who asked alone is its asker's word.
-        (from.is_some() || said.surface.is_some()).then_some(SaidAsked {
+        if from.is_none() && said.surface.is_none() {
+            return None;
+        }
+        Some(SaidAsked {
             by: said.by,
             at: said.at,
             words: said.words?,

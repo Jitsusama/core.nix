@@ -1597,7 +1597,8 @@ fn a_collect_that_gave_way_is_answered_by_the_band_it_was_asked_in() {
 /// What a collect asked while filling is answered where a writers'
 /// hold begins between its expiry and its first batch, on a store
 /// nearly full from `nearly_full` free, and the band its pass's row
-/// says the store came to: it gave way, having taken none.
+/// says its own measures found the store in: it gave way, having
+/// taken none.
 fn answer_to_a_collect_that_gave_way(nearly_full: &str) -> (String, String) {
     let store = Store::new();
     store.profile("system", &[(1, 40.0), (2, 30.0), (3, 20.0)], 3);
@@ -1626,7 +1627,8 @@ fn answer_to_a_collect_that_gave_way(nearly_full: &str) -> (String, String) {
         (1, true, Some("stopped")),
         "the collect didn't give way between its expiry and its first batch: {row}"
     );
-    (reply, row["band"].as_str().unwrap_or_default().to_owned())
+    let measured = row["measured"].as_str().unwrap_or_default();
+    (reply, measured.to_owned())
 }
 
 #[test]

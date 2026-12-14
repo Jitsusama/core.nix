@@ -47,6 +47,7 @@ mod written;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io;
+use std::os::fd::{AsFd, BorrowedFd};
 use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -443,6 +444,29 @@ fn lock_file(folder: &Path, name: &str) -> io::Result<fs::File> {
         .truncate(false)
         .mode(0o600)
         .open(folder.join(name))
+}
+
+/// One of the folder's lock files, its lock taken through this and
+/// let go as this drops.
+///
+/// A lock on a file is the open file's, so a process started while
+/// one is held holds a copy of it until it runs its own program, and
+/// under load that is longer than the next to want the lock waits.
+/// Unlocking as this drops lets go through every copy at once, where
+/// closing the file would leave it held until the last copy closed.
+struct Locked(fs::File);
+
+impl Drop for Locked {
+    fn drop(&mut self) {
+        // Closing the file lets go anyway once every copy is closed.
+        let _ = rustix::fs::flock(&self.0, rustix::fs::FlockOperation::Unlock);
+    }
+}
+
+impl AsFd for Locked {
+    fn as_fd(&self) -> BorrowedFd<'_> {
+        self.0.as_fd()
+    }
 }
 
 /// Where this machine keeps its lend's counts and cuts.

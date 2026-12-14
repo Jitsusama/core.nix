@@ -3,6 +3,12 @@
 The tests of a document got by name past those in `../tests.rs`, one
 file to an area, each a module of `tests.rs` that shares its helpers:
 
+- `attached.rs`: a quest's attachments. Their list, a line a file as
+  JSON objects in order by name with a last line that counts what is
+  not said and what lies past those looked at; the list whole or a
+  piece an ask; a file of it by the name the list gives, on a
+  document's terms; which names are kept, and which are no
+  attachment; a quest that keeps its documents home; and the log.
 - `below.rs`: what lies below a README's front matter and what closes
   one. A line below one that closes, a second front matter, letters
   that can't be seen, bytes that are no letters and a body past what

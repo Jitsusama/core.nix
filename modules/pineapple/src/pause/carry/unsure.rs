@@ -14,8 +14,8 @@ use super::look::BROKE;
 /// machine had answered, that a resume undoes it, and `why`: the
 /// realm it was asked in, in brackets after the machine's name,
 /// each said as a give's line that names no words to type says it
-/// (`Reached::said`), closed, in quotes where it is more than a
-/// word and marked where it isn't shown to the letter, so a
+/// (`Reached::said`), closed, in quotes where it is more than one
+/// bare word and marked where it isn't whole (`words/names.rs`), so a
 /// machine reads here as on a give's lines, and, ahead of
 /// the machine's own words of how it failed, that it answered that
 /// it holds the stop or that the ask `failed`. An ask fares one way
@@ -109,22 +109,28 @@ mod tests {
     #[test]
     fn a_machine_of_more_than_a_word_is_told_in_quotes_and_one_of_no_name_in_words() {
         let why = Unsure::Gone(PathBuf::from("/state/paused/stop-all-1.json"));
+        let work = Some("work");
         let rows = [
-            ("my  room", "(not to the letter) 'my room' (in work)"),
-            ("my room", "'my room' (in work)"),
-            ("\u{200b}", "a machine with no name to go by (in work)"),
+            ("my  room", work, "(not to the letter) 'my room' (in work)"),
+            ("my room", work, "'my room' (in work)"),
+            ("room (in work)", None, "'room (in work)'"),
+            ("\u{200b}", work, "a machine with no usable name (in work)"),
+            ("", None, "a machine with no usable name"),
         ];
-        for (machine, said) in rows {
+        for (machine, realm, said) in rows {
             let one = Reached {
                 machine: machine.to_owned(),
-                realm: Some("work".to_owned()),
+                realm: realm.map(str::to_owned),
                 asked: true,
             };
             let told = told("stop-all-1", &one, None, &why);
             assert!(
                 told.starts_with(&format!("<4>asked {said} the stop stop-all-1, ")),
                 "a machine {machine:?} is said as the list of machines a resume owes \
-                 says it, so its name can't pass for the line's own words: {told}"
+                 says it, so its name can't pass for the line's own words, one \
+                 calling itself by a realm's brackets reads as no machine found in \
+                 that realm, and one of no name reads as one thing ahead of the \
+                 stop: {told}"
             );
         }
     }

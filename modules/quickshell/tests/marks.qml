@@ -180,6 +180,19 @@ QtObject {
             [[pressed.pressed, pressed.calm], shows(read),
                 shows(Marks.settled(read, [asks], true))],
             [[1, 2], [[], [], 0, false], [[], [], 2, true]]);
+        // What a piece says reaches the rule as the margin hands it on:
+        // one that needs him now presses, a session's ask doesn't.
+        const held = piece => Marks.heldAs({ mark: "tokens", kind: "wants", hushed: false,
+            order: 1, tone: "strong", app: "", piece: piece }, null, true);
+        const out = held({ now: true, arrives: true, letters: 1 });
+        const asking = held({ arrives: true, letters: 2, waited: true, noticed: ["mail"] });
+        expect("a piece that needs him now lies through his typing, as the margin hands it on",
+            [[out.as, out.now, out.arrives], shows(Marks.settled(nothing, [out], false)),
+                [asking.now, asking.waited, asking.noticed],
+                shows(Marks.settled(nothing, [asking], false)),
+                Marks.heldAs({ kind: "wants", piece: {} }, null, false).as],
+            [["letter", true, true], [[], [], 1, false], [false, true, ["mail"]],
+                [[], [], 1, false], ""]);
         const rung = fact("tokens", "letter", { now: true });
         const eased = fact("tokens", "letter");
         expect("one that stops pressing and is a letter still stays where it lies",

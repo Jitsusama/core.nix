@@ -186,7 +186,8 @@ pub fn unread(mut measure: Measure, why: &str) -> Measure {
 /// line saying the open-work counts went unread: it is asked of the
 /// sweep's keeper apart each hour it is past, and a file gone stale,
 /// ranked with what works, would lead every hour over what Joel ships
-/// (its round, F7).
+/// (its round, F7). Nor, for the same reason, does the line saying the
+/// named work's file went unread, asked of cadence's keeper apart.
 #[must_use]
 pub fn drag(measures: &[Measure]) -> Option<&Measure> {
     worst(measures, 1).into_iter().next()
@@ -201,7 +202,8 @@ pub const FIRST_WORK: usize = 3;
 /// November: the card's top three reds are their owners' first work).
 #[must_use]
 pub fn worst(measures: &[Measure], most: usize) -> Vec<&Measure> {
-    let apart = [rounds::FRUITLESS, ruled::KEY, uncarried::UNREAD];
+    let unread = to_see::named::FILE_UNREAD;
+    let apart = [rounds::FRUITLESS, ruled::KEY, uncarried::UNREAD, unread];
     let mut past: Vec<(&Measure, f64)> = measures
         .iter()
         .filter(|m| !apart.iter().any(|key| m.key.starts_with(key)))

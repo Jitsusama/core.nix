@@ -21,6 +21,7 @@
 mod follows;
 mod newest;
 mod talk;
+mod whole;
 mod wire;
 
 pub(super) use self::talk::Afar;

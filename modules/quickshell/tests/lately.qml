@@ -80,8 +80,9 @@ QtObject {
         check(failures, "a calm letter lies for a notice Desktop lists that isn't critical",
             [Lately.calm([build]), Lately.calm([asked, wants, urgent]), Lately.calm([]),
                 Lately.calm([slackNotice]), Lately.calm([slackNotice], ["slack"]),
-                Lately.calm([asked, slackNotice, build], ["slack"])],
-            [true, false, false, true, false, true]);
+                Lately.calm([asked, slackNotice, build], ["slack"]),
+                Lately.calm([build], [], true)],
+            [true, false, false, true, false, true, false]);
         // What Now's rows say of the held is each one's id, when it came
         // and who sent it, by source in their order, and nothing else of
         // one: a notice seen, or put away, says the same, and one come,

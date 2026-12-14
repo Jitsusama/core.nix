@@ -4,8 +4,26 @@
 //! the line `mycelium sprout` sends (mycelium's PROTOCOL.md). The node
 //! judges the folder, makes the quest and starts its session held in no
 //! window, so the launcher runs no command for it and both ask the same
-//! code. Only the shell may ask (asker.rs), since the node takes this
-//! daemon for Joel.
+//! code. Only the shell and a portal may ask (asker.rs), since the node
+//! takes this daemon for Joel, and the node is told which of the two it
+//! was, a word this daemon writes from what it proved of its asker and
+//! never from what the ask says.
+//!
+//! A portal asks the same ask. What the node says is passed whole:
+//! where it started the work (`sprouted`), and a refusal its judging
+//! made (`judged`, beside its words and its code). Three ways no node
+//! was asked have a code each, so a portal knows its own road to the
+//! node is the one to take: `unproved` where what asked is neither
+//! surface, `no-node` where this machine runs none, `other-realm` where
+//! the ask names a realm this daemon's node isn't of. A node that was
+//! asked and gave no answer in time is `unanswered`: it may still start
+//! the work, so that is no leave to ask again. Every other refusal is
+//! `unsprouted`, the node's and this daemon's alike: an ask that says
+//! no sprout this daemon sends, and a node that couldn't be reached,
+//! say so in their words alone. Nothing is kept of a portal's
+//! start as the shell's is (starts.rs), so a hang-up before the answer
+//! says nothing of whether the node was asked, and is no leave to ask
+//! by another road.
 //!
 //! Only what the launcher says is sent: the words as one, a folder as a
 //! whole path, and never a `cwd`, since this daemon's own working folder
@@ -50,17 +68,6 @@ const NEEDS: [&str; 1] = ["cloud"];
 const SILENT: &str =
     "the node didn't answer in time; it may still start it, so look in Agents before asking again";
 
-/// The surface a sprout the shell asked comes from, as the node is told
-/// it. What the word says is that the shell's own process asked this
-/// daemon, which is what asker.rs proves of its peer, and the node keeps
-/// it only where it proves the asker is this daemon, in the unit and of
-/// the program the machine declares for it (mycelium's declared.rs). It
-/// says nothing an asker's own line says. Whether the ask was the
-/// person's own Return is the shell's to hold (the launcher's
-/// Sprouting.js refuses a walk from outside), and a start the shell's
-/// talk line or a link's offer began is the shell's as well.
-const LAUNCHER: &str = "launcher";
-
 /// How a node refuses a line it couldn't read as a request, whatever
 /// kept it from reading, so that nothing of it began. A node from before
 /// the word refuses a sprout that says its surface so: naming the key
@@ -74,11 +81,17 @@ const LEAST: Duration = Duration::from_secs(1);
 
 /// What the journal is told, once, where the node here read the sprout
 /// only without the word.
-pub const UNSURFACED: &str = "agents: the node here reads no `surface` on a sprout, so the \
-     launcher's new work is asked for again without it and starts as it did before, read \
-     as the person's only by what they type to it: each start says the word first, so the \
-     first after the node is updated keeps it; no more of these are told of until the \
-     agents daemon starts again";
+pub const UNSURFACED: &str = "agents: the node here reads no `surface` on a sprout, so new \
+     work asked for from the launcher or a portal is asked for again without it and starts \
+     as it did before, read as the person's only by what they type to it: each start says \
+     the word first, so the first after the node is updated keeps it; no more of these are \
+     told of until the agents daemon starts again";
+
+/// The codes a sprout that asked no node is refused by, beside
+/// `unsprouted` for one that says no sprout the node could take.
+const UNPROVED: &str = "unproved";
+const NO_NODE: &str = "no-node";
+const OTHER_REALM: &str = "other-realm";
 
 /// Whether the journal was told [`UNSURFACED`] since the daemon began.
 static UNSURFACED_TOLD: AtomicBool = AtomicBool::new(false);
@@ -170,13 +183,49 @@ fn named<'a>(said: &'a Value, field: &str) -> Result<Option<&'a str>, String> {
     }
 }
 
+/// The realm the node at `node` is of, which its socket is named for
+/// (`<realm>.sock`, as the account's module starts this daemon), none
+/// where its name says no plain word.
+fn realm_of(node: &Path) -> Option<&str> {
+    node.file_stem()
+        .and_then(|realm| realm.to_str())
+        .filter(|realm| plain(realm))
+}
+
+/// Why a sprout that names its `realm` isn't one for the node at `node`,
+/// none where it names none or names that node's own: the realm isn't
+/// one plain word, or it is another's, which this daemon asks nothing of.
+fn elsewhere_realm(said: &Value, node: &Path) -> Option<Value> {
+    let realm = match &said["realm"] {
+        Value::Null => return None,
+        Value::String(realm) if realm.is_empty() => return None,
+        Value::String(realm) if plain(realm) => realm.as_str(),
+        _ => return Some(refused("that realm's name isn't one plain word")),
+    };
+    let own = realm_of(node);
+    (own != Some(realm)).then(|| {
+        let own = own.map_or_else(
+            || "a realm it can't name".to_owned(),
+            |own| format!("the realm {own}"),
+        );
+        coded(
+            OTHER_REALM,
+            &format!(
+                "new work starts here in {own} alone, and the ask named the realm {realm}, so \
+                 nothing was started: `mycelium --realm {realm} sprout` asks that realm's node"
+            ),
+        )
+    })
+}
+
 /// The answer to a sprout: `sprouted` with where the node started it,
-/// or an error in the node's words, with the code it refused by where it
-/// gave one (`refusal`, as `needs_folder`), or why it wasn't asked: `asker` says
-/// whether the shell asked, and `node` is the realm's, none where this
-/// machine runs no node. A node from before a sprout said its surface is
-/// told of in the journal once ([`UNSURFACED`]).
-pub fn answer(said: &Value, asker: Result<(), String>, node: Option<&Path>) -> Value {
+/// whole, or an error in the node's words, with the code it refused by
+/// where it gave one (`refusal`, as `needs_folder`) and its refusal whole
+/// (`judged`), or why it wasn't asked: `asker` says which surface asked
+/// (asker.rs), and `node` is the realm's, none where this machine runs no
+/// node. A node from before a sprout said its surface is told of in the
+/// journal once ([`UNSURFACED`]).
+pub fn answer(said: &Value, asker: Result<&str, String>, node: Option<&Path>) -> Value {
     answered(said, asker, node, &mut |line| {
         once(&UNSURFACED_TOLD, || eprintln!("{line}"));
     })
@@ -206,14 +255,21 @@ fn left(patience: Duration, spent: Duration) -> Duration {
 /// work may have begun.
 fn answered(
     said: &Value,
-    asker: Result<(), String>,
+    asker: Result<&str, String>,
     node: Option<&Path>,
     told: &mut dyn FnMut(&str),
 ) -> Value {
     let Some(node) = node else {
-        return refused("this machine runs no node to start new work on");
+        return coded(NO_NODE, "this machine runs no node to start new work on");
     };
-    let request = match asker.and_then(|()| request_of(said)) {
+    let surface = match asker {
+        Ok(surface) => surface,
+        Err(why) => return coded(UNPROVED, &why),
+    };
+    if let Some(elsewhere) = elsewhere_realm(said, node) {
+        return elsewhere;
+    }
+    let request = match request_of(said) {
         Ok(request) => request,
         Err(why) => return refused(&why),
     };
@@ -223,7 +279,7 @@ fn answered(
         PATIENCE
     };
     let began = Instant::now();
-    let first = asked(node, &surfaced(&request, LAUNCHER), patience);
+    let first = asked(node, &surfaced(&request, surface), patience);
     let replied = match first {
         Ok(reply) if unread(&reply) => {
             let again = asked(node, &request, left(patience, began.elapsed()));
@@ -243,6 +299,8 @@ fn answered(
                 if let Some(code) = code {
                     answer["error"]["refusal"] = json!(code);
                 }
+                // Not `refused`, which the shell's acts read as a code.
+                answer["error"]["judged"] = judged(&reply).clone();
                 answer
             }
             _ => refused(&format!("the node's answer couldn't be read: {reply}")),
@@ -268,14 +326,20 @@ fn unread(reply: &Value) -> bool {
         .is_some_and(|why| why.starts_with(UNREAD))
 }
 
+/// The refusal the node's judging made, whole as it said it, alone or
+/// under `Ok`; null where `reply` holds none.
+fn judged(reply: &Value) -> &Value {
+    reply
+        .get("Refused")
+        .unwrap_or_else(|| &reply["Ok"]["Refused"])
+}
+
 /// The code and words of a refusal its judging made, as the node says
 /// one, `{"Refused": {"code", "why"}}` (mycelium's PROTOCOL.md), alone or
 /// under `Ok`; none where it gave no words, and no code where it gave
 /// none that's a plain word of letters and underscores.
 pub(crate) fn refusal_of(reply: &Value) -> Option<(Option<&str>, &str)> {
-    let refusal = reply
-        .get("Refused")
-        .or_else(|| reply["Ok"].get("Refused"))?;
+    let refusal = judged(reply);
     let code = refusal["code"].as_str().filter(|code| {
         !code.is_empty()
             && code
@@ -294,7 +358,12 @@ pub(crate) enum Unanswered {
 }
 
 fn refused(why: &str) -> Value {
-    json!({"error": {"code": "unsprouted", "message": why}})
+    coded("unsprouted", why)
+}
+
+/// A refusal by `code`, in the words `why`.
+fn coded(code: &str, why: &str) -> Value {
+    json!({"error": {"code": code, "message": why}})
 }
 
 /// A silent node's answer, coded apart from a refusal, so the launcher

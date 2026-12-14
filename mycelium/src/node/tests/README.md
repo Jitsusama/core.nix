@@ -986,7 +986,8 @@ areas sharing one would hide one from a reader:
   given no answer: an agent's refused in words that name the
   machine, the person's begun where he asked and said by its id
   as moved by no rule the machine declares, and neither said of
-  one judged where that is known.
+  one judged where that is known. What it says of the surface a
+  sprout says asks it is kept apart, in `sprout_said/`.
 - `business.rs`: what a node says it has on each machine it links
   itself. How many sessions it holds there, none whose end was heard;
   how many parked ones, said apart, so their room is none with
@@ -1208,7 +1209,11 @@ areas sharing one would hide one from a reader:
   which the tests' reader of starts passes over as the node writes
   it; a hold keeps eight sessions, the ninth said once in the log;
   and a naming the file can't be told is said once with what
-  follows, the session found by its start meanwhile.
+  follows, the session found by its start meanwhile. A presence
+  written under a session's id, naming a hold started strict,
+  strictens nothing and is said once in the log; and a dead
+  presence whose process number a later hold was given names no
+  hold to the book.
 - `names_here.rs`: a presence that names the machine reading it, as
   the node lists it: held, started and counted by nobody, whatever
   its body says in a link's words, where one naming another machine
@@ -1671,8 +1676,10 @@ areas sharing one would hide one from a reader:
 - `left_asleep.rs`: a park dated before now steered to a session
   parked this boot, its holder running. It is answered as put and
   left in the inbox, and does not wake the session; a park dated
-  ahead, a pause, a stop, a resume and words steered to the same
-  session each wake it. Run where the session's presence names its
+  ahead steered to the same session wakes it, and so do a pause, a
+  stop, a resume and words, each steered once saying no time and
+  once dated as the first park is, and each is left in the inbox
+  once, as it was steered. Run where the session's presence names its
   holder's wake file, and where only its park marker does.
 - `no_task.rs`: a look of a node started again that can start no
   task to bring a session back on, as one inside no runtime. It

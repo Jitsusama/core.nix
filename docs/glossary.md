@@ -148,15 +148,21 @@ a network keeps the meaning Agents' table gives it.
 
 ## Agents
 
-The models working for Joel, what they work on, and what they cost. Its
-sessions stand in one tree, each under its orchestrator, the orchestrators
-closed at its end. Its places are Quests, Orchestrators, the Queue, Runs
-and AI spend, then Budgets, how each budget stands, and Spec, how the
-agents deliver against the bars Joel set, always last. A
-session can be talked to, gone to, paused and stopped, and a closed
-orchestrator reopened; a quest can start a session, orchestrate, go first in
-the queue and conclude. The trees, checkouts and changes agents work in are
-[Code](#code)'s words.
+The models working for Joel, what they work on, and what they cost. It
+holds the mycelium whole as eight parts in one order: Cells, Networks,
+Machines, AI Spend, Footprint, Health, Landed and Start New Work. A
+network, a machine and a cell each have a page of the same parts, only
+those it has, and no cell stands under another. Cells lists the ones that
+need Joel, his favourites and the ones he was with lately, then a count
+for each way a cell stands; typing finds any other. Quests, Runs and the
+Queue are found from the cell, the spend or the check they belong to, and
+by typing; Budgets and Spec, how the agents deliver against the bars Joel
+set, are checks of Health. A cell can be gone to, talked to, peeked at,
+mapped, paused, resumed, woken, carried home, stopped and closed, and an
+ended one reopened from Cells' Ended; a quest can start a session,
+orchestrate, go first in the queue and conclude. A cell once said to be
+working is moving, one listening is quiet and one parked is dormant. The
+trees, checkouts and changes agents work in are [Code](#code)'s words.
 
 | Word | Means | Not | In code |
 | ---- | ----- | --- | ------- |
@@ -177,7 +183,7 @@ the queue and conclude. The trees, checkouts and changes agents work in are
 | approval | a review a session approved on a change for Joel, said as a landing of its own so he sees it was made and can take it back | | a landing's `approval` |
 | withdraw | taking back an approval: asked of the session that made it, which dismisses the review on its host and says how that went; the launcher takes the session's word for it and says so | | `agents:landed`'s act, `:withdraw` |
 | Journey | a quest's dated log of what happened | | `quest journal` |
-| open-quests list | what every quest that hasn't ended leaves open, written each hour into a folder another machine is sent, for a record of open work kept there: each quest's id, title, active sessions and unticked lines, and no other word of its documents; with it, what the person said these last three days to sessions on open quests listed with their lines, as the harness records it, and when and to which session he said a line where no quest was loaded, with none of its words | | `open-quests write`, `jitsusama.open-quests.into` |
+| open-quests list | what every quest that hasn't ended leaves open, written each hour into a folder another machine is sent, for a record of open work kept there: each quest's id, title, active sessions and unticked lines, and no other word of its documents; beside them, each quest that ended in the last three weeks with when it ended and the lines it left unticked; with it, what the person said these last three days to sessions on open quests listed with their lines, as the harness records it, and when and to which session he said a line where no quest was loaded, with none of its words | | `open-quests write`, `jitsusama.open-quests.into` |
 | open-work page | the record of open work kept on another machine, laid as a page of this machine's sites from the plain text that machine sends back, every character escaped so the page shows its words and runs nothing; it says when the record came, that none has come since once that is two hours past, and why one sent since can't be shown; the last whole record it keeps is what `open-work` says in a terminal, its count and where the work sits or the whole of it | | `open-work-page lay`, the sites' `open-work/`, `open-work show`, `open-work list`, `omni mycelium open-work`, the launcher's Open Work, which opens the page and says at its side how many items no live cell holds |
 | session | a pi working for Joel on a quest, in a window of its own | | `agents` in the launcher |
 | carry | moving a quest's work and its session to another machine; Agents lists the day's in a row of their own, each by its session's title, else its quest's, how it stands, where it went and when it was ordered, and since a carry asks nothing of Joel, none stands in For You; the session stays the same cell at one address, so while it stands in two places the arriving one is the cell and the leaving one only its shell, never two | | `carry`, `agents:carried` |
@@ -418,7 +424,7 @@ screens themselves are the machine's, in Machine.
 | letter | a letter lying on the cat's ledge, one for each thing that's for Joel, four at most; where the cat is on no screen, one standing in the corner for what needs him now | | `MarginSays.letters`, `things.nix`'s `letter` |
 | margin's cat | the small cat sitting in the gap above the column Joel is in, which says nothing | | `modules/margin-cat`, `MarginCat.qml`, `MarginCatScreen.qml` |
 | margin's puppy | a second small animal in the gap beside the cat, which visits her at play and stands on duty | | `MarginCatPuppy.js`, `MarginCatLetters.js`, `animals.nix`'s `puppySitting`, `puppyBowing` and `puppyPawsUp` |
-| puppy on duty | the margin's puppy standing with its forepaws on the first letter beside the cat while somebody waits on Joel's answer, until he answers or sends it off, or on him in a meeting begun where no card says so | | `MarginSays.waited`, `MarginCatLedge.qml` |
+| puppy on duty | the margin's puppy standing with its forepaws on the first letter beside the cat while somebody waits on Joel's answer, until he answers or sends it off, or on him in a meeting begun that he made or answered, where no card says so | | `MarginSays.waited`, `MarginCatLedge.qml` |
 | cat's ledge | the stretch of her window's top edge beside the cat's seat where her letters lie and the puppy on duty stands | | `MarginCatLedge.qml`, `MarginCatLetters.js`'s `laid` |
 | meter | a level shown while it changes, such as the volume | overlay | `Meter.qml` |
 | card | the one frame the launcher and the arrival line's notice are drawn in, all it holds the inset from its edge | | `Card.qml` |
@@ -633,7 +639,7 @@ signed in to and forgotten; Wi-Fi's radio can be turned off.
 | gateway node | the node the internet comes in through | base station, primary node | `gateway` |
 | backhaul | how a node reaches the node before it, over Ethernet or Wi-Fi | mesh link, backbone | |
 | device | one box on the home network, whatever it does, listed once with each role it plays | station | `clients`, net's `devices` |
-| role | what a device does on the home network: modem, router, access point, switch, receiver, printer, television, thermostat or client, one box playing several, as one eero is a router and an access point | | net's `roles` |
+| role | what a device does on the home network: modem, router, access point, switch, receiver, printer, television, thermostat, game console or client, one box playing several, as one eero is a router and an access point | | net's `roles` |
 | modem | the device that turns the internet provider's cable into Ethernet, with its channels and event log | cable modem | net's `modem` |
 | router | the device that hands out the home network's addresses and carries its traffic out to the internet | | |
 | access point | the device whose radios devices join over Wi-Fi; each node is one | AP | `access-point` |
@@ -642,6 +648,7 @@ signed in to and forgotten; Wi-Fi's radio can be turned off.
 | printer | a device that prints what's sent to it over the home network, with its ink and what it's doing | | net's `printer` |
 | television | a device that shows what it's sent on a screen of its own, with whether it's on or in standby | TV, smart TV | net's `television` |
 | thermostat | a device that keeps the house's heat and cooling, paired with this machine, with the temperature, humidity, what it's doing and what it's set to | | net's `thermostat` |
+| game console | a device that plays games, as a Switch or a Steam Deck does; when off the home network, how long since it was last on | gaming device | net's `game-console`, `offline` |
 | client | a device that only joins the home network, as a laptop or a phone does | | `client` |
 | port | a socket on a device that a cable plugs into, with its link and speed | | net's `ports` |
 | link | of the home network, a cable or a radio joining two devices, port to port or radio to radio; the home network's map is drawn from them | | net's `links` |

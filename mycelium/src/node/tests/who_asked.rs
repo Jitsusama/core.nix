@@ -106,9 +106,8 @@ async fn a_machine_keeps_the_surface_its_makers_node_says_asked_a_start() {
     let cells = json!({"by": {"cell": "OSPREY"}, "at": ASKED_AT, "words": "0a".repeat(32)});
     let saying = |asked: &Value, surface: Value| {
         let mut said = asked.clone();
-        if let Some(said) = said.as_object_mut() {
-            said.insert("surface".to_owned(), surface);
-        }
+        let keys = said.as_object_mut().expect("who asked is said in keys");
+        keys.insert("surface".to_owned(), surface);
         said
     };
     for (said, kept) in [

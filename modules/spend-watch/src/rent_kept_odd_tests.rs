@@ -6,7 +6,7 @@ use crate::rent::tests::{machine, sample};
 use std::path::Path;
 
 /// What the notes say of `count` lines that didn't read.
-fn lines_unread(count: u64) -> String {
+pub(super) fn lines_unread(count: u64) -> String {
     format!(
         "Lines of the samples as they stand that didn't read, or were stamped ahead of the \
          clock: {count}."
@@ -728,35 +728,5 @@ fn the_clock_s_allowance_is_five_minutes_from_both_sides() {
         (taken(4.9), taken(5.1)),
         ((Ok(1), false), (Ok(0), true)),
         "the clock's allowance wasn't five minutes from both sides"
-    );
-}
-
-// The count of lines that didn't read is of the file as it stands, so
-// it goes with a file emptied and with one taken away, where it stood
-// on from a file no longer there. It is kept in the history under
-// `rent_unread`, named here by its letters: a history kept by a watch
-// before this one holds its count there, so the key isn't to move.
-#[test]
-fn the_count_of_lines_unread_goes_with_a_file_emptied_or_gone() {
-    let dir = tempfile::tempdir().expect("a folder is made");
-    let renting = renting_at(&dir.path().join("samples.jsonl"));
-    let (history, zone) = (History::memory(), Zone::utc());
-    let said = || {
-        let rent = pass(&history, Some(&renting), &zone, NOW).expect("rent is said");
-        rent.notes.contains(&lines_unread(1))
-    };
-    add(&renting.samples, b"not a sample\n");
-    let first = said();
-    let kept = history.meta("rent_unread");
-    std::fs::write(&renting.samples, "").expect("the samples are emptied");
-    let emptied = said();
-    add(&renting.samples, b"not a sample\n");
-    let again = said();
-    std::fs::remove_file(&renting.samples).expect("the samples are taken away");
-    assert_eq!(
-        (first, kept.as_deref(), emptied, again, said()),
-        (true, Some("1"), false, true, false),
-        "the count of lines that didn't read outlived a file emptied or gone, or isn't \
-         kept under the key a history before this one holds it by"
     );
 }

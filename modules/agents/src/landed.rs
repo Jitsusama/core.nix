@@ -731,6 +731,7 @@ fn drawer<S: BuildHasher>(
     // A post asks him nothing either, whatever its line says.
     if approval.is_object() || one["posted"].is_object() || !tries(&person) {
         facts.extend(approved(approval, words));
+        facts.extend(posted::facts(&one["posted"], words));
         facts.extend(said(vec![
             ("repo", text(one, "repo")),
             ("machine", text(one, "machine")),

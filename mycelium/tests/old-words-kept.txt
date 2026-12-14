@@ -31,10 +31,13 @@ src/balance/shown/tests.rs Room how much more a machine can take
 src/balance/shown/tests.rs room how much more a machine can take
 src/balance/shown/tests.rs roomless of a machine: with no space for more work
 src/balance/shown/tests.rs roomy of a machine: with space for more work
+src/carry/ease.rs Room how much more a machine can take
 src/carry/ease.rs headroom how far a machine is from full, which placement ranks by
+src/carry/ease.rs room how much more a machine can take
 src/carry/ease.rs roomier of a machine: with more space for more work
 src/carry/ease.rs roomy of a machine: with space for more work
 src/carry/easing.rs Room how much more a machine can take
+src/carry/easing.rs room how much more a machine or a day's lines can take
 src/carry/easing/refused.rs refusesRooms a key a harness says, read while any says it
 src/carry/easing/tests/refused.rs refusesRooms a key a harness says, read while any says it
 src/carry/kept.rs room when there is space for a carry's start
@@ -109,6 +112,7 @@ src/node/tests/agent_machines.rs rooms an answer's earlier key and a file's earl
 src/node/tests/cordoned.rs room how much more a machine can take
 src/node/tests/eased_where.rs room how much more a machine can take
 src/node/tests/from_demand.rs NoRoom how much more a budget can take
+src/node/tests/from_demand.rs room how much more a machine or a budget can take
 src/node/tests/keeps_the_word.rs room how much more a machine can take
 src/node/tests/machines_gone.rs rooms a key of the answer to a stop, as the wire says it
 src/node/tests/machines_stopped.rs rooms a key of the answer to a stop, as the wire says it

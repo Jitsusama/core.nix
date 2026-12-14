@@ -15,14 +15,18 @@ draws none for it; that the foot says which network in its own line, with no con
 added; that Escape, a press on open ground and minus each let the cell go first and then
 the network, the foot saying so and the address following; that a name no network bears
 is said so over the whole map; that a node which hasn't told its networks yet is waited
-on, its watch broken or refused, the address kept and nothing said of the name, and the
-network taken once it tells them; that a network the node stops telling is let go, said
-to be none and off the address; that the address changing is followed and a reading
+on, its watch broken or refused, by a page that joins the watch once it is broken too,
+the address kept and nothing said of the name, and the
+network taken once it tells them; that a network the node stops telling is said to be
+none, the address kept, and held again once told; that his first act, a key or the wheel,
+ends the wait on a name the node doesn't tell, which is then taken no more; that the
+address changing is followed and a reading
 keeps the network; that the outline keeps it, its cells leading each list and the rest
 standing back; and that stepping out of the outline with no network held says nothing
 of one.
 """
 
+import json
 import re
 import statistics
 from typing import TYPE_CHECKING, TypedDict
@@ -34,9 +38,11 @@ from map_live import (
     DESK_SIZE,
     FED,
     FLEET_MARKS,
+    HERE,
     MARKS,
     PHONE_SIZE,
     SOON_MS,
+    Kinds,
     Record,
     at_rest,
     at_the_fleets_moment,
@@ -294,6 +300,32 @@ def test_letting_go_lets_the_cell_go_first_and_then_the_network(
     expect(foot(page), "the pairs didn't come back").not_to_contain_text(" on Rig The Harbour")
 
 
+def test_two_quick_presses_that_let_a_network_go_step_no_closer(on_the_middle: Page) -> None:
+    page = on_the_middle
+    web = page.locator("#web")
+    near = web.get_attribute("data-closer")
+    wide, x, y = page.evaluate(OPEN)
+    assert wide > 2 * THINNED, f"the map has no open ground to press twice: {wide} px"
+    # The first lets go of the keys' cell and the second of the network. That one clears,
+    # and the view stays as it is: a step closer as well is more than its press asks.
+    page.mouse.dblclick(x, y)
+    expect(foot(page), "the second press let no network go").to_contain_text(
+        "No network held.", timeout=SOON_MS
+    )
+    page.evaluate("() => new Promise(requestAnimationFrame)")
+    expect(web, "the map never came to rest").to_have_attribute(
+        "data-state", "settled", timeout=SOON_MS
+    )
+    assert web.get_attribute("data-closer") == near, "two presses that let a network go went closer"
+    # With nothing left to let go, two presses there are a double press again.
+    page.mouse.dblclick(x, y)
+    expect(web, "a double press with nothing held moved no view").not_to_have_attribute(
+        "data-closer", near or "", timeout=SOON_MS
+    )
+    after = float(web.get_attribute("data-closer") or "1")
+    assert after > float(near or "1"), f"a double press with nothing held went to {after}"
+
+
 def test_a_tie_off_the_network_is_painted_at_less_than_half_its_strength(
     on_the_middle: Page,
 ) -> None:
@@ -431,6 +463,11 @@ def test_a_name_no_network_bears_is_said_so_over_the_whole_map(
         strong = {cell: at[2] for cell, at in laid(page)["marks"].items() if at[2] != 1}
         assert strong == {}, f"marks are dimmed for a network that isn't: {strong}"
         expect(page.locator("#cells [data-here]"), "the keys were put on a cell").to_have_count(0)
+        # The name is waited on, the address keeping it, until his first act.
+        assert page.url.endswith("#network=repo.wren"), f"the address let it go: {page.url}"
+        page.keyboard.press("ArrowRight")
+        expect(page, "a key left the address naming it").not_to_have_url(re.compile("#network="))
+        expect(foot(page), "a key left it said").not_to_contain_text(NAMES_NONE)
 
 
 SKIFFS = "#network=orchestration.skiff1"
@@ -446,6 +483,12 @@ def waited_on(page: Page) -> None:
     assert strong == {}, f"marks are dimmed for a network not told yet: {strong}"
 
 
+def a_cell_comes(node: StandIn) -> None:
+    """Have `node` tell of one cell more, so every page beside it takes a reading."""
+    came = {"key": "cell:WREN01", "name": "WREN01", "type": "session", "machine": "kestrel"}
+    node.tell("cell", changed=[{**came, "title": "Trim the Lamps", "standing": "quiet"}])
+
+
 def test_a_network_watch_that_breaks_before_it_answers_is_waited_on_and_taken_once_it_does(
     browser: Browser, served: Served, node: StandIn
 ) -> None:
@@ -458,8 +501,7 @@ def test_a_network_watch_that_breaks_before_it_answers_is_waited_on_and_taken_on
         is_told(page, '"broken"')
         waited_on(page)
         # A reading comes meanwhile, and the page still waits.
-        came = {"key": "cell:WREN01", "name": "WREN01", "type": "session", "machine": "kestrel"}
-        node.tell("cell", changed=[{**came, "title": "Trim the Lamps", "standing": "quiet"}])
+        a_cell_comes(node)
         at_rest(page, MARKS + 1)
         waited_on(page)
         node.answer("network")
@@ -469,37 +511,133 @@ def test_a_network_watch_that_breaks_before_it_answers_is_waited_on_and_taken_on
 
 
 def test_a_node_that_refuses_its_networks_is_not_said_to_name_none(
-    browser: Browser, networkless_served: Served
+    browser: Browser, networkless_served: Served, networkless: StandIn
 ) -> None:
-    with visiting(browser, home(networkless_served, SKIFFS), before=readied(FED)) as tab:
+    address = home(networkless_served, SKIFFS)
+    with visiting(browser, address, before=readied(FED)) as tab:
         page = tab.page
         at_rest(page)
         is_told(page, "no network here")
-        waited_on(page)
+        # A page that joins the watch once it stands broken is sent no record, and waits too.
+        with visiting(browser, address, before=readied(FED)) as late:
+            at_rest(late.page)
+            is_told(late.page, "no network here")
+            # Each is held after a reading that came once it read the refusal.
+            a_cell_comes(networkless)
+            for each in (page, late.page):
+                at_rest(each, MARKS + 1)
+                waited_on(each)
 
 
-def test_a_network_the_node_stops_telling_is_let_go_and_said_to_be_none(
+def untold(page: Page, node: StandIn) -> None:
+    """Have `node` stop telling the skiffs' network `page` holds, and hold what it then says."""
+    held(page, "4 on Rig the Skiff for the Season")
+    node.tell("network", gone=["network:orchestration.skiff1"])
+    expect(foot(page), "a network that ended is not said to be none").to_contain_text(
+        f"{NAMES_NONE} orchestration.skiff1.", timeout=SOON_MS
+    )
+    strong = {cell: at[2] for cell, at in laid(page)["marks"].items() if at[2] != 1}
+    assert strong == {}, f"marks are dimmed for a network that ended: {strong}"
+    assert page.url.endswith(SKIFFS), f"the address let go a network it waits on: {page.url}"
+
+
+def told_again(node: StandIn) -> None:
+    """Have `node` tell the skiffs' network again, as node.json holds it."""
+    kinds: Kinds = json.loads((HERE / "node.json").read_text())["kinds"]
+    node.tell("network", changed=[kinds["network"][0]])
+
+
+def test_a_network_the_node_stops_telling_is_said_to_be_none_and_held_again_once_told(
     browser: Browser, served: Served, node: StandIn
 ) -> None:
     with visiting(browser, home(served, SKIFFS)) as tab:
         page = tab.page
+        untold(page, node)
+        told_again(node)
         held(page, "4 on Rig the Skiff for the Season")
-        node.tell("network", gone=["network:orchestration.skiff1"])
-        expect(foot(page), "a network that ended is not said to be none").to_contain_text(
-            f"{NAMES_NONE} orchestration.skiff1.", timeout=SOON_MS
+        expect(foot(page), "a network told again is still said to be none").not_to_contain_text(
+            NAMES_NONE
         )
-        expect(page, "the address still names a network that ended").not_to_have_url(
-            re.compile("#network=")
+        assert here(page) == "SKIFF1", f"the keys stand on {here(page)}"
+        assert strengths(laid(page), {"SKIFF1", "TERN01", "TERN02", "GULL01"})[1] <= BACK, (
+            "the rest are not dimmed again"
         )
-        strong = {cell: at[2] for cell, at in laid(page)["marks"].items() if at[2] != 1}
-        assert strong == {}, f"marks are dimmed for a network that ended: {strong}"
-        # The keys keep the cell they stood on, so the next Escape is the cell's.
+
+
+def test_his_first_act_lets_go_of_a_network_the_node_stops_telling(
+    browser: Browser, served: Served, node: StandIn
+) -> None:
+    with visiting(browser, home(served, SKIFFS)) as tab:
+        page = tab.page
+        untold(page, node)
+        # The keys keep the cell they stood on, so the first Escape is the cell's.
         assert here(page) == "SKIFF1", f"the keys stand on {here(page)}"
         lets_go(page, "Escape")
         expect(page.locator("#cells [data-here]"), "Escape let no cell go").to_have_count(0)
+        expect(page, "an act left the address naming it").not_to_have_url(re.compile("#network="))
+        # The second is spent on no network: none is held, and none is said let go.
+        lets_go(page, "Escape")
         expect(foot(page), "Escape was spent on a network not held").not_to_contain_text(
             "No network held."
         )
+        # Told again once he has acted, it is not taken under his hands.
+        told_again(node)
+        a_cell_comes(node)
+        at_rest(page, MARKS + 1)
+        strong = {cell: at[2] for cell, at in laid(page)["marks"].items() if at[2] != 1}
+        assert strong == {}, f"a network let go was taken again: {strong}"
+
+
+@pytest.mark.parametrize("act", ["a key", "the wheel"])
+def test_his_first_act_ends_the_wait_on_a_network_not_told_yet(
+    browser: Browser, served: Served, node: StandIn, act: str
+) -> None:
+    node.withhold("network")
+    with visiting(browser, home(served, SKIFFS), before=readied(FED)) as tab:
+        page = tab.page
+        at_rest(page)
+        waited_on(page)
+        # A key held with one the browser takes is the browser's, as loading the page again is.
+        page.keyboard.press("Control+m")
+        expect(page, "a key the browser takes ended the wait").to_have_url(re.compile("#network="))
+        if act == "a key":
+            # The key that turns the names: an act that takes no cell and moves no view.
+            page.keyboard.press("m")
+        else:
+            wide, x, y = page.evaluate(OPEN)
+            assert wide > 2 * THINNED, f"the map has no open ground to turn the wheel over: {wide}"
+            page.mouse.move(x, y)
+            page.mouse.wheel(0, -240)
+        expect(page, f"{act} left the address naming it").not_to_have_url(re.compile("#network="))
+        # Told once he has acted, it aims no view again and takes no keys.
+        node.answer("network")
+        a_cell_comes(node)
+        at_rest(page, MARKS + 1)
+        strong = {cell: at[2] for cell, at in laid(page)["marks"].items() if at[2] != 1}
+        assert strong == {}, f"a network told after {act} was taken: {strong}"
+        expect(page.locator("#cells [data-here]"), "the keys were put on a cell").to_have_count(0)
+        expect(foot(page), "it is said held").not_to_contain_text("4 on Rig the Skiff")
+        if act == "a key":
+            closer(page, None)
+
+
+def test_the_key_that_loads_the_page_again_keeps_the_wait_on_a_network(
+    browser: Browser, served: Served, node: StandIn
+) -> None:
+    node.withhold("network")
+    with visiting(browser, home(served, SKIFFS), before=readied(FED)) as tab:
+        page = tab.page
+        at_rest(page)
+        waited_on(page)
+        # The key is the browser's though nothing is held with it: the address it loads
+        # again must still name the network.
+        page.keyboard.press("F5")
+        page.evaluate("() => new Promise(requestAnimationFrame)")
+        expect(page, "the key that loads the page again ended the wait").to_have_url(
+            re.compile("#network=")
+        )
+        at_rest(page)
+        waited_on(page)
 
 
 def test_the_address_changing_is_followed_and_a_reading_keeps_the_network(

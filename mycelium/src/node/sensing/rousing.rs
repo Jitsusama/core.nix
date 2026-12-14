@@ -46,7 +46,7 @@ use crate::wire::Draft;
 pub(super) const DRAWN_WITHIN: Duration = Duration::from_secs(30);
 
 /// The least time between two wakes of one cell.
-const WOKEN_APART: Duration = Duration::from_secs(120);
+pub(super) const WOKEN_APART: Duration = Duration::from_secs(120);
 
 /// One cell held as parked: its park, the tray's count it was last
 /// roused at or held from, and when it is next to be woken, once

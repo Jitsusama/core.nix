@@ -215,7 +215,8 @@ fn an_unwatched_place_gone_stale_is_looked_at_once_more_and_then_left() {
     let at = |seconds: u64| std::time::UNIX_EPOCH + Duration::from_secs(1_000_000 + seconds);
     let turns = |mut stood: Stood, moments: [(u64, u64); 2]| {
         moments.map(|(looks, waits)| {
-            let (did, _) = looked(&mut stood, (false, at(looks)), fresh, |_| read_well(false));
+            let (now, ended) = ((false, at(looks)), || at(looks));
+            let (did, _) = looked(&mut stood, now, fresh, |_| read_well(false), ended);
             (did, wait_of(&stood, (false, at(waits)), fresh))
         })
     };
@@ -254,9 +255,11 @@ fn an_unwatched_place_gone_stale_is_looked_at_once_more_and_then_left() {
     // A place said unread and left, then read under a watch that ends:
     // it is waited for again as any read one is, until its rows go stale.
     let mut stood = made(None);
-    let settling = looked(&mut stood, (false, at(401)), fresh, |_| read_well(false)).0;
+    let unmoved = |_: &mut Kept| read_well(false);
+    let settling = looked(&mut stood, (false, at(401)), fresh, unmoved, || at(401)).0;
     let left = wait_of(&stood, (false, at(402)), fresh);
-    let reading = looked(&mut stood, (true, at(500)), fresh, |_| read_well(true)).0;
+    let moved = |_: &mut Kept| read_well(true);
+    let reading = looked(&mut stood, (true, at(500)), fresh, moved, || at(500)).0;
     assert_eq!(
         (
             settling,
@@ -285,13 +288,15 @@ fn a_look_reads_a_watched_place_and_says_an_unwatched_stale_one_unread_once() {
     let at = |seconds: u64| std::time::UNIX_EPOCH + Duration::from_secs(1_000_000 + seconds);
     let (mut stood, mut reads) = (Stood::default(), 0);
     let mut step = |watched: bool, seconds: u64| {
-        let did = looked(&mut stood, (watched, at(seconds)), fresh, |kept| {
+        let read = |kept: &mut Kept| {
             reads += 1;
             let head = json!({"key": "head:spec", "kind": "head",
                 "head": {"said": "1 due", "out": 1, "unread": false}});
             let rows = Some(vec![json!({"key": "row:spec:a"})]);
             read_well(took(kept, Some(Made { rows, head }), || None, true))
-        });
+        };
+        let now = (watched, at(seconds));
+        let did = looked(&mut stood, now, fresh, read, || at(seconds));
         let head = stood.kept.get("head:spec").expect("its headline");
         (
             did,
@@ -472,7 +477,7 @@ fn a_place_cadence_made_nothing_of_is_headed_unread_beside_the_rows_it_served() 
     );
     // A place whose headline the launcher draws a step away from its
     // rows is served the unread headline alone, and the rows a read
-    // makes after come back whole.
+    // makes after come back whole (stopped_tests.rs).
     let apart = [
         took(&mut headed, None, unread, false),
         took(&mut headed, None, unread, false),
@@ -574,6 +579,7 @@ fn a_failed_read_heads_its_own_place_unread_and_no_other() {
         ranks: Vec::new(),
     };
     let [asked, spec] = &PLACES;
+    let at = SystemTime::UNIX_EPOCH;
     let mut asked_kept = Kept::default();
     asked_kept.take(vec![json!({"key": "row:asked:a"})], vec![]);
     let stopped = |moved: bool| Took {
@@ -582,7 +588,7 @@ fn a_failed_read_heads_its_own_place_unread_and_no_other() {
     };
     assert_eq!(
         (
-            read(&mut asked_kept, &asking, asked),
+            read(&mut asked_kept, &asking, asked, at),
             last_rows(&asked_kept).len()
         ),
         (stopped(true), 1),
@@ -601,7 +607,7 @@ fn a_failed_read_heads_its_own_place_unread_and_no_other() {
         vec![json!({"key": "row:spec:a"})],
         vec![json!({"key": "head:spec", "kind": "head", "head": {"said": "1 due"}})],
     );
-    let reads = [(); 2].map(|()| read(&mut spec_kept, &asking, spec));
+    let reads = [(); 2].map(|()| read(&mut spec_kept, &asking, spec, at));
     assert_eq!(
         (
             reads,

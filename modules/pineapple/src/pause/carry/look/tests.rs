@@ -615,7 +615,7 @@ fn a_machine_of_no_name_is_said_as_one_that_failed_and_never_as_a_give_unnoted()
         realm: Some("work".to_owned()),
         ..nameless.clone()
     };
-    let who = "a machine with no name to go by";
+    let who = "a machine with no usable name";
     let tail = "the stop joel-1, tried again in a minute, told again hourly while it fails \
                 the same way: no link";
     assert_eq!(

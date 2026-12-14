@@ -2,7 +2,6 @@
 //! folder keeps them, read at every ask, and made and lifted under a
 //! lock so two changes at once both hold.
 
-use std::fs;
 use std::io;
 use std::path::Path;
 
@@ -10,7 +9,7 @@ use crate::plain_file;
 
 use super::refusal::{CUT_OFF, CUTS_UNREAD};
 use super::written::unparsed_as;
-use super::{EVERY, Lender, lock_file, write_whole};
+use super::{EVERY, Lender, Locked, lock_file, write_whole};
 
 /// The machines a lend is cut off from.
 pub enum Cut {
@@ -22,8 +21,8 @@ pub enum Cut {
 
 /// The folder's `cuts.lock`, held while the cuts are changed, so two
 /// cuts made at once both hold.
-fn cutting(folder: &Path) -> io::Result<fs::File> {
-    let lock = lock_file(folder, "cuts.lock")?;
+fn cutting(folder: &Path) -> io::Result<Locked> {
+    let lock = Locked(lock_file(folder, "cuts.lock")?);
     rustix::fs::flock(&lock, rustix::fs::FlockOperation::LockExclusive)?;
     Ok(lock)
 }
@@ -129,5 +128,79 @@ impl Lender {
         std::iter::once(&self.folder)
             .chain(&self.cut_beside)
             .find_map(|folder| cut_off_in(folder, machine))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::os::fd::AsFd as _;
+    use std::path::PathBuf;
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    use super::*;
+
+    /// How long a test waits on a cut before it fails.
+    const PATIENCE: Duration = Duration::from_secs(10);
+
+    /// How long no cut is heard for while another holds the cuts.
+    const HELD_FOR: Duration = Duration::from_millis(200);
+
+    /// Wren cut off from the lend kept in `folder`, on a thread of its
+    /// own: where the machines cut off are heard once the cut is made.
+    fn wren_cut_off(folder: PathBuf) -> mpsc::Receiver<Result<Vec<String>, String>> {
+        let (said, heard) = mpsc::channel();
+        std::thread::spawn(move || {
+            let made = cut(&folder, &Cut::Machine("wren".to_owned()));
+            let _ = said.send(made.map_err(|error| error.to_string()));
+        });
+        heard
+    }
+
+    // A lock on a file is the open file's, so a process started while
+    // the cuts are changed holds a copy of that lock until it runs its
+    // own program. A cut made is let go through every copy, so the next
+    // cut is made at once and waits on no copy to close.
+    #[test]
+    fn a_machine_is_cut_off_while_a_copy_of_the_lock_a_cut_before_it_held_is_open() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let held = cutting(dir.path()).expect("the cuts are locked");
+        let copy = held
+            .as_fd()
+            .try_clone_to_owned()
+            .expect("a copy of the open lock, as a process started meanwhile holds");
+        drop(held);
+
+        let made = wren_cut_off(dir.path().to_owned()).recv_timeout(PATIENCE);
+
+        assert_eq!(
+            made,
+            Ok(Ok(vec!["wren".to_owned()])),
+            "wanted wren cut off while a copy of the lock before it is open"
+        );
+        drop(copy);
+    }
+
+    // Two cuts made at once both hold only where the second waits on
+    // the first, so a cut is made at no time while another holds the
+    // cuts, and once they are let go.
+    #[test]
+    fn a_cut_waits_while_another_holds_the_cuts_and_is_made_once_they_are_let_go() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let held = cutting(dir.path()).expect("the cuts are locked");
+
+        let heard = wren_cut_off(dir.path().to_owned());
+
+        assert_eq!(
+            heard.recv_timeout(HELD_FOR),
+            Err(mpsc::RecvTimeoutError::Timeout),
+            "wanted no cut made while another holds the cuts"
+        );
+        drop(held);
+        assert_eq!(
+            heard.recv_timeout(PATIENCE),
+            Ok(Ok(vec!["wren".to_owned()])),
+            "wanted wren cut off once the cuts are let go"
+        );
     }
 }

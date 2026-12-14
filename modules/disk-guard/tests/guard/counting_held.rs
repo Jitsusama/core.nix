@@ -207,7 +207,7 @@ fn a_night_the_guard_couldnt_go_on_with_says_nothing_of_a_held_disk_it_never_tri
     // A writers' hold stands from the first pass until past an hour
     // after it: no pass is made in it, so none has found the disk
     // held again, and the night neither leaves it nor says it did.
-    fs::write(&mark, "").unwrap();
+    crate::writers_marks::laid_at(&mark, NIGHT);
     assert!(!begins(&mut guard, pass(2)), "none in the hold");
     assert!(!begins(&mut guard, NIGHT + 3700.0), "nor past the hour");
     heard_only(&heard, &["waits for another count"]);
@@ -323,7 +323,7 @@ fn a_night_stopped_for_a_writers_hold_goes_on_after_it_with_what_is_left() {
     still(&mut guard);
     let heard = hearing(&mut guard);
     until(&mut guard, NIGHT, &|| tried(&asked) == 2);
-    fs::write(&mark, "").unwrap();
+    crate::writers_marks::laid_at(&mark, NIGHT);
     until(&mut guard, NIGHT, &|| walks(&home, "account").len() == 2);
     assert!(!begins(&mut guard, NIGHT), "none begins in the hold");
     fs::remove_file(&mark).unwrap();

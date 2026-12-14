@@ -341,11 +341,15 @@ const PLAN_ITEM = /^[A-Z]+-\d{8}-[A-Z0-9]+(#|$)/;
 
 /**
  * Whether a landing is one the Landed line is for: a change merged,
- * read back or not, and never a ticked plan item or a review the
- * session approved, which land too.
+ * read back or not, and never a ticked plan item, a review the
+ * session approved or a post it made, which land too.
  */
 export function isMerge(landing: Landing): boolean {
-	return !PLAN_ITEM.test(landing.ref) && landing.approval === undefined;
+	return (
+		!PLAN_ITEM.test(landing.ref) &&
+		landing.approval === undefined &&
+		landing.posted === undefined
+	);
 }
 
 /**

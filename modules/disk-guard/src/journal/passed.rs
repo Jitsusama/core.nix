@@ -3,6 +3,7 @@
 //! its file so neither passes 800 lines.
 
 use crate::band::Band;
+use crate::giving_way::Way;
 use crate::pace::Paced;
 use crate::pass::{Report, SessionKept, Spent};
 use serde_json::{Value, json};
@@ -43,6 +44,11 @@ use std::path::PathBuf;
 /// a thaw or a writers' hold, by the disk, the writer or the file,
 /// and null where it ended for none: a `stopped` end said nothing of
 /// which, and how often a pass is cut so is counted from these rows.
+/// And the worst band a measure of its own found its disk in
+/// (`measured`), null where it measured nothing: `band` holds the
+/// pass's aim too, and a notice is worded by this, so without it a
+/// row said «nearly-full» beside a notice of a disk still filling
+/// and nothing kept said why.
 /// And when and where it ran ([`Ran`]): `at` is its step's time, as
 /// every pass of that step says, so a row said neither which disk it
 /// was for nor when it began, and a night's passes on two disks were
@@ -70,6 +76,7 @@ pub struct Passed {
     pub whole_read: Option<u64>,
     pub left_for_sessions: Option<SessionKept>,
     pub gave_way: Option<String>,
+    pub measured: Option<Band>,
 }
 
 /// When and where a pass ran: `at` its step's time, which its row is
@@ -88,7 +95,9 @@ pub struct Ran {
 /// What a pass's row says that neither its report nor its seconds do:
 /// when and where it ran, how the guard words its end, what set it going, how
 /// many things it was handed, its survey's seconds, what it, its
-/// survey and the whole guard read, and what it left only for sessions.
+/// survey and the whole guard read, what it left only for sessions, and
+/// what it gave way to, which its row words as a line does: with a
+/// writer's name, which another process chose, quoted and escaped.
 pub struct Beside {
     pub ran: Ran,
     pub end: String,
@@ -99,7 +108,7 @@ pub struct Beside {
     pub survey_read: Option<u64>,
     pub whole_read: Option<u64>,
     pub left_for_sessions: Option<SessionKept>,
-    pub gave_way: Option<String>,
+    pub gave_way: Option<Way>,
 }
 
 impl Passed {
@@ -129,7 +138,8 @@ impl Passed {
             survey_read: beside.survey_read,
             whole_read: beside.whole_read,
             left_for_sessions: beside.left_for_sessions,
-            gave_way: beside.gave_way,
+            gave_way: beside.gave_way.as_ref().map(Way::to),
+            measured: report.measured,
         }
     }
 
@@ -151,7 +161,7 @@ impl Passed {
             "why": self.why, "offered": self.offered, "judged": self.judged, "due": self.due,
             "surveyed": self.surveyed, "read": self.read, "survey_read": self.survey_read,
             "whole_read": self.whole_read, "left_for_sessions": left,
-            "gave_way": self.gave_way,
+            "gave_way": self.gave_way, "measured": self.measured,
         })
     }
 }

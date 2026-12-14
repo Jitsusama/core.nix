@@ -1,7 +1,9 @@
 //! A document past what one answer holds, read by the command as a
 //! process: asked of a worker socket and of a node's own a piece an
 //! ask, printed whole, and the call a read cut short ends on run as it
-//! is lettered.
+//! is lettered. And a quest's attachments refused as a name no hypha
+//! holds: said in the command's words, and the call those words end on
+//! run as it is lettered.
 
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::os::unix::net::UnixListener;
@@ -219,5 +221,117 @@ fn the_call_a_read_cut_short_ends_on_reads_the_document_whole_as_lettered() {
     assert_eq!(
         printed, TEXT,
         "the call as lettered prints the plan: {again:?}"
+    );
+}
+
+/// What a node answers an ask for a name that is no document of a
+/// quest, and a node from before attachments were read an ask for
+/// them.
+const UNNAMED: &str = "the quest's hypha names no such document";
+
+/// The one call `said`, a refusal, names between backticks, as the
+/// words after `mycelium`, and what follows it.
+fn call_in(said: &str) -> (Vec<&str>, &str) {
+    let ticked: Vec<&str> = said.split('`').collect();
+    let [_, call, rest] = ticked.as_slice() else {
+        panic!("wanted one call between backticks, which the words end on: {said}");
+    };
+    let mut words = call.split(' ');
+    assert_eq!(
+        words.next(),
+        Some("mycelium"),
+        "wanted a call of the command: {said}"
+    );
+    (words.collect(), rest.trim_end())
+}
+
+// A node from before a quest's attachments were listed refuses their
+// list as a name no hypha holds. The command says that in words of
+// its own, since no node that lists them refuses the list so, and
+// ends on the read of what the quest leaves open.
+#[test]
+fn a_list_of_attachments_a_node_from_before_refuses_is_said_in_the_commands_words() {
+    let home = tempfile::tempdir().expect("a home");
+    let socket = home.path().join("worker.sock");
+    // As a worker machine's node from before says it, asking no machine.
+    let unnamed_so = "no quest's hypha names a document so";
+    let _heard = stand_in(&socket, move |_, _| json!({"Err": unnamed_so}));
+    let told: [(&str, &Path); 1] = [("MYCELIUM_WORKER_SOCKET", &socket)];
+
+    let words = ["hyphae", "show", QUEST, "attachments"];
+    let refused = ran(home.path(), &words, &told);
+
+    let said = String::from_utf8_lossy(&refused.stderr);
+    assert!(
+        !refused.status.success(),
+        "wanted the read to fail: {refused:?}"
+    );
+    assert!(
+        said.contains(&format!("{QUEST}'s attachments are not listed")),
+        "wanted it to say what is not listed: {said}"
+    );
+    assert!(
+        said.contains("as a node from before a quest's attachments were listed answers"),
+        "wanted it to say a node is from before: {said}"
+    );
+    let (call, rest) = call_in(&said);
+    assert_eq!(
+        (call.as_slice(), rest),
+        (
+            ["hyphae", "show", QUEST, "--open"].as_slice(),
+            " reads what the quest leaves open"
+        ),
+        "wanted it to end on the read of the quest's open view"
+    );
+}
+
+// An attachment refused as a name no hypha holds may be one the quest
+// doesn't hold, or asked of a node from before one was read by name.
+// The command says both and ends on the call that lists the quest's
+// attachments; that call is run as it is lettered, from where it was
+// said, a session on a worker machine, and prints the list.
+#[test]
+fn the_call_an_unnamed_attachment_ends_on_lists_the_attachments_as_lettered() {
+    let home = tempfile::tempdir().expect("a home");
+    let socket = home.path().join("worker.sock");
+    let list = "{\"name\":\"attachments/NOTES.md\",\"bytes\":7}\n{\"unsaid\":0,\"past\":0}\n";
+    let _heard = stand_in(&socket, move |_, ask| {
+        if ask["Hyphae"]["document"] != "attachments" {
+            return json!({"Err": UNNAMED});
+        }
+        let record = json!({"id": QUEST, "title": "Kestrels Hover"});
+        json!({"Ok": {"Hypha": {"record": record, "document": {"Said": list}}}})
+    });
+    let told: [(&str, &Path); 1] = [("MYCELIUM_WORKER_SOCKET", &socket)];
+    let absent = "attachments/ABSENT.md";
+
+    let refused = ran(home.path(), &["hyphae", "show", QUEST, absent], &told);
+
+    let said = String::from_utf8_lossy(&refused.stderr);
+    assert!(
+        !refused.status.success(),
+        "wanted the read to fail: {refused:?}"
+    );
+    assert!(
+        said.contains(&format!("{absent} of {QUEST} is not printed")),
+        "wanted it to say what is not printed: {said}"
+    );
+    let either = format!(
+        "either {QUEST} holds no attachment so named or a node asked is from before an \
+         attachment was read by name"
+    );
+    assert!(said.contains(&either), "wanted it to say both: {said}");
+    let (call, rest) = call_in(&said);
+    assert_eq!(
+        rest, " lists the attachments it holds, or says that a node is from before",
+        "wanted what the call does said after it"
+    );
+
+    let again = ran(home.path(), &call, &told);
+
+    let printed = String::from_utf8_lossy(&again.stdout);
+    assert_eq!(
+        printed, list,
+        "wanted the call as lettered to print the list: {again:?}"
     );
 }

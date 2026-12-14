@@ -683,10 +683,10 @@ impl<Out: Write> Window<Out> {
         };
         // Which cell the window is on is said looked at or not.
         self.shows.runs_on(&self.cell.address);
-        // The cell shown is said for as long as he looks at a window
-        // still open on one, and whichever cell that has come to be.
-        // A record over it is what he looks at, and its cell isn't.
-        let changed = if self.focus.has && matches!(ended, Ok(None)) && !self.reads_a_record() {
+        // The cell shown is said while he looks at a window still open
+        // on one: a record over it is what he looks at, not its cell.
+        let looks = self.focus.watched() && matches!(ended, Ok(None));
+        let changed = if looks && !self.reads_a_record() {
             self.shows.keep(&self.cell.address)
         } else {
             self.shows.gone()
