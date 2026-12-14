@@ -10,7 +10,7 @@ let
   # A mark from the icon font by its code point, since an editor may not
   # show one.
   nerd = import ./nerd.nix { inherit lib; };
-  # The margin's animals' drawings, each 24 pixels square and in shades,
+  # The margin's animals' drawings, each 32 pixels square and in shades,
   # kept in a file of their own for their length.
   animals = import ./animals.nix;
   # The made things that stand in the gap as themselves, drawn as the
@@ -960,11 +960,13 @@ in
     ];
   };
   # The margin's cat sitting, facing him: the empty places' cat drawn
-  # finer, 24 pixels square and in a few shades of the voice with a dark
-  # outline (animals.nix), since the gap it sits in holds that many of the
-  # screen's pixels and more, and a one-bit stamp of 8 cells has no face
-  # (Joel, 2026-12-14: "higher fidelity pixel art, and preferly in a few
-  # shades"). Its tail curls up beside it, and its ink keeps the two
+  # finer, 32 pixels square, in which she sits 28 tall, and in eight
+  # shades of the voice with a dark outline (animals.nix), since the gap
+  # it sits in holds that many of the screen's pixels and more, and a
+  # one-bit stamp of 8 cells has no face (Joel, 2026-12-14: "higher
+  # fidelity pixel art, and preferly in a few shades"; and of that cat
+  # drawn 24 square, a pixel of the screen each: "I want the kitty to look
+  # cuter, and details to be better"). Its tail curls up beside it, and its ink keeps the two
   # columns at its left clear, where a paw raised that way goes. The paw is
   # its glyph, as every pose's of the margin's cat.
   sitting = {
@@ -1010,16 +1012,22 @@ in
     means = "the margin's cat, in one of its own poses";
     pixels = animals.leaningLeft;
   };
-  # The margin's cat walking between windows, four strides in profile
-  # facing along the ground as stretching's head does: both pairs of legs
-  # apart (A), the forelegs gathered (C), both gathered (B), then the
-  # forelegs apart again (D), so each pair is apart two strides and
-  # gathered two and the hind pair steps a stride behind the fore
-  # (RSCH-20261113-24R2QV's rule 4). The tail's tip sways a pixel every
-  # two strides. Its body holds still across the four, so the walk steps
-  # rather than jitters (2RCBOJ, ee5a4b12); B is also how it stands. The
-  # fore pair keeps to the columns left of the hind pair's, outline and
-  # all, so a stride changes one pair's columns and no other.
+  # The margin's cat walking between windows, in profile, her head turned
+  # a little toward him so both eyes show. Her walk is eight drawings: the
+  # four strides her code steps by (A, C, B, D, in that order) and, after
+  # each, the drawing between it and the next, named for it (AOn, COn, BOn
+  # and DOn). Each leg takes the eight in turn, planted ahead, drawn under
+  # her, pushed behind, then lifted and carried through, the near hind
+  # first, the near fore a quarter of the walk behind it and the far pair
+  # half a walk off those, as a cat's walk goes. Her legs are three
+  # pixels thick, never a line (Joel, 2026-12-14: "diagonal lined legs
+  # does not look nice"), and no part of her is carried stiff: she dips
+  # as a fore paw lands, her head nods a drawing after, and her tail sways
+  # the eight through ("i want more action in each part of her body, i
+  # don't want any part of her to look stiff when she is moving"). This
+  # replaces the walk whose body held still while one pair of feet
+  # stepped (2RCBOJ, ee5a4b12), which read as stiff once she was drawn
+  # this large.
   walkingA = {
     glyph = nerd "f03e9";
     console = "m";
@@ -1043,6 +1051,40 @@ in
     console = "m";
     means = "the margin's cat, in one of its own poses";
     pixels = animals.walkingD;
+  };
+  walkingAOn = {
+    glyph = nerd "f03e9";
+    console = "m";
+    means = "the margin's cat, in one of its own poses";
+    pixels = animals.walkingAOn;
+  };
+  walkingBOn = {
+    glyph = nerd "f03e9";
+    console = "m";
+    means = "the margin's cat, in one of its own poses";
+    pixels = animals.walkingBOn;
+  };
+  walkingCOn = {
+    glyph = nerd "f03e9";
+    console = "m";
+    means = "the margin's cat, in one of its own poses";
+    pixels = animals.walkingCOn;
+  };
+  walkingDOn = {
+    glyph = nerd "f03e9";
+    console = "m";
+    means = "the margin's cat, in one of its own poses";
+    pixels = animals.walkingDOn;
+  };
+  # The margin's cat standing, all four paws under her, as she turns her
+  # head, thinks or settles before she sits: drawn where her code holds
+  # the stride she stands in (B), so a stop is a stand and not a stride
+  # frozen.
+  standing = {
+    glyph = nerd "f03e9";
+    console = "m";
+    means = "the margin's cat, in one of its own poses";
+    pixels = animals.standing;
   };
   # The margin's cat at a run, a gallop in four drawings (Joel, 2026-12-14:
   # "dashing around", "chasing after whichever window is active"): gathered,

@@ -5,20 +5,23 @@
 // turned. How its walks reached the screen is MarginCatShown.js's.
 .pragma library
 
-// The share of the gap the cat stands in, so a little of it is left above.
-const STANDS = 2 / 3;
+// The share of the gap the cat stands in as she sits, so a little of it is left over her ears:
+// a good part of the margin and never all of it (Joel, 2026-12-14: "i don't want her to
+// completely take up the margin, but i don want her to take up a good portion of it").
+const STANDS = 7 / 8;
 // How many cells it is across and down. A cell is what its ways, paces and plays are counted in.
-const CELLS = 12;
-// How many of its drawing's pixels stand along a cell: its drawings are finer than its steps, 24
-// pixels across its 12 cells (the theme's `pixels`), so it has a face and shades where a pixel a
+const CELLS = 16;
+// How many of its drawing's pixels stand along a cell: its drawings are finer than its steps, 32
+// pixels across its 16 cells (the theme's `pixels`), so it has a face and shades where a pixel a
 // cell had neither (Joel, 2026-12-14: "higher fidelity pixel art").
 const FINE = 2;
 
 // How many of the screen's pixels each of its drawing's pixels takes, in a gap `gap` logical
-// pixels deep at `ratio` device pixels to one: whole ones, so it's as sharp at 1.5 as at 2, about
-// two thirds of the gap all told, and never none. In the theme's gap of 24 that's one at 1.5,
-// where it stands 24 of the gap's 36, and one at 2, where it stands 24 of 48; at 1 it can be no
-// smaller than the gap itself.
+// pixels deep at `ratio` device pixels to one: whole ones, so it's as sharp at 1.5 as at 2, and
+// never none. In the theme's gap of 32 that's two at 2, on his laptop, where its square is the
+// gap's 64 and she sits 56 of them, each of her pixels big enough to be seen as one (at one
+// she stood two and a half millimetres tall there and her shades couldn't be told apart); and
+// one at 1.5, where she sits 28 of the gap's 48; at 1 it can be no smaller than the gap itself.
 function pixel(gap, ratio) {
     return Math.max(1, Math.round((gap * STANDS * ratio) / (CELLS * FINE)));
 }
@@ -111,21 +114,36 @@ const SETTLES = 180;
 const LANDS = 120;
 // How far, in its own cells, it draws back.
 const DRAWS_BACK = 1;
-// Its pace, in cells a second: an amble over a short way, each walk taking about `CRUISES` ms
-// where it can, and never over `HURRIES`, so a long way is a gentle long walk, several seconds
-// across a column, rather than a dash (VKCF3Z, 2026-11-12: fast motion at the edge of his eye
-// pulls focus, and a walk blocks nothing of his). Each stride, one drawing, covers
-// `STRIDE_SECONDS` at its pace: never under two cells, so four drawings walk its own length, nor
-// over three at a run, so its paws are always seen moving (Joel, 2026-11-14 17:19:
-// "i always want to see its paws moving when it is walking or running"; VKCF3Z d1d1ead2). Three
-// cells a drawing held two frames at 60 Hz is about 90 cells a second, so a hurry is capped under
-// it, rather than its stride stretched.
-const AMBLES = 40;
-const HURRIES = 80;
+// Its pace, in cells a second: an amble over a short way, a length and a half of its own a
+// second, as a cat walks; each walk taking about `CRUISES` ms where it can; and never over
+// `HURRIES`, three and a half lengths a second, a trot, so a long way is a gentle long walk,
+// several seconds across a column, rather than a dash (VKCF3Z, 2026-11-12: fast motion at
+// the edge of his eye pulls focus, and a walk blocks nothing of his; Joel, 2026-12-14: "i
+// don't want her running at an insane pace unless she is chasing somethiyng"). Each stride
+// covers `STRIDE_SECONDS` at its pace and is two drawings, the stride's and the one between
+// it and the next (stepsOn): never under four cells, so its walk's eight drawings cover its
+// own length, nor over six at a trot, three a drawing, so its paws are always seen moving
+// (Joel, 2026-11-14 17:19: "i always want to see its paws moving when it is walking or
+// running"; VKCF3Z d1d1ead2). Three cells a drawing at a trot shows each over 50 ms, three
+// frames at 60 Hz, so none flashes.
+const AMBLES = 24;
+const HURRIES = 56;
 const CRUISES = 2000;
-const STRIDE_SECONDS = 0.0375;
-const SHORTEST_STRIDE = 2;
-const LONGEST_STRIDE = 3;
+const STRIDE_SECONDS = 0.1;
+const SHORTEST_STRIDE = 4;
+const LONGEST_STRIDE = 6;
+// What the drawing between a stride and the next is named, by the theme's names: the
+// stride's own with this after it (walkingA's is walkingAOn).
+const ON = "On";
+
+// What a walk's frame is drawn as: the `stride` its code steps by, or, once it's half a
+// stride `into` it, the drawing between that stride and the next, so each leg is seen
+// planted, drawn under it, pushed behind and carried through, and no part of it holds
+// still as it goes (Joel, 2026-12-14: "i don't want any part of her to look stiff when she
+// is moving"). A stride held on the spot is whole, so it's drawn as itself.
+function stepsOn(stride, into) {
+    return into >= 0.5 && into < 1 ? stride + ON : stride;
+}
 const MS = 1000;
 
 // The theme's one ease-out curve (docs/design.md's Motion), for the crouch

@@ -3,7 +3,6 @@
 // and where a way has it at each moment of one. MarginCatPaths.js says where its ways go.
 .pragma library
 .import "MarginCat.js" as MarginCat
-.import "MarginCatRuns.js" as Runs
 
 // How fast it falls, in its cells a second each second: a hop of a cell and a half over a gap lasts
 // about a sixth of a second, a drop between workspaces about two thirds.
@@ -36,6 +35,9 @@ const UNSEEN = 360;
 // theme's checks read here (modules/theme/walk-read.nix) is the one walked.
 const WALKS = Object.freeze(["walkingA", "walkingC", "walkingB", "walkingD"]);
 const STRIDING = Object.freeze({ goes: WALKS, climbs: WALKS });
+// What it's drawn as where it holds the stride it stands in: all four paws under it, a
+// drawing of its own, so a stop is a stand and not a stride frozen.
+const STAND = "standing";
 // The pose of each beat it holds still, or nearly: standing as it turns,
 // thinks or settles; crouched as it gathers itself, lands or is shoved
 // by a window; batting at what it plays with; and shaking itself off
@@ -76,14 +78,14 @@ function holds(way, name, ms, to) {
     leg(way, "holds", to ?? way, { name, pose: HOLDS[name], ms, ease: to ? "out" : null });
 }
 
-// Walking to `x` on the ground there; or, on a way that runs, running there where the ground
-// is level and far enough (MarginCatRuns.js), a beat of the same name with a gallop's drawings
-// rather than a walk's strides.
+// Walking to `x` on the ground there, however far: it runs only inside a chase
+// (MarginCatChases.js), never after the keys (Joel, 2026-12-14: "i don't want her running at
+// an insane pace unless she is chasing somethiyng").
 function goes(way, x, y) {
     if (Math.abs(x - way.x) < 1e-6 && Math.abs(y - way.y) < 1e-6) {
         return;
     }
-    leg(way, "goes", { x, y }, Runs.over(way, x, y));
+    leg(way, "goes", { x, y });
 }
 
 // A leap to `to`, as a thing thrown falls, its height `rises` cells above the higher end, and
@@ -295,7 +297,13 @@ function timed(way) {
         one.kind === "rides" || seen(one, at) ? all : all + natural[i], 0);
     const hurries = Math.min(1, UNSEEN / Math.max(unseen, 1));
     const beats = [];
-    let ends = 0;
+    // Set off at its pace, it has already walked the part of a cell it had gone past where
+    // it was drawn (frame()'s past), so a walk begun again every frame, after a seat that
+    // moves each one, keeps its pace where it covers less than a cell a frame, rather than
+    // losing that part each time and standing still until its seat does.
+    const lead = going ? (Math.min(Math.max(at.drawnPast ?? 0, 0), at.cell) / at.cell / pace)
+        * MarginCat.MS * slow : 0;
+    let ends = -lead;
     for (const [i, one] of way.legs.entries()) {
         const ms = one.kind === "rides" ? one.ms
             : natural[i] * (seen(one, at) ? 1 : hurries) * slow;
@@ -418,8 +426,13 @@ function frame(route, t) {
     // from it steps on then, and holds it a stride before.
     const drawn = strides && !beat.held ? drawnFor(route, beat, t, { walk, pose, spot }) : null;
     const kept = beat.kept === pose ? Number(t - beat.begins >= SHOWN) : null;
-    return { x: spot.x, y: spot.y, pose, turn: beat.turn, facing: beat.facing,
+    // Its drawing: a stride walked is the stride's or the one a step on from it; the stride
+    // it stands in, held as it turns, thinks or settles, is its stand; any other pose its own.
+    const stands = !strides && pose === HOLDS.turns && beat.kept !== pose;
+    const drawing = stands ? STAND : strides && !beat.held ? MarginCat.stepsOn(pose, drawn) : pose;
+    return { x: spot.x, y: spot.y, pose, drawing, turn: beat.turn, facing: beat.facing,
         beat: beat.name, aboard: beat.aboard === true, done: false, into: drawn ?? kept,
+        past: strides ? spot.past : 0,
         atPace: Boolean(strides) && spot.p >= ramps[0] / half && spot.p <= 1 - ramps[1] / half };
 }
 
@@ -493,8 +506,9 @@ function placed(route, beat, t) {
     }
     // A window carrying or pushing it keeps the window's pixels.
     if (beat.kind === "rides" || beat.pushed) {
-        return { x, y, p, leaps };
+        return { x, y, p, leaps, past: 0 };
     }
-    return { x: onCells(x, from.x, to.x, route.cell), y: onCells(y, from.y, to.y, route.cell),
-        p, leaps };
+    // And how far `past` where it's drawn it has gone, the part of a cell its art waits on.
+    const on = { x: onCells(x, from.x, to.x, route.cell), y: onCells(y, from.y, to.y, route.cell) };
+    return { x: on.x, y: on.y, p, leaps, past: Math.abs(x - on.x) + Math.abs(y - on.y) };
 }

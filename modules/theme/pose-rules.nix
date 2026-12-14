@@ -38,6 +38,16 @@
   # `tail.columns` at its top right; and its poses are `within` that many
   # hundredths of its sitting's, since one seen from the front is lit more
   # than the same animal stretched in a leap.
+  # An animal whose walk is drawn `whole` is held to another walk's rule
+  # in place of the pairs': every drawing of its walk, each stride and the
+  # one between it and the next, in the order they're shown, moves its
+  # feet from the drawing before, so its paws are still seen walking, and
+  # moves what's above them too, its body, head or tail, so no part of it
+  # is carried stiff while its legs go (Joel, 2026-12-14: "i want more
+  # action in each part of her body, i don't want any part of her to look
+  # stiff when she is moving"). Its legs take the walk in turn rather than
+  # a pair a stride, as an animal's do, so no pair is asked to hold still
+  # and none is called dragged or shuffling.
   poseFaults =
     {
       sitting,
@@ -53,6 +63,7 @@
         columns = 2;
       },
       within ? 15,
+      whole ? false,
     }:
     let
       # The sitting is named among the undrawn when it's missing or misnamed,
@@ -134,6 +145,17 @@
         in
         if a == [ ] || b == [ ] then
           null
+        else if whole then
+          let
+            feet = rows: lib.sublist (lib.length rows - legs) legs rows;
+            above = rows: lib.take (lib.length rows - legs) rows;
+          in
+          if feet a == feet b then
+            "no foot moved"
+          else if above a == above b then
+            "nothing but its feet moved"
+          else
+            null
         else if lib.length a != lib.length b || body a != body b then
           "the body moved"
         else if pairs == 2 then
@@ -149,7 +171,7 @@
       # A walk with no skid nor shuffle alternates its pairs, so both step:
       # a pair never stepping comes only beside one of those, and is said
       # for what it tells of the walk rather than to fail one they pass.
-      dragged = lib.optionals (strides != [ ] && lib.all (name: px name != [ ]) strides) (
+      dragged = lib.optionals (!whole && strides != [ ] && lib.all (name: px name != [ ]) strides) (
         lib.filter (pair: !stepping pair) [
           "fore"
           "hind"
@@ -159,7 +181,7 @@
       # does: a pair stepping twice running shuffles, though each step
       # moves one.
       paired = map (step: moved (px step.from) (px step.to)) steps;
-      shuffling = lib.optionals (lib.all (name: px name != [ ]) strides) (
+      shuffling = lib.optionals (!whole && lib.all (name: px name != [ ]) strides) (
         map
           (
             i:
