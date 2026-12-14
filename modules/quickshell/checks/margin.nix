@@ -129,14 +129,16 @@
   # a press that says he is back became, by the door's exit and the one
   # line its kind and its words are both read from, what the journal says
   # of it, and what the row's note says through one. When his keys back
-  # in use say him back is pieces/AwayKeys.js's, held by the same cases,
-  # with which minute a tick counts and whether a coming back asks again.
+  # in use say him back is pieces/AwayKeys.js's, held by cases of its own
+  # (modules/quickshell/tests/away-keys.qml) run after those, with which
+  # minute a tick counts and whether a coming back asks again.
   marked-away-says-a-mark-and-a-press =
     let
       qt = pkgs.qt6.qtdeclarative;
     in
     pkgs.runCommandLocal "marked-away-says-a-mark-and-a-press" { } ''
       cp ${../tests/away-mark.qml} away-mark.qml
+      cp ${../tests/away-keys.qml} away-keys.qml
       cp ${../../../tests/lib/Expect.js} Expect.js
       ${copied [
         "pieces/AwayKeys.js"
@@ -146,6 +148,7 @@
       export FONTCONFIG_FILE=${noFonts}
       ${shellFolderLint}
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml away-mark.qml
+      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml away-keys.qml
       touch $out
     '';
 
