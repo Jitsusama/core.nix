@@ -263,6 +263,8 @@ pub fn ask(folder: &Path, pid: u32, address: &str, patience: Duration) -> Reply 
 /// kernel says: for the journal's line of who asked.
 #[must_use]
 pub fn called(pid: u32) -> Option<String> {
+    // A process gone by now, or a kernel that keeps no such file, has
+    // no name to say: the journal then says its number alone.
     let said = fs::read_to_string(format!("/proc/{pid}/comm")).ok()?;
     let plain = |letter: &char| letter.is_ascii_graphic();
     let name: String = said.trim().chars().filter(plain).take(32).collect();
