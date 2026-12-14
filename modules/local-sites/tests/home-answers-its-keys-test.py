@@ -312,17 +312,16 @@ def test_a_placed_documents_own_dialog_is_shown_as_the_kits_card(
         opened.close()
 
 
+def before_popovers(page: Page) -> None:
+    """Readies a tab as a browser from before popovers, ahead of the page's own script."""
+    page.add_init_script(BEFORE_POPOVERS)
+
+
 def test_a_document_in_a_browser_from_before_popovers_keeps_its_keys(
     browser: Browser, home: str
 ) -> None:
     """Where no popover is known the card stays away, nothing is thrown and j still steps."""
-    opened = Opened(
-        browser,
-        f"{home}egret/",
-        SIZES[-1],
-        "dark",
-        before=lambda page: page.add_init_script(BEFORE_POPOVERS),
-    )
+    opened = Opened(browser, f"{home}egret/", SIZES[-1], "dark", before=before_popovers)
     try:
         page = opened.page
         page.keyboard.press("?")
@@ -331,11 +330,6 @@ def test_a_document_in_a_browser_from_before_popovers_keeps_its_keys(
         expect(page.locator(".part h2:focus"), "j didn't step with no popover").to_have_count(1)
     finally:
         opened.close()
-
-
-def before_popovers(page: Page) -> None:
-    """Readies a tab as a browser from before popovers, ahead of the page's own script."""
-    page.add_init_script(BEFORE_POPOVERS)
 
 
 def test_a_switch_outside_the_list_turns_the_look_in_a_browser_from_before_popovers(
