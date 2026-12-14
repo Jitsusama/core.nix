@@ -713,7 +713,9 @@ async fn a_full_tray_says_how_much_of_it_is_held_for_machines_alone() {
         "what a worker machine asks of is let go for no cell's unit"
     );
     assert!(
-        said.why[0].contains("4095 of them for worker machines alone"),
+        said.why
+            .first()
+            .is_some_and(|why| why.contains("4095 of them for worker machines alone")),
         "so why the cell's unit isn't kept says how much is held for worker machines and \
          no cell of this machine, the one change a cell senses left out: {:?}",
         said.why

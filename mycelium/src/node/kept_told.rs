@@ -117,13 +117,13 @@ fn told(line: Line, boot: &str, lying: &[hold::Held], unasked: &str) -> Option<K
 }
 
 /// What is told of `hold`, which this node keeps no line of, for the
-/// session `session` it holds, standing there as `seat` where one
+/// session `session` it holds, standing there as `present` where one
 /// stands there.
-fn unkept(hold: &hold::Held, session: String, seat: Option<&Session>) -> KeptHold {
+fn unkept(hold: &hold::Held, session: String, present: Option<&Session>) -> KeptHold {
     KeptHold {
         session,
-        address: seat.map(|one| one.address.clone()).unwrap_or_default(),
-        quest: seat.and_then(|one| one.quest.clone()),
+        address: present.map(|one| one.address.clone()).unwrap_or_default(),
+        quest: present.and_then(|one| one.quest.clone()),
         hold: Some(hold.id.clone()),
         was: None,
         folder: hold.folder.clone(),
@@ -373,18 +373,18 @@ impl<S: Store> Shared<S> {
         let mut told: Vec<KeptHold> = Vec::new();
         let mut empty: Vec<&hold::Held> = Vec::new();
         for hold in lying.iter().filter(|hold| !kept.contains(&hold.id)) {
-            let seats = (sessions.iter())
+            let in_it = (sessions.iter())
                 .filter(here)
                 .filter(|one| one.held.as_deref() == Some(hold.id.as_str()));
-            let mut seated = false;
-            for seat in seats {
-                seated = true;
-                let tells = |one: &KeptHold| one.session == easing::id(seat);
+            let mut found = false;
+            for each in in_it {
+                found = true;
+                let tells = |one: &KeptHold| one.session == easing::id(each);
                 if !said.iter().chain(&told).any(tells) {
-                    told.push(unkept(hold, easing::id(seat).to_owned(), Some(seat)));
+                    told.push(unkept(hold, easing::id(each).to_owned(), Some(each)));
                 }
             }
-            if !seated {
+            if !found {
                 empty.push(hold);
             }
         }
