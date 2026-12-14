@@ -59,7 +59,8 @@ mod tests {
                 "command": command, "output": "error: 3 tests failed", "exitCode": code}})
         };
         let his = |typed: &str| (Kind::Person, typed.to_owned());
-        assert_eq!(lines(&ran("make gate", json!(0))), [his("!make gate")]);
+        let passed = lines(&ran("make gate", json!(0)));
+        assert_eq!(passed, [his("!make gate")], "one that passed");
         let failed = [his("!make gate"), (Kind::Failed, "exit 2".to_owned())];
         assert_eq!(
             lines(&ran("make gate", json!(2))),
@@ -67,7 +68,8 @@ mod tests {
             "what it ended with"
         );
         // One still running when the log was written kept no end.
-        assert_eq!(lines(&ran("make gate", Value::Null)), [his("!make gate")]);
+        let running = lines(&ran("make gate", Value::Null));
+        assert_eq!(running, [his("!make gate")], "one that kept no end");
         assert_eq!(lines(&ran(" ", json!(0))), [], "nothing ran");
         let mut dated = ran("make gate", json!(0));
         dated["message"]["timestamp"] = json!(1_733_234_401_000_i64);
@@ -93,8 +95,10 @@ mod tests {
             "failed"
         );
         // A log that kept why and no word of it.
-        assert_eq!(lines(&turn("aborted", Value::Null)), ended("model stopped"));
-        assert_eq!(lines(&turn("error", json!(" "))), ended("model failed"));
+        let wordless = lines(&turn("aborted", Value::Null));
+        assert_eq!(wordless, ended("model stopped"), "stopped, no word");
+        let blank = lines(&turn("error", json!(" ")));
+        assert_eq!(blank, ended("model failed"), "failed, no word");
         for done in ["stop", "toolUse", "length"] {
             let done = turn(done, Value::Null);
             let alone = std::slice::from_ref(&wrote);
