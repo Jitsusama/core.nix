@@ -7,8 +7,10 @@
 //! The node's machines are followed by daemon-serve, asking only for
 //! the fields a row shows, so a measure that moves none of them is not
 //! told. Nothing the old rows read moves by any of this, so an answer
-//! makes no row of theirs again: it is told to the places' watching
-//! (watching.rs), which makes again only what is watched.
+//! makes no row of theirs again: it is counted, and the places' keeper
+//! (watching.rs) asks of the count whether what is watched is owed a
+//! making, which machines' measures owe only ten seconds apart while no
+//! place is on screen.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -23,27 +25,24 @@ use serde_json::{Value, json};
 use crate::holds::{self, Reading, Wanted};
 use crate::sources::Heard;
 use crate::survey::{self, Hold};
-use crate::watching::Watching;
 
-/// The fields of a machine's record a place shows, which the node's
-/// watch is told to tell of and no other: a machine is measured each
-/// few seconds, and most of a measure moves nothing shown.
-const SHOWN: [&str; 26] = [
+/// The fields of a machine's record a place shows or Health judges,
+/// which the node's watch is told to tell of and no other. The node
+/// matches a change by the names of the record's own fields, so each is
+/// one of those whole and never a path into one; a telling then carries
+/// all that moved since the last, when it was measured among it.
+const SHOWN: [&str; 21] = [
     "state",
     "here",
-    "cpu.cores",
-    "cpu.busy",
-    "cpu.model",
+    "cpu",
     "memory",
     "disk",
     "disk_free",
     "disk_band",
-    "room.memory_available",
-    "room.pressure",
-    "room.over",
-    "room.in_hand",
-    "room.takes",
+    "room",
     "links",
+    "health",
+    "firmware",
     "model_name",
     "model",
     "system",
@@ -54,13 +53,19 @@ const SHOWN: [&str; 26] = [
     "power",
     "updated",
     "unreachable_since",
-    "accelerators",
 ];
 
 /// How many of the whole's busy shares are kept, and how far apart: a
 /// hundred seconds of them draw Footprint's line.
 const SHARES_KEPT: usize = 20;
 const SHARES_APART: Duration = Duration::from_secs(5);
+
+/// How far apart the node's machines have the places made again while
+/// none is on screen. A node says its machines as often as once a
+/// second, since how busy each is never rests, and the launcher's
+/// summary, the one record made while it is shut, reads them: made at
+/// each telling, the daemon would never rest either.
+const RESTS_APART: Duration = Duration::from_secs(10);
 
 /// Where the kernel mounts the control groups, and where it says which
 /// this daemon is in.
@@ -82,6 +87,44 @@ pub enum Told {
 }
 
 /// What is held of the machines and of the agents' holds.
+/// How many tellings were heard: of the node's machines, and of all
+/// else (how its watch stands, and each reading of the slice).
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct Tellings {
+    machines: u64,
+    others: u64,
+}
+
+/// What the places were last made from, and when, so the loop knows
+/// whether what was told since owes them a making. The loop's own: a
+/// flag raised from the thread that hears the node could be spent on a
+/// making begun before its word was taken.
+#[derive(Debug, Default)]
+pub struct Paced {
+    made: Tellings,
+    at: Option<Instant>,
+}
+
+impl Paced {
+    /// Whether what was `heard` by `now` has the places made again:
+    /// anything but machines always, and the node's machines at once
+    /// while a place is `shown`, else only once [`RESTS_APART`] has
+    /// passed since the last making. What is told is held all the same,
+    /// so the next making reads it.
+    #[must_use]
+    pub fn owes(&self, heard: Tellings, shown: bool, now: Instant) -> bool {
+        let rested = |last: Instant| now.saturating_duration_since(last) >= RESTS_APART;
+        let machines = heard.machines != self.made.machines;
+        heard.others != self.made.others || (machines && (shown || self.at.is_none_or(rested)))
+    }
+
+    /// The places were made at `now` from all that was `heard`.
+    pub fn made(&mut self, heard: Tellings, now: Instant) {
+        self.made = heard;
+        self.at = Some(now);
+    }
+}
+
 #[derive(Debug, Default)]
 pub struct Measured {
     /// The node's `machine` records.
@@ -97,6 +140,7 @@ pub struct Measured {
     pub told_holds: HashMap<String, Hold>,
     pub told_slices: HashMap<String, Hold>,
     shared_at: Option<Instant>,
+    heard: Tellings,
     read: Option<Reading>,
     held: HashMap<String, holds::Held>,
     slice: Option<holds::Held>,
@@ -107,6 +151,11 @@ impl Measured {
     /// Takes what was told at `now`. Nothing the old rows read moves by
     /// it, so it says nothing of whether they are made again.
     pub fn hear(&mut self, told: Told, now: Instant) {
+        if matches!(told, Told::Machines(_)) {
+            self.heard.machines += 1;
+        } else {
+            self.heard.others += 1;
+        }
         match told {
             Told::Machines(answer) => {
                 self.machines.took(&answer);
@@ -129,23 +178,9 @@ impl Measured {
         {
             return;
         }
-        let reached = self.machines.records().map(|(_, machine)| machine);
-        let (busy, cores) = reached.filter(|machine| survey::reached(machine)).fold(
-            (0.0, 0.0),
-            |(busy, all), machine| {
-                #[expect(
-                    clippy::cast_precision_loss,
-                    reason = "a machine's processors are far fewer than an f64 counts exactly"
-                )]
-                let cores = survey::cores(machine) as f64;
-                (
-                    busy + survey::busy(machine).unwrap_or(0.0) * cores,
-                    all + cores,
-                )
-            },
-        );
-        if cores > 0.0 {
-            self.busy_shares.push(busy / cores);
+        let machines = self.machines.records().map(|(_, machine)| machine);
+        if let Some((_, share)) = survey::busy_among(machines) {
+            self.busy_shares.push(share);
             let over = self.busy_shares.len().saturating_sub(SHARES_KEPT);
             self.busy_shares.drain(..over);
             self.shared_at = Some(now);
@@ -153,9 +188,14 @@ impl Measured {
     }
 
     /// Takes a reading of the slice, with the processors each scope kept
-    /// busy since the reading before it.
+    /// busy since the reading before it. A reading before a rest of the
+    /// reader's is no reading before: over it, processors busy now would
+    /// be said as their average since.
     fn read(&mut self, reading: Reading) {
-        let before = self.read.as_ref();
+        let recent = |before: &&Reading| {
+            reading.at.saturating_duration_since(before.at) <= holds::WANTED_FOR
+        };
+        let before = self.read.as_ref().filter(recent);
         let between = before.map(|before| reading.at.saturating_duration_since(before.at));
         let held = |counted: &holds::Counted, was: Option<&holds::Counted>| holds::Held {
             cores: was.zip(between).and_then(|(was, between)| {
@@ -176,6 +216,19 @@ impl Measured {
         self.read = Some(reading);
     }
 
+    /// Whether the slice was read since the reader last rested: what it
+    /// read before is not what is held now.
+    fn read_lately(&self) -> bool {
+        let read = self.read.as_ref();
+        read.is_some_and(|reading| reading.at.elapsed() <= holds::WANTED_FOR + holds::PACE)
+    }
+
+    /// How many tellings it has heard, which the places are paced by.
+    #[must_use]
+    pub fn tellings(&self) -> Tellings {
+        self.heard
+    }
+
     /// A maker shows a hold, so the slice is read on for a while.
     pub fn wants_holds(&self) {
         self.wanted.want(Instant::now());
@@ -192,6 +245,10 @@ impl Measured {
     /// places sum it, once two readings say how busy it keeps processors.
     #[must_use]
     pub fn hold(&self, session: &Value) -> Option<Hold> {
+        // A hold on another machine may go by a name one here goes by.
+        if session["here"] == false || !self.read_lately() {
+            return None;
+        }
         let held = self.held(session["held"].as_str()?)?;
         Some(Hold {
             cores: held.cores?,
@@ -203,7 +260,7 @@ impl Measured {
     /// say how busy it keeps processors.
     #[must_use]
     pub fn slice(&self) -> Option<Hold> {
-        let slice = self.slice?;
+        let slice = self.slice.filter(|_| self.read_lately())?;
         Some(Hold {
             cores: slice.cores?,
             memory: slice.counted.memory,
@@ -220,9 +277,8 @@ impl Measured {
 
 /// Follows the node at `node` for its machines and reads the agents'
 /// slice while a place shows a hold, handing each to the loop that
-/// hears `to` and telling `watching` the places have something to make
-/// again.
-pub fn follow(node: &Path, to: &Sender<Heard>, watching: &Arc<Watching>) {
+/// hears `to`.
+pub fn follow(node: &Path, to: &Sender<Heard>) {
     let (told, heard) = channel();
     let asked = json!({"kind": "machine", "when": SHOWN});
     follow_standing(
@@ -243,12 +299,9 @@ pub fn follow(node: &Path, to: &Sender<Heard>, watching: &Arc<Watching>) {
             read_holds(slice, wanted, told);
         }
     }
-    let (to, watching) = (to.clone(), Arc::clone(watching));
+    let to = to.clone();
     thread::spawn(move || {
         for told in heard {
-            // Said first, so the loop finds the places owed a making as
-            // it takes what was told.
-            watching.moves();
             if to.send(Heard::Measured(told)).is_err() {
                 return;
             }
@@ -278,6 +331,65 @@ mod tests {
             "key": format!("machine:{name}"), "name": name, "state": state,
             "here": name == "harbour", "cpu": {"cores": cores, "busy": busy},
         })
+    }
+
+    #[test]
+    fn machines_told_with_no_place_on_screen_move_the_places_ten_seconds_apart() {
+        let told = || machines(&json!([machine("heron", "ready", 96, 1.0)]));
+        let now = Instant::now();
+        let after = |seconds: u64| now + Duration::from_secs(seconds);
+        let (mut measured, mut paced) = (Measured::default(), Paced::default());
+        assert!(
+            !paced.owes(measured.tellings(), true, now),
+            "nothing told owes nothing"
+        );
+        measured.hear(told(), now);
+        assert!(
+            paced.owes(measured.tellings(), false, now),
+            "the first telling is made at once"
+        );
+        paced.made(measured.tellings(), now);
+        assert!(
+            !paced.owes(measured.tellings(), true, after(60)),
+            "and once made owes nothing more"
+        );
+        measured.hear(told(), after(1));
+        assert!(
+            !paced.owes(measured.tellings(), false, after(9)),
+            "nine seconds on, with the launcher shut, nothing is made again"
+        );
+        assert!(
+            paced.owes(measured.tellings(), false, after(10)),
+            "ten seconds on it is"
+        );
+        assert!(
+            paced.owes(measured.tellings(), true, after(1)),
+            "and at each telling while a place is on screen"
+        );
+        paced.made(measured.tellings(), after(10));
+        let away = Told::Stands(Stood::Away("the node is away".to_owned()));
+        measured.hear(away, after(11));
+        assert!(
+            paced.owes(measured.tellings(), false, after(11)),
+            "how the watch stands is said as it changes"
+        );
+    }
+
+    #[test]
+    fn the_watch_names_whole_fields_since_the_node_matches_no_path() {
+        let paths: Vec<&str> = SHOWN
+            .iter()
+            .copied()
+            .filter(|name| name.contains('.'))
+            .collect();
+        assert_eq!(
+            paths,
+            Vec::<&str>::new(),
+            "a path into a field matches no change, so its moving is never told"
+        );
+        for read in ["cpu", "room", "state", "health", "firmware"] {
+            assert!(SHOWN.contains(&read), "{read} moves what a place says");
+        }
     }
 
     #[test]
@@ -369,6 +481,49 @@ mod tests {
             measured.hold(&json!({})),
             None,
             "a session mycelium doesn't hold"
+        );
+        assert_eq!(
+            measured.hold(&json!({"held": "e97304ff", "here": false})),
+            None,
+            "a hold of that name on another machine is not this one's"
+        );
+        let rested = later + Duration::from_secs(3600);
+        measured.hear(Told::Holds(reading(rested, 20_000_000)), rested);
+        assert_eq!(
+            measured.hold(&session),
+            None,
+            "the first reading after the reader rested says no cores, never an hour's average"
+        );
+        assert_eq!(measured.slice(), None, "nor does the slice's");
+    }
+
+    #[test]
+    fn what_was_read_before_the_reader_rested_is_not_what_is_held_now() {
+        let mut measured = Measured::default();
+        let Some(long_ago) = Instant::now().checked_sub(Duration::from_secs(60)) else {
+            // A machine up under a minute has no such moment to stand in.
+            return;
+        };
+        let counted = holds::Counted {
+            usage_usec: 1,
+            memory: 1,
+            ..holds::Counted::default()
+        };
+        let reading = |at: Instant, usage_usec: u64| Reading {
+            at,
+            slice: Some(holds::Counted {
+                usage_usec,
+                ..counted
+            }),
+            scopes: HashMap::new(),
+        };
+        let then = long_ago + Duration::from_secs(5);
+        measured.hear(Told::Holds(reading(long_ago, 1)), long_ago);
+        measured.hear(Told::Holds(reading(then, 5_000_001)), then);
+        assert_eq!(
+            measured.slice(),
+            None,
+            "a slice last read a minute ago is not read now"
         );
     }
 }

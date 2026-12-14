@@ -422,10 +422,11 @@ figures holds them under it by `parent`. A part with nothing under it has
 no act: Traffic, Landed on a network's and a machine's page, and a
 network's Health.
 
-A network's page: AI Spend says its cells' sum today, with its five
-costliest cells under it, each a figure `spend:cell:<ADDRESS>`;
-Footprint sums what its cells hold, as figures `footprint:processor` and
-`footprint:memory`; Health says how many of its cells are stuck and how
+A network's page: AI Spend says what its cells spent today, summed over
+those spend-watch has a figure for, with its five costliest cells under
+it, each a figure `spend:cell:<ADDRESS>`; Footprint sums what its cells
+hold, as figures `footprint:processor` and `footprint:memory`, and
+says "…" while one of them is unread; Health says how many of its cells are stuck and how
 many of its machines are out of reach; its names are Name, Shape and
 Last Changed; its one act is Map.
 
@@ -445,7 +446,8 @@ A network's and a machine's drawer (`drawer:network:<name>`,
 page at a glance: a fact for each part, saying on one line what the
 part's row says in the worst hue any of it wears, and what names the
 thing as `nerd`, behind the fold. A network's eyebrow is what its shape
-is called and a machine's the realm it is of.
+is called and a machine's the realm it is of. The agents' slice is read
+while a page or a drawer that shows a hold is watched, and for no list.
 
 **Numbers.** A measure keeps three significant digits with its zeros
 and a decimal unit: "71.0 GB of 384 GB", "1.40 TB held", "14.0 cores".
@@ -457,7 +459,8 @@ address then `#network=<name>`, the name written as a browser's
 `encodeURIComponent` writes it; Copy the Name carries `copy`; Start a
 Session Here and Update It carry `{"ask": {"ask": "start" | "update",
 "machine": "<name>"}}`, which the shell does itself as Machines does
-today; Pause All Agents carries the ask the safe word's daemon takes,
+today, Update It with `sure`, since it asks first; Pause All Agents
+carries the ask the safe word's daemon takes,
 `{"ask": {"ask": "pause", "scope": "all"}}`. A figure of a time copies
 the time itself, `{"as", "at"}`.
 
@@ -480,9 +483,13 @@ their lead cell's name; else by its `short` and then its `name`. Its
 note says how many cells and machines; its side is the one a list of
 cells says everywhere; its strip is its cells by standing. Its acts are
 stepping in, Peek and Map. An orchestration's row keeps after them every
-act its lead cell's row has, but the lead's own Map and its steps. The
-closed orchestrators rest under Orchestrations' fold, each the row
-today's Closed serves, with its acts.
+act its lead cell's row has, but the lead's own Map and its steps; a
+lead that is no cell of the network lends it none. The closed
+orchestrators rest under Orchestrations' fold, which is headed for them
+alone where none is open: each a row of kind `closed-orchestrator`,
+muted, saying what today's Closed says of it, with no act of the
+daemon's and its record as `held.closed`, which the shell reopens it
+from.
 
 A list of networks elsewhere (a cell's, those a network bridges to,
 those a machine feeds) holds the same rows in the same order, by shape
@@ -513,13 +520,20 @@ Nine rows of kind `part`: Processors, Memory and Disk, each with the
 three machines that take the most of it under it; Traffic; Queue; Idle
 Machines; By Machine, to `footprint/machines`; By Cell, to the lens
 `lens/heaviest`; and What Holds Disk, to `footprint/disk`. Every sum is
-over the machines the node reaches now, and one missing a reading says
-"…". Traffic, and what holds disk on another machine, have no source
+over the machines the node reaches now. Processors, Memory and Disk say
+"…" while one of those machines says no measure of it, or the node
+reaches none: a sum short of a machine is never said as the whole. Queue
+sums the machines that say any work in hand, since one with none says
+none. Traffic, and what holds disk on another machine, have no source
 yet and say "…".
 
 `head:footprint` says the processors busy and the disk held, with a
-spark of the busy share over the last twenty readings, five seconds
-apart.
+spark of the busy share over the last twenty readings, each at least
+five seconds after the one before.
+
+The node's machines are followed for the fields a row shows. While a
+place is on screen each telling is made from as it comes; while none
+is, the launcher's summary is made from them ten seconds apart.
 
 ## Health
 
@@ -529,11 +543,15 @@ name of the place it opens. Each has
 `held.health`, one of `good`, `watch` or `bad`, by `system status`'s
 judgement, and steps in to the place that holds what it judges. A machine
 out of reach that holds no cell is not ill health; one that holds a cell
-is bad, and stays in Machines' list rather than its fold.
+is bad, and stays in Machines' list rather than its fold. One stopped is
+said as one out of reach wherever a machine is said, so it is judged as
+one.
 
 A check nothing has read yet has `held.health` `unread`, says "…" in
 `muted`, and is no ill. Machines is judged by `system status`'s own
-code over the node's machines. Cells is worth a look while a cell is
+code over the node's machines. It and Queue are unread while the node's
+watch of its machines is away, or has said no machine yet: what a node
+last said is no reading of now. Cells is worth a look while a cell is
 stuck. Queue sums the heavy work the reached machines have in hand and
 is worth a look while work waits on a machine short of memory. Starts is
 worth a look while Joel has them stopped. Carried is bad while a carry

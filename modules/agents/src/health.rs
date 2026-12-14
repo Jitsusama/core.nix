@@ -85,6 +85,9 @@ impl Reading {
 /// none until something reads it.
 #[derive(Debug, Default, Clone)]
 pub struct Signs<'a> {
+    /// Whether the node's watch of its machines is away, so what is
+    /// held of them is what it last said and no reading of now.
+    pub node_away: bool,
     /// This machine's links as its node's health says them, each
     /// `{machine, state}`, the state `up`, `down` or `stopped`.
     pub links: Option<&'a [Value]>,
@@ -104,6 +107,7 @@ pub struct Signs<'a> {
 
 /// No check's reading in hand yet: every one of them says "…".
 pub static UNREAD_SIGNS: Signs<'static> = Signs {
+    node_away: false,
     links: None,
     starts_stopped: None,
     carries: None,
@@ -157,14 +161,14 @@ fn checks(survey: &Survey) -> Vec<Check> {
         Check::of("cells", &stuck, Some(cells(survey))),
         Check {
             brief,
-            ..Check::of("machines", machines_place::PLACE, Some(machines))
+            ..Check::of("machines", machines_place::PLACE, machines)
         },
         Check::of(
             "links",
             &links,
             signs.links.map(|links| linked(survey, links)),
         ),
-        Check::of("queue", "queue", Some(queue(survey))),
+        Check::of("queue", "queue", queue(survey)),
         Check::of("receptors", "receptors", signs.receptors.clone()),
         Check {
             to: None,
@@ -338,14 +342,22 @@ fn own(thing: &Thing) -> &str {
 /// Machines, by `system status`'s judgement of each, under the
 /// contract's rule for one out of reach; and what the headline says of
 /// it where that is shorter.
-fn machines(survey: &Survey) -> (Reading, Option<String>) {
+fn machines(survey: &Survey) -> (Option<Reading>, Option<String>) {
     let spoken = survey.spoken;
     let part = judged_machines(&Ok(answered(survey)), &Err(String::new()), None, None, None);
+    // A node away, or one that has said no machine yet, is not read, as
+    // `system status` says of it: its last word is no reading of now.
+    if survey.signs.node_away || part.health == Health::Unread {
+        return (None, None);
+    }
     let machines = part.things.iter().filter(|thing| thing.kind == "machine");
     let mut away_holding = 0;
     let mut ill: Vec<(Health, String)> = Vec::new();
     for thing in machines {
-        let away = thing.looks.iter().any(|look| look.side == OUT_OF_REACH);
+        // One stopped is said as one out of reach wherever a machine is
+        // said, so it is judged as one here.
+        let lost = thing.looks.iter().any(|look| look.side == OUT_OF_REACH);
+        let away = lost || !survey.machine(own(thing)).is_none_or(survey::reached);
         if away {
             // One out of reach is judged by whether it holds a cell, and
             // by nothing its last measure said.
@@ -371,16 +383,16 @@ fn machines(survey: &Survey) -> (Reading, Option<String>) {
             let count = spoken.whole(away_holding);
             spoken.say("agents:health:machines/holdingMany", &[("count", &count)])
         };
-        return (Reading::new(Health::Bad, said), Some(brief));
+        return (Some(Reading::new(Health::Bad, said)), Some(brief));
     }
     ill.sort_by_key(|(health, _)| std::cmp::Reverse(*health));
     if let Some((health, worst)) = ill.first() {
         let more = (ill.len() > 1).then(|| spoken.count("more", ill.len() - 1));
         let said = Spoken::dotted(&[worst.clone(), more.unwrap_or_default()]);
-        return (Reading::new(*health, said), None);
+        return (Some(Reading::new(*health, said)), None);
     }
     let said = spoken.word("agents:health:machines/good");
-    (Reading::new(Health::Good, said), None)
+    (Some(Reading::new(Health::Good, said)), None)
 }
 
 /// The links whose machine the node reaches: a link to one out of reach
@@ -452,8 +464,12 @@ pub fn links(survey: &Survey) -> Made {
 }
 
 /// Queue: the heavy work the machines the node reaches have in hand,
-/// worth a look while one with work waiting is short of memory.
-fn queue(survey: &Survey) -> Reading {
+/// worth a look while one with work waiting is short of memory; not
+/// read while the node is away or has said no machine.
+fn queue(survey: &Survey) -> Option<Reading> {
+    if survey.signs.node_away || survey.machines.is_empty() {
+        return None;
+    }
     let reached = || {
         survey
             .machines
@@ -474,9 +490,9 @@ fn queue(survey: &Survey) -> Reading {
         let spoken = survey.spoken;
         let memory = spoken.word("machines/memory");
         let short = spoken.say("machines/short", &[("what", &memory)]);
-        Reading::new(Health::Watch, Spoken::dotted(&[said, short]))
+        Some(Reading::new(Health::Watch, Spoken::dotted(&[said, short])))
     } else {
-        Reading::new(Health::Good, said)
+        Some(Reading::new(Health::Good, said))
     }
 }
 
@@ -546,6 +562,7 @@ mod tests {
     fn signs(links: &[Value]) -> Signs<'_> {
         let good = |said: &str| Some(Reading::new(Health::Good, said));
         Signs {
+            node_away: false,
             links: Some(links),
             starts_stopped: Some(false),
             carries: Some(&[]),
@@ -661,6 +678,64 @@ mod tests {
         );
         assert_eq!(machines["held"], json!({"health": "good"}));
         assert_eq!(machines["hue"], json!("program"));
+    }
+
+    #[test]
+    fn a_machine_stopped_that_holds_a_cell_is_bad_as_one_out_of_reach_is() {
+        let read = Read::new();
+        let survey = read.survey();
+        let mut dory = survey.machine("dory").expect("dory is listed").clone();
+        dory["state"] = json!("stopped");
+        let machines = survey.machines.iter();
+        let machines = machines.map(|one| if one["name"] == "dory" { &dory } else { *one });
+        let survey = Survey {
+            machines: machines.collect(),
+            ..read.survey()
+        };
+        let made = place(&survey);
+        let machines = check(&made, "machines");
+        assert_eq!(
+            machines["held"],
+            json!({"health": "bad"}),
+            "Machines and its own page say it out of reach in alert, so Health does: {machines}"
+        );
+    }
+
+    #[test]
+    fn machines_a_node_away_last_said_or_never_said_are_not_read() {
+        let read = Read::new();
+        let unread = |made: &Made, id: &str| {
+            let check = check(made, id);
+            assert_eq!(
+                check["side"],
+                json!([{"said": "\u{2026}"}]),
+                "{id}: {check}"
+            );
+            assert_eq!(check["held"], json!({"health": "unread"}), "{id}: {check}");
+        };
+        let none = Survey {
+            machines: Vec::new(),
+            ..read.survey()
+        };
+        let made = place(&none);
+        unread(&made, "machines");
+        unread(&made, "queue");
+        let signs = Signs {
+            node_away: true,
+            ..Signs::default()
+        };
+        let away = Survey {
+            signs: &signs,
+            ..read.survey()
+        };
+        let made = place(&away);
+        unread(&made, "machines");
+        unread(&made, "queue");
+        assert_eq!(
+            made.beside[0]["head"]["said"],
+            json!("Cells 1 stuck"),
+            "what a node away last said of its machines is no ill"
+        );
     }
 
     #[test]
@@ -814,10 +889,10 @@ mod tests {
         };
         assert_eq!(
             queue(&survey),
-            Reading::new(
+            Some(Reading::new(
                 Health::Watch,
                 "1 running \u{b7} 1 waiting \u{b7} short of memory"
-            )
+            ))
         );
     }
 

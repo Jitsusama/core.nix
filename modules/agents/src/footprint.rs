@@ -28,13 +28,17 @@ const MOST_NAMED: usize = 3;
 /// The most readings Processors' spark draws.
 pub const READINGS: usize = 20;
 
-/// What the machines the node reaches take together.
+/// What the machines the node reaches take together. A sum is none
+/// while one of them says no measure of it, or the node reaches none:
+/// one short of a machine is never said as the whole. The work in hand
+/// is summed over those that say any, since a machine with none says
+/// none.
 struct Whole<'a> {
     reached: Vec<&'a Value>,
-    busy: f64,
-    cores: u64,
-    memory: (u64, u64),
-    held: u64,
+    /// The processors busy, the share of all that is, and how many.
+    busy: Option<(f64, f64, u64)>,
+    memory: Option<(u64, u64)>,
+    held: Option<u64>,
     short: usize,
     in_hand: (u64, u64),
     idle: Vec<&'a Value>,
@@ -48,13 +52,17 @@ impl<'a> Whole<'a> {
             .copied()
             .filter(|machine| survey::reached(machine))
             .collect();
-        let (busy, cores) = survey.cores_busy();
         let sum = |each: fn(&Value) -> Option<(u64, u64)>| {
-            let pairs = reached.iter().filter_map(|machine| each(machine));
-            pairs.fold((0, 0), |(part, whole), (its, all)| {
-                (part + its, whole + all)
-            })
+            let mut read = reached.iter().map(|machine| each(machine));
+            let sum = read.try_fold((0, 0), |(part, whole), one| {
+                let (its, all) = one?;
+                Some((part + its, whole + all))
+            })?;
+            (!reached.is_empty()).then_some(sum)
         };
+        let in_hand = reached
+            .iter()
+            .filter_map(|machine| survey::in_hand(machine));
         let idle = reached
             .iter()
             .copied()
@@ -62,43 +70,34 @@ impl<'a> Whole<'a> {
             .filter(|machine| survey.held_by(survey::name_of(machine)).is_empty())
             .collect();
         Self {
-            busy,
-            cores,
+            busy: survey.cores_busy(),
             memory: sum(survey::memory),
-            held: sum(survey::disk).0,
+            held: sum(survey::disk).map(|(held, _)| held),
             short: reached.iter().filter(|machine| disk_short(machine)).count(),
-            in_hand: sum(survey::in_hand),
+            in_hand: in_hand.fold((0, 0), |(running, waiting), (its, held)| {
+                (running + its, waiting + held)
+            }),
             idle,
             reached,
         }
     }
 
-    fn busy_share(&self) -> f64 {
-        #[expect(
-            clippy::cast_precision_loss,
-            reason = "a realm's processors are far fewer than an f64 counts exactly"
-        )]
-        let cores = self.cores as f64;
-        if self.cores == 0 {
-            0.0
-        } else {
-            self.busy / cores
-        }
-    }
-
-    /// "146 of 400 cores".
+    /// "146 of 400 cores", or "…" while a machine is unmeasured.
     fn busy_of(&self, spoken: &Spoken, key: &str) -> String {
-        let cores = usize::try_from(self.cores).unwrap_or(usize::MAX);
-        let (busy, cores) = (spoken.figure(self.busy), spoken.whole(cores));
+        let Some((busy, _, cores)) = self.busy else {
+            return spoken.unread();
+        };
+        let cores = usize::try_from(cores).unwrap_or(usize::MAX);
+        let (busy, cores) = (spoken.figure(busy), spoken.whole(cores));
         spoken.say(key, &[("busy", &busy), ("cores", &cores)])
     }
 
-    /// "1.40 TB held".
+    /// "1.40 TB held", or "…" while a machine's disk is unmeasured.
     fn held_said(&self, spoken: &Spoken) -> String {
-        spoken.say(
-            "agents:footprint/held",
-            &[("size", &spoken.bytes(self.held))],
-        )
+        let Some(held) = self.held else {
+            return spoken.unread();
+        };
+        spoken.say("agents:footprint/held", &[("size", &spoken.bytes(held))])
     }
 }
 
@@ -120,8 +119,10 @@ pub fn glance(survey: &Survey) -> Glance {
 
 fn glance_of(survey: &Survey, whole: &Whole) -> Glance {
     let spoken = survey.spoken;
-    let busy = spoken.figure(whole.busy);
-    let cores = spoken.say("agents:footprint/cores", &[("count", &busy)]);
+    let cores = whole.busy.map_or_else(
+        || spoken.unread(),
+        |(busy, ..)| spoken.say("agents:footprint/cores", &[("count", &spoken.figure(busy))]),
+    );
     Glance {
         side: vec![kept(cores, 3), kept(whole.held_said(spoken), 2)],
         graph: spark(survey.busy_shares),
@@ -177,17 +178,17 @@ fn named(spoken: &Spoken, id: &str) -> Row {
 
 /// The machines that take the most of something, each a figure under the
 /// part that sums it, by what `taken` says of it and ordered by `weight`.
-fn most(
+fn most<W: PartialOrd + Default>(
     whole: &Whole<'_>,
     parent: &str,
-    weight: impl Fn(&Value) -> Option<f64>,
+    weight: impl Fn(&Value) -> Option<W>,
     taken: impl Fn(&Value) -> Option<(String, f64)>,
 ) -> Vec<Row> {
-    let mut weighed: Vec<(f64, &Value)> = whole
+    let mut weighed: Vec<(W, &Value)> = whole
         .reached
         .iter()
         .filter_map(|machine| Some((weight(machine)?, *machine)))
-        .filter(|(weight, _)| *weight > 0.0)
+        .filter(|(weight, _)| *weight > W::default())
         .collect();
     weighed.sort_by(|one, other| {
         let by_weight = other.0.partial_cmp(&one.0);
@@ -211,23 +212,22 @@ fn most(
 
 fn processors(survey: &Survey, whole: &Whole) -> Vec<Row> {
     let spoken = survey.spoken;
-    let share = whole.busy_share();
-    let busy = whole.busy_of(spoken, "agents:footprint/busy");
-    let graph = spark(survey.busy_shares).unwrap_or_else(|| page::bar(share));
+    let busy = kept(whole.busy_of(spoken, "agents:footprint/busy"), 2);
+    let share = whole.busy.map(|(_, share, _)| share);
+    let side = [
+        Some(busy),
+        share.map(|share| kept(spoken.percent(share), 1)),
+    ];
+    let graph = spark(survey.busy_shares).or_else(|| share.map(page::bar));
     let row = named(spoken, "processors")
-        .side(vec![kept(busy, 2), kept(spoken.percent(share), 1)])
-        .with("graph", graph);
-    #[expect(
-        clippy::cast_precision_loss,
-        reason = "a machine's processors are far fewer than an f64 counts exactly"
-    )]
-    let cores_busy = |machine: &Value| Some(survey::busy(machine)? * survey::cores(machine) as f64);
+        .side(side.into_iter().flatten().collect())
+        .with_some("graph", graph);
     let taken = |machine: &Value| {
         let said = busy_said(spoken, machine, None)?;
         Some((said["said"].as_str()?.to_owned(), survey::busy(machine)?))
     };
     let mut rows = vec![row];
-    rows.extend(most(whole, "processors", cores_busy, taken));
+    rows.extend(most(whole, "processors", survey::busy_cores, taken));
     rows
 }
 
@@ -240,15 +240,17 @@ fn of_bytes(spoken: &Spoken, (part, all): (u64, u64)) -> (String, f64) {
 
 fn memory(survey: &Survey, whole: &Whole) -> Vec<Row> {
     let spoken = survey.spoken;
-    let (of, share) = of_bytes(spoken, whole.memory);
+    let (of, bar) = whole.memory.map_or_else(
+        || (spoken.unread(), None),
+        |memory| {
+            let (of, share) = of_bytes(spoken, memory);
+            (of, Some(page::bar(share)))
+        },
+    );
     let row = named(spoken, "memory")
         .side(vec![said(of)])
-        .with("graph", page::bar(share));
-    #[expect(
-        clippy::cast_precision_loss,
-        reason = "memory is weighed to order machines, not said"
-    )]
-    let used = |machine: &Value| Some(survey::memory(machine)?.0 as f64);
+        .with_some("graph", bar);
+    let used = |machine: &Value| Some(survey::memory(machine)?.0);
     let taken = |machine: &Value| Some(of_bytes(spoken, survey::memory(machine)?));
     let mut rows = vec![row];
     rows.extend(most(whole, "memory", used, taken));
@@ -366,12 +368,7 @@ pub fn machines(survey: &Survey) -> Made {
     let spoken = survey.spoken;
     let place = ready::named(&[PLACE, "machines"]);
     let whole = Whole::of(survey);
-    #[expect(
-        clippy::cast_precision_loss,
-        reason = "a machine's processors are far fewer than an f64 counts exactly"
-    )]
-    let busy =
-        |machine: &Value| survey::busy(machine).unwrap_or(0.0) * survey::cores(machine) as f64;
+    let busy = |machine: &Value| survey::busy_cores(machine).unwrap_or(0.0);
     let mut reached = whole.reached.clone();
     reached.sort_by(|one, other| {
         let by_busy = busy(other).partial_cmp(&busy(one));
@@ -480,6 +477,31 @@ mod tests {
             row(&made, "disk")["side"][0],
             json!({"said": "1.40 TB held", "keep": 2})
         );
+        let mut tern = survey.machine("tern").expect("tern is listed").clone();
+        tern["room"] = Value::Null;
+        tern["cpu"]["busy"] = Value::Null;
+        let machines = survey.machines.iter();
+        let machines = machines.map(|one| if one["name"] == "tern" { &tern } else { *one });
+        let unmeasured = Survey {
+            machines: machines.collect(),
+            ..read.survey()
+        };
+        let made = place(&unmeasured);
+        assert_eq!(
+            row(&made, "memory")["side"],
+            json!([{"said": "\u{2026}"}]),
+            "a sum short of a machine the node reaches is not said as the whole"
+        );
+        assert_eq!(
+            row(&made, "processors")["side"],
+            json!([{"said": "\u{2026}", "keep": 2}]),
+            "nor are the processors busy"
+        );
+        assert_eq!(
+            row(&made, "disk")["side"][0],
+            json!({"said": "1.40 TB held", "keep": 2}),
+            "what every machine measured is still said"
+        );
     }
 
     #[test]
@@ -586,9 +608,24 @@ mod tests {
         let survey = Survey {
             machines: Vec::new(),
             cells: &[],
+            busy_shares: &[],
             ..read.survey()
         };
         let made = place(&survey);
+        let unread = json!({"said": "\u{2026}"});
+        assert_eq!(row(&made, "processors")["side"][0]["said"], unread["said"]);
+        assert_eq!(
+            row(&made, "processors")["graph"],
+            Value::Null,
+            "no bar of nothing"
+        );
+        assert_eq!(row(&made, "memory")["side"], json!([unread]));
+        assert_eq!(row(&made, "disk")["side"][0]["said"], unread["said"]);
+        assert_eq!(
+            made.beside[0]["head"]["said"],
+            json!("\u{2026} \u{b7} \u{2026}"),
+            "nothing measured is not said as nothing taken"
+        );
         assert_eq!(row(&made, "queue")["side"], json!([{"said": "none"}]));
         assert_eq!(row(&made, "idle")["side"], json!([{"said": "none"}]));
         assert_eq!(made.rows.len(), 9, "the nine parts hold their place");

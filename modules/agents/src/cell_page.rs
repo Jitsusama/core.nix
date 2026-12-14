@@ -408,14 +408,14 @@ impl<'a> Page<'_, 'a> {
         let words = self.words();
         let address = self.session().address();
         let parent = self.key("networks");
-        let rows = surveyed::networks_of(self.realm, address, &self.place, &parent);
-        let titles: Vec<&str> = rows.iter().filter_map(|row| row["name"].as_str()).collect();
+        let (rows, held) = surveyed::networks_of(self.realm, address, &self.place, &parent);
+        let first = rows.first().and_then(|row| row["name"].as_str());
         let mut side = Vec::new();
-        if let Some(first) = titles.first() {
+        if let Some(first) = first {
             side.push(json!({"said": first, "keep": 2}));
         }
-        if titles.len() > 1 {
-            let more = (titles.len() - 1).to_string();
+        if held > 1 {
+            let more = (held - 1).to_string();
             side.push(json!({"said": words.agents.fill("more", &[("count", &more)]), "keep": 1}));
         }
         if side.is_empty() {

@@ -62,8 +62,28 @@ fn acts_of(realm: &Realm, lead: &str) -> Vec<Value> {
     acts.filter(|act| act.get("step").is_none()).collect()
 }
 
-/// Reads the realm once as the places take it and hands it to `read`.
+/// How many landings each address made on the day of `now_ms`, by the
+/// address in capitals: counted once a survey, however many cells ask.
+fn landed_today(realm: &Realm) -> HashMap<String, usize> {
+    let today = clock::date_of(realm.now_ms);
+    let mut landed = HashMap::new();
+    for (_, landing) in realm.inputs.landings.records() {
+        let on_the_day = clock::ms_of(&landing["at"]).is_some_and(|at| clock::date_of(at) == today);
+        if let Some(by) = landing["address"].as_str().filter(|_| on_the_day) {
+            *landed.entry(by.to_ascii_uppercase()).or_default() += 1;
+        }
+    }
+    landed
+}
+
+/// Reads the realm once as the places take it and hands it to `read`,
+/// with no closed orchestrator: only Networks lists those.
 fn surveying<R>(realm: &Realm, read: impl FnOnce(&Survey) -> R) -> R {
+    surveying_with(realm, &[], read)
+}
+
+/// The same, with the `closed` orchestrators' records.
+fn surveying_with<R>(realm: &Realm, closed: &[Value], read: impl FnOnce(&Survey) -> R) -> R {
     let inputs = realm.inputs;
     let measured = &inputs.measured;
     let here = measured.here().and_then(|machine| machine["name"].as_str());
@@ -80,44 +100,33 @@ fn surveying<R>(realm: &Realm, read: impl FnOnce(&Survey) -> R) -> R {
             address: cell.session.address(),
             name,
             session: cell.session.id(),
-            // A session the node runs here may name no machine.
-            machine: Some(cell.session.machine())
-                .filter(|machine| !machine.is_empty())
-                .or(here.filter(|_| cell.session.here()))
-                .unwrap_or_default(),
+            machine: cell.session.machine(),
             standing: cell.stands,
         })
         .collect();
-    let mut holds = measured.told_holds.clone();
-    let read_here = realm
-        .cells()
-        .iter()
-        .filter_map(|cell| Some((cell.session.id().to_owned(), measured.hold(cell.session.0)?)));
-    holds.extend(read_here);
+    let held = realm.cells().iter();
+    let held = held.filter_map(|cell| Some((cell.session.id().to_owned(), realm.hold(cell)?)));
+    let holds: HashMap<String, Hold> = held.collect();
     let mut slices: HashMap<String, Hold> = measured.told_slices.clone();
     slices.extend(
         here.zip(measured.slice())
             .map(|(here, slice)| (here.to_owned(), slice)),
     );
     let spend = inputs.spend.as_ref().filter(|_| !inputs.sharing);
-    let today = clock::date_of(realm.now_ms);
+    // Counted when a place first asks, since most ask of no landing.
+    let landings = OnceCell::new();
     let landed = |address: &str| {
-        let landings = inputs.landings.records().map(|(_, landing)| landing);
-        landings
-            .filter(|landing| {
-                let by = landing["address"].as_str().unwrap_or_default();
-                let at = clock::ms_of(&landing["at"]);
-                by.eq_ignore_ascii_case(address) && at.is_some_and(|at| clock::date_of(at) == today)
-            })
-            .count()
+        let landed = landings.get_or_init(|| landed_today(realm));
+        let made = landed.get(&address.to_ascii_uppercase());
+        made.copied().unwrap_or(0)
     };
     let carries: Vec<Value> = inputs
         .carries
         .records()
         .map(|(_, one)| one.clone())
         .collect();
-    let closed = inputs.closed();
     let signs = Signs {
+        node_away: measured.away.is_some(),
         starts_stopped: inputs.stood.as_ref().map(|stood| stood.stopped),
         carries: Some(&carries),
         ..Signs::default()
@@ -142,7 +151,7 @@ fn surveying<R>(realm: &Realm, read: impl FnOnce(&Survey) -> R) -> R {
         spent: &|session| spent(spend, session),
         landed: &landed,
         acts_of: &|lead| acts_of(realm, lead),
-        closed: &closed,
+        closed,
         busy_shares: &measured.busy_shares,
         signs: &signs,
         map: inputs.map.as_deref(),
@@ -160,7 +169,10 @@ fn parts(rest: &[String]) -> Vec<&str> {
 /// `networks`, and `networks/rest/<shape>`.
 #[must_use]
 pub fn networks(realm: &Realm, rest: &[String]) -> Option<Made> {
-    surveying(realm, |survey| match parts(rest).as_slice() {
+    // Looked for here alone: each closed orchestrator's folder is asked
+    // of the disk as its record is made.
+    let closed = realm.inputs.closed();
+    surveying_with(realm, &closed, |survey| match parts(rest).as_slice() {
         [] => Some(networks_place::place(survey)),
         ["rest", shape] => Some(networks_place::rest(survey, shape)),
         _ => None,
@@ -172,9 +184,11 @@ pub fn networks(realm: &Realm, rest: &[String]) -> Option<Made> {
 /// of this machine, so the agents' slice is read while it is watched.
 #[must_use]
 pub fn network(realm: &Realm, rest: &[String]) -> Option<Made> {
-    realm.inputs.measured.wants_holds();
     surveying(realm, |survey| match parts(rest).as_slice() {
-        [name] => network_page::place(survey, name),
+        [name] => {
+            realm.inputs.measured.wants_holds();
+            network_page::place(survey, name)
+        }
         [name, "networks"] => network_page::networks(survey, name),
         [name, "machines"] => network_page::machines(survey, name),
         _ => None,
@@ -198,24 +212,30 @@ pub fn machines(realm: &Realm, rest: &[String]) -> Option<Made> {
 /// slice takes of it, so the slice is read while it is watched.
 #[must_use]
 pub fn machine(realm: &Realm, rest: &[String]) -> Option<Made> {
-    realm.inputs.measured.wants_holds();
     surveying(realm, |survey| match parts(rest).as_slice() {
-        [name] => machine_page::place(survey, name),
+        [name] => {
+            realm.inputs.measured.wants_holds();
+            machine_page::place(survey, name)
+        }
         [name, "networks"] => machine_page::networks(survey, name),
         [name, "machines"] => machine_page::machines(survey, name),
         _ => None,
     })
 }
 
-/// The drawer of the network `name`, what Details opens on its row.
+/// The drawer of the network `name`, what Details opens on its row. It
+/// says what its page's Footprint does, so the slice is read for it too.
 #[must_use]
 pub fn network_drawer(realm: &Realm, name: &str) -> Option<Value> {
+    realm.inputs.measured.wants_holds();
     surveying(realm, |survey| network_page::drawer(survey, name))
 }
 
-/// The drawer of the machine `name`, what Details opens on its row.
+/// The drawer of the machine `name`, what Details opens on its row,
+/// for which the slice is read as for its page.
 #[must_use]
 pub fn machine_drawer(realm: &Realm, name: &str) -> Option<Value> {
+    realm.inputs.measured.wants_holds();
     surveying(realm, |survey| {
         machine_page::drawer(survey, name, realm.named)
     })
@@ -231,12 +251,11 @@ pub fn health(realm: &Realm, rest: &[String]) -> Option<Made> {
     })
 }
 
-/// `footprint`, and what each machine takes and holds on disk. It shows
-/// what each cell holds of this machine, so the agents' slice is read
-/// while it is watched.
+/// `footprint`, and what each machine takes and holds on disk, all of
+/// it from the node's machine records: what each cell holds is a lens's
+/// to show (`lens/heaviest`), so nothing here has the slice read.
 #[must_use]
 pub fn footprint(realm: &Realm, rest: &[String]) -> Option<Made> {
-    realm.inputs.measured.wants_holds();
     surveying(realm, |survey| match parts(rest).as_slice() {
         [] => Some(footprint::place(survey)),
         ["machines"] => Some(footprint::machines(survey)),
@@ -247,28 +266,20 @@ pub fn footprint(realm: &Realm, rest: &[String]) -> Option<Made> {
 
 /// The networks holding the cell at `address`, each its row in `place`
 /// under the row at `parent`, in the order a heading of Networks keeps
-/// (a cell's page, `cell_page.rs`).
+/// (a cell's page, `cell_page.rs`), and how many hold it, which the
+/// rows fall short of past what one list takes.
 #[must_use]
-pub fn networks_of(realm: &Realm, address: &str, place: &str, parent: &str) -> Vec<Value> {
+pub fn networks_of(realm: &Realm, address: &str, place: &str, parent: &str) -> (Vec<Value>, usize) {
     surveying(realm, |survey| {
         let cell = survey.cells.iter().find(|cell| cell.address == address);
         let holding = cell.map_or_else(Vec::new, |cell| survey.networks_of(cell));
+        let count = holding.len();
         let mut rows = networks_place::listed(survey, place, holding);
         for row in &mut rows {
             row["parent"] = json!(parent);
             row["depth"] = json!(1);
         }
-        rows
-    })
-}
-
-/// The row of the machine `name` in `place`, as Machines lists it, or
-/// none where the node lists no machine by that name.
-#[must_use]
-pub fn machine_row(realm: &Realm, name: &str, place: &str) -> Option<Value> {
-    surveying(realm, |survey| {
-        let rows = machines_place::listed(survey, place, &[name]);
-        rows.into_iter().next()
+        (rows, count)
     })
 }
 
@@ -324,30 +335,87 @@ pub fn health_part(realm: &Realm) -> Part {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
+    use std::sync::Arc;
+    use std::time::Instant;
 
     use crate::contract;
+    use crate::holds::Wanted;
+    use crate::measured::Told;
+    use crate::ready::{Ready, Watched};
     use crate::realm::Realm;
 
-    #[test]
-    fn a_machines_row_is_made_for_another_place_as_machines_lists_it() {
-        let inputs = contract::inputs();
-        inputs.knowing(0, |known| {
-            let realm = Realm::of(&inputs, known, contract::now_ms());
-            let row = super::machine_row(&realm, "heron", "cell/TIDE01").expect("heron's row");
-            assert_eq!(row["key"], json!("row:cell/TIDE01:machine:heron"));
-            assert_eq!(row["place"], json!("cell/TIDE01"));
-            assert_eq!(row["name"], json!("heron"));
-            assert_eq!(
-                row["acts"][0]["to"],
-                json!("machine/heron"),
-                "it steps in to the machine's own page"
-            );
-            assert!(
-                super::machine_row(&realm, "kestrel", "cell/TIDE01").is_none(),
-                "no row for a machine the node doesn't list"
-            );
+    /// Every record of the places and drawers `names` name, as the
+    /// daemon makes them of the contract's realm from `inputs`.
+    fn said(inputs: &crate::inputs::Inputs, names: &[&str]) -> String {
+        let mut watched = Watched::default();
+        for name in names {
+            watched.add((*name).to_owned());
+        }
+        let moved = inputs.knowing(0, |known| {
+            let realm = Realm::of(inputs, known, contract::now_ms());
+            Ready::default().take(&realm, &watched)
         });
+        assert!(
+            moved.changed.len() >= names.len(),
+            "each of {names:?} is made"
+        );
+        serde_json::to_string(&moved.changed).expect("records are JSON")
+    }
+
+    #[test]
+    fn the_slice_is_read_only_for_a_page_or_a_drawer_that_shows_a_hold() {
+        let mut inputs = contract::inputs();
+        let wanted = Arc::new(Wanted::default());
+        inputs
+            .measured
+            .hear(Told::Reads(Arc::clone(&wanted)), Instant::now());
+        let lists = [
+            "networks",
+            "machines",
+            "health",
+            "footprint",
+            "footprint/machines",
+            "network/ties.reef02/networks",
+            "machine/heron/machines",
+        ];
+        said(&inputs, &lists);
+        assert!(
+            !wanted.wanted_at(Instant::now()),
+            "no list shows what a cell or the agents' slice holds"
+        );
+        for shows in [
+            "network/ties.reef02",
+            "machine/heron",
+            "drawer:machine:heron",
+        ] {
+            let wanted = Arc::new(Wanted::default());
+            inputs
+                .measured
+                .hear(Told::Reads(Arc::clone(&wanted)), Instant::now());
+            said(&inputs, &[shows]);
+            assert!(wanted.wanted_at(Instant::now()), "{shows} shows a hold");
+        }
+    }
+
+    #[test]
+    fn a_shared_screen_says_no_amount_on_a_networks_or_a_machines_page() {
+        let mut inputs = contract::inputs();
+        let pages = [
+            "network/ties.reef02",
+            "machine/heron",
+            "drawer:network:ties.reef02",
+            "drawer:machine:heron",
+        ];
+        assert!(
+            said(&inputs, &pages).contains('$'),
+            "unshared, each says what was spent"
+        );
+        inputs.sharing = true;
+        let shared = said(&inputs, &pages);
+        assert!(
+            !shared.contains('$'),
+            "shared, none says an amount: {shared}"
+        );
     }
 
     #[test]

@@ -448,7 +448,8 @@ impl<'s, 'a> Page<'s, 'a> {
     /// Its acts as Machines has them: starting a session there and
     /// updating it while the node reaches it, and copying its name last.
     /// The shell does the first two itself, so each ask says only what
-    /// is asked and of which machine.
+    /// is asked and of which machine. An update can't be taken back, so
+    /// it asks first (`sure`), as it does today.
     fn acts(&self) -> Vec<Row> {
         let asked = |ask: &str| json!({"ask": {"ask": ask, "machine": self.name}});
         let reached = survey::reached(self.machine);
@@ -462,6 +463,11 @@ impl<'s, 'a> Page<'s, 'a> {
             .map(|(at, (id, does))| {
                 let verb = format!("verb:machines:{id}");
                 let act = page::act(self.spoken, &self.place, id, (&verb, does));
+                let act = if id == "update" {
+                    act.with("sure", true)
+                } else {
+                    act
+                };
                 if at == 0 { act.after_a_gap() } else { act }
             })
             .collect()

@@ -6,9 +6,11 @@
 //! on are lists as long as the realm, so each is a place of its own
 //! (`network/<name>/networks`, `network/<name>/machines`).
 //!
-//! What a network spends and holds is its cells' sum, each cell once. A
-//! sum is said only when every cell has a reading: one missing makes it
-//! "…", never a smaller figure that reads as the whole.
+//! What a network spends and holds is its cells' sum, each cell once.
+//! What it holds is said only when every cell has a reading: one
+//! missing makes it "…", never a smaller figure that reads as the whole.
+//! What it spent today sums the cells spend-watch has a figure for,
+//! since a cell that called no model today has none.
 
 use ready_rows::money::{dollars, maybe_about};
 use ready_rows::time::{Form, at};

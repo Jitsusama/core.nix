@@ -201,16 +201,13 @@ pub fn glance(survey: &Survey) -> Glance {
 fn glance_of(survey: &Survey, all: &Sorted) -> Glance {
     let spoken = survey.spoken;
     let holding = all.holding.len() + usize::from(all.here.iter().any(|here| here.holds() > 0));
-    let (busy, cores) = survey.cores_busy();
-    #[expect(
-        clippy::cast_precision_loss,
-        reason = "a realm's processors are far fewer than an f64 counts exactly"
-    )]
-    let share = if cores == 0 { 0.0 } else { busy / cores as f64 };
-    let of = share_said(spoken, share, cores);
+    // Unsaid while a machine the node reaches is unmeasured.
+    let busy = survey.cores_busy();
+    let of = busy.map(|(_, share, cores)| kept(share_said(spoken, share, cores), 1));
+    let side = [Some(kept(spoken.count("hold", holding), 2)), of];
     Glance {
-        side: vec![kept(spoken.count("hold", holding), 2), kept(of, 1)],
-        graph: Some(page::bar(share)),
+        side: side.into_iter().flatten().collect(),
+        graph: busy.map(|(_, share, _)| page::bar(share)),
         hue: None,
     }
 }
@@ -468,7 +465,7 @@ mod tests {
         (0..count)
             .map(|at| {
                 let mut machine = json!({
-                    "name": format!("v2s-gcp-provider-pur3w9-17964{at:05}"),
+                    "name": format!("v2s-saltmarsh-17964{at:05}"),
                     "state": "ready", "worker": true,
                     "cpu": {"cores": 96, "busy": 0.5},
                 });
@@ -554,7 +551,7 @@ mod tests {
         assert_eq!(made.rows.len(), 12 + 3, "twelve, then the three folds");
         assert_eq!(
             made.rows[0]["name"],
-            json!("v2s-gcp-provider-pur3w9-1796400019"),
+            json!("v2s-saltmarsh-1796400019"),
             "the busiest first"
         );
         assert_eq!(made.rows[12]["name"], json!("8 more"));

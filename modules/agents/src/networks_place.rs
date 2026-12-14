@@ -17,7 +17,7 @@ use std::cmp::Reverse;
 use ready_rows::time::{Form, at};
 use serde_json::{Value, json};
 
-use crate::page::{self, Glance, MOST_FOLDED, Row, said};
+use crate::page::{self, Glance, MOST_FOLDED, Row, kept, said};
 use crate::ready::{self, Made};
 use crate::spoken::Spoken;
 use crate::standing::Standing;
@@ -167,7 +167,10 @@ fn headings<'a>(survey: &Survey<'a>) -> Vec<Heading<'a>> {
             heading.shown.push(one);
         }
     }
-    headings.retain(|heading| !heading.shown.is_empty() || !heading.folded.is_empty());
+    headings.retain(|heading| {
+        let holds = !heading.shown.is_empty() || !heading.folded.is_empty();
+        holds || !closed(survey, heading.shape).is_empty()
+    });
     fit(&mut headings);
     headings
 }
@@ -233,6 +236,9 @@ pub fn place(survey: &Survey) -> Made {
         ]);
         rows.push(fold.made());
     }
+    // The headings are dealt their room in `fit`; a node saying more
+    // shapes than that deals for is still held to what one answer takes.
+    let rows = page::bounded(PLACE, rows, spoken);
     page::headed(PLACE, &glance(survey), rows)
 }
 
@@ -328,7 +334,8 @@ pub fn rest(survey: &Survey, shape: &str) -> Made {
         .iter()
         .map(|one| row(survey, &place, one).made())
         .collect();
-    rows.extend(closed(survey, shape).iter().map(|row| placed(&place, row)));
+    let closed = closed(survey, shape).iter();
+    rows.extend(closed.map(|record| rested(survey, &place, record)));
     Made {
         rows: page::bounded(&place, rows, survey.spoken),
         beside: Vec::new(),
@@ -357,23 +364,35 @@ pub fn listed<'a>(survey: &Survey<'a>, place: &str, networks: Vec<&'a Value>) ->
     page::bounded(place, rows, survey.spoken)
 }
 
-/// A row made for another place, as this place holds it: under this
-/// place's key, at its top level, and without the order it had there.
-fn placed(place: &str, row: &Value) -> Value {
-    let mut row = row.clone();
-    let id = row["key"]
-        .as_str()
-        .and_then(|key| key.splitn(3, ':').nth(2))
-        .unwrap_or_default()
-        .to_owned();
-    row["key"] = json!(ready::key(place, &id));
-    row["place"] = json!(place);
-    row["depth"] = json!(0);
-    if let Some(fields) = row.as_object_mut() {
-        fields.remove("order");
-        fields.remove("parent");
-    }
-    row
+/// A closed orchestrator's row from its record (closed.rs), muted, as
+/// today's Closed says it: its name, that it's closed and what its
+/// quests spent, with its record as `held.closed`, which is what the
+/// shell reopens it from. Reopening opens a window, so it lists no act
+/// of the daemon's.
+fn rested(survey: &Survey, place: &str, record: &Value) -> Value {
+    let one = &record["closed"];
+    let address = one["address"].as_str().unwrap_or_default();
+    let spent = one["spent"].as_str().filter(|spent| !spent.is_empty());
+    let spent = spent.map(|spent| kept(survey.words.fill("allOf", &[("spent", spent)]), 3));
+    let side = [Some(kept(survey.words.word("closed"), 4)), spent];
+    let name = one["name"].as_str().unwrap_or_default();
+    let title = one["title"].as_str().filter(|title| !title.is_empty());
+    Row::new(
+        place,
+        &format!("closed:{address}"),
+        "closed-orchestrator",
+        name,
+    )
+    .with("thing", format!("orchestrator:{address}"))
+    .marked(
+        survey.spoken.glyph("agents:cells").unwrap_or_default(),
+        "muted",
+    )
+    .with_some("note", title.map(Value::from))
+    .side(side.into_iter().flatten().collect())
+    .acts(Vec::new())
+    .with("held", json!({"address": address, "closed": one}))
+    .made()
 }
 
 /// A network's row in `place`.
@@ -401,7 +420,14 @@ pub fn row(survey: &Survey, place: &str, stood: &Stood) -> Row {
     let to = ready::named(&["network", name]);
     let mut acts = vec![page::step_to(&to), page::peek()];
     acts.extend(survey.map.map(|map| page::on_map(map, "network", name)));
-    if let ("orchestration", Some(lead)) = (stood.shape(), stood.network["lead"].as_str()) {
+    // Only a cell of the network leads it: what a record calls its lead
+    // is acted on from this row, so one it doesn't hold is no lead.
+    let cells = survey.cells_of(stood.network);
+    let lead = stood.network["lead"].as_str().filter(|lead| {
+        let mut held = cells.iter();
+        held.any(|cell| cell.address.eq_ignore_ascii_case(lead))
+    });
+    if let ("orchestration", Some(lead)) = (stood.shape(), lead) {
         // Its lead's acts but the lead's own place on the map, since the
         // row is the network's and opens the network's.
         let acts_of = (survey.acts_of)(lead).into_iter();
@@ -431,6 +457,8 @@ pub fn row(survey: &Survey, place: &str, stood: &Stood) -> Row {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::{HashMap, HashSet};
+
     use super::*;
     use crate::survey::fixture::{Read, names};
 
@@ -547,6 +575,20 @@ mod tests {
         assert_eq!(names(&made), ["Working Together", "Reef Survey"]);
     }
 
+    /// One closed orchestrator's record, as closed.rs makes it.
+    fn closed_orchestrators() -> Vec<Value> {
+        let listed = [json!({
+            "quest": "QEST-MOORNG", "address": "MOORNG", "title": "Winter Moorings",
+            "short": "Moorings",
+        })];
+        let family = |_: &str| Some("$14.20".to_owned());
+        let known = crate::closed::Known {
+            family: &family,
+            there: &|_| true,
+        };
+        crate::closed::closed(&listed, &HashMap::new(), &HashSet::new(), &known)
+    }
+
     #[test]
     fn an_orchestration_keeps_its_acts_and_a_closed_one_rests_under_its_heading() {
         let read = Read::new();
@@ -556,11 +598,7 @@ mod tests {
                 json!({"key": "verb:agent:map", "open": "its lead's own place"}),
             ]
         };
-        let closed = [json!({
-            "key": "row:agents-top:closed:quest-1", "place": "agents-top", "kind": "session",
-            "name": "Winter Moorings", "order": 4096, "depth": 0,
-            "acts": [{"key": "verb:agent:reopen"}],
-        })];
+        let closed = closed_orchestrators();
         let survey = Survey {
             acts_of: &acts,
             closed: &closed,
@@ -584,6 +622,19 @@ mod tests {
             ]),
             "stepping in, Peek and its own place on the map, then what its lead does today"
         );
+        let mut led = survey
+            .network("orchestration.tide01")
+            .expect("Tide Tables")
+            .clone();
+        led["lead"] = json!("LAMP01");
+        let stood = Stood::of(&survey, &led);
+        assert_eq!(
+            super::row(&survey, PLACE, &stood).made()["acts"]
+                .as_array()
+                .map(Vec::len),
+            Some(3),
+            "a lead the network doesn't hold lends its row no act"
+        );
         assert_eq!(
             row("row:networks:rest:orchestration")["side"],
             json!([{"said": "1 network"}, {"said": "0 cells"}]),
@@ -593,11 +644,49 @@ mod tests {
         assert_eq!(
             rested.rows,
             vec![json!({
-                "key": "row:networks/rest/orchestration:closed:quest-1",
-                "place": "networks/rest/orchestration", "kind": "session",
-                "name": "Winter Moorings", "depth": 0, "acts": [{"key": "verb:agent:reopen"}],
+                "key": "row:networks/rest/orchestration:closed:MOORNG",
+                "place": "networks/rest/orchestration", "kind": "closed-orchestrator",
+                "thing": "orchestrator:MOORNG", "name": "Moorings", "note": "Winter Moorings",
+                "glyph": "agent", "hue": "muted", "depth": 0,
+                "side": [{"said": "closed", "keep": 4}, {"said": "$14.20 in all", "keep": 3}],
+                "acts": [],
+                "held": {"address": "MOORNG", "closed": closed[0]["closed"]},
             })],
-            "with the acts it has today, under this place's key"
+            "said as today's Closed says it, with the record the shell reopens it from"
+        );
+    }
+
+    #[test]
+    fn closed_orchestrators_rest_under_their_heading_though_none_is_open() {
+        let read = Read::new();
+        let closed = closed_orchestrators();
+        let mut survey = Survey {
+            closed: &closed,
+            ..read.survey()
+        };
+        survey
+            .networks
+            .retain(|network| network["shape"] != "orchestration");
+        let made = place(&survey);
+        let keys: Vec<&str> = made
+            .rows
+            .iter()
+            .filter_map(|row| row["key"].as_str())
+            .collect();
+        assert!(
+            keys.contains(&"row:networks:heading:orchestration"),
+            "Orchestrations is headed for the closed alone: {keys:?}"
+        );
+        let fold = made
+            .rows
+            .iter()
+            .find(|row| row["key"] == "row:networks:rest:orchestration");
+        let fold = fold.expect("and its fold holds them");
+        assert_eq!(fold["name"], "At Rest", "all of it rests");
+        assert_eq!(
+            fold["side"],
+            json!([{"said": "1 network"}, {"said": "0 cells"}]),
+            "counted as the one it is"
         );
     }
 }

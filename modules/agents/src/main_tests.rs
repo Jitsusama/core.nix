@@ -493,24 +493,27 @@ fn the_nodes_watch_of_its_sessions_tells_the_loop_as_it_goes_away() {
             writeln!(answering, r#"{{"id": 1, "version": 1}}"#).expect("the hello answered");
             let watch: Value = serde_json::from_str(&watch).expect("a watch in JSON");
             let kind = watch["kind"].as_str().unwrap_or_default().to_owned();
-            if asked.send((kind, answering)).is_err() {
+            if asked
+                .send((kind, watch["when"].clone(), answering))
+                .is_err()
+            {
                 return;
             }
         }
     });
     let (to, heard) = mpsc::channel();
-    agents::node::follow(&socket, &to, &Arc::default());
+    agents::node::follow(&socket, &to);
     // Each of the node's nine watches as first asked: none is answered
     // yet, so none has ended and been asked again. A watch never asked,
     // or a thing never handed on below, fails the case within ten seconds
     // rather than holding the build: the stand-in node and the followers
     // keep their senders for as long as the case runs.
     let in_time = std::time::Duration::from_secs(10);
-    let mut held: Vec<(String, UnixStream)> = (0..9)
+    let mut held: Vec<(String, Value, UnixStream)> = (0..9)
         .filter_map(|_| watches.recv_timeout(in_time).ok())
         .collect();
     held.sort_by(|one, other| one.0.cmp(&other.0));
-    let kinds: Vec<&str> = held.iter().map(|(kind, _)| kind.as_str()).collect();
+    let kinds: Vec<&str> = held.iter().map(|(kind, ..)| kind.as_str()).collect();
     assert_eq!(
         kinds,
         [
@@ -518,7 +521,23 @@ fn the_nodes_watch_of_its_sessions_tells_the_loop_as_it_goes_away() {
         ],
         "the kinds the node is asked to watch, one watch each"
     );
-    let (_, mut sessions) = held.remove(6);
+    // The node tells a machine's measure only as one of the fields named
+    // moves, and matches a change by its record's own fields, so each is
+    // one of those whole.
+    let when: Vec<&str> = held[3]
+        .1
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
+    assert!(
+        when.contains(&"cpu")
+            && when.contains(&"state")
+            && !when.iter().any(|one| one.contains('.')),
+        "its machines are watched for the fields the places show, each whole: {when:?}"
+    );
+    let (_, _, mut sessions) = held.remove(6);
     let records = r#"{"id": 2, "records": [{"key": "session:a"}]}"#;
     writeln!(sessions, "{records}").expect("its sessions answered");
     drop(sessions);

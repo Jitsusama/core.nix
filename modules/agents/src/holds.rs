@@ -25,7 +25,7 @@ pub const PACE: Duration = Duration::from_secs(5);
 
 /// How long after a maker last said it shows a hold the reader goes on
 /// reading: past two readings, so one making late doesn't stop it.
-const WANTED_FOR: Duration = Duration::from_secs(12);
+pub const WANTED_FOR: Duration = Duration::from_secs(12);
 
 /// Where a held session's scope starts its name, and how it ends.
 const SCOPE: (&str, &str) = ("mycelium-pi-", ".scope");
@@ -162,14 +162,10 @@ pub fn reading(slice: &Path, at: Instant) -> Reading {
 /// `between` apart, as cores; none where no time passed or the count
 /// began again.
 #[must_use]
-#[expect(
-    clippy::cast_precision_loss,
-    reason = "processor time between two readings is far short of an f64's digits"
-)]
 pub fn cores(before: u64, after: u64, between: Duration) -> Option<f64> {
-    let used = after.checked_sub(before)?;
-    let micros = between.as_micros();
-    (micros > 0).then(|| used as f64 / micros as f64)
+    // The kernel counts processor time in microseconds.
+    let used = Duration::from_micros(after.checked_sub(before)?);
+    (!between.is_zero()).then(|| used.as_secs_f64() / between.as_secs_f64())
 }
 
 /// Whether a place shows a hold, as its maker last said, shared between
@@ -187,6 +183,14 @@ impl Wanted {
         *last = Some(now);
         drop(last);
         self.said.notify_all();
+    }
+
+    /// Whether a maker showed a hold within [`WANTED_FOR`] of `now`, so
+    /// the reader reads on.
+    #[must_use]
+    pub fn wanted_at(&self, now: Instant) -> bool {
+        let last = self.last.lock().unwrap_or_else(PoisonError::into_inner);
+        Self::wanted(*last, now)
     }
 
     /// Whether a maker said so within [`WANTED_FOR`] of `now`.
@@ -344,15 +348,30 @@ mod tests {
         let slice = folder.join(SLICE);
         group(&slice, 1, 1);
         let wanted = Arc::new(Wanted::default());
-        wanted.want(Instant::now());
-        let mut read = Vec::new();
         let (told, heard) = std::sync::mpsc::channel();
-        read_while_wanted(&slice, &wanted, |reading| {
-            let _ = told.send(reading);
-            false
-        });
-        read.extend(heard.try_iter());
-        assert_eq!(read.len(), 1, "one reading, then its hearer was gone");
+        let reader = {
+            let wanted = Arc::clone(&wanted);
+            std::thread::spawn(move || {
+                read_while_wanted(&slice, &wanted, |reading| {
+                    let _ = told.send(reading);
+                    false
+                });
+            })
+        };
+        // Long enough for a reader that didn't wait to have read; one
+        // slow to start can only pass this, never fail it.
+        let unwanted = heard.recv_timeout(Duration::from_millis(100));
+        assert!(
+            unwanted.is_err(),
+            "nothing is read while no place shows a hold"
+        );
+        wanted.want(Instant::now());
+        let read = heard.recv_timeout(Duration::from_secs(30));
+        assert!(read.is_ok(), "it reads once a maker shows one: {read:?}");
+        reader
+            .join()
+            .expect("the reader ends once its hearer has gone");
+        assert_eq!(heard.try_iter().count(), 0, "having read the once");
         let _ = fs::remove_dir_all(folder);
     }
 }

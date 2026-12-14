@@ -90,10 +90,11 @@ pub struct Survey<'a> {
     /// The acts an orchestration has today, by its lead's address, as
     /// its row in the tree offers them.
     pub acts_of: &'a dyn Fn(&str) -> Vec<Value>,
-    /// The closed orchestrators' rows, as made today.
+    /// The closed orchestrators' records (closed.rs), the one last live
+    /// first.
     pub closed: &'a [Value],
     /// The busy share of the reached machines' processors at each of
-    /// the last readings kept while Footprint is watched, the newest
+    /// the last readings kept, at least five seconds apart, the newest
     /// last; none kept draws no line.
     pub busy_shares: &'a [f64],
     /// What Health's checks read from beyond these records.
@@ -145,8 +146,13 @@ impl<'a> Survey<'a> {
         // asked of every network, which at 5,000 cells in 1,000 networks
         // was five million askings a making.
         let found = self.found.get_or_init(|| {
-            let each = self.cells.iter().enumerate();
-            each.map(|(at, cell)| (cell.address, at)).collect()
+            let mut found = HashMap::new();
+            for (at, cell) in self.cells.iter().enumerate() {
+                // The first kept: the ended stand last, so a living cell
+                // is found before an ended one that went by its address.
+                found.entry(cell.address).or_insert(at);
+            }
+            found
         });
         let at: HashSet<usize> = network["cells"]
             .as_array()
@@ -181,22 +187,14 @@ impl<'a> Survey<'a> {
         spent
     }
 
-    /// How many processors the machines the node reaches have busy, of
-    /// how many they have.
+    /// How many processors the machines the node reaches have busy, the
+    /// share of theirs that is, and how many they have; none while any
+    /// of them is unmeasured, or the node reaches none.
     #[must_use]
-    pub fn cores_busy(&self) -> (f64, u64) {
-        self.machines
-            .iter()
-            .filter(|machine| reached(machine))
-            .fold((0.0, 0), |(busy_cores, all), machine| {
-                let cores = cores(machine);
-                #[expect(
-                    clippy::cast_precision_loss,
-                    reason = "a machine's processors are far fewer than an f64 counts exactly"
-                )]
-                let its = busy(machine).unwrap_or(0.0) * cores as f64;
-                (busy_cores + its, all + cores)
-            })
+    pub fn cores_busy(&self) -> Option<(f64, f64, u64)> {
+        let reached = || self.machines.iter().copied().filter(|one| reached(one));
+        let (busy, share) = busy_among(reached())?;
+        Some((busy, share, reached().map(cores).sum()))
     }
 
     /// The networks listed: every one but the machines' own, which is
@@ -300,18 +298,42 @@ pub fn disk(machine: &Value) -> Option<(u64, u64)> {
     Some((total.saturating_sub(free), total))
 }
 
-/// A part of a whole as a share from 0 to 1, and nothing of nothing.
+/// How many processors a machine has busy, as its node measured them.
 #[must_use]
-#[expect(
-    clippy::cast_precision_loss,
-    reason = "a share is said to a hundredth, far short of an f64's digits"
-)]
+pub fn busy_cores(machine: &Value) -> Option<f64> {
+    Some(busy(machine)? * machine["cpu"]["cores"].as_f64()?)
+}
+
+/// How many processors the `machines` the node reaches have busy, and
+/// the share of all theirs that is. None while one of them says no
+/// measure of its processors, or they have none: a sum short of a
+/// machine is never said as the whole.
+pub fn busy_among<'a>(machines: impl IntoIterator<Item = &'a Value>) -> Option<(f64, f64)> {
+    let mut reached = machines.into_iter().filter(|machine| reached(machine));
+    let (busy, all) = reached.try_fold((0.0, 0.0), |(busy, all), machine| {
+        let its = machine["cpu"]["cores"].as_f64()?;
+        Some((busy + busy_cores(machine)?, all + its))
+    })?;
+    (all > 0.0).then(|| (busy, busy / all))
+}
+
+/// How finely a share is counted: to the millionth, far past the
+/// hundredth one is said to.
+const SHARE_PARTS: u32 = 1_000_000;
+
+/// A part of a whole as a share from 0 to 1, and nothing of nothing.
+/// Counted whole, to the nearest of [`SHARE_PARTS`], since sizes are
+/// whole bytes that a real number may not hold.
+#[must_use]
 pub fn share(part: u64, whole: u64) -> f64 {
     if whole == 0 {
-        0.0
-    } else {
-        part as f64 / whole as f64
+        return 0.0;
     }
+    let (part, whole) = (u128::from(part), u128::from(whole));
+    let parts = (part * u128::from(SHARE_PARTS) + whole / 2) / whole;
+    // A part past four thousand times its whole is said as that.
+    let parts = u32::try_from(parts).unwrap_or(u32::MAX);
+    f64::from(parts) / f64::from(SHARE_PARTS)
 }
 
 /// When a machine was last measured, in milliseconds since 1970.
@@ -641,6 +663,25 @@ pub(crate) mod fixture {
             survey.cells_of(mail),
             Vec::<&Cell>::new(),
             "a receptor is no cell here"
+        );
+        let mut cells = CELLS.to_vec();
+        let kelp01 = cells.iter().find(|cell| cell.address == "KELP01");
+        let again = Cell {
+            session: "s-kelp00",
+            standing: Standing::Ended,
+            ..*kelp01.expect("KELP01 is a cell of the fixture")
+        };
+        cells.push(again);
+        let reopened = Survey {
+            cells: &cells,
+            ..read.survey()
+        };
+        assert!(
+            reopened
+                .cells_of(kelp)
+                .iter()
+                .any(|cell| cell.address == "KELP01"),
+            "a living cell is counted though an ended session went by its address"
         );
         assert_eq!(json!(survey.now), json!(NOW));
         for cell in &CELLS {

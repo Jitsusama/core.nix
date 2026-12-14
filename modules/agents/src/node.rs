@@ -3,21 +3,19 @@
 //! (sources.rs). Its sessions are followed with how their watch stands,
 //! so what was in reach is stamped as the node hangs up (sources.rs's
 //! `sessions_stand`), and its machines for the mycelium's places alone
-//! (measured.rs), which `watching` is told of.
+//! (measured.rs).
 
 use std::path::Path;
-use std::sync::Arc;
 use std::sync::mpsc::Sender;
 
 use serde_json::json;
 
 use crate::sources::{self, Heard};
-use crate::watching::Watching;
 
 /// Follows the node at `node`, handing what it says to the loop that
 /// hears `to`.
-pub fn follow(node: &Path, to: &Sender<Heard>, watching: &Arc<Watching>) {
-    crate::measured::follow(node, to, watching);
+pub fn follow(node: &Path, to: &Sender<Heard>) {
+    crate::measured::follow(node, to);
     sources::follow_standing(
         node.to_owned(),
         json!({"kind": "session"}),

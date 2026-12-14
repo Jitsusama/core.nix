@@ -49,7 +49,7 @@ const COUNTS: [(&str, &str, &str); 12] = [
 ];
 
 /// A thousand of one unit is one of the next: sizes are decimal.
-const STEP: f64 = 1000.0;
+const STEP: u32 = 1000;
 /// The least of a unit that rounds, at three digits, to a thousand of it.
 const ROUNDS_UP: f64 = 999.5;
 /// A size's units, from bytes.
@@ -173,14 +173,17 @@ impl Spoken {
     /// bytes whole below a kilobyte.
     #[must_use]
     pub fn bytes(&self, count: u64) -> String {
-        #[expect(
-            clippy::cast_precision_loss,
-            reason = "a size is said to three digits, far short of an f64's"
-        )]
-        let mut scaled = count as f64;
-        let mut at = 0;
-        while scaled >= ROUNDS_UP && at < BYTES.len() - 1 {
-            scaled /= STEP;
+        let last = BYTES.len() - 1;
+        // Thousands are shed whole while the count is past what a real
+        // number is made from whole, which costs it under a millionth.
+        let (mut whole, mut at) = (count, 0);
+        while whole > u64::from(u32::MAX) && at < last {
+            whole /= u64::from(STEP);
+            at += 1;
+        }
+        let mut scaled = u32::try_from(whole).map_or(f64::from(u32::MAX), f64::from);
+        while scaled >= ROUNDS_UP && at < last {
+            scaled /= f64::from(STEP);
             at += 1;
         }
         let said = if at == 0 {

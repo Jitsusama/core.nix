@@ -690,7 +690,7 @@ fn serve(args: Args) -> Result<(), Failure> {
     let mut mycelium = watching::follow(&shared, to.clone(), asks, &args.steer);
     listening(&shared, &args.socket)?;
     if let Some(node) = args.node {
-        agents::node::follow(&node, &to, &mycelium.watching());
+        agents::node::follow(&node, &to);
         starts_stopped::follow(node.clone(), starts_told);
     }
     sources::follow(args.to_do, "to-do", Heard::ToDos, to.clone());

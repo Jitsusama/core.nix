@@ -24,6 +24,7 @@ use serde_json::json;
 
 use crate::asks::Asks;
 use crate::inputs::Inputs;
+use crate::measured::Paced;
 use crate::ready::{MAKERS, Makers, Ready, Watched};
 use crate::realm::Realm;
 use crate::session::Session;
@@ -167,6 +168,15 @@ impl Watching {
         }
     }
 
+    /// Whether a watch names the rows or the headline of any place, so
+    /// one is on screen. What moves by itself, as a machine's measures
+    /// do, is made for it as it moves, and seldom otherwise.
+    pub fn shows(&self) -> bool {
+        let held = self.held();
+        let mut kinds = held.named.iter().map(|(kind, _)| kind.as_str());
+        kinds.any(|kind| OF_A_PLACE.contains(&kind))
+    }
+
     /// Says something only the places read has moved: a watch began or
     /// ended, or Joel changed what one of them keeps.
     pub fn moves(&self) {
@@ -235,6 +245,8 @@ pub struct Places {
     ready: Ready,
     asks: Arc<Asks>,
     typed: Typed,
+    /// What of the machines' measures the places were last made from.
+    measures: Paced,
 }
 
 /// When Joel last wrote in each session that says so, by its address:
@@ -251,11 +263,6 @@ fn spoken(inputs: &Inputs) -> Vec<(String, i64)> {
 }
 
 impl Places {
-    /// What the watches name, for what else moves a place to say so.
-    pub fn watching(&self) -> Arc<Watching> {
-        Arc::clone(&self.watching)
-    }
-
     /// Makes what is watched of the places from `inputs` and tells
     /// `shared`'s watches what moved, letting go what nothing watches
     /// now. The loop's, at each making of the rows. A search asked of a
@@ -267,6 +274,8 @@ impl Places {
         // Whatever moved is made here.
         self.watching.moved();
         self.asks.moved();
+        self.measures
+            .made(inputs.measured.tellings(), Instant::now());
         let now = clock::now_ms();
         let ms = i64::try_from(now).unwrap_or(i64::MAX);
         let shown = portals::open(&inputs.portals_open, &inputs.processes);
@@ -305,14 +314,22 @@ impl Places {
         self.watching.made(&watched);
     }
 
-    /// The same, only where a watch began or ended or a place's own
-    /// keeping moved: the loop's where nothing the rows read did, since
-    /// a place's rows are owed, or let go, all the same.
-    pub fn serve_moved(&mut self, shared: &Shared, inputs: &Inputs) {
-        // Both asked, so neither is left saying it moved.
-        if self.watching.moved() | self.asks.moved() {
+    /// The same, only where a watch began or ended, a place's own
+    /// keeping moved, or the machines' measures owe a making
+    /// (measured.rs): the loop's where nothing the rows read did, since
+    /// a place's rows are owed, or let go, all the same. Answers whether
+    /// it served.
+    pub fn serve_moved(&mut self, shared: &Shared, inputs: &Inputs) -> bool {
+        let heard = inputs.measured.tellings();
+        let measured = self
+            .measures
+            .owes(heard, self.watching.shows(), Instant::now());
+        // Each asked, so none is left saying it moved.
+        let moved = self.watching.moved() | self.asks.moved() | measured;
+        if moved {
             self.serve(shared, inputs);
         }
+        moved
     }
 }
 
@@ -332,6 +349,7 @@ pub fn follow(shared: &Shared, to: Sender<Heard>, asks: Arc<Asks>, steer: &Path)
         ready: Ready::default(),
         asks,
         typed: Typed::beside(steer),
+        measures: Paced::default(),
     }
 }
 
@@ -435,6 +453,30 @@ mod tests {
     }
 
     #[test]
+    fn a_place_shows_only_while_a_watch_names_its_rows_or_its_headline() {
+        let watching = Watching::of(TIDES);
+        let now = Instant::now();
+        assert!(!watching.shows(), "nothing is watched yet");
+        asking(&watching, &["summary"], &["tides"], now);
+        assert!(
+            !watching.shows(),
+            "a summary is watched while the launcher is shut, so it shows no place"
+        );
+        asking(&watching, &["head"], &["tides"], now);
+        assert!(watching.shows(), "a place's headline does");
+        watched(
+            &watching,
+            &[("summary", "tides")],
+            &[],
+            now + ARRIVES_WITHIN,
+        );
+        assert!(
+            !watching.shows(),
+            "and no longer once its watch has ended and the loop let it go"
+        );
+    }
+
+    #[test]
     fn a_place_asked_for_is_made_before_its_watch_is_held_and_while_it_is() {
         let watching = Watching::of(TIDES);
         let now = Instant::now();
@@ -481,6 +523,7 @@ mod tests {
             ready: Ready::of(TIDES),
             asks: crate::asks::tests::asks("watching").0,
             typed: Typed::beside(Path::new("")),
+            measures: Paced::default(),
         };
         let (holds, held) = mpsc::channel();
         let serving = Arc::clone(shared);
@@ -543,6 +586,59 @@ mod tests {
             "and nothing watches it any more"
         );
         let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn machines_told_while_no_place_is_on_screen_are_made_from_once_and_then_rest() {
+        const DOMAIN: Domain = Domain {
+            name: "tides",
+            kinds: &["row", "head", "summary"],
+            sole: &[],
+            named_only: &[],
+        };
+        let shared = Shared::new(DOMAIN, Box::new(|_| None));
+        let watching = Arc::new(Watching::of(TIDES));
+        let mut places = Places {
+            watching: Arc::clone(&watching),
+            ready: Ready::of(TIDES),
+            asks: crate::asks::tests::asks("watching-rests").0,
+            typed: Typed::beside(Path::new("")),
+            measures: Paced::default(),
+        };
+        let mut inputs = Inputs::default();
+        let tell = |inputs: &mut Inputs| {
+            let told = crate::measured::Told::Machines(json!({"records": []}));
+            inputs.measured.hear(told, Instant::now());
+        };
+        assert!(
+            !places.serve_moved(&shared, &inputs),
+            "nothing told and nothing watched makes nothing"
+        );
+        tell(&mut inputs);
+        assert!(
+            places.serve_moved(&shared, &inputs),
+            "the node's first word of its machines is made from at once"
+        );
+        asking(&watching, &["summary"], &["tides"], Instant::now());
+        assert!(
+            places.serve_moved(&shared, &inputs),
+            "as a watch beginning is"
+        );
+        tell(&mut inputs);
+        assert!(
+            !places.serve_moved(&shared, &inputs),
+            "a second word a moment on rests while only the summary is watched"
+        );
+        asking(&watching, &["head"], &["tides"], Instant::now());
+        assert!(
+            places.serve_moved(&shared, &inputs),
+            "a place opening is made"
+        );
+        tell(&mut inputs);
+        assert!(
+            places.serve_moved(&shared, &inputs),
+            "and each word is made from while a place is on screen"
+        );
     }
 
     #[test]
