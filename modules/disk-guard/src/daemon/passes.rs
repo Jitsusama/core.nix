@@ -579,7 +579,7 @@ impl Guard {
     /// what the pass is failing at and what it left so, for its row.
     fn say_pass_and_kept(
         &mut self,
-        tick: &Tick,
+        began: f64,
         (device, aimed): (u64, (Goal, bool)),
         (report, candidates): (&crate::pass::Report, &[crate::plan::Candidate]),
         scan: &Scan,
@@ -588,7 +588,9 @@ impl Guard {
         Option<crate::pass::Failing>,
         Option<crate::pass::SessionKept>,
     ) {
-        let when = crate::clock::stamp(tick.wall);
+        // When the pass began, not its step: a step's second disk
+        // waits out the first one's pass, for hours on some nights.
+        let when = crate::clock::stamp(began);
         let failing = say_pass(report, scan, spent, &when);
         let left = crate::pass::left_for_sessions(candidates, report, aimed);
         if let Some(kept) = &left {
@@ -628,10 +630,10 @@ impl Guard {
         };
         // Told before it starts, since each beat as it works writes the
         // status again as it was, and a pass can judge for hours.
-        self.tell_passing(tick, &path, band, why);
+        let ran = self.tell_passing(tick, &path, band, why);
         let candidates: Vec<_> = here.iter().map(|offer| offer.candidate.clone()).collect();
         let (started, walk, gentle) = (Instant::now(), Walk::start(), band < Band::NearlyFull);
-        let (read_before, since) = (whole_so_far(), self.stepped);
+        let (read_before, since, began) = (whole_so_far(), self.stepped, ran.began);
         let pacer = Rc::new(RefCell::new(self.pacer(&path, band, thresholds)));
         let images = self.images(device, here);
         let giving = Rc::new(self.gives_way(tick.monotonic, device, band, why));
@@ -693,12 +695,12 @@ impl Guard {
         };
         let told = (&report, candidates.as_slice());
         let (failing, left_for_sessions) =
-            self.say_pass_and_kept(tick, (device, (goal, whole)), told, scan, &spent);
+            self.say_pass_and_kept(began, (device, (goal, whole)), told, scan, &spent);
         // A journal on a full disk is told of and the step goes on, as each
         // action's line already does, so the other disks still get their
         // passes and this one's rest is still noted.
         let beside = Beside {
-            at: tick.wall,
+            ran,
             end: end.clone(),
             why: why.word(),
             offered: here.len(),
@@ -713,7 +715,7 @@ impl Guard {
         if let Err(error) = self.journal.write(&line) {
             say!("disk-guard: journalling a pass: {error}");
         }
-        self.remember(LastPass::of(&report, tick.wall, path, end, failing).gave_way(gave_way));
+        self.remember(LastPass::of(&report, began, path, end, failing).gave_way(gave_way));
         // After the pass's own line, and told of rather than returned when
         // refused, as a full disk's journal does: the pass has done its
         // work, so they cost it neither its record nor the rest of the step.

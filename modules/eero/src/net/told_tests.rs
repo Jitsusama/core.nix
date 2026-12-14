@@ -68,6 +68,17 @@ fn tv(power: &str) -> Said {
     ]}))
 }
 
+/// net telling of the TV alone, on with Netflix on its screen, answering
+/// as `answering` says.
+fn showing(answering: bool) -> Said {
+    Said::read(&json!({"devices": [
+        {"name": "Living Room", "macs": [TV], "television": {
+            "power": "on", "answering": answering,
+            "app": {"id": "3201907018807", "name": "Netflix"},
+        }},
+    ]}))
+}
+
 #[test]
 fn a_thermostat_says_its_temperature_and_what_its_doing_first() {
     let row = row(&told(), THERMOSTAT);
@@ -122,6 +133,33 @@ fn a_tv_says_its_power_by_the_name_net_gives_it() {
 }
 
 #[test]
+fn a_tv_says_the_app_on_its_screen_under_its_power() {
+    let on = row(&showing(true), TV);
+    let note = joined(&on["note"]);
+    assert_eq!(joined(&on["side"]), "on", "its side isn't its power");
+    assert!(
+        note.starts_with(&format!("Netflix{DOT}")),
+        "its note doesn't open with the app on its screen: {note}"
+    );
+    let bare = joined(&row(&tv("on"), TV)["note"]);
+    assert!(
+        !bare.contains("Netflix"),
+        "a TV showing no app net knows says one: {bare}"
+    );
+    let quiet = row(&showing(false), TV);
+    let note = joined(&quiet["note"]);
+    assert_eq!(
+        joined(&quiet["side"]),
+        "not answering",
+        "a quiet TV says it's on"
+    );
+    assert!(
+        !note.contains("Netflix"),
+        "a quiet TV says an old answer's app as if it were on now: {note}"
+    );
+}
+
+#[test]
 fn a_device_net_tells_nothing_of_is_eeros_alone() {
     let row = row(&told(), "02:00:00:00:00:16");
     assert_ne!(
@@ -156,6 +194,21 @@ fn a_quiet_thermostats_drawer_says_when_it_read() {
         inside.contains(&"Doing: not answering".to_owned())
             && inside.contains(&"Read: <moment>".to_owned()),
         "it doesn't say it's quiet, and since when: {inside:?}"
+    );
+}
+
+#[test]
+fn a_tvs_drawer_tells_the_app_on_its_screen_after_its_power() {
+    let drawer = inside(&showing(true), TV);
+    assert_eq!(
+        drawer[..3],
+        ["# Television", "Power: on", "On Screen: Netflix"].map(str::to_owned),
+        "its drawer opens otherwise: {drawer:?}"
+    );
+    let quiet = inside(&showing(false), TV);
+    assert!(
+        !quiet.iter().any(|fact| fact.contains("Netflix")),
+        "a quiet TV's drawer says an old answer's app: {quiet:?}"
     );
 }
 

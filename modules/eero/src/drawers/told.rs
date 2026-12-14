@@ -1,7 +1,8 @@
 //! What a device's drawer says of what net tells (net/mod.rs), ahead of how
 //! it's on the network: a thermostat's temperature, humidity, what it's
 //! doing and what it's set to, each room sensor by its own name, and
-//! when it was read where it didn't answer net's last ask; a TV's power.
+//! when it was read where it didn't answer net's last ask; a TV's power
+//! and the app on its screen.
 //! Each is worded as its row words it (net/told.rs), so the two never differ.
 
 use ready_rows::numbers::Numbers;
@@ -32,6 +33,11 @@ pub fn facts(said: Option<&net::Device>, words: &Words, numbers: &Numbers) -> Ve
             [
                 Some(heading(words, "eero:device:television")),
                 fact(words, "eero:device:power", &power),
+                fact(
+                    words,
+                    "eero:device:screen",
+                    television.showing().unwrap_or_default(),
+                ),
             ]
             .into_iter()
             .flatten()

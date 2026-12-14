@@ -11,7 +11,7 @@ use std::time::Duration;
 use notify::Watcher as _;
 use tokio::sync::mpsc;
 
-use super::listed::{Moved, Seat, Watched, watch_of};
+use super::listed::{Moved, SessionListed, Watched, watch_of};
 use super::{Still, Target, still};
 use crate::hold;
 use crate::record::Session;
@@ -33,7 +33,7 @@ pub struct Windows {
     pub(super) judged: bool,
     /// The session this join last saw listed in the hold it joins,
     /// kept across the watches it makes of the node.
-    pub(super) seat: Option<Seat>,
+    pub(super) session: Option<SessionListed>,
     /// The node's being watched for a session listed in the hold,
     /// or a session's being written again, where either is or was
     /// ([`Self::learns`]).
@@ -110,7 +110,7 @@ impl Windows {
             id,
             parent: u32::try_from(parent).ok()?,
             judged: false,
-            seat: None,
+            session: None,
             learning: None,
             elsewhere: None,
             gone: 0,
@@ -146,10 +146,10 @@ impl Windows {
             return;
         }
         self.gone = self.gone.saturating_add(1);
-        let seat = self.seat.clone().or_else(|| self.kept(on, target));
-        self.elsewhere = seat.and_then(|seat| {
-            let moved = seat.moved(sessions, on)?;
-            let id = seat.id;
+        let session = self.session.clone().or_else(|| self.kept(on, target));
+        self.elsewhere = session.and_then(|session| {
+            let moved = session.moved(sessions, on)?;
+            let id = session.id;
             Some(Elsewhere { id, moved, by })
         });
     }
@@ -161,13 +161,13 @@ impl Windows {
     /// a new line; or where it was seen on another machine or in
     /// another hold, as one kept before this hold was pointed where
     /// it joins now, which says nothing of the hold joined since.
-    pub(super) fn kept(&self, on: &str, target: &Target) -> Option<Seat> {
+    pub(super) fn kept(&self, on: &str, target: &Target) -> Option<SessionListed> {
         let said = hold::read_small(&hold::named::seat(&self.dir, &self.id))?;
         let mut words = said.strip_suffix('\n')?.split(' ');
         let (id, machine, held) = (words.next()?, words.next()?, words.next()?);
         let whole = words.next().is_none() && one_word(id);
         let here = machine == on && held == target.id();
-        (whole && here).then(|| Seat::of(id, target.id().to_owned()))
+        (whole && here).then(|| SessionListed::of(id, target.id().to_owned()))
     }
 
     /// Has the session of the hold `target` on `on` kept beside
@@ -204,8 +204,8 @@ impl Windows {
         // One known here with none kept, or another than is kept,
         // was seen as its seat could not be written, or is of words
         // that are never kept.
-        let known = self.seat.as_ref().map(|seat| seat.id.clone());
-        let kept = self.kept(on, target).map(|seat| seat.id);
+        let known = self.session.as_ref().map(|seen| seen.id.clone());
+        let kept = self.kept(on, target).map(|seen| seen.id);
         if kept.is_some() && (known.is_none() || known == kept) {
             return;
         }
@@ -264,12 +264,16 @@ impl Windows {
     /// is, then hands the one seen to [`keeps`] to write beside
     /// the hold, once, whatever comes of it. It borrows nothing
     /// of these windows.
-    pub(super) fn keeps_seen(&self, on: &str, target: &Target) -> impl FnMut(&Seat) + use<> {
+    pub(super) fn keeps_seen(
+        &self,
+        on: &str,
+        target: &Target,
+    ) -> impl FnMut(&SessionListed) + use<> {
         let (dir, id) = (self.dir.clone(), self.id.clone());
         let (on, held) = (on.to_owned(), target.id().to_owned());
         let older = self.learning.as_ref();
         let older = older.map(|learning| learning.task.abort_handle());
-        move |seen: &Seat| {
+        move |seen: &SessionListed| {
             if let Some(older) = &older {
                 older.abort();
             }
@@ -415,7 +419,7 @@ fn one_word(word: &str) -> bool {
     !word.is_empty() && !word.contains(|part: char| part.is_whitespace())
 }
 
-/// Keeps `seat`, a session's id, beside the hold `id` in `dir` as the
+/// Keeps `session`, a session's id, beside the hold `id` in `dir` as the
 /// session last seen in the hold `held` on `on`, which its program
 /// joins ([`hold::named::seat`]): three words and a new line, written
 /// whole under another name first, so a join never reads half of
@@ -424,9 +428,9 @@ fn one_word(word: &str) -> bool {
 /// to keep; where it can't be written, nothing is kept and the
 /// fault is answered. The join started next then knows no session
 /// until it sees one.
-pub(super) fn keeps(dir: &Path, id: &str, seat: &str, on: &str, held: &str) -> io::Result<()> {
-    let said = format!("{seat} {on} {held}\n");
-    if ![seat, on, held].into_iter().all(one_word) || said.len() > KEPT_MOST {
+pub(super) fn keeps(dir: &Path, id: &str, session: &str, on: &str, held: &str) -> io::Result<()> {
+    let said = format!("{session} {on} {held}\n");
+    if ![session, on, held].into_iter().all(one_word) || said.len() > KEPT_MOST {
         return Ok(());
     }
     let writing = dir.join(format!(".{id}.seat"));

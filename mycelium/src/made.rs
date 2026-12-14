@@ -29,11 +29,13 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use crate::offer::{Costs, Offer};
+use crate::offer::Costs;
 
 mod agent_machines;
+mod make;
 pub use agent_machines::EARLIER as AGENTS;
 use agent_machines::machine_of;
+pub use make::make;
 
 /// How long a program has to make a machine: a provider makes one in
 /// seconds, and a minute or two when it is busy.
@@ -66,6 +68,11 @@ pub struct Made {
     pub until: jiff::Timestamp,
     /// What it costs while it lives, as offered.
     pub costs: Costs,
+    /// A name a person can say for it, where its make's line said one
+    /// that reads as a name ([`crate::declared::for_a_person`]), shown
+    /// as its maker's word over the machine's own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub called: Option<String>,
     /// Who its make was told asked ([`ASKER`]), for whom alone, and the
     /// person, it is booked. A machine kept before makes said so has none,
     /// and is read as an agent's whose asker is unknown, as [`UNKNOWN`]
@@ -163,81 +170,6 @@ impl Via {
         };
         Ok((place.to_owned(), via))
     }
-}
-
-/// What a program says it made.
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Said {
-    place: String,
-    machine: String,
-    until: jiff::Timestamp,
-}
-
-/// Asks `offer`'s program to make a machine of its shape, to live
-/// `lasting`, for `asker`, as [`ASKER`] says it.
-///
-/// # Errors
-///
-/// When it can't be run, ends with a failure or not within
-/// [`MADE_WITHIN`], or says something other than what it made, saying
-/// which.
-pub async fn make(offer: &Offer, lasting: Duration, asker: &str) -> Result<Made, String> {
-    let program = &offer.provider;
-    let mut command = tokio::process::Command::new(program);
-    command
-        .args(["make", &offer.shape, "--lasting"])
-        .arg(lasting.as_secs().to_string())
-        .env(ASKER, asker)
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .kill_on_drop(true);
-    let ran = tokio::time::timeout(MADE_WITHIN, command.output())
-        .await
-        .map_err(|_| {
-            format!(
-                "{program} make {} said nothing within {}s",
-                offer.shape,
-                MADE_WITHIN.as_secs()
-            )
-        })?
-        .map_err(|error| format!("{program} make couldn't run: {error}"))?;
-    if !ran.status.success() {
-        let said = String::from_utf8_lossy(&ran.stderr);
-        return Err(format!(
-            "{program} make {} ended {}: {}",
-            offer.shape,
-            ran.status,
-            said.trim()
-        ));
-    }
-    let text = String::from_utf8_lossy(&ran.stdout);
-    let said: Said = serde_json::from_str(text.trim()).map_err(|error| {
-        format!(
-            "{program} make {} said {}, which isn't what it made: {error}",
-            offer.shape,
-            text.trim()
-        )
-    })?;
-    Ok(Made {
-        provider: program.clone(),
-        shape: offer.shape.clone(),
-        place: said.place,
-        machine: said.machine,
-        until: said.until,
-        costs: offer.costs.clone(),
-        asker: Some(asker.to_owned()),
-        sessions_at_most: offer
-            .facts
-            .declared
-            .as_ref()
-            .and_then(|declared| declared.sessions_at_most),
-        marks: offer.facts.declared.as_ref().map(|declared| Marks {
-            reach: declared.reach.clone(),
-            taints: declared.taints.clone(),
-        }),
-    })
 }
 
 /// How long a program has to start a machine it stopped: on 1 December
@@ -969,10 +901,12 @@ mod tests {
     use std::path::Path;
 
     use super::*;
-    use crate::offer::Shape;
+    use crate::offer::{Offer, Shape};
 
     // The list of the machines made for agents, by either of its names.
     mod agent_machines;
+    // And the name a make's line gives its machine.
+    mod called;
 
     /// A program at `dir`'s `provider` running `body`.
     fn provider(dir: &Path, body: &str) -> String {
@@ -1027,6 +961,7 @@ mod tests {
                 until: "2026-10-31T20:00:00Z".parse().expect("a time"),
                 costs: offer_of(String::new()).costs,
                 asker: Some("person".to_owned()),
+                called: None,
                 sessions_at_most: None,
                 marks: None,
             },
@@ -1246,6 +1181,7 @@ mod tests {
             until: jiff::Timestamp::UNIX_EPOCH,
             costs: offer_of(String::new()).costs,
             asker: None,
+            called: None,
             sessions_at_most: None,
             marks: None,
         };
@@ -1275,6 +1211,7 @@ mod tests {
             until,
             costs: offer_of(String::new()).costs,
             asker: None,
+            called: None,
             sessions_at_most: None,
             marks: None,
         }

@@ -1,0 +1,503 @@
+//! The top of Agents, the place `mycelium`: the whole answering as one
+//! thing. Eight rows that never grow or change their order, seven parts
+//! (Cells, Networks, Machines, AI Spend, Footprint, Health, Landed) and
+//! Start New Work, each part saying how it stands in a few words and a
+//! small graph and stepping in to its own place. No row here is a
+//! cell's, however many cells there are.
+//!
+//! Beside the rows it makes what's watched by key: Home's row for the
+//! whole (`summary:mycelium`), the only thing made while the launcher
+//! is shut, and each part's drawer (`drawer:mycelium:<part>`).
+//!
+//! A part is made by the module that knows it (`PARTS`). One whose
+//! module isn't built yet says "…", the kit's word for not read yet, so
+//! its row keeps its place and the eight stay eight.
+
+use serde_json::{Value, json};
+
+use crate::ready::{self, Made};
+use crate::realm::{Cell, Realm};
+use crate::said::fill;
+use crate::standing::Standing;
+use crate::tally::Tally;
+use crate::{cell_row, cells_place, clock};
+
+/// The place's name.
+pub const PLACE: &str = "mycelium";
+
+/// The start of the key of what's watched of the whole beside its rows:
+/// `summary:mycelium`, and `drawer:mycelium:<part>`.
+pub const SUMMARY: &str = "summary:mycelium";
+pub const DRAWER: &str = "drawer:mycelium:";
+
+/// How many days of landings Landed's spark draws.
+const LANDED_DAYS: i64 = 20;
+
+/// How many cells each of the Cells drawer's two lists names.
+const DRAWN_MOST: usize = 3;
+
+/// The share of a cap from which it warns, and from which it's spent.
+const CAP_WARNS: f64 = 0.8;
+const CAP_SPENT: f64 = 1.0;
+
+const DAY_MS: i64 = 86_400_000;
+
+/// How one part stands: what its row says at its right, the graph it
+/// draws, and the facts it gives its own drawer and Home's. A mark or a
+/// role here is said only where it isn't the part's usual one, as
+/// Health's are while something is wrong.
+#[derive(Default)]
+pub struct Part {
+    pub side: Vec<Value>,
+    pub graph: Option<Value>,
+    pub glyph: Option<&'static str>,
+    pub hue: Option<&'static str>,
+    pub facts: Vec<Value>,
+}
+
+/// A part as the top lists it: its row's id, the vocabulary's id of its
+/// name and mark under `agents`, the place it steps in to, its usual
+/// role, and what makes it.
+struct Listed {
+    id: &'static str,
+    word: &'static str,
+    to: &'static str,
+    hue: &'static str,
+    of: fn(&Realm) -> Part,
+}
+
+/// The seven parts, in the one order every level of the mycelium keeps.
+const PARTS: [Listed; 7] = [
+    Listed {
+        id: "cells",
+        word: "cells",
+        to: cells_place::PLACE,
+        hue: "program",
+        of: cells,
+    },
+    Listed {
+        id: "networks",
+        word: "networks",
+        to: "networks",
+        hue: "program",
+        of: unread,
+    },
+    Listed {
+        id: "machines",
+        word: "machines",
+        to: "machines",
+        hue: "machine",
+        of: unread,
+    },
+    Listed {
+        id: "spend",
+        word: "spend",
+        to: "spend",
+        hue: "program",
+        of: spend,
+    },
+    Listed {
+        id: "footprint",
+        word: "footprint",
+        to: "footprint",
+        hue: "machine",
+        of: unread,
+    },
+    Listed {
+        id: "health",
+        word: "health",
+        to: "health",
+        hue: "program",
+        of: unread,
+    },
+    Listed {
+        id: "landed",
+        word: "landed",
+        to: "landed",
+        hue: "program",
+        of: landed,
+    },
+];
+
+/// Start New Work, the eighth row: an act, so it says nothing at its
+/// right and only steps in.
+const START: (&str, &str) = ("start", "start-new-work");
+
+/// A part nothing reads yet: its row says so and keeps its place.
+fn unread(realm: &Realm) -> Part {
+    Part {
+        side: vec![json!({"said": realm.inputs.words.agents.word("unread")})],
+        ..Part::default()
+    }
+}
+
+/// Cells: how many need him, are moving and live, as Cells' own
+/// headline says it, over a strip of how each live cell stands.
+fn cells(realm: &Realm) -> Part {
+    let words = &realm.inputs.words;
+    let tally = Tally::of(realm.cells());
+    let live = Tally::of(realm.live());
+    Part {
+        side: cells_place::side(&tally, realm),
+        graph: Some(tally.strip()),
+        facts: vec![json!({
+            "name": words.names.word("cells"),
+            "said": Tally::said(&live.each(&words.agents)),
+        })],
+        ..Part::default()
+    }
+}
+
+/// The share a cap's line says, "84%" as 0.84, or none where it says
+/// dollars for want of an allowance.
+fn share(line: &Value) -> Option<f64> {
+    let percent = line["side"].as_str()?.strip_suffix('%')?;
+    Some(percent.trim().parse::<f64>().ok()? / 100.0)
+}
+
+/// The role a cap's share is said in, none while it has room.
+fn cap_hue(share: f64) -> Option<&'static str> {
+    if share >= CAP_SPENT {
+        Some("alert")
+    } else if share >= CAP_WARNS {
+        Some("warning")
+    } else {
+        None
+    }
+}
+
+/// AI Spend, as spend-watch says it of everything, not the cells'
+/// alone: today's dollars and how that is against a usual day, then the
+/// fullest cap by its own name. While the screen is shared it says no
+/// amount, only how the day stands, as spend-watch's quiet lines do.
+fn spend(realm: &Realm) -> Part {
+    let words = &realm.inputs.words;
+    let Some(watch) = realm.inputs.spend.as_ref() else {
+        return unread(realm);
+    };
+    let against = |word: &str| match word {
+        "usual" => words.spend.word("asUsual").to_owned(),
+        other => other.to_owned(),
+    };
+    let today = watch["today"].as_str().unwrap_or("");
+    let (dollars, stands) = today.split_once(" \u{b7} ").unwrap_or((today, ""));
+    let (dollars, stands) = if realm.inputs.sharing {
+        ("", watch["quiet"][0]["side"].as_str().unwrap_or(""))
+    } else {
+        (dollars, stands)
+    };
+    let stands = against(stands);
+    let cap = watch["now"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|line| {
+            line["key"]
+                .as_str()
+                .is_some_and(|key| key.starts_with("cap:"))
+        })
+        .filter_map(|line| Some((share(line)?, line)))
+        .max_by(|one, other| one.0.total_cmp(&other.0));
+    let mut side = Vec::new();
+    if !dollars.is_empty() {
+        side.push(json!({"said": dollars, "keep": 3}));
+    }
+    if !stands.is_empty() {
+        side.push(json!({"said": stands, "keep": 1}));
+    }
+    let said: Vec<&str> = [dollars, &stands]
+        .into_iter()
+        .filter(|part| !part.is_empty())
+        .collect();
+    let mut facts = vec![json!({
+        "name": words.names.word("spend"),
+        "said": if said.is_empty() { words.agents.word("unread").to_owned() }
+            else { said.join(" \u{b7} ") },
+    })];
+    if let Some((share, line)) = cap {
+        let (name, percent) = (text(line, "name"), text(line, "side"));
+        let mut item = json!({"said": format!("{name} {percent}"), "keep": 2});
+        let mut fact = json!({"name": name, "said": percent, "figure":
+            {"shape": "stroke", "values": [share.min(1.0)], "warn": share >= CAP_WARNS}});
+        if let Some(hue) = cap_hue(share) {
+            item["hue"] = json!(hue);
+            fact["hue"] = json!(hue);
+        }
+        side.push(item);
+        facts.push(fact);
+    }
+    if side.is_empty() {
+        return unread(realm);
+    }
+    Part {
+        side,
+        facts,
+        ..Part::default()
+    }
+}
+
+/// A record's text at `field`, "" where it has none.
+fn text<'a>(record: &'a Value, field: &str) -> &'a str {
+    record[field].as_str().unwrap_or("")
+}
+
+/// Landed: how many landed today, over how many did each of the last
+/// twenty days, as the daemon's own count of landings by day has them.
+fn landed(realm: &Realm) -> Part {
+    let words = &realm.inputs.words;
+    let (records, _) = realm.inputs.landed();
+    let days = records
+        .iter()
+        .rev()
+        .find(|record| record["kind"] == "landed-days")
+        .map_or(&Value::Null, |record| &record["days"]);
+    // More in a day than a u32 holds is drawn as that many.
+    let counts: Vec<u32> = (0..LANDED_DAYS)
+        .rev()
+        .map(|ago| clock::date_of(realm.now_ms - ago * DAY_MS))
+        .map(|day| days[day.as_str()].as_u64().unwrap_or(0))
+        .map(|count| u32::try_from(count).unwrap_or(u32::MAX))
+        .collect();
+    let today = counts.last().copied().unwrap_or(0);
+    let most = counts.iter().copied().max().unwrap_or(0).max(1);
+    let said = if today == 0 {
+        words.agents.word("noneToday").to_owned()
+    } else {
+        words
+            .agents
+            .fill("todayCount", &[("count", &today.to_string())])
+    };
+    let values: Vec<f64> = counts
+        .iter()
+        .map(|count| f64::from(*count) / f64::from(most))
+        .collect();
+    Part {
+        side: vec![json!({ "said": said })],
+        graph: Some(json!({"shape": "spark", "values": values, "warn": false})),
+        facts: vec![json!({"name": words.names.word("landed"), "said": said})],
+        ..Part::default()
+    }
+}
+
+/// The row of the part `listed`, as `part` has it.
+fn row(realm: &Realm, listed: &Listed, part: Part) -> Value {
+    let words = &realm.inputs.words;
+    let mut row = json!({
+        "key": ready::key(PLACE, listed.id),
+        "place": PLACE,
+        "kind": "part",
+        "name": words.names.word(listed.word),
+        "depth": 0,
+        "glyph": part.glyph.unwrap_or_else(|| words.part_glyphs.word(listed.word)),
+        "hue": part.hue.unwrap_or(listed.hue),
+        "side": part.side,
+        "acts": [cells_place::step(listed.to),
+            {"key": "verb:details", "step": "drawer"}],
+        "drawer": format!("{DRAWER}{}", listed.id),
+    });
+    if let Some(graph) = part.graph {
+        row["graph"] = graph;
+    }
+    row
+}
+
+/// How the whole says it stands: how many of its live cells are moving,
+/// over the strip of how each stands.
+fn head(realm: &Realm) -> Value {
+    let tally = Tally::of(realm.cells());
+    json!({
+        "said": tally.moving_of(&realm.inputs.words.agents),
+        "graph": tally.strip(),
+    })
+}
+
+/// The place's eight rows and its headline.
+pub fn made(realm: &Realm, rest: &[String]) -> Option<Made> {
+    if !rest.is_empty() {
+        return None;
+    }
+    let words = &realm.inputs.words;
+    let mut rows: Vec<Value> = PARTS
+        .iter()
+        .map(|listed| row(realm, listed, (listed.of)(realm)))
+        .collect();
+    let (id, word) = START;
+    rows.push(json!({
+        "key": ready::key(PLACE, id),
+        "place": PLACE,
+        "kind": "part",
+        "name": words.names.word(word),
+        "depth": 0,
+        "glyph": words.part_glyphs.word(word),
+        "hue": "action",
+        "side": [],
+        "acts": [cells_place::step(id)],
+    }));
+    Some(Made {
+        rows,
+        beside: vec![ready::head(PLACE, &head(realm))],
+    })
+}
+
+/// Home's row for the whole: how many are moving and today's dollars,
+/// whether anything waits on him, and a drawer of every part's facts,
+/// which is titled by its row's own name, as a drawer that says no
+/// title is.
+pub fn summary(realm: &Realm, rest: &str) -> Option<Value> {
+    if !rest.is_empty() {
+        return None;
+    }
+    let words = &realm.inputs.words;
+    let tally = Tally::of(realm.cells());
+    let moving = tally.moving_of(&words.agents);
+    let parts: Vec<Part> = PARTS.iter().map(|listed| (listed.of)(realm)).collect();
+    // Today's dollars lead AI Spend's side wherever it says an amount.
+    let spent = PARTS
+        .iter()
+        .zip(&parts)
+        .find(|(listed, _)| listed.id == "spend")
+        .and_then(|(_, part)| part.side.first())
+        .filter(|item| item["keep"] == 3)
+        .and_then(|item| item["said"].as_str());
+    let mut side = vec![json!({"said": moving, "keep": 1})];
+    side.extend(spent.map(|spent| json!({"said": spent, "keep": 2})));
+    let facts: Vec<Value> = parts.into_iter().flat_map(|part| part.facts).collect();
+    Some(json!({
+        "key": SUMMARY,
+        "kind": "summary",
+        "summary": {
+            "said": Tally::said(&side),
+            "side": side,
+            "waits": tally.count(Standing::Needs) > 0,
+            "graph": tally.strip(),
+            "drawer": {"facts": facts},
+        },
+    }))
+}
+
+/// A cell's name as its row says it, and its row.
+fn named(realm: &Realm, cell: &Cell) -> (String, Value) {
+    let row = cell_row::row(realm, cell, PLACE, None);
+    (text(&row, "name").to_owned(), row)
+}
+
+/// The facts of Cells' drawer: the cells that need him, the longest
+/// wait first, each with what it asks, then those he was with last.
+fn cells_drawn(realm: &Realm) -> Vec<Value> {
+    let words = &realm.inputs.words;
+    let mut needing: Vec<&Cell> = realm.standing(Standing::Needs).collect();
+    cell_row::in_order(&mut needing, realm.now_ms);
+    let mut facts = Vec::new();
+    for (at, cell) in needing.into_iter().take(DRAWN_MOST).enumerate() {
+        if at == 0 {
+            facts.push(json!({"heading": words.names.word("cells:need-you")}));
+        }
+        let (name, row) = named(realm, cell);
+        let asks = Tally::said(row["note"].as_array().map_or(&[], Vec::as_slice));
+        facts.push(json!({"name": name, "said": asks, "words": true, "hue": "alert"}));
+    }
+    let lately = realm
+        .desk
+        .lately(realm.now_ms)
+        .filter_map(|(address, at)| Some((realm.cell(address)?, at)))
+        .filter(|(cell, _)| cell.stands.lives())
+        .take(DRAWN_MOST);
+    for (at, (cell, when)) in lately.enumerate() {
+        if at == 0 {
+            facts.push(json!({"heading": words.names.word("cells:lately")}));
+        }
+        facts.push(json!({"name": named(realm, cell).0, "as": "ago", "at": when}));
+    }
+    facts
+}
+
+/// The drawer of the part `id`: Cells' names who needs him and whom he
+/// was with; any other's holds the facts its part gives Home's.
+pub fn drawer(realm: &Realm, id: &str) -> Option<Value> {
+    let words = &realm.inputs.words;
+    let listed = PARTS.iter().find(|listed| listed.id == id)?;
+    let facts = if id == "cells" {
+        cells_drawn(realm)
+    } else {
+        (listed.of)(realm).facts
+    };
+    let mut drawer = json!({"title": words.names.word(listed.word), "facts": facts});
+    // Only Cells has words for what it's of; a realm with no name, as on
+    // a machine with no node, has none to say either.
+    let eyebrow = words.cells.word("eyebrow");
+    if id == "cells" && !realm.named.is_empty() && !eyebrow.is_empty() {
+        drawer["eyebrow"] = json!(fill(eyebrow, &[("realm", realm.named)]));
+    }
+    Some(json!({"key": format!("{DRAWER}{id}"), "kind": "drawer", "drawer": drawer}))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::contract;
+
+    #[test]
+    fn the_top_is_made_as_the_contract_writes_it() {
+        // Each of these parts says "…" until its module is built, and
+        // the contract keeps its row as it's to be.
+        let unbuilt =
+            ["networks", "machines", "footprint", "health"].map(|id| ready::key(PLACE, id));
+        let unbuilt: Vec<&str> = unbuilt.iter().map(String::as_str).collect();
+        contract::holds_but(PLACE, &[SUMMARY, "drawer:mycelium:cells"], &unbuilt);
+    }
+
+    #[test]
+    fn the_top_is_eight_rows_however_many_cells_there_are() {
+        let inputs = contract::inputs();
+        let now = contract::now_ms();
+        let rows = inputs.knowing(0, |known| {
+            made(&Realm::of(&inputs, known, now), &[])
+                .expect("the top is made")
+                .rows
+        });
+        let ids: Vec<&str> = rows
+            .iter()
+            .filter_map(|row| row["key"].as_str()?.rsplit(':').next())
+            .collect();
+        assert_eq!(
+            ids,
+            [
+                "cells",
+                "networks",
+                "machines",
+                "spend",
+                "footprint",
+                "health",
+                "landed",
+                "start"
+            ]
+        );
+        assert!(
+            rows.iter().all(|row| row["kind"] == "part"),
+            "none of them is a cell's row"
+        );
+    }
+
+    #[test]
+    fn a_shared_screen_says_no_amount_and_no_watch_says_not_read_yet() {
+        let mut inputs = contract::inputs();
+        let now = contract::now_ms();
+        inputs.sharing = true;
+        inputs.knowing(0, |known| {
+            let realm = Realm::of(&inputs, known, now);
+            let said = Tally::said(&spend(&realm).side);
+            assert!(!said.contains('$'), "no dollars while shared: {said}");
+            let home = summary(&realm, "").expect("Home's row");
+            assert_eq!(
+                home["summary"]["side"].as_array().map(Vec::len),
+                Some(1),
+                "nor on Home's row: {home}"
+            );
+        });
+        inputs.spend = None;
+        inputs.knowing(0, |known| {
+            let realm = Realm::of(&inputs, known, now);
+            assert_eq!(Tally::said(&spend(&realm).side), "\u{2026}");
+        });
+    }
+}

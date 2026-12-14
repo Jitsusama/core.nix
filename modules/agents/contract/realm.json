@@ -1,0 +1,490 @@
+{
+  "now": 1797210000000,
+  "map": "https://tide.example/map",
+  "boot": "boot-tonight",
+  "realm": "tide",
+  "spend": {
+    "today": "$612 today · usual",
+    "now": [
+      { "key": "today", "name": "Today", "side": "$612" },
+      { "key": "cap:week", "name": "Week", "side": "84%" },
+      { "key": "cap:month", "name": "Month", "side": "41%" }
+    ],
+    "quiet": [{ "key": "quiet:today", "name": "Today", "side": "usual" }],
+    "sessions": { "s-tide01": "$7.88", "s-reef02": "$12.40" },
+    "sessionsOver": {
+      "s-reef02": {
+        "hour": { "dollars": 2.05, "estimated": false, "said": "$2.05" },
+        "today": { "dollars": 12.4, "estimated": false, "said": "$12.40" },
+        "week": { "dollars": 96, "estimated": false, "said": "$96" },
+        "month": { "dollars": 310, "estimated": false, "said": "$310" }
+      },
+      "s-tide01": {
+        "hour": { "dollars": 4.1, "estimated": false, "said": "$4.10" },
+        "today": { "dollars": 7.88, "estimated": false, "said": "$7.88" },
+        "week": { "dollars": 212, "estimated": false, "said": "$212" },
+        "month": { "dollars": 1040, "estimated": false, "said": "$1,040" }
+      }
+    },
+    "sessionsToday": {
+      "s-tide01": {
+        "graph": {
+          "shape": "spark",
+          "values": [0, 0, 0, 0, 0, 0, 0.1, 0.5, 1.0, 0.8],
+          "warn": false
+        }
+      }
+    },
+    "helpers": { "s-tide01": [{ "name": "council", "dollars": 1.86 }] }
+  },
+  "budgets": {
+    "sessions": { "s-tide01": "proxy" },
+    "budgets": [
+      { "name": "proxy", "label": "Your AI proxy token", "standing": "$24,349 of $40,000" }
+    ]
+  },
+  "landing": {
+    "skif01-charts-7": {
+      "session": "s-skif01",
+      "address": "SKIF01",
+      "ref": "charts#7",
+      "at": "2026-12-14T00:20:00Z",
+      "what": "Mend the skiff's hull chart",
+      "repo": "joel/charts",
+      "url": "https://example.org/charts/7"
+    },
+    "tide01-kelp-41": {
+      "session": "s-tide01",
+      "address": "TIDE01",
+      "ref": "kelp#41",
+      "at": "2026-12-14T00:10:00Z",
+      "what": "Print the spring tides",
+      "repo": "joel/kelp",
+      "url": "https://example.org/kelp/41"
+    },
+    "lamp02-kelp-42": {
+      "session": "s-lamp02",
+      "address": "LAMP02",
+      "ref": "kelp#42",
+      "at": "2026-12-14T00:30:00Z",
+      "what": "Wire the beacon's lamp",
+      "repo": "joel/kelp",
+      "url": "https://example.org/kelp/42"
+    },
+    "tide01-kelp-40": {
+      "session": "s-tide01",
+      "address": "TIDE01",
+      "ref": "kelp#40",
+      "at": "2026-12-13T15:00:00Z",
+      "what": "Print the neap tides",
+      "repo": "joel/kelp",
+      "url": "https://example.org/kelp/40"
+    },
+    "reef02-kelp-39": {
+      "session": "s-reef02",
+      "address": "REEF02",
+      "ref": "kelp#39",
+      "at": "2026-12-13T11:00:00Z",
+      "what": "Survey the reef's east face",
+      "repo": "joel/kelp",
+      "url": "https://example.org/kelp/39"
+    },
+    "hlog01-charts-6": {
+      "session": "s-hlog01",
+      "address": "HLOG01",
+      "ref": "charts#6",
+      "at": "2026-12-11T09:00:00Z",
+      "what": "Log the harbour's week",
+      "repo": "joel/charts",
+      "url": "https://example.org/charts/6"
+    },
+    "kelp01-kelp-38": {
+      "session": "s-kelp01",
+      "address": "KELP01",
+      "ref": "kelp#38",
+      "at": "2026-12-10T09:00:00Z",
+      "what": "Count the north beds",
+      "repo": "joel/kelp",
+      "url": "https://example.org/kelp/38"
+    },
+    "kelp01-kelp-37": {
+      "session": "s-kelp01",
+      "address": "KELP01",
+      "ref": "kelp#37",
+      "at": "2026-12-10T10:00:00Z",
+      "what": "Count the south beds",
+      "repo": "joel/kelp",
+      "url": "https://example.org/kelp/37"
+    },
+    "chan01-charts-5": {
+      "session": "s-chan01",
+      "address": "CHAN01",
+      "ref": "charts#5",
+      "at": "2026-12-10T12:00:00Z",
+      "what": "Sound the channel's mouth",
+      "repo": "joel/charts",
+      "url": "https://example.org/charts/5"
+    },
+    "oldc01-charts-3": {
+      "session": "s-oldc01",
+      "address": "OLDC01",
+      "ref": "charts#3",
+      "at": "2026-12-07T09:00:00Z",
+      "what": "File the oldest charts",
+      "repo": "joel/charts",
+      "url": "https://example.org/charts/3"
+    }
+  },
+  "restore": {
+    "boot": "boot-last-night",
+    "sessions": [
+      {
+        "id": "s-moor01",
+        "cwd": "/tmp",
+        "title": "Winter Moorings",
+        "address": "MOOR01",
+        "quest": "QEST-20261213-MOOR01"
+      }
+    ]
+  },
+  "desk": {
+    "favourites": ["TIDE01"],
+    "lately": [
+      { "address": "TIDE01", "at": 1797209640000 },
+      { "address": "SKIF01", "at": 1797207600000 },
+      { "address": "REEF02", "at": 1797202800000 },
+      { "address": "KELP01", "at": 1797156000000 }
+    ]
+  },
+  "session": {
+    "s-reef01": {
+      "standing": "running",
+      "state": "idle",
+      "here": false,
+      "machine": "osprey",
+      "attach": ["ssh", "osprey"],
+      "presence": {
+        "addresses": ["REEF01"],
+        "session": "s-reef01",
+        "machine": "osprey",
+        "cwd": "/home/joel/src/kelp",
+        "busy": false,
+        "state": "waiting",
+        "changed": "2026-12-14T00:29:00.000Z",
+        "wants": {
+          "kind": "question",
+          "said": "land the survey tonight, or wait for the tide",
+          "since": "2026-12-14T00:29:00.000Z"
+        },
+        "questInfo": {
+          "id": "QEST-20261201-REEF01",
+          "title": "Chart the Reef",
+          "status": "active"
+        },
+        "worksOn": "Chart the Reef: charts the reef's west face",
+        "groups": ["#repo/kelp"]
+      }
+    },
+    "s-lamp01": {
+      "standing": "running",
+      "state": "idle",
+      "here": true,
+      "machine": "harbour",
+      "presence": {
+        "addresses": ["LAMP01"],
+        "session": "s-lamp01",
+        "machine": "harbour",
+        "cwd": "/home/joel/src/lamps",
+        "busy": false,
+        "state": "waiting",
+        "changed": "2026-12-14T00:56:00.000Z",
+        "wants": {
+          "kind": "approval",
+          "said": "relight at dusk?",
+          "since": "2026-12-14T00:56:00.000Z"
+        },
+        "questInfo": {
+          "id": "QEST-20261202-LAMP01",
+          "title": "Keep the Lamp Lit",
+          "status": "active"
+        },
+        "worksOn": "Keep the Lamp Lit: keeps the harbour lamp burning"
+      }
+    },
+    "s-void01": {
+      "standing": "running",
+      "state": "idle",
+      "here": true,
+      "machine": "harbour",
+      "presence": {
+        "addresses": ["VOID01"],
+        "session": "s-void01",
+        "machine": "harbour",
+        "cwd": "/home/joel",
+        "busy": false,
+        "state": "listening",
+        "changed": "2026-12-13T23:00:00.000Z",
+        "standsAtTop": {
+          "name": "The Void",
+          "keywords": ["void", "nobody"],
+          "what": "hears what's said to nobody"
+        },
+        "worksOn": "hears what's said to nobody"
+      }
+    },
+    "s-tide01": {
+      "standing": "running",
+      "state": "busy",
+      "here": false,
+      "machine": "heron",
+      "attach": ["ssh", "heron"],
+      "started_by": "joel",
+      "mission": { "purpose": "Print the year's tide tables for the harbour." },
+      "presence": {
+        "addresses": ["TIDE01"],
+        "session": "s-tide01",
+        "machine": "heron",
+        "cwd": "/home/joel/src/kelp",
+        "busy": true,
+        "state": "busy",
+        "since": "2026-12-14T00:54:00.000Z",
+        "changed": "2026-12-14T00:54:00.000Z",
+        "step": "thinking",
+        "stepDetail": { "kind": "thinking", "since": "2026-12-14T00:54:00.000Z" },
+        "questInfo": { "id": "QEST-20261203-TIDE01", "title": "Tide Tables", "status": "active" },
+        "worksOn": "Tide Tables: the neap tides' table",
+        "groups": ["#repo/kelp", "#quest/tide"],
+        "doing": {
+          "plan": "PLAN-20261203-TIDE01",
+          "item": 5,
+          "next": "Set the spring tides",
+          "at": "2026-12-14T00:40:00.000Z"
+        },
+        "trees": [{ "repo": "joel/kelp", "branch": "tide-tables", "key": "kelp-tide-tables" }],
+        "usage": {
+          "context": { "used": 298000, "limit": 1000000 },
+          "gen_ai.response.model": "claude-opus-5",
+          "day": "2026-12-14",
+          "today": {
+            "gen_ai.usage.input_tokens": 72000,
+            "gen_ai.usage.cache_read.input_tokens": 1128000,
+            "gen_ai.usage.output_tokens": 38000
+          },
+          "turns": { "today": 61, "last": { "at": "2026-12-14T00:51:00.000Z" } }
+        }
+      }
+    },
+    "s-reef02": {
+      "standing": "running",
+      "state": "busy",
+      "here": false,
+      "machine": "heron",
+      "attach": ["ssh", "heron"],
+      "presence": {
+        "addresses": ["REEF02"],
+        "session": "s-reef02",
+        "machine": "heron",
+        "cwd": "/home/joel/src/kelp",
+        "busy": true,
+        "state": "busy",
+        "since": "2026-12-14T00:58:00.000Z",
+        "changed": "2026-12-14T00:58:00.000Z",
+        "step": "bash",
+        "stepDetail": { "kind": "tool", "name": "bash", "detail": "cargo test" },
+        "strip": { "now": { "text": "running cargo test", "at": "2026-12-14T00:58:00.000Z" } },
+        "questInfo": { "id": "QEST-20261204-REEF02", "title": "Reef Survey", "status": "active" },
+        "worksOn": "Reef Survey: surveys the reef for the chart",
+        "orchestratedBy": "TIDE01",
+        "groups": ["#repo/kelp"]
+      }
+    },
+    "s-lamp02": {
+      "standing": "running",
+      "state": "idle",
+      "here": false,
+      "machine": "osprey",
+      "attach": ["ssh", "osprey"],
+      "presence": {
+        "addresses": ["LAMP02"],
+        "session": "s-lamp02",
+        "machine": "osprey",
+        "cwd": "/home/joel/src/kelp",
+        "busy": false,
+        "state": "listening",
+        "changed": "2026-12-14T00:51:00.000Z",
+        "strip": { "now": { "text": "its job is 2nd in line", "at": "2026-12-14T00:51:00.000Z" } },
+        "questInfo": {
+          "id": "QEST-20261205-LAMP02",
+          "title": "Light the Beacon",
+          "status": "active"
+        },
+        "worksOn": "Light the Beacon: lights the beacon on the point",
+        "groups": ["#repo/kelp"]
+      }
+    },
+    "s-nets01": {
+      "standing": "running",
+      "state": "idle",
+      "here": false,
+      "machine": "heron",
+      "attach": ["ssh", "heron"],
+      "stuck": {
+        "case": "peer",
+        "since": "2026-12-14T00:48:00.000Z",
+        "on": "TIDE01",
+        "why": "waits on Tide Tables's answer"
+      },
+      "presence": {
+        "addresses": ["NETS01"],
+        "session": "s-nets01",
+        "machine": "heron",
+        "cwd": "/home/joel/src/kelp",
+        "busy": false,
+        "state": "listening",
+        "changed": "2026-12-14T00:40:00.000Z",
+        "questInfo": { "id": "QEST-20261206-NETS01", "title": "Mend the Nets", "status": "active" },
+        "worksOn": "Mend the Nets: mends the nets before the run",
+        "orchestratedBy": "TIDE01",
+        "groups": ["#repo/kelp"]
+      }
+    },
+    "s-chan01": {
+      "standing": "running",
+      "state": "idle",
+      "here": true,
+      "machine": "harbour",
+      "presence": {
+        "addresses": ["CHAN01"],
+        "session": "s-chan01",
+        "machine": "harbour",
+        "cwd": "/home/joel/src/charts",
+        "busy": false,
+        "state": "paused",
+        "changed": "2026-12-13T22:10:00.000Z",
+        "questInfo": {
+          "id": "QEST-20261207-CHAN01",
+          "title": "Sound the Channel",
+          "status": "active"
+        },
+        "worksOn": "Sound the Channel: sounds the channel's depth",
+        "groups": ["#repo/charts"]
+      }
+    },
+    "s-skif01": {
+      "standing": "running",
+      "state": "idle",
+      "here": true,
+      "machine": "harbour",
+      "presence": {
+        "addresses": ["SKIF01"],
+        "session": "s-skif01",
+        "machine": "harbour",
+        "cwd": "/home/joel/src/charts",
+        "busy": false,
+        "state": "listening",
+        "changed": "2026-12-14T00:20:00.000Z",
+        "strip": { "landed": { "text": "landed charts#7", "at": "2026-12-14T00:20:00.000Z" } },
+        "questInfo": { "id": "QEST-20261208-SKIF01", "title": "Skiff Repairs", "status": "active" },
+        "worksOn": "Skiff Repairs: repairs the skiff's hull",
+        "groups": ["#repo/charts"]
+      }
+    },
+    "s-kelp01": {
+      "standing": "running",
+      "state": "idle",
+      "here": false,
+      "machine": "tern",
+      "attach": ["ssh", "tern"],
+      "presence": {
+        "addresses": ["KELP01"],
+        "session": "s-kelp01",
+        "machine": "tern",
+        "cwd": "/home/joel/src/kelp",
+        "busy": false,
+        "state": "listening",
+        "changed": "2026-12-13T20:00:00.000Z",
+        "usage": { "context": { "used": 840000, "limit": 1000000 } },
+        "questInfo": { "id": "QEST-20261209-KELP01", "title": "Kelp Count", "status": "active" },
+        "worksOn": "Kelp Count: counts the kelp beds each tide",
+        "groups": ["#repo/kelp"]
+      }
+    },
+    "s-hlog01": {
+      "standing": "parked",
+      "state": "idle",
+      "here": true,
+      "machine": "harbour",
+      "presence": {
+        "addresses": ["HLOG01"],
+        "session": "s-hlog01",
+        "machine": "harbour",
+        "cwd": "/home/joel/src/charts",
+        "busy": false,
+        "state": "parked",
+        "changed": "2026-12-11T01:00:00.000Z",
+        "questInfo": { "id": "QEST-20261210-HLOG01", "title": "Harbour Log", "status": "active" },
+        "worksOn": "Harbour Log: keeps the harbour's log",
+        "groups": ["#repo/charts", "#watch"]
+      }
+    },
+    "s-dory01": {
+      "standing": "running",
+      "state": "unreachable",
+      "here": false,
+      "machine": "dory",
+      "presence": {
+        "addresses": ["DORY01"],
+        "session": "s-dory01",
+        "machine": "dory",
+        "cwd": "/home/joel/src/kelp",
+        "busy": false,
+        "state": "listening",
+        "changed": "2026-12-13T21:30:00.000Z",
+        "unreachableSince": 1797199200000,
+        "questInfo": { "id": "QEST-20261211-DORY01", "title": "Haul the Dory", "status": "active" },
+        "worksOn": "Haul the Dory: hauls the dory up the slip",
+        "groups": ["#repo/kelp"]
+      }
+    },
+    "s-oldc01": {
+      "standing": "closed",
+      "state": "ended",
+      "here": true,
+      "machine": "harbour",
+      "changed": 1797208200000,
+      "presence": {
+        "addresses": ["OLDC01"],
+        "session": "s-oldc01",
+        "machine": "harbour",
+        "cwd": "/home/joel/src/charts",
+        "busy": false,
+        "state": "listening",
+        "questInfo": { "id": "QEST-20261212-OLDC01", "title": "Old Charts", "status": "concluded" },
+        "worksOn": "Old Charts: files the old charts away"
+      }
+    }
+  },
+  "job": {
+    "j-beacon": {
+      "state": "waiting",
+      "place": 2,
+      "owner": { "session": "s-lamp02" }
+    }
+  },
+  "network": {
+    "repo.kelp": {
+      "name": "repo.kelp",
+      "shape": "repository",
+      "short": "kelp",
+      "title": "kelp",
+      "cells": ["REEF01", "TIDE01", "REEF02", "LAMP02", "NETS01", "KELP01", "DORY01"]
+    },
+    "ties.reef02": {
+      "name": "ties.reef02",
+      "shape": "ties",
+      "short": "reef02",
+      "title": "Reef Survey",
+      "cells": ["REEF01", "REEF02", "NETS01", "TIDE01"]
+    }
+  }
+}

@@ -49,7 +49,10 @@ const MOST: u64 = 8 * 1024 * 1024;
 /// How far ahead of the clock a sample may be stamped and still be
 /// taken. One stamped further ahead is passed over as a line that
 /// didn't read: taken, it would be the last counted, and every true
-/// sample after it would be passed over until the clock caught up.
+/// sample after it would be passed over until the clock caught up. It
+/// is held against the clock as each pass begins, so a pass whose clock
+/// is wrong loses the samples it reads then; the sampler and the watch
+/// share one machine's clock.
 const AHEAD: f64 = 300.0;
 
 /// How many clock hours of rent are kept: this month's and the month
@@ -60,6 +63,10 @@ const KEPT: i64 = 62 * 24;
 /// many characters of each: they come from the file as it was written.
 const NAMED: usize = 8;
 const NAME: usize = 40;
+
+/// How many characters of why the samples couldn't be read are said,
+/// which hold the path the config names and the system's own words.
+const WHY: usize = 200;
 
 /// How many of the latest clock hours are said one by one.
 const SAID_HOURS: i64 = 20;
@@ -116,16 +123,23 @@ pub struct Said {
 }
 
 /// A pass's rent: what the samples gained taken in, and what the hours
-/// then say. Best effort, as every reading beside the bill is: a file
-/// that can't be read is said in the journal and says no rent.
+/// then say. Best effort, as every reading beside the bill is: samples
+/// that can't be read are said in the journal and in the notes, with
+/// why, and the hours kept before still say their rent.
 pub fn pass(history: &History, renting: Option<&Renting>, zone: &Zone, now: f64) -> Option<Rent> {
     let renting = renting?;
-    if let Err(error) = take(history, renting, now, MOST) {
-        eprintln!("reading the machines' samples: {error}");
-    }
-    rent(history, renting, zone, now)
+    let failed = take(history, renting, now, MOST).err();
+    let mut rent = rent(history, renting, zone, now)
         .map_err(|error| eprintln!("summing the machines' rent: {error}"))
-        .ok()
+        .ok()?;
+    if let Some(error) = failed {
+        eprintln!("reading the machines' samples: {error}");
+        let why: String = error.chars().take(WHY).collect();
+        rent.notes.push(format!(
+            "The samples couldn't be read this pass, so nothing new is counted: {why}."
+        ));
+    }
+    Some(rent)
 }
 
 /// `bytes` as hex, so the opening of a line that's no text is kept too.
@@ -146,8 +160,12 @@ fn tables(history: &History) -> Result<(), String> {
 /// most `most` bytes of it, and says how many spans it counted. A file
 /// that no longer holds, where reading stopped, what was read there was
 /// cut or written anew, so it is read from its start, its lines that
-/// don't read counted anew, and a sample no later than the last one
-/// counted is passed over. A line that doesn't read, as one that's no
+/// don't read counted anew, as they are for a file that's gone, and a
+/// sample no later than the last one counted is passed over. A last
+/// sample kept from a pass whose clock was wrong, ahead of the clock
+/// now, is let go, so the true ones after it are counted. Only a plain
+/// file is opened: a pipe there would wait for its writer, and with it
+/// the whole watch. A line that doesn't read, as one that's no
 /// text or no sample or is stamped ahead of the clock, is counted and
 /// passed over; one not yet ended waits for the next pass, unless it
 /// fills all a pass takes, which is passed over as a line that didn't
@@ -155,14 +173,26 @@ fn tables(history: &History) -> Result<(), String> {
 ///
 /// # Errors
 ///
-/// When the file is there and can't be read, or the history can't be
-/// written.
+/// When the file is there and is no plain file or can't be read, or the
+/// history can't be written.
 pub fn take(history: &History, renting: &Renting, now: f64, most: u64) -> Result<usize, String> {
     let fail = |error: std::io::Error| format!("{}: {error}", renting.samples.display());
     tables(history)?;
-    let mut file = match std::fs::File::open(&renting.samples) {
-        Ok(file) => file,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(0),
+    let plain = std::fs::metadata(&renting.samples).map(|found| found.is_file());
+    let opened = plain.and_then(|plain| {
+        if plain {
+            std::fs::File::open(&renting.samples).map(Some)
+        } else {
+            Ok(None)
+        }
+    });
+    let mut file = match opened {
+        Ok(Some(file)) => file,
+        Ok(None) => return Err(format!("{} isn't a plain file", renting.samples.display())),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            anew(history)?;
+            return Ok(0);
+        }
         Err(error) => return Err(fail(error)),
     };
     let length = file.metadata().map_err(fail)?.len();
@@ -172,6 +202,9 @@ pub fn take(history: &History, renting: &Renting, now: f64, most: u64) -> Result
             .and_then(|value| value.parse::<u64>().ok())
     };
     let read = read_to(history, &mut file, length).map_err(fail)?;
+    if read == 0 {
+        anew(history)?;
+    }
     if read == length {
         return Ok(0);
     }
@@ -186,8 +219,9 @@ pub fn take(history: &History, renting: &Renting, now: f64, most: u64) -> Result
     };
     let mut last: Option<Sample> = history
         .meta(LAST)
-        .and_then(|line| serde_json::from_str(&line).ok());
-    let mut unread = kept(UNREAD).filter(|_| read > 0).unwrap_or(0);
+        .and_then(|line| serde_json::from_str::<Sample>(&line).ok())
+        .filter(|last| parse(&last.at).is_some_and(|at| at <= now + AHEAD));
+    let mut unread = kept(UNREAD).unwrap_or(0);
     history.within(|| {
         let mut counted = 0;
         let lines = gained[..whole].split(|byte| *byte == b'\n');
@@ -231,6 +265,14 @@ pub fn take(history: &History, renting: &Renting, now: f64, most: u64) -> Result
         }
         Ok(counted)
     })
+}
+
+/// Forgets how far the file was read and how many of its lines didn't
+/// read, as for one gone, emptied or written anew: the count is of the
+/// file as it stands, and one written again as it was is read again.
+fn anew(history: &History) -> Result<(), String> {
+    history.set_meta(UNREAD, "0")?;
+    history.set_meta(READ, "0")
 }
 
 /// How far into `file`, `length` bytes long, was read before: nothing
@@ -289,7 +331,7 @@ fn keep(
 /// What the hours kept say of rent at `now`. Before a first sample it
 /// says nothing spent and no rate, and its notes say why, so a config
 /// that names a file nobody writes isn't taken for machines that cost
-/// nothing.
+/// nothing. A last sample kept ahead of the clock says nothing of now.
 ///
 /// # Errors
 ///
@@ -299,7 +341,8 @@ pub fn rent(history: &History, renting: &Renting, zone: &Zone, now: f64) -> Resu
     let last = history
         .meta(LAST)
         .and_then(|line| serde_json::from_str::<Sample>(&line).ok())
-        .and_then(|last| Some((parse(&last.at)?, last)));
+        .and_then(|last| Some((parse(&last.at)?, last)))
+        .filter(|(seen, _)| *seen <= now + AHEAD);
     let (spent, by_hour) = sums(history, zone, now)?;
     let (spent_today, spent_month) = spent
         .values()
@@ -413,7 +456,8 @@ fn notes(
         "Priced by a table of rates and not read from a bill, so every figure is about.".to_owned(),
         "A machine that started or stopped between two samples counts half that span.".to_owned(),
     ];
-    if !renting.samples.exists() {
+    let found = std::fs::metadata(&renting.samples);
+    if found.is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound) {
         notes.push("The samples file isn't there, so nothing new is counted.".to_owned());
     }
     let unread = history

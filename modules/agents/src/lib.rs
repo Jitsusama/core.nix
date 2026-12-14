@@ -4,7 +4,8 @@
 //! SessionRow.js worked out in its JavaScript is worked out here once,
 //! as each session changes, and the launcher shows what it's given.
 //!
-//! - `standing`: how a session stands, its acts and what Return does.
+//! - `standing`: how a session stands, its acts and what Return does,
+//!   and the one rule of how a cell stands for the mycelium's places.
 //! - `tree`: sessions laid under their orchestrators, the waiting folded.
 //! - `figures`: what a row says at its right, and its drawer's figures.
 //! - `summary`: how the sessions stand together.
@@ -58,17 +59,40 @@
 //!   running system carries.
 //! - `kept_titles`: the title of a quest kept home, read from its README
 //!   here.
+//! - `realm`: the realm as one making reads it, each cell judged once.
+//! - `ready`: the mycelium's places, each made only while it's watched.
+//! - `watching`: which of those places the watches name, as each begins.
+//! - `desk`: the cells Joel starred and was with lately, kept by address.
+//! - `tally`: how many cells of a list stand each way, and how it's said.
+//! - `cell_row`: a cell's row, the same in every place that shows one.
+//! - `cells_place`: the place Cells, three groups of cells then counts.
+//! - `lens`: one list of cells for a holder, twelve rows then a fold.
+//! - `mycelium`: the top of Agents, eight rows, and Home's row for it.
+//! - `cell_page`: one cell's page, its parts and figures, and its drawer.
+//! - `cells_search`: what's typed in Cells, the cells it finds out.
+//! - `asks`: the places' own asks: a star, a going to, a search.
+//! - `typed`: whom Joel wrote to, from the harness's record of his lines.
+//! - `contract`: the seam with the shell, as the cases hold it.
+//! - `scale`: the places held to their rows at thousands of cells.
 
 pub mod acts;
 pub mod address;
 pub mod answered;
 pub mod arrangement;
 pub mod asker;
+pub mod asks;
 pub mod carried;
 pub mod carries;
+pub mod cell_page;
+pub mod cell_row;
 pub mod cells;
+pub mod cells_place;
+pub mod cells_search;
 pub mod clock;
 pub mod closed;
+#[cfg(test)]
+pub mod contract;
+pub mod desk;
 pub mod drawer;
 pub mod feedback;
 pub mod figures;
@@ -80,13 +104,17 @@ pub mod joels;
 pub mod kept_places;
 pub mod kept_titles;
 pub mod landed;
+pub mod lens;
 pub mod makings;
 pub mod mission;
+pub mod mycelium;
 pub mod network_drawer;
 pub mod networks;
 pub mod offers;
 pub mod places;
 pub mod portals;
+pub mod ready;
+pub mod realm;
 pub mod receipts;
 pub mod recent;
 pub mod reopen;
@@ -94,6 +122,8 @@ pub mod returning;
 pub mod ride;
 pub mod row;
 pub mod said;
+#[cfg(test)]
+mod scale;
 pub mod seen;
 pub mod served;
 pub mod session;
@@ -107,9 +137,12 @@ pub mod starts;
 pub mod starts_stopped;
 pub mod summary;
 pub mod talks;
+pub mod tally;
 pub mod tell;
 pub mod top;
 pub mod tree;
+pub mod typed;
 pub mod unjoined;
 pub mod wants;
+pub mod watching;
 pub mod windows;

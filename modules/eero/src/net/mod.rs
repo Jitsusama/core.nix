@@ -69,12 +69,33 @@ pub struct Sensor {
     pub occupied: Option<bool>,
 }
 
-/// A TV as net last asked it: whether it's on, and whether it answered.
+/// A TV as net last asked it: whether it's on, whether it answered, and
+/// the app on its screen.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct Television {
     /// The TV's own word: `on` or `standby`.
     pub power: Option<String>,
     pub answering: bool,
+    /// None while it shows no app net knows, such as an input.
+    #[serde(default)]
+    pub app: Option<ScreenApp>,
+}
+
+/// An app on a TV's screen, by the name the TV gives it.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct ScreenApp {
+    pub name: String,
+}
+
+impl Television {
+    /// The app on its screen now: none while it isn't answering, since an
+    /// old answer's app isn't on it now.
+    pub fn showing(&self) -> Option<&str> {
+        self.app
+            .as_ref()
+            .filter(|_| self.answering)
+            .map(|app| app.name.as_str())
+    }
 }
 
 impl Said {

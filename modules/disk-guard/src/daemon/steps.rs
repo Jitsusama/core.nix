@@ -68,7 +68,7 @@ impl Guard {
             last: None,
             failed: None,
             passing: None,
-            started: BTreeSet::new(),
+            started: BTreeMap::new(),
             saved_at: None,
             save_refused: None,
             written: None,
