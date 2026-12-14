@@ -26,6 +26,8 @@ use crate::words::Word;
 
 mod went;
 
+pub(super) use went::Went;
+
 /// What a selection takes in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Span {
@@ -143,6 +145,8 @@ impl Modes {
     /// give the cell the keys, which ends the selection, as his
     /// editor's end one and type (Neovim 0.12.6, `vlIX` and `VAX`).
     pub(super) fn selecting(&mut self, key: &KeyEvent, now: Instant, span: Span) -> Vec<Does> {
+        // One stands, so none that went is still believed to.
+        self.went = None;
         // A key waiting for its second, the leader among them, is
         // finished as normal finishes it.
         if self.pair.is_some() {

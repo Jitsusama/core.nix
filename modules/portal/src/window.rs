@@ -845,7 +845,7 @@ impl<Out: Write> Window<Out> {
             Told::Pasted(read) => self.pasted(read),
             Told::Outside(asked) => self.asked_from_outside(&asked),
             Told::Woke(at) => return Ok(self.woke(at)),
-            Told::Took(wrote) => wrote?,
+            Told::Took(wrote) => self.took(wrote)?,
             Told::Node(Heard::Answer(answer)) => {
                 let counted = self.in_the_counts_place();
                 self.held.took(&answer);

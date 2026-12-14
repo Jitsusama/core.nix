@@ -1,69 +1,142 @@
 //! A selection the screen ended with no key of his: the cell drew
 //! over it or the window changed its size, and the line says so.
-//! Until a frame has shown him that, a key he presses was pressed
-//! for the selection he still believes stands, and one that types
-//! with none would type into a session, where a key meant for the
-//! window is not his to take back (his journal of 2026-12-14: `o`
-//! for a selection's other end, typed into the cell a second after
-//! the line said the text can't be changed).
+//! Until his terminal has shown him that, a key he presses was
+//! pressed for the selection he still believes stands, and one
+//! that types or puts with none would reach a session, where a
+//! key meant for the window is not his to take back (his journal
+//! of 2026-12-14: `o` for a selection's other end, typed into the
+//! cell a second after the line said the text can't be changed).
+//!
+//! So what he hasn't seen go is kept by itself from the moment it
+//! went ([`Went`]), and no key of his ends that but one that
+//! begins a selection: only a frame drawn since, taken by his
+//! terminal and left to stand a moment. While it stands, each key
+//! that does one thing over a selection and with none types to
+//! the cell or puts into it is spent, named on the line beside
+//! why: `o`, `O`, Return and Insert, `g` then `i` or `I`, `p`,
+//! `P` and Ctrl+V. `i` and `a` wait for the object they would
+//! have taken, and the key after either is spent with it as an
+//! object's is where nothing is selected (`object`). `I` and
+//! `A` type over a selection too, so they type. A key spent is
+//! the key that asked (`still_held`): held down, its repeats are
+//! nobody's for as long as it is held.
 
 use std::time::{Duration, Instant};
 
-use super::super::{Does, Modes, parts};
+use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+
+use super::super::{Modes, Pressed, Span, named, not_here, parts};
 
 /// What the line says of a selection the screen ended.
 const CHANGED: &str = "the screen changed under what was selected";
 
-/// How long that word has stood, from the frame that first drew
-/// it, before he can have seen it: chosen, not measured.
+/// How long a frame drawn since it went has stood on his terminal
+/// before he can have seen it: chosen, not measured.
 const UNSEEN: Duration = Duration::from_millis(500);
+
+/// How far a selection the screen ended is from his having seen
+/// it go.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::modes) enum Went {
+    /// No frame has been drawn since.
+    Undrawn,
+    /// One has, which his terminal hasn't taken yet.
+    Drawn,
+    /// His terminal took one drawn since, then.
+    Shown(Instant),
+}
+
+impl Went {
+    /// Whether he can have seen it go by `now`.
+    fn seen(self, now: Instant) -> bool {
+        matches!(self, Self::Shown(at) if now.saturating_duration_since(at) > UNSEEN)
+    }
+}
+
+/// Whether a key, after the `first` of a pair where one waits,
+/// does one thing over a selection and with none types to the
+/// cell or puts into it.
+fn is_a_selection_s(first: Option<char>, key: &KeyEvent) -> bool {
+    let plain = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
+    match (first, key.code) {
+        (None, KeyCode::Char('o' | 'O' | 'i' | 'a' | 'p' | 'P') | KeyCode::Enter)
+        | (Some('g'), KeyCode::Char('i' | 'I')) => plain,
+        (None, KeyCode::Insert) => key.modifiers.is_empty(),
+        (None, KeyCode::Char('v')) => key.modifiers == KeyModifiers::CONTROL,
+        _ => false,
+    }
+}
 
 impl Modes {
     /// Hears that the screen holds the selection no more: the cell
-    /// drew over it or the window changed size, so nothing stands to copy, and the
-    /// line says why the selection went with no key of his.
+    /// drew over it or the window changed size, so nothing stands
+    /// to copy, the line says why it went with no key of his, and
+    /// he hasn't seen it go.
     pub fn unselected(&mut self) {
         if self.selects.take().is_some() {
             self.note = Some(parts(&[CHANGED]));
+            self.went = Some(Went::Undrawn);
         }
-    }
-
-    /// Lets the line's note go at a key of his in Normal, and says
-    /// whether it was the word that the screen ended his selection
-    /// which no frame has shown him for [`UNSEEN`] by `now`: the
-    /// key was pressed for the selection, not for what it does
-    /// with none.
-    pub(in crate::modes) fn lets_the_note_go(&mut self, now: Instant) -> bool {
-        let note = self.note.take();
-        let seen = |(drawn, first): &(Vec<String>, Instant)| {
-            note.as_ref() == Some(drawn) && now.saturating_duration_since(*first) > UNSEEN
-        };
-        let went = note.as_deref().is_some_and(|note| note == [CHANGED]);
-        went && !self.read.as_ref().is_some_and(seen)
-    }
-
-    /// Spends a key that begins typing, pressed for a selection he
-    /// hasn't seen go: `o` for its other end, `i` for an object,
-    /// Return. What it would type into is a session, where a key
-    /// meant for the window is not his to take back. The line
-    /// says again why the selection went.
-    pub(in crate::modes) fn spent_on_what_went(&mut self) -> Vec<Does> {
-        self.note = Some(parts(&[CHANGED]));
-        vec![]
     }
 
     /// Hears that a frame was drawn with the note as it stands now:
     /// one the frame before didn't show is first read from `now`.
+    /// A selection that went is drawn as gone from here, in a
+    /// frame his terminal has yet to take.
     pub fn drawn(&mut self, now: Instant) {
         let same = |(drawn, _): &(Vec<String>, Instant)| self.note.as_ref() == Some(drawn);
         if !self.read.as_ref().is_some_and(same) {
             self.read = self.note.clone().map(|note| (note, now));
         }
+        if self.went == Some(Went::Undrawn) {
+            self.went = Some(Went::Drawn);
+        }
     }
 
-    /// Hears at `now` that his terminal took the frame last drawn.
-    /// Nothing is made of it yet.
-    pub fn took(&mut self, _now: Instant) {}
+    /// Hears at `now` that his terminal took the frame last drawn:
+    /// a selection that frame drew as gone is before him from
+    /// then. One that went after the frame was drawn isn't in it.
+    pub fn took(&mut self, now: Instant) {
+        if self.went == Some(Went::Drawn) {
+            self.went = Some(Went::Shown(now));
+        }
+    }
+
+    /// Spends a key of Normal's pressed for a selection he hasn't
+    /// seen go by `now`, and says whether it did. A key not spent
+    /// lets the line's note go, as any key of his in Normal does,
+    /// but the word of why the selection went while that is
+    /// unseen. A key spent types and puts nothing, and a count
+    /// typed before it is spent with it: the line names it beside
+    /// why, as the journal then does, and `i` or `a` waits as the
+    /// object's first key.
+    pub(in crate::modes) fn spent_on_what_went(&mut self, key: &KeyEvent, now: Instant) -> bool {
+        let first = self.pair.map(|(first, _)| first);
+        let begins = matches!(first, None | Some('g')) && Span::begun_by(key).is_some();
+        let unseen = !begins && self.went.is_some_and(|went| !went.seen(now));
+        let why = if unseen {
+            parts(&[CHANGED])
+        } else {
+            self.went = None;
+            vec![]
+        };
+        if !(unseen && is_a_selection_s(first, key)) {
+            self.note = Some(why).filter(|why| !why.is_empty());
+            return false;
+        }
+        (self.pair, self.counts, self.count) = (None, false, None);
+        let said = match (first, key.code) {
+            (None, KeyCode::Char(way @ ('i' | 'a'))) => {
+                self.waits_on(way, None, now);
+                vec![]
+            }
+            (Some(first), _) => not_here(&format!("{first} {}", named(key))),
+            (None, _) => not_here(&named(key)),
+        };
+        self.note = Some([said, why].concat());
+        self.asked = Some((key.code, now, Pressed::Once));
+        true
+    }
 }
 
 #[cfg(test)]
@@ -73,7 +146,7 @@ mod tests {
 
     use super::*;
     use crate::modes::tests::{letter, normal, noted};
-    use crate::modes::{Mode, Motion, Move};
+    use crate::modes::{Does, Mode, Motion, Move};
     use crate::pressed::{CONTROL, NONE, key, pressed};
 
     /// What the line says of a selection the screen ended.
