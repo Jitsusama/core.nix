@@ -448,13 +448,13 @@ QtObject {
     function awayTells() {
         const own = AwayMark.tells(undefined);
         Expect.same("the drawer's sentences are the vocabulary's where it has one, and the "
-            + "piece's own, all four, for one it leaves out, leaves empty or gives as no "
+            + "piece's own, all five, for one it leaves out, leaves empty or gives as no "
             + "words", [AwayMark.tells({ off: "Theirs.", unheard: "", press: 5 }),
                 AwayMark.tells({ fault: "Their fault." }), AwayMark.tells({}),
                 Object.keys(own).sort(), Object.keys(own).every(name => own[name].length > 20)],
             [Object.assign({}, own, { off: "Theirs." }),
                 Object.assign({}, own, { fault: "Their fault." }), own,
-                ["fault", "off", "press", "unheard"], true]);
+                ["fault", "off", "press", "pressAlone", "unheard"], true]);
     }
 
     // His keys say him back by themselves (Joel, 2026-12-11: "we need to
