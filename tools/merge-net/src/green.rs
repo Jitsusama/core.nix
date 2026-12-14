@@ -9,28 +9,49 @@
 //! no such word either: it is the head the next round compares with,
 //! which a round that failed sets too.
 //!
-//! So a head is green once its round passed and each test handed to
-//! run behind that round passed there too, on its first run or its
-//! second, as a round's own tests do. The net says it then, once, and
-//! keeps the head in `green.json` beside what it still waits on. A
-//! test that fails or stalls there twice ends the wait and is said,
-//! and that head is never green.
+//! A round runs only the tests its head moved, so what a head is
+//! reaches back past its own round. A head is green once
 //!
-//! Nor is a head green while a hold stands on a test. A held test
-//! runs again only at a head that moves what it is built from, so a
-//! round passes at a head where the test is as broken as it was: that
-//! head is said not green, with the tests held.
+//! - its round passed;
+//! - each test handed to run behind that round passed there, on its
+//!   first run or its second, or failed where main keeps it out, as a
+//!   round's own tests do;
+//! - each test still running behind an earlier round, which this
+//!   head's round didn't run, has passed there: its result there is
+//!   its result here;
+//! - no test is broken that this head's round didn't run: one that
+//!   failed or stalled twice, in a round, behind one or at main's
+//!   newest head, and hasn't passed since, or one a hold stands on.
+//!   A stall makes no hold and a failure makes one only once its
+//!   search settles, so what broke is kept here as it is heard.
 //!
-//! A wait nothing ends is left to age out: a run no builder took goes
-//! to the next round's head, and a run still waiting when a later
-//! round begins takes that round's head, so the earlier head is never
-//! judged whole and never said green. The newest `KEPT` heads are
-//! waited on. A head that goes green drops the waits on every head
-//! before it, so an older head's test changes nothing afterwards.
+//! The net says a head green then, once, and keeps it in `green.json`
+//! with what it still waits on and what is broken. A head that can't
+//! become green is said not to be, once, with why. A green never moves
+//! back to an older head: a head that goes green lets go of every head
+//! before it.
+//!
+//! What can't be known is left unsaid. A run no builder took goes to
+//! the next round's head, and a run still waiting when a later round
+//! begins takes that round's head, so the earlier head hears nothing
+//! of it and is never said green; nor is a head after it whose round
+//! didn't run that test. The newest `KEPT` heads are waited on.
+//!
+//! A test that broke is forgotten once it passes at that head or a
+//! later one, runs in a round that passes there, is kept out by main
+//! at such a round's head or is no longer a check there: a pass at an
+//! older head, whose run ended late, forgets nothing. A break at
+//! main's newest head, which may be past a round's head, counts
+//! against that round's head all the same unless its round ran the
+//! test: said as not green, it errs toward saying less.
 //!
 //! What is kept is said, never obeyed: no round, hold or search reads
 //! it, so a file that can't be read or written costs a line in the
-//! log and no round.
+//! log and no round. One that can't be read is begun again from
+//! nothing, which is said.
+//!
+//! One net writes the file. Two that overlap as one hands over to the
+//! other may each write it, and the later write stands.
 
 use std::fs;
 use std::io::ErrorKind;
@@ -41,83 +62,154 @@ use serde_json::{Value, json};
 
 use crate::state::{State, now, short};
 
-/// How many heads' tests behind their rounds are waited on. A round
-/// takes about an hour and no test runs eight behind one; a wait
-/// nothing ends leaves with the eighth round after it.
+/// How many heads are waited on. A round takes about an hour and no
+/// test runs eight rounds behind one.
 const KEPT: usize = 8;
 
 /// One read, change and write of `green.json` at a time: a round and
 /// each run behind one end on threads of their own.
 static WRITING: Mutex<()> = Mutex::new(());
 
-/// How a test handed to run behind a round ended there.
+/// How a test handed to run behind a round ended there, where it
+/// broke nothing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Came {
-    /// It passed, on its first run or its second, or failed where
-    /// main lists it as quarantined, which fails no round either.
+    /// It passed, on its first run or its second.
     Passed,
+    /// It failed twice where main lists it as quarantined, which fails
+    /// no round either.
+    KeptOut,
+}
+
+/// How a test broke at a head.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Broke {
     /// It failed twice.
     Failed,
     /// It was stopped twice before it ended.
     Stalled,
 }
 
-/// A head whose round began, with the tests handed to run behind it.
+impl Broke {
+    fn word(self) -> &'static str {
+        match self {
+            Self::Failed => "failed",
+            Self::Stalled => "stalled",
+        }
+    }
+}
+
+/// A head a round began at.
+#[derive(Default)]
 struct Wait {
     head: String,
-    /// Every test handed, as the line that says the head green names
-    /// them.
+    /// Every test handed to run behind its round.
     behind: Vec<String>,
-    /// Those of them still to pass at the head.
+    /// Those of them with no result at the head yet.
     left: Vec<String>,
-    /// Whether the round has passed.
+    /// Those of them that failed where main keeps them out.
+    kept_out: Vec<String>,
+    /// The tests its round ran itself that an earlier head handed
+    /// behind its own: judged here, whatever they come to there.
+    own: Vec<String>,
+    /// Whether its round has passed.
     round: bool,
+    /// Whether it can no longer become green, which was said.
+    dead: bool,
+}
+
+impl Wait {
+    /// Whether this head judged `test` itself, in its round or behind
+    /// it.
+    fn ran(&self, test: &str) -> bool {
+        self.behind.iter().chain(&self.own).any(|ran| ran == test)
+    }
+}
+
+/// A test that failed or stalled twice at a head and hasn't passed
+/// since.
+struct Broken {
+    test: String,
+    head: String,
+    how: String,
 }
 
 /// What `green.json` holds.
+#[derive(Default)]
 struct Kept {
     green: Option<String>,
     /// Oldest first.
     waits: Vec<Wait>,
-    /// The newest heads a test failed or stalled at behind its round,
-    /// oldest first: a round begun again at one waits on nothing.
-    gone: Vec<String>,
+    broken: Vec<Broken>,
+}
+
+/// The words `kept` holds under `key`, where it holds a list of words
+/// and nothing else there.
+fn words(kept: &Value, key: &str) -> Result<Vec<String>, String> {
+    let unread = || format!("`{key}` is no list of words");
+    let listed = kept[key].as_array().ok_or_else(unread)?;
+    let word = |word: &Value| word.as_str().map(str::to_owned).ok_or_else(unread);
+    listed.iter().map(word).collect()
+}
+
+fn word(kept: &Value, key: &str) -> Result<String, String> {
+    let held = kept[key].as_str().map(str::to_owned);
+    held.ok_or_else(|| format!("`{key}` is no word"))
+}
+
+fn each<T>(
+    kept: &Value,
+    key: &str,
+    read: impl Fn(&Value) -> Result<T, String>,
+) -> Result<Vec<T>, String> {
+    let listed = kept[key].as_array();
+    let listed = listed.ok_or_else(|| format!("`{key}` is no list"))?;
+    listed.iter().map(read).collect()
 }
 
 impl Kept {
+    /// What the file holds: nothing where there is none, and an error
+    /// where a part of it reads as anything but what `write` writes,
+    /// so no misread part is taken for a head that waits on nothing.
     fn read(state: &State) -> Result<Self, String> {
-        let path = path(state);
-        let kept: Value = match fs::read_to_string(&path) {
-            Ok(text) => serde_json::from_str(&text)
-                .map_err(|error| format!("reading {}: {error}", path.display()))?,
-            Err(error) if error.kind() == ErrorKind::NotFound => Value::Null,
-            Err(error) => return Err(format!("reading {}: {error}", path.display())),
+        let text = match fs::read_to_string(path(state)) {
+            Ok(text) => text,
+            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Self::default()),
+            Err(error) => return Err(error.to_string()),
         };
-        let names = |listed: &Value| -> Vec<String> {
-            listed
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(|name| name.as_str().map(str::to_owned))
-                .collect()
+        let kept: Value = serde_json::from_str(&text).map_err(|error| error.to_string())?;
+        let green = match &kept["green"] {
+            Value::Null => None,
+            Value::String(head) => Some(head.clone()),
+            _ => return Err("`green` is no commit".to_owned()),
         };
-        let waits = kept["waits"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|wait| {
-                Some(Wait {
-                    head: wait["head"].as_str()?.to_owned(),
-                    behind: names(&wait["behind"]),
-                    left: names(&wait["left"]),
-                    round: wait["round"] == true,
-                })
+        let waits = each(&kept, "waits", |wait| {
+            let flag = |key: &str| {
+                wait[key]
+                    .as_bool()
+                    .ok_or(format!("`{key}` is no yes or no"))
+            };
+            Ok(Wait {
+                head: word(wait, "head")?,
+                behind: words(wait, "behind")?,
+                left: words(wait, "left")?,
+                kept_out: words(wait, "kept_out")?,
+                own: words(wait, "own")?,
+                round: flag("round")?,
+                dead: flag("dead")?,
             })
-            .collect();
+        })?;
+        let broken = each(&kept, "broken", |broken| {
+            Ok(Broken {
+                test: word(broken, "test")?,
+                head: word(broken, "head")?,
+                how: word(broken, "how")?,
+            })
+        })?;
         Ok(Self {
-            green: kept["green"].as_str().map(str::to_owned),
+            green,
             waits,
-            gone: names(&kept["not"]),
+            broken,
         })
     }
 
@@ -130,62 +222,135 @@ impl Kept {
                     "head": wait.head,
                     "behind": wait.behind,
                     "left": wait.left,
+                    "kept_out": wait.kept_out,
+                    "own": wait.own,
                     "round": wait.round,
+                    "dead": wait.dead,
                 })
             })
+            .collect();
+        let broken: Vec<Value> = self
+            .broken
+            .iter()
+            .map(|broken| json!({ "test": broken.test, "head": broken.head, "how": broken.how }))
             .collect();
         let kept = json!({
             "green": self.green,
             "waits": waits,
-            "not": self.gone,
+            "broken": broken,
             "at": now(),
         });
         let text = serde_json::to_string_pretty(&kept).map_err(|error| error.to_string())?;
         crate::whole::write(&path(state), &(text + "\n"))
     }
 
-    /// Judge `head`, whose round passed and whose tests behind it, if
-    /// any, passed too, as `how` says: green where no hold stands, kept
-    /// so with the waits on it and on every head before it let go. Its
-    /// wait is the one at `at`; with none, nothing ran behind it and
-    /// every wait is on a head before it. The line that says which.
-    fn judged(&mut self, state: &State, head: &str, at: Option<usize>, how: &str) -> String {
-        let on = held(state);
-        if on.is_empty() {
-            self.green = Some(head.to_owned());
-            let upto = at.map_or(self.waits.len(), |at| at + 1);
-            self.waits.drain(..upto);
-            return format!("{} is green: its round passed, and {how}", short(head));
+    /// Where `head`'s wait is, made as the newest where there is none.
+    fn at(&mut self, head: &str) -> usize {
+        if let Some(at) = self.waits.iter().position(|wait| wait.head == head) {
+            return at;
         }
-        if let Some(at) = at {
-            self.waits.remove(at);
-        }
-        format!(
-            "{} isn't green: its round passed, and {how}, but a hold stands on {}, which \
-             failed at a head before it and hasn't passed since",
-            short(head),
-            on.join(", ")
-        )
+        self.waits.push(Wait {
+            head: head.to_owned(),
+            ..Wait::default()
+        });
+        self.waits.len() - 1
     }
 
-    /// The line for the wait at `at`, where its round and every test
-    /// behind it have passed; none while either is still to.
-    fn settled(&mut self, state: &State, at: usize) -> Option<String> {
+    /// Whether `one` came after `other`, as the heads were first
+    /// heard of. A head no longer waited on is older than each that
+    /// is; where `other` is such a head nothing tells, and it is
+    /// taken to be the older, which forgets nothing.
+    fn after(&self, one: &str, other: &str) -> bool {
+        let at = |head: &str| self.waits.iter().position(|wait| wait.head == head);
+        match (at(one), at(other)) {
+            (Some(one), Some(other)) => one > other,
+            (None, Some(_)) => false,
+            (_, None) => true,
+        }
+    }
+
+    /// Forget each broken test that `mended` names, by what was heard
+    /// at `head`: one that broke at a later head stays broken.
+    fn forget(&mut self, head: &str, mended: &dyn Fn(&str) -> bool) {
+        let stays = |broken: &Broken| !mended(&broken.test) || self.after(&broken.head, head);
+        let stays: Vec<bool> = self.broken.iter().map(stays).collect();
+        let mut stays = stays.into_iter();
+        self.broken.retain(|_| stays.next().unwrap_or(true));
+    }
+
+    /// The tests still running behind rounds before the one at `at`
+    /// that its own head didn't judge.
+    fn before(&self, at: usize) -> Vec<String> {
+        let mut still = Vec::new();
+        for test in self.waits[..at].iter().flat_map(|wait| &wait.left) {
+            if !self.waits[at].ran(test) && !still.contains(test) {
+                still.push(test.clone());
+            }
+        }
+        still
+    }
+
+    /// Say the newest head green whose round passed and that waits on
+    /// nothing, at its own head or before it, and let go of it and of
+    /// every head before it.
+    fn settle(&mut self) -> Option<String> {
+        let ready = |wait: &Wait| wait.round && !wait.dead && wait.left.is_empty();
+        let at = (0..self.waits.len())
+            .rev()
+            .find(|at| ready(&self.waits[*at]) && self.before(*at).is_empty())?;
         let wait = &self.waits[at];
-        if !wait.round || !wait.left.is_empty() {
+        // A round begun again at the green head says nothing twice.
+        if self.green.as_deref() == Some(wait.head.as_str()) {
+            self.waits.drain(..=at);
             return None;
         }
-        let (head, behind) = (wait.head.clone(), wait.behind.join(", "));
-        let how = format!("what ran long behind it passed there too: {behind}");
-        Some(self.judged(state, &head, Some(at), &how))
+        let passed: Vec<&str> = wait.behind.iter().map(String::as_str).collect();
+        let passed: Vec<&str> = passed
+            .into_iter()
+            .filter(|test| !wait.kept_out.iter().any(|kept| kept == test))
+            .collect();
+        let mut line = format!("{} is green: its round passed", short(&wait.head));
+        if wait.behind.is_empty() {
+            line += ", and nothing ran behind it";
+        }
+        if !passed.is_empty() {
+            line += ", and what ran long behind it passed there too: ";
+            line += &passed.join(", ");
+        }
+        if !wait.kept_out.is_empty() {
+            line += "; failed there twice, and kept out by main: ";
+            line += &wait.kept_out.join(", ");
+        }
+        self.green = Some(wait.head.clone());
+        self.waits.drain(..=at);
+        Some(line)
     }
-}
 
-/// The tests a hold stands on.
-fn held(state: &State) -> Vec<String> {
-    let holds = state.holds();
-    let tests = holds.iter().filter_map(|hold| hold["test"].as_str());
-    tests.map(str::to_owned).collect()
+    /// Wait on the newest `KEPT` heads alone. A head let go with a
+    /// test still to end there takes with it each later head that
+    /// waited on that test, which is said.
+    fn trim(&mut self) -> Vec<String> {
+        let mut said = Vec::new();
+        while self.waits.len() > KEPT {
+            let old = self.waits.remove(0);
+            for wait in &mut self.waits {
+                let lost: Vec<&str> = old.left.iter().map(String::as_str).collect();
+                let lost: Vec<&str> = lost.into_iter().filter(|test| !wait.ran(test)).collect();
+                if wait.dead || lost.is_empty() {
+                    continue;
+                }
+                wait.dead = true;
+                said.push(format!(
+                    "{} isn't said green: its round didn't run {}, of which nothing was heard \
+                     from behind the round at {}",
+                    short(&wait.head),
+                    lost.join(", "),
+                    short(&old.head)
+                ));
+            }
+        }
+        said
+    }
 }
 
 fn path(state: &State) -> PathBuf {
@@ -196,115 +361,194 @@ fn writing() -> MutexGuard<'static, ()> {
     WRITING.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// Read what is kept, change it, write it and say the line the change
-/// gives, if any. What can't be read or written is said and costs
-/// nothing more.
-fn change(state: &State, change: impl FnOnce(&mut Kept) -> Option<String>) {
+/// The tests a hold stands on.
+fn held(state: &State) -> Vec<String> {
+    let holds = state.holds();
+    let tests = holds.iter().filter_map(|hold| hold["test"].as_str());
+    tests.map(str::to_owned).collect()
+}
+
+/// Read what is kept, change it, say the lines the change gives and
+/// write it. What can't be read is begun again; what can't be written
+/// is said. Neither stops what called this.
+fn change(state: &State, change: impl FnOnce(&mut Kept) -> Vec<String>) {
     let _one = writing();
-    let done = Kept::read(state).and_then(|mut kept| {
-        let line = change(&mut kept);
-        kept.write(state).map(|()| line)
+    let mut kept = Kept::read(state).unwrap_or_else(|why| {
+        state.say(&format!(
+            "green.json can't be read, so what the net kept of its green head is begun again \
+             from nothing: {why}"
+        ));
+        Kept::default()
     });
-    match done {
-        Ok(Some(line)) => state.say(&line),
-        Ok(None) => {}
-        Err(error) => state.say(&format!(
-            "which head is green wasn't kept, and no round waits on it: {error}"
-        )),
+    let mut said = change(&mut kept);
+    said.extend(kept.trim());
+    for line in said {
+        state.say(&line);
+    }
+    if let Err(why) = kept.write(state) {
+        state.say(&format!(
+            "green.json can't be written, so what the net just said of a head is kept \
+             nowhere: {why}"
+        ));
     }
 }
 
 /// A round begins at `head` with `behind` handed to run behind it:
 /// they may end before the round does, so they are waited on from
-/// here. A round begun again at the head, as after one no builder
-/// took a test of, adds what it hands to what the head waits on
-/// still; where a test failed there since, nothing waits and the
-/// head stays not green.
+/// here, and the head takes its place after those heard of before
+/// it. A round begun again at the head, as after one no builder
+/// took a test of, adds what is new to what the head waits on; a
+/// test with a result there already keeps it.
 pub fn handed(state: &State, head: &str, behind: &[String]) {
-    if behind.is_empty() {
-        return;
-    }
     change(state, |kept| {
-        if kept.gone.iter().any(|gone| gone == head) {
-            return None;
-        }
-        let mut wait = match kept.waits.iter().position(|wait| wait.head == head) {
-            Some(at) => kept.waits.remove(at),
-            None => Wait {
-                head: head.to_owned(),
-                behind: Vec::new(),
-                left: Vec::new(),
-                round: false,
-            },
-        };
+        let at = kept.at(head);
+        let wait = &mut kept.waits[at];
         for test in behind {
-            for names in [&mut wait.behind, &mut wait.left] {
-                if !names.contains(test) {
-                    names.push(test.clone());
-                }
+            if !wait.behind.contains(test) {
+                wait.behind.push(test.clone());
+                wait.left.push(test.clone());
             }
         }
         wait.round = false;
-        kept.waits.push(wait);
-        let over = kept.waits.len().saturating_sub(KEPT);
-        kept.waits.drain(..over);
-        None
+        Vec::new()
     });
 }
 
-/// The round at `head` passed, with `behind` handed to run behind it.
-/// With none the head is green now. With some it is green once the
-/// last of them passes there, which may be now; where one failed or
-/// stalled there already, the wait is gone and nothing more is said.
-pub fn passed_round(state: &State, head: &str, behind: &[String]) {
+/// `test` broke at `head`: in its round, behind it, or at main's
+/// newest head. The head is not green, and neither is a later head
+/// whose round passed without running the test.
+pub fn broke(state: &State, head: &str, test: &str, how: Broke) {
     change(state, |kept| {
-        if kept.gone.iter().any(|gone| gone == head) {
-            return None;
+        let at = kept.at(head);
+        // A break at a later head is the newer word of the test.
+        let newer = |broken: &Broken| broken.test == test && kept.after(&broken.head, head);
+        if !kept.broken.iter().any(newer) {
+            kept.broken.retain(|broken| broken.test != test);
+            kept.broken.push(Broken {
+                test: test.to_owned(),
+                head: head.to_owned(),
+                how: how.word().to_owned(),
+            });
         }
-        let at = kept.waits.iter().position(|wait| wait.head == head);
-        let Some(at) = at else {
-            // Nothing was handed at this head in this round or an
-            // earlier one of it.
-            return behind
-                .is_empty()
-                .then(|| kept.judged(state, head, None, "nothing ran behind it"));
-        };
-        kept.waits[at].round = true;
-        kept.settled(state, at)
+        let mut said = Vec::new();
+        let wait = &mut kept.waits[at];
+        wait.left.retain(|left| left != test);
+        if !wait.dead {
+            wait.dead = true;
+            said.push(format!(
+                "{} isn't green: {test} {} there twice",
+                short(head),
+                how.word()
+            ));
+        }
+        for later in &mut kept.waits[at + 1..] {
+            if later.round && !later.dead && !later.ran(test) {
+                later.dead = true;
+                said.push(format!(
+                    "{} isn't green: {test} {} twice at {}, and its round didn't run it",
+                    short(&later.head),
+                    how.word(),
+                    short(head)
+                ));
+            }
+        }
+        said
     });
 }
 
-/// The round at `head` failed: nothing is waited on there, and what
-/// failed is the round's to say.
-pub fn failed_round(state: &State, head: &str) {
-    change(state, |kept| {
-        kept.waits.retain(|wait| wait.head != head);
-        None
-    });
-}
-
-/// `test` ended as `came` at `head`, behind its round. Heard of a
-/// head nothing waits on, as one a newer green passed by, it changes
-/// nothing.
+/// `test` ended as `came` at `head`, behind its round.
 pub fn heard(state: &State, head: &str, test: &str, came: Came) {
     change(state, |kept| {
-        let at = kept.waits.iter().position(|wait| wait.head == head)?;
-        let how = match came {
-            Came::Passed => {
-                kept.waits[at].left.retain(|left| left != test);
-                return kept.settled(state, at);
+        kept.forget(head, &|broken| broken == test);
+        if let Some(wait) = kept.waits.iter_mut().find(|wait| wait.head == head) {
+            wait.left.retain(|left| left != test);
+            let listed = wait.kept_out.iter().any(|kept_out| kept_out == test);
+            if came == Came::KeptOut && !listed {
+                wait.kept_out.push(test.to_owned());
             }
-            Came::Failed => "failed",
-            Came::Stalled => "stalled",
-        };
-        kept.waits.remove(at);
-        kept.gone.push(head.to_owned());
-        let over = kept.gone.len().saturating_sub(KEPT);
-        kept.gone.drain(..over);
-        Some(format!(
-            "{} isn't green: {test} {how} there twice behind its round",
-            short(head)
-        ))
+        }
+        kept.settle().into_iter().collect()
+    });
+}
+
+/// The round at `head` passed, having run `ran` itself with `behind`
+/// handed to run behind it. `gone` says whether a test is kept out by
+/// main at the head or is no check there, and so can't be broken
+/// there.
+pub fn passed_round(
+    state: &State,
+    head: &str,
+    (behind, ran): (&[String], &[String]),
+    gone: &dyn Fn(&str) -> bool,
+) {
+    let in_round = |test: &str| ran.iter().any(|ran| ran == test);
+    change(state, |kept| {
+        let at = kept.at(head);
+        kept.forget(head, &|broken| in_round(broken) || gone(broken));
+        if kept.waits[at].dead {
+            return Vec::new();
+        }
+        let before: Vec<&String> = kept.waits[..at]
+            .iter()
+            .flat_map(|wait| &wait.behind)
+            .collect();
+        let own: Vec<String> = ran
+            .iter()
+            .filter(|ran| before.contains(ran))
+            .cloned()
+            .collect();
+        let wait = &mut kept.waits[at];
+        for test in behind {
+            if !wait.behind.contains(test) {
+                wait.behind.push(test.clone());
+                wait.left.push(test.clone());
+            }
+        }
+        wait.own = own;
+        wait.round = true;
+        let mut unmoved: Vec<String> = Vec::new();
+        let unrun = |test: &str| !wait.ran(test) && !in_round(test);
+        for broken in kept.broken.iter().filter(|broken| unrun(&broken.test)) {
+            let at = short(&broken.head);
+            unmoved.push(format!("{} ({} twice at {at})", broken.test, broken.how));
+        }
+        let broke = |test: &String| kept.broken.iter().any(|broken| &broken.test == test);
+        for test in held(state) {
+            if unrun(&test) && !broke(&test) {
+                unmoved.push(format!("{test} (a hold stands on it)"));
+            }
+        }
+        if !unmoved.is_empty() {
+            wait.dead = true;
+            return vec![format!(
+                "{} isn't green: its round passed without running what is broken and hasn't \
+                 passed since: {}",
+                short(head),
+                unmoved.join(", ")
+            )];
+        }
+        let still = kept.before(at);
+        if !still.is_empty() {
+            return vec![format!(
+                "{} isn't said green before these, which its round didn't run and which run \
+                 behind rounds before it, end there: {}",
+                short(head),
+                still.join(", ")
+            )];
+        }
+        kept.settle().into_iter().collect()
+    });
+}
+
+/// The round at `head` failed, which the round says of each test.
+pub fn failed_round(state: &State, head: &str) {
+    change(state, |kept| {
+        let at = kept.at(head);
+        if kept.waits[at].dead {
+            return Vec::new();
+        }
+        kept.waits[at].dead = true;
+        vec![format!("{} isn't green: its round failed", short(head))]
     });
 }
 
@@ -313,270 +557,12 @@ pub fn newest(state: &State) -> Option<String> {
     let _one = writing();
     match Kept::read(state) {
         Ok(kept) => kept.green,
-        Err(error) => {
-            state.say(&error);
+        Err(why) => {
+            state.say(&format!("green.json can't be read: {why}"));
             None
         }
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::state::Scratch;
-
-    fn names(text: &str) -> Vec<String> {
-        text.split_whitespace().map(str::to_owned).collect()
-    }
-
-    /// What the net has said, as its log keeps it.
-    fn said(state: &State) -> String {
-        fs::read_to_string(state.root.join("logs/net.log")).unwrap_or_default()
-    }
-
-    #[test]
-    fn a_test_that_ends_before_its_round_does_is_counted_when_the_round_passes() {
-        // A test is handed as its round begins and runs beside it, so
-        // most pass before the round's last test: a wait begun only
-        // as the round passed would never hear them.
-        let state = Scratch::named("green-heard-first");
-        handed(&state, "h", &names("vm-long vm-longer"));
-        heard(&state, "h", "vm-long", Came::Passed);
-        heard(&state, "h", "vm-longer", Came::Passed);
-        assert_eq!(
-            (newest(&state), said(&state).contains("green")),
-            (None, false),
-            "a head was green by the tests behind its round before the round passed"
-        );
-        passed_round(&state, "h", &names("vm-long vm-longer"));
-        let log = said(&state);
-        assert_eq!(
-            (
-                newest(&state),
-                log.contains(
-                    "h is green: its round passed, and what ran long behind it passed there \
-                     too: vm-long, vm-longer"
-                )
-            ),
-            (Some("h".to_owned()), true),
-            "a round that passed after the tests behind it did left its head unsaid: {log}"
-        );
-    }
-
-    #[test]
-    fn a_head_waits_on_every_test_behind_its_round() {
-        let state = Scratch::named("green-waits-on-each");
-        handed(&state, "h", &names("vm-long vm-longer"));
-        passed_round(&state, "h", &names("vm-long vm-longer"));
-        heard(&state, "h", "vm-long", Came::Passed);
-        assert_eq!(
-            newest(&state),
-            None,
-            "a head was green with one of the two tests behind its round still to end"
-        );
-        heard(&state, "h", "vm-longer", Came::Passed);
-        assert_eq!(
-            newest(&state),
-            Some("h".to_owned()),
-            "a head whose round and both tests behind it passed wasn't kept as green"
-        );
-    }
-
-    #[test]
-    fn a_test_that_fails_behind_a_round_still_going_leaves_its_head_never_green() {
-        let state = Scratch::named("green-failed-first");
-        handed(&state, "h", &names("vm-long vm-longer"));
-        heard(&state, "h", "vm-long", Came::Failed);
-        passed_round(&state, "h", &names("vm-long vm-longer"));
-        heard(&state, "h", "vm-longer", Came::Passed);
-        let log = said(&state);
-        assert_eq!(
-            (
-                newest(&state),
-                log.matches("h isn't green: vm-long failed there twice")
-                    .count(),
-                log.contains("is green")
-            ),
-            (None, 1, false),
-            "a head where a test failed behind its round went green once the round and the \
-             other test passed, or its failure wasn't said once: {log}"
-        );
-    }
-
-    #[test]
-    fn an_older_heads_test_changes_nothing_once_a_newer_head_is_green() {
-        let state = Scratch::named("green-older-after-newer");
-        handed(&state, "old", &names("vm-long"));
-        passed_round(&state, "old", &names("vm-long"));
-        handed(&state, "new", &names("vm-long"));
-        passed_round(&state, "new", &names("vm-long"));
-        heard(&state, "new", "vm-long", Came::Passed);
-        heard(&state, "old", "vm-long", Came::Passed);
-        heard(&state, "old", "vm-long", Came::Failed);
-        let log = said(&state);
-        assert_eq!(
-            (
-                newest(&state),
-                log.contains("old is"),
-                log.contains("old isn't")
-            ),
-            (Some("new".to_owned()), false, false),
-            "a test that ended at an older head moved or unsaid the newer head's green: {log}"
-        );
-    }
-
-    #[test]
-    fn an_older_head_that_ends_first_is_green_until_the_newer_one_is() {
-        let state = Scratch::named("green-older-first");
-        handed(&state, "old", &names("vm-long"));
-        passed_round(&state, "old", &names("vm-long"));
-        handed(&state, "new", &names("vm-long"));
-        passed_round(&state, "new", &names("vm-long"));
-        heard(&state, "old", "vm-long", Came::Passed);
-        assert_eq!(
-            newest(&state),
-            Some("old".to_owned()),
-            "an older head whose test passed while a newer head's still ran wasn't green"
-        );
-        heard(&state, "new", "vm-long", Came::Passed);
-        assert_eq!(
-            newest(&state),
-            Some("new".to_owned()),
-            "a newer head whose test passed after an older head went green wasn't green"
-        );
-    }
-
-    #[test]
-    fn a_round_that_fails_ends_the_wait_on_its_head() {
-        let state = Scratch::named("green-round-failed-unit");
-        passed_round(&state, "before", &[]);
-        handed(&state, "h", &names("vm-long"));
-        failed_round(&state, "h");
-        heard(&state, "h", "vm-long", Came::Passed);
-        assert_eq!(
-            newest(&state),
-            Some("before".to_owned()),
-            "a head whose round failed went green, or the green before it was lost"
-        );
-    }
-
-    #[test]
-    fn a_head_isnt_green_while_a_hold_stands_on_a_test() {
-        // A held test runs again only where a head moves what it is
-        // built from, so a round passes at a head that is as broken
-        // as the one the test failed at.
-        let state = Scratch::named("green-held");
-        passed_round(&state, "before", &[]);
-        state
-            .set_holds(vec![json!({ "test": "vm-held", "commit": "g" })])
-            .unwrap();
-        passed_round(&state, "h", &[]);
-        handed(&state, "i", &names("vm-long"));
-        heard(&state, "i", "vm-long", Came::Passed);
-        passed_round(&state, "i", &names("vm-long"));
-        let log = said(&state);
-        let not = "but a hold stands on vm-held, which failed at a head before it and hasn't \
-                   passed since";
-        assert_eq!(
-            (
-                newest(&state),
-                log.contains(&format!(
-                    "h isn't green: its round passed, and nothing ran behind it, {not}"
-                )),
-                log.contains(&format!(
-                    "i isn't green: its round passed, and what ran long behind it passed \
-                     there too: vm-long, {not}"
-                )),
-            ),
-            (Some("before".to_owned()), true, true),
-            "a head whose round passed over a held test went green, or wasn't said not to \
-             be: {log}"
-        );
-        state.set_holds(Vec::new()).unwrap();
-        passed_round(&state, "j", &[]);
-        assert_eq!(
-            newest(&state),
-            Some("j".to_owned()),
-            "a head whose round passed once the hold was gone wasn't green"
-        );
-    }
-
-    #[test]
-    fn a_round_begun_again_at_its_head_waits_on_what_both_handed() {
-        // A round no builder took a test of is begun again at its
-        // head, and hands only what is still to run there.
-        let state = Scratch::named("green-begun-again");
-        handed(&state, "h", &names("vm-long"));
-        handed(&state, "h", &names("vm-longer"));
-        passed_round(&state, "h", &names("vm-longer"));
-        heard(&state, "h", "vm-longer", Came::Passed);
-        assert_eq!(
-            newest(&state),
-            None,
-            "a head was green with a test its first round handed still to end"
-        );
-        heard(&state, "h", "vm-long", Came::Passed);
-        let log = said(&state);
-        assert_eq!(
-            (
-                newest(&state),
-                log.contains("passed there too: vm-long, vm-longer")
-            ),
-            (Some("h".to_owned()), true),
-            "a head whose two rounds' tests passed wasn't green, or named one alone: {log}"
-        );
-    }
-
-    #[test]
-    fn a_round_begun_again_where_a_test_failed_behind_it_leaves_the_head_not_green() {
-        let state = Scratch::named("green-begun-again-failed");
-        handed(&state, "h", &names("vm-long vm-longer"));
-        heard(&state, "h", "vm-long", Came::Stalled);
-        handed(&state, "h", &names("vm-longer"));
-        heard(&state, "h", "vm-longer", Came::Passed);
-        passed_round(&state, "h", &names("vm-longer"));
-        passed_round(&state, "h", &[]);
-        let log = said(&state);
-        assert_eq!(
-            (
-                newest(&state),
-                log.contains("h isn't green: vm-long stalled there twice behind its round"),
-                log.contains("is green")
-            ),
-            (None, true, false),
-            "a head where a test stalled behind its round went green by a round begun \
-             again there: {log}"
-        );
-    }
-
-    #[test]
-    fn only_the_newest_heads_are_waited_on() {
-        let state = Scratch::named("green-aged-out");
-        for round in 0..=KEPT {
-            handed(&state, &format!("h{round}"), &names("vm-long"));
-        }
-        passed_round(&state, "h0", &names("vm-long"));
-        heard(&state, "h0", "vm-long", Came::Passed);
-        assert_eq!(
-            newest(&state),
-            None,
-            "a head {KEPT} rounds back was still waited on, and went green"
-        );
-    }
-
-    #[test]
-    fn a_file_that_cant_be_read_is_said_and_stops_nothing() {
-        let state = Scratch::named("green-unread");
-        fs::write(state.root.join("green.json"), "{ not json").unwrap();
-        passed_round(&state, "h", &[]);
-        let log = said(&state);
-        assert_eq!(
-            (
-                newest(&state),
-                log.contains("which head is green wasn't kept")
-            ),
-            (None, true),
-            "a green.json that can't be read was written over or went unsaid: {log}"
-        );
-    }
-}
+mod tests;

@@ -37,7 +37,7 @@ use serde_json::json;
 
 use super::settling::{Job, Settler};
 use super::{
-    Outcome, World, attempt, failed_while_held, listed_on_main, newest_known, owner_of, stalled,
+    Outcome, World, attempt, failed_twice, listed_on_main, newest_known, owner_of, stalled,
 };
 use crate::green::Came;
 use crate::state::{State, now, short};
@@ -133,19 +133,30 @@ pub fn hand(
     (behind, ran)
 }
 
-/// Say that the round at `head` passed, with `behind` handed to run
-/// behind it and `elsewhere` as [`said`] has it, and then whether the
-/// head is green by it (`green.rs`).
-pub fn passed_round(state: &State, head: &str, behind: &[String], elsewhere: &[(String, String)]) {
-    state.say(&said(head, behind, elsewhere));
-    crate::green::passed_round(state, head, behind);
+/// Say that the round at `head` passed, having run `ran` itself with
+/// `behind` handed to run behind it, and then what that makes of the
+/// head's being green (`green.rs`). A test main keeps out at the
+/// head, or that is a check there no more, can't be broken there;
+/// where the checks can't be asked, it is taken to be one still.
+pub fn passed_round(
+    (world, state): (&dyn World, &State),
+    head: &str,
+    (behind, ran): (&[String], &[String]),
+) {
+    state.say(&said(head, behind, &world.elsewhere(head)));
+    let kept_out = world.quarantined(head);
+    let gone = |test: &str| {
+        kept_out.iter().any(|kept| kept == test) || world.has_check(head, test) == Ok(false)
+    };
+    crate::green::passed_round(state, head, (behind, ran), &gone);
 }
 
 /// What a round that passed at `head` says, naming each test that goes
 /// on behind it, and each of `elsewhere`, its tests with a pass counted
 /// from another machine, with the machine (`elsewhere.rs`). With tests
-/// behind it the line says the head isn't green yet: until 14 December
-/// it said only that they went on, and was read as a green (`green.rs`).
+/// behind it the line says the head isn't said green yet: until 14
+/// December it said only that they went on, and was read as a green
+/// (`green.rs`).
 pub fn said(head: &str, behind: &[String], elsewhere: &[(String, String)]) -> String {
     let passed = format!("{} passed every check it changed", short(head));
     let elsewhere = crate::elsewhere::said(elsewhere);
@@ -153,8 +164,8 @@ pub fn said(head: &str, behind: &[String], elsewhere: &[(String, String)]) -> St
         return passed + &elsewhere;
     }
     format!(
-        "{passed} in the round, and isn't green until these, which run long behind it, \
-         pass there too: {}{elsewhere}",
+        "{passed} in the round, and isn't said green before these, which run long behind \
+         it, end there: {}{elsewhere}",
         behind.join(", ")
     )
 }
@@ -207,12 +218,17 @@ pub fn run(
     let listed = |commit: &str| world.quarantined(commit).iter().any(|kept| kept == test);
     let kept_out = || listed(head) || newest_known(world).is_some_and(|newest| listed(&newest));
     let owner = || owner_of(world, base, head, test, beside);
-    let done = match outcome {
+    // A pass on a second run counts for its head as a first does.
+    if outcome == Outcome::Flaky {
+        crate::green::heard(state, head, test, Came::Passed);
+    }
+    match outcome {
         Outcome::Passed => {
             let elsewhere = world.elsewhere(head);
             let on = elsewhere.iter().find(|(ran, _)| ran == test);
             let on = on.map(|(_, machine)| machine.as_str());
             state.say(&passed(state, test, (base, head), on));
+            crate::green::heard(state, head, test, Came::Passed);
             // A hold made since the test was handed is cleared as a
             // round's own pass clears one.
             if state.hold_of(test).is_some() {
@@ -240,6 +256,7 @@ pub fn run(
             owner: owner(),
         }),
         Outcome::Failed if kept_out() => {
+            crate::green::heard(state, head, test, Came::KeptOut);
             state.find(&json!({
                 "kind": "failed-in-quarantine",
                 "test": test,
@@ -254,41 +271,19 @@ pub fn run(
         // otherwise the merge since `base` that broke it is searched
         // for, held and told, by the search handed on.
         Outcome::Failed => {
-            failed_while_held(state, settler, test, head)?;
+            failed_twice(state, settler, test, head)?;
             if listed_on_main(world, head, test) || settler.held_for(test) {
-                settler.trailed(test)
-            } else {
-                settler.hand_on(Job::Search {
-                    base: base.to_owned(),
-                    head: head.to_owned(),
-                    test: test.to_owned(),
-                })
+                return settler.trailed(test);
             }
+            settler.hand_on(Job::Search {
+                base: base.to_owned(),
+                head: head.to_owned(),
+                test: test.to_owned(),
+            })
         }
         Outcome::Stalled => {
             stalled(state, head, test, owner())?;
             settler.trailed(test)
         }
-    };
-    // After the test's own line, so a head is said green below the
-    // pass that made it so.
-    if let Some(came) = came(outcome, &kept_out) {
-        crate::green::heard(state, head, test, came);
-    }
-    done
-}
-
-/// How a test that ended as `outcome` behind its round counts toward
-/// its head being green: as it would have counted in the round, where
-/// a second run that passes is a pass and a failure of a test main
-/// keeps out (`kept_out`) fails nothing. None where no builder took
-/// it, which leaves it to the next round's head.
-fn came(outcome: Outcome, kept_out: &dyn Fn() -> bool) -> Option<Came> {
-    match outcome {
-        Outcome::Passed | Outcome::Flaky => Some(Came::Passed),
-        Outcome::Failed if kept_out() => Some(Came::Passed),
-        Outcome::Failed => Some(Came::Failed),
-        Outcome::Stalled => Some(Came::Stalled),
-        Outcome::Unsent => None,
     }
 }

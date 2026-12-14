@@ -1647,7 +1647,7 @@ pub fn round_beside(
             // heard, and the holds the round began with missed it.
             Outcome::Failed => {
                 failed = true;
-                failed_while_held(state, settler, test, &head)?;
+                failed_twice(state, settler, test, &head)?;
             }
             Outcome::Unsent => unfinished = true,
             // A test that stalls twice at the head is held like one that
@@ -1675,7 +1675,7 @@ pub fn round_beside(
         return Ok(Round::Failed(head));
     }
     state.set_heads(&head, &head)?;
-    trailing::passed_round(state, &head, &behind, &world.elsewhere(&head));
+    trailing::passed_round((world, state), &head, (&behind, &ran));
     Ok(Round::Passed(head))
 }
 
@@ -2197,6 +2197,14 @@ fn clear_what_mended(
     Ok(state.holds())
 }
 
+/// `test` failed twice at `head`, in its round or behind it: it is
+/// broken there by what the net says of a green head (`green.rs`), and
+/// the failure is written to a hold that stands on it.
+fn failed_twice(state: &State, settler: &Settler, test: &str, head: &str) -> Result<(), String> {
+    crate::green::broke(state, head, test, crate::green::Broke::Failed);
+    failed_while_held(state, settler, test, head)
+}
+
 /// Write down that `test` failed again at a round's `head`, where a
 /// hold stands on it. The round waits on no settle's write for this,
 /// half an hour or more at most heads a hold stands at. It guards
@@ -2358,8 +2366,11 @@ fn listed_by_subtests_on_main(world: &dyn World, test: &str, failing: &BTreeSet<
     })
 }
 
-/// Tell `test`'s owner that it stalled twice at `head`.
+/// Tell `test`'s owner that it stalled twice at `head`, where it is
+/// broken by what the net says of a green head (`green.rs`): a stall
+/// makes no hold, so nothing else keeps it past its round.
 fn stalled(state: &State, head: &str, test: &str, owner: Option<u64>) -> Result<(), String> {
+    crate::green::broke(state, head, test, crate::green::Broke::Stalled);
     state.find(&json!({
         "kind": "stalled",
         "test": test,
@@ -6281,8 +6292,8 @@ mod tests {
         let log = said(&state);
         assert!(
             log.contains(
-                "h passed every check it changed in the round, and isn't green until these, \
-                 which run long behind it, pass there too: vm-long"
+                "h passed every check it changed in the round, and isn't said green before \
+                 these, which run long behind it, end there: vm-long"
             ) && log.contains("vm-long passed at h, behind its round"),
             "a round that left a test behind didn't say which, or its pass wasn't said: {log}"
         );
@@ -6319,7 +6330,7 @@ mod tests {
         let log = said(&state);
         assert!(
             log.contains(
-                "pass there too: vm-long; a pass of these was counted from another machine: \
+                "end there: vm-long; a pass of these was counted from another machine: \
                  vm-a on one, vm-long on two"
             ),
             "the round's line doesn't name the machines its runs were counted from, or names \
@@ -6481,7 +6492,7 @@ mod tests {
         assert_eq!(
             (
                 green(&state),
-                log.contains("h isn't green: vm-long failed there twice behind its round")
+                log.contains("h isn't green: vm-long failed there twice")
             ),
             (serde_json::Value::Null, true),
             "a head where a test failed twice behind its round was kept as green, or \
@@ -6496,7 +6507,7 @@ mod tests {
         assert_eq!(
             (
                 green(&state),
-                log.contains("h isn't green: vm-long stalled there twice behind its round")
+                log.contains("h isn't green: vm-long stalled there twice")
             ),
             (serde_json::Value::Null, true),
             "a head where a test stalled twice behind its round was kept as green, or \
@@ -6547,6 +6558,74 @@ mod tests {
             "a head whose one test behind its round passed on a second run wasn't kept as \
              green: {}",
             said(&state)
+        );
+    }
+
+    #[test]
+    fn a_run_behind_its_round_no_builder_took_leaves_its_head_unsaid() {
+        // Its job goes to the next round's head, so nothing is heard
+        // of the test at this one.
+        let state = long("green-unsent-behind");
+        let world = long_at("h").exits("h", "vm-long", &[UNSENT]);
+        let settler = Settler::new(&world, &state);
+        round_beside(&world, &state, "s", &settler).unwrap();
+        settled(&settler);
+        let log = said(&state);
+        assert_eq!(
+            (
+                green(&state),
+                log.contains("is green"),
+                log.contains("isn't green")
+            ),
+            (serde_json::Value::Null, false, false),
+            "a head was said green, or not green, by a run no builder took: {log}"
+        );
+    }
+
+    #[test]
+    fn a_test_that_fails_in_its_round_keeps_the_next_head_from_green_until_it_runs() {
+        // A round runs only what its head moved, so the round after
+        // one that failed can pass at a head as broken.
+        let state = state("green-broke-in-round");
+        let world = Stand {
+            head: "g".into(),
+            merges: names("g"),
+            changed: changed("vm-a"),
+            ..Stand::default()
+        }
+        .exits("g", "vm-a", &[1, 1]);
+        let settler = Settler::new(&world, &state);
+        let failed = round_beside(&world, &state, "s", &settler);
+        settled(&settler);
+        let world = Stand {
+            head: "j".into(),
+            merges: names("j"),
+            changed: changed("vm-b"),
+            ..Stand::default()
+        };
+        let settler = Settler::new(&world, &state);
+        let passed = round_beside(&world, &state, "g", &settler);
+        let log = said(&state);
+        assert_eq!(
+            (
+                (failed, passed),
+                green(&state),
+                log.matches("g isn't green").count(),
+                log.contains("g isn't green: vm-a failed there twice"),
+                log.contains(
+                    "j isn't green: its round passed without running what is broken and \
+                     hasn't passed since: vm-a (failed twice at g)"
+                )
+            ),
+            (
+                (Ok(Round::Failed("g".into())), Ok(Round::Passed("j".into()))),
+                serde_json::Value::Null,
+                1,
+                true,
+                true
+            ),
+            "a head whose round didn't run a test that failed in the round before was \
+             green, or the failure wasn't said once of its own head: {log}"
         );
     }
 
@@ -12806,6 +12885,17 @@ mod tests {
             said(&state).contains("gate-with-a-long-name-16 is no check there"),
             "the refusal wasn't said with the checks' names: {}",
             said(&state)
+        );
+        // No test failed there, so the round's own word is the one
+        // that says its head isn't green.
+        let log = said(&state);
+        assert_eq!(
+            (
+                log.matches("h isn't green: its round failed").count(),
+                log.contains("is green:")
+            ),
+            (1, false),
+            "a head its folder's gate refused was said green, or not said once: {log}"
         );
     }
 
