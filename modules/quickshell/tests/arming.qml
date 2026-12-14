@@ -302,10 +302,23 @@ QtObject {
             Arming.clickAct({ gone: true, held: true, arming: true, ends: true }), "ran");
         expect("and any other is run", Arming.clickAct({}), "ran");
         // A click chose its row by pointing at it, so it's never a Return
-        // typed after a name: it gives no answer, doubles no landing, and
-        // neither steps in nor lands first, whatever the caller says of those.
-        expect("a click reads nothing of the field's Return",
-            Arming.clickAct({ asking: true, landed: true, steps: true, lands: true }), "ran");
+        // typed after a name: it gives no answer, doubles no landing and
+        // lands nowhere first, whatever the caller says of those.
+        expect("a click reads nothing of the find's Return",
+            Arming.clickAct({ asking: true, landed: true, lands: true }), "ran");
+        // Yet a thing Return only steps into, from the find and from normal
+        // alike, as a network or a device, is stepped into by a click too.
+        // Its own row's run is its first act, so a click on a joined
+        // network's row left it, where one on Disconnect It inside only
+        // wrote the line (a council, 2026-12-14).
+        expect("a click on a thing Return steps into steps in",
+            Arming.clickAct({ steps: true }), "entered");
+        expect("one that arms is armed before it's stepped into",
+            Arming.clickAct({ arming: true, steps: true }), "arming");
+        expect("a held one is held before it's stepped into",
+            Arming.clickAct({ held: true, steps: true }), "held");
+        expect("and a gone one is only run",
+            Arming.clickAct({ gone: true, steps: true }), "ran");
 
         for (const failure of failures)
             console.warn(`FAIL ${failure}`);
