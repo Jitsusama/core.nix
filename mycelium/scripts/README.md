@@ -617,10 +617,10 @@ Programs run beside the repository rather than built into the command:
   for less than the bound, run beside them
 - `writers-gate-stale-test.sh`: its cases of a build that built
   nothing of the tree, of a program named to cargo as its compiler
-  and of a value said in the log that holds a line of its own, the
-  stand-in cargo saying at a build what a case orders in place of
-  the crate compiled and keeping each such name it held, run beside
-  them
+  and of a value or an address said in the log that holds a line of
+  its own or a byte that is no plain one, the stand-in cargo saying
+  at a build what a case orders in place of the crate compiled and
+  keeping each such name it held, run beside them
 - `writers-gate-pins-test.sh`: its cases of what a head's red-first
   reads ahead of a build, the head's own red-first a stand-in that
   says and ends as a case orders, run beside them
