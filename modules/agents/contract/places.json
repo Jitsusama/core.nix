@@ -4782,12 +4782,10 @@
           "words": true
         },
         {
-          "at": {
-            "as": "clock",
-            "at": 1797249120000
-          },
+          "as": "moment",
+          "at": 1797249120000,
           "name": "Its Answer",
-          "said": "Yes, to the north mark.",
+          "said": "Yes, to the north mark. · {time}",
           "words": true
         },
         {

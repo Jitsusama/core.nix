@@ -430,13 +430,21 @@ fn a_drawer_leads_with_what_he_asked_and_its_answer_and_names_one_unread() {
     };
     let talk = [
         (json!("You Asked"), json!("is the kelp bed charted?")),
-        (json!("Its Answer"), json!("Yes, to the north mark.")),
+        (
+            json!("Its Answer"),
+            json!("Yes, to the north mark. \u{b7} {time}"),
+        ),
     ];
     let unread = drawn(&contract::inputs());
     assert_eq!(
         led(&unread),
         talk,
         "what he asked and its answer lead its facts"
+    );
+    assert_eq!(
+        (&unread["facts"][1]["as"], &unread["facts"][1]["at"]),
+        (&json!("moment"), &json!(1_797_249_120_000_i64)),
+        "and the answer says when it came, for the shell to word"
     );
     assert_eq!(
         unread["reads"], "talk-1797249000000",
@@ -478,7 +486,7 @@ fn a_talk_still_on_its_way_says_how_far_it_has_come_on_its_row_and_in_its_drawer
         led,
         [
             (&json!("You Asked"), &json!("is the kelp bed charted?")),
-            (&json!("How It Went"), &json!("reading"))
+            (&json!("How It Went"), &json!("reading \u{b7} {time}"))
         ],
         "what he asked leads its facts with how far it has come: {drawer}"
     );

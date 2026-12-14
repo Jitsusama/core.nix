@@ -887,13 +887,27 @@ fn led(realm: &Realm, address: &str) -> Option<ready::Made> {
 }
 
 /// A fact of the session's drawer as the mycelium's places say one: its
-/// name and what it says, the rest as it was.
+/// name and what it says, the rest as it was. One that says when, as an
+/// answer does when it came, says it after its words as a place's item
+/// says a time: `{time}` where the shell words it, as a moment, so when
+/// it came is still read where today's drawer said it.
 fn fact(mut fact: Value) -> Value {
     if let Some(said) = fact.as_object_mut() {
         for (old, new) in [("label", "name"), ("value", "said")] {
             if let Some(held) = said.remove(old) {
                 said.insert(new.to_owned(), held);
             }
+        }
+        if let Some(at) = said.remove("at").and_then(|time| time["at"].as_i64()) {
+            let words = said.get("said").and_then(Value::as_str).unwrap_or("");
+            let timed = if words.is_empty() {
+                "{time}".to_owned()
+            } else {
+                format!("{words} \u{b7} {{time}}")
+            };
+            said.insert("said".to_owned(), json!(timed));
+            said.insert("at".to_owned(), json!(at));
+            said.insert("as".to_owned(), json!("moment"));
         }
     }
     fact
