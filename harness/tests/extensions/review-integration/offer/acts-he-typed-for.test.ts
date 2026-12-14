@@ -287,7 +287,11 @@ describe("an act on another's change that the person typed for", () => {
 		const { hears, offer } = over("morgan", "morgan", MOSTLY_TESTS);
 		hears("take it out of draft");
 
-		expect(await offer({ action: "ready" })).not.toContain("Say why");
+		const marked = await offer({ action: "ready" });
+
+		expect(marked).not.toContain("Say why");
+		expect(marked).toContain("is now ready for review");
+		expect(marked).toContain("size: ");
 	});
 });
 

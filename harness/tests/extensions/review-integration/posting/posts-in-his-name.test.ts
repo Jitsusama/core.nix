@@ -399,6 +399,7 @@ describe("a change whose host won't say who is signed in", () => {
 
 		expect(seen).toContain("host didn't say who is signed in");
 		expect(said).toMatch(/^⊘ This change's host didn't say who is signed in/);
+		expect(said).toContain(NOT_POSTED);
 		expect(stub.commands.filter(isPost)).toEqual([]);
 	});
 });
@@ -424,6 +425,11 @@ describe("a comment that queues a merge, on a change by an author he listed", ()
 	it("is not weighed in a batch beside a loose comment, which is refused first, and none of the batch is sent", async () => {
 		listing([{ author: "robin" }]);
 		const { call, posts } = over("robin");
+		const told: string[] = [];
+		const window = {
+			...GATED,
+			ui: { notify: (line: string) => void told.push(line) },
+		};
 
 		const refused = await call(
 			"review_say",
@@ -433,18 +439,19 @@ describe("a comment that queues a merge, on a change by an author he listed", ()
 					{ action: "comment", body: "/merge" },
 				],
 			},
-			GATED,
+			window,
 		);
 
-		// No row is laid for a merge whose batch can't go as written.
+		// No row is laid for a merge whose batch can't go as written, so
+		// the person is told of nothing held.
+		expect(told).toEqual([]);
 		expect(refused).toMatch(/^⊘ No top-level comment/);
-		expect(refused).not.toContain("Held for");
 		expect(posts()).toBe(0);
 	});
 
 	it("is not posted in a batch beside an answer either, and none of the batch is sent", async () => {
 		listing([{ author: "robin" }]);
-		const { call, posts } = over("robin");
+		const { call, posts } = over("robin", "joel", THREADS);
 
 		const refused = await call(
 			"review_say",
