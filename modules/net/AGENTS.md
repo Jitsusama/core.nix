@@ -359,7 +359,7 @@ devices stay.
 
 ## The TV's Remote
 
-`net devices NAME press KEY`, `net devices NAME apps` and
+`net devices NAME press KEY`, `net devices NAME apps [open|close APP]` and
 `net devices NAME wake` (`src/television/`) act on a device the record names a television, or
 one whose hardware address has a kept file, since a TV in standby says
 nothing on its page and the daemon may have started since it last did.
@@ -368,9 +368,10 @@ an agent asked to presses a key. A key goes to the TV's first IPv4
 address in the record. They answer `net.pressed/1` (`device`, `key`,
 `allowed_now`), `net.apps/1` (`device`, `apps` with `id`, `name`,
 `running` and `on_screen`, and `unsaid`, how many of the apps net
-knows the TV didn't say either way of) and `net.woken/1` (`device`,
-`heard`) under
-`--json`.
+knows the TV didn't say either way of), `net.opened/1` and
+`net.closed/1` (`device`, `app`, its id, `name`, `already`, whether it
+stood as asked so nothing was sent, and `settled`, whether it stands so
+now) and `net.woken/1` (`device`, `heard`) under `--json`.
 
 - Keys go over `wss://` on 8002 to `samsung.remote.control`, the only way
   a TV saying `TokenAuthSupport` takes them. Only the fourteen words in
@@ -410,8 +411,18 @@ knows the TV didn't say either way of) and `net.woken/1` (`device`,
   says how many it didn't say either way of, refused, cut short or not
   reached in time. Away from home nothing is asked. They're said with
   the app on screen first, then those running, then the rest by name.
-  An app not in the list isn't found, and opening or closing one isn't
-  offered yet.
+  An app not in the list isn't found.
+- `apps open APP` and `apps close APP` (`television/open.rs`) take no
+  channel and no Allow either: the same page opens its app on a POST and
+  closes it on a DELETE. The app is named by its name, in any case, or
+  its id, and looked for among those the TV says it has, listed as
+  above, so only an id it owns to is sent. One already on screen, or
+  not running, is said so with nothing sent. After the act its page is
+  read every half second until it's on screen, or no longer running,
+  or ten seconds pass, which is said as the TV taking it with the app
+  not yet standing so, since an app can be slow to start. A 404 is the
+  app gone since the list; any other status is the TV refusing. Away
+  from home nothing is asked or sent.
 - The TV's certificate is self-signed, so it's pinned on first use by
   its SHA-256 and any other is refused (`NotTheTv`), rather than any
   certificate being trusted each time. A reset TV shows a new one; the
