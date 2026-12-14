@@ -194,9 +194,19 @@ ShellRoot {
             held = held.concat([{ row: row }]);
         }
 
-        // No frame is drawn here, so what waits on one runs at once.
+        // No frame is drawn here, so what waits on one runs at once, but where a case draws
+        // each frame itself (`framing`), as the one that paces a cell's acts made ahead.
+        property bool framing: false
+        readonly property var framed: []
         function afterFrame(then) {
-            then();
+            if (framing)
+                framed.push(then);
+            else
+                then();
+        }
+        function frame() {
+            for (const then of framed.splice(0))
+                then();
         }
 
         function oneJump(walk) {
@@ -403,8 +413,35 @@ ShellRoot {
         root.away = false;
         root.cellsRow = cells;
         root.waiting = "Cells' rows";
+        theLauncher.framing = true;
         theLauncher.held = [{ row: { key: "collection:agents" } }];
         theLauncher.enter(cells);
+    }
+
+    // A cell's acts are made ahead a few cells a frame, so a step into a lens of fifty makes
+    // none of their five hundred rows in the frame that follows it, and only for a place he
+    // holds. Every cell here serves Talk, made by nothing but its acts, The Void's apart.
+    function paced() {
+        const talks = () => made.filter(one => one.startsWith("verb:agent:talk ")).length;
+        const early = talks();
+        const each = [];
+        const drawn = () => {
+            theLauncher.frame();
+            each.push(talks() - early);
+        };
+        const held = theLauncher.held;
+        places.actsEachFrame = 2;
+        drawn();
+        theLauncher.held = [held[0]];
+        drawn();
+        theLauncher.held = held;
+        // Bounded, so acts that asked a frame for ever would fail here and not hang.
+        const most = 12;
+        while (theLauncher.framed.length > 0 && each.length < most)
+            drawn();
+        Expect.same("a frame makes two cells' acts, none while Cells isn't held, and the "
+            + "seven take four frames", each, [2, 2, 4, 6, 7]);
+        theLauncher.framing = false;
     }
 
     // Cells, watched once its step is held: its cells, then the counts.
@@ -415,6 +452,13 @@ ShellRoot {
         const rows = root.cellsRow.verbs();
         if (rows.length < 14)
             return;
+        if (theLauncher.framing) {
+            if (theLauncher.framed.length === 0) {
+                root.waiting = "Cells' rows, a frame asked for to make their acts in";
+                return;
+            }
+            paced();
+        }
         // A cell's acts are made ahead of the arrow that would land on its row, a turn after
         // the rows of the place held: Talk is no cell's Return here but The Void's, so Tide
         // Tables' is made by nothing but its acts.
