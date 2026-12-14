@@ -318,9 +318,17 @@ gate alone writes there, and to the base the log names: where main's
 `harness` folder is no longer that base's, the pass is refused
 (`tools/merge-net/src/ready/harness.rs`). That gate runs the head's folder
 as it stands and merges nothing, so where main has moved `harness/` since
-the head left it, the head is refused before any folder is read and told to
-be made again on main. A head that owes both gates hears of both in one
-ask. Three changes that gate refuses before it judges anything have no pass
+the head left it, its pass alone lets it by no more. It merges where a kept
+run told `MERGED=1` (`harness/scripts/hgate-run.sh`) passed main's rules
+over the folder git makes of the two, its `out` named by
+`HARNESS_MERGED_OUT` beside the pass's folder: the two moved no path of
+`harness/` both, and the run's `merged-HEAD8.log` names the head, a main
+whose `harness` is main's still, that folder, and main's copy of the rules
+(`tools/merge-net/src/ready/harness/merged.rs`). With no such run it is
+refused before any pass is read and told to be made again on main. What
+neither run weighs, the tests one side's change reaches through a file the
+other moved, the net runs after the merge. A head that owes both gates
+hears of both in one ask. Three changes that gate refuses before it judges anything have no pass
 to show, and `ready` refuses each outright: an entry
 at the top named as the folder is but for case and a `node_modules` at the
 top in any case never land, and a `.gitattributes` at the top in any case,

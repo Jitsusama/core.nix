@@ -41,9 +41,12 @@
 //! The gate runs the head's folder as it stands and merges nothing,
 //! so a head behind a main that moved `harness/` after the head left
 //! it would land a folder git made of the two, which no gate ran.
-//! Such a head is refused before any folder is read, and told to be
-//! made again on main: where the commit the head left main at has
-//! another `harness` than main's, no pass at that head lets it by.
+//! Where the commit the head left main at has another `harness` than
+//! main's, no pass at that head lets it by alone. It merges where a
+//! kept run weighed the folder git makes of the two by main's rules
+//! as well (`harness/merged.rs`), and its pass is then read over
+//! whichever base it named. With no such run it is refused before
+//! any folder of a pass is read, and told to be made again on main.
 //!
 //! The two gates leave files of the same names, so the log is held to
 //! the line the harness's gate alone writes of what it judged. A
@@ -64,8 +67,8 @@
 //! Nothing signs the folder. It keeps a writer from forgetting the
 //! gate, not from writing the log by hand.
 
-use std::ffi::OsStr;
-use std::path::Path;
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
 
 use super::writers::{Left, left_in, own_run};
 use crate::state::short;
@@ -83,6 +86,16 @@ pub(super) const JUDGES: &str = "the folder harness, judged";
 
 /// The gate's own text, as the tree keeps it.
 const PROGRAM: &str = "harness/scripts/merge-gate.sh";
+
+pub mod merged;
+
+/// What is asked of main since a head left it: whether main has the
+/// `harness` folder it had then, and, where it hasn't, whether a
+/// merged run lets the head by all the same.
+pub type Since<'a> = (
+    &'a dyn Fn() -> Result<(), String>,
+    &'a dyn Fn() -> Result<String, merged::Unweighed>,
+);
 
 /// The entry at the top of a tree that `file` lies in, or is.
 fn top(file: &str) -> &str {
@@ -227,12 +240,14 @@ fn refusal(commit: &str, moved: &str, why: &str) -> String {
 /// folder `named` and what `stands` says of its run's base: what is
 /// told of a pass that stands, nothing where none is
 /// asked, and the refusal where one is owed or where no pass could
-/// let the change by.
+/// let the change by. A head main moved the harness under is let by
+/// where a merged run is `weighed` to, and its pass's base is then
+/// asked nothing.
 pub fn judged(
     commit: &str,
     files: &[String],
     named: Option<&Path>,
-    cut: &dyn Fn() -> Result<(), String>,
+    (cut, weighed): Since,
     stands: &dyn Fn(&str) -> Result<(), String>,
 ) -> Result<Option<String>, String> {
     if let Some(never) = barred(commit, files) {
@@ -241,13 +256,19 @@ pub fn judged(
     let Some(moved) = asked_of(files) else {
         return Ok(None);
     };
-    if let Err(why) = cut() {
-        return Err(format!(
-            "{} moves {}, which merges on the harness's gate passed at the head, and {why}",
-            short(commit),
-            super::plainly(moved)
-        ));
-    }
+    let over = match cut().map_err(|why| (why, weighed())) {
+        Ok(()) => None,
+        Err((_, Ok(over))) => Some(over),
+        Err((why, Err(unweighed))) => {
+            return Err(format!(
+                "{} moves {}, which merges on the harness's gate passed at the head, and \
+                 {why}{}",
+                short(commit),
+                super::plainly(moved),
+                unweighed.said()
+            ));
+        }
+    };
     let Some(folder) = named else {
         return Err(refusal(
             commit,
@@ -257,13 +278,19 @@ pub fn judged(
     };
     let shown = super::plainly(&folder.display().to_string());
     let left = left_in(folder, commit);
-    match passed(commit, &left, stands) {
-        Ok(()) => Ok(Some(format!(
+    let based: &dyn Fn(&str) -> Result<(), String> =
+        if over.is_some() { &|_| Ok(()) } else { stands };
+    match (passed(commit, &left, based), over) {
+        (Ok(()), None) => Ok(Some(format!(
             "the harness's gate passed at {}, over a base whose {JUDGED}/ is main's still \
              ({shown}); that main's copy of the gate ran is its writer's word",
             short(commit)
         ))),
-        Err(wrong) => Err(refusal(
+        (Ok(()), Some(over)) => Ok(Some(format!(
+            "the harness's gate passed at {} ({shown}), and {over}",
+            short(commit)
+        ))),
+        (Err(wrong), _) => Err(refusal(
             commit,
             moved,
             &format!(
@@ -274,21 +301,28 @@ pub fn judged(
     }
 }
 
-/// [`judged`], of the folder `named` in this ask's environment and
-/// what git reads of `main` in the repository at `repo`.
+/// [`judged`], of the folders this ask's environment, `named`, names
+/// by the pass's word and the merged run's, and what git reads of
+/// `main` in the repository at `repo`. An empty word names no folder.
 pub fn here(
     repo: &Path,
     commit: &str,
     main: &str,
     files: &[String],
-    named: Option<&OsStr>,
+    named: &dyn Fn(&str) -> Option<OsString>,
 ) -> Result<Option<String>, String> {
-    let named = named.filter(|folder| !folder.is_empty()).map(Path::new);
+    let folder = |word: &str| {
+        named(word)
+            .filter(|folder| !folder.is_empty())
+            .map(PathBuf::from)
+    };
     judged(
         commit,
         files,
-        named,
-        &|| uncut(repo, commit, main),
+        folder(FOLDER).as_deref(),
+        (&|| uncut(repo, commit, main), &|| {
+            merged::lets(repo, commit, main, folder(merged::FOLDER).as_deref())
+        }),
         &|base| unmoved(repo, base, main),
     )
 }

@@ -263,10 +263,10 @@ fn gates(
     files: &[String],
     named: &dyn Fn(&str) -> Option<std::ffi::OsString>,
 ) -> [Result<Option<String>, String>; 6] {
-    let (writers, harness) = (named(super::writers::FOLDER), named(super::harness::FOLDER));
+    let writers = named(super::writers::FOLDER);
     let mut gates = [
         super::writers::here(commit, main, files, writers.as_deref()),
-        super::harness::here(repo, commit, main, files, harness.as_deref()),
+        super::harness::here(repo, commit, main, files, named),
         super::lists::here(repo, commit, main, files),
         super::lists::rows::here(repo, commit, main),
         Ok(super::which::here(repo, commit, main, files)),
