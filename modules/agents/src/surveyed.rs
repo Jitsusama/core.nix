@@ -162,6 +162,7 @@ fn surveying_with<R>(realm: &Realm, closed: &[Value], read: impl FnOnce(&Survey)
         slices: &slices,
         rent: Rent::read(spend, realm.now_ms),
         rent_lapsed: Rent::lapsed(spend, realm.now_ms),
+        spend_read: inputs.spend.is_some(),
         spent: &|session| spent(spend, session),
         landed: &landed,
         acts_of: &|lead| acts_of(realm, lead),

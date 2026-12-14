@@ -615,7 +615,9 @@ network's Health.
 
 A network's page: AI Spend says what its cells spent today, summed over
 those spend-watch has a figure for, with its five costliest cells under
-it, each a figure `spend:cell:<ADDRESS>`; Footprint sums what its cells
+it, each a figure `spend:cell:<ADDRESS>`, none where spend-watch was
+read and says none of them, and "…" where its collection wasn't read
+at all, as the top's AI Spend says it; Footprint sums what its cells
 hold, as figures `footprint:processor` and `footprint:memory`, and
 says "…" while one of them is unread; Health says how many of its cells are stuck and how
 many of its machines are out of reach; its names are Name, Shape and
@@ -624,7 +626,9 @@ Last Changed; its one act is Map.
 A machine's page: AI Spend says its rent by the hour and today, as
 spend-watch's `rent` says them, then its cells' sum; a machine lent
 that rent doesn't list, or while rent is no reading of now, says "…",
-and one of Joel's own none. Under it stand rent's figures first, each
+and one of Joel's own none, or "…" too where spend-watch's collection
+wasn't read at all: none is a figure, said only of a day that was
+read. Under it stand rent's figures first, each
 only where rent says it: Rent (`spend:rent`, the rate an hour), Rent
 Today (`spend:rent-today`), Rent This Month (`spend:rent-month`),
 Rented Since (`spend:rented-since`, the cloud's making time as a

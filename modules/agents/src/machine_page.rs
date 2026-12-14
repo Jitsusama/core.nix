@@ -124,6 +124,17 @@ impl<'s, 'a> Page<'s, 'a> {
         vec![said(self.spoken.word("agents/none"))]
     }
 
+    /// What AI Spend says with no figure to say: none where spend-watch
+    /// was read and says none, and unread where it wasn't, as the top's
+    /// AI Spend and a cell's do.
+    fn unspent(&self) -> Vec<Value> {
+        if self.survey.spend_read {
+            self.none()
+        } else {
+            vec![said(self.spoken.unread())]
+        }
+    }
+
     /// A figure under one of the page's parts.
     fn under(&self, parent: &str, id: &str, name: &str, value: &str) -> Row {
         let key = ready::key(&self.place, parent);
@@ -317,7 +328,7 @@ impl<'s, 'a> Page<'s, 'a> {
             ));
         }
         if side.is_empty() {
-            side = self.none();
+            side = self.unspent();
         }
         self.part("spend").side(side)
     }
@@ -850,6 +861,42 @@ mod tests {
             rent_rows(&made).len(),
             1,
             "and only whom it was made for stands"
+        );
+    }
+
+    #[test]
+    fn ai_spend_is_unread_where_spend_watch_was_not_read_and_none_where_it_says_none() {
+        let read = Read::new();
+        let unspent = |_: &str| None;
+        let quiet = Survey {
+            rent: None,
+            spent: &unspent,
+            ..read.survey()
+        };
+        // Harbour is Joel's own, so no rent is owed a word either way.
+        let made = place(&quiet, "harbour").expect("harbour is listed");
+        assert_eq!(
+            row(&made, "spend")["side"],
+            json!([{"said": "none"}]),
+            "a day spend-watch was read for, with nothing spent, is none"
+        );
+        let unread = Survey {
+            spend_read: false,
+            ..quiet
+        };
+        let made = place(&unread, "harbour").expect("harbour is listed");
+        assert_eq!(
+            row(&made, "spend")["side"],
+            json!([{"said": "\u{2026}"}]),
+            "none is a figure: with spend-watch unread the row says so, as the top's does"
+        );
+        let drawer = drawer(&unread, "harbour", "tide").expect("harbour has a drawer");
+        let facts = drawer["drawer"]["facts"].as_array().expect("its facts");
+        let spend = facts.iter().find(|fact| fact["name"] == "AI Spend");
+        assert_eq!(
+            spend.map(|fact| &fact["said"]),
+            Some(&json!("\u{2026}")),
+            "and its drawer, made of its rows, says it unread too: {drawer}"
         );
     }
 

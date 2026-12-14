@@ -202,7 +202,10 @@ impl<'s, 'a> Page<'s, 'a> {
         let spent = self.spent();
         let total: f64 = spent.iter().map(|(_, dollars, _)| dollars).sum();
         let estimated = spent.iter().any(|(.., estimated)| *estimated);
-        let side = if spent.is_empty() {
+        // None is a figure, said only of a day spend-watch was read for.
+        let side = if spent.is_empty() && !self.survey.spend_read {
+            vec![said(self.spoken.unread())]
+        } else if spent.is_empty() {
             self.none()
         } else {
             let spent = maybe_about(dollars(total), estimated);
@@ -480,6 +483,18 @@ mod tests {
             side(&charts, "health"),
             &json!([{"said": "\u{2026}"}]),
             "a node yet to say a machine has ruled none it runs on out of reach"
+        );
+        let unspent = |_: &str| None;
+        let unread = Survey {
+            spend_read: false,
+            spent: &unspent,
+            ..read.survey()
+        };
+        let charts = place(&unread, "repo.charts").expect("charts is listed");
+        assert_eq!(
+            side(&charts, "spend"),
+            &json!([{"said": "\u{2026}"}]),
+            "with spend-watch unread what its cells spent is unread, never none"
         );
         let adrift = json!({"name": "outside.post", "shape": "outside", "short": "post",
             "cells": [], "machines": []});
