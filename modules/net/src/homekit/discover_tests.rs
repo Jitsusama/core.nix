@@ -587,15 +587,12 @@ fn a_flood_of_junk_from_the_accessorys_address_ends_the_ask_on_time() {
     // A flood that kept stretching the rounds would hold the ask until
     // it stopped, ten seconds on; an ask on time ends after its rounds,
     // which take their whole time under junk, given two rounds more for
-    // the reads and wake-ups between them. A socket's read timeout may
-    // wake a few milliseconds short of its deadline, and each round's
-    // last read ends its round so, the next taking its deadline afresh,
-    // so the floor allows as much for each round.
+    // the reads and wake-ups between them. A read the kernel wakes short
+    // of its round's deadline waits out the rest, so the floor is the
+    // rounds' whole time.
     const FLOOD: Duration = Duration::from_secs(10);
-    const SHORT: Duration = Duration::from_millis(5);
     let rounds = AGAIN * u32::try_from(ROUNDS).expect("a few rounds");
     let idle = rounds + AGAIN * 2;
-    let short = SHORT * u32::try_from(ROUNDS).expect("a few rounds");
     // A datagram a millisecond through the rounds, even with every sleep
     // stretched twentyfold by a loaded machine.
     let flooded = usize::try_from(rounds.as_millis() / 20).expect("a count");
@@ -646,7 +643,7 @@ fn a_flood_of_junk_from_the_accessorys_address_ends_the_ask_on_time() {
          so the case didn't flood the whole ask"
     );
     assert!(
-        took + short >= rounds,
+        took >= rounds,
         "the ask ended in {took:?}, short of its rounds' time, so it didn't wait them out"
     );
 }

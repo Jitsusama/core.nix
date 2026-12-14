@@ -532,7 +532,7 @@ fn switches(on: Option<bool>, off: &[(&str, bool)]) -> (Vec<Vec<String>>, Option
 }
 
 #[test]
-fn a_console_takes_one_address_of_the_other_of_a_wire_and_wifi_so_a_second_stays_off() {
+fn a_console_takes_every_dock_and_one_wifi_address_so_a_second_stays_off() {
     let macs = |lasts: &[&str]| -> Vec<String> { lasts.iter().copied().map(switch_mac).collect() };
     for (case, on, off, listed, docked) in [
         (
@@ -553,15 +553,36 @@ fn a_console_takes_one_address_of_the_other_of_a_wire_and_wifi_so_a_second_stays
             "two docks' addresses off beside one on Wi-Fi",
             Some(false),
             vec![("1b", true), ("1c", true)],
-            vec![macs(&["1c"])],
+            vec![],
+            Some(macs(&["01", "1b", "1c"])),
+        ),
+        (
+            "a second dock's address off beside one docked",
+            Some(true),
+            vec![("1b", true)],
+            vec![],
             Some(macs(&["01", "1b"])),
         ),
         (
-            "a dock's address off beside one docked",
+            "a dock's and two Wi-Fi off beside one docked",
             Some(true),
-            vec![("1b", true)],
-            vec![macs(&["1b"])],
-            Some(macs(&["01"])),
+            vec![("1b", true), ("1c", false), ("1d", false)],
+            vec![macs(&["1d"])],
+            Some(macs(&["01", "1b", "1c"])),
+        ),
+        (
+            "two docks', then a Wi-Fi, all off",
+            None,
+            vec![("1d", true), ("1e", true), ("1f", false)],
+            vec![macs(&["1d", "1e", "1f"])],
+            None,
+        ),
+        (
+            "a dock's, a Wi-Fi, then a dock's, all off",
+            None,
+            vec![("1d", true), ("1e", false), ("1f", true)],
+            vec![macs(&["1d", "1e", "1f"])],
+            None,
         ),
         (
             "a dock's, then two Wi-Fi, all off",
@@ -591,4 +612,72 @@ fn a_console_takes_one_address_of_the_other_of_a_wire_and_wifi_so_a_second_stays
             "{case} was listed or folded otherwise"
         );
     }
+}
+
+/// A Wi-Fi row off of a console named `switch`, by its address's last
+/// part, last on at `at`.
+fn switch_off_at(last: &str, at: &str) -> Value {
+    json!({
+        "mac": switch_mac(last), "name": "switch", "kind": "game_console",
+        "ethernet": false, "last_active": at
+    })
+}
+
+#[test]
+fn a_docked_console_takes_the_wifi_address_last_on_longest_ago() {
+    // The docked console left Wi-Fi when it docked, five days ago; a
+    // second of its name was put away yesterday, and eero lists it first.
+    let mut record = beside_a_switch_off("Switch", "game_console", true);
+    record["devices_off"] = json!([
+        switch_off_at("1c", "2026-11-07T21:38:27.775Z"),
+        switch_off_at("1b", "2026-11-02T21:38:27.775Z"),
+    ]);
+    let heard = read(Ok(record), 1_794_092_100, Some(0));
+    let docked = heard.devices.iter().find(|device| device.name == "Switch");
+    let off: Vec<(&str, Option<u64>)> = heard
+        .offline
+        .iter()
+        .map(|off| (off.id.as_str(), off.since))
+        .collect();
+    assert_eq!(
+        (off, docked.map(|device| device.macs.clone())),
+        (
+            vec![("mac:02:00:00:00:00:1c", Some(1_794_087_507))],
+            Some(vec![switch_mac("01"), switch_mac("1b")])
+        ),
+        "the docked console took the Wi-Fi address put away latest, or the one off \
+         was said by another's time"
+    );
+}
+
+#[test]
+fn two_consoles_docked_of_one_name_each_take_a_wifi_address() {
+    let mut record = beside_a_switch_off("Switch", "game_console", true);
+    let mut second = record["devices"][0].clone();
+    second["mac"] = json!(switch_mac("02"));
+    if let Some(devices) = record["devices"].as_array_mut() {
+        devices.push(second);
+    }
+    record["devices_off"] = json!([
+        switch_off_at("1c", "2026-11-07T21:38:27.775Z"),
+        switch_off_at("1b", "2026-11-02T21:38:27.775Z"),
+    ]);
+    let heard = read(Ok(record), 1_794_092_100, Some(0));
+    let docked: Vec<&[String]> = heard
+        .devices
+        .iter()
+        .filter(|device| device.name == "Switch")
+        .map(|device| device.macs.as_slice())
+        .collect();
+    assert_eq!(
+        (heard.offline.len(), docked),
+        (
+            0,
+            vec![
+                &[switch_mac("01"), switch_mac("1b")][..],
+                &[switch_mac("02"), switch_mac("1c")][..]
+            ]
+        ),
+        "two consoles docked didn't each take one Wi-Fi address off"
+    );
 }

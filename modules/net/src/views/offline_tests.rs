@@ -184,6 +184,7 @@ fn a_console_off_asked_for_is_refused_as_off_and_since_when() {
         "mac:02:00:00:00:00:18",
         "02:00:00:00:00:1E",
         "mac:02:00:00:00:00:1e",
+        "MAC:02:00:00:00:00:1E",
     ] {
         let failure = find(&network, word).expect_err("a console off has no page");
         assert_eq!(
@@ -248,6 +249,71 @@ fn a_refusal_from_a_source_not_answering_says_when_it_last_did_under_a_fresh_rec
         Some("eero last saw it on the network 7 d 2 h ago, as eero last answered 3 h ago"),
         "a refusal from a list eero stopped giving was said as news of now"
     );
+}
+
+#[test]
+fn a_refusal_says_each_of_a_quiet_source_and_an_old_record_that_holds() {
+    const HOUR: u64 = 3600;
+    let golden = network();
+    let at = golden.collected_at;
+    for (case, quiet, state, read_at, after, said) in [
+        (
+            "eero unheard since its first answer",
+            "eero",
+            SourceState::Unreachable,
+            None,
+            0,
+            "7 d 2 h ago, though eero isn't answering",
+        ),
+        (
+            "eero signed out",
+            "eero",
+            SourceState::SignedOut,
+            Some(at - 3 * HOUR),
+            0,
+            "7 d 2 h ago, as eero last answered 3 h ago",
+        ),
+        (
+            "eero quiet under a record an hour old",
+            "eero",
+            SourceState::Unreachable,
+            Some(at - 3 * HOUR),
+            HOUR,
+            "7 d 3 h ago, as eero last answered 4 h ago, by net's record read 1 h ago",
+        ),
+        (
+            "eero unheard under a record an hour old",
+            "eero",
+            SourceState::Unreachable,
+            None,
+            HOUR,
+            "7 d 3 h ago, though eero isn't answering, by net's record read 1 h ago",
+        ),
+        (
+            "the modem quiet, eero answering",
+            "modem",
+            SourceState::Unreachable,
+            Some(at - 3 * HOUR),
+            0,
+            "7 d 2 h ago",
+        ),
+    ] {
+        let mut network = golden.clone();
+        if let Some(source) = network
+            .sources
+            .iter_mut()
+            .find(|source| source.name == quiet)
+        {
+            source.state = state;
+            source.read_at = read_at;
+        }
+        let failure = find_at(&network, "game console 2", at + after).expect_err("it's off");
+        assert_eq!(
+            failure.why,
+            Some(format!("eero last saw it on the network {said}")),
+            "{case} was said otherwise"
+        );
+    }
 }
 
 #[test]
