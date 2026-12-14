@@ -358,11 +358,12 @@ def test_reopen_them_all_after_a_reboot_reopens_what_the_boot_left_where_each_sa
         [joels] = [one["id"] for one in windows() if one["title"] == "Lantern"]
         machine.succeed(booted.in_niri(f"niri msg action focus-window --id {joels}"))
         assert focused() == ["Lantern"], focused()
-        # Reopen Them All, as Joel's press runs it from Agents (Now holds
-        # the same row), reopens them, each where it sat.
-        reopen_all = "collection:agents\u203aagents:to-reopen\u203averb:agents:to-reopen:all"
+        # Reopen Them All, as Joel's press runs it from Now, where the sessions to reopen
+        # wait on him (Agents lists them under Cells' Ended, which its daemon serves and the
+        # catalogue doesn't hold), reopens them, each where it sat.
+        reopen_all = "collection:on\u203aon:waitingOnYou\u203aagents:to-reopen\u203averb:agents:to-reopen:all"
         catalogue = json.loads(machine.succeed(booted.in_niri("qs ipc call launcher list")))
-        assert reopen_all in [e["id"] for e in catalogue], "no Reopen Them All in Agents"
+        assert reopen_all in [e["id"] for e in catalogue], "no Reopen Them All in Now"
         ran = machine.succeed(booted.in_niri(f"qs ipc call launcher run {shlex.quote(reopen_all)}"))
         assert '"error"' not in ran, ran
         deadline = time.monotonic() + 180
