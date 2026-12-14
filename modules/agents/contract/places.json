@@ -5888,7 +5888,8 @@
       ],
       "held": {
         "name": "harbour",
-        "here": true
+        "here": true,
+        "cells": 5
       }
     }
   },
@@ -5944,7 +5945,8 @@
       ],
       "held": {
         "name": "osprey",
-        "here": false
+        "here": false,
+        "cells": 2
       }
     }
   },
@@ -5967,6 +5969,7 @@
       "drawer": "drawer:machine:dory",
       "glyph": "computer",
       "held": {
+        "cells": 1,
         "here": false,
         "name": "dory",
         "state": "out of reach"
@@ -6048,7 +6051,8 @@
       ],
       "held": {
         "name": "heron",
-        "here": false
+        "here": false,
+        "cells": 3
       }
     }
   },
@@ -6099,7 +6103,8 @@
       ],
       "held": {
         "name": "tern",
-        "here": false
+        "here": false,
+        "cells": 1
       }
     }
   },
