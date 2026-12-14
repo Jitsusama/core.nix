@@ -140,7 +140,6 @@ use crate::mesh;
 use crate::node::document::{Mark, mark_here};
 use crate::own_health;
 use crate::record::Intent;
-use crate::record::Returning;
 use crate::share::exchange::{Exchange, Places, Say};
 use crate::stimuli;
 use crate::store::{self, Change, Claim, Reading, Store};
@@ -2932,26 +2931,6 @@ async fn hello(
 /// readers read, and the starter compared too, so a presence goes again
 /// once its node names one.
 type Sent = paced::Said;
-
-/// The holds `said`'s session stood in before and how its return
-/// stands, as its machine's node said them when it went
-/// ([`returns`]), each as a frame carries it: the return without
-/// its node's own sentence, which that node leaves out of its answer
-/// and this end would not pass on had it not.
-fn returned_of(said: &Sent) -> (Vec<String>, Option<Box<Returning>>) {
-    said.returned.as_ref().map_or((Vec::new(), None), |said| {
-        let unsaid = |returning: &Returning| {
-            Box::new(Returning {
-                said: None,
-                ..returning.clone()
-            })
-        };
-        (
-            said.held_before.clone(),
-            said.returning.as_ref().map(unsaid),
-        )
-    })
-}
 
 /// This machine's living sessions by id, each with its presence and the id
 /// a holder here keeps it by, if one does.
@@ -6700,27 +6679,9 @@ impl<S: Store> End<S> {
             .filter(|_| self.said.patches)
             .map(|before| claimed(&before.body, before.joined.as_ref()))
             .and_then(|before| patch::between(&before, &body));
-        let (held_before, returning) = returned_of(said);
         match moved {
-            Some(moved) => Frame::Patch {
-                session: session.to_owned(),
-                set: moved.set,
-                unset: moved.unset,
-                leases: Some(said.leases.clone()),
-                held: said.held.clone(),
-                started_by: said.started_by.clone(),
-                held_before,
-                returning,
-            },
-            None => Frame::Presence {
-                session: session.to_owned(),
-                body,
-                leases: Some(said.leases.clone()),
-                held: said.held.clone(),
-                started_by: said.started_by.clone(),
-                held_before,
-                returning,
-            },
+            Some(moved) => said.patch(session.to_owned(), moved),
+            None => said.presence(session.to_owned(), body),
         }
     }
 
@@ -7264,16 +7225,7 @@ impl<S: Store> End<S> {
             if *said.body == *body {
                 continue;
             }
-            let (held_before, returning) = returned_of(said);
-            let last = Frame::Presence {
-                session: presence.session,
-                body: claimed(&body, said.joined.as_ref()),
-                leases: Some(said.leases.clone()),
-                held: said.held.clone(),
-                started_by: said.started_by.clone(),
-                held_before,
-                returning,
-            };
+            let last = said.presence(presence.session, claimed(&body, said.joined.as_ref()));
             send(writing, &last).await?;
         }
         Ok(())
