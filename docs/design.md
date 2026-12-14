@@ -1047,8 +1047,9 @@ just gone stays fifteen seconds in its place with its lamp out
 have been on, and nothing else lingers; a battery's charge is the warning
 while it runs low and the alert once it needs him now. No thing carries a
 badge or a count, and one coming or going moves the others without a
-slide: a thing rises from behind the windows' edge as it comes and is gone
-at once as it goes. A card or a picture, never both: while a program's
+slide: a thing that came true by itself rises from behind the windows'
+edge, one his keys turned on stands at once, and either is gone at once
+as it goes. A card or a picture, never both: while a program's
 notice is on screen saying the same thing, as pi's want or a call ringing
 does, its picture waits for the card to go. What comes true by itself, a
 camera a program opened or the battery running low, arrives as one notice

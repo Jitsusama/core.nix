@@ -746,13 +746,16 @@ def test_whats_playing_is_held_for_the_launcher_and_a_media_key_shows_what_it_is
 def test_the_corners_things_are_shot_together_and_beside_a_letter(desktop: Desktop) -> None:
     """The moon and a camera are shot in the corner, then with something for Joel beside them.
 
-    At Joel's two scales, for their size and weight against the cat's and each other's (Joel,
-    2026-12-14: "i don't like squinting to make thiyngs out"). Only the gallery shoots them.
+    At Joel's two scales, over a window as wide as the screen gives, for their size and weight
+    against the cat's and each other's and where they stand from its edge (Joel, 2026-12-14:
+    "i don't like squinting to make thiyngs out"). Only the gallery shoots them.
     """
     if not desktop.values["shots"]:
         return
     machine = desktop.machine
     machine.wait_until_fails(desktop.in_session(MARGIN), timeout=timedelta(seconds=30))
+    under = desktop.opened("Under the Corner")
+    desktop.as_account("niri msg action maximize-column")
     held = "/run/camera-holders/camera"
     # Do Not Disturb first, so the camera's card is held and it stands at once beside the moon.
     since = desktop.mark()
@@ -777,6 +780,7 @@ def test_the_corners_things_are_shot_together_and_beside_a_letter(desktop: Deskt
     finally:
         desktop.as_account("niri msg output winit scale 1")
         machine.succeed(f": > {held}.new && mv {held}.new {held}")
+        desktop.close(under)
         machine.wait_until_fails(desktop.in_session(MARGIN), timeout=timedelta(seconds=30))
 
 

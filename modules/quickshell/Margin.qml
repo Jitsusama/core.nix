@@ -375,9 +375,14 @@ Scope {
                         readonly property var thing: modelData.thing
                         readonly property var worn: Marks.relit(thing.tone)
                         readonly property real pixel: window.laid.pixel
-                        // Up from behind the windows' edge as it comes;
-                        // one that already stood is drawn where it was.
-                        property real risen: root.stood.includes(thing.mark) ? 1 : 0
+                        // Up from behind the windows' edge as it comes,
+                        // where it came true by itself, since a rise
+                        // says something came; what Joel's keys turned on
+                        // stands at once, so a recording's first frame
+                        // holds its screen whole, and one that already
+                        // stood is drawn where it was.
+                        property real risen: root.stood.includes(thing.mark) || !thing.arrives
+                            ? 1 : 0
 
                         x: modelData.x
                         y: modelData.y + (1 - risen) * (window.height - modelData.y)
