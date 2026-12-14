@@ -9,7 +9,6 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createEventBus } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
 	forgetLookEnder,
@@ -18,13 +17,12 @@ import {
 	raiseLook,
 } from "../../../extensions/mesh-workflow/look-want.ts";
 import {
-	createWants,
-	onWants,
 	type WantEvent,
 	type Wants,
 	wantId,
 } from "../../../lib/internal/session/wants.ts";
 import type { Look } from "../../../lib/mesh/looks/looks.ts";
+import { bound, lookAt as pageLook } from "./support/looks.ts";
 
 const go = { value: "go", label: "Go Ahead", follows: "It merges." };
 const wait = { value: "wait", label: "Not Yet" };
@@ -44,21 +42,7 @@ afterEach(() => {
 
 /** A look at a page offering the two choices, changed by `over`. */
 function lookAt(target: string, over: Partial<Look> = {}): Look {
-	return {
-		v: 1,
-		id: `look-${target}`,
-		at: "2026-12-14T16:30:00.000Z",
-		session: "s1",
-		kind: "page",
-		target,
-		title: "The room's page",
-		why: "",
-		state: "waiting",
-		happened: "The room drew its page.",
-		matters: "You can see what it found.",
-		choices,
-		...over,
-	};
+	return pageLook(target, { choices, ...over });
 }
 
 /** A look at a file of the folder holding `content`. */
@@ -66,17 +50,6 @@ function lookAtFile(content: string, over: Partial<Look> = {}): Look {
 	const target = join(folder, "report.md");
 	writeFileSync(target, content);
 	return lookAt(target, { kind: "file", ...over });
-}
-
-/** Wants bound to a bus, everything said on it, and what was told. */
-function bound() {
-	const bus = createEventBus();
-	const heard: WantEvent[] = [];
-	onWants(bus, (want) => heard.push(want));
-	const wants = createWants();
-	wants.bind(bus);
-	const told: string[] = [];
-	return { heard, wants, told, tell: (text: string) => told.push(text) };
 }
 
 /** The newest approval said standing. */

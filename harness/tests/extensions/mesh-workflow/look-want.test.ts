@@ -4,7 +4,6 @@
  * and the person's pick from away is told to the session and lowers it.
  */
 
-import { createEventBus } from "@earendil-works/pi-coding-agent";
 import { afterEach, describe, expect, it } from "vitest";
 import {
 	crossingRefusal,
@@ -16,45 +15,15 @@ import {
 	tellLooksThrough,
 } from "../../../extensions/mesh-workflow/look-want.ts";
 import {
-	createWants,
 	LOOK_PART_CHARS,
 	lookFrom,
-	onWants,
 	SEEN,
 	type WantEvent,
 	wantId,
 } from "../../../lib/internal/session/wants.ts";
 import type { Look } from "../../../lib/mesh/looks/looks.ts";
 import { wantFrom } from "../../../lib/mesh/want.ts";
-
-/** A look at a page, with what it says set by `over`. */
-function lookAt(target: string, over: Partial<Look> = {}): Look {
-	return {
-		v: 1,
-		id: `look-${target}`,
-		at: "2026-12-02T16:30:00.000Z",
-		session: "s1",
-		kind: "page",
-		target,
-		title: "The room's page",
-		why: "",
-		state: "waiting",
-		happened: "The room drew its page.",
-		matters: "You can see what it found.",
-		...over,
-	};
-}
-
-/** Wants bound to a bus, everything said on it, and what was told. */
-function bound() {
-	const bus = createEventBus();
-	const heard: WantEvent[] = [];
-	onWants(bus, (want) => heard.push(want));
-	const wants = createWants();
-	wants.bind(bus);
-	const told: string[] = [];
-	return { heard, wants, told, tell: (text: string) => told.push(text) };
-}
+import { bound, lookAt } from "./support/looks.ts";
 
 /** The id of the newest approval said standing. */
 function standingId(heard: readonly WantEvent[]): string {
