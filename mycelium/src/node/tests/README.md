@@ -52,8 +52,8 @@ areas sharing one would hide one from a reader:
   machine dialled this node and its link here carries no input. A
   piece that waits at the node, the far end of a link it dialled
   having said no word that it takes one, is none of the count its
-  record ends with; one that end said it takes is counted as it
-  goes on to the link, though no command there reads it.
+  record ends with; each that end said it takes is counted as it
+  goes on to the link, a second as the first.
   `run_fed/waited.rs` holds the wait on a fed run's asker, for as
   long as it comes further and no longer than a ceiling on the
   whole, and the cases of that wait by itself.
