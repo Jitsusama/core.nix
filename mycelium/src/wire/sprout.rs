@@ -111,3 +111,24 @@ pub struct Sprout {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub once: Option<String>,
 }
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::Sprout;
+
+    // A node from before the word refuses a sprout that holds the
+    // key, so one that names no surface must write none, or every
+    // sprout would be refused there.
+    #[test]
+    fn a_sprout_that_names_no_surface_writes_no_key_of_one() {
+        let said = json!({"words": ["make", "tea"]});
+        let read = serde_json::from_value::<Sprout>(said.clone()).expect("a sprout reads");
+        assert_eq!(
+            serde_json::to_value(&read).expect("a sprout writes"),
+            said,
+            "wanted nothing written beyond what was said"
+        );
+    }
+}
