@@ -342,9 +342,9 @@ impl Table {
         self.held_at = Some(now);
         said!(
             "this node says no more than {WHYS_MOST} lines in ten minutes of a mission \
-             that is not kept, so it held {held} back, counted in no line before this one: \
-             each is said once it may be, where its session's presence still says that \
-             mission then"
+             that is not kept, so it held {held} back, counted in no line before this one \
+             since this node started: each is said once it may be, where its session's \
+             presence still says that mission then"
         );
     }
 
