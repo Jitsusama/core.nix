@@ -12452,6 +12452,10 @@ Scope {
             // How many keys a link's quiet dropped since it opened the field
             // (Prompt.qml), so a check knows which of its keys came inside it.
             quietDropped: prompt.quietDropped,
+            // Whether a quiet set as the field opened still stands, which it
+            // does until the first key past it, so a check sees that an
+            // opening set one without typing against its clock.
+            quietStands: prompt.quietClock !== null,
             // What the list says in place of rows, where it has none.
             nothing: nothingShown.visible ? nothingShown.name : "",
             // The cat drawn beside it, if any: which mark's, a cell in the
