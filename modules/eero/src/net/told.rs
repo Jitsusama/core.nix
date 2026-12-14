@@ -94,7 +94,7 @@ pub struct Row {
 /// What a row says where net reads the device over its own interface:
 /// a thermostat's temperature and what it's doing at its side, and what
 /// it's set to and the humidity first in its note; a TV's power at its
-/// side. One that didn't answer net's last ask says so at its side, and
+/// side, and the app on its screen as its note. One that didn't answer net's last ask says so at its side, and
 /// its note says when it last read before what it read then, so an old
 /// figure is never taken for now. None for a device net reads nothing of.
 pub fn row(said: Option<&net::Device>, words: &Words, numbers: &Numbers) -> Option<Row> {
@@ -140,7 +140,11 @@ pub fn row(said: Option<&net::Device>, words: &Words, numbers: &Numbers) -> Opti
         glyph: "television",
         keyword: "television",
         side: vec![side],
-        note: Vec::new(),
+        note: television
+            .showing()
+            .map(|app| item(app.to_owned()))
+            .into_iter()
+            .collect(),
     })
 }
 
