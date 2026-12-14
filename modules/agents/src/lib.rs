@@ -147,6 +147,7 @@ pub mod open_work;
 pub mod page;
 pub mod places;
 pub mod portals;
+pub mod posted;
 pub mod ready;
 pub mod realm;
 pub mod receipts;

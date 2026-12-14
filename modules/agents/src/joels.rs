@@ -13,6 +13,9 @@ use serde_json::Value;
 
 use crate::address::{capitals, shaped};
 use crate::session::{Session, is_set, loaded, said_id};
+use unnamed::unnamed_lines;
+
+mod unnamed;
 
 /// Who has something Joel can do now, by every name a session's presence
 /// might give them: a quest, or a session's own address (Waiting.standing);
@@ -138,26 +141,37 @@ impl JoelCan {
     /// another session's id counts for that session. Nothing here can
     /// tell: the node takes a presence as said.
     pub fn from_to_dos<'a>(records: impl IntoIterator<Item = &'a Value>) -> Self {
-        static SAID: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
-        // A lock another thread died holding is taken as it stands, so a
-        // failed write silences nothing after it; the lines are written
-        // once it's let go.
-        let (can, lines) = {
-            let mut said = SAID
-                .get_or_init(Mutex::default)
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner);
-            Self::read_to_dos(records, &mut said)
-        };
+        let (can, lines) = Self::said_with(records, Self::said());
         for line in lines {
             eprintln!("{line}");
         }
         can
     }
 
+    /// The sayers naming no session that the journal has been told of
+    /// while this daemon runs: one set behind one lock, whoever asks, so
+    /// each is said once a run and not at every reading of the records,
+    /// which are read each time the rows are made.
+    fn said() -> &'static Mutex<HashSet<String>> {
+        static SAID: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
+        SAID.get_or_init(Mutex::default)
+    }
+
+    /// What `read_to_dos` reads of the records, given the sayers kept
+    /// behind `said`. A lock another thread died holding is taken as it
+    /// stands, so a failed write silences nothing after it; the lines are
+    /// written once it's let go.
+    fn said_with<'a>(
+        records: impl IntoIterator<Item = &'a Value>,
+        said: &Mutex<HashSet<String>>,
+    ) -> (Self, Vec<String>) {
+        let mut said = said.lock().unwrap_or_else(PoisonError::into_inner);
+        Self::read_to_dos(records, &mut said)
+    }
+
     /// What `from_to_dos` reads of the records, and the lines it gives
     /// the journal for those said elsewhere that name no session
-    /// (`unnamed_line`), given the sayers `said` before: each once
+    /// (`unnamed_lines`), given the sayers `said` before: each once
     /// while this daemon runs.
     fn read_to_dos<'a>(
         records: impl IntoIterator<Item = &'a Value>,
@@ -175,7 +189,7 @@ impl JoelCan {
             if far(record) {
                 match sayer_id(record) {
                     Some(id) => drop(sayers.insert(id.to_owned())),
-                    None => lines.extend(unnamed_line(said, record)),
+                    None => lines.extend(unnamed_lines(said, record)),
                 }
                 kept.extend(quest.map(str::to_owned));
                 continue;
@@ -234,35 +248,6 @@ fn sayer_id(record: &Value) -> Option<&str> {
     let of = record.get("of").and_then(Value::as_str)?;
     let (address, id) = of.split_once('/')?;
     (shaped(address) && !id.is_empty()).then_some(id)
-}
-
-/// The most sayers nobody could name that are said, so records
-/// rewritten over and over can't fill the journal.
-const UNNAMED_MOST: usize = 16;
-
-/// The most of a record's `of` a line shows: an address, a slash and
-/// pi's id for a session, a UUID's 36 characters.
-const OF_MOST: usize = 52;
-
-/// The line the journal is given for a to-do said elsewhere now whose
-/// `of` names no session (`sayer_id`), given those `said` before: once
-/// for each such `of`, the first `UNNAMED_MOST` of them. The to-do
-/// daemon writes an id it finds odd as none, so that session's row
-/// stood as wanting nothing while For You listed its to-do, and
-/// nothing anywhere said so (a council, 2026-12-14). The `of` is spelt
-/// as a quoted string, so a line break in one starts no line of its
-/// own.
-fn unnamed_line(said: &mut HashSet<String>, record: &Value) -> Option<String> {
-    let of = record.get("of").and_then(Value::as_str);
-    let shown: String = of.unwrap_or_default().chars().take(OF_MOST).collect();
-    let sayer = of.map_or_else(|| "no text".to_owned(), |_| format!("{shown:?}"));
-    if said.len() >= UNNAMED_MOST || !said.insert(sayer.clone()) {
-        return None;
-    }
-    Some(format!(
-        "agents: a to-do said on another machine names no session in who says it \
-         ({sayer}), so no session reads as waiting on Joel for saying it"
-    ))
 }
 
 /// The address the harness keeps a quest's file by: its id's last part,

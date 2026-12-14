@@ -107,22 +107,28 @@ a live net, which writes it again within the minute; and one there that
 can't be read, isn't JSON, doesn't name net's schema, `net.network/1`,
 or holds concerns that aren't a list of kinds and what each says, since
 what net finds is then unknown ([`src/net/heard.rs`][heard]). net's own
-golden record is read in eero's tests, so the two can't drift apart. An
-update that moves net's schema reads quiet, its journal naming the
-schema found, until eero is restarted onto the same update and net has
-written again. The journal says once when it went quiet, when it's
-gone, and when it's written again after any of these; why one can't be
-read it says once while that reason holds, so a net writing another
-schema each minute says it once, and as that write goes old only that
-it stood unwritten, which says net may have stopped or can't write it,
-its own journal saying which. That age is counted while the machine is awake, as net counts
-eero's own record's (`src/served.rs`): net asks nothing in a
-suspend, so after a night's sleep its record is hours old by the wall
-clock yet written again within the minute, and a live net never reads
-as stopped. Only a record found at the daemon's start is aged by the
-wall clock, which may call it quiet until net's next write, and the
-journal says that age as found at the start; one that appears or is
-written since ages from that moment.
+golden record is heard in a check of its own, `eero-hears-nets-own-record`:
+its schema, its concerns, its worst and each thermostat and TV it reads,
+so net can't reshape what eero reads of it unseen; eero's package holds
+no copy, so net blessing its record makes no new eero. An update that
+moves net's schema reads quiet, its journal naming the schema found and
+to restart eero, until eero is restarted onto the same update and net
+has written again. The journal says once when it went quiet, when it's
+gone (one gone between a look's glance and its read too), and when it's
+written again after any of these; why one can't be read it says once
+while that kind of reason holds, so a net writing another schema each
+minute, or a record torn at a column that moves, says it once. As that
+write goes old it says only that it stood unwritten, which says net may
+have stopped or can't write it, its own journal saying which, and why
+it can't be read again at the first write after. That age is counted
+while the machine is awake, as net counts eero's own record's
+(`src/served.rs`): net asks nothing in a suspend, so after a night's
+sleep its record is hours old by the wall clock yet written again
+within the minute, and a live net never reads as stopped. Only a
+record found at the daemon's start is aged by the wall clock, which may
+call it quiet until net's next write, and the journal says that age as
+found at the start; one that appears or is written since ages from that
+moment.
 
 After each read the daemon records what moves in
 `$XDG_STATE_HOME/eero/history.sqlite`, beside the sealed session, and

@@ -4153,10 +4153,10 @@ async fn a_carry_s_line_keeps_the_folder_its_session_ran_in() {
     let mut also = parked_off();
     also["cwd"] = json!("/basin/trees/harbour-lane");
     let machines = (
-        paid_room("skiff", &["remote", "big"]),
-        paid_room("tern", &["remote"]),
+        paid_machine("skiff", &["remote", "big"]),
+        paid_machine("tern", &["remote"]),
     );
-    let (shared, _handover) = easing_a_room_beside(&socket, &also, machines).await;
+    let (shared, _handover) = easing_beside(&socket, &also, machines).await;
     let _stops = Stops(shared.stopped.clone());
     let acted = shared.act_to_ease(true, harbour_chosen_to_tern()).await;
     assert_eq!(acted["refused"], Value::Null, "the carry is made: {acted}");

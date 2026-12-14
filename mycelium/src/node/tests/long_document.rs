@@ -263,8 +263,8 @@ async fn a_piece_is_held_to_every_term_a_document_is_sent_on() {
     );
 
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let beside = dir.path().join("quests").join(QUEST).join("attachments");
-    fs::create_dir_all(&beside).expect("the quest's attachments");
+    let beside = dir.path().join("quests").join(QUEST).join("memory");
+    fs::create_dir_all(&beside).expect("the quest's memory");
     fs::write(beside.join("NOTES.md"), "a note\n").expect("a note there");
     let node = hovering(dir.path(), lined(8_000) + "\0");
     assert_eq!(
@@ -276,7 +276,7 @@ async fn a_piece_is_held_to_every_term_a_document_is_sent_on() {
     // quest's folder and its hypha doesn't name; the rest are the
     // words of views, which name no document a piece is of.
     let others = "plans/PLAN-20261116-OTHERS.md";
-    for name in [others, "attachments/NOTES.md", "open", "cell", "cells"] {
+    for name in [others, "memory/NOTES.md", "open", "cell", "cells"] {
         let asked = json!({"quest": QUEST, "document": name, "begins": 0});
         let unnamed = answers(&node, json!({"HyphaPiece": asked})).await;
         assert_eq!(

@@ -37,7 +37,7 @@ use terminal_kit::{Context, Exit, Failure};
 
 use crate::model::Device;
 use crate::television::kept::Unopened;
-use discover::Pairable;
+use discover::{Needs, Pairable};
 use forget::Unverified;
 pub use forget::{forget, here};
 use kept::Pairing;
@@ -121,9 +121,10 @@ fn mac(device: &Device) -> Result<&str, Failure> {
     })
 }
 
-/// Where the accessory listens now, refused where it says nothing.
-fn advertised(name: &str, address: IpAddr) -> Result<discover::Advertised, Failure> {
-    discover::ask(address).map_err(|error| {
+/// Where the accessory listens now, and what else its caller `needs`,
+/// refused where it says nothing.
+fn advertised(name: &str, address: IpAddr, needs: Needs) -> Result<discover::Advertised, Failure> {
+    discover::ask(address, needs).map_err(|error| {
         Failure::new(
             Exit::Unavailable,
             format!("{name} didn't answer as a HomeKit accessory"),
@@ -168,9 +169,9 @@ fn connected(name: &str, address: IpAddr, port: u16, wait: Duration) -> Result<T
 /// unproven mDNS, so it's said as the advert's word. Its flags say it's
 /// held while something holds the accessory, an Apple home or this
 /// machine's own pairing left behind, which only its own screen clears.
-/// One whose TXT never came in the ask's time may carry it at the next
-/// ask; one whose TXT says no flags says so at every ask, so asking
-/// again won't help.
+/// One whose TXT never came though net asked for it may send it at the
+/// next ask; one whose TXT carries no flags, or flags that aren't a
+/// byte in digits, says so at every ask, so asking again won't help.
 fn open(name: &str, said: Pairable) -> Result<(), Failure> {
     match said {
         Pairable::Open => Ok(()),
@@ -186,13 +187,18 @@ fn open(name: &str, said: Pairable) -> Result<(), Failure> {
             Exit::Refused,
             format!("{name}'s advert doesn't say whether it takes a pairing"),
         )
-        .because("its TXT holds no status flags HomeKit's own would")),
+        .because("its TXT carries no status flags, which a HomeKit accessory's does")),
+        Pairable::Unread => Err(Failure::new(
+            Exit::Refused,
+            format!("{name}'s advert doesn't say whether it takes a pairing"),
+        )
+        .because("its status flags aren't a number from 0 to 255 written in digits")),
         Pairable::Untold => Err(Failure::new(
             Exit::TryAgain,
             format!("{name}'s advert didn't say whether it takes a pairing now"),
         )
         .because(
-            "its TXT didn't come in the two seconds it was given; if it keeps on, \
+            "its TXT didn't come though net asked for it; if it keeps on, \
              restarting the accessory has it advertise afresh",
         )),
     }
@@ -387,7 +393,7 @@ pub fn pair(context: &Context, device: &Device, typed: Option<&str>) -> Result<(
         .because(error.to_string())
     })?;
     let address = address(device)?;
-    let advertised = advertised(&device.name, address)?;
+    let advertised = advertised(&device.name, address, Needs::Flags)?;
     open(&device.name, advertised.pairable)?;
     let random = SystemRandom::new();
     let controller = Controller::new(&random).map_err(|why| missed(&device.name, why))?;
@@ -466,7 +472,7 @@ fn verifying(
     address: IpAddr,
     wait: Duration,
 ) -> Result<Session<TcpStream>, Unverified> {
-    let advertised = advertised(name, address).map_err(Unverified::Unreached)?;
+    let advertised = advertised(name, address, Needs::Port).map_err(Unverified::Unreached)?;
     let mut stream =
         connected(name, address, advertised.port, wait).map_err(Unverified::Unreached)?;
     let keys = pairing::verify(

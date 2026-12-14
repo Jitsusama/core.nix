@@ -196,6 +196,25 @@ function joining(notices, held, wanting, among) {
     });
 }
 
+// What says a notice names no session among `held` nor among those
+// `toReopen`, so nothing of a session's lists it: one of a session gone,
+// or one naming no cell. Where the machine draws no card, Desktop lists a
+// critical one of pi's that this holds of (Lately.js's ours), and For You
+// counts it (pieces/Holding.js). The sessions are read as the first
+// notice asks, as raisedBy reads them. Until the node's sessions were
+// `heard` once, one naming a cell isn't lone, since a session not yet
+// heard would read as one gone; one naming no cell is, whatever was
+// heard, since no session will ever list it: that a pi host is down is
+// said so, and said while the node may never answer. Only `heard` said
+// true counts, so a caller that forgets it lists too little, not a
+// session's notice as a gone one's.
+function lone(held, toReopen, heard) {
+    const here = raisedBy(held);
+    const back = raisedBy(toReopen);
+    return notice => (heard === true || cellNamed(notice) === "")
+        && here(notice) === null && back(notice) === null;
+}
+
 // Whether a notice is one of pi's still Joel's to read, which is all a
 // join looks a session up for: unread, kept, not low, and not gone from
 // the screen but by his putting it away.

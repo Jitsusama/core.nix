@@ -17,6 +17,12 @@
 //! the words names where, and so does `++in=PLACE` before them for
 //! any other folder or place, as the command's `--in` does.
 //!
+//! The agents daemon is asked first, where one listens, and the
+//! command only where it isn't there to ask (agents.rs): the daemon
+//! tells the node that the window asked, where the command tells
+//! it of no surface of his, and a start says which of the two it
+//! was asked by.
+//!
 //! The work is asked to need a cloud machine (`--need=cloud`), since
 //! the window has no word for a machine: the node weighs how new a
 //! room's image is only for work that needs a cloud machine, so a
@@ -51,7 +57,10 @@ use serde_json::Value;
 use terminal_kit::layout::one_line;
 
 use crate::cells::Asks;
+use crate::journal::{self, Journal};
 use crate::shell::{self, Unanswered};
+
+mod agents;
 
 /// The node's own command, as Joel's machines have it on their path.
 const MYCELIUM: &str = "mycelium";
@@ -122,6 +131,17 @@ pub struct Started {
     /// The address its session was present as when the node saw it
     /// start, where the node said one.
     pub address: Option<String>,
+    /// Which road it was asked by.
+    pub by: Road,
+}
+
+/// The road new work is asked by.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Road {
+    /// The agents daemon, which tells the node the window asked.
+    Agents,
+    /// The node's own command, which tells it of no surface of his.
+    Command,
 }
 
 /// What has the node start the work on a cloud machine, one word
@@ -155,13 +175,31 @@ fn words(asks: Asks, sprout: &Sprout) -> Vec<String> {
 /// nothing started.
 pub fn start(asks: Asks, sprout: &Sprout) -> Result<Started, Vec<String>> {
     let home = std::env::home_dir();
-    asked(
-        Command::new(MYCELIUM),
-        asks,
-        sprout,
-        home.as_deref(),
-        ANSWERS,
-    )
+    let door = agents::listens(std::env::var_os("XDG_RUNTIME_DIR"));
+    let journal = Journal::login(std::env::var_os(journal::ELSEWHERE));
+    let mycelium = Command::new(MYCELIUM);
+    let from = home.as_deref();
+    by_either(door.as_deref(), mycelium, &journal, asks, sprout, from)
+}
+
+/// Asks the agents daemon listening at `door` for the work and,
+/// where it isn't there to ask, the command `mycelium` runs, as
+/// `start` does, telling `journal` why the command was asked.
+fn by_either(
+    door: Option<&Path>,
+    mycelium: Command,
+    journal: &Journal,
+    asks: Asks,
+    sprout: &Sprout,
+    from: Option<&Path>,
+) -> Result<Started, Vec<String>> {
+    match agents::ask(door, asks, sprout, agents::ANSWERS) {
+        agents::Asked::Answered(answered) => answered,
+        agents::Asked::Absent(why) => {
+            journal.sprouted_by_command(&why);
+            asked(mycelium, asks, sprout, from, ANSWERS)
+        }
+    }
 }
 
 /// Asks as `start` does of the command `mycelium` runs, which has
@@ -235,31 +273,45 @@ fn answer(answered: &str, erred: &str, place: Option<&str>) -> Result<Started, V
         let wrote = erred.lines().map(str::trim).find(|line| !line.is_empty());
         return Err(unsprouted(wrote.unwrap_or("mycelium said nothing")));
     };
-    let started = &said["Ok"]["Started"];
+    if let Some(begun) = begun(&said["Ok"]["Started"], Road::Command) {
+        return Ok(begun);
+    }
+    let plainly = || said["Err"].as_str().map(unsprouted);
+    let why = judged(&said["Refused"], place).or_else(plainly);
+    Err(why.unwrap_or_else(|| unsprouted("the node answered no start")))
+}
+
+/// The start a node's `Started` says, asked `by` that road, which
+/// is one only where it names the hold it runs under.
+fn begun(started: &Value, by: Road) -> Option<Started> {
     let text = |field: &str| {
         let said = started[field].as_str().map(one_line)?;
         Some(said.trim().to_owned()).filter(|said| !said.is_empty())
     };
-    if let Some(held) = text("held") {
-        // An address is letters and figures, and is read as one only
-        // where it is: it's typed back at a command line.
-        let lettered = |word: &String| word.bytes().all(|byte| byte.is_ascii_alphanumeric());
-        return Ok(Started {
-            machine: text("machine").unwrap_or_default(),
-            held,
-            address: text("address").filter(lettered),
-        });
-    }
-    let refused = &said["Refused"];
+    // An address is letters and figures, and is read as one only
+    // where it is: it's typed back at a command line.
+    let lettered = |word: &String| word.bytes().all(|byte| byte.is_ascii_alphanumeric());
+    Some(Started {
+        held: text("held")?,
+        machine: text("machine").unwrap_or_default(),
+        address: text("address").filter(lettered),
+        by,
+    })
+}
+
+/// The line's parts for what a node's `Refused` says of work asked
+/// into `place`: the window's words for one that wants a place and
+/// for a zone or folder that names none, else the node's own, and
+/// none where it says no why.
+fn judged(refused: &Value, place: Option<&str>) -> Option<Vec<String>> {
     if refused["code"].as_str() == Some(NEEDS_FOLDER) {
-        return Err(UNPLACED.map(str::to_owned).to_vec());
+        return Some(UNPLACED.map(str::to_owned).to_vec());
     }
     let named = place.is_some_and(|place| !hosted(place));
     if named && refused["code"].as_str() == Some(NO_SUCH_PLACE) {
-        return Err(unnamed(&refused["nearest"]));
+        return Some(unnamed(&refused["nearest"]));
     }
-    let why = refused["why"].as_str().or_else(|| said["Err"].as_str());
-    Err(unsprouted(why.unwrap_or("the node answered no start")))
+    refused["why"].as_str().map(unsprouted)
 }
 
 /// The session that holds what was started, by the id the node keys
@@ -293,7 +345,9 @@ mod tests {
     use crate::cells::tests::work;
     use crate::shell::tests::stand_in;
 
-    fn mend() -> Sprout {
+    /// Work asked with no place said, for the cases here and
+    /// those of asking the agents daemon.
+    pub(super) fn mend() -> Sprout {
         Sprout {
             words: "mend the gate's hinge".to_owned(),
             place: None,
@@ -310,6 +364,7 @@ mod tests {
             machine: "kestrel".to_owned(),
             held: "fc4a5671".to_owned(),
             address: None,
+            by: Road::Command,
         }
     }
 

@@ -29,6 +29,7 @@ that day, in the look he took for Code (the web-design skill's
 | `gestures.ts`  | the wheel, a pinch, a drag and a double press on the map    |
 | `presses.ts`   | a press, a drag, a pinch and a double press told apart      |
 | `follow.ts`    | the view that follows the keys, and what a glide owes them  |
+| `seeing.ts`    | the view the map is seen in: hands, glide, follow, as drawn |
 | `held.ts`      | what holds a cell: the keys once they take one, the pointer |
 | `network.ts`   | the one network the map is opened on: its record, its cells |
 | `keymap.ts`    | which key does what, on the map and in the outline          |
