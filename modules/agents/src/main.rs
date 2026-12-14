@@ -76,6 +76,7 @@ use agents::starts::{self, Keeping, Starts};
 use agents::starts_stopped;
 use agents::tell::{self, Routes};
 use agents::wants::{self, PUT_OFF_FOR_MS, PutOff, Wants};
+use agents::watching;
 use daemon_serve::asks::Domain;
 use daemon_serve::serve::{self, Own, Shared};
 use serde_json::{Value, json};
@@ -84,11 +85,13 @@ use serde_json::{Value, json};
 /// sessions stand together, each session's drawer, and the sessions
 /// there are to reopen, with Sessions to Reopen's own words. A landing's
 /// drawer is told only to a watch naming it, as the shell does for the
-/// few it's about to draw (landed.rs).
+/// few it's about to draw (landed.rs), and a place of the mycelium's,
+/// with its headline, only while a watch names it (ready.rs).
 const DOMAIN: Domain = Domain {
     name: "agents",
     kinds: &[
         "row",
+        "head",
         "summary",
         "drawer",
         "reopen",
@@ -649,6 +652,19 @@ fn listening(shared: &Arc<Shared>, socket: &Path) -> Result<(), Failure> {
     Ok(())
 }
 
+/// Hears the files the rows are made from, or fails with 1, and the
+/// sessions' inboxes, without which only talks not yet taken go unshown.
+fn follow_files(paths: &Paths, to: mpsc::Sender<Heard>) -> Result<(), Failure> {
+    if let Err(why) = sources::follow_inboxes(&paths.steer, to.clone()) {
+        eprintln!(
+            "agents: can't hear the sessions' inboxes, so talks not yet taken go unshown: {why}"
+        );
+    }
+    sources::follow_files(paths, to).map_err(|why| {
+        Failure::new(Exit::Failed, "agents can't hear the files it reads").because(why.to_string())
+    })
+}
+
 /// Serves the rows until the sources it hears from are gone.
 ///
 /// # Errors
@@ -690,6 +706,7 @@ fn serve(args: Args) -> Result<(), Failure> {
         (Arc::clone(&starts_told), starts_said),
     );
     openings_for_the_shell(&shared, to.clone());
+    let mut mycelium = watching::follow(&shared, to.clone());
     listening(&shared, &args.socket)?;
     if let Some(node) = args.node {
         follow_node(&node, &to);
@@ -714,16 +731,7 @@ fn serve(args: Args) -> Result<(), Failure> {
         steer: args.steer,
         shells: args.shells,
     };
-    // Without them only talks not yet taken go unshown, so every row is
-    // still served.
-    if let Err(why) = sources::follow_inboxes(&paths.steer, to.clone()) {
-        eprintln!(
-            "agents: can't hear the sessions' inboxes, so talks not yet taken go unshown: {why}"
-        );
-    }
-    sources::follow_files(&paths, to).map_err(|why| {
-        Failure::new(Exit::Failed, "agents can't hear the files it reads").because(why.to_string())
-    })?;
+    follow_files(&paths, to)?;
     let mut inputs = started(words, &paths, keeping);
     // Told of no map, or of an empty one, it offers none to open.
     inputs.map = args.map.filter(|map| !map.is_empty());
@@ -744,6 +752,8 @@ fn serve(args: Args) -> Result<(), Failure> {
         // what Joel asks, and all that's heard just after, at once.
         let heard = (&mut still, &mut floor);
         let Some(ahead) = inputs.weighed(said, heard, &paths, (began, ms)) else {
+            // A place's own rows are owed as its watch begins, all the same.
+            mycelium.serve_moved(&shared, &inputs);
             continue;
         };
         let moved = served.take(inputs.made());
@@ -775,6 +785,7 @@ fn serve(args: Args) -> Result<(), Failure> {
             inputs.quests.records().map(|(_, one)| one),
             served.but_landed(),
         );
+        mycelium.serve(&shared, &inputs);
         makings.made(began.elapsed(), any_moved, ahead);
         if let Some(line) = makings.said(Instant::now()) {
             eprintln!("{line}");

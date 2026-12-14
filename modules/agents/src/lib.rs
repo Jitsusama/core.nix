@@ -59,6 +59,9 @@
 //!   running system carries.
 //! - `kept_titles`: the title of a quest kept home, read from its README
 //!   here.
+//! - `realm`: the realm as one making reads it, each cell judged once.
+//! - `ready`: the mycelium's places, each made only while it's watched.
+//! - `watching`: which of those places the watches name, as each begins.
 
 pub mod acts;
 pub mod address;
@@ -88,6 +91,8 @@ pub mod networks;
 pub mod offers;
 pub mod places;
 pub mod portals;
+pub mod ready;
+pub mod realm;
 pub mod receipts;
 pub mod recent;
 pub mod reopen;
@@ -113,4 +118,5 @@ pub mod top;
 pub mod tree;
 pub mod unjoined;
 pub mod wants;
+pub mod watching;
 pub mod windows;
