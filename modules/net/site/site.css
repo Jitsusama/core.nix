@@ -264,6 +264,30 @@ kbd {
   margin: var(--tie) 0;
 }
 
+/* The game consoles off the network: one quiet line under the storeys,
+   each a mark with nothing lit, its name and when it was last on, all in
+   the light tone, since a console off is no fault. */
+.ol > .away {
+  grid-column: 2 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tie) var(--items);
+  margin: var(--tie) 0;
+  font-size: var(--step-small);
+  color: var(--muted);
+}
+
+.away .off {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tie);
+}
+
+.away .ago {
+  font-family: var(--serif);
+  font-style: italic;
+}
+
 /* A sentence standing where rows would, in the outline's place or the
    house's, runs the outline's whole measure, not one column of a row's. */
 .ol > .empty {

@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
-import { networkOf } from "../model.ts";
+import { KINDS, networkOf } from "../model.ts";
 import { changed, IDS, NOW, networkFrom, records, told } from "./house.ts";
 
 const DAY = 86_400;
@@ -17,6 +17,31 @@ it("an empty kind, once told, still lets the network be drawn", () => {
   const { watched } = told(records.filter((record) => record.kind !== "concern"));
   const kinds = new Set(["device", "link", "source", "internet", "concern"]);
   assert.deepEqual(networkOf(watched, kinds)?.concerns, []);
+});
+
+it("the consoles away come last on first, one with no time last, and hold back no drawing", () => {
+  const away = (end: string, name: string, since: number | null) => ({
+    key: `away:mac:${end}`,
+    kind: "away",
+    id: `mac:${end}`,
+    name,
+    since,
+  });
+  const these = [away("60", "Old", null), ...records, away("61", "Switch", NOW - DAY)];
+  assert.deepEqual(
+    networkFrom(these).away.map(({ name, since }) => [name, since]),
+    [
+      ["Switch", NOW - DAY],
+      ["<b>Deck</b>", NOW - 2 * DAY],
+      ["Old", undefined],
+    ],
+  );
+  const { watched } = told(records.filter((record) => record.kind !== "away"));
+  assert.deepEqual(
+    networkOf(watched, new Set(KINDS))?.away,
+    [],
+    "the house waited on consoles away",
+  );
 });
 
 it("concerns come worst first by their rank, not in the order a watch hears them", () => {

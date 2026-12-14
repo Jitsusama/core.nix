@@ -25,7 +25,7 @@ import { Arrival } from "./arrival.ts";
 import { followMycelium } from "./beside.ts";
 import { placed } from "./draw.ts";
 import { Hearing, heeding } from "./hearing.ts";
-import { type KINDS, type Network, networkOf, type Watched } from "./model.ts";
+import { type AWAY, type KINDS, type Network, networkOf, type Watched } from "./model.ts";
 import { type Mycelium, myceliumOf } from "./mycelium.ts";
 import { deviceOf, foundIn, idOf } from "./outline.ts";
 import { agesAgain, element, pointed, pressed, write } from "./page.ts";
@@ -368,7 +368,7 @@ function sayStands(): void {
   drawSoon();
 }
 
-function watch(kind: (typeof KINDS)[number]): Held {
+function watch(kind: (typeof KINDS)[number] | typeof AWAY): Held {
   const page = {
     told: () => told.add(kind),
     stood: (stands: Standing) => standings.set(kind, stands),
@@ -384,6 +384,7 @@ const watched: Watched = {
   source: watch("source"),
   internet: watch("internet"),
   concern: watch("concern"),
+  away: watch("away"),
 };
 
 followMycelium((read) => {

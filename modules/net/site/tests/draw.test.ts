@@ -19,7 +19,16 @@ import {
   UPSTAIRS,
   words,
 } from "./drawn.ts";
+import { ago } from "../words.ts";
 import { changed, IDS, NOW, records } from "./house.ts";
+
+const DAY = 86_400;
+const AWAY_LINE = /<p class="away">.*?<\/p>/u;
+
+/** The line of consoles off the network `markup` draws, or nothing. */
+function awayIn(markup: string): string {
+  return AWAY_LINE.exec(markup)?.[0] ?? "";
+}
 
 it("at rest the outline is the house: a storey a row, then the line in", () => {
   const markup = drawn();
@@ -220,6 +229,26 @@ it("what a find matched is marked where it stands in the name, whatever lowering
     tv.includes('<span class="name" translate="no">\u0130stanbul <mark>TV</mark></span>'),
     tv,
   );
+});
+
+it("a console off is a quiet line under the storeys: its mark unlit, name, when last on", () => {
+  const markup = drawn();
+  const away = awayIn(markup);
+  const lastOn = `last on ${ago(NOW - 2 * DAY, NOW)}`;
+  assert.equal(words(away), `&lt;b&gt;Deck&lt;/b&gt; ${lastOn}`);
+  assert.ok(away.includes('class="mk"'), `a console off wore no mark: ${away}`);
+  assert.ok(!away.includes("lit"), `a console off wore a lit mark: ${away}`);
+  assert.ok(!away.includes("gold"), `a console off was drawn worth a look: ${away}`);
+  const [above = "", below = ""] = markup.split(away);
+  assert.deepEqual(
+    [[...rows(above).keys()], [...rows(below).keys()]],
+    [[UPSTAIRS, idOf("storey", IDS.main), idOf("storey", IDS.basement)], [LINE_IN]],
+    "the consoles off aren't one line between the storeys and the line in",
+  );
+  const timeless = changed(`away:${IDS.deck}`, (record) => ({ ...record, since: null }));
+  assert.equal(words(awayIn(drawn({}, timeless))), "&lt;b&gt;Deck&lt;/b&gt;");
+  const none = records.filter((record) => record.kind !== "away");
+  assert.equal(awayIn(drawn({}, none)), "", "a line was drawn for no console off");
 });
 
 it("a house with no modem and no line read draws no line in", () => {

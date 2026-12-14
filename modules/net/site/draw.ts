@@ -24,6 +24,7 @@ import {
   LOOK,
   lineIn,
   meter,
+  OFF,
   signal,
   stop,
   storey,
@@ -347,6 +348,19 @@ function staleLine({ network, house, now }: Drawing): string {
   return `<p class="fact more">${escaped(stale.lead)}${when}${escaped(stale.why)}</p>`;
 }
 
+/**
+ * The game consoles off the network, in one quiet line under the storeys: each its mark with
+ * nothing lit, its name, and when it was last on where net knows. Off is no fault, so nothing
+ * of it is worth a look, and nothing is drawn where none is off.
+ */
+function awayLine({ network, now }: Drawing): string {
+  const each = network.away.map(({ name, since }) => {
+    const when = since === undefined ? "" : `<span class="ago">last on ${age(since, now)}</span>`;
+    return `<span class="off">${OFF}${named(name)}${when}</span>`;
+  });
+  return each.length === 0 ? "" : `<p class="away">${each.join("")}</p>`;
+}
+
 /** A device's name, or what else of it a find matched, with what matched marked. */
 function marked(name: string, query: string): string {
   const [at, end] = spanIn(name, query) ?? [];
@@ -415,8 +429,8 @@ function foundNodes(drawing: Drawing): string {
 }
 
 /**
- * The outline: the storeys, then the line in, then what is said of the
- * house while eero isn't answering; or, while the find holds a name, every
+ * The outline: the storeys, the consoles away, then the line in, then what
+ * is said of the house while eero isn't answering; or, while the find holds a name, every
  * device like it. Where eero has told no storey, as in the round before
  * its daemon has written, the house's place says why, over the line in.
  * Nothing where net tells no device, which the page says in its own words.
@@ -430,6 +444,7 @@ function outline(reading: Reading, shown: Shown): string {
   return (
     (unhoused === "" ? "" : `<p class="empty">${escaped(unhoused)}</p>`) +
     reading.house.storeys.map((each, at) => storeyNode(each, at, drawing)).join("") +
+    awayLine(drawing) +
     lineNode(drawing) +
     staleLine(drawing)
   );
