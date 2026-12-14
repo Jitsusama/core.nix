@@ -456,7 +456,8 @@ today's rows find one: no cell, so its row is the one Networks rests
 under Orchestrations (kind `closed-orchestrator`, `held.closed` whole,
 no act of the daemon's), keyed `row:cells:closed:<ADDRESS>`, among the
 cells by how well it is found and after a cell found as well. One
-whose session runs or is parked is its cell, never closed.
+whose session the realm still holds, running, parked, out of reach or
+ended, is found as its cell and not again as closed.
 
 The asks Cells answers, each on the daemon's socket:
 
@@ -661,13 +662,12 @@ for letter, and `{"network": null}` where none does; the shell walks to
 the place or says there is none. It is answered by the loop on its next
 turn, on the road a search takes, so one not answered in two seconds is
 answered `{"network": "<name>", "error": {"code": "unanswered"}}`, its
-late answer dropped. Until this machine's node has said anything, as
-just after the daemon starts (no network held, nor a machine, and a
-node says its own from its first answer), the answer is `{"network":
-"<name>", "error": {"code": "unread"}}`: it can't be told yet, which
-is not that there is none. A node that has spoken and holds no
-network, and a machine that runs no node, have none by any name and
-answer `{"network": null}`. An ask whose `network` is no text, or empty, is answered
+late answer dropped. Until this machine's node has answered the
+daemon's watch of its networks, as just after the daemon starts, the
+answer is `{"network": "<name>", "error": {"code": "unread"}}`: it
+can't be told yet, which is not that there is none. A node that
+answered with no network, and a machine that runs no node, have none
+by any name and answer `{"network": null}`. An ask whose `network` is no text, or empty, is answered
 `{"network": null}` at once.
 
 ## Machines
