@@ -231,7 +231,7 @@ fn journalled(heard: &std::os::unix::net::UnixDatagram) -> String {
 }
 
 /// Hears what the window is told until the join shown has ended.
-fn until_its_join_ends(opened: &mut Opened) {
+pub(super) fn until_its_join_ends(opened: &mut Opened) {
     loop {
         let told = opened.told.recv_timeout(PATIENCE);
         let told = told.expect("the join shown never ended");

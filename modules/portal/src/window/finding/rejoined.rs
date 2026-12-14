@@ -461,6 +461,18 @@ mod tests {
     }
 
     #[test]
+    fn a_buffer_whose_join_fell_twice_is_read_by_its_later_end() {
+        let mut rejoins = Rejoins::default();
+        rejoins.lapses("ROOMS1".to_owned(), 10);
+        rejoins.lapses("GATE01".to_owned(), 20);
+        rejoins.lapses("ROOMS1".to_owned(), 90);
+        assert_eq!(rejoins.fell("ROOMS1"), Some(90), "its older end");
+        assert_eq!(rejoins.fell("GATE01"), Some(20), "another's end");
+        rejoins.opens("ROOMS1");
+        assert_eq!(rejoins.fell("ROOMS1"), None, "one he opened, kept");
+    }
+
+    #[test]
     fn a_cell_is_waited_for_three_times_in_five_minutes_and_no_more() {
         let mut rejoins = Rejoins::default();
         let first = Instant::now();

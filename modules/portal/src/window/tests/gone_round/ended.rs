@@ -308,20 +308,39 @@ fn a_minute_in() -> i64 {
     crate::cells::seconds("2027-01-01T00:01:00Z").unwrap_or_default()
 }
 
-/// A window by that clock that turned to the gate from the second
-/// of its buffers, whose session ended as 2027 began and did not
-/// begin again inside the window's minute; the line's counts are
-/// marked.
-fn turned_from_one_that_ended() -> Opened {
-    let mut opened = on_rooms_that_end_with(0);
-    opened.window.theme = marked();
+/// A clock that stands where 2027 begins.
+fn as_2027_began() -> i64 {
+    crate::cells::seconds("2027-01-01T00:00:00Z").unwrap_or_default()
+}
+
+/// A clock that stands 42 s into 2027.
+fn most_of_a_minute_in() -> i64 {
+    crate::cells::seconds("2027-01-01T00:00:42Z").unwrap_or_default()
+}
+
+/// Wakes a window that waits for the rooms once its minute has
+/// run out, by a clock a minute into 2027, and hears it turn to
+/// the gate.
+fn turns_to_the_gate(opened: &mut Opened) {
     opened.window.clock = a_minute_in;
-    let closed = naming::its_join_ends_for_good(&mut opened);
-    assert_eq!(closed, None, "the window closed as its join ended");
+    let closed = woken_at(opened, Instant::now() + Duration::from_secs(60));
+    assert_eq!(closed, None, "the window closed as its wait ended");
     opened.until("opening Gate on a Room");
     opened.hears_joined("GATE01", "echo the gate again; sleep 30");
     opened.until("the gate again");
     opened.press(KeyCode::Esc, KeyModifiers::NONE);
+}
+
+/// A window that turned to the gate from the second of its
+/// buffers, whose session ended as 2027 began, by the clock then,
+/// and did not begin again inside the window's minute, by the
+/// clock as that ran out; the line's counts are marked.
+fn turned_from_one_that_ended() -> Opened {
+    let mut opened = on_rooms_that_end_with(0);
+    opened.window.theme = marked();
+    opened.window.clock = as_2027_began;
+    naming::its_join_ends(&mut opened);
+    turns_to_the_gate(&mut opened);
     opened
 }
 
@@ -337,6 +356,32 @@ fn an_end_is_the_one_he_watched_up_to_thirty_seconds_past_its_join_s_end() {
         says_ended_at(&mut opened, &["ROOMS1"], &at);
         let counted = counted(&mut opened);
         assert_eq!(counted, counts, "an end {second} s past its join's");
+    }
+}
+
+/// A session that begins again inside the window's wait and falls
+/// again is watched to that fall: the end he watched is the one
+/// the node puts no more than half a minute past it, however long
+/// before it the wait began.
+#[test]
+fn a_join_made_again_that_falls_in_the_wait_is_watched_to_its_own_end() {
+    for (at, counts) in [("00:01:12", ""), ("00:01:13", "# 1")] {
+        let mut opened = on_rooms_that_end_with(0);
+        opened.window.theme = marked();
+        opened.window.clock = as_2027_began;
+        naming::its_join_ends(&mut opened);
+        let asks = woken_at(&mut opened, Instant::now() + Duration::from_secs(1));
+        assert_eq!(asks, None, "the wait ended the window");
+        // Its session begins again 42 s on and falls at once.
+        opened.window.clock = most_of_a_minute_in;
+        opened.hears_joined("ROOMS1", "echo rooms once more; exit 0");
+        naming::until_its_join_ends(&mut opened);
+        turns_to_the_gate(&mut opened);
+        lets_go(&mut opened, &["ROOMS1"]);
+        let said = format!("2027-01-01T{at}.000Z");
+        says_ended_at(&mut opened, &["ROOMS1"], &said);
+        let counted = counted(&mut opened);
+        assert_eq!(counted, counts, "an end at {at}, its join's at 00:00:42");
     }
 }
 
