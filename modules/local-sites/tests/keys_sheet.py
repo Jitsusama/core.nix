@@ -130,12 +130,14 @@ MEASURED = """() => {
     up: list.matches(":popover-open"),
     modal: list.matches(":modal"),
     stacked: list.classList.contains("stacked"),
+    columned: list.classList.contains("columned"),
     card: box(list),
     page: box(document.body),
     inside: list.clientWidth - 2 * Number.parseFloat(drawn.paddingLeft),
     em: Number.parseFloat(drawn.fontSize),
     inset: px("var(--inset)", list),
     items: px("var(--items)", list),
+    apart: px("var(--apart)", list),
     frames: px("var(--frames)", list),
     target: px("var(--target)"),
     edge: ["Top", "Right", "Bottom", "Left"].map((side) =>
@@ -153,6 +155,7 @@ MEASURED = """() => {
     coming: drawn.animationName,
     going: drawn.transitionDuration,
     rowsRoom: [scrolling.clientHeight, scrolling.scrollHeight, scrolling.scrollTop],
+    rowsWide: [scrolling.clientWidth, scrolling.scrollWidth],
     pageWide: document.documentElement.scrollWidth,
     scrolled: scrollY,
     focus: {

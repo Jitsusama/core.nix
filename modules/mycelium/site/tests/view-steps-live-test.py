@@ -18,7 +18,8 @@ of sight, leaving the view where his step put it; a press on the scale leaving t
 with the map; the foot's words for the view staying hidden under the outline while a glide
 still draws; the foot's line one line at a desk with a realm out of balance and the names'
 hiding or the keys' letting go said; an opened cell's name on two lines of a phone at
-the most; and the list of keys standing clear of the foot.
+the most; and the list of keys standing clear of the foot, and in two columns in half a
+window.
 """
 
 import re
@@ -26,7 +27,7 @@ from contextlib import contextmanager
 from typing import TYPE_CHECKING
 
 import pytest
-from keys_sheet import is_open
+from keys_sheet import MEASURED, is_open, near
 from map_live import (
     FLEET_MARKS,
     PACED,
@@ -528,6 +529,32 @@ def test_the_list_of_keys_stands_clear_of_the_foot(
         is_open(tab.page, "? didn't show the list of keys")
         clear: float = tab.page.evaluate(CLEAR_OF_FOOT)
         assert clear >= 0, f"the list of keys lies {-clear} px over the foot"
+
+
+# The most of half a window's height the map's card may take, its groups in two columns.
+SHARE_IN_COLUMNS = 0.4
+
+
+# In half a window the map's three groups stood under one another, the card 57 per cent of
+# the window's height, though the longest fits beside the other two.
+def test_half_a_windows_list_of_keys_stands_in_two_columns(
+    browser: Browser, served: Served
+) -> None:
+    with visiting(browser, home(served), (700, 820)) as tab:
+        at_rest(tab.page)
+        tab.page.keyboard.press("?")
+        is_open(tab.page, "? didn't show the list of keys")
+        said = tab.page.evaluate(MEASURED)
+        share = said["card"]["height"] / said["window"][1]
+        assert share <= SHARE_IN_COLUMNS, f"the card takes {share:.0%} of the window's height"
+        around, view, opened = said["groups"]
+        assert near(view["top"], around["top"]), "the second group doesn't start a column"
+        assert near(view["left"] - around["right"], said["frames"]), (
+            f"the columns stand {view['left'] - around['right']} px apart, not {said['frames']}"
+        )
+        assert near(opened["left"], view["left"]), "the third group isn't under the second"
+        assert opened["top"] > view["bottom"], "the third group isn't under the second"
+        assert said["card"]["right"] <= said["window"][0], "the card runs out of the window"
 
 
 # Where a phone's foot says what wants tending: its link's box and the room the foot's
