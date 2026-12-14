@@ -209,6 +209,7 @@ describe("a reply marked as needing its person", () => {
 		"nothing pending your approval",
 		"nothing until the gate ends, but confirm the window",
 		"nothing while the gate runs; say go when it is green",
+		"nothing, until the gate ends; then say go",
 		"nothing until the verdict is in. Meanwhile pick one.",
 		"nothing because the peer is out. Pick one.",
 		"nothing now that the gate passed",
