@@ -7,6 +7,10 @@ helpers:
 - `asked.rs`: how a session stands, asked by its id through the
   worker socket by the line the node's own socket takes, answered
   to a process in no hold and on a connection holding a presence.
+- `by_node.rs`: what a presence the node keeps as its own says of
+  who presents it: `byNode`, true, whatever its session said of
+  that, and of a park kept before that word once a node started
+  since takes it up.
 - `carried.rs`: a seat whose session was carried from here. One
   this node's carries say was carried is let go as its connection
   closes in a hold that lives, or at the look that first reads its
