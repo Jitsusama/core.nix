@@ -152,6 +152,7 @@ mod link_end;
 mod maker_reads;
 mod missions;
 mod network;
+mod network_made;
 mod no_repository;
 mod nowhere;
 mod once;
@@ -13732,41 +13733,6 @@ impl<S: Store> Shared<S> {
             sessions,
             teams,
         }
-    }
-
-    /// The records `making` makes of what the node holds, as the networks
-    /// view reads it, with the networks of ties `woven`, each session
-    /// standing as it does here, made anew: for the making the networks
-    /// formed are kept up by, which weaves none and keeps nothing.
-    fn made_records(
-        &self,
-        making: fn(&Holding<'_>, &Standing<'_>) -> BTreeMap<String, daemon::Record>,
-        woven: &[crate::networks::woven::Woven],
-    ) -> BTreeMap<String, daemon::Record> {
-        let teams = self.team_records();
-        let machines = self.machine_records();
-        let receptors = self.receptor_records();
-        let builders = self.builder_records();
-        let parked = worker::stands::parked_here(&self.parked, &self.held);
-        let mut sessions = self.lock().state.sessions();
-        self.arrivals.named(&mut sessions);
-        let standing = |session: &Session| {
-            let here = session.machine == self.machine;
-            standing::standing(session, here, &parked, &self.boot)
-        };
-        let holding = Holding {
-            machine: &self.machine,
-            teams: &teams,
-            sessions: &sessions,
-            machines: &machines,
-            receptors: &receptors,
-            builders: &builders,
-            formed: &self.formed,
-            woven,
-        };
-        #[cfg(test)]
-        MODELS_MADE.set(MODELS_MADE.get() + 1);
-        making(&holding, &standing)
     }
 
     /// This machine's receptors as the daemon interface holds them:
