@@ -17,7 +17,9 @@ again, since the same time, and one that ends for the same reason tells
 nobody. A daemon whose socket takes no connection for five seconds, or
 that takes it and is silent as long, is said broken too, until it
 answers, and a reason that changes again within ten seconds of the last
-is held back. A page reads and never acts; it
+is held back. Where the machine gives the server no thread for a
+connection, a watch or an ask, it says so in words and serves on.
+A page reads and never acts; it
 sees only the kinds and fields its feed declares in
 `jitsusama.local-sites.feeds`. The server answers only its own names on
 loopback, and opens a feed only to its own pages.
