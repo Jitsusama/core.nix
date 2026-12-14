@@ -127,16 +127,19 @@ your own caution or a peer's wish. Only the person's own line
 asking to see it before it is posted (as "show me first" or "give
 me an overview before posting") makes it wait: said to you, or
 passed on to you word for word, with its time, by the session they
-said it to. A peer's own wish to see it first holds nothing. Where
-you wait on such a line, say so to the session that passed it on,
-which is the one the person reads.
+said it to. A peer's own wish to see it first holds nothing. A
+line passed on without their words or its time still makes it
+wait: ask the session that passed it on for both before you
+publish. Where you wait on such a line, say so in your own reply
+and to the session that passed it on, which is the one the person
+reads.
 
 Where you are not confident, do not publish: say what you are
 unsure of in your reply, or to the session that asked you where no
 person reads your reply, keep the draft and lay nothing.
 
-A review the person did not ask for, of a change whose author they
-do not keep on their list, is said to them before it is posted.
+A review the person did not ask for is said to them before it is
+posted.
 
 **Reviewing your own before you ship.** The same council, but nothing
 gets published. Read the findings, fix what is real, and never post: a
@@ -404,9 +407,10 @@ The refusals you will actually meet:
   sits in it is a third case, and it warns. The World monolith is the
   example: the queue lives in its own service, and the change's own API
   does not carry it, so the provider knows a queue exists and cannot read it.
-  That warning arrives on the confirmation gate, above the question, and
-  it is the one place a person can check. Pass it on rather than
-  approving through it.
+  That warning arrives at the top of what the gate shows: above the
+  question where the review guards ask, and otherwise in the
+  transcript, after the act went. Pass it on rather than approving
+  through it.
 
 **Editing is not retargeting.** Changing a title, a body, labels or
 assignees is available wherever proposing is. Only moving the **base**
@@ -1169,11 +1173,13 @@ overview before posting") makes it wait: said to you, or passed
 on to you word for word, with its time, by the session they
 said it to.
 
-An act on somebody else's change (an edit, marking it ready or
-a draft, a close, a merge, and the comment that queues one) is
-held otherwise: it goes on a line the person typed in your
+An act on somebody else's change (any act of `review_offer`
+past proposing, as an edit, marking it ready or a draft, a
+close or a merge, and the comment that queues one) is held
+otherwise: it goes on a line the person typed in your
 session's window asking for that act of that change, and
-without one it is refused and laid for their yes.
+without one it is refused, and laid for their yes where they
+can give one. A top-level comment there is refused outright.
 
 Describe what you are about to post before calling it. A
 confirmation gate opens only where the person has set the
@@ -1183,11 +1189,13 @@ lands in the transcript. Where a gate does open, it confirms a
 decision the person already understands rather than presenting
 them with one.
 
-Where a guard asks and there is no screen to ask on, a remark
-or a review is refused, never sent, and an act of
-`review_offer` goes ahead: a tool running inside a subagent
-has nobody to ask. Do not rely on the gate as the only thing
-standing between a draft and a stranger's change.
+Where a guard asks and the session has no person, or the
+person is away, the call is held and refused with its reason.
+Where the person is here and the session has no screen to ask
+on, as inside a subagent, a remark or a review is refused,
+never sent, and an act of `review_offer` goes ahead. Do not
+rely on the gate as the only thing standing between a draft
+and a stranger's change.
 
 The gate shows the whole of what is being sent, so there is
 no need to paste the body into the transcript first. Say

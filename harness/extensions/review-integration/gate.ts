@@ -8,17 +8,18 @@
  * that has to be parsed back into intent.
  *
  * Each gate belongs to a guard (review-offer, review-say,
- * review-publish) and asks only when that guard blocks. In report
- * mode it approves and puts what the panel would have shown in the
- * transcript; off, it approves and says nothing.
+ * review-publish) and asks only when that guard blocks. Under any
+ * other mode it approves and puts what the panel would have shown
+ * in the transcript.
  *
- * Without a UI, where its guard blocks, one act is approved
- * (`confirmWrite`), matching how the pr-workflow gates behave
- * headless: a tool run with no terminal has nobody to ask, and
- * refusing would make the substrate unusable from a subagent. A
- * batch of remarks or a review is refused there (`confirmBatch`),
- * since it goes out in the person's name to whoever reads the
- * change.
+ * Where its guard blocks and the session has no person, or the
+ * person is away, the call is held and refused with its reason.
+ * Where the person is here and there is no UI, one act is approved
+ * (`confirmWrite`): a tool run with no terminal has nobody to ask,
+ * and refusing would make the substrate unusable from a subagent.
+ * A batch of remarks or a review is refused there
+ * (`confirmBatch`), since it goes out in the person's name to
+ * whoever reads the change.
  *
  * A gate can also be argued with. `Shift+Escape` redirects and
  * `Shift+r` annotates a rejection, and both hand back a sentence

@@ -172,7 +172,7 @@ const SAID_TOGETHER = new Intl.ListFormat("en", { type: "conjunction" });
  * each is written again, since a draft has no action that edits one.
  */
 const noMerge = (parts: readonly string[]): string =>
-	`A review says no merge, and this one would queue its change to merge as it posts: its ${SAID_TOGETHER.format(parts)} ${parts.length === 1 ? "opens" : "open"} with the command that queues a merge. Nothing was sent. Say the summary again with verdict, or drop the remark or reply and write it again, without the command, then publish; where the person asked for the merge, say the command with review_say, whose gate asks for their word.`;
+	`A review says no merge, and this one would queue its change to merge as it posts: its ${SAID_TOGETHER.format(parts)} ${parts.length === 1 ? "opens" : "open"} with the command that queues a merge. Nothing was sent. Say the summary again with verdict, or drop the remark or reply and write it again, without the command, then publish; where the person asked for the merge, say the command alone with review_say, which goes on a line they typed asking for that merge, or their yes.`;
 
 /** {@link planOrPublish}, once the change may be posted on. */
 async function planned(

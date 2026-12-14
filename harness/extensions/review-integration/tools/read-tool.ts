@@ -77,7 +77,7 @@ export function registerReviewTool(pi: ExtensionAPI): void {
 			"A change can be a URL, an owner/repo#number short form or a bare number; or pass base and head, or refs, for something nobody has proposed. Leave it out to use the attached change.",
 			"Never assume GitHub. The provider is resolved from config, then provider claims, then the reference's shape.",
 			"When a stack or a capability is missing, say which provider was asked rather than reporting a generic failure.",
-			"Describe what you are about to do before calling review_say or review_offer. No confirmation gate opens unless the person set these guards to ask, so by default the call goes as you make it: review_say held only by what the posting rule can prove of whose change it is and whether the person is behind the session, and an act of review_offer on another's change only by a line the person typed for that act, or their yes.",
+			"Describe what you are about to do before calling review_say or review_offer. No confirmation gate opens unless the person set these guards to ask, so by default the call goes as you make it: review_say held by what the posting rule can prove of whose change it is and whether the person is behind the session, with a top-level comment on a change not the person's own refused outright; and an act of review_offer on another's change, like the comment that queues a merge, only by a line the person typed for that act, or their yes.",
 		],
 		parameters: REVIEW_PARAMETERS,
 
