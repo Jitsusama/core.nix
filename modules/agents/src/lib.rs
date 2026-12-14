@@ -86,6 +86,8 @@
 //! - `machine_page`: one machine's page, part by part.
 //! - `health`: the place Health, nine checks, each by its source's judgement.
 //! - `signs`: what Health reads of what other programs already judge.
+//! - `rent`: what the machines rented for the work cost, as spend-watch
+//!   says it, read only while that is a reading of now.
 //! - `heads`: cadence's two headlines, watched while Health is on screen.
 //! - `open_work`: open work's count, heard as its file lands.
 //! - `footprint`: the place Footprint, what the whole takes of its machines.
@@ -152,6 +154,7 @@ pub mod ready;
 pub mod realm;
 pub mod receipts;
 pub mod recent;
+pub mod rent;
 pub mod reopen;
 pub mod returning;
 pub mod ride;

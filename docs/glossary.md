@@ -278,6 +278,7 @@ trees, checkouts and changes agents work in are [Code](#code)'s words.
 | rebuild | a session's context summed up and started afresh once it fills, its log kept whole | compaction | pi's compaction |
 | tokens | what a model is sent and writes, counted as OpenTelemetry's gen_ai names them, never money | | `gen_ai.usage.*` |
 | bill | what a provider charged for AI spend, as its feed reports it, rather than estimated from list prices | | |
+| rent | what the machines a cloud lends for the agents' work cost by the hour, priced by a table of rates rather than read from a bill, so every figure of it is about | machine cost | spend-watch's `rent`, `agents:spend:rent` |
 | budget | a named source of money a model call draws on: a Claude plan, an API key, the AI proxy, a team's token | | `agents:budgets`, AI spend's Budgets |
 | Spec | the bars Joel set for how the agents deliver, read on ten axes; an axis or a reading is in spec or out of spec | | `agents:spec`, cadence-spec |
 | Asked For | what Joel asked the agents for that is still open, a row for each session answering for it, by its quest, with how many it has open and whether it is on them, each thing he said inside in his own words and each thing a session owes marked as said by that session; no row says a date to meet but an outside time a session owes by | Your Asks | `agents:asked-for`, `cadence axes --asked`, `mission/misses.jsonl` |

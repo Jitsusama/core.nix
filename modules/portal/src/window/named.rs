@@ -21,10 +21,12 @@
 //! ask's words lead since a long one is cut at a whole word. As any
 //! note it is gone at his next key, which every cell opens with the
 //! window having, so the key that gives the cell the keys has read it.
-//! That key is named after the ask ([`TYPES`]): twice in a quarter of an hour he came to a cell that
-//! waited on him and typed his answer to the window, its first
-//! letters lost to chords that are not here (his journal of
-//! 2026-12-14). A cell the node holds no words for says nothing, as
+//! That key is named after the ask ([`TYPES`]): twice in a quarter
+//! of an hour he came to a cell that waited on him and typed his
+//! answer to the window, its first letters lost to chords that are
+//! not here (his journal of 2026-12-14). Both asks were longer than
+//! the row, so it is the ask that is cut to leave the key its room
+//! ([`LEAST`]). A cell the node holds no words for says nothing, as
 //! it did, and what a key refused says stays as his editor says it,
 //! with nothing after it.
 
@@ -51,6 +53,7 @@ fn which(name: &str, address: &str, line: usize, lines: usize) -> String {
 use crate::ascii;
 use crate::cells;
 use crate::frame::{Frame, Looks};
+use crate::line::separator;
 
 /// How long the name stands over a cell the window has just come to
 /// show, or he has just come back to: long enough to be read by an eye that wasn't looking for it,
@@ -61,6 +64,11 @@ const NAMED_FOR: Duration = Duration::from_millis(1500);
 /// the line names it after what a cell asks of him as he comes to
 /// the cell, the keys being the window's then.
 const TYPES: &str = "i types to the cell";
+
+/// The fewest squares of an ask worth saying beside the key's name.
+/// In a window with room for fewer the ask stands alone, as it did:
+/// what the cell wants of him came first, and so cut says nothing.
+const LEAST: usize = 16;
 
 /// A name with its letters set apart, its words further apart still,
 /// which is as large as a terminal's one size of letter reads.
@@ -84,9 +92,11 @@ impl<Out: Write> Window<Out> {
     /// to show it. A note that stands already is what a key of his
     /// wrote since, and stays, and under the finder the line says
     /// nothing of the cell beneath, which he hasn't chosen. After the
-    /// ask it names the key that types to the cell, which a long ask
-    /// leaves no room for: the keys are the window's wherever this
-    /// is said, as a cell opens, is turned to or first draws.
+    /// ask it names the key that types to the cell, the keys being
+    /// the window's wherever this is said, as a cell opens, is
+    /// turned to or first draws. A note too long for the row gives
+    /// up its last part first, which is the key, so an ask that
+    /// leaves it no room is cut at a whole word to what does.
     pub(super) fn says_its_ask(&mut self) {
         if self.modes.note.is_some() || self.sought().is_some() {
             return;
@@ -97,6 +107,9 @@ impl<Out: Write> Window<Out> {
             .map(|want| want.asks)
             .filter(|asks| !asks.trim().is_empty());
         if let Some(asks) = asks {
+            let named = width(&separator(&self.theme)) + width(TYPES);
+            let room = usize::from(self.columns).saturating_sub(named);
+            let asks = if room < LEAST { asks } else { cut(&asks, room) };
             self.modes.note = Some(vec![asks, TYPES.to_owned()]);
         }
     }

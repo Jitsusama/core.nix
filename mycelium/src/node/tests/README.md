@@ -1054,7 +1054,8 @@ areas sharing one would hide one from a reader:
 - `rest_kept.rs`: what keeps a rest honest. A rest goes with the way
   that waited on it, none is taken while something is asked of its
   machine, and a start dials a machine at rest though its link also
-  ended lately.
+  ended lately. What a way in said its machine rests by goes with the
+  way taken out, though its words moved since it began.
 - `rest_marks.rs`: what marks a machine out of reach as its link is
   let rest. Over two ways whichever takes the rest, and a rest that
   can't be marked taken back.

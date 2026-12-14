@@ -222,7 +222,8 @@ the service to look at, and eero's devices stay as last read.
   finds apps starts the hour over, as does a list of apps it owned to
   coming back empty, but not asks a sweep left to make again answered
   later; a doubling sweep of one holding asks to make again asks those
-  first, so a TV still slow carries the cut-short sweep on. A failed
+  first in time, so a TV still slow carries the cut-short sweep on, and
+  what it keeps stays in the TV's own order. A failed
   look at a TV keeping apps as its own, or asks a sweep left to make
   again, counts toward the hour, so one that says nothing of those few
   is swept whole within it; a failed look at a doubling sweep of one
@@ -233,7 +234,8 @@ the service to look at, and eero's devices stay as last read.
   after only those not answered already,
   so a minute on an input costs one ask an app it has, and an app
   installed while it stays on is found within the hour. A look asks
-  four at a time and starts no ask past five seconds, its two rounds
+  four at a time, in the order it holds them, each of four shares
+  taking every fourth, and starts no ask past five seconds, its two rounds
   of asks sharing them; once every one of a round's four has failed
   with nothing answered, as a TV in standby answers nothing, that
   round asks no more, so a silent TV costs each round a second's wait,
@@ -276,7 +278,8 @@ the service to look at, and eero's devices stay as last read.
   neither the modem nor a new report from the switch, or none has in
   the last three
   minutes by the wall clock, as at a boot away before any record says
-  so or a lid closed at home opened elsewhere, such a page is refused
+  so or a lid closed at home five minutes or more opened elsewhere, such
+  a page is refused
   whether the TV was heard as itself or not, said as met away, so a
   cabled TV is taken as it answers only at home, and nothing such a
   round hears is kept. The journal says once each time rounds turn to
@@ -294,8 +297,10 @@ the service to look at, and eero's devices stay as last read.
   cabled TV for the round, so at home it comes only after two rounds
   hearing neither, or a first round after a wake, or after a start
   whose record heard neither in the last three minutes, that misses
-  the modem. A move to another network with the lid open is met as
-  home for two rounds at most: a report the switch's reader wrote
+  the modem. A move to another network, or a wake elsewhere from a lid
+  shut under five minutes, is met as home for two rounds at most while
+  one daemon runs (a restart between takes its record's hearing again,
+  so holds one more): a report the switch's reader wrote
   after the last round at home is heard once, and the round after it
   is a hiccup; a reader slower than two rounds while the modem is down
   costs a round met away, said as no new report heard. Away is judged by
@@ -639,18 +644,24 @@ there are none or eero's record can't be read, so a reader checks
 eero's source before taking it as none: it has no address, link or
 radio to draw, so the page draws no device for it. A device off that
 only joins, as a phone gone out, isn't kept. One that's on is kept on
-alone, by its address; and a console docked on a wire joins by the
+alone, by its address; but a console docked on a wire joins by the
 dock's address while eero keeps its Wi-Fi one off, or the other way
-about, so one off is the console on of its roles and name by the other
-of a wire and Wi-Fi, which takes its address, and two off so are one,
-last on first. Two of one name both on Wi-Fi are two consoles, and a
-console takes one address of the other, as it has one dock and one
-Wi-Fi radio, so a second off of its name stays listed. What name and
-medium can't tell apart is a second console off, of a docked one's
-name and last on Wi-Fi, while eero keeps no Wi-Fi address off for
-the docked one: it's taken for the docked one's. The fold also needs
-both rows named alike in eero's app: a nickname on one alone keeps a
-docked console listed off too, until both carry it. eero
+about, and one put away from both leaves both off. A console has one
+Wi-Fi radio but may sit in more than one dock, or on an adapter, each
+with an address of its own, so a console of a name, on or off, takes
+every wired address off of that name and one Wi-Fi address besides
+its own radio. One on Wi-Fi takes none, so two of one name on Wi-Fi
+are two consoles; one docked takes the Wi-Fi address last on longest
+ago, as it left Wi-Fi when it docked; and one off is said by its
+address last on latest, with that time. What name and medium can't
+tell apart is a second console of a name put away from a dock, beside
+one of its name: it's taken for another dock of that one's. And once a
+console has sat docked a week, eero has dropped its own Wi-Fi address,
+so a second of its name put away from Wi-Fi is taken for it until the
+first leaves its dock: eero's record says nothing of when a device on
+joined, which could tell them apart. The fold also needs both rows
+named alike in eero's app: a nickname on one alone keeps a docked
+console listed off too, until both carry it. eero
 listed only devices seen in the last seven days when asked on 14
 December 2026 (the oldest of 24 a week back), so a visitor's console
 leaves within the week; that is eero's doing as seen, not net's. A
@@ -672,11 +683,11 @@ the role, which says so (69) until its daemon writes the record anew.
   the roles giving way. `--json` lists them as `offline`.
 - A game console off the network asked for by name, hardware address
   or id is refused (69) as off, saying how long ago eero last saw it
-  on, and, where eero isn't answering, when it last did, or else from
-  a record over five minutes old when that was read, since it has
+  on, and, where eero isn't answering, when it last did, and from a
+  record over five minutes old when that was read, since it has
   nothing more to show. A device on is found by its id first, then an
-  address or hardware address, bare or as `mac:` and it, then by name,
-  an off console's id and hardware address coming before any name, so
+  address or hardware address, bare or as `mac:` and it in any case,
+  then by name, an off console's id and hardware address coming before any name, so
   a device named for one isn't taken for it; the same word finds a
   console once it's back, by either address where it was docked. Only
   a game console is refused as off: another device eero no longer

@@ -83,9 +83,9 @@ const HEARD_FOR: u64 = 3 * 60;
 /// begins (awake.rs), a round takes up to two minutes when every page is
 /// tried again, and the next is written a minute and a round later, so a
 /// live switch's report can stand five minutes old by its stamp. One left
-/// in /run from a lid closed at home is older when it opens elsewhere,
-/// unless shut for less; a round hears a report only where its stamp moved
-/// since the last taken (`Home::round`): a move is home two rounds at most.
+/// in /run from a lid closed at home is older when it opens elsewhere, but
+/// one shut for less, or a move, is home for two rounds at most while one
+/// daemon runs, a report heard only where its stamp moved (`Home::round`).
 const REPORTED: u64 = 5 * 60;
 
 /// The agent for the modem, and the one for the house's devices, which
@@ -382,13 +382,13 @@ impl Home {
     /// heard either is more than `HEARD_FOR` old or ahead of the clock. A
     /// switch report is heard only where `switch_heard` says so and its stamp
     /// has moved since the last taken, so a move or a lid shut under
-    /// `REPORTED` is met at home two rounds at most: one the reader wrote
-    /// after the last round at home is heard once, the next a hiccup. A
-    /// reader slower than two rounds through a modem outage costs a round
-    /// away, said as no new report heard. So a round no record has judged
-    /// yet, the first after a boot away or after a lid closed at home opens
-    /// elsewhere, takes no stranger's page for a TV and keeps nothing it
-    /// hears. A round meeting TVs as away says no app on any screen and
+    /// `REPORTED` is home two rounds at most while one daemon runs (a restart
+    /// takes the record's hearing again): a report written after the last
+    /// round at home is heard once, the next a hiccup. A reader slower than
+    /// two rounds through a modem outage costs a round away. So a first round
+    /// after a boot away, or a wake elsewhere from a lid shut past `REPORTED`
+    /// or on a report taken, takes no stranger's page for a TV and keeps
+    /// nothing it hears. A round meeting TVs as away says no app on any screen and
     /// forgets each screen, so its next look sweeps afresh, and a cabled TV,
     /// never heard as itself, is left out for the round; at home that costs
     /// only two rounds running that hear neither, or a first round after a

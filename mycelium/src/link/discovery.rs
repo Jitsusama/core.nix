@@ -14,7 +14,7 @@ use std::time::Duration;
 
 use tokio::sync::{mpsc, watch};
 
-use super::dial::{Dial, Lined, Program, Ssh, Way};
+use super::dial::{Dial, Lined, Program, Ssh, Way, runs::Dialled};
 use super::reached::unborne;
 use super::ways::{self, Heard, Unkept};
 use crate::share::exchange::Places;
@@ -163,12 +163,13 @@ pub const READ_EVERY: Duration = Duration::from_secs(30);
 /// lines, as `--via` takes each, read again every [`READ_EVERY`] while
 /// the node runs, so a machine added to it is dialled without the node
 /// starting again. A line already dialled, by up front or by an earlier
-/// read, is dialled no second time; one taken out of the file is no
-/// longer named, so its link ends, and is dialled afresh if put back.
-/// A line is taken out only once two reads running don't name it,
-/// whatever else changed, since a file written in place may be read half
-/// written. A read that finds the file's text changed names each of its
-/// lines afresh, so one whose provider said its machine is stopped is
+/// read, is dialled no second time, nor one that only moves the path to
+/// a program the file had dialled ([`Dialled`]); one taken out of the
+/// file is no longer named, so its link ends, and is dialled afresh if
+/// put back. A line is taken out only once two reads running don't name
+/// it, whatever else changed, since a file written in place may be read
+/// half written. A read that finds the file's text changed names each of
+/// its lines afresh, so one whose provider said its machine is stopped is
 /// dialled again. A file that can't be read takes nothing out. Blank lines and lines
 /// starting with `#` are passed over, a last line with no newline is
 /// taken only once a second read finds it unchanged, since it may be a
@@ -275,9 +276,9 @@ impl Filed {
     /// the ways gives weighed by `from_ways` where there is one.
     fn found_weighed(self, from_ways: Option<FromWays>) -> mpsc::UnboundedReceiver<Found<Way>> {
         let (sender, found) = mpsc::unbounded_channel();
-        let mut dialled: HashSet<String> = HashSet::new();
+        let mut dialled = Dialled::default();
         for dial in self.listed {
-            dialled.insert(dial.describe());
+            dialled.lists(&dial);
             let named = Named::for_good();
             // The receiver is held right here, so the send can't fail.
             let _ = sender.send(Found { dial, named });
@@ -391,8 +392,7 @@ impl Reading {
     /// folders are written, so a unit that spells them apart has
     /// every name that file gives unweighed, and one that lays
     /// another file beside the ways has its names weighed, and
-    /// neither showed until a line was held to no name, or wasn't
-    /// (the security desk's row; our council 000048: F18, F22).
+    /// neither showed until a line was held to no name, or wasn't.
     fn says_what_it_weighs(&self, files: &[Followed]) {
         let Self::Ssh {
             from_ways: Some(from),
@@ -421,10 +421,9 @@ impl Reading {
         }
     }
 
-    /// How `line` is known: as the way it dials describes it, where it is
-    /// one.
+    /// How `line` is known ([`Way::known`]), where it is a way to dial.
     fn described(&self, line: &str) -> Option<String> {
-        self.dial(line).ok().map(|dial| dial.describe())
+        self.dial(line).ok().map(|dial| dial.known())
     }
 }
 
@@ -445,7 +444,7 @@ fn follow(
     files: Vec<PathBuf>,
     reading: Reading,
     every: Duration,
-    mut dialled: HashSet<String>,
+    mut dialled: Dialled,
     sender: mpsc::UnboundedSender<Found<Way>>,
 ) {
     tokio::spawn(async move {
@@ -476,17 +475,19 @@ fn follow(
                 let Some(taken) = taken else {
                     continue;
                 };
+                // Moved ahead of a line named afresh, which may dial it.
+                let dials = files[at].dials(&taken.lines, &reading);
+                dialled.moves(&dials, files[at].lines.unended(), &files[at].file);
                 for (gone, naming) in files[at].gone(&taken) {
                     if let Some(ends) = passed_on(&mut files, at, gone, naming) {
-                        dialled.remove(&ends);
+                        dialled.forgets(&ends);
                         ended.insert(ends);
                     }
                 }
-                let file = &mut files[at];
-                let Taken { said: text, lines } = taken;
-                for dial in file.dials(lines, &reading) {
-                    let described = dial.describe();
-                    if ended.contains(&described) || !dialled.insert(described.clone()) {
+                let (file, text) = (&mut files[at], taken.said);
+                for dial in dials {
+                    let (described, known) = (dial.describe(), dial.known());
+                    if ended.contains(&known) || !dialled.takes(&dial, &file.file) {
                         continue;
                     }
                     // Named here, and after only as its line passes
@@ -497,14 +498,14 @@ fn follow(
                         Way::Ssh(ssh) => {
                             let ssh = file.lined(ssh, &text);
                             let ssh = file.weighed(ssh).await;
-                            file.keeps(&described, &ssh);
+                            file.keeps(&known, &ssh);
                             Way::Ssh(ssh)
                         }
                         dial @ Way::Program(_) => dial,
                     };
                     let from = file.file.display();
                     said!("the links file {from} names {described}, dialled now");
-                    let named = file.filed.names(described);
+                    let named = file.filed.names(known);
                     if sender.send(Found { dial, named }).is_err() {
                         // The node has stopped.
                         return;
@@ -647,13 +648,13 @@ impl Followed {
     /// dialled, one that can't be said on the log the once. None is
     /// named here: a line dialled already is named as it was
     /// ([`Self::lined`]).
-    fn dials(&mut self, lines: Vec<String>, reading: &Reading) -> Vec<Way> {
+    fn dials(&mut self, lines: &[String], reading: &Reading) -> Vec<Way> {
         let mut dials = Vec::new();
         for line in lines {
-            match reading.dial(&line) {
+            match reading.dial(line) {
                 Ok(dial) => dials.push(dial),
                 Err(why) => {
-                    if self.misread.insert(line) {
+                    if self.misread.insert(line.clone()) {
                         said!("the links file {}: {why}", self.file.display());
                     }
                 }
@@ -843,8 +844,7 @@ impl Followed {
 /// other machine is that machine's word of the name, and no way
 /// kept is no word at all. The record is read before its mark is
 /// looked for: the mark is laid first, so a record a first word
-/// lays between the two is never read as laid with the machine
-/// (our council 000048: F16).
+/// lays between the two is never read as laid with the machine.
 pub(super) fn unvouched(
     places: &Places,
     name: &str,
