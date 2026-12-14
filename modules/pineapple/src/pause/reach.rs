@@ -588,8 +588,8 @@ pub fn sessions(plan: &Plan, machines: &[&str], runs: &mut dyn Runs) -> Option<u
 /// Each session mycelium lists running on `machines`, in every realm, by
 /// the id the harness writes as it parks one, or none when it can't
 /// say for every realm. An id is one session wherever it is listed,
-/// so it is taken once though two realms list it, or two machines,
-/// as they do one that is moving between them.
+/// so it is taken once though two realms list it, on one machine or
+/// on two, as their nodes may one that is moving between them.
 pub fn session_ids(plan: &Plan, machines: &[&str], runs: &mut dyn Runs) -> Option<Vec<String>> {
     plan.mycelium.as_ref()?;
     let (sessions, failed) = listed(plan, runs);
