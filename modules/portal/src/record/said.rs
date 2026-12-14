@@ -62,7 +62,8 @@ impl Page {
         });
         let was = std::mem::take(&mut self.lines);
         // What was said of the talk before is said anew, of the
-        // talk before this stretch.
+        // talk before this stretch. No entry holds a line of that
+        // kind (`held`), so a first line of it is never an entry's.
         let said = was.first().is_some_and(|line| line.kind == Kind::Missing);
         let held = was.iter().skip(usize::from(said)).cloned();
         let earlier = stretch.entries.iter().flat_map(lines);
