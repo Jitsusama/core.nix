@@ -11,7 +11,7 @@ import { type Action, type Actions, listen, type Pressed } from "../../local-sit
 import { closing, pressable } from "../../local-sites/kit/steps.ts";
 import { minus } from "../../local-sites/kit/walk.ts";
 import { themeSwitch } from "../../local-sites/kit/theme.ts";
-import { addressed, landing, told } from "./address.ts";
+import { Address } from "./address.ts";
 import { bare, turnNames } from "./bare.ts";
 import { type Watches, watch } from "./feeds.ts";
 import { footOf } from "./foot.ts";
@@ -59,6 +59,8 @@ let open: string | null = null;
 let note = "";
 let last: Step | undefined;
 let watches: Watches | undefined;
+// What is open is said in the address, and what the address names is opened (address.ts).
+const addressing = new Address();
 
 /** Whether the page shows the outline in the map's place. */
 const outlined = (): boolean => root.dataset["view"] === "outline";
@@ -135,7 +137,7 @@ function draw(arrived = false): void {
   // A cell that has gone takes the cursor and what was open of it with it.
   if (open !== null && !places.has(open)) {
     open = null;
-    follows();
+    addressing.says(open);
   }
   cursor = cursor !== null && places.has(cursor) ? cursor : open;
   if (outlined()) {
@@ -173,15 +175,6 @@ function show(glided: boolean): void {
   }
 }
 
-/** Says what is open in the address, so a link or a reload opens it again; bare at rest. */
-function follows(): void {
-  const address = addressed(open);
-  if (location.hash !== address) {
-    history.replaceState(null, "", address === "" ? location.pathname + location.search : address);
-  }
-  landed = address;
-}
-
 /** Opens the cell `id` on the map, the cursor on it, or shuts what is open for none. */
 function openCell(id: string | null): void {
   if (id !== null) {
@@ -194,27 +187,19 @@ function openCell(id: string | null): void {
   }
   open = id;
   last = undefined;
-  follows();
+  addressing.says(open);
   // Stepping out comes back to the view he had, moved to hold the cell where it is out of it.
   hands.hold(cursor);
   show(true);
 }
 
-let landed = "";
 /**
- * Opens what the address names: a cell on the map, or a row of the outline.
- * A cell, a machine or a builder the node hasn't told of yet is opened once
- * it comes, so a link followed as the page loads still lands.
+ * Opens what the address names, once the node has told of it: a cell on the map, or a row
+ * of the outline.
  */
 function land(): void {
-  if (now === undefined || web === undefined || location.hash === landed) {
-    return;
-  }
-  const at = landing(location.hash);
-  if (at !== undefined && !told(at, { marks: web.marks, now })) {
-    return;
-  }
-  landed = location.hash;
+  const held = now === undefined || web === undefined ? undefined : { marks: web.marks, now };
+  const at = held === undefined ? undefined : addressing.lands(held);
   if (at?.kind === "cell") {
     showOutline(false);
     openCell(at.id);
