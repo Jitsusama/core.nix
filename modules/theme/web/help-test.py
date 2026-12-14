@@ -12,13 +12,14 @@ a page's gate does. The first probe (skill/gate.js) once asked for that key
 line, so the last cases run it on the same pages and read only its lines
 about the Keys list and the switch: it asks for neither a key line nor a
 switch in the head, and still asks every page, an interface too, for the
-list and a switch in it or on the page. The probes' path comes from
-WEB_SKILL, as the check running this sets it, and their browser and tab from
-probe_browser.py, loaded as a plugin.
+list and a switch in it or on the page. What a real Escape does to each
+form of list is asked of a browser in gate-escape-test.py, of the one rule
+both probes share (skill/seen.js); here the keys probe is held to using it
+and to its own words. The probes' path comes from WEB_SKILL, as the check
+running this sets it, and their browser and tab from probe_browser.py,
+loaded as a plugin.
 """
 
-import os
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 from probe_browser import text_of
@@ -26,7 +27,7 @@ from probe_browser import text_of
 if TYPE_CHECKING:
     from playwright.sync_api import Page
 
-PROBE = (Path(os.environ["WEB_SKILL"]) / "help.js").read_text()
+PROBE = text_of("help.js")
 GATE = text_of("gate.js")
 ORIGIN = "http://help.test/"
 # What the keys probe says, each line's opening.
@@ -229,11 +230,20 @@ def test_a_dialog_whose_page_refuses_escape_is_named(tab: Page) -> None:
     assert why(found).startswith(REFUSED), found
 
 
-def test_a_dialog_no_request_closes_is_named(tab: Page) -> None:
-    """A browser leaves up a modal dialog written closedby="none", whatever asks it to close."""
+def test_a_dialog_closed_by_none_is_named(tab: Page) -> None:
+    """A browser leaves up on Escape a modal dialog written closedby="none"."""
     keys = listed().replace('<dialog id="keys">', '<dialog id="keys" closedby="none">')
     found = probed(tab, read(keys=keys), "")
     assert why(found).startswith('its dialog is closedby="none"'), found
+
+
+def test_a_dialog_that_refuses_its_cancel_is_named(tab: Page) -> None:
+    """A dialog holding work refuses the cancel an Escape sends it; a Keys list holds none."""
+    keys = listed().replace(
+        '<dialog id="keys">', '<dialog id="keys" oncancel="event.preventDefault()">'
+    )
+    found = probed(tab, read(keys=keys), "")
+    assert why(found).startswith("its dialog refused the cancel"), found
 
 
 def test_a_list_that_stays_open_is_named(tab: Page) -> None:
@@ -245,8 +255,9 @@ def test_a_list_that_stays_open_is_named(tab: Page) -> None:
         '{ document.getElementById("keys").hidden = false; });'
     )
     found = probed(tab, read(head=PLAIN_CONTROL, keys=keys), script)
-    assert len(found) == 1, found
-    assert found[0].startswith(STAYS_OPEN), found
+    assert why(found) == "", found
+    refused = probed(tab, read(head=PLAIN_CONTROL, keys=keys), script + REFUSES)
+    assert why(refused) == "", "no browser closes a plain list, so no refused key keeps it up"
 
 
 def test_a_heading_drawn_for_the_eye_and_the_ear_is_the_keys_list(tab: Page) -> None:
