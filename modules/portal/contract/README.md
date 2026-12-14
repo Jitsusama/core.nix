@@ -156,8 +156,9 @@ account's alone as theirs is. A caller says one line, `show ADDRESS`, and
 is answered one:
 
 - `shown`
-- `refused: ` and why, where the window wouldn't show the cell
-- `unanswered: ` and why, where the window said nothing in five seconds
+- `refused:`, a space and why, where the window wouldn't show the cell
+- `unanswered:`, a space and why, where the window said nothing in five
+  seconds
 
 `ostiole --to PID ADDRESS` asks it and ends 0 where the window shows the
 cell or is opening it, 77 where it refused, 69 where no window answered at
