@@ -439,11 +439,28 @@ Scope {
 
     // The rows of a place as served, none until it's watched and answered. Under a part of
     // the top, the page a door stands on is offered too while it's held there, so the
-    // launcher makes its step again as its rows change.
+    // launcher makes its step again as its rows change; and so is the page he holds from
+    // this place, whatever it lists now.
     function rowsOf(place) {
-        const rows = watched[place]?.rows() ?? [];
-        const door = doors[place];
-        return door && !rows.some(row => row.key === door.key) ? rows.concat([door]) : rows;
+        let rows = watched[place]?.rows() ?? [];
+        for (const page of [doors[place], heldFrom(place)]) {
+            if (page && !rows.some(row => row.key === page.key))
+                rows = rows.concat([page]);
+        }
+        return rows;
+    }
+
+    // The page he holds a step into from `place`, or null. The launcher makes a held step
+    // again only from a row the step above offers now (Held.js), and a cell leaves a list
+    // as its standing changes, as a door's one slot in its part is taken by the next door,
+    // so a page stood as last listed, its Pause never Resume, until he stepped out (a
+    // council, 2026-12-14). Offered while it's held, it follows the daemon. Only a row
+    // that watches a place of its own: a step into a row's acts is the list's to end.
+    function heldFrom(place) {
+        const held = maker.launcher?.held ?? [];
+        const at = held.findIndex(step => step.row?.watches === place);
+        const page = at < 0 ? null : held[at + 1]?.row ?? null;
+        return page?.watches ? page : null;
     }
 
     // What a row stepping to another place holds: that place's rows, read as they're asked

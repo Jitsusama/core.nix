@@ -615,6 +615,19 @@ ShellRoot {
         Expect.same("found by what he typed, its step keeps where he came from for - to go back to",
             landed?.came?.here, { typed: "reef" });
         theLauncher.left = "where it was pressed";
+        // The launcher makes a held step again only from a row the step above offers, so a
+        // page whose row had left its list, or whose door another had taken the place of,
+        // stood as last listed until he stepped out (a council, 2026-12-14).
+        const page = Object.assign({ key: "cell:OLDC01" }, places.stepping("cell/OLDC01"));
+        const above = [{ row: { key: "collection:agents" } }, { row: root.cellsRow }];
+        theLauncher.held = above.concat([{ row: page }]);
+        Expect.same("a page he holds is offered by the place he stepped to it from, which "
+            + "lists no such row and holds no door to it, and by no other place",
+            [places.rowsOf("cells").includes(page),
+                places.rowsOf("cell/TIDE01").includes(page)], [true, false]);
+        theLauncher.held = above;
+        Expect.same("and no longer once he has stepped out of it",
+            places.rowsOf("cells").includes(page), false);
         root.endedRow = named(root.cellsRow.verbs(), "Ended");
         root.waiting = "the ended's rows";
         theLauncher.held = [{ row: { key: "collection:agents" } }, { row: root.cellsRow }];
