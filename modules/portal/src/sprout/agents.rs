@@ -376,7 +376,7 @@ mod tests {
     fn a_refusal_the_daemon_hands_on_is_said_as_the_command_s_is() {
         let unplaced = json!({"error": {"code": "unsprouted", "message": "it needs a place",
             "refusal": "needs_folder",
-            "refused": {"code": "needs_folder", "why": "it needs a place"}}});
+            "judged": {"code": "needs_folder", "why": "it needs a place"}}});
         assert_eq!(
             answered_with("unplaced", &unplaced),
             refused(&UNPLACED),
@@ -386,7 +386,7 @@ mod tests {
                    lists them";
         let unnamed = json!({"error": {"code": "unsprouted", "message": why,
             "refusal": "no_such_place",
-            "refused": {"code": "no_such_place", "why": why, "nearest": ["//system/reef"]}}});
+            "judged": {"code": "no_such_place", "why": why, "nearest": ["//system/reef"]}}});
         assert_eq!(
             answered_with("unnamed", &unnamed),
             refused(&[
