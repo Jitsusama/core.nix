@@ -394,6 +394,38 @@ fn an_answer_owed_to_an_ask_taken_away_since_is_forgotten() {
 }
 
 #[test]
+fn a_mark_that_cant_be_taken_away_as_an_answer_owed_is_let_go_is_said() {
+    // A mark's removal that failed was passed over, and the journal
+    // told the answer was let go as of a clean end, while the mark
+    // left has the next daemon to start answer the gone ask as
+    // ended by a restart. A folder that holds something is laid at
+    // the mark's name, which the removal of a file doesn't take.
+    let stood = Stood::with_an_ask("owed-mark-stays");
+    let past = stood.past_its_wait();
+    let back = stood.no_folder();
+    stood.now.store(past, Ordering::SeqCst);
+    stood.woken();
+    let away = kept(&stood.folder.join("asks"));
+    std::fs::remove_file(away.join(format!("{}.ask.json", stood.id)))
+        .expect("the ask's file is taken away");
+    std::fs::create_dir_all(away.join(format!("{}.releasing", stood.id)).join("held"))
+        .expect("a folder stands at the mark's name");
+    back();
+    stood.woken();
+    assert_eq!(
+        stood.told_holding("'s mark away"),
+        vec![format!(
+            "<4>secret-asks: can't take {}'s mark away: {}; the next daemon to start will \
+             say a restart ended that ask",
+            stood.id,
+            std::io::Error::from_raw_os_error(libc::EISDIR)
+        )],
+        "each line the journal was told of a mark it couldn't take away, a folder that \
+         holds something standing at the mark's name as the answer owed its ask was let go"
+    );
+}
+
+#[test]
 fn an_answer_owed_has_the_daemon_look_again_soon_though_its_folder_lists() {
     // Each case that owed an answer did so with its folder unlisted
     // at the last look, so that alone named the time, and a daemon
@@ -428,8 +460,11 @@ fn something_put_in_the_way_of_an_answer_owed_ends_what_is_owed() {
     // words or not: at the place the answer is written from they
     // are the same. The line of that end says it is one: counted
     // only, two lines alike passed, and read in the journal the
-    // last try looked like one more.
-    const LET_GO: &str = "; a folder stands in its way, so the answer is let go";
+    // last try looked like one more. It names the place found and
+    // says the ask's file went with the answer: its reader had to
+    // know both names to find what to take away, and wasn't told
+    // why the asker now waits out its own limit. Each line is held
+    // to its level and the ask's id, which the end's was not.
     for (name, place) in [
         ("owed-then-put", "{id}.answer.json"),
         ("owed-then-written", ".{id}.answer.json.writing"),
@@ -447,20 +482,29 @@ fn something_put_in_the_way_of_an_answer_owed_ends_what_is_owed() {
         stood.now.fetch_add(STAYS_MS + 1, Ordering::SeqCst);
         let next = stood.woken();
         let told = stood.told_holding("can't answer");
-        let lets_go: Vec<bool> = told.iter().map(|line| line.ends_with(LET_GO)).collect();
+        let said = format!("<3>secret-asks: can't answer {}: ", stood.id);
+        let ending = format!(
+            "; a folder stands in its way at {}, so the answer is let go and the ask's file \
+             taken away",
+            place.replace("{id}", &stood.id)
+        );
+        let names: Vec<bool> = told.iter().map(|line| line.starts_with(&said)).collect();
+        let lets_go: Vec<bool> = told.iter().map(|line| line.ends_with(&ending)).collect();
         assert_eq!(
             (
                 next,
                 stood.drawn(),
                 stood.file().exists(),
+                names,
                 lets_go,
                 in_the_way.join("held").exists()
             ),
-            (None, 0, false, vec![false, true], true),
+            (None, 0, false, vec![true, true], vec![false, true], true),
             "when the daemon would look again with something put in the way of an answer \
              owed and its row gone, the asks drawn, whether the ask's file still stands, \
-             whether each line the journal was told of it not being answered says the \
-             answer is let go, and whether what was put there stands ({name}): {told:?}"
+             whether each line the journal was told of it not being answered is an error's \
+             that names the ask, whether each says the answer is let go and where the \
+             folder stands, and whether what was put there stands ({name}): {told:?}"
         );
     }
 }
