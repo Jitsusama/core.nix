@@ -13,64 +13,21 @@
 //! Nothing here reads anything: it folds what the node holds whenever its
 //! sessions change.
 
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use serde_json::{Value, json};
 
+use self::attention::Attention;
 use super::glyph::{self, Choosing};
-use crate::record::{Session, State};
+use crate::record::Session;
+
+mod attention;
 
 /// The kind of a team's records.
 pub const KIND: &str = "team";
 
-/// How a session stands as its team counts it, worst first.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-enum Attention {
-    /// It waits on its person.
-    NeedsYou,
-    /// It can't go on by itself: paused, or parked by a hold.
-    Stuck,
-    /// It runs a turn.
-    Moving,
-    /// It waits for something to do.
-    Quiet,
-}
-
-impl Attention {
-    /// Each, in the order a team counts them.
-    const EACH: [Self; 4] = [Self::NeedsYou, Self::Stuck, Self::Moving, Self::Quiet];
-
-    /// How `session` stands, or nothing for one that has ended or whose
-    /// machine is out of reach, which a team doesn't count.
-    fn of(session: &Session, parked: &HashSet<String>) -> Option<Self> {
-        match session.state {
-            State::Ended | State::Unreachable => None,
-            _ if session.wants.is_some() => Some(Self::NeedsYou),
-            _ if parked.contains(&session.id) || paused(session) => Some(Self::Stuck),
-            State::Busy => Some(Self::Moving),
-            State::Idle => Some(Self::Quiet),
-        }
-    }
-
-    /// The word a record says it with.
-    const fn word(self) -> &'static str {
-        match self {
-            Self::NeedsYou => "needs-you",
-            Self::Stuck => "stuck",
-            Self::Moving => "moving",
-            Self::Quiet => "quiet",
-        }
-    }
-}
-
-/// Whether `session`'s presence says it is paused.
-fn paused(session: &Session) -> bool {
-    session
-        .presence
-        .get("paused")
-        .and_then(Value::as_bool)
-        .unwrap_or(false)
-}
+/// How each session a team counts stands, by its id.
+type Stood<'a> = HashMap<&'a str, Attention>;
 
 /// The address of the quest `quest` names, its id's last part.
 fn address_of(quest: &str) -> &str {
@@ -135,9 +92,14 @@ pub fn teams(
     parked: &HashSet<String>,
     heard: impl Fn(&str) -> i64,
 ) -> Vec<(String, i64, Value)> {
+    // Judged once of each, since every count and every worst reads it.
+    let stood: Stood<'_> = sessions
+        .iter()
+        .filter_map(|session| Some((session.id.as_str(), Attention::of(session, parked)?)))
+        .collect();
     let living: Vec<&Session> = sessions
         .iter()
-        .filter(|session| Attention::of(session, parked).is_some())
+        .filter(|session| stood.contains_key(session.id.as_str()))
         .collect();
     let renamed = renamed(&living);
     // In upper case, as the mesh reaches an address in either: a session
@@ -194,7 +156,7 @@ pub fn teams(
             (above != id).then_some((*id, *above))
         })
         .collect();
-    let worst = rolled_up(&teams, &within, parked);
+    let worst = rolled_up(&teams, &within, &stood);
     let choosing: Vec<Choosing> = teams
         .iter()
         .map(|(id, team)| Choosing {
@@ -215,7 +177,7 @@ pub fn teams(
     teams
         .iter()
         .map(|(id, team)| {
-            let mut fields = fields(id, team, &teams, (quests, parked), (&within, &worst));
+            let mut fields = fields(id, team, &teams, (quests, &stood), (&within, &worst));
             fields["glyph"] = glyphs.get(id).copied().into();
             let last = team
                 .members
@@ -232,7 +194,7 @@ pub fn teams(
 fn rolled_up<'a>(
     teams: &BTreeMap<&'a str, Team>,
     within: &BTreeMap<&'a str, &'a str>,
-    parked: &HashSet<String>,
+    stood: &Stood<'_>,
 ) -> BTreeMap<&'a str, Attention> {
     let mut worst: BTreeMap<&str, Attention> = teams
         .iter()
@@ -240,7 +202,7 @@ fn rolled_up<'a>(
             let own = team
                 .members
                 .iter()
-                .filter_map(|member| Attention::of(member, parked))
+                .filter_map(|member| stood.get(member.id.as_str()).copied())
                 .min()?;
             Some((*id, own))
         })
@@ -267,7 +229,7 @@ fn fields(
     id: &str,
     team: &Team,
     teams: &BTreeMap<&str, Team>,
-    (quests, parked): (&BTreeMap<String, Value>, &HashSet<String>),
+    (quests, stood): (&BTreeMap<String, Value>, &Stood<'_>),
     (within, worst): (&BTreeMap<&str, &str>, &BTreeMap<&str, Attention>),
 ) -> Value {
     // A team is keyed in upper case, and its quest by the address the
@@ -290,7 +252,7 @@ fn fields(
             let count = team
                 .members
                 .iter()
-                .filter(|member| Attention::of(member, parked) == Some(*each))
+                .filter(|member| stood.get(member.id.as_str()) == Some(each))
                 .count();
             (each.word().to_owned(), count.into())
         })
