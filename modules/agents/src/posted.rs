@@ -25,13 +25,15 @@
 //! stands for. The reason is one bare word of the record's, and the
 //! launcher says it in its own words, picked from a closed list: a word
 //! not on it is quoted after the launcher's own, cut and with no mark
-//! of its own that reads as a double quote, and one with a letter a
-//! line of the launcher's doesn't keep is not quoted at all, so no
-//! letter a session wrote reads as the launcher's voice (Y2YBTS's
-//! round on the words, 14 December). Which word the record holds is still the session's
-//! own claim, as the author is, and nothing here checks either: the
-//! fact's name says recorded. Where the landing stands for several
-//! posts the reason is the newest one's alone, all the record keeps.
+//! of its own that reads as a double quote, and one that can't be
+//! quoted whole is quoted in no part (`quoted` says which), so the
+//! launcher never says it has no words for a word it does have
+//! (Y2YBTS's round on the words, 14 December). The word is judged as
+//! served, each letter that draws nothing already a blank. Which word
+//! the record holds is still the session's own claim, as the author is,
+//! and nothing here checks either: the fact's name says recorded. Where
+//! the landing stands for several posts the reason is the newest one's
+//! alone, all the record keeps.
 
 use serde_json::{Value, json};
 use terminal_kit::layout::blanked;
@@ -100,21 +102,23 @@ fn single(letter: char) -> bool {
 }
 
 /// Whether a quoted reason may hold `letter` as it is: one a line of
-/// the launcher's keeps, but for the two dots that read as a double mark
-/// and the middle dot, at which, with a blank each side, a drawer breaks
-/// a fact's value as it does a run of its own items (DrawerFigure.js).
+/// the launcher's keeps, but for the two dots that read as a double
+/// mark, the middle dot, at which, with a blank each side, a drawer
+/// breaks a fact's value as it does a run of its own items
+/// (DrawerFigure.js), and the row of dots, which is the launcher's own
+/// mark of a cut.
 fn kept(letter: char) -> bool {
-    plain(letter) && !matches!(letter, '\u{a8}' | '\u{b7}')
+    plain(letter) && !matches!(letter, '\u{a8}' | '\u{b7}' | '\u{2026}')
 }
 
 /// A reason the launcher has no phrase for, as it may stand inside the
 /// launcher's own quotation: on one line, each mark that would close the
 /// quotation and each single one made an apostrophe, a run of those one,
-/// since two read as a double mark, and none against the launcher's own
-/// marks, each run of blanks one and none at its ends, and cut with a
-/// mark where it ran on. None where it holds a letter that isn't kept,
-/// since what was left of it could read as another word, or where
-/// nothing is left of it.
+/// since two read as a double mark, each run of blanks one and none at
+/// its ends, and cut with a mark where it ran on, at no apostrophe. None
+/// where it holds a letter that isn't kept or opens or ends on a mark,
+/// since what could be shown of it could read as another word, a listed
+/// one among them, or where nothing is left of it.
 fn quoted(reason: &str) -> Option<String> {
     let mut line = String::new();
     for letter in reason.chars() {
@@ -128,16 +132,15 @@ fn quoted(reason: &str) -> Option<String> {
             line.push(said);
         }
     }
-    let joined = line.split_whitespace().collect::<Vec<_>>().join(" ");
-    let whole = joined.trim_matches(['\'', ' ']);
-    if whole.is_empty() {
+    let whole = line.split_whitespace().collect::<Vec<_>>().join(" ");
+    if whole.is_empty() || whole.starts_with('\'') || whole.ends_with('\'') {
         return None;
     }
     if whole.chars().count() <= REASON_MOST {
-        return Some(whole.to_owned());
+        return Some(whole);
     }
     let cut: String = whole.chars().take(REASON_MOST - 1).collect();
-    Some(format!("{}\u{2026}", cut.trim_end()))
+    Some(format!("{}\u{2026}", cut.trim_end_matches(['\'', ' '])))
 }
 
 /// What the drawer says of the reason `posted`'s record gives for its

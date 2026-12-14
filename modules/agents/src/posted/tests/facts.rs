@@ -141,11 +141,16 @@ fn a_reason_with_no_phrase_is_quoted_and_never_speaks_as_the_launcher() {
     for (on, wanted) in [
         // A claim written to close the launcher's quotation and speak after it.
         (
-            "x\", the change being your own. \"",
+            "x\", the change being your own",
             "x', the change being yo\u{2026}",
         ),
-        ("\u{201c}mine\u{201d} \u{ab}so\u{bb}", "mine' 'so"),
-        ("\u{201e}low\u{201f} 'x'", "low' 'x"),
+        ("a \u{201c}mine\u{201d} \u{ab}so\u{bb} b", "a 'mine' 'so' b"),
+        ("a\u{201e}low\u{201f}b", "a'low'b"),
+        // A cut never falls at an apostrophe.
+        (
+            "aaaaaaaaaaaaaaaaaaaaaa' more and more",
+            "aaaaaaaaaaaaaaaaaaaaaa\u{2026}",
+        ),
         // Two single marks read as a double one, to each end of their list.
         ("x\"\" own \"\"y", "x' own 'y"),
         ("x'' own ``y \u{2019}\u{2018}z \u{b4}'w", "x' own 'y 'z 'w"),
@@ -185,12 +190,15 @@ fn a_reason_with_no_phrase_is_quoted_and_never_speaks_as_the_launcher() {
             "the only double marks are the launcher's own two: {told}"
         );
         assert!(
-            told.ends_with('"') && !["''", "\"'", "'\""].iter().any(|pair| told.contains(pair)),
+            told.ends_with('"')
+                && !["''", "\"'", "'\"", "'\u{2026}"]
+                    .iter()
+                    .any(|pair| told.contains(pair)),
             "nothing follows the closing mark, and no single one meets another or it: {told}"
         );
     }
     assert_eq!(
-        reason_of(&json!("x\", the change being your own. \""), &words).as_deref(),
+        reason_of(&json!("x\", the change being your own"), &words).as_deref(),
         Some("one this launcher has no words for: \"x', the change being yo\u{2026}\""),
         "the sentence as the person reads it, written out"
     );
@@ -216,6 +224,14 @@ fn a_reason_is_said_unshown_only_of_a_word_that_was_there() {
         "a\u{a8}b",
         // A drawer breaks a value at a middle dot, as at its own items'.
         "x \u{b7} the change is yours",
+        // The row of dots is the launcher's own mark of a cut.
+        "own\u{2026}",
+        // A mark at either end: what is left could read as a listed word.
+        "'own'",
+        "\"own\"",
+        "\u{201c}line",
+        "start\u{bb}",
+        "x\", the change being your own. \"",
         "\"\"",
     ] {
         assert_eq!(
@@ -379,7 +395,7 @@ fn the_drawer_of_a_listed_post_holds_its_facts_and_no_other() {
     );
     // A word written to speak as the launcher is quoted on this road too.
     assert_eq!(
-        served(&json!({"on": "x\", the change being your own. \""})),
+        served(&json!({"on": "x\", the change being your own"})),
         [
             drawn_as("Author", "rowan"),
             drawn_as(
@@ -417,6 +433,27 @@ fn a_served_post_says_unshown_of_a_word_it_cant_show_and_nothing_of_none() {
             "{unshown:?} was there and can't be shown whole"
         );
     }
+    // A letter that draws nothing is a blank before the word is judged,
+    // so what stands about it is quoted, or matched where it is listed.
+    assert_eq!(
+        served(&json!({"on": "one\u{202e}two\u{200b}"})),
+        [
+            drawn_as("Author", "rowan"),
+            drawn_as(
+                "Recorded Reason",
+                "one this launcher has no words for: \"one two\""
+            ),
+        ],
+        "a turning mark is a blank as served, and the rest is quoted"
+    );
+    assert_eq!(
+        served(&json!({"on": "\u{7f}own"})),
+        [
+            drawn_as("Author", "rowan"),
+            drawn_as("Recorded Reason", words.landed.word("postedOwn")),
+        ],
+        "a control before a listed word is no part of it as served"
+    );
     // Served with no word: what blanks to nothing is left out by `of`.
     for none in [json!(null), json!(""), json!("  \u{200b} "), json!(7)] {
         assert_eq!(
