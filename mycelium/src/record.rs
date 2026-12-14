@@ -11,6 +11,7 @@ use serde_json::Value;
 use crate::declared::Kind;
 use crate::group::Group;
 
+pub mod bidding;
 mod landing;
 mod want;
 
