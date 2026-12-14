@@ -459,10 +459,17 @@ fn a_file_of_runs_that_wont_read_has_its_subvolume_read_again() {
     let first = counted(&disk, dir.path());
     let kept = dir.path().join(format!("{TREE_B}.0.runs"));
     let whole = fs::read(&kept).unwrap();
+    // As a guard that lays its files out another way leaves one, where
+    // its note failed to save after the file was written.
+    let says = b"\"layout\":1";
+    let at = whole.windows(says.len()).position(|part| part == says);
+    let mut later = whole.clone();
+    later[at.expect("a file of runs says no layout") + says.len() - 1] = b'2';
     for (damaged, how) in [
         (&whole[..whole.len() - 1], "cut short"),
         (&b""[..], "empty"),
         (&b"{ not an opening"[..], "opened wrongly"),
+        (&later[..], "of a later layout"),
     ] {
         scanned(&disk);
         fs::write(&kept, damaged).unwrap();
