@@ -82,11 +82,16 @@ describe("whose ask a start was, as a node's answer says", () => {
 	});
 });
 
+/** What a node answers of a start it counted itself: no machine relayed it. */
+const counted = (asked: unknown) => ({
+	Ok: { StartedOwn: { held: "hold-7", by: "unknown", at: AT + 40, asked } },
+});
+
 describe("a start the person asked from a surface a node proved", () => {
 	const own = { by: "person", at: AT, words: HASH, surface: "launcher" };
 
 	it("is theirs with no machine said, as this machine's own node's word", () => {
-		expect(personAskedIn(started(own))).toEqual({
+		expect(personAskedIn(counted(own))).toEqual({
 			at: AT,
 			words: HASH,
 			from: "this machine",
@@ -103,25 +108,49 @@ describe("a start the person asked from a surface a node proved", () => {
 		});
 	});
 
+	it("is nobody's where a machine relayed the start and its ask names none", () => {
+		expect(personAskedIn(started(own))).toBeUndefined();
+	});
+
+	// A surface is read by name: one this reader doesn't know is no
+	// program the person is known to drive by hand, whatever its shape.
 	it.each([
-		["the surface opens with a capital", { ...own, surface: "Launcher" }],
-		["the surface holds a digit", { ...own, surface: "launcher2" }],
-		["the surface holds a dash", { ...own, surface: "the-launcher" }],
-		["the surface holds a space", { ...own, surface: "the launcher" }],
-		["the surface holds a line feed", { ...own, surface: "launcher\nPost" }],
-		["the surface is empty", { ...own, surface: "" }],
-		["the surface runs past 32", { ...own, surface: "l".repeat(33) }],
-		["the surface is no word", { ...own, surface: true }],
-		["the surface is a list", { ...own, surface: ["launcher"] }],
-		[
-			"a machine is said beside a surface out of shape",
-			{ ...own, from: "home", surface: "Launcher" },
-		],
+		["is a word of another program", "portal"],
+		["is a word no program of theirs bears", "cron"],
+		["opens with a capital", "Launcher"],
+		["holds a digit", "launcher2"],
+		["holds a line feed", "launcher\nPost"],
+		["is empty", ""],
+		["is no word", true],
+		["is a list", ["launcher"]],
+		["is said as null", null],
+	])(
+		"is nobody's where the surface %s, with a machine beside it or none",
+		(_what, surface) => {
+			expect(personAskedIn(counted({ ...own, surface }))).toBeUndefined();
+			expect(
+				personAskedIn(started({ ...own, from: "home", surface })),
+				"beside a machine that relayed it",
+			).toBeUndefined();
+		},
+	);
+
+	it.each([
+		["holds a space", "home now"],
+		["holds a line feed", "home\nPost"],
+		["is empty", ""],
+		["is a number", 42],
+		["is said as null", null],
+	])("is nobody's where the machine beside a surface %s", (_what, from) => {
+		expect(personAskedIn(started({ ...own, from }))).toBeUndefined();
+	});
+
+	it.each([
 		["no words were asked with", { by: "person", at: AT, surface: "launcher" }],
 		["a cell asked from it", { ...own, by: { cell: "AAAAAA" } }],
 		["the node can't name who", { ...own, by: "unknown" }],
 	])("is nobody's where %s", (_what, asked) => {
-		expect(personAskedIn(started(asked))).toBeUndefined();
+		expect(personAskedIn(counted(asked))).toBeUndefined();
 	});
 });
 
