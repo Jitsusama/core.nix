@@ -21,6 +21,7 @@ row of a call no source names, a case no test declares, and a count of
 | `--realm _ sprout --tolerate _ -- _` | `the_call_a_refusal_of_too_many_taints_names_sprouts_a_lane_that_tolerates_its_key` | Said by the command, and by a node at either socket, to a sprout that names more taints than one may, or a longer one; the case runs it as a worker's session told a worker socket. |
 | `--realm _ stays _` | `stays_asks_this_machines_node_to_lay_a_worker_machines_mark_and_lift_lifts_it` | Said by a worker machine's mark, and by that machine to an asker at its own socket, for the machine that made it. |
 | `--realm _ stays _ --lift` | `stays_asks_this_machines_node_to_lay_a_worker_machines_mark_and_lift_lifts_it` | As the row above. |
+| `--realm _ swarm resume _` | `a_pause_of_a_session_paused_already_names_the_call_that_resumes_it_and_it_does` | Said to whoever pauses a session paused already, with `--socket` and the socket after the realm where its asker named one other than the realm's own, and run so too. |
 | `_` | `an_act_a_node_alone_does_is_refused_saying_whose_the_node_is` | The command a session typed, said back by its own words where its node is another account's and refuses it; the case runs `starts` and `forge push` so refused. |
 | `act _ --on _` | `an_act_is_asked_by_name_of_the_node_and_ends_as_it_ended` | |
 | `attach _` | `a_join_of_a_hold_that_counts_nothing_is_counted_until_it_is_killed` | |

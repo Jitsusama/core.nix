@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 
-use serde_json::Value;
+use serde_json::json;
 
 use crate::record::{Session, State};
 
@@ -11,8 +11,11 @@ use crate::record::{Session, State};
 pub(super) enum Attention {
     /// It waits on its person.
     NeedsYou,
-    /// It can't go on by itself: paused, or parked by a hold.
+    /// It can't go on by itself: parked by a hold while its record
+    /// says it runs.
     Stuck,
+    /// Its person, or a cell for them, paused it, and a resume ends it.
+    Paused,
     /// It runs a turn.
     Moving,
     /// It waits for something to do.
@@ -21,16 +24,35 @@ pub(super) enum Attention {
 
 impl Attention {
     /// Each, in the order a team counts them.
-    pub(super) const EACH: [Self; 4] = [Self::NeedsYou, Self::Stuck, Self::Moving, Self::Quiet];
+    pub(super) const EACH: [Self; 5] = [
+        Self::NeedsYou,
+        Self::Stuck,
+        Self::Paused,
+        Self::Moving,
+        Self::Quiet,
+    ];
 
     /// How `session` stands, or nothing for one that has ended or whose
     /// machine is out of reach, which a team doesn't count. One of
-    /// `parked`, the sessions parked on this machine, is stuck.
-    pub(super) fn of(session: &Session, parked: &HashSet<String>) -> Option<Self> {
+    /// `parked`, the sessions parked on `here`, this machine, is stuck,
+    /// unless it is paused, since a resume is what a paused one waits
+    /// on. One that parked while paused is paused still once woken, so
+    /// it is counted paused: on this machine while it is among
+    /// `parked`, with a hold left to wake it, and on any other by its
+    /// presence's word, which is all the node has of it.
+    pub(super) fn of(session: &Session, parked: &HashSet<String>, here: &str) -> Option<Self> {
+        let paused = || crate::swarm::paused(&session.presence);
+        let parked = || parked.contains(&session.id);
         match session.state {
-            State::Ended | State::Unreachable => None,
+            State::Unreachable => None,
+            State::Ended => {
+                let wakes = || session.machine != here || parked();
+                let naps = session.presence["state"] == json!("parked");
+                (naps && paused() && wakes()).then_some(Self::Paused)
+            }
             _ if session.wants.is_some() => Some(Self::NeedsYou),
-            _ if parked.contains(&session.id) || paused(session) => Some(Self::Stuck),
+            _ if paused() => Some(Self::Paused),
+            _ if parked() => Some(Self::Stuck),
             State::Busy => Some(Self::Moving),
             State::Idle => Some(Self::Quiet),
         }
@@ -41,17 +63,9 @@ impl Attention {
         match self {
             Self::NeedsYou => "needs-you",
             Self::Stuck => "stuck",
+            Self::Paused => "paused",
             Self::Moving => "moving",
             Self::Quiet => "quiet",
         }
     }
-}
-
-/// Whether `session`'s presence says it is paused.
-fn paused(session: &Session) -> bool {
-    session
-        .presence
-        .get("paused")
-        .and_then(Value::as_bool)
-        .unwrap_or(false)
 }

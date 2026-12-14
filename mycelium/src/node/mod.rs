@@ -13400,7 +13400,7 @@ impl<S: Store> Shared<S> {
                 millis_at(time)
             })
         };
-        let teams = team::teams(&sessions, &quests, parked, heard)
+        let teams = team::teams(&sessions, &quests, parked, &self.machine, heard)
             .into_iter()
             .map(|(id, heard, fields)| {
                 let record = daemon::record(team::KIND, &id, heard, fields);

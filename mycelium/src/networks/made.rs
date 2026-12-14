@@ -988,6 +988,6 @@ fn ordered(mut networks: Vec<Network>) -> Vec<Network> {
 fn rank(network: &Network) -> usize {
     network
         .worst()
-        .and_then(|worst| Standing::CELLS.iter().position(|each| *each == worst))
-        .unwrap_or(Standing::CELLS.len())
+        .and_then(|worst| Standing::COUNTED.iter().position(|each| *each == worst))
+        .unwrap_or(Standing::COUNTED.len())
 }

@@ -40,7 +40,7 @@ mod unpicked;
 mod window;
 pub mod woven;
 
-pub use aside::{Aside, OutOfReach};
+pub use aside::{Aside, OutOfReach, Paused, True};
 pub use doubled::Doubles;
 pub use shape::Shape;
 
@@ -262,7 +262,7 @@ impl Network {
 
     /// How the worst of its sessions stand, none where it has none.
     fn worst(&self) -> Option<Standing> {
-        Standing::CELLS
+        Standing::COUNTED
             .into_iter()
             .find(|each| self.count(*each) > 0)
     }
@@ -787,7 +787,7 @@ impl Cell {
 }
 
 /// How a session may stand, by the words its counts go by, worst first.
-pub const STANDINGS: [&str; 5] = ["needs-you", "stuck", "moving", "quiet", "dormant"];
+pub const STANDINGS: [&str; 6] = ["needs-you", "stuck", "paused", "moving", "quiet", "dormant"];
 
 /// A session's `presence` with only what the networks read of it, so a
 /// node making a session's record for them copies little of it.

@@ -85,17 +85,19 @@ struct Team<'a> {
 /// last heard, in milliseconds since the epoch by `heard`, and its fields.
 /// A team is titled as its orchestrator's quest is among `quests`, by
 /// address, else as its lead's window is, and goes by the name in the
-/// swarm that quest gives it. Sessions `parked` here count as stuck.
+/// swarm that quest gives it. `parked` are the sessions parked on
+/// `here`, this machine, which a team counts as `Attention::of` says.
 pub fn teams(
     sessions: &[Session],
     quests: &BTreeMap<String, Value>,
     parked: &HashSet<String>,
+    here: &str,
     heard: impl Fn(&str) -> i64,
 ) -> Vec<(String, i64, Value)> {
     // Judged once of each, since every count and every worst reads it.
     let stood: Stood<'_> = sessions
         .iter()
-        .filter_map(|session| Some((session.id.as_str(), Attention::of(session, parked)?)))
+        .filter_map(|session| Some((session.id.as_str(), Attention::of(session, parked, here)?)))
         .collect();
     let living: Vec<&Session> = sessions
         .iter()
@@ -374,7 +376,7 @@ mod tests {
             .map(|(id, title)| ((*id).to_owned(), json!({ "title": title })))
             .collect();
         let parked: HashSet<String> = parked.iter().map(|id| (*id).to_owned()).collect();
-        teams(sessions, &quests, &parked, |_| 1)
+        teams(sessions, &quests, &parked, "kestrel", |_| 1)
             .into_iter()
             .map(|(id, _, fields)| (id, fields))
             .collect()
@@ -582,7 +584,7 @@ mod tests {
             "HARBOR".to_owned(),
             json!({"title": "Quick Wins That Move the Harbour", "swarm": "harbour"}),
         )]);
-        let teams = teams(&sessions, &quests, &HashSet::new(), |_| 1);
+        let teams = teams(&sessions, &quests, &HashSet::new(), "kestrel", |_| 1);
         let named: Vec<(&str, &Value, &Value)> = teams
             .iter()
             .map(|(id, _, fields)| (id.as_str(), &fields["title"], &fields["swarm"]))

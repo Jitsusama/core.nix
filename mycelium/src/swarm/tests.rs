@@ -103,6 +103,7 @@ pub(super) fn swarm() -> Swarm {
             session("s-alone", "On its own", "busy"),
             session("s-gone", "Gone", "ended"),
         ],
+        asked_at: None,
     }
 }
 
@@ -386,7 +387,7 @@ fn titled_swarm() -> Swarm {
             ),
             team_of("REEF01", "Reef", None, &counted("moving", 1, 0)),
         ],
-        sessions: Vec::new(),
+        ..Swarm::default()
     }
 }
 

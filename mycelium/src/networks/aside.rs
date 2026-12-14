@@ -1,6 +1,7 @@
 //! What a cell says beside how it stands, where it has more to say:
 //! of being out of reach, a session whose machine no link reaches
-//! and a machine of how many of its sessions are so.
+//! and a machine of how many of its sessions are so; of being paused,
+//! a session whose presence says it is.
 
 use std::collections::HashMap;
 
@@ -8,7 +9,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::Cell;
-use crate::swarm::Standing;
+use crate::swarm::{Standing, paused};
 
 /// What a cell says beside how it stands, held in one place and only
 /// by a cell with something of it to say: of ten thousand cells few
@@ -18,19 +19,33 @@ use crate::swarm::Standing;
 pub enum Aside {
     /// Of being out of reach.
     OutOfReach(OutOfReach),
+    /// Of being paused.
+    Paused(Paused),
 }
 
 impl Aside {
     /// How `session`'s record stands as a cell and what its cell says
     /// aside, or none for one that has ended. One whose machine no
-    /// link reaches stands out of reach whether it ran or had parked,
-    /// since no wake reaches it and nothing says how it stands there.
+    /// link reaches stands out of reach whether it ran, was paused or
+    /// had parked, since no wake or resume reaches it and nothing says
+    /// how it stands there.
     pub(super) fn of_session(session: &Value) -> Option<(Standing, Option<Box<Self>>)> {
         if let Some(far) = OutOfReach::of_session(session) {
             let aside = Box::new(Self::OutOfReach(far));
             return Some((Standing::Unreachable, Some(aside)));
         }
-        Some((Standing::of_cell(session)?, None))
+        let standing = Standing::of_cell(session)?;
+        let aside = paused(&session["presence"]).then(|| Paused::of_session(session));
+        Some((standing, aside.map(Self::Paused).map(Box::new)))
+    }
+
+    /// Whether it says its session parked, which lives no longer
+    /// however it stands.
+    pub(super) const fn parked(&self) -> bool {
+        match self {
+            Self::OutOfReach(far) => far.parked,
+            Self::Paused(paused) => paused.parked,
+        }
     }
 
     /// What a machine says of `many` of its sessions out of reach: none
@@ -82,6 +97,51 @@ impl OutOfReach {
             parked: presence["state"] == json!("parked"),
             unreachable: None,
         })
+    }
+}
+
+/// The word `true`, for a key a cell says only where it holds, so
+/// nothing says it false.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct True;
+
+impl Serialize for True {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_bool(true)
+    }
+}
+
+/// What a cell says of being paused.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Paused {
+    /// That its session is paused, said however it stands: one that
+    /// asks its person stands by what it asks, and a resume is still
+    /// what ends its pause.
+    pub paused: True,
+    /// The cell that paused a session, by its address in upper case,
+    /// as its presence names it. Left out of one its person paused,
+    /// whose presence names none, and where what it names is no
+    /// address.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub paused_by: Option<Box<str>>,
+    /// Whether a paused session parked since, so a resume has to wake
+    /// it first.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub parked: bool,
+}
+
+impl Paused {
+    /// What the record of `session`, whose presence says it is paused,
+    /// says of its pause.
+    fn of_session(session: &Value) -> Self {
+        let by = (session["presence"]["pausedBy"].as_str())
+            .filter(|by| crate::forage::is_address(by))
+            .map(|by| by.to_ascii_uppercase().into_boxed_str());
+        Self {
+            paused: True,
+            paused_by: by,
+            parked: Standing::parked(session),
+        }
     }
 }
 

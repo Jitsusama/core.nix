@@ -3,29 +3,68 @@
 
 use serde_json::{Value, json};
 
-use super::{FAINT, RED, YELLOW};
+use super::{FAINT, RED, Swarm, YELLOW, names, steers};
+use crate::link::dial::quoted;
 
 /// How a session stands, as a team counts it, worst first, and dormant
 /// after them, as a cell is that parked to give back its memory, which a
 /// team doesn't count. Last is out of reach, as a cell is whose machine
 /// no link reaches: nothing says how it stands there, so it is kept and
 /// said so rather than let fall out of what a person finds it by, and a
-/// team doesn't count it either.
+/// team doesn't count it either. Stuck is one that can't go on by
+/// itself, which only a team says, of a session a hold parked while its
+/// record still says it runs; paused is one its person, or a cell for
+/// them, paused, which a resume ends.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Standing {
     NeedsYou,
     Stuck,
+    Paused,
     Moving,
     Quiet,
     Dormant,
     Unreachable,
 }
 
+/// Whether `presence` says its session is paused: by its state while
+/// the session is up, and by a word of its own beside the state of one
+/// that parked since, which is paused still once woken.
+pub(crate) fn paused(presence: &Value) -> bool {
+    presence["state"] == json!("paused") || presence["paused"] == json!(true)
+}
+
+/// Why a pause of `session`, named `name` and paused already, is
+/// refused, with the command that resumes it where its address is one
+/// typed after `swarm` that reaches it and nothing else. The command
+/// asks the node `swarm` was read of: it names the socket where that
+/// isn't the realm's own ([`Swarm::asked_at`]), as a shell reads it
+/// back whole.
+pub(super) fn paused_already(swarm: &Swarm, session: &Value, name: &str) -> String {
+    let reaches = |address: &&str| {
+        let found = steers::session_by_address(swarm, address);
+        crate::forage::is_address(address)
+            && names::one_word(address)
+            && found.is_some_and(|found| found["id"] == session["id"])
+    };
+    let at = (swarm.asked_at.as_deref()).map_or_else(String::new, |socket| {
+        format!(" --socket {}", quoted(&socket.to_string_lossy()))
+    });
+    match session["address"].as_str().filter(reaches) {
+        Some(address) => format!(
+            "{name} is paused already: `mycelium --realm {}{at} swarm resume {address}` resumes \
+             it",
+            swarm.realm
+        ),
+        None => format!("{name} is paused already"),
+    }
+}
+
 impl Standing {
-    /// Each a team counts, in the order the header says them.
+    /// Each a team's table heads a column for, in its order. A paused
+    /// session is counted and said, and has no column yet.
     pub(super) const EACH: [Self; 4] = [Self::NeedsYou, Self::Stuck, Self::Moving, Self::Quiet];
 
-    /// Each a cell may stand as, in the order the header says them.
+    /// Each a network's table heads a column for, in its order.
     pub(crate) const CELLS: [Self; 5] = [
         Self::NeedsYou,
         Self::Stuck,
@@ -34,11 +73,13 @@ impl Standing {
         Self::Dormant,
     ];
 
-    /// Each a cell may stand as and a network counts: those the header
-    /// says, then out of reach, which no header has a column for.
-    pub(crate) const COUNTED: [Self; 6] = [
+    /// Each a session is counted as, by a team or a network, worst
+    /// first: those the headers say, with paused and out of reach,
+    /// which no header has a column for.
+    pub(crate) const COUNTED: [Self; 7] = [
         Self::NeedsYou,
         Self::Stuck,
+        Self::Paused,
         Self::Moving,
         Self::Quiet,
         Self::Dormant,
@@ -50,6 +91,7 @@ impl Standing {
         match self {
             Self::NeedsYou => "needs-you",
             Self::Stuck => "stuck",
+            Self::Paused => "paused",
             Self::Moving => "moving",
             Self::Quiet => "quiet",
             Self::Dormant => "dormant",
@@ -62,6 +104,7 @@ impl Standing {
         match self {
             Self::NeedsYou => "need you",
             Self::Stuck => "stuck",
+            Self::Paused => "paused",
             Self::Moving => "moving",
             Self::Quiet => "quiet",
             Self::Dormant => "dormant",
@@ -74,6 +117,7 @@ impl Standing {
         match self {
             Self::NeedsYou => "needs you",
             Self::Stuck => "stuck",
+            Self::Paused => "paused",
             Self::Moving => "moving",
             Self::Quiet => "quiet",
             Self::Dormant => "dormant",
@@ -82,39 +126,58 @@ impl Standing {
     }
 
     pub(super) fn from_counted(word: &str) -> Option<Self> {
-        Self::EACH.into_iter().find(|each| each.counted() == word)
+        (Self::COUNTED.into_iter()).find(|each| each.counted() == word)
     }
 
-    /// How a session record stands as a cell: dormant where it parked,
-    /// whether its process has ended yet or not, else as a team counts it,
-    /// and none for one that has ended otherwise. Once the process of a
-    /// session the node says runs `here` has ended, it's parked only as
-    /// the node judges it, with something left to wake it; once nothing
-    /// is, it has ended, whatever its presence still says. Of any other,
-    /// its presence's word is all the node has, as it is of a record from
-    /// a node that says no `here`. Whether its machine is out of reach is
-    /// read before this, of its record's state
-    /// ([`crate::networks::OutOfReach`]).
-    pub(crate) fn of_cell(session: &Value) -> Option<Self> {
+    /// Whether a session record parked, its process ended yet or not.
+    /// Once the process of a session the node says runs `here` has
+    /// ended, it's parked only as the node judges it, with something
+    /// left to wake it; once nothing is, it has ended, whatever its
+    /// presence still says. Of any other, its presence's word is all the
+    /// node has, as it is of a record from a node that says no `here`.
+    pub(crate) fn parked(session: &Value) -> bool {
         let parked = json!("parked");
         let judged = session["here"] == json!(true) && session["standing"] != json!("running");
-        if session["standing"] == parked || !judged && session["presence"]["state"] == parked {
-            return Some(Self::Dormant);
+        session["standing"] == parked || !judged && session["presence"]["state"] == parked
+    }
+
+    /// How a session record stands as a cell: where it parked
+    /// ([`Self::parked`]), paused if it parked so and else dormant; else
+    /// as [`Self::of`] says of one that runs, and none for one that has
+    /// ended otherwise. Whether its machine is out of reach is read
+    /// before this, of its record's state
+    /// ([`crate::networks::OutOfReach`]).
+    pub(crate) fn of_cell(session: &Value) -> Option<Self> {
+        if Self::parked(session) {
+            let paused = paused(&session["presence"]);
+            return Some(if paused { Self::Paused } else { Self::Dormant });
         }
         Self::of(session)
     }
 
-    /// What a session standing so is doing, or asks, where it says.
+    /// How a session record stands among its team's sessions and to the
+    /// swarm's acts: as [`Self::of`] says of one that runs, and paused of
+    /// one that parked while paused, which a resume reaches as it wakes
+    /// it. None for any other that parked, or ended, or is out of reach,
+    /// where no wake reaches it.
+    pub(crate) fn of_member(session: &Value) -> Option<Self> {
+        let parked = || session["state"] == json!("ended");
+        let paused = || Self::of_cell(session) == Some(Self::Paused);
+        Self::of(session).or_else(|| (parked() && paused()).then_some(Self::Paused))
+    }
+
+    /// What a session standing so is doing, or asks, where it says. A
+    /// paused one says what it was at.
     pub(crate) fn doing(self, session: &Value) -> Option<&str> {
         match self {
             Self::NeedsYou => session["wants"]["said"].as_str(),
-            Self::Stuck => Some("paused"),
-            Self::Moving | Self::Quiet => session["step"].as_str(),
-            Self::Dormant | Self::Unreachable => None,
+            Self::Paused | Self::Moving | Self::Quiet => session["step"].as_str(),
+            Self::Stuck | Self::Dormant | Self::Unreachable => None,
         }
     }
 
-    /// How a session record stands, or none for one that has ended.
+    /// How a session record that runs stands, or none for one that has
+    /// ended. What it asks its person is said before its pause.
     pub(crate) fn of(session: &Value) -> Option<Self> {
         let state = session["state"].as_str()?;
         if !matches!(state, "busy" | "idle") {
@@ -122,8 +185,8 @@ impl Standing {
         }
         if !session["wants"].is_null() {
             Some(Self::NeedsYou)
-        } else if session["presence"]["paused"].as_bool() == Some(true) {
-            Some(Self::Stuck)
+        } else if paused(&session["presence"]) {
+            Some(Self::Paused)
         } else if state == "busy" {
             Some(Self::Moving)
         } else {
@@ -133,11 +196,12 @@ impl Standing {
 
     /// The colour a terminal says it in: needing you in yellow, stuck in
     /// red, quiet faint, so what to look at stands out before it's read.
+    /// Paused takes none, as its person's own doing.
     pub(crate) const fn colour(self) -> &'static str {
         match self {
             Self::NeedsYou => YELLOW,
             Self::Stuck => RED,
-            Self::Moving => "",
+            Self::Paused | Self::Moving => "",
             Self::Quiet | Self::Dormant | Self::Unreachable => FAINT,
         }
     }
@@ -363,7 +427,7 @@ mod tests {
             teams: (teams.iter())
                 .map(|(address, title, fields)| team_of(address, title, None, fields))
                 .collect(),
-            sessions: Vec::new(),
+            ..Swarm::default()
         };
         let shown = overview(&swarm, &look());
         (shown.lines())

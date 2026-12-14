@@ -49,11 +49,13 @@ pub(super) fn flag(cells: &mut [Cell]) {
 
 /// Whether `cell` is a session that lives: one that runs, as each
 /// session's cell is, and not dormant, as one parked is, nor out of
-/// reach, of which nothing says whether it runs, and says its id, by
-/// which a double is named.
+/// reach, of which nothing says whether it runs, nor one that parked
+/// while paused, and says its id, by which a double is named.
 fn lives(cell: &Cell) -> bool {
     let rests = [Standing::Dormant, Standing::Unreachable].map(Standing::counted);
+    let parked = (cell.aside.as_deref()).is_some_and(super::Aside::parked);
     cell.is == Is::Session
         && cell.id.is_some()
+        && !parked
         && (cell.standing).is_some_and(|standing| !rests.contains(&standing))
 }
