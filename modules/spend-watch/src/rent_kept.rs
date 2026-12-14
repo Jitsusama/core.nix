@@ -199,10 +199,8 @@ fn ending(error: &str) -> String {
 /// with no figure, no hour, no sample seen, and why in `notes`. The
 /// mark tells it from rent before a first sample, whose zeros are
 /// counted and whose hours are twenty, where no rent at all is an
-/// account that rents nothing. The rent places' reader, in no tree
-/// here yet, is to take the mark, or no hours, for rent unread and
-/// say the notes; the agents daemon's reads the machines alone, so it
-/// reads this as it reads no rent.
+/// account that rents nothing. The agents daemon's reader takes the
+/// mark, or no hours, for rent unread.
 fn none_read(notes: Vec<String>) -> Rent {
     Rent {
         unread: true,
