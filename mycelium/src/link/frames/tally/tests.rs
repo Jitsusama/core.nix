@@ -102,15 +102,7 @@ fn presence(session: &str, relayed: Option<&str>) -> Frame {
     if let Some(worker) = relayed {
         body[stubs::RELAYED_FROM] = json!(worker);
     }
-    Frame::Presence {
-        session: session.to_owned(),
-        body,
-        leases: None,
-        held: None,
-        started_by: None,
-        held_before: Vec::new(),
-        returning: None,
-    }
+    Frame::presence(session.to_owned(), body)
 }
 
 /// What moved of `session`'s presence.
