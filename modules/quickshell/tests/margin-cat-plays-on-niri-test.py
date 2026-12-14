@@ -360,7 +360,7 @@ def played_over(
     # that long would then wait `lasts` out for a tell already made.
     deadline = time.monotonic() + lasts.total_seconds()
     while True:
-        said, _ = shell.said_since(since)
+        said, read = shell.said_since(since)
         steps = [line[len(SITS) :] if line.startswith(SITS) else None for line in said]
         start = next(at for at, step in enumerate(steps) if step is not None and asked(step))
         told_at = [at for at in range(start, len(said)) if said[at].startswith(PLAYED)]
@@ -380,8 +380,10 @@ def played_over(
         if at >= start and step is not None and asked(step)
     )
     after = [placed(line[len(SITS) :]) for line in said[ended + 1 :] if line.startswith(SITS)]
+    # Waited for from where that read ended, not from a mark taken after it, behind which it
+    # could have sat already, and sitting it says no more.
     if not any(home(at, sat, seat) for at in after):
-        shell.reported(SITS, lambda said: home(placed(said), sat, seat), shell.mark(), HOME)
+        shell.reported(SITS, lambda said: home(placed(said), sat, seat), read, HOME)
     return frames, told
 
 
@@ -417,37 +419,50 @@ def thin(kind: str, frames: list[Json], seat: Json) -> str:
     return f"{drew} frames of it as it {beat}, too few to say whether it left the ground"
 
 
-def drawn_out(
-    shell: Shell, kind: str, lasts: timedelta = PLAYS
-) -> tuple[list[tuple[list[Json], Json]], Json]:
-    """Sit over a column and play a play out, again while the screen drew too little of it.
+def asked_until_drawn(
+    kind: str, seat: Json, play: Callable[[], tuple[list[Json], Json]], tail: Callable[[], str]
+) -> list[tuple[list[Json], Json]]:
+    """Ask for a play, again while the screen drew too little of it, and give each asked for.
 
-    It gives each play asked for, the places said while it played and how niri showed it,
-    the last of them the one drawn enough to judge by, and where the cat sat before. Each
-    must go through its every beat, by the walk's own word. One drawn too little (thin) is
-    said in the run's warnings and asked for again over the same column, and given too, so
-    its case holds it to all a stall doesn't hide; a screen that drew too little of every
-    one fails as that, not as a beat that never came.
+    `play` plays it once and gives the places said while it played and how niri showed it;
+    the last given is the one drawn enough to judge by. Each must go through its every beat,
+    by the walk's own word. One drawn too little (thin) is said in the run's warnings and
+    asked for again, and given too, so its case holds it to all a stall doesn't hide; a
+    screen that drew too little of every one fails as that, with the log's `tail`, not as a
+    beat that never came.
     """
     whole = SEEN[kind][0]
-    over = sitting_over(shell, f"a column played beside, {kind}")
     plays: list[tuple[list[Json], Json]] = []
     short: list[str] = []
     for _ in range(TRIED):
-        frames, shown = played_over(shell, kind, over, lasts)
+        frames, shown = play()
         assert shown["passed"] == whole, f"the {kind} went through {shown['passed']}"
         plays.append((frames, shown))
-        short.append(thin(kind, frames, over[1]))
+        short.append(thin(kind, frames, seat))
         if not short[-1]:
-            return plays, over[1]
+            return plays
         warnings.warn(
             f"the screen drew {short[-1]}, so the {kind} is asked for again: {shown}",
             stacklevel=1,
         )
     pytest.fail(
         f"the screen drew too little of the {kind} in each of {TRIED} plays to judge it by,"
-        f" {short}:\n{shell.tail()}"
+        f" {short}:\n{tail()}"
     )
+
+
+def drawn_out(
+    shell: Shell, kind: str, lasts: timedelta = PLAYS
+) -> tuple[list[tuple[list[Json], Json]], Json]:
+    """Sit over a column and play a play out till it's drawn enough, each over that column.
+
+    It gives each play asked for (asked_until_drawn) and where the cat sat before.
+    """
+    over = sitting_over(shell, f"a column played beside, {kind}")
+    plays = asked_until_drawn(
+        kind, over[1], lambda: played_over(shell, kind, over, lasts), shell.tail
+    )
+    return plays, over[1]
 
 
 def left_the_ground(kind: str, frames: list[Json], seat: Json) -> None:
@@ -461,17 +476,18 @@ def left_the_ground(kind: str, frames: list[Json], seat: Json) -> None:
     assert aloft >= needs, f"the {kind} was in the air for {aloft} frames: {frames}"
 
 
-def test_a_play_the_screen_drew_too_little_of_is_asked_for_again() -> None:
+def drew(*beats: tuple[str, float]) -> list[Json]:
+    """Make up a play's frames, each a beat and how high the cat is drawn, for the cases below."""
+    return [{"y": y, "walk": {"beat": beat}} for beat, y in beats]
+
+
+def test_a_play_the_screen_drew_too_little_of_is_thin() -> None:
     """A play missing a beat its case must see, or drawn too little to say it flew, is thin.
 
     Every ordinary run draws each play enough, so what's asked for again is held here, on
     frames made up: a stall is no case's to bring about.
     """
     seat: Json = {"y": 10.0}
-
-    def drew(*beats: tuple[str, float]) -> list[Json]:
-        return [{"y": y, "walk": {"beat": beat}} for beat, y in beats]
-
     flat = thin("hop", drew(("crouches", 10), ("lands", 10)), seat)
     assert flat, "a hop with no frame of its hop was given to be judged"
     once = thin("hop", drew(("crouches", 10), ("hops", 9), ("lands", 10)), seat)
@@ -482,12 +498,36 @@ def test_a_play_the_screen_drew_too_little_of_is_asked_for_again() -> None:
     assert not grounded, f"a hop drawn flat in three frames was asked for again: {grounded}"
     leapt = thin("pounce", drew(("eyes", 10), ("leaps", 9), ("looks", 10)), seat)
     assert not leapt, f"a pounce in the air in a frame was asked for again: {leapt}"
+    crept = thin("pounce", drew(("eyes", 10), ("leaps", 10), ("looks", 10)), seat)
+    assert crept, "a pounce drawn in one frame of its leap, on the ground, was given to be judged"
     rolled = thin("yarn", drew(*((beat, 10) for beat in YARN if beat != "sends")), seat)
     assert "sends" in rolled, f"a yarn never drawn going was given to be judged: {rolled!r}"
     whole = thin("yarn", drew(("waits", 10), ("watches", 10), ("sends", 10)), seat)
     assert not whole, f"a yarn drawn in each beat its case must see was asked for again: {whole}"
     unhopped = thin("puppy", drew(*((beat, 10) for beat in PUPPY if beat != "hops")), seat)
     assert "hops" in unhopped, f"a visit with no frame of its hop was judged: {unhopped!r}"
+
+
+def test_a_thin_play_is_asked_for_again_and_three_thin_fail_as_that() -> None:
+    """A play drawn too little is asked for again and given with the next; three fail in words.
+
+    Held on plays made up, as what's thin is: only a forced trial has asked a real one twice.
+    """
+    seat: Json = {"y": 10.0}
+    flat = (drew(("crouches", 10), ("lands", 10)), {"passed": HOP})
+    flown = (drew(("hops", 9), ("hops", 9)), {"passed": HOP})
+    turns = iter([flat, flown])
+    with pytest.warns(UserWarning, match="the hop is asked for again"):
+        asked = asked_until_drawn("hop", seat, lambda: next(turns), lambda: "")
+    assert asked == [flat, flown], f"a thin hop and the next were given as {asked}"
+    with (
+        pytest.warns(UserWarning, match="the hop is asked for again"),
+        pytest.raises(pytest.fail.Exception, match=f"in each of {TRIED} plays"),
+    ):
+        asked_until_drawn("hop", seat, lambda: flat, lambda: "")
+    cut = (flown[0], {"passed": HOP[:2]})
+    with pytest.raises(AssertionError, match="the hop went through"):
+        asked_until_drawn("hop", seat, lambda: cut, lambda: "")
 
 
 def quiet(shell: Shell) -> int:
@@ -693,10 +733,10 @@ def test_away_it_bats_a_ball_of_yarn_off_and_walks_back(shell: Shell) -> None:
     for frames, shown in plays:
         beats = beats_of(frames)
         assert in_order(beats, YARN), f"the yarn's beats came as {beats}"
+        assert any(at["walk"]["yarn"] for at in frames), f"the yarn was never shown: {frames}"
         assert shown["unseen"] == 0, f"niri never showed {shown['unseen']} of its frames: {shown}"
     frames, _ = plays[-1]
     seen = [at["walk"]["yarn"] for at in frames if at["walk"]["yarn"]]
-    assert seen, f"the yarn was never shown: {frames}"
     size = frames[0]["size"]
     came = came_behind(frames, size)
     assert came is None, f"the yarn came from nowhere: {came}"
@@ -726,10 +766,9 @@ def test_away_a_puppy_visits_and_the_cat_hops_where_it_sits(shell: Shell) -> Non
         assert in_order(beats, PUPPY), f"the visit's beats came as {beats}"
         assert all(abs(at["x"] - seat["x"]) <= 1 for at in frames), f"the cat moved off: {frames}"
         assert not any(at["walk"]["yarn"] for at in frames), f"a visit brought yarn: {frames}"
+        assert any(at["walk"]["puppy"] for at in frames), f"the puppy was never shown: {frames}"
         assert shown["unseen"] == 0, f"niri never showed {shown['unseen']} of its frames: {shown}"
     frames, _ = plays[-1]
-    seen = [at["walk"]["puppy"] for at in frames if at["walk"]["puppy"]]
-    assert seen, f"the puppy was never shown: {frames}"
     lit = max(at.get("puppyLit", 0) for at in frames)
     assert lit > 0, f"the puppy was placed but drawn in no cell: {frames}"
     size = frames[0]["size"]
