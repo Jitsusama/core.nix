@@ -114,12 +114,13 @@ fn his_open_pains_and_filed_musts_are_read_from_cadences_own_records() {
          seat with the most open didn't lead: {whole}"
     );
     assert_eq!(
-        ["said", "glyph", "open", "off"].map(|fact| &whole["head"][fact]),
+        ["said", "glyph", "open", "off", "unread"].map(|fact| &whole["head"][fact]),
         [
             &json!("5 of 5 with no one on it"),
             &json!("failed"),
             &json!(5),
-            &json!(5)
+            &json!(5),
+            &json!(false)
         ],
         "a seat with no session on this machine read as on it: {whole}"
     );
