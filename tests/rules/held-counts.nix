@@ -410,6 +410,11 @@
 # what that daemon's clock could bring in the frozen turns' seconds, which
 # only a desktop with the real daemon under a held arrow shows: VM tests'
 # lines rose by 15, and what is held by as many, to 49125.
+# Let Them Start, the act of his that lifts his stop on agents' starts, was
+# pressed to a lifted stop by no test: the agents daemon lifts it only for
+# the shell's own process in the shell's own unit, which only a machine
+# running the shell as its unit beside a real node has: VM tests' lines
+# rose by 29, and what is held by as many, to 49154.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -426,7 +431,7 @@
   held = {
     duplicated-lines = 37748;
     suppressions = 671;
-    vm-test-lines = 49125;
+    vm-test-lines = 49154;
   };
   setOn = {
     duplicated-lines = "2026-12-14";

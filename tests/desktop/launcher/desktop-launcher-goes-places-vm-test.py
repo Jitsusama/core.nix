@@ -1466,6 +1466,44 @@ def test_capture_recent_finds_past_its_nine_by_name_then_by_what_a_screenshot_sa
     )
 
 
+def test_return_on_starts_stopped_under_healths_starts_lets_agents_start_again(
+    desktop: Desktop,
+) -> None:
+    """Return on Starts Stopped, under Health's Starts, lifts Joel's stop on agents' starts."""
+
+    # The agents daemon lifts his stop only for the shell's own process in the shell's own
+    # unit (modules/agents/src/asker.rs), which no test outside a machine has, so only here
+    # is the act pressed to its end: on niri it is pressed to the daemon's refusal.
+    def stopped(act: str) -> bool:
+        """Ask the node to stop, resume or list agents' starts, and say if they're stopped."""
+        said = json.loads(desktop.as_account(f"mycelium --realm harbour starts {act}"))
+        return bool(said["Ok"]["Starts"]["stopped"])
+
+    def at_starts(side: str) -> None:
+        """Open Agents on Health's Starts, once it says how starts stand."""
+        desktop.in_agents()
+        desktop.down_to("Health")
+        desktop.step_in()
+        desktop.launcher_until(lambda shown: "Starts" in shown["rows"])
+        desktop.down_to("Starts")
+        # The daemon asks the node how starts stand every few seconds.
+        desktop.launcher_until(lambda shown: (shown["selected"] or {}).get("side") == side)
+
+    assert stopped("stop"), "the node took no stop on agents' starts"
+    try:
+        at_starts("stopped")
+        desktop.step_in()
+        desktop.launcher_until(
+            lambda shown: (shown["selected"] or {}).get("name") == "Starts Stopped"
+        )
+        desktop.machine.send_key("ret")
+        retry(lambda _: not stopped("list"), timeout=dt.timedelta(seconds=30))
+        desktop.close_launcher()
+        at_starts("starting")
+    finally:
+        stopped("resume")
+
+
 # A binding that throws or assigns the wrong type only warns, and
 # only once a surface draws it, which can be long after the start.
 
