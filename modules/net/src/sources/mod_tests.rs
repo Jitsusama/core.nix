@@ -29,22 +29,38 @@ const UNSET: [&str; 7] = [
 ];
 
 /// What begins an agent or names a proxy, however ureq's names were
-/// brought in: anywhere but `unproxied`, each is a stray.
-const BEGINNINGS: [&str; 7] = [
-    "config_builder(",
-    "new_with_config(",
-    "new_with_defaults(",
-    "Config::default(",
-    "try_from_env(",
+/// brought in, called or handed on as a function: anywhere but
+/// `unproxied`, each is a stray.
+const BEGINNINGS: [&str; 8] = [
+    "config_builder",
+    "new_with_config",
+    "new_with_defaults",
+    "with_default_agent",
+    "try_from_env",
+    "Config::default",
     "Proxy::",
     ".proxy(",
 ];
+
+/// What asks an agent's settings for its proxy, which names none.
+const GETTER: &str = ".proxy()";
+
+/// The crate's own name, which may be followed only by a path into it.
+const CRATE: &str = "ureq";
 
 /// What a path into ureq begins with.
 const UREQ: &str = "ureq::";
 
 /// What of ureq's own capitalised names begins an agent or names a proxy.
-const UNSAFE: [&str; 3] = ["Agent::", "Config", "Proxy"];
+const UNSAFE: [&str; 4] = ["Agent::", "Config", "Proxy", "RequestExt"];
+
+/// The lines `sources/mod.rs` holds of ureq: unproxied's beginning and
+/// its two imports, and nothing else, as the scan leaves that file be.
+const OWN: [&str; 3] = [
+    "use ureq::config::ConfigBuilder;",
+    "use ureq::typestate::AgentScope;",
+    "ureq::Agent::config_builder().proxy(None)",
+];
 
 #[test]
 #[ignore = "run by a_proxy_named_where_net_runs_is_taken_by_ureq_and_not_by_unproxied"]
@@ -96,19 +112,40 @@ fn every_agent_net_builds_begins_unproxied() {
             .flat_map(|(file, text)| strays_in(file, text))
             .collect()
     };
-    let own = strays_of(&|file| file == "sources/mod.rs");
+    for wanted in ["daemon.rs", "television/open.rs"] {
+        assert!(
+            files.iter().any(|(file, _)| file == wanted),
+            "the walk didn't reach {wanted}"
+        );
+    }
+    let (_, text) = files
+        .iter()
+        .find(|(file, _)| file == "sources/mod.rs")
+        .expect("the walk reaches sources/mod.rs");
+    let want: Vec<String> = text
+        .lines()
+        .enumerate()
+        .filter(|(_, line)| OWN.contains(&line.trim()))
+        .map(|(number, _)| format!("sources/mod.rs:{}", number + 1))
+        .collect();
     assert_eq!(
-        own.len(),
-        3,
-        "the scan didn't find unproxied's beginning and its two imports in its file: {own:?}"
+        want.len(),
+        OWN.len(),
+        "sources/mod.rs no longer holds unproxied's beginning and its two imports as OWN says"
+    );
+    assert_eq!(
+        strays_of(&|file| file == "sources/mod.rs"),
+        want,
+        "sources/mod.rs should hold, of ureq, unproxied's beginning and its two imports alone"
     );
     let strays = strays_of(&|file| file != "sources/mod.rs" && file != "sources/mod_tests.rs");
     assert_eq!(
         strays,
         Vec::<String>::new(),
-        "these begin an agent, name a proxy or name from ureq other than a type, an error or \
-         http: begin each agent at sources::unproxied, or, where the line isn't ureq's, spell it \
-         so it begins with none of BEGINNINGS"
+        "these begin an agent, name a proxy, or name ureq otherwise than by a type at its root, \
+         an error or http: begin each agent at sources::unproxied and turn it with .into(), and \
+         name each of ureq's types by a path from its root; where the line isn't ureq's, spell \
+         it so it holds none of BEGINNINGS"
     );
 }
 
@@ -122,9 +159,22 @@ fn the_scan_finds_each_way_to_ureqs_default_and_nothing_else() {
         ("use ureq::config::Config as Settings;", true),
         ("let agent: Agent = Config::default().into();", true),
         ("Agent::new_with_config(settings)", true),
-        ("unproxied().proxy(ureq::Proxy::try_from_env())", true),
-        ("ureq::Agent::new_with_defaults()", true),
-        ("rustls::ClientConfig::builder()", false),
+        ("Agent::config_builder().build()", true),
+        ("LazyLock::new(Agent::new_with_defaults)", true),
+        ("request.with_default_agent().run()", true),
+        ("let proxy = try_from_env();", true),
+        ("let theirs = Proxy::new(address);", true),
+        ("    .proxy(Some(theirs))", true),
+        ("let agent = ureq::Agent::from(config);", true),
+        ("use ureq::Config;", true),
+        ("use ureq::Proxy;", true),
+        ("use ureq::RequestExt;", true),
+        ("use ureq as web;", true),
+        ("extern crate ureq;", true),
+        ("use ureq::{Agent, Error};", false),
+        ("assert!(agent.config().proxy().is_none());", false),
+        ("my_config_builder(settings)", false),
+        ("self.new_with_defaults_kept()", false),
         ("let server = ServerConfig::default();", false),
         ("// never ureq::get(url), which takes a proxy", false),
         ("Err(ureq::Error::StatusCode(404))", false),
@@ -175,27 +225,47 @@ fn strays_in(file: &str, text: &str) -> Vec<String> {
         .collect()
 }
 
-/// Whether `line` begins an agent or names a proxy, or names from ureq
-/// anything but a type, an error or `http`.
+/// Whether `line` begins an agent or names a proxy, names the crate but
+/// by a path into it, or names from ureq anything but a type at its
+/// root, an error or `http`.
 fn stray(line: &str) -> bool {
     BEGINNINGS.iter().any(|beginning| begins(line, beginning))
+        || line
+            .match_indices(CRATE)
+            .any(|(at, _)| alone(line, at, CRATE) && !line[at..].starts_with(UREQ))
         || line
             .match_indices(UREQ)
             .any(|(at, _)| !named_safely(&line[at + UREQ.len()..]))
 }
 
-/// Whether `beginning` is in `line` as a name of its own: one starting
-/// with a letter not run on from a longer name, as `ClientConfig` is.
+/// Whether `beginning` is in `line` as a name of its own, not run on
+/// into a longer name as `ServerConfig` or `my_config_builder` are, and
+/// not the getter that names no proxy.
 fn begins(line: &str, beginning: &str) -> bool {
-    let named = beginning.starts_with(char::is_alphanumeric);
-    line.match_indices(beginning).any(|(at, _)| {
-        let run_on = line[..at].ends_with(|before: char| before.is_alphanumeric() || before == '_');
-        !(named && run_on)
-    })
+    line.match_indices(beginning)
+        .any(|(at, _)| alone(line, at, beginning) && !line[at..].starts_with(GETTER))
 }
 
-/// Whether `rest`, what follows `ureq::`, is a type, an error or `http`.
+/// Whether `word`, found at `at` in `line`, stands alone at each end that
+/// is a letter, with no letter, digit or underscore run on there.
+fn alone(line: &str, at: usize, word: &str) -> bool {
+    let joins = |next: char| next.is_alphanumeric() || next == '_';
+    let before = word.starts_with(joins) && line[..at].ends_with(joins);
+    let after = word.ends_with(joins) && line[at + word.len()..].starts_with(joins);
+    !before && !after
+}
+
+/// Whether `rest`, what follows `ureq::`, is a type at ureq's root, an
+/// error or `http`, or a group of such.
 fn named_safely(rest: &str) -> bool {
+    if let Some(group) = rest.strip_prefix('{') {
+        let inside = group.split('}').next().unwrap_or_default();
+        return inside
+            .split(',')
+            .map(str::trim)
+            .filter(|name| !name.is_empty())
+            .all(named_safely);
+    }
     rest.starts_with("http::")
         || (rest.starts_with(|first: char| first.is_ascii_uppercase())
             && !UNSAFE.iter().any(|name| rest.starts_with(name)))

@@ -147,7 +147,7 @@ enum Unacted {
     /// The TV doesn't say it's on: its page gives no power, or another.
     Unpowered,
     /// No app the TV says it has goes by the name, with how many of the
-    /// ids the name may be net waits to hear of (`unsure_of`).
+    /// ids the name may be net didn't learn either way of (`unsure_of`).
     Unnamed(usize),
     /// The app of this name the TV said is neither running nor on screen,
     /// and the TV didn't say of this many more of the ids `apps.txt` lists
@@ -743,14 +743,14 @@ fn unacted_as(device: &Device, act: Act, word: &str, unacted: Unacted) -> Failur
 }
 
 /// Why nothing was sent when no app the TV says it has goes by `word`,
-/// with how many ids it may be net waits to hear of: with any, the app
+/// with how many ids it may be net didn't learn either way of: the app
 /// may be among them, as on a TV just woken, so it's worth trying again.
 fn unnamed(device: &Device, word: &str, unsure: usize) -> Failure {
     let looked = "net looks among the apps the TV says it has, by name or id";
     let (exit, why) = if unsure > 0 {
         (
             Exit::TryAgain,
-            format!("{looked}, and net waits to hear of {unsure} of the ids it may be"),
+            format!("{looked}, and net didn't learn either way of {unsure} of the ids it may be"),
         )
     } else {
         (Exit::NotFound, looked.to_owned())
