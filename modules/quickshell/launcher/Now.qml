@@ -2589,9 +2589,13 @@ Provider {
         const choices = lookChoices(one, now);
         const opens = lookOpens(one);
         const reads = LookStands.readsWhole(one);
+        // answerLook refuses an answer from outside in its own words and
+        // opens nothing, so a walk is left to run it and be told
+        // (Reached.js's hisAlone), rather than have it offered.
         const answering = choice => ({
             verb: Words.verb("verb:on:look:answer"),
             stays: true,
+            refusesWalks: true,
             run: () => provider.answerLook(one, choice)
         });
         // One raised as a want may answer it as it opens (openLook), so it runs while a walk
@@ -3753,6 +3757,10 @@ Provider {
             // as a change does (VKCF3Z, 2026-11-12: "Return on a choice
             // answers at once").
             sure: true,
+            // Its answer refuses a walk in its own words and opens nothing
+            // (Agents.qml's answerKept), so a walk is left to run it and
+            // be told, never offered it (Reached.js's hisAlone).
+            refusesWalks: true,
             drawer: () => ({
                 title: one.label,
                 body: one.description || whole() || asked,
@@ -3776,6 +3784,8 @@ Provider {
             key: `verb:on:waiting:own:${key}`,
             ask: Words.of("verb:on:waiting:own").ask ?? "",
             chip: madeFrom.title,
+            // Refused to a walk as a choice is, by the same answer.
+            refusesWalks: true,
             given: words => {
                 const text = words.trim();
                 if (text !== "")
