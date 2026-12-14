@@ -19,7 +19,7 @@ QtObject {
         const failures = Cases.failed(expect => {
             lies(expect);
             sides(expect);
-            leans(expect);
+            waits(expect);
             rises(expect);
             duty(expect);
             seats(expect);
@@ -119,9 +119,9 @@ QtObject {
             [Letters.kept(near.seat, 1000, corner, Letters.laid(near).spans),
                 Letters.kept({ x: 388, y: 300 }, 1000, corner, null)],
             [[{ from: 906, to: 1000 }, { from: 758, to: 835 }], []]);
-        // A top 99 pixels past her middle: four letters fit closed up,
+        // A top 100 pixels past her middle: four letters fit closed up,
         // and with the puppy among them only three.
-        const short = { left: 0, top: 34, width: 499 };
+        const short = { left: 0, top: 34, width: 500 };
         const held = Letters.laid(sat({ count: 4, duty: true, column: short, side: 1 }));
         const free = Letters.laid(sat({ count: 4, duty: true, column: short }));
         expect("with some of it up the row keeps its side, as many as lie whole there",
@@ -147,45 +147,40 @@ QtObject {
                 Letters.covers([], 440, 24)], [true, false, false]);
     }
 
-    // The puppy on duty: its forepaws on the letter nearest her, the rest
-    // of the row whole past it.
-    function leans(expect) {
+    // The puppy on duty: sitting a step back from the letter nearest her,
+    // that letter whole, and the rest of the row whole past it. Nothing of
+    // it touches a letter (Joel, 2026-12-14, of its forepaws on one: "it
+    // looks weird").
+    function waits(expect) {
         const row = Letters.laid(sat({ count: 4, duty: true, past: true }));
-        expect("its drawing begins 10 pixels past the first letter's, facing her",
-            [row.puppy.leans - row.letters[0], row.puppy.facing], [10, -1]);
-        const puppy = Drawings.poses.puppyPawsUp;
-        const letter = Drawings.things.letter;
-        // The letter's ink in the puppy's own columns, and the lowest row
-        // the puppy is inked in over it.
-        const over = inked(letter[letter.length - 2]).map(x => x - 10).filter(x => x >= 0);
-        const paws = puppy.map(inked).map(cols => cols.filter(x => over.includes(x) && x < 11))
-            .map((cols, y) => (cols.length > 0 ? y : -1)).filter(y => y >= 0);
-        expect("its forepaws rest on that letter's top edge",
-            [Math.max(...paws), letter.findIndex(line => inked(line).length > 0)], [21, 21]);
-        const tail = Math.max(...puppy.map(inked).filter(cols => cols.length > 0)
-            .map(cols => cols[cols.length - 1]));
-        expect("the other letters lie whole past it, a pixel clear of its tail",
-            [row.letters, row.letters[1] + Letters.INK.left - (row.puppy.leans + tail)],
-            [[414, 446, 465, 484], 2]);
+        expect("its drawing begins 20 pixels past the first letter's, facing her",
+            [row.puppy.x - row.letters[0], row.puppy.facing], [20, -1]);
+        // The first and the last column a pose is inked in, in its square.
+        const across = pose => {
+            const cols = Drawings.poses[pose].map(inked).filter(found => found.length > 0);
+            return [Math.min(...cols.map(found => found[0])),
+                Math.max(...cols.map(found => found[found.length - 1]))];
+        };
+        const ends = row.letters[0] + Letters.INK.right;
+        expect("sitting, it's a pixel of air past that letter, which lies whole",
+            row.puppy.x + across("puppyWaiting")[0] - ends, 2);
+        expect("the other letters lie whole past it, two pixels clear of its tail",
+            [row.letters, row.letters[1] + Letters.INK.left
+                - (row.puppy.x + across("puppyWaiting")[1])], [[414, 456, 475, 494], 3]);
         // On all fours its nose is the first column drawn of it, four
         // clear before it in its square, and the letter's ink ends at
         // its 25th.
-        const nose = pose => Math.min(...Drawings.poses[pose].map(inked)
-            .filter(cols => cols.length > 0).map(cols => cols[0]));
-        expect("bowing, it stands a step back, its nose at the letter's edge, the letter whole",
-            [row.puppy.stands - row.letters[0], nose("puppyBowing"),
-                row.puppy.stands + nose("puppyBowing") - (row.letters[0] + Letters.INK.right)],
-            [20, 4, 0]);
+        expect("bowing, it stands where it sits, its nose at the letter's edge, the letter whole",
+            [across("puppyBowing")[0], row.puppy.x + across("puppyBowing")[0] - ends], [4, 0]);
         const left = Letters.laid(sat({ count: 2, duty: true, past: true,
             column: { left: 0, top: 34, width: 440 } }));
         expect("on her left it's turned to face her, as far past the first letter",
-            [left.side, left.puppy.facing, left.letters[0] - left.puppy.leans,
-                left.letters[0] - left.puppy.stands, left.letters],
-            [-1, 1, 10, 20, [354, 322]]);
+            [left.side, left.puppy.facing, left.letters[0] - left.puppy.x, left.letters],
+            [-1, 1, 20, [354, 312]]);
         expect("the puppy takes its room: a row that fits without it may not with it",
-            [Letters.laid(sat({ count: 4, column: { left: 0, top: 34, width: 499 } })).side,
+            [Letters.laid(sat({ count: 4, column: { left: 0, top: 34, width: 500 } })).side,
                 Letters.laid(sat({ count: 4, duty: true,
-                    column: { left: 0, top: 34, width: 499 } })).side], [1, -1]);
+                    column: { left: 0, top: 34, width: 500 } })).side], [1, -1]);
     }
 
     // A letter comes up from behind the windows' edge and goes back down.
@@ -200,7 +195,7 @@ QtObject {
         // short of the edge.
         const top = Drawings.things.letter.findIndex(line => inked(line).length > 0);
         // The puppy's, in the drawing of it that stands tallest.
-        const tallest = Math.min(...[Letters.CARRYING, Letters.BOWING, Letters.LEANING]
+        const tallest = Math.min(...[Letters.CARRYING, Letters.BOWING, Letters.WAITING]
             .map(pose => Drawings.poses[pose].findIndex(line => inked(line).length > 0)));
         expect("a letter comes up from behind the windows' edge, never appearing in open space",
             [row.y + top * 1 + row.sinks.letter >= row.edge,
@@ -231,9 +226,9 @@ QtObject {
         const coming = Letters.shows(lying(2, false), { laid: true, count: 3, duty: true }, pace);
         const all = frames(coming);
         const during = name => all.filter(frame => frame.beat === name);
-        expect("the letters lying go down, and it comes up carrying one, sets it down and leans",
+        expect("the letters lying go down, and it comes up carrying one, sets it down and waits",
             [coming.stages.map(stage => stage.name), coming.ends],
-            [["clears", "comes", "carries", "sets", "leans"], 1070]);
+            [["clears", "comes", "carries", "sets", "waits"], 1070]);
         expect("it comes up from behind the edge with a letter in its mouth, no other lying",
             [Array.from(new Set(during("comes").concat(during("carries"))
                 .map(frame => frame.puppy.pose))), during("comes")[0].puppy.up,
@@ -245,24 +240,23 @@ QtObject {
             [Array.from(new Set(during("sets").map(frame => frame.puppy.pose))),
                 during("sets").every(frame => JSON.stringify(frame.up) === "[1,0,0,0]")],
             [["puppyBowing"], true]);
-        expect("and stands with its forepaws on it as the rest come up past it",
-            [Array.from(new Set(during("leans").map(frame => frame.puppy.pose))),
-                during("leans").every(frame => frame.past && frame.up[0] === 1),
-                coming.done], [["puppyPawsUp"], true,
-                { up: [1, 1, 1, 0], past: true, puppy: { pose: "puppyPawsUp", up: 1 },
+        expect("and sits beside it as the rest come up past it",
+            [Array.from(new Set(during("waits").map(frame => frame.puppy.pose))),
+                during("waits").every(frame => frame.past && frame.up[0] === 1),
+                coming.done], [["puppyWaiting"], true,
+                { up: [1, 1, 1, 0], past: true, puppy: { pose: "puppyWaiting", up: 1 },
                     met: true, side: 1 }]);
         expect("its coming under a second and a half, and it never walks in or out",
             [coming.ends < 1500, Letters.laid(sat({ count: 3, duty: true })).puppy,
                 Letters.laid(sat({ count: 1, duty: true, past: true })).puppy],
-            [true, { leans: 424, stands: 434, facing: -1 },
-                { leans: 424, stands: 434, facing: -1 }]);
+            [true, { x: 434, facing: -1 }, { x: 434, facing: -1 }]);
         expect("it stays until he answers or sends it off: nothing more comes of waiting",
             [Letters.shows(coming.done, { laid: true, count: 3, duty: true }, pace).stages,
-                Letters.frame(coming, 1e9).puppy], [[], { pose: "puppyPawsUp", up: 1 }]);
+                Letters.frame(coming, 1e9).puppy], [[], { pose: "puppyWaiting", up: 1 }]);
         const one = Letters.shows(Letters.bare(), { laid: true, count: 1, duty: true }, pace);
-        expect("with one letter and none lying, it only comes, carries, sets it down and leans",
+        expect("with one letter and none lying, it only comes, carries, sets it down and waits",
             [one.stages.map(stage => stage.name), one.done.up, one.done.puppy.pose],
-            [["comes", "carries", "sets"], [1, 0, 0, 0], "puppyPawsUp"]);
+            [["comes", "carries", "sets"], [1, 0, 0, 0], "puppyWaiting"]);
         const leaving = Letters.shows(coming.done, { laid: true, count: 2, duty: false }, pace);
         const left = frames(leaving);
         const then = name => left.filter(frame => frame.beat === name);
@@ -279,7 +273,7 @@ QtObject {
                     && frame.up[0] === 1), leaving.done],
             [true, true, { up: [1, 1, 0, 0], past: false, puppy: null, met: false, side: 1 }]);
         expect("as it bows none lies past it, where its hind legs stand",
-            [then("clears").every(frame => frame.puppy.pose === "puppyPawsUp"),
+            [then("clears").every(frame => frame.puppy.pose === "puppyWaiting"),
                 then("bows").every(frame => JSON.stringify(frame.up) === "[1,0,0,0]")],
             [true, true]);
         const last = Letters.shows(lying(1, true), { laid: true, count: 0, duty: false }, pace);
@@ -287,21 +281,20 @@ QtObject {
             [last.stages.map(stage => stage.name), last.done],
             [["bows", "goes"], Letters.bare()]);
         expect("its place holds with no letter left for him, so it bows where it stood",
-            Letters.laid(sat({ count: 0, past: true })).puppy,
-            { leans: 424, stands: 434, facing: -1 });
+            Letters.laid(sat({ count: 0, past: true })).puppy, { x: 434, facing: -1 });
         const caught = Letters.frame(coming, 150);
         const again = Letters.shows(caught, { laid: true, count: 4, duty: true }, pace);
         expect("one more for him as it comes, and it comes on as it was, bringing its letter once",
             [caught.beat, again.stages.map(stage => stage.name), again.done.up],
-            ["comes", ["comes", "carries", "sets", "leans"], [1, 1, 1, 1]]);
+            ["comes", ["comes", "carries", "sets", "waits"], [1, 1, 1, 1]]);
         expect("the theme's slowdown stretches its stand and its bows",
             Letters.shows(Letters.bare(), { laid: true, count: 1, duty: true },
                 { rises: 300, sinks: 200, slowdown: 2 }).ends, 2 * one.ends);
         const told = Letters.said(Object.assign({ beat: "" }, coming.done),
             Letters.laid(sat({ count: 3, duty: true, past: true })), 3);
         expect("her report says how many letters lie, where, and the puppy's pose",
-            told, { asked: 3, letters: 3, drawn: 3, side: 1, at: [414, 446, 465],
-                puppy: { pose: "puppyPawsUp", x: 424, up: 1 }, beat: "" });
+            told, { asked: 3, letters: 3, drawn: 3, side: 1, at: [414, 456, 475],
+                puppy: { pose: "puppyWaiting", x: 434, up: 1 }, beat: "" });
         expect("and nothing where she's nowhere",
             Letters.said(Object.assign({ beat: "" }, Letters.bare()), null, 2),
             { asked: 2, letters: 0, drawn: 0, side: 0, at: [], puppy: null, beat: "" });
@@ -362,10 +355,10 @@ QtObject {
             [away.stages.map(stage => stage.name), away.ends, away.done],
             [["goes"], 100, { up: [0, 0, 0, 0], past: false, puppy: null, met: true, side: 0 }]);
         const back = Letters.shows(away.done, { laid: true, count: 3, duty: true }, pace);
-        expect("coming up again beside her, the puppy leans already: it brings a letter once",
+        expect("coming up again beside her, the puppy sits already: it brings a letter once",
             [back.stages.map(stage => stage.name), back.ends,
                 Array.from(new Set(frames(back).map(frame => frame.puppy.pose))), back.done],
-            [["returns"], 150, ["puppyPawsUp"], stood]);
+            [["returns"], 150, ["puppyWaiting"], stood]);
         const answered = Letters.shows(stood, { laid: false, count: 0, duty: false }, pace);
         expect("answered while she was away, no puppy comes up with them",
             [answered.done.met, Letters.shows(answered.done,

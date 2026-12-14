@@ -1026,8 +1026,8 @@ with them rather than counted and drawn nowhere.
 **The puppy says somebody is waiting on his answer.** While an ask in For
 You is waiting on him, what an agent asks, a thing to do that blocks a
 session or sessions to reopen, the puppy comes up from behind the window's edge with a letter in
-its mouth, sets it down and stands with its forepaws on the first letter,
-the one Return goes to, until he answers or sends it off. What sending one
+its mouth, sets it down and sits beside the first letter, the one Return
+goes to, until he answers or sends it off. What sending one
 off means, and whether some asks go ahead without him and so bring no
 puppy, are settled with what reaches him and how much it needs of him, not
 here. Where no card is drawn as a notice comes, the puppy comes up for
@@ -1054,7 +1054,8 @@ their pixels above the windows' top edge where the gap has them to spare,
 as on his monitor, and the edge itself on his laptop, so the corner is
 level with her. Each of their pixels is hers: two device pixels on his
 laptop, where one was too small to be seen as one, and one on his
-monitor, whole at both scales, so a thing is as sharp at 1.5 as at 2. The last stands with its ink the mark rung inside the right window's
+monitor, whole at both scales, so a thing is as sharp at 1.5 as at 2.
+The last stands with its ink the mark rung inside the right window's
 right edge, a step in so it lines up with nothing by chance, and each
 before it four of its pixels to its left, ink to ink. They read from the
 edge inward by how much each asks: what's on air nearest the corner (a
@@ -1224,9 +1225,12 @@ ground line beside her seat in her own pixels: up to four, each whole
 with a pixel of air before the next, so the row counts at a glance, on
 her right, or on her left where only that side has the room. While
 somebody waits on his answer to one, the puppy stands for it: it comes up
-with a letter in its mouth, bows to set it down nearest her, and is up on
-its hind legs with its forepaws on that letter, the rest whole past it,
-until he answers or sends it off, when it bows and goes. The ledge has
+with a letter in its mouth, bows to set it down nearest her, and sits
+at ease beside that letter, touching none, the rest whole past it,
+until he answers or sends it off, when it bows and goes (Joel,
+2026-12-14, of the puppy up on its hind legs with its forepaws on the
+letter: "it looks weird. i want something cuter and less awkward
+looking"). The ledge has
 one motion: a thing comes up from behind the windows' edge where it lies
 and goes back down behind it, as the corner's things do, in the same
 time. Nothing slides along, fades or blinks, and the puppy never walks in
@@ -1234,7 +1238,7 @@ or out (Joel, 2026-12-14: "the puppy while walking looks like shit"), so
 where the row must lie differently, as the puppy comes or goes, what
 moves goes down and comes up in its new place. They lie where she sits:
 as she leaves for another window they go down, and they come up beside
-her new seat once she has sat, the puppy leaning already, since it brings
+her new seat once she has sat, the puppy sitting already, since it brings
 a letter once. Her plays go on beside them (Joel, 2026-12-14: "i don't
 want to disable the animals playing"): nothing she plays with lands on a
 letter, and the puppy's visit at play waits while the puppy is on duty,
@@ -3849,7 +3853,9 @@ What each studio round settled, newest first, with the reason.
   air the letters keep between themselves. Bowing with its forepaws where
   they lean hid the letter's flap and seal under its head, so the letter
   read as a blank card: on all fours it stands ten pixels further back,
-  its nose at the letter's edge, and steps up onto it to lean. Everything
+  its nose at the letter's edge. It stepped up onto the letter to lean
+  until Joel saw it there ("it looks weird"): now it sits where it
+  bows, a pixel of air from that letter and two from the next. Everything
   on the ledge comes up from behind the windows' edge and goes back down
   behind it, the one motion the corner's things have, rather than sliding
   along to make room or fading: a row that slid would be motion at the
@@ -3898,8 +3904,11 @@ What each studio round settled, newest first, with the reason.
   `space.xl`, 24. The cat he then asked for, a good portion of the gap
   at two of the screen's pixels to each of its own, sits 28 tall, so
   it's `space.xxl`, 32, round the screen and between windows alike,
-  since niri has one gap. The margin's marks, half the gap, go from six pixels
-  to twelve with it, a pixel to each cell of their grid. A machine that
+  since niri has one gap. The letters beside her and the corner's things
+  stand in her square at her pixel, so they grow with it: two of the
+  screen's pixels to each of theirs on his laptop, one on his monitor,
+  where the marks that stood in the margin before them were half the gap
+  tall. A machine that
   wants another sets `jitsusama.theme.shape.gap`.
 
 - **A shutdown says what it waits on plainly, in the serif, and names the
