@@ -19739,8 +19739,24 @@ Scope {
                             // most it's said that way since the launcher
                             // opened (root.factsWidest).
                             function place(fact) {
-                                return Math.max(measure.advanceWidth(fact.said),
+                                return Math.max(across(fact),
                                     root.factsWidest[`${fact.entry.name}:${fact.way}`] ?? 0);
+                            }
+
+                            // How wide a fact is as it's said. One that's
+                            // its mark alone is as wide as the mark's ink,
+                            // which runs past its advance where a mark is
+                            // drawn wider than its cell: the Work Network's
+                            // tunnel is 13 across on an advance of 9, and
+                            // broke out of its room once the foot wore it
+                            // alone (2026-12-14). Words after a mark take
+                            // that up, so the rest are their advance.
+                            function across(fact) {
+                                const advance = measure.advanceWidth(fact.said);
+                                if (fact.said !== fact.sign)
+                                    return advance;
+                                const ink = measure.tightBoundingRect(fact.said);
+                                return Math.max(advance, Math.ceil(ink.x + ink.width));
                             }
 
                             // What waits behind rows held still, "2 new":
@@ -19796,7 +19812,7 @@ Scope {
                                     // one room, and the time kept the
                                     // date's once the date gave way.
                                     const key = `${fact.entry.name}:${fact.way}`;
-                                    const now = measure.advanceWidth(fact.said);
+                                    const now = across(fact);
                                     if (now > (widest[key] ?? 0)) {
                                         widest[key] = now;
                                         grew = true;
