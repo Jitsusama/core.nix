@@ -599,6 +599,37 @@ QtObject {
                 AwayKeys.asks(came, came, at, at), AwayKeys.asks(0, 0, 0, at),
                 AwayKeys.asks(0, came, at, at)],
             [true, true, false, false, true, false, false]);
+        // What his keys tell the door beyond a press's words, which of the
+        // door's ends lets a coming back ask again, and how long each ask
+        // in a row that ended so leaves it: a refusal for nobody at the
+        // keys read as any refusal, and spent the one ask; a mark said
+        // since came off by keys back before it; and a door broken for
+        // good was asked each minute (a council, 2026-12-14).
+        const became = (code, err) => AwayMark.pressed(code, "", err, false);
+        const ends = [became(23, "pi-here: nobody is at the keys"),
+            became(22, "pi-here: a mark said since stands"), became(20, "pi-here: nobody"),
+            became(1, "Node.js v22"),
+            became(69, "say-back: this machine's pi has no door for a press yet"),
+            became(0, ""), became(21, "pi-here: a cloud machine")];
+        const press = ["say-back", "door"];
+        Expect.same("his keys' ask says a press's words and then the time of the mark "
+            + "they were read over, whole milliseconds as digits alone, and changes "
+            + "nothing of the press's own",
+            [AwayKeys.over(press, 1797139536000.7), press, AwayKeys.over([], 5)],
+            [["say-back", "door", "--marked", "1797139536000"], ["say-back", "door"],
+                ["--marked", "5"]]);
+        Expect.same("a door that found nobody at the keys, or a mark said since, is a "
+            + "refusal whose line is the door's; and only nobody at the keys, a program "
+            + "that failed and a door gone let the same coming back ask again",
+            [ends.map(one => `${one.kind} | ${one.line}`).slice(0, 2),
+                ends.map(one => AwayKeys.retries(one))],
+            [["refused | nobody is at the keys", "refused | a mark said since stands"],
+                [true, false, false, true, true, false, false]]);
+        Expect.same("the same coming back may ask again a minute after its ask, then two, "
+            + "four and so on, an hour at most, however many ended so",
+            [1, 2, 3, 6, 7, 8, 5000, 0].map(tries => AwayKeys.leftTo(at, tries) - at),
+            [minute, 2 * minute, 4 * minute, 32 * minute, 60 * minute, 60 * minute,
+                60 * minute, minute]);
         Expect.same("a key while his keys are said still, with a coming back that bears "
             + "no time, or at a time that is none is counted for no coming back",
             [heard(first, { word: "still", since: came, stillFrom: 0 }, came + minute),

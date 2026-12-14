@@ -216,10 +216,13 @@ ShellRoot {
     // stdout where it marked him back and on stderr where it didn't, and
     // something else on the other stream first: with every line on
     // stderr, which stream the piece takes its line from was held by no
-    // case (a council, 2026-12-12).
+    // case (a council, 2026-12-12). Asked with more than a press says,
+    // as his keys ask it, its line ends with what more it was told.
     function door(there, code, line) {
-        const says = 'if [ "$2" = 0 ]; then echo "say-back: on the other stream" >&2; '
-            + 'echo "pi-here: $1"; else echo "on the other stream"; echo "pi-here: $1" >&2; fi; '
+        const says = 'said="$1"; if [ "$#" -gt 2 ]; then said="$1, asked $3 $4"; fi; '
+            + 'if [ "$2" = 0 ]; then echo "say-back: on the other stream" >&2; '
+            + 'echo "pi-here: $said"; else echo "on the other stream"; '
+            + 'echo "pi-here: $said" >&2; fi; '
             + 'exit "$2"';
         return {
             there: ["sh", "-c", `exit ${there ? 0 : 1}`],
@@ -657,7 +660,10 @@ ShellRoot {
         root.after("the tick to say him back", () => piece.press !== null && !piece.asking, () => {
             Expect.same("keys in use through the minute's tick, ten minutes after they came "
                 + "back, say him back with no key newly come, the tick's the fifth minute "
-                + "with a key in it", [asking, piece.press.kind], [true, "back"]);
+                + "with a key in it, and the door is told the time of the mark they were "
+                + "read over", [asking, piece.press.kind, piece.press.line],
+                [true, "back", "marked here at 2026-12-13T22:59:00.000Z, asked --marked "
+                    + root.saidAway]);
             piece.stoodAt = Number.NaN;
             Still.inUse = false;
             keysAtTheEdge();
@@ -723,7 +729,10 @@ ShellRoot {
     // a door swapped under the ask, is asked again by the keys of the
     // same coming back, a minute on and no sooner. It spent the one ask,
     // so he typed all day under a mark only the journal explained (a
-    // council, 2026-12-13). And nothing is asked while the node that
+    // council, 2026-12-13). One that fails again is left twice as long:
+    // asked each minute, a door broken for good was started at every
+    // minute he typed (a council, 2026-12-14). And nothing is asked
+    // while the node that
     // says the mark is unheard: the mark's time is then the last read.
     function keysFaulted() {
         Options.backDoor = { there: ["sh", "-c", "exit 0"], says: ["sh", "-c", "kill -9 $$"] };
@@ -744,18 +753,51 @@ ShellRoot {
             root.after("his keys' door to fail again", () => !piece.asking, () => {
                 Options.backDoor = door(true, 20, "nothing was marked: nobody is there");
                 keysAt("here", fault, fault + 12 * root.minute);
+                const soon = key();
+                keysAt("here", fault, fault + 13 * root.minute);
                 const third = key();
                 root.after("his keys' door to refuse after it failed", () => !piece.asking, () => {
-                    keysAt("here", fault, fault + 14 * root.minute);
+                    keysAt("here", fault, fault + 15 * root.minute);
                     Expect.same("his keys ask nothing while the node is unheard; a door "
                         + "whose program failed leaves the row as it was and is asked "
                         + "again by the same coming back a minute on, not sooner, then "
-                        + "again a minute after it failed again, and no more once it refused",
-                        [unheard, first, same, short, again, third, key()],
+                        + "two minutes after it failed again, not one, and no more once "
+                        + "it refused",
+                        [unheard, first, same, short, again, soon, third, key()],
                         [false, true, false, [false, null, [[act], holds, pressing]], true,
-                            true, false]);
-                    keysDoorGone();
+                            false, true, false]);
+                    keysNobody();
                 });
+            });
+        });
+    }
+
+    // A door that finds nobody at the keys says what passes, so the
+    // same coming back asks again a minute on; one that finds a mark
+    // said since the one his keys were read over says what lasts, and
+    // is asked no more. Both were one refusal, which spends the coming
+    // back's one ask (a council, 2026-12-14).
+    function keysNobody() {
+        Options.backDoor = door(true, 23, "nothing was marked: nobody is at the keys");
+        marked(false, 0, answers);
+        marked(true, root.saidAway, answers);
+        const nobody = root.came + 450 * root.minute;
+        typed("here", nobody, 6, 4);
+        keysAt("here", nobody, nobody + 10 * root.minute);
+        const first = key();
+        root.after("his keys' door to find nobody at them", () => !piece.asking, () => {
+            const row = [key(), piece.press, told()];
+            Options.backDoor = door(true, 22, "nothing was marked: a mark said since stands");
+            keysAt("here", nobody, nobody + 11 * root.minute);
+            const again = key();
+            root.after("his keys' door to find a mark said since", () => !piece.asking, () => {
+                keysAt("here", nobody, nobody + 13 * root.minute);
+                Expect.same("a door that found nobody at the keys leaves the row as it "
+                    + "was and is asked again by the same coming back a minute on, and "
+                    + "one that found a mark said since is asked no more by it",
+                    [first, row, again, key()],
+                    [true, [false, null, [[act], holds, pressing]], true, false]);
+                keysDoorGone();
             });
         });
     }
