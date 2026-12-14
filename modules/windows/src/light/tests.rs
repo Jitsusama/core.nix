@@ -530,6 +530,9 @@ fn a_connection_is_numbered_for_the_look_it_is_attached_to() {
 fn a_looks_end_hangs_up_and_attaches_nothing_after_it() {
     let (near, mut far) = UnixStream::pair().expect("no pair of sockets");
     let (late, mut left) = UnixStream::pair().expect("no pair of sockets");
+    // The thread reads the connection by a handle of its own, so letting
+    // go of the one attached ends nothing: only a hang-up does.
+    let _reading = near.try_clone().expect("no second handle");
     let mut held = Held::default();
     held.look(true);
     assert!(
