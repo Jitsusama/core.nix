@@ -219,6 +219,7 @@ mod tests {
 
     use test_pace::Timed;
 
+    use super::super::tests::mend;
     use super::super::{UNPLACED, by_either};
     use super::*;
     use crate::cells::tests::work;
@@ -287,13 +288,6 @@ mod tests {
             let asked = self.took.join().ok().flatten();
             gone(&self.folder);
             asked
-        }
-    }
-
-    fn mend() -> Sprout {
-        Sprout {
-            words: "mend the gate's hinge".to_owned(),
-            place: None,
         }
     }
 

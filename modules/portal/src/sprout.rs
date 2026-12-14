@@ -345,7 +345,9 @@ mod tests {
     use crate::cells::tests::work;
     use crate::shell::tests::stand_in;
 
-    fn mend() -> Sprout {
+    /// Work asked with no place said, for the cases here and
+    /// those of asking the agents daemon.
+    pub(super) fn mend() -> Sprout {
         Sprout {
             words: "mend the gate's hinge".to_owned(),
             place: None,
