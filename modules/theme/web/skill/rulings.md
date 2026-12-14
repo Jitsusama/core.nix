@@ -894,6 +894,11 @@ Each is a verdict on a real site; the rule it gave is above.
   of words that are better read by an agent not a person" (2026-12-14).
 - Three options along one axis where he wanted one idea thought through,
   and a mock drawn in old art: "only a light derivation" (2026-12-14).
+- The page after it, a film to start and a stage to work under 1,635
+  words: "the site is shit to interact with ... it does not spark joy at
+  all", and "It HAS to at least look more refined than what I have"
+  (2026-12-14; `situations.md`, A Sketch of Something He Would See or
+  Use).
 - A part for every ask, a part for what isn't proven, a comparison with
   a today nobody could vouch for, and a sentence at the top for one
   audience (2026-12-11 to 2026-12-13).

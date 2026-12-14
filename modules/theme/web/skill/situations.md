@@ -199,6 +199,19 @@ enough thought through. i don't want to disable the animals playing."
 and giving me fully baked ideas rather than making me make a ton of micro
 decisions" (2026-12-12).
 
+The next page for the same idea answered those words with more to read
+and more to work: 1,635 words in seven parts, a film a button started,
+and a stage of three looks and eight buttons. Of it: "the site is shit to
+interact with, i don't like the words they feel off, it does not spark joy
+at all. the whole site is confusing and hard for me to understand what you
+are trying to show." Then: "the end result needs to look amazing, not like
+shit. it needs to follow my aeshtetics. i prefer iconography way more, and
+having it not feel cheap and shitty." And: "It HAS to at least look more
+refined than what I have. i have insanely high requirements for looks, and
+feel, and beauty, and whimsy and joy." (all 2026-12-14). The one after it
+was 582 words in four parts, one button, and pictures; he hadn't spoken on
+it when this was written.
+
 - **The thing first, at its true size, in its own drawings.** His current
   art and marks, never an older set scaled up, on a sketch of his own
   screen at the size he sees it. He judges what's drawn.
@@ -216,6 +229,16 @@ decisions" (2026-12-12).
 - **The next version answers his words line by line**, each part opening
   from the sentence it answers.
 - **It asks where a sketch is wrong**, never which one.
+- **The page is held to the look it proposes.** A sketch of something
+  beautiful that is itself plain, wordy or fiddly has already answered
+  him. It looks more refined than what he has now, and it's drawn in the
+  thing's own pictures before any sentence explains them.
+- **It shows before it's worked.** What the idea does plays by itself on
+  the first screen. A stage to operate, a film to start and looks to
+  switch between each ask him to do the showing.
+- **The true size is the one that counts**, drawn crisp on his screen: a
+  drawn pixel a whole number of his panel's, at whole-pixel origins. The
+  close-ups are the key to it and follow it.
 
 ## A Page That Says How Things Stand
 
@@ -238,6 +261,16 @@ were built and judged by the sessions leading them, so hold it lightly.
   him for five hours after it didn't.
 - **It's laid out for the days it hasn't had yet**: tried with more rows
   than it holds today.
+
+## One This File Doesn't Hold
+
+An invitation, an announcement, a page that asks two hundred people for
+ten seconds and one click: some situations have no part here and no
+study. Say so in the five lines, and name it yourself. Take a first
+screen's composition from the nearest loved page and nothing else of its
+form: its chapters, its argument and its length answer a reader this page
+doesn't have. Once he has judged the page, its situation goes in here
+with his words.
 
 ## The Ones That Have a Study
 
