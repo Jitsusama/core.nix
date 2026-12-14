@@ -858,9 +858,60 @@ ShellRoot {
                     [first, row, again, answered, newer, stood, key()],
                     [true, [false, null, [[act], holds, pressing]], false, false, true,
                         [null, [[act], holds, pressing]], false]);
-                keysDoorGone();
+                keysAskedWrongly();
             });
         });
+    }
+
+    // A door that says under its name that it was asked wrongly has
+    // answered too: the same ask a minute on is as wrong. Read as a
+    // program that failed, his keys asked it again at one minute, two,
+    // four and on to an hour for as long as he typed (a council,
+    // 2026-12-14). The journal still says it as a fault of ours.
+    function keysAskedWrongly() {
+        Options.backDoor = door(true, 2, "that time is none this door knows");
+        marked(false, 0, answers);
+        marked(true, root.saidAway, answers);
+        const wrongly = root.came + 530 * root.minute;
+        typed("here", wrongly, 6, 4);
+        keysAt("here", wrongly, wrongly + 10 * root.minute);
+        const first = key();
+        root.after("his keys' door to say it was asked wrongly", () => !piece.asking, () => {
+            const row = [piece.press, told()];
+            keysAt("here", wrongly, wrongly + 11 * root.minute);
+            const again = key();
+            keysAt("here", wrongly, wrongly + 13 * root.minute);
+            Expect.same("a door that says his keys asked it wrongly leaves the row as it "
+                + "was, the press offered, and is asked no more by the same coming back",
+                [first, row, again, key()],
+                [true, [null, [[act], holds, pressing]], false, false]);
+            keysAskedBare();
+        });
+    }
+
+    // A door from before it took a mark's time is asked bare, as a
+    // press asks, which say-back says under its name (../say-back.sh).
+    // The journal says so beside what the door answered: its line for
+    // a mark taken off unweighed read as one a weighed ask left (a
+    // council, 2026-12-14). The row says nothing of it.
+    function keysAskedBare() {
+        const bare = "say-back: this door takes no mark's time, so it is asked as a press asks";
+        Options.backDoor = { there: ["sh", "-c", "exit 0"], says: ["sh", "-c",
+            `echo "${bare}" >&2; echo "pi-here: marked here at 2026-12-14T04:29:00.000Z"`] };
+        marked(false, 0, answers);
+        marked(true, root.saidAway, answers);
+        const older = root.came + 560 * root.minute;
+        typed("here", older, 6, 4);
+        keysAt("here", older, older + 10 * root.minute);
+        const first = key();
+        root.after("his keys to say him back by a door asked bare",
+            () => piece.press !== null && !piece.asking, () => {
+                Expect.same("a door asked bare that took the mark off says him said back "
+                    + "at the row as any does, the journal alone saying how it was asked",
+                    [first, piece.press.kind, piece.press.line],
+                    [true, "back", "marked here at 2026-12-14T04:29:00.000Z"]);
+                keysDoorGone();
+            });
     }
 
     // A door swapped under his keys' ask is looked for at once, as

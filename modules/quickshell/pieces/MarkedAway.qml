@@ -365,7 +365,9 @@ Piece {
     // as it was, and the journal alone says why. A door that was gone
     // or a program that failed is no answer of the door's, so his
     // keys may ask again, a minute on and then later each time
-    // (AwayKeys.js's retries and leftTo).
+    // (AwayKeys.js's retries and leftTo). An ask of theirs that
+    // say-back made bare, the door taking no mark's time, is written
+    // as that (AwayKeys.js's bare).
     function concluded(code, out, err, signalled) {
         const became = AwayMark.pressed(code, out, err, signalled);
         if (became.doorless === true)
@@ -374,7 +376,7 @@ Piece {
             keysTries += 1;
             keysAgain = AwayKeys.leftTo(keysAskedAt, keysTries);
         }
-        const says = AwayMark.written(code, became, byKeys);
+        const says = AwayMark.written(code, became, byKeys, AwayKeys.bare(err));
         if (says.warns)
             console.warn(says.text);
         else

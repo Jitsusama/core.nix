@@ -647,6 +647,20 @@ QtObject {
                 ends.map(one => AwayKeys.retries(one))],
             [["refused | nobody is at the keys", "refused | a mark said since stands"],
                 [false, false, false, true, true, false, false]]);
+        // A 2 the door says under its name is the door asked wrongly: a
+        // fault of ours, and one that asking again doesn't change. Read
+        // as any fault it was asked again by the same coming back, a
+        // minute on and then later, for as long as he typed (a council,
+        // 2026-12-14).
+        const wrong = [became(2, "pi-here: that time is none this door knows"),
+            became(2, "bash: no such option"), became(2, ""),
+            AwayMark.pressed(2, "", "pi-here: asked wrongly", true),
+            became(9, "pi-here: asked wrongly")];
+        Expect.same("a 2 the door says under its name is a fault that lets the same coming "
+            + "back ask no more; a 2 under no name of the door's, one a signal ended, or "
+            + "another exit under its name is a program that failed, and may",
+            wrong.map(one => `${one.kind} | ${AwayKeys.retries(one)}`),
+            ["fault | false", "fault | true", "fault | true", "fault | true", "fault | true"]);
         Expect.same("the same coming back may ask again a minute after its ask, then two, "
             + "four and so on, an hour at most, however many ended so",
             [1, 2, 3, 6, 7, 8, 5000, 0].map(tries => AwayKeys.leftTo(at, tries) - at),
@@ -673,6 +687,36 @@ QtObject {
             ["false | launcher: said back by keys in use ten minutes: marked here",
                 "false | launcher: said back by keys in use ten minutes: it said no line",
                 `true | ${ended} 20: nobody is there`, `true | ${ended} 9 by a fault: x`]);
+        // say-back says under its name that a door took no mark's time
+        // and was asked as a press asks (../say-back.sh): the journal's
+        // line for a mark taken off so read as one a weighed ask left,
+        // so nothing told afterwards which it had been (a council,
+        // 2026-12-14). The journal says it beside the exit, whatever the
+        // door then answered.
+        const bare = "say-back: this door takes no mark's time, so it is asked as a press asks";
+        const noted = "(the door takes no mark's time, so it was asked as a press asks)";
+        const barely = (code, out, err) => AwayMark.written(code,
+            AwayMark.pressed(code, out, err, false), true, AwayKeys.bare(err)).text;
+        Expect.same("the journal says his keys' ask was asked bare where say-back's line of "
+            + "that stands on stderr, a tab after its name or a space or two, whatever "
+            + "the door then answered, and never where it doesn't, under say-back's other "
+            + "line, a line that opens otherwise or one that only holds it",
+            [barely(0, "pi-here: marked here", bare),
+                barely(20, "", `${bare}\npi-here: nobody is there`),
+                barely(1, "", `${bare}\nNode.js v22`),
+                barely(0, "pi-here: marked here", bare.replace(": ", ":\t")),
+                barely(0, "pi-here: marked here", "say-back: couldn't mark"),
+                barely(0, "pi-here: marked here", "say-back: this door takes no marks"),
+                barely(0, "pi-here: marked here", `pi-here: it said ${bare}`),
+                barely(0, "pi-here: marked here", undefined)],
+            [`launcher: said back by keys in use ten minutes ${noted}: marked here`,
+                `${ended} 20 ${noted}: nobody is there`,
+                `${ended} 1 by a fault ${noted}: ${bare} | Node.js v22`,
+                `launcher: said back by keys in use ten minutes ${noted}: marked here`,
+                "launcher: said back by keys in use ten minutes: marked here",
+                "launcher: said back by keys in use ten minutes: marked here",
+                "launcher: said back by keys in use ten minutes: marked here",
+                "launcher: said back by keys in use ten minutes: marked here"]);
     }
 
     function cases() {
