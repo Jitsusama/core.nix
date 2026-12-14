@@ -29,6 +29,7 @@ Small enough to read, with every standing and every shape of network.
 | tern       | made by a provider           | 96    | 4%   | 1     |
 | lighthouse | made by a provider, idle     | 96    | 0%   | 0     |
 | skiff      | out of reach since yesterday | 96    | none | 0     |
+| dory       | out of reach for three hours | 96    | none | 1     |
 
 | Cell              | Address | Standing  | Machine | Says                                     |
 | ----------------- | ------- | --------- | ------- | ---------------------------------------- |
@@ -43,13 +44,14 @@ Small enough to read, with every standing and every shape of network.
 | Skiff Repairs     | SKIF01  | quiet     | harbour | spoken with lately                       |
 | Kelp Count        | KELP01  | quiet     | tern    | its context is 84% full                  |
 | Harbour Log       | HLOG01  | dormant   | harbour | parked three days                        |
+| Haul the Dory     | DORY01  | unreachable | dory  | its machine went out of reach            |
 | Winter Moorings   | MOOR01  | ended     | harbour | to reopen, from the last boot            |
 | Old Charts        | OLDC01  | ended     | harbour | ended today                              |
 
 | Network     | Shape            | Cells                                                |
 | ----------- | ---------------- | ---------------------------------------------------- |
 | Reef Survey | working together | Chart the Reef, Reef Survey, Mend the Nets, Tide Tables |
-| kelp        | repository       | every cell on heron, osprey and tern                 |
+| kelp        | repository       | every cell on heron, osprey, tern and dory           |
 | charts      | repository       | Skiff Repairs, Harbour Log, Sound the Channel        |
 | Lamps       | quest            | Keep the Lamp Lit, Light the Beacon                  |
 | watch       | group            | Harbour Log                                          |
@@ -59,21 +61,41 @@ Small enough to read, with every standing and every shape of network.
 ## The Places
 
 Each is a ready-rows place: records keyed `row:<place>:<id>`, a
-`head:<place>` where the place has a headline, and drawers keyed
-`drawer:<place>:<id>`, served only when asked.
+`head:<place>` where the place has a headline, and drawers keyed by their
+thing, `drawer:cell:<ADDRESS>`, served only when asked.
 
-| Place       | Holds                                                                  | Watched                       |
-| ----------- | ---------------------------------------------------------------------- | ----------------------------- |
-| `mycelium`  | the eight parts, in order, never more and never re-ordered             | while Agents shows            |
-| `cells`     | needs you, pinned, lately, then five counts by standing; `search`      | while Cells shows             |
-| `cell`      | one cell's page, asked by its address                                  | while that cell is stepped in |
-| `lens`      | one list of cells for a holder and an order                            | while that list shows         |
-| `networks`  | every network under its shape's heading                                | while Networks shows          |
-| `network`   | one network's page, asked by its name                                  | while stepped in              |
-| `machines`  | this machine, those holding cells, then Idle and Out of Reach          | while Machines shows          |
-| `machine`   | one machine's page, asked by its name                                  | while stepped in              |
-| `health`    | the ten checks, in order                                               | while Health shows            |
-| `footprint` | the whole's footprint                                                  | while Footprint shows         |
+| Place                   | Holds                                                           | Watched               |
+| ----------------------- | --------------------------------------------------------------- | --------------------- |
+| `mycelium`              | the eight parts, in order, never more and never re-ordered      | while Agents shows    |
+| `cells`                 | needs you, pinned, lately, seven counts by standing; `search`   | while Cells shows     |
+| `cell/<ADDRESS>`        | one cell's page                                                 | while stepped in      |
+| `lens/<holder>`         | one list of cells, by what holds them                           | while that list shows |
+| `lens/<holder>/rest`    | the cells a lens folded, at rest                                | while stepped in      |
+| `networks`              | every network under its shape's heading                         | while Networks shows  |
+| `networks/rest/<shape>` | a heading's networks with nothing moving                        | while stepped in      |
+| `network/<name>`        | one network's page                                              | while stepped in      |
+| `machines`              | this machine, those holding cells, then Idle and Out of Reach   | while Machines shows  |
+| `machines/idle`         | the machines holding no cell                                    | while stepped in      |
+| `machines/away`         | the machines out of reach that hold no cell                     | while stepped in      |
+| `machine/<name>`        | one machine's page                                              | while stepped in      |
+| `health`                | the ten checks, in order                                        | while Health shows    |
+| `health/links`          | each link between machines                                      | while stepped in      |
+| `footprint`             | the whole's footprint                                           | while Footprint shows |
+| `footprint/machines`    | the footprint by machine                                        | while stepped in      |
+| `footprint/disk`        | what holds disk                                                 | while stepped in      |
+
+A lens's holder is `standing/<standing>`, `network/<name>`,
+`machine/<name>`, or a figure's name, as `heaviest` and `costliest`.
+
+**A place's name says its thing.** A page or a list is asked by watching
+its place, `{kind: row, place: "cell/TIDE01"}`, as one day of Landed is.
+The daemon makes it when its watch begins and lets it go when the watch
+ends, so two pages can be held at once and nothing stateful rides a
+connection. A place's name holds no colon, since daemon-serve reads a
+key's place as what stands between its first two colons: its parts join
+by `/`, and each part is written with `%`, `:` and `/` as `%25`, `%3A`
+and `%2F`, so a tree's network is `network/tree.kelp%3Ajitsusama%2Ftides`.
+The thing itself keeps its colon: `cell:TIDE01`.
 
 The home row reads `summary:mycelium`: its side, its strip and the six
 facts of its drawer. It is the one record watched while the launcher is
@@ -86,11 +108,13 @@ step in to those places.
 ## Rules Every Place Keeps
 
 - **Bounded.** No answer holds more than 50 rows. A list of cells shows at
-  most 12, then one fold row, `At Rest`, that steps in to the rest 50 at a
-  time. A count is served as a count, never as a list for the shell to
-  measure.
+  most 12, then one fold row, `At Rest`. A fold never holds its rows under
+  it, where they would ride every answer: it steps in to a place of its
+  own, which holds 50 at most and then one last row saying how many more
+  and "type to find". A count is served as a count, never as a list for
+  the shell to measure.
 - **One order for cells**, in every list: needs you by longest wait, stuck,
-  paused, moving by newest turn, quiet, dormant, ended. A lens with a
+  paused, moving by newest turn, quiet, dormant, out of reach, ended. A lens with a
   figure (costliest, heaviest) orders by the figure and says it after the
   standing.
 - **One row for a thing.** A cell's row has the same `thing`,
@@ -127,8 +151,14 @@ first act is Return's.
 | `act`     | something done to the page's thing           | does it                                   |
 
 A step is `{"key": "verb:more", "step": "rows"}` for the rows under this
-one, or the same with `"to": "<thing>"` for a door, which the shell
-follows as Ctrl+] does, so Ctrl+O and Ctrl+T come back.
+one by `parent`, or the same with `"to": "<place>"` for the rows of
+another place, named as it is watched: `cells`, `cell/TIDE01`,
+`lens/standing/moving`, `machines/idle`. Where that place is another
+thing's own, the step is a door, which the shell follows as Ctrl+] does,
+so Ctrl+O and Ctrl+T come back. A `to` may name a place the launcher
+serves from elsewhere, which the shell follows to its own: `spend`,
+`landed`, `start`, `queue`, `receptors`, `carried`, `spec`, `asked`,
+`quest/<id>`, `repository/<key>` and `budget/<name>`.
 
 ### A Cell's Row
 
@@ -142,7 +172,9 @@ follows as Ctrl+] does, so Ctrl+O and Ctrl+T come back.
 - `acts`, as its standing allows, in the order every kind keeps: its ask
   (`verb:agent:answer`) where it asks; Go To (`verb:agent:switch`); Talk;
   Peek (`verb:details`); its page (`verb:more` with `to`); Pin or Unpin;
-  Open the Map; Pause or Resume; Carry Home; Stop; Close.
+  Open the Map; Pause or Resume; Carry Home; Stop; Close. An ended cell's
+  first act is Reopen. One out of reach has no act that must reach it:
+  its Return is Peek.
 
 Go To is one act wherever the cell runs. The shell does it: the cell's own
 window where it has one on this desk; else the ostiole last focused shows
@@ -158,7 +190,14 @@ it (`ostiole show ADDRESS --to PID`); else a new ostiole opens on it.
 | moving    | "moving"    | in a turn, or its job in line                          | none    |
 | quiet     | "quiet"     | idle                                                   | none    |
 | dormant   | "dormant"   | parked                                                 | muted   |
+| out of reach | "out of reach" | the node's `unreachable`, with since when          | muted   |
 | ended     | "ended"     | no presence                                            | muted   |
+
+A cell out of reach is kept and says what it last said. What it asked is
+shown as what it last asked and never counts as needing him, since he
+cannot answer it there; out of reach wins over dormant. Its
+`unreachable_since` may read up to a day ahead of the clock, so no span
+is taken from it below nothing.
 
 ## The Top
 
@@ -188,9 +227,11 @@ Four groups, each after a gap:
 3. **Lately**: the cells he spoke to, went to or answered, newest first, 20
    at most and none older than seven days. A cell in an earlier group is
    not said again.
-4. **By standing**: five rows of kind `count` that always stand: Stuck,
-   Moving, Quiet, Dormant, Ended. Ended's side says how many wait to be
-   reopened, then how many ended today.
+4. **By standing**: seven rows of kind `count` that always stand: Stuck,
+   Paused, Moving, Quiet, Dormant, Out of Reach, Ended, each stepping in
+   to its lens. With the cells that need him they sum to every cell.
+   Ended's side says how many wait to be reopened, then how many ended
+   today.
 
 `search` matches the start of a word of the title or short name, then the
 address, quest, folder, machine and repository, then words of its mission
@@ -223,4 +264,5 @@ Ten rows of kind `check`, in this order always: Cells, Machines, Links,
 Heavy Work, Receptors, Starts, Carries, Budgets, Spec, Asked For. Each has
 `held.health`, one of `good`, `watch` or `bad`, by `system status`'s
 judgement, and steps in to the place that holds what it judges. A machine
-out of reach that holds no cell is not ill health.
+out of reach that holds no cell is not ill health; one that holds a cell
+is bad, and stays in Machines' list rather than its fold.

@@ -3,10 +3,10 @@
     "key": "summary:mycelium",
     "kind": "summary",
     "summary": {
-      "said": "3 of 11 moving · $612 today",
+      "said": "3 of 12 moving · $612 today",
       "side": [
         {
-          "said": "3 of 11 moving",
+          "said": "3 of 12 moving",
           "keep": 1
         },
         {
@@ -17,7 +17,7 @@
       "waits": true,
       "graph": {
         "shape": "strip",
-        "values": [1.0, 1.0, 0.85, 0.3, 0.6, 0.6, 0.6, 0.2, 0.2, 0.2, 0.05],
+        "values": [1.0, 1.0, 0.85, 0.3, 0.6, 0.6, 0.6, 0.2, 0.2, 0.2, 0.05, 0.02],
         "warn": true
       },
       "drawer": {
@@ -26,11 +26,11 @@
         "facts": [
           {
             "name": "Cells",
-            "said": "2 need you · 1 stuck · 3 moving · 3 quiet · 1 dormant"
+            "said": "2 need you · 1 stuck · 3 moving · 3 quiet · 1 dormant · 1 out of reach"
           },
           {
             "name": "Machines",
-            "said": "4 hold cells · 37% of 400 cores",
+            "said": "5 hold cells · 37% of 400 cores",
             "figure": {
               "shape": "stroke",
               "values": [0.37],
@@ -62,8 +62,8 @@
           },
           {
             "name": "Health",
-            "said": "Cells 1 stuck · Budgets week 84%",
-            "hue": "warning"
+            "said": "Machines 1 out of reach · Cells 1 stuck · 1 more",
+            "hue": "alert"
           }
         ]
       }
@@ -73,10 +73,10 @@
     "key": "head:mycelium",
     "kind": "head",
     "head": {
-      "said": "3 of 11 moving",
+      "said": "3 of 12 moving",
       "graph": {
         "shape": "strip",
-        "values": [1.0, 1.0, 0.85, 0.3, 0.6, 0.6, 0.6, 0.2, 0.2, 0.2, 0.05],
+        "values": [1.0, 1.0, 0.85, 0.3, 0.6, 0.6, 0.6, 0.2, 0.2, 0.2, 0.05, 0.02],
         "warn": true
       }
     }
@@ -104,20 +104,20 @@
           "keep": 2
         },
         {
-          "said": "11",
+          "said": "12",
           "keep": 1
         }
       ],
       "graph": {
         "shape": "strip",
-        "values": [1.0, 1.0, 0.85, 0.3, 0.6, 0.6, 0.6, 0.2, 0.2, 0.2, 0.05],
+        "values": [1.0, 1.0, 0.85, 0.3, 0.6, 0.6, 0.6, 0.2, 0.2, 0.2, 0.05, 0.02],
         "warn": true
       },
       "acts": [
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "place:cells"
+          "to": "cells"
         },
         {
           "key": "verb:details",
@@ -153,7 +153,7 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "place:networks"
+          "to": "networks"
         },
         {
           "key": "verb:details",
@@ -177,7 +177,7 @@
       "hue": "agent",
       "side": [
         {
-          "said": "4 hold cells",
+          "said": "5 hold cells",
           "keep": 2
         },
         {
@@ -194,7 +194,7 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "place:machines"
+          "to": "machines"
         },
         {
           "key": "verb:details",
@@ -240,7 +240,7 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "place:spend"
+          "to": "spend"
         },
         {
           "key": "verb:details",
@@ -285,7 +285,7 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "place:footprint"
+          "to": "footprint"
         },
         {
           "key": "verb:details",
@@ -309,26 +309,30 @@
       "hue": "agent",
       "side": [
         {
+          "said": "Machines 1 out of reach",
+          "hue": "alert",
+          "keep": 3
+        },
+        {
           "said": "Cells 1 stuck",
           "hue": "warning",
           "keep": 2
         },
         {
-          "said": "Budgets week 84%",
-          "hue": "warning",
+          "said": "1 more",
           "keep": 1
         }
       ],
       "graph": {
         "shape": "strip",
-        "values": [0.7, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.7, 0.1, 0.1],
-        "warn": false
+        "values": [0.7, 1.0, 0.1, 0.1, 0.1, 0.1, 0.1, 0.7, 0.1, 0.1],
+        "warn": true
       },
       "acts": [
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "place:health"
+          "to": "health"
         },
         {
           "key": "verb:details",
@@ -364,7 +368,7 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "place:landed"
+          "to": "landed"
         },
         {
           "key": "verb:details",
@@ -391,10 +395,9 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "place:start"
+          "to": "start"
         }
-      ],
-      "drawer": "drawer:mycelium:start"
+      ]
     }
   },
   {
@@ -444,10 +447,10 @@
     "key": "head:cells",
     "kind": "head",
     "head": {
-      "said": "2 need you · 3 moving · 11",
+      "said": "2 need you · 3 moving · 12",
       "graph": {
         "shape": "strip",
-        "values": [1.0, 1.0, 0.85, 0.3, 0.6, 0.6, 0.6, 0.2, 0.2, 0.2, 0.05],
+        "values": [1.0, 1.0, 0.85, 0.3, 0.6, 0.6, 0.6, 0.2, 0.2, 0.2, 0.05, 0.02],
         "warn": true
       }
     }
@@ -500,7 +503,7 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "cell:REEF01"
+          "to": "cell/REEF01"
         },
         {
           "key": "verb:agent:pin"
@@ -572,7 +575,7 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "cell:LAMP01"
+          "to": "cell/LAMP01"
         },
         {
           "key": "verb:agent:pin"
@@ -639,7 +642,7 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "cell:VOID01"
+          "to": "cell/VOID01"
         },
         {
           "key": "verb:agent:unpin"
@@ -707,7 +710,7 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "cell:TIDE01"
+          "to": "cell/TIDE01"
         },
         {
           "key": "verb:agent:unpin"
@@ -777,7 +780,7 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "cell:SKIF01"
+          "to": "cell/SKIF01"
         },
         {
           "key": "verb:agent:pin"
@@ -845,7 +848,7 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "cell:REEF02"
+          "to": "cell/REEF02"
         },
         {
           "key": "verb:agent:pin"
@@ -915,7 +918,7 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "cell:KELP01"
+          "to": "cell/KELP01"
         },
         {
           "key": "verb:agent:pin"
@@ -961,13 +964,36 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "lens": "standing:stuck"
+          "to": "lens/standing/stuck"
         }
       ],
-      "held": {
-        "lens": "standing:stuck"
-      },
       "gap": true
+    }
+  },
+  {
+    "key": "row:cells:count:paused",
+    "kind": "row",
+    "row": {
+      "key": "row:cells:count:paused",
+      "place": "cells",
+      "kind": "count",
+      "name": "Paused",
+      "order": 9216,
+      "depth": 0,
+      "glyph": "agent",
+      "hue": "muted",
+      "side": [
+        {
+          "said": "1"
+        }
+      ],
+      "acts": [
+        {
+          "key": "verb:more",
+          "step": "rows",
+          "to": "lens/standing/paused"
+        }
+      ]
     }
   },
   {
@@ -978,35 +1004,6 @@
       "place": "cells",
       "kind": "count",
       "name": "Moving",
-      "order": 9216,
-      "depth": 0,
-      "glyph": "agent",
-      "hue": "muted",
-      "side": [
-        {
-          "said": "3"
-        }
-      ],
-      "acts": [
-        {
-          "key": "verb:more",
-          "step": "rows",
-          "lens": "standing:moving"
-        }
-      ],
-      "held": {
-        "lens": "standing:moving"
-      }
-    }
-  },
-  {
-    "key": "row:cells:count:quiet",
-    "kind": "row",
-    "row": {
-      "key": "row:cells:count:quiet",
-      "place": "cells",
-      "kind": "count",
-      "name": "Quiet",
       "order": 10240,
       "depth": 0,
       "glyph": "agent",
@@ -1020,12 +1017,35 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "lens": "standing:quiet"
+          "to": "lens/standing/moving"
+        }
+      ]
+    }
+  },
+  {
+    "key": "row:cells:count:quiet",
+    "kind": "row",
+    "row": {
+      "key": "row:cells:count:quiet",
+      "place": "cells",
+      "kind": "count",
+      "name": "Quiet",
+      "order": 11264,
+      "depth": 0,
+      "glyph": "agent",
+      "hue": "muted",
+      "side": [
+        {
+          "said": "3"
         }
       ],
-      "held": {
-        "lens": "standing:quiet"
-      }
+      "acts": [
+        {
+          "key": "verb:more",
+          "step": "rows",
+          "to": "lens/standing/quiet"
+        }
+      ]
     }
   },
   {
@@ -1036,7 +1056,7 @@
       "place": "cells",
       "kind": "count",
       "name": "Dormant",
-      "order": 11264,
+      "order": 12288,
       "depth": 0,
       "glyph": "agent",
       "hue": "muted",
@@ -1049,12 +1069,35 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "lens": "standing:dormant"
+          "to": "lens/standing/dormant"
+        }
+      ]
+    }
+  },
+  {
+    "key": "row:cells:count:unreachable",
+    "kind": "row",
+    "row": {
+      "key": "row:cells:count:unreachable",
+      "place": "cells",
+      "kind": "count",
+      "name": "Out of Reach",
+      "order": 13312,
+      "depth": 0,
+      "glyph": "agent",
+      "hue": "muted",
+      "side": [
+        {
+          "said": "1"
         }
       ],
-      "held": {
-        "lens": "standing:dormant"
-      }
+      "acts": [
+        {
+          "key": "verb:more",
+          "step": "rows",
+          "to": "lens/standing/unreachable"
+        }
+      ]
     }
   },
   {
@@ -1065,7 +1108,7 @@
       "place": "cells",
       "kind": "count",
       "name": "Ended",
-      "order": 12288,
+      "order": 14336,
       "depth": 0,
       "glyph": "agent",
       "hue": "muted",
@@ -1083,16 +1126,13 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "lens": "standing:ended"
+          "to": "lens/standing/ended"
         }
-      ],
-      "held": {
-        "lens": "standing:ended"
-      }
+      ]
     }
   },
   {
-    "key": "head:lens:standing:moving",
+    "key": "head:lens/standing/moving",
     "kind": "head",
     "head": {
       "said": "3 of 3 moving",
@@ -1104,11 +1144,11 @@
     }
   },
   {
-    "key": "row:lens:standing:moving:cell:REEF02",
+    "key": "row:lens/standing/moving:cell:REEF02",
     "kind": "row",
     "row": {
-      "key": "row:lens:standing:moving:cell:REEF02",
-      "place": "lens",
+      "key": "row:lens/standing/moving:cell:REEF02",
+      "place": "lens/standing/moving",
       "kind": "cell",
       "name": "Reef Survey",
       "order": 1024,
@@ -1146,7 +1186,7 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "cell:REEF02"
+          "to": "cell/REEF02"
         },
         {
           "key": "verb:agent:pin"
@@ -1169,17 +1209,16 @@
         "session": "s-reef02",
         "machine": "heron",
         "standing": "moving",
-        "pinned": false,
-        "lens": "standing:moving"
+        "pinned": false
       }
     }
   },
   {
-    "key": "row:lens:standing:moving:cell:TIDE01",
+    "key": "row:lens/standing/moving:cell:TIDE01",
     "kind": "row",
     "row": {
-      "key": "row:lens:standing:moving:cell:TIDE01",
-      "place": "lens",
+      "key": "row:lens/standing/moving:cell:TIDE01",
+      "place": "lens/standing/moving",
       "kind": "cell",
       "name": "Tide Tables",
       "order": 2048,
@@ -1217,7 +1256,7 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "cell:TIDE01"
+          "to": "cell/TIDE01"
         },
         {
           "key": "verb:agent:unpin"
@@ -1240,17 +1279,16 @@
         "session": "s-tide01",
         "machine": "heron",
         "standing": "moving",
-        "pinned": true,
-        "lens": "standing:moving"
+        "pinned": true
       }
     }
   },
   {
-    "key": "row:lens:standing:moving:cell:LAMP02",
+    "key": "row:lens/standing/moving:cell:LAMP02",
     "kind": "row",
     "row": {
-      "key": "row:lens:standing:moving:cell:LAMP02",
-      "place": "lens",
+      "key": "row:lens/standing/moving:cell:LAMP02",
+      "place": "lens/standing/moving",
       "kind": "cell",
       "name": "Light the Beacon",
       "order": 3072,
@@ -1288,7 +1326,7 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "cell:LAMP02"
+          "to": "cell/LAMP02"
         },
         {
           "key": "verb:agent:pin"
@@ -1311,32 +1349,31 @@
         "session": "s-lamp02",
         "machine": "osprey",
         "standing": "moving",
-        "pinned": false,
-        "lens": "standing:moving"
+        "pinned": false
       }
     }
   },
   {
-    "key": "head:lens:network:repo.kelp",
+    "key": "head:lens/network/repo.kelp",
     "kind": "head",
     "head": {
-      "said": "1 needs you · 1 stuck · 3 of 6 moving",
+      "said": "1 needs you · 1 stuck · 3 of 7 moving",
       "graph": {
         "shape": "strip",
-        "values": [1.0, 0.85, 0.6, 0.6, 0.6, 0.2],
+        "values": [1.0, 0.85, 0.6, 0.6, 0.6, 0.2, 0.02],
         "warn": true
       }
     }
   },
   {
-    "key": "row:lens:network:repo.kelp:cell:REEF01",
+    "key": "row:lens/network/repo.kelp:cell:REEF01",
     "kind": "row",
     "row": {
-      "key": "row:lens:network:repo.kelp:cell:REEF01",
-      "place": "lens",
+      "key": "row:lens/network/repo.kelp:cell:REEF01",
+      "place": "lens/network/repo.kelp",
       "kind": "cell",
       "name": "Chart the Reef",
-      "order": 4096,
+      "order": 1024,
       "depth": 0,
       "thing": "cell:REEF01",
       "note": [
@@ -1376,7 +1413,7 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "cell:REEF01"
+          "to": "cell/REEF01"
         },
         {
           "key": "verb:agent:pin"
@@ -1396,20 +1433,19 @@
         "session": "s-reef01",
         "machine": "osprey",
         "standing": "needs",
-        "pinned": false,
-        "lens": "network:repo.kelp"
+        "pinned": false
       }
     }
   },
   {
-    "key": "row:lens:network:repo.kelp:cell:NETS01",
+    "key": "row:lens/network/repo.kelp:cell:NETS01",
     "kind": "row",
     "row": {
-      "key": "row:lens:network:repo.kelp:cell:NETS01",
-      "place": "lens",
+      "key": "row:lens/network/repo.kelp:cell:NETS01",
+      "place": "lens/network/repo.kelp",
       "kind": "cell",
       "name": "Mend the Nets",
-      "order": 5120,
+      "order": 2048,
       "depth": 0,
       "thing": "cell:NETS01",
       "note": [
@@ -1445,7 +1481,7 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "cell:NETS01"
+          "to": "cell/NETS01"
         },
         {
           "key": "verb:agent:pin"
@@ -1465,20 +1501,19 @@
         "session": "s-nets01",
         "machine": "heron",
         "standing": "stuck",
-        "pinned": false,
-        "lens": "network:repo.kelp"
+        "pinned": false
       }
     }
   },
   {
-    "key": "row:lens:network:repo.kelp:cell:REEF02",
+    "key": "row:lens/network/repo.kelp:cell:REEF02",
     "kind": "row",
     "row": {
-      "key": "row:lens:network:repo.kelp:cell:REEF02",
-      "place": "lens",
+      "key": "row:lens/network/repo.kelp:cell:REEF02",
+      "place": "lens/network/repo.kelp",
       "kind": "cell",
       "name": "Reef Survey",
-      "order": 6144,
+      "order": 3072,
       "depth": 0,
       "thing": "cell:REEF02",
       "note": [
@@ -1513,7 +1548,7 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "cell:REEF02"
+          "to": "cell/REEF02"
         },
         {
           "key": "verb:agent:pin"
@@ -1536,20 +1571,19 @@
         "session": "s-reef02",
         "machine": "heron",
         "standing": "moving",
-        "pinned": false,
-        "lens": "network:repo.kelp"
+        "pinned": false
       }
     }
   },
   {
-    "key": "row:lens:network:repo.kelp:cell:TIDE01",
+    "key": "row:lens/network/repo.kelp:cell:TIDE01",
     "kind": "row",
     "row": {
-      "key": "row:lens:network:repo.kelp:cell:TIDE01",
-      "place": "lens",
+      "key": "row:lens/network/repo.kelp:cell:TIDE01",
+      "place": "lens/network/repo.kelp",
       "kind": "cell",
       "name": "Tide Tables",
-      "order": 7168,
+      "order": 4096,
       "depth": 0,
       "thing": "cell:TIDE01",
       "note": [
@@ -1584,7 +1618,7 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "cell:TIDE01"
+          "to": "cell/TIDE01"
         },
         {
           "key": "verb:agent:unpin"
@@ -1607,20 +1641,19 @@
         "session": "s-tide01",
         "machine": "heron",
         "standing": "moving",
-        "pinned": true,
-        "lens": "network:repo.kelp"
+        "pinned": true
       }
     }
   },
   {
-    "key": "row:lens:network:repo.kelp:cell:LAMP02",
+    "key": "row:lens/network/repo.kelp:cell:LAMP02",
     "kind": "row",
     "row": {
-      "key": "row:lens:network:repo.kelp:cell:LAMP02",
-      "place": "lens",
+      "key": "row:lens/network/repo.kelp:cell:LAMP02",
+      "place": "lens/network/repo.kelp",
       "kind": "cell",
       "name": "Light the Beacon",
-      "order": 8192,
+      "order": 5120,
       "depth": 0,
       "thing": "cell:LAMP02",
       "note": [
@@ -1655,7 +1688,7 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "cell:LAMP02"
+          "to": "cell/LAMP02"
         },
         {
           "key": "verb:agent:pin"
@@ -1678,29 +1711,31 @@
         "session": "s-lamp02",
         "machine": "osprey",
         "standing": "moving",
-        "pinned": false,
-        "lens": "network:repo.kelp"
+        "pinned": false
       }
     }
   },
   {
-    "key": "row:lens:network:repo.kelp:rest",
+    "key": "row:lens/network/repo.kelp:rest",
     "kind": "row",
     "row": {
-      "key": "row:lens:network:repo.kelp:rest",
-      "place": "lens",
+      "key": "row:lens/network/repo.kelp:rest",
+      "place": "lens/network/repo.kelp",
       "kind": "fold",
       "name": "At Rest",
-      "order": 9216,
+      "order": 6144,
       "depth": 0,
       "side": [
         {
           "said": "1 quiet"
+        },
+        {
+          "said": "1 out of reach"
         }
       ],
       "graph": {
         "shape": "strip",
-        "values": [0.2],
+        "values": [0.2, 0.02],
         "warn": false
       },
       "glyph": "agent",
@@ -1709,16 +1744,13 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "lens": "network:repo.kelp:rest"
+          "to": "lens/network/repo.kelp/rest"
         }
-      ],
-      "held": {
-        "lens": "network:repo.kelp:rest"
-      }
+      ]
     }
   },
   {
-    "key": "head:lens:machine:heron",
+    "key": "head:lens/machine/heron",
     "kind": "head",
     "head": {
       "said": "1 stuck · 2 of 3 moving",
@@ -1730,14 +1762,14 @@
     }
   },
   {
-    "key": "row:lens:machine:heron:cell:NETS01",
+    "key": "row:lens/machine/heron:cell:NETS01",
     "kind": "row",
     "row": {
-      "key": "row:lens:machine:heron:cell:NETS01",
-      "place": "lens",
+      "key": "row:lens/machine/heron:cell:NETS01",
+      "place": "lens/machine/heron",
       "kind": "cell",
       "name": "Mend the Nets",
-      "order": 10240,
+      "order": 1024,
       "depth": 0,
       "thing": "cell:NETS01",
       "note": [
@@ -1773,7 +1805,7 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "cell:NETS01"
+          "to": "cell/NETS01"
         },
         {
           "key": "verb:agent:pin"
@@ -1793,20 +1825,19 @@
         "session": "s-nets01",
         "machine": "heron",
         "standing": "stuck",
-        "pinned": false,
-        "lens": "machine:heron"
+        "pinned": false
       }
     }
   },
   {
-    "key": "row:lens:machine:heron:cell:REEF02",
+    "key": "row:lens/machine/heron:cell:REEF02",
     "kind": "row",
     "row": {
-      "key": "row:lens:machine:heron:cell:REEF02",
-      "place": "lens",
+      "key": "row:lens/machine/heron:cell:REEF02",
+      "place": "lens/machine/heron",
       "kind": "cell",
       "name": "Reef Survey",
-      "order": 11264,
+      "order": 2048,
       "depth": 0,
       "thing": "cell:REEF02",
       "note": [
@@ -1841,7 +1872,7 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "cell:REEF02"
+          "to": "cell/REEF02"
         },
         {
           "key": "verb:agent:pin"
@@ -1864,20 +1895,19 @@
         "session": "s-reef02",
         "machine": "heron",
         "standing": "moving",
-        "pinned": false,
-        "lens": "machine:heron"
+        "pinned": false
       }
     }
   },
   {
-    "key": "row:lens:machine:heron:cell:TIDE01",
+    "key": "row:lens/machine/heron:cell:TIDE01",
     "kind": "row",
     "row": {
-      "key": "row:lens:machine:heron:cell:TIDE01",
-      "place": "lens",
+      "key": "row:lens/machine/heron:cell:TIDE01",
+      "place": "lens/machine/heron",
       "kind": "cell",
       "name": "Tide Tables",
-      "order": 12288,
+      "order": 3072,
       "depth": 0,
       "thing": "cell:TIDE01",
       "note": [
@@ -1912,7 +1942,7 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "cell:TIDE01"
+          "to": "cell/TIDE01"
         },
         {
           "key": "verb:agent:unpin"
@@ -1935,17 +1965,16 @@
         "session": "s-tide01",
         "machine": "heron",
         "standing": "moving",
-        "pinned": true,
-        "lens": "machine:heron"
+        "pinned": true
       }
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:standing",
+    "key": "row:cell/TIDE01:standing",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:standing",
-      "place": "cell",
+      "key": "row:cell/TIDE01:standing",
+      "place": "cell/TIDE01",
       "kind": "part",
       "name": "Standing",
       "order": 1024,
@@ -1978,18 +2007,15 @@
           "key": "verb:more",
           "step": "rows"
         }
-      ],
-      "held": {
-        "of": "cell:TIDE01"
-      }
+      ]
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:doing",
+    "key": "row:cell/TIDE01:doing",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:doing",
-      "place": "cell",
+      "key": "row:cell/TIDE01:doing",
+      "place": "cell/TIDE01",
       "kind": "figure",
       "name": "Doing",
       "order": 2048,
@@ -1999,7 +2025,7 @@
           "said": "thinking"
         }
       ],
-      "parent": "row:cell:cell:TIDE01:standing",
+      "parent": "row:cell/TIDE01:standing",
       "acts": [
         {
           "key": "verb:copy",
@@ -2009,11 +2035,11 @@
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:waiting-on",
+    "key": "row:cell/TIDE01:waiting-on",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:waiting-on",
-      "place": "cell",
+      "key": "row:cell/TIDE01:waiting-on",
+      "place": "cell/TIDE01",
       "kind": "figure",
       "name": "Waiting On",
       "order": 3072,
@@ -2023,7 +2049,7 @@
           "said": "nothing"
         }
       ],
-      "parent": "row:cell:cell:TIDE01:standing",
+      "parent": "row:cell/TIDE01:standing",
       "acts": [
         {
           "key": "verb:copy",
@@ -2033,11 +2059,11 @@
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:this-turn",
+    "key": "row:cell/TIDE01:this-turn",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:this-turn",
-      "place": "cell",
+      "key": "row:cell/TIDE01:this-turn",
+      "place": "cell/TIDE01",
       "kind": "figure",
       "name": "This Turn",
       "order": 4096,
@@ -2048,7 +2074,7 @@
           "at": 1797209640000
         }
       ],
-      "parent": "row:cell:cell:TIDE01:standing",
+      "parent": "row:cell/TIDE01:standing",
       "acts": [
         {
           "key": "verb:copy",
@@ -2058,11 +2084,11 @@
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:last-turn",
+    "key": "row:cell/TIDE01:last-turn",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:last-turn",
-      "place": "cell",
+      "key": "row:cell/TIDE01:last-turn",
+      "place": "cell/TIDE01",
       "kind": "figure",
       "name": "Last Turn",
       "order": 5120,
@@ -2073,7 +2099,7 @@
           "at": 1797209460000
         }
       ],
-      "parent": "row:cell:cell:TIDE01:standing",
+      "parent": "row:cell/TIDE01:standing",
       "acts": [
         {
           "key": "verb:copy",
@@ -2083,11 +2109,11 @@
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:turns",
+    "key": "row:cell/TIDE01:turns",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:turns",
-      "place": "cell",
+      "key": "row:cell/TIDE01:turns",
+      "place": "cell/TIDE01",
       "kind": "figure",
       "name": "Turns Today",
       "order": 6144,
@@ -2097,7 +2123,7 @@
           "said": "61"
         }
       ],
-      "parent": "row:cell:cell:TIDE01:standing",
+      "parent": "row:cell/TIDE01:standing",
       "acts": [
         {
           "key": "verb:copy",
@@ -2107,11 +2133,11 @@
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:context",
+    "key": "row:cell/TIDE01:context",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:context",
-      "place": "cell",
+      "key": "row:cell/TIDE01:context",
+      "place": "cell/TIDE01",
       "kind": "figure",
       "name": "Context",
       "order": 7168,
@@ -2126,7 +2152,7 @@
         "values": [0.3],
         "warn": false
       },
-      "parent": "row:cell:cell:TIDE01:standing",
+      "parent": "row:cell/TIDE01:standing",
       "acts": [
         {
           "key": "verb:copy",
@@ -2136,11 +2162,11 @@
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:rebuilt",
+    "key": "row:cell/TIDE01:rebuilt",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:rebuilt",
-      "place": "cell",
+      "key": "row:cell/TIDE01:rebuilt",
+      "place": "cell/TIDE01",
       "kind": "figure",
       "name": "Context Rebuilt",
       "order": 8192,
@@ -2150,7 +2176,7 @@
           "said": "once today"
         }
       ],
-      "parent": "row:cell:cell:TIDE01:standing",
+      "parent": "row:cell/TIDE01:standing",
       "acts": [
         {
           "key": "verb:copy",
@@ -2160,11 +2186,11 @@
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:model",
+    "key": "row:cell/TIDE01:model",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:model",
-      "place": "cell",
+      "key": "row:cell/TIDE01:model",
+      "place": "cell/TIDE01",
       "kind": "figure",
       "name": "Model",
       "order": 9216,
@@ -2174,7 +2200,7 @@
           "said": "claude-opus-5"
         }
       ],
-      "parent": "row:cell:cell:TIDE01:standing",
+      "parent": "row:cell/TIDE01:standing",
       "acts": [
         {
           "key": "verb:copy",
@@ -2184,11 +2210,11 @@
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:hears",
+    "key": "row:cell/TIDE01:hears",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:hears",
-      "place": "cell",
+      "key": "row:cell/TIDE01:hears",
+      "place": "cell/TIDE01",
       "kind": "figure",
       "name": "Hears",
       "order": 10240,
@@ -2198,7 +2224,7 @@
           "said": "#repo/kelp · #quest/tide"
         }
       ],
-      "parent": "row:cell:cell:TIDE01:standing",
+      "parent": "row:cell/TIDE01:standing",
       "acts": [
         {
           "key": "verb:copy",
@@ -2208,11 +2234,11 @@
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:since",
+    "key": "row:cell/TIDE01:since",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:since",
-      "place": "cell",
+      "key": "row:cell/TIDE01:since",
+      "place": "cell/TIDE01",
       "kind": "figure",
       "name": "Since",
       "order": 11264,
@@ -2223,7 +2249,7 @@
           "at": 1797192000000
         }
       ],
-      "parent": "row:cell:cell:TIDE01:standing",
+      "parent": "row:cell/TIDE01:standing",
       "acts": [
         {
           "key": "verb:copy",
@@ -2233,11 +2259,11 @@
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:work",
+    "key": "row:cell/TIDE01:work",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:work",
-      "place": "cell",
+      "key": "row:cell/TIDE01:work",
+      "place": "cell/TIDE01",
       "kind": "part",
       "name": "Work",
       "order": 12288,
@@ -2259,18 +2285,15 @@
           "key": "verb:more",
           "step": "rows"
         }
-      ],
-      "held": {
-        "of": "cell:TIDE01"
-      }
+      ]
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:quest",
+    "key": "row:cell/TIDE01:quest",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:quest",
-      "place": "cell",
+      "key": "row:cell/TIDE01:quest",
+      "place": "cell/TIDE01",
       "kind": "figure",
       "name": "Quest",
       "order": 13312,
@@ -2280,12 +2303,12 @@
           "said": "Tide Tables"
         }
       ],
-      "parent": "row:cell:cell:TIDE01:work",
+      "parent": "row:cell/TIDE01:work",
       "acts": [
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "quest:QEST-TIDE"
+          "to": "quest/QEST-TIDE"
         },
         {
           "key": "verb:copy",
@@ -2295,11 +2318,11 @@
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:mission",
+    "key": "row:cell/TIDE01:mission",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:mission",
-      "place": "cell",
+      "key": "row:cell/TIDE01:mission",
+      "place": "cell/TIDE01",
       "kind": "figure",
       "name": "Mission",
       "order": 14336,
@@ -2309,7 +2332,7 @@
           "said": "print the year's tide tables for the harbour"
         }
       ],
-      "parent": "row:cell:cell:TIDE01:work",
+      "parent": "row:cell/TIDE01:work",
       "acts": [
         {
           "key": "verb:copy",
@@ -2319,11 +2342,11 @@
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:plan",
+    "key": "row:cell/TIDE01:plan",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:plan",
-      "place": "cell",
+      "key": "row:cell/TIDE01:plan",
+      "place": "cell/TIDE01",
       "kind": "figure",
       "name": "Plan",
       "order": 15360,
@@ -2333,7 +2356,7 @@
           "said": "4 of 9 done"
         }
       ],
-      "parent": "row:cell:cell:TIDE01:work",
+      "parent": "row:cell/TIDE01:work",
       "acts": [
         {
           "key": "verb:copy",
@@ -2348,11 +2371,11 @@
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:working-on",
+    "key": "row:cell/TIDE01:working-on",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:working-on",
-      "place": "cell",
+      "key": "row:cell/TIDE01:working-on",
+      "place": "cell/TIDE01",
       "kind": "figure",
       "name": "Working On",
       "order": 16384,
@@ -2362,7 +2385,7 @@
           "said": "the neap tides' table"
         }
       ],
-      "parent": "row:cell:cell:TIDE01:work",
+      "parent": "row:cell/TIDE01:work",
       "acts": [
         {
           "key": "verb:copy",
@@ -2372,11 +2395,11 @@
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:repository",
+    "key": "row:cell/TIDE01:repository",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:repository",
-      "place": "cell",
+      "key": "row:cell/TIDE01:repository",
+      "place": "cell/TIDE01",
       "kind": "figure",
       "name": "Repository",
       "order": 17408,
@@ -2386,12 +2409,12 @@
           "said": "kelp"
         }
       ],
-      "parent": "row:cell:cell:TIDE01:work",
+      "parent": "row:cell/TIDE01:work",
       "acts": [
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "repository:kelp"
+          "to": "repository/kelp"
         },
         {
           "key": "verb:copy",
@@ -2401,11 +2424,11 @@
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:tree",
+    "key": "row:cell/TIDE01:tree",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:tree",
-      "place": "cell",
+      "key": "row:cell/TIDE01:tree",
+      "place": "cell/TIDE01",
       "kind": "figure",
       "name": "Tree",
       "order": 18432,
@@ -2415,7 +2438,7 @@
           "said": "kelp@tide-tables"
         }
       ],
-      "parent": "row:cell:cell:TIDE01:work",
+      "parent": "row:cell/TIDE01:work",
       "acts": [
         {
           "key": "verb:copy",
@@ -2425,11 +2448,11 @@
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:runs",
+    "key": "row:cell/TIDE01:runs",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:runs",
-      "place": "cell",
+      "key": "row:cell/TIDE01:runs",
+      "place": "cell/TIDE01",
       "kind": "figure",
       "name": "Runs",
       "order": 19456,
@@ -2439,7 +2462,7 @@
           "said": "1 running · 3 today"
         }
       ],
-      "parent": "row:cell:cell:TIDE01:work",
+      "parent": "row:cell/TIDE01:work",
       "acts": [
         {
           "key": "verb:copy",
@@ -2449,11 +2472,11 @@
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:heavy",
+    "key": "row:cell/TIDE01:heavy",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:heavy",
-      "place": "cell",
+      "key": "row:cell/TIDE01:heavy",
+      "place": "cell/TIDE01",
       "kind": "figure",
       "name": "Heavy Work",
       "order": 20480,
@@ -2463,7 +2486,7 @@
           "said": "none"
         }
       ],
-      "parent": "row:cell:cell:TIDE01:work",
+      "parent": "row:cell/TIDE01:work",
       "acts": [
         {
           "key": "verb:copy",
@@ -2473,11 +2496,11 @@
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:cells",
+    "key": "row:cell/TIDE01:cells",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:cells",
-      "place": "cell",
+      "key": "row:cell/TIDE01:cells",
+      "place": "cell/TIDE01",
       "kind": "part",
       "name": "Cells",
       "order": 21504,
@@ -2499,31 +2522,28 @@
           "key": "verb:more",
           "step": "rows"
         }
-      ],
-      "held": {
-        "of": "cell:TIDE01"
-      }
+      ]
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:heading:talks",
+    "key": "row:cell/TIDE01:heading:talks",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:heading:talks",
-      "place": "cell",
+      "key": "row:cell/TIDE01:heading:talks",
+      "place": "cell/TIDE01",
       "kind": "heading",
       "name": "Talks With",
       "order": 22528,
       "depth": 1,
-      "parent": "row:cell:cell:TIDE01:cells"
+      "parent": "row:cell/TIDE01:cells"
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:cell:REEF02",
+    "key": "row:cell/TIDE01:cell:REEF02",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:cell:REEF02",
-      "place": "cell",
+      "key": "row:cell/TIDE01:cell:REEF02",
+      "place": "cell/TIDE01",
       "kind": "cell",
       "name": "Reef Survey",
       "order": 23552,
@@ -2561,7 +2581,7 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "cell:REEF02"
+          "to": "cell/REEF02"
         },
         {
           "key": "verb:agent:pin"
@@ -2579,7 +2599,7 @@
           "key": "verb:agent:stop"
         }
       ],
-      "parent": "row:cell:cell:TIDE01:cells",
+      "parent": "row:cell/TIDE01:cells",
       "held": {
         "address": "REEF02",
         "session": "s-reef02",
@@ -2590,11 +2610,11 @@
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:cell:NETS01",
+    "key": "row:cell/TIDE01:cell:NETS01",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:cell:NETS01",
-      "place": "cell",
+      "key": "row:cell/TIDE01:cell:NETS01",
+      "place": "cell/TIDE01",
       "kind": "cell",
       "name": "Mend the Nets",
       "order": 24576,
@@ -2633,7 +2653,7 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "cell:NETS01"
+          "to": "cell/NETS01"
         },
         {
           "key": "verb:agent:pin"
@@ -2648,7 +2668,7 @@
           "key": "verb:agent:carry"
         }
       ],
-      "parent": "row:cell:cell:TIDE01:cells",
+      "parent": "row:cell/TIDE01:cells",
       "held": {
         "address": "NETS01",
         "session": "s-nets01",
@@ -2659,11 +2679,11 @@
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:cell:REEF01",
+    "key": "row:cell/TIDE01:cell:REEF01",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:cell:REEF01",
-      "place": "cell",
+      "key": "row:cell/TIDE01:cell:REEF01",
+      "place": "cell/TIDE01",
       "kind": "cell",
       "name": "Chart the Reef",
       "order": 25600,
@@ -2706,7 +2726,7 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "cell:REEF01"
+          "to": "cell/REEF01"
         },
         {
           "key": "verb:agent:pin"
@@ -2721,7 +2741,7 @@
           "key": "verb:agent:carry"
         }
       ],
-      "parent": "row:cell:cell:TIDE01:cells",
+      "parent": "row:cell/TIDE01:cells",
       "held": {
         "address": "REEF01",
         "session": "s-reef01",
@@ -2732,11 +2752,11 @@
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:started-by",
+    "key": "row:cell/TIDE01:started-by",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:started-by",
-      "place": "cell",
+      "key": "row:cell/TIDE01:started-by",
+      "place": "cell/TIDE01",
       "kind": "figure",
       "name": "Started By",
       "order": 26624,
@@ -2746,7 +2766,7 @@
           "said": "you"
         }
       ],
-      "parent": "row:cell:cell:TIDE01:cells",
+      "parent": "row:cell/TIDE01:cells",
       "acts": [
         {
           "key": "verb:copy",
@@ -2756,11 +2776,11 @@
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:networks",
+    "key": "row:cell/TIDE01:networks",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:networks",
-      "place": "cell",
+      "key": "row:cell/TIDE01:networks",
+      "place": "cell/TIDE01",
       "kind": "part",
       "name": "Networks",
       "order": 27648,
@@ -2782,18 +2802,15 @@
           "key": "verb:more",
           "step": "rows"
         }
-      ],
-      "held": {
-        "of": "cell:TIDE01"
-      }
+      ]
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:network:ties.reef02",
+    "key": "row:cell/TIDE01:network:ties.reef02",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:network:ties.reef02",
-      "place": "cell",
+      "key": "row:cell/TIDE01:network:ties.reef02",
+      "place": "cell/TIDE01",
       "kind": "network",
       "name": "Reef Survey",
       "order": 28672,
@@ -2822,12 +2839,12 @@
       },
       "glyph": "network",
       "hue": "agent",
-      "parent": "row:cell:cell:TIDE01:networks",
+      "parent": "row:cell/TIDE01:networks",
       "acts": [
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "network:ties.reef02"
+          "to": "network/ties.reef02"
         },
         {
           "key": "verb:details",
@@ -2842,11 +2859,11 @@
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:network:repo.kelp",
+    "key": "row:cell/TIDE01:network:repo.kelp",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:network:repo.kelp",
-      "place": "cell",
+      "key": "row:cell/TIDE01:network:repo.kelp",
+      "place": "cell/TIDE01",
       "kind": "network",
       "name": "kelp",
       "order": 29696,
@@ -2864,23 +2881,23 @@
           "keep": 2
         },
         {
-          "said": "3 of 6 moving",
+          "said": "3 of 7 moving",
           "keep": 1
         }
       ],
       "graph": {
         "shape": "strip",
-        "values": [1.0, 0.85, 0.6, 0.6, 0.6, 0.2],
+        "values": [1.0, 0.85, 0.6, 0.6, 0.6, 0.2, 0.02],
         "warn": true
       },
       "glyph": "network",
       "hue": "agent",
-      "parent": "row:cell:cell:TIDE01:networks",
+      "parent": "row:cell/TIDE01:networks",
       "acts": [
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "network:repo.kelp"
+          "to": "network/repo.kelp"
         },
         {
           "key": "verb:details",
@@ -2895,11 +2912,11 @@
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:network:orchestration.tide01",
+    "key": "row:cell/TIDE01:network:orchestration.tide01",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:network:orchestration.tide01",
-      "place": "cell",
+      "key": "row:cell/TIDE01:network:orchestration.tide01",
+      "place": "cell/TIDE01",
       "kind": "network",
       "name": "Tide Tables",
       "order": 30720,
@@ -2923,12 +2940,12 @@
       },
       "glyph": "network",
       "hue": "agent",
-      "parent": "row:cell:cell:TIDE01:networks",
+      "parent": "row:cell/TIDE01:networks",
       "acts": [
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "network:orchestration.tide01"
+          "to": "network/orchestration.tide01"
         },
         {
           "key": "verb:details",
@@ -2943,11 +2960,11 @@
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:machine",
+    "key": "row:cell/TIDE01:machine",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:machine",
-      "place": "cell",
+      "key": "row:cell/TIDE01:machine",
+      "place": "cell/TIDE01",
       "kind": "machine",
       "name": "Machine",
       "order": 31744,
@@ -2980,7 +2997,7 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "machine:heron"
+          "to": "machine/heron"
         },
         {
           "key": "verb:details",
@@ -2989,17 +3006,16 @@
       ],
       "drawer": "drawer:machine:heron",
       "held": {
-        "name": "heron",
-        "of": "cell:TIDE01"
+        "name": "heron"
       }
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:spend",
+    "key": "row:cell/TIDE01:spend",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:spend",
-      "place": "cell",
+      "key": "row:cell/TIDE01:spend",
+      "place": "cell/TIDE01",
       "kind": "part",
       "name": "Spend",
       "order": 32768,
@@ -3026,18 +3042,15 @@
           "key": "verb:more",
           "step": "rows"
         }
-      ],
-      "held": {
-        "of": "cell:TIDE01"
-      }
+      ]
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:spend:today",
+    "key": "row:cell/TIDE01:spend:today",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:spend:today",
-      "place": "cell",
+      "key": "row:cell/TIDE01:spend:today",
+      "place": "cell/TIDE01",
       "kind": "figure",
       "name": "Today",
       "order": 33792,
@@ -3047,7 +3060,7 @@
           "said": "$7.88"
         }
       ],
-      "parent": "row:cell:cell:TIDE01:spend",
+      "parent": "row:cell/TIDE01:spend",
       "acts": [
         {
           "key": "verb:copy",
@@ -3057,11 +3070,11 @@
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:spend:hour",
+    "key": "row:cell/TIDE01:spend:hour",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:spend:hour",
-      "place": "cell",
+      "key": "row:cell/TIDE01:spend:hour",
+      "place": "cell/TIDE01",
       "kind": "figure",
       "name": "This Hour",
       "order": 34816,
@@ -3071,7 +3084,7 @@
           "said": "$4.10"
         }
       ],
-      "parent": "row:cell:cell:TIDE01:spend",
+      "parent": "row:cell/TIDE01:spend",
       "acts": [
         {
           "key": "verb:copy",
@@ -3081,11 +3094,11 @@
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:spend:week",
+    "key": "row:cell/TIDE01:spend:week",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:spend:week",
-      "place": "cell",
+      "key": "row:cell/TIDE01:spend:week",
+      "place": "cell/TIDE01",
       "kind": "figure",
       "name": "Week",
       "order": 35840,
@@ -3095,7 +3108,7 @@
           "said": "$212"
         }
       ],
-      "parent": "row:cell:cell:TIDE01:spend",
+      "parent": "row:cell/TIDE01:spend",
       "acts": [
         {
           "key": "verb:copy",
@@ -3105,11 +3118,11 @@
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:spend:month",
+    "key": "row:cell/TIDE01:spend:month",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:spend:month",
-      "place": "cell",
+      "key": "row:cell/TIDE01:spend:month",
+      "place": "cell/TIDE01",
       "kind": "figure",
       "name": "Month",
       "order": 36864,
@@ -3119,7 +3132,7 @@
           "said": "$1,040"
         }
       ],
-      "parent": "row:cell:cell:TIDE01:spend",
+      "parent": "row:cell/TIDE01:spend",
       "acts": [
         {
           "key": "verb:copy",
@@ -3129,11 +3142,11 @@
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:spend:own",
+    "key": "row:cell/TIDE01:spend:own",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:spend:own",
-      "place": "cell",
+      "key": "row:cell/TIDE01:spend:own",
+      "place": "cell/TIDE01",
       "kind": "figure",
       "name": "Its Own",
       "order": 37888,
@@ -3143,7 +3156,7 @@
           "said": "$6.02"
         }
       ],
-      "parent": "row:cell:cell:TIDE01:spend",
+      "parent": "row:cell/TIDE01:spend",
       "acts": [
         {
           "key": "verb:copy",
@@ -3153,11 +3166,11 @@
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:spend:runs",
+    "key": "row:cell/TIDE01:spend:runs",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:spend:runs",
-      "place": "cell",
+      "key": "row:cell/TIDE01:spend:runs",
+      "place": "cell/TIDE01",
       "kind": "figure",
       "name": "Its Runs",
       "order": 38912,
@@ -3167,7 +3180,7 @@
           "said": "$1.86"
         }
       ],
-      "parent": "row:cell:cell:TIDE01:spend",
+      "parent": "row:cell/TIDE01:spend",
       "acts": [
         {
           "key": "verb:copy",
@@ -3177,11 +3190,11 @@
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:spend:tokens",
+    "key": "row:cell/TIDE01:spend:tokens",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:spend:tokens",
-      "place": "cell",
+      "key": "row:cell/TIDE01:spend:tokens",
+      "place": "cell/TIDE01",
       "kind": "figure",
       "name": "Tokens",
       "order": 39936,
@@ -3191,7 +3204,7 @@
           "said": "1.2M in · 38k out"
         }
       ],
-      "parent": "row:cell:cell:TIDE01:spend",
+      "parent": "row:cell/TIDE01:spend",
       "acts": [
         {
           "key": "verb:copy",
@@ -3201,11 +3214,11 @@
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:spend:cache",
+    "key": "row:cell/TIDE01:spend:cache",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:spend:cache",
-      "place": "cell",
+      "key": "row:cell/TIDE01:spend:cache",
+      "place": "cell/TIDE01",
       "kind": "figure",
       "name": "Cache",
       "order": 40960,
@@ -3215,7 +3228,7 @@
           "said": "94% read from cache"
         }
       ],
-      "parent": "row:cell:cell:TIDE01:spend",
+      "parent": "row:cell/TIDE01:spend",
       "acts": [
         {
           "key": "verb:copy",
@@ -3225,11 +3238,11 @@
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:spend:turn",
+    "key": "row:cell/TIDE01:spend:turn",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:spend:turn",
-      "place": "cell",
+      "key": "row:cell/TIDE01:spend:turn",
+      "place": "cell/TIDE01",
       "kind": "figure",
       "name": "A Turn",
       "order": 41984,
@@ -3239,7 +3252,7 @@
           "said": "$0.09 · $0.61 at the 95th"
         }
       ],
-      "parent": "row:cell:cell:TIDE01:spend",
+      "parent": "row:cell/TIDE01:spend",
       "acts": [
         {
           "key": "verb:copy",
@@ -3249,11 +3262,11 @@
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:spend:budget",
+    "key": "row:cell/TIDE01:spend:budget",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:spend:budget",
-      "place": "cell",
+      "key": "row:cell/TIDE01:spend:budget",
+      "place": "cell/TIDE01",
       "kind": "figure",
       "name": "Budget",
       "order": 43008,
@@ -3263,12 +3276,12 @@
           "said": "Your AI proxy token"
         }
       ],
-      "parent": "row:cell:cell:TIDE01:spend",
+      "parent": "row:cell/TIDE01:spend",
       "acts": [
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "budget:proxy"
+          "to": "budget/proxy"
         },
         {
           "key": "verb:copy",
@@ -3278,11 +3291,11 @@
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:footprint",
+    "key": "row:cell/TIDE01:footprint",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:footprint",
-      "place": "cell",
+      "key": "row:cell/TIDE01:footprint",
+      "place": "cell/TIDE01",
       "kind": "part",
       "name": "Footprint",
       "order": 44032,
@@ -3313,18 +3326,15 @@
           "key": "verb:more",
           "step": "rows"
         }
-      ],
-      "held": {
-        "of": "cell:TIDE01"
-      }
+      ]
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:footprint:processor",
+    "key": "row:cell/TIDE01:footprint:processor",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:footprint:processor",
-      "place": "cell",
+      "key": "row:cell/TIDE01:footprint:processor",
+      "place": "cell/TIDE01",
       "kind": "figure",
       "name": "Processor",
       "order": 45056,
@@ -3334,7 +3344,7 @@
           "said": "0.4 cores"
         }
       ],
-      "parent": "row:cell:cell:TIDE01:footprint",
+      "parent": "row:cell/TIDE01:footprint",
       "acts": [
         {
           "key": "verb:copy",
@@ -3349,11 +3359,11 @@
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:footprint:memory",
+    "key": "row:cell/TIDE01:footprint:memory",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:footprint:memory",
-      "place": "cell",
+      "key": "row:cell/TIDE01:footprint:memory",
+      "place": "cell/TIDE01",
       "kind": "figure",
       "name": "Memory",
       "order": 46080,
@@ -3363,7 +3373,7 @@
           "said": "2.6 GB"
         }
       ],
-      "parent": "row:cell:cell:TIDE01:footprint",
+      "parent": "row:cell/TIDE01:footprint",
       "acts": [
         {
           "key": "verb:copy",
@@ -3378,11 +3388,11 @@
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:footprint:disk",
+    "key": "row:cell/TIDE01:footprint/disk",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:footprint:disk",
-      "place": "cell",
+      "key": "row:cell/TIDE01:footprint/disk",
+      "place": "cell/TIDE01",
       "kind": "figure",
       "name": "Disk",
       "order": 47104,
@@ -3392,7 +3402,7 @@
           "said": "288 MB read · 272 MB written"
         }
       ],
-      "parent": "row:cell:cell:TIDE01:footprint",
+      "parent": "row:cell/TIDE01:footprint",
       "acts": [
         {
           "key": "verb:copy",
@@ -3402,11 +3412,11 @@
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:footprint:processes",
+    "key": "row:cell/TIDE01:footprint:processes",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:footprint:processes",
-      "place": "cell",
+      "key": "row:cell/TIDE01:footprint:processes",
+      "place": "cell/TIDE01",
       "kind": "figure",
       "name": "Processes",
       "order": 48128,
@@ -3416,7 +3426,7 @@
           "said": "178"
         }
       ],
-      "parent": "row:cell:cell:TIDE01:footprint",
+      "parent": "row:cell/TIDE01:footprint",
       "acts": [
         {
           "key": "verb:copy",
@@ -3426,11 +3436,11 @@
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:footprint:trees",
+    "key": "row:cell/TIDE01:footprint:trees",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:footprint:trees",
-      "place": "cell",
+      "key": "row:cell/TIDE01:footprint:trees",
+      "place": "cell/TIDE01",
       "kind": "figure",
       "name": "Its Trees",
       "order": 49152,
@@ -3440,7 +3450,7 @@
           "said": "…"
         }
       ],
-      "parent": "row:cell:cell:TIDE01:footprint",
+      "parent": "row:cell/TIDE01:footprint",
       "acts": [
         {
           "key": "verb:copy",
@@ -3450,11 +3460,11 @@
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:footprint:log",
+    "key": "row:cell/TIDE01:footprint:log",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:footprint:log",
-      "place": "cell",
+      "key": "row:cell/TIDE01:footprint:log",
+      "place": "cell/TIDE01",
       "kind": "figure",
       "name": "Its Log",
       "order": 50176,
@@ -3464,7 +3474,7 @@
           "said": "41 MB"
         }
       ],
-      "parent": "row:cell:cell:TIDE01:footprint",
+      "parent": "row:cell/TIDE01:footprint",
       "acts": [
         {
           "key": "verb:copy",
@@ -3474,11 +3484,11 @@
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:footprint:traffic",
+    "key": "row:cell/TIDE01:footprint:traffic",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:footprint:traffic",
-      "place": "cell",
+      "key": "row:cell/TIDE01:footprint:traffic",
+      "place": "cell/TIDE01",
       "kind": "figure",
       "name": "Traffic",
       "order": 51200,
@@ -3488,7 +3498,7 @@
           "said": "…"
         }
       ],
-      "parent": "row:cell:cell:TIDE01:footprint",
+      "parent": "row:cell/TIDE01:footprint",
       "acts": [
         {
           "key": "verb:copy",
@@ -3498,11 +3508,11 @@
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:landed",
+    "key": "row:cell/TIDE01:landed",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:landed",
-      "place": "cell",
+      "key": "row:cell/TIDE01:landed",
+      "place": "cell/TIDE01",
       "kind": "part",
       "name": "Landed",
       "order": 52224,
@@ -3518,20 +3528,17 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "place:landed"
+          "to": "landed"
         }
-      ],
-      "held": {
-        "of": "cell:TIDE01"
-      }
+      ]
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:address",
+    "key": "row:cell/TIDE01:address",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:address",
-      "place": "cell",
+      "key": "row:cell/TIDE01:address",
+      "place": "cell/TIDE01",
       "kind": "figure",
       "name": "Address",
       "order": 53248,
@@ -3552,11 +3559,11 @@
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:quest-id",
+    "key": "row:cell/TIDE01:quest-id",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:quest-id",
-      "place": "cell",
+      "key": "row:cell/TIDE01:quest-id",
+      "place": "cell/TIDE01",
       "kind": "figure",
       "name": "Quest",
       "order": 54272,
@@ -3576,11 +3583,11 @@
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:session",
+    "key": "row:cell/TIDE01:session",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:session",
-      "place": "cell",
+      "key": "row:cell/TIDE01:session",
+      "place": "cell/TIDE01",
       "kind": "figure",
       "name": "Session",
       "order": 55296,
@@ -3600,11 +3607,11 @@
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:folder",
+    "key": "row:cell/TIDE01:folder",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:folder",
-      "place": "cell",
+      "key": "row:cell/TIDE01:folder",
+      "place": "cell/TIDE01",
       "kind": "figure",
       "name": "Folder",
       "order": 56320,
@@ -3624,11 +3631,11 @@
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:act:switch",
+    "key": "row:cell/TIDE01:act:switch",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:act:switch",
-      "place": "cell",
+      "key": "row:cell/TIDE01:act:switch",
+      "place": "cell/TIDE01",
       "kind": "act",
       "name": "Go To",
       "order": 57344,
@@ -3644,11 +3651,11 @@
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:act:talk",
+    "key": "row:cell/TIDE01:act:talk",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:act:talk",
-      "place": "cell",
+      "key": "row:cell/TIDE01:act:talk",
+      "place": "cell/TIDE01",
       "kind": "act",
       "name": "Talk",
       "order": 58368,
@@ -3663,11 +3670,11 @@
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:act:unpin",
+    "key": "row:cell/TIDE01:act:unpin",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:act:unpin",
-      "place": "cell",
+      "key": "row:cell/TIDE01:act:unpin",
+      "place": "cell/TIDE01",
       "kind": "act",
       "name": "Unpin",
       "order": 59392,
@@ -3682,11 +3689,11 @@
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:act:map",
+    "key": "row:cell/TIDE01:act:map",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:act:map",
-      "place": "cell",
+      "key": "row:cell/TIDE01:act:map",
+      "place": "cell/TIDE01",
       "kind": "act",
       "name": "Open the Map",
       "order": 60416,
@@ -3701,11 +3708,11 @@
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:act:pause",
+    "key": "row:cell/TIDE01:act:pause",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:act:pause",
-      "place": "cell",
+      "key": "row:cell/TIDE01:act:pause",
+      "place": "cell/TIDE01",
       "kind": "act",
       "name": "Pause",
       "order": 61440,
@@ -3720,11 +3727,11 @@
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:act:carry",
+    "key": "row:cell/TIDE01:act:carry",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:act:carry",
-      "place": "cell",
+      "key": "row:cell/TIDE01:act:carry",
+      "place": "cell/TIDE01",
       "kind": "act",
       "name": "Carry Home",
       "order": 62464,
@@ -3739,11 +3746,11 @@
     }
   },
   {
-    "key": "row:cell:cell:TIDE01:act:stop",
+    "key": "row:cell/TIDE01:act:stop",
     "kind": "row",
     "row": {
-      "key": "row:cell:cell:TIDE01:act:stop",
-      "place": "cell",
+      "key": "row:cell/TIDE01:act:stop",
+      "place": "cell/TIDE01",
       "kind": "act",
       "name": "Stop",
       "order": 63488,
@@ -3884,7 +3891,7 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "network:ties.reef02"
+          "to": "network/ties.reef02"
         },
         {
           "key": "verb:details",
@@ -3923,10 +3930,10 @@
       "thing": "network:repo.kelp",
       "note": [
         {
-          "said": "6 cells"
+          "said": "7 cells"
         },
         {
-          "said": "3 machines"
+          "said": "4 machines"
         }
       ],
       "side": [
@@ -3941,13 +3948,13 @@
           "keep": 2
         },
         {
-          "said": "3 of 6 moving",
+          "said": "3 of 7 moving",
           "keep": 1
         }
       ],
       "graph": {
         "shape": "strip",
-        "values": [1.0, 0.85, 0.6, 0.6, 0.6, 0.2],
+        "values": [1.0, 0.85, 0.6, 0.6, 0.6, 0.2, 0.02],
         "warn": true
       },
       "glyph": "network",
@@ -3956,7 +3963,7 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "network:repo.kelp"
+          "to": "network/repo.kelp"
         },
         {
           "key": "verb:details",
@@ -3994,12 +4001,9 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "lens": "rest:repository"
+          "to": "networks/rest/repository"
         }
-      ],
-      "held": {
-        "lens": "rest:repository"
-      }
+      ]
     }
   },
   {
@@ -4055,7 +4059,7 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "network:quest.lamps"
+          "to": "network/quest.lamps"
         },
         {
           "key": "verb:details",
@@ -4105,12 +4109,9 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "lens": "rest:group"
+          "to": "networks/rest/group"
         }
-      ],
-      "held": {
-        "lens": "rest:group"
-      }
+      ]
     }
   },
   {
@@ -4166,7 +4167,7 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "network:orchestration.tide01"
+          "to": "network/orchestration.tide01"
         },
         {
           "key": "verb:details",
@@ -4216,20 +4217,17 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "lens": "rest:outside"
+          "to": "networks/rest/outside"
         }
-      ],
-      "held": {
-        "lens": "rest:outside"
-      }
+      ]
     }
   },
   {
-    "key": "row:network:network:ties.reef02:cells",
+    "key": "row:network/ties.reef02:cells",
     "kind": "row",
     "row": {
-      "key": "row:network:network:ties.reef02:cells",
-      "place": "network",
+      "key": "row:network/ties.reef02:cells",
+      "place": "network/ties.reef02",
       "kind": "part",
       "name": "Cells",
       "order": 1024,
@@ -4261,20 +4259,17 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "lens": "network:ties.reef02"
+          "to": "lens/network/ties.reef02"
         }
-      ],
-      "held": {
-        "of": "network:ties.reef02"
-      }
+      ]
     }
   },
   {
-    "key": "row:network:network:ties.reef02:networks",
+    "key": "row:network/ties.reef02:networks",
     "kind": "row",
     "row": {
-      "key": "row:network:network:ties.reef02:networks",
-      "place": "network",
+      "key": "row:network/ties.reef02:networks",
+      "place": "network/ties.reef02",
       "kind": "part",
       "name": "Networks",
       "order": 2048,
@@ -4291,18 +4286,15 @@
           "key": "verb:more",
           "step": "rows"
         }
-      ],
-      "held": {
-        "of": "network:ties.reef02"
-      }
+      ]
     }
   },
   {
-    "key": "row:network:network:ties.reef02:machines",
+    "key": "row:network/ties.reef02:machines",
     "kind": "row",
     "row": {
-      "key": "row:network:network:ties.reef02:machines",
-      "place": "network",
+      "key": "row:network/ties.reef02:machines",
+      "place": "network/ties.reef02",
       "kind": "part",
       "name": "Machines",
       "order": 3072,
@@ -4319,18 +4311,15 @@
           "key": "verb:more",
           "step": "rows"
         }
-      ],
-      "held": {
-        "of": "network:ties.reef02"
-      }
+      ]
     }
   },
   {
-    "key": "row:network:network:ties.reef02:spend",
+    "key": "row:network/ties.reef02:spend",
     "kind": "row",
     "row": {
-      "key": "row:network:network:ties.reef02:spend",
-      "place": "network",
+      "key": "row:network/ties.reef02:spend",
+      "place": "network/ties.reef02",
       "kind": "part",
       "name": "Spend",
       "order": 4096,
@@ -4352,18 +4341,15 @@
           "key": "verb:more",
           "step": "rows"
         }
-      ],
-      "held": {
-        "of": "network:ties.reef02"
-      }
+      ]
     }
   },
   {
-    "key": "row:network:network:ties.reef02:footprint",
+    "key": "row:network/ties.reef02:footprint",
     "kind": "row",
     "row": {
-      "key": "row:network:network:ties.reef02:footprint",
-      "place": "network",
+      "key": "row:network/ties.reef02:footprint",
+      "place": "network/ties.reef02",
       "kind": "part",
       "name": "Footprint",
       "order": 5120,
@@ -4385,18 +4371,15 @@
           "key": "verb:more",
           "step": "rows"
         }
-      ],
-      "held": {
-        "of": "network:ties.reef02"
-      }
+      ]
     }
   },
   {
-    "key": "row:network:network:ties.reef02:health",
+    "key": "row:network/ties.reef02:health",
     "kind": "row",
     "row": {
-      "key": "row:network:network:ties.reef02:health",
-      "place": "network",
+      "key": "row:network/ties.reef02:health",
+      "place": "network/ties.reef02",
       "kind": "part",
       "name": "Health",
       "order": 6144,
@@ -4414,18 +4397,15 @@
           "key": "verb:more",
           "step": "rows"
         }
-      ],
-      "held": {
-        "of": "network:ties.reef02"
-      }
+      ]
     }
   },
   {
-    "key": "row:network:network:ties.reef02:landed",
+    "key": "row:network/ties.reef02:landed",
     "kind": "row",
     "row": {
-      "key": "row:network:network:ties.reef02:landed",
-      "place": "network",
+      "key": "row:network/ties.reef02:landed",
+      "place": "network/ties.reef02",
       "kind": "part",
       "name": "Landed",
       "order": 7168,
@@ -4442,18 +4422,15 @@
           "key": "verb:more",
           "step": "rows"
         }
-      ],
-      "held": {
-        "of": "network:ties.reef02"
-      }
+      ]
     }
   },
   {
-    "key": "row:network:network:ties.reef02:name",
+    "key": "row:network/ties.reef02:name",
     "kind": "row",
     "row": {
-      "key": "row:network:network:ties.reef02:name",
-      "place": "network",
+      "key": "row:network/ties.reef02:name",
+      "place": "network/ties.reef02",
       "kind": "figure",
       "name": "Name",
       "order": 8192,
@@ -4474,11 +4451,11 @@
     }
   },
   {
-    "key": "row:network:network:ties.reef02:shape",
+    "key": "row:network/ties.reef02:shape",
     "kind": "row",
     "row": {
-      "key": "row:network:network:ties.reef02:shape",
-      "place": "network",
+      "key": "row:network/ties.reef02:shape",
+      "place": "network/ties.reef02",
       "kind": "figure",
       "name": "Shape",
       "order": 9216,
@@ -4497,11 +4474,11 @@
     }
   },
   {
-    "key": "row:network:network:ties.reef02:act:map",
+    "key": "row:network/ties.reef02:act:map",
     "kind": "row",
     "row": {
-      "key": "row:network:network:ties.reef02:act:map",
-      "place": "network",
+      "key": "row:network/ties.reef02:act:map",
+      "place": "network/ties.reef02",
       "kind": "act",
       "name": "Open the Map",
       "order": 10240,
@@ -4520,7 +4497,7 @@
     "key": "head:machines",
     "kind": "head",
     "head": {
-      "said": "4 hold cells · 37% of 400 cores",
+      "said": "5 hold cells · 37% of 400 cores",
       "graph": {
         "shape": "bar",
         "values": [0.37],
@@ -4570,7 +4547,7 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "machine:harbour"
+          "to": "machine/harbour"
         },
         {
           "key": "verb:details",
@@ -4626,7 +4603,7 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "machine:osprey"
+          "to": "machine/osprey"
         },
         {
           "key": "verb:details",
@@ -4641,6 +4618,58 @@
     }
   },
   {
+    "key": "row:machines:machine:dory",
+    "kind": "row",
+    "row": {
+      "key": "row:machines:machine:dory",
+      "place": "machines",
+      "kind": "machine",
+      "name": "dory",
+      "order": 3072,
+      "depth": 0,
+      "thing": "machine:dory",
+      "note": [
+        {
+          "said": "made by a provider · 96 cores"
+        }
+      ],
+      "side": [
+        {
+          "said": "out of reach",
+          "hue": "alert",
+          "keep": 3
+        },
+        {
+          "as": "lasted",
+          "at": 1797199200000
+        },
+        {
+          "said": "1 cell",
+          "keep": 2
+        }
+      ],
+      "glyph": "machine",
+      "hue": "alert",
+      "acts": [
+        {
+          "key": "verb:more",
+          "step": "rows",
+          "to": "machine/dory"
+        },
+        {
+          "key": "verb:details",
+          "step": "drawer"
+        }
+      ],
+      "drawer": "drawer:machine:dory",
+      "held": {
+        "name": "dory",
+        "here": false,
+        "state": "out of reach"
+      }
+    }
+  },
+  {
     "key": "row:machines:machine:heron",
     "kind": "row",
     "row": {
@@ -4648,7 +4677,7 @@
       "place": "machines",
       "kind": "machine",
       "name": "heron",
-      "order": 3072,
+      "order": 4096,
       "depth": 0,
       "thing": "machine:heron",
       "note": [
@@ -4678,7 +4707,7 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "machine:heron"
+          "to": "machine/heron"
         },
         {
           "key": "verb:details",
@@ -4700,7 +4729,7 @@
       "place": "machines",
       "kind": "machine",
       "name": "tern",
-      "order": 4096,
+      "order": 5120,
       "depth": 0,
       "thing": "machine:tern",
       "note": [
@@ -4729,7 +4758,7 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "machine:tern"
+          "to": "machine/tern"
         },
         {
           "key": "verb:details",
@@ -4751,7 +4780,7 @@
       "place": "machines",
       "kind": "fold",
       "name": "Idle",
-      "order": 5120,
+      "order": 6144,
       "depth": 0,
       "glyph": "machine",
       "hue": "muted",
@@ -4768,12 +4797,9 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "lens": "machines:idle"
+          "to": "machines/idle"
         }
-      ],
-      "held": {
-        "lens": "machines:idle"
-      }
+      ]
     }
   },
   {
@@ -4784,7 +4810,7 @@
       "place": "machines",
       "kind": "fold",
       "name": "Out of Reach",
-      "order": 6144,
+      "order": 7168,
       "depth": 0,
       "glyph": "machine",
       "hue": "muted",
@@ -4797,20 +4823,17 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "lens": "machines:away"
+          "to": "machines/away"
         }
-      ],
-      "held": {
-        "lens": "machines:away"
-      }
+      ]
     }
   },
   {
-    "key": "row:machine:machine:heron:cells",
+    "key": "row:machine/heron:cells",
     "kind": "row",
     "row": {
-      "key": "row:machine:machine:heron:cells",
-      "place": "machine",
+      "key": "row:machine/heron:cells",
+      "place": "machine/heron",
       "kind": "part",
       "name": "Cells",
       "order": 1024,
@@ -4841,20 +4864,17 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "lens": "machine:heron"
+          "to": "lens/machine/heron"
         }
-      ],
-      "held": {
-        "of": "machine:heron"
-      }
+      ]
     }
   },
   {
-    "key": "row:machine:machine:heron:networks",
+    "key": "row:machine/heron:networks",
     "kind": "row",
     "row": {
-      "key": "row:machine:machine:heron:networks",
-      "place": "machine",
+      "key": "row:machine/heron:networks",
+      "place": "machine/heron",
       "kind": "part",
       "name": "Networks",
       "order": 2048,
@@ -4871,18 +4891,15 @@
           "key": "verb:more",
           "step": "rows"
         }
-      ],
-      "held": {
-        "of": "machine:heron"
-      }
+      ]
     }
   },
   {
-    "key": "row:machine:machine:heron:machines",
+    "key": "row:machine/heron:machines",
     "kind": "row",
     "row": {
-      "key": "row:machine:machine:heron:machines",
-      "place": "machine",
+      "key": "row:machine/heron:machines",
+      "place": "machine/heron",
       "kind": "part",
       "name": "Machines",
       "order": 3072,
@@ -4905,18 +4922,15 @@
           "key": "verb:more",
           "step": "rows"
         }
-      ],
-      "held": {
-        "of": "machine:heron"
-      }
+      ]
     }
   },
   {
-    "key": "row:machine:machine:heron:spend",
+    "key": "row:machine/heron:spend",
     "kind": "row",
     "row": {
-      "key": "row:machine:machine:heron:spend",
-      "place": "machine",
+      "key": "row:machine/heron:spend",
+      "place": "machine/heron",
       "kind": "part",
       "name": "Spend",
       "order": 4096,
@@ -4942,18 +4956,15 @@
           "key": "verb:more",
           "step": "rows"
         }
-      ],
-      "held": {
-        "of": "machine:heron"
-      }
+      ]
     }
   },
   {
-    "key": "row:machine:machine:heron:footprint",
+    "key": "row:machine/heron:footprint",
     "kind": "row",
     "row": {
-      "key": "row:machine:machine:heron:footprint",
-      "place": "machine",
+      "key": "row:machine/heron:footprint",
+      "place": "machine/heron",
       "kind": "part",
       "name": "Footprint",
       "order": 5120,
@@ -4985,18 +4996,15 @@
           "key": "verb:more",
           "step": "rows"
         }
-      ],
-      "held": {
-        "of": "machine:heron"
-      }
+      ]
     }
   },
   {
-    "key": "row:machine:machine:heron:footprint:processor",
+    "key": "row:machine/heron:footprint:processor",
     "kind": "row",
     "row": {
-      "key": "row:machine:machine:heron:footprint:processor",
-      "place": "machine",
+      "key": "row:machine/heron:footprint:processor",
+      "place": "machine/heron",
       "kind": "figure",
       "name": "Processor",
       "order": 6144,
@@ -5012,7 +5020,7 @@
         "values": [1.0],
         "warn": true
       },
-      "parent": "row:machine:machine:heron:footprint",
+      "parent": "row:machine/heron:footprint",
       "acts": [
         {
           "key": "verb:copy",
@@ -5022,11 +5030,11 @@
     }
   },
   {
-    "key": "row:machine:machine:heron:footprint:memory",
+    "key": "row:machine/heron:footprint:memory",
     "kind": "row",
     "row": {
-      "key": "row:machine:machine:heron:footprint:memory",
-      "place": "machine",
+      "key": "row:machine/heron:footprint:memory",
+      "place": "machine/heron",
       "kind": "figure",
       "name": "Memory",
       "order": 7168,
@@ -5041,7 +5049,7 @@
         "values": [0.18],
         "warn": false
       },
-      "parent": "row:machine:machine:heron:footprint",
+      "parent": "row:machine/heron:footprint",
       "acts": [
         {
           "key": "verb:copy",
@@ -5051,11 +5059,11 @@
     }
   },
   {
-    "key": "row:machine:machine:heron:footprint:disk",
+    "key": "row:machine/heron:footprint/disk",
     "kind": "row",
     "row": {
-      "key": "row:machine:machine:heron:footprint:disk",
-      "place": "machine",
+      "key": "row:machine/heron:footprint/disk",
+      "place": "machine/heron",
       "kind": "figure",
       "name": "Disk",
       "order": 8192,
@@ -5070,7 +5078,7 @@
         "values": [0.62],
         "warn": false
       },
-      "parent": "row:machine:machine:heron:footprint",
+      "parent": "row:machine/heron:footprint",
       "acts": [
         {
           "key": "verb:copy",
@@ -5080,11 +5088,11 @@
     }
   },
   {
-    "key": "row:machine:machine:heron:footprint:pressure",
+    "key": "row:machine/heron:footprint:pressure",
     "kind": "row",
     "row": {
-      "key": "row:machine:machine:heron:footprint:pressure",
-      "place": "machine",
+      "key": "row:machine/heron:footprint:pressure",
+      "place": "machine/heron",
       "kind": "figure",
       "name": "Pressure",
       "order": 9216,
@@ -5094,7 +5102,7 @@
           "said": "4% processor · none memory · 1% disk"
         }
       ],
-      "parent": "row:machine:machine:heron:footprint",
+      "parent": "row:machine/heron:footprint",
       "acts": [
         {
           "key": "verb:copy",
@@ -5104,11 +5112,11 @@
     }
   },
   {
-    "key": "row:machine:machine:heron:footprint:slice",
+    "key": "row:machine/heron:footprint:slice",
     "kind": "row",
     "row": {
-      "key": "row:machine:machine:heron:footprint:slice",
-      "place": "machine",
+      "key": "row:machine/heron:footprint:slice",
+      "place": "machine/heron",
       "kind": "figure",
       "name": "Agents' Slice",
       "order": 10240,
@@ -5118,7 +5126,7 @@
           "said": "34 cores · 61 GB"
         }
       ],
-      "parent": "row:machine:machine:heron:footprint",
+      "parent": "row:machine/heron:footprint",
       "acts": [
         {
           "key": "verb:copy",
@@ -5128,11 +5136,11 @@
     }
   },
   {
-    "key": "row:machine:machine:heron:footprint:traffic",
+    "key": "row:machine/heron:footprint:traffic",
     "kind": "row",
     "row": {
-      "key": "row:machine:machine:heron:footprint:traffic",
-      "place": "machine",
+      "key": "row:machine/heron:footprint:traffic",
+      "place": "machine/heron",
       "kind": "figure",
       "name": "Traffic",
       "order": 11264,
@@ -5142,7 +5150,7 @@
           "said": "…"
         }
       ],
-      "parent": "row:machine:machine:heron:footprint",
+      "parent": "row:machine/heron:footprint",
       "acts": [
         {
           "key": "verb:copy",
@@ -5152,11 +5160,11 @@
     }
   },
   {
-    "key": "row:machine:machine:heron:footprint:heavy",
+    "key": "row:machine/heron:footprint:heavy",
     "kind": "row",
     "row": {
-      "key": "row:machine:machine:heron:footprint:heavy",
-      "place": "machine",
+      "key": "row:machine/heron:footprint:heavy",
+      "place": "machine/heron",
       "kind": "figure",
       "name": "Heavy Work",
       "order": 12288,
@@ -5166,7 +5174,7 @@
           "said": "2 running"
         }
       ],
-      "parent": "row:machine:machine:heron:footprint",
+      "parent": "row:machine/heron:footprint",
       "acts": [
         {
           "key": "verb:copy",
@@ -5176,11 +5184,11 @@
     }
   },
   {
-    "key": "row:machine:machine:heron:footprint:holds",
+    "key": "row:machine/heron:footprint:holds",
     "kind": "row",
     "row": {
-      "key": "row:machine:machine:heron:footprint:holds",
-      "place": "machine",
+      "key": "row:machine/heron:footprint:holds",
+      "place": "machine/heron",
       "kind": "figure",
       "name": "What Holds Disk",
       "order": 13312,
@@ -5190,7 +5198,7 @@
           "said": "…"
         }
       ],
-      "parent": "row:machine:machine:heron:footprint",
+      "parent": "row:machine/heron:footprint",
       "acts": [
         {
           "key": "verb:copy",
@@ -5200,11 +5208,11 @@
     }
   },
   {
-    "key": "row:machine:machine:heron:health",
+    "key": "row:machine/heron:health",
     "kind": "row",
     "row": {
-      "key": "row:machine:machine:heron:health",
-      "place": "machine",
+      "key": "row:machine/heron:health",
+      "place": "machine/heron",
       "kind": "part",
       "name": "Health",
       "order": 14336,
@@ -5221,18 +5229,15 @@
           "key": "verb:more",
           "step": "rows"
         }
-      ],
-      "held": {
-        "of": "machine:heron"
-      }
+      ]
     }
   },
   {
-    "key": "row:machine:machine:heron:landed",
+    "key": "row:machine/heron:landed",
     "kind": "row",
     "row": {
-      "key": "row:machine:machine:heron:landed",
-      "place": "machine",
+      "key": "row:machine/heron:landed",
+      "place": "machine/heron",
       "kind": "part",
       "name": "Landed",
       "order": 15360,
@@ -5249,18 +5254,15 @@
           "key": "verb:more",
           "step": "rows"
         }
-      ],
-      "held": {
-        "of": "machine:heron"
-      }
+      ]
     }
   },
   {
-    "key": "row:machine:machine:heron:name",
+    "key": "row:machine/heron:name",
     "kind": "row",
     "row": {
-      "key": "row:machine:machine:heron:name",
-      "place": "machine",
+      "key": "row:machine/heron:name",
+      "place": "machine/heron",
       "kind": "figure",
       "name": "Name",
       "order": 16384,
@@ -5281,11 +5283,11 @@
     }
   },
   {
-    "key": "row:machine:machine:heron:act:start",
+    "key": "row:machine/heron:act:start",
     "kind": "row",
     "row": {
-      "key": "row:machine:machine:heron:act:start",
-      "place": "machine",
+      "key": "row:machine/heron:act:start",
+      "place": "machine/heron",
       "kind": "act",
       "name": "Start a Session Here",
       "order": 17408,
@@ -5301,11 +5303,11 @@
     }
   },
   {
-    "key": "row:machine:machine:heron:act:update",
+    "key": "row:machine/heron:act:update",
     "kind": "row",
     "row": {
-      "key": "row:machine:machine:heron:act:update",
-      "place": "machine",
+      "key": "row:machine/heron:act:update",
+      "place": "machine/heron",
       "kind": "act",
       "name": "Update It",
       "order": 18432,
@@ -5323,7 +5325,7 @@
     "key": "head:health",
     "kind": "head",
     "head": {
-      "said": "Cells 1 stuck · Budgets week 84%"
+      "said": "Machines 1 out of reach · Cells 1 stuck · 1 more"
     }
   },
   {
@@ -5348,7 +5350,7 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "lens:standing:stuck"
+          "to": "lens/standing/stuck"
         }
       ],
       "held": {
@@ -5367,21 +5369,22 @@
       "order": 2048,
       "depth": 0,
       "glyph": "health",
-      "hue": "agent",
+      "hue": "alert",
       "side": [
         {
-          "said": "5 ready"
+          "said": "1 out of reach holds a cell",
+          "hue": "alert"
         }
       ],
       "acts": [
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "place:machines"
+          "to": "machines"
         }
       ],
       "held": {
-        "health": "good"
+        "health": "bad"
       }
     }
   },
@@ -5405,7 +5408,8 @@
       "acts": [
         {
           "key": "verb:more",
-          "step": "rows"
+          "step": "rows",
+          "to": "health/links"
         }
       ],
       "held": {
@@ -5434,7 +5438,7 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "place:queue"
+          "to": "queue"
         }
       ],
       "held": {
@@ -5463,7 +5467,7 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "place:receptors"
+          "to": "receptors"
         }
       ],
       "held": {
@@ -5520,7 +5524,7 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "place:carried"
+          "to": "carried"
         }
       ],
       "held": {
@@ -5550,7 +5554,7 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "budget:proxy"
+          "to": "budget/proxy"
         }
       ],
       "held": {
@@ -5579,7 +5583,7 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "place:spec"
+          "to": "spec"
         }
       ],
       "held": {
@@ -5608,7 +5612,7 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "place:asked"
+          "to": "asked"
         }
       ],
       "held": {
@@ -5790,7 +5794,7 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "place:queue"
+          "to": "queue"
         }
       ]
     }
@@ -5821,7 +5825,7 @@
         {
           "key": "verb:more",
           "step": "rows",
-          "to": "lens:machines:idle"
+          "to": "machines/idle"
         }
       ]
     }
@@ -5842,7 +5846,8 @@
       "acts": [
         {
           "key": "verb:more",
-          "step": "rows"
+          "step": "rows",
+          "to": "footprint/machines"
         }
       ]
     }
@@ -5863,7 +5868,8 @@
       "acts": [
         {
           "key": "verb:more",
-          "step": "rows"
+          "step": "rows",
+          "to": "lens/heaviest"
         }
       ]
     }
@@ -5884,7 +5890,8 @@
       "acts": [
         {
           "key": "verb:more",
-          "step": "rows"
+          "step": "rows",
+          "to": "footprint/disk"
         }
       ]
     }
