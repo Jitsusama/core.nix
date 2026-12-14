@@ -1,6 +1,6 @@
 //! The samples file taken in, and what the hours kept then say of rent.
 
-use super::odd_tests::month;
+use super::odd_tests::{a_line, lines, month};
 use super::*;
 use crate::rent::tests::{machine, renting, sample};
 use std::io::Write;
@@ -235,8 +235,11 @@ fn a_span_is_counted_up_to_an_hour_and_no_longer() {
 // anew and grown past where the old one's reading stopped was taken
 // for the old one, and its first lines went unread and unsaid: here
 // the two lines that don't read, and the length its reading from the
-// start began at. No pass of this watch leaves a history so, each
-// writing the opening with the place; one written by other hands may.
+// start began at; and what was counted isn't counted again, by the
+// last sample counted and by nothing kept of the file. No pass of this
+// watch leaves a place past the file's start without its opening, each
+// writing the two together; one that took nothing keeps the start and
+// no opening, and a history written by other hands may keep anything.
 #[test]
 fn a_history_without_how_its_last_line_opened_reads_the_file_from_its_start() {
     let read = |emptied: bool| {
@@ -257,14 +260,143 @@ fn a_history_without_how_its_last_line_opened_reads_the_file_from_its_start() {
         let again = take(&history, &renting, NOW, MOST);
         let began = history.meta(ANEW) == Some(anew.len().to_string());
         let unread = history.meta(LINES_UNREAD);
-        (counted, forgotten, again, unread, began)
+        let spent = round(month(&history, &renting));
+        (counted, forgotten, again, unread, began, spent)
     };
-    let from_its_start = (Ok(1), Ok(1), Ok(1), Some("2".to_owned()), true);
+    let from_its_start = (Ok(1), Ok(1), Ok(1), Some("2".to_owned()), true, 1.75);
     assert_eq!(
         [read(false), read(true)],
         [from_its_start.clone(), from_its_start],
         "a file written anew under a history that kept no opening of its last line, or \
-         an empty one, wasn't read from its start: its first lines went unread"
+         an empty one, wasn't read from its start: its first lines went unread, or what \
+         was counted was counted again"
+    );
+}
+
+/// A history over two samples read, then left without how its last
+/// line opened, and the file grown by a third sample: what a pass
+/// begins again.
+fn unknown(dir: &Path) -> (Renting, History) {
+    let renting = renting_at(&dir.join("samples.jsonl"));
+    let history = History::memory();
+    add(&renting.samples, lines(&[70.0, 55.0]).as_bytes());
+    take(&history, &renting, NOW, MOST).expect("two samples are taken");
+    let gone = "DELETE FROM meta WHERE key = ?1";
+    history.db.execute(gone, [LINE]).expect("the opening goes");
+    add(&renting.samples, line(40.0, "RUNNING").as_bytes());
+    (renting, history)
+}
+
+// A file begun again is begun once: the pass that begins it keeps how
+// its last line opens, so the next knows the file, takes nothing and
+// writes nothing. It guards against a history a pass leaves as it
+// found it, which would begin the file again every pass, and against
+// one that counts again what the last sample counted.
+#[test]
+fn a_file_begun_again_is_known_at_the_next_pass_and_written_of_no_more() {
+    let dir = tempfile::tempdir().expect("a folder is made");
+    let (renting, history) = unknown(dir.path());
+    let again = take(&history, &renting, NOW, MOST);
+    let opens = history
+        .meta(LINE)
+        .is_some_and(|opening| !opening.is_empty());
+    let (began, wrote) = (history.meta(ANEW), history.written());
+    let next = take(&history, &renting, NOW, MOST);
+    assert_eq!(
+        (again, opens, next, history.written() - wrote),
+        (Ok(1), true, Ok(0), 0),
+        "a file begun again wasn't known at the next pass, which took or wrote something"
+    );
+    assert_eq!(
+        (history.meta(ANEW), round(month(&history, &renting))),
+        (began, 1.75),
+        "the length a reading from the start began at moved at the pass after, or what \
+         was counted before the file was begun again was counted twice"
+    );
+}
+
+// What keeps a file begun again from counting twice is the last sample
+// counted, and nothing kept of the file. So a history that knows no
+// file and holds no last sample that reads counts the file's spans
+// again: three samples, two spans, over the one counted before. That
+// is said, once, by the pass that begins the file again, with where
+// its reading had stopped; the pass after says nothing, the place
+// forgotten. A file never read past its start is begun without a
+// word, as every pass before a first line begins it.
+#[test]
+fn a_file_begun_again_with_no_last_sample_counts_its_spans_again_and_says_so() {
+    let dir = tempfile::tempdir().expect("a folder is made");
+    let (renting, history) = unknown(dir.path());
+    history.set_meta(LAST, "not a sample").expect("it is kept");
+    let mut file = std::fs::File::open(&renting.samples).expect("the samples open");
+    let length = 3 * a_line();
+    let mut begun = || place::resumed(&history, &mut file, length, false, &renting.samples);
+    let said = format!(
+        "{} is read again from its start, where its reading had stopped {} bytes in: it \
+         was cut short or written anew, or the history doesn't know it; no last sample \
+         counted reads, so the spans it holds are counted again",
+        renting.samples.display(),
+        2 * a_line()
+    );
+    assert_eq!(
+        (begun(), begun()),
+        (Ok((0, Some(said))), Ok((0, None))),
+        "a file read before and begun again wasn't said so once, with where its reading \
+         had stopped and that its spans are counted again"
+    );
+    assert_eq!(
+        (
+            take(&history, &renting, NOW, MOST),
+            round(month(&history, &renting))
+        ),
+        (Ok(2), 2.625),
+        "with no last sample that reads, a file begun again didn't count its spans again"
+    );
+    let told = |place, marked| place::begun_again(place, marked, Path::new("samples"));
+    let marked = told(Some(7), true).unwrap_or_default();
+    assert!(
+        marked.starts_with("samples is read again from its start")
+            && marked.ends_with("; no sample at or before the last one counted is counted again"),
+        "a file begun again under a last sample that reads said its spans counted again, \
+         or nothing: {marked}"
+    );
+    assert_eq!(
+        [told(None, false), told(Some(0), true)],
+        [None, None],
+        "a file never read past its start was said to be read again"
+    );
+}
+
+// A pass that ends on a blank line knows its file by the last line
+// that says something, and the next takes nothing and writes nothing.
+// Kept as the opening, the blank line knew a file by a newline: a file
+// written anew with a line ending at that byte, and grown past where
+// the reading stopped, was taken for the one read, and its first line
+// went unread and unsaid.
+#[test]
+fn a_file_ending_on_a_blank_line_is_known_by_the_last_line_that_says_something() {
+    let dir = tempfile::tempdir().expect("a folder is made");
+    let renting = renting_at(&dir.path().join("samples.jsonl"));
+    let history = History::memory();
+    let two = lines(&[70.0, 55.0]) + "\n";
+    add(&renting.samples, two.as_bytes());
+    let first = take(&history, &renting, NOW, MOST);
+    let wrote = history.written();
+    let second = take(&history, &renting, NOW, MOST);
+    assert_eq!(
+        (first, second, history.written() - wrote),
+        (Ok(1), Ok(0), 0),
+        "a file ending on a blank line wasn't known at the next pass, which took or \
+         wrote something"
+    );
+    let anew = format!("{}\n{}", "x".repeat(two.len() - 1), line(40.0, "RUNNING"));
+    std::fs::write(&renting.samples, &anew).expect("the samples are written anew");
+    let again = take(&history, &renting, NOW, MOST);
+    assert_eq!(
+        (again, history.meta(LINES_UNREAD), history.meta(ANEW)),
+        (Ok(1), Some("1".to_owned()), Some(anew.len().to_string())),
+        "a file written anew with a line ending where the old one's blank line stood was \
+         taken for the old one: its first line went unread and unsaid"
     );
 }
 
