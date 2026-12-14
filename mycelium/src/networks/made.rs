@@ -28,7 +28,7 @@ mod session;
 mod titled;
 
 pub(crate) use begun::begun;
-pub use read::{Reach, read, read_here, read_roomed};
+pub use read::{Reach, read, read_here, read_on_worker};
 use session::session_cell;
 
 pub use led::LeadBy;

@@ -13,8 +13,8 @@
 //! of records says nothing of what is wanted, and is never read as
 //! none wanted.
 //!
-//! A receptor with no node socket, as a room's reader is, asks the
-//! worker socket its machine's node serves instead ([`wanted_roomed`]):
+//! A receptor with no node socket, as a room's reader is, asks the worker
+//! socket its machine's node serves instead ([`wanted_on_worker`]):
 //! one line asked, `{"Wanted": {}}`, and one answered, the units
 //! alone, checked as the node's own socket's answer is. A refusal
 //! there says nothing of what is wanted either.
@@ -117,7 +117,7 @@ pub fn wanted(socket: &Path, source: &str, within: Duration) -> io::Result<Vec<U
 /// not started to say the cover does, or one from before it took the
 /// ask; or when its answer holds no list of units, or a unit that is
 /// none.
-pub fn wanted_roomed(socket: &Path, source: &str, within: Duration) -> io::Result<Vec<Unit>> {
+pub fn wanted_on_worker(socket: &Path, source: &str, within: Duration) -> io::Result<Vec<Unit>> {
     use crate::client::{line_within, written_within};
     let source =
         self::source(source).map_err(|why| io::Error::new(io::ErrorKind::InvalidInput, why))?;
