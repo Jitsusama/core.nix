@@ -11,6 +11,28 @@ use std::sync::{Arc, Mutex};
 
 const PASSWORD: &str = "a test password & more";
 
+/// The hardware address the stand-in switch answers from.
+const MAC: &str = "02:00:00:00:00:30";
+
+fn the_switch(_: &str) -> Option<String> {
+    Some(MAC.to_owned())
+}
+
+fn another_box(_: &str) -> Option<String> {
+    Some("02:00:00:00:00:99".to_owned())
+}
+
+fn none_listed(_: &str) -> Option<String> {
+    None
+}
+
+/// At home: the switch's address answers from the hardware address the
+/// switch last served its status from.
+const HOME: Here<'static> = Here {
+    known: Some(MAC),
+    there: the_switch,
+};
+
 /// A stand-in switch on a loopback port: it serves the contract's pages
 /// once signed in with `PASSWORD`, and the sign-in form until then, and
 /// keeps every request it was sent. Like the real switch's web server,
@@ -180,7 +202,7 @@ fn signed_in(heard: &Arc<Mutex<Vec<String>>>) -> usize {
 
 /// A round with the reader's own patience, as most tests read one.
 fn round(agent: &Agent, address: &str, password: Option<&str>, now: u64) -> Report {
-    super::round(agent, address, password, now, &PATIENCE)
+    super::round(agent, address, password, now, &PATIENCE, &HOME)
 }
 
 /// Patience a test can sit through: a round of a second, its pauses a
@@ -317,7 +339,7 @@ fn a_refused_password_on_a_switch_that_hangs_up_reads_as_signed_out() {
 fn a_signed_in_switch_that_hangs_up_on_a_later_page_is_never_signed_in_to() {
     let (address, heard) = stand_in(true, Behaves::HangsUpOnPortStatistics);
     let started = Instant::now();
-    let report = super::round(&agent(), &address, Some(PASSWORD), 10, &QUICK);
+    let report = super::round(&agent(), &address, Some(PASSWORD), 10, &QUICK, &HOME);
     assert!(
         started.elapsed() < QUICK.round + PAGE,
         "a round that kept being hung up on took {:?}",
@@ -342,7 +364,7 @@ fn a_signed_in_switch_that_hangs_up_on_a_later_page_is_never_signed_in_to() {
 #[test]
 fn a_switch_that_hangs_up_past_five_tries_is_asked_until_it_answers() {
     let (address, heard) = stand_in(true, Behaves::HangsUpAtFirst(TRIES * 2));
-    let report = super::round(&agent(), &address, Some(PASSWORD), 10, &QUICK);
+    let report = super::round(&agent(), &address, Some(PASSWORD), 10, &QUICK, &HOME);
     assert_eq!(report.state, SourceState::Answering, "{:?}", report.reason);
     assert_eq!(report.status.map(|status| status.ports.len()), Some(8));
     assert_eq!(signed_in(&heard), 0, "it signed in over a live session");
@@ -360,7 +382,7 @@ fn a_switch_whose_pages_each_hang_up_for_a_while_shares_one_rounds_time() {
     };
     let burst = Duration::from_secs(2);
     let (address, heard) = stand_in(true, Behaves::HangsUpOnEachPageFor(burst));
-    let report = super::round(&agent(), &address, Some(PASSWORD), 10, &patience);
+    let report = super::round(&agent(), &address, Some(PASSWORD), 10, &patience, &HOME);
     assert_eq!(
         report.state,
         SourceState::Unreachable,
@@ -387,7 +409,7 @@ fn a_read_after_a_sign_in_shares_the_rounds_time_with_the_read_before_it() {
     let burst = Duration::from_secs(2);
     let (address, heard) = stand_in(false, Behaves::HangsUpAWhileThenSignedIn(burst));
     let started = Instant::now();
-    let report = super::round(&agent(), &address, Some(PASSWORD), 10, &patience);
+    let report = super::round(&agent(), &address, Some(PASSWORD), 10, &patience, &HOME);
     let took = started.elapsed();
     assert!(
         took < patience.round + burst / 2,
@@ -500,6 +522,137 @@ fn the_password_is_in_no_report() {
         let written = serde_json::to_string(&report).expect("it writes");
         assert!(!written.contains(password), "the report holds the password");
     }
+}
+
+#[test]
+fn a_box_at_the_address_that_isnt_the_switch_is_never_sent_the_password() {
+    for (there, why) in [
+        (
+            another_box as fn(&str) -> Option<String>,
+            "its address answers from 02:00:00:00:00:99, not the switch's \
+             02:00:00:00:00:30, so its password wasn't sent",
+        ),
+        (
+            none_listed,
+            "no hardware address is listed for its address, so its password wasn't sent",
+        ),
+    ] {
+        let (address, heard) = switch_on_loopback(false);
+        let elsewhere = Here {
+            known: Some(MAC),
+            there,
+        };
+        let report = super::round(
+            &agent(),
+            &address,
+            Some(PASSWORD),
+            10,
+            &PATIENCE,
+            &elsewhere,
+        );
+        assert_eq!(
+            report.state,
+            SourceState::Unreachable,
+            "{:?}",
+            report.reason
+        );
+        assert_eq!(report.reason.as_deref(), Some(why), "it says otherwise why");
+        assert_eq!(signed_in(&heard), 0, "the password went to another box");
+    }
+}
+
+#[test]
+fn a_switch_never_read_before_is_trusted_and_its_address_in_any_case_is_it() {
+    for known in [None, Some("02:00:00:00:00:30".to_uppercase())] {
+        let (address, heard) = switch_on_loopback(false);
+        let here = Here {
+            known: known.as_deref(),
+            there: the_switch,
+        };
+        let report = super::round(&agent(), &address, Some(PASSWORD), 10, &PATIENCE, &here);
+        assert_eq!(report.state, SourceState::Answering, "{:?}", report.reason);
+        assert_eq!(signed_in(&heard), 1, "it didn't sign in as {known:?}");
+    }
+}
+
+#[test]
+fn a_live_session_is_read_whatever_box_the_address_answers_from() {
+    let (address, heard) = switch_on_loopback(true);
+    let elsewhere = Here {
+        known: Some(MAC),
+        there: another_box,
+    };
+    let report = super::round(
+        &agent(),
+        &address,
+        Some(PASSWORD),
+        10,
+        &PATIENCE,
+        &elsewhere,
+    );
+    assert_eq!(report.state, SourceState::Answering, "{:?}", report.reason);
+    assert_eq!(signed_in(&heard), 0, "it signed in over a live session");
+}
+
+#[test]
+fn the_neighbour_table_lists_an_address_only_once_heard() {
+    // As the kernel writes it, its columns spaced more narrowly.
+    let table = "IP address  HW type  Flags  HW address         Mask  Device\n\
+                 10.0.0.30   0x1      0x2    02:00:00:00:00:AB  *     wlan0\n\
+                 10.0.0.31   0x1      0x0    00:00:00:00:00:00  *     wlan0\n\
+                 10.0.0.32   0x1      0x6    02:00:00:00:00:cd  *     wlan0\n";
+    for (address, listed) in [
+        ("10.0.0.30", Some("02:00:00:00:00:ab")),
+        ("10.0.0.30:80", Some("02:00:00:00:00:ab")),
+        ("10.0.0.31", None),
+        ("10.0.0.32", Some("02:00:00:00:00:cd")),
+        ("10.0.0.3", None),
+    ] {
+        assert_eq!(
+            neighbour(table, address).as_deref(),
+            listed,
+            "{address} is listed otherwise"
+        );
+    }
+    assert_eq!(
+        neighbour("", "10.0.0.30"),
+        None,
+        "an empty table lists something"
+    );
+}
+
+#[test]
+fn the_hardware_address_kept_is_the_one_a_status_was_read_from() {
+    let read = |status: bool| {
+        let (address, _) = switch_on_loopback(status);
+        let password = status.then_some(PASSWORD);
+        round(&agent(), &address, password, 10)
+    };
+    let answering = read(true);
+    let signed_out = read(false);
+    let seen = || Some("02:00:00:00:00:ab".to_owned());
+    for (said, known, kept) in [
+        (&answering, None, Some("02:00:00:00:00:ab")),
+        (
+            &answering,
+            Some("02:00:00:00:00:30"),
+            Some("02:00:00:00:00:ab"),
+        ),
+        (&answering, Some("02:00:00:00:00:AB"), None),
+        (&signed_out, None, None),
+    ] {
+        assert_eq!(
+            learned(said, known, seen()).as_deref(),
+            kept,
+            "after a round reading {:?} with {known:?} kept",
+            said.state
+        );
+    }
+    assert_eq!(
+        learned(&answering, None, None),
+        None,
+        "nothing listed was kept"
+    );
 }
 
 #[test]

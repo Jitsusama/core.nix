@@ -4,7 +4,8 @@
 //! status pages, System Info first, and signs in only when System Info
 //! holds no status, as once the switch's session has ended: the sign-in is
 //! plain HTTP, so each one puts the password on the home network in the
-//! clear.
+//! clear. Another network may hold the switch's address too, so it signs
+//! in only to the hardware address the switch last served its status from.
 //! It writes only what the pages show, as a report (sources/switch.rs),
 //! for net's daemon to read; never the password or the sign-in.
 
@@ -80,6 +81,84 @@ const HUNG_UP: &str = "it closed the connection without a reply";
 /// status pages, only its password.
 const USER: &str = "admin";
 
+/// Where the kernel lists the hardware address each neighbour answers
+/// from, which the service's sandbox still lets it read.
+const NEIGHBOURS: &str = "/proc/self/net/arp";
+
+/// The file in the service's state folder keeping the hardware address the
+/// switch last served its status from, so a restart or a boot elsewhere
+/// still knows it.
+const KNOWN: &str = "hardware-address";
+
+/// Whether the box at the switch's address is one a round may send the
+/// password to. Another network may use the home's range, another eero
+/// home's among them, and a box there may hold the switch's address and
+/// serve a page; the sign-in, plain HTTP, would hand it the password, for
+/// anyone on that network to read. So a round signs in only where the
+/// neighbour table lists, for the address, the hardware address the switch
+/// last served its status from. Before it ever has, the first box is
+/// trusted, as a machine is set up at home: the password is only just in
+/// its credential then.
+struct Here<'a> {
+    known: Option<&'a str>,
+    /// What the neighbour table lists for an address. It's asked only once
+    /// a round would sign in, after its first read has put the address in
+    /// the table.
+    there: fn(&str) -> Option<String>,
+}
+
+impl Here<'_> {
+    /// Why the password mustn't go to the box at `address`, if it mustn't.
+    fn refuses(&self, address: &str) -> Option<String> {
+        match (self.known, (self.there)(address)) {
+            (_, None) => Some(
+                "no hardware address is listed for its address, so its password wasn't sent".into(),
+            ),
+            (Some(known), Some(there)) if !known.eq_ignore_ascii_case(&there) => Some(format!(
+                "its address answers from {there}, not the switch's {known}, so its password \
+                 wasn't sent"
+            )),
+            _ => None,
+        }
+    }
+}
+
+/// What the neighbour table lists for `address` now, as the service reads it.
+fn listed(address: &str) -> Option<String> {
+    // A table that can't be read lists nothing, which keeps the password
+    // back, and the report's reason says no hardware address was listed.
+    neighbour(&fs::read_to_string(NEIGHBOURS).ok()?, address)
+}
+
+/// The hardware address the neighbour table `table` lists for `address`,
+/// in lowercase, where the kernel has heard it answer: where its flags
+/// hold `ATF_COM`, 0x2. An address still being asked for is listed with
+/// no such flag and a hardware address of zeros.
+fn neighbour(table: &str, address: &str) -> Option<String> {
+    let host = address.split(':').next().unwrap_or(address);
+    table.lines().skip(1).find_map(|line| {
+        let mut fields = line.split_whitespace();
+        let (ip, _, flags, mac) = (
+            fields.next()?,
+            fields.next()?,
+            fields.next()?,
+            fields.next()?,
+        );
+        let flags = u32::from_str_radix(flags.trim_start_matches("0x"), 16).ok()?;
+        (ip == host && flags & 0x2 != 0).then(|| mac.to_lowercase())
+    })
+}
+
+/// The hardware address to keep after a round, if it's one to keep: the
+/// one the address answered from when the round read the switch's status,
+/// where it's not the one already kept. A status is served only to a
+/// machine signed in to the switch, so a box that serves one is it, and a
+/// new switch is learned once signed in to from this machine.
+fn learned(said: &Report, known: Option<&str>, there: Option<String>) -> Option<String> {
+    let there = there.filter(|_| said.status.is_some())?;
+    (!known.is_some_and(|known| known.eq_ignore_ascii_case(&there))).then_some(there)
+}
+
 pub fn run(address: &str) -> Result<(), String> {
     let folder = std::env::var_os("RUNTIME_DIRECTORY").map_or_else(
         || {
@@ -96,14 +175,53 @@ pub fn run(address: &str) -> Result<(), String> {
     );
     let agent = agent();
     let mut told = None;
+    let mut kept = std::env::var_os("STATE_DIRECTORY").map(|folder| {
+        Record::named(
+            PathBuf::from(folder).join(KNOWN),
+            "the switch's hardware address",
+            "signing in only to it until a restart",
+        )
+    });
+    let mut known = kept
+        .as_ref()
+        .and_then(|kept| match fs::read_to_string(kept.file()) {
+            Ok(said) => Some(said),
+            // Not there until the switch has first served its status.
+            Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+            Err(error) => {
+                eprintln!(
+                    "can't read the switch's hardware address at {}: {error}; it's learned \
+                     again at the next status read",
+                    kept.file().display()
+                );
+                None
+            }
+        })
+        .map(|said| said.trim().to_lowercase())
+        .filter(|said| !said.is_empty());
     loop {
+        let here = Here {
+            known: known.as_deref(),
+            there: listed,
+        };
         let said = round(
             &agent,
             address,
             password().as_deref(),
             time::now(),
             &PATIENCE,
+            &here,
         );
+        if let Some(heard) = learned(&said, known.as_deref(), listed(address)) {
+            eprintln!("the switch answers from {heard}, the only box it signs in to now");
+            if let Some(said) = kept
+                .as_mut()
+                .and_then(|kept| kept.keep(&format!("{heard}\n")))
+            {
+                eprintln!("{said}");
+            }
+            known = Some(heard);
+        }
         // Each change of state goes to the journal, so a spell that has
         // passed can still be told apart by its reason. The reason never
         // holds the password: `kind` keeps only the failure's kind.
@@ -157,13 +275,15 @@ fn password() -> Option<String> {
 /// when they hold no status. A sign-in the switch answered and the pages
 /// still hold no status was refused, so the password isn't sent again; one
 /// it didn't answer may still have started the session, so only the read
-/// after it says whether to send it again.
+/// after it says whether to send it again. The password goes only to the
+/// box `here` lets it go to.
 fn round(
     agent: &Agent,
     address: &str,
     password: Option<&str>,
     now: u64,
     patience: &Patience,
+    here: &Here,
 ) -> Report {
     let until = Instant::now() + patience.round;
     let report = |state, reason: Option<String>, status| Report {
@@ -187,6 +307,9 @@ fn round(
             None,
         );
     };
+    if let Some(why) = here.refuses(address) {
+        return report(SourceState::Unreachable, Some(why), None);
+    }
     let mut unanswered = "";
     for _ in 0..TRIES {
         let answered = sign_in(address, password);

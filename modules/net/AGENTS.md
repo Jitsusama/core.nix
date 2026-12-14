@@ -593,7 +593,16 @@ System Info is read first, and the read stops there when it holds no
 status, since a signed-out switch may hang up on the other pages rather
 than serve its sign-in form. It signs in only then, once
 the switch's session has ended, because the sign-in is plain HTTP and
-puts the password on the home network in the clear. Each change of what
+puts the password on the home network in the clear. It signs in only
+where the kernel's neighbour table lists, for the switch's address, the
+hardware address the switch last served its status from, kept in
+`$STATE_DIRECTORY/hardware-address`: another network may use the home's
+range, and a box there holding the address would otherwise be handed the
+password, for anyone on that network to read. Elsewhere the report says
+the switch is unreachable and why. Before the switch has ever served a
+status, the first box at its address is trusted, as a machine is set up
+at home; a new switch is learned once signed in to from this machine's
+browser, since it then serves the reader its status. Each change of what
 the switch reads, and why, goes to the service's journal. It writes
 `$RUNTIME_DIRECTORY/report.json` with only what the pages show: the
 password, the sign-in and ureq's own error words never go in it.
