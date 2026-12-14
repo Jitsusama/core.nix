@@ -23,11 +23,14 @@ module of its `tests` that shares its helpers:
 - `copies_named.rs`: the name a node is told the machine that keeps
   copies says. The store over folders holds it from its opening, says
   it from each clone, and writes nothing of it beside the claims.
-- `gone_when.rs`: the sessions a store let go, as it answers them. From
-  the folders as from the fake by one body of asserts, the plain reading
-  of the gone is the sessions let go, in the order they are answered.
-  Of the folders alone, a file whose entry says no time is read as none
-  gone.
+- `gone_when.rs`: when a store let each session go. A session another
+  machine ran whose presence was let go is answered with the time of
+  that let-go, from the folders as from the fake by one body of asserts:
+  it stands through every other let-go, a second let-go of the session
+  by its machine answers the later, and the plain reading of the gone
+  is the same sessions in the same order. Of the folders alone, the
+  time is the one their file keeps, and a file whose entry says none is
+  read as none gone.
 - `removed.rs`: a machine's record taken away. The record alone goes,
   from the folders as from the fake by one body of asserts: the marks
   the node laid under its name stand, a put brings it back, and it is
