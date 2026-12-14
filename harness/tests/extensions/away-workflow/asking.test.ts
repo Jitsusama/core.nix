@@ -26,6 +26,7 @@ describe("a reply whose last line says nothing is needed", () => {
 		"Needs you: nothing (a peer answered it)",
 		"Needs you: none; it was overtaken",
 		"Needs you: nothing because a peer answered it",
+		"Needs you: nothing because you answered it above",
 		"Needs you: nothing, while you were out a peer answered it",
 	]) {
 		it(`reads "${last}" as its word that nothing waits on them`, () => {

@@ -66,14 +66,39 @@ const FOR_NOW =
  * long ("nothing until the verdict is in").
  */
 const SET_OFF =
-	/^(?:[.!]?$|[.!,;:]\s+|\s*[-\u2013\u2014]+\s+|\s+\(|\s+(?=(?:until|till|while|pending|before|since|because|now that)\b))/i;
+	/^(?:[.!]?$|[.!,;:]\s+|\s*[-\u2013\u2014]+\s+|\s+\(|\s+(?=(?:until|till|while|pending|before|since|because)\b))/i;
+
+/** A reason set off by a space alone, with no mark. */
+const BY_A_SPACE = /^\s+$/;
 
 /** A reason that holds something back, or asks after all. */
 const HOLDS_BACK =
 	/^(?:but|except|unless|besides|beyond|yet|other than|apart from|aside from)\b|\?[)*_]*$/i;
 
 /** A reason that only puts off: its nothing is for now, however flat. */
-const PUTS_OFF = /^(?:until|till|while|pending|before)\b/i;
+const PUTS_OFF = /^(?:until|till)\b/i;
+
+/**
+ * A reason that puts off where only a space sets it off. After a mark
+ * these words tell what happened ("nothing, while you were out a peer
+ * answered it"), and a spaced "since" may say from when ("nothing
+ * since my question above"), which leaves that question standing.
+ */
+const PUTS_OFF_SPACED = /^(?:until|till|while|pending|before|since)\b/i;
+
+/**
+ * What makes a put-off an ask after all: it names the person, whose
+ * act it then waits on ("nothing until you say go").
+ */
+const NAMES_THE_PERSON = /\byou(?:rs?)?\b/i;
+
+/**
+ * What makes a put-off or a spaced reason an ask after all: it goes
+ * on past its clause, to hold something back or to another sentence
+ * ("nothing until the gate ends, but confirm the window").
+ */
+const GOES_ON =
+	/[.;:!?]\s+\S|,\s+(?:but|except|unless|besides|beyond|yet|other than|apart from|aside from)\b/i;
 
 /** A question mark that ends a line, with only its emphasis closing after it. */
 const ENDS_ASKING = /\?[*_]*$/;
@@ -128,7 +153,9 @@ function flatNothing(said: string): boolean {
 /**
  * Whether what a mark says opens as `nothing` does and goes on only
  * with a reason set off after it that holds nothing back. A reason
- * that only puts off counts where `forNow` says a nothing for now does.
+ * that only puts off counts where `forNow` says a nothing for now
+ * does, and one that waits on the person or goes on to ask counts
+ * nowhere.
  */
 function nothingThen(nothing: RegExp, said: string, forNow: boolean): boolean {
 	const opening = nothing.exec(said)?.[0];
@@ -138,7 +165,11 @@ function nothingThen(nothing: RegExp, said: string, forNow: boolean): boolean {
 	if (off === undefined) return false;
 	const reason = rest.slice(off.length).trim();
 	if (HOLDS_BACK.test(reason)) return false;
-	return forNow || !PUTS_OFF.test(reason);
+	const spaced = BY_A_SPACE.test(off);
+	const putsOff = (spaced ? PUTS_OFF_SPACED : PUTS_OFF).test(reason);
+	if (putsOff && NAMES_THE_PERSON.test(reason)) return false;
+	if ((spaced || putsOff) && GOES_ON.test(reason)) return false;
+	return forNow || !putsOff;
 }
 
 /**
