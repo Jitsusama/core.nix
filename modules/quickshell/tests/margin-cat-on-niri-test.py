@@ -395,11 +395,13 @@ def test_the_cat_walks_over_a_frame_at_a_time_once_the_keys_rest(shell: Shell) -
     # Each stride stepped by its ground is MarginCat.js's, proven frame by frame in Qt's engine
     # (margin-cat.qml); here a frame can come late enough to skip a stride, so this asks only
     # that it goes only in its strides, more than one of them reaching the screen, the way it
-    # faces.
+    # faces. After the keys it runs a way of five of its lengths or more, in a gallop's four
+    # drawings (modules/margin-cat/MarginCatRuns.js), and walks a shorter one.
     going = [step for step in walked if step["walk"]["beat"] == "goes"]
     poses = {step["walk"]["pose"] for step in going}
     walks = {"walkingA", "walkingB", "walkingC", "walkingD"}
-    assert poses <= walks, f"the cat went in the poses {poses}"
+    runs = {"runningA", "runningB", "runningC", "runningD"}
+    assert poses <= walks | runs, f"the cat went in the poses {poses}"
     assert len(poses) > 1, f"the cat went in one stride only: {poses}"
     ahead = [
         (after["x"] - before["x"]) * after["walk"]["facing"]

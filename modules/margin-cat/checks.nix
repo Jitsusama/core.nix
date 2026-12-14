@@ -19,9 +19,10 @@ onLinux {
   # screen, as tests/margin-cat-one-screen.qml holds it, how it reads
   # niri's layout, as tests/margin-cat-tiles.qml holds it, how a walk says
   # its frames were shown, as tests/margin-cat-shown.qml holds it, the
-  # plays that move it, as tests/margin-cat-games.qml holds them, and the
-  # puppy's visit, as tests/margin-cat-puppy.qml holds it, in Qt's own
-  # engine.
+  # plays that move it, as tests/margin-cat-games.qml holds them, its runs
+  # and the plays that cover ground, as tests/margin-cat-chases.qml holds
+  # them, and the puppy's visit, as tests/margin-cat-puppy.qml holds it, in
+  # Qt's own engine.
   the-margin-cat-sits-above-its-column =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -30,6 +31,7 @@ onLinux {
         fileset = pkgs.lib.fileset.unions [
           ./MarginCat.js
           ./MarginCatCarried.js
+          ./MarginCatChases.js
           ./MarginCatFalls.js
           ./MarginCatFloats.js
           ./MarginCatGames.js
@@ -38,12 +40,14 @@ onLinux {
           ./MarginCatPlays.js
           ./MarginCatPuppy.js
           ./MarginCatRoutes.js
+          ./MarginCatRuns.js
           ./MarginCatShown.js
           ./MarginCatStacked.js
           ./MarginCatTiles.js
           ./MarginCatWays.js
           ./tests/Seated.js
           ./tests/margin-cat.qml
+          ./tests/margin-cat-chases.qml
           ./tests/margin-cat-floats.qml
           ./tests/margin-cat-games.qml
           ./tests/margin-cat-journeys.qml
@@ -55,8 +59,8 @@ onLinux {
           ./tests/margin-cat-tiles.qml
         ];
       };
-      # The theme's drawings of the yarn, which margin-cat-games.qml draws
-      # as the screen does, and every drawing of the margin's animals
+      # The theme's drawings of the yarn and the string, which
+      # margin-cat-games.qml draws as the screen does, and every drawing of the margin's animals
       # (modules/theme/animals.nix), whole rather than by a list of names
       # that a new pose would have to join: the cat sitting, leaning and
       # batting either way, whose pixels margin-cat-pets.qml holds a lean
@@ -66,10 +70,18 @@ onLinux {
       glyphs = import ../theme/glyphs.nix { inherit (pkgs) lib; };
       drawings = pkgs.writeText "MarginCatDrawings.js" ''
         .pragma library
-        // The yarn's drawings, and every animal's, from modules/theme.
+        // The yarn's drawings and the string's, and every animal's, from
+        // modules/theme.
         var pixels = ${
           builtins.toJSON (
-            pkgs.lib.genAttrs [ "yarn" "yarnRollingA" "yarnRollingB" ] (name: glyphs.${name}.pixels)
+            pkgs.lib.genAttrs [
+              "yarn"
+              "yarnRollingA"
+              "yarnRollingB"
+              "string"
+              "stringWigglingA"
+              "stringWigglingB"
+            ] (name: glyphs.${name}.pixels)
           )
         };
         var poses = ${builtins.toJSON (import ../theme/animals.nix)};

@@ -1006,9 +1006,10 @@ def placed(said: str) -> Json | None:
     return None if at == "nowhere" else cast("Json", json.loads(at))
 
 
-# How long the keys rest on a column before the margin cat walks there, in seconds, as
-# MarginCat.RESTS in modules/margin-cat/MarginCat.js has it, which both of the cat's tests on
-# niri race or wait out.
+# How long the keys rest on a column before the margin cat walks there, in seconds, as the
+# cat's checks set it for their shells (cat.rests in modules/quickshell/checks/margin.nix; the
+# laptop's is MarginCat.RESTS, a third of a second), which both of the cat's tests on niri
+# race or wait out.
 RESTS = 2.0
 # How long before the keys rest a case that must beat them sends its keys back by, for the
 # shell to hear them on a loaded builder.
