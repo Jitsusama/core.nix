@@ -131,6 +131,24 @@ impl Asks {
         *shown = cells;
     }
 
+    /// He wrote in each of `cells` at the moment beside it, as the
+    /// harness's record of his lines and a presence's own word say:
+    /// he was with each then, or now where it says a moment yet to
+    /// come. Read again and again, so only a later moment than the one
+    /// kept moves anything.
+    pub fn wrote(&self, cells: &[(String, i64)], now_ms: i64) {
+        if cells.is_empty() {
+            return;
+        }
+        self.keeps(|desk| {
+            // Each of them, so none is skipped once one has moved.
+            let moved = cells
+                .iter()
+                .filter(|(cell, at)| desk.was_with(cell, (*at).min(now_ms)));
+            moved.count() > 0
+        });
+    }
+
     /// The searches asked since they were last taken, each with the
     /// number its answer goes by. The loop's.
     pub fn searched(&self) -> Vec<(u64, Value)> {
@@ -371,6 +389,25 @@ pub(crate) mod tests {
             asks.desk().lately(50).collect::<Vec<_>>(),
             [("TIDE01", 40), ("REEF02", 20)],
             "each as a portal turned to it, and not while one stayed on it"
+        );
+        std::fs::remove_dir_all(path.parent().expect("the file has a folder"))
+            .expect("the folder goes");
+    }
+
+    #[test]
+    fn a_cell_he_wrote_in_is_with_him_when_he_did_and_never_after_now() {
+        let (asks, path, _) = asks("wrote");
+        let wrote = |cell: &str, at: i64| (cell.to_owned(), at);
+        asks.wrote(&[wrote("TIDE01", 10), wrote("REEF02", 90)], 50);
+        asks.wrote(&[wrote("TIDE01", 10)], 60);
+        assert_eq!(
+            asks.desk().lately(70).collect::<Vec<_>>(),
+            [("REEF02", 50), ("TIDE01", 10)],
+            "each when he wrote, one read again unmoved, and none ahead of now"
+        );
+        assert!(
+            !asks.moved(),
+            "reading what he wrote wakes no making of its own"
         );
         std::fs::remove_dir_all(path.parent().expect("the file has a folder"))
             .expect("the folder goes");

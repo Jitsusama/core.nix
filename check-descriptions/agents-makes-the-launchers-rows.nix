@@ -68,5 +68,8 @@
   reopen, each holding what it's reopened from, and the costliest come first with
   what each spent; and at a thousand cells and at five thousand the top is still
   eight rows, Cells with nothing typed is within fifty, a lens shows twelve and its
-  fold, a fold's place and a search list fifty, and a cell's page holds the same rows
+  fold, a fold's place and a search list fifty, and a cell's page holds the same rows;
+  and each line he typed to a cell is read once from the harness's record, whole, of
+  the last two days' plain files, never one handed over at a start, and kept as his
+  being with that cell when he wrote, never ahead of now
 ''

@@ -707,7 +707,7 @@ fn serve(args: Args) -> Result<(), Failure> {
         (Arc::clone(&starts_told), starts_said),
     );
     openings_for_the_shell(&shared, to.clone());
-    let mut mycelium = watching::follow(&shared, to.clone(), asks);
+    let mut mycelium = watching::follow(&shared, to.clone(), asks, &args.steer);
     listening(&shared, &args.socket)?;
     if let Some(node) = args.node {
         follow_node(&node, &to);

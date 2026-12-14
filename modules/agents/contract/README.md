@@ -340,7 +340,10 @@ The asks Cells answers, each on the daemon's socket:
 - `{"ask": "went", "address": "TIDE01"}` is the shell saying he went to
   that cell, which only it knows, since Go To is its own doing. The
   daemon keeps Lately from it, from each Talk and answer it sends and
-  each line told from the field, and from each cell an ostiole turns to.
+  each line told from the field, from each cell an ostiole turns to, and
+  from each line he writes in a cell on this machine: by the harness's
+  record of his lines, and by `presence.spoken_at` where a presence says
+  it.
 
 ## A Page
 

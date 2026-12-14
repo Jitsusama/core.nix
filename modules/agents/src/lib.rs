@@ -71,6 +71,7 @@
 //! - `cell_page`: one cell's page, its parts and figures, and its drawer.
 //! - `cells_search`: what's typed in Cells, the cells it finds out.
 //! - `asks`: the places' own asks: a star, a going to, a search.
+//! - `typed`: whom Joel wrote to, from the harness's record of his lines.
 //! - `contract`: the seam with the shell, as the cases hold it.
 //! - `scale`: the places held to their rows at thousands of cells.
 
@@ -140,6 +141,7 @@ pub mod tally;
 pub mod tell;
 pub mod top;
 pub mod tree;
+pub mod typed;
 pub mod unjoined;
 pub mod wants;
 pub mod watching;

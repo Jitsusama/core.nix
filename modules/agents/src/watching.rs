@@ -13,6 +13,7 @@
 //! few seconds if the connection hung up before it was.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
@@ -25,7 +26,9 @@ use crate::asks::Asks;
 use crate::inputs::Inputs;
 use crate::ready::{MAKERS, Makers, Ready, Watched};
 use crate::realm::Realm;
+use crate::session::Session;
 use crate::sources::Heard;
+use crate::typed::Typed;
 use crate::{cells_search, clock, portals};
 
 /// How long a watch beginning waits for what it names to be made. The
@@ -231,6 +234,20 @@ pub struct Places {
     watching: Arc<Watching>,
     ready: Ready,
     asks: Arc<Asks>,
+    typed: Typed,
+}
+
+/// When Joel last wrote in each session that says so, by its address:
+/// a presence's `spoken_at`, which a harness that knows it says.
+fn spoken(inputs: &Inputs) -> Vec<(String, i64)> {
+    let sessions = inputs.sessions.records();
+    sessions
+        .filter_map(|(_, one)| {
+            let session = Session(one);
+            let at = clock::ms_of(session.presence()?.get("spoken_at")?)?;
+            Some((session.address().to_owned(), at))
+        })
+        .collect()
 }
 
 impl Places {
@@ -243,7 +260,9 @@ impl Places {
     /// `shared`'s watches what moved, letting go what nothing watches
     /// now. The loop's, at each making of the rows. A search asked of a
     /// place is answered here too, from the same realm, and a portal
-    /// turned to a cell is kept as his being with it.
+    /// turned to a cell is kept as his being with it, as is each cell
+    /// he wrote in: by the harness's record of his lines here, and by
+    /// what a presence says of when he last spoke.
     pub fn serve(&mut self, shared: &Shared, inputs: &Inputs) {
         // Whatever moved is made here.
         self.watching.moved();
@@ -259,6 +278,9 @@ impl Places {
                 .collect(),
             ms,
         );
+        let mut wrote = self.typed.said(ms);
+        wrote.extend(spoken(inputs));
+        self.asks.wrote(&wrote, ms);
         let searched = self.asks.searched();
         let holds = |kind: &str, place: &str| shared.watches(kind, place);
         let keys = shared.keys_watched();
@@ -298,8 +320,9 @@ impl Places {
 /// ends, and wakes the loop that hears `to`, as an ask of Joel's own
 /// does, to make or let go what it names: stepping in to a place is his
 /// doing, so what's heard just after is made at once too (floor.rs).
-/// `asks` is what the places' own asks keep (asks.rs).
-pub fn follow(shared: &Shared, to: Sender<Heard>, asks: Arc<Asks>) -> Places {
+/// `asks` is what the places' own asks keep (asks.rs), and the record
+/// of the lines he typed is read from beside `steer` (typed.rs).
+pub fn follow(shared: &Shared, to: Sender<Heard>, asks: Arc<Asks>, steer: &Path) -> Places {
     let watching = Arc::new(Watching::default());
     heard_by(shared, &watching, move || {
         let _ = to.send(Heard::Asked);
@@ -308,6 +331,7 @@ pub fn follow(shared: &Shared, to: Sender<Heard>, asks: Arc<Asks>) -> Places {
         watching,
         ready: Ready::default(),
         asks,
+        typed: Typed::beside(steer),
     }
 }
 
@@ -456,6 +480,7 @@ mod tests {
             watching: Arc::clone(watching),
             ready: Ready::of(TIDES),
             asks: crate::asks::tests::asks("watching").0,
+            typed: Typed::beside(Path::new("")),
         };
         let (holds, held) = mpsc::channel();
         let serving = Arc::clone(shared);
@@ -521,6 +546,23 @@ mod tests {
     }
 
     #[test]
+    fn a_presence_says_when_he_last_wrote_in_its_session() {
+        let inputs = crate::realm::tests::holding(&[
+            (
+                "s-tide01",
+                json!({"presence": {"addresses": ["TIDE01"],
+                    "spoken_at": "2026-12-14T00:59:00Z"}}),
+            ),
+            ("s-reef02", json!({"presence": {"addresses": ["REEF02"]}})),
+        ]);
+        assert_eq!(
+            spoken(&inputs),
+            [("TIDE01".to_owned(), 1_797_209_940_000)],
+            "only of a session whose presence says so"
+        );
+    }
+
+    #[test]
     fn a_star_and_a_search_asked_on_the_socket_are_answered_from_the_loops_realm() {
         const DOMAIN: Domain = Domain {
             name: "agents",
@@ -534,7 +576,7 @@ mod tests {
         let (to, heard) = mpsc::channel();
         let kept = folder.join("reopen.json");
         let (shared, asks) = crate::asks::shared(DOMAIN, Box::new(|_| None), (&kept, None), &to);
-        let mut places = follow(&shared, to, asks);
+        let mut places = follow(&shared, to, asks, &folder.join("steer"));
         let serving = Arc::clone(&shared);
         thread::spawn(move || {
             let inputs = crate::contract::inputs();

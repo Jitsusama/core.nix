@@ -122,6 +122,12 @@ impl Desk {
         if kept.is_some_and(|at| self.lately[at].at >= at_ms) {
             return false;
         }
+        // One older than everything kept, where no more is kept, would
+        // be let go as it's taken, and say it changed at every reading.
+        let oldest = self.lately.last().map_or(i64::MIN, |one| one.at);
+        if kept.is_none() && self.lately.len() >= LATELY_KEPT && oldest >= at_ms {
+            return false;
+        }
         if let Some(at) = kept {
             self.lately.remove(at);
         }
@@ -202,6 +208,10 @@ mod tests {
             desk.lately(100).count(),
             LATELY_KEPT,
             "the oldest are let go"
+        );
+        assert!(
+            !desk.was_with("OLDER1", 5),
+            "one older than all it keeps, kept full, would be let go as it's taken"
         );
         let folder = std::env::temp_dir().join(format!("agents-desk-{}", std::process::id()));
         let path = folder.join(FILE);
