@@ -3,9 +3,12 @@
   kept, or handed back to the same control drawn again, at once, a frame later, past a head the
   list hid or from markup spaced otherwise, and fails one that leaves focus on the body, hands
   it to a twin kept on the page, or to a control apart by one field, naming where focus went and
-  that field; and of a list left to the browser, a popover or a dialog, alone or one within
-  another, in each of seventeen forms, it says the list stays, still over the page, just where
-  a real Escape sent through the browser left it up, by the one rule the keys probe shares,
-  naming what keeps it: a key the page refused, a manual popover, a dialog closedby none, not
-  modal or refusing its cancel, or a browser that can't be asked, and none for a plain list
+  that field; and of a list left to the browser, a popover or a dialog, alone, one within
+  another or with another shown after it, in each of thirty forms, it says the list
+  stays, still over the page, just where a real Escape sent through the browser left it up, by
+  the one rule the keys probe shares, naming what keeps it: a key the page refused, a manual
+  popover, a dialog closedby none, not modal or refusing its cancel, another layer up beside
+  the list, or a browser that can't be asked, and none for a plain list; a browser that doesn't
+  say how a dialog closes is read by whether it is modal, and a page that tells ? by its old
+  number is shown its list
 ''

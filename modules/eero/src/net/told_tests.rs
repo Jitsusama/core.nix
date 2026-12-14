@@ -137,14 +137,14 @@ fn a_tv_says_the_app_on_its_screen_under_its_power() {
     let on = row(&showing(true), TV);
     let note = joined(&on["note"]);
     assert_eq!(joined(&on["side"]), "on", "its side isn't its power");
-    assert!(
-        note.starts_with(&format!("Netflix{DOT}")),
-        "its note doesn't open with the app on its screen: {note}"
-    );
+    // A TV showing no app net knows says only how it's on the network,
+    // which the app leads once there's one, and nothing else moves.
     let bare = joined(&row(&tv("on"), TV)["note"]);
-    assert!(
-        !bare.contains("Netflix"),
-        "a TV showing no app net knows says one: {bare}"
+    assert!(!bare.is_empty(), "a TV on says nothing of its network");
+    assert_eq!(
+        note,
+        format!("Netflix{DOT}{bare}"),
+        "the app doesn't lead what a TV showing no app says"
     );
     let quiet = row(&showing(false), TV);
     let note = joined(&quiet["note"]);

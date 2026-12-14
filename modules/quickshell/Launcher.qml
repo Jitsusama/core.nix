@@ -1544,7 +1544,7 @@ Scope {
                 const id = path.join(catalogueStep);
                 if (!seen.has(id)) {
                     seen.add(id);
-                    out.push(Catalogue.entry(row, id, names));
+                    out.push(Catalogue.entry(row, id, names, onlyHis(row)));
                     if (Catalogue.descends(row, depth, above))
                         walk(catalogueHolds(row, above === null || collects({ row: above })),
                             row, path, names.concat([row.name]), depth + 1);
@@ -2394,7 +2394,7 @@ Scope {
                 return { done: false, said: `${said} didn't open` };
             return { done: true, said: `opened ${said}` };
         }
-        if (Catalogue.disruptive(target)) {
+        if (onlyHis(target)) {
             open = true;
             goTo({ trail: ids.slice(0, -1), spot: ids[ids.length - 1] });
             return { done: false, offered: true, said: `${said}, ready for Return` };
@@ -3717,6 +3717,17 @@ Scope {
         return row?.returns ?? row;
     }
 
+    // Whether a row is done only with his own Return, so the catalogue
+    // says so and its run from outside offers it and never does it: what
+    // the catalogue guesses from the word the row shows, or what d would
+    // ask once before (Operators.asks), read of Return's own act by the
+    // command it's named by (Reached.weighed).
+    function onlyHis(row) {
+        const act = returnOf(row);
+        return Catalogue.disruptive(row) || Operators.asks(
+            Reached.weighed(act, commandNamed(act).command), Options.commands ?? {});
+    }
+
     // An act's own words for its ask, where it has them (Confirm.question),
     // as Reboot's "Reboot the Machine, Closing 12 Windows", read as it's
     // asked, since what it closes changes.
@@ -3853,7 +3864,7 @@ Scope {
     // Return on a row that ends something: its command written on the :
     // line, the menu naming what it acts on, for a fresh Return to run.
     function lineFor(choice, at = pressedNow()) {
-        commandLine({ typed: endsLine(choice) });
+        commandLine({ typed: endsLine(choice), things: [choice] });
         linedAt = at;
     }
 
@@ -3930,6 +3941,27 @@ Scope {
     // Whether a row stands armed, until the next key.
     function armedOn(choice) {
         return arms(choice) && Arming.holds(armed, steadyId(choice), prompt.keysTaken);
+    }
+
+    // A click on the row at `at` (Arming.clickAct): one that arms is
+    // pressed as a click presses it, and one that ends something has its
+    // line written rather than run, as Return on it writes it. The cursor
+    // goes to it first, so the line stands over the row clicked and its
+    // Return acts on that one, never on the row the cursor was left on.
+    function clicked(row, at) {
+        const act = Arming.clickAct({ gone: !!row.gone,
+            held: heldWhyOf([row], row.returns) !== null, arming: !!arms(row),
+            ends: endsSomething(row) });
+        if (act === "arming") {
+            pressArming(row, 0);
+            return;
+        }
+        if (act !== "lined") {
+            run(row, false);
+            return;
+        }
+        current = at;
+        lineFor(row);
     }
 
     // What an armed row and the foot say a second press does: "again logs
@@ -19237,10 +19269,7 @@ Scope {
                                         root.clickLetsGo();
                                         root.cursorTaken();
                                         root.guessed = Held.unguessed();
-                                        if (root.arms(entry.modelData))
-                                            root.pressArming(entry.modelData, 0);
-                                        else
-                                            root.run(entry.modelData, false);
+                                        root.clicked(entry.modelData, entry.index);
                                     }
                                 }
                             }

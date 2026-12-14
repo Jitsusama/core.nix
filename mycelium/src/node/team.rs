@@ -607,7 +607,7 @@ mod tests {
             kind: "question".to_owned(),
             since: "2026-11-12T21:50:00Z".to_owned(),
             said: "Which way?".to_owned(),
-            asked: None,
+            ..Default::default()
         });
         let sessions = [
             session(
@@ -705,6 +705,7 @@ mod tests {
             what: what.to_owned(),
             person: None,
             approval: None,
+            posted: None,
         };
         let mut one = session("one", State::Idle, (Some("HARBOR"), None), &[]);
         one.landings = vec![landing("2026-11-12T20:00:00Z", "Older")];

@@ -385,6 +385,11 @@ def test_the_cat_walks_over_a_frame_at_a_time_once_the_keys_rest(shell: Shell) -
     (shown,) = told
     assert shown["frames"] > 0, f"niri showed none of the walk's frames: {shown}"
     assert shown["unseen"] == 0, f"niri never showed {shown['unseen']} of its frames: {shown}"
+    # It tells each beat its clock went through, legs of one name on end once
+    # (MarginCatShown.js's entered): gone to its end, those of the way it last planned.
+    last = walked[-1]["walk"]["beats"]
+    gone = [beat for at, beat in enumerate(last) if at == 0 or beat != last[at - 1]]
+    assert shown["passed"] == gone, f"the walk went through {shown['passed']} of {last}"
     # Each frame it draws asks niri when it's shown, so a frame asked after the next had begun
     # can't halve what the journal says of Joel's screen; it tells of the walk once niri has
     # answered for the frames still on their way as it sat, so every one it began is heard of.

@@ -11,6 +11,7 @@ What `../fed.rs` keeps apart from itself:
   run goes through a login shell by, a profile that reads none of
   its input, and a piece that waits as a record takes the count,
   handed to nobody.
+- `tests/`: the tests `tests.rs` keeps apart from its own.
 - `unmatched.rs`: a run and the input it came with that disagree,
   what its asker is answered, and the machines a log has said such
   a refusal of: a process keeps one such list for its whole life,

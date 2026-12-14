@@ -451,6 +451,88 @@ fn a_refusal_before_the_accessory_proves_itself_isnt_a_forgetting() {
 }
 
 #[test]
+fn a_forged_m2_is_forged_whatever_m4_would_say() {
+    // An impostor signing as another, then ready to refuse at M4 as one
+    // that forgot would: its proof fails first, so M4 is never asked.
+    let controller = controller();
+    let (mut accessory, kept) = paired(&controller);
+    accessory.forging = Some(Forge::Signature);
+    accessory.erring = Some((3, Missed::AUTHENTICATION));
+    let missed = verify(&mut accessory, &controller, &kept, &SystemRandom::new());
+    assert!(
+        matches!(missed, Err(Missed::Forged)),
+        "a forger's refusal was taken for a forgetting: {missed:?}"
+    );
+}
+
+#[test]
+fn only_haps_error_2_at_m4_is_a_forgetting() {
+    let others = [
+        1,
+        Missed::BACKOFF,
+        Missed::MAX_PEERS,
+        Missed::MAX_TRIES,
+        Missed::UNAVAILABLE,
+        Missed::BUSY,
+    ];
+    for code in others {
+        let controller = controller();
+        let (mut accessory, kept) = paired(&controller);
+        accessory.erring = Some((3, code));
+        let missed = verify(&mut accessory, &controller, &kept, &SystemRandom::new());
+        assert!(
+            matches!(missed, Err(Missed::Said(said)) if said == code),
+            "error {code} at M4 is said otherwise: {missed:?}"
+        );
+    }
+}
+
+#[test]
+fn an_accessory_reset_on_its_own_screen_signs_as_another() {
+    // A reset draws it a new long-term key, so the key net kept no
+    // longer checks its signature, and it reads as forged.
+    let (ours, another_homes) = (controller(), controller());
+    let (_, kept) = paired(&ours);
+    let mut reset = Accessory::new(CODE);
+    setup(&mut reset, CODE, &another_homes, &SystemRandom::new()).expect("paired anew");
+    let missed = verify(&mut reset, &ours, &kept, &SystemRandom::new());
+    assert!(
+        matches!(missed, Err(Missed::Forged)),
+        "a reset accessory: {missed:?}"
+    );
+}
+
+#[test]
+fn an_http_refusal_is_the_accessorys_answer_not_a_lost_one() {
+    struct Refusing;
+    impl Exchange for Refusing {
+        fn post(&mut self, path: &str, _: &[u8]) -> io::Result<Vec<u8>> {
+            Err(io::Error::other(Refusal {
+                path: path.to_owned(),
+                status: 470,
+            }))
+        }
+    }
+    struct Lost;
+    impl Exchange for Lost {
+        fn post(&mut self, _: &str, _: &[u8]) -> io::Result<Vec<u8>> {
+            Err(io::Error::from(io::ErrorKind::ConnectionReset))
+        }
+    }
+    let controller = controller();
+    let refused = remove(&mut Refusing, &controller);
+    assert!(
+        matches!(refused, Err(Missed::Answered(470))),
+        "an HTTP refusal: {refused:?}"
+    );
+    let lost = remove(&mut Lost, &controller);
+    assert!(
+        matches!(lost, Err(Missed::Unreached(_))),
+        "a connection lost: {lost:?}"
+    );
+}
+
+#[test]
 fn a_verify_answer_that_wont_open_is_refused() {
     let controller = controller();
     let (mut accessory, kept) = paired(&controller);

@@ -8,9 +8,9 @@
 //! `detail.samsung`, apart from its ids and the addresses eero already
 //! gives.
 //!
-//! A TV heard once is remembered while the daemon runs, so a minute it
-//! doesn't answer keeps its name and role rather than handing it back to
-//! eero's name for it; a box never heard as a TV says nothing, so a phone
+//! A TV heard once is remembered, through the daemon's restarts too
+//! (`recalled`), so a minute it doesn't answer keeps its name and role
+//! rather than handing it back to eero's name for it; a box never heard as a TV says nothing, so a phone
 //! eero can't place doesn't count against the source. A TV asleep stays
 //! on eero's list but stops answering, as Joel's Q70C does in standby, so
 //! a remembered TV's silence isn't the source failing either.
@@ -72,8 +72,31 @@ const LEFT_OUT: [&str; 2] = ["id", "uri"];
 const LEFT_OUT_OF_DEVICE: [&str; 7] = ["duid", "id", "udn", "ip", "wifiMac", "developerIP", "ssid"];
 
 /// Each TV's last answer, by its hardware address, kept while the daemon
-/// runs.
+/// runs and in its state folder between runs.
 pub type Heard = BTreeMap<String, Answer>;
+
+/// The TVs a daemon before this one heard, from what it kept as `text`,
+/// so one asleep through an update keeps the name and role it had rather
+/// than waiting to wake for them. Only answers that are still a TV's are
+/// taken; a file that won't read is none, which the next TV heard
+/// writes anew.
+pub fn recalled(text: &str) -> Heard {
+    let mut heard: Heard = serde_json::from_str(text).unwrap_or_default();
+    heard.retain(|_, answer| television(String::new(), answer).is_ok());
+    heard
+}
+
+/// Whether `answer` is from the TV eero lists by `mac`: a TV says its own
+/// hardware address (`wifiMac`), so a box that answers at its address
+/// while this machine is on another network, or one given its address
+/// since, isn't taken for it.
+pub fn answered_by(answer: &str, mac: &str) -> bool {
+    serde_json::from_str::<Value>(answer).is_ok_and(|said| {
+        said["device"]["wifiMac"]
+            .as_str()
+            .is_some_and(|own| own.eq_ignore_ascii_case(mac))
+    })
+}
 
 /// One Samsung box asked this minute: what it answered, and its last
 /// answer as a TV when it has given one.

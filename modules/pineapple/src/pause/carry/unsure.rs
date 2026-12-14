@@ -13,8 +13,10 @@ use super::look::BROKE;
 /// stop kept under `name` whose records left it unsure, once the
 /// machine had answered, that a resume undoes it, and `why`: the
 /// realm it was asked in, in brackets after the machine's name,
-/// each made plain on one line and no more (`Reached::named`), so
-/// not closed or in quotes as a give says them, and, ahead of
+/// each said as a give's line that names no words to type says it
+/// (`Reached::said`), closed, in quotes where it is more than a
+/// word and marked where it isn't shown to the letter, so a
+/// machine reads here as on a give's lines, and, ahead of
 /// the machine's own words of how it failed, that it answered that
 /// it holds the stop or that the ask `failed`. An ask fares one way
 /// or the other (`Took::recorded`), and nothing else tells which
@@ -53,7 +55,7 @@ pub(super) fn told(name: &str, one: &Reached, failed: Option<&str>, why: &Unsure
     format!(
         "<4>asked {} the stop {}, {fared}, and couldn't note that: {unsure}, and the \
          press's road asks no machine of the stop while that is so{how}",
-        one.named(),
+        one.said(),
         one_line(name, " ")
     )
 }
@@ -90,11 +92,39 @@ mod tests {
         for (failed, fared, how) in rows {
             assert_eq!(
                 told("stop\nall-1", &one, failed, &why),
-                format!("<4>asked room 1 (in work 2) the stop stop all-1, {fared}, {unread}{how}"),
+                format!(
+                    "<4>asked (not to the letter) 'room 1' (in (not to the letter) 'work 2') \
+                     the stop stop all-1, {fared}, {unread}{how}"
+                ),
                 "the realm it was asked in and how the ask fared are told ahead of \
                  anything the machine said, and how it failed last, on the one line, \
                  with the record that went unread by its path and why, each made \
-                 plain, since nothing else tells them once nothing is noted"
+                 plain, since nothing else tells them once nothing is noted; and a \
+                 machine or a realm the line can't show to the letter is marked \
+                 and in quotes, as a give's line says it"
+            );
+        }
+    }
+
+    #[test]
+    fn a_machine_of_more_than_a_word_is_told_in_quotes_and_one_of_no_name_in_words() {
+        let why = Unsure::Gone(PathBuf::from("/state/paused/stop-all-1.json"));
+        let rows = [
+            ("my  room", "(not to the letter) 'my room' (in work)"),
+            ("my room", "'my room' (in work)"),
+            ("\u{200b}", "a machine with no name to go by (in work)"),
+        ];
+        for (machine, said) in rows {
+            let one = Reached {
+                machine: machine.to_owned(),
+                realm: Some("work".to_owned()),
+                asked: true,
+            };
+            let told = told("stop-all-1", &one, None, &why);
+            assert!(
+                told.starts_with(&format!("<4>asked {said} the stop stop-all-1, ")),
+                "a machine {machine:?} is said as the list of machines a resume owes \
+                 says it, so its name can't pass for the line's own words: {told}"
             );
         }
     }

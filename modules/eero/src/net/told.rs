@@ -94,9 +94,10 @@ pub struct Row {
 /// What a row says where net reads the device over its own interface:
 /// a thermostat's temperature and what it's doing at its side, and what
 /// it's set to and the humidity first in its note; a TV's power at its
-/// side, and the app on its screen as its note. One that didn't answer net's last ask says so at its side, and
-/// its note says when it last read before what it read then, so an old
-/// figure is never taken for now. None for a device net reads nothing of.
+/// side, and the app on its screen first in its note. One that didn't
+/// answer net's last ask says so at its side, and its note says when it
+/// last read before what it read then, so an old figure is never taken
+/// for now. None for a device net reads nothing of.
 pub fn row(said: Option<&net::Device>, words: &Words, numbers: &Numbers) -> Option<Row> {
     let said = said?;
     let say = |word| json!({"said": words.say(DEVICE, word)});

@@ -48,7 +48,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `"Offers"` | `{"Offers": {"offers", "unanswered"}}`, asked of each provider now |
 | `{"Place": work}` | `{"Placement": placement}`, where the work goes |
 | `{"PlaceToStart": work}` | `{"Placement": placement}`, as `"Place"` for a start, counted here as one |
-| `{"Start": {"work", "folder", "strict", "command", "may_cost", "once", "title", "owner", "made_by"}}` | `{"Started": {"machine", "held", "folder", "attach", "launched"?, "tree"?}}` |
+| `{"Start": {"work", "folder", "strict", "command", "may_cost", "once", "title", "owner", "made_by"}}` | `{"Started": {"machine", "held", "folder", "attach", "launched"?, "tree"?, "no_starter"?}}` |
 | `{"Takes": {"starts", "ordered", "proven", "told"}}` | `{"Placement": placement}`, the last start's, placed as `"Start"` would, or a refusal; starts nothing |
 | `{"Sprout": {"words", "folder", "from", "on", "cwd", "needs", "tolerates", "model", "typed", "behind", "quest", "unattended", "once"}}` | `{"Started": {"machine", "held", "folder", "attach", "address"?, "launched"?, "tree"?}}`, as for `"Start"` and with the address its session is present as, or `{"Refused": {"code", "why"}}` |
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut", "origin"}]}`, where work can begin, as the asker sees the disk |
@@ -675,7 +675,17 @@ of this machine's own that lists none is no session. Beside its `id`,
 `groups`, it carries what its presence says of it: its `quest` by id (or,
 from an older presence, the quest among what it owns), what it `wants` of
 its person (`kind`, `since`, `said` and, where it says more, the
-whole text it `asked` in) while it waits, the `landings` it
+whole text it `asked` in; and, each left out where its presence says
+none, the want's `id`, `<kind>@<since>`, a name of at most 200
+characters; the `ask` it may be answered by, in the harness's names:
+`choices`, 16 at most, each a `value` of at most 200 characters and,
+where it says them, a `label` and a `description`, each cut to 200,
+then the value it `recommended`, whether it takes the person's own
+words as `allowOther`, and `raised`, the count of its raising, from 1
+to 2^53 - 1, an ask that offers more choices, or a choice that says
+no such value, being left out whole and never the want, and the look
+an ask stands for never said; and `held` and `answer`, each `true`
+or left out) while it waits, the `landings` it
 says it made lately, newest first (each `at`, `ref`, a one-line `what`
 and, when it means something to its person, `person`; one that is an
 approving review its session posted on another's change says so as
@@ -683,9 +693,18 @@ approving review its session posted on another's change says so as
 where its host gave them, the person's line it went `on`, cut to 200
 characters, and, once its session was asked to take it back,
 `withdrawn` with its `at` and `how`, `dismissed` or in words why it
-was not, the landing said again under the same `ref` and `at`; any it
-can't read, one whose `approval` it can't read among them, is left
-out), what its plan is `doing` (its `plan` by id, the `item` it works
+was not, the landing said again under the same `ref` and `at`; one
+that is what else its session posted on a change in its person's name
+says so as `posted`: its `kind`, `review` or `remark`, the `change`
+posted on, cut to 300 characters, its `author` where it was read, cut
+to 100, a review's `verdict` where it gave one, `comment`,
+`request-changes` or `approve`, what lets its session post `on` its
+person's behalf, `line`, `start` or `list`, and how many `posts` it
+stands for, a whole number to 4294967295, the three words each kept
+as said where it is 1 to 64 characters, known here or not; any it
+can't read, one whose `approval` or `posted` it can't read among
+them, is left out), what its plan is `doing` (its `plan` by id, the
+`item` it works
 on by number where it says one, the `next` thing it does and what it
 `chose` last where it says, each a line of at most 120 characters, and
 the `at` it said so; a `doing` it can't read, or whose line is longer, is
@@ -6809,6 +6828,26 @@ MACHINE in a tree NAME cut for ZONE` where `tree` is said, else
 where `launched` is, else `started on MACHINE in FOLDER`; and
 where either is said it judges no folder as begun elsewhere than
 asked.
+
+A `"Started"` says `no_starter`, as `true`, only where the book of
+the node that counted the start names no starter of it: an agent
+asked it of that node, no session is proved to have asked, and it
+brings no session that left a starter behind. No cell's later ask
+ends such a hold: its own session, its orchestrator or the person
+does. The key is left out where the book names a starter and where
+the person asked. A machine a start is relayed to leaves it out of
+its own answer, and the node that counted the start says it by its
+own book, whatever that machine said. A node from before the key
+says nothing of it. `mycelium sprout` says it after where the
+session began and ahead of any words that join it: `; no session
+is proved to have asked for it, so it has no starter: its own
+session, its orchestrator or the person ends it`; with `-o json` it
+prints the key as the node said it. `mycelium start` prints the
+answer as the node said it and says no sentence of it. Two starts
+are not told: an ask under a name another ask began is answered as
+that first one was, whoever asks; and a carry's arrival, whose line
+says it left with no starter, is answered as any start a proved
+cell asked.
 
 `mycelium sprout` says on its error stream, before it asks, that
 the node answers once a session of it is present. Once answered it

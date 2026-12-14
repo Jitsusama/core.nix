@@ -20,6 +20,8 @@ running this sets it, and their browser and tab from probe_browser.py,
 loaded as a plugin.
 """
 
+import os
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from probe_browser import text_of
@@ -235,6 +237,16 @@ def test_a_dialog_closed_by_none_is_named(tab: Page) -> None:
     keys = listed().replace('<dialog id="keys">', '<dialog id="keys" closedby="none">')
     found = probed(tab, read(keys=keys), "")
     assert why(found).startswith('its dialog is closedby="none"'), found
+
+
+def test_the_probe_run_before_what_it_shares_says_so_and_opens_nothing(tab: Page) -> None:
+    """Without seen.js it has no Escape to press, so it opens no list it couldn't close."""
+    opened(tab, read(), BY_KEY, "")
+    alone = (Path(os.environ["WEB_SKILL"]) / "help.js").read_text()
+    found = list(tab.evaluate(alone))
+    assert len(found) == 1, found
+    assert found[0].startswith("this probe run after seen.js"), found
+    assert not tab.evaluate('document.getElementById("keys").open'), "it opened the list"
 
 
 def test_a_dialog_that_refuses_its_cancel_is_named(tab: Page) -> None:

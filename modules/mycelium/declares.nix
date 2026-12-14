@@ -1,9 +1,10 @@
 # The shapes of what a machine says of itself to mycelium (home.nix): what
 # its node can't measure (`declares`), with the taints it refuses work by,
 # the fences its agents run in and the doors each opens, the machine it runs
-# within or that run within it, and the one-way flows text crosses between
-# realms by. They change only when what a machine can declare does, apart
-# from how the node is run.
+# within or that run within it, the program that proves a surface of the
+# person's, and the one-way flows text crosses between realms by. They
+# change only when what a machine can declare does, apart from how the
+# node is run.
 {
   lib,
   isLinux,
@@ -481,6 +482,65 @@ rec {
         description = "The ${door} a carried session may gain there.";
       }
     );
+  };
+  # It stands beside `declares`, not within it, so a module may name its
+  # own program and make no machine declare by it: `declares` is null or
+  # whole. The node holds the unit whole and the program by where it
+  # leads, so a shape it would pass over is refused here instead: a slash
+  # at either end of the unit or at the program's end, a line break in
+  # either, and a program in the store, whose path changes at each switch
+  # under a node that still runs.
+  provesSurfaces = lib.mkOption {
+    type = lib.types.nullOr (
+      lib.types.submodule {
+        options = {
+          unit = lib.mkOption {
+            type = lib.types.strMatching "[^/\n]([^\n]*[^/\n])?";
+            example = "background.slice/agents.service";
+            description = ''
+              The unit the program runs in, as the kernel's control group of
+              its process ends after the person's service manager
+              (`user@UID.service/`): its slice, where it has one, then the
+              unit, on one line, opening and ending with no slash.
+            '';
+          };
+          program = lib.mkOption {
+            type =
+              lib.types.addCheck (lib.types.strMatching "/[^\n]*[^/\n]") (
+                program: !lib.hasPrefix "${builtins.storeDir}/" program
+              )
+              // {
+                description = "whole path on one line, ending with no slash and outside the store";
+              };
+            example = "/etc/profiles/per-user/someone/bin/agents";
+            description = ''
+              The whole path of the program that unit runs, or of a link to
+              it that only root writes, such as the per-user profile's,
+              which a switch moves with the program. The node reads where
+              it leads at each proof and holds that against the program
+              the kernel names, so name no link an account could repoint:
+              any program of the account's would then be read as the
+              person's. Name no path in the store either: each switch
+              changes it, and a node that still runs would go on holding
+              that program to the path from before.
+            '';
+          };
+        };
+      }
+    );
+    default = null;
+    description = ''
+      The program this machine's node takes for a surface of the
+      person's, such as the launcher: a start it asks, saying which
+      surface asked, the node reads as the person's own. Null names none,
+      and then no start is proved so. The node holds whoever asks to
+      both: the unit the kernel says its process runs in, whole, and the
+      program the kernel says it runs, which must be where the program
+      named here leads. It is written with what the
+      machine declares, so a machine declaring nothing says none. A Mac's
+      node proves no surface by it, and a mycelium from before it passes
+      it over.
+    '';
   };
   # One machine within another, as either names it.
   another = lib.types.submodule {

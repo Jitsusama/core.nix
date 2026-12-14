@@ -14,6 +14,7 @@ What `../starts.rs` keeps apart from itself, each a module of it:
   newest start of each named of it, as the book is read for them,
   less each hold more than one living session claims; and what a
   cell the book doesn't name a hold's starter is told of who ends it;
-  and the strictest fence the book says a hold or a session began in.
+  and the strictest fence the book says a hold or a session began in;
+  and whether a start let go ahead is answered as having no starter.
 - `new_pi.rs`: whether a start's command opens a new session of pi
   named bare, as a harness's held spawn or a sprout starts one.

@@ -241,12 +241,27 @@ function told(card: HTMLElement): void {
 }
 
 /**
+ * Whether the browser can show `card`, a popover. One from before popovers
+ * (Firefox under 125, Safari under 17) gives it no way to be shown, and
+ * throws at a selector that asks whether it is up.
+ */
+function known(card: HTMLElement): boolean {
+  return "togglePopover" in card;
+}
+
+/**
  * Draws what `card`, the page's list of keys as its markup wrote it, still
  * lacks: its name, the look as its last line, kept as the theme's switch
  * keeps it, and what tells a reader of the screen it is shown. A card
- * already drawn is left as it is. It is given back, for whoever listens.
+ * already drawn is left as it is. So is one its browser can't show, which
+ * keylist.css keeps away there, though a switch the page wrote outside it
+ * is still kept. It is given back, for whoever listens.
  */
 function drawn(card: HTMLElement): HTMLElement {
+  if (!known(card)) {
+    themeSwitch();
+    return card;
+  }
   if (card.matches(DRAWN)) {
     return card;
   }
@@ -262,4 +277,4 @@ function drawn(card: HTMLElement): HTMLElement {
   return card;
 }
 
-export { columns, drawn, make };
+export { columns, drawn, known, make };

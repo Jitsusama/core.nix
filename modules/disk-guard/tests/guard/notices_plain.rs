@@ -3,6 +3,7 @@
 use crate::notices::{pass, shown, status};
 use disk_guard::band::Band;
 use disk_guard::daemon::{LastPass, Status, Writing};
+use disk_guard::giving_way::Way;
 use disk_guard::notices::{Urgency, change, standing};
 use disk_guard::pass::Failing;
 use disk_guard::writers::Frozen;
@@ -34,38 +35,93 @@ fn a_frozen_writer_s_name_draws_nothing_and_links_nowhere() {
     let marked = told("<b>dd</b>&amp;");
     assert_eq!(
         marked.summary,
-        "Froze \u{2039}b\u{203a}dd\u{2039}/b\u{203a}?amp;, which was filling the disk",
+        "Froze \"\u{2039}b\u{203a}dd\u{2039}/b\u{203a}?amp;\", which was filling the disk",
         "a writer's name was sent as markup"
     );
     assert_eq!(
         marked.body,
         "The disk had 2.0 GiB free and nothing else was safe to clear. \
-         \u{2039}b\u{203a}dd\u{2039}/b\u{203a}?amp; carries on by itself once there's room, or now \
-         if you run disk-guard thaw.",
+         \"\u{2039}b\u{203a}dd\u{2039}/b\u{203a}?amp;\" carries on by itself once there's room, \
+         or now if you run disk-guard thaw.",
         "a writer's name was sent as markup"
     );
     let linked = told("http://evil.co");
     assert_eq!(
         (
             linked.summary.as_str(),
-            linked.body.contains("http?//evil.co carries on")
+            linked.body.contains("\"http?//evil.co\" carries on")
         ),
-        ("Froze http?//evil.co, which was filling the disk", true),
+        ("Froze \"http?//evil.co\", which was filling the disk", true),
         "a writer's name was sent as an address a server links: {}",
         linked.body
     );
-    let broken = told("dd\nDisk guard: all is well\u{1b}[2J");
+    // Quoted, a name's line break and its escape are a space each, and
+    // its own quotation mark an apostrophe, which closes nothing.
+    let broken = told("dd\"\nDisk guard: all is well\u{1b}[2J");
     assert_eq!(
-        broken.summary, "Froze dd Disk guard: all is well [2J, which was filling the disk",
-        "a writer's name broke the line it was said in"
+        broken.summary, "Froze \"dd' Disk guard: all is well [2J\", which was filling the disk",
+        "a writer's name broke the line it was said in, or closed its own quotation"
     );
     // A line separator breaks a line as a line feed does, and a mark
     // that overrides a run's direction turns the guard's own words
     // about: neither is a control, and each is three bytes of a name.
     let turned = told("dd\u{2028}x\u{202e}y");
     assert_eq!(
-        turned.summary, "Froze dd x y, which was filling the disk",
+        turned.summary, "Froze \"dd x y\", which was filling the disk",
         "a writer's name broke its line or turned the words after it about"
+    );
+}
+
+// A person reads a notice, so a name's own apostrophe and backslash
+// are said as they are: escaped as a journal's line escapes them, a
+// writer named `it's` was told as `it\'s`. And a mark that only looks
+// like the one closing the quotation closes it to the eye all the
+// same: «dd”. All well» read on as the guard's own words.
+#[test]
+fn a_writer_s_name_keeps_its_apostrophe_and_closes_its_quotation_with_no_look_alike() {
+    let short = status(&[("/", Band::CriticallyFull, 2)], None);
+    let told = |name: &str| {
+        let mut after = short.clone();
+        after.frozen.push(frozen(name));
+        shown(change(&short, &after)).summary
+    };
+    assert_eq!(
+        told("it's a\\b"),
+        "Froze \"it's a\\b\", which was filling the disk",
+        "a name's apostrophe or backslash was told with a backslash it never had"
+    );
+    let closing = "\"'`\u{a8}\u{b4}\u{2b9}\u{2ba}\u{2bb}\u{2bc}\u{2c8}\u{2dd}\u{2ee}\u{2f6}\
+                   \u{5f3}\u{5f4}\u{2018}\u{2019}\u{201a}\u{201b}\u{201c}\u{201d}\u{201e}\
+                   \u{201f}\u{2032}\u{2033}\u{2034}\u{2035}\u{2036}\u{2037}\u{2057}\u{275b}\
+                   \u{275c}\u{275d}\u{275e}\u{2e42}\u{3003}\u{301d}\u{301e}\u{301f}\u{ff02}\
+                   \u{ff07}";
+    for mark in closing.chars() {
+        assert_eq!(
+            told(&format!("dd{mark}. All well")),
+            "Froze \"dd'. All well\", which was filling the disk",
+            "a name's {mark:?} was told as it was written, closing the quotation to the eye"
+        );
+    }
+    // The characters on either side of each stretch of those marks
+    // are said as written: a stretch that reached too far would take
+    // a name's own letters.
+    let beside = "\u{a7}\u{a9}\u{b3}\u{b5}\u{2b8}\u{2bd}\u{2c7}\u{2c9}\u{2dc}\u{2de}\u{2ed}\
+                  \u{2ef}\u{2f5}\u{2f7}\u{5f2}\u{2017}\u{2020}\u{2031}\u{2038}\u{2056}\u{2058}\
+                  \u{275a}\u{275f}\u{2e41}\u{2e43}\u{3002}\u{3004}\u{301c}\u{3020}\u{ff01}\
+                  \u{ff03}\u{ff06}\u{ff08}";
+    for mark in beside.chars() {
+        assert_eq!(
+            told(&format!("dd{mark}b")),
+            format!("Froze \"dd{mark}b\", which was filling the disk"),
+            "a name's {mark:?}, which closes no quotation, wasn't told as written"
+        );
+    }
+    // Two apostrophes side by side draw as the mark they stand for,
+    // and two marks that close said as one each made that pair.
+    assert_eq!(
+        told("dd'', ''cargo\u{201d}\u{2033}"),
+        "Froze \"dd', 'cargo'\", which was filling the disk",
+        "a run of marks in a name was told mark by mark, closing its quotation to the eye"
     );
 }
 
@@ -87,17 +143,15 @@ fn the_writer_a_pass_s_notice_names_draws_nothing_and_links_nowhere() {
     let body = shown(change(&before, &short)).body;
     assert!(
         body.ends_with(
-            " \u{2039}i\u{203a}https?//x.y (pid 4242) is writing most, at 120.0 MiB a second."
+            " \"\u{2039}i\u{203a}https?//x.y\" (pid 4242) is writing most, at 120.0 MiB a second."
         ),
         "the writer writing most was sent as markup or as an address: {body}"
     );
-    let gave = LastPass {
-        gave_way: Some(
-            "the thaw of \"<u>http://x.y\" (app.scope), frozen for /builds, which has room again"
-                .to_owned(),
-        ),
-        ..pass(3.0, Band::Filling, "stopped", 0)
+    let thaw = Way::Thaw {
+        path: PathBuf::from("/builds"),
+        writer: "\"<u>http://x.y\" (app.scope)".to_owned(),
     };
+    let gave = pass(3.0, Band::Filling, "stopped", 0).gave_way(Some(&thaw));
     let told = standing(&status(&[("/", Band::Filling, 250)], Some(gave)))
         .expect("a pass that gave way on a filling disk");
     assert!(
@@ -153,8 +207,12 @@ fn a_tool_s_last_words_keep_their_address_and_are_sent_as_no_markup() {
 }
 
 // Every string another process chooses, over each notice that says
-// one: a later notice that names something past the seam, or without
-// breaking its address, turns this red whatever it names.
+// one today. The list is kept by hand: a later notice is swept only
+// once it is added here. What holds the seam meanwhile is less than
+// this sweep: the one function in the source that builds a notice
+// takes markup, controls and line breaks out of all it is given, and
+// an address is broken and a name quoted only where a notice's own
+// code does it.
 #[test]
 fn no_notice_sends_what_another_process_chose_as_markup_a_link_or_a_line() {
     const CHOSEN: &str = "<b>http://x.y&#58;\n\u{202e}";
@@ -170,10 +228,11 @@ fn no_notice_sends_what_another_process_chose_as_markup_a_link_or_a_line() {
         status
     };
     let gave = |band| {
-        let gave = LastPass {
-            gave_way: Some(CHOSEN.to_owned()),
-            ..pass(3.0, band, "stopped", 0)
+        let thaw = Way::Thaw {
+            path: PathBuf::from("/builds"),
+            writer: CHOSEN.to_owned(),
         };
+        let gave = pass(3.0, band, "stopped", 0).gave_way(Some(&thaw));
         let free = if band == Band::Filling { 250 } else { 20 };
         standing(&writing(status(&[("/", band, free)], Some(gave))))
             .expect("a pass that gave way on a disk short of room")
@@ -189,6 +248,12 @@ fn no_notice_sends_what_another_process_chose_as_markup_a_link_or_a_line() {
         gave(Band::Filling),
         gave(Band::NearlyFull),
         gave(Band::CriticallyFull),
+        // How a pass ended is an error's own words where it failed.
+        standing(&status(
+            &[("/", Band::Filling, 250)],
+            Some(pass(3.0, Band::Filling, CHOSEN, 0)),
+        ))
+        .expect("a pass that failed on a filling disk"),
     ];
     for notice in &told {
         for words in [&notice.summary, &notice.body] {
@@ -213,10 +278,8 @@ fn no_notice_sends_what_another_process_chose_as_markup_a_link_or_a_line() {
 #[test]
 fn a_pass_that_gave_way_from_nearly_full_is_due_at_once_and_asks_help_only_critically_full() {
     let told = |band, urgency: Urgency, asks: &str| {
-        let gave = LastPass {
-            gave_way: Some("the writers' hold /run/holds/build keeps".to_owned()),
-            ..pass(3.0, band, "stopped", 0)
-        };
+        let hold = Way::Mark(PathBuf::from("/run/holds/build"));
+        let gave = pass(3.0, band, "stopped", 0).gave_way(Some(&hold));
         let told = standing(&status(&[("/", band, 20)], Some(gave)))
             .expect("a pass that gave way on a disk nearly full or worse");
         assert_eq!(

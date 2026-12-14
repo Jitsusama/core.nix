@@ -15,3 +15,7 @@ What `../cell.rs` keeps apart from itself:
   session held with one out of shape, as no record read here holds
   one, is handed to the cell's own road, where the networks judge a
   record's mission again, and makes the cell of one that says none.
+  After it, what a cell is answered by: the want's id, its raising,
+  its choices and that words are taken, said as its session's record
+  keeps them and named among what changes while a cell lives, and
+  the networks read again when an ask is raised anew.

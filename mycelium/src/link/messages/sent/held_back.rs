@@ -114,7 +114,11 @@ enum HeldBy {
     /// own keeps each in hand, so the record names it for the next,
     /// and one that moved nothing leaves the last record as it
     /// stood. Once a catch-up has judged all held, each still handed
-    /// is read as any ([`HeldBack::caught_up`]).
+    /// is read as any ([`HeldBack::caught_up`]), but the first of a
+    /// link that opens on a machine yet to say itself, which may yet
+    /// say a reach that holds it (`End::opens_unheard`): that one
+    /// leaves in hand as many as a hold may hold
+    /// ([`HeldBack::leave_in_hand`]).
     Handed,
     /// What was kept of it as this link held it, so judging it again
     /// reads no file.

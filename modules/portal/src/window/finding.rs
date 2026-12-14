@@ -656,6 +656,7 @@ impl<Out: Write> Window<Out> {
         match joined {
             Ok(joined) => {
                 self.join = join;
+                self.rejoins.made(Instant::now());
                 // What was last sought is his, not the cell's: `n`
                 // goes on with it on whichever screen he stands on.
                 joined.seeks_as(&self.joined);
@@ -669,8 +670,7 @@ impl<Out: Write> Window<Out> {
                 // Another cell is where his eyes are about to type.
                 self.names_the_cell(Instant::now());
                 self.sees();
-                self.went = None;
-                self.last = None;
+                (self.went, self.cut, self.last) = (None, None, None);
                 self.passed.clear();
                 self.shut.retain(|shut| *shut != self.cell.address);
                 // Every cell opens with the keys the window's, as a

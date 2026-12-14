@@ -98,7 +98,8 @@ is called by net's name everywhere the launcher says it, so it reads as
 drawer lead with what net read of it ([`src/net/told.rs`][told]): its
 temperature and what it's doing, or its power, with how it's heard
 after. One net can't reach says it isn't answering, and when it last
-read, so old figures never pass for now.
+read, so old figures never pass for now; so does every device while
+net's record is over three minutes old, since net has stopped asking.
 
 After each read the daemon records what moves in
 `$XDG_STATE_HOME/eero/history.sqlite`, beside the sealed session, and

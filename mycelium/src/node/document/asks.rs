@@ -1,0 +1,145 @@
+//! This node's answers to who asks it for a quest's record or one of
+//! its documents: a client of its own socket, the end of a link among
+//! them, and an asker that comes another way.
+
+use std::sync::Arc;
+
+use super::{NAMED_MOST, open};
+use crate::forage;
+use crate::node::{Processes, Shared, link_end};
+use crate::record::Session;
+use crate::store::Store;
+use crate::wire::{AskedBy, Document, Hypha, Reply, Response, View};
+
+impl<S: Store> Shared<S> {
+    /// The answer to a client of this node's own socket asking for the
+    /// quest `quest`, and its document `name` where it names one, the
+    /// log naming it as the kernel does: its process, its account and
+    /// its control group, which says what it was long after the
+    /// process is gone. The end of a link is such a client, and the
+    /// machine and session it says asked (`asked_by`) are written
+    /// beside it as its word ([`super::Documents::told_named`]), each cut to
+    /// one line of [`NAMED_MOST`] letters. Said by any asker that is
+    /// no link's end ([`Self::no_links_end_because`]) they are
+    /// dropped, so no session is written of as a link's end is, and
+    /// the log says why, once a minute as any line. They are for the
+    /// log alone: who is answered, and what, is the same with them and
+    /// without.
+    pub(in crate::node) async fn hypha(
+        &self,
+        quest: String,
+        name: Option<String>,
+        asked_by: Option<AskedBy>,
+    ) -> Reply {
+        let procs = match self.processes.kernel() {
+            Processes::Folder(procs) => Some(procs.as_path()),
+            _ => None,
+        };
+        let client = (self.client, self.client_user);
+        let asker = crate::take::told::Asker::of(client, procs, None).to_string();
+        let cut =
+            |said: &str| -> String { (forage::one_line(said).chars().take(NAMED_MOST)).collect() };
+        let unbelieved = match &asked_by {
+            Some(_) => self.no_links_end_because().await,
+            None => None,
+        };
+        if let Some(why) = &unbelieved {
+            let left = "names who asked, which this log leaves out";
+            (self.documents).told(format!("mycelium: {asker} {left}: {why}"));
+        }
+        let named = asked_by
+            .filter(|_| unbelieved.is_none())
+            .map(|AskedBy { machine, by }| AskedBy {
+                machine: cut(&machine),
+                by: cut(&by),
+            });
+        // A cell's view is of no quest, and the store isn't read for
+        // it.
+        if let Some(view @ (View::Cell | View::Cells)) = name.as_deref().and_then(View::named) {
+            let who = (asker.as_str(), named.as_ref());
+            return self.cells_asked(who, view, &quest).await;
+        }
+        let holding = quest.clone();
+        Arc::clone(&self.documents)
+            .asked_for_one((asker, named), quest, name)
+            .await
+            .map(|hypha| Response::Hypha(Box::new(self.held_by(&holding, hypha))))
+    }
+
+    /// `hypha`, this node's answer for the quest `quest`, with the
+    /// sessions this node knows work on that quest named in its open
+    /// view, where it holds one ([`open::holders`]): never of a quest
+    /// that keeps its documents home, since a session's own row says
+    /// its quest's title, so naming who works on one would name it.
+    fn held_by(&self, quest: &str, mut hypha: Hypha) -> Hypha {
+        if let Some(Document::Open(view)) = &mut hypha.document
+            && !view.home
+        {
+            let works_on = |session: &&Session| session.quest.as_deref() == Some(quest);
+            let inner = self.lock();
+            let sessions: Vec<&Session> = inner.state.each_session().filter(works_on).collect();
+            (view.holders, view.more) = open::holders(&sessions, view.more);
+        }
+        hypha
+    }
+
+    /// Why who asks is no end of a link, whose word of who asked the
+    /// log writes, in words its line can say, or nothing where it is
+    /// one. A link's end is a process of this node's own account that
+    /// is this node's own process, as the end of a link it dialled is;
+    /// or, where no person works and sessions run as an account of
+    /// their own, one that speaks for a link
+    /// ([`link_end::no_links_end_because`]), as the end of a link
+    /// another machine dialled does on a room. A session is neither,
+    /// so what it says of who asked is never written. It errs towards
+    /// no: where a person works a session runs as this node's account
+    /// and may shed every mark of what it is, so the end SSH started
+    /// there is believed no more than it, nor is any asker but this
+    /// node's own process on a machine whose kernel proves no link's
+    /// end, as a Mac. Only an
+    /// asker on a room is judged, so an ask elsewhere waits on nothing
+    /// for it.
+    async fn no_links_end_because(&self) -> Option<String> {
+        if self.client_user != Some(rustix::process::geteuid().as_raw()) {
+            return Some("it is no process of this node's account".to_owned());
+        }
+        let own = std::process::id();
+        if (self.client).is_some_and(|pid| u32::try_from(pid) == Ok(own)) {
+            return None;
+        }
+        if !self.processes.is_unattended() {
+            let why = "a person works here, where only this node's own process is believed";
+            return Some(why.to_owned());
+        }
+        if !self.starts_apart {
+            let why = "sessions here run as this node's account, so any could say it";
+            return Some(why.to_owned());
+        }
+        let Ok((_, claims)) = self.judged().await else {
+            return Some("it couldn't be judged".to_owned());
+        };
+        let (client, began) = (self.client, self.client_started);
+        link_end::no_links_end_because(client, began, &claims, &self.processes)
+    }
+
+    /// The document `name` of the quest `quest`, as `asker` asked this
+    /// node for it by a way other than its own socket: every term a
+    /// document is sent on is held in [`super::Documents::asked`], behind
+    /// this and [`Self::hypha`] alike.
+    ///
+    /// # Errors
+    ///
+    /// As [`super::Documents::asked`].
+    pub(in crate::node) async fn document(
+        &self,
+        asker: String,
+        quest: String,
+        name: String,
+    ) -> Result<Hypha, String> {
+        let holding = quest.clone();
+        Arc::clone(&self.documents)
+            .asked(asker, quest, Some(name))
+            .await
+            .map(|hypha| self.held_by(&holding, hypha))
+    }
+}

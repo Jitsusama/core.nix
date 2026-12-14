@@ -116,7 +116,7 @@ pub(super) enum Gift {
     Write,
     /// For a session there: to write its record, sent what a reader
     /// is, where it wasn't given it whole before.
-    Seat,
+    Session,
     /// Only to read, taking back the writing it was given, and the
     /// attachments it was given whole.
     Read,

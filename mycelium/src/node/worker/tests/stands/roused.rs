@@ -456,7 +456,7 @@ async fn a_line_settled_for_one_session_is_still_owed_another_in_the_node_starte
     let mark = beside[0].with_extension("kept");
     fs::remove_file(&mark).expect("its node's mark is taken away");
     shared.read_sessions();
-    let both = lands(&shared, &sent(1_000, &["@3WRKR5", "@SEAT0"])).await;
+    let both = lands(&shared, &sent(1_000, &["@3WRKR5", "@HELD0"])).await;
     assert_eq!(woken_for(&wake), Some(both.clone()));
     assert!(!beside[0].exists(), "a seat with no mark is woken");
     fs::remove_file(&wake).expect("the wake is taken");
@@ -525,7 +525,7 @@ async fn a_session_a_short_reading_left_out_keeps_what_it_is_owed() {
     let kept_as = beside[0].with_extension("kept");
     fs::remove_file(&kept_as).expect("its node's mark is taken away");
     shared.read_sessions();
-    lands(&shared, &line(6, "@SEAT0", "question")).await;
+    lands(&shared, &line(6, "@HELD0", "question")).await;
     let said = (shared.store.presences().into_iter()).find(|one| one.session == "07s0");
     let said = (*said.expect("its park stands").body).clone();
     let gone = shared.store.remove_own_presence("07s0");
@@ -558,7 +558,7 @@ async fn a_session_owed_more_lines_than_are_kept_is_owed_the_newest_and_keeps_it
     shared.read_sessions();
     let mut sent = vec![lands(&shared, &line(0, "@3WRKR5", "question")).await];
     tokio::time::advance(Duration::from_millis(1)).await;
-    lands(&shared, &line(100, "@SEAT0", "question")).await;
+    lands(&shared, &line(100, "@HELD0", "question")).await;
     tokio::time::advance(Duration::from_millis(1)).await;
     for n in 1..65 {
         sent.push(lands(&shared, &line(n, "@3WRKR5", "question")).await);
