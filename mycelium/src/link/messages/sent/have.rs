@@ -44,7 +44,7 @@ pub(in crate::link) const HAVE_LARGEST: usize = 48 << 20;
 /// One left unnamed is, to the other end, one that ended, until a
 /// presence of it says otherwise: what an earlier link kept of it
 /// there is let go with its leases and written among the gone, or
-/// has its end held [`ENDS_AFTER`] where the other end is a worker's
+/// has its end held [`PRESENTS_WITHIN`] where the other end is a worker's
 /// home node, and is kept anew as the presence comes. So the
 /// shortest ids are the ones named, each as long as it is counted,
 /// and of ids as long the first ([`shortest_that_fit`]): no fewer
@@ -68,7 +68,7 @@ pub(in crate::link) const HAVE_LARGEST: usize = 48 << 20;
 /// tells it few too, and those left keep their place until it tells
 /// of them.
 ///
-/// [`ENDS_AFTER`]: crate::link::presence::heard::ended::ENDS_AFTER
+/// [`PRESENTS_WITHIN`]: crate::link::presence::heard::ended::PRESENTS_WITHIN
 pub(in crate::link) const LIVING_LARGEST: usize = 8 << 20;
 
 /// How far back a link to `machine` reaches for messages, in milliseconds

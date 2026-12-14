@@ -4,8 +4,9 @@
 //! here, that another machine's link keeps saying lives there is one
 //! session held twice, and nothing said so. The store refuses that
 //! word, and the end holds it among its unkept; one refused past the
-//! while a link waits on a word moving between machines (45 seconds,
-//! longer than the carries measured so far took, no bound on one), whose
+//! while a link waits on a word moving between machines (106 seconds,
+//! as long as the first machine's end may be held, no bound on a
+//! carry), whose
 //! body says the session lives there, is said to this machine's node,
 //! as a set, each time the set changes. A refusal is also every carry
 //! still on its way, so a word refused for less is none. These tests
@@ -21,7 +22,7 @@ type Heard = mpsc::UnboundedReceiver<(tokio::time::Instant, Value)>;
 /// The while a link waits on a refused word moving between machines,
 /// as it is ruled, spelt here so these tests name nothing that came
 /// with it.
-const MOVES: Duration = Duration::from_secs(45);
+const MOVES: Duration = Duration::from_secs(106);
 
 /// A node at `socket` that takes a link's asks, as kestrel's does,
 /// and tells each line that link writes it after, with when it came.

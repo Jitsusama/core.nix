@@ -9,9 +9,9 @@
 //! the other crosses this node. Never a peer's to another peer, which
 //! link each other themselves, and never a stub again, so a stub is one
 //! hop. A stub told stands a while after the link that carried its
-//! session drops, and as long again from a link let in with its
-//! machine since ([`lapses_at`]), so a link back within that leaves
-//! the session standing wherever its stub was told.
+//! session drops ([`STANDS`]), so a link back in time, whose sessions
+//! say their presence again, leaves each standing wherever its stub
+//! was told.
 //!
 //! A stub says only who the session is, built field by field, so nothing
 //! added to a presence later crosses unasked: its id, the addresses this
@@ -162,11 +162,10 @@ pub struct Told {
     /// The machines no stub was told of as ones the link told links
     /// itself, each with a stub made here ([`Spared`]).
     pub linked: BTreeSet<String>,
-    /// Each stub that stands with no link carrying its session: since
-    /// when its machine is out of reach, that machine, and until when
-    /// the stub stands, which is asked again before what was chosen
-    /// is told again unchosen ([`Chosen`]).
-    stood: Vec<(i64, String, i64)>,
+    /// Since when the machine of each stub that stands with no link
+    /// carrying its session is out of reach, which is read again
+    /// before what was chosen is told again unchosen ([`Chosen`]).
+    stood: Vec<i64>,
 }
 
 /// The stub of each presence of a reading, in the reading's order: none
@@ -359,12 +358,7 @@ const MADE_STANDS: Duration = Duration::from_secs(15);
 /// chosen. With them, the number of the making they first were as
 /// they are ([`Kept::numbered`]): while it stands, nothing a link's
 /// are chosen by has moved in them.
-fn made(
-    reading: &Reading,
-    now: i64,
-    linked: impl Fn(&str) -> Option<i64>,
-    home: impl Fn(&str, &str) -> bool,
-) -> (Arc<Made>, u64) {
+fn made(reading: &Reading, now: i64, home: impl Fn(&str, &str) -> bool) -> (Arc<Made>, u64) {
     KEPT.with_borrow_mut(|kept| {
         if let Some((id, at, made)) = &kept.read
             && *id == reading.id
@@ -372,7 +366,7 @@ fn made(
         {
             return (Arc::clone(made), kept.number);
         }
-        let made = Arc::new(make(&reading.presences, &mut kept.stubs, now, linked, home));
+        let made = Arc::new(make(&reading.presences, &mut kept.stubs, now, home));
         kept.read = Some((reading.id, Instant::now(), Arc::clone(&made)));
         kept.numbered(&reading.presences, &made);
         (made, kept.number)
@@ -389,8 +383,7 @@ fn made(
 /// of its session in `before` says is that stub too, and `before` then
 /// holds each made. Of one session held on two machines `before` holds
 /// the stub last made, so one of the two is made anew at each making,
-/// as one was before any was kept. When a link was last let in with a machine is asked of
-/// `linked` once a machine, and only of one whose own hold is spent.
+/// as one was before any was kept.
 /// Whether a quest is kept home from a room is asked of `home`, by
 /// the id a session says it works on ([`quest_of`]) and the machine
 /// the session lives on: a worker's stub of such a session says no
@@ -399,17 +392,15 @@ fn make(
     presences: &[Presence],
     before: &mut Before,
     now: i64,
-    linked: impl Fn(&str) -> Option<i64>,
     home: impl Fn(&str, &str) -> bool,
 ) -> Made {
     before.making += 1;
     let held = held_by(presences, now, before);
-    let linked = asked_once(linked);
     let mut made: Made = Vec::with_capacity(presences.len());
     let mut anew: Vec<(&str, Was)> = Vec::new();
     let mut stood: Vec<&str> = Vec::new();
     for presence in presences {
-        let told = living(presence, now, &linked) && presence.body.get(RELAYED_FROM).is_none();
+        let told = living(presence, now) && presence.body.get(RELAYED_FROM).is_none();
         let Some(machine) = presence.elsewhere.as_deref().filter(|_| told) else {
             made.push(None);
             continue;
@@ -881,8 +872,7 @@ pub fn out_of_reach(presences: &[Presence]) -> BTreeSet<&str> {
 /// What `there` is told of `reading`'s sessions at `now`, in
 /// milliseconds since the epoch, as [`chosen`] says, each stub the one
 /// every link of its kind, a worker's or not, is told of that reading
-/// ([`made`]). `linked` says when a link was last let in with a
-/// machine, in the same measure, and `home` whether a quest, by its
+/// ([`made`]). `home` says whether a quest, by its
 /// id, is kept home from a room that is told of a session on it
 /// living on a machine, by its name ([`make`]).
 ///
@@ -895,14 +885,13 @@ pub fn chosen_for(
     there: There<'_>,
     is_worker: impl Fn(&str) -> bool,
     told_before: impl Fn(&str) -> bool,
-    (linked, home): (impl Fn(&str) -> Option<i64>, impl Fn(&str, &str) -> bool),
+    home: impl Fn(&str, &str) -> bool,
     now: i64,
     kept: &mut Chosen,
 ) -> Told {
-    let (made, number) = made(reading, now, &linked, home);
-    let linked = asked_once(linked);
+    let (made, number) = made(reading, now, home);
     if let Some(choice) = &kept.0
-        && choice.stands(number, there, &is_worker, &linked, now)
+        && choice.stands(number, there, &is_worker, now)
     {
         return choice.told.clone();
     }
@@ -922,7 +911,6 @@ pub fn chosen_for(
         there,
         is_worker,
         told_before,
-        &linked,
         now,
     );
     // One that told of a stub standing no longer is chosen again:
@@ -948,11 +936,11 @@ pub fn told_of(
     there: There<'_>,
     is_worker: impl Fn(&str) -> bool,
     told_before: impl Fn(&str) -> bool,
-    held: (impl Fn(&str) -> Option<i64>, impl Fn(&str, &str) -> bool),
+    home: impl Fn(&str, &str) -> bool,
     now: i64,
 ) -> Told {
     let mut kept = Chosen::default();
-    chosen_for(reading, there, is_worker, told_before, held, now, &mut kept)
+    chosen_for(reading, there, is_worker, told_before, home, now, &mut kept)
 }
 
 /// The stubs last chosen for a link, which the link keeps and is
@@ -999,8 +987,8 @@ impl Choice {
     /// `now`, would be these: the making is the one these were chosen
     /// from, `there` is as it was, each machine asked of is a worker
     /// or none as `is_worker` said then, and each stub that stood with
-    /// no link carrying its session stands until when it did, by
-    /// `linked` ([`stands_until`]). Nothing else chooses them but
+    /// no link carrying its session stands still
+    /// ([`stands_until`]). Nothing else chooses them but
     /// which sessions the link was told of ([`Chosen::forget`]): one
     /// out of reach that the link holds no stub of is left out at any
     /// time, and one that stood no longer was never kept.
@@ -1009,7 +997,6 @@ impl Choice {
         made: u64,
         there: There<'_>,
         is_worker: &impl Fn(&str) -> bool,
-        linked: &impl Fn(&str) -> Option<i64>,
         now: i64,
     ) -> bool {
         let there_stands = self.name == there.name
@@ -1022,9 +1009,7 @@ impl Choice {
         self.made == made
             && there_stands
             && workers.all(|(machine, worker)| is_worker(machine) == *worker)
-            && stood.all(|(since, machine, until)| {
-                stands_until(*since, machine, now, linked) == Some(*until)
-            })
+            && stood.all(|since| stands_until(*since, now).is_some())
     }
 }
 
@@ -1039,8 +1024,7 @@ pub fn told(
     told_before: impl Fn(&str) -> bool,
 ) -> Told {
     let now = super::now();
-    let made =
-        KEPT.with_borrow_mut(|kept| make(presences, &mut kept.stubs, now, |_| None, |_, _| false));
+    let made = KEPT.with_borrow_mut(|kept| make(presences, &mut kept.stubs, now, |_, _| false));
     let there = There {
         name: there,
         worker,
@@ -1048,14 +1032,7 @@ pub fn told(
         links: &BTreeSet::new(),
         held: &BTreeSet::new(),
     };
-    chosen(
-        (presences, &made),
-        there,
-        is_worker,
-        told_before,
-        |_| None,
-        now,
-    )
+    chosen((presences, &made), there, is_worker, told_before, now)
 }
 
 /// What `there`, a link to a worker or not, is told of `presences` at
@@ -1078,9 +1055,8 @@ pub fn told(
 ///
 /// One no link carries now, its machine out of reach, is told only
 /// where `told_before` says `there` holds its stub already, and only
-/// until [`lapses_at`], `linked` saying when a link was last let in
-/// with its machine: a link that drops and comes back inside the
-/// hold, as a worker's node replaced as it runs has its do, then ends
+/// until [`lapses_at`]: a link that drops and comes back inside
+/// [`LINKS_WITHIN`], as a worker's node replaced as it runs has its do, then ends
 /// no session and begins none anew at the machines told of it. One new
 /// to `there` has no stub to stand, so it waits for the session's
 /// presence, and a session that went with its machine reads as living
@@ -1108,12 +1084,10 @@ fn chosen(
     there: There<'_>,
     is_worker: impl Fn(&str) -> bool,
     told_before: impl Fn(&str) -> bool,
-    linked: impl Fn(&str) -> Option<i64>,
     now: i64,
 ) -> Told {
     let (mut lapses, mut ended): (Option<i64>, usize) = (None, 0);
     let mut stood = Vec::new();
-    let linked = asked_once(linked);
     let carried: HashSet<&str> = presences
         .iter()
         .zip(made)
@@ -1127,22 +1101,19 @@ fn chosen(
             let machine = presence.elsewhere.as_deref()?;
             let new = !told_before(&presence.session);
             // Judged before its stub is taken: a reading made since
-            // the hold was spent, or before a link was let in that
-            // would hold it on, has none of it, and it ends here all
-            // the same, counted, and brings no look.
+            // the hold was spent has none of it, and it ends here
+            // all the same, counted, and brings no look.
             if let Some(since) = presence.unreachable_since {
                 if new || machine == there.name || carried.contains(presence.session.as_str()) {
                     return None;
                 }
-                let stands = stub
-                    .as_ref()
-                    .and_then(|_| stands_until(since, machine, now, &linked));
+                let stands = stub.as_ref().and_then(|_| stands_until(since, now));
                 let Some(until) = stands else {
                     ended += 1;
                     return None;
                 };
                 lapses = Some(lapses.map_or(until, |first| first.min(until)));
-                stood.push((since, machine.to_owned(), until));
+                stood.push(since);
             }
             let stub = stub.as_ref()?;
             Some((new, is_worker(machine), machine, presence, stub))
@@ -1208,96 +1179,65 @@ fn chosen(
     told
 }
 
-/// What `linked` says of each machine, asked once a machine: it reads
-/// the store, and a machine out of reach may carry many sessions.
-fn asked_once(linked: impl Fn(&str) -> Option<i64>) -> impl Fn(&str) -> Option<i64> {
-    let asked: RefCell<HashMap<String, Option<i64>>> = RefCell::default();
-    move |machine| {
-        let known = asked.borrow().get(machine).copied();
-        known.unwrap_or_else(|| {
-            let at = linked(machine);
-            asked.borrow_mut().insert(machine.to_owned(), at);
-            at
-        })
-    }
-}
-
 /// Whether `presence` lives and a link carries it at `now`, or a stub
 /// of it told still stands ([`stands_until`]): never one whose own
 /// word says it ended ([`super::says_ended`]), since a stub holds no
 /// `ended` and reads where it lands as a session there to send to.
-fn living(presence: &Presence, now: i64, linked: impl Fn(&str) -> Option<i64>) -> bool {
+fn living(presence: &Presence, now: i64) -> bool {
     presence.lives
         && !super::says_ended(&presence.body)
-        && presence.unreachable_since.is_none_or(|since| {
-            let machine = presence.elsewhere.as_deref().unwrap_or_default();
-            stands_until(since, machine, now, linked).is_some()
-        })
+        && (presence.unreachable_since).is_none_or(|since| stands_until(since, now).is_some())
 }
 
-/// Until when a stub told of a session of `machine`, out of reach since
-/// `since`, stands at `now`, or none where it stands no longer
+/// Until when a stub told of a session out of reach since `since`
+/// stands at `now`, or none where it stands no longer
 /// ([`lapses_at`]). A mark dated more than a look ahead of `now`, as
 /// a clock stepped back leaves one, stands for nothing: it would stand
 /// for as long as the clock was behind and the hold besides. One a
 /// moment ahead stands, since a node dates each of several drops in one
-/// millisecond a millisecond on. `linked` is asked when a
-/// link was last let in with `machine` only once the hold from the
-/// drop is spent, since it reads the store, so the answer may be that
-/// hold's end where a link back has since made it later: whoever looks
-/// again by it then learns the later one. Nor is it asked once no link
-/// back could hold the stub on, so a machine long gone costs no read.
-fn stands_until(
-    since: i64,
-    machine: &str,
-    now: i64,
-    linked: impl Fn(&str) -> Option<i64>,
-) -> Option<i64> {
+/// millisecond a millisecond on.
+fn stands_until(since: i64, now: i64) -> Option<i64> {
     let look = i64::try_from(super::LOOK_EVERY.as_millis()).unwrap_or(i64::MAX);
     if since > now.saturating_add(look) {
         return None;
     }
-    let dropped = lapses_at(since, None);
-    if now < dropped {
-        return Some(dropped);
-    }
-    if now >= lapses_at(since, Some(i64::MAX)) {
-        return None;
-    }
-    let until = lapses_at(since, linked(machine));
+    let until = lapses_at(since);
     (now < until).then_some(until)
 }
 
+/// How long a link with a machine out of reach has to come back for
+/// the stubs told of its sessions to stand through it: as long as
+/// each session then has to say its presence.
+const LINKS_WITHIN: Duration = super::PRESENTS_WITHIN;
+
+/// How long a stub told of a session stands once its machine is out
+/// of reach: [`LINKS_WITHIN`] for a link with the machine to come
+/// back, the [`super::PRESENTS_WITHIN`] a home node then holds each
+/// session that link's `Have` leaves unnamed, and two looks, since
+/// that node lets go at the look after of one that hasn't said its
+/// presence again: a look comes a second after the last ended, so a
+/// longer one lets go that much later. A stub of a session whose
+/// machine is back in time, by a link that then stands, ends with
+/// the record and never before it, and one that says its presence
+/// again stands wherever its stub was told, as it does at home. One
+/// back later, or back in time by a link that drops and is made
+/// again past it, has its sessions held at home from the later
+/// link's Have: they end where their stubs were told, and begin
+/// again as each says its presence. It is counted from the mark alone, which
+/// stays however often the link drops and returns: no end told a
+/// stub hears of a link's return, so no stub stands past this though
+/// its machine links again and again and never says its sessions.
+/// A session whose node never answers, or whose link never returns,
+/// reads as living this long where its stub was told, and what is
+/// sent to it there waits that much longer for its refusal.
+pub(super) const STANDS: Duration = LINKS_WITHIN
+    .saturating_add(super::PRESENTS_WITHIN)
+    .saturating_add(super::LOOK_EVERY.saturating_mul(2));
+
 /// When a stub told of a session out of reach since `since` stops
-/// standing, both in milliseconds since the epoch: as long after as a
-/// home node holds a worker's word that a session ended
-/// ([`super::ENDS_AFTER`]), which was sized by how long a worker's node
-/// replaced as it runs is without its sessions. Where a link was let in
-/// with its machine since, at `linked`, it is counted from then, and
-/// two looks more: a home node holds each session such a link leaves
-/// unnamed that long from its `Have`, and lets go at the look after of
-/// one that hasn't said its presence again, so the stub ends with the
-/// record and never before it, while that node's looks take under a
-/// second: a look comes a second after the last ended, so a longer
-/// one lets go that much later. A node back inside the hold then has
-/// its sessions' next try inside it wherever their stubs were told, as
-/// it has at home. One back later has its sessions end where their
-/// stubs were told, and begin again as each says its presence. The
-/// mark of its first drop stays however often its link drops again, so
-/// a link let in once the drop's own hold is spent counts as let in at
-/// that hold's end: no stub stands past twice the hold and two looks
-/// from its drop, though its machine links again and again and never
-/// says its sessions.
-fn lapses_at(since: i64, linked: Option<i64>) -> i64 {
-    let held = i64::try_from(super::ENDS_AFTER.as_millis()).unwrap_or(i64::MAX);
-    let dropped = since.saturating_add(held);
-    match linked.filter(|at| *at > since) {
-        Some(at) => {
-            let looks = i64::try_from((super::LOOK_EVERY * 2).as_millis()).unwrap_or(i64::MAX);
-            at.min(dropped).saturating_add(held).saturating_add(looks)
-        }
-        None => dropped,
-    }
+/// standing, both in milliseconds since the epoch: [`STANDS`] after.
+fn lapses_at(since: i64) -> i64 {
+    since.saturating_add(i64::try_from(STANDS.as_millis()).unwrap_or(i64::MAX))
 }
 
 /// How many sessions standing go by each address, upper case, as
@@ -1601,14 +1541,7 @@ mod tests {
                 links: &unlinked,
                 held: &unlinked,
             };
-            told_of(
-                &reading,
-                there,
-                workers,
-                |_| false,
-                (|_| None, |_, _| false),
-                0,
-            )
+            told_of(&reading, there, workers, |_| false, |_, _| false, 0)
         };
         assert!(
             Arc::ptr_eq(
@@ -1637,14 +1570,7 @@ mod tests {
                 links: &unlinked,
                 held: &unlinked,
             };
-            let told = told_of(
-                &twins,
-                there,
-                workers,
-                |_| false,
-                (|_| None, |_, _| false),
-                0,
-            );
+            let told = told_of(&twins, there, workers, |_| false, |_, _| false, 0);
             told.stubs["twin"][RELAYED_FROM].clone()
         };
         assert_eq!(from("wren"), "kestrel", "wren is told kestrel's");
@@ -1660,14 +1586,7 @@ mod tests {
             links: &BTreeSet::new(),
             held: &BTreeSet::new(),
         };
-        told_of(
-            reading,
-            there,
-            workers,
-            |_| true,
-            (|_| None, |_, _| false),
-            0,
-        )
+        told_of(reading, there, workers, |_| true, |_, _| false, 0)
     }
 
     #[test]
@@ -1944,7 +1863,7 @@ mod tests {
         };
         let presences = [
             marked("k1", "kestrel", now - 1_000),
-            marked("k2", "kestrel", now - 60_000),
+            marked("k2", "kestrel", now - 150_000),
             marked("k3", "kestrel", now + 60_000),
             lane("k4", "tern", &[]),
             marked("k4", "kestrel", now - 1_000),
@@ -2471,8 +2390,8 @@ mod tests {
                 ..lane(&format!("w{n:03}"), "wren", &[&format!("W{n:03}")])
             })
             .collect();
-        let made = KEPT
-            .with_borrow_mut(|kept| make(&presences, &mut kept.stubs, now, |_| None, |_, _| false));
+        let made =
+            KEPT.with_borrow_mut(|kept| make(&presences, &mut kept.stubs, now, |_, _| false));
         let links = BTreeSet::from(["wren".to_owned()]);
         let kestrel = There {
             name: "kestrel",
@@ -2488,7 +2407,6 @@ mod tests {
             kestrel,
             workers,
             |session| session != last,
-            |_| None,
             now,
         );
 
@@ -2606,8 +2524,8 @@ mod tests {
             lane("w1", "wren", &["W1W1W1"]),
             lane("t1", "tern", &["T1T1T1"]),
         ];
-        let made = KEPT
-            .with_borrow_mut(|kept| make(&presences, &mut kept.stubs, now, |_| None, |_, _| false));
+        let made =
+            KEPT.with_borrow_mut(|kept| make(&presences, &mut kept.stubs, now, |_, _| false));
         let to_kestrel = |links: &BTreeSet<String>, held: &BTreeSet<String>| {
             let kestrel = There {
                 name: "kestrel",
@@ -2616,14 +2534,7 @@ mod tests {
                 links,
                 held,
             };
-            let told = chosen(
-                (&presences, &made),
-                kestrel,
-                workers,
-                |_| false,
-                |_| None,
-                now,
-            );
+            let told = chosen((&presences, &made), kestrel, workers, |_| false, now);
             (told.stubs.into_keys().collect::<Vec<_>>(), told.linked)
         };
         let (none, wren) = (BTreeSet::new(), machines(&["wren"]));

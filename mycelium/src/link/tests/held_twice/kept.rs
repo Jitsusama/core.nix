@@ -22,7 +22,7 @@ const MOST: usize = 64;
 /// The while an end holds a refused word before it is held twice, as
 /// it is ruled, spelt here so these tests name nothing that came
 /// with it.
-const MOVES: Duration = Duration::from_secs(45);
+const MOVES: Duration = Duration::from_secs(106);
 
 /// `count` session ids that sort as they are numbered, so the least
 /// [`MOST`] of any count are the first [`MOST`] numbered, and those
