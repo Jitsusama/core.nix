@@ -199,6 +199,7 @@ mod unattended;
 mod unbegun;
 mod uncounted;
 mod waiting_here;
+mod watches;
 mod weighed;
 use weighed::{Ask, Owing};
 mod worker;
@@ -26106,7 +26107,7 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
             return;
         }
         if let Ok(Request::Watch { groups, recent }) = request {
-            keep_watching(&shared, groups.as_ref(), recent, lines, writing).await;
+            watches::keep_watching(&shared, groups.as_ref(), recent, lines, writing).await;
             return;
         }
         if say_asked(&shared, request, &mut writing).await.is_err() {
@@ -27424,39 +27425,6 @@ async fn lent_on(
             _ = lines.next_line() => return Handed::Ended,
         }
     }
-}
-
-/// Send a watch's client the whole state, then each change, until it
-/// says anything more, hangs up or falls too far behind.
-async fn keep_watching<S: Store>(
-    shared: &Shared<S>,
-    groups: Option<&Pattern>,
-    recent: usize,
-    mut lines: tokio::io::Lines<BufReader<tokio::net::unix::OwnedReadHalf>>,
-    mut writing: tokio::net::unix::OwnedWriteHalf,
-) {
-    if write(&mut writing, &Reply::Ok(Response::Watching))
-        .await
-        .is_err()
-    {
-        return;
-    }
-    let (id, mut events) = shared.watch(groups, recent);
-    loop {
-        tokio::select! {
-            event = events.recv() => {
-                let Some(event) = event else { break };
-                let written = tokio::time::timeout(WATCH_PATIENCE, write(&mut writing, &event)).await;
-                if !matches!(written, Ok(Ok(()))) {
-                    break;
-                }
-            }
-            // A watch's client says nothing more; anything it does send,
-            // or its hanging up, ends the watch.
-            _ = lines.next_line() => break,
-        }
-    }
-    shared.unwatch(id);
 }
 
 /// Tells an asker whether a dial of `machine` has its turn
