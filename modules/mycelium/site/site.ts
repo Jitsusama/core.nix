@@ -19,6 +19,7 @@ import { atClosest, stayed, walkedOn } from "./follow.ts";
 import { writeFoot, writeNear } from "./footing.ts";
 import { Gestures } from "./gestures.ts";
 import { Glide } from "./glide.ts";
+import { actedOn, LET_GO, Pointer } from "./held.ts";
 import type { Now } from "./model.ts";
 import { Outlining } from "./outlining.ts";
 import { element, frameOf, mapParts, markAt, windowChanges } from "./page.ts";
@@ -29,7 +30,7 @@ import { Scale, stepBy } from "./scale.ts";
 import { Stage } from "./stage.ts";
 import { type View, viewOf } from "./view.ts";
 import { type Reached, type Step, walked, wayOf } from "./walk.ts";
-import { needing, restOf, type Web, webOf } from "./web.ts";
+import { needing, type Web, webOf } from "./web.ts";
 import { Work } from "./work.ts";
 
 const root = document.documentElement;
@@ -47,10 +48,10 @@ const stage = new Stage(mapParts(map, hung));
 
 let now: Now | undefined;
 let web: Web | undefined;
-// The cell the keys are on, and whether a hand has put them anywhere yet: until one does
-// they rest on the cell most worth a look.
+// The cell the keys hold, none until a key or a press takes one and none once Escape lets
+// it go, and the pointer, whose mark is drawn as theirs while it is on one (held.ts).
 let cursor: string | null = null;
-let put = false;
+const pointer = new Pointer(map, () => draw());
 // The cell opened.
 let open: string | null = null;
 // What the page last had to say of an act, kept at the foot until the next.
@@ -98,9 +99,9 @@ function say(words: string): void {
 /** The marks a find has found, or none while nothing is being found. */
 const foundOf = (): Set<string> | null => (web === undefined ? null : finder.found(web));
 
-/** The mark the keys are on as last drawn, where a person can see it there. */
-const inSight = (): Reached | undefined =>
-  stage.walked.find((each) => each.id === cursor && each.unseen !== true);
+/** The mark `id`, else the one a key acts on, as last drawn, where a person can see it there. */
+const inSight = (id = actedOn(pointer.on, cursor, web)): Reached | undefined =>
+  stage.walked.find((each) => each.id === id && each.unseen !== true);
 
 /** Draws the map as it stands, `settled` once the view has come to rest. */
 function drawWeb(settled: boolean): void {
@@ -108,7 +109,8 @@ function drawWeb(settled: boolean): void {
   if (web === undefined || places === undefined || frame === undefined) {
     return;
   }
-  stage.draw({ web, places, frame, view: glide.view, open, cursor, found: foundOf(), settled });
+  const scene = { web, places, frame, view: glide.view, open, found: foundOf(), settled };
+  stage.draw({ ...scene, cursor: pointer.shown(cursor) });
   map.dataset["state"] = settled ? "settled" : "gliding";
   map.dataset["marks"] = String(stage.shown.size);
   // The foot's words for the view, and the scale of its steps at the map's edge, which a
@@ -134,9 +136,7 @@ function draw(arrived = false): void {
     open = null;
     follows();
   }
-  if (!put || cursor === null || !places.has(cursor)) {
-    cursor = open ?? restOf(web);
-  }
+  cursor = cursor !== null && places.has(cursor) ? cursor : open;
   if (outlined()) {
     outlining.draw({ now, web, query: finder.query });
     return;
@@ -144,7 +144,7 @@ function draw(arrived = false): void {
   // The view follows the keys (follow.ts) where they have just `arrived` out of sight, and
   // where a reading or a resized window took their mark out of it: never where his hands
   // did, nor while it glides, when a reading would aim again a view a hand has since moved.
-  const seen = arrived || !(glide.moving || inSight() === undefined);
+  const seen = arrived || !(glide.moving || inSight(cursor) === undefined);
   owed ||= glide.moving && !arrived;
   const followed = seen && hands.hold(cursor);
   if (!(followed || glide.moving)) {
@@ -185,7 +185,6 @@ function follows(): void {
 function openCell(id: string | null): void {
   if (id !== null) {
     cursor = id;
-    put = true;
   }
   // What the foot last said was of the view before: it goes with the reason for it.
   say("");
@@ -252,24 +251,32 @@ function showOutline(shown: boolean): void {
  */
 function walk(key: string): void {
   const heading = wayOf(key);
-  if (heading === undefined || cursor === null || web === undefined) {
+  const resting = (pointer.on ?? cursor) === null;
+  const from = pointer.taken(cursor, web);
+  if (heading === undefined || from === null || web === undefined) {
     return;
   }
-  const to = (open === null ? walkedOn : walked)(key, cursor, stage.walked, last);
+  // With no cell held the key takes the one the page rests on, and the next walks from it.
+  const to = resting ? from : (open === null ? walkedOn : walked)(key, from, stage.walked, last);
   if (to === null) {
-    say(stayed(heading, web.marks.get(cursor)?.cell?.short ?? "a cell that has ended", note));
-    return;
+    note = stayed(heading, web.marks.get(from)?.cell?.short ?? "a cell that has ended", note);
+  } else {
+    [last, note] = [resting ? undefined : { key, from, to }, ""];
   }
-  last = { key, from: cursor, to };
-  cursor = to;
-  put = true;
-  note = "";
-  draw(true);
+  cursor = to ?? from;
+  draw(to !== null);
 }
 
-/** Opens the cell the cursor is on, or shuts it when it is the one open. */
+/** Opens the cell a key acts on (held.ts), or shuts it when it is the one open. */
 function press(): void {
-  openCell(cursor === open ? null : cursor);
+  const on = pointer.taken(cursor, web);
+  openCell(on === open ? null : on);
+}
+
+/** Lets go of the cell the keys hold, and says so: nothing is ringed, named whole or lit. */
+function letGo(): void {
+  [cursor, last, note] = [null, undefined, LET_GO];
+  draw();
 }
 
 /** Steps back out of the cell that is open. */
@@ -278,9 +285,9 @@ function stepOut(): void {
 }
 
 /**
- * Goes a step `closer` about the keys' mark, where in sight, or one back out, each to the
- * next of the view's stops (scale.ts), or says why not, and gives the map the keys, but
- * where the scale `kept` them; the scale says `by` how much, where it is to another stop.
+ * Goes a step `closer` about the mark a key acts on, where in sight, or one back out, each
+ * to the next of the view's stops (scale.ts), or says why not, and gives the map the keys,
+ * but where the scale `kept` them; the scale says `by` how much, where it is to another stop.
  */
 function nearer(closer = true, kept = false, by = stepBy(hands.view.z, closer)): void {
   // A step lets go of what the foot last said; one the closest view, or an opened cell,
@@ -341,7 +348,6 @@ const finder = new Finder(
       }
       if (first !== undefined) {
         cursor = first;
-        put = true;
       }
       draw(first !== undefined);
     },
@@ -386,8 +392,8 @@ const onMap: Actions = {
     () => hands.closer,
     () => nearer(false),
   ]),
-  // Escape closes only what a mode opened: here, a name being found. It never moves the map.
-  Escape: () => finder.letGo(),
+  // Escape lets go: of a name being found, then, with nothing open, of the cell the keys hold.
+  Escape: () => (finder.query === "" && open === null ? letGo() : finder.letGo()),
 };
 /** What `key` does among `held`, and nothing where they hold none, which leaves it to the browser. */
 const keyOf = (held: Actions, key: string, pressed?: Pressed): unknown =>
@@ -433,22 +439,14 @@ listen({
 
 map.addEventListener("click", (event) => {
   const id = markAt(event.target);
-  // A press on a mark goes in to it, or back out of the one open; one on open ground lets go.
-  openCell(id === undefined || id === open ? null : id);
-  map.focus({ preventScroll: true });
-});
-
-// The pointer gives the cursor as a key does, once it has moved onto another mark.
-let pointed: string | undefined;
-map.addEventListener("pointermove", (event) => {
-  const id = markAt(event.target);
-  if (id !== undefined && id !== pointed && id !== cursor && !glide.moving) {
-    cursor = id;
-    put = true;
-    last = undefined;
-    drawWeb(true);
+  // A press on a mark goes in to it, or back out of the one open; one on open ground shuts
+  // what is open, and with nothing open lets go of the cell the keys hold.
+  if (id === undefined && open === null) {
+    letGo();
+  } else {
+    openCell(id === undefined || id === open ? null : id);
   }
-  pointed = id;
+  map.focus({ preventScroll: true });
 });
 
 asof.addEventListener("click", (event) => {
