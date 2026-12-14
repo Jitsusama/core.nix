@@ -97,6 +97,13 @@ impl Awake {
         self.last = Some(tick.clone());
     }
 
+    /// When the boot of the last reading began, in wall seconds as that
+    /// reading has them: none before any reading.
+    pub fn booted(&self) -> Option<f64> {
+        let last = self.last.as_ref()?;
+        Some(last.wall - last.monotonic - last.suspended)
+    }
+
     fn open(&mut self, start: f64, end: f64) {
         let after = self.spans.last().map_or(f64::NEG_INFINITY, |span| span.1);
         self.spans.push((start.max(after).min(end), end));
