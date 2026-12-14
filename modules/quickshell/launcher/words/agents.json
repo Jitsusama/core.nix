@@ -705,7 +705,7 @@
     },
     { "id": "agents:cells:need-you", "in": "agents:cells", "name": "Need You" },
     { "id": "agents:cells:lately", "in": "agents:cells", "name": "Lately", "term": "Agents/lately" },
-    { "id": "agents:work", "in": "agents", "name": "Work" },
+    { "id": "agents:work", "in": "agents", "name": "Work", "glyph": "document" },
     {
       "id": "agents:spend",
       "in": "agents",
