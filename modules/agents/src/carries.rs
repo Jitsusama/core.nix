@@ -133,33 +133,20 @@ fn name_of<S: BuildHasher>(
     words.carried.word(gone).to_owned()
 }
 
-/// A carry's row under `parent`: its session's or quest's title, how it
-/// stands and when it was ordered, and where it went, by whom and why, or
-/// why it was refused or is stuck.
-fn carry<S: BuildHasher>(
-    record: &Value,
-    parent: &str,
-    rows: &HashMap<String, &Value>,
-    titles: &HashMap<&str, &str, S>,
-    words: &Words,
-) -> Value {
+/// What a carry's row notes: where it went, by whom and why, or why it
+/// was refused or is stuck. `by` is who carried it as a row names them,
+/// or none where no row does. A cell stuck on its carry notes the same
+/// (`cell_row.rs`), so the one fact is said in the same words in both
+/// places.
+pub fn noted(record: &Value, by: Option<String>, words: &Words) -> String {
     let said = &words.carried;
-    let id = text(record, "key").trim_start_matches("carry:");
-    let name = name_of(record, rows, titles, words);
     // A carry Joel asked himself says so, as the node judged who asked.
     let by = if text(record, "by") == "person" {
         said.word("you").to_owned()
     } else {
-        named(rows, text(record, "by")).unwrap_or_else(|| said.word("someone").to_owned())
+        by.unwrap_or_else(|| said.word("someone").to_owned())
     };
     let to = text(record, "to");
-    let mut side: Vec<Value> = state_of(record)
-        .map(|(_, word, _, keep, hue)| vec![item(said.word(word), *keep, hue)])
-        .unwrap_or_default();
-    // When it was ordered, worded by the shell as any time that came is.
-    if let Some(at) = clock::ms_of(&record["at"]) {
-        side.push(json!({"at": at, "as": "came", "keep": 1}));
-    }
     let (lead, why) = match record["state"].as_str() {
         Some("refused") => (
             said.fill("refusedTo", &[("machine", to)]),
@@ -175,11 +162,35 @@ fn carry<S: BuildHasher>(
             text(record, "why"),
         ),
     };
-    let note = if why.is_empty() {
+    if why.is_empty() {
         lead
     } else {
         said.fill("note", &[("lead", &lead), ("why", why)])
-    };
+    }
+}
+
+/// A carry's row under `parent`: its session's or quest's title, how it
+/// stands and when it was ordered, and where it went, by whom and why, or
+/// why it was refused or is stuck.
+fn carry<S: BuildHasher>(
+    record: &Value,
+    parent: &str,
+    rows: &HashMap<String, &Value>,
+    titles: &HashMap<&str, &str, S>,
+    words: &Words,
+) -> Value {
+    let said = &words.carried;
+    let id = text(record, "key").trim_start_matches("carry:");
+    let name = name_of(record, rows, titles, words);
+    let to = text(record, "to");
+    let mut side: Vec<Value> = state_of(record)
+        .map(|(_, word, _, keep, hue)| vec![item(said.word(word), *keep, hue)])
+        .unwrap_or_default();
+    // When it was ordered, worded by the shell as any time that came is.
+    if let Some(at) = clock::ms_of(&record["at"]) {
+        side.push(json!({"at": at, "as": "came", "keep": 1}));
+    }
+    let note = noted(record, named(rows, text(record, "by")), words);
     json!({
         "key": key_of(&format!("carried:{id}")), "thing": format!("carry:{id}"),
         "place": PLACE, "parent": parent, "kind": "carry", "name": name, "glyph": "agent",

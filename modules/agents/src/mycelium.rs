@@ -396,7 +396,7 @@ fn named(realm: &Realm, cell: &Cell) -> (String, Value) {
 fn cells_drawn(realm: &Realm) -> Vec<Value> {
     let words = &realm.inputs.words;
     let mut needing: Vec<&Cell> = realm.standing(Standing::Needs).collect();
-    cell_row::in_order(&mut needing, realm.now_ms);
+    cell_row::in_order(&mut needing, realm);
     let mut facts = Vec::new();
     for (at, cell) in needing.into_iter().take(DRAWN_MOST).enumerate() {
         if at == 0 {

@@ -5,6 +5,12 @@
 //! its acts as rows. Every figure has a steady id, so the shell keeps
 //! his place as the figures move.
 //!
+//! The page lists two things that grow with the realm, the cells it
+//! talks with and the networks holding it, and lists `LISTED_MOST` of
+//! each at the most, so a page is no longer in a realm of thousands.
+//! The networks past those fold to a place of their own,
+//! `cell/<ADDRESS>/networks`, which lists them as every list is bound.
+//!
 //! A row holds its place whatever it has to say: a figure with nothing
 //! to say says "none", and one nothing reads yet says "…", so the page
 //! never reflows as a source comes or goes. A time is served as the
@@ -22,13 +28,21 @@ use crate::row::Words;
 use crate::session::{self, Session};
 use crate::standing::Standing;
 use crate::tally::Tally;
-use crate::{cell_row, cells_place, clock, drawer, figures, mission, ready, surveyed};
+use crate::{cell_row, cells_place, clock, drawer, figures, mission, page, ready, surveyed};
 
 /// The first part of the place's name, ahead of the cell's address.
 pub const PLACE: &str = "cell";
 
 /// The start of a cell's drawer's key, ahead of its address.
 pub const DRAWER: &str = "drawer:cell:";
+
+/// How many of the cells it talks with, and of the networks holding
+/// it, the page lists at the most.
+pub const LISTED_MOST: usize = 12;
+
+/// The last part of the name of the place listing every network that
+/// holds a cell, after the cell's own.
+const NETWORKS: &str = "networks";
 
 /// The acts of a cell that its page lists as rows: all but those that
 /// only step about the page itself.
@@ -152,7 +166,7 @@ impl<'a> Page<'_, 'a> {
             .map(|(said, _)| said)
             .filter(|said| !said.is_empty())
             .unwrap_or_else(|| drawer::step(presence.get("stepDetail")));
-        let since = cell_row::since(self.cell, self.realm.now_ms);
+        let since = cell_row::since(self.cell, self.realm);
         let moving = stands == Standing::Moving;
         let mut side = vec![json!({"said": words.agents.word(stands.id()), "keep": 3})];
         if let Some(hue) = stands.hue().filter(|hue| *hue != "muted") {
@@ -181,11 +195,8 @@ impl<'a> Page<'_, 'a> {
         }
         let waits = drawer::line(Some(presence), "waitingOn")
             .map(|(said, _)| said)
-            .or_else(|| {
-                let why = crate::standing::stuck(self.session())?;
-                Some(why["why"].as_str()?.to_owned())
-            })
             .filter(|said| !said.is_empty())
+            .or_else(|| cell_row::held_on(self.realm, self.cell))
             .unwrap_or_else(|| words.agents.word("nothing").to_owned());
         let turn = match since {
             Some(at) if moving => Says::At(at, Form::Lasted),
@@ -272,12 +283,14 @@ impl<'a> Page<'_, 'a> {
             side.push(json!({"said": words.agents.word("none")}));
         }
         let figure = |id: &str, word: &str, says: Says| self.figure(Some(PART), id, word, says);
-        let quest = if session.quest().is_empty() {
+        // Only by an id of an id's shape, as its row copies one.
+        let id = cell_row::quest(session);
+        let quest = if id.is_empty() {
             figure("quest", "task", Says::words(""))
         } else {
-            let place = ready::named(&["quest", session.quest()]);
+            let place = ready::named(&["quest", id]);
             let mut row = self.door(PART, "quest", "task", Says::words(&*title), &place);
-            row["acts"][1]["copy"] = json!(session.quest());
+            row["acts"][1]["copy"] = json!(id);
             row
         };
         let mut planned = figure("plan", "plan", Says::words(plan.unwrap_or("")));
@@ -336,7 +349,7 @@ impl<'a> Page<'_, 'a> {
             }
         }
         let mut ordered: Vec<&Cell> = with;
-        cell_row::in_order(&mut ordered, self.realm.now_ms);
+        cell_row::in_order(&mut ordered, self.realm);
         ordered
     }
 
@@ -344,7 +357,6 @@ impl<'a> Page<'_, 'a> {
     /// started, and who started it.
     fn cells(&self) -> Vec<Value> {
         const PART: &str = "cells";
-        const SHOWN_MOST: usize = 12;
         let words = self.words();
         let address = self.session().address();
         let with = self.talks_with();
@@ -381,7 +393,7 @@ impl<'a> Page<'_, 'a> {
                 "acts": [],
             }));
         }
-        for cell in with.into_iter().take(SHOWN_MOST) {
+        for cell in with.into_iter().take(LISTED_MOST) {
             let mut row = cell_row::row(self.realm, cell, &self.place, Some(&self.key(PART)));
             row["depth"] = json!(1);
             rows.push(row);
@@ -405,12 +417,25 @@ impl<'a> Page<'_, 'a> {
 
     /// Networks: those the node says hold this cell, the first by name
     /// and the rest counted, each its own row under the part as its
-    /// place makes it (surveyed.rs).
+    /// place makes it (surveyed.rs): `LISTED_MOST` of them, and past
+    /// those one row counting the rest, a step in to the place that
+    /// lists them all.
     fn networks(&self) -> Vec<Value> {
         let words = self.words();
         let address = self.session().address();
         let parent = self.key("networks");
-        let (rows, held) = surveyed::networks_of(self.realm, address, &self.place, &parent);
+        let (mut rows, held) = surveyed::networks_of(self.realm, address, &self.place, &parent);
+        if held > LISTED_MOST {
+            rows.truncate(LISTED_MOST);
+            let count = (held - LISTED_MOST).to_string();
+            let name = words.agents.fill("moreCount", &[("count", &count)]);
+            let to = ready::named(&[PLACE, address, NETWORKS]);
+            let mark = words.part_glyphs.word("networks");
+            let fold = page::fold(&self.place, "networks:rest", &name, mark, &to)
+                .under(&parent)
+                .with("depth", 1);
+            rows.push(fold.made());
+        }
         let first = rows.first().and_then(|row| row["name"].as_str());
         let mut side = Vec::new();
         if let Some(first) = first {
@@ -606,7 +631,7 @@ impl<'a> Page<'_, 'a> {
         };
         let mut rows = vec![
             figure("address", "address", session.address()),
-            figure("quest-id", "task", session.quest()),
+            figure("quest-id", "task", cell_row::quest(session)),
             figure("session", "session", session.id()),
             figure("folder", "folder", session.folder()),
         ];
@@ -647,14 +672,19 @@ impl<'a> Page<'_, 'a> {
 /// The page of the cell `rest` names, with its headline: how it stands
 /// and what it's called.
 pub fn made(realm: &Realm, rest: &[String]) -> Option<ready::Made> {
-    let [address] = rest else {
-        return None;
+    let (address, listed) = match rest {
+        [address] => (address, false),
+        [address, list] if list == NETWORKS => (address, true),
+        _ => return None,
     };
     // A page is told to whoever watches the place it's keyed by, so one
     // asked for by another spelling of its cell's address, or by one the
     // cell only lists after its own, is no page: its watch would be
     // answered nothing.
     let cell = (realm.cell(address)).filter(|cell| cell.session.address() == address)?;
+    if listed {
+        return Some(networks(realm, address));
+    }
     let page = Page {
         realm,
         cell,
@@ -684,6 +714,25 @@ pub fn made(realm: &Realm, rest: &[String]) -> Option<ready::Made> {
         rows,
         beside: vec![ready::head(&page.place, &head)],
     })
+}
+
+/// Every network holding the cell at `address`, the place its page's
+/// fold of them steps in to: each as Networks lists it, a list under a
+/// page, which has no headline of its own.
+fn networks(realm: &Realm, address: &str) -> ready::Made {
+    let place = ready::named(&[PLACE, address, NETWORKS]);
+    let (mut rows, _) = surveyed::networks_of(realm, address, &place, "");
+    // Under nothing here: the list is the place's own.
+    for row in &mut rows {
+        row["depth"] = json!(0);
+        if let Some(row) = row.as_object_mut() {
+            row.remove("parent");
+        }
+    }
+    ready::Made {
+        rows,
+        beside: Vec::new(),
+    }
 }
 
 /// A fact of the session's drawer as the mycelium's places say one: its
@@ -721,6 +770,15 @@ pub fn drawer(realm: &Realm, address: &str) -> Option<Value> {
             *facts = std::mem::take(facts).into_iter().map(fact).collect();
         }
     }
+    // What holds a stuck cell is said among its facts, in words the
+    // row has no room for: the job's label, the carry's whole note.
+    let waits = words.names.word("waits-on");
+    if let Some(held) = cell_row::held_on(realm, cell)
+        && let Some(facts) = drawn["facts"].as_array_mut()
+        && !facts.iter().any(|fact| fact["name"] == waits)
+    {
+        facts.push(json!({"name": waits, "said": held}));
+    }
     let machine = cell.session.machine();
     if !machine.is_empty() {
         drawn["eyebrow"] = json!(words.cells.fill("cell", &[("machine", machine)]));
@@ -730,44 +788,5 @@ pub fn drawer(realm: &Realm, address: &str) -> Option<Value> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::contract;
-
-    #[test]
-    fn a_cells_page_is_made_as_the_contract_writes_it() {
-        contract::holds("cell/TIDE01", &["drawer:cell:TIDE01"]);
-    }
-
-    #[test]
-    fn a_page_keeps_its_rows_whatever_its_cell_has_to_say() {
-        let inputs = contract::inputs();
-        let now = contract::now_ms();
-        inputs.knowing(0, |known| {
-            let realm = Realm::of(&inputs, known, now);
-            let ids = |address: &str| -> Vec<String> {
-                let made = made(&realm, &[address.to_owned()]).expect("a cell's page");
-                made.rows
-                    .iter()
-                    .filter(|row| row["kind"] == "part" || row["kind"] == "figure")
-                    .filter_map(|row| Some(row["key"].as_str()?.rsplit_once(':')?.1.to_owned()))
-                    .collect()
-            };
-            assert_eq!(
-                ids("TIDE01"),
-                ids("OLDC01"),
-                "a moving cell and an ended one have the same parts and figures"
-            );
-            assert!(
-                made(&realm, &["NONE99".to_owned()]).is_none(),
-                "no page for a cell the realm doesn't hold"
-            );
-            assert!(made(&realm, &[]).is_none(), "nor for no cell");
-            assert!(
-                made(&realm, &["tide01".to_owned()]).is_none()
-                    && drawer(&realm, "tide01").is_none(),
-                "nor by another spelling of its address, which its keys wouldn't be told by"
-            );
-        });
-    }
-}
+#[path = "cell_page_tests.rs"]
+mod tests;

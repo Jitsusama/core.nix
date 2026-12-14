@@ -65,7 +65,7 @@ fn ended(realm: &Realm) -> (usize, usize) {
     let today = clock::date_of(realm.now_ms);
     let today = realm
         .standing(Standing::Ended)
-        .filter_map(|cell| cell_row::since(cell, realm.now_ms))
+        .filter_map(|cell| cell_row::since(cell, realm))
         .filter(|at| clock::date_of(*at) == today)
         .count();
     // Beside the sessions to reopen comes the record of their place.
@@ -163,10 +163,21 @@ const TOP_MOST: usize = 3;
 
 /// The cells he starred that haven't ended: those standing at the top,
 /// which lead always, `TOP_MOST` of them at the most, then each in the
-/// order starred.
+/// order starred. Where more say they stand at the top than lead, the
+/// ones that do are those on this machine, which the node says and no
+/// cell of itself, then by the name each stands there as: the same
+/// ones however each stands, so none takes another's place by coming
+/// to need him.
 fn favourites<'r, 'a>(realm: &'r Realm<'a>) -> Vec<&'r Cell<'a>> {
-    let at_top = realm.live().filter(|cell| cell.session.at_top().is_some());
-    let at_top = at_top.take(TOP_MOST);
+    let mut at_top: Vec<(bool, &str, &Cell)> = realm
+        .live()
+        .filter_map(|cell| {
+            let (name, _) = cell.session.at_top()?;
+            Some((!cell.session.here(), name, cell))
+        })
+        .collect();
+    at_top.sort_by_key(|(elsewhere, name, cell)| (*elsewhere, *name, cell.session.address()));
+    let at_top = at_top.into_iter().map(|(_, _, cell)| cell).take(TOP_MOST);
     let starred = realm
         .desk
         .favourites()
@@ -183,7 +194,7 @@ pub fn made(realm: &Realm, rest: &[String]) -> Option<Made> {
     }
     let tally = Tally::of(realm.cells());
     let mut needing: Vec<&Cell> = realm.standing(Standing::Needs).collect();
-    cell_row::in_order(&mut needing, realm.now_ms);
+    cell_row::in_order(&mut needing, realm);
     let beyond = needing.len().saturating_sub(NEED_MOST);
     needing.truncate(NEED_MOST);
     let lately = realm
@@ -238,5 +249,41 @@ mod tests {
     #[test]
     fn cells_is_made_as_the_contract_writes_it() {
         contract::holds(super::PLACE, &[]);
+    }
+
+    #[test]
+    fn those_at_the_top_that_lead_are_this_machines_whatever_needs_him() {
+        // Five say they stand at the top: two elsewhere, one of them
+        // needing him, and three here, the void among them at rest.
+        let stands = [
+            ("s-reef01", "Aft"),
+            ("s-kelp01", "Bow"),
+            ("s-lamp01", "Beacon"),
+            ("s-chan01", "Anchor"),
+        ];
+        let inputs = contract::inputs_but(|realm| {
+            for (session, name) in stands {
+                realm["session"][session]["presence"]["standsAtTop"] =
+                    serde_json::json!({ "name": name });
+            }
+        });
+        let made = contract::made_of(&inputs, super::PLACE, &[]);
+        let mut cells: Vec<(i64, &str)> = made
+            .values()
+            .map(|record| &record["row"])
+            .filter(|row| row["kind"] == "cell")
+            .filter_map(|row| Some((row["order"].as_i64()?, row["held"]["address"].as_str()?)))
+            .collect();
+        cells.sort_unstable();
+        let listed: Vec<&str> = cells.into_iter().map(|(_, address)| address).collect();
+        assert_eq!(
+            listed,
+            [
+                "REEF01", "LAMP01", "CHAN01", "VOID01", "TIDE01", "SKIF01", "REEF02", "KELP01"
+            ],
+            "after those that need him, the three at the top on this machine lead his \
+             stars by the name each stands as (one of them said already, needing him), \
+             and one elsewhere is listed only where he was with it"
+        );
     }
 }

@@ -1486,6 +1486,13 @@
       },
       "term": "Agents/receptor",
       "what": "receptor"
+    },
+    {
+      "id": "asked:row",
+      "in": "asked",
+      "said": {
+        "past": "past its time"
+      }
     }
   ]
 }
