@@ -28,6 +28,10 @@
   # terminal's own words rather than the lighter ones it ships with, they
   # read on it whole and are Lc 73.2 through it over the woods' lightest;
   # given Osaka Jade's faint muted, they're refused on it whole, at 2.60:1.
+  # The woods' ends are the woods' alone: a machine that names a picture of
+  # its own and neither end of it is held over white, where Osaka Jade's
+  # words read Lc 73.8 through its 0.88, and held over that picture's own
+  # once it says them.
   a-faint-theme-is-refused =
     let
       contrast = import ./contrast.nix { inherit lib; };
@@ -63,6 +67,14 @@
         };
       };
       tooWhole = refusedOf { window.opacity = "1.5"; };
+      anotherPicture = refusedOf { wallpaper.desktop = "/a/picture/of/its/own.png"; };
+      anotherPictureSaid = refusedOf {
+        wallpaper = {
+          desktop = "/a/picture/of/its/own.png";
+          lightest = "#dcc58a";
+          darkest = "#090f0d";
+        };
+      };
       # Words that pass 4.5:1 on the page and are Lc 67.6 there are held
       # through a page that clears, and aren't through one that's whole.
       clearAndDim = refusedOf { terminal.foreground = "#C1C497"; };
@@ -73,7 +85,7 @@
       # The page another machine is drawn on, with the terminal's own words.
       dimElsewhere = refusedOf { elsewhere.foreground = "#D6D5BC"; };
       faintElsewhere = refusedOf { elsewhere.foreground = "#53685B"; };
-      away = "terminal foreground on another machine's page";
+      away = "elsewhere foreground on another machine's page";
       words = "terminal foreground on a page letting the picture's";
       faint = refused { muted = "#53685B"; };
       dim = refused { text = "#C1C497"; };
@@ -114,6 +126,9 @@
       && lib.any (lib.hasInfix "${away} letting the picture's lightest (#dcc58a) through: Lc 73.2, under 75") dimElsewhere
       && !lib.any (lib.hasInfix "${away}:") dimElsewhere
       && lib.any (lib.hasInfix "${away}: 2.60:1") faintElsewhere
+      && lib.any (lib.hasInfix "${words} lightest (#ffffff) through: Lc 73.8, under 75") anotherPicture
+      && !lib.any (lib.hasInfix "#dcc58a") anotherPicture
+      && anotherPictureSaid == [ ]
       && lib.any (lib.hasInfix "window.opacity is 1.5: a page is whole at 1") tooWhole
       && !lib.any (lib.hasInfix "letting") tooWhole
       && refused { } == [ ]
@@ -137,8 +152,9 @@
       holds check "" true
     else
       pkgs.runCommandLocal check { nativeBuildInputs = [ pkgs.imagemagick ]; } ''
-        $BASH ${./the-picture-is-within-its-ends.sh} ${picture} \
+        $BASH ${./the-picture-is-within-its-ends.sh} \
           ${lib.escapeShellArgs [
+            picture
             wallpaper.desktop
             wallpaper.lightest
             wallpaper.darkest
@@ -146,9 +162,21 @@
         touch $out
       '';
 
+  # The check above can refuse: a picture one level past either end is
+  # refused by that end's name and no other, one at both ends passes, and a
+  # measurement that isn't six levels is refused rather than read as none.
+  a-picture-past-its-ends-is-refused =
+    pkgs.runCommandLocal "a-picture-past-its-ends-is-refused"
+      { nativeBuildInputs = [ pkgs.imagemagick ]; }
+      ''
+        $BASH ${./a-picture-past-its-ends-is-refused.sh} ${./the-picture-is-within-its-ends.sh}
+        touch $out
+      '';
+
   # A number the theme gives is one JSON reads, which is how every number
   # of it is read: a whole part with no zero leading it, then at most one
-  # point with digits after.
+  # point with digits after. One under zero JSON reads too, and it's
+  # refused all the same, since nothing the theme counts goes under zero.
   a-number-is-one-json-reads =
     let
       inherit
@@ -174,13 +202,15 @@
         ".5"
         "1."
         "1.5.2"
-        "-1"
         ""
       ];
+      counts = one: builtins.isInt one || builtins.isFloat one;
     in
     holds "a-number-is-one-json-reads" "A number JSON can't read was taken, or one it reads refused." (
       lib.all number.check read
-      && lib.all (one: (builtins.tryEval (builtins.fromJSON one)).success) read
+      && lib.all (one: counts (builtins.fromJSON one)) read
       && !lib.any number.check unread
+      && counts (builtins.fromJSON "-1")
+      && !number.check "-1"
     );
 }

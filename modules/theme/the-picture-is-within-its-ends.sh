@@ -22,6 +22,13 @@ darkest=$4
 least='%[fx:round(255*minima.r)] %[fx:round(255*minima.g)] %[fx:round(255*minima.b)]'
 most='%[fx:round(255*maxima.r)] %[fx:round(255*maxima.g)] %[fx:round(255*maxima.b)]'
 measured=$(magick "$picture" -alpha off -format "$least $most\n" info:)
+# Six levels or nothing: fewer would leave a level unread, and one unread
+# compares as if the picture held nothing past its end.
+if [[ ! $measured =~ ^[0-9]{1,3}(\ [0-9]{1,3}){5}$ ]]; then
+  echo "The desktop's picture, $name, wasn't measured: magick said '$measured',"
+  echo "where its least and most red, green and blue are six levels from 0 to 255."
+  exit 1
+fi
 read -r r g b R G B <<< "$measured"
 # Each colour's red, green and blue, from 0 to 255.
 lr=$((16#${lightest:1:2})) lg=$((16#${lightest:3:2})) lb=$((16#${lightest:5:2}))

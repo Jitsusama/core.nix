@@ -373,18 +373,27 @@ in
             '';
           };
         # An end of the desktop's picture. A theme that names none is held
-        # over the end of what a screen can show (behind.nix).
+        # over the end of what a screen can show (behind.nix), and so is a
+        # machine that names a picture other than its theme's and no end of
+        # it: the theme's ends are those of the theme's picture alone.
         end =
           key: most: unsaid:
           lib.mkOption {
             type = lib.types.strMatching "#[0-9A-Fa-f]{6}";
-            default = given "wallpaper" key unsaid.colour;
+            default =
+              if cfg.wallpaper.desktop == given "wallpaper" "desktop" null then
+                given "wallpaper" key unsaid.colour
+              else
+                unsaid.colour;
+            defaultText = lib.literalMD "the theme's, of its picture; ${unsaid.name} of another";
             description = ''
               The ${most} red, green and blue any part of the desktop's picture
               holds, as one colour. A terminal's words are held to read through
-              its page over it (window.opacity), and a check reads the picture
-              to see that no part of it lies past it. A theme that doesn't say
-              is held over ${unsaid.name}.
+              its page over it (window.opacity). For the theme's own picture the
+              theme says it, and a check reads the picture to see that no part
+              of it lies past it. A theme that doesn't say is held over
+              ${unsaid.name}, and so is a machine that names another picture
+              without saying that picture's own, which nothing reads.
             '';
           };
       in

@@ -146,6 +146,9 @@ constrain".
   whole. He picked 12% on a screenshot of his own screen beside the 8% he
   had, where the hint was easy to miss. A terminal on another machine keeps
   its tinted page, its words a touch lighter so they read through it too.
+  The words are held over the woods, where his terminals stand; one lifted
+  to float over a white window reads a little under the bar, and is left so
+  rather than give the hint up.
 - **Woods.** Asked for "a wallpaper a bit more foresty" than the glowing
   city (2026-12-14): tall spruce near at hand, wooded hills in mist under
   the moon and a cabin in a glade, in the theme's own pigments. He picked

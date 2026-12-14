@@ -200,7 +200,7 @@ let
         ]
         [
           {
-            name = "terminal foreground";
+            name = "elsewhere foreground";
             value = cfg.elsewhere.foreground;
           }
         ]
@@ -271,11 +271,13 @@ let
       pages = [
         {
           name = "a page";
+          words = "terminal foreground";
           fg = cfg.terminal.foreground;
           bg = cfg.terminal.background;
         }
         {
           name = "another machine's page";
+          words = "elsewhere foreground";
           fg = cfg.elsewhere.foreground;
           bg = cfg.elsewhere.background;
         }
@@ -286,7 +288,13 @@ let
       };
       # With no picture, or at 1, the page is whole and nothing comes
       # through it, and one more than whole is refused by name below, where
-      # mixing it would only fail.
+      # mixing it would only fail. The picture is what lies behind a page
+      # in a column, where niri lays no window over another. A terminal
+      # lifted to float lets the window under it through instead, which
+      # nothing holds: over white, the lightest one can be, Osaka Jade's
+      # words read Lc 73.8 through its 0.88, where the 0.92 a theme has
+      # unless it says keeps 76.0. Joel picked the clearer page over his
+      # woods (2026-12-14), and his terminals stand in columns.
       pictures = lib.optionals (cfg.wallpaper.desktop != null && opacity < 1) [
         (end "lightest")
         (end "darkest")
@@ -303,7 +311,7 @@ let
         page:
         map (behind: {
           least = 75;
-          name = "terminal foreground on ${page.name} letting ${behind.name} through";
+          name = "${page.words} on ${page.name} letting ${behind.name} through";
           inherit (page) fg;
           bg = through page behind;
         }) pictures

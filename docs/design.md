@@ -797,7 +797,11 @@ most and the least red, green and blue anywhere in it), a check reads the
 picture to see that it's so, and the terminal's words are held to Lc 75
 through the page over both, so they read over every part of it. A theme
 that doesn't say is held over white and black, and by default clears 8%,
-the most that holds there. The page another machine is drawn on, the
+the most that holds there; a machine that names a picture other than its
+theme's is held so too until it says that picture's own ends, which nothing
+reads. The picture is what lies behind a page in a column. A terminal
+lifted to float lets the window under it through instead, and that isn't
+held: over a white one Osaka Jade's words read Lc 73.8. The page another machine is drawn on, the
 terminal's own a little towards the machine's hue and so lighter, is held
 the same way: its words are drawn a little towards the
 strong text, which keeps them at Lc 75.1 over the lightest the woods get,
@@ -4514,6 +4518,18 @@ What each studio round settled, newest first, with the reason.
   theme that doesn't say is held over white and black as before. A page
   already open keeps the opacity it started with, which is kitty's: the
   change shows in the next terminal opened.
+
+- **The woods' ends are the woods' alone, and a floated page isn't held**
+  (2026-12-14). A review found two places the hold over a picture's ends
+  said more than it held. A machine that named its own picture kept the
+  woods' ends, and so was held over a picture it didn't show: it's now
+  held over white and black until it says its picture's own. And a
+  terminal lifted to float lies over a window, not the picture, where a
+  page clear by 12% keeps Lc 73.8 over white. That one stays, said with
+  its figure: Joel picked 12% over his woods, his terminals stand in
+  columns, and holding a floated page would put the page back at 8%. The
+  check that reads the picture is now watched to refuse: a picture a
+  level past either end, and a measurement short of six levels.
 
 - **Another machine's page holds its words** (2026-12-14). A terminal on
   another machine is told by its page, tinted 7% towards the machine's
