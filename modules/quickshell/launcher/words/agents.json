@@ -316,6 +316,7 @@
       "id": "agents:start",
       "in": "agents",
       "name": "On a Quest",
+      "once": ["Start a Session"],
       "verb": "more",
       "glyph": "agent",
       "tells": {
@@ -678,16 +679,36 @@
     },
     { "id": "agents:standing:stuck", "in": "agents:standing", "name": "Stuck", "term": "Agents/stuck" },
     { "id": "agents:standing:paused", "in": "agents:standing", "name": "Paused" },
-    { "id": "agents:standing:moving", "in": "agents:standing", "name": "Moving" },
-    { "id": "agents:standing:quiet", "in": "agents:standing", "name": "Quiet" },
-    { "id": "agents:standing:dormant", "in": "agents:standing", "name": "Dormant" },
+    {
+      "id": "agents:standing:moving",
+      "in": "agents:standing",
+      "name": "Moving",
+      "once": ["Working"]
+    },
+    {
+      "id": "agents:standing:quiet",
+      "in": "agents:standing",
+      "name": "Quiet",
+      "once": ["Listening"]
+    },
+    {
+      "id": "agents:standing:dormant",
+      "in": "agents:standing",
+      "name": "Dormant",
+      "once": ["Parked"]
+    },
     {
       "id": "agents:standing:unreachable",
       "in": "agents:standing",
       "name": "Out of Reach",
       "term": "Agents/out of reach"
     },
-    { "id": "agents:standing:ended", "in": "agents:standing", "name": "Ended" },
+    {
+      "id": "agents:standing:ended",
+      "in": "agents:standing",
+      "name": "Ended",
+      "once": ["Recent"]
+    },
     {
       "id": "agents:cells",
       "in": "agents",
@@ -1097,6 +1118,14 @@
       "term": "Agents/resume",
       "verb": "resume",
       "glyph": "resume"
+    },
+    {
+      "id": "verb:agent:park",
+      "command": "park",
+      "in": "agents",
+      "name": "Park",
+      "verb": "park",
+      "glyph": "pause"
     },
     {
       "id": "verb:agent:wake",
