@@ -417,3 +417,50 @@ fn taken_at(queued: &mut VecDeque<io::Result<Frame>>, at: usize) -> Option<io::R
     });
     Some(next)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{HEARD_AHEAD_MOST, HELD_AHEAD_MOST, Held};
+    use crate::link::KEEP_EVERY;
+
+    // A link's first line of the shares and facts held past their
+    // turns said they were held «since this was last said», of a
+    // line never said.
+    #[tokio::test(start_paused = true)]
+    async fn a_links_first_line_of_what_was_held_past_its_turn_names_no_line_before_it() {
+        let before = crate::lines::said().len();
+        let mut held = Held::default();
+        // One heard sooner says no line, and is none before the first.
+        held.ended(HEARD_AHEAD_MOST + 3, false);
+        held.ended(HELD_AHEAD_MOST, true);
+        // The clock is paused: the minute between two such lines
+        // passes at once, and nothing else runs meanwhile.
+        tokio::time::advance(KEEP_EVERY).await;
+        held.ended(HELD_AHEAD_MOST, true);
+
+        let said: Vec<String> = (crate::lines::said().into_iter().skip(before))
+            .filter(|line| line.contains("was held past its turn"))
+            .collect();
+        assert_eq!(
+            said.len(),
+            2,
+            "one line a hold that lasted its most: {said:?}"
+        );
+        let ends = |nth: usize, end: &str| said.get(nth).is_some_and(|line| line.ends_with(end));
+        assert!(
+            ends(
+                0,
+                "and 1 were heard sooner, 3 frames past their turns in all"
+            ),
+            "the first line counts from no line before it: {said:?}"
+        );
+        assert!(
+            ends(
+                1,
+                "and 0 were heard sooner, 0 frames past their turns in all, \
+                 since this was last said"
+            ),
+            "a line after the first counts from it: {said:?}"
+        );
+    }
+}
