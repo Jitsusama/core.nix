@@ -54,9 +54,11 @@ mod passed_by;
 mod quest_looked;
 mod session_shared;
 mod spent;
+mod taken_up;
 
 use quest_looked::shares_said;
 pub use session_shared::{How, SessionShared};
+use taken_up::{here_now, waits};
 
 /// Where this machine keeps quests, and mycelium's own folder.
 #[derive(Debug, Clone)]
@@ -2716,7 +2718,9 @@ impl Places {
             // It starts again from the ledger the stop kept, less what
             // was taken away here since, but its README from what its
             // share last stopped at: shared since as a quest above, its
-            // README moved on past what the mark holds. The mark is
+            // README moved on past what the mark holds. Every other
+            // file the mark holds nothing of starts from what that
+            // stop, or the end before it, kept of it. The mark is
             // lifted only once that ledger is kept, under the same hold:
             // a keep that fails leaves the mark and what it holds, and
             // one cut short between the two leaves both, which a link's
@@ -2726,12 +2730,12 @@ impl Places {
             ledgers.start_from_stopped(quest, &mut held.ledger, self.has_readme(quest));
             if let Some(kept) = kept {
                 let was = self.quest(quest, &kept);
-                let here = |key: &str| {
-                    let seen = shared_of(key).map(|shared| was.seen_of(&shared));
-                    matches!(seen, Some(Ok(Some(_))))
-                };
-                held.ledger.resume(kept, here);
+                held.ledger.resume(kept, here_now(&was));
             }
+            // Whether it ended tells of its scratch alone, and what was
+            // kept names files of its record: no README is read for it.
+            let now = self.quest_as(quest, &held.ledger, false);
+            ledgers.start_others_from_stopped(quest, &mut held.ledger, here_now(&now));
             held.ledger.above = false;
             held.keep_anew()?;
             ledgers.lift_stop(quest)?;
@@ -2837,11 +2841,7 @@ impl Places {
         if ledgers.shares_surely(id)? {
             let ledger = ledgers.read(id)?;
             if let Err(waiting) = waits(id, &ledger) {
-                let from = awaited(&ledger);
-                return Ok(Err(format!(
-                    "{waiting}. Where none comes while {from} is linked, tell your \
-                     orchestrator, as a finding, that {id} here waits for {from}'s copy"
-                )));
+                return Ok(Err(waiting.to_string()));
             }
             let held = ledger.theirs.get(maker).map(|files| {
                 let kept = |file: &&State| file.hash.is_some();
@@ -11240,7 +11240,9 @@ impl Exchange {
     /// and says whether it shares it. This end's own record of it stays
     /// where it is, neither read nor said, until the other end's copy
     /// first comes, and only then moves aside ([`Self::aside_first`]), so
-    /// a link that drops before leaves it as it was. One the other end
+    /// a link that drops before leaves it as it was; one reopened here
+    /// where it ended waits for none ([`Self::begins_taken_up`]). One the
+    /// other end
     /// shares only as a quest above others is shared so here too, and
     /// isn't taken up once no shared quest is under it. None of its
     /// scratch is shared until a folder of it is named. One that has ended
@@ -11317,11 +11319,11 @@ impl Exchange {
             return Ok(true);
         }
         held.ledger.above = above;
-        // A worker beside this one sends nothing of the record, so this
-        // machine's own never waits to move aside for its copy.
-        held.ledger.aside = !self.sibling() && self.places.record(id).exists();
-        held.ledger.waits_for = held.ledger.aside.then(|| self.other.clone());
+        let said = self.begins_taken_up(id, &mut held.ledger);
         held.keep()?;
+        if let Some(said) = said {
+            said!("{said}");
+        }
         Ok(true)
     }
 
@@ -15882,27 +15884,6 @@ fn only_behind(ledger: &Ledger, other: &str, key: &str, theirs: &State) -> bool 
     ours.hash.is_some() && (Some(hash) == ledger.built_on(other, key) || sent_unwritten())
 }
 
-/// Refuses sharing `quest` from here while `ledger` says its record waits
-/// for the copy of the machine it was heard from, naming it, since a
-/// share or carry from here would be one of a record about to move aside.
-fn waits(quest: &str, ledger: &Ledger) -> io::Result<()> {
-    if !ledger.aside {
-        return Ok(());
-    }
-    let from = awaited(ledger);
-    Err(io::Error::other(format!(
-        "{quest} is shared from {from}, so the copy here moves aside as {from}'s comes, and \
-         nothing shares or carries it from here until then: ask the same again once the \
-         first file of {from}'s copy of its record is written here"
-    )))
-}
-
-/// The machine whose copy `ledger`'s record waits for, as a refusal
-/// names it.
-fn awaited(ledger: &Ledger) -> &str {
-    ledger.waits_for.as_deref().unwrap_or("another machine")
-}
-
 /// What the log said on one link of the quests the other end, a
 /// worker, spoke of that aren't taken from it ([`Exchange::takes`]),
 /// and what the link keeps of the READMEs it sent of quests that
@@ -16285,6 +16266,8 @@ mod tests {
     mod passed_by_no_longer;
     mod readme_refused;
     mod refused_once;
+    mod reopened_files;
+    mod reopened_here;
     mod watcher_asked;
     mod watcher_failed;
 
@@ -17282,8 +17265,12 @@ mod tests {
             "the refusal says why, naming the machine: {refused}"
         );
         assert!(
-            (refused.to_string()).ends_with("of skiff's copy of its record is written here"),
-            "and it ends by when to ask the same again: {refused}"
+            (refused.to_string()).contains("of skiff's copy of its record is written here. "),
+            "it says when to ask the same again: {refused}"
+        );
+        assert!(
+            (refused.to_string()).ends_with(&format!("that {QUEST} here waits for skiff's copy")),
+            "and it ends with the finding to tell: {refused}"
         );
         assert!(
             kestrel

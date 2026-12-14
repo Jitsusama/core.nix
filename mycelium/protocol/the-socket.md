@@ -61,11 +61,13 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Recall": {"from", "asked", "proven", "made"}}` | `{"Recalled": {"recalled", "unread", "unread_why"}}`, what this machine's reader found of a recall the machine that made this one asked, as the end of its link says (A `recall` searches what sessions wrote); every other asker is refused |
 | `{"Entries": {"session", "after", "follow", "last", "before", "lean"}}` | `{"Entering": {"machine"}}`, then an `Entered` a line: what a reader says of the log a session writes, or of a page of it, this machine's for a session here and, over a link this node dialled, the reader of the machine that runs it, which `machine` names (A session's entries are said as data); only the person's own login is answered |
 | `{"EntriesFor": {"from", "asked", "proven", "made"}}` | `{"Entering": {"machine"}}`, then an `Entered` a line, as `Entries` is answered: what this machine's reader says of the log a session here writes, asked by this machine's end of a link for the machine at its other end; only the machine this one reads as its maker is answered |
+| `{"EntriesAs": {"from", "asker", "asked", "proven", "made"}}` | an `Err`: what `EntriesFor` asks, asked by this machine's end of a link for the session `asker` on the machine at its other end, an ask of its own so that none is answered as the person's; a node that judges no such ask refuses it, naming whose quest to ask (The Daemon Interface) |
 | `{"Fork": {"session", "words"}}` | `{"Forked": {"session", "address", "from", "started"}}`, the new session, once present, and its start as `"Started"` says it |
 | `{"Steer": {"address", "steer", "proven", "surface"}}` | `{"Steered": {"machine", "by", "carries_on", "carries_with", "surface"}}`, where it was put, who ordered a carry, whether the node carries it on, whether with those it named, and the surface the node laid on its line |
 | `{"Orchestrates": {"heads", "quests"}}` | `"Orchestrated"`, recorded (A Carry an Orchestrator Orders) |
 | `{"Free": {"quest"}}` | `"Orchestrated"`, freed, from the person's own login |
 | `{"Starts": {"act"}}` | `{"Starts": {"stopped", "newest", "rooms"?}}`, `stop`, `resume` or `list` from the person's own login |
+| `{"Bid": {"change", "mode", "by", "surface"}}` | `{"Bidding": {"change", "person", "mode", "by", "surface", "at"}}`, what the person bids of a post in their name on `change`, as the node keeps it, asked by a surface it proves ([Biddings](the-socket/biddings.md#biddings)) |
 | `{"StartsOf": {"machine", "act", "from"?}}` | `{"StartsOf": {"machine", "ended"}}`, how stopping, resuming or listing the starts agents ask of `machine`'s node ended: `ended` is `{"stopped": {"newest"}}` or `{"allowed": {"newest"}}`, how they stand there after it, or one of `unreached`, `unknown`, `refused`, `unasked`, `not-its-maker` and `too-old` as `{WORD: {"why"}}` (below) |
 | `{"Rooms": {"act", "machine"}}` | `{"Rooms": {"rooms"}}`, after `add` or `remove` names `machine` a room or takes it out, or `list`, as the rooms below say |
 | `{"AgentMachines": {"act", "machine"}}` | `{"AgentMachines": {"machines"}}`, the request above by the word it is to have: judged the same, and answered in the word it was asked in, so a node takes both and a command says this one only once no node runs that knows `Rooms` alone |
@@ -97,7 +99,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `"Present"` | `"Present"`, then held open while its process runs |
 | `{"Joined": {"on", "held"?, "host"?, "conversation"?, "window"}}` | `"Joined"`, then held open while the join runs, from the person's own login |
 | `{"Spawned": {"pid", "started", "session"}}` | `"Spawned"`, from a pi host, of its own spawner (A Hosted Session's Spawner) |
-| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands", "starts_of", "entries", "feeds"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
+| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands", "starts_of", "entries", "feeds", "entries_as"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
 | `"Health"` | `{"Health": health}`, then another each time it moves |
 | `{"Turn": {"session"}}` | `"Turn"`, once a holder may resume `session` (A Held Session) |
 | `{"TurnTold": {"session"}}` | `"Waits"` each second while the turn waits, then `"Turn"` |
@@ -4277,7 +4279,7 @@ standard error. Once it ends well the node dials the machine again,
 or leaves it to what keeps it linked still or to a dial of it on its
 way, as after a maker's word below, so one keeper keeps a make
 linked, and dials it no more where what kept it linked is letting
-it go or a later make of its name is booked at another place; and
+it go or another make of its name is booked at another place; and
 the start waits for its link as one waits for a machine just made,
 so a machine that kept its lanes is used before another is made
 beside it. Linked, a machine made or started again is given 15
@@ -4727,7 +4729,11 @@ in to it, as it dials. Between dials the program that made the machine
 says what it did, once, at the node's own socket, a maker's word:
 `{"MadeSaid": {"place", "said", "by"}}`, as `mycelium made PLACE
 stopped|started|released --by WORDS` asks it. `place` is the place the
-make's line gave, one line of at most 200 characters. `said` is
+make's line gave, one line of at most 200 characters; the command
+takes one that opens with a dash as a place, but for one that is a
+flag of its own or `--`, so no call says a word of such a place: `-h`
+and `--help` print its help and end 0, and any other, as `-o`, `--by`
+or `--json`, ends 64. `said` is
 `stopped`, `started` or `released`. `by` is who or what did it, in the
 maker's own words: one line of at most 200 characters once the blanks
 at its ends are gone, holding no character a log line writes as an
@@ -4760,7 +4766,11 @@ reach, and of one whose record isn't there or can't be written; for
 `released` while what keeps the make linked runs or a dial of the make
 is on its way, which writes the book itself once a dial says the
 machine gone, and while this node is itself letting the make go, which
-writes the book as the make's provider answers; for `started` while
+writes the book as the make's provider answers; for `released` said
+once more, by whoever asks, where no make stands at the place, no line
+cut short may hide one there and the newest line this realm's book
+keeps of the place is a release, the book saying so already, in words
+that name the place and no machine; for `started` while
 this node is itself letting the make go; for `stopped` and `started`
 where a later make of the machine's name stands at another place, in
 the book or booked, a release of such a make being kept in the book
@@ -4769,7 +4779,9 @@ that stands under the name of the machine that keeps copies of the
 quests this machine shares, a release of such a make being kept in the
 book alone. A word is refused, in words that end on what its asker can
 do: where the place or `by` doesn't read as above; where the book
-holds no make standing at the place, or can't be read; `started` of a
+holds no make standing at the place, a release said once more apart,
+so a place the book never held is refused whatever is said of it, or
+can't be read; `started` of a
 make whose time is up, whose provider the node is not declared to ask,
 or that stands under the name of the machine that keeps copies of the
 quests this machine shares; and `released`, where it would be kept,

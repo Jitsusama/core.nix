@@ -865,13 +865,14 @@ def orchestrators_page(desktop: Desktop, shot: str) -> None:
     Its drawer says where it is and what it spent today itself. Ctrl+] holds its page: what's
     known of it, Standing first, its Cells saying how many it started, and then its acts.
     """
-    title = ORCHESTRATION[0][1]
+    address, title = ORCHESTRATION[0][:2]
     desktop.cell_found("a quest of its own", title)
     desktop.launcher_until(
         lambda shown: (
             shown["drawer"]["shown"]
             and shown["drawer"]["title"] == title
-            and shown["drawer"]["eyebrow"].endswith("cell")
+            # The eyebrow opens with the cell's address, which says whose drawer this is.
+            and shown["drawer"]["eyebrow"].startswith(address)
             and shown["drawer"]["facts"] == ["Spent Today"]
             and shown["drawer"]["values"] == ["$3.10"]
         )
@@ -955,10 +956,10 @@ def figures_in_the_drawer(desktop: Desktop, title: str, shot: str) -> None:
             and shown["drawer"]["nerd"] == folded
         )
     )
-    # Its row says how full first, the word its ink warns of, then how it stands, and its
-    # note its step.
+    # Its row says how full first, the word its ink warns of, then how it stands, and ends
+    # with what SPENT says it spent today, whole at any width; its note says its step.
     selected = desktop.showing()["selected"]
-    assert selected["side"] == "84% full · moving", f"at {shot}: {selected}"
+    assert selected["side"] == "84% full · moving · $5.10", f"at {shot}: {selected}"
     assert selected["hue"] == "warning", f"at {shot}: {selected}"
     assert selected["note"] == "edit Drawer.qml", f"at {shot}: {selected}"
     # Context draws Meter's stroke after its value, at Joel's scales both.

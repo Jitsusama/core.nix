@@ -28,14 +28,20 @@ mod agent_machines;
 pub use agent_machines::{AgentMachines, AgentMachinesAct, AgentMachinesNamed};
 mod asked;
 pub use asked::{Asked, Asker, Behind};
+mod bid;
+pub use bid::Bid;
 mod entries;
-pub use entries::{Entered, Entries, EntriesFor, RecallFor};
+pub use entries::{Entered, Entries, EntriesAs, EntriesFor, RecallFor};
+mod fork;
+pub use fork::{Fork, Forked};
 mod hypha;
 pub use hypha::{AskedBy, Document, FROM_ITS_START, Hypha, HyphaPiece, Kept, Piece};
 mod joined;
 pub use joined::{Afar, Joined};
 mod made_said;
 pub use made_said::{BY_LONGEST, MadeKept, MadeSaid, MadeWord};
+mod model;
+pub use model::Model;
 mod none_joined;
 pub use none_joined::NoneJoined;
 mod ran;
@@ -629,6 +635,10 @@ pub enum Request {
         /// What to do.
         act: StartsAct,
     },
+    /// Keep what the person bids of a post in their name on a change,
+    /// as a surface the node proves asks it; answered the bidding as
+    /// kept ([`Response::Bidding`]), and refused where none is proved.
+    Bid(Bid),
     /// The machines named rooms for agents to share, after naming
     /// `machine` one or taking it out, as `act` asks: the node writes
     /// `agent-rooms` so, and names only a machine its own book holds as
@@ -788,6 +798,12 @@ pub enum Request {
         /// read; a link that doesn't say is handed no fed run.
         #[serde(default)]
         feeds: bool,
+        /// Whether the link carries a session's entries asked as a
+        /// session ([`Request::EntriesAs`]), which one older than
+        /// that would hand on as the person's; a link that doesn't
+        /// say is handed none.
+        #[serde(default)]
+        entries_as: bool,
     },
     /// This machine's own health as its health daemon says it, now and
     /// then each time a word moves, for as long as the connection stays:
@@ -865,6 +881,15 @@ pub enum Request {
     /// machine it reads as its maker, and no other. A variant of its
     /// own: a node too old to know it refuses it whole.
     EntriesFor(EntriesFor),
+    /// Say the entries of the log a session on this machine writes,
+    /// as the node of the linked machine `from` asks for the session
+    /// `asker`, which is no ask of the person's. Only the end of the
+    /// link to `from` is to ask it. The request proves nothing of
+    /// who asks, so a node judges `asker` only with the machine the
+    /// link proved, and one that judges no such ask refuses it. A
+    /// variant of its own: a node too old to know it refuses it
+    /// whole, so none answers it as [`Request::EntriesFor`].
+    EntriesAs(EntriesAs),
     /// What the machine `machine`, one this node made or holds as a
     /// worker, wants told of `source`: the units its own cells sense
     /// there, said whole in place of all it said of that source
@@ -1356,53 +1381,6 @@ pub fn title_refused(title: &str) -> Option<String> {
     }
 }
 
-/// The model a sprout's session runs on, as pi names one: a provider's
-/// and its own name, of letters, digits, `-`, `_`, `.`, `/` and `:`,
-/// never a flag or a path, as a reopened session's is judged. So no word
-/// a sprout says in a model's place reopens a session, loads a file or
-/// reads as another word of the command it ends.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "String", into = "String")]
-pub struct Model(String);
-
-impl Model {
-    /// Whether `name` names a model.
-    #[must_use]
-    pub fn names(name: &str) -> bool {
-        let plain = name
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '/' | ':'));
-        !name.is_empty() && plain && !name.starts_with(['-', '/', '.']) && !name.contains("..")
-    }
-
-    /// Its name, as pi is told it.
-    #[must_use]
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
-}
-
-impl TryFrom<String> for Model {
-    type Error = String;
-
-    fn try_from(name: String) -> Result<Self, Self::Error> {
-        if Self::names(&name) {
-            Ok(Self(name))
-        } else {
-            Err(format!(
-                "{name:?} names no model: say a provider's and its own name, such as \
-                 anthropic/claude-fable-5-2"
-            ))
-        }
-    }
-}
-
-impl From<Model> for String {
-    fn from(model: Model) -> Self {
-        model.0
-    }
-}
-
 /// A mark asked laid or lifted ([`Request::Stays`]): whose it is, which
 /// of the two, and who asked.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -1692,29 +1670,6 @@ impl std::fmt::Display for By {
             By::Agent(kind) => write!(f, "a {kind} agent"),
         }
     }
-}
-
-/// A session to fork, for [`Request::Fork`].
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Fork {
-    /// The session forked, by its address or its id.
-    pub session: String,
-    /// What the new session is told first, as a prompt, where anything.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub words: Option<String>,
-}
-
-/// A session forked, as [`Response::Forked`] says it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Forked {
-    /// The new session's id.
-    pub session: String,
-    /// The new session's address, as its presence says it.
-    pub address: String,
-    /// The session it was forked from, by its id.
-    pub from: String,
-    /// Its start, held.
-    pub started: Started,
 }
 
 /// Reads who asked ([`AskedBy`]), or nobody where it is said as JSON
@@ -2300,6 +2255,9 @@ pub enum Response {
         #[serde(flatten)]
         named: crate::starts_of::Named,
     },
+    /// The bidding the node keeps of a [`Request::Bid`], its person and
+    /// its instant with it.
+    Bidding(crate::record::bidding::Bidding),
     /// The machines named rooms for agents to share, after the act asked.
     Rooms {
         /// Each, by name, in order.
@@ -2782,6 +2740,8 @@ mod tests {
 
     mod asker;
     mod behind;
+    mod bid;
+    mod entries_as;
     mod folders;
     mod made_said;
     mod senses;

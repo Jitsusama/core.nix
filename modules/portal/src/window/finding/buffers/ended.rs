@@ -20,6 +20,11 @@ const ENDED: &str = "its session ended";
 /// What the journal is told of a buffer taken off the list.
 const UNLISTED: &str = "taken off the list";
 
+/// How many seconds ahead of this machine's clock a node's may run
+/// and the end it says still be the one he watched. Chosen, not
+/// measured.
+const AHEAD: i64 = 30;
+
 impl<Out: Write> Window<Out> {
     /// The buffers whose sessions the node says ended, by their
     /// addresses. One whose cell the node holds again is none: what
@@ -40,9 +45,19 @@ impl<Out: Write> Window<Out> {
     /// end: its join ended under this window, which turned from it
     /// since or shows it still, waiting for it to begin again. The
     /// node's word of the end comes on either side of that turn.
+    /// An end the node puts later than the join the window turned
+    /// from is another: its session began again after, held by
+    /// the node though the window had given it up. And while a
+    /// join lost is made again the row says that the join ended
+    /// and of the session nothing, so that is no end watched.
     fn watched(&self, address: &str) -> bool {
-        let turned = &self.rejoins.lapsed;
-        self.cell.address == address || turned.iter().any(|from| from == address)
+        let became = self.buffers.was(address).and_then(|was| was.became);
+        let Some(Became::Ended(at)) = became else {
+            return false;
+        };
+        let waits = self.cell.address == address && !self.rejoins.joins_lost(address);
+        let turned = self.rejoins.fell(address);
+        waits || turned.is_some_and(|fell| at <= fell + AHEAD)
     }
 
     /// Says the buffers that ended since those `before` did: each

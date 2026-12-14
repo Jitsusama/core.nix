@@ -223,10 +223,7 @@ async fn a_make_this_node_started_again_is_marked_as_dialled_until_it_is_booked(
 async fn a_start_said_while_this_node_asks_for_it_is_dialled_though_that_asking_is_refused() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let let_end = dir.path().join("let-end");
-    let ends = format!(
-        "while [ ! -e '{}' ]; do sleep 0.05; done\nexit 1",
-        let_end.display()
-    );
+    let ends = ends_once_let(&let_end, 1);
     let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), &ends);
     let standing = skiff.book.standing().expect("the book reads").made;
     let osprey = standing.first().expect("osprey's make stands").clone();
@@ -325,8 +322,12 @@ async fn a_word_said_of_a_make_this_node_is_letting_go_is_left_to_its_keeper() {
         "and not in the maker's: {book}"
     );
     let after = maker_says(&shared, ("tern-place", "released", BY), made::PERSON).await;
-    assert!(
-        after.is_err_and(|why| why.contains("holds no make standing")),
+    assert_eq!(
+        after,
+        Ok((
+            false,
+            "the make at \"tern-place\" is released already, so nothing more is kept".to_owned()
+        )),
         "the keeper ended, a word finds the make released"
     );
 }
@@ -363,8 +364,8 @@ fn a_starting_node_answers_the_place_of_each_make_it_sends_to_be_dialled() {
     book.made(&ended).expect("the make is kept");
     let (to_dial, mut dialled) = mpsc::unbounded_channel();
     assert_eq!(
-        places_sent(&book, &to_dial),
-        ["tern-place"],
+        marks_sent(&book, &to_dial),
+        [("tern".to_owned(), "tern-place".to_owned())],
         "the one it links again, and not the one whose time is up"
     );
     assert_eq!(sent_to_dial(&mut dialled), ["tern"], "which it sends");
@@ -399,6 +400,15 @@ async fn a_make_this_node_started_again_beside_its_keeper_is_left_to_that_keeper
         starts_kept(&skiff),
         1,
         "the start is kept beside that keeper, owed a dial where its own says stopped"
+    );
+    assert_eq!(
+        crate::lines::said_holding(
+            "osprey has a link kept, which dials it as its wait ends, 60 s at the most where \
+             it linked ever and 600 s where it never has, so nothing dials it beside that"
+        )
+        .len(),
+        1,
+        "and the log says how long that keeper may wait, in numbers"
     );
 }
 
@@ -482,8 +492,9 @@ async fn a_make_this_node_started_again_as_its_keeper_lets_it_go_is_dialled_no_m
         started_again_well(&skiff, &osprey).await,
         "its provider started it"
     );
-    assert!(
-        sent_to_dial(&mut dials).is_empty(),
+    assert_eq!(
+        sent_to_dial(&mut dials),
+        Vec::<String>::new(),
         "nothing is dialled beside the release"
     );
     assert_eq!(
@@ -530,13 +541,14 @@ async fn a_make_this_node_started_again_under_a_later_one_of_its_name_is_dialled
         started_again_well(&skiff, &osprey).await,
         "its provider started it"
     );
-    assert!(
-        sent_to_dial(&mut dials).is_empty(),
+    assert_eq!(
+        sent_to_dial(&mut dials),
+        Vec::<String>::new(),
         "the name is the later make's, so the older is dialled no more"
     );
     assert_eq!(
         crate::lines::said_holding(
-            "a later make of osprey is booked at another place, so the one this node \
+            "another make of osprey is booked at another place, so the one this node \
              started again is dialled no more"
         )
         .len(),
@@ -605,8 +617,128 @@ async fn a_make_this_node_started_again_beside_its_keeper_is_linked_once_more_on
         "it is dialled once more"
     );
     assert_eq!(
-        crate::lines::said_holding("so it is linked once more").len(),
+        crate::lines::said_holding(
+            "osprey was started within 60 s of a dial that says it stopped, so it is linked \
+             once more"
+        )
+        .len(),
         1,
-        "and the log says so"
+        "and the log says so, and inside what time"
+    );
+}
+
+/// How `asked`, an asking of a make's provider to start it, ended
+/// within the cases' patience: well or refused, and neither where
+/// it didn't end.
+async fn start_ended(asked: &mut StartedAgain) -> Option<bool> {
+    let answered = tokio::time::timeout(PATIENCE, asked.wait_for(Option::is_some)).await;
+    let ended = answered.ok()?.ok()?;
+    ended.as_ref().map(|(answer, _)| answer.is_ok())
+}
+
+// A start kept beside what keeps a make linked is that keeper's to
+// spend, as its own dial says the machine stopped: an asking of this
+// node's that its provider refuses reads it as no word said while
+// it asked, so nothing dials the make beside its keeper.
+#[tokio::test]
+async fn an_asking_refused_beside_a_start_kept_beside_a_keeper_dials_nothing() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, mut dials, osprey) = skiff_and_stopped_osprey(dir.path());
+    skiff.book_for(&osprey);
+    let said = maker_says(&skiff, (osprey.place.as_str(), "started", BY), "").await;
+    assert!(
+        matches!(said, Ok((true, _))),
+        "a start said beside its keeper is kept: {said:?}"
+    );
+    let beside = start_kept(&skiff, &osprey);
+    assert!(
+        matches!(beside, Some(crate::node::made_said::StartSaid::Beside(_))),
+        "kept as said beside that keeper: {beside:?}"
+    );
+    let none = dir.path().join("no-program").display().to_string();
+    let mut asked = skiff.started_again(&osprey, none, "ASKER1".to_owned());
+    assert_eq!(
+        start_ended(&mut asked).await,
+        Some(false),
+        "a provider that is no program refuses the start"
+    );
+    assert_eq!(
+        sent_to_dial(&mut dials),
+        Vec::<String>::new(),
+        "nothing dials the make beside its keeper"
+    );
+    assert_eq!(
+        crate::lines::said_holding("but its maker said it started meanwhile"),
+        Vec::<String>::new(),
+        "the start kept beside the keeper is no word said while this asked"
+    );
+    assert_eq!(
+        crate::lines::said_holding("osprey wasn't started again: ").len(),
+        1,
+        "and the log says the start was refused"
+    );
+    assert_eq!(
+        start_kept(&skiff, &osprey),
+        beside,
+        "the start kept beside the keeper is that keeper's to spend still, its moment the same"
+    );
+}
+
+// An asking's place is kept under its machine's name while the
+// asking stands, to tell a word of its make from one of another
+// make of the name: spent, it must leave no place behind.
+#[tokio::test]
+async fn an_asking_spent_leaves_no_place_kept_under_its_machines_name() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _dials, osprey) = skiff_and_stopped_osprey(dir.path());
+    let provider = osprey.provider.clone();
+    let mut asked = skiff.started_again(&osprey, provider, "ASKER1".to_owned());
+    assert_eq!(
+        asking_of(&skiff, "osprey").as_deref(),
+        Some(osprey.place.as_str()),
+        "an asking begun is kept as being of its make's place"
+    );
+    assert_eq!(
+        start_ended(&mut asked).await,
+        Some(true),
+        "its provider started it"
+    );
+    skiff.spent("osprey", &asked);
+    assert_eq!(
+        asking_of(&skiff, "osprey"),
+        None,
+        "spent, the asking keeps no place under the name"
+    );
+}
+
+// A stop is taken from any asker, and takes a start kept beside
+// what keeps the make linked, this node's own as a maker's: that
+// keeper's dial then owes none, and the machine waits for the next
+// start to ask its provider.
+#[tokio::test]
+async fn a_stop_said_by_any_asker_takes_the_start_this_node_had_kept_beside_a_keeper() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, mut dials, osprey) = skiff_and_stopped_osprey(dir.path());
+    skiff.book_for(&osprey);
+    assert!(
+        started_again_well(&skiff, &osprey).await,
+        "its provider started it"
+    );
+    assert_eq!(
+        starts_kept(&skiff),
+        1,
+        "the start is kept beside its keeper"
+    );
+    let stopped = maker_says(&skiff, (osprey.place.as_str(), "stopped", BY), "ASKER9").await;
+    assert_eq!(
+        stopped,
+        Ok((true, "osprey reads stopped on its maker's word".to_owned())),
+        "a stop is taken from one the make wasn't made for"
+    );
+    assert_eq!(starts_kept(&skiff), 0, "and takes the start kept");
+    assert_eq!(
+        dialled_as_its_keeper_hears_stopped(&skiff, &osprey, &mut dials).await,
+        Vec::<String>::new(),
+        "so its keeper's dial that says it stopped is owed no dial more"
     );
 }

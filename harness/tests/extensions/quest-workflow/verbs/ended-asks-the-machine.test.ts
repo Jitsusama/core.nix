@@ -261,7 +261,7 @@ describe("a sealed quest's tree given back with `tree-release`, by what the mach
 			const blocked = refused(await act({ action: "tree-release", cwd: path }));
 
 			expect(asked.map((input) => [input.ended, input.say])).toEqual([
-				[undefined, undefined],
+				[undefined, expect.any(Function)],
 			]);
 			expect(blocked.guidance).toContain(
 				`Its provider wasn't told that the tree's work has ended, so it kept nothing of it aside: ${why}.`,
@@ -365,7 +365,7 @@ describe("a sealed quest's tree given back with `tree-release`, by what the mach
 		]);
 		expect(readFileSync(readme, "utf8")).toContain("status: active");
 		expect(asked.map((input) => [input.ended, input.say])).toEqual([
-			[undefined, undefined],
+			[undefined, expect.any(Function)],
 		]);
 	});
 

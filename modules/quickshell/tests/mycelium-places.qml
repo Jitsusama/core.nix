@@ -43,7 +43,12 @@ ShellRoot {
             drawer: "drawer:health:starts-stopped",
             acts: [{ key: "verb:details", step: "drawer" },
                 { key: "verb:agents:starts:let", ask: { ask: "let-them-start" } }] } })
-    readonly property var records: JSON.parse(seam.text()).concat([stopped])
+    // Starts' own row holds its step in only while that row stands under it, so here it
+    // does, as the daemon serves it stopped; the seam's, with nothing under it, has no act.
+    readonly property var records: JSON.parse(seam.text()).map(one =>
+        one.key !== "row:health:starts" ? one : Object.assign({}, one, {
+            row: Object.assign({}, one.row, { acts: [{ key: "verb:more", step: "rows" }] })
+        })).concat([stopped])
     function record(key) {
         return records.find(one => one.key === key);
     }
@@ -379,12 +384,12 @@ ShellRoot {
             ["$612 today \u00b7 as usual \u00b7 Week 84%", true, true]);
         Expect.same("Home's record, as the daemon says it",
             [places.summary.said, places.summary.waits, places.summary.side.length],
-            ["1 answer \u00b7 3 of 12 moving \u00b7 $612 today", true, 3]);
+            ["1 answer \u00b7 3 of 12 moving \u00b7 $214 today", true, 3]);
         const lays = places.homeLays("Agents");
         const drawer = lays.drawer();
         Expect.same("Home's row says its side as items, each giving way by what it keeps",
             places.homeItems().map(item => [item.said, item.keep]),
-            [["1 answer", 3], ["3 of 12 moving", 1], ["$612 today", 2]]);
+            [["1 answer", 3], ["3 of 12 moving", 1], ["$214 today", 2]]);
         Expect.same("and wears its strip and the waiting mark while a cell needs him",
             [lays.graph?.shape, lays.glyph === Theme.glyph.waitsOnJoel], ["strip", true]);
         Expect.same("its drawer is titled by its row, with the facts served and no eyebrow",

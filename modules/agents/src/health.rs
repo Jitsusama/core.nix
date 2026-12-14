@@ -1,7 +1,9 @@
 //! Health (the place `health`): nine checks in one order always (Cells,
 //! Machines, Queue, Receptors, Starts, Carried, Budgets, Spec, Asked
 //! For), each good, worth a look or bad, each stepping in to the place
-//! that holds what it judges, then Pause All Agents.
+//! that holds what it judges, then Pause All Agents. Starts has no such
+//! place: it steps in to the row under it, which stands there only
+//! while starts are stopped, and has no act otherwise.
 //!
 //! Machines is judged by `system status`'s own code (the `system`
 //! crate's parts), handed the node's records in the form its owner
@@ -47,15 +49,16 @@ const THING: &str = "agents:health";
 /// vocabulary that names it, since a check goes by the name of the place
 /// it opens, and the thing whose mark it wears unread: the place it
 /// judges, as the words mark that place. A tick says well, and a well
-/// not known isn't said (B3QV1X, 2026-12-14). Starts judges whether a
-/// cell may start, and what is carried is a cell, so Carried wears the
-/// agents' own.
+/// not known isn't said (B3QV1X, 2026-12-14). Starts judges whether new
+/// work may start, so it wears the mark of Start New Work, the place
+/// the top's Start opens, and what is carried is a cell, so Carried
+/// wears the agents' own.
 const CHECKS: [(&str, &str, &str); 9] = [
     ("cells", "agents:health:cells", "agents:cells"),
     ("machines", "agents:health:machines", "agents:machines"),
     ("queue", "agents:health:queue", "jobs"),
     ("receptors", "agents:health:receptors", "receptors"),
-    ("starts", "agents:health:starts", "agents:start"),
+    ("starts", "agents:health:starts", "agents:start-new-work"),
     ("carries", "agents:health:carried", "agents"),
     ("budgets", "agents:health:budgets", "agents:budgets"),
     ("spec", "agents:health:spec", "agents:spec"),
@@ -137,10 +140,21 @@ pub static UNREAD_SIGNS: Signs<'static> = Signs {
 /// nothing has read it.
 struct Check {
     id: &'static str,
-    to: Option<String>,
+    steps: Steps,
     reading: Option<Reading>,
     /// What the headline says of it where that is shorter than its row.
     brief: Option<String>,
+}
+
+/// Where Return on a check steps in to.
+enum Steps {
+    /// The place that holds what it judges.
+    To(String),
+    /// The row under it, for one with no place of its own.
+    Under,
+    /// Nowhere: it has no place of its own and nothing under it, and a
+    /// step that lands on no row is no act.
+    Nowhere,
 }
 
 impl Check {
@@ -148,7 +162,7 @@ impl Check {
         let own = reading.as_ref().and_then(|reading| reading.to.clone());
         Self {
             id,
-            to: own.or_else(|| Some(to.to_owned())),
+            steps: Steps::To(own.unwrap_or_else(|| to.to_owned())),
             reading,
             brief: None,
         }
@@ -180,8 +194,13 @@ fn checks(survey: &Survey) -> Vec<Check> {
         },
         Check::of("queue", "queue", queue(survey)),
         Check::of("receptors", "receptors", signs.receptors.clone()),
+        // The row that lifts a stop stands under Starts only while
+        // starts are stopped (`starts_stopped.rs`).
         Check {
-            to: None,
+            steps: match signs.starts_stopped {
+                Some(true) => Steps::Under,
+                _ => Steps::Nowhere,
+            },
             ..Check::of(
                 "starts",
                 "",
@@ -330,15 +349,21 @@ fn row(spoken: &Spoken, check: &Check) -> Row {
         Some(hue) => hued(words, hue, None),
         None => said(words),
     };
-    let step = check.to.as_deref().map_or_else(page::step, page::step_to);
     let held = match health {
         Health::Unread => "unread",
         read => read.word(),
     };
+    // One with no act serves none, as every part with nothing under it
+    // does, and not the lack of any: one shape for the shell to read.
+    let acts = match &check.steps {
+        Steps::To(place) => vec![page::step_to(place)],
+        Steps::Under => vec![page::step()],
+        Steps::Nowhere => Vec::new(),
+    };
     Row::new(PLACE, check.id, "check", &name(spoken, check.id))
         .marked(mark, hue)
         .side(vec![side])
-        .acts(vec![step])
+        .acts(acts)
         .with("held", json!({"health": held}))
 }
 
@@ -858,6 +883,33 @@ mod tests {
         assert_eq!(
             starts(survey.spoken, true),
             Reading::new(Health::Watch, "stopped")
+        );
+    }
+
+    #[test]
+    fn starts_steps_in_only_while_the_row_that_lifts_a_stop_stands_under_it() {
+        let read = Read::new();
+        let acts = |starts_stopped: Option<bool>| {
+            let signs = Signs {
+                starts_stopped,
+                ..signs()
+            };
+            let survey = Survey {
+                signs: &signs,
+                ..read.survey()
+            };
+            check(&place(&survey), "starts")["acts"].clone()
+        };
+        assert_eq!(
+            acts(Some(true)),
+            json!([{"key": "verb:more", "step": "rows"}]),
+            "stopped, it steps in to the row under it"
+        );
+        assert_eq!(
+            [acts(Some(false)), acts(None)],
+            [json!([]), json!([])],
+            "while agents may start, or before the node has said, nothing stands under \
+             it and a step would land on no row: no act, served as none"
         );
     }
 

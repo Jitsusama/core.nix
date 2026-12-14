@@ -561,8 +561,8 @@ areas sharing one would hide one from a reader:
   refused with whose the gift is and its call; and a word that is no
   quest's id, or a room no quest is given by, refused with no call
   and with who is told.
-- `room_eases.rs`: a room's node easing its machine. Serving no
-  quests' record, reading for itself the machine that made it and
+- `worker_machine_eases.rs`: a room's node easing its machine. Serving
+  no quests' record, reading for itself the machine that made it and
   running its sessions as another account, its look tells
   who orchestrates by its own claims and its lanes' words alone and
   says so, judges each seat in the fence its node started its hold in,
@@ -603,8 +603,8 @@ areas sharing one would hide one from a reader:
   record kept of one it carried on, holds the machine the carry
   named alone: of two rooms with room, the look carries to the
   other, whichever was named.
-- `room_given.rs`: a room's own carry held to what its own disk says
-  the room beside would refuse the seat's start for. Its carry
+- `worker_machine_given.rs`: a room's own carry held to what its own
+  disk says the room beside would refuse the seat's start for. Its carry
   refuses, and its look passes over every room for, a quest the room
   shares none of itself and a name that is no quest's id, in words
   that hold none of what the seat said; where what its maker said
@@ -1064,6 +1064,15 @@ areas sharing one would hide one from a reader:
   without it; a wake, which leaves no line, is answered none; and
   a steer that is refused has the line of its surface said all the
   same.
+- `bid_asked.rs`: what a node keeps of a bid a surface asks at its
+  socket. One asked at a surface the node proves is kept and answered
+  as kept, the node writing who bids and when, and a list of the kind
+  says it; a later one takes the place of the one held and is stamped
+  later; one from a surface that isn't proved, one that names its
+  surface in no word, an agent's, and one whose change or word a
+  bidding can't hold are each refused saying why, and nothing is
+  kept; and one the node's file can't take is refused, the bidding
+  it held standing.
 - `business.rs`: what a node says it has on each machine it links
   itself. How many sessions it holds there, none whose end was heard;
   how many parked ones, said apart, so their room is none with
@@ -1210,6 +1219,8 @@ areas sharing one would hide one from a reader:
   are answered at once beside those four reads, and a ninth is
   refused in words of its own; an ask is held to
   ids and to this machine's sessions, no machine asked on.
+  `entries_afar/as_session.rs` holds such an ask made as a session,
+  refused whole by a node that judges none.
 - `entries_asked.rs`: a session's entries asked of the machine
   that runs it. Three cases join two real nodes by a link the
   asking one dialled: that machine's reader answers, named in the

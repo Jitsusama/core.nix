@@ -406,6 +406,75 @@ fn a_look_waits_a_second_unread_and_hangs_up_once_it_ends() {
 }
 
 #[test]
+fn a_look_ended_before_its_light_was_read_serves_what_is_held() {
+    // Whatever reads the rows with nothing looking, as the launcher's
+    // walk of every row does, is served them as the last look left them:
+    // one ended unread left the Room Light saying so, with no act.
+    let heard = json!({"id": "light", "records": [sensor()]}).to_string();
+    let mut held = Held::default();
+    held.heard(&heard);
+    held.look(true);
+    held.look(false);
+    assert_eq!(
+        held.reading,
+        Reading::Read,
+        "a look ended in its first second left the light held unread"
+    );
+    held.look(true);
+    held.lapsed(false);
+    held.look(false);
+    assert_eq!(
+        held.reading,
+        Reading::Read,
+        "a look ended past its first second left the light held unread"
+    );
+    let mut unheard = Held::default();
+    unheard.look(true);
+    unheard.lapsed(false);
+    unheard.look(false);
+    assert_eq!(
+        unheard.reading,
+        Reading::Unread,
+        "a light never heard is said read once a look ends"
+    );
+}
+
+#[test]
+fn a_connection_ended_by_its_looks_end_leaves_the_next_look_waiting() {
+    // A look ending hangs up on the machine daemon, and the thread that
+    // heard it comes back after the next look has begun: that end is no
+    // word of the machine daemon's about the look that stands.
+    let mut held = Held::default();
+    held.look(true);
+    let first = held.looks;
+    held.look(false);
+    held.look(true);
+    assert!(
+        !held.ended(first),
+        "the end of a look's connection was said of the look after it"
+    );
+    assert_eq!(
+        held.reading,
+        Reading::Waiting,
+        "a look begun as the last one's connection ended is said unread at once"
+    );
+    assert!(
+        held.ended(held.looks),
+        "the machine daemon hanging up on the look that stands was passed over"
+    );
+    assert_eq!(
+        held.reading,
+        Reading::Unread,
+        "a look the machine daemon hung up on is still said read"
+    );
+    held.look(false);
+    assert!(
+        !held.ended(held.looks),
+        "a connection's end was said with nothing looking"
+    );
+}
+
+#[test]
 fn the_drawer_is_said_again_at_the_night_lights_next_turn() {
     let mut night = warmed();
     night["night_light"] = json!(true);

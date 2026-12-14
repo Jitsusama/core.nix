@@ -46,6 +46,49 @@ pub struct EntriesFor {
     pub made: bool,
 }
 
+/// The entries the end of a link asks its node for a session on the
+/// machine at the link's other end, for [`super::Request::EntriesAs`]:
+/// what [`EntriesFor`] asks for the person, asked as the session
+/// `asker`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EntriesAs {
+    /// The machine whose node asks.
+    pub from: String,
+    /// The session that asks, by its id, as the node of the machine
+    /// it runs on proved it. It is read only as an id a session is
+    /// said by ([`super::Asked::is_a_session`]): left out, said
+    /// twice or in any other shape, the line is no request, so
+    /// nothing is left of it to answer as the person's.
+    #[serde(deserialize_with = "an_asker")]
+    pub asker: String,
+    /// The entries asked, as [`super::Request::Entries`] names them.
+    /// The node that answers holds them to an ask's shape itself,
+    /// whatever the node that asked read of them.
+    pub asked: Entries,
+    /// Whether the link's key proved `from` the machine that asks
+    /// for `asker`, as the link's end says it. Left out when not.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub proven: bool,
+    /// Whether `from` is kept as the machine that made this one, as
+    /// the link's end says it. Left out when not.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub made: bool,
+}
+
+/// Reads the session that asks ([`EntriesAs::asker`]).
+///
+/// # Errors
+///
+/// Where what is said is no text, or text in no id's shape.
+fn an_asker<'de, D: serde::Deserializer<'de>>(said: D) -> Result<String, D::Error> {
+    let id = String::deserialize(said)?;
+    if super::Asked::is_a_session(&id) {
+        return Ok(id);
+    }
+    let shape = "the session that asks is said by its id";
+    Err(serde::de::Error::custom(shape))
+}
+
 /// The entries asked of a session's log, for [`super::Request::Entries`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Entries {

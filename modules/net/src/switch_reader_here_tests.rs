@@ -13,20 +13,20 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// What every way out of removing the kept file says first, before the
 /// way out: what removing it does away from home.
-const AWAY: &str = "; removed away from home, the file keeping its hardware address sends its \
-                    password to whatever answers at its address, so ";
+const AWAY: &str = "; removing the file that keeps its hardware address anywhere but at home \
+                    sends its password to whatever answers there, so ";
 
 #[test]
 fn a_box_at_the_address_that_isnt_the_switch_is_never_sent_the_password() {
     let unlisted = "no hardware address is listed for its address, so its password wasn't sent";
     let another = format!(
         "its address answers from 02:00:00:00:00:99, not the switch's 02:00:00:00:00:3a, so \
-         its password wasn't sent{AWAY}a switch replaced at home is learned anew by removing \
-         it there"
+         its password wasn't sent{AWAY}a switch replaced is learned anew by removing it at \
+         home"
     );
     let lost = format!(
-        "the hardware address kept for it is empty, so its password wasn't sent{AWAY}it's \
-         removed only at home"
+        "the hardware address kept for it is empty, so its password wasn't sent{AWAY}remove it \
+         only at home, which learns the switch anew"
     );
     for (known, there, why) in [
         (
@@ -152,8 +152,8 @@ fn a_status_read_after_a_sign_in_from_a_box_now_another_isnt_the_switchs() {
     let report = super::round(&agent(), &address, Some(PASSWORD), 10, &QUICK, &moving);
     let refused = format!(
         "its address answers from 02:00:00:00:00:99, not the switch's 02:00:00:00:00:3a, so \
-         what it serves isn't read as the switch's{AWAY}a switch replaced at home is learned \
-         anew by removing it there"
+         what it serves isn't read as the switch's{AWAY}a switch replaced is learned anew by \
+         removing it at home"
     );
     assert_eq!(
         (report.state, report.status.is_some(), report.reason),
@@ -203,15 +203,15 @@ fn a_switch_never_read_before_is_trusted_and_its_address_in_any_case_is_it() {
 fn a_status_is_read_only_from_the_box_kept_or_any_listed_before_one_is() {
     let another = format!(
         "its address answers from 02:00:00:00:00:99, not the switch's 02:00:00:00:00:3a, so \
-         what it serves isn't read as the switch's{AWAY}a switch replaced at home is learned \
-         anew by removing it there"
+         what it serves isn't read as the switch's{AWAY}a switch replaced is learned anew by \
+         removing it at home"
     );
     // A box off this network, answered for by a gateway, is never listed.
     let unlisted = "no hardware address is listed for its address, so what it serves isn't \
                     read as the switch's";
     let lost = format!(
         "the hardware address kept for it is empty, so what it serves isn't read as the \
-         switch's{AWAY}it's removed only at home"
+         switch's{AWAY}remove it only at home, which learns the switch anew"
     );
     for (known, there, state, why) in [
         (

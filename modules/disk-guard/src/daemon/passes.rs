@@ -9,8 +9,7 @@ use super::status::{Passing, Status};
 use super::{Aim, Guard, Rest, Watched, aim};
 use crate::band::{Band, Space, Thresholds};
 use crate::clock::Tick;
-use crate::config::Source;
-use crate::decide::{Decision, Fill};
+use crate::decide::Decision;
 use crate::disk_reads::{Walk, Walked, read_between, whole_so_far};
 use crate::filesystem::Filesystem;
 use crate::host::{FRESH, Reclaim, Scan};
@@ -21,12 +20,12 @@ use crate::pool::pool;
 use crate::state::Memory;
 use crate::survey::Offer;
 use std::cell::RefCell;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Instant;
-use std::{fs, io};
 
 mod last_pass;
 pub use last_pass::LastPass;
@@ -207,73 +206,7 @@ pub(super) fn no_pass_at_work(passing: &mut Option<Passing>, beaten: &Mutex<Opti
     }
 }
 
-/// Where the filesystem holding `path`, the pool `device`, is mounted:
-/// the highest directory above it still on that pool, which is how a
-/// person knows the disk, so a Btrfs pool is named by its topmost mount
-/// rather than by whichever subvolume a source lies in. Failing that,
-/// `path` itself.
-pub(super) fn mounted(path: &Path, device: u64) -> PathBuf {
-    let Ok(mut top) = fs::canonicalize(path) else {
-        return path.to_owned();
-    };
-    while let Some(above) = top.parent()
-        && pool(above).is_ok_and(|above| above == device)
-    {
-        top = above.to_owned();
-    }
-    top
-}
-
 impl Guard {
-    /// Notes every filesystem a source or the store lies on, keeping what
-    /// was seen of those already watched. A user daemon watches the store
-    /// when it looks after an account's generations, which free it.
-    pub(super) fn watch(&mut self, tick: &Tick) {
-        let mut seen = BTreeMap::new();
-        let store = (self.config.system.is_some() || self.config.nix.profiles.is_some())
-            .then_some(self.config.nix.store.as_path());
-        for path in self
-            .config
-            .sources
-            .values()
-            .flat_map(Source::under)
-            .chain(store)
-        {
-            let (Ok(meta), Ok(device)) = (fs::metadata(path), pool(path)) else {
-                continue;
-            };
-            if !meta.is_dir() || seen.contains_key(&device) {
-                continue;
-            }
-            let watched = self.watched.remove(&device).unwrap_or_else(|| {
-                let at = mounted(path, device);
-                let rest = self.emptied_before(tick, &at);
-                Watched {
-                    path: at,
-                    band: Band::Healthy,
-                    fill: Fill::default(),
-                    space: None,
-                    rest,
-                    backing: crate::pool::backed_by(path),
-                    reach: None,
-                    measured_since: false,
-                    left: None,
-                    unmeasured: super::unmeasured::Failing::default(),
-                }
-            });
-            seen.insert(device, watched);
-        }
-        // A guard started with spent builds unjudged knows only that some
-        // disk holds them, so every disk it watches judges its own again;
-        // a disk no longer watched has none left here to judge.
-        if self.memory.spent_due && self.spent_on.is_empty() {
-            self.spent_on = seen.keys().copied().collect();
-        }
-        self.spent_on.retain(|device| seen.contains_key(device));
-        self.memory.spent_due = !self.spent_on.is_empty();
-        self.watched = seen;
-    }
-
     /// Marks every disk watched as holding spent builds no pass has judged,
     /// since an owner's trees, or a snapshot's builds, may lie on any.
     pub(super) fn mark_spent(&mut self) {
@@ -295,7 +228,7 @@ impl Guard {
     /// was given in, so a worse band still ends it; one kept without its
     /// band, with another rest's, or in a band this guard doesn't know or
     /// gives no emptied rest in, comes back as filling's.
-    fn emptied_before(&self, tick: &Tick, path: &Path) -> Option<Rest> {
+    pub(super) fn emptied_before(&self, tick: &Tick, path: &Path) -> Option<Rest> {
         let left = self.memory.emptied.get(path)? - tick.wall;
         let longest = self
             .memory

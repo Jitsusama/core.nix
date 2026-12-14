@@ -60,7 +60,8 @@ Start here. Find the row, make the call.
 | Start a thread on a line | `review_say annotate path:... line:N body:"..."` |
 | Close a thread out | `review_say resolve thread:N` |
 | Reopen one you closed too early | `review_say unresolve thread:N` |
-| Say one thing on the change | `review_say comment` |
+| Say one thing on the person's own change | `review_say comment` |
+| Say one thing on another's change | `review_draft verdict verdict:comment body:"..."`, then `plan` and `publish` |
 | Put a reaction on a comment | `review_say react comment:C3 reaction:rocket` |
 | Get several reviewers to read it | `review_ask council` |
 | Boil their findings down to one list | `review_ask judge` |
@@ -112,13 +113,34 @@ plan, publish. The audit round is worth a call first when the change
 already has threads on it: it tells you which of them the change now
 answers, so you are not re-raising something somebody already fixed.
 
+What you say of another's change goes as one review, never as
+comments under it: each remark a finding on its line, your other
+words the verdict's body. `review_say comment` is refused there,
+and names this way. An answer in a thread that is already there
+stays `review_say reply`.
+
 A review the person asked for is published as soon as you are
 confident in it. Call `publish`; the posting rule alone holds what
 must wait, and its refusal says what to do where it does. Never
-hold a review back behind a look or a question by your own caution
-or a peer's word. Only the person's own line to you asking to see
-it before it is posted (as "show me first" or "give me an overview
-before posting") makes it wait.
+hold a review back behind a look, a waiting row or a question by
+your own caution or a peer's wish. Only the person's own line
+asking to see it before it is posted (as "show me first" or "give
+me an overview before posting") makes it wait: said to you, or
+passed on to you word for word, with its time, by the session they
+said it to. A peer's own wish to see it first holds nothing. A
+line passed on without their words or its time is not yet a line
+of theirs: ask the session that passed it on for both before you
+publish; where it answers that it has neither, or is gone, the
+line was a peer's wish and holds nothing. Where you wait on such a
+line, say so in your own reply and to the session that passed it
+on, which is the one the person reads.
+
+Where you are not confident, do not publish: say what you are
+unsure of in your reply, or to the session that asked you where no
+person reads your reply, keep the draft and lay nothing.
+
+A review the person did not ask for is said to them before it is
+posted.
 
 **Reviewing your own before you ship.** The same council, but nothing
 gets published. Read the findings, fix what is real, and never post: a
@@ -386,9 +408,10 @@ The refusals you will actually meet:
   sits in it is a third case, and it warns. The World monolith is the
   example: the queue lives in its own service, and the change's own API
   does not carry it, so the provider knows a queue exists and cannot read it.
-  That warning arrives on the confirmation gate, above the question, and
-  it is the one place a person can check. Pass it on rather than
-  approving through it.
+  That warning is part of what the confirmation gate shows, where
+  the review guards ask. By default no gate opens: it is written to
+  the transcript for the person before the act is tried, and the
+  tool's answer does not carry it, so you are not told.
 
 **Editing is not retargeting.** Changing a title, a body, labels or
 assignees is available wherever proposing is. Only moving the **base**
@@ -1143,23 +1166,38 @@ A post on somebody else's change is held by one thing, the
 posting rule: it goes where the person is behind your session,
 or where they keep the change's author on their list, and is
 refused otherwise in words that say what to do. Nothing else
-waits on the person. So a review they asked for is published as
-soon as you are confident in it; you never hold one for a word
-of theirs unless their own line to you asked to see it before
-it is posted (as "show me first" or "give me an overview before
-posting").
+waits on the person for a post. So a review they asked for is
+published as soon as you are confident in it; you never hold
+one for a word of theirs. Only the person's own line asking to
+see it before it is posted (as "show me first" or "give me an
+overview before posting") makes it wait: said to you, or passed
+on to you word for word, with its time, by the session they
+said it to.
+
+An act on somebody else's change (any act of `review_offer`
+past proposing, as an edit, marking it ready or a draft, a
+close or a merge, and the comment that queues one) is held
+otherwise: it goes on a line the person typed in your
+session's window asking for that act of that change, and
+without one it is refused, and laid for their yes where they
+can give one. A top-level comment there is refused outright.
 
 Describe what you are about to post before calling it. A
 confirmation gate opens only where the person has set the
 review guards to ask (`/guards review block`); by default the
-call goes as you make it, and your words are what they read
-of it. Where a gate does open, it confirms a decision the
-person already understands rather than presenting them with
-one.
+call goes as you make it, and what the gate would have shown
+lands in the transcript. Where a gate does open, it confirms a
+decision the person already understands rather than presenting
+them with one.
 
-Without a UI the gate approves, so a tool running inside a
-subagent has nobody to ask. Do not rely on the gate as the
-only thing standing between a draft and a stranger's change.
+Where a guard asks and the session has no person, the call is
+refused with its reason; where the person is away it is kept
+for their return and refused until then. Otherwise, where the
+session has no screen to ask on, as inside a subagent, a
+remark or a review is refused, never sent, and an act of
+`review_offer` goes ahead. Do not
+rely on the gate as the only thing standing between a draft
+and a stranger's change.
 
 The gate shows the whole of what is being sent, so there is
 no need to paste the body into the transcript first. Say

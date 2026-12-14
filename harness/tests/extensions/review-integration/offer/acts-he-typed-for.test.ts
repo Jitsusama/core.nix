@@ -25,6 +25,7 @@ import {
 import { automatedText } from "../../../../lib/internal/automated.ts";
 import { packageConfigPath } from "../../../../lib/internal/paths.ts";
 import { runStarted } from "../../../../lib/internal/session/first-prompt.ts";
+import { THREADS } from "../../support/asked-review.ts";
 import {
 	activate,
 	type ExecAnswers,
@@ -102,9 +103,12 @@ const logged = (...lines: string[]) => {
 	return { ...HEADLESS, sessionManager };
 };
 
-/** The tools over two changes, by `author` and by `other`, and what a person types there. */
-const over = (author: string, other = author) => {
-	const stub = activate(answers(author, other));
+/**
+ * The tools over two changes, by `author` and by `other`, and what a
+ * person types there; `more` is what else their host answers.
+ */
+const over = (author: string, other = author, more: ExecAnswers = {}) => {
+	const stub = activate({ ...more, ...answers(author, other) });
 	const hears = (text: string, source = "interactive", ctx: object = WINDOW) =>
 		stub.lifecycle.get("input")?.({ type: "input", text, source }, ctx);
 	const call = async (tool: string, params: object, ctx: object = HEADLESS) => {
@@ -133,6 +137,28 @@ const over = (author: string, other = author) => {
 			{ sessionManager: { getSessionId: () => reason } },
 		);
 	return { hears, call, offer, writes, starts };
+};
+
+/** The first change's diff: ten lines of program under a hundred and twenty of test. */
+const MOSTLY_TESTS: ExecAnswers = {
+	"pr diff 31": {
+		stdout: [
+			"diff --git a/lib/pool.ts b/lib/pool.ts",
+			"--- a/lib/pool.ts",
+			"+++ b/lib/pool.ts",
+			"@@ -0,0 +1,10 @@",
+			...Array.from(
+				{ length: 10 },
+				(_, at) => `+export const depth${at} = ${at};`,
+			),
+			"diff --git a/tests/pool.test.ts b/tests/pool.test.ts",
+			"--- a/tests/pool.test.ts",
+			"+++ b/tests/pool.test.ts",
+			"@@ -0,0 +1,120 @@",
+			...Array.from({ length: 120 }, (_, at) => `+it("floats at ${at}");`),
+			"",
+		].join("\n"),
+	},
 };
 
 const UNASKED =
@@ -244,17 +270,28 @@ describe("an act on another's change that the person typed for", () => {
 		);
 	});
 
-	it("is a comment too, where their line stands in the session's log", async () => {
-		const { call, writes } = over("morgan");
+	it("is an answer in a thread too, where their line stands in the session's log", async () => {
+		const { call, writes } = over("morgan", "morgan", THREADS);
 
 		expect(
 			await call(
 				"review_say",
-				{ action: "comment", body: "We will split this." },
+				{ action: "reply", thread: 1, body: "We will split this." },
 				logged("reply on it and say we will split the change"),
 			),
-		).not.toMatch(/^⊘/);
+		).toContain("replied to T1");
 		expect(writes()).toHaveLength(1);
+	});
+
+	it("is marking it ready with no why asked for its size, which is its writer's to say", async () => {
+		const { hears, offer } = over("morgan", "morgan", MOSTLY_TESTS);
+		hears("take it out of draft");
+
+		const marked = await offer({ action: "ready" });
+
+		expect(marked).not.toContain("Say why");
+		expect(marked).toContain("is now ready for review");
+		expect(marked).toContain("size: ");
 	});
 });
 

@@ -150,7 +150,8 @@ fn a_docked_console_takes_the_wifi_address_last_on_latest_before_it_joined() {
 fn a_dock_off_goes_whenever_to_a_console_on_wifi_of_its_name_and_to_nothing_else_on() {
     // A Steam Deck's Wi-Fi may stay joined while it's docked, so its dock
     // is last on days after its Wi-Fi joined; only its name and kind tie
-    // the dock to it.
+    // the dock to it. eero_tests holds the other way round, a phone or
+    // another name on a wire beside a Wi-Fi row off.
     let kept_off = vec![(format!("mac:{}", switch_mac("1e")), Some(LATER))];
     for (case, name, kind, want) in [
         (
@@ -179,6 +180,27 @@ fn a_dock_off_goes_whenever_to_a_console_on_wifi_of_its_name_and_to_nothing_else
             "{case} on Wi-Fi took a dock off that isn't its, or left its own listed"
         );
     }
+}
+
+#[test]
+fn a_second_console_off_by_its_dock_and_wifi_stays_one_beside_one_on_a_wire() {
+    // One Switch on a wire since 2 November took its Wi-Fi off just
+    // before; a second, switched off, left Wi-Fi on 6 November and its
+    // dock on 7 November. The second's two rows are one console off, said
+    // by its dock's time.
+    let off = json!([
+        dock_off_at("1e", "2026-11-07T21:38:27.775Z"),
+        switch_off_at("1c", "2026-11-06T21:38:27.775Z"),
+        switch_off_at("1b", "2026-11-02T21:38:27.775Z"),
+    ]);
+    assert_eq!(
+        docked_since(Some("2026-11-02T21:40:00Z"), off),
+        (
+            vec![(format!("mac:{}", switch_mac("1e")), Some(LATER))],
+            vec![switch_mac("01"), switch_mac("1b")]
+        ),
+        "a second console off beside one on a wire was split, lost, or given away"
+    );
 }
 
 #[test]

@@ -8162,6 +8162,7 @@ mod tests {
     mod judged_alike;
     mod keeps_copies;
     mod left_behind;
+    mod lent_machine_starter;
     pub(super) mod makers;
     mod marks_ahead;
     mod nobody_attends;
@@ -8173,7 +8174,6 @@ mod tests {
     mod read_as_here;
     mod refused_ids;
     mod refused_roads;
-    mod room_starter;
     mod stands;
     mod started_keys;
     mod starts_of;
@@ -20606,7 +20606,7 @@ mod tests {
     }
 
     // Of a session this machine's own rows show here, that is: what a
-    // lent machine may name is held in `tests/room_starter.rs`.
+    // lent machine may name is held in `tests/lent_machine_starter.rs`.
     #[tokio::test]
     async fn a_worker_names_no_starter() {
         let skiff = Memory::default();

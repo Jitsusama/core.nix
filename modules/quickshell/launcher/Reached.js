@@ -1,9 +1,10 @@
 // What the launcher holds of a walk asked from outside, a terminal's
 // `launcher do` or the catalogue's run (Launcher.qml's doneWalked and
 // catalogueRunWalked): whether it got where it went, so a place is said
-// opened only where it is; which acts are his own Return's alone, so a
-// walk offers or asks and never does them; and who hears that an act did
-// nothing, and what the walk is answered. Apart from the launcher, so
+// opened only where it is; which acts are his own Return's alone, so the
+// catalogue's run never does one, and offers it only where he waits on
+// Ask for it, and a terminal's do asks first; and who hears that an act
+// did nothing, and what the walk is answered. Apart from the launcher, so
 // tests/walked.qml holds it in Qt's own engine; Catalogue.js, beside it,
 // is full.
 .pragma library
@@ -18,11 +19,21 @@ function reached(held, ids) {
     return held.length === ids.length && held.every((step, at) => step === ids[at]);
 }
 
+// Whether an act offered for his own Return stands where the answer says
+// it does: the walk got to its place (reached), and the row `under` his
+// Return there, "" where none is selected, is the act's own, `spot`. A
+// place reached whose rows lack it leaves another selected, or none,
+// which the answer would have him press Return on; `spot` is never "",
+// so none selected never passes for it.
+function offeredAt(held, trail, under, spot) {
+    return reached(held, trail) && under === spot;
+}
+
 // What d weighs of an act before it asks once (Operators.js's asks), for a
 // row's own Return's act: how it's put back, whether its source says it
 // costs, what it leaves, and the command the row is named by, whose
-// `costly` the key language says. A walk from outside offers what that
-// asks before and never does it (Launcher.qml's onlyHis), beside what the
+// `costly` the key language says. The catalogue's run never does what
+// that asks before (Launcher.qml's onlyHis), beside what the
 // catalogue guesses from the word a row shows (Catalogue.js's disruptive).
 // Held by the word alone, an act a daemon served under another name than
 // the vocabulary's, or a machine renamed, was done from outside with
@@ -110,15 +121,24 @@ function offeredSaid(said, takes, gave) {
 }
 
 // What a walk is answered of an act not offered because no question of
-// his to Ask waits on it (awaited): shut, an offer opened his launcher by
+// his to Ask waits on it (awaited) or, `gone`, he has gone on from the
+// one that does (stoodOnAsked): shut, an offer opened his launcher by
 // itself on a row a program chose, and over one he was in it took his
-// place and stood under a Return he meant for another row (two councils,
-// 2026-12-14). It ends, after a middle dot, by the call that works, as
-// every refusal of a walk does: a terminal's do, which asks him before
-// such an act where it has a terminal to ask on.
-function offeredUnasked(said) {
-    return `${said}: it is done only at his own Return on its row, so it wasn't offered`
-        + " \u00b7 from a terminal, `launcher do` asks him before it";
+// place and stood under a Return he meant for another row (three
+// councils, 2026-12-14). Each ground has its own words: the one that
+// meets the second is Ask's own tool, which passes them on to him, and
+// told he doesn't wait on Ask while he does it passed on a cause untrue
+// of him (a council, 2026-12-14). Either ends, after a middle dot, by
+// the call that works, as every refusal of a walk does: a terminal's do,
+// which asks whoever types there before such an act and does it once
+// sure, so neither half says his Return alone does it or that he is the
+// one asked (HBZALA, 2026-12-14).
+function offeredUnasked(said, gone) {
+    const why = gone === true
+        ? "a run offers it only on the question he put to Ask, and he has gone on from it,"
+        : "a run never does it, and offers it only where he waits on Ask for it,";
+    return `${said}: ${why} so it wasn't offered`
+        + " \u00b7 from a terminal, `launcher do` asks before it";
 }
 
 // Whether Ask, at this `stage` of its question (launcher/Ask.qml), is
@@ -126,9 +146,23 @@ function offeredUnasked(said) {
 // the launcher he asked in, since Ask's own tool makes the walk he asked
 // for. The stage says a question waits, not who walks, so any program's
 // walk is offered then, and it stands until the question settles or the
-// launcher shuts, wherever in the launcher he has gone since.
+// launcher shuts; where he has gone since is stoodOnAsked's to say.
 function awaited(stage) {
     return stage === "asking" || stage === "answering";
+}
+
+// Whether he still stands on the question he `posed` to Ask: at home,
+// `deep` no steps in, the line's `typed` still the question as he put
+// it, which Ask keeps trimmed, and Ask's reply to it the row under his
+// Return (`onReply`). Gone from it, by a letter more or a step into
+// anything, an offer took his place while the question he had left
+// still answered; read of the line and the steps alone, it still did
+// once he had moved to another row his words found, since moving the
+// selection changes neither (two councils, 2026-12-14). The steps are
+// asked though no reply of Ask's is known to stand a step in: what
+// answers there is each place's to say, and this rule isn't.
+function stoodOnAsked(posed, typed, deep, onReply) {
+    return deep === 0 && posed !== "" && typed.trim() === posed && onReply === true;
 }
 
 // Who hears that an act did nothing, as the launcher `stands`, in its

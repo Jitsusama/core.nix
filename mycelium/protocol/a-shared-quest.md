@@ -1650,8 +1650,17 @@ A change found while hearing the other end is said at the next look:
   A quest's own record moves only once the first of the sharing end's
   files comes to be written in its place; until then it stays where it
   was, neither read nor said, so a link that drops first leaves it
-  there. It moves for no worker's copy, this machine's or one beside
-  it. No worker's word takes a quest up here. Of a record that waits
+  there, and the node's log says once, as the record is set to wait,
+  whose copy it waits for. A quest that ended here, where its
+  sharing stopped, and whose README here says it is live again waits
+  for no copy: taken up, it is shared from here again, its README
+  from the version kept as its sharing stopped, and each file is
+  then judged by its version as any shared file is, which the log
+  says once. One found waiting all the same, as an older build set
+  it, is shared again so at a link's next look, and that link walks
+  it and says it whole. A record moves for no worker's copy, this
+  machine's or one beside it. No worker's word takes a quest up
+  here. Of a record that waits
   for a lasting machine's copy no file of a worker's is asked, and one
   that comes unasked is let be: what a worker given the quest to
   write says it holds is kept, said in the node's log once a wait,
@@ -1776,12 +1785,26 @@ A change found while hearing the other end is said at the next look:
   copy it took, held to the version kept; and a quest shared again
   from a machine that kept its version, on its own or for a quest
   under it, starts its README from it, so a change made since is
-  newer than the end wherever that was kept. A machine that kept
+  newer than the end wherever that was kept. Kept beside it, under
+  `files` in `<quest>.stopped`, is the state of every other file of
+  the record the ledger named, a deletion among them, each by the
+  name and in the shape the ledger kept it, and left out where there
+  is none; a file the ledger named none of keeps what an earlier stop
+  kept. A quest shared whole again from that machine, by name or as
+  it is taken up where it was reopened, starts each such file that
+  is there still from that state, so one changed there since is
+  newer than what any machine held of it: begun at nothing it stood
+  no newer than another machine's copy of what it was, which was
+  then written over it. A quest whose sharing stopped on a build
+  that kept the README's version alone starts every other file at
+  nothing, as before. A machine that kept
   nothing, and that this one never heard hold the end, brings a quest
   it reopens back only with a change this machine's version lacks,
   and a quest brought back from one that kept nothing starts from
   that machine's version, not the one kept here. What is kept
-  outlasts a second stop of a quest shared no longer. What can't be
+  outlasts a second stop of a quest shared no longer, and a stop or
+  an end of a ledger that names no README, as one whose record waits
+  names none. What can't be
   kept or read is said, and counts as nothing kept, an earlier stop's
   with it. A scratch where a
   process has its working folder or an open file is let be, with the

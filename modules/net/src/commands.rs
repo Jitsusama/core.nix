@@ -263,6 +263,10 @@ fn apps() -> Help {
         "net devices Living apps close netflix",
         "Netflix stops; net.closed/1 with --json",
     )
+    .example(
+        "net devices Living apps open prime video",
+        "an app of two words, named unquoted",
+    )
     .exit(
         Exit::Usage,
         "it isn't a TV, no such act, no app named, or two apps go by the name",
@@ -274,12 +278,12 @@ fn apps() -> Help {
     .exit(Exit::Refused, "the TV refused to open or close it")
     .exit(
         Exit::Unavailable,
-        "the TV is asleep or off, isn't what answers, there's no record of the home network yet, \
-         or it's a console off",
+        "the TV is asleep, off or not saying it's on, isn't what answers, there's no record of \
+         the home network yet, or it's a console off",
     )
     .exit(
         Exit::TryAgain,
-        "the app didn't stand as asked within 10 s, or some apps went unanswered",
+        "the app didn't stand as asked within 10 s, or net waits to hear of an id it may be",
     )
     .exit(Exit::Failed, "net couldn't write its answer")
     .exit(Exit::Config, "XDG_RUNTIME_DIR isn't set")

@@ -1,5 +1,6 @@
-// The margin's cat: the empty places' cat drawn finer and in shades (the
-// theme's `pixels`, each letter a shade of the voice), sitting
+// The margin's cat, drawn in fine pixels and in shades (the theme's
+// `pixels`, each letter a shade of the voice) and the one cat the empty
+// places show too (modules/quickshell/PixelMark.qml), sitting
 // on the top edge of the column Joel is in, in the gap the windows leave
 // above them, where MarginCat.js says (VKCF3Z's fun for Joel, 2026-11-12:
 // "something that crawls around the screen, unobtrusive and cute"). It
@@ -15,10 +16,11 @@
 // the screen unlocks it stretches, then sits. Between, it's livelier the
 // less Joel is engaged (MarginCat.js's level): while he types, one small
 // move held a moment, a quiet lick or scratch, or a stroll along its
-// window's top and back, about twice a minute;
+// window's top and back, one in three over the gap onto the top next
+// door, about twice a minute;
 // ten seconds with no keys, gentle plays in place every few seconds, at
 // random; a minute, as often a move: hops, a dash, a string to chase, a
-// wander and back, on the same walk. Each wait is one
+// wander and back or a trip next door, on the same walk. Each wait is one
 // timer, never a poll, a key ends any play at once but a wander, which
 // walks on there and back whether he types or stops, and it keeps still in
 // Do Not Disturb, on a call, locked, and where no screen draws it; while
@@ -47,7 +49,7 @@ Scope {
         value: true
     }
     // And whether she's drawn anywhere now, so they have somewhere to
-    // lie: where she isn't, the margin stands what can't wait in its
+    // lie: where she isn't, the margin stands what needs him now in its
     // corner (MarginSays.qml's laid).
     Binding {
         target: MarginSays
@@ -73,8 +75,14 @@ Scope {
         }
     }
     // Stretching for a moment as the lock lets the screens go ("when you
-    // unlock, it stretches"), one pose held and then sitting, no tween.
+    // unlock, it stretches"): she stands, bows into it, holds it and rises
+    // the way she came, a drawing at a time (Plays.UNLOCKS; Joel,
+    // 2026-12-14: "the current cat will sometimes go into a cat stretch and
+    // it looks very unnatural"), then sits. `stretches` is what of it is
+    // still to come, and `stretched` the drawing it's at.
     property bool stretching: false
+    property var stretches: []
+    property string stretched: "stretching"
     // What the lock last said it was, so only a lock let go stretches it,
     // never the shell starting unlocked.
     property string lockSaid: ""
@@ -82,7 +90,7 @@ Scope {
     // above it, or stretching: the theme's own poses, never copies of them.
     // Not For You's empty tray, which means nothing's for him (VKCF3Z
     // [a3b1144a]).
-    readonly property var drawing: (stretching ? Theme.pixels.stretching
+    readonly property var drawing: (stretching ? Theme.pixels[stretched] ?? Theme.pixels.stretching
         : asleep ? Theme.pixels.curled
         : posed !== "" ? Theme.pixels[posed] ?? Theme.pixels.sitting
         : Theme.pixels.sitting) ?? []
@@ -243,7 +251,7 @@ Scope {
             posed = "";
             strollTaken = false;
             if (next.to === "wander")
-                wandering = { cells: next.cells, way: next.way };
+                wandering = { cells: next.cells, way: next.way, across: next.across === true };
             if (next.play !== undefined)
                 playing = { kind: next.play, pause: next.pause };
             strollTo = next.play !== undefined ? "play" : next.to;
@@ -357,8 +365,9 @@ Scope {
     function heardLock(word: string): void {
         const heard = Plays.lockHeard(root.lockSaid, word);
         if (heard.stretches) {
+            root.stretches = Plays.UNLOCKS;
             root.stretching = true;
-            stretched.restart();
+            root.stretchesOn();
         }
         root.lockSaid = heard.said;
         root.lockRead = word;
@@ -379,12 +388,26 @@ Scope {
         }
     }
 
-    // About half a second, long enough to be seen as a stretch and short of
-    // the keys he'll press next (XY9H5C's pose: "held about half a second").
+    // The next drawing of its stretch, held as long as it's given, or its
+    // sitting again once none is left.
+    function stretchesOn(): void {
+        if (root.stretches.length === 0) {
+            root.stretching = false;
+            return;
+        }
+        const [pose, ms] = root.stretches[0];
+        root.stretches = root.stretches.slice(1);
+        root.stretched = pose;
+        stretchHeld.interval = ms;
+        stretchHeld.restart();
+    }
+
+    // About a second in all, long enough to be seen as a stretch and short
+    // of his first words after the lock (XY9H5C's pose: "held about half a
+    // second", which the stretch itself still is, between its way in and out).
     Timer {
-        id: stretched
-        interval: 500
-        onTriggered: root.stretching = false
+        id: stretchHeld
+        onTriggered: root.stretchesOn()
     }
 
     Connections {

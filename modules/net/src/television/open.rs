@@ -3,14 +3,15 @@
 //! `:8001/api/v2/applications/<id>` and close it on a DELETE there, from
 //! anyone on the home network, as they say its page to a GET (apps.rs).
 //! Nothing is sent until the box at the TV's address has said, on its own
-//! page, the hardware address eero lists the TV by, so a box given that
-//! address on another network, or at home since, is sent nothing. The app
-//! is named by its name, in any case, or its id, and found among those
-//! the TV says it has, so no other id reaches the TV. Its page is then
-//! read until it stands as asked: on screen once opened, no longer
-//! running or on screen once closed.
+//! page, the hardware address eero lists the TV by, and said so again
+//! just before the act goes, so a box given that address on another
+//! network, or at home since, is sent nothing. The app is named by its
+//! name, in any case, or its id, and found among those the TV says it
+//! has, so no other id reaches the TV. Its page is then read until it
+//! stands as asked: on screen once opened, no longer running or on screen
+//! once closed.
 
-use std::net::IpAddr;
+use std::io::ErrorKind;
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -21,7 +22,9 @@ use terminal_kit::{Context, Exit, Failure};
 use super::super::{
     allowed_before, away, off_home_now, reached, said, television, unanswered, word_for,
 };
-use super::{ASKED, App, LISTED, Sweep, agent, asked, found, known, plain_id, url};
+use super::{
+    ASKED, App, KNOWN, LISTED, OTHERWISE, REFUSED, Sweep, agent, asked, found, known, plain_id, url,
+};
 use crate::model::{Device, Network};
 use crate::sources::samsung;
 
@@ -36,6 +39,10 @@ const APART: Duration = Duration::from_millis(500);
 /// answer the POST only once the app has begun to start, longer than the
 /// second a page takes.
 const SENDING: Duration = Duration::from_secs(5);
+
+/// How long the TV's own page has to answer, as the daemon gives it: it
+/// says more than an app's page, and more slowly.
+const PAGED: Duration = Duration::from_secs(2);
 
 /// What Joel asks of an app.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -81,15 +88,31 @@ struct Asking<'a> {
 }
 
 /// How an act ended, once the TV was asked it or had no need to be.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 enum Ended {
     /// The app already stood as asked, so nothing was sent.
     Already,
     /// The app came to stand as asked within `SETTLES`.
     Settled,
-    /// It didn't within `SETTLES`: whether the TV said it took the act,
-    /// and whether any read of the app's page was answered after it.
-    Unsettled { taken: bool, heard: bool },
+    /// It didn't within `SETTLES`: what failed in place of the TV's
+    /// answer to the act, where none came, and whether any read of the
+    /// app's page was answered after it.
+    Unsettled {
+        unanswered: Option<String>,
+        heard: bool,
+    },
+}
+
+/// What the box at the TV's address said when asked its page.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Paged {
+    /// Its page, as its text.
+    Page(String),
+    /// It didn't answer: why.
+    Silent(String),
+    /// It answered with what isn't a page: a status, or more than a TV's
+    /// page says.
+    Otherwise(String),
 }
 
 /// Why the TV didn't take an act.
@@ -101,9 +124,9 @@ enum Missed {
     Refused(u16),
     /// It wasn't reached, with why.
     Unreachable(String),
-    /// It was reached, but didn't answer within `SENDING`, so it may have
-    /// taken it.
-    Unanswered,
+    /// It was reached, but no status came back within `SENDING`, so it
+    /// may have taken it: what failed in its place.
+    Unanswered(String),
 }
 
 /// Why nothing was sent, or what the TV said to what was.
@@ -111,20 +134,29 @@ enum Missed {
 enum Unacted {
     /// This machine is likely away from home.
     Away,
-    /// The TV's page, or every app's, went unanswered: why.
+    /// No app was named.
+    Unsaid,
+    /// The TV's page, asked twice, or every app's, went unanswered: why.
     Silent(String),
-    /// The box at its address doesn't give the hardware address eero
-    /// lists the TV by.
-    Stranger,
+    /// The box at its address isn't the TV: what it answered, where that
+    /// wasn't a page, or none, where its page doesn't give the hardware
+    /// address eero lists the TV by.
+    Stranger(Option<String>),
     /// The TV says it's in standby.
     Standby,
-    /// No app the TV says it has goes by the name, with how many of
-    /// those net knows it didn't say either way of.
+    /// The TV doesn't say it's on: its page gives no power, or another.
+    Unpowered,
+    /// No app the TV says it has goes by the name, with how many of the
+    /// ids the name may be net waits to hear of (`unsure_of`).
     Unnamed(usize),
-    /// Several go by the name: their ids.
+    /// The app of this name the TV said is neither running nor on screen,
+    /// and the TV didn't say of this many more of the ids `apps.txt` lists
+    /// under its name, so one of them may be the one that is.
+    Unsure(String, usize),
+    /// Several apps, not one app's ids, go by the name: their ids.
     Several(Vec<String>),
-    /// The act was sent and the TV didn't take it.
-    Missed(Missed),
+    /// The act was sent to the app of this name, and the TV didn't take it.
+    Missed(String, Missed),
 }
 
 /// Whether the app came to stand as asked while its page was read.
@@ -137,11 +169,15 @@ enum Stood {
     Unheard,
 }
 
+/// `word` with one space wherever it has any, as the TV's names have.
+fn spaced_out(word: &str) -> String {
+    word.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
 /// The apps of `apps` that `word` names: the one by its id, or those by
-/// their name in any case, with one space wherever the word has any, as
-/// the TV's names have.
+/// their name in any case.
 fn named<'a>(apps: &'a [App], word: &str) -> Vec<&'a App> {
-    let word = word.split_whitespace().collect::<Vec<_>>().join(" ");
+    let word = spaced_out(word);
     if let Some(app) = apps.iter().find(|app| app.id == word) {
         return vec![app];
     }
@@ -151,79 +187,226 @@ fn named<'a>(apps: &'a [App], word: &str) -> Vec<&'a App> {
         .collect()
 }
 
+/// The name `apps.txt` lists the app `id` under, where it lists it.
+fn listed_as(id: &str) -> Option<&'static str> {
+    KNOWN
+        .lines()
+        .filter(|line| !line.starts_with('#'))
+        .find_map(|line| {
+            let (first, name) = line.split_once(char::is_whitespace)?;
+            (first == id).then(|| name.trim())
+        })
+}
+
+/// The one app `several` of one name are, where `apps.txt` lists each
+/// under one name, as an app's ids are, changed with the TV's year: the
+/// one on screen, else one running, else the first. Apps it lists under
+/// two names, or doesn't list, are two apps, and their ids come back.
+fn one_app(several: &[&App]) -> Result<App, Vec<String>> {
+    let listed = several.first().and_then(|app| listed_as(&app.id));
+    let one = listed.is_some() && several.iter().all(|app| listed_as(&app.id) == listed);
+    let chosen = several
+        .iter()
+        .find(|app| app.on_screen)
+        .or_else(|| several.iter().find(|app| app.running))
+        .or_else(|| several.first());
+    match chosen {
+        Some(app) if one => Ok((*app).clone()),
+        _ => Err(several.iter().map(|app| app.id.clone()).collect()),
+    }
+}
+
+/// The ids `sweep` didn't hear of, for a word net doesn't list: those
+/// left unasked, failed or put off by a 5xx, a 408, a 425 or a 429, as a
+/// TV just woken may be busy; not one refused by another 4xx or answered
+/// with a page no app's, which the TV may give at each ask.
+fn ids_unheard(sweep: &Sweep) -> impl Iterator<Item = &str> {
+    sweep
+        .unsure
+        .iter()
+        .filter(|(_, why)| !said_for_good(why))
+        .map(|(id, _)| id.as_str())
+        .chain(sweep.unasked.iter().map(String::as_str))
+}
+
+/// The statuses of 4xx that mean later: the request timed out, came too
+/// early, or came too often.
+const LATER: [u16; 3] = [408, 425, 429];
+
+/// Whether `why`, a sweep's reason for an id unsaid, may be an answer
+/// the TV gives at each ask: a page no app's, or a 4xx not meaning later.
+fn said_for_good(why: &str) -> bool {
+    let status = why
+        .strip_prefix(REFUSED)
+        .and_then(|rest| rest.strip_prefix(": "))
+        .and_then(|status| status.parse::<u16>().ok());
+    why == OTHERWISE
+        || status.is_some_and(|status| (400..500).contains(&status) && !LATER.contains(&status))
+}
+
+/// How many of the ids `sweep` didn't hear of `word` may name. A word
+/// that is an id net knows, or a name `apps.txt` lists, names only those
+/// ids: one the TV said it hasn't isn't the app, and one it didn't say of,
+/// for any reason, may be. Any other word may be the TV's own name for any
+/// id unheard, as the TV names its apps; one it may refuse at each ask
+/// isn't counted, so a typo's wait ends.
+fn unsure_of(sweep: &Sweep, word: &str) -> usize {
+    let word = spaced_out(word);
+    let lower = word.to_lowercase();
+    let theirs: Vec<&str> = known()
+        .filter(|id| *id == word || listed_as(id).is_some_and(|name| name.to_lowercase() == lower))
+        .collect();
+    if theirs.is_empty() {
+        return ids_unheard(sweep).count();
+    }
+    sweep.unsaid().filter(|id| theirs.contains(id)).count()
+}
+
+/// How many ids `apps.txt` lists under the name it lists `id` under the
+/// TV didn't say of in `sweep`, for any reason: the app's other ids, the
+/// TV's year's among them. A refusal or a page no app's says nothing of
+/// whether the app runs by that id, so a close isn't said done beside one.
+fn alike_unsaid(sweep: &Sweep, id: &str) -> usize {
+    listed_as(id).map_or(0, |name| {
+        sweep
+            .unsaid()
+            .filter(|other| listed_as(other) == Some(name))
+            .count()
+    })
+}
+
+/// Whether the box at the TV's address is the TV, on: its page, asked
+/// again once where it went unanswered, gives the hardware address `mac`
+/// and says it's on.
+fn proven(mac: &str, ask: &mut impl FnMut() -> Paged) -> Result<(), Unacted> {
+    let paged = match ask() {
+        Paged::Silent(_) => ask(),
+        paged => paged,
+    };
+    let text = match paged {
+        Paged::Page(text) => text,
+        Paged::Silent(why) => return Err(Unacted::Silent(why)),
+        Paged::Otherwise(what) => return Err(Unacted::Stranger(Some(what))),
+    };
+    if !samsung::answered_by(&text, mac) {
+        return Err(Unacted::Stranger(None));
+    }
+    match samsung::power(&text).as_deref() {
+        Some("on") => Ok(()),
+        Some("standby") => Err(Unacted::Standby),
+        _ => Err(Unacted::Unpowered),
+    }
+}
+
 /// `asking`'s act, asked of the TV in turn: its own `page`, which must
-/// give the hardware address eero lists it by and say it's on; then the
-/// `sweep` of its apps, among which the app is named; then, unless the
-/// app already stands as asked, `send` of the act; then `settle`, asking
-/// after the app until it stands as asked. Away, nothing is asked.
+/// prove it the TV and on; then the `sweep` of its apps, among which the
+/// app is named; then, unless the app already stands as asked, its page
+/// again, as the sweep may take seconds in which the address can move,
+/// and `send` of the act; then `settle`, asking after the app until it
+/// stands as asked. Away, or with no app named, nothing is asked. An app
+/// named by its name and found idle isn't said closed while the TV didn't
+/// say of another of its ids, since that one may be the app running; it's
+/// opened by the id found, and one named by its id is that id alone.
 fn acted(
     asking: &Asking,
-    page: impl FnOnce() -> Result<String, String>,
+    mut page: impl FnMut() -> Paged,
     sweep: impl FnOnce() -> Sweep,
     send: impl FnOnce(&App, Act) -> Result<(), Missed>,
     settle: impl FnOnce(&str) -> Stood,
 ) -> Result<(App, Ended), Unacted> {
+    if asking.app.split_whitespace().next().is_none() {
+        return Err(Unacted::Unsaid);
+    }
     if asking.away {
         return Err(Unacted::Away);
     }
-    let page = page().map_err(Unacted::Silent)?;
-    if !samsung::answered_by(&page, asking.mac) {
-        return Err(Unacted::Stranger);
-    }
-    if !samsung::on_now(&page) {
-        return Err(Unacted::Standby);
-    }
+    proven(asking.mac, &mut page)?;
     let sweep = sweep();
     if let Some(why) = sweep.silence(LISTED) {
         return Err(Unacted::Silent(why));
     }
     let app = match named(&sweep.apps, asking.app)[..] {
-        [] => return Err(Unacted::Unnamed(sweep.unsaid().count())),
+        [] => return Err(Unacted::Unnamed(unsure_of(&sweep, asking.app))),
         [app] => app.clone(),
-        ref several => {
-            let ids = several.iter().map(|app| app.id.clone()).collect();
-            return Err(Unacted::Several(ids));
-        }
+        ref several => one_app(several).map_err(Unacted::Several)?,
     };
+    let siblings = alike_unsaid(&sweep, &app.id);
+    let idle = !app.running && !app.on_screen;
+    if asking.act == Act::Close && idle && app.id != spaced_out(asking.app) && siblings > 0 {
+        return Err(Unacted::Unsure(app.name, siblings));
+    }
     if asking.act.done(&app) {
         return Ok((app, Ended::Already));
     }
-    let taken = match send(&app, asking.act) {
-        Ok(()) => true,
-        Err(Missed::Unanswered) => false,
-        Err(missed) => return Err(Unacted::Missed(missed)),
+    proven(asking.mac, &mut page)?;
+    let unanswered = match send(&app, asking.act) {
+        Ok(()) => None,
+        Err(Missed::Unanswered(why)) => Some(why),
+        Err(missed) => return Err(Unacted::Missed(app.name, missed)),
     };
     let ended = match settle(&app.id) {
         Stood::Yes => Ended::Settled,
-        Stood::No => Ended::Unsettled { taken, heard: true },
+        Stood::No => Ended::Unsettled {
+            unanswered,
+            heard: true,
+        },
         Stood::Unheard => Ended::Unsettled {
-            taken,
+            unanswered,
             heard: false,
         },
     };
     Ok((app, ended))
 }
 
-/// The TV's own page at `address`, asked as the daemon asks it, or why
-/// it wasn't said.
-fn page(agent: &ureq::Agent, address: IpAddr) -> Result<String, String> {
-    agent
-        .get(&samsung::url(&address.to_string()))
-        .call()
-        .and_then(|mut answer| {
-            answer
-                .body_mut()
-                .with_config()
-                .limit(samsung::LONGEST)
-                .read_to_string()
-        })
-        .map_err(|error| error.to_string())
+/// The agent the TV's own page is asked through: within `within`, as
+/// the daemon asks it, following no redirect, and keeping no connection,
+/// as the TV closes each once it has answered, so each ask, the second
+/// proof's too, is a fresh one to whatever holds the address then.
+fn paging(within: Duration) -> ureq::Agent {
+    crate::sources::unproxied()
+        .timeout_global(Some(within))
+        .max_redirects(0)
+        .max_idle_connections(0)
+        .max_idle_connections_per_host(0)
+        .build()
+        .into()
+}
+
+/// What the box at `url` says when asked the TV's own page.
+fn page(agent: &ureq::Agent, url: &str) -> Paged {
+    paged(agent.get(url).call().and_then(|mut answer| {
+        let status = answer.status().as_u16();
+        let text = answer
+            .body_mut()
+            .with_config()
+            .limit(samsung::LONGEST)
+            .read_to_string()?;
+        Ok((status, text))
+    }))
+}
+
+/// What a `read` of the TV's own page, its status and text, comes to:
+/// only a 200 is a page. A redirect, which the agent hands back
+/// unfollowed, or another status, is what isn't, as is more than a TV's
+/// page says.
+fn paged(read: Result<(u16, String), ureq::Error>) -> Paged {
+    match read {
+        Ok((200, text)) => Paged::Page(text),
+        Ok((status, _)) | Err(ureq::Error::StatusCode(status)) => {
+            Paged::Otherwise(format!("it answered {status}"))
+        }
+        Err(ureq::Error::BodyExceedsLimit(_)) => {
+            Paged::Otherwise("it said more than a TV's page does".to_owned())
+        }
+        Err(error) => Paged::Silent(error.to_string()),
+    }
 }
 
 /// What the TV's `answer` to an act says: it took it, or why not. Only a
-/// 2xx is taken; a redirect, which the agent doesn't follow, is refused.
-/// A wait for its answer that ran out leaves it maybe taken; a failure
-/// before it's reached leaves it unreached.
+/// 2xx is taken; a redirect, which the agent hands back unfollowed, is
+/// refused. Only a failure that can't have carried the act leaves the TV
+/// unreached; any other, a wait run out or a connection dropped once the
+/// act went, leaves it maybe taken, to be read after.
 fn missed_by<T>(answer: Result<ureq::http::Response<T>, ureq::Error>) -> Result<(), Missed> {
     let by_status = |status: u16| match status {
         404 => Missed::Gone,
@@ -233,20 +416,39 @@ fn missed_by<T>(answer: Result<ureq::http::Response<T>, ureq::Error>) -> Result<
         Ok(answer) if answer.status().is_success() => Ok(()),
         Ok(answer) => Err(by_status(answer.status().as_u16())),
         Err(ureq::Error::StatusCode(status)) => Err(by_status(status)),
-        Err(ureq::Error::Timeout(ureq::Timeout::Global | ureq::Timeout::RecvResponse)) => {
-            Err(Missed::Unanswered)
-        }
-        Err(error) => Err(Missed::Unreachable(error.to_string())),
+        Err(error) if unsent(&error) => Err(Missed::Unreachable(error.to_string())),
+        Err(error) => Err(Missed::Unanswered(error.to_string())),
+    }
+}
+
+/// Whether `error` came before an act could reach the TV: its address
+/// not resolved, or no connection made to it, this machine's own
+/// refusal to make one included.
+fn unsent(error: &ureq::Error) -> bool {
+    match error {
+        ureq::Error::Timeout(ureq::Timeout::Resolve | ureq::Timeout::Connect)
+        | ureq::Error::HostNotFound
+        | ureq::Error::ConnectionFailed => true,
+        ureq::Error::Io(io) => matches!(
+            io.kind(),
+            ErrorKind::ConnectionRefused
+                | ErrorKind::HostUnreachable
+                | ErrorKind::NetworkUnreachable
+                | ErrorKind::NetworkDown
+                | ErrorKind::AddrNotAvailable
+                | ErrorKind::PermissionDenied
+        ),
+        _ => false,
     }
 }
 
 /// The agent an act is sent through: reached as a page is, within a
-/// second, then given `SENDING` to answer, following no redirect.
-fn sending() -> ureq::Agent {
-    ureq::Agent::config_builder()
+/// second, then given `answering` to answer, following no redirect.
+fn sending(answering: Duration) -> ureq::Agent {
+    crate::sources::unproxied()
         .timeout_connect(Some(ASKED))
         .timeout_send_request(Some(ASKED))
-        .timeout_recv_response(Some(SENDING))
+        .timeout_recv_response(Some(answering))
         .max_redirects(0)
         .max_idle_connections(0)
         .max_idle_connections_per_host(0)
@@ -305,6 +507,7 @@ pub fn act(
     word: &str,
 ) -> Result<(), Failure> {
     let act = Act::named(act_word).ok_or_else(|| unknown(device, act_word))?;
+    // Said before what the TV's state is, as the caller's own mistake.
     if word.split_whitespace().next().is_none() {
         return Err(which(device, act));
     }
@@ -316,11 +519,11 @@ pub fn act(
         mac,
         away: off_home_now(network),
     };
-    let agent = agent();
+    let (agent, paging, at) = (agent(), paging(PAGED), samsung::url(&address.to_string()));
     let mut waiting = None;
     let acted = acted(
         &asking,
-        || page(&agent, address),
+        || page(&paging, &at),
         || {
             let ids: Vec<&str> = known().filter(|id| plain_id(id)).collect();
             // About a second on the home network, so no wait is shown for it.
@@ -335,7 +538,7 @@ pub fn act(
             };
             let words = format!("{doing} {} on {}", app.name, device.name);
             waiting = context.wait(&words).ok();
-            sent(&sending(), &url(address, &app.id), sending_act)
+            sent(&sending(SENDING), &url(address, &app.id), sending_act)
         },
         |id| {
             settled(act, Instant::now() + SETTLES, APART, || {
@@ -344,20 +547,54 @@ pub fn act(
         },
     );
     if let Some(waiting) = waiting {
-        let _ = if matches!(acted, Ok((_, Ended::Settled))) {
-            waiting.done(&format!("{} took it", device.name))
-        } else {
-            waiting.failed(&format!("{} didn't {} it", device.name, act.word()))
+        let _ = match wait_end(device, act, &acted) {
+            Ok(words) => waiting.done(&words),
+            Err(words) => waiting.failed(&words),
         };
     }
+    let (answer, words) = ended_as(device, act, word, acted)?;
+    said(context, &answer, &words)
+}
+
+/// How the wait shown once an act is sent ends: done once the app stands
+/// as asked, and failed otherwise with what's known, so it says nothing
+/// the failure under it gainsays: the app's state where its page was
+/// read after, and the TV gone quiet where none was.
+fn wait_end(
+    device: &Device,
+    act: Act,
+    acted: &Result<(App, Ended), Unacted>,
+) -> Result<String, String> {
     match acted {
-        Ok((app, Ended::Unsettled { taken, heard })) => {
-            Err(unsettled(device, act, &app, taken, heard))
+        Ok((_, Ended::Settled | Ended::Already)) => Ok(format!("{} took it", device.name)),
+        Ok((_, Ended::Unsettled { heard: false, .. })) => {
+            Err(format!("{} stopped answering", device.name))
+        }
+        Ok((app, Ended::Unsettled { .. })) => Err(match act {
+            Act::Open => format!("{} isn't on screen yet", app.name),
+            Act::Close => format!("{} is still running", app.name),
+        }),
+        Err(_) => Err(format!("{} didn't {} it", device.name, act.word())),
+    }
+}
+
+/// What an act's end comes to: the answer and its line where the app
+/// stands as asked, or the failure. One sent that didn't come to stand
+/// so fails, worth trying again, so no act not done exits 0.
+fn ended_as(
+    device: &Device,
+    act: Act,
+    word: &str,
+    acted: Result<(App, Ended), Unacted>,
+) -> Result<(Value, String), Failure> {
+    match acted {
+        Ok((app, Ended::Unsettled { unanswered, heard })) => {
+            Err(unsettled(device, act, &app, unanswered.as_deref(), heard))
         }
         Ok((app, ended)) => {
             let already = ended == Ended::Already;
             let words = line(act, already, &device.name, &app.name);
-            said(context, &answer(device, act, &app, already), &words)
+            Ok((answer(device, act, &app, already), words))
         }
         Err(unacted) => Err(unacted_as(device, act, word, unacted)),
     }
@@ -375,9 +612,10 @@ fn line(act: Act, already: bool, tv: &str, app: &str) -> String {
     }
 }
 
-/// `net.opened/1` or `net.closed/1`: which app of which TV, and whether
-/// it `already` stood as asked, so nothing was sent. An act that didn't
-/// come to stand so fails instead.
+/// `net.opened/1` or `net.closed/1`: which app of which TV, whether it
+/// `already` stood as asked, so nothing was sent, and that it stands so
+/// now, which every answer says: an act that didn't come to stand so
+/// fails instead.
 fn answer(device: &Device, act: Act, app: &App, already: bool) -> Value {
     let schema = match act {
         Act::Open => "net.opened/1",
@@ -389,29 +627,43 @@ fn answer(device: &Device, act: Act, app: &App, already: bool) -> Value {
         "app": app.id,
         "name": app.name,
         "already": already,
+        "settled": true,
     })
 }
 
 /// Why an act sent didn't come to stand as asked within `SETTLES`: by
-/// whether the TV said it `taken`, and whether its page was `heard` from
-/// after. It's worth trying again, as an app can be slow to start.
-fn unsettled(device: &Device, act: Act, app: &App, taken: bool, heard: bool) -> Failure {
+/// what failed in place of the TV's answer to it, where it was
+/// `unanswered`, and whether its page was `heard` from after. It's worth
+/// trying again, as an app can be slow to start.
+fn unsettled(
+    device: &Device,
+    act: Act,
+    app: &App,
+    unanswered: Option<&str>,
+    heard: bool,
+) -> Failure {
     let (tv, name) = (&device.name, &app.name);
     let after = SETTLES.as_secs();
     let standing = match act {
         Act::Open => "isn't on screen",
         Act::Close => "is still running",
     };
-    let what = match (taken, heard) {
-        (true, true) => format!("{tv} took it, but {name} {standing} after {after} s"),
-        (true, false) => format!("{tv} took it, then stopped answering"),
-        (false, true) => format!("{tv} didn't answer, and {name} {standing} after {after} s"),
-        (false, false) => format!("{tv} stopped answering once asked to {} {name}", act.word()),
+    let what = match (unanswered, heard) {
+        (None, true) => format!("{tv} took it, but {name} {standing} after {after} s"),
+        (None, false) => format!("{tv} took it, then stopped answering"),
+        (Some(_), true) => format!("{tv} didn't answer, and {name} {standing} after {after} s"),
+        (Some(_), false) => {
+            format!("{tv} stopped answering once asked to {} {name}", act.word())
+        }
     };
-    let why = if heard {
+    let read = if heard {
         format!("net read {name}'s page for {after} s, and an app may be slow to start")
     } else {
         format!("net read {name}'s page for {after} s, and the TV answered none")
+    };
+    let why = match unanswered {
+        Some(failed) => format!("the act met {failed}; {read}"),
+        None => read,
     };
     Failure::new(Exit::TryAgain, what)
         .because(why)
@@ -436,47 +688,69 @@ fn which(device: &Device, act: Act) -> Failure {
 /// parts every failure has.
 fn unacted_as(device: &Device, act: Act, word: &str, unacted: Unacted) -> Failure {
     let name = &device.name;
+    let here = word_for(device);
     match unacted {
         Unacted::Away => away(format!("{name} can't be asked")),
+        Unacted::Unsaid => which(device, act),
         Unacted::Silent(why) => unanswered(device, &why),
-        Unacted::Stranger => Failure::new(
+        Unacted::Stranger(what) => Failure::new(
             Exit::Unavailable,
             format!("what answers at {name}'s address isn't it"),
         )
-        .because(
-            "it doesn't give the hardware address eero lists the TV by, so it may be another box \
-             given that address; a TV on a cable gives only its Wi-Fi one",
-        )
-        .try_this(format!("net devices {}", word_for(device))),
+        .because(what.map_or_else(
+            || {
+                "it doesn't give the hardware address eero lists the TV by, so it may be another \
+                 box given that address; a TV on a cable gives only its Wi-Fi one"
+                    .to_owned()
+            },
+            |what| format!("{what} where a TV gives its page, so it may be another box"),
+        ))
+        .try_this(format!("net devices {here}")),
         Unacted::Standby => Failure::new(Exit::Unavailable, format!("{name} is in standby"))
-            .because("its page says so, and a TV in standby opens no app")
-            .try_this(format!("net devices {} wake", word_for(device))),
-        Unacted::Unnamed(unsaid) => unnamed(device, word, unsaid),
+            .because(format!(
+                "its page says so, and a TV in standby can't {} an app",
+                act.word()
+            ))
+            .try_this(format!("net devices {here} wake")),
+        Unacted::Unpowered => {
+            Failure::new(Exit::Unavailable, format!("{name} doesn't say it's on"))
+                .because(
+                    "its page gives no power of on, and net acts only on a TV that says it's on",
+                )
+                .try_this(format!("net devices {here}"))
+        }
+        Unacted::Unnamed(unsure) => unnamed(device, word, unsure),
+        Unacted::Unsure(app, others) => Failure::new(
+            Exit::TryAgain,
+            format!("net can't tell yet whether {app} is running on {name}"),
+        )
+        .because(format!(
+            "{name} says it isn't by one of its ids, and didn't say of {others} more of them"
+        ))
+        .try_this(format!("net devices {here} apps")),
         Unacted::Several(ids) => Failure::new(
             Exit::Usage,
             format!("{name} has {} apps net calls {word}", ids.len()),
         )
         .because(format!("their ids are {}", ids.join(", ")))
         .try_this(format!(
-            "net devices {} apps {} {}",
-            word_for(device),
+            "net devices {here} apps {} {}",
             act.word(),
             ids.first().map_or("", String::as_str)
         )),
-        Unacted::Missed(missed) => missed_as(device, act, word, missed),
+        Unacted::Missed(app, missed) => missed_as(device, act, &app, missed),
     }
 }
 
 /// Why nothing was sent when no app the TV says it has goes by `word`,
-/// with how many of the apps net knows it didn't say either way of: with
-/// any, the app may be among them, as on a TV just woken, so it's worth
-/// trying again.
-fn unnamed(device: &Device, word: &str, unsaid: usize) -> Failure {
+/// with how many ids it may be net waits to hear of: with any, the app
+/// may be among them, as on a TV just woken, so it's worth trying again.
+fn unnamed(device: &Device, word: &str, unsure: usize) -> Failure {
     let looked = "net looks among the apps the TV says it has, by name or id";
-    let (exit, why) = if unsaid > 0 {
+    let (exit, why) = if unsure > 0 {
         (
             Exit::TryAgain,
-            format!("{looked}, and {unsaid} of those net knows went unanswered"),
+            format!("{looked}, and net waits to hear of {unsure} of the ids it may be"),
         )
     } else {
         (Exit::NotFound, looked.to_owned())
@@ -506,10 +780,20 @@ fn missed_as(device: &Device, act: Act, app: &str, missed: Missed) -> Failure {
         }
         // Taken as maybe taken, and settled on before it's said: `acted`
         // never hands it here.
-        Missed::Unanswered => Failure::new(Exit::TryAgain, format!("{name} didn't answer")),
+        Missed::Unanswered(why) => {
+            Failure::new(Exit::TryAgain, format!("{name} didn't answer")).because(why)
+        }
     }
 }
 
 #[cfg(test)]
 #[path = "open_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "open_send_tests.rs"]
+mod send_tests;
+
+#[cfg(test)]
+#[path = "open_words_tests.rs"]
+mod words_tests;

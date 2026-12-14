@@ -375,7 +375,11 @@ fn a_signed_in_switch_that_hangs_up_on_a_later_page_is_never_signed_in_to() {
              reply"
         )
     );
-    assert_eq!(signed_in(&heard), 0, "it signed in over a live session");
+    assert_eq!(
+        signed_in_by_now(&address, &heard),
+        0,
+        "it signed in over a live session"
+    );
 }
 
 #[test]
@@ -384,7 +388,11 @@ fn a_switch_that_hangs_up_past_five_tries_is_asked_until_it_answers() {
     let report = super::round(&agent(), &address, Some(PASSWORD), 10, &QUICK, &HOME);
     assert_eq!(report.state, SourceState::Answering, "{:?}", report.reason);
     assert_eq!(report.status.map(|status| status.ports.len()), Some(8));
-    assert_eq!(signed_in(&heard), 0, "it signed in over a live session");
+    assert_eq!(
+        signed_in_by_now(&address, &heard),
+        0,
+        "it signed in over a live session"
+    );
 }
 
 #[test]
@@ -410,7 +418,11 @@ fn a_switch_whose_pages_each_hang_up_for_a_while_shares_one_rounds_time() {
         report.reason.as_deref(),
         Some("its Port Setting page didn't answer: it closed the connection without a reply")
     );
-    assert_eq!(signed_in(&heard), 0, "it signed in over a live session");
+    assert_eq!(
+        signed_in_by_now(&address, &heard),
+        0,
+        "it signed in over a live session"
+    );
 }
 
 #[test]

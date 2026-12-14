@@ -403,9 +403,11 @@ let
     # tests/held.rs's `ENDS_WITHIN`, 400 ms. It builds no command to
     # ship, only what the tests ask for, and fails unless cargo left its
     # tests in the debug folder and none in release.
+    # On Linux its tests keep their temporary folder in memory
+    # (nix/package.nix), where the release builds' keep theirs on disk.
     mycelium-tests-pass-in-dev =
       let
-        dev = whole.overrideAttrs {
+        dev = (whole.override { testsInMemory = !mac; }).overrideAttrs {
           pname = "mycelium-tests-pass-in-dev";
           cargoBuildType = "debug";
           cargoCheckType = "debug";

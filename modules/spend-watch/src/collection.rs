@@ -191,11 +191,6 @@ pub struct Collection {
     /// launcher's Agents to say beside it. While the screen is shared the
     /// shell shows none of it.
     pub sessions: BTreeMap<String, String>,
-    /// What each pi session spent today, as `sessions` says it but as
-    /// figures, its dollars and whether any were estimated, for the
-    /// launcher's Agents to add up a network's sessions, each once. While
-    /// the screen is shared it says none of it.
-    pub sessions_spent: BTreeMap<String, report::Spent>,
     /// What each pi session that spent in the last seven days spent in
     /// the last hour, today, this week and this month, as figures, for
     /// the launcher's Agents to cut by session, network and machine.
@@ -1178,7 +1173,6 @@ pub fn collection(
             .map(|(id, (_, shown))| (id, shown))
             .collect(),
         sessions: report::by_session(picture, Period::Today),
-        sessions_spent: report::spent_by_session(picture, Period::Today),
         sessions_over: report::spans_by_session(picture),
         rent: None,
         today: today_said(picture),
@@ -1297,7 +1291,6 @@ pub fn held(shape: i64) -> Collection {
         summary_rows,
         reports: BTreeMap::from([("summary".to_owned(), summary)]),
         sessions: BTreeMap::new(),
-        sessions_spent: BTreeMap::new(),
         sessions_over: BTreeMap::new(),
         rent: None,
         today: String::new(),
@@ -1616,7 +1609,8 @@ mod tests {
 
     // Each pi session that spent today is there by its whole id, even two
     // whose ids start alike, as the report's names cut them, with what it
-    // spent today and nothing from before.
+    // spent today and nothing from before. One that spent under half a
+    // cent says nothing, though the sum of all holds it.
     #[test]
     fn each_session_says_what_it_spent_today() {
         let history = History::memory();
@@ -1625,6 +1619,7 @@ mod tests {
             ("01a1271f-aaaa", NOW - 1800.0, 0.5),
             ("01a1271f-bbbb", NOW - 600.0, 3.25),
             ("01a1271f-cccc", NOW - crate::time::DAY, 40.0),
+            ("01a1271f-dddd", NOW - 300.0, 0.004),
         ];
         for (session, at, total) in turns {
             super::over_tests::turn(&history, session, at, total);
@@ -1651,18 +1646,18 @@ mod tests {
                 ("01a1271f-bbbb".to_owned(), crate::money::dollars(3.25)),
             ])
         );
-        // The same as figures, for a network's sessions to be added up.
-        let spent = |dollars| report::Spent {
-            dollars,
-            estimated: false,
+        // Each as a figure is `sessionsOver`'s, which is where a reader
+        // of figures takes a session's day from.
+        let figure = |id: &str| {
+            collected
+                .sessions_over
+                .get(id)
+                .map(|over| over.today.dollars)
         };
         assert_eq!(
-            serde_json::to_value(&collected).unwrap()["sessionsSpent"],
-            serde_json::json!({
-                "01a1271f-aaaa": spent(12.5),
-                "01a1271f-bbbb": spent(3.25),
-            }),
-            "each session's spend as a figure"
+            [figure("01a1271f-aaaa"), figure("01a1271f-bbbb")],
+            [Some(12.5), Some(3.25)],
+            "a session's spend today as a figure isn't what its words say"
         );
         // Every session's together, from the same sum, so it agrees.
         assert_eq!(collected.agents_today, crate::money::dollars(15.75));

@@ -7,8 +7,12 @@
   its stand-in, still answers a question he asked, the run answers offered and not done,
   says the words it gave were not kept, shows its row over the launcher he waits in with a
   quiet set over the keys on their way, and asks eero nothing, and his Return on that row,
-  pressed once the launcher holds the keys, then writes the act's line; once that question
-  is stopped by the launcher shutting, a run over the launcher opened again offers nothing;
+  pressed once the launcher holds the keys, then writes the act's line; made while Ask still
+  answers a question he has typed on from, the run offers nothing and leaves what he typed
+  and his row as they were; made while Ask still answers a question whose meaning, told by
+  the meaning daemon's stand-in, put a row below Ask's that he has moved to, the run offers
+  nothing, says he has gone on, and leaves him on that row; once a question is stopped
+  by the launcher shutting, a run over the launcher opened again offers nothing;
   a terminal's do is asked before it, and once sure is told it done with eero asked it exactly
   once; one row of one daemon is run here, the rule's other grounds being held case by case in
   the-launcher-catalogues-what-it-does, and that a second Return then runs the written line is

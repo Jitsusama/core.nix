@@ -63,8 +63,9 @@ feed speaks.
   is a row of, as `session` (its whole id), `machine` (the name the watch
   knows it by) or `repository` (as the watch names one from where a
   session ran), kept on its line and served in the row's `held`, for the
-  rebuilt Agents to open the thing from its row; on 14 December nothing
-  reads these or `sessionsOver` yet. A session's id begins with its time,
+  rebuilt Agents to open the thing from its row. The agents daemon reads
+  `sessionsOver` for a cell's spend; on 14 December nothing reads a
+  row's `held` yet. A session's id begins with its time,
   so sessions begun in the same minute or so are alike in the first
   eight characters a row names one by: where two would share a row, each
   is named by its id's last four too and has its own. A row two sessions
@@ -310,14 +311,14 @@ feed speaks.
   the one handle, where the account has its null `rate` and the note
   of when the machines were last listed too. An empty `seen` is no
   handle at all: rent that can't be dated, never rent that is fresh.
-  It is empty in four states, which the notes tell apart: before a
+  It is empty in five states, which the notes tell apart: before a
   first sample; under rent unread; while the last sample kept is
-  ahead of the clock; and where the last sample kept doesn't read,
-  which no pass of this watch leaves and a history written by other
-  hands, or by a build whose sample is shaped otherwise, does. In the
-  last two `today`, `month` and the twenty `hours` still say the
-  hours kept, under a heartbeat that reads current, and `rate` is
-  null.
+  ahead of the clock; where the last sample kept doesn't read; and
+  where none is kept though hours counted are. No pass of this watch
+  leaves the last two: a history written by other hands, or by a
+  build whose sample is shaped otherwise, does. In the last three
+  `today`, `month` and the twenty `hours` still say the hours kept,
+  under a heartbeat that reads current, and `rate` is null.
   Rent joins no budget, cap, forecast or finding. The agents
   daemon reads `rent` from the collection for a machine's page, and
   reads the second handle alone: it holds `rent.seen` against its own
@@ -330,15 +331,30 @@ feed speaks.
   `src/rent_kept/place.rs` keeps where the reading stopped and what
   the file is known by. A file not known is read again from its
   start, and what keeps it from counting twice is the last sample
-  counted, which every sample no later than is passed over: under a
-  last sample that doesn't read, what was counted before is counted
-  again. The pass that forgets where a reading stopped says so in the
-  journal, once, with what of the last sample stands: of a file begun
-  again, of one emptied and of one gone, under `the machines'
-  samples:`, where a pass that failed says `taking in the machines'
-  samples:`. It says nothing where the place kept was no number, as
-  only other hands leave it, so a quiet journal isn't proof of that
-  history. The file's writer only adds lines, so the line is rare.
+  counted, which every sample no later than is passed over: under no
+  last sample that reads, one kept that is no sample or none kept
+  though hours are, what was counted before is counted again. The
+  pass that forgets where a reading stopped says so in the journal,
+  with what of the last sample stands: of a file begun again, of one
+  emptied and of one gone. It says it once the forgetting is kept:
+  while the history can't be written the place stays kept, and each
+  pass says the line again above its own failing. Of a file emptied
+  or gone nothing is counted then, so a second count is said as what
+  comes if the file holds again what was counted, and under a last
+  sample stamped ahead of the clock, as what holds whichever clock
+  the pass that reads it again has. The pass that takes a line of a
+  file begun with no place kept, under no last sample that reads,
+  says that it counts again: once, as it goes to count, and again
+  only while the history can't be written; a pass that takes no
+  line of such a file says nothing. Each such line opens `the
+  machines' samples file`, where a pass that failed says `taking in
+  the machines' samples:` after it, neither holding the other. What
+  of the last sample stands only words these lines, so hours that
+  can't be asked fail no pass and are taken for kept. Nothing is
+  said where the place kept was no number and a last sample reads,
+  as only other hands leave it, so a quiet journal isn't proof of
+  that history. The file's writer only adds lines, so a line of a
+  place forgotten is rare.
 - **Waste.** Each cache write gets a cause: a compaction, a pause longer
   than the cache lives, a fresh session, a model change. Rebuilt context is
   the money a session spent having again what it had. Some is how an

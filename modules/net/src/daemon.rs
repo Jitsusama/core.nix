@@ -91,7 +91,7 @@ const REPORTED: u64 = 5 * 60;
 /// The agent for the modem, and the one for the house's devices, which
 /// follows no redirect.
 fn agents() -> (Agent, Agent) {
-    let agent: Agent = Agent::config_builder()
+    let agent: Agent = crate::sources::unproxied()
         .timeout_global(Some(PAGE))
         .build()
         .into();
@@ -100,7 +100,7 @@ fn agents() -> (Agent, Agent) {
     // redirect, so no answer can send a request elsewhere. A printer's
     // pages and an Apple TV's and a TV's answers are asked with it too, so
     // a redirect can't lead one away.
-    let at_home: Agent = Agent::config_builder()
+    let at_home: Agent = crate::sources::unproxied()
         .timeout_global(Some(PAGE))
         .max_redirects(0)
         .build()
