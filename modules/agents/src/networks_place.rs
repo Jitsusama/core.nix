@@ -374,7 +374,7 @@ pub fn listed<'a>(survey: &Survey<'a>, place: &str, networks: Vec<&'a Value>) ->
 /// quests spent, with its record as `held.closed`, which is what the
 /// shell reopens it from. Reopening opens a window, so it lists no act
 /// of the daemon's.
-fn rested(survey: &Survey, place: &str, record: &Value) -> Value {
+pub fn rested(survey: &Survey, place: &str, record: &Value) -> Value {
     let one = &record["closed"];
     let address = one["address"].as_str().unwrap_or_default();
     let spent = one["spent"].as_str().filter(|spent| !spent.is_empty());

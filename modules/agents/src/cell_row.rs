@@ -129,8 +129,7 @@ pub fn name(realm: &Realm, cell: &Cell) -> String {
 /// Who carried `carry`, named as a cell's row names them; none where
 /// the realm holds no such cell.
 pub fn carrier(realm: &Realm, carry: &Value) -> Option<String> {
-    let by = carry["by"].as_str().filter(|by| !by.is_empty());
-    let by = by.and_then(|by| realm.cell(by))?;
+    let by = carry["by"].as_str().and_then(|by| realm.cell(by))?;
     Some(name(realm, by))
 }
 
