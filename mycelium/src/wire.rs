@@ -2771,6 +2771,7 @@ mod tests {
     mod asker;
     mod behind;
     mod bid;
+    mod entries_as;
     mod folders;
     mod made_said;
     mod senses;

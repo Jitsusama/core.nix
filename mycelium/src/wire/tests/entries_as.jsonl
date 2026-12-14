@@ -1,0 +1,2 @@
+{"EntriesAs":{"from":"tern","asker":"s-osprey-01","asked":{"session":"s-tern-02"},"proven":true,"made":true}}
+{"Err":"entries asked as session s-osprey-01 aren't judged by skiff's node, so none were read; ask session s-tern-02's quest for them"}
