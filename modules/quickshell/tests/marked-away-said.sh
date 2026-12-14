@@ -306,6 +306,15 @@ $held
 $keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout
 $keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout
 $keys 20: nothing was marked: nobody is there$told
+$keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout
+$keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout
+$keys 20: nothing was marked: nobody is there$told
+$keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout
+$end 20: nothing was marked: asked between
+$keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout
+$keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout
+$keys -1 by a fault: a signal ended it; it left nothing on stderr or stdout
+$keys 20: nothing was marked: nobody is there$told
 $keys 23: nothing was marked: nobody is at the keys$told
 $keys 22: nothing was marked: a mark said since stands$told
 $keys 2 by a fault: pi-here: that time is none this door knows$told; stdout: on the other stream
