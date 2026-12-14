@@ -1767,7 +1767,14 @@ or launchd, and [`home.nix`][2] the account's.
   is inside what a class holds and never beside it: writing the file
   anew gives it back, and deleting the file gives back the whole run
   where nothing else names it. A count kept by a guard from before it
-  read them says nothing of it, and no key, rather than none kept. The
+  read them says nothing of it, and no key, rather than none kept, and
+  so does a class of swap files the account adds from the kernel's
+  list where the count kept none, since no count read it. A file of
+  runs keeps the stretches read of a run where its place reads less
+  than all of it, and the tally takes them from the file only for a
+  run no place reads whole, joining those that meet as it gathers
+  them: a run a thousand snapshots read alike in ten thousand
+  stretches takes the megabyte or two one reader's would. The
   figure moves no bar and no band, and nothing in the guard acts on it.
   The machine declares its classes as `account.classes`, each by name
   with its `roots`, who makes it (`made_by`) and what it's `for`; `each`
@@ -3075,6 +3082,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/places.rs`           | the class and item a file's runs are counted in          |
 | `src/moving.rs`           | whether a balance moves a disk, and a count's watch of it |
 | `src/runs.rs`             | files of runs, and the tally that counts each run once   |
+| `src/runs/tests.rs`       | its cases of how many stretches a tally holds at once    |
 | `src/tree_search.rs`      | what a Btrfs tree search's items say, and the searches   |
 | `src/activity.rs`, `locks.rs` | whether something is in use                          |
 | `src/host.rs`, `linux.rs`, `macos.rs` | the machine the guard runs on, through `crate::sys` |

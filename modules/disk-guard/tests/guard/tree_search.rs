@@ -47,6 +47,8 @@ fn part(kind: u8, at: u64, bytes: u64) -> Vec<u8> {
 /// read, of which the part reads `bytes` from `from`.
 fn reading(kept: u64, of: u64, from: u64, bytes: u64) -> Vec<u8> {
     let mut body = part(1, 13 << 30, kept);
+    // Kept compressed where it is shorter kept than read.
+    body[16] = u8::from(kept < of);
     body[8..16].copy_from_slice(&of.to_le_bytes());
     body[37..45].copy_from_slice(&from.to_le_bytes());
     body[45..53].copy_from_slice(&bytes.to_le_bytes());
@@ -162,6 +164,17 @@ fn a_files_part_says_what_it_reads_of_its_run_only_where_that_is_less_than_all_o
         read(&reading(1 << 33, 1 << 33, 4096, 4096)),
         None,
         "a run longer than any a file is written in is taken as read whole"
+    );
+    let start = Part {
+        from: 0,
+        bytes: block,
+        of: 8 * block,
+    };
+    assert_eq!(
+        read(&reading(8 * 4096, 4096, 0, 4096)),
+        Some(start),
+        "a run kept as written is as long as it is kept, though its item says it shorter \
+         read: taken at the item's word, a file that reads its first block read it whole"
     );
     assert_eq!(
         read(&part(1, 13 << 30, 4096)[..50]),

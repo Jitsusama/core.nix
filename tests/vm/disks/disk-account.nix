@@ -17,7 +17,9 @@
 # note of the count it ran to its end. A subvolume nothing changed isn't
 # read again, and one written to is. A file with one page rewritten in
 # place keeps that page's old bytes, read by nothing, until the file is
-# written anew, and a fresh file keeps none. The runs kept are root's
+# written anew, a fresh file keeps none, and a page of a file that
+# compresses keeps that page's share of what its run is kept in. The
+# runs kept are root's
 # alone, and an account may neither count nor read them; the count kept
 # stays any account's to read when the machine's guard starts again. A
 # count asked

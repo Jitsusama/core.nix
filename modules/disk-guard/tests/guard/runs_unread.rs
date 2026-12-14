@@ -3,7 +3,7 @@
 //! it reads less than all of, and the tally says the rest of each run:
 //! once for the disk, and for every place and class that names it.
 
-use disk_guard::runs::{Kept, Part, Partly, Run, Source, Tally, tally, write};
+use disk_guard::runs::{Kept, Part, Partly, Run, Source, Stretches, Tally, tally, write};
 use std::fs;
 use std::path::Path;
 
@@ -35,8 +35,9 @@ fn read(path: &Path) -> Vec<(Run, Read)> {
     let mut kept = Kept::open(path).unwrap();
     let mut runs = Vec::new();
     while let Some(run) = kept.next_run().unwrap() {
-        let read = kept.partly().map(|(of, read)| (of, read.to_vec()));
-        runs.push((run, read));
+        let mut read = Stretches::default();
+        let of = kept.stretches(&mut read).unwrap();
+        runs.push((run, of.map(|of| (of, read.joined().to_vec()))));
     }
     runs
 }
@@ -158,8 +159,9 @@ fn a_run_is_read_by_what_any_place_reads_of_it() {
     let (one, other) = (dir.path().join("257.0.runs"), dir.path().join("260.0.runs"));
     let split = run(40 * BLOCK, 32 * BLOCK, 0);
     let kept_whole = run(80 * BLOCK, 8 * BLOCK, 0);
+    let after = run(120 * BLOCK, 2 * BLOCK, 0);
     let mut parts = vec![partly(split, 0, 8, 32), partly(kept_whole, 0, 4, 8)];
-    write(&one, None, &mut Vec::new(), &mut parts).unwrap();
+    write(&one, None, &mut vec![after], &mut parts).unwrap();
     // The other place reads on from the middle of what the first reads
     // of the one run, and the whole of the second, as a snapshot taken
     // before a rewrite does.
@@ -180,6 +182,16 @@ fn a_run_is_read_by_what_any_place_reads_of_it() {
         tally.unread.classes,
         [0, 16 * BLOCK, 16 * BLOCK],
         "and of each class"
+    );
+    // The files the other way about: the stretch that starts later is
+    // met first, as where a snapshot's number is the lower, and the run
+    // one reads whole is met before what the other reads of it, whose
+    // stretches then stay in its file, with a run after them.
+    let mirrored = tallied(&[&other, &one], &[1, 2]);
+    assert_eq!(
+        (mirrored.unread.disk, mirrored.runs, mirrored.bytes),
+        (16 * BLOCK, 3, 42 * BLOCK),
+        "what none reads of a run differs by the order its files are met in: {mirrored:?}"
     );
 }
 
@@ -212,6 +224,15 @@ fn a_part_said_to_read_past_its_runs_end_reads_no_more_than_the_run_holds() {
         tally.unread.disk,
         4 * BLOCK,
         "the stretch past the run's end made up for what none reads: {tally:?}"
+    );
+    // One that starts past the run's end reads nothing of it.
+    let mut parts = vec![partly(short, 10, 4, 8)];
+    write(&path, None, &mut Vec::new(), &mut parts).unwrap();
+    let tally = tallied(&[&path], &[0]);
+    assert_eq!(
+        tally.unread.disk,
+        8 * BLOCK,
+        "a stretch that starts past the run's end read some of it: {tally:?}"
     );
 }
 

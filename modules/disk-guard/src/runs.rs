@@ -13,7 +13,9 @@
 //! One subvolume's runs are kept as files of them in the order of where
 //! each starts, so the tally reads every file once, front to back, and
 //! holds a part of each in memory: a million runs of a subvolume sort in
-//! 24 MB, and the tally over two thousand files takes 16 MB. A run is
+//! 24 MB, and the tally over two thousand files takes 16 MB, with a
+//! megabyte or two for the stretches read of the run it is counting. A
+//! run is
 //! written as how far it starts past the one before, its length and,
 //! where the file holds more than one place, which; each a
 //! variable-length number, in the filesystem's blocks where every run is
@@ -35,6 +37,9 @@ use std::fs::File;
 use std::io::{self, BufRead, BufReader, BufWriter, Write};
 use std::os::unix::fs::FileExt;
 use std::path::{Path, PathBuf};
+
+#[cfg(test)]
+mod tests;
 
 /// One run of the disk a place names.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -95,6 +100,14 @@ struct Opening {
 
 /// The block most Btrfs filesystems keep runs in.
 const BLOCK: u64 = 4096;
+
+/// Which layout a file of runs is written in: this one since each run
+/// says what is read of it. The note of what was read of a subvolume
+/// says the layout its files were written in, and a note from before
+/// says none, which reads as 0: so a subvolume whose files were written
+/// anew and whose note then failed to save is read again, where its
+/// files alone, each sound, would pass for all of them.
+pub const LAYOUT: u32 = 1;
 
 /// Writes `value` as a variable-length number: seven bits a byte, the
 /// low ones first, the top bit set on every byte but the last.
@@ -246,11 +259,68 @@ pub struct Kept {
     /// for its reader to take: a tally needs their numbers alone.
     pub places: Option<Vec<Place>>,
     last: u64,
-    /// What its place reads of the run last given, as where each
-    /// stretch starts and how long it is, and how long that run is once
-    /// read: no stretch where the place reads it whole.
-    read: Vec<(u64, u64)>,
+    /// How many stretches its place reads of the run last given, which
+    /// follow in the file untaken, and how long that run is once read:
+    /// none where the place reads it whole. They stay in the file until
+    /// asked for, so a file whose next run is read in ten thousand
+    /// stretches holds no more than any other.
+    stretches: u64,
     of: u64,
+}
+
+/// How many stretches of one run are gathered before those that meet
+/// are joined: a megabyte of them.
+const GATHERED: usize = 1 << 16;
+
+/// Every stretch any place reads of one run, as where each starts and
+/// how long it is. A run a thousand snapshots read the same stretches
+/// of would be held a thousand times over, so those that meet are
+/// joined once `GATHERED` are held, and again once twice as many as
+/// that left are: what is left is no more than the run has blocks,
+/// however many places read it.
+#[derive(Debug, Default)]
+pub struct Stretches {
+    read: Vec<(u64, u64)>,
+    /// How many are held before they are next joined.
+    join_at: usize,
+}
+
+impl Stretches {
+    /// Lets go of every stretch, and of the room a run read in very
+    /// many took.
+    fn clear(&mut self) {
+        self.read.clear();
+        self.read.shrink_to(GATHERED);
+        self.join_at = GATHERED;
+    }
+
+    fn push(&mut self, from: u64, length: u64) {
+        self.read.push((from, length));
+        if self.read.len() >= self.join_at.max(GATHERED) {
+            self.join();
+            self.join_at = self.read.len().saturating_mul(2);
+        }
+    }
+
+    /// Sorts them by where each starts and joins each to those it
+    /// meets, so none left meets another.
+    fn join(&mut self) {
+        self.read.sort_unstable();
+        self.read.dedup_by(|next, last| {
+            let end = last.0.saturating_add(last.1);
+            if next.0 > end {
+                return false;
+            }
+            last.1 = end.max(next.0.saturating_add(next.1)) - last.0;
+            true
+        });
+    }
+
+    /// Each stretch, in the order they start, none meeting the next.
+    pub fn joined(&mut self) -> &[(u64, u64)] {
+        self.join();
+        &self.read
+    }
 }
 
 /// What a file of runs that ends within a run is.
@@ -281,7 +351,7 @@ impl Kept {
             placed: opening.places.is_some(),
             places: opening.places,
             last: 0,
-            read: Vec::new(),
+            stretches: 0,
             of: 0,
         })
     }
@@ -342,16 +412,30 @@ impl Kept {
     }
 
     /// What its place reads of the run last given, where that is less
-    /// than all of it: how long the run is once read, and each stretch
-    /// read of it. None for a run read whole.
-    #[must_use]
-    pub fn partly(&self) -> Option<(u64, &[(u64, u64)])> {
-        (!self.read.is_empty()).then_some((self.of, self.read.as_slice()))
+    /// than all of it: adds each stretch read of it to `into`, and
+    /// gives how long the run is once read. None for a run read whole,
+    /// and for one whose stretches were taken already.
+    pub fn stretches(&mut self, into: &mut Stretches) -> io::Result<Option<u64>> {
+        if self.stretches == 0 {
+            return Ok(None);
+        }
+        let mut end = 0u64;
+        for _ in 0..std::mem::take(&mut self.stretches) {
+            let from = end.saturating_add(self.sized()?);
+            let length = self.sized()?;
+            into.push(from, length);
+            end = from.saturating_add(length);
+        }
+        Ok(Some(self.of))
     }
 
     /// The next run, or none at the file's end. A run of a file that
     /// holds one place names place 0.
     pub fn next_run(&mut self) -> io::Result<Option<Run>> {
+        // Those of the run before, where nobody asked for them.
+        for _ in 0..std::mem::take(&mut self.stretches).saturating_mul(2) {
+            self.take()?.ok_or_else(cut_short)?;
+        }
         let Some(gap) = self.take()? else {
             return Ok(None);
         };
@@ -361,20 +445,9 @@ impl Kept {
         } else {
             0
         };
-        self.read.clear();
-        let stretches = if bytes & 1 == 0 {
-            0
-        } else {
-            let stretches = self.take()?.ok_or_else(cut_short)?;
+        if bytes & 1 == 1 {
+            self.stretches = self.take()?.ok_or_else(cut_short)?;
             self.of = self.sized()?;
-            stretches
-        };
-        let mut end = 0u64;
-        for _ in 0..stretches {
-            let from = end.saturating_add(self.sized()?);
-            let length = self.sized()?;
-            self.read.push((from, length));
-            end = from.saturating_add(length);
         }
         self.last = self.last.saturating_add(gap.saturating_mul(self.unit));
         Ok(Some(Run {
@@ -416,19 +489,17 @@ pub struct Unread {
 /// What of a run `bytes` long on the disk nothing reads, `read` being
 /// every stretch any place reads of it and `of` how long it is once
 /// read. A run kept compressed is read in the same share as it is kept.
-fn unread(bytes: u64, of: u64, read: &mut [(u64, u64)]) -> u64 {
-    read.sort_unstable();
-    let (mut covered, mut end) = (0u64, 0u64);
-    for &(from, length) in read.iter() {
-        let till = from.saturating_add(length).min(of);
-        if till > end {
-            covered += till - from.max(end);
-            end = till;
-        }
-    }
+/// A stretch said to lie past the run's end, in part or whole, reads
+/// no more of the run than the run holds there.
+fn unread(bytes: u64, of: u64, read: &mut Stretches) -> u64 {
     if of == 0 {
         return 0;
     }
+    let within = |at: u64| at.min(of);
+    let joined = read.joined().iter();
+    let covered: u64 = joined
+        .map(|&(from, length)| within(from.saturating_add(length)) - within(from))
+        .sum();
     let held = u128::from(bytes) * u128::from(covered) / u128::from(of);
     bytes.saturating_sub(u64::try_from(held).unwrap_or(bytes))
 }
@@ -528,7 +599,7 @@ pub fn tally(
     }
     let mut named = Vec::new();
     // Every stretch any place reads of the run being counted.
-    let mut read = Vec::new();
+    let mut read = Stretches::default();
     while let Some(&Reverse((at, ..))) = next.peek() {
         if tally.runs.is_multiple_of(ASKED_EVERY) && stop() {
             return Ok(None);
@@ -552,12 +623,13 @@ pub fn tally(
                     .copied()
                     .unwrap_or_default(),
             );
-            match source.kept.partly() {
-                Some((length, stretches)) => {
-                    of = of.max(length);
-                    read.extend_from_slice(stretches);
+            // Read whole by one place, what another reads of it says
+            // nothing more, and stays in its file.
+            if !whole {
+                match source.kept.stretches(&mut read)? {
+                    Some(length) => of = of.max(length),
+                    None => whole = true,
                 }
-                None => whole = true,
             }
             if let Some(run) = source.kept.next_run()? {
                 next.push(Reverse((run.at, index, run.bytes, run.place)));

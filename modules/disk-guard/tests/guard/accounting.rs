@@ -175,7 +175,7 @@ pub(crate) fn counted(disk: u64, at: f64) -> Counted {
         at,
         classes: vec![trees(7)],
         between: 2 * GIB,
-        unread: Some(7 * GIB),
+        unread: Some(9 * GIB),
         runs: 1_000,
         subvolumes: 9,
         read: 3,
@@ -535,12 +535,12 @@ mod said {
         let (words, said) = answered(super::counted(disk, 1_796_850_000.0));
         let key = "kept_unread_bytes";
         let gib = super::GIB;
-        assert_eq!(said[key], 7 * gib, "of the disk: {said}");
+        assert_eq!(said[key], 9 * gib, "of the disk: {said}");
         assert_eq!(said["classes"][0][key], 7 * gib, "of a class: {said}");
         let items = &said["classes"][0]["items"];
         assert_eq!(items[0][key], gib / 4, "and of each thing in it: {said}");
         assert_eq!(items[6][key], 7 * gib / 4, "{said}");
-        let in_words = "Of what is stored, 7.0 GiB is kept and read by nothing";
+        let in_words = "Of what is stored, 9.0 GiB is kept and read by nothing";
         assert!(words.contains(in_words), "{in_words:?} isn't said: {words}");
         // As a guard from before it read them kept its count, and as a
         // count of a disk of fresh files says.

@@ -61,6 +61,10 @@ struct Read {
     /// until then says so.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     unnamed: Vec<u32>,
+    /// Which layout its files of runs were written in
+    /// (`runs::LAYOUT`): 0 for one read before a note said.
+    #[serde(default)]
+    layout: u32,
 }
 
 /// What a count is asked.
@@ -250,6 +254,7 @@ fn sweep(folder: &Path, kept: &BTreeMap<u64, Read>) -> io::Result<()> {
 fn fresh(read: &Read, subvolume: &Subvolume, now: &Read, asked: &Asked) -> bool {
     let tree = subvolume.root.id;
     read.generation == now.generation
+        && read.layout == now.layout
         && read.at == now.at
         && read.marked == now.marked
         && (!now.marked || (read.declared == now.declared && read.lay == now.lay))
@@ -300,6 +305,7 @@ pub fn count<T: Trees>(trees: &T, asked: &Asked) -> io::Result<Option<Count>> {
             declared: asked.declared ^ NAMES_ITS_OWN,
             lay,
             unnamed: Vec::new(),
+            layout: runs::LAYOUT,
         };
         if let Some(read) = &before
             && fresh(read, subvolume, &now, asked)

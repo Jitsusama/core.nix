@@ -212,11 +212,23 @@ impl Item<'_> {
     /// which no run a file is written in has.
     #[must_use]
     pub fn part(&self) -> Option<Part> {
-        let (of, from, bytes) = (
+        /// How an item's run is kept, at this byte of it: 0 is as it
+        /// was written, anything else compressed.
+        const KEPT_AS_AT: usize = 16;
+        let (read, from, bytes) = (
             le64(self.body, 8)?,
             le64(self.body, 37)?,
             le64(self.body, 45)?,
         );
+        // A run kept as written is as long read as it is kept, so the
+        // longer of the two is taken: an item that says it shorter
+        // read than kept would have a file that reads only its start
+        // read it whole, and what it keeps past that go uncounted.
+        let of = if *self.body.get(KEPT_AS_AT)? == 0 {
+            read.max(le64(self.body, 29)?)
+        } else {
+            read
+        };
         if from == 0 && bytes >= of {
             return None;
         }
