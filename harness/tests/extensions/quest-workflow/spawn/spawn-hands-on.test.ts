@@ -8,6 +8,7 @@
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { startSaying } from "../../../../extensions/quest-workflow/verbs/spawn-behind.ts";
+import { heldWords } from "../../../../extensions/quest-workflow/verbs/spawn-held.ts";
 import { WORKER_SOCKET_VARIABLE } from "../../../../lib/mesh/worker-socket.ts";
 import { dir, node, useStandInNode } from "../../../support/worker-node.ts";
 
@@ -82,6 +83,17 @@ describe("a spawn asking a start", () => {
 		const { starts } = await asked(theirs, strict);
 
 		expect(starts).toEqual([strict]);
+	});
+
+	// A strict session's spawn that names no fence claims none, and its
+	// start still hands the session it starts the strict sandbox.
+	it("says nothing of who is behind it of a start handed the strict sandbox", async () => {
+		const command = heldWords("pi", "QEST-1", undefined, undefined, "strict");
+		const handed = { ...START, command };
+
+		const { starts } = await asked(theirs, handed);
+
+		expect(starts).toEqual([handed]);
 	});
 
 	it("says it of a start asked in the agent fence", async () => {
