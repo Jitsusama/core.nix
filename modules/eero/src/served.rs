@@ -170,7 +170,7 @@ impl Vocabularies {
             made: Made::new(),
             made_with: Net::default(),
         };
-        self.hear();
+        self.hear(SystemTime::now(), Instant::now());
         vocabulary.make(network, self.map_now().as_ref(), self.net());
         self.held.insert(said.clone(), vocabulary);
         Ok(said)
