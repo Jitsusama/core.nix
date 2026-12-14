@@ -8157,6 +8157,7 @@ mod tests {
     mod fed_runs;
     mod guards_again;
     mod have_living;
+    mod held_a_minute;
     mod held_returns;
     mod held_twice;
     mod here_mark;
