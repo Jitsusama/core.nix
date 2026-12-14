@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use super::super::super::{Shared, document, hyphae};
 use super::super::hyphae::{LISTED_BYTES, MOST_LISTED};
 use super::presence;
-use super::reads::{client_of, room_below, worker_machine};
+use super::reads::{client_of, worker_below, worker_machine};
 use crate::store::memory::Memory;
 
 mod cell_view;
@@ -58,7 +58,7 @@ fn sharing(mut machine: Shared<Memory>, store: &Path) -> Shared<Memory> {
 /// Skiff as a room whose node shares the store at `dir`'s `quests`,
 /// holding kestrel's quest with its plan and osprey's: the asking
 /// process in a hold its node started in the fence `said` names.
-fn roomed(dir: &Path, said: Option<&str>) -> Shared<Memory> {
+fn worker_sharing(dir: &Path, said: Option<&str>) -> Shared<Memory> {
     let store = dir.join("quests");
     quest(&store, KESTRL, "Teach Kestrel to Hover");
     quest(&store, OSPREY, "Osprey Fishes the Bay");
@@ -117,7 +117,7 @@ fn ids(answer: &Value) -> Vec<String> {
 #[tokio::test]
 async fn a_fenced_hold_on_a_machine_reads_the_index_a_record_and_a_document_from_its_node() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let machine = roomed(dir.path(), Some("\"fence\""));
+    let machine = worker_sharing(dir.path(), Some("\"fence\""));
     let index = answered(&machine, json!({"Hyphae": {}})).await;
     assert_eq!(ids(&index), [OSPREY, KESTRL], "each quest, by id: {index}");
     assert_eq!(index["Ok"]["Hyphae"]["more"], 0, "and none more: {index}");
@@ -158,7 +158,7 @@ async fn a_fenced_hold_on_a_machine_reads_the_index_a_record_and_a_document_from
 #[tokio::test]
 async fn a_document_is_read_through_the_worker_socket_on_the_terms_the_node_sends_one() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let machine = roomed(dir.path(), Some("\"fence\""));
+    let machine = worker_sharing(dir.path(), Some("\"fence\""));
     let store = dir.path().join("quests");
     // Built here, so no line pushed reads as a secret.
     let token = format!("ghp_{}", "a1B2c3".repeat(6));
@@ -235,7 +235,7 @@ async fn a_document_is_read_through_the_worker_socket_on_the_terms_the_node_send
 #[tokio::test]
 async fn a_record_the_index_doesnt_hold_is_refused_in_the_indexs_name_and_not_the_stores() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let machine = roomed(dir.path(), Some("\"fence\""));
+    let machine = worker_sharing(dir.path(), Some("\"fence\""));
     let no_such = json!({"Err": "this node's index holds no such quest"});
     let none = answered(
         &machine,
@@ -273,7 +273,7 @@ async fn a_record_the_index_doesnt_hold_is_refused_in_the_indexs_name_and_not_th
 fn a_document_read_through_the_worker_socket_is_logged_to_the_hold_that_asked() {
     blocking_on_one().block_on(async {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let machine = roomed(dir.path(), Some("\"fence\""));
+        let machine = worker_sharing(dir.path(), Some("\"fence\""));
         let (answers, mut answered) = tokio::sync::mpsc::unbounded_channel();
         let plan = json!({"Hyphae": {"quest": KESTRL, "document": PLAN}});
         asks(&machine, plan, &answers);
@@ -435,14 +435,17 @@ async fn a_hold_that_doesnt_read_the_realm_reads_no_quest() {
     let strict = tempfile::tempdir().expect("a temporary folder");
     let unsaid = tempfile::tempdir().expect("a temporary folder");
     let unheld = tempfile::tempdir().expect("a temporary folder");
-    let mut beside = roomed(unheld.path(), Some("\"fence\""));
+    let mut beside = worker_sharing(unheld.path(), Some("\"fence\""));
     beside.starts_apart = false;
     let machines = [
         (
-            roomed(strict.path(), Some("\"strict\"")),
+            worker_sharing(strict.path(), Some("\"strict\"")),
             "runs in the strict fence",
         ),
-        (roomed(unsaid.path(), None), "said no fence it started"),
+        (
+            worker_sharing(unsaid.path(), None),
+            "said no fence it started",
+        ),
         (beside, "run as its own account"),
     ];
     for (machine, why) in machines {
@@ -467,7 +470,10 @@ async fn a_hold_that_doesnt_read_the_realm_reads_no_quest() {
     let nowhere = tempfile::tempdir().expect("a temporary folder");
     let store = nowhere.path().join("quests");
     quest(&store, KESTRL, "Teach Kestrel to Hover");
-    let machine = sharing(room_below(nowhere.path(), Some("\"fence\""), None), &store);
+    let machine = sharing(
+        worker_below(nowhere.path(), Some("\"fence\""), None),
+        &store,
+    );
     let refused = answered(&machine, json!({"Hyphae": {}})).await;
     assert!(
         refused["Err"].is_string() && !refused.to_string().contains("Kestrel"),
@@ -478,7 +484,7 @@ async fn a_hold_that_doesnt_read_the_realm_reads_no_quest() {
 #[tokio::test]
 async fn an_ask_of_the_quests_is_a_connections_first_and_only_one() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let machine = roomed(dir.path(), Some("\"fence\""));
+    let machine = worker_sharing(dir.path(), Some("\"fence\""));
     let (present, alone) = (client_of(&machine), client_of(&machine));
     tokio::task::spawn_blocking(move || {
         let mut present = present;
@@ -567,7 +573,7 @@ async fn a_store_that_cant_be_read_is_refused_and_never_answered_as_one_that_hol
     }
     // And one that was read stops being readable.
     let read = tempfile::tempdir().expect("a temporary folder");
-    let reading = roomed(read.path(), Some("\"fence\""));
+    let reading = worker_sharing(read.path(), Some("\"fence\""));
     let index = answered(&reading, json!({"Hyphae": {}})).await;
     assert_eq!(ids(&index).len(), 2, "read while it could be: {index}");
     let store = read.path().join("quests");
@@ -589,7 +595,7 @@ async fn a_store_that_cant_be_read_is_refused_and_never_answered_as_one_that_hol
 fn readers_asking_at_once_hold_two_looks_and_the_rest_are_answered_with_what_is_held() {
     blocking_on_one().block_on(async {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let machine = roomed(dir.path(), Some("\"fence\""));
+        let machine = worker_sharing(dir.path(), Some("\"fence\""));
         // The one thread a look runs on is held, as a store that
         // stopped answering holds it.
         let (release, held) = std::sync::mpsc::channel::<()>();

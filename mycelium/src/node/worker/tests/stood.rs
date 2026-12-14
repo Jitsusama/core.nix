@@ -11,7 +11,7 @@ use serde_json::json;
 use super::super::Holdings;
 use super::asker::{asked, present};
 use super::leases::refuses;
-use super::reads::{client_with, room_below, worker_machine};
+use super::reads::{client_with, worker_below, worker_machine};
 
 // A lead's ruling of 10 December 2026: a session whose tree's cut
 // failed began where it stood, and the words that cut a tree can't
@@ -71,7 +71,7 @@ async fn a_machines_run_begun_with_no_tree_marks_its_hold_through_the_node() {
 #[tokio::test]
 async fn a_process_in_no_hold_marks_none_as_begun_with_no_tree() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let machine = room_below(dir.path(), None, None);
+    let machine = worker_below(dir.path(), None, None);
     let held = dir.path().join("held");
     let (_, refused) = asked(
         client_with(&machine, &Holdings::default()),

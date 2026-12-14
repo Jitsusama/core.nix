@@ -14,7 +14,7 @@ use super::super::beside::{carry, maker_said_given, shares_in};
 use super::super::far::{
     OSPREY, SKIFF, asking, dialled, handed, hanging, heard, read_of, record_of, said,
 };
-use super::super::reads::{client_of, room_below};
+use super::super::reads::{client_of, worker_below};
 use super::{KESTRL, PLAN, answered, sharing, write};
 use crate::node::Shared;
 use crate::node::tests::P4242;
@@ -27,7 +27,7 @@ const HELD: &str = "QEST-20261106-KP0L6A";
 /// Skiff as a room that hangs from no machine, its node sharing a
 /// store that holds kestrel's quest with a plan that leaves one item
 /// open: the asking process below `program`, or in no hold.
-fn roomed(dir: &Path, said: &str, program: Option<u32>) -> Shared<Memory> {
+fn worker_sharing(dir: &Path, said: &str, program: Option<u32>) -> Shared<Memory> {
     let store = dir.join("quests");
     let readme = "---\nstatus: active\n---\n# Teach Kestrel to Hover\n";
     write(&store, &format!("{KESTRL}/README.md"), readme);
@@ -37,7 +37,7 @@ fn roomed(dir: &Path, said: &str, program: Option<u32>) -> Shared<Memory> {
         "- [x] lift\n- [ ] hold\n",
     );
     write(&store, &format!("{HELD}/README.md"), "# Mycelium\n");
-    sharing(room_below(dir, Some(said), program), &store)
+    sharing(worker_below(dir, Some(said), program), &store)
 }
 
 /// The ask for the open view of `quest`.
@@ -56,7 +56,7 @@ fn open_items(answer: &Value) -> Value {
 #[tokio::test]
 async fn a_session_in_a_hold_reads_a_quests_open_view_and_who_works_on_it() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let machine = roomed(dir.path(), "\"fence\"", Some(P4242));
+    let machine = worker_sharing(dir.path(), "\"fence\"", Some(P4242));
     let view = answered(&machine, view_of(KESTRL)).await;
     assert_eq!(
         open_items(&view),
@@ -107,7 +107,7 @@ fn working(shared: &Shared<Memory>, (address, machine): (&str, &str), quest: &st
 #[tokio::test]
 async fn holders_are_said_as_they_stand_running_first_and_no_more_than_the_most() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let machine = roomed(dir.path(), "\"fence\"", Some(P4242));
+    let machine = worker_sharing(dir.path(), "\"fence\"", Some(P4242));
     let turns = json!({"turns": {"last": {"at": "2026-12-07T00:58:30Z"}}});
     // A time is said as this node reads it, never as it was written.
     let busy = json!({"busy": true, "since": "2026-12-07T00:59:00+00:00", "usage": turns});
@@ -228,7 +228,7 @@ fn the_log_says_which_hold_read_whose_open_view() {
         .expect("a runtime");
     one.block_on(async {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let machine = roomed(dir.path(), "\"fence\"", Some(P4242));
+        let machine = worker_sharing(dir.path(), "\"fence\"", Some(P4242));
         let (answers, mut answer) = tokio::sync::mpsc::unbounded_channel();
         let mut client = client_of(&machine);
         std::thread::spawn(move || {
@@ -328,7 +328,7 @@ async fn a_worker_machine_that_hangs_from_a_machine_asks_it_for_a_view_of_a_ques
 #[tokio::test]
 async fn a_strict_hold_and_a_process_in_no_hold_are_refused_a_view() {
     let strict = tempfile::tempdir().expect("a temporary folder");
-    let machine = roomed(strict.path(), "\"strict\"", Some(P4242));
+    let machine = worker_sharing(strict.path(), "\"strict\"", Some(P4242));
     let refused = answered(&machine, view_of(KESTRL)).await;
     assert!(
         (refused["Err"].as_str()).is_some_and(|why| why.contains("runs in the strict fence")),
@@ -340,7 +340,7 @@ async fn a_strict_hold_and_a_process_in_no_hold_are_refused_a_view() {
     );
 
     let none = tempfile::tempdir().expect("a temporary folder");
-    let machine = roomed(none.path(), "\"fence\"", None);
+    let machine = worker_sharing(none.path(), "\"fence\"", None);
     let refused = answered(&machine, view_of(KESTRL)).await;
     assert_eq!(
         refused,

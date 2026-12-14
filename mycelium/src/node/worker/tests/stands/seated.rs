@@ -11,7 +11,7 @@ use std::sync::Arc;
 use serde_json::{Value, json};
 
 use super::super::leases::gone;
-use super::super::reads::{client_of, room_below};
+use super::super::reads::{client_of, worker_below};
 use super::super::{Client, own_uid, presence};
 use super::{records, runs_below};
 use crate::carry::through;
@@ -56,7 +56,7 @@ pub(super) fn worker_machine_keeping(
     program: Option<u32>,
     lines: &[Value],
 ) -> (Shared<Memory>, PathBuf) {
-    let mut machine = room_below(dir, Some("\"fence\""), program);
+    let mut machine = worker_below(dir, Some("\"fence\""), program);
     machine.launches_as = Some(own_uid());
     machine.carries = dir.join("carries.jsonl");
     let file = dir.join("ends-work.jsonl");

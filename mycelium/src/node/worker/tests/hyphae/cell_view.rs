@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 
 use super::super::far::{asking, dialled, handed, hanging, read_of, said};
 use super::super::presence;
-use super::super::reads::room_below;
+use super::super::reads::worker_below;
 use super::answered;
 use crate::node::tests::P4242;
 use crate::node::{Shared, document};
@@ -25,7 +25,7 @@ use crate::store::memory::Memory;
 /// Skiff as a room that hangs from no machine: the asking process in
 /// hold 5e551011, which its node started in the fence `said` names.
 fn worker_machine(dir: &Path) -> Shared<Memory> {
-    room_below(dir, Some("\"fence\""), Some(P4242))
+    worker_below(dir, Some("\"fence\""), Some(P4242))
 }
 
 /// The ask for how each cell of `machine` stands.
@@ -407,20 +407,20 @@ async fn a_worker_machine_asks_the_machine_it_hangs_from_alone_for_any_cell_but_
 #[tokio::test]
 async fn a_strict_hold_and_a_process_in_no_hold_read_no_cells_and_a_fenced_one_does() {
     let strict = tempfile::tempdir().expect("a temporary folder");
-    let machine = room_below(strict.path(), Some("\"strict\""), Some(P4242));
+    let machine = worker_below(strict.path(), Some("\"strict\""), Some(P4242));
     let refused = answered(&machine, cells_of("skiff")).await;
     assert!(
         (refused["Err"].as_str()).is_some_and(|why| why.contains("runs in the strict fence")),
         "a strict hold reads no cells: {refused}"
     );
     let none = tempfile::tempdir().expect("a temporary folder");
-    let machine = room_below(none.path(), Some("\"fence\""), None);
+    let machine = worker_below(none.path(), Some("\"fence\""), None);
     assert_eq!(
         answered(&machine, cells_of("skiff")).await,
         json!({"Err": "this process runs in no hold here"}),
     );
     let fenced = tempfile::tempdir().expect("a temporary folder");
-    let machine = room_below(fenced.path(), Some("\"fence\""), Some(P4242));
+    let machine = worker_below(fenced.path(), Some("\"fence\""), Some(P4242));
     let view = answered(&machine, cells_of("skiff")).await;
     assert_eq!(ids(&view), ["01a1", "01b2"], "{view}");
 }
