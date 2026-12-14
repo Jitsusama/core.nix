@@ -153,7 +153,7 @@ fn axis_row(axis: &Axis, words: &Words) -> Value {
         )
     } else if unread {
         (words.said("spec:axis", "unread", &[]), "")
-    } else if axis.readings.iter().all(Reading::judges) {
+    } else if axis.judged() {
         (words.said("spec:axis", "in", &[]), "")
     } else {
         (words.said("spec:axis", "stand-ins", &[]), "pending")
@@ -474,6 +474,49 @@ mod tests {
             (&json!("not read yet"), Some(0), &Value::Null),
             "a reading nothing counts yet, given a figure, read its axis as in spec or \
              showed the figure on its own row"
+        );
+    }
+
+    // An axis is judged by the readings that could be read, as the
+    // headline is: one nothing counts yet, beside one of his read and
+    // in spec, leaves its axis in spec, where it read as on stand-ins
+    // with no stand-in under it, beside a headline that said all in
+    // spec. One of his whose source failed is one that could be read,
+    // so beside it the axis is not said in spec.
+    #[test]
+    fn an_axis_is_judged_by_the_readings_that_could_be_read() {
+        let beside = |first: Reading| {
+            let mut axes = axes();
+            axes.retain(|axis| axis.name != "time to done");
+            let read = Reading::new("{} rough edges", Some(0.0), "", "Y2YBTS")
+                .bar(Bar::AtMost(1.0))
+                .his();
+            axes[2].readings = vec![first, read];
+            let made = made(&axes, &titles(), &words());
+            let polish = row(&made, "row:spec:polish");
+            [
+                polish["side"][0]["said"].clone(),
+                polish["glyph"].clone(),
+                made.head["said"].clone(),
+            ]
+        };
+        let uncounted = Reading::new("{} surfaces", None, "", "Y2YBTS")
+            .bar(Bar::AtMost(1.0))
+            .uncounted("nothing counts this yet")
+            .his();
+        let lost = Reading::new("{} slow keys", None, "", "Y2YBTS").his();
+        assert_eq!(
+            [beside(uncounted), beside(lost)],
+            [
+                [json!("in spec"), Value::Null, json!("all in spec")],
+                [
+                    json!("read on stand-ins"),
+                    json!("pending"),
+                    json!("2 of 3 read, none out")
+                ],
+            ],
+            "an axis wasn't judged by the readings that could be read: one nothing counts \
+             yet kept it from in spec, or one of his unread didn't"
         );
     }
 
