@@ -40,6 +40,7 @@ const OWN = {
         + "back.",
     press: "Say You're Back takes the mark off for every session on this machine. Ten "
         + "minutes back at your keys, after ten or more away from them, takes it off too.",
+    pressAlone: "Say You're Back takes the mark off for every session on this machine.",
     fault: "The press went wrong by the launcher's own fault, which its journal names."
 };
 
@@ -152,6 +153,7 @@ function tells(given) {
         unheard: own(given, "unheard"),
         off: own(given, "off"),
         press: own(given, "press"),
+        pressAlone: own(given, "pressAlone"),
         fault: own(given, "fault")
     };
 }
@@ -391,6 +393,18 @@ function written(code, became, keys) {
     const ended = became.kind === "fault" ? `${code} by a fault` : code;
     const what = keys === true ? "saying he's back by his keys" : "the press to say he's back";
     return { warns: true, text: `launcher: ${what} ended ${ended}: ${its}` };
+}
+
+// What the journal says, once for a coming back, where his keys would
+// have asked the door and were held back because the node that says
+// the mark was unheard: the mark's time is then the last one read, and
+// a mark said again since would come off by keys back before it.
+// Nothing said so, while every other ask that came to nothing left a
+// line (a council, 2026-12-14). It ends on what does take the mark off.
+function held() {
+    return "launcher: his keys say he's back, but this machine's node hasn't answered, so "
+        + "the door isn't asked over a mark that may have been said again: Say You're Back "
+        + "takes it off";
 }
 
 // The row's note through a press (`press`, whether one is being asked

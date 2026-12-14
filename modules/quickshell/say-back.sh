@@ -21,8 +21,11 @@
 # before it took a time ends 2, asked wrongly as it sees it, and is
 # then asked bare as a press asks it, its line of that never passed on:
 # his keys still say him back on a machine whose harness is older, with
-# the guard it never had. The time is held to the door's own shape
-# here, so a door that takes one never ends 2 over it.
+# the guard it never had. It is known by its line of that (`older`
+# below), since a door that takes a time may end 2 for a cause of its
+# own, and asked bare then it took the mark off unweighed (a reader of
+# this, 2026-12-14). The time is held to the door's own shape here, so
+# a door that takes one doesn't end 2 over it.
 #
 # `say-back --there DOOR` says only whether the door is there to run, by
 # its exit and in no words, since the launcher asks it each minute a mark
@@ -79,8 +82,7 @@ fi
 if [ "$#" -eq 3 ] && [ "$2" = --marked ] && [ "$looks" = false ]; then
   # The door's own shape for a time: digits alone, thirteen to fifteen
   # of them. Fewer is a count of seconds, or a time in 1970, which the
-  # door ends 2 over, and a 2 is read below as a door too old to take
-  # a time: asked bare then, it took the mark off unweighed.
+  # door ends 2 over: ours asked wrongly, so it is said here as that.
   case "$3" in
   *[!0-9]*) wrongly ;;
   *) ;;
@@ -131,16 +133,24 @@ asks=(node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$door" back)
 if [ -z "$marked" ]; then
   exec "${asks[@]}"
 fi
-# What the door says on stderr is kept until its exit tells whether it
-# is a door that takes a time, and passed on then; stdout passes as it
-# comes. A door a signal ended is passed on as the shell's number for
-# it, which the launcher reads as a fault like any exit it doesn't know.
+# What the door says on stderr is kept until its exit and that line
+# tell whether it is a door that takes a time, and passed on then;
+# stdout passes as it comes. A door a signal ended is passed on as the
+# shell's number for it, which the launcher reads as a fault like any
+# exit it doesn't know.
+#
+# `older` is what the harness's door says of anything after `back` where
+# it takes nothing there (lib/internal/away/desk-word.ts in the
+# harness), which tests/say-back-marks-first.sh stands its older door
+# in by. A 2 said otherwise is the door's own and passes on as it is.
+older="back takes nothing after it"
 ended=0
 { said=$("${asks[@]}" --marked "$marked" 2>&1 >&3 3>&-); } 3>&1 || ended=$?
-if [ "$ended" -ne 2 ]; then
-  if [ -n "$said" ]; then
-    printf '%s\n' "$said" >&2
-  fi
-  exit "$ended"
+case "$ended:$said" in
+2:*"$older"*) exec "${asks[@]}" ;;
+*) ;;
+esac
+if [ -n "$said" ]; then
+  printf '%s\n' "$said" >&2
 fi
-exec "${asks[@]}"
+exit "$ended"

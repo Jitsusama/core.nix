@@ -213,7 +213,10 @@ function away(state, told) {
 
 // How the mark comes off, as the drawer's sentences. Where the row
 // offers the press that says he is back (`state.offered`) that is the
-// way, and otherwise telling a session is. Once a press was made
+// way, and his keys beside it; the press alone while the node is
+// unheard, when his keys ask nothing (MarkedAway.qml's keyed), which
+// the one sentence for both went on promising (a council, 2026-12-14);
+// and otherwise telling a session is. Once a press was made
 // (`state.press`, AwayMark.js's pressed) what it became stands there
 // instead: nothing more where it said him back; the door's own line
 // where it refused or the machine keeps no mark, since that line names
@@ -233,7 +236,10 @@ function awayComesOff(state, tells) {
         const whole = ENDED.test(line) ? line : `${line}.`;
         return [line === "" ? tells.off : whole.charAt(0).toUpperCase() + whole.slice(1)];
     }
-    return [state.offered ? tells.press : tells.off];
+    if (!state.offered) {
+        return [tells.off];
+    }
+    return [state.unheard ? tells.pressAlone : tells.press];
 }
 
 // Do not disturb: since when, how many notices it has held, and why it's

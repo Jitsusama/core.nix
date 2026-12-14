@@ -179,6 +179,9 @@ Piece {
     property real keysAgain: 0
     property real keysAskedAt: 0
     property int keysTries: 0
+    // The coming back whose keys were last held back while the node was
+    // unheard, which the journal is told of once (`keyed`).
+    property real keysHeld: 0
     // Since when his keys have been in use with no second's rest, as
     // the piece heard them come: what the minute's tick counts by.
     property real keysFrom: 0
@@ -268,7 +271,9 @@ Piece {
     // or his keys are being asked or have said him back, nor while the
     // node that says the mark is unheard: the time the mark was said at
     // is then the last one read, and a mark said again since would be
-    // taken off by keys that came back before it. A tick first has the
+    // taken off by keys that came back before it. Held back so, the
+    // journal is told once for that coming back (AwayMark.js's held),
+    // and the drawer says the press alone (Drawers.js). A tick first has the
     // shell weigh a line gone unsaid (Still.qml's `weigh`): after a
     // sleep the tick may be the first thing either hears, and keys in
     // use from before the lid closed were counted with nobody there.
@@ -282,12 +287,18 @@ Piece {
         if (counted > 0)
             keysTally = AwayKeys.heard(keysTally, Still.all?.state, counted);
         const words = door.says ?? [];
-        if (!active || unheard || !there || never || asking || press?.kind === "back"
+        if (!active || !there || never || asking || press?.kind === "back"
             || words.length === 0)
             return;
         const since = AwayKeys.back(Still.all?.state, keysTally, Sessions.markedSince, now);
         if (!AwayKeys.asks(since, keysAsked, keysAgain, now))
             return;
+        if (unheard) {
+            if (since !== keysHeld)
+                console.warn(AwayMark.held());
+            keysHeld = since;
+            return;
+        }
         if (since !== keysAsked)
             keysTries = 0;
         keysAsked = since;

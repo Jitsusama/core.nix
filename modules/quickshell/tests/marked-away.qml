@@ -105,11 +105,11 @@ ShellRoot {
             { outside: Words.of("verb:on:away:back").said.outside });
         delete shipped.eyebrow;
         const names = Object.keys(shipped).sort();
-        Expect.same("each word the vocabulary ships for the mark and its press, thirteen, "
+        Expect.same("each word the vocabulary ships for the mark and its press, fourteen, "
             + "has one of the piece's own, the same letter for letter, and the sentences "
             + "the piece hands its drawer, given none, are every one the vocabulary ships",
             [names.length, names.map(name => AwayMark.own({}, name)), each(AwayMark.tells({}))],
-            [13, names.map(name => shipped[name]), each(mark.tells)]);
+            [14, names.map(name => shipped[name]), each(mark.tells)]);
     }
 
     // The node's link as the cases leave it, and what a council found
@@ -264,6 +264,9 @@ ShellRoot {
     readonly property string pressing: "Say You're Back takes the mark off for every session "
         + "on this machine. Ten minutes back at your keys, after ten or more away from "
         + `them, takes it off too. ${holding}`
+    readonly property string alone: "This machine's node hasn't answered, so the mark is as it "
+        + "was last read and may have come off since. Say You're Back takes the mark off for "
+        + `every session on this machine. ${holding}`
     readonly property string still: "still on: the press didn't take it off"
     readonly property string ours: "The press went wrong by the launcher's own fault, which "
         + `its journal names. ${usual} Still on: the press didn't take it off.`
@@ -734,6 +737,10 @@ ShellRoot {
     // minute he typed (a council, 2026-12-14). And nothing is asked
     // while the node that
     // says the mark is unheard: the mark's time is then the last read.
+    // The drawer then says the press alone takes the mark off, and the
+    // journal is told once for the coming back that his keys were held
+    // back: the drawer went on saying they take it off, and nothing
+    // said why they hadn't (a council, 2026-12-14).
     function keysFaulted() {
         Options.backDoor = { there: ["sh", "-c", "exit 0"], says: ["sh", "-c", "kill -9 $$"] };
         marked(false, 0, answers);
@@ -741,7 +748,7 @@ ShellRoot {
         const fault = root.came + 400 * root.minute;
         typed("here", fault, 6, 4);
         keysAt("here", fault, fault + 10 * root.minute);
-        const unheard = key();
+        const unheard = [key() || key(), told()];
         marked(true, root.saidAway, answers);
         const first = key();
         // The door ends half a minute after it was asked. The minute it
@@ -762,14 +769,15 @@ ShellRoot {
                 const third = key();
                 root.after("his keys' door to refuse after it failed", () => !piece.asking, () => {
                     keysAt("here", fault, fault + 15 * root.minute);
-                    Expect.same("his keys ask nothing while the node is unheard; a door "
+                    Expect.same("his keys ask nothing while the node is unheard, when the "
+                        + "drawer says the press alone takes the mark off; a door "
                         + "whose program failed leaves the row as it was and is asked "
                         + "again by the same coming back a minute from its ask, not sooner, then "
                         + "two minutes after it failed again, not one, and no more once "
                         + "it refused",
                         [unheard, first, same, short, again, soon, third, key()],
-                        [false, true, false, [false, null, [[act], holds, pressing]], true,
-                            false, true, false]);
+                        [[false, [[act], holds, alone]], true, false,
+                            [false, null, [[act], holds, pressing]], true, false, true, false]);
                     keysNobody();
                 });
             });
@@ -795,6 +803,13 @@ ShellRoot {
             const row = [key(), piece.press, told()];
             keysAt("here", nobody, nobody + 11 * root.minute);
             const again = key();
+            // The node unheard once the door has answered this coming
+            // back: his keys would ask nothing heard either, so none is
+            // held back, and the journal, read whole beside this
+            // (marked-away-said.sh), is told of none.
+            marked(true, root.saidAway, null);
+            const answered = key();
+            marked(true, root.saidAway, answers);
             Options.backDoor = door(true, 22, "nothing was marked: a mark said since stands");
             marked(false, 0, answers);
             marked(true, root.saidAway, answers);
@@ -807,9 +822,10 @@ ShellRoot {
                 keysAt("here", since, since + 11 * root.minute);
                 Expect.same("a door that found nobody at the keys, and one that found a "
                     + "mark said since, each leave the row as it was with the press "
-                    + "offered, and are asked no more by the same coming back",
-                    [first, row, again, newer, stood, key()],
-                    [true, [false, null, [[act], holds, pressing]], false, true,
+                    + "offered, and are asked no more by the same coming back, the "
+                    + "first with its node then unheard no more than heard",
+                    [first, row, again, answered, newer, stood, key()],
+                    [true, [false, null, [[act], holds, pressing]], false, false, true,
                         [null, [[act], holds, pressing]], false]);
                 keysDoorGone();
             });
