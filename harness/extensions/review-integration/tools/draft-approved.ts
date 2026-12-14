@@ -1,25 +1,31 @@
 /**
  * An approving review that only the person behind the session lets
- * go, said as a landing and taken back on their word.
+ * go, said as a landing, kept in the session's log and taken back on
+ * their word.
  *
  * Such a review goes with no word of theirs typed for it
  * (`../posting.ts`), and it is the one post that lets another's
  * change merge. So it is said where they read what their sessions
  * landed (`lib/internal/session/landings.ts`), with what a row needs
- * to show it and the review's id. Their word there to withdraw it,
- * which the mesh hands on over pi's bus
- * (`lib/internal/session/approvals.ts`), dismisses the review at its
- * host and says the landing again with how that went. A comment, a
- * request for changes and a remark say nothing: none lets a change
- * merge. An approval the list lets go says nothing either, since the
- * person named that author for it.
+ * to show it and the review's id, and written into the session's own
+ * log, which says what it posted long after a landing is listed no
+ * more. Their word there to withdraw it, which the mesh hands on over
+ * pi's bus (`lib/internal/session/approvals.ts`), dismisses the
+ * review at its host, writes that into the log and says the landing
+ * again with how it went. A comment, a request for changes and a
+ * remark say nothing: none lets a change merge. An approval the list
+ * lets go says nothing either, since the person named that author
+ * for it.
  */
 
-import type { EventBus, ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import type { OpOutcome } from "../../../lib/core/review/index.ts";
 import {
+	APPROVED_ENTRY,
 	type Approved,
+	DISMISSED,
 	onWithdrawAsked,
+	WITHDRAWN_ENTRY,
 } from "../../../lib/internal/session/approvals.ts";
 import { sayLanded } from "../../../lib/internal/session/landings.ts";
 import { personsNewestLine } from "../../../lib/internal/session/person-behind.ts";
@@ -33,9 +39,6 @@ const LINE_MOST = 197;
 
 /** The most of a host's refusal a landing carries. */
 const REFUSAL_MOST = 200;
-
-/** How a landing says its review was dismissed. */
-const DISMISSED = "dismissed";
 
 /** What a dismissal says on the change's own page. */
 const WHY = "Withdrawn by the reviewer.";
@@ -67,8 +70,8 @@ export function approving(
 	branch: readonly unknown[],
 ): Approving | undefined {
 	if (verdict !== "approve" || posting.behind === undefined) return undefined;
-	const line =
-		posting.behind.by === "line" ? personsNewestLine(branch) : undefined;
+	// None in a session only its node vouches for, whose log holds none.
+	const line = personsNewestLine(branch);
 	return {
 		label,
 		change: posting.page ?? label,
@@ -77,29 +80,57 @@ export function approving(
 	};
 }
 
-/**
- * Say on `bus` the approval `said`, where a review landed among
- * `outcomes`: a publish whose review failed approved nothing.
- */
-export function sayApproved(
-	bus: Pick<EventBus, "emit">,
-	said: Approving | undefined,
-	outcomes: readonly OpOutcome[],
-): void {
-	const review = outcomes.find((one) => one.ok && one.op.kind === "review");
-	if (said === undefined || review === undefined) return;
-	const { label, ...approval } = said;
-	const id = review.posted?.id;
-	sayLanded(bus, {
-		ref: label.slice(label.lastIndexOf("/") + 1),
-		what: `Approved ${label}`,
-		approval: { ...approval, ...(id === undefined ? {} : { review: id }) },
-	});
+/** What an approval is said through: pi's bus, and the session's log. */
+export type Says = Pick<ExtensionAPI, "events" | "appendEntry">;
+
+/** Write `data` into the session's log under `type`. */
+function keep(pi: Says, type: string, data: unknown): void {
+	try {
+		pi.appendEntry(type, data);
+	} catch {
+		// A runtime a reload replaced has no log to write to: the landing
+		// said beside it still shows what happened.
+	}
 }
 
-/** Dismiss the review `landing` approved with, answering how it went. */
-async function withdraw(pi: ExtensionAPI, landing: Approved): Promise<string> {
-	const { review, change } = landing.approval;
+/**
+ * Say the approval `said` on pi's bus and into the session's log,
+ * where an approving review landed among `outcomes`: a publish whose
+ * review failed, or went as a comment, approved nothing. Its ref
+ * names the review, so it stands beside a merge of the same change
+ * and beside an earlier approval of it. Answers the time it is named
+ * by, later than `after`, since two said in one turn would otherwise
+ * share a name; `after` itself where nothing was said.
+ */
+export function sayApproved(
+	pi: Says,
+	said: Approving | undefined,
+	outcomes: readonly OpOutcome[],
+	after = 0,
+): number {
+	const review = outcomes.find(
+		(one) => one.ok && one.op.kind === "review" && one.op.verdict === "approve",
+	);
+	if (said === undefined || review === undefined) return after;
+	const { label, ...approval } = said;
+	const id = review.posted?.id;
+	const at = Math.max(Date.now(), after + 1);
+	const landing = sayLanded(
+		pi.events,
+		{
+			ref: `${label.slice(label.lastIndexOf("/") + 1)} review${id === undefined ? "" : ` ${id}`}`,
+			what: `Approved ${label}`,
+			approval: { ...approval, ...(id === undefined ? {} : { review: id }) },
+		},
+		at,
+	);
+	keep(pi, APPROVED_ENTRY, landing);
+	return at;
+}
+
+/** Dismiss the review `approved` went as, answering how it went. */
+async function withdraw(pi: ExtensionAPI, approved: Approved): Promise<string> {
+	const { review, change } = approved.approval;
 	if (review === undefined) return NO_ID;
 	try {
 		const { engine } = await reviewEngine(pi);
@@ -120,29 +151,34 @@ async function withdraw(pi: ExtensionAPI, landing: Approved): Promise<string> {
 }
 
 /**
- * Take back each approval the person asks to, once, until the session
- * shuts down: the review is dismissed and its landing said again, at
- * the time it was first said, with how that went.
+ * Take back each approval the person asks to, until the session shuts
+ * down: the review is dismissed, the try written into the session's
+ * log, and its landing said again, at the time it was first said,
+ * with how that went. A try its host refused leaves the approval
+ * standing, to be asked again.
  */
 export function watchWithdrawals(pi: ExtensionAPI): void {
-	// An answer sent twice while the first is at the host asks twice.
+	// Their word sent twice while the first is at the host asks it once.
 	const taking = new Set<string>();
-	onWithdrawAsked(pi.events, (landing) => {
-		if (taking.has(landing.at)) return;
-		taking.add(landing.at);
-		void withdraw(pi, landing).then((how) => {
+	const unheard = onWithdrawAsked(pi.events, (approved) => {
+		if (taking.has(approved.at)) return;
+		taking.add(approved.at);
+		void withdraw(pi, approved).then((how) => {
+			taking.delete(approved.at);
+			const withdrawn = { at: new Date().toISOString(), how };
+			keep(pi, WITHDRAWN_ENTRY, { approval: approved.at, ...withdrawn });
 			sayLanded(
 				pi.events,
 				{
-					ref: landing.ref,
-					what: landing.what,
-					approval: {
-						...landing.approval,
-						withdrawn: { at: new Date().toISOString(), how },
-					},
+					ref: approved.ref,
+					what: approved.what,
+					approval: { ...approved.approval, withdrawn },
 				},
-				Date.parse(landing.at),
+				Date.parse(approved.at),
 			);
 		});
 	});
+	// pi's bus outlives a reload, so a load that ends stops hearing: the
+	// next one hears alone, and one review is dismissed once.
+	pi.on("session_shutdown", unheard);
 }

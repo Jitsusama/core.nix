@@ -147,8 +147,9 @@ export function isLanding(data: unknown): data is Landing {
 }
 
 /**
- * Say on `bus` that `ref` landed now. An approval taken back is said
- * again at the time it was first said, so it reads as the same landing.
+ * Say on `bus` that `ref` landed now, answering the landing as said.
+ * An approval taken back is said again at the time it was first said,
+ * so it reads as the same landing.
  */
 export function sayLanded(
 	bus: Pick<EventBus, "emit">,
@@ -163,7 +164,7 @@ export function sayLanded(
 		approval?: Approval;
 	},
 	now: number = Date.now(),
-): void {
+): Landing {
 	const person = landed.person ? oneLine(landed.person) : "";
 	const url = landed.url?.trim() ?? "";
 	const said = landed.commit?.trim().toLowerCase() ?? "";
@@ -190,6 +191,7 @@ export function sayLanded(
 		// A bus nobody can say on, after a reload: the landing is still in
 		// the plan or the pull request it came from.
 	}
+	return landing;
 }
 
 /** Said on the bus, with its URL, when a session closes a change unmerged. */

@@ -194,6 +194,23 @@ export function personsNewestLine(
 }
 
 /**
+ * Whether the person wrote a line of their own in the log `branch`
+ * after its first `place` entries, read as {@link personSpokeIn} reads
+ * the whole of it.
+ */
+export function personSpokeAfter(
+	branch: readonly unknown[],
+	place: number,
+	args: readonly string[] = process.argv.slice(2),
+	doubted: boolean = nodeToAsk(process.env) !== undefined,
+): boolean {
+	return (
+		personsLines(branch, args, doubted).length >
+		personsLines(branch.slice(0, place), args, doubted).length
+	);
+}
+
+/**
  * Whether the log `branch` holds a line of the person's own, or rolled
  * from one that did. With `doubted`, a roll that said no word of its
  * own says nothing.

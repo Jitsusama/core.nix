@@ -10,9 +10,10 @@ import { PERSON_TALKED } from "../../../lib/internal/priority/typed.ts";
 import { startAgainOf } from "../../../lib/internal/reload/start-again.ts";
 import {
 	APPROVAL_GONE,
-	APPROVAL_UNTAKEN,
+	APPROVAL_UNHEARD,
 	APPROVAL_WANT,
 	approvalNamed,
+	approvalUntaken,
 	askWithdrawn,
 	WITHDRAW,
 } from "../../../lib/internal/session/approvals.ts";
@@ -234,19 +235,22 @@ export function createSteerer(m: MeshState) {
 		}
 		if (one.want?.startsWith(APPROVAL_WANT)) {
 			// Asked on pi's bus, since the review tools hold the change's
-			// host: only for an approval this session said, still standing.
+			// host: only for an approval this session's own log says it
+			// posted and no earlier answer took back, whatever its
+			// presence still lists.
 			const { given } = one;
 			const withdraws =
 				given !== undefined && "value" in given && given.value === WITHDRAW;
 			const said = withdraws
-				? approvalNamed(m.peer?.landings ?? [], one.want)
+				? approvalNamed(at.sessionManager.getEntries(), one.want)
 				: undefined;
-			if (said === undefined || !m.pi.events) {
-				tell(APPROVAL_UNTAKEN, APPROVAL_GONE);
+			const untaken = (why: string) => {
+				tell(approvalUntaken(why), why);
 				return false;
-			}
-			askWithdrawn(m.pi.events, said);
-			return true;
+			};
+			if (said === undefined || !m.pi.events) return untaken(APPROVAL_GONE);
+			// Taken only where the review tools heard it.
+			return askWithdrawn(m.pi.events, said) || untaken(APPROVAL_UNHEARD);
 		}
 		if (one.look === undefined) {
 			return answerSteered(one, sessionKeyOf(at), tell);

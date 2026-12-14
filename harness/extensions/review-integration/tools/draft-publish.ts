@@ -9,7 +9,6 @@
  */
 
 import type {
-	EventBus,
 	ExtensionAPI,
 	ExtensionToolContext,
 } from "@earendil-works/pi-coding-agent";
@@ -50,7 +49,12 @@ import {
 	proseComplaint,
 } from "../render.ts";
 import { notePosted, type TypedGrant } from "../typed.ts";
-import { type Approving, approving, sayApproved } from "./draft-approved.ts";
+import {
+	type Approving,
+	approving,
+	type Says,
+	sayApproved,
+} from "./draft-approved.ts";
 import { publishTabs } from "./publish-gate.ts";
 import { type Answer, hostedChange, refuse, say } from "./shared.ts";
 
@@ -59,7 +63,7 @@ import { type Answer, hostedChange, refuse, say } from "./shared.ts";
  * the gate.
  */
 export async function planOrPublish(
-	bus: Pick<EventBus, "emit">,
+	pi: Says,
 	bound: BoundTarget | undefined,
 	draft: ReviewDraft,
 	action: string,
@@ -109,7 +113,7 @@ export async function planOrPublish(
 			...verdict,
 		});
 		// An approval past the list is said where the person reads it.
-		sayApproved(bus, approved, outcomes);
+		sayApproved(pi, approved, outcomes);
 	};
 	const granted = posting.granted;
 	if (!granted) {
@@ -517,7 +521,7 @@ async function publishEach(
 			bound,
 			ctx,
 			signal,
-			{ granted, on, approved, bus: pi.events },
+			{ granted, on, approved, pi },
 			sending,
 			skipped,
 		);
@@ -535,12 +539,12 @@ async function sendAcross(
 		granted,
 		on,
 		approved,
-		bus,
+		pi,
 	}: {
 		granted: Map<string, TypedGrant>;
 		on: ReadonlyMap<string, Kept>;
 		approved: ReadonlyMap<string, Approving>;
-		bus: Pick<EventBus, "emit">;
+		pi: Says;
 	},
 	sending: readonly StackPublishEntry[],
 	skipped: readonly string[],
@@ -551,6 +555,8 @@ async function sendAcross(
 		bound.provider,
 		signal ? { signal } : {},
 	);
+	// The time the last approval was named by, so the next takes a later.
+	let said = 0;
 	return say(
 		[
 			...outcome.changes.flatMap((one) => {
@@ -569,7 +575,12 @@ async function sendAcross(
 					landed,
 					...(on.get(one.ref) ?? { on: { by: "list" } }),
 				});
-				sayApproved(bus, approved.get(one.ref), one.outcome.outcomes);
+				said = sayApproved(
+					pi,
+					approved.get(one.ref),
+					one.outcome.outcomes,
+					said,
+				);
 				granted.delete(one.ref);
 				return [
 					`${one.ref}: ${outcomeNarration(one.outcome)}`,
