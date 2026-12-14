@@ -84,7 +84,8 @@ function clocked(tally, last, now) {
 }
 
 // What the journal is told where a tally that holds minutes is
-// dropped so, and "" where none is: the mark then stands five minutes
+// dropped for a clock read behind, and "" where none is, or where
+// a time is none and so read behind nothing: the mark then stands five minutes
 // longer than his keys would have had it, and nothing said why, where
 // every other place his keys are held back writes a line (a council,
 // 2026-12-14). It ends on what does take the mark off.
@@ -93,7 +94,7 @@ const BEHIND = "launcher: the clock reads behind where it was last read, so the 
     + "Back takes the mark off";
 function behind(tally, last, now) {
     const holds = Array.isArray(tally?.keyed) && tally.keyed.length > 0;
-    return holds && clocked(tally, last, now) === null ? BEHIND : "";
+    return holds && [last, now].every(Number.isFinite) && now < last ? BEHIND : "";
 }
 
 // Whether the tally is hands at the keys at `now`: the five newest
