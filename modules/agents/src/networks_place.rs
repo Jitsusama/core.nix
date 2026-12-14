@@ -497,7 +497,7 @@ mod tests {
         assert_eq!(
             held(&place(&survey), "kelp"),
             json!({"name": "repo.kelp", "shape": "repository", "repository": "github:joel/kelp"}),
-            "the key its cells' trees name, which is Code's for a remote on GitHub"
+            "the key its cells' trees name, which is Code's for GitHub as commonly cloned"
         );
         assert_eq!(
             held(&rest(&survey, "repository"), "charts"),

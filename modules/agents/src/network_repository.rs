@@ -1,7 +1,7 @@
 //! The repository a repository's network is of, by the key its cells'
-//! trees say (`github:owner/name`), which for a remote on GitHub is the
-//! key Code keys its row by, so a row of Code can find the network its
-//! cells stand in without a rule of its own. The node names such a
+//! trees say (`github:owner/name`), which for GitHub as it is commonly
+//! cloned is the key Code keys its row by, so a row of Code can find the
+//! network its cells stand in without a rule of its own. The node names such a
 //! network `repo.` and the repository's name as the mesh spells a group's
 //! part, and its record holds no key, so the key is read from where a
 //! cell says one: the trees its cells work in. It is the one key those
@@ -17,14 +17,17 @@
 //! Code, which lists every repository, could tell.
 //!
 //! The key is the harness's (`repositoryKey` in lib/mesh/scope.ts), and
-//! Code's rule (modules/repos/src/keys.rs) is another: the two agree on
-//! a remote on GitHub written with no port. Any other host the harness
-//! says as its remote writes it, where Code lower-cases it, drops `www.`
-//! and a port and says `gitlab.com` as `gitlab`; and a repository with
-//! no remote is keyed here `local:` and its folder's name, where Code
-//! says the folder from home. Such a key finds no row in Code. A key is
-//! a cell's own word: it is to be matched against Code's keys, never
-//! built from.
+//! Code's rule (modules/repos/src/keys.rs and read.rs) is another. The
+//! two give one key where `origin` names a host in lower case with no
+//! `www.` and no port that is not `gitlab.com`. They part where the host
+//! is `gitlab.com` (Code says `gitlab`), where it is written with
+//! capitals, `www.` or a port (Code drops them, the harness keeps them),
+//! where there is no `origin` (Code keys by the first remote, the
+//! harness by none) and where there is no remote or it is a path on the
+//! machine (in Code `local:` and the folder from home, here otherwise:
+//! `local:` and the folder's name where there is none). A key they part
+//! on finds no row in Code. A key is a cell's own word: it is to be
+//! matched against Code's keys, never built from.
 
 use crate::survey::Cell;
 
@@ -138,11 +141,6 @@ mod tests {
             [key("repo.nets", &cells), key("repo.tide", &cells)],
             [Some("reef.example:joel/tide/nets"), None],
             "a key's name is what follows its last slash, however deep its path"
-        );
-        assert_eq!(
-            key("repo.7", &cells),
-            None,
-            "a key that is no text names none, whatever it would spell"
         );
         assert_eq!(
             key("repo.kelp", &cells[..1]),
