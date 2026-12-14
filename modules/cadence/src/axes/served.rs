@@ -11,6 +11,9 @@
 //! owner is served by address, for Return to open the owner's quest in
 //! Agents, a step the shell is to take (6632bb36); until it does, Return
 //! copies the reading.
+//!
+//! The headline says how many of his are out as a number too (`out`),
+//! for what judges by it and reads no words, as the agents' Health does.
 
 use std::collections::BTreeMap;
 
@@ -59,6 +62,8 @@ pub fn made(axes: &[Axis], titles: &BTreeMap<String, String>, words: &Words) -> 
         } else {
             words.said("spec:head", "head", &[("count", &count)])
         },
+        // The count as a number, so what judges by it parses no words.
+        "out": out,
     });
     if out > 0 {
         head["glyph"] = json!("failed");
@@ -304,6 +309,24 @@ mod tests {
         assert!(
             made.head.get("glyph").is_none(),
             "no mark while none of his is out"
+        );
+    }
+
+    // The headline says its count as a number too, so what reads it for
+    // a judgement, as the agents' Health does, parses no words.
+    #[test]
+    fn the_headline_says_how_many_of_his_are_out_as_a_number() {
+        let mut two = axes();
+        two[1].readings[0] = Reading::new("{} pi windows", Some(14.0), "", "OSPHT4")
+            .bar(Bar::AtMost(12.0))
+            .his();
+        let mut none = axes();
+        none.retain(|axis| axis.name != "time to done");
+        let out = |axes: &[Axis]| made(axes, &titles(), &words()).head["out"].clone();
+        assert_eq!(
+            [out(&axes()), out(&two), out(&none)],
+            [json!(1), json!(2), json!(0)],
+            "the headline didn't say how many of his readings are out as a number"
         );
     }
 
