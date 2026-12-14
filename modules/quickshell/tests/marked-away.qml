@@ -943,6 +943,16 @@ ShellRoot {
             // 2026-12-14).
             ticks(fault + 11 * root.minute + 30);
             const ticked = piece.asking;
+            // A key is weighed as it is handled, whatever minute the
+            // clock says: a tick with no key in use stands the twelfth
+            // and asks nothing, and a key handled in the eleventh
+            // after it asks nothing either. No key came with the clock
+            // ahead of it, so one weighed by the clock as a tick is
+            // passed (the same council).
+            Still.inUse = false;
+            ticks(fault + 11 * root.minute + 40, fault + 12 * root.minute);
+            keysAt("here", fault, fault + 11 * root.minute + 50);
+            const ahead = [piece.asking, key()];
             keysAt("here", fault, fault + 12 * root.minute - 1);
             const short = [key(), piece.press, told()];
             keysAt("here", fault, fault + 12 * root.minute);
@@ -959,15 +969,17 @@ ShellRoot {
                         + "drawer says the press alone takes the mark off; a door "
                         + "whose program failed ten seconds short of a minute leaves "
                         + "the row as it was and is asked nothing at that minute's "
-                        + "start, at a tick in it, nor a millisecond short of the "
-                        + "next, and is asked "
+                        + "start, at a tick in it, at a key in it once the clock "
+                        + "says the next, nor a millisecond short of the next, and "
+                        + "is asked "
                         + "again then by the same coming back, then "
                         + "two minutes after it failed again, not one, and no more once "
                         + "it refused",
-                        [unheard, first, same, atStart, ticked, short, again, soon, third,
-                            key()],
+                        [unheard, first, same, atStart, ticked, ahead, short, again, soon,
+                            third, key()],
                         [[false, [[act], holds, alone]], true, false, false, false,
-                            [false, null, [[act], holds, pressing]], true, false, true, false]);
+                            [false, false], [false, null, [[act], holds, pressing]], true, false,
+                            true, false]);
                     keysLeftWhole();
                 });
             });

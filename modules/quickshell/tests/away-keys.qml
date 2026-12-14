@@ -473,19 +473,22 @@ QtObject {
         Expect.same("a clock read behind leaves a coming back left to ask again as long "
             + "again from its new reading, by the count of asks that failed, where "
             + "that is sooner than it was left, and as it was where the clock went "
-            + "back by less than the time left, a second or a millisecond; one read "
+            + "back by less than the time left, a second or a millisecond, though "
+            + "forty seconds back across a minute's half is a minute sooner; one read "
             + "on or at the same time, a coming back left to nothing, and a time that "
             + "is none change nothing",
             [releft(at + minute, 1, at + 30, at - 10 * minute + 5) - at,
                 releft(at + 4 * minute, 3, at + 30, at - 10 * minute + 5) - at,
                 releft(at + minute, 1, at + 50000, at + 49000) - at,
                 releft(at + minute, 3, at, at - 1) - at,
+                releft(at + 4 * minute, 3, at + 30, at - 40000) - at,
                 releft(at + minute, 1, at, at + 5) - at,
                 releft(at + 4 * minute, 1, at, at) - at,
                 releft(0, 1, at + 30, at - 10 * minute),
                 releft(at + minute, 1, at, Number.NaN) - at,
                 releft(at + minute, 1, Number.NaN, at - minute) - at],
-            [-9 * minute, -6 * minute, minute, minute, minute, 4 * minute, 0, minute, minute]);
+            [-9 * minute, -6 * minute, minute, minute, 3 * minute, minute, 4 * minute, 0,
+                minute, minute]);
     }
 
     function cases() {
