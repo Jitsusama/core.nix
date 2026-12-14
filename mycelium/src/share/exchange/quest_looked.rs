@@ -60,6 +60,7 @@ impl Exchange {
         } else {
             looked
         };
+        let looked = self.waits_no_longer(ledgers, &id, looked)?;
         // A quest newly said, or whose whole record this link carries
         // now where it carried only its README, or the other way, is
         // walked and said whole. So is one said ended and live again:
