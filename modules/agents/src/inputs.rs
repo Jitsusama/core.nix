@@ -284,6 +284,11 @@ pub struct Inputs {
     /// When the rows were last made, in milliseconds since 1970 on the
     /// wall's clock; none before they're made.
     pub made_at: i64,
+    /// When something heard last changed what the inputs hold, in
+    /// milliseconds since 1970 on the wall's clock; none before anything
+    /// was. Cells' headline says it (`cells_place.rs`), so a search that
+    /// stands is asked again when a cell it found may read otherwise.
+    pub heard_at: i64,
 }
 
 /// Landed's records as last made, which only `landed` reads or keeps.

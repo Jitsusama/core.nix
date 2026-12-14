@@ -127,7 +127,7 @@ async fn a_key_no_toleration_lifts_lifts_nothing_said_from_a_workers_session() {
         .expect_err("a fence opening more than skiff's");
 
     assert!(
-        plain.contains("would land looser there"),
+        plain.ends_with("which skiff's doesn't, so the session would land looser"),
         "a sprout that says no key is refused where it would land looser: {plain}"
     );
 

@@ -417,3 +417,101 @@ fn a_cell_that_needs_him_says_what_it_asks_as_it_is_opened_until_his_next_key() 
     assert!(in_normal(&opened), "the keys aren't the window's: {line:?}");
     assert_eq!(at_right(line), "W 2");
 }
+
+/// Twice in a quarter of an hour (14 December 2026) he came to a
+/// cell that waited on him and typed his answer with the keys
+/// still the window's: its first letters went to chords that are
+/// not here. The row names the key that types to the cell after
+/// what the cell asks as he comes to it. A key refused over it
+/// says what his editor says, as it did, with nothing after it.
+#[test]
+fn a_cell_that_waits_on_him_names_the_key_that_types_to_it_as_he_comes_to_it() {
+    let types = "i types to the cell";
+    let mut opened = opened_in(ONCE, (80, 15));
+    opened.until("ready");
+    opened.gives();
+    let mut lanes = says("NEARBY", "lanes Are Woven", "needs-you");
+    lanes["asks"] = json!("Weave them now?");
+    node_says(&mut opened, &[lanes]);
+    opened.waits(&[]);
+    let mut at = Instant::now() + Duration::from_secs(60);
+    opened.struck_at(KeyCode::Char('n'), KeyModifiers::ALT, at);
+    opened.hears_joined(
+        "NEARBY",
+        "echo at NEARBY; read -r a; echo got [$a]; sleep 30",
+    );
+    opened.until("at NEARBY");
+    let asks = format!("Weave them now? \u{b7} {types}");
+    assert_eq!(under(&opened), asks, "the ask as he comes to its cell");
+    // A letter that would change the page, and a chord that is
+    // none of the window's: each says what it said, and no more.
+    let unchanged = "E21: Cannot make changes, 'modifiable' is off";
+    for (keys, said) in [("x", unchanged), ("dx", "d x not here")] {
+        for letter in keys.chars() {
+            at += Duration::from_secs(1);
+            opened.pressed_at(KeyCode::Char(letter), at);
+        }
+        assert_eq!(under(&opened), said, "what {keys} is refused with");
+        assert!(in_normal(&opened), "{keys} took the keys from the window");
+    }
+    // And the key named does type to the cell.
+    at += Duration::from_secs(1);
+    opened.pressed_at(KeyCode::Char('i'), at);
+    typed_at(&mut opened, "now", at + Duration::from_secs(1));
+    opened.until("got [now]");
+}
+
+/// Both times the cell's ask was longer than his window had room
+/// for beside the key's name (56 squares and over 120, in a window
+/// of 74), so the row said the ask and named no key. It is the
+/// ask that is cut, at a whole word, and the key is named whatever
+/// the ask's length.
+#[test]
+fn an_ask_too_long_for_the_row_is_cut_and_the_key_that_types_still_named() {
+    let cut = "Shall I land the change that renames the three old\u{2026}";
+    let asks = format!("{cut} \u{b7} i types to the cell");
+    assert_eq!(
+        asked_at_length(74),
+        asks,
+        "a long ask as he comes to its cell"
+    );
+}
+
+/// A window with room for under sixteen squares of the ask beside
+/// the key's name says the ask alone, as it did: what the cell
+/// wants of him came first.
+#[test]
+fn a_window_too_narrow_for_an_ask_and_the_key_says_the_ask_alone() {
+    let least = "Shall I land\u{2026} \u{b7} i types to the cell";
+    assert_eq!(
+        asked_at_length(38),
+        least,
+        "with sixteen squares for the ask"
+    );
+    let alone = "Shall I land the change that renames\u{2026}";
+    assert_eq!(
+        asked_at_length(37),
+        alone,
+        "with fifteen squares for the ask"
+    );
+}
+
+/// What the row under the line says as he comes to a cell whose ask
+/// is far longer than a window of `columns` has room for.
+fn asked_at_length(columns: u16) -> String {
+    let mut opened = opened_in(ONCE, (columns, 15));
+    opened.until("ready");
+    opened.gives();
+    let mut lanes = says("NEARBY", "lanes Are Woven", "needs-you");
+    lanes["asks"] = json!(
+        "Shall I land the change that renames the three old words across the node, \
+         the launcher and the map, or hold it for your read?"
+    );
+    node_says(&mut opened, &[lanes]);
+    opened.waits(&[]);
+    let at = Instant::now() + Duration::from_secs(60);
+    opened.struck_at(KeyCode::Char('n'), KeyModifiers::ALT, at);
+    opened.hears_joined("NEARBY", "echo at NEARBY; sleep 30");
+    opened.until("at NEARBY");
+    under(&opened)
+}

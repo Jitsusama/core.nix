@@ -71,6 +71,16 @@ function kept(seen, key) {
     return key in seen ? { [key]: seen[key] } : {};
 }
 
+// Whether an ask is one a walk from outside is never sent: a yes, which
+// only his own key press on the drawn line grants. Its row says so to
+// the launcher (ReadyRows.qml's walkWithheld), and so does the ask's own
+// row, whose Return is the same yes, so a walk runs either and is told
+// in the place's words rather than having it offered for a Return he
+// may have meant for something else.
+function walkWithheld(ask) {
+    return ask?.ask === "release";
+}
+
 // The ask a verb sends, as the row served it, with how long its line was
 // shown and in which opening where a frame presented exactly that line; any
 // time the served ask held is dropped, so only the launcher's own is sent.
@@ -79,7 +89,7 @@ function kept(seen, key) {
 // it's null, sending nothing. Only a yes needs its line read: a no and
 // anything else go as served.
 function stamped(ask, seen, key, launcher) {
-    if (ask?.ask !== "release") {
+    if (!walkWithheld(ask)) {
         return ask;
     }
     if (launcher.cataloguing) {

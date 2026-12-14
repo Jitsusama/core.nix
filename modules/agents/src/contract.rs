@@ -78,6 +78,8 @@ fn inputs_of(realm: &Value) -> Inputs {
         restore: realm.get("restore").cloned(),
         spend: realm.get("spend").cloned(),
         budgets: realm.get("budgets").cloned(),
+        // Heard at the moment the contract's rows are made at.
+        heard_at: realm["now"].as_i64().unwrap_or(0),
         ..Inputs::default()
     };
     inputs.landings.took(&records(realm, "landing"));
@@ -191,7 +193,8 @@ fn graphed<'a>(record: &'a Value, found: &mut Vec<&'a Value>) {
 /// Fails unless what the contract writes of `place` is what a shell can
 /// draw, which no row brought to the file from what the daemon makes
 /// holds by being the same: a graph's values are shares, none under
-/// nothing or over one, and no two rows share a place in the order.
+/// nothing or over one, a part has its mark, and no two rows share a
+/// place in the order.
 fn sound(place: &str, written: &BTreeMap<String, Value>) {
     let mut orders = BTreeMap::new();
     for (key, record) in written {
@@ -203,6 +206,14 @@ fn sound(place: &str, written: &BTreeMap<String, Value>) {
                 .is_some_and(|share| (0.0..=1.0).contains(&share))
         });
         assert!(shares, "{key} draws a graph of values that aren't shares");
+        let part = record["row"]["kind"] == "part";
+        assert!(
+            !part
+                || record["row"]["glyph"]
+                    .as_str()
+                    .is_some_and(|mark| !mark.is_empty()),
+            "{key} is a part with no mark"
+        );
         if let Some(order) = record["row"]["order"].as_i64() {
             let before = orders.insert(order, key);
             assert_eq!(before, None, "{key} shares its order in {place}");

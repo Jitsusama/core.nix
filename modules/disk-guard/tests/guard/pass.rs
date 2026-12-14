@@ -2,7 +2,7 @@
 //! and where it ends. What a finished pass says is in `pass_lines`.
 
 use disk_guard::band::{Band, Space, Thresholds};
-use disk_guard::pass::{Disk, End, Goal, Learned, Outcome, Reclaimer, pass};
+use disk_guard::pass::{Disk, End, Goal, Learned, Outcome, Reclaimer, Report, pass};
 use disk_guard::plan::{Candidate, Class};
 use disk_guard::units::float;
 use std::collections::BTreeMap;
@@ -365,15 +365,18 @@ fn a_pass_reaching_for_room_ends_where_what_it_kept_waits() {
     assert_eq!(asked, 1, "went on past the wait");
 }
 
-#[test]
-fn a_waiting_pass_learns_nothing_from_a_batch_that_stalled() {
-    // A temp freed nothing before the garbage after it was kept to wait.
+/// A reach over ten temps on a filling disk, the first of which frees
+/// nothing and each after it is kept to wait, while a writer takes
+/// `fills` as its batches settle: its report, what it took and what
+/// it learned.
+fn waiting_after_one(fills: Vec<u64>) -> (Report, Vec<PathBuf>, Learned) {
     let candidates = temps(10, GIB / 4);
-    let disk = std::cell::RefCell::new(FakeDisk::new(14 * GIB));
-    let first = candidates[0].path.clone();
+    let mut disk = FakeDisk::new(14 * GIB);
+    disk.fills = fills;
+    let disk = std::cell::RefCell::new(disk);
     let mut reclaimer = FakeReclaimer {
         disk: &disk,
-        frees: BTreeMap::from([(first.clone(), 0)]),
+        frees: BTreeMap::from([(candidates[0].path.clone(), 0)]),
         kept: candidates[1..].iter().map(|c| c.path.clone()).collect(),
         taken: Vec::new(),
         stops_after: None,
@@ -390,8 +393,19 @@ fn a_waiting_pass_learns_nothing_from_a_batch_that_stalled() {
         Goal::Reach,
         &mut learned,
     );
+    (report, reclaimer.taken, learned)
+}
+
+#[test]
+fn a_waiting_pass_learns_nothing_from_a_batch_that_stalled() {
+    // A temp freed nothing before the garbage after it was kept to wait.
+    let (report, taken, learned) = waiting_after_one(Vec::new());
     assert_eq!(report.end, End::Waiting);
-    assert_eq!(reclaimer.taken, [first], "not the one temp, then the wait");
+    assert_eq!(
+        taken,
+        [PathBuf::from("/tmp/tmp.0000")],
+        "not the one temp, then the wait"
+    );
     let ratio = learned.ratio(Class::Temp);
     assert!(
         (ratio - 1.0).abs() < f64::EPSILON,
@@ -586,6 +600,16 @@ fn a_pass_says_the_worst_band_its_own_measures_found_apart_from_its_aim() {
         aimed(14 * GIB, vec![18 * GIB]),
         (Band::CriticallyFull, Some(Band::CriticallyFull)),
         "a disk a writer took to critically full under its pass"
+    );
+    // A pass that ends waiting measures last as it settles what it
+    // took, and plans nothing after: a writer that takes 12 GiB under
+    // that batch is found by that measure or by none of the pass's.
+    let report = waiting_after_one(vec![12 * GIB]).0;
+    assert_eq!(
+        (report.end, report.measured),
+        (End::Waiting, Some(Band::CriticallyFull)),
+        "a disk a writer took to critically full under the last batch of a pass that ends \
+         waiting"
     );
 }
 

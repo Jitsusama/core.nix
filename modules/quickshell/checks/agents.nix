@@ -3,7 +3,7 @@
 # gathers with every other place's; its opening comment says why each place
 # keeps its own.
 #
-# Long because Agents is the launcher's largest place: its 25 checks are
+# Long because Agents is the launcher's largest place: its 27 checks are
 # declared here, each beside the stand-ins and inputs it runs on.
 {
   account,
@@ -25,10 +25,7 @@
   # the agents daemon's, made from the realm's own node's sessions, as a
   # workstation's are (modules/quickshell/tests/agents-on-niri-test.py). The
   # clipboard's history serves what Super+S's line attaches by Ctrl+R * and
-  # Ctrl+R +. Its last case holds the shell to wrapping the rows that moved
-  # while it was shut a few a frame, each share in a frame of its own or on
-  # the fallback's timer, the run asked as a kept opening's whose frame is
-  # drawn already, by the counts, frames and word it says. The daemon is
+  # Ctrl+R +. The daemon is
   # told of the realm's map, so a session's Map act, a step inside it,
   # has a link, and a stand-in for xdg-open, which the sandbox has none
   # of, writes what it was asked to open where the cases read it. The
@@ -43,7 +40,7 @@
     # times on 9 December (--durations): in one run its 96 cases took
     # 408 s, the longest build of a gate once the cat's ran in parts.
     parts = [
-      "test_networks_is_one_row_after_the_tree_its_kinds_under_headings_never_selected"
+      "test_networks_lists_each_shape_under_its_heading_never_selected_those_at_rest_folded"
       "test_super_s_line_says_a_parked_cell_and_closes_its_line_as_the_cell_goes"
     ];
     inputs = [
@@ -263,41 +260,6 @@
       touch $out
     '';
 
-  # The rows of Agents that moved while the launcher was shut are wrapped a
-  # few a frame once home is drawn, each frame asked of what's owed then, so
-  # a placing between frames wraps no row twice and begins nothing again, a
-  # turn at home under a key just heard wraps nothing and asks no frame, a
-  # run the launcher shut or left home on wraps nothing more, and one a row
-  # threw in or whose frame ran at once leaves the next ask a run, one whose
-  # rows stay owed stops past its bound, and a turn is run once by the frame
-  # or by the fallback that stands in where niri sends none, left out only
-  # beside the first frame of an opening not yet drawn, as
-  # modules/quickshell/tests/wrap-ahead.qml holds launcher/WrapAhead.js to it
-  # in Qt's own engine, drawing each frame and firing the fallback itself,
-  # by counts alone. That the shell's frames run so, and that a kept
-  # opening asks its run as one drawn already, is
-  # an-agents-return-does-its-harmless-act-on-niri's to show. The view's
-  # own timer is held by neither: no case here makes niri hold a frame
-  # back while Agents' rows are owed. Its reading of when a key was last
-  # heard is that niri check's too, by a case that holds the quiet open
-  # and judges no time. The file is handed the wait before a held key
-  # repeats (modules/keyboard/repeat.nix), which the quiet must outlast.
-  agents-wraps-a-few-rows-a-frame-ahead =
-    let
-      qt = pkgs.qt6.qtdeclarative;
-    in
-    pkgs.runCommandLocal "agents-wraps-a-few-rows-a-frame-ahead" { } ''
-      cp ${../tests/wrap-ahead.qml} wrap-ahead.qml
-      cp ${../../../tests/lib/Expect.js} Expect.js
-      ${copied [ "launcher/WrapAhead.js" ]}
-      export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
-      export FONTCONFIG_FILE=${noFonts}
-      ${shellFolderLint}
-      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml wrap-ahead.qml \
-        -- ${toString (import ../../keyboard/repeat.nix).delay}
-      touch $out
-    '';
-
   # The launcher's talkTo, as a cell on the realm's map asks it, opens a talk
   # only on whom its first word names, a network told apart, as
   # modules/quickshell/tests/talk-to.qml holds launcher/TalkTo.js to it in Qt's
@@ -314,6 +276,61 @@
       export FONTCONFIG_FILE=${noFonts}
       ${shellFolderLint}
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml talk-to.qml
+      touch $out
+    '';
+
+  # A step of Agents goes where the place its row names says: a watch of the
+  # daemon's rows under the row, a door to another thing's page, or a place of
+  # the launcher's own, and every step the seam's rows serve is one of them, as
+  # modules/quickshell/tests/mycelium.qml holds launcher/Mycelium.js to it in
+  # Qt's own engine, over modules/agents/contract/places.json.
+  a-step-of-agents-goes-where-its-place-says =
+    let
+      qt = pkgs.qt6.qtdeclarative;
+    in
+    pkgs.runCommandLocal "a-step-of-agents-goes-where-its-place-says" { } ''
+      cp ${../tests/mycelium.qml} mycelium.qml
+      cp ${../../../tests/lib/Expect.js} Expect.js
+      cp ${../../agents/contract/places.json} places.json
+      ${copied [ "launcher/Mycelium.js" ]}
+      export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
+      export FONTCONFIG_FILE=${noFonts} QML_XHR_ALLOW_FILE_READ=1
+      ${shellFolderLint}
+      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml mycelium.qml
+      touch $out
+    '';
+
+  # Agents draws each place the agents daemon serves as served, over a stand-in
+  # for the daemon serving modules/agents/contract/places.json, with the
+  # launcher and Agents' provider stood in and niri too
+  # (modules/quickshell/tests/mycelium-places.qml): the top's eight parts, a
+  # step watched only while it's held, a cell's acts, its page and the doors on
+  # it, the search, and the one paced record a shut launcher watches.
+  agents-draws-its-places-as-served =
+    # Kept in Nix because each line copies a file Nix gives it beside the
+    # cases, or sets what Quickshell runs them with.
+    pkgs.runCommandLocal "agents-draws-its-places-as-served" { } ''
+      mkdir -p launcher runtime/daemons && chmod -R 700 runtime
+      cp ${../../../tests/lib/Expect.js} Expect.js
+      cp ${../../agents/contract/places.json} places.json
+      ${copied [
+        "Daemon.qml"
+        "Options.qml"
+        "Words.qml"
+        "launcher/MyceliumPlaces.qml"
+        "launcher/Provider.qml"
+        "launcher/ReadyRows.qml"
+        "launcher/words.json"
+      ]}
+      cp ${(account graphical).xdg.configFile."quickshell/Theme.qml".source} Theme.qml
+      cp ${singleton "Niri.qml" ''
+        function spawn(command) { }
+      ''} Niri.qml
+      cp ${../tests/mycelium-places.qml} shell.qml
+      export HOME=$TMPDIR XDG_RUNTIME_DIR=$TMPDIR/runtime LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen
+      export FONTCONFIG_FILE=${noFonts}
+      ${shellFolderLint}
+      timeout 60 ${qs} -p shell.qml
       touch $out
     '';
 
@@ -391,8 +408,8 @@
       touch $out
     '';
 
-  # Starts Stopped's Return steps in rather than lifting the stop, and only
-  # Joel's own Return asks Let Them Start, never a walk from outside, as
+  # Only Joel's own Return asks Let Them Start, the one act that lifts
+  # Starts Stopped, never a walk from outside, as
   # modules/quickshell/tests/starts-stopped.qml holds launcher/StartsStopped.js
   # to it in Qt's own engine.
   starts-stopped-lifts-only-on-joels-return =

@@ -492,7 +492,8 @@
         "shape": "strip",
         "values": [1.0, 1.0, 0.85, 0.3, 0.6, 0.6, 0.6, 0.2, 0.2, 0.2, 0.05, 0.02],
         "warn": true
-      }
+      },
+      "moved": 1797249600000
     }
   },
   {
@@ -589,6 +590,10 @@
         {
           "as": "lasted",
           "at": 1797247740000
+        },
+        {
+          "keep": 1,
+          "said": "$6.00"
         }
       ],
       "thing": "cell:REEF01"
@@ -689,6 +694,10 @@
         {
           "as": "lasted",
           "at": 1797249360000
+        },
+        {
+          "keep": 1,
+          "said": "$4.50"
         }
       ],
       "thing": "cell:LAMP01"
@@ -887,6 +896,10 @@
         {
           "as": "lasted",
           "at": 1797249240000
+        },
+        {
+          "keep": 1,
+          "said": "$7.88"
         }
       ],
       "thing": "cell:TIDE01"
@@ -1090,6 +1103,10 @@
         {
           "as": "lasted",
           "at": 1797249480000
+        },
+        {
+          "keep": 1,
+          "said": "$12"
         }
       ],
       "thing": "cell:REEF02"
@@ -1201,6 +1218,10 @@
         {
           "as": "lasted",
           "at": 1797231600000
+        },
+        {
+          "keep": 1,
+          "said": "$3.00"
         }
       ],
       "thing": "cell:KELP01"
@@ -1510,6 +1531,10 @@
         {
           "as": "lasted",
           "at": 1797249480000
+        },
+        {
+          "keep": 1,
+          "said": "$12"
         }
       ],
       "thing": "cell:REEF02"
@@ -1612,6 +1637,10 @@
         {
           "as": "lasted",
           "at": 1797249240000
+        },
+        {
+          "keep": 1,
+          "said": "$7.88"
         }
       ],
       "thing": "cell:TIDE01"
@@ -1713,6 +1742,10 @@
         {
           "as": "lasted",
           "at": 1797249060000
+        },
+        {
+          "keep": 1,
+          "said": "$8.25"
         }
       ],
       "thing": "cell:LAMP02"
@@ -1824,6 +1857,10 @@
         {
           "as": "lasted",
           "at": 1797247740000
+        },
+        {
+          "keep": 1,
+          "said": "$6.00"
         }
       ],
       "thing": "cell:REEF01"
@@ -1919,6 +1956,10 @@
         {
           "as": "lasted",
           "at": 1797248880000
+        },
+        {
+          "keep": 1,
+          "said": "$11"
         }
       ],
       "thing": "cell:NETS01"
@@ -2020,6 +2061,10 @@
         {
           "as": "lasted",
           "at": 1797249480000
+        },
+        {
+          "keep": 1,
+          "said": "$12"
         }
       ],
       "thing": "cell:REEF02"
@@ -2122,6 +2167,10 @@
         {
           "as": "lasted",
           "at": 1797249240000
+        },
+        {
+          "keep": 1,
+          "said": "$7.88"
         }
       ],
       "thing": "cell:TIDE01"
@@ -2223,6 +2272,10 @@
         {
           "as": "lasted",
           "at": 1797249060000
+        },
+        {
+          "keep": 1,
+          "said": "$8.25"
         }
       ],
       "thing": "cell:LAMP02"
@@ -2364,6 +2417,10 @@
         {
           "as": "lasted",
           "at": 1797248880000
+        },
+        {
+          "keep": 1,
+          "said": "$11"
         }
       ],
       "thing": "cell:NETS01"
@@ -2465,6 +2522,10 @@
         {
           "as": "lasted",
           "at": 1797249480000
+        },
+        {
+          "keep": 1,
+          "said": "$12"
         }
       ],
       "thing": "cell:REEF02"
@@ -2567,6 +2628,10 @@
         {
           "as": "lasted",
           "at": 1797249240000
+        },
+        {
+          "keep": 1,
+          "said": "$7.88"
         }
       ],
       "thing": "cell:TIDE01"
@@ -2867,7 +2932,7 @@
         }
       ],
       "depth": 0,
-      "glyph": "",
+      "glyph": "document",
       "hue": "program",
       "key": "row:cell/TIDE01:work",
       "kind": "part",
@@ -2941,11 +3006,16 @@
     "row": {
       "acts": [
         {
+          "key": "verb:details",
+          "step": "drawer"
+        },
+        {
           "copy": "PLAN-20261203-TIDE01",
           "key": "verb:copy"
         }
       ],
       "depth": 1,
+      "drawer": "drawer:cell:TIDE01:plan",
       "key": "row:cell/TIDE01:plan",
       "kind": "figure",
       "name": "Plan",
@@ -3230,6 +3300,10 @@
         {
           "as": "lasted",
           "at": 1797249480000
+        },
+        {
+          "keep": 1,
+          "said": "$12"
         }
       ],
       "thing": "cell:REEF02"
@@ -3326,6 +3400,10 @@
         {
           "as": "lasted",
           "at": 1797248880000
+        },
+        {
+          "keep": 1,
+          "said": "$11"
         }
       ],
       "thing": "cell:NETS01"
@@ -3426,6 +3504,10 @@
         {
           "as": "lasted",
           "at": 1797247740000
+        },
+        {
+          "keep": 1,
+          "said": "$6.00"
         }
       ],
       "thing": "cell:REEF01"
@@ -4586,6 +4668,10 @@
         {
           "as": "lasted",
           "at": 1797248880000
+        },
+        {
+          "keep": 1,
+          "said": "$11"
         }
       ],
       "thing": "cell:NETS01"
@@ -4688,6 +4774,10 @@
         {
           "as": "lasted",
           "at": 1797249480000
+        },
+        {
+          "keep": 1,
+          "said": "$12"
         }
       ],
       "thing": "cell:REEF02"
@@ -4720,7 +4810,8 @@
   {
     "drawer": {
       "body": "Print the year's tide tables for the harbour.",
-      "eyebrow": "on heron · cell",
+      "eyebrow": "TIDE01 · heron",
+      "eyebrowNames": true,
       "facts": [
         {
           "name": "Doing",
@@ -4796,8 +4887,23 @@
   },
   {
     "drawer": {
+      "facts": [
+        {
+          "name": "Journey",
+          "said": "Take the tide gauge's readings over the almanac's",
+          "words": true
+        }
+      ],
+      "title": "Plan"
+    },
+    "key": "drawer:cell:TIDE01:plan",
+    "kind": "drawer"
+  },
+  {
+    "drawer": {
       "body": "counts the kelp beds each tide",
-      "eyebrow": "on tern · cell",
+      "eyebrow": "KELP01 · tern",
+      "eyebrowNames": true,
       "facts": [
         {
           "name": "You Asked",
@@ -4805,12 +4911,10 @@
           "words": true
         },
         {
-          "at": {
-            "as": "clock",
-            "at": 1797249120000
-          },
+          "as": "moment",
+          "at": 1797249120000,
           "name": "Its Answer",
-          "said": "Yes, to the north mark.",
+          "said": "Yes, to the north mark. · {time}",
           "words": true
         },
         {
@@ -7918,7 +8022,7 @@
   {
     "head": {
       "name": "Tide Tables",
-      "said": "moving"
+      "said": "moving · $7.88"
     },
     "key": "head:cell/TIDE01",
     "kind": "head"
@@ -9647,6 +9751,10 @@
         {
           "keep": 1,
           "said": "900 MB"
+        },
+        {
+          "keep": 0,
+          "said": "$3.00"
         }
       ],
       "thing": "cell:KELP01"
@@ -9755,6 +9863,10 @@
         {
           "keep": 1,
           "said": "1.00 GB"
+        },
+        {
+          "keep": 0,
+          "said": "$4.50"
         }
       ],
       "thing": "cell:LAMP01"
@@ -9864,6 +9976,10 @@
         {
           "keep": 1,
           "said": "2.00 GB"
+        },
+        {
+          "keep": 0,
+          "said": "$8.25"
         }
       ],
       "thing": "cell:LAMP02"
@@ -9967,6 +10083,10 @@
         {
           "keep": 1,
           "said": "2.50 GB"
+        },
+        {
+          "keep": 0,
+          "said": "$11"
         }
       ],
       "thing": "cell:NETS01"
@@ -10074,6 +10194,10 @@
         {
           "keep": 1,
           "said": "1.50 GB"
+        },
+        {
+          "keep": 0,
+          "said": "$6.00"
         }
       ],
       "thing": "cell:REEF01"
@@ -10183,6 +10307,10 @@
         {
           "keep": 1,
           "said": "3.00 GB"
+        },
+        {
+          "keep": 0,
+          "said": "$12"
         }
       ],
       "thing": "cell:REEF02"
@@ -10403,6 +10531,10 @@
         {
           "keep": 1,
           "said": "2.00 GB"
+        },
+        {
+          "keep": 0,
+          "said": "$7.88"
         }
       ],
       "thing": "cell:TIDE01"

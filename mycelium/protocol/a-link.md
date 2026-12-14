@@ -4165,7 +4165,13 @@ Three seams shape a link:
   (`--via PROGRAM:PLACE`, or a line of `--vias-file PATH`, which the
   node reads again every 30 seconds and dials each line it hasn't
   dialled yet, so a machine added there links without the node
-  starting again; a line taken out ends its link once two reads
+  starting again; a line that differs from one the file had dialled
+  only in the path to its program, the program's file name and its
+  place the same, as an update moves a program, is that way still:
+  no link ends, nothing is dialled, and once no line names the path
+  the way ran its next dial runs the program by the path named now;
+  a line taken out ends its link once
+  two reads
   running don't name it, whatever else changed, since one may catch
   a write part-way, and is dialled afresh if put back, while a file that
   can't be read takes nothing out; a link so ended counts as one that

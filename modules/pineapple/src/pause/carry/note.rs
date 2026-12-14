@@ -615,6 +615,8 @@ mod tests {
             machines: vec![
                 (machine("my room", Some("work")), lacking()),
                 (machine("room\n(in work)", None), lacking()),
+                (machine("room (in work)", None), lacking()),
+                (machine("", None), lacking()),
                 (machine("holds", None), json!({ "id": "n-1.5" })),
             ],
             sent: 1,
@@ -628,14 +630,18 @@ mod tests {
             (
                 vec![
                     "'my room' (in work)".to_owned(),
-                    "(not to the letter) 'room (in work)'".to_owned()
+                    "(not to the letter) 'room (in work)'".to_owned(),
+                    "'room (in work)'".to_owned(),
+                    "a machine with no usable name".to_owned()
                 ],
                 vec!["holds"]
             ),
             "each machine lacking the stop is let go and named in quotes where its \
-             name is more than a word, and marked where it isn't shown to the \
-             letter, so one calling itself by a realm's brackets reads as no \
-             machine found in that realm; one holding the stop is kept"
+             name is more than one bare word, and marked where it isn't whole, \
+             so one calling itself by a realm's brackets reads as no \
+             machine found in that realm, its quotes alone telling it where it \
+             is shown to the letter; one of no name is said in words; one \
+             holding the stop is kept"
         );
     }
 

@@ -186,7 +186,8 @@
   # The launcher's catalogue, what pi-ask's tool lists and runs, tells a place
   # from an action and offers what ends something rather than doing it, as
   # modules/quickshell/tests/catalogue.qml holds launcher/Catalogue.js to it in
-  # Qt's own engine.
+  # Qt's own engine, and tests/walked.qml what a walk from outside is held to
+  # (launcher/Reached.js).
   the-launcher-catalogues-what-it-does =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -216,7 +217,11 @@
     pkgs.runCommandLocal "the-launcher-catalogues-what-it-does" { } ''
       mkdir launcher
       cp ${../tests/catalogue.qml} catalogue.qml
+      cp ${../tests/walked.qml} walked.qml
+      cp ${../../../tests/lib/Beside.js} Beside.js
+      cp ${../../../tests/lib/Expect.js} Expect.js
       cp ${../launcher/words/agents.json} agents.json
+      cp ${../launcher/words/on.json} on.json
       cp ${../launcher/Catalogue.js} launcher/Catalogue.js
       cp ${../launcher/Reached.js} launcher/Reached.js
       cp ${../Operators.js} Operators.js
@@ -228,6 +233,7 @@
       export QT_QPA_PLATFORM=offscreen FONTCONFIG_FILE=${noFonts}
       ${shellFolderLint}
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml catalogue.qml
+      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml walked.qml
       touch $out
     '';
 

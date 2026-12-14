@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
-use super::super::Thermostat;
+use super::super::{Sensor, Thermostat};
 use super::{Flip, QUOTED, Read, Standing, flip, heard, standing};
 
 /// A path of the test's own named `name`, nothing at it yet.
@@ -191,30 +191,160 @@ const FIGURES: [&str; 9] = [
 /// That the thermostat `mac`, which net writes as `written`, is drawn as
 /// `drawn` whole, sensors and all, with every figure's key written; and
 /// the figures it gives a value, for the record to cover between them.
+/// Each figure is held against net's own JSON rather than against eero's
+/// type read again, so a field the type names otherwise than net writes
+/// it is caught rather than read as nothing on both sides; the type is
+/// taken apart whole, so a field it gains fails to build here until it
+/// is held.
 fn holds_figures<'a>(mac: &str, written: &Value, drawn: &Thermostat) -> Vec<&'a str> {
+    let Thermostat {
+        answering,
+        read_at,
+        temperature_c,
+        humidity,
+        running,
+        mode,
+        target_c,
+        heat_below_c,
+        cool_above_c,
+        sensors,
+    } = drawn;
     for figure in FIGURES {
         assert!(
             written.get(figure).is_some(),
             "net's golden thermostat {mac} writes no {figure}"
         );
     }
-    let read: Thermostat = serde_json::from_value(written.clone())
-        .unwrap_or_else(|error| panic!("net's thermostat {mac} doesn't read: {error}"));
+    let number = |figure: &str| written[figure].as_f64();
+    let word = |figure: &str| written[figure].as_str();
+    let drawn_figures = [
+        ("temperature_c", *temperature_c, number("temperature_c")),
+        ("humidity", *humidity, number("humidity")),
+        ("target_c", *target_c, number("target_c")),
+        ("heat_below_c", *heat_below_c, number("heat_below_c")),
+        ("cool_above_c", *cool_above_c, number("cool_above_c")),
+    ];
+    for (figure, ours, nets) in drawn_figures {
+        assert_eq!(ours, nets, "eero draws {mac}'s {figure} otherwise than net");
+    }
     assert_eq!(
-        *drawn, read,
-        "eero draws {mac} otherwise than net writes it"
+        Some(*answering),
+        written["answering"].as_bool(),
+        "eero draws whether {mac} answers otherwise than net"
+    );
+    assert_eq!(
+        *read_at,
+        written["read_at"].as_i64(),
+        "eero draws when {mac} was read otherwise than net"
+    );
+    assert_eq!(
+        running.as_deref(),
+        word("running"),
+        "eero draws what {mac} is doing otherwise than net"
+    );
+    assert_eq!(
+        mode.as_deref(),
+        word("mode"),
+        "eero draws {mac}'s mode otherwise than net"
     );
     let mut valued: Vec<&str> = FIGURES
         .into_iter()
         .filter(|figure| !written[*figure].is_null())
         .collect();
-    if written["sensors"]
-        .as_array()
-        .is_some_and(|all| !all.is_empty())
-    {
+    valued.extend(holds_sensors(mac, written, sensors));
+    valued
+}
+
+/// What net writes of a room sensor whatever it senses, null where it
+/// doesn't, so a key net renames is missed rather than read as unsaid.
+const SENSED: [&str; 3] = ["name", "temperature_c", "occupied"];
+
+/// That each of the thermostat `mac`'s sensors is drawn as net writes
+/// it, by name, temperature and whether its room is occupied, in net's
+/// order, with none missing or added and every key written; and what
+/// they give a value, as `sensors.<key>`, for the record to cover.
+fn holds_sensors<'a>(mac: &str, written: &Value, drawn: &[Sensor]) -> Vec<&'a str> {
+    let sensors = written["sensors"].as_array().map_or(&[][..], Vec::as_slice);
+    assert_eq!(
+        drawn.len(),
+        sensors.len(),
+        "eero draws {mac} with another count of sensors than net"
+    );
+    let mut valued = Vec::new();
+    for (ours, nets) in drawn.iter().zip(sensors) {
+        let Sensor {
+            name,
+            temperature_c,
+            occupied,
+        } = ours;
+        for key in SENSED {
+            assert!(
+                nets.get(key).is_some(),
+                "net's golden thermostat {mac} writes a sensor with no {key}"
+            );
+        }
+        assert_eq!(
+            Some(name.as_str()),
+            nets["name"].as_str(),
+            "eero names {mac}'s sensor otherwise than net"
+        );
+        assert_eq!(
+            *temperature_c,
+            nets["temperature_c"].as_f64(),
+            "eero draws {mac}'s sensor {name} otherwise than net"
+        );
+        assert_eq!(
+            *occupied,
+            nets["occupied"].as_bool(),
+            "eero draws whether {mac}'s sensor {name} is occupied otherwise than net"
+        );
         valued.push("sensors");
+        if temperature_c.is_some() {
+            valued.push("sensors.temperature_c");
+        }
+        if occupied.is_some() {
+            valued.push("sensors.occupied");
+        }
     }
     valued
+}
+
+#[test]
+#[should_panic(expected = "humidity otherwise than net")]
+fn a_figure_net_writes_and_eero_draws_blank_is_caught() {
+    // The fault the figures are held for: net says the humidity and eero
+    // reads it under another name, so draws it blank.
+    let written = json!({
+        "answering": true, "read_at": 1, "temperature_c": 21.9,
+        "humidity": 47.0, "running": "idle", "mode": "heat",
+        "target_c": 22.0, "heat_below_c": null, "cool_above_c": null,
+        "sensors": []
+    });
+    let drawn = Thermostat {
+        answering: true,
+        read_at: Some(1),
+        temperature_c: Some(21.9),
+        humidity: None,
+        running: Some("idle".into()),
+        mode: Some("heat".into()),
+        target_c: Some(22.0),
+        heat_below_c: None,
+        cool_above_c: None,
+        sensors: Vec::new(),
+    };
+    holds_figures("02:00:00:00:00:30", &written, &drawn);
+}
+
+#[test]
+#[should_panic(expected = "writes a sensor with no occupied")]
+fn a_sensor_key_net_renames_is_caught_though_both_read_nothing() {
+    let written = json!([{ "name": "Bedroom", "temperature_c": 20.5, "occupancy": false }]);
+    let drawn = [Sensor {
+        name: "Bedroom".into(),
+        temperature_c: Some(20.5),
+        occupied: None,
+    }];
+    holds_sensors("02:00:00:00:00:30", &json!({ "sensors": written }), &drawn);
 }
 
 #[test]
@@ -256,6 +386,15 @@ fn nets_own_golden_record_is_heard_as_nets() {
             .as_str()
             .expect("a device read has an address");
         let said = net.devices.of(mac);
+        // Held to a name net writes, so a key renamed on either side
+        // isn't read as both saying none.
+        let name = device["name"].as_str();
+        assert!(name.is_some(), "net's golden {mac} writes no name");
+        assert_eq!(
+            said.and_then(|said| said.name.as_deref()),
+            name,
+            "eero names net's {mac} otherwise than net"
+        );
         assert_eq!(
             said.map(|said| (said.thermostat.is_some(), said.television.is_some())),
             Some((!thermostat.is_null(), !television.is_null())),
@@ -278,7 +417,8 @@ fn nets_own_golden_record_is_heard_as_nets() {
             );
         }
     }
-    for figure in FIGURES.into_iter().chain(["sensors"]) {
+    let sensed = ["sensors", "sensors.temperature_c", "sensors.occupied"];
+    for figure in FIGURES.into_iter().chain(sensed) {
         assert!(
             valued.contains(&figure),
             "no thermostat in net's golden record says its {figure}, so it isn't held"

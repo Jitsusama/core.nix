@@ -278,9 +278,9 @@ feed speaks.
   rent unread too, whatever the mark says: rent that is read always
   says twenty hours, and a watch built after unread rent was first
   written and before the mark writes unread rent without the mark.
-  The one reader in this repository, the agents daemon's, reads the
-  machines alone and so holds neither; the rent places' reader, in no
-  tree here yet, is the one that must. No `rent` at all is an account
+  The reader in this repository, the agents daemon's
+  (`modules/agents/src/rent.rs`), holds both: it says rent unread
+  where the mark is set or no hour is said. No `rent` at all is an account
   that rents nothing, with four exceptions a reader holds itself: a
   watch built before unread rent was written at all writes none on
   hold, so the held row is rent unread too; that build writes none
@@ -298,7 +298,27 @@ feed speaks.
   reads current. The second handle is `rent.seen`, the stamp of the
   last sample taken in, read against the reader's own clock: it stops
   moving when the watch stops passing and when the samples stop
-  coming. Rent joins no budget, cap, forecast or finding. The agents
+  coming. A stamp up to five minutes ahead of the reader's clock is
+  current, that being the watch's own allowance for a clock, and one
+  over an hour old is stale. One further ahead than five minutes is
+  no handle: the watch writes none such by its own clock, so a reader
+  meets one only where its clock and the watch's differ, as after a
+  pass under a clock since put right. Past the hour a watch still
+  passing says no `rate` for the account, yet goes on saying each
+  machine as that last sample had it, its own `rate` and whether it
+  is `running`, and `loose` with them; so of a machine the stamp is
+  the one handle, where the account has its null `rate` and the note
+  of when the machines were last listed too. An empty `seen` is no
+  handle at all: rent that can't be dated, never rent that is fresh.
+  It is empty in four states, which the notes tell apart: before a
+  first sample; under rent unread; while the last sample kept is
+  ahead of the clock; and where the last sample kept doesn't read,
+  which no pass of this watch leaves and a history written by other
+  hands, or by a build whose sample is shaped otherwise, does. In the
+  last two `today`, `month` and the twenty `hours` still say the
+  hours kept, under a heartbeat that reads current, and `rate` is
+  null.
+  Rent joins no budget, cap, forecast or finding. The agents
   daemon reads `rent` from the collection for a machine's page, and
   reads neither handle, so that page goes on saying the last rate.
   `src/rent.rs` prices a span,

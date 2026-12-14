@@ -137,17 +137,32 @@ Singleton {
     function lone(notice) {
         return forYou.alone(notice);
     }
-    property bool unheard: false
+    // Whether that minute has passed with the node unheard, said once in
+    // the journal, as is its answering after, since its sessions' critical
+    // notices are listed as of sessions gone from then until it answers.
+    // A machine in no realm has no node to hear (Sessions.holds), so none
+    // is waited for there and nothing is said.
+    property bool lapsed: false
+    readonly property bool known: !Sessions.holds || Sessions.heard
+    onKnownChanged: {
+        if (forYou.known && forYou.lapsed)
+            console.warn("for you: the node's sessions are heard, so a notice of pi's is listed"
+                + " by its session again");
+    }
     Timer {
         interval: 60000
-        running: !Sessions.heard
-        onTriggered: forYou.unheard = true
+        running: !forYou.known
+        onTriggered: {
+            forYou.lapsed = true;
+            console.warn("for you: the node's sessions weren't heard a minute on, so a critical"
+                + " notice of pi's is listed as of a session gone until they are");
+        }
     }
     // Made as the sessions change and asked of each notice, so the
     // sessions are indexed once for them all (ForYouCells.js's raisedBy).
     readonly property var alone: ForYouCells.lone(
         [].concat(Sessions.running ?? [], Sessions.parked ?? []), Sessions.toReopen,
-        Sessions.heard || forYou.unheard)
+        forYou.known || forYou.lapsed)
     // Run as the notices' history is set while an opening listens, it says
     // what it took, so a stall keeping a line from notices names it
     // (Hearing.js's telling).

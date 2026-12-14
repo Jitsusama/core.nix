@@ -4,8 +4,9 @@
  *
  * A session's log holds everything a turn read and wrote: a tool's
  * whole answer, pictures, what the model thought, what each call
- * cost. A page of its history shows who said what, which tool was
- * called with what and whether it failed. Said whole, a long
+ * cost. A page of its history shows who said what, what the model
+ * thought, where a picture stood, which tool was called with what
+ * and whether it failed. Said whole, a long
  * session's record is hundreds of megabytes to bring a page a few
  * thousand lines; on 11 December a far record took minutes to open.
  *
@@ -18,12 +19,17 @@
  * Kept: every entry's `id`, `parentId`, `type` and `timestamp`. Of a
  * message its `role`, its own `timestamp`, and its `content` in the
  * shape it had: what a person or a
- * model wrote whole, as a string or as `text` parts; of a call its
- * `id`, its `name` and the start of each argument that is a string;
- * of a model's turn why it ended (`stopReason`) and the start of its
- * `errorMessage`; of a tool's answer the call it answers
- * (`toolCallId`), its `toolName` and `isError`, and only where it
- * failed the start of its text; of a command a person ran the start
+ * model wrote whole, as a string or as `text` parts; what a model
+ * thought whole, as `thinking` parts of its words alone, and none
+ * that its provider withheld or that has no words; of a picture
+ * that it stood there and its `mimeType` where that is shaped as a
+ * kind, never its `data`; of a
+ * call its `id`, its `name` and the start of each argument that is
+ * a string; of a model's turn why it ended (`stopReason`) and the
+ * start of its `errorMessage`; of a tool's answer the call it
+ * answers (`toolCallId`), its `toolName` and `isError`, each
+ * picture it held as a place, and only where it failed the start of
+ * its text, ahead of them; of a command a person ran the start
  * of its `command` and its `exitCode`, never what it printed. Of a
  * note its `display` and the start of its
  * text. Of a compaction its `tokensBefore`. Of a rollover's record
@@ -35,11 +41,15 @@
  * session's page told him what he said and never when. Where the
  * talk had come to is kept since a log that rolled over holds only
  * what its model still saw, and the talk before it is found from
- * that entry in the log before.
+ * that entry in the log before. What a model thought and where a
+ * picture stood are kept since a session's page draws both as the
+ * session's own screen does; on one log of 20,726 entries they
+ * made a lean record a quarter larger, by another's count.
  *
  * This is a cut for size and no redaction: the start of a command, of
  * a file's path, of a failed answer and of a note not shown still
- * cross, as the whole record says them. A call's argument names, and
+ * cross, as the whole record says them, and so does what a model
+ * thought, whole as what it wrote is. A call's argument names, and
  * how many it has, are not bounded.
  */
 
@@ -99,11 +109,13 @@ function ofItsRole(message: Record<string, unknown>): Record<string, unknown> {
 	const { role, content } = message;
 	if (role === "toolResult") {
 		const text = message.isError === true ? textOf(content) : undefined;
+		const shown = [
+			...(text === undefined ? [] : [{ type: "text", text: startOf(text) }]),
+			...(Array.isArray(content) ? content.flatMap(pictured) : []),
+		];
 		return {
 			...kept(message, ["role", "toolCallId", "toolName", "isError"]),
-			...(text === undefined
-				? {}
-				: { content: [{ type: "text", text: startOf(text) }] }),
+			...(shown.length === 0 ? {} : { content: shown }),
 		};
 	}
 	if (role === "bashExecution") {
@@ -123,7 +135,12 @@ function ofItsRole(message: Record<string, unknown>): Record<string, unknown> {
 			: {};
 	if (typeof content === "string") return { role, content, ...ended };
 	if (!Array.isArray(content)) return { role, ...ended };
-	return { role, content: content.flatMap(leanPart), ...ended };
+	const parts = content.flatMap((part: unknown) =>
+		role === "assistant"
+			? [...thought(part), ...leanPart(part)]
+			: leanPart(part),
+	);
+	return { role, content: parts, ...ended };
 }
 
 /** The start of each of `names` that `from` holds as a string. */
@@ -139,6 +156,40 @@ function startsOf(
 	);
 }
 
+/**
+ * A picture's kind as a log says one: a short word, a slash and a
+ * short word. The log's writer chose it, so any other string is left
+ * out rather than carried whole.
+ */
+const KIND = /^[a-z]{1,16}\/[a-z0-9.+-]{1,48}$/u;
+
+/** Where a picture stood, and of what kind: never the picture. */
+function pictured(part: unknown): Record<string, unknown>[] {
+	if (!isRecord(part) || part.type !== "image") return [];
+	const kind = part.mimeType;
+	return [
+		{
+			type: "image",
+			...(typeof kind === "string" && KIND.test(kind)
+				? { mimeType: kind }
+				: {}),
+		},
+	];
+}
+
+/**
+ * What a model thought, in its own words. One its provider withheld
+ * holds only what the provider reads back, and that and the
+ * signature are megabytes no page draws.
+ */
+function thought(part: unknown): Record<string, unknown>[] {
+	if (!isRecord(part) || part.type !== "thinking") return [];
+	if (part.redacted === true) return [];
+	return typeof part.thinking === "string" && part.thinking !== ""
+		? [{ type: "thinking", thinking: part.thinking }]
+		: [];
+}
+
 /** A part of what a person or a model wrote, where a page shows it. */
 function leanPart(part: unknown): Record<string, unknown>[] {
 	if (!isRecord(part)) return [];
@@ -147,6 +198,7 @@ function leanPart(part: unknown): Record<string, unknown>[] {
 			? [{ type: "text", text: part.text }]
 			: [];
 	}
+	if (part.type === "image") return pictured(part);
 	if (part.type !== "toolCall") return [];
 	const said = isRecord(part.arguments) ? part.arguments : {};
 	const starts = Object.entries(said).flatMap(([name, value]) =>

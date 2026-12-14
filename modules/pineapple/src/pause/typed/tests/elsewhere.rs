@@ -123,6 +123,8 @@ fn a_machine_owed_is_named_with_the_realm_it_is_noted_in_and_in_order() {
             room(None),
             ("attic", Some("work")),
             room(Some("home")),
+            ("", Some("work")),
+            (" ", Some("work")),
         ],
     );
     note(
@@ -145,7 +147,8 @@ fn a_machine_owed_is_named_with_the_realm_it_is_noted_in_and_in_order() {
         elsewhere(&state),
         [
             owed(
-                "attic (in work), room, room (in home) and room (in work)",
+                "2 machines with no usable name (in work), attic (in work), room, room (in \
+                 home) and room (in work)",
                 "the resume of a stop resumed here"
             ),
             owed(
@@ -157,7 +160,9 @@ fn a_machine_owed_is_named_with_the_realm_it_is_noted_in_and_in_order() {
         "a machine noted in a realm is said with it, on one line, so one name noted \
          in two realms is said as two, which it may be; each line is in order of \
          name and then of realm, so a name in a realm comes before a later name in \
-         none, and of one name the one in no realm is first, however the note has them"
+         none, and of one name the one in no realm is first, however the note has \
+         them; two of no name noted in one realm are said by their number, the \
+         realm after it"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -212,25 +217,24 @@ fn a_machine_owed_is_named_once_as_it_is_said_and_past_eight_the_rest_are_counte
     assert_eq!(
         alike,
         vec![format!(
-            "{not} 'room' is still owed the end of a stop kept here no longer, which \
-             the daemon gives, trying until it takes it{}",
+            "{not} 'room' (2 named so) are {owed}{}",
             under(&state)
         )],
-        "two machines said alike, neither shown to the letter, are named once and \
-         told as one machine where they are all that is named"
+        "two machines said alike, neither shown to the letter, are named once with \
+         how many are named so and told as the two they are, each owed its own"
     );
     assert_eq!(
         (one, few, most),
         (
             vec![format!("room and {not} 'room' are {owed}{}", under(&state))],
             vec![format!(
-                "a machine with no name to go by, {not} {cut}, {fits}, {not} {far}, {far}, \
-                 room and {not} 'room' are {owed}{}",
+                "4 machines with no usable name, {not} {cut}, {fits}, {not} \
+                 {far}, {far}, room and {not} 'room' (2 named so) are {owed}{}",
                 under(&state)
             )],
             vec![format!(
-                "a machine with no name to go by, {not} {cut}, {fits}, {not} {far}, {far}, \
-                 m0, m1, m2 and 9 more are {owed}{}",
+                "4 machines with no usable name, {not} {cut}, {fits}, {not} \
+                 {far}, {far}, m0, m1, m2 and 10 more are {owed}{}",
                 under(&state)
             )]
         ),
@@ -242,9 +246,11 @@ fn a_machine_owed_is_named_once_as_it_is_said_and_past_eight_the_rest_are_counte
          one of more than a word, as one cut is, is said in quotes, so \
          it can't pass for the line's own words, and one shown other than as it \
          is, cut, closed or without what is never drawn, is marked, so it reads as \
-         no machine whose name is what is shown; two marked and shown alike, a run \
-         of blanks apart or a character never drawn, are named once; past eight \
-         names the rest are counted"
+         no machine whose name is what is shown; those said alike, a run of blanks \
+         apart or a character never drawn, are named once with how many are \
+         named so, and those of nothing drawn by their number, as machines \
+         with no usable name; past eight names the rest are counted, each of \
+         them, the two named alike as two"
     );
     let _ = fs::remove_dir_all(&state);
 }

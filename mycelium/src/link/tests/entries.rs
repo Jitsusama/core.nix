@@ -93,7 +93,7 @@ fn reading_node(
 /// not.
 async fn skiff_reading(carrier: Carrier, says: Vec<String>, waits: bool) -> Skiff {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let kept = dir.path().join("room");
+    let kept = dir.path().join("worker");
     std::fs::create_dir_all(&kept).expect("its folder");
     let starting = steering(&kept);
     let (asks, left) = reading_node(&starting.node, says, waits);

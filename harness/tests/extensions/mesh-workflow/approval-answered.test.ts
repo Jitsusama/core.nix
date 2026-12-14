@@ -101,7 +101,12 @@ function sessionThatSaid(
 	// The steerer is wired against the whole peer state; these are the
 	// parts an answer to an approval reaches.
 	const m = state as unknown as MeshState;
-	return { m, told, asked: () => asked.filter((one) => one.event === ASKED) };
+	return {
+		m,
+		told,
+		asked: () => asked.filter((one) => one.event === ASKED),
+		others: () => asked.filter((one) => one.event !== ASKED),
+	};
 }
 
 /**
@@ -141,6 +146,9 @@ describe("an answer from away that names an approval", () => {
 		expect(one.asked()).toEqual([
 			{ event: ASKED, data: { approved: said, heard: false } },
 		]);
+		// An approval taken back starts no turn, so it answers no question
+		// the session's last reply asked: nothing else is said on its bus.
+		expect(one.others(), "the ask is all its bus hears").toEqual([]);
 		expect(one.told, "nothing is said in its window").toEqual([]);
 		expect(marks).toEqual([{ stage: "delivered" }, { stage: "replied" }]);
 	});

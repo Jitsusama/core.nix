@@ -1,7 +1,8 @@
 //! What an accessory's mDNS answers are read as, and how an ask's rounds
-//! hear them, by scripted datagrams rather than a socket; but for the
-//! flood of junk, which runs a whole ask over loopback for its seconds,
-//! the one case here held to a clock and a network.
+//! hear them, by scripted datagrams rather than a socket. Two cases run a
+//! whole ask over loopback: the flood of junk, held to a clock and a
+//! network for its seconds, and the advert after junk, held to a network
+//! alone.
 
 use std::cell::RefCell;
 use std::collections::VecDeque;
@@ -521,7 +522,8 @@ fn an_srv_sent_again_each_round_holds_the_ask_no_longer_than_the_first() {
     // The accessory answers every instance each round with its SRV and
     // never its TXT, from round `first`, for more rounds than any ask.
     let srv = Some((srv_of("Living Room", 37995), HALL));
-    for first in 0..ROUNDS {
+    let held: [usize; ROUNDS] = [4, 4, 5, 6];
+    for (first, sends) in held.into_iter().enumerate() {
         let mut script = vec![None; first];
         for _ in first..ROUNDS + TXT_ROUNDS + 4 {
             script.extend([srv.clone(), None]);
@@ -532,7 +534,7 @@ fn an_srv_sent_again_each_round_holds_the_ask_no_longer_than_the_first() {
                 answer.map(|advertised| advertised.pairable).ok(),
                 sent.len()
             ),
-            (Some(Pairable::Untold), ROUNDS.max(first + 1 + TXT_ROUNDS)),
+            (Some(Pairable::Untold), sends),
             "an SRV first in round {first} and sent again held the ask otherwise"
         );
     }
@@ -585,10 +587,15 @@ fn a_flood_of_junk_from_the_accessorys_address_ends_the_ask_on_time() {
     // A flood that kept stretching the rounds would hold the ask until
     // it stopped, ten seconds on; an ask on time ends after its rounds,
     // which take their whole time under junk, given two rounds more for
-    // the reads and wake-ups between them.
+    // the reads and wake-ups between them. A read the kernel wakes short
+    // of its round's deadline waits out the rest, so the floor is the
+    // rounds' whole time.
     const FLOOD: Duration = Duration::from_secs(10);
     let rounds = AGAIN * u32::try_from(ROUNDS).expect("a few rounds");
     let idle = rounds + AGAIN * 2;
+    // A datagram a millisecond through the rounds, even with every sleep
+    // stretched twentyfold by a loaded machine.
+    let flooded = usize::try_from(rounds.as_millis() / 20).expect("a count");
     let responder = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).expect("a loopback port");
     responder
         .set_read_timeout(Some(FLOOD))
@@ -600,7 +607,7 @@ fn a_flood_of_junk_from_the_accessorys_address_ends_the_ask_on_time() {
         move || {
             let mut buffer = [0; 512];
             let Ok((_, asker)) = responder.recv_from(&mut buffer) else {
-                return 0;
+                return (0, false);
             };
             let (began, mut sent) = (Instant::now(), 0_usize);
             while !done.load(Ordering::Relaxed)
@@ -610,31 +617,34 @@ fn a_flood_of_junk_from_the_accessorys_address_ends_the_ask_on_time() {
                 sent += 1;
                 thread::sleep(Duration::from_millis(1));
             }
-            sent
+            (sent, done.load(Ordering::Relaxed))
         }
     });
     let timed = Timed::start().short_of(FLOOD);
     let answer = ask(at, Needs::Port);
     let (on_time, took) = (timed.within(idle), timed.elapsed());
     done.store(true, Ordering::Relaxed);
-    let sent = flooding.join().expect("the flood ran to its end");
-    assert!(
-        sent > ROUNDS,
-        "the flood sent {sent} datagrams, so the case flooded nothing"
+    let (sent, outlasted) = flooding.join().expect("the flood ran to its end");
+    assert_eq!(
+        answer.as_ref().map_err(io::Error::kind).err(),
+        Some(io::ErrorKind::TimedOut),
+        "a flood of junk ended the ask otherwise than unanswered: {answer:?}"
     );
-    assert!(
-        took >= rounds,
-        "the ask ended in {took:?}, short of its rounds' time, so it heard nothing"
-    );
+    // Judged before the flood's own figures: a flood that ran its whole
+    // ten seconds and ended first is what a stretched ask looks like.
     assert!(
         on_time,
         "a flood stretched the ask's rounds: {}",
         timed.said(idle)
     );
-    assert_eq!(
-        answer.map_err(|error| error.kind()).err(),
-        Some(io::ErrorKind::TimedOut),
-        "a flood of junk ended the ask otherwise than unanswered"
+    assert!(
+        sent >= flooded && outlasted,
+        "the flood sent {sent} datagrams and outlasted the ask: {outlasted}, \
+         so the case didn't flood the whole ask"
+    );
+    assert!(
+        took >= rounds,
+        "the ask ended in {took:?}, short of its rounds' time, so it didn't wait them out"
     );
 }
 
@@ -647,16 +657,18 @@ fn an_ask_over_a_socket_hears_the_advert_after_junk() {
     let at = responder.local_addr().expect("the responder's port");
     let answering = thread::spawn(move || {
         let mut buffer = [0; 512];
-        let Ok((_, asker)) = responder.recv_from(&mut buffer) else {
-            return false;
+        let Ok((length, asker)) = responder.recv_from(&mut buffer) else {
+            return None;
         };
-        (0..3).all(|_| responder.send_to(b"junk", asker).is_ok())
-            && responder.send_to(&ecobees(), asker).is_ok()
+        let answered = (0..3).all(|_| responder.send_to(b"junk", asker).is_ok())
+            && responder.send_to(&ecobees(), asker).is_ok();
+        answered.then(|| buffer[..length].to_vec())
     });
     let answer = ask(at, Needs::Port);
-    assert!(
+    assert_eq!(
         answering.join().expect("the responder ran"),
-        "the responder wasn't asked, or couldn't answer"
+        Some(question()),
+        "the responder wasn't asked the question, or couldn't answer"
     );
     assert_eq!(
         answer.map(|advertised| advertised.port).ok(),

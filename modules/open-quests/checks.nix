@@ -42,7 +42,21 @@ onLinux {
   # A pass lists each open quest with its unticked lines, each under its
   # heading with the lines that carry it on, cut where it runs long; lists
   # an ended quest by its id alone and counts an ended document's lines
-  # apart; names a quest by its folder whatever its README claims; says of
+  # apart; lists apart each quest that ended in the last three weeks, the
+  # last to end first, however many, in no more parts than a pass lays,
+  # with when it ended and every line it left unticked, an ended
+  # document's among them;
+  # puts a quest's end at what a pass first found while its README names
+  # the day it named then, so one written again with no word changed
+  # ends none again, and one that names a later day ends anew; puts one
+  # that names another day, or that no pass kept, no later than that day
+  # unless the last pass saw it open, with a status or with none; puts
+  # one dated ahead at when the system last changed its file, and keeps
+  # that; lets go of the end of a quest whose folder is gone; reads the
+  # documents of every quest that ended lately; reads every open quest before
+  # a dear document of one that ended; counts what a late pass didn't read
+  # of one that ended;
+  # names a quest by its folder whatever its README claims; says of
   # a quest that keeps its documents home, by any word or by front matter
   # that can't be read, only how much it leaves open; withholds a title,
   # heading or line shaped like a secret, and a title or line of more of

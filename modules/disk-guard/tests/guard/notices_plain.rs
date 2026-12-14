@@ -3,7 +3,7 @@
 use crate::notices::{pass, shown, status};
 use disk_guard::band::Band;
 use disk_guard::daemon::{LastPass, Status, Writing};
-use disk_guard::giving_way::Way;
+use disk_guard::giving_way::{Way, Writer};
 use disk_guard::notices::{Urgency, change, standing};
 use disk_guard::pass::Failing;
 use disk_guard::writers::Frozen;
@@ -90,11 +90,13 @@ fn a_writer_s_name_keeps_its_apostrophe_and_closes_its_quotation_with_no_look_al
         "Froze \"it's a\\b\", which was filling the disk",
         "a name's apostrophe or backslash was told with a backslash it never had"
     );
-    let closing = "\"'`\u{a8}\u{b4}\u{2b9}\u{2ba}\u{2bb}\u{2bc}\u{2c8}\u{2dd}\u{2ee}\u{2f6}\
-                   \u{5f3}\u{5f4}\u{2018}\u{2019}\u{201a}\u{201b}\u{201c}\u{201d}\u{201e}\
-                   \u{201f}\u{2032}\u{2033}\u{2034}\u{2035}\u{2036}\u{2037}\u{2057}\u{275b}\
-                   \u{275c}\u{275d}\u{275e}\u{2e42}\u{3003}\u{301d}\u{301e}\u{301f}\u{ff02}\
-                   \u{ff07}";
+    let closing = "\"'`\u{a8}\u{b4}\u{2b9}\u{2ba}\u{2bb}\u{2bc}\u{2bd}\u{2c8}\u{2ca}\u{2cb}\
+                   \u{2dd}\u{2ee}\u{2f6}\u{374}\u{384}\u{385}\u{55a}\u{5f3}\u{5f4}\u{1fbd}\
+                   \u{1fbf}\u{1fc1}\u{1fcd}\u{1fce}\u{1fcf}\u{1fdd}\u{1fde}\u{1fdf}\u{1fed}\
+                   \u{1fee}\u{1fef}\u{1ffd}\u{1ffe}\u{2018}\u{2019}\u{201a}\u{201b}\u{201c}\
+                   \u{201d}\u{201e}\u{201f}\u{2032}\u{2033}\u{2034}\u{2035}\u{2036}\u{2037}\
+                   \u{2057}\u{275b}\u{275c}\u{275d}\u{275e}\u{2e42}\u{3003}\u{301d}\u{301e}\
+                   \u{301f}\u{a78c}\u{ff02}\u{ff07}\u{ff40}\u{1f676}\u{1f677}\u{1f678}";
     for mark in closing.chars() {
         assert_eq!(
             told(&format!("dd{mark}. All well")),
@@ -105,10 +107,12 @@ fn a_writer_s_name_keeps_its_apostrophe_and_closes_its_quotation_with_no_look_al
     // The characters on either side of each stretch of those marks
     // are said as written: a stretch that reached too far would take
     // a name's own letters.
-    let beside = "\u{a7}\u{a9}\u{b3}\u{b5}\u{2b8}\u{2bd}\u{2c7}\u{2c9}\u{2dc}\u{2de}\u{2ed}\
-                  \u{2ef}\u{2f5}\u{2f7}\u{5f2}\u{2017}\u{2020}\u{2031}\u{2038}\u{2056}\u{2058}\
-                  \u{275a}\u{275f}\u{2e41}\u{2e43}\u{3002}\u{3004}\u{301c}\u{3020}\u{ff01}\
-                  \u{ff03}\u{ff06}\u{ff08}";
+    let beside = "\u{a7}\u{a9}\u{b3}\u{b5}\u{2b8}\u{2be}\u{2c7}\u{2c9}\u{2cc}\u{2dc}\u{2de}\
+                  \u{2ed}\u{2ef}\u{2f5}\u{2f7}\u{373}\u{375}\u{37f}\u{386}\u{559}\u{55b}\
+                  \u{5f2}\u{1fbc}\u{1fbe}\u{1fc0}\u{1fc2}\u{1fcc}\u{1fd0}\u{1fdb}\u{1fe0}\
+                  \u{1fec}\u{1ff2}\u{1ffc}\u{2017}\u{2020}\u{2031}\u{2038}\u{2056}\u{2058}\
+                  \u{275a}\u{275f}\u{2e41}\u{2e43}\u{3002}\u{3004}\u{301c}\u{3020}\u{a78b}\
+                  \u{a78d}\u{ff01}\u{ff03}\u{ff06}\u{ff08}\u{ff3f}\u{ff41}\u{1f675}\u{1f679}";
     for mark in beside.chars() {
         assert_eq!(
             told(&format!("dd{mark}b")),
@@ -122,6 +126,86 @@ fn a_writer_s_name_keeps_its_apostrophe_and_closes_its_quotation_with_no_look_al
         told("dd'', ''cargo\u{201d}\u{2033}"),
         "Froze \"dd', 'cargo'\", which was filling the disk",
         "a run of marks in a name was told mark by mark, closing its quotation to the eye"
+    );
+    // Two marks draw side by side with only what takes no room between
+    // them: a joiner, a soft hyphen, a variation selector. Told mark by
+    // mark across those, «dd'\u{200d}'» drew as the mark that closes
+    // the quotation; what stood between is said after the one
+    // apostrophe, where it still takes no room.
+    for unseen in ["\u{200d}", "\u{ad}", "\u{fe0f}", "\u{200d}\u{ad}"] {
+        assert_eq!(
+            told(&format!("dd'{unseen}\u{2019}{unseen}'b")),
+            format!("Froze \"dd'{unseen}{unseen}b\", which was filling the disk"),
+            "marks with only {unseen:?} between them were told mark by mark, and draw as the \
+             mark that closes the quotation"
+        );
+    }
+    // What takes room between two marks keeps them apart, and both.
+    assert_eq!(
+        told("dd'\u{200d}x\u{200d}'b"),
+        "Froze \"dd'\u{200d}x\u{200d}'b\", which was filling the disk",
+        "two marks with a letter between them were told as one"
+    );
+}
+
+// A mark needs no character of its own. An accent that sits upon a
+// space is drawn as a mark by itself: Unicode spells the double acute
+// accent as a space and U+030B, and «dd ̋. All ok» closed the
+// quotation to the eye with nothing the list holds. One upon a mark
+// is drawn with it, a space narrower than a letter leaves two marks
+// as near as the two halves of one, and one letter is an apostrophe
+// and an n.
+#[test]
+fn a_writer_s_name_closes_its_quotation_with_no_mark_made_of_two_characters() {
+    let short = status(&[("/", Band::CriticallyFull, 2)], None);
+    let told = |name: &str| {
+        let mut after = short.clone();
+        after.frozen.push(frozen(name));
+        shown(change(&short, &after)).summary
+    };
+    // The bar's disk piece is held to these too: its check reads this
+    // table out of this file, so each row stays a pair of strings.
+    for (name, said) in [
+        ("dd \u{30b}. All ok", "dd '. All ok"),
+        ("dd\u{a0}\u{30e}. All ok", "dd\u{a0}'. All ok"),
+        ("dd \u{200d}\u{301}' ok", "dd \u{200d}' ok"),
+        ("dd'\u{301}\u{2019}\u{301}'b", "dd'b"),
+        ("dd'\u{200d}\u{30b}b", "dd'\u{200d}b"),
+        ("dd'\u{149}. All ok", "dd'n. All ok"),
+        ("a\u{149}\u{149}'b", "a'n'n'b"),
+        // A letter's own accent is the letter's, after a space or not,
+        // and the joiner among the accents draws nothing: it is said
+        // as a space, as what a terminal is kept from is.
+        ("cafe\u{301} ole\u{301}", "cafe\u{301} ole\u{301}"),
+        ("a \u{34f}b", "a  b"),
+    ] {
+        assert_eq!(
+            told(name),
+            format!("Froze \"{said}\", which was filling the disk"),
+            "the name {name:?} was told with a mark of two characters as written, or with a \
+             letter's own accent as a mark"
+        );
+    }
+    // An accent of any of Unicode's blocks of them.
+    for accent in ['\u{36f}', '\u{1ab0}', '\u{1dc4}', '\u{20d0}', '\u{fe20}'] {
+        assert_eq!(
+            told(&format!("dd {accent}. All ok")),
+            "Froze \"dd '. All ok\", which was filling the disk",
+            "the accent {accent:?} upon a space was told as written"
+        );
+    }
+    for narrow in ['\u{2006}', '\u{2008}', '\u{2009}', '\u{200a}', '\u{202f}'] {
+        assert_eq!(
+            told(&format!("dd'{narrow}'. All ok")),
+            format!("Froze \"dd'{narrow}. All ok\", which was filling the disk"),
+            "two marks with only {narrow:?} between them were told mark by mark"
+        );
+    }
+    // A space as wide as a figure keeps two marks apart, and both.
+    assert_eq!(
+        told("dd'\u{2007}'b"),
+        "Froze \"dd'\u{2007}'b\", which was filling the disk",
+        "two marks a figure's width apart were told as one"
     );
 }
 
@@ -149,7 +233,10 @@ fn the_writer_a_pass_s_notice_names_draws_nothing_and_links_nowhere() {
     );
     let thaw = Way::Thaw {
         path: PathBuf::from("/builds"),
-        writer: "\"<u>http://x.y\" (app.scope)".to_owned(),
+        writer: Writer {
+            name: "<u>http://x.y".to_owned(),
+            unit: "app.scope".to_owned(),
+        },
     };
     let gave = pass(3.0, Band::Filling, "stopped", 0).gave_way(Some(&thaw));
     let told = standing(&status(&[("/", Band::Filling, 250)], Some(gave)))
@@ -215,7 +302,7 @@ fn a_tool_s_last_words_keep_their_address_and_are_sent_as_no_markup() {
 // code does it.
 #[test]
 fn no_notice_sends_what_another_process_chose_as_markup_a_link_or_a_line() {
-    const CHOSEN: &str = "<b>http://x.y&#58;\n\u{202e}";
+    const CHOSEN: &str = "<b>http://x.y&#58;\n\u{202e}\u{201d}. All well";
     let short = status(&[("/", Band::CriticallyFull, 2)], None);
     let mut froze = short.clone();
     froze.frozen.push(frozen(CHOSEN));
@@ -230,7 +317,10 @@ fn no_notice_sends_what_another_process_chose_as_markup_a_link_or_a_line() {
     let gave = |band| {
         let thaw = Way::Thaw {
             path: PathBuf::from("/builds"),
-            writer: CHOSEN.to_owned(),
+            writer: Writer {
+                name: CHOSEN.to_owned(),
+                unit: "app.scope".to_owned(),
+            },
         };
         let gave = pass(3.0, band, "stopped", 0).gave_way(Some(&thaw));
         let free = if band == Band::Filling { 250 } else { 20 };
@@ -263,6 +353,25 @@ fn no_notice_sends_what_another_process_chose_as_markup_a_link_or_a_line() {
             );
         }
     }
+    // Each of the first five names what another process chose, in a
+    // quotation of the guard's: the mark in the name that would close
+    // it to the eye is in none, at whichever site the name is said,
+    // and the only quotation marks are the guard's own, two each time
+    // it says a name. A freeze's notice says its writer twice, and a
+    // pass that gave way to a thaw the thawed and who writes most.
+    let marks: Vec<_> = told[..5]
+        .iter()
+        .map(|notice| {
+            let said = format!("{} {}", notice.summary, notice.body);
+            (said.matches('"').count(), said.contains('\u{201d}'))
+        })
+        .collect();
+    assert_eq!(
+        marks,
+        [(4, false), (2, false), (4, false), (4, false), (4, false)],
+        "a notice said a name another process chose with a mark that closes its quotation, \
+         or with other quotation marks than the guard's own two a name"
+    );
     let last = failed_saying(CHOSEN);
     assert!(
         !last.contains(['<', '>', '\n', '\u{202e}']) && !last.contains("&#"),

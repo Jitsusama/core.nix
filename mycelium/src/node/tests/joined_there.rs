@@ -471,7 +471,7 @@ async fn only_so_many_sessions_of_one_machine_held_as_no_id_are_said_in_an_hour(
 async fn only_so_many_lines_of_holds_that_are_no_id_are_said_in_an_hour() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let skiff = skiff_linked_to_heron(dir.path()).await;
-    let odd = |machine: usize, one| odd_on(&format!("room-{machine}"), one);
+    let odd = |machine: usize, one| odd_on(&format!("rook-{machine}"), one);
     for machine in 0..6 {
         for one in 0..9 {
             assert_eq!(skiff.attach(&odd(machine, one)), None, "no words join it");
@@ -485,12 +485,12 @@ async fn only_so_many_lines_of_holds_that_are_no_id_are_said_in_an_hour() {
     }
     let said = said_of_no_id();
     assert!(
-        said.len() == 63 && said[62].starts_with("LANE01 (session s-far-0) on room-7 is said"),
+        said.len() == 63 && said[62].starts_with("LANE01 (session s-far-0) on rook-7 is said"),
         "one short of the bound, a line said already is no line more: {said:?}"
     );
     assert!(
         said[53].ends_with(
-            "on room-5 held as what is no hold's id, so no more of its are said until that \
+            "on rook-5 held as what is no hold's id, so no more of its are said until that \
              hour, begun at the first such line of any machine, ends"
         ),
         "six machines' shares are said whole: {said:?}"

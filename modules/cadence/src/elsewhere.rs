@@ -8,6 +8,18 @@
 //! other machines weren't used more, with this laptop over its room on
 //! processor and memory under 115 sessions while the Mac had none of
 //! either and 46 GB free, so the hour names a machine crowded so.
+//!
+//! A machine with no session on it isn't counted: on 14 December a cloud
+//! machine with none, its processors busy with the runs laid on it, was
+//! named every hour, and there was nothing of his to move off it. Its
+//! node's `holds` alone doesn't say so. That counts the programs the
+//! node holds running (`mycelium/src/hold/mod.rs`, `running`), and a
+//! session in a pi host has no holder, as one on a node that can't read
+//! its hold folder seems to have none. So a machine is empty only where
+//! its node holds none and no session a realm lists sits on it either,
+//! as mycelium's own placement weighs the two together.
+
+use std::collections::BTreeSet;
 
 /// Another machine of the realm whose newest update failed, as its node
 /// says in `mycelium machines`.
@@ -82,11 +94,60 @@ pub struct Crowded {
     pub over: Vec<String>,
     /// The machines of its realm over nothing that take builds or VM tests.
     pub roomy: Vec<String>,
+    /// How many programs its node says it holds running; none where it
+    /// doesn't say so as a whole number, as a node from before `holds`
+    /// doesn't.
+    pub holds: Option<u64>,
+}
+
+impl Crowded {
+    /// Whether nothing of Joel's is on it to move: its node holds none
+    /// running, and of the machines `with_sessions`, those a session
+    /// listed sits on, it is none. With the sessions unread it isn't
+    /// taken for empty.
+    #[must_use]
+    pub fn empty(&self, with_sessions: Option<&BTreeSet<String>>) -> bool {
+        self.holds == Some(0) && with_sessions.is_some_and(|on| !on.contains(&self.machine))
+    }
+}
+
+/// The machines a session sits on, busy or between turns, from each
+/// realm's `mycelium sessions` answer beside its name; `None` where no
+/// realm was asked or one's answer holds no list of sessions, so a
+/// machine isn't taken for empty on a list that went unread; a list
+/// read that names none is read, and says no machine has one. A session
+/// the node calls ended sits nowhere, having let go what it held, and a
+/// node calls a parked one ended (mycelium's `mesh::session`). One out
+/// of reach, whose machine may yet run it, or in a state not known
+/// here, sits where it says.
+#[must_use]
+pub fn with_sessions(sessions: &[(String, String)]) -> Option<BTreeSet<String>> {
+    if sessions.is_empty() {
+        return None;
+    }
+    let mut on = BTreeSet::new();
+    for (_, answer) in sessions {
+        let listed = serde_json::Deserializer::from_str(answer)
+            .into_iter::<serde_json::Value>()
+            .map_while(Result::ok)
+            .find_map(|said| said["Ok"]["Sessions"].as_array().cloned())?;
+        on.extend(
+            listed
+                .iter()
+                .filter(|session| session["state"].as_str() != Some("ended"))
+                .filter_map(|session| session["machine"].as_str())
+                .filter(|machine| !machine.is_empty())
+                .map(str::to_owned),
+        );
+    }
+    Some(on)
 }
 
 /// The machines in a `mycelium machines` answer over their room while
 /// another has room; `None` when no document in it names the machines,
 /// so an answer that went unread isn't taken for an hour none was crowded.
+/// Each is named whatever it holds, a machine with room among them: which
+/// are empty is the caller's to say, by [`Crowded::empty`].
 #[must_use]
 pub fn crowded(answer: &str) -> Option<Vec<Crowded>> {
     let machines = machines(answer)?;
@@ -123,6 +184,7 @@ pub fn crowded(answer: &str) -> Option<Vec<Crowded>> {
                     machine: m["name"].as_str().unwrap_or_default().to_owned(),
                     over,
                     roomy: roomy.clone(),
+                    holds: m["holds"].as_u64(),
                 })
             })
             .collect(),
@@ -167,11 +229,13 @@ mod tests {
                     machine: "laptop".into(),
                     over: vec!["memory".into(), "cpu".into()],
                     roomy: vec!["mac".into()],
+                    holds: None,
                 },
                 Crowded {
                     machine: "also-over".into(),
                     over: vec!["io".into()],
                     roomy: vec!["mac".into()],
+                    holds: None,
                 },
             ],
             "a machine over its room beside one with room wasn't named, or one that takes \
@@ -195,6 +259,142 @@ mod tests {
             crowded("not json"),
             None,
             "an answer that doesn't parse was read as one naming machines"
+        );
+    }
+
+    /// A machine's own record with `holds` put first in it, as its node
+    /// says it, or with nothing more where `holds` is empty.
+    fn holding(record: &str, holds: &str) -> String {
+        record.replacen('{', &format!("{{{holds}"), 1)
+    }
+
+    /// On 14 December a cloud machine holding nothing, its processors
+    /// busy with the runs laid on it, was named over its room every hour.
+    /// What its node holds is read only as a whole number, so each other
+    /// shape is unsaid and the machine named as before; and a machine
+    /// holding nothing is the commonest one with room, so it still counts
+    /// as room.
+    #[test]
+    fn what_a_crowded_machines_node_holds_is_read_and_one_holding_none_is_still_room() {
+        let over = |name: &str, holds: &str| holding(&machine(name, r#""cpu""#, 0), holds);
+        let answer = format!(
+            r#"{{"Ok":{{"Machines":[{},{},{},{},{},{},{},{}]}}}}"#,
+            over("laid-on", r#""holds":0,"#),
+            over("held", r#""holds":3,"#),
+            over("unsaid", ""),
+            over("in-words", r#""holds":"0","#),
+            over("in-a-float", r#""holds":0.0,"#),
+            over("under-none", r#""holds":-1,"#),
+            over("null", r#""holds":null,"#),
+            holding(&machine("mac", "", 10), r#""holds":0,"#),
+        );
+        let read = crowded(&answer).unwrap_or_default();
+        assert_eq!(
+            read.iter()
+                .map(|c| (c.machine.as_str(), c.holds))
+                .collect::<Vec<_>>(),
+            [
+                ("laid-on", Some(0)),
+                ("held", Some(3)),
+                ("unsaid", None),
+                ("in-words", None),
+                ("in-a-float", None),
+                ("under-none", None),
+                ("null", None),
+            ],
+            "what a machine over its room holds wasn't read as its node says it, or one was \
+             left unnamed"
+        );
+        assert!(
+            read.iter().all(|c| c.roomy == ["mac"]),
+            "a machine holding nothing, over nothing and taking builds wasn't counted as \
+             room: {read:?}"
+        );
+    }
+
+    /// `holds` counts the programs a node holds running, and a session in
+    /// a pi host has no holder, so a machine full of such sessions says it
+    /// holds none: only one no listed session sits on either is empty.
+    /// The sessions are in the shape a node serves them: a state of busy,
+    /// idle, ended or unreachable, a parked one ended with its presence
+    /// saying parked. Two realms that both answer are read together.
+    #[test]
+    fn a_machine_is_empty_only_where_its_node_holds_none_and_no_session_sits_on_it() {
+        let realm = |name: &str, listed: &str| {
+            let answer = format!(r#"{{"Ok":{{"Sessions":[{listed}]}}}}"#);
+            (name.to_owned(), answer)
+        };
+        let read = vec![
+            realm(
+                "personal",
+                r#"{"machine":"hosted","state":"idle"},{"machine":"working","state":"busy"},
+                   {"machine":"left","state":"ended"},
+                   {"machine":"asleep","state":"ended","presence":{"state":"parked"}},
+                   {"machine":"far","state":"unreachable"},
+                   {"machine":"odd","state":"waking"},{"machine":"stateless"},
+                   {"machine":"","state":"busy"},{"state":"busy"}"#,
+            ),
+            realm("work", r#"{"machine":"at-work","state":"idle"}"#),
+        ];
+        let on = with_sessions(&read);
+        assert_eq!(
+            on.clone().map(|on| on.into_iter().collect::<Vec<_>>()),
+            Some(vec![
+                "at-work".to_owned(),
+                "far".to_owned(),
+                "hosted".to_owned(),
+                "odd".to_owned(),
+                "stateless".to_owned(),
+                "working".to_owned(),
+            ]),
+            "a session busy, between turns, out of reach or in a state not known here \
+             wasn't read as on its machine, in whichever realm lists it, or one ended, \
+             parked or naming no machine was"
+        );
+        let with = |answer: &str| {
+            let mut realms = read.clone();
+            realms.push(("third".to_owned(), answer.to_owned()));
+            with_sessions(&realms).map(|on| on.len())
+        };
+        assert_eq!(
+            [
+                with("not json"),
+                with(""),
+                with(r#"{"Err":"no node"}"#),
+                with(r#"{"Ok":{"Machines":[]}}"#),
+                with_sessions(&[]).map(|on| on.len()),
+            ],
+            [None; 5],
+            "a realm whose sessions went unread, refused or unsaid, or no realm asked, was \
+             read as naming none"
+        );
+        assert_eq!(
+            (
+                with(r#"{"Ok":{"Sessions":[]}}"#),
+                with_sessions(&[realm("personal", "")]),
+            ),
+            (Some(6), Some(BTreeSet::new())),
+            "a realm read as listing no session was taken for one unread"
+        );
+        let over = |machine: &str, holds: Option<u64>| Crowded {
+            machine: machine.to_owned(),
+            over: vec!["cpu".to_owned()],
+            roomy: vec!["mac".to_owned()],
+            holds,
+        };
+        assert_eq!(
+            [
+                over("laid-on", Some(0)).empty(on.as_ref()),
+                over("left", Some(0)).empty(on.as_ref()),
+                over("asleep", Some(0)).empty(on.as_ref()),
+                over("hosted", Some(0)).empty(on.as_ref()),
+                over("laid-on", Some(1)).empty(on.as_ref()),
+                over("laid-on", None).empty(on.as_ref()),
+                over("laid-on", Some(0)).empty(None),
+            ],
+            [true, true, true, false, false, false, false],
+            "a machine was taken for empty with a session on it, with its node holding one \
+             or not saying, or with the sessions unread; or one with none wasn't"
         );
     }
 

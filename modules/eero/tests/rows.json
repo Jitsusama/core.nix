@@ -5273,6 +5273,41 @@
     }
   },
   {
+    "key": "row:eero:device:02:00:00:00:00:18",
+    "kind": "row",
+    "row": {
+      "key": "row:eero:device:02:00:00:00:00:18",
+      "thing": "eero:device:02:00:00:00:00:18",
+      "place": "eero",
+      "kind": "device",
+      "name": "game console 2",
+      "glyph": "gamepad",
+      "hue": "machine",
+      "depth": 1,
+      "side": [
+        {
+          "said": "away"
+        }
+      ],
+      "note": [
+        {
+          "at": 1794087507000,
+          "as": "came",
+          "said": "last on {time}"
+        },
+        {
+          "said": "Steam Deck"
+        }
+      ],
+      "keywords": ["02:00:00:00:00:18", "game console 2", "game console"],
+      "held": {
+        "mac": "02:00:00:00:00:18",
+        "node": "2002"
+      },
+      "order": 38912
+    }
+  },
+  {
     "key": "row:eero:internet",
     "kind": "row",
     "row": {
@@ -5481,7 +5516,7 @@
           "said": "none on now"
         }
       ],
-      "order": 38912,
+      "order": 39936,
       "place": "eero",
       "side": [
         {
@@ -5513,7 +5548,7 @@
           "said": "none on now"
         }
       ],
-      "order": 39936,
+      "order": 40960,
       "place": "eero",
       "side": [
         {
@@ -5545,7 +5580,7 @@
           "said": "none on now"
         }
       ],
-      "order": 40960,
+      "order": 41984,
       "place": "eero",
       "side": [
         {

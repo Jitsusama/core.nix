@@ -640,8 +640,8 @@ def test_a_meeting_coming_wants_joel_and_is_said_at_its_reminder_and_as_it_start
     """A meeting within the hour is in Now, and is said at its reminder and as it starts.
 
     Twenty minutes off it's in Now alone, counting down, unsaid; a minute off it's said, and
-    as it starts the same card says so and is raised again, one card rather than two, and
-    Return joins it. Its notice goes by itself, read, once its call is open.
+    as it starts the same notice says so in place, no card drawn, the puppy comes up, and
+    Return joins it. No notice says it unread once its call is open.
     """
     machine = desktop.machine
     closed = desktop.in_session(LAUNCHER_OPEN)

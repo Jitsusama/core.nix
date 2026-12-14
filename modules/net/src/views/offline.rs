@@ -7,7 +7,7 @@ use terminal_kit::layout::{self, Align, Room};
 use terminal_kit::{Exit, Failure, Pen, flags};
 
 use super::{ago, role_words};
-use crate::model::{Network, Offline};
+use crate::model::{Network, Offline, SourceState};
 
 /// The table's columns, and the order they give way in, by place: the
 /// model first, then what it is. Its name and when it was last on stay.
@@ -18,6 +18,11 @@ const COLUMNS: [(&str, Align); 4] = [
     ("model", Align::Left),
 ];
 const GIVE_WAY: [usize; 2] = [3, 2];
+
+/// How old, in seconds, the record may be before a refusal says when it
+/// was read: past a few of the daemon's rounds a minute apart, it's news
+/// of then, not of now.
+const STALE: u64 = 5 * 60;
 
 /// When `off` was last on, as of `now`, or nothing where its source
 /// didn't say.
@@ -62,28 +67,43 @@ pub fn table(network: &Network, now: u64, pen: &Pen, room: Room) -> Option<Vec<S
     (!rows.is_empty()).then(|| layout::table_in(&COLUMNS, &rows, pen, room, &GIVE_WAY))
 }
 
-/// The refusal of `word` where it names a device off the network, by its
-/// id, an address or its name in any case: off, it has nothing to show
-/// past its line under `net devices`, so it's said off, and since when.
-pub fn refusal(network: &Network, word: &str) -> Option<Failure> {
-    let off = network.offline.iter().find(|off| {
-        off.id == word
-            || off.macs.iter().any(|mac| mac.eq_ignore_ascii_case(word))
-            || off.name.eq_ignore_ascii_case(word)
-    })?;
+/// The refusal of the first device off the network that `answers`, as
+/// eero lists them, the last on first: off, it has nothing to show past
+/// its line under `net devices`, so it's said off, and since when as of
+/// `now`, as its line and its row say it. Where the source that listed it
+/// isn't answering, net keeps copying its last list each minute, so the
+/// refusal says when that source last answered; and from a record older
+/// than `STALE`, when that record was read, as both may hold: either way
+/// it isn't taken as news of now.
+pub fn refusal(network: &Network, now: u64, answers: impl Fn(&Offline) -> bool) -> Option<Failure> {
+    let off = network.offline.iter().find(|off| answers(off))?;
     let failure = Failure::new(
         Exit::Unavailable,
         format!("{} is off the network", off.name),
     );
-    Some(
-        match last_on(off, network.collected_at) {
-            Some(when) => {
-                failure.because(format!("{} last saw it on the network {when}", off.source))
-            }
-            None => failure.because(format!("{} hasn't said when it was last on", off.source)),
-        }
-        .try_this("net devices"),
-    )
+    let why = match last_on(off, now) {
+        Some(when) => format!("{} last saw it on the network {when}", off.source),
+        None => format!("{} hasn't said when it was last on", off.source),
+    };
+    let quiet = network
+        .sources
+        .iter()
+        .find(|source| source.name == off.source && source.state != SourceState::Answering);
+    let read = now.saturating_sub(network.collected_at);
+    let why = match quiet.map(|source| source.read_at) {
+        Some(Some(at)) => format!("{why}, as {} last answered {}", off.source, ago(now, at)),
+        Some(None) => format!("{why}, though {} isn't answering", off.source),
+        None => why,
+    };
+    let why = if read > STALE {
+        format!(
+            "{why}, by net's record read {}",
+            ago(now, network.collected_at)
+        )
+    } else {
+        why
+    };
+    Some(failure.because(why).try_this("net devices"))
 }
 
 #[cfg(test)]

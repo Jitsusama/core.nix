@@ -170,7 +170,8 @@ pub fn wake(dir: &Path, id: &str) -> PathBuf {
 }
 
 /// The file a program held as `id` in `dir` may write, as it parks,
-/// saying where its steers land and which wake it ([`steering::Steers`]).
+/// saying where its steers land and which wake it ([`steering::Steers`]);
+/// its node writes it where the program may write nothing there.
 #[must_use]
 pub fn steers(dir: &Path, id: &str) -> PathBuf {
     dir.join(format!("{id}.steers"))

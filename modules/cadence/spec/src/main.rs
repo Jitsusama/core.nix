@@ -58,6 +58,15 @@
 //! headline from before one is looked at within that of waking, to be
 //! made again where watched, which takes its read's seconds more, or
 //! said unread, and until then is answered as it was.
+//! Beside each headline read it serves a record of kind `read`, the
+//! second its reading was taken (`made`) and the second it stands until
+//! (`until`), so what judges by a headline, as the agents' Health does,
+//! can tell one this daemon stopped renewing, hung or asleep, from a
+//! reading of now by its own clock. It is never served beside a headline
+//! said unread, and is told only to a watch that names its kind, which
+//! a cadence-spec from before the kind refuses whole. A watch of it
+//! alone counts as no watcher: a reading is made only while a place's
+//! rows or headline are watched by kind.
 //! The places are read one after the other, Asked For first, so both watched
 //! at once see Asked For's rows before Spec's read begins; Asked For
 //! watched while a Spec read is already going waits out that read, its
@@ -77,12 +86,21 @@ use ready_rows::kept::Kept;
 use serde_json::{Value, json};
 use terminal_kit::{Exit, Failure, Help};
 
-/// The daemon as the launcher knows it: each place's rows and headline.
+use reading::served;
+
+mod reading;
+
+/// The daemon as the launcher knows it: each place's rows and headline,
+/// and when each headline was read (reading.rs), which moves at every
+/// read and so is told only to a watch that names it: the launcher's
+/// places name rows and headlines, and one that names no kind isn't
+/// woken a minute apart by Asked For's. A watch of it alone brings no
+/// read ([`reads`]), so what wants a reading watches the headline too.
 const DOMAIN: Domain = Domain {
     name: "cadence-spec",
-    kinds: &["row", "head"],
+    kinds: &["row", "head", "read"],
     sole: &[],
-    named_only: &[],
+    named_only: &["read"],
 };
 
 /// A place it serves: its name, how cadence is asked for its rows, how
@@ -194,14 +212,13 @@ fn serving(socket: &Path, asking: &Asking) -> Result<(), Failure> {
         "cadence-spec: ready in {} ms",
         started.elapsed().as_millis()
     );
-    let watched =
-        |place: &Place| shared.watches("row", place.name) || shared.watches("head", place.name);
+    let watched = |place: &Place| reads(|kind| shared.watches(kind, place.name));
     let mut stood: [Stood; 2] = Default::default();
     loop {
         for (at, place) in PLACES.iter().enumerate() {
             let now = (watched(place), SystemTime::now());
             let asked = |kept: &mut Kept| {
-                let took = read(kept, asking, place);
+                let took = read(kept, asking, place, now.1);
                 if let Some(line) = newly_unread(place.name, took) {
                     eprintln!("{line}");
                 }
@@ -449,13 +466,18 @@ struct Took {
 /// own words where cadence made nothing of it, saying what the read
 /// came to. A place headed in another's words would serve over that
 /// place's own headline, as a failed Spec read heading Asked For unread
-/// would (review of #6875, 151).
-fn read(kept: &mut Kept, asking: &Asking, place: &Place) -> Took {
-    let made = made(asking, place);
-    let stopped = made.is_none();
+/// would (review of #6875, 151). A headline read is served beside its
+/// reading, taken at `at`, when the read began ([`served`]).
+fn read(kept: &mut Kept, asking: &Asking, place: &Place, at: SystemTime) -> Took {
     let unread = || unread_head(&asking.words, place.name);
-    let moved = took(kept, made, unread, place.heads_rows);
-    Took { moved, stopped }
+    served(kept, made(asking, place), unread, place, at)
+}
+
+/// Whether a place is read for what watches it, given whether anything
+/// watches a kind of it: for its rows or its headline, and not for its
+/// reading alone, which is of the headline and made with it.
+fn reads(watches: impl Fn(&str) -> bool) -> bool {
+    watches("row") || watches("head")
 }
 
 /// The journal's line for a read that newly heads `place` unread, none
@@ -515,7 +537,14 @@ fn took(
         unread_said(&mut head["head"], &why);
     }
     let rows = rows.unwrap_or_else(|| last_rows(kept));
-    !kept.take(rows, vec![head]).is_empty()
+    // A headline read keeps the reading served beside the last, until
+    // this read's is put in its place (reading.rs), so the reading is
+    // never told as gone and back; one said unread lets it go.
+    let mut beside = vec![head];
+    if beside[0]["head"]["unread"] != true {
+        beside.extend(kept.all().find(|kept| kept["kind"] == "read").cloned());
+    }
+    !kept.take(rows, beside).is_empty()
 }
 
 /// The headline saying a place's list is unread, in the launcher's words
@@ -735,6 +764,8 @@ fn parsed(printed: &[u8], place: &str) -> Option<Made> {
     })
 }
 
+#[cfg(test)]
+mod read_tests;
 #[cfg(test)]
 mod stopped_tests;
 #[cfg(test)]

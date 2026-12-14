@@ -1,0 +1,62 @@
+.pragma library
+// Which ostiole a Go To turns to a cell with no window of its own on this
+// desk (Sessions.qml's goTo; the seam's Go To, modules/agents/contract):
+// the one Joel used last, by the desk's own record of when each window
+// was used, since he asked to "find agentic work i'm working on and bring
+// it up in my ostiole interface" (2026-12-14) and the one he was in last
+// is the one he'd reach for. One already on that cell is taken ahead of
+// it, so two never show the one cell for a press.
+//
+// Each ostiole that runs says so in a file of its own under the login's
+// runtime folder, `portal/open/PID`, PID its own process: one line, the
+// process of the terminal that draws it, a space and the cell it shows,
+// with a `-` for either it has none of (modules/portal's stands.rs). A
+// window is tied to one only where that can be told, never guessed, as
+// the agents daemon ties them (portals.rs): a terminal that draws several
+// windows says one process for them all.
+
+// One ostiole's line as Sessions lists the folder: its own process, then
+// what its file says. Its parts are read by their place, since Qt's
+// engine names none.
+const line = /^(\d+) (\d+|-) ([0-9A-Z]+|-)$/;
+
+// The ostioles that say they run in a terminal, each { pid, kitty, cell },
+// `cell` "" for one on no cell yet. A line of any other shape is no
+// ostiole's, and one that names no terminal has no window to raise.
+function open(listing) {
+    return String(listing ?? "").split("\n").map(each => line.exec(each))
+        .filter(read => read !== null)
+        .map(([, pid, kitty, cell]) => ({ pid, kitty, cell: cell === "-" ? "" : cell }))
+        .filter(one => one.kitty !== "-");
+}
+
+// The ostiole `window` draws, among those `running`, or null where none
+// can be told. A window the launcher opened one in names the cell it
+// opened on (`on`): it is the terminal's one such window, or the one file
+// that still says that cell, his having turned no other since. Any other
+// is an ostiole's only as his own terminal's one window.
+function within(window, windows, running) {
+    const says = running.filter(one => one.kitty === window.pid);
+    const twins = windows.filter(one => one.pid === window.pid);
+    if (window.on !== "") {
+        const alone = twins.filter(one => one.on !== "").length === 1;
+        const named = alone ? says : says.filter(one => one.cell === window.on);
+        return named.length === 1 ? named[0] : null;
+    }
+    return window.opened === "kitty" && twins.length === 1 && says.length === 1 ? says[0] : null;
+}
+
+// The ostiole a Go To on `address` ends in, { pid, window, shows }, or
+// null where none is open: `window` the id of the window to raise, and
+// `shows` whether it is on that cell already, which asks it nothing.
+// `windows` are the desk's, each { id, pid, opened, on, order }, `order`
+// greater the later it was used.
+function chosen(running, windows, address) {
+    const stands = windows.map(window => ({ window, ostiole: within(window, windows, running) }))
+        .filter(one => one.ostiole !== null)
+        .sort((one, other) => other.window.order - one.window.order);
+    const shows = stands.find(one => one.ostiole.cell === address);
+    const taken = shows ?? stands[0];
+    return taken === undefined ? null
+        : { pid: taken.ostiole.pid, window: taken.window.id, shows: shows !== undefined };
+}

@@ -1251,16 +1251,16 @@ fn a_machine_named_with_no_cell_or_with_one_nothing_goes_by_says_so() {
     }
 
     // Round council-20261206T224446246-000069 (F6): nor is a room's.
-    for roomless in ["", " "] {
-        let (ran, said) = attach(dir.path(), &socket, &["--through", roomless, "FAR001"]);
+    for blank in ["", " "] {
+        let (ran, said) = attach(dir.path(), &socket, &["--through", blank, "FAR001"]);
         assert_eq!(
             ran.status.code(),
             Some(64),
-            "{roomless:?} is asked wrongly: {said}"
+            "{blank:?} is asked wrongly: {said}"
         );
         assert!(
             said.contains("attach --through takes a room's name"),
-            "{roomless:?}: {said}"
+            "{blank:?}: {said}"
         );
     }
 

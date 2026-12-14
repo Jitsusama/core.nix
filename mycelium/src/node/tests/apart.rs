@@ -60,9 +60,9 @@ pub(super) fn relay_answering(socket: &Path, answer: String) {
 pub(super) fn hands(dir: &Path, requests: u64) -> crate::lend::Hands {
     crate::lend::Hands {
         lend: json!({
-            "vms": [{"prefix": "skiff", "budget": "room", "requests_a_day": requests,
+            "vms": [{"prefix": "skiff", "budget": "agents", "requests_a_day": requests,
                      "usd_a_day": 10.0}],
-            "budgets": {"room": {
+            "budgets": {"agents": {
                 "upstream": dir.join("relay.sock"), "host": "models.example",
                 "paths": ["/v1/messages"], "auth_header": "authorization",
                 "prices": {"a-model": {"input": 3.0, "output": 15.0, "most_output": 1000}},

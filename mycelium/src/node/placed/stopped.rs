@@ -213,7 +213,7 @@ impl<S: Store> Shared<S> {
         inner
             .starting_again
             .insert(made.machine.clone(), going.clone());
-        let (to_dial, mut made) = (self.to_dial.clone(), made.clone());
+        let mut made = made.clone();
         let (node, its) = (self.clone(), going.clone());
         tokio::spawn(async move {
             let machine = made.machine.clone();
@@ -222,13 +222,25 @@ impl<S: Store> Shared<S> {
                  asked to start it again for {asker}"
             );
             let answer = made::start_again(&provider, &made.place, &asker).await;
+            let said = node.started_meanwhile(&made.place);
             match &answer {
                 Ok(()) => {
                     said!("{machine} was started again by its provider");
                     made.provider = provider;
                     // Nothing is told on this Notify, so it is never let go
                     // as unwanted. The loop runs as long as the node answers.
-                    let _ = to_dial.send((made, Arc::new(Notify::new())));
+                    node.dial_made(made, Arc::new(Notify::new()));
+                }
+                // Its maker said it started while this was asked, so it
+                // runs, whatever its provider answered here.
+                Err(refused) if said => {
+                    said!(
+                        "{machine} wasn't started again ({}), but its maker said it started \
+                         meanwhile, so it is dialled",
+                        refused.escape_debug()
+                    );
+                    made.provider = provider;
+                    node.dial_made(made, Arc::new(Notify::new()));
                 }
                 // Quoted, since they are its provider's words.
                 Err(refused) => {

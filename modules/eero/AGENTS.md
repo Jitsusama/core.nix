@@ -89,6 +89,15 @@ its start. While anyone watches it ahead, as the Home Network and
 a view under `--watch` do while shown, the network is read at the fast pace, and
 an ask `read` asks for it now, at most once every 5 seconds.
 
+A game console eero lists as off the network, by its kind or by the
+name a Steam Deck gives itself, `steamdeck`, which an eero not knowing
+the Deck calls generic, is a row of its own under the node it was last
+on, after the devices on now: away at its side, then when it was last
+on and its model ([`src/rows.rs`][rows]). It opens no drawer and no
+map, since eero says no more of it. No other device gone out is a row,
+since a phone's coming and going is no news; the node's drawer lists
+them all under Not on Now.
+
 The Home Network's rows and drawers it serves beside the model
 ([`src/served.rs`][served]) read net's record too, written again each
 time it changes: its worst concern for the map's row, and the devices
@@ -410,6 +419,7 @@ a view and then a collection's names, and no further.
 [schedule]: src/schedule.rs
 [listeners]: src/listeners.rs
 [served]: src/served.rs
+[rows]: src/rows.rs
 [net]: src/net/mod.rs
 [told]: src/net/told.rs
 [heard]: src/net/heard.rs

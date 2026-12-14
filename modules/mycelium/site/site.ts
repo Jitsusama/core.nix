@@ -197,16 +197,19 @@ function takeNetwork(name: string): void {
   draw();
 }
 
+/** A key that is the browser's by itself: Shift, and a function key, as F5 is. */
+const BROWSERS = /^(Shift|F\d+)$/u;
+
 /**
  * Ends the wait on a network the node doesn't tell, at his first act, a key, a press or a
  * turn of the wheel: word of it that came later would aim again a view his hands have
- * since moved. A key held with another that the browser takes, as to load the page again,
- * is no act on the map.
+ * since moved. A key the browser takes is no act on the map: one held with another, or a
+ * function key, as either way of loading the page again is.
  */
 function acted(event: Event): void {
   const aside =
     event instanceof KeyboardEvent &&
-    (event.altKey || event.ctrlKey || event.metaKey || event.key === "Shift");
+    (event.altKey || event.ctrlKey || event.metaKey || BROWSERS.test(event.key));
   const waits = network !== null && now !== undefined && web !== undefined;
   if (!aside && waits && holding() === undefined) {
     network = null;
@@ -272,15 +275,16 @@ function press(): void {
 
 /**
  * Lets go of the cell the keys hold, and says so: nothing is ringed, named whole or lit.
- * With no cell held it lets go of the network held, a layer a press.
+ * With no cell held it lets go of the network held, a layer a press, and says it did.
  */
-function letGo(): void {
+function letGo(): boolean {
   if (cursor === null && network !== null) {
     dropNetwork();
-    return;
+    return true;
   }
   [cursor, last, note] = [null, undefined, LET_GO];
   draw();
+  return false;
 }
 
 /** Steps back out of the cell that is open. */
@@ -415,9 +419,13 @@ hearKeys(keys, {
 map.addEventListener("click", (event) => {
   const id = markAt(event.target);
   // A press on a mark goes in to it, or back out of the one open; one on open ground shuts
-  // what is open, and with nothing open lets go of the cell the keys hold.
+  // what is open, and with nothing open lets go of the cell the keys hold, then of the
+  // network. That last clears and leaves the view as it is, so its press is half of no
+  // double press: a step closer as well is more than a press that clears asks.
   if (id === undefined && open === null) {
-    letGo();
+    if (letGo()) {
+      hands.spent();
+    }
   } else {
     openCell(id === undefined || id === open ? null : id);
   }

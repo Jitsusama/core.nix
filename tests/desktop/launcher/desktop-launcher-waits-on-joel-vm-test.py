@@ -237,33 +237,34 @@ def test_super_tab_finds_a_pi_window_by_its_work_and_puts_one_waiting_next(
     desktop.close(between)
 
 
-def test_the_launchers_agents_list_the_sessions_from_the_moment_the_shell_starts(
+def test_the_launchers_agents_count_the_sessions_from_the_moment_the_shell_starts(
     desktop: Desktop,
 ) -> None:
-    """The launcher's Agents lists the sessions from the moment the shell starts."""
+    """The launcher's Agents counts the sessions from the moment the shell starts."""
     machine = desktop.machine
     desktop.pi_session()
 
-    def sessions() -> list[str]:
-        """Say what Agents lists of the sessions, as the launcher's catalogue has it."""
-        listed = json.loads(machine.succeed(desktop.in_session("qs ipc call launcher list")))
-        return [
-            entry["words"]
-            for entry in listed
-            if entry["in"] == "Agents" and entry["kind"] == "action" and "says" in entry
-        ]
+    def counted() -> str:
+        """Say what Agents says of its cells, as the launcher's catalogue has it.
 
-    # TESTQA's session, named by its quest as its record says it.
-    named = "A quest of its own & whole"
-    retry(lambda _: named in sessions(), timeout=dt.timedelta(seconds=30))
-    # A switch restarts the shell; the first list it gives already holds
-    # the session, never an empty Agents while it reads the folder.
+        Its list holds Agents' parts, which its daemon serves, and no session: Agents' own
+        row says how many of its cells are moving, of how many.
+        """
+        listed = json.loads(machine.succeed(desktop.in_session("qs ipc call launcher list")))
+        said = [entry.get("says", "") for entry in listed if entry["id"] == "collection:agents"]
+        return str(said[0]) if said else ""
+
+    # TESTQA's session, working, is a cell that's moving.
+    moving = re.compile(r"[1-9]\d* of [1-9]\d* moving\b")
+    retry(lambda _: moving.search(counted()) is not None, timeout=dt.timedelta(seconds=30))
+    # A switch restarts the shell; the first list it gives already counts
+    # the session, never an empty Agents while it asks its daemon.
     desktop.as_account("systemctl --user restart quickshell")
     machine.wait_until_succeeds(
         desktop.in_session("qs ipc call launcher list"), timeout=dt.timedelta(seconds=60)
     )
-    first = sessions()
-    assert named in first, first
+    first = counted()
+    assert moving.search(first) is not None, first
 
 
 def window_gone(desktop: Desktop, title: str) -> None:
@@ -308,13 +309,21 @@ def session_gone_after_closing(desktop: Desktop, address: str, title: str) -> No
         session_gone(desktop, address, title)
 
 
+# What home's row for Agents reads: how many answers he hasn't read, where any waits, then how
+# many of its cells are moving, of how many, and what they spent today, where that's known.
+HOME_SAYS = (
+    r"Agents \u00b7 (?:\d+ answers? \u00b7 )?\d+ of \d+ moving"
+    r"(?: \u00b7 \S+ today)?(?: \u00b7 session)?"
+)
+
+
 def test_the_launchers_home_says_how_its_sessions_stand_rather_than_naming_them(
     desktop: Desktop,
 ) -> None:
     """The launcher's home says how its sessions stand together, never their names.
 
-    "1 working" at its right and nothing after its name, as "1 needs you \u00b7 3 working \u00b7
-    $214 today" would, however long a quest's name is (VKCF3Z, 2026-11-07, dae7fb67).
+    "1 of 2 moving" at its right and nothing after its name, as "1 answer \u00b7 3 of 5 moving
+    \u00b7 $214 today" would, however long a quest's name is (VKCF3Z, 2026-11-07, dae7fb67).
     """
     desktop.pi_session()
     # A session whose quest's name is longer than home's row has room for,
@@ -330,8 +339,7 @@ def test_the_launchers_home_says_how_its_sessions_stand_rather_than_naming_them(
         desktop.launcher_ready()
         desktop.launcher_until(
             lambda shown: any(
-                thing["is"] == "collection:agents"
-                and re.fullmatch(r"Agents \u00b7 \d+ working(?: \u00b7 \S+ today)?", thing["reads"])
+                thing["is"] == "collection:agents" and re.fullmatch(HOME_SAYS, thing["reads"])
                 for thing in shown["things"]
             )
         )
@@ -340,11 +348,39 @@ def test_the_launchers_home_says_how_its_sessions_stand_rather_than_naming_them(
         session_gone_after_closing(desktop, "TESTQC", long)
 
 
+def into_this_machines_cells(desktop: Desktop) -> None:
+    """Open Agents and step into the cells this machine holds, by its page's Cells.
+
+    Agents lists its parts alone, and what typing finds there is its daemon's answer, asked
+    once. A machine's Cells is watched while it's shown and holds each of its cells however
+    it stands, so it's where a cell's row is seen to change under him.
+    """
+    desktop.in_agents()
+    desktop.down_to("Machines")
+    desktop.step_in()
+    # The one machine, this one, leads Machines, named as the node names it.
+    desktop.launcher_until(
+        lambda shown: (
+            shown["held"] == ["agents", "Machines"]
+            and str((shown["selected"] or {}).get("is", "")).startswith("machine:")
+        )
+    )
+    here = desktop.showing()["selected"]["name"]
+    desktop.follow()
+    desktop.launcher_until(
+        lambda shown: (
+            shown["held"] == ["agents", "Machines", here]
+            and (shown["selected"] or {}).get("name") == "Cells"
+        )
+    )
+    desktop.step_in()
+    desktop.launcher_until(lambda shown: shown["held"] == ["agents", "Machines", here, "Cells"])
+
+
 def test_the_launchers_agents_hold_still_as_one_changes_the_selection_on_its_row(
     desktop: Desktop,
 ) -> None:
     """The launcher's agents hold still as one changes, the selection on its row."""
-    machine = desktop.machine
     desktop.pi_session()
     # A second session in a window of its own, with its own presence. Its
     # label is the shape pi gives one now, the quest's short name and no
@@ -356,36 +392,31 @@ def test_the_launchers_agents_hold_still_as_one_changes_the_selection_on_its_row
         """Replace a session's presence with this, by rename, as pi does."""
         desktop.presence_says(said, address)
 
+    both = {"Another", "A quest of its own & whole"}
+
     # Its session goes and TESTQA stops wanting Joel however this ends: left, either would
     # wait on Joel in the cases after it, hiding this one's failure behind theirs.
     try:
         present("TESTQB", {"addresses": ["TESTQB"], "busy": True})
-        desktop.as_account("qs ipc call launcher toggle")
-        desktop.launcher_ready()
-        desktop.type_in("agents")
-        desktop.launcher_until(lambda shown: (shown["selected"] or {}).get("name") == "Agents")
-        machine.send_key("ret")
         # The window titled the new way is its session, named by its title, once the agents
         # daemon has heard of it from the node, which is after the window opens.
-        desktop.launcher_until(
-            lambda shown: shown["held"] == ["agents"] and "Another" in shown["rows"]
-        )
+        into_this_machines_cells(desktop)
+        desktop.launcher_until(lambda shown: both <= set(shown["rows"]))
         # The later of the two, which would go first once it wants Joel.
-        both = {"Another", "A quest of its own & whole"}
         later = [row for row in desktop.showing()["rows"] if row in both][-1]
         desktop.down_to(later)
-        # Its address leads its drawer's eyebrow, since the row says only how
-        # it stands and what it spent.
+        # Its row is its cell's, which is what says its address, since the row says only
+        # how it stands.
         desktop.launcher_until(
             lambda shown: (
                 (shown["selected"] or {}).get("name") == later
-                and shown["drawer"]["eyebrow"].split(" \u00b7 ")[0] in {"TESTQA", "TESTQB"}
+                and shown["selected"]["is"] in {"cell:TESTQA", "cell:TESTQB"}
             )
         )
         shown = desktop.showing()
         order = shown["rows"]
         chosen = shown["selected"]["name"]
-        address = shown["drawer"]["eyebrow"].split(" \u00b7 ")[0]
+        address = str(shown["selected"]["is"]).removeprefix("cell:")
         stays = "TESTQA" if address == "TESTQB" else "TESTQB"
         # It comes to want Joel, a want older than the shell so no notice
         # takes the screen, and the other stops working.
@@ -401,13 +432,16 @@ def test_the_launchers_agents_hold_still_as_one_changes_the_selection_on_its_row
         desktop.launcher_until(
             lambda shown: (
                 "needs you" in (shown["selected"] or {}).get("side", "")
-                and any("listening" in thing["reads"] for thing in shown["things"])
+                and any("quiet" in thing["reads"] for thing in shown["things"])
             )
         )
         # Said in place: the same rows in the same order, the selection
         # still on its row.
         shown = desktop.showing()
-        assert shown["rows"] == order, "the agents moved under the selection"
+        # What's new comes after them, as the fold of those at rest does once one is quiet.
+        assert shown["rows"][: len(order)] == order, (
+            f"the agents moved under the selection, from {order} to {shown['rows']}"
+        )
         assert shown["selected"]["name"] == chosen, "the selection left its row"
     finally:
         try:
@@ -422,26 +456,18 @@ def test_where_an_agents_title_is_cut_holds_still_as_its_side_changes(desktop: D
     long = "\u03c0 - Bootstrap the Lighthouse to Replace Every Other Machine on the Desk - tree"
 
     def holds_still() -> None:
-        """Open Agents on the long session and see its title's cut hold as its side shortens."""
-        machine = desktop.machine
+        """List the long session's cell and see its title's cut hold as its side shortens."""
 
-        # Agents is looked at until the agents daemon serves the session wanting Joel, then
-        # opened afresh, since a row coming while a place is open joins at its foot, below
-        # what's drawn, so the order he's reading holds.
+        # Its cell's row among this machine's cells says it wants Joel once the agents
+        # daemon has heard so.
         def served(shown: Json) -> bool:
-            return shown["held"] == ["agents"] and any(
-                thing["is"] == "agent:TESTQC" and "needs you" in thing["reads"]
+            return any(
+                thing["is"] == "cell:TESTQC" and "needs you" in thing["reads"]
                 for thing in shown["things"]
             )
 
-        for _ in range(2):
-            desktop.launcher_left_closed()
-            desktop.as_account("qs ipc call launcher toggle")
-            desktop.launcher_ready()
-            desktop.type_in("agents")
-            desktop.launcher_until(lambda shown: (shown["selected"] or {}).get("name") == "Agents")
-            machine.send_key("ret")
-            desktop.launcher_until(served)
+        into_this_machines_cells(desktop)
+        desktop.launcher_until(served)
 
         def its_row(says: str) -> Json | None:
             """Give the long session's row as it's drawn at rest, once its right says this.
@@ -462,16 +488,16 @@ def test_where_an_agents_title_is_cut_holds_still_as_its_side_changes(desktop: D
         retry(lambda _: its_row("needs you") is not None, timeout=READ_ON_TWICE)
         before = name_of(cast("Json", its_row("needs you")))
         assert before["cut"], f"the title wasn't cut, so its cut can't be seen to hold: {before}"
-        # It goes back to work: "needs you" becomes the shorter "working", and
+        # It goes back to work: "needs you" and how long becomes the shorter "moving", and
         # the title is cut where it was rather than reaching one letter on:
         # its room holds, whether it's cut by an ellipsis or, selected, reads
         # on inside it.
         desktop.presence_says({"addresses": ["TESTQC"], "busy": True}, "TESTQC")
-        retry(lambda _: its_row("working") is not None, timeout=READ_ON_TWICE)
-        after = name_of(cast("Json", its_row("working")))
+        retry(lambda _: its_row("moving") is not None, timeout=READ_ON_TWICE)
+        after = name_of(cast("Json", its_row("moving")))
         assert after["room"] == before["room"], (
             f"the title's room went from {before['room']} to {after['room']}:"
-            f" {its_row('working')}, before {before}"
+            f" {its_row('moving')}, before {before}"
         )
 
     desktop.pi_window("TESTQC", long)

@@ -145,14 +145,16 @@ fn each_known_app_is_asked_after_and_those_found_kept_in_order() {
     let asked = Mutex::new(Vec::new());
     let sweep = found(&ids, Instant::now() + AMPLE, |id| {
         asked.lock().expect("held").push(id.to_owned());
-        Ok(["3", "7"]
+        // In two shares, the first holding 4 and the second 1, so they're
+        // found 4 first and only the sort puts them back in order.
+        Ok(["1", "4"]
             .contains(&id)
             .then(|| app(id, &format!("App {id}"), false, false)))
     });
     let names: Vec<&str> = sweep.apps.iter().map(|app| app.name.as_str()).collect();
     assert_eq!(
         (names, sweep.missing),
-        (vec!["App 3", "App 7"], 8),
+        (vec!["App 1", "App 4"], 8),
         "the apps found aren't in order, or the rest aren't missing"
     );
     assert_eq!(
@@ -649,13 +651,15 @@ fn a_failing_look_says_no_app_keeps_the_last_and_is_said_once() {
 fn a_failed_look_at_a_tv_owning_to_no_app_spends_none_of_its_sweeps_but_leftovers_count() {
     // Saying it has none, its count is when it's next swept; holding
     // only a cut-short sweep's asks to make again, its count is when
-    // every app is asked again, which failing asks mustn't put off.
-    for (installed, count) in [(Vec::new(), 3), (vec!["a".to_owned()], 4)] {
+    // every app is asked again, which failing asks mustn't put off,
+    // save a look at a doubling, which would spend that sweep.
+    let leftover = || vec!["a".to_owned()];
+    for (installed, since, count) in [(Vec::new(), 3, 3), (leftover(), 3, 3), (leftover(), 4, 5)] {
         let mut screens = Screens::default();
         let none = |_: IpAddr, _: &Screen| -> Result<Screen, String> {
             Ok(Screen {
                 installed: Some(installed.clone()),
-                since_swept: 3,
+                since_swept: since,
                 ..Screen::default()
             })
         };
@@ -663,8 +667,8 @@ fn a_failed_look_at_a_tv_owning_to_no_app_spends_none_of_its_sweeps_but_leftover
         let failing =
             |_: IpAddr, _: &Screen| -> Result<Screen, String> { Err("timed out".to_owned()) };
         screens.look(&mut [on()], false, failing);
-        // Counted with none, the look at 4 would be spent, and the TV
-        // not swept again until 8.
+        // Counted at 3, the look at 4 would be spent, and the TV not
+        // swept again until 8.
         assert_eq!(
             screens
                 .shown
@@ -672,7 +676,7 @@ fn a_failed_look_at_a_tv_owning_to_no_app_spends_none_of_its_sweeps_but_leftover
                 .map(|last| last.since_swept)
                 .collect::<Vec<_>>(),
             [count],
-            "a failed look at a TV holding {installed:?} was counted otherwise"
+            "a failed look at a TV holding {installed:?} at {since} was counted otherwise"
         );
     }
 }

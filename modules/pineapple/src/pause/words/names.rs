@@ -1,13 +1,14 @@
 //! A name as a line says it beside words of its own: one rule for a
 //! machine's and a realm's on a give's lines, on the line of a
 //! machine left out, on the lines of one a press is unsure of and
-//! of one let go, in the list of stops and in a typed resume. A
+//! of one let go, on the one line told of a stop on everything or
+//! its undo, in the list of stops and in a typed resume. A
 //! stop's own name is under it on the left-out line and on a
-//! give's line that names words to type, and said by [`one_line`]
-//! on the others. A machine of no name stands as empty quotes
-//! under its mark on those two, and is said in words ([`machine`])
-//! on the others. Each line not named here still says a name by
-//! [`one_line`] alone.
+//! give's line that names words to type, and on no other. A
+//! machine of no name stands as empty quotes under its mark on
+//! those two, and is said in words ([`machine`]) on the others.
+//! No other line is under it: each says a name as its own doc
+//! gives, Joel's row among them.
 
 use super::{SAID_MOST, closed, cut, one_line, typed};
 
@@ -23,8 +24,22 @@ pub(in crate::pause) fn machine(name: &str) -> String {
     }
 }
 
-/// What a machine of whose name nothing is drawn is said as.
-const NAMELESS: &str = "a machine with no name to go by";
+/// `said`, where it says a machine of whose name nothing is drawn
+/// ([`machine`]), as `several` such that are said alike: by their
+/// number, since a count after those words would say one machine
+/// and then several named, with what follows them, a realm in its
+/// brackets, as it was. Nothing where `said` names a machine: no
+/// name is said as those words are, one of more than a word
+/// standing in quotes.
+pub(in crate::pause) fn nameless(said: &str, several: usize) -> Option<String> {
+    let after = said.strip_prefix(NAMELESS)?;
+    Some(format!("{several} machines with no usable name{after}"))
+}
+
+/// What a machine of whose name nothing is drawn is said as: words
+/// that end on a noun, so they read as one thing ahead of a line's
+/// own `go without` or `the stop`.
+const NAMELESS: &str = "a machine with no usable name";
 
 /// What marks a name the line shows other than as it is.
 const NOT: &str = "(not to the letter)";
@@ -35,8 +50,11 @@ const NOT: &str = "(not to the letter)";
 /// misreads ([`whole`]), is marked so too.
 const PERHAPS: &str = "(perhaps not to the letter)";
 
-/// What a name of ASCII can't hold and be typed from a line: a
-/// backslash, a single quote and a backtick ([`whole`]).
+/// What a name of ASCII can't hold and be whole, so no words to
+/// type are taken from one that does ([`whole`]): a backslash,
+/// which one shell reads inside quotes as an escape, and a single
+/// quote and a backtick, which each shell reads rightly there and
+/// an eye may not.
 const UNTYPED: &str = "\\'`";
 
 /// `word` as a line shows a name: plain and on one line, each run of

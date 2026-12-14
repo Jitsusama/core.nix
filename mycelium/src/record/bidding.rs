@@ -1,0 +1,110 @@
+//! What a person bids of a post in their name on a change, as a node
+//! keeps it.
+
+use jiff::Timestamp;
+use serde::{Deserialize, Deserializer, Serialize, de};
+
+/// The most letters of the change a bidding is on. A longer one is no
+/// bidding: it is half of the key, and one cut would stand for another
+/// change that begins the same.
+const CHANGE_MOST: usize = 300;
+
+/// The most letters of the person who bids, the other half of the key,
+/// refused past it as a change is.
+const PERSON_MOST: usize = 100;
+
+/// The most letters of a word a bidding says of how it was made. A word
+/// is kept as said, known here or not, so a writer newer than this node
+/// loses no bidding; a longer one is no word.
+const WORD_MOST: usize = 64;
+
+/// What a person bids of a post in their name on one change. It bears
+/// no session: a review done for them is posted, held or dropped by
+/// it on whichever machine holds the review, and after the session that
+/// did it has gone.
+///
+/// One that can't be read whole is none, and so is one that says more
+/// than this node reads. A reader that took what it could would post
+/// where the person bid a thing this node doesn't know, where a newer
+/// writer narrowed the bidding, or by one no surface was proved for.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Bidding {
+    /// The change bid on: its page, or its label where its host gives
+    /// none. Never empty, and at most [`CHANGE_MOST`] letters.
+    #[serde(deserialize_with = "change")]
+    pub change: String,
+    /// Who bids. Never empty, and at most [`PERSON_MOST`] letters.
+    #[serde(deserialize_with = "person")]
+    pub person: String,
+    /// What they bid of a post there.
+    pub mode: Mode,
+    /// What made it, in its writer's word, such as `press` for a press
+    /// of theirs.
+    #[serde(deserialize_with = "word")]
+    pub by: String,
+    /// The surface of theirs it was made at, as the node that took it
+    /// proved. A bidding that names none is none: the person's own
+    /// login proves nothing, since each of their sessions runs under it.
+    #[serde(deserialize_with = "word")]
+    pub surface: String,
+    /// When they bid it.
+    pub at: Timestamp,
+}
+
+/// What a person bids of a post in their name on a change.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Mode {
+    /// It goes.
+    Post,
+    /// The review is done whole and held for one press of theirs.
+    Show,
+    /// Not this one. It is how an earlier bidding is taken back too.
+    Decline,
+}
+
+impl Bidding {
+    /// The change and the person it is kept by: a node holds one
+    /// bidding of a person on a change.
+    #[must_use]
+    pub fn key(&self) -> (&str, &str) {
+        (&self.change, &self.person)
+    }
+
+    /// Whether this one takes the place of `held`, a bidding by the same
+    /// key: only where it was bid later. One bid at the same instant or
+    /// earlier writes over nothing, so copies that reach a node in any
+    /// order leave it holding the same one.
+    #[must_use]
+    pub fn replaces(&self, held: &Self) -> bool {
+        self.at > held.at
+    }
+}
+
+/// The change a bidding is on, where it is 1 to [`CHANGE_MOST`] letters.
+fn change<'de, D: Deserializer<'de>>(said: D) -> Result<String, D::Error> {
+    within(String::deserialize(said)?, CHANGE_MOST, "change")
+}
+
+/// Who bids, where it is 1 to [`PERSON_MOST`] letters.
+fn person<'de, D: Deserializer<'de>>(said: D) -> Result<String, D::Error> {
+    within(String::deserialize(said)?, PERSON_MOST, "person")
+}
+
+/// A word of how a bidding was made, where it is 1 to [`WORD_MOST`]
+/// letters.
+fn word<'de, D: Deserializer<'de>>(said: D) -> Result<String, D::Error> {
+    within(String::deserialize(said)?, WORD_MOST, "word")
+}
+
+/// `said`, where it is 1 to `most` letters; refused, as a bidding's
+/// `what`, where it is empty or longer.
+fn within<E: de::Error>(said: String, most: usize, what: &str) -> Result<String, E> {
+    if said.is_empty() || said.chars().count() > most {
+        return Err(E::custom(format_args!(
+            "a bidding's {what} is 1 to {most} letters"
+        )));
+    }
+    Ok(said)
+}

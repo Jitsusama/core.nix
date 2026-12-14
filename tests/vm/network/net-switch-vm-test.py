@@ -3,8 +3,9 @@
 net-switch.nix, beside this, runs this through pytest inside the driver (tests/lib/vm_pytest.py),
 and its opening comment says what stands in for the switch. The tests run in order: the reader
 first meets no credential, then one is written, as ISXEG8 writes the real one, and the reader
-is started again. The password is the test's own, given as the `values` fixture, so every test
-looks for the same one.
+is started again; last, the stand-in takes another hardware address, as a box on another
+network holding the switch's address would answer from. The password is the test's own,
+given as the `values` fixture, so every test looks for the same one.
 """
 
 from __future__ import annotations
@@ -24,6 +25,15 @@ if TYPE_CHECKING:
 READING = timedelta(minutes=1)
 REPORT = "/run/net-switch/report.json"
 CREDENTIAL = "/etc/credstore.encrypted/switch-password"
+# The hardware address the switch first served its status from, in the reader's state folder.
+KEPT = "/var/lib/net-switch/hardware-address"
+# The hardware address of a box that isn't the switch.
+ANOTHER = "02:00:00:00:00:99"
+
+
+def hardware_address(switch: BaseMachine) -> str:
+    """Give the hardware address the stand-in switch answers from on the test's network."""
+    return switch.succeed("cat /sys/class/net/eth1/address").strip()
 
 
 @pytest.fixture(scope="module")
@@ -77,6 +87,8 @@ def test_with_the_credential_it_signs_in_once_and_reads_every_port(
     ports = read["status"]["ports"]
     assert [port["port"] for port in ports] == list(range(1, 9)), read
     assert sign_ins(machines, values) == 1
+    kept = reader.succeed(f"cat {KEPT}").strip()
+    assert kept == hardware_address(machines["switch"]), kept
 
 
 def test_joels_account_reads_the_report_but_not_the_password(reader: BaseMachine) -> None:
@@ -96,3 +108,25 @@ def test_the_password_is_in_no_report_or_journal_line(
     password = shlex.quote(values["password"])
     reader.fail(f"grep -rF {password} /run/net-switch")
     reader.fail(f"journalctl -b --no-pager -o cat | grep -F {password}")
+
+
+def test_another_box_at_the_switchs_address_is_never_sent_the_password(
+    reader: BaseMachine, machines: dict[str, BaseMachine], values: dict[str, Any]
+) -> None:
+    """A box at the switch's address, answering from another hardware address, gets no sign-in."""
+    switch = machines["switch"]
+    kept = hardware_address(switch)
+    # Started again, the stand-in has forgotten the reader's session and counts afresh.
+    switch.succeed(
+        "ip link set eth1 down",
+        f"ip link set eth1 address {ANOTHER}",
+        "ip link set eth1 up",
+        "systemctl restart switch-stand-in.service",
+    )
+    switch.wait_for_open_port(80, "switch")
+    reader.succeed("ip neigh flush dev eth1", f"rm -f {REPORT}", "systemctl restart net-switch")
+    read = report(reader, "unreachable")
+    assert read["reason"] == (
+        f"its address answers from {ANOTHER}, not the switch's {kept}, so its password wasn't sent"
+    ), read
+    assert sign_ins(machines, values) == 0

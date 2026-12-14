@@ -1,9 +1,10 @@
 //! What the rent reading says and writes at its edges: a clock that
 //! moves between passes, a kept sample that doesn't read, a pass let
-//! take nothing, a file cut to where its reading stopped, and hours
-//! that can't be summed.
+//! take nothing, a file cut to where its reading stopped, hours that
+//! can't be summed, and the count of lines unread with the keys a
+//! history before this one holds.
 
-use super::odd_tests::{a_line, lines, month};
+use super::odd_tests::{a_line, lines, lines_unread, month};
 use super::tests::{NOW, add, line, renting_at, round};
 use super::*;
 use crate::rent::tests::{machine, sample};
@@ -403,7 +404,8 @@ fn a_kept_last_sample_that_does_not_read_is_said_and_marks_nothing() {
                    sample read takes its place, and a file read from its start is counted again.";
         let none = "No sample has been read yet, so nothing is counted.";
         let says = |note: &str| rent.notes.iter().any(|said| said == note);
-        (says(odd), says(none))
+        let figures = (rent.rate, rent.hours.len(), round(rent.month));
+        (says(odd), says(none), rent.seen.is_empty(), figures)
     };
     let (no_sample, no_stamp) = (said("no sample"), said(&kept.to_string()));
     std::fs::write(&renting.samples, lines(&[70.0, 55.0])).expect("the samples are written anew");
@@ -411,8 +413,16 @@ fn a_kept_last_sample_that_does_not_read_is_said_and_marks_nothing() {
     let gained = round(month(&history, &renting) - before);
     assert_eq!(
         (counted, no_sample, no_stamp, again, gained),
-        (Ok(2), (true, false), (true, false), Ok(1), 0.875),
-        "a kept last sample that didn't read wasn't said as that, or marked what was counted"
+        (
+            Ok(2),
+            (true, false, true, (None, 20, 1.75)),
+            (true, false, true, (None, 20, 1.75)),
+            Ok(1),
+            0.875
+        ),
+        "a kept last sample that didn't read wasn't said as that, said when a sample was \
+         seen, said a rate now, dropped its hours or what they had counted, or marked \
+         what was counted"
     );
 }
 
@@ -459,5 +469,281 @@ fn a_file_cut_to_where_its_reading_stopped_is_written_of_once() {
         (said, cut - begun, after - cut, history.meta(ANEW)),
         (vec![Ok(0), Ok(0), Ok(0)], 1, 0, Some(a_line().to_string())),
         "a file cut to where its reading stopped wasn't written of once, to its length"
+    );
+}
+
+// The count of lines that didn't read is of the file as it stands, so
+// it goes with a file emptied and with one taken away, where it stood
+// on from a file no longer there.
+#[test]
+fn the_count_of_lines_unread_goes_with_a_file_emptied_or_gone() {
+    let dir = tempfile::tempdir().expect("a folder is made");
+    let renting = renting_at(&dir.path().join("samples.jsonl"));
+    let (history, zone) = (History::memory(), Zone::utc());
+    let said = || {
+        let rent = pass(&history, Some(&renting), &zone, NOW).expect("rent is said");
+        rent.notes.contains(&lines_unread(1))
+    };
+    add(&renting.samples, b"not a sample\n");
+    let first = (said(), history.meta("rent_unread"));
+    std::fs::write(&renting.samples, "").expect("the samples are emptied");
+    let emptied = said();
+    add(&renting.samples, b"not a sample\n");
+    let again = said();
+    std::fs::remove_file(&renting.samples).expect("the samples are taken away");
+    assert_eq!(
+        (first, emptied, again, said()),
+        ((true, Some("1".to_owned())), false, true, false),
+        "the count of lines that didn't read wasn't kept as its figure, or outlived a file \
+         emptied or gone"
+    );
+}
+
+/// The last sample kept over [`older_file`], as the watch wrote it when
+/// this was written (14 December 2026): the list read at 14:05, of ours
+/// alone, a machine's disk bearing an empty name.
+const OLDER_LAST: &str = concat!(
+    r#"{"at":"2026-10-14T14:05:00Z","machines":[{"name":"rent-pur3w9-1796490109","#,
+    r#""state":"RUNNING","shape":"big","made":"2026-10-01T05:00:00.250-07:00","#,
+    r#""disks":[{"name":"","kind":"fast","gb":1000.0}]}],"#,
+    r#""unattached":[{"name":"rent-loose","kind":"slow","gb":5000.0}]}"#
+);
+
+/// The seven keys a history holds of the samples file, by their
+/// letters and never by the constants, with what the watch wrote under
+/// each, when this was written, over [`older_file`] read at NOW and
+/// then under a clock gone back fifty minutes, which meets the last
+/// sample ahead: the sample as a line, the bytes read (two lines of
+/// 259 and one of 13), the hex of how the last line read opens and the
+/// byte it begins at, the length the file had as its reading began,
+/// the lines unread, and the last sample's stamp with what the clock
+/// read as it was met ahead. They are what a machine's history holds
+/// now, so a build that writes otherwise has stopped reading it.
+const OLDER: [(&str, &str); 7] = [
+    ("rent_last", OLDER_LAST),
+    ("rent_read", "531"),
+    ("rent_read_line", "6e6f7420612073616d706c650a"),
+    ("rent_read_line_at", "518"),
+    ("rent_read_anew", "531"),
+    ("rent_unread", "1"),
+    (
+        "rent_ahead_met",
+        "2026-10-14T14:05:00Z 2026-10-14T13:40:00Z",
+    ),
+];
+
+/// The samples file the keys of [`OLDER`] are of: two samples a
+/// quarter of an hour apart and a line that doesn't read. Its bytes
+/// are of [`OLDER_LAST`]'s letters and not of what this build writes
+/// a sample as, so the figures of [`OLDER`] hold whatever a sample is
+/// written as later.
+fn older_file(renting: &Renting) {
+    let first = OLDER_LAST.replacen("T14:05:00Z", "T13:50:00Z", 1);
+    let file = format!("{first}\n{OLDER_LAST}\nnot a sample\n");
+    add(&renting.samples, file.as_bytes());
+}
+
+/// A history seeded with [`OLDER`] by its letters, as a watch before
+/// this one left it, but for three: its count of lines unread is
+/// five, the length its reading from the start began at is one the
+/// file has since been cut under, and its last line read opens as
+/// `opening` says. The key `without` is left out, as it is to a watch
+/// that looks for it under other letters.
+fn older(without: &str, opening: &str) -> History {
+    let history = History::memory();
+    let other = [
+        ("rent_unread", "5"),
+        ("rent_read_anew", "100000"),
+        ("rent_read_line", opening),
+    ];
+    let seeded = OLDER.iter().chain(&other);
+    for (key, value) in seeded.filter(|(key, _)| *key != without) {
+        history.set_meta(key, value).expect("the key is seeded");
+    }
+    history
+}
+
+/// What `history` says over [`older_file`] grown by a sample and a
+/// line unread, under a clock gone back an hour, and then by one more
+/// sample with the clock right again: the notes of each pass, the
+/// month's rent after both, and the meeting it is left holding.
+fn passed_on(history: &History) -> (Vec<String>, Vec<String>, f64, Option<String>) {
+    let dir = tempfile::tempdir().expect("a folder is made");
+    let renting = renting_at(&dir.path().join("samples.jsonl"));
+    let zone = Zone::utc();
+    older_file(&renting);
+    add(&renting.samples, line(70.0, "RUNNING").as_bytes());
+    add(&renting.samples, b"not a sample\n");
+    let back = pass(history, Some(&renting), &zone, NOW - 3600.0).expect("rent is said");
+    add(&renting.samples, line(10.0, "RUNNING").as_bytes());
+    let right = pass(history, Some(&renting), &zone, NOW).expect("rent is said");
+    let met = history.meta("rent_ahead_met");
+    (back.notes, right.notes, round(right.month), met)
+}
+
+// What this build keeps under each of the seven keys is, letter for
+// letter and figure for figure, what a watch before this one kept:
+// held against literals, since a history this build wrote and read
+// back would pass whatever a key was renamed to or its value reshaped
+// as, where a history a machine already holds would stop reading. The
+// literals are what machines hold: a build that fails this is mended,
+// and [`OLDER`] is never edited to match it, only joined by a second
+// set, dated, once machines hold that too. The keys the history holds
+// of rent are those seven and no other, so one this build adds is met
+// here too.
+#[test]
+fn this_watch_keeps_its_keys_as_a_watch_before_it_did() {
+    let dir = tempfile::tempdir().expect("a folder is made");
+    let renting = renting_at(&dir.path().join("samples.jsonl"));
+    let (history, zone) = (History::memory(), Zone::utc());
+    older_file(&renting);
+    for now in [NOW, NOW - 3000.0] {
+        pass(&history, Some(&renting), &zone, now).expect("rent is said");
+    }
+    let wrote: Vec<(&str, Option<String>)> = OLDER
+        .iter()
+        .map(|(key, _)| (*key, history.meta(key)))
+        .collect();
+    let before: Vec<(&str, Option<String>)> = OLDER
+        .iter()
+        .map(|(key, value)| (*key, Some((*value).to_owned())))
+        .collect();
+    assert_eq!(
+        wrote, before,
+        "a history kept over two samples, a line unread and a clock gone back doesn't \
+         hold each key by the letters, or in the shape, a watch before this one kept: \
+         mend the build, and never edit the literals to match it"
+    );
+    let rents = "SELECT key FROM meta WHERE key LIKE 'rent%' ORDER BY key";
+    let mut rents = history.db.prepare(rents).expect("the keys are asked for");
+    let held = rents.query_map([], |row| row.get::<_, String>(0));
+    let held: Vec<String> = held
+        .expect("the keys are read")
+        .filter_map(Result::ok)
+        .collect();
+    let mut named: Vec<&str> = OLDER.iter().map(|(key, _)| *key).collect();
+    named.sort_unstable();
+    assert_eq!(
+        held, named,
+        "the history holds a key of rent a watch before this one didn't keep, or lacks \
+         one it did"
+    );
+}
+
+// What a history kept by a watch before this one holds is read by this
+// one under the same letters, so no key is to move: one moved begins
+// the file again and counts its spans twice, or forgets what was
+// counted. A history is seeded with the seven as literals and passes
+// over the file grown by a sample and a line unread, under a clock
+// gone back an hour. The ahead note then says the seeded last sample's
+// stamp and the seeded meeting's clock, which only that sample, that
+// meeting and the length its reading began at, each read by its
+// letters, leave standing: without the length the mark is let go and
+// the sample read takes the last one's place. The count goes on from
+// five to six, which the count, the bytes read and where the last
+// line began give: a file begun again under that clock counts four,
+// its two samples ahead among them. With the clock right again and
+// one more sample, the one span since the last sample kept is counted
+// and nothing before it again, and the meeting is forgotten. Each key
+// is then left out in turn, and each time something a pass says moves:
+// so none of them is seeded for show. Seeded as opening otherwise, the
+// last line read is no longer the file's, and the file is begun again,
+// four lines unread where six.
+#[test]
+fn a_history_kept_before_this_one_is_read_by_the_letters_of_its_keys() {
+    let opening = OLDER[2].1;
+    let whole = passed_on(&older("", opening));
+    let met = "The last sample counted is stamped 2026-10-14T14:05:00Z, ahead of the clock, \
+               which read 2026-10-14T13:40:00Z when that was first seen: nothing is said of \
+               now, and a file read from its start counts nothing older than that stamp.";
+    let says = |notes: &[String], count: u64| notes.contains(&lines_unread(count));
+    assert_eq!(
+        (
+            (whole.0.iter().any(|note| note == met), says(&whole.0, 6)),
+            (whole.2, says(&whole.1, 6)),
+            whole.3.clone()
+        ),
+        ((true, true), (0.875, true), None),
+        "a history seeded by its keys' letters didn't keep its last sample as the mark, \
+         say the meeting it held, carry its count of lines unread on, or count the one \
+         span since once: {whole:?}"
+    );
+    let for_show: Vec<&str> = OLDER
+        .iter()
+        .map(|(key, _)| *key)
+        .filter(|key| passed_on(&older(key, opening)) == whole)
+        .collect();
+    assert_eq!(
+        for_show,
+        Vec::<&str>::new(),
+        "a key left out of the history moved nothing a pass says, so nothing here shows \
+         it read by its letters"
+    );
+    let anew = passed_on(&older("", "00"));
+    assert_eq!(
+        (says(&anew.0, 4), says(&anew.1, 4), anew.2),
+        (true, true, 0.875),
+        "a history whose last line read opens otherwise didn't begin the file again, or \
+         counted what its last sample had: {anew:?}"
+    );
+}
+
+// Where the last line read began is whatever a history holds, as its
+// count is: one kept past the file's end is no place in the file, so
+// the file is read from its start, begun again as the length kept for
+// that says, and what was counted isn't counted again. Only a place
+// past what a seek takes ever failed: one past the end that a seek
+// takes read nothing there, and so began the file again already. So
+// the place here is the most a figure holds, which a seek refuses:
+// sought as it was kept it failed every pass for good, since nothing a
+// pass does writes that key before the seeking.
+#[test]
+fn a_last_line_kept_as_beginning_past_the_file_is_read_from_the_start() {
+    let dir = tempfile::tempdir().expect("a folder is made");
+    let renting = renting_at(&dir.path().join("samples.jsonl"));
+    let history = History::memory();
+    add(&renting.samples, lines(&[70.0, 55.0]).as_bytes());
+    let counted = take(&history, &renting, NOW, MOST);
+    let most = u64::MAX.to_string();
+    history.set_meta(LINE_AT, &most).expect("the place is kept");
+    add(&renting.samples, line(40.0, "RUNNING").as_bytes());
+    let again = take(&history, &renting, NOW, MOST);
+    assert_eq!(
+        (
+            (counted, again, round(month(&history, &renting))),
+            history.meta(ANEW)
+        ),
+        ((Ok(1), Ok(1), 1.75), Some((3 * a_line()).to_string())),
+        "a last line kept as beginning past the file failed the pass, went on from where \
+         its reading stopped and not from the file's start, or what was counted was \
+         counted again"
+    );
+}
+
+// A count of lines unread already at the most a count holds stays
+// there at one more line that doesn't read, where adding to it
+// overflowed: a count kept is whatever a history holds. The watch as
+// built, and its check, run without overflow checks (nixpkgs builds
+// and tests a Rust package as a release unless told otherwise), so
+// there the count wrapped to nothing and the note of lines unread
+// went, unsaid; only a debug build, as `cargo test` makes, failed
+// inside the history's transaction.
+#[test]
+fn a_count_of_lines_unread_at_its_most_stays_there() {
+    let dir = tempfile::tempdir().expect("a folder is made");
+    let renting = renting_at(&dir.path().join("samples.jsonl"));
+    let history = History::memory();
+    add(&renting.samples, lines(&[70.0]).as_bytes());
+    let first = take(&history, &renting, NOW, MOST);
+    let most = u64::MAX.to_string();
+    history
+        .set_meta(LINES_UNREAD, &most)
+        .expect("the count is kept");
+    add(&renting.samples, b"not a sample\n");
+    let second = take(&history, &renting, NOW, MOST);
+    assert_eq!(
+        (first, second, history.meta(LINES_UNREAD)),
+        (Ok(0), Ok(0), Some(most)),
+        "a count of lines unread at its most didn't stay there at one more line unread"
     );
 }
