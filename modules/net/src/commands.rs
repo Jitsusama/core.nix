@@ -130,7 +130,7 @@ fn forget() -> Help {
     .exit(Exit::NotFound, "no device goes by that name or address")
     .exit(
         Exit::Failed,
-        "the pairing couldn't be opened or removed here",
+        "net's key failed, or the pairing couldn't be opened or removed here",
     )
     .exit(
         Exit::Unavailable,

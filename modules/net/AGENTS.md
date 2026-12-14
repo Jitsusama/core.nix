@@ -221,13 +221,15 @@ the service to look at, and eero's devices stay as last read.
   source. Each minute the daemon asks each one eero lists on, at the
   address eero gives, over a session its pairing verifies afresh, and
   reads `/accessories` (`src/homekit/heard.rs`), each step held to 2 s
-  as a modem page is, and the whole of an answer to 6 s, inside a frame
-  as between them, so one that half-answers holds the round no longer
-  than any source. The pairing is opened once while the daemon runs,
-  and again only after the accessory refuses verify's proof, since it
-  may have been paired anew; one merely off keeps it, so the minute
-  doesn't start systemd-creds. One whose file won't open as a pairing
-  isn't tried again until the file changes. A minute eero's record
+  as a modem page is. The deadline of an answer, 6 s, is checked before
+  each read inside a frame as between them, so an answer ends within
+  8 s; a round's read of one thermostat is three answers after a 2 s
+  ask and a 2 s connection, so one that trickles can hold the round
+  about 28 s, inside the minute. The pairing is opened once while its
+  file stays as it was, whatever the accessory answers, so the minute
+  doesn't start systemd-creds, and again once the file changes, as
+  pairing anew changes it. One whose file won't open as a pairing
+  isn't tried again until the file changes either. A minute eero's record
   lists no devices, or an empty list, asks none and forgets none.
   `src/sources/homekit.rs` makes eero's
   device for it a thermostat, its figures in °C whatever its screen
@@ -343,13 +345,18 @@ accessory. `pair` with no code reads it from standard input, prompting
 when a person is there, so the code stays out of the shell's history
 and an agent can pipe it. `forget` removes this machine's pairing on
 the accessory, over a verified session, then the kept pairing. One that
-refuses verify's proof, so no longer knows this machine, or a pairing
-that won't open, is forgotten here anyway, and the answer says to
-disconnect it on the accessory's screen. One that can't be reached, or
-what answers at its address but can't prove it's the accessory, keeps
-the pairing and fails, offering `forget here`, which forgets it here
-alone. A pairing that merely can't be opened now, systemd-creds not
-answering, is never deleted.
+proves itself at verify's M2 and then refuses this machine's proof at
+M4 (`Forgotten`) no longer knows this machine, so it's forgotten here
+too; a pairing that won't open is forgotten here anyway, and the answer
+says to disconnect it on the accessory's screen. An error said before
+M2's proof counts for nothing, since anything at the address can say
+it; M4 is in the clear, so only one on the path could forge it. Every
+other miss keeps the pairing and fails by what kept it: `forget here`,
+which forgets it here alone, is offered where the accessory couldn't be
+asked or refused to forget, asking again where its answer was lost,
+and nothing where what answered couldn't prove itself. A pairing that
+merely can't be opened now, systemd-creds not answering, is never
+deleted.
 They answer `net.paired/1` (`device`, `accessory`), `net.forgotten/1`
 (`device`, `accessory_forgot`, `why_not`) and `net.thermostat/1`
 (`device`, `temperature_c`,
