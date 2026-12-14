@@ -246,6 +246,7 @@ impl Modes {
 mod tests {
     use std::time::Duration;
 
+    use alacritty_terminal::term::TermMode;
     use crossterm::event::Event;
 
     use super::super::tests::{letter, normal, noted, pi};
@@ -582,6 +583,42 @@ mod tests {
             let mut modes = normal();
             pressed(&mut modes, &[letter(waits), letter('o')]);
             assert_eq!(modes.mode, Mode::Normal, "o typed after {waits}");
+        }
+    }
+
+    /// A key that begins typing, pressed before he can have seen
+    /// the line say that the screen ended his selection, was
+    /// pressed for the selection: `o` for its other end, `i` for
+    /// an object. It types nothing and the line says again why;
+    /// half a second after a frame first drew that, it types.
+    #[test]
+    fn a_key_pressed_for_a_selection_he_has_not_seen_go_types_nothing() {
+        let changed = ["the screen changed under what was selected"];
+        let (quiet, gave) = (TermMode::empty(), [Does::Scroll(Move::Bottom)]);
+        for typed in [
+            letter('o'),
+            letter('O'),
+            letter('i'),
+            key(KeyCode::Enter, NONE),
+        ] {
+            let mut modes = normal();
+            pressed(&mut modes, &[letter('v')]);
+            modes.unselected();
+            // No frame has drawn the line's word yet.
+            let did = modes.take(&typed, quiet, Instant::now());
+            assert_eq!(did, [], "{typed:?} with the word undrawn");
+            assert_eq!(modes.mode, Mode::Normal, "{typed:?} got the keys");
+            assert_eq!(noted(&modes), changed, "{typed:?}, word undrawn");
+            // Nor has he read it in the half second after one has.
+            let drawn = Instant::now();
+            modes.drawn(drawn);
+            let soon = drawn + Duration::from_millis(500);
+            assert_eq!(modes.take(&typed, quiet, soon), [], "{typed:?} soon");
+            assert_eq!(noted(&modes), changed, "{typed:?} soon after");
+            // Past that the key is pressed for what it does.
+            let seen = drawn + Duration::from_millis(501);
+            assert_eq!(modes.take(&typed, quiet, seen), gave, "{typed:?} seen");
+            assert_eq!(modes.mode, Mode::Cell, "{typed:?} kept the keys");
         }
     }
 
