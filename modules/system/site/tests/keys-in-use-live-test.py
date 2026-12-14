@@ -62,6 +62,15 @@ def where(page: Page) -> str:
     return page.locator(CURSOR).inner_text()
 
 
+def has_stepped(page: Page, start: str, why: str) -> None:
+    """Expect the cursor off the row `where` said as `start`, saying `why` otherwise.
+
+    The row's words are read as they are shown, as `where` reads them: read as the markup
+    holds them they are never those `where` gave, and a cursor that stayed would pass.
+    """
+    expect(page.locator(CURSOR), why).not_to_have_text(start, use_inner_text=True)
+
+
 def shown(page: Page) -> None:
     """Show the list of keys with "?"."""
     page.keyboard.press("?")
@@ -73,7 +82,7 @@ def test_a_key_of_the_pages_pressed_with_the_list_up_puts_it_away_and_acts(walke
     shown(walked)
     walked.keyboard.press("j")
     is_open(walked, "j left the list of keys up", still=False)
-    expect(walked.locator(CURSOR), "j under the list didn't step").not_to_have_text(start)
+    has_stepped(walked, start, "j under the list didn't step")
     expect(walked.locator(OUTLINE), "the outline lost focus to the list").to_be_focused()
 
 
@@ -146,7 +155,7 @@ def test_the_heads_keys_pressed_again_puts_the_list_away(walked: Page) -> None:
     start = where(walked)
     walked.keyboard.press("j")
     is_open(walked, "j on Keys left the list of keys up", still=False)
-    expect(walked.locator(CURSOR), "j pressed on Keys didn't step").not_to_have_text(start)
+    has_stepped(walked, start, "j pressed on Keys didn't step")
 
 
 @pytest.mark.parametrize("back", WAYS_BACK)
