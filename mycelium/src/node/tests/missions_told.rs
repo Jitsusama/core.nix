@@ -741,11 +741,11 @@ async fn sessions_that_take_turns_leaving_a_full_table_buy_no_line_at_each_turn(
 
 // What a node keeps of sessions that left is bounded as what it
 // keeps of those it holds, at 1,024: past them those told longest
-// ago are forgotten first, whatever their ids, and the one told
-// last is kept though its id is the first. A node says 512 such
-// lines in ten minutes, so more than 1,024 leave inside ten minutes
-// only where some were held back: 512 are told, named to sort last,
-// and 1,024 held back a minute on.
+// ago are forgotten first, of those told at once the first by their
+// ids, and no more than are past 1,024; the one told last is kept
+// though its id is the first. A node says 512 such lines in ten
+// minutes, so more than 1,024 leave inside ten minutes only where
+// some were held back: 512 are told, and 1,023 held back a minute on.
 #[tokio::test(start_paused = true)]
 async fn of_more_than_1024_sessions_that_left_the_one_told_longest_ago_is_forgotten_first() {
     let wave = |n: usize| format!("wave{n:04}");
@@ -763,37 +763,36 @@ async fn of_more_than_1024_sessions_that_left_the_one_told_longest_ago_is_forgot
     }
     assert_eq!(judged(&skiff), [""; 0], "each goes and says nothing");
     tokio::time::advance(TEN_MINUTES / 10).await;
-    for n in 0..1024 {
+    for n in 0..1023 {
         stands(&store, &flood(n), &two_keys());
     }
-    let held = [held_back(1024)];
-    assert_eq!(judged(&skiff), held, "1,024 more are held back a minute on");
-    for n in 0..1024 {
+    let held = [held_back(1023)];
+    assert_eq!(judged(&skiff), held, "1,023 more are held back a minute on");
+    for n in 0..1023 {
         leaves(&store, &flood(n));
     }
-    assert_eq!(judged(&skiff), [""; 0], "and go: 1,536 have left");
-    // One of the 512 told first comes back inside ten minutes of its
-    // line: forgotten, it is one never told of, held back as the
-    // rest and said once the log may be told a line.
-    stands(&store, &wave(0), &two_keys());
-    assert_eq!(judged(&skiff), [""; 0], "back, it is held back");
+    assert_eq!(judged(&skiff), [""; 0], "and go: 1,535 have left");
+    // Of the 512 told at once, the 511 past 1,024 are forgotten, the
+    // first by their ids: the 511th, back, is one never told of, held
+    // back and said once a line may be, and the 512th says nothing.
+    stands(&store, &wave(510), &two_keys());
+    stands(&store, &wave(511), &two_keys());
+    assert_eq!(judged(&skiff), [""; 0], "back, one is held back");
     tokio::time::advance(TEN_MINUTES / 10 * 9).await;
     assert_eq!(
         judged(&skiff),
-        [line_of(&wave(0), ENDS)],
-        "those told longest ago were forgotten, the last by their ids: one is told of anew"
+        [line_of(&wave(510), ENDS)],
+        "511 were forgotten, the first by their ids: the 511th is told of anew, the 512th not"
     );
-    // The one told last is the first by its id, and the 1,025th
-    // kept of those that left: it is kept as told of.
+    // The one told last is the first by its id, and with the one
+    // told before it the 1,025th kept of those that left: it is kept.
     stands(&store, "a-reef", &two_keys());
     let last = [line_of("a-reef", ENDS)];
     assert_eq!(judged(&skiff), last, "one more is told, and the last");
+    leaves(&store, &wave(510));
     leaves(&store, "a-reef");
-    assert_eq!(judged(&skiff), [""; 0], "and goes: the 1,025th to leave");
+    assert_eq!(judged(&skiff), [""; 0], "and they go: 1,025 have left");
     stands(&store, "a-reef", &two_keys());
-    assert_eq!(
-        judged(&skiff),
-        [""; 0],
-        "the first by its id, back within ten minutes of its line, is told of no more"
-    );
+    let kept = "back, the first by its id is told of no more: the one told last was kept";
+    assert_eq!(judged(&skiff), [""; 0], "{kept}");
 }
