@@ -530,6 +530,13 @@ ShellRoot {
     function keysWait() {
         Options.backDoor = door(true, 0, "marked here at 2026-12-13T19:29:00.000Z");
         marked(false, 0, answers);
+        // With no mark standing, minutes dropped for a clock read behind
+        // are told to nobody: the line ends on a press that takes a mark
+        // off, and there is none. Written all the same, every case
+        // passed.
+        const unmarked = root.saidAway + 100 * root.minute;
+        typed("here", unmarked, 0, 3);
+        typed("here", unmarked, -1, 1);
         marked(true, root.saidAway, answers);
         const asked = [];
         asked.push(typed("still", root.came, 60, 6));
