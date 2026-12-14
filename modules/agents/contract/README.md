@@ -542,9 +542,12 @@ On a cell's page as the daemon makes it today:
   launcher's Quests place says it.
 - Talks With lists the live cells of the networks of shape `ties` that
   hold it, twelve at the most; Started By is the cell the record's
-  `started_by` names, the book of its machine's node; else "you" where the record's
-  `asked_by`, that node's own reading of who asked, is `"person"`;
-  else the cell its presence says orchestrates it. An address counts
+  `started_by` names, the book of its machine's node; else who the record's
+  `asked_by` says, that node's own reading of who asked: "you" where
+  it is `"person"`, the cell where it is `{"cell": ADDRESS}`;
+  else the cell its presence says orchestrates it. The node says
+  `asked_by` of a hold's booked start only, so a cell brought back
+  or carried says none from then on and falls to its orchestrator. An address counts
   only where it has an address's shape and is not the cell's own, and
   one no cell goes by is said in capitals. He is read from the node's
   word alone: `started_by` reads as him in no spelling, and `made_by`
