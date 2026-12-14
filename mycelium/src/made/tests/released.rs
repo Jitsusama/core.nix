@@ -84,6 +84,56 @@ fn a_make_standing_at_the_place_under_an_older_ones_release_says_none_released()
     );
 }
 
+// The doubt of a make cut short is of its own place, and ends with
+// its release where it was made.
+#[test]
+fn a_make_cut_short_elsewhere_or_released_since_leaves_the_place_released() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let book = book_with_tern_released(dir.path());
+    let elsewhere = made_at("gull", "gull-place", jiff::Timestamp::now());
+    made_cut_short(&book, &elsewhere, "\"gull-place\"");
+    assert_eq!(
+        released_at(&book, "tern-place").as_deref(),
+        Some("tern"),
+        "a make cut short at another place doubts none at this one"
+    );
+
+    let wren = made_at("wren", "tern-place", jiff::Timestamp::now());
+    made_cut_short(&book, &wren, "\"tern-place\"");
+    book.released(&wren, "its time is up")
+        .expect("its release is kept");
+    assert_eq!(
+        released_at(&book, "tern-place").as_deref(),
+        Some("wren"),
+        "released whole where it was made, its doubt is over"
+    );
+}
+
+// Only a make of this realm's at the place takes the place's
+// release: one at another place, another realm's at the place and
+// one whose line names no realm leave it.
+#[test]
+fn a_make_elsewhere_or_not_this_realms_since_the_release_leaves_it_released() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let work = book_with_tern_released(dir.path());
+    let now = jiff::Timestamp::now();
+    work.made(&made_at("wren", "wren-place", now))
+        .expect("a make at another place is kept");
+    Book::at(dir.path().join("made.jsonl"))
+        .of_realm("home")
+        .made(&made_at("gull", "tern-place", now))
+        .expect("another realm's make at the place is kept");
+    Book::at(dir.path().join("made.jsonl"))
+        .made(&made_at("skua", "tern-place", now))
+        .expect("a make that names no realm is kept");
+
+    assert_eq!(
+        released_at(&work, "tern-place").as_deref(),
+        Some("tern"),
+        "none of the three is a make of work's at the place"
+    );
+}
+
 #[test]
 fn a_place_whose_newest_line_is_a_release_says_the_machine_released_there() {
     let dir = tempfile::tempdir().expect("a temporary folder");
