@@ -12,7 +12,7 @@
 //! at its next turn, and the connection waits for that, a moment at the
 //! most: no list of every cell is kept ready for a search nobody types.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender;
@@ -32,12 +32,13 @@ use crate::sources::Heard;
 /// under words he has typed past.
 const SEARCH_WAITS: Duration = Duration::from_secs(2);
 
-/// The searches asked and not yet answered, and the answers not yet
-/// taken, by the number each was given.
+/// The searches asked and not yet answered, those still waited on, and
+/// the answers not yet taken, by the number each was given.
 #[derive(Default)]
 struct Searching {
     next: u64,
     asked: Vec<(u64, Value)>,
+    waited: BTreeSet<u64>,
     answered: BTreeMap<u64, Value>,
 }
 
@@ -47,7 +48,8 @@ struct Searching {
 pub struct Asks {
     desk: Mutex<Desk>,
     path: PathBuf,
-    shown: Mutex<Vec<String>>,
+    /// None until the portals were first looked at since the start.
+    shown: Mutex<Option<Vec<String>>>,
     searching: Mutex<Searching>,
     found: Condvar,
     /// Whether something the places read of this moved since the loop
@@ -117,10 +119,15 @@ impl Asks {
     /// The portals show `cells` at `at_ms`: he is with each one that
     /// none showed when this was last said, as a portal turns to it. One
     /// still shown isn't said again, or a portal left open would hold
-    /// its cell the newest for as long as it stood.
+    /// its cell the newest for as long as it stood. What the first look
+    /// since the start finds was shown already, for all this can tell,
+    /// so a daemon started again is with none of them anew.
     pub fn shows(&self, cells: Vec<String>, at_ms: i64) {
         let mut shown = self.shown.lock().unwrap_or_else(PoisonError::into_inner);
-        let turned: Vec<&String> = cells.iter().filter(|cell| !shown.contains(cell)).collect();
+        let turned: Vec<&String> = match &*shown {
+            Some(before) => cells.iter().filter(|cell| !before.contains(cell)).collect(),
+            None => Vec::new(),
+        };
         if !turned.is_empty() {
             self.keeps(|desk| {
                 // Each of them, so none is skipped once one has moved.
@@ -128,23 +135,28 @@ impl Asks {
                 moved.count() > 0
             });
         }
-        *shown = cells;
+        *shown = Some(cells);
     }
 
     /// He wrote in each of `cells` at the moment beside it, as the
     /// harness's record of his lines and a presence's own word say:
-    /// he was with each then, or now where it says a moment yet to
-    /// come. Read again and again, so only a later moment than the one
-    /// kept moves anything.
+    /// he was with each then. Read again and again, so only a later
+    /// moment than the one kept moves anything. A moment yet to come,
+    /// as a clock running ahead says one, is passed over until this
+    /// machine's clock reaches it, so no cell is held the newest by a
+    /// time that hasn't been; and a name with no address's shape is no
+    /// cell's, as an ask's is held to.
     pub fn wrote(&self, cells: &[(String, i64)], now_ms: i64) {
-        if cells.is_empty() {
+        let been: Vec<&(String, i64)> = cells
+            .iter()
+            .filter(|(cell, at)| *at <= now_ms && address::shaped(cell))
+            .collect();
+        if been.is_empty() {
             return;
         }
         self.keeps(|desk| {
             // Each of them, so none is skipped once one has moved.
-            let moved = cells
-                .iter()
-                .filter(|(cell, at)| desk.was_with(cell, (*at).min(now_ms)));
+            let moved = been.iter().filter(|(cell, at)| desk.was_with(cell, *at));
             moved.count() > 0
         });
     }
@@ -160,13 +172,17 @@ impl Asks {
     }
 
     /// The answer to the search numbered `number`, for whoever waits on
-    /// it. The loop's.
+    /// it; dropped where its asker gave up since the loop took it, or
+    /// nothing would ever take it. The loop's.
     pub fn found(&self, number: u64, answer: Value) {
-        self.searching
+        let mut searching = self
+            .searching
             .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .answered
-            .insert(number, answer);
+            .unwrap_or_else(PoisonError::into_inner);
+        if searching.waited.contains(&number) {
+            searching.answered.insert(number, answer);
+        }
+        drop(searching);
         self.found.notify_all();
     }
 
@@ -180,6 +196,7 @@ impl Asks {
         let number = searching.next;
         searching.next += 1;
         searching.asked.push((number, said.clone()));
+        searching.waited.insert(number);
         drop(searching);
         self.moves();
         let until = Instant::now() + at_most;
@@ -189,12 +206,15 @@ impl Asks {
             .unwrap_or_else(PoisonError::into_inner);
         loop {
             if let Some(answer) = searching.answered.remove(&number) {
+                searching.waited.remove(&number);
                 return answer;
             }
             let left = until.saturating_duration_since(Instant::now());
             if left.is_zero() {
-                // Never answered now, so it isn't kept to be.
+                // Never answered now, so it isn't kept to be, nor is an
+                // answer the loop finds for it after this.
                 searching.asked.retain(|(asked, _)| *asked != number);
+                searching.waited.remove(&number);
                 return json!({"words": said["words"], "error": {"code": "unanswered",
                     "message": "the search wasn't answered in time"}});
             }
@@ -233,14 +253,21 @@ impl Asks {
 
     /// Keeps that he spoke to a cell or answered one, by the daemon's
     /// own `answer` to his ask: a talk or an answer the node took, and a
-    /// line told to whoever hears it. One refused was with nobody.
+    /// line told to whoever hears it, whose sending the answer holds as
+    /// `sent`. One refused was with nobody; one the node was sent and
+    /// fell silent on may yet have been taken, and he was with that cell
+    /// as he wrote it.
     fn spoke(&self, said: &Value, answer: &Value, now_ms: i64) {
-        if answer.get("error").is_some() {
+        let took = |answer: &Value| {
+            let error = answer.get("error");
+            error.is_none_or(|error| error["code"] == "unanswered")
+        };
+        if !took(answer) {
             return;
         }
         let with = match said["ask"].as_str() {
             Some("talk" | "answer") => said["address"].as_str(),
-            Some("tell") if answer.get("sent").is_some() => answer["to"].as_str(),
+            Some("tell") if answer.get("sent").is_some_and(took) => answer["to"].as_str(),
             _ => None,
         };
         if with.is_some_and(|address| self.keeps(|desk| desk.was_with(address, now_ms))) {
@@ -348,8 +375,12 @@ pub(crate) mod tests {
     fn whom_he_spoke_to_is_read_from_the_daemons_own_answer() {
         let (asks, path, _) = asks("spoke");
         let own: Own = Box::new(|said| match said["ask"].as_str()? {
+            "talk" if said["address"] == "SKIF01" => Some(json!({"error": {"code": "unanswered"}})),
             "talk" => Some(json!({"steered": true})),
             "answer" => Some(json!({"error": {"code": "not-an-ask"}})),
+            "tell" if said["words"] == "refused" => {
+                Some(json!({"to": "KELP01", "sent": {"error": {"code": "unsteered"}}}))
+            }
             "tell" => Some(json!({"to": "VOID01", "sent": {"ok": true}})),
             _ => None,
         });
@@ -360,7 +391,9 @@ pub(crate) mod tests {
             "the daemon's own answer comes back as it was"
         );
         answers(&json!({"ask": "answer", "address": "REEF01"}));
+        answers(&json!({"ask": "talk", "address": "SKIF01", "text": "hello"}));
         answers(&json!({"ask": "tell", "quest": "", "words": "hello"}));
+        answers(&json!({"ask": "tell", "quest": "", "words": "refused"}));
         assert_eq!(answers(&json!({"ask": "sharing"})), None);
         let now = i64::try_from(crate::clock::now_ms()).unwrap_or(i64::MAX);
         let mut with: Vec<String> = asks
@@ -371,8 +404,9 @@ pub(crate) mod tests {
         with.sort();
         assert_eq!(
             with,
-            ["TIDE01", "VOID01"],
-            "a talk taken and a line told were with a cell; an answer refused was with none"
+            ["SKIF01", "TIDE01", "VOID01"],
+            "a talk taken, one the node fell silent on and a line told were with a cell; \
+             an answer refused and a line the node never took were with none"
         );
         std::fs::remove_dir_all(path.parent().expect("the file has a folder"))
             .expect("the folder goes");
@@ -381,6 +415,12 @@ pub(crate) mod tests {
     #[test]
     fn a_portal_turning_to_a_cell_is_with_it_once() {
         let (asks, path, _) = asks("portal");
+        asks.shows(vec!["KELP01".to_owned()], 5);
+        assert_eq!(
+            asks.desk().lately(50).count(),
+            0,
+            "one a portal showed as the daemon started was shown already"
+        );
         asks.shows(vec!["TIDE01".to_owned()], 10);
         asks.shows(vec!["TIDE01".to_owned(), "REEF02".to_owned()], 20);
         asks.shows(vec!["REEF02".to_owned()], 30);
@@ -398,12 +438,24 @@ pub(crate) mod tests {
     fn a_cell_he_wrote_in_is_with_him_when_he_did_and_never_after_now() {
         let (asks, path, _) = asks("wrote");
         let wrote = |cell: &str, at: i64| (cell.to_owned(), at);
-        asks.wrote(&[wrote("TIDE01", 10), wrote("REEF02", 90)], 50);
-        asks.wrote(&[wrote("TIDE01", 10)], 60);
+        let read = [
+            wrote("TIDE01", 10),
+            wrote("REEF02", 90),
+            wrote("no cell", 20),
+        ];
+        asks.wrote(&read, 50);
+        asks.wrote(&read, 60);
         assert_eq!(
             asks.desk().lately(70).collect::<Vec<_>>(),
-            [("REEF02", 50), ("TIDE01", 10)],
-            "each when he wrote, one read again unmoved, and none ahead of now"
+            [("TIDE01", 10)],
+            "when he wrote, read again unmoved; a moment yet to come and a name that is \
+             no address are passed over"
+        );
+        asks.wrote(&read, 95);
+        assert_eq!(
+            asks.desk().lately(100).collect::<Vec<_>>(),
+            [("REEF02", 90), ("TIDE01", 10)],
+            "a moment is taken once the clock reaches it, as the moment it says"
         );
         assert!(
             !asks.moved(),
@@ -423,7 +475,29 @@ pub(crate) mod tests {
             asks.searched().is_empty(),
             "one given up on isn't kept to answer"
         );
-        assert_eq!(woken.load(Ordering::SeqCst), 1, "it woke the loop");
+        let late = Arc::clone(&asks);
+        let taken = thread::spawn(move || {
+            let until = Instant::now() + Duration::from_secs(10);
+            loop {
+                let searched = late.searched();
+                if !searched.is_empty() || Instant::now() > until {
+                    return searched;
+                }
+                thread::yield_now();
+            }
+        });
+        let unanswered = asks.search(&said, Duration::from_millis(200));
+        assert_eq!(unanswered["error"]["code"], "unanswered");
+        for (number, _) in taken.join().expect("the loop took it") {
+            asks.found(number, json!({"found": 1}));
+        }
+        let held = asks.searching.lock().expect("nothing holds it");
+        assert!(
+            held.answered.is_empty() && held.waited.is_empty(),
+            "an answer found after its asker gave up is kept for nobody"
+        );
+        drop(held);
+        assert_eq!(woken.load(Ordering::SeqCst), 2, "each woke the loop");
         let looping = Arc::clone(&asks);
         let the_loop = thread::spawn(move || {
             let until = Instant::now() + Duration::from_secs(10);

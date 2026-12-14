@@ -26,8 +26,10 @@ onLinux {
   # says how it stands and what it spent, a tier 2 figure leading past
   # four fifths full; counts and times read as figures do; the drawer's
   # figures say today's only on its day; the sessions together say who
-  # needs Joel, who works and the day's dollars; and every word comes from
-  # the launcher's own vocabulary.
+  # needs Joel, who works and the day's dollars; the places of Networks,
+  # Machines, Health and Footprint, with a network's and a machine's page,
+  # are made from the realm as the contract writes them, no answer past
+  # fifty rows; and every word comes from the launcher's own vocabulary.
   agents-makes-the-launchers-rows = pkgs.callPackage ./package.nix { };
   # The kind of want the daemon and the shell leave to where a secret is
   # released is the kind the node core locks reads such asks by, each read

@@ -98,11 +98,11 @@ pub struct Refusal {
     pub code: Code,
     /// Why, for the sender.
     pub why: String,
-    /// The places nearest the one a sprout named, where it names none,
-    /// some end as it does ([`crate::places::nearest`]) and none of
-    /// them is taken for it, each by its whole name, so a program
-    /// offers them without reading `why`.
-    /// Left out where there are none, as every other refusal has.
+    /// The places a sprout's asker picks from, each by its whole
+    /// name, so a program offers them without reading `why`: those
+    /// nearest the place it named, where it names none and none is
+    /// taken for it ([`crate::places::nearest`]), and those it names,
+    /// where it names several. Left out where there are none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub nearest: Vec<String>,
 }

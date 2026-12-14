@@ -273,6 +273,15 @@ pub fn row(realm: &Realm, cell: &Cell, place: &str, parent: Option<&str>) -> Val
     if let Some(parent) = parent {
         row["parent"] = json!(parent);
     }
+    // Copying a cell takes what today's row of its session does: its
+    // quest's id, and for one on no quest every address it answers to.
+    let copied = match session.quest() {
+        "" => session.addresses().collect::<Vec<_>>().join(", "),
+        quest => quest.to_owned(),
+    };
+    if let Some(acts) = row["acts"].as_array_mut() {
+        acts.push(json!({"key": "verb:copy", "copy": copied}));
+    }
     // Reopening opens a window, which is the shell's to do, so an ended
     // cell says where it ran and on what: all a reopening needs beside
     // its session.

@@ -375,24 +375,28 @@ in
   # #777777 on white just misses 4.5:1; Osaka Jade's own muted, at 2.90:1, is
   # the faint text it was made to catch. APCA's black on white is Lc 106.0
   # and white on black 107.9, its own reference values; Osaka Jade's old
-  # text, parchment, passes 4.5:1 yet is Lc 67.6, too dim for body text.
+  # text, parchment, passes 4.5:1 yet is Lc 67.6, too dim for body text. A
+  # terminal's page clear by a tenth draws Osaka Jade's text at Lc 74.9 over
+  # a white picture, where the 0.92 it ships with keeps 76.0.
   a-faint-theme-is-refused =
     let
       contrast = import ./contrast.nix { inherit lib; };
       apca = import ./apca.nix { inherit lib; };
-      refused =
-        colours:
+      refusedOf =
+        theme:
         map (check: check.message) (
           lib.filter (check: !check.assertion)
             (account (bareNixos [
               {
                 home-manager.users.someone = {
                   imports = [ ./home.nix ];
-                  jitsusama.theme = { inherit colours; };
+                  jitsusama.theme = theme;
                 };
               }
             ])).assertions
         );
+      refused = colours: refusedOf { inherit colours; };
+      tooClear = refusedOf { window.opacity = "0.9"; };
       faint = refused { muted = "#53685B"; };
       dim = refused { text = "#C1C497"; };
       faintMark = refused { person = "#D2689C"; };
@@ -419,6 +423,8 @@ in
       && lib.any (lib.hasInfix "alert on background: Lc 42.5, under 45") faintAlert
       && lib.any (lib.hasInfix "alert on a selected row: Lc 39.2, under 45") faintAlert
       && lib.any (lib.hasInfix "warning on a selected row: Lc 39.2, under 45") faintWarning
+      && lib.any (lib.hasInfix "text on a window letting white through: Lc 74.9, under 75") tooClear
+      && !lib.any (lib.hasInfix "letting black through") tooClear
       && refused { } == [ ]
     );
 

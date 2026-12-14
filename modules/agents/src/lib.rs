@@ -74,6 +74,19 @@
 //! - `typed`: whom Joel wrote to, from the harness's record of his lines.
 //! - `contract`: the seam with the shell, as the cases hold it.
 //! - `scale`: the places held to their rows at thousands of cells.
+//! - `spoken`: the launcher's words for the places below, by a thing's id.
+//! - `page`: the rows a page and a list are built of, and a place's head.
+//! - `survey`: the realm as those places read it, a plain view of it.
+//! - `surveyed`: those places made from the realm, each by its name.
+//! - `networks_place`: the place Networks, each under its shape's heading.
+//! - `network_page`: one network's page, part by part.
+//! - `machines_place`: the place Machines, this one first, the idle folded.
+//! - `machine_page`: one machine's page, part by part.
+//! - `health`: the place Health, ten checks judged as `system status` does.
+//! - `footprint`: the place Footprint, what the whole takes of its machines.
+//! - `node`: the node followed, every kind of record Agents reads of it.
+//! - `measured`: the node's machines and the agents' holds, as last told.
+//! - `holds`: what each held session takes of this machine, by its scope.
 
 pub mod acts;
 pub mod address;
@@ -98,6 +111,9 @@ pub mod feedback;
 pub mod figures;
 pub mod file;
 pub mod floor;
+pub mod footprint;
+pub mod health;
+pub mod holds;
 pub mod inboxes;
 pub mod inputs;
 pub mod joels;
@@ -105,12 +121,19 @@ pub mod kept_places;
 pub mod kept_titles;
 pub mod landed;
 pub mod lens;
+pub mod machine_page;
+pub mod machines_place;
 pub mod makings;
+pub mod measured;
 pub mod mission;
 pub mod mycelium;
 pub mod network_drawer;
+pub mod network_page;
 pub mod networks;
+pub mod networks_place;
+pub mod node;
 pub mod offers;
+pub mod page;
 pub mod places;
 pub mod portals;
 pub mod ready;
@@ -131,11 +154,14 @@ pub mod shape;
 pub mod shut;
 pub mod sources;
 pub mod spacing;
+pub mod spoken;
 pub mod sprout;
 pub mod standing;
 pub mod starts;
 pub mod starts_stopped;
 pub mod summary;
+pub mod survey;
+pub mod surveyed;
 pub mod talks;
 pub mod tally;
 pub mod tell;

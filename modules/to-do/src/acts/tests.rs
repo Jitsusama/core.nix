@@ -11,6 +11,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use crate::stream::{records, settled};
 use crate::todo::{ToDo, in_file};
 
+mod owed;
+mod said;
+
 /// Who says the to-do a session elsewhere says in these cases.
 const SKIFF: &str = "SKIFF1/s-skiff";
 
@@ -46,6 +49,7 @@ fn saying(of: &str, raised: u64) -> Sayer {
         of,
         raised,
         named: true,
+        gone: false,
         said,
     }
 }
@@ -81,8 +85,7 @@ fn shown() -> String {
 /// Tells `acts` the three to-dos as `afar` marks them.
 fn tell(acts: &Acts, afar: &Afar) {
     let mut told: Vec<Value> = both().iter().map(told_as).collect();
-    marked(&mut told, afar);
-    acts.told(&told, afar);
+    acts.tell(&mut told, afar);
 }
 
 /// The acts keeping Joel's word at `path`, told the three to-dos,
@@ -161,12 +164,15 @@ fn his_word_on_a_to_do_said_elsewhere_is_kept_here_and_in_no_file() {
         said: r#"["Said otherwise"]"#.to_owned(),
         ..saying(SKIFF, 1)
     };
+    let mut unaddressed = both()[0].item.clone();
+    unaddressed["owner"]["address"] = json!("");
+    let unaddressed = sayer(&unaddressed);
     assert_eq!(
         [
             far(&acts, &none, &afar_as(saying(OTHER, 1))),
             far(&acts, &none, &afar_as(saying(SKIFF, 2))),
-            far(&acts, &none, &afar_as(saying("/s-skiff", 1))),
-            far(&acts, &none, &afar_as(reworded.clone())),
+            far(&acts, &none, &afar_as(unaddressed)),
+            far(&acts, &none, &afar_as(reworded)),
             far(&acts, &none, &BTreeMap::new()),
         ],
         [(); 5].map(|()| Value::Null),
@@ -184,11 +190,21 @@ fn his_word_on_a_to_do_said_elsewhere_is_kept_here_and_in_no_file() {
         done,
         "his put-off on it"
     );
-    let put = far(&acts, &none, &afar_as(reworded));
+    let mut otherwise = both();
+    otherwise[0].item["title"] = json!("Said otherwise");
+    let says = afar_as(sayer(&otherwise[0].item));
+    let put = [
+        far(&acts, &none, &afar()),
+        joels(&otherwise, &acts.word(&none, &says), "to-do:Q:far"),
+    ];
     assert_eq!(
-        (&put["said"], &put["current"]),
-        (&json!("not now"), &json!(true)),
-        "keeps what the to-do says now, and is told as the file's is, by its words: {put}"
+        put.each_ref().map(|put| (&put["said"], &put["current"])),
+        [
+            (&json!("not now"), &json!(true)),
+            (&json!("not now"), &json!(false))
+        ],
+        "is told as the file's is: current while the to-do says the same, and not once \
+         it says other words: {put:?}"
     );
     let lost = sayer(&both()[2].item).shown();
     assert_eq!(
@@ -286,8 +302,13 @@ fn an_act_that_names_a_far_to_do_wrongly_is_refused_and_keeps_nothing() {
             raw(Value::Null, json!(shown)),
             raw(json!(7), json!(shown)),
             raw(json!(SKIFF), json!(["Said elsewhere"])),
+            answered(
+                &acts,
+                &json!({"ask": "act", "act": "done", "item": "Q:home", "said": home})
+            )
+            .1,
         ],
-        [(); 8].map(|()| json!("bad-ask")),
+        [(); 9].map(|()| json!("bad-ask")),
         "an act that says who says it or what its row showed in no words, or one of \
          the two and not the other"
     );
@@ -331,6 +352,13 @@ fn the_refusals_are_weighed_in_the_order_the_page_says_them() {
         ["unknown-item", "bad-ask", "changed", "refused", "bad-act"].map(|word| json!(word)),
         "an act wrong in two ways is refused by the earlier: no such to-do, then \
          unreadable, then changed, then nowhere to keep it, then no such act"
+    );
+    let said_alone = json!({"ask": "act", "act": "sing", "item": "Q:home", "said": shown});
+    assert_eq!(
+        answered(&nowhere, &said_alone).1,
+        json!("bad-ask"),
+        "and what its row said, named without who says it, is unreadable before there \
+         is nowhere to keep it"
     );
     fs::write(folder.path().join("settled.json"), "[]").unwrap();
     assert_eq!(

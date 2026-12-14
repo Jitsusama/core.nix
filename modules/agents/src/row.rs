@@ -57,6 +57,9 @@ pub struct Words {
     pub spend: Said,
     pub footprint: Said,
     pub part_glyphs: Said,
+    /// The words of the places of Networks, Machines, Health and
+    /// Footprint, each read by its thing's id (spoken.rs).
+    pub places: crate::spoken::Spoken,
 }
 
 impl Words {
@@ -83,6 +86,7 @@ impl Words {
             spend: Said::of_thing(text, "agents:spend")?,
             footprint: Said::of_thing(text, "agents:footprint")?,
             part_glyphs: Said::glyphs_under(text, "agents")?,
+            places: crate::spoken::Spoken::from_vocabulary(text)?,
         })
     }
 }

@@ -4,10 +4,10 @@
 //! it holds each done file, and for each start there to run. Where
 //! the node of the machine carried from stops in either wait, the
 //! carry fails saying so, and whoever reads that line may stand on
-//! another machine, where «this machine» is their own. So the node
+//! another machine, where "this machine" is their own. So the node
 //! is said by its machine's name, the one the carry is handed as
 //! where it runs, in each sentence that is read alone. The lines
-//! still say «here» of that machine, which is held whole so that a
+//! still say "here" of that machine, which is held whole so that a
 //! change of it moves these cases too.
 
 use super::*;
