@@ -1,0 +1,139 @@
+/**
+ * Whether a person is behind a session: whether what it does, it does
+ * for somebody who asked it to.
+ *
+ * Asked where a session would act in the person's name, as a review
+ * posted on a colleague's change is. The answer is of the session and
+ * never of a line: what the person said, how they said it and by which
+ * road it came are the session's to read, as they are for all its
+ * other work. A gate that read their words for a phrase held reviews
+ * they had asked for in other words, on other machines and a day
+ * later, and asked them to type again each time.
+ *
+ * A person is behind a session where either holds:
+ *
+ * - its log holds a line of theirs, or the log it rolled from did
+ *   (driven.ts, lib/mesh/own-window.ts): typed in its window or said
+ *   to it from their launcher. Every turn the harness starts opens
+ *   with its header, a spawn's and a sprout's first words too, so
+ *   none of those is a line of theirs. What pi's command line handed
+ *   it is whoever started pi's, and is left out for the life of the
+ *   process that was handed it;
+ * - its node says the person asked its start (lib/mesh/started-own.ts):
+ *   at their own machine, or of a cell they were joined to as it asked
+ *   for a line they typed there. Asked of a pi of its own alone: a
+ *   host's node speaks of the host's start and of no conversation's.
+ *
+ * Never where the session runs for another's, as a subagent does, or
+ * where its node says its start has no person (no-person.ts).
+ *
+ * What it is worth: a log is a file the session's own shell can write,
+ * and a node's word is its reading of who asked at its socket. So this
+ * is no proof of who asked, and what is done on it is written down
+ * where the person can read it after
+ * (lib/core/review/posting/posted.ts).
+ */
+
+import {
+	hosted,
+	type SessionRef,
+	sessionSlot,
+} from "../../core/session/index.ts";
+import { drivenBeforeRoll } from "../../mesh/own-window.ts";
+import { type PersonAsked, personAskedStart } from "../../mesh/started-own.ts";
+import { workerSocket } from "../../mesh/worker-socket.ts";
+import { isPersonsOwnText, userTextOf } from "./driven.ts";
+import { isStartPrompt } from "./first-prompt.ts";
+import { noPersonHere } from "./no-person.ts";
+
+/** Who is behind a session, by what says so. */
+export type Behind =
+	| {
+			/** Its log holds a line of theirs, or the log it rolled from did. */
+			readonly by: "line";
+	  }
+	| {
+			/** Its node says they asked its start. */
+			readonly by: "start";
+			/** The machine whose node said so. */
+			readonly from: string;
+			/** The cell that asked the start for them, where one did. */
+			readonly cell?: string;
+	  };
+
+/** How long a session's node gets to say who asked its start. */
+const NODE_WITHIN_MS = 3_000;
+
+/** What a session keeps of its node's word, for its life in this process. */
+interface Kept {
+	/** The node's word that the person asked the start, once it said so. */
+	start?: PersonAsked;
+}
+
+function kept(session: SessionRef): Kept {
+	return sessionSlot<Kept>("pi:person-behind", session, () => ({}));
+}
+
+/**
+ * Whether the log `branch` holds a line of the person's own, or rolled
+ * from one that did. A line `args`, pi's command line, handed it is
+ * whoever started pi's and is none of theirs.
+ */
+export function personSpokeIn(
+	branch: readonly unknown[],
+	args: readonly string[] = process.argv.slice(2),
+): boolean {
+	const spoke = branch.some((entry) => {
+		const text = userTextOf(entry);
+		return (
+			text !== undefined && isPersonsOwnText(text) && !isStartPrompt(text, args)
+		);
+	});
+	return spoke || drivenBeforeRoll(branch);
+}
+
+/** What {@link personBehind} reads a session by. */
+export interface BehindReads {
+	/** The session's log, as pi holds it. */
+	readonly branch: readonly unknown[];
+	/** The session's environment, which names its node's socket. */
+	readonly env?: NodeJS.ProcessEnv;
+	/** Pi's command line. */
+	readonly args?: readonly string[];
+	/** Ask a node who asked this process's start. */
+	readonly ask?: (socket: string) => Promise<PersonAsked | undefined>;
+}
+
+/**
+ * Who is behind `session`, or nothing where nobody is: no line of the
+ * person's in its log and no word of its node that they asked its
+ * start. A node's yes is kept for the session's life in this process;
+ * anything else is asked again, since a node may answer late.
+ */
+export async function personBehind(
+	session: SessionRef,
+	reads: BehindReads,
+): Promise<Behind | undefined> {
+	const env = reads.env ?? process.env;
+	if (env.SUBAGENT_RUN_ID || noPersonHere()) return undefined;
+	if (personSpokeIn(reads.branch, reads.args)) return { by: "line" };
+	const state = kept(session);
+	if (state.start === undefined && !hosted()) {
+		const socket = workerSocket(env);
+		const ask =
+			reads.ask ?? ((at: string) => personAskedStart(at, NODE_WITHIN_MS));
+		try {
+			const said = socket === undefined ? undefined : await ask(socket);
+			if (said !== undefined) state.start = said;
+		} catch {
+			// A node that can't be asked says nothing of who asked.
+		}
+	}
+	const start = state.start;
+	if (start === undefined) return undefined;
+	return {
+		by: "start",
+		from: start.from,
+		...(start.typed === undefined ? {} : { cell: start.typed.cell }),
+	};
+}

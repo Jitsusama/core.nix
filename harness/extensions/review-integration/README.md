@@ -95,6 +95,30 @@ the change, it can't be told from the person's own and nothing
 is posted; the refusal carries the host's own reason, so a
 passing fault isn't read as the rule.
 
+Where the list refuses, one thing is asked before anything else:
+whether the person is behind the session
+(`lib/internal/session/person-behind.ts`). They are where its log
+holds a line of theirs, typed in its window or said to it from
+their launcher, or where its node says they asked its start, at
+their own machine or through a cell they were joined to. Then a
+review, a remark, a reply and a reaction all go, on any author's
+change, with no draft shown first and no word typed for it: what
+they asked for is the session's to read, as it reads everything
+else they say. A turn the harness began, what pi's command line
+handed it and a subagent's log are no line of theirs. A session
+nobody is behind is held to the list; its refusal tells it to say
+what it would post to its orchestrator or to the session that
+started it, and never to have the person type. Each review and
+remark that lands is written to `<state>/review/posted.jsonl`
+(`lib/core/review/posting/posted.ts`): when, from which session, on which change and on
+what it went, with no notice and no row.
+
+What follows, of lines typed, asks kept and drafts shown, is the
+road under that question. A line typed is in the session's log by
+the time a tool runs, so the question has answered first wherever
+the person typed, and this road lets a post go only in a process
+that heard a line its log doesn't hold.
+
 The rule is there to stop a session posting with no word from the
 person, so their own ask for a review is that word (`asked.ts`). A
 line they type in the session's window that names a change, by its

@@ -19,15 +19,20 @@
  * two answers, so a list changed or another account signed in holds
  * from the next call.
  *
- * Where the list refuses, a review the person asked for themselves
- * still goes, on that ask (asked.ts), and a draft they were shown on
- * their own typed word (typed.ts): asked last, so their own change and
- * a listed author's use neither up. So does what the session says on
- * that change after such a review, for a day, on the word the review
- * went on (`followsWord`, asked.ts). So does a comment or a reply
- * outside a draft, and any act beyond the conversation, that a line
- * they typed asks for ({@link typedAsk}); the tool that goes on such a
- * line tells them so.
+ * Where the list refuses, one thing is asked: whether the person is
+ * behind the session (lib/internal/session/person-behind.ts). Where
+ * they are, a review, a remark, a reply and a reaction all go, on any
+ * author's change: what they asked for is the session's to read, as
+ * it reads everything else they say, and no line of theirs is read
+ * here for a phrase. Where nobody is, the session is held to the list
+ * and told to say so to its orchestrator; it is never told to have
+ * the person type. What goes is written down for them
+ * (lib/core/review/posting/posted.ts).
+ *
+ * Under that, what this process heard typed or was started on still
+ * lets a post go (asked.ts, typed.ts), as it did before the question
+ * was asked: a line heard is in the log by the time a tool runs, so
+ * the question has answered first wherever a person typed.
  */
 
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
@@ -45,6 +50,7 @@ import {
 	takesItsOwnYes,
 	yesKey,
 } from "../../lib/core/review/posting/plain-yes.ts";
+import type { PostedOn } from "../../lib/core/review/posting/posted.ts";
 import {
 	actingOn,
 	type Posting,
@@ -54,6 +60,10 @@ import { reportGuard } from "../../lib/guardian/report.ts";
 import { leftOnItsRow, noteWanted } from "../../lib/guardian/wanted.ts";
 import { isRecord } from "../../lib/internal/record.ts";
 import { noPersonHere } from "../../lib/internal/session/no-person.ts";
+import {
+	type Behind,
+	personBehind,
+} from "../../lib/internal/session/person-behind.ts";
 import {
 	seatsAskSettled,
 	startUnasked,
@@ -86,6 +96,8 @@ import {
 export type PostingHere =
 	| {
 			readonly may: true;
+			/** Who is behind the session, where only that lets the post go. */
+			readonly behind?: Behind;
 			/** The person's ask or typed word, where only that lets the post go. */
 			readonly granted?: TypedGrant;
 			/** The line they typed that asks for it, where only that lets it go. */
@@ -111,6 +123,14 @@ export type PostingHere =
 			 */
 			readonly reaches?: string;
 	  };
+
+/** What {@link postingFor} let a post go on, as its record keeps it. */
+export function postedOn(posting: PostingHere & { may: true }): PostedOn {
+	if (posting.behind !== undefined) return posting.behind;
+	const word =
+		posting.granted ?? posting.onLine ?? posting.onWord ?? posting.onSeat;
+	return word === undefined ? { by: "list" } : { by: "word" };
+}
 
 /**
  * Refuse a post, counted under `guard`, the guard of the tool that
@@ -170,12 +190,6 @@ const ELSE = "Anything else here is held to this:";
 
 /** What a refusal says of the way a review still goes, by what it lacks. */
 const STILL = {
-	draft:
-		"Or put it in a draft and show the person that with review_draft render: once they then say, typed in this session's window, to post it, it goes as shown.",
-	showing:
-		"Or show the person this draft with review_draft render: once they then say, typed in this session's window, to post it, it goes as shown.",
-	"showing again":
-		"The draft has changed since the person was shown it: show it again with review_draft render, and it goes once they then say yes to it.",
 	asked:
 		"The person asked for a review of this change, and that posts on their ask: put what there is to say in a draft with review_draft and publish that.",
 	pointed:
@@ -184,8 +198,16 @@ const STILL = {
 		"The person's line does nothing but point, at this change or at a link that led here, and a review of it posts on that. Where a review is what they want of it, put what there is to say in a draft with review_draft and publish that.",
 	"only pointed at a link":
 		"does nothing but point at a link. Where what it leads to asks them for a review of this change, read its diff with review_see diff and put what there is to say in a draft with review_draft: published, that posts on their line.",
-	word: "The draft was shown, and the person has typed nothing since that says to post it: it goes, as shown, once they say so or say yes, in this session's window.",
 };
+
+/**
+ * What a refusal ends with in a session nobody is behind: what holds
+ * it, and who to tell. Never that the person type something: a word
+ * asked of them in a window they don't read is a review that waits
+ * for good.
+ */
+const NOBODY_BEHIND =
+	"Nobody is behind this session, by what its log holds and what its node says of its start, so it posts only where the list allows. Ask the person for no word: tell your orchestrator, or the session that started this one, what you would post and where, so a session they are behind posts it, and carry on with what doesn't wait on it.";
 
 /** How each act is said to the person where it waits on their word. */
 const HELD: Record<Act, string> = {
@@ -292,8 +314,7 @@ const BEYOND =
 	"The person's ask that points at a link doesn't reach this change: its diff was first read after another session's words began a run, with no line of theirs typed here since; its host puts it in the stack of no change read for that ask, and no read of the link was answered with its name. So nothing says they asked for a review of it.";
 
 /** What every {@link UNTYPED} line ends with: what the rule gives the person. */
-const NOBODYS =
-	"so it isn't posted in their name. A line they type here that asks for a review and names nothing is their ask for what the start named or pointed at.";
+const NOBODYS = "so it isn't posted in their name.";
 
 /**
  * What a refusal adds in a session started with words that are
@@ -364,6 +385,12 @@ export async function postingFor(
 	const said = await byTheList(bound, proposal);
 	if (said.may) return said;
 	const listed = said;
+	// Past the list, the one question: whether the person is behind
+	// this session, by its whole log and its node's word of its start.
+	const behind = await personBehind(session, {
+		branch: session.sessionManager.getEntries(),
+	});
+	if (behind !== undefined) return { may: true, behind };
 	// A seat pi started again on takes its ask up once its node has
 	// said the person asked it: waited for here, where a post would
 	// otherwise be refused for an answer still on its way.
@@ -398,7 +425,7 @@ export async function postingFor(
 		// not that none was typed.
 		const why =
 			ask !== undefined && "spent" in ask
-				? `${listed.why} Also, the line the person typed ("${ask.spent.slice(0, SPENT_MOST)}") spoke of one change and went on ${ask.on}, so it asks for no comment here: one goes here once a line they type in this session's window names this change or speaks of several.`
+				? `${listed.why} Also, the line the person typed ("${ask.spent.slice(0, SPENT_MOST)}") spoke of one change and went on ${ask.on}, so it asks for no comment here.`
 				: listed.why;
 		// Whether a bare pointer wants a review is the session's reading.
 		const bare = onlyPointedAt(session, change, proposal.url, over);
@@ -448,14 +475,9 @@ export async function postingFor(
 			? ` ${BEYOND}`
 			: "";
 		const ended = seatEnded(session, change, proposal);
-		// A comment that was to be sent now waits on their yes.
-		const held =
-			asking.sends === true
-				? heldForYes(session, "say", spelled(change, proposal))
-				: "";
 		return {
 			may: false,
-			why: `${why}${beyond}${untyped}${ended} ${STILL.draft}${held}`,
+			why: `${why}${beyond}${untyped}${ended} ${NOBODY_BEHIND}`,
 		};
 	}
 	// The person's own ask for a review of this change is their word.
@@ -488,7 +510,7 @@ export async function postingFor(
 	const ended = seatEnded(session, change, proposal);
 	return {
 		may: false,
-		why: `${listed.why}${beyond}${untyped}${ended} ${ask?.unread ?? STILL[typed.lacks]}`,
+		why: `${listed.why}${beyond}${untyped}${ended} ${ask?.unread ?? NOBODY_BEHIND}`,
 	};
 }
 

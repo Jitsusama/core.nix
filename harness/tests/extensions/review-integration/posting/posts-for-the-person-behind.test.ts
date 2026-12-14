@@ -12,8 +12,10 @@
  * behind the session at all.
  */
 
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { SessionManager } from "@earendil-works/pi-coding-agent";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { postedFile } from "../../../../lib/core/review/posting/posted.ts";
 import { automatedText } from "../../../../lib/internal/automated.ts";
 import { WORKER_SOCKET_VARIABLE } from "../../../../lib/mesh/worker-socket.ts";
 import { dir, node, useStandInNode } from "../../../support/worker-node.ts";
@@ -56,6 +58,23 @@ const over = (pull: number, ctx: object) => {
 	return { ...made, reviews, says };
 };
 
+/** What the record of posts holds, a line a post, less when and who. */
+const written = () =>
+	existsSync(postedFile())
+		? readFileSync(postedFile(), "utf8")
+				.trimEnd()
+				.split("\n")
+				.map((line) => {
+					const { at, session, address, ...post } = JSON.parse(line);
+					expect(Date.parse(at)).toBeGreaterThan(0);
+					expect(typeof session).toBe("string");
+					expect(address).toMatch(/^[A-Z0-9]{6,8}$/);
+					return post;
+				})
+		: [];
+
+beforeEach(() => rmSync(postedFile(), { force: true }));
+
 describe("a session whose log holds a line of the person's", () => {
 	it("posts a review whatever that line says", async () => {
 		const { reviews, posts } = over(
@@ -67,6 +86,14 @@ describe("a session whose log holds a line of the person's", () => {
 
 		expect(await reviews("approve")).not.toMatch(REFUSED);
 		expect(posts()).toBe(1);
+		expect(written()).toEqual([
+			{
+				change: "Harbour/world#3101",
+				what: "review",
+				landed: 1,
+				on: { by: "line" },
+			},
+		]);
 	});
 
 	it("posts a remark there with no line typed for it", async () => {
@@ -77,6 +104,14 @@ describe("a session whose log holds a line of the person's", () => {
 
 		expect(await says()).not.toMatch(REFUSED);
 		expect(posts()).toBe(1);
+		expect(written()).toEqual([
+			{
+				change: "Harbour/world#3102",
+				what: "remark",
+				landed: 1,
+				on: { by: "line" },
+			},
+		]);
 	});
 
 	it("posts again after a later line of theirs about other work", async () => {
@@ -123,6 +158,9 @@ describe("a session its node says the person asked the start of", () => {
 		expect(await reviews("approve")).not.toMatch(REFUSED);
 		expect(posts()).toBe(1);
 		expect(heard.connections.length).toBeGreaterThan(0);
+		expect(written().map((post) => post.on)).toEqual([
+			{ by: "start", from: "home" },
+		]);
 	});
 });
 
@@ -139,6 +177,7 @@ describe("a session nobody is behind", () => {
 			expect(refused).not.toMatch(/\btyp(e|es|ed|ing)\b/);
 		}
 		expect(posts()).toBe(0);
+		expect(written()).toEqual([]);
 	});
 
 	it("takes what pi's command line handed it as no line of the person's", async () => {
