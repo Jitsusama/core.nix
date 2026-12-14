@@ -69868,7 +69868,7 @@ esac
         wren.room.as_mut().expect("a room").memory_available = 4 << 30;
         if cuts {
             wren.declared.as_mut().expect("declared").trees = Some(crate::declared::Trees::cut_by(
-                "/nix/store/cut/bin/room-world-tree",
+                "/nix/store/cut/bin/worker-world-tree",
             ));
         }
         wren
@@ -77007,7 +77007,7 @@ esac
         let mut declared = json!({"reach": reach, "outlives": [], "costs_money": false,
                                   "taints": [], "fence": shut_fences()});
         if cuts {
-            declared["trees"] = json!({"cut": "/nix/store/cut/bin/room-world-tree"});
+            declared["trees"] = json!({"cut": "/nix/store/cut/bin/worker-world-tree"});
         }
         json!({"shape": shape, "costs": {"hourly": hourly, "currency": currency},
                "lasts": 600, "facts": {"declared": declared}})
