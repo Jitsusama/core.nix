@@ -47,15 +47,16 @@ const THING: &str = "agents:health";
 /// vocabulary that names it, since a check goes by the name of the place
 /// it opens, and the thing whose mark it wears unread: the place it
 /// judges, as the words mark that place. A tick says well, and a well
-/// not known isn't said (B3QV1X, 2026-12-14). Starts judges whether a
-/// cell may start, and what is carried is a cell, so Carried wears the
-/// agents' own.
+/// not known isn't said (B3QV1X, 2026-12-14). Starts judges whether new
+/// work may start, so it wears the mark of Start New Work, the place
+/// the top's Start opens, and what is carried is a cell, so Carried
+/// wears the agents' own.
 const CHECKS: [(&str, &str, &str); 9] = [
     ("cells", "agents:health:cells", "agents:cells"),
     ("machines", "agents:health:machines", "agents:machines"),
     ("queue", "agents:health:queue", "jobs"),
     ("receptors", "agents:health:receptors", "receptors"),
-    ("starts", "agents:health:starts", "agents:start"),
+    ("starts", "agents:health:starts", "agents:start-new-work"),
     ("carries", "agents:health:carried", "agents"),
     ("budgets", "agents:health:budgets", "agents:budgets"),
     ("spec", "agents:health:spec", "agents:spec"),

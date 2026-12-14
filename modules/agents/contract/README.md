@@ -686,10 +686,11 @@ network's Health.
 A network's page: AI Spend says what its cells spent today, summed over
 those spend-watch has a figure for, with its five costliest cells under
 it, each a figure `spend:cell:<ADDRESS>`, none where spend-watch was
-read and says none of them, "…" where its collection wasn't read
-at all, as the top's AI Spend says it, and nothing while the screen is
-shared, where the row keeps its place with an empty side and its
-drawer leaves the fact out; Footprint sums what its cells
+read and says none of them or the network has no cell, "…" where its
+collection wasn't read at all or is the one a spend-watch on hold
+writes, as the top's AI Spend says it, and nothing while the screen is
+shared, whatever was read, where the row keeps its place with an empty
+side and its drawer leaves the fact out; Footprint sums what its cells
 hold, as figures `footprint:processor` and `footprint:memory`, and
 says "…" while one of them is unread; Health says how many of its cells are stuck and how
 many of its machines are out of reach; its names are Name, Shape and
@@ -699,8 +700,9 @@ A machine's page: AI Spend says its rent by the hour and today, as
 spend-watch's `rent` says them, then its cells' sum; a machine lent
 that rent doesn't list, or while rent is no reading of now, says "…",
 and one of Joel's own none, or "…" too where spend-watch's collection
-wasn't read at all: none is a figure, said only of a day that was
-read. While the screen is shared it says nothing, the row keeping its
+wasn't read at all or is the one a spend-watch on hold writes: none is
+a figure, said only of a day that was read. While the screen is shared
+it says nothing, whatever was read, the row keeping its
 place with an empty side and its drawer leaving the fact out, since
 none is an amount and a false one there. Under it stand rent's figures first, each
 only where rent says it: Rent (`spend:rent`, the rate an hour), Rent
@@ -961,7 +963,8 @@ no ill. Unread it wears neither the tick nor caution, since a well not
 known isn't said, but the mark of the place it judges as the words mark
 that place: Cells `agents:cells`, Machines `agents:machines`, Queue the
 launcher's Queue (`jobs`), Receptors `receptors`, Starts
-`agents:start`, since it judges whether a cell may start, Carried the
+`agents:start-new-work`, since it judges whether new work may start
+and that is the place the top's Start opens, Carried the
 agents' own, since what is carried is a cell, and Budgets, Spec and
 Asked For their places' (`agents:budgets`, `agents:spec`,
 `agents:asked-for`). Machines is judged by `system status`'s own
