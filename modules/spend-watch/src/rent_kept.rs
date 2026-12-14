@@ -183,9 +183,19 @@ fn tables(history: &History) -> Result<(), String> {
 /// the first line that ends past that length, whichever pass reads it,
 /// and what the file gains after is read as any other. A file found
 /// shorter than the length kept, as one cut at its tail while it was
-/// read again, is held to the length it has. A file met part-written
-/// and grown since can't be told from one that gained samples, so under
-/// a clock gone back what it grew by is counted again.
+/// read again, is held to the length it has, so what it gains then
+/// isn't passed over until it grows back past the old one. A file met
+/// part-written and grown since can't be told from one that gained
+/// samples, so under a clock gone back what it grew by is counted
+/// again; so too one met short part-way through such a reading, as one
+/// written again in place or cut at its tail, that grows back to what
+/// it held. Only a pass that meets the file short lowers the length:
+/// one cut and grown past it between two passes is held to the old
+/// one, and what it gained inside that is passed over.
+/// Every byte read counts toward the length, a blank line's too, and a
+/// line's end for a piece that fills a pass with none, since its end,
+/// when it comes, lies past it. A kept last sample whose stamp doesn't
+/// read is no mark: the first sample read takes its place.
 /// Only a plain file is read: the path is opened without waiting and
 /// what was opened is asked what it is, so a pipe there, which would
 /// wait for its writer and with it the whole watch, is never waited on;
@@ -257,8 +267,10 @@ pub fn take(history: &History, renting: &Renting, now: f64, most: u64) -> Result
         .and_then(|line| serde_json::from_str::<Sample>(&line).ok());
     // A last sample ahead of the clock stands only as that reading's
     // mark, and is let go for the first line that ends past the length.
-    let timely = |last: &Sample| parse(&last.at).is_some_and(|at| at <= now + AHEAD);
-    let mut marks = last.as_ref().is_some_and(|last| !timely(last));
+    // It stays the last through the hold: nothing the clock allows is
+    // later than it.
+    let ahead = |last: &Sample| parse(&last.at).is_some_and(|at| at > now + AHEAD);
+    let mut marks = last.as_ref().is_some_and(ahead);
     let mut unread = kept(UNREAD).unwrap_or(0);
     history.within(|| {
         let (mut counted, mut ends) = (0, read);
@@ -310,7 +322,8 @@ pub fn take(history: &History, renting: &Renting, now: f64, most: u64) -> Result
 
 /// Keeps where the reading stopped, past `taken` read from `read` on,
 /// and how the last line of it opens and where, to know the file by at
-/// the next pass.
+/// the next pass. `taken` holds a byte at least, as a pass that takes
+/// anything gives it.
 fn stopped(history: &History, taken: &[u8], read: u64) -> Result<(), String> {
     let whole = taken.len();
     let ended = taken[..whole - 1].iter().rposition(|byte| *byte == b'\n');
@@ -516,7 +529,8 @@ fn sums(history: &History, zone: &Zone, now: f64) -> Result<(Spent, Vec<f64>), S
 
 /// What the figures leave out or rest on, a sentence each, of the last
 /// sample counted, or where that is kept ahead of the clock, of when it
-/// is stamped, said whole since how far ahead it is isn't known.
+/// is stamped and what the clock reads, both whole and in UTC, so how
+/// far apart they are shows; which of the two is wrong isn't known.
 fn notes(
     history: &History,
     renting: &Renting,
@@ -546,10 +560,11 @@ fn notes(
             || "No sample has been read yet, so nothing is counted.".to_owned(),
             |at| {
                 format!(
-                    "The last sample counted is stamped {}, ahead of the clock: nothing is \
-                     said of now, and a file read from its start counts nothing older than \
-                     that.",
-                    rfc3339(at)
+                    "The last sample counted is stamped {}, ahead of the clock, which reads \
+                     {}: nothing is said of now, and a file read from its start counts \
+                     nothing older than that.",
+                    rfc3339(at),
+                    rfc3339(now)
                 )
             },
         ));
