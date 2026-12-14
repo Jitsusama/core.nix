@@ -270,7 +270,7 @@ impl<S: Store> Shared<S> {
     /// The hold `session`, one here, runs in: the hold its presence
     /// names of itself ([`own_hold`]), or, where that names none
     /// and this node launches its machine's sessions, the hold this
-    /// node's own word sees that presence in ([`Self::seat_of`]),
+    /// node's own word sees that presence in ([`Self::hold_by_wake`]),
     /// if its record seats the session there. Another session's
     /// seat of the same hold moves nothing, unlike a starter's
     /// reading ([`Self::hold_left`]): a hold nobody attends is so
@@ -279,8 +279,8 @@ impl<S: Store> Shared<S> {
         if let Some(held) = own_hold(session) {
             return Some(held);
         }
-        let seat = Self::seat_of(session).filter(|_| self.launches_as.is_some())?;
-        self.in_holds.sits(&session.id, seat).then_some(seat)
+        let by_wake = Self::hold_by_wake(session).filter(|_| self.launches_as.is_some())?;
+        self.in_holds.sits(&session.id, by_wake).then_some(by_wake)
     }
 
     /// Whether `session`, one here, runs in a hold this node's book

@@ -577,7 +577,7 @@ async fn a_carrys_line_keeps_what_its_node_judged_over_any_word_handed_it() {
                         "settle": {"did": "settled"}});
     let mut lines = Vec::new();
     for extra in [json!({"itself": true}), handed] {
-        let by = ("7WRKR1", ForWhom::ASeat(None, crate::declared::Kind::Fence));
+        let by = ("7WRKR1", ForWhom::AHold(None, crate::declared::Kind::Fence));
         let judged = machine.carry_judged_from_here(&target, "7WRKR1", &said, by, extra);
         lines.push(judged.await.expect("the carry is judged").2);
     }

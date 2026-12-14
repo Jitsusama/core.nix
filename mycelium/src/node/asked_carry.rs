@@ -125,7 +125,7 @@ impl<S: Store> Shared<S> {
     /// since the start that carries the seat on is this node's as an
     /// agent; a quest with no seat here, or more than one; a seat
     /// held here in another quest; a hold that isn't this node's own
-    /// word, or that it says runs strict ([`Self::seats_fence`]); a
+    /// word, or that it says runs strict ([`Self::fence_of_hold`]); a
     /// room its maker didn't say was given the quest ([`given`]); a
     /// quest a person took back from that room here
     /// ([`held_back`]); a room that holds the most sessions it holds
@@ -183,7 +183,7 @@ impl<S: Store> Shared<S> {
                  it isn't carried"
             ));
         }
-        let started = self.seats_fence(target, &address)?;
+        let started = self.fence_of_hold(target, &address)?;
         self.none_on_way(easing::id(target), &address)
             .map_err(OnWay::said)?;
         given(self, &shares, (to, quest), &address)?;
@@ -207,7 +207,7 @@ impl<S: Store> Shared<S> {
             unfenced: None,
             sprouted_from: None,
         };
-        let for_whom = ForWhom::ASeat(asks_in(vouched.by, false), started);
+        let for_whom = ForWhom::AHold(asks_in(vouched.by, false), started);
         // Before it is told, so a refusal its seat writes at once is
         // read as this carry's.
         let began = jiff::Timestamp::now();
@@ -255,10 +255,10 @@ impl<S: Store> Shared<S> {
     /// seat this node launched: its sessions run as an account of
     /// their own, so what says a hold's fence is this node's word
     /// alone, and the hold is the one this node's own word of the
-    /// presence names ([`Self::seat_of`]) and its listing holds the
+    /// presence names ([`Self::hold_by_wake`]) and its listing holds the
     /// session in. No process is read for it: a room's node writes
     /// itself as the owner of each presence it keeps for a seat.
-    pub(super) fn seats_fence(&self, target: &Session, address: &str) -> Result<Kind, String> {
+    pub(super) fn fence_of_hold(&self, target: &Session, address: &str) -> Result<Kind, String> {
         if !self.starts_apart {
             return Err(format!(
                 "{}'s sessions run as its node's own account, which may write what says a \
@@ -266,7 +266,7 @@ impl<S: Store> Shared<S> {
                 self.machine
             ));
         }
-        let hold = Self::seat_of(target).filter(|hold| target.held.as_deref() == Some(*hold));
+        let hold = Self::hold_by_wake(target).filter(|hold| target.held.as_deref() == Some(*hold));
         let Some(hold) = hold else {
             return Err(format!(
                 "this node names no hold of its own that {address} runs in, so the fence it \

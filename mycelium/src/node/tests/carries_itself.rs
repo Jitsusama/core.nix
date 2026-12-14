@@ -432,7 +432,7 @@ async fn sessions_fence(
     }
     store.start_here(id, says, true);
     machine.read_sessions();
-    let session = ForWhom::ASeat(None, started);
+    let session = ForWhom::AHold(None, started);
     let leaving = listed(machine, id);
     let judged = machine.fence_carried_in(&leaving, session, address).await;
     judged.expect("its fence is judged").0
@@ -594,7 +594,7 @@ async fn a_carrys_line_keeps_no_starter_its_caller_hands_it() {
     store.start_here("01b2", presence("01b2", "7WRKR1"), true);
     machine.read_sessions();
     let target = listed(&machine, "01b2");
-    let by = ("7WRKR1", ForWhom::ASeat(None, crate::declared::Kind::Fence));
+    let by = ("7WRKR1", ForWhom::AHold(None, crate::declared::Kind::Fence));
     let said = json!({"act": ordered::ACT, "to": "tern", "why": WHY});
     let extra = json!({"starter": "KESTRL", "itself": true});
     let judged = machine.carry_judged_from_here(&target, "7WRKR1", &said, by, extra);
