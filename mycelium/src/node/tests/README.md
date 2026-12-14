@@ -986,7 +986,8 @@ areas sharing one would hide one from a reader:
   given no answer: an agent's refused in words that name the
   machine, the person's begun where he asked and said by its id
   as moved by no rule the machine declares, and neither said of
-  one judged where that is known.
+  one judged where that is known. What it says of the surface a
+  sprout says asks it is kept apart, in `sprout_said/`.
 - `business.rs`: what a node says it has on each machine it links
   itself. How many sessions it holds there, none whose end was heard;
   how many parked ones, said apart, so their room is none with
