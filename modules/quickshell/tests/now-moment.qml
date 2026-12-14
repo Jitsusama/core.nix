@@ -7823,6 +7823,7 @@ ShellRoot {
         const waits = stands();
         WaitingOnYou.now = [toDo("Sign In")];
         const needed = stands();
+        const askedOf = [ForYouHolds.asks];
         WaitingOnYou.now = [];
         const calmed = stands();
         agents.forYou = [given("try", "Try the Portal"), given("look", "Read D", 10)];
@@ -7832,14 +7833,17 @@ ShellRoot {
         const reopensWere = Sessions.toReopen;
         Sessions.toReopen = [{ id: "s-boot" }];
         const unmade = [agents.toReopen, inTray.value, inTray.active];
+        askedOf.push(ForYouHolds.asks);
         // Agents' row made, they're counted once; and with the last of them
         // back while the launcher is shut, when Agents gives the row it last
         // made, the tray reads the sessions and goes dark.
         agents.toReopen = { key: "agents:to-reopen", name: "Sessions to Reopen",
             forYou: { kind: "do", source: "sessions" }, verbs: () => [] };
         const made = [inTray.value, inTray.active];
+        askedOf.push(ForYouHolds.asks);
         Sessions.toReopen = [];
         const stale = [inTray.value, inTray.active];
+        askedOf.push(ForYouHolds.asks);
         agents.toReopen = null;
         Sessions.toReopen = reopensWere;
         const none = stands().filter((_each, at) => at !== 4);
@@ -7874,6 +7878,14 @@ ShellRoot {
                 ["0", false],
                 ["1", true]]),
             JSON.stringify(all));
+        // The puppy on the ledge stands only for somebody waiting on his
+        // answer (ForYouHolds.asks): nobody for a thing to do that blocks no
+        // session, though it needs him; the sessions to reopen, each
+        // waiting on him, read from the sessions themselves as the tray
+        // reads them, so once whether Agents has made its row or not, and
+        // none once the last is back though that row still stands.
+        root.same("somebody waits on him for sessions to reopen, never for a to-do alone",
+            askedOf, [0, 1, 1, 0]);
     }
 
     // Desktop stands in For You while it holds a critical notice unread,

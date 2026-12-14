@@ -999,18 +999,22 @@ the cat,** for what wants him and needs words: one for each thing in For
 You that needs him, and one each for mail that wants him, Slack to him, a
 meeting coming, a sign-in, a disk full or a writer frozen, a Bluetooth
 device running low, AI spend's finding, tokens running out and a timer
-rung. **The rest is the launcher's to say**
+rung. One thing is one letter: a thing that shows at the top itself, as
+tokens running out do, lays no second for its notice put away unread,
+though For You holds that too. **The rest is the launcher's to say**
 (Joel, 2026-12-14: "perhaps more needs to just be in the launcher and i
 just need better indication when somethiyng needs my attention"): Keep
 Awake, caps lock, the microphone muted, a locked keyboard layer, music
 playing, a power profile, a password on the clipboard, a timer running, a
 network ailing, the desktop kept waiting and Slack's posts to the many.
 Each of those is its mark at the end of the launcher's foot whenever the
-launcher is open, and its row in Now.
+launcher is open, and its row in Now. On a machine without the margin's
+cat nothing lays letters, so there what wants him is worn in the foot
+with them rather than counted and drawn nowhere.
 
 **The puppy says somebody is waiting on his answer.** While an ask in For
-You is waiting on him, what an agent asks or a thing that blocks a
-session, the puppy comes up from behind the window's edge with a letter in
+You is waiting on him, what an agent asks, a thing to do that blocks a
+session or sessions to reopen, the puppy comes up from behind the window's edge with a letter in
 its mouth, sets it down and stands with its forepaws on the first letter,
 the one Return goes to, until he answers or sends it off. What sending one
 off means, and whether some asks go ahead without him and so bring no
@@ -1041,7 +1045,9 @@ recording are one screen, do not disturb and marked away one moon. A
 thing is drawn in shades of the text inside a dark outline, as the animals
 are in shades of the voice, so it holds on any picture and takes no shade
 from it. What's lit on a thing says how it stands, and nothing is told by
-colour alone: a thing on air has its lamp lit, in the alert; one that has
+colour alone: a thing on air has its lamp lit, in the alert; a call that
+only rings is the microphone with its lamp out, since nobody hears him
+yet; one that has
 just gone stays fifteen seconds in its place with its lamp out
 (`margin.linger`), so a camera that was on for a moment is still seen to
 have been on, and nothing else lingers; a battery's charge is the warning

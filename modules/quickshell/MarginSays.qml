@@ -8,6 +8,10 @@
 // how wide the made things stand in a row at the top right of each screen,
 // in their drawings' pixels, which are the cat's own, their last ink the
 // mark rung inside the windows' right edge: her room ends before them.
+// `ledge` is whether anything lays the letters at all, which the cat's
+// surface says as it's made: on a machine without her a want is no letter
+// and the launcher's foot wears its mark (Marks.stands), so nothing that
+// wants Joel is counted here and drawn nowhere.
 pragma Singleton
 import Quickshell
 import QtQuick
@@ -16,4 +20,5 @@ Singleton {
     property int letters: 0
     property bool waited: false
     property int corner: 0
+    property bool ledge: false
 }

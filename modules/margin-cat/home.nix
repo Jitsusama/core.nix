@@ -1,6 +1,9 @@
 # The margin's cat: the empty places' cat, sitting in the gap above the
 # column Joel is in (MarginCat.qml), a surface of the shell's added from here
 # so a machine has it by importing this module, and leaves it out by not.
+# Her ledge lays the margin's letters, so a machine that leaves her out
+# has none: what wants Joel is worn in the launcher's foot there
+# (modules/quickshell/MarginSays.qml's ledge).
 { niri, quickshell }:
 { config, lib, ... }:
 {

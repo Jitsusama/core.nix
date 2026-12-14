@@ -4276,15 +4276,28 @@ Provider {
         value: provider.needsNow
     }
     // How many of what needs him now are somebody waiting on his answer:
-    // what a session asks him, and anything that blocks one. The puppy on
-    // the ledge stands while there's any (pieces/ForYou.qml's waited), so
-    // a letter with no puppy is something to read with nobody held up.
-    readonly property int asksNow: forYouBands.all
-        .filter(item => item.kind === "agent" || Number(item.thing?.blocks ?? 0) > 0).length
+    // what a session asks him, and a thing to do that blocks one, as
+    // cellsOf tells an ask, with the sessions to reopen, each waiting on
+    // him until he does, read from the sessions themselves as needsNow
+    // reads them and for its reason. The puppy on the ledge stands while
+    // there's any (pieces/ForYou.qml's waited), so a letter with no puppy
+    // is something to read with nobody held up.
+    readonly property int asksNow: {
+        const row = ForYouGone.reopenItem();
+        const asks = item => item.kind === "agent"
+            || item.kind === "do" && Number(item.thing?.blocks ?? 0) > 0;
+        return forYouBands.all.filter(item => item.is !== row && asks(item)).length
+            + (Sessions.toReopen.length > 0 && !reopenOut ? 1 : 0);
+    }
     Binding {
         target: ForYouHolds
         property: "asks"
         value: provider.asksNow
+    }
+    Binding {
+        target: ForYouHolds
+        property: "noticed"
+        value: provider.criticalShown.map(notice => String(notice.app ?? "").toLowerCase())
     }
     // The notices standing under the cell that raised them, as For You
     // holds them while it's open (latelyNotices), so one read there stays

@@ -40,6 +40,11 @@ Singleton {
     // and what blocks one. The puppy on the ledge stands for these
     // (pieces/ForYou.qml).
     property int asks: 0
+    // The program, in lower case, of each critical notice put away unread
+    // that `needs` counts (launcher/Now.qml's criticalShown), so the margin
+    // lays no second letter for one whose program shows there itself
+    // (pieces/Piece.qml's noticed).
+    property var noticed: []
     // The looks' stream, which Now takes them from and asks to settle one.
     readonly property var lookStream: toDo
 

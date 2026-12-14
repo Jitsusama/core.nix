@@ -15,9 +15,9 @@
 // count in For You's own row and in what home's Now row says at its
 // right. The bell and pi's want left the margin for it, since both are
 // among what For You holds. It says how many need him now, the number
-// For You's row says are to do (ForYouHolds.qml's needs). Pressing it
-// opens For You itself (`opens`). Now has no row of its own for it: it's
-// For You's (launcher/Now.qml's above). The puppy leans on a letter while
+// For You's row says are to do (ForYouHolds.qml's needs). Its letters
+// take no pointer: Super+O opens Now on For You. Now has no row of its
+// own for it: it's For You's (launcher/Now.qml's above). The puppy leans on a letter while
 // any of them is somebody waiting on his answer (ForYouHolds.qml's asks).
 import qs
 import QtQuick
@@ -43,7 +43,7 @@ Piece {
     hue: "voice"
     letters: needs
     waited: ForYouHolds.asks > 0
-    opens: "forYou"
+    noticed: ForYouHolds.noticed
     // How many, as For You's row says are to do.
     value: String(needs)
     title: Words.name("on:waiting")

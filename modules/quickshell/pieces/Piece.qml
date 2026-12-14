@@ -90,6 +90,11 @@ Item {
     // waits on his answer to any of them, which the puppy stands for.
     property int letters: 1
     property bool waited: false
+    // The programs, in lower case, whose notices its letters count one
+    // each for, as For You counts a critical notice put away unread: a
+    // program showing at the top itself is one letter, never two
+    // (Marks.letters).
+    property var noticed: []
     // The program whose notices say this piece's news, as a notification
     // names it, so its mark waits while one of its cards is on screen:
     // a card or a mark, never both.
@@ -114,11 +119,6 @@ Item {
     // own: the power profile's mark says which profile is on. The mark
     // stays its name, so what Now lists is the same thing whichever it is.
     property string markGlyph: ""
-    // The launcher's place pressing its mark opens, by the name the
-    // launcher leads from (Launcher.qml's into), where the mark stands for
-    // a place of its own rather than its row in Now, as For You's tray
-    // does; "" opens Now on its row.
-    property string opens: ""
     property string hue: "machine"
     // { glyph, name, chord, run(shell) }, and a `verb` where the name is
     // too long for the launcher's foot to say beside Return. One that only

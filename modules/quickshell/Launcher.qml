@@ -19696,7 +19696,9 @@ Scope {
                             // is seen, each time the launcher opens (Joel,
                             // 2026-12-14: "perhaps more needs to just be in
                             // the launcher"). One whose mark the foot wears
-                            // already, as spend's, isn't said twice.
+                            // already, as spend's, isn't said twice. On a
+                            // machine with no cat to lay letters, what
+                            // wants him is worn here too.
                             readonly property var leftOn: Marks.footed(Facts.all
                                 .filter(fact => fact.entry.tier === "when"
                                     && fact.entry.mark !== null && fact.piece
@@ -19707,7 +19709,7 @@ Scope {
                                     kind: fact.piece.kind,
                                     hushed: fact.piece.hushed,
                                     drawn: fact.piece.markGlyph || fact.entry.mark
-                                })), mark => Theme.pixels[mark] !== undefined)
+                                })), mark => Theme.pixels[mark] !== undefined, MarginSays.ledge)
                                 .map(fact => ({
                                     entry: fact.entry,
                                     sign: Theme.glyph[fact.drawn] ?? "",

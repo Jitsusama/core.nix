@@ -37,27 +37,45 @@ QtObject {
         expect("and a battery low, though it wants him",
             Marks.stands({ kind: "wants" }, true), "thing");
         expect("what wants him with no picture is a letter",
-            Marks.stands({ kind: "wants" }, false), "letter");
+            Marks.stands({ kind: "wants" }, false, true), "letter");
         expect("nor is a want that holds only the many, though with a picture it stands",
-            [Marks.stands({ kind: "wants", hushed: true }, false),
-                Marks.stands({ kind: "wants", hushed: true }, true)],
+            [Marks.stands({ kind: "wants", hushed: true }, false, true),
+                Marks.stands({ kind: "wants", hushed: true }, true, true)],
             ["", "thing"]);
         expect("what was left on with no picture isn't shown",
-            [Marks.stands({ kind: "leftOn" }, false), Marks.stands({ kind: "onAir" }, false)],
+            [Marks.stands({ kind: "leftOn" }, false, true),
+                Marks.stands({ kind: "onAir" }, false, true)],
             ["", ""]);
+        expect("with no cat to lay letters a want is no letter, and a pictured one stands still",
+            [Marks.stands({ kind: "wants" }, false, false),
+                Marks.stands({ kind: "wants" }, true, false)],
+            ["", "thing"]);
         // What stands as nothing is the launcher's foot's.
         expect("the foot wears what the top of the screen doesn't show, and nothing else",
             Marks.footed([{ kind: "leftOn", drawn: "awake" }, { kind: "leftOn", drawn: "quiet" },
                 { kind: "wants", drawn: "disk" }, { kind: "onAir", drawn: "camera" },
                 { kind: "wants", hushed: true, drawn: "chat" }],
-                mark => ["quiet", "camera"].includes(mark)).map(thing => thing.drawn),
+                mark => ["quiet", "camera"].includes(mark), true).map(thing => thing.drawn),
             ["awake", "chat"]);
+        expect("and what wants him too, where nothing lays letters",
+            Marks.footed([{ kind: "leftOn", drawn: "awake" }, { kind: "wants", drawn: "disk" },
+                { kind: "onAir", drawn: "camera" }],
+                mark => mark === "camera", false).map(thing => thing.drawn),
+            ["awake", "disk"]);
         // A letter for each thing that's for him: For You says how many
         // need him, and a piece that says none is one.
         expect("For You's letters are as many as need him, any other's one",
             Marks.letters([{ letters: 3 }, {}, { letters: 1 }]), 5);
         expect("none for none, and never fewer",
             [Marks.letters([]), Marks.letters([{ letters: -2 }])], [0, 0]);
+        // One thing is one letter: a notice For You counts, whose program
+        // shows at the top itself, is no second one.
+        expect("For You gives up each notice whose program shows itself, and no other",
+            [Marks.letters([{ letters: 3, noticed: ["tokens", "tokens", "mail"] }, {}],
+                ["tokens"]),
+                Marks.letters([{ letters: 1, noticed: ["tokens"] }], ["tokens"]),
+                Marks.letters([{ letters: 2, noticed: ["mail"] }], [])],
+            [2, 0, 2]);
 
         // Nothing comes while he types: more is said only once the keys
         // are still, and fewer at once.
@@ -102,10 +120,48 @@ QtObject {
         expect("nothing true, nothing stands", Marks.cornered([]), []);
         // What's lit on a thing says how it stands.
         expect("a thing that lingers has its lamp out, in its shade",
-            Marks.relit("muted"), { "!": "=" });
+            Marks.relit("muted", "onAir"), { "!": "=" });
         expect("a battery that needs him now has its charge in the alert",
-            Marks.relit("alert"), { w: "!" });
-        expect("and any other wears its own", Marks.relit("strong"), {});
+            Marks.relit("alert", "wants"), { w: "!", "!": "=" });
+        expect("a call that only rings has its lamp out, since nobody hears him yet",
+            Marks.relit("alert", "wants")["!"], "=");
+        expect("and what's on air wears its own, its lamp lit",
+            Marks.relit("strong", "onAir"), {});
+
+        // What the top shows next, from what it showed and what's held.
+        const fact = (mark, as, more) => Object.assign({ mark: mark, as: as, kind: "wants",
+            order: 1, tone: "strong", rows: slim, arrives: true, app: "" }, more);
+        const nothing = { things: [], stood: [], letters: 0, waited: false };
+        const post = fact("forYou", "letter", { letters: 1 });
+        const asks = fact("forYou", "letter", { letters: 2, waited: true });
+        const lies = Marks.settled(nothing, [post], true);
+        const shows = next => [next.things.map(one => one.mark), next.stood, next.letters,
+            next.waited];
+        expect("a letter comes once the keys are still, nobody waiting",
+            [shows(Marks.settled(nothing, [post], false)), shows(lies)],
+            [[[], [], 0, false], [[], [], 1, false]]);
+        expect("an ask arriving as he types leaves the letters and the puppy as they were",
+            shows(Marks.settled(lies, [asks], false)), [[], [], 1, false]);
+        const puppied = Marks.settled(lies, [asks], true);
+        expect("and both come together once the keys rest", shows(puppied), [[], [], 2, true]);
+        expect("an ask answered as he types sends the puppy off at once, a letter still lying",
+            shows(Marks.settled(puppied, [post], false)), [[], [], 1, false]);
+        expect("the last letter gone, nobody is waited on, whatever its piece still says",
+            shows(Marks.settled(puppied, [fact("forYou", "letter", { letters: 0, waited: true })],
+                false)), [[], [], 0, false]);
+        const low = fact("low", "thing");
+        const up = Marks.settled(nothing, [low], true);
+        const again = Marks.settled(up, [low], false);
+        expect("a thing that came stands, and the same thing in the same shade is left as it was",
+            [shows(up), again.things === up.things, again.stood === up.stood],
+            [[["low"], [], 0, false], true, true]);
+        const now = Marks.settled(up, [fact("low", "thing", { tone: "alert" })], false);
+        expect("its shade alone changing draws it again, as one that already stood",
+            [now.things !== up.things, now.things[0].tone, now.stood], [true, "alert", ["low"]]);
+        expect("a letter whose program stands as a thing itself is that thing alone",
+            shows(Marks.settled(nothing, [fact("low", "thing", { app: "Battery" }),
+                fact("forYou", "letter", { letters: 1, noticed: ["battery"] })], true)),
+            [["low"], [], 0, false]);
 
         // Where they stand: a whole screen pixel to each of a drawing's at
         // 1.5 and at 2, the last one's ink a step inside the windows' edge,

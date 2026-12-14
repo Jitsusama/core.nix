@@ -19,27 +19,38 @@ const KINDS = ["onAir", "wants", "leftOn"];
 // 2026-12-14: "perhaps more needs to just be in the launcher and i just
 // need better indication when somethiyng needs my attention"). A want
 // that holds only the many (`hushed`) is no letter, since post is for
-// him.
-function stands(thing, pictured) {
+// him. Nor is any where nothing lays letters (`ledged`, MarginSays.qml's
+// ledge), on a machine without the margin's cat: there a want is the
+// launcher's to say with the rest, so it's never counted and drawn
+// nowhere.
+function stands(thing, pictured, ledged) {
     if (pictured) {
         return "thing";
     }
-    return thing.kind === "wants" && !thing.hushed ? "letter" : "";
+    return ledged && thing.kind === "wants" && !thing.hushed ? "letter" : "";
 }
 
 // Of `things` as { kind, hushed, drawn }, those that stand as nothing at
 // the top of the screen, `pictured` saying whether the theme draws a mark
-// as a made thing: the launcher's foot wears each one's mark, so a mode
-// Joel could forget is seen each time the launcher opens.
-function footed(things, pictured) {
-    return things.filter(thing => stands(thing, pictured(thing.drawn)) === "");
+// as a made thing and `ledged` whether letters are laid: the launcher's
+// foot wears each one's mark, so a mode Joel could forget is seen each
+// time the launcher opens.
+function footed(things, pictured, ledged) {
+    return things.filter(thing => stands(thing, pictured(thing.drawn), ledged) === "");
 }
 
 // How many letters lie beside the cat for `things`, those that stand as
 // one: as many as each says it's for (`letters`, as For You says how many
-// need Joel), one where it says none.
-function letters(things) {
-    return things.reduce((sum, thing) => sum + Math.max(0, thing.letters ?? 1), 0);
+// need Joel), one where it says none. One thing is one letter, so a
+// letter gives up each notice it counts (`noticed`, the program that sent
+// each) whose program `shows` at the top itself, as a thing or a letter
+// of its own: tokens running out are a letter, and their notice put away
+// unread, which For You holds too, is no second one.
+function letters(things, shows) {
+    return things.reduce((sum, thing) => {
+        const twice = (thing.noticed ?? []).filter(app => (shows ?? []).includes(app)).length;
+        return sum + Math.max(0, (thing.letters ?? 1) - twice);
+    }, 0);
 }
 
 // What's said of something held back while Joel types: `asked` for at
@@ -88,15 +99,41 @@ function cornered(things) {
 }
 
 // The shades a thing wears in place of its drawing's own, by the letter
-// each replaces, for the role its fact `wears` (tone): its lamp out, in
-// its shade, once it's muted, as something on air that has just gone
-// lingers; its charge in the alert once it needs Joel now; and its own
-// otherwise.
-function relit(wears) {
-    if (wears === "muted") {
-        return { "!": "=" };
-    }
-    return wears === "alert" ? { w: "!" } : {};
+// each replaces, for the role its fact `wears` (tone) and its `kind`: its
+// lamp out, in its shade, unless it's on air, since a lamp lit says
+// others see or hear him, which a call that only rings doesn't, nor does
+// something on air that has just gone and lingers, muted; its charge in
+// the alert once it needs Joel now; and its own otherwise.
+function relit(wears, kind) {
+    const lamp = kind === "onAir" && wears !== "muted" ? {} : { "!": "=" };
+    return wears === "alert" ? Object.assign({ w: "!" }, lamp) : lamp;
+}
+
+// What the top of the screen shows next, from what it showed (`was`, as
+// { things, stood, letters, waited }), what the margin holds now (`held`,
+// each with how it stands, `as`) and whether the keys are `still`: the
+// corner's `things`, each picture once; the marks of those that `stood`
+// before these, so only one that has just come rises; how many `letters`
+// lie; and whether somebody is `waited` on, which holds only while a
+// letter lies. What comes waits for the keys to rest and what goes goes
+// at once (arrived, rested). The same things in the same shades are the
+// things they were, so nothing is drawn again for the keys resting.
+function settled(was, held, still) {
+    const stood = was.things.map(thing => thing.mark);
+    const next = cornered(arrived(stood, held.filter(thing => thing.as === "thing"), still));
+    const worn = things => JSON.stringify(things.map(thing => [thing.mark, thing.tone]));
+    const same = worn(next) === worn(was.things);
+    const asked = held.filter(thing => thing.as === "letter");
+    const shows = held.filter(thing => thing.as !== "" && thing.app)
+        .map(thing => thing.app.toLowerCase());
+    const lie = rested(was.letters, letters(asked, shows), still);
+    const waits = rested(was.waited ? 1 : 0, asked.some(thing => thing.waited) ? 1 : 0, still);
+    return {
+        things: same ? was.things : next,
+        stood: same ? was.stood : stood,
+        letters: lie,
+        waited: lie > 0 && waits > 0
+    };
 }
 
 // The first and last columns of `rows` that hold ink, as { left, right },

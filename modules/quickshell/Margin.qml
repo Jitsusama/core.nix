@@ -15,15 +15,17 @@
 // beside the margin's cat, which draws them (modules/margin-cat): this
 // says only how many, and whether somebody waits on his answer to any
 // (MarginSays.qml). The rest, what was left on, is the launcher's to say,
-// in its foot and in Now. Nothing true, nothing drawn.
+// in its foot and in Now, as is a want on a machine with no cat to lay
+// its letter. Nothing true, nothing drawn.
 //
 // A thing is pixel art on the cat's grid, in shades of the text inside the
 // cat's own outline (Theme.made), each of its pixels a whole one of the
 // screen's, so it's as sharp at 1.5 as at 2, standing on her ground line
 // at her height (Marks.laid). They read from the corner inward by how
 // much each asks, what's on air first, a step inside the windows' edge.
-// What's lit on one says how it stands: its lamp while it's on air, and
-// out for a while once it has gone (jitsusama.quickshell.margin.linger),
+// What's lit on one says how it stands: its lamp while it's on air, out
+// while a call only rings, and out for a while once it has gone
+// (jitsusama.quickshell.margin.linger),
 // so a camera let go is still seen to have been on; a battery's last
 // charge in the warning, and in the alert once it needs him now.
 //
@@ -101,9 +103,10 @@ Scope {
             const rows = Theme.pixels[thing.drawn] ?? null;
             return Object.assign({}, thing, {
                 rows,
-                as: Marks.stands(thing, rows !== null),
+                as: Marks.stands(thing, rows !== null, MarginSays.ledge),
                 arrives: thing.piece.arrives === true,
                 letters: thing.piece.letters,
+                noticed: thing.piece.noticed,
                 waited: thing.piece.waited === true
             });
         })
@@ -125,20 +128,18 @@ Scope {
     // what it last was as this runs, on the same change, and a camera let
     // go would stand forever.
     function settled() {
-        const stood = root.things.map(thing => thing.mark);
-        const standing = root.held.filter(thing => thing.as === "thing");
-        const asked = root.held.filter(thing => thing.as === "letter");
-        const next = Marks.cornered(Marks.arrived(stood, standing, root.rested));
-        // The same things in the same shades are left as they are, so
-        // nothing is drawn again for the keys resting.
-        const worn = things => JSON.stringify(things.map(thing => [thing.mark, thing.tone]));
-        if (worn(next) !== worn(root.things)) {
-            root.stood = stood;
-            root.things = next;
+        const next = Marks.settled({
+            things: root.things,
+            stood: root.stood,
+            letters: root.letters,
+            waited: root.waited
+        }, root.held, root.rested);
+        if (next.things !== root.things) {
+            root.stood = next.stood;
+            root.things = next.things;
         }
-        root.letters = Marks.rested(root.letters, Marks.letters(asked), root.rested);
-        root.waited = root.letters > 0 && Marks.rested(root.waited ? 1 : 0,
-            asked.some(thing => thing.waited) ? 1 : 0, root.rested) > 0;
+        root.letters = next.letters;
+        root.waited = next.waited;
     }
 
     onHeldChanged: settled()
@@ -203,13 +204,8 @@ Scope {
     // launcher kept as its chord's is and landing on the row as it comes
     // (intoOn): opened whole, Joel's clicks took 51 and 89 ms to the
     // screen, 19 and 34 of it making Now again (2026-11-17, 10:07 and
-    // 10:21). One standing for a place of its own opens that place
-    // instead (Piece.qml's opens).
+    // 10:21).
     function show(thing) {
-        if (thing.piece.opens !== "") {
-            root.launcher.intoOn(thing.piece.opens, null);
-            return;
-        }
         const key = `on:${thing.entry.mark}`;
         root.launcher.intoOn("on", row => row.key === key);
     }
@@ -306,7 +302,14 @@ Scope {
                 && root.things.length > 0
             property bool markBegun: false
 
-            onMarkingChanged: markBegun = false
+            // A recording begun while the screen already stands for a share
+            // changes nothing drawn, so no frame would come by itself and
+            // the recording would wait out its own second: one is asked for.
+            onMarkingChanged: {
+                markBegun = false;
+                if (marking)
+                    row.Window.window?.update();
+            }
 
             Connections {
                 target: row.Window.window
@@ -365,15 +368,23 @@ Scope {
 
                 anchors.fill: parent
 
+                // One for each thing, made again only as the things
+                // change, never for the screen's width or scale being
+                // worked out anew, which would have one that already
+                // stood rise a second time.
                 Repeater {
-                    model: window.laid.placed
+                    model: root.things
 
                     Item {
                         id: slot
 
                         required property var modelData
-                        readonly property var thing: modelData.thing
-                        readonly property var worn: Marks.relit(thing.tone)
+                        required property int index
+                        readonly property var thing: modelData
+                        // Where it stands, once this screen has laid out
+                        // the things as they are now.
+                        readonly property var place: window.laid.placed[index] ?? { x: 0, y: 0 }
+                        readonly property var worn: Marks.relit(thing.tone, thing.kind)
                         readonly property real pixel: window.laid.pixel
                         // Up from behind the windows' edge as it comes,
                         // where it came true by itself, since a rise
@@ -384,8 +395,8 @@ Scope {
                         property real risen: root.stood.includes(thing.mark) || !thing.arrives
                             ? 1 : 0
 
-                        x: modelData.x
-                        y: modelData.y + (1 - risen) * (window.height - modelData.y)
+                        x: place.x
+                        y: place.y + (1 - risen) * (window.height - place.y)
                         width: thing.rows.length * pixel
                         height: width
 

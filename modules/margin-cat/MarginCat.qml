@@ -36,6 +36,15 @@ import "MarginCatPlays.js" as Plays
 Scope {
     id: root
 
+    // Her ledge lays the margin's letters (MarginCatLedge.qml), which the
+    // margin is told here: without her it lays none, and what wants Joel
+    // is worn in the launcher's foot instead (MarginSays.qml's ledge).
+    Binding {
+        target: MarginSays
+        property: "ledge"
+        value: true
+    }
+
     // Asleep once nothing's been typed or moved for as long as its settings
     // say, three minutes on the laptop, since it's livelier the less Joel is
     // engaged ("mild movements when i'm active, increeeasing as I'm less
