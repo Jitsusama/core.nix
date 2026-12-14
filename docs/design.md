@@ -1040,11 +1040,13 @@ things"). A letter with no puppy is something for him that nobody waits
 on, and it lies there until he has read it. How the letters lie and how the
 puppy moves are the cat's, below.
 
-Nothing comes while he types. A letter more, the puppy, and a thing that
-came true by itself, as a battery running low, wait until his keys have
-rested two seconds (`margin.rest`). Anything going goes at once, what's on
-air never waits, and what his own keys turned on stands at once, since
-he's looking for it.
+What comes, comes at once, whether he's typing or not (Joel, 2026-12-14:
+"I really don't want my typing stopping anything"). A letter, the puppy
+and a thing in the corner each come as soon as they're true, none waits
+for his keys to go, and nothing at the top of the screen hears them. What
+still waits there waits on something else: a thing lingers once it's
+gone, one is held back for its card, and a letter lies where the cat
+sits.
 
 The corner's things are pixel art, drawn 24 pixels square by the theme
 (`modules/theme/things.nix`) and stood in the animals' square of 32, as
@@ -1248,8 +1250,9 @@ her new seat once she has sat, the puppy sitting already, since it brings
 a letter once. Her plays go on beside them (Joel, 2026-12-14: "i don't
 want to disable the animals playing"): nothing she plays with lands on a
 letter, and the puppy's visit at play waits while the puppy is on duty,
-since there is one puppy. The margin holds both back while he types, so
-nothing comes up beside his keys. On an empty workspace, where she sits on
+since there is one puppy. The margin says both as soon as they're true
+and the ledge waits on her seat alone, so a letter comes up as he types
+too. On an empty workspace, where she sits on
 the screen's floor, they lie beside her there, up from below the screen's
 own edge, since what needs him needs him with nothing open. Where she's
 gone, in fullscreen, the overview or a shared screen, they're gone with
@@ -3708,6 +3711,30 @@ as an exception with the reason.
 
 What each studio round settled, newest first, with the reason.
 
+- **Nothing at the top of the screen waits for his keys** (2026-12-14,
+  about 19:53Z, at Joel's word once the letters were on his laptop: "I
+  really don't want my typing stopping anything"). For an afternoon the
+  margin held back, while he typed, every letter, the puppy and every
+  thing in the corner that came true by itself, until his keys had rested
+  two seconds (`margin.rest`), and let through only what needs him now.
+  That hold is gone, and its option with it: a letter lies, the puppy
+  comes up and a thing stands as soon as it's true, and none waits for
+  his keys to go, whether he's typing or not. A habit changes, so plainly
+  what moved: a session's ask and its puppy, a meeting's start, a
+  notice's calm letter and a battery running low waited for his pause,
+  and now come up beside his keys the moment they're true. It's better by
+  this document's own terms because a wait he can't see reads as the
+  thing not having come, and the hold was the one place the top of his
+  screen acted on his typing without his asking; what kept a letter from
+  being the popup he turned down was never the wait, but that it's small,
+  lies beside the cat and draws nothing over his windows. What needs him
+  now is still told apart where it has to be: where no letter can lie,
+  because the cat is on no screen, it alone stands in the corner as one
+  letter, once she's been gone two seconds, which waits on her and not on
+  his keys, so a change of workspace blinks nothing. Not changed: how
+  the cat plays while he types, which is hers, what sounds, and the
+  launcher.
+
 - **The row of marks goes: things stand in the corner, post lies beside
   the cat, and the rest is the launcher's** (2026-12-14, at Joel's word:
   "I am not a fan of the icons on the top of my screen"; "i want a simple
@@ -3740,8 +3767,9 @@ What each studio round settled, newest first, with the reason.
   launcher's, whose foot wears its mark. So Keep Awake, caps lock, the
   microphone muted, a locked layer, music, a power profile, a password
   copied, a timer running and lag leave the top of the screen, and the
-  accent that pointed at a mark from Now goes with the row. Nothing comes
-  while he types but what needs him now (the next entry). The things are
+  accent that pointed at a mark from Now goes with the row. Nothing came
+  while he typed but what needed him now, until he said otherwise that
+  evening (the entry above). The things are
   the animals' size, 24 device pixels at
   both scales, so the laptop's are about the old marks' height: if they
   are still a squint, everything on the ledge grows together, the cat
@@ -3764,23 +3792,25 @@ What each studio round settled, newest first, with the reason.
   notice is kept, counted and listed as it was, a letter says what
   wants him, and Super+N opens Desktop on those unread. A notice that
   isn't critical had only its card to say it had come, so those Desktop
-  lists lie as one calm letter, however many, which comes at his pause;
+  lists lie as one calm letter, however many, which comes at once;
   under Do Not Disturb the moon stands and none lies. One its sender
   marked low lays none, nor does one of a sender kept to `history`,
   which For You counts for nothing however urgent it says it is, a
   to-do's own, which is For You's letter already, or Slack's while
-  Slack says its own. With no card to carry what can't wait, what needs
-  him now lies at once, through his typing: a piece that says `now` (a
+  Slack says its own. Every letter lies at once, through his typing
+  ("Nothing at the top of the screen waits for his keys", above; for an
+  afternoon only what needs him now did, and the rest waited for his
+  keys to rest). With no card to carry what can't
+  wait, what needs him now is still told apart, since it alone stands
+  in the corner where no letter can lie: a piece that says `now` (a
   battery about to go, which stands as itself, a disk about to fill or
   a writer frozen, a timer rung, tokens run out) and each critical
-  notice For You counts. One of these read while he types hands its
-  place to nothing held back behind it. A session's ask is not among
-  them: it and its puppy wait for his keys to rest, as every other
-  letter does, with no longest wait. A meeting isn't either, since
+  notice For You counts. A session's ask is not among
+  them, and a meeting isn't either, since
   a critical start would draw its card through Do Not Disturb: its
   letter lies from a reminder come within the hour before, where it lay
-  from ten minutes before, and from its start the puppy comes up at his
-  next pause, as for an ask, though not for an invitation he hasn't
+  from ten minutes before, and from its start the puppy comes up at
+  once, as for an ask, though not for an invitation he hasn't
   answered, where nobody waits on him and anybody could send one,
   since its notice sounds nothing, as it never did, and its letter
   lies already. So that every letter leads
@@ -3800,8 +3830,8 @@ What each studio round settled, newest first, with the reason.
   elsewhere. A track's name is the launcher's to say. Where no letter can lie,
   because the cat is on no screen (over a fullscreen window, in the
   overview, while his screen is shared), what needs him now stands in
-  the corner as one letter, however many, once she's been gone as long
-  as the keys' rest, so changing workspace blinks nothing; most of it
+  the corner as one letter, however many, once she's been gone two
+  seconds, so changing workspace blinks nothing; most of it
   makes no sound, so without this it reached nobody there. No more
   than 30 notices stay open off the screen, the oldest closed for a new
   one, never a critical one unread or a piece's own. Notices open from
