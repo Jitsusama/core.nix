@@ -258,8 +258,9 @@ feed speaks.
   sample is ahead of the clock the notes say its stamp and what the
   clock read at the pass that first met it so, both to the second and
   in UTC. That reading is kept with the sample's stamp until no sample
-  is ahead, is said only of the sample it was kept for, and no pass's
-  own clock is said: the collection is written only when its text
+  is ahead, is said only of the sample it was kept for (by its stamp
+  to the second, and only where it reads as a time that sample was
+  ahead of), and no pass's own clock is said: the collection is written only when its text
   differs, so a note that moved with the clock had it written again
   every pass. Rent then holds still from pass to pass; where hours
   are kept its last twenty still move on as each clock hour turns.

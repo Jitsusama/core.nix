@@ -116,16 +116,22 @@ def closed_in_place(tab: Page, head: str, after: str) -> list[str]:
 CARD = '<div id="keys" popover{}><h2>Keys</h2></div>'
 DIALOG = '<dialog id="keys"{}><h2>Keys</h2></dialog>'
 WITHIN = '<dialog id="outer"{}><p>A sheet</p>{}</dialog>'
+POPPED = '<div id="outer" popover><p>A sheet</p>{}</div>'
+TIP = '<div id="tip" popover><p>A tip</p></div>'
 AS_A_CARD = 'at("keys").showPopover();'
 AS_A_SHEET = 'at("keys").showModal();'
 BESIDE = 'at("keys").show();'
 IN_A_SHEET = 'at("outer").showModal(); at("keys").showPopover();'
+SHEET = 'at("outer").showModal(); '
+POP = 'at("outer").showPopover(); '
+THEN_A_TIP = ' at("tip").showPopover();'
 REFUSED = "event.preventDefault();"
 BY_THE_PAGE = "the page's own keydown refused the key"
 MANUAL = "its popover is manual"
 BY_NONE = 'its dialog is closedby="none"'
 NOT_MODAL = "its dialog isn't modal"
 CANCELLED = "its dialog refused the cancel"
+ANOTHER = "another layer is up"
 LEFT = {
     "a popover": (CARD.format(""), AS_A_CARD, "", ""),
     "a popover whose page refuses the key": (CARD.format(""), AS_A_CARD, REFUSED, BY_THE_PAGE),
@@ -183,6 +189,84 @@ LEFT = {
         IN_A_SHEET,
         "",
         "",
+    ),
+    "a manual popover in a dialog closed by none": (
+        WITHIN.format(' closedby="none"', CARD.format('="manual"')),
+        IN_A_SHEET,
+        "",
+        MANUAL,
+    ),
+    "a manual popover in a manual popover": (
+        f'<div id="outer" popover="manual"><p>A sheet</p>{CARD.format('="manual"')}</div>',
+        POP + AS_A_CARD,
+        "",
+        MANUAL,
+    ),
+    "a popover with a manual popover up beside it": (
+        CARD.format("") + '<div id="tip" popover="manual"><p>A note</p></div>',
+        'at("tip").showPopover(); ' + AS_A_CARD,
+        "",
+        "",
+    ),
+    "a manual popover in a popover": (
+        POPPED.format(CARD.format('="manual"')),
+        POP + AS_A_CARD,
+        "",
+        "",
+    ),
+    "a dialog closed by none in a modal dialog": (
+        WITHIN.format("", DIALOG.format(' closedby="none"')),
+        SHEET + AS_A_SHEET,
+        "",
+        BY_NONE,
+    ),
+    "a dialog closed by none in a popover": (
+        POPPED.format(DIALOG.format(' closedby="none"')),
+        POP + AS_A_SHEET,
+        "",
+        BY_NONE,
+    ),
+    "a dialog that isn't modal in a modal dialog": (
+        WITHIN.format("", DIALOG.format("")),
+        SHEET + BESIDE,
+        "",
+        NOT_MODAL,
+    ),
+    "a dialog that isn't modal in a dialog closed by none": (
+        WITHIN.format(' closedby="none"', DIALOG.format("")),
+        SHEET + BESIDE,
+        "",
+        NOT_MODAL,
+    ),
+    "a dialog that isn't modal in a popover": (
+        POPPED.format(DIALOG.format("")),
+        POP + BESIDE,
+        "",
+        NOT_MODAL,
+    ),
+    "a dialog that refuses its cancel in a modal dialog": (
+        WITHIN.format("", DIALOG.format(' oncancel="event.preventDefault()"')),
+        SHEET + AS_A_SHEET,
+        "",
+        CANCELLED,
+    ),
+    "a modal dialog and a tip shown after it": (
+        f'<dialog id="keys"><h2>Keys</h2>{TIP}</dialog>',
+        AS_A_SHEET + THEN_A_TIP,
+        "",
+        ANOTHER,
+    ),
+    "a popover and a tip shown after it": (
+        f'<div id="keys" popover><h2>Keys</h2>{TIP}</div>',
+        AS_A_CARD + THEN_A_TIP,
+        "",
+        ANOTHER,
+    ),
+    "a modal dialog and a second shown after it": (
+        DIALOG.format("") + '<dialog id="tip"><p>Another sheet</p></dialog>',
+        AS_A_SHEET + ' at("tip").showModal();',
+        "",
+        ANOTHER,
     ),
 }
 # The rows whose list a real Escape closes while the sheet round it stays up and keeps
@@ -281,6 +365,27 @@ def test_a_browser_that_cant_be_asked_as_escape_asks_is_named(tab: Page) -> None
     why = stays(probe(tab, old + shown_by(DIALOG.format(""), AS_A_SHEET, "")))
     assert why is not None, "a dialog the probe can't ask to close passed"
     assert why.startswith("this browser can't ask a dialog to close"), why
+
+
+def test_a_browser_that_doesnt_say_how_a_dialog_closes_is_read_by_whether_its_modal(
+    tab: Page,
+) -> None:
+    """Without closedBy a dialog is asked only where every browser closes one: shown modal."""
+    old = "delete HTMLDialogElement.prototype.closedBy;"
+    why = stays(probe(tab, old + left("a dialog that isn't modal")))
+    assert why is not None, "a dialog never shown modal passed where closedBy isn't said"
+    assert why.startswith(NOT_MODAL), why
+    assert stays(probe(tab, old + left("a modal dialog"))) is None
+
+
+def test_a_page_that_tells_the_ask_by_its_old_number_is_shown_its_list(tab: Page) -> None:
+    """A page's script may still tell ? by its old number, as it may Escape."""
+    by_number = left("a popover").replace('event.key === "?"', "event.keyCode === 191")
+    drawn(tab, by_number)
+    tab.keyboard.press("?")
+    assert tab.evaluate(UP), "a real ? doesn't carry its old number"
+    answer = probe(tab, by_number)
+    assert SHORT[1] not in answer, f"the probe's ? carried no old number: {answer}"
 
 
 def test_a_list_closed_in_place_that_hands_focus_to_a_twin_fails(tab: Page) -> None:

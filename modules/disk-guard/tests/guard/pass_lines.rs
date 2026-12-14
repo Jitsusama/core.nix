@@ -21,6 +21,7 @@ fn report(freed: u64, outcomes: Vec<Outcome>) -> Report {
     Report {
         end: End::Reached,
         band: Band::Filling,
+        measured: None,
         freed,
         unmeasured: 0,
         settles: 0,

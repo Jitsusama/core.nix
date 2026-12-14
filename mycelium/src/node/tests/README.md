@@ -122,7 +122,7 @@ areas sharing one would hide one from a reader:
 - `hello_live.rs`: what hello names among the fields that change
   while a record lives: what a node's book says of a session, what
   its holder counts joined, and its mission, in a cell's record and
-  in its session's.
+  in its session's, and what a cell is answered by.
 - `held_off.rs`: a machine that holds this one off for a while. Its
   word, said in its way in's output, is noted as each dial ends, apart
   from any refusal, and it reads stopped on that word to whoever asks
@@ -667,6 +667,14 @@ areas sharing one would hide one from a reader:
   fence, the log saying so, on a machine whose strict fence holds no
   session of the agent's and whose agent fence opens no forge and no
   secret.
+- `no_starter.rs`: a start the book names no starter of, as it is
+  answered. An agent's start no session is proved to have asked, or
+  one proved as a session this node doesn't hold, is answered as
+  having no starter; one a cell present here asked, and the
+  person's, with no word of it; a machine an agent's start is
+  relayed to answers with none, booking no starter all the same;
+  and so is answered the arrival of a session whose carry's line
+  kept a starter, though no session is proved to have asked it.
 - `starter_said.rs`: the starter a carried session left with, as the
   node that carries it says on the arrival it relays. What a node says
   afar is what its own book read of the carry it kept, never what the

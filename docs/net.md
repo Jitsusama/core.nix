@@ -784,7 +784,9 @@ no change, so `ready` says so and it holds nothing.
 For the round's reading of the head, it looks in the rounds
 the harness keeps, and only when none of those read it, in those mirrored
 from other machines into `review/runs-from` beside them, where a range
-counts only when its base was given as a commit.
+counts only when its base was given as a commit. A head no round read is
+told that a round run on another machine is read here only through a
+mirror, and which mirrors were asked.
 
 ## Pins
 

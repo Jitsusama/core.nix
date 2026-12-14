@@ -58,13 +58,16 @@ class Outlining {
       hides: () => this.#drawn?.query.trim() !== "",
       unfold: (id) => this.#unfold(id),
       part: markOf,
-      // With nothing open, stepping out lets go of the cell picked by its mark, then of a name.
+      // With nothing open, stepping out lets go of the cell picked by its mark, then of what
+      // `find` holds, and of nothing where it holds nothing: letting go says so at the foot.
       letGo: () => {
         if (this.#letPicked()) {
           return true;
         }
         const was = held();
-        letGo();
+        if (was) {
+          letGo();
+        }
         return was;
       },
     });

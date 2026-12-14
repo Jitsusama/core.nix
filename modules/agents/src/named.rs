@@ -25,9 +25,9 @@ pub fn asked(said: &Value) -> Option<&str> {
 /// The answer to `said`: the network it names and that network's place,
 /// or that no network goes by it. A name is matched letter for letter
 /// as the node says it, since a place is named by it and another
-/// spelling would be another place. Until the node has said anything
-/// (`unheard`) the answer is that it can't be told yet, never that
-/// there is none.
+/// spelling would be another place. Until the node's watch of its
+/// networks has answered (`unheard`) the answer is that it can't be
+/// told yet, never that there is none.
 pub fn answer(realm: &Realm, said: &Value) -> Value {
     let name = asked(said).unwrap_or("");
     let mut networks = realm.inputs.networks.records();
@@ -100,7 +100,7 @@ mod tests {
     }
 
     #[test]
-    fn until_the_node_has_said_anything_a_name_cant_be_told_yet() {
+    fn until_the_nodes_networks_have_answered_a_name_cant_be_told_yet() {
         // The node has said its machines, and its networks' watch is
         // yet to answer: the gap a name must not be answered none in.
         let mut unheard = contract::inputs_but(|realm| realm["network"] = json!({}));

@@ -179,10 +179,10 @@ pub fn one_each(mut sessions: Vec<Session>, here: &str) -> Vec<Session> {
             Entry::Vacant(free) => {
                 free.insert(at);
             }
-            Entry::Occupied(mut seat) => {
-                let kept = &sessions[*seat.get()];
+            Entry::Occupied(mut taken) => {
+                let kept = &sessions[*taken.get()];
                 if (&session.machine, &session.id) < (&kept.machine, &kept.id) {
-                    seat.insert(at);
+                    taken.insert(at);
                 }
             }
         }

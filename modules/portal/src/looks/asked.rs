@@ -15,6 +15,12 @@
 //! an approval, whatever it carries: a yes that lets a session act
 //! is given where it is given today.
 //!
+//! A question that points at a look is none either: it is listed
+//! among the looks and answered there. A node keeps the answers a
+//! want offers and never the look it stands for, so such a want is
+//! known by its wording, as the list of looks knows it (looks.rs,
+//! `worded`).
+//!
 //! It is no look and is listed among none: nothing here opens it,
 //! and what it points at is its own cell, which the first row of
 //! its list goes to.
@@ -81,13 +87,14 @@ fn choices(ask: &Value) -> Option<Vec<Choice>> {
 
 /// The question the session `session` asks him, where it is one
 /// answered from here: a want of the kind a session's own question
-/// is, carrying answers to pick from and no look, that something
-/// here names to its session. `cell` is the address and the name of
+/// is, carrying answers to pick from and neither carrying a look
+/// nor worded as one, that something here names to its session. `cell` is the address and the name of
 /// that session's cell, and `now` is in seconds since 1970.
 fn of(session: &Value, now: i64, (address, by): (String, String)) -> Option<Look> {
     let wants = &session["wants"];
     let ask = &wants["ask"];
-    if wants["kind"] != QUESTION || !ask["look"].is_null() {
+    let points = !ask["look"].is_null() || super::worded(wants).is_some();
+    if wants["kind"] != QUESTION || points {
         return None;
     }
     let choices = choices(ask)?;
@@ -266,6 +273,36 @@ mod tests {
         let mut untitled = asking(&picks);
         untitled["wants"]["said"] = json!("  ");
         none(&untitled, "one that says nothing");
+    }
+
+    #[test]
+    fn a_question_worded_as_a_look_is_none_though_no_look_is_said_with_it() {
+        // A node keeps the answers a want offers and never the look
+        // it stands for, so its wording is all that says it is one.
+        let picks = json!({"choices": [{"value": "yes"}, {"value": "no"}]});
+        let worded = |said: &str, asked: &str| {
+            let mut session = asking(&picks);
+            session["wants"]["said"] = json!(said);
+            session["wants"]["asked"] = json!(asked);
+            of(&session, NOW, cell()).map(|look| look.title)
+        };
+        let opens = "It is drawn.\nOpen: https://tern.example/plan";
+        assert_eq!(
+            worded("Look: The plan", opens),
+            None,
+            "a question worded as a look"
+        );
+        // Either half alone words no look.
+        assert_eq!(
+            worded("Look: The plan", "It is drawn.").as_deref(),
+            Some("Look: The plan"),
+            "one that only opens as a look's line does"
+        );
+        assert_eq!(
+            worded("Run it now?", opens).as_deref(),
+            Some("Run it now?"),
+            "one that only ends on what opens"
+        );
     }
 
     #[test]

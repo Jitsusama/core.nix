@@ -690,7 +690,9 @@ fn the_letters_a_links_case_takes_a_node_to_keep_of_a_why_are_those_the_node_kee
 // end holds back say so by hand. What has a catch-up say it is a
 // whole end kept a minute, so the call is held here at the source:
 // once the catch-up has sent or held each word it judges, and not
-// where that sending failed.
+// where that sending failed, nor where the link opens on a machine
+// yet to say anything of itself, which leaves in hand what it was
+// handed.
 #[test]
 fn a_catch_up_that_judged_all_held_has_each_handed_word_read_as_any_from_then_on() {
     let sent = src().join("link/messages/sent/catching_up.rs");
@@ -700,7 +702,8 @@ fn a_catch_up_that_judged_all_held_has_each_handed_word_read_as_any_from_then_on
     assert!(
         body.contains(
             "self.send_messages(ids, writing, true).await?;\n        \
-             self.held_back.caught_up();\n"
+             if !self.opens_unheard() {\n            \
+             self.held_back.caught_up();\n        }\n"
         ),
         "a catch-up no longer says it judged all held, once it has: {body}"
     );

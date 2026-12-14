@@ -13,10 +13,12 @@ use crate::rent::tests::{machine, sample};
 // clock it differed at every pass, and the collection, written only
 // when its text differs, was written again each idle pass. All of rent
 // holds still with it from pass to pass, over hours already kept, and
-// the history is written of once. Before a pass has met it the note
-// says the stamp alone; once the sample isn't ahead the reading is
-// forgotten, and one met ahead again is said with the clock of that
-// meeting.
+// the history is written of once: one row at the pass that meets the
+// sample and none after. An hour on the note is the same and nothing
+// more is written, while the last twenty hours have moved on with the
+// clock's hour. Before a pass has met it the note says the stamp
+// alone; once the sample isn't ahead the reading is forgotten, and one
+// met ahead again is said with the clock of that meeting.
 #[test]
 fn the_ahead_note_holds_still_while_the_clock_stays_wrong() {
     let dir = tempfile::tempdir().expect("a folder is made");
@@ -41,21 +43,33 @@ fn the_ahead_note_holds_still_while_the_clock_stays_wrong() {
     let says = |rent: &Rent, note: &str| rent.notes.iter().any(|said| said == note);
     let unmet = rent(&history, &renting, &zone, NOW).expect("the hours read");
     let passed = |now: f64| pass(&history, Some(&renting), &zone, now).expect("rent is said");
+    let before = history.written();
     let first = passed(NOW + 89.5);
     let (kept, written) = (history.meta(MET), history.written());
     let later = passed(NOW + 300.0);
-    let rows = history.written() - written;
+    let rows = (written - before, history.written() - written);
     let met = ahead(", which read 2026-10-14T14:31:29Z when that was first seen");
     assert_eq!(
         (
-            (counted, early.is_ok(), first.month > 0.0),
+            (counted, early, first.month > 0.0),
             says(&unmet, &ahead("")),
             says(&first, &met),
             (first == later, rows)
         ),
-        ((Ok(1), true, true), true, true, (true, 0)),
-        "the ahead note didn't hold still over hours kept, or the history was written of \
-         again: {first:?} then {later:?}"
+        ((Ok(1), Ok(0), true), true, true, (true, (1, 0))),
+        "the ahead note didn't hold still over hours kept, or the history wasn't written of \
+         once: {first:?} then {later:?}"
+    );
+    let hour_on = passed(NOW + 3600.0);
+    assert_eq!(
+        (
+            first.notes == hour_on.notes,
+            history.written() - written,
+            first.hours == hour_on.hours
+        ),
+        (true, 0, false),
+        "an hour on the note moved or the history was written of, or the last hours didn't \
+         move on with the clock's: {hour_on:?}"
     );
     passed(NOW + 36_000.0);
     let forgotten = history.meta(MET);
@@ -100,10 +114,62 @@ fn a_reading_kept_for_another_sample_is_not_said_of_this_one() {
         [
             said("2026-10-13T00:30:00Z 2026-10-12T14:30:00Z"),
             said("2026-10-15T00:30:00Z then"),
-            said("soon")
+            said("soon"),
+            said("2026-10-14T14:31:00Z"),
+            said("2026-10-15T00:30:00Z 2031-01-01T00:00:00Z")
         ],
-        [own(), own(), own()],
-        "a reading kept for another sample, or one that doesn't read, was said of this one"
+        [own(), own(), own(), own(), own()],
+        "a reading kept for another sample, one that doesn't read, one in the shape kept \
+         before or one no clock behind the sample read was said of this one"
+    );
+}
+
+// The notes hold to that by themselves, where the pass's own keeping
+// failed and left what was kept: said straight after a value is left,
+// with no pass between to replace it, another sample's reading, one
+// that doesn't read, one in the shape kept before and one no clock
+// behind the sample could have read each leave the stamp said alone. A
+// reading kept for this sample by another hand is said, to the second
+// and in the clock's own form, never as the text kept.
+#[test]
+fn the_notes_say_a_kept_reading_only_of_its_own_sample() {
+    let said = |left: &str| {
+        let dir = tempfile::tempdir().expect("a folder is made");
+        let renting = renting_at(&dir.path().join("samples.jsonl"));
+        let history = History::memory();
+        add(&renting.samples, line(-600.0, "RUNNING").as_bytes());
+        take(&history, &renting, NOW + 36_000.0, MOST).expect("the sample is taken");
+        history.set_meta(MET, left).expect("a reading is kept");
+        let rent = rent(&history, &renting, &Zone::utc(), NOW).expect("the hours read");
+        let ahead = |note: &&String| note.contains("ahead of the clock");
+        let note = rent
+            .notes
+            .iter()
+            .find(ahead)
+            .expect("the ahead note is said");
+        let read = note.split_once(", which read ").map(|(_, read)| read);
+        read.and_then(|read| read.split_once(' '))
+            .map(|(read, _)| read.to_owned())
+    };
+    assert_eq!(
+        [
+            said("2026-10-13T00:30:00Z 2026-10-12T14:30:00Z"),
+            said("2026-10-15T00:30:00Z then"),
+            said("soon"),
+            said("2026-10-14T14:31:00Z"),
+            said("2026-10-15T00:30:00Z 2031-01-01T00:00:00Z"),
+            said("2026-10-15T00:30:00Z 2026-10-14T14:29:30.5Z")
+        ],
+        [
+            None,
+            None,
+            None,
+            None,
+            None,
+            Some("2026-10-14T14:29:30Z".to_owned())
+        ],
+        "the notes said a reading that wasn't this sample's or couldn't be, or one kept for \
+         it as the text kept"
     );
 }
 

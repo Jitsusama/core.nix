@@ -248,11 +248,11 @@ fn stood(realm: &Realm, cell: &Cell) -> Value {
     let (session, words) = (cell.session, &realm.inputs.words.agents);
     let jobs = realm.known.jobs;
     // Only of one that stands moving for it: one that needs him, or is
-    // stuck, says that. A waiting job that says no place has none to say.
+    // stuck, says that.
     let waits =
         cell.stands == Standing::Moving && session.stands_wanting_nothing(jobs) == Stands::InLine;
-    let queued = (session::in_line(jobs, session.id()))
-        .filter(|place| waits && *place > 0)
+    let queued = (session::place_in_line(jobs, session.id()))
+        .filter(|_| waits)
         .map(|place| words.fill("inLine", &[("place", &session::ordinal(place))]));
     let said = queued.unwrap_or_else(|| words.word(cell.stands.id()).to_owned());
     let mut stands = json!({"said": said, "keep": 2});

@@ -4410,7 +4410,7 @@ mod tests {
             (pi, "pi", node, "agents.slice/pi-a.scope"),
         ]);
         let processes = folder(procs.path());
-        let session = [claim("s-seat", node, Some(1), None)];
+        let session = [claim("s-held", node, Some(1), None)];
         assert_eq!(
             charged(Some(link), &processes, &session),
             None,
@@ -4443,7 +4443,7 @@ mod tests {
             "a seat's own process counts toward no cell by the node's claim"
         );
         let two = [
-            claim("s-seat", node, Some(1), None),
+            claim("s-held", node, Some(1), None),
             claim("s-lane", node, Some(1), None),
         ];
         let environ = procs.path().join(link.to_string()).join("environ");
@@ -4461,7 +4461,7 @@ mod tests {
         // A session that claims its own pi is above what that pi starts
         // as ever, though the pi runs below the node.
         let both = [
-            claim("s-seat", node, Some(1), None),
+            claim("s-held", node, Some(1), None),
             claim("s-alone", pi, Some(1), None),
         ];
         assert_eq!(

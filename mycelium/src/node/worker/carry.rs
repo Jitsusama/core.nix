@@ -28,7 +28,7 @@
 //! node keeps each seat's presence itself and writes its own process
 //! as the owner, so no process is proved the session's by it. The
 //! node carries the session it took through this socket from a
-//! process in the asker's own hold ([`seated`]), in the fence it
+//! process in the asker's own hold ([`fence_proved`]), in the fence it
 //! said it started that hold in, which no session's account writes
 //! and which only ever tightens.
 //!
@@ -240,7 +240,7 @@ impl Holdings {
 /// says strict of the hold now, or says no fence of it by now, as
 /// a hold that asks no carry is refused; and where that word can't
 /// be read now, which the log says why.
-fn seated<S>(
+fn fence_proved<S>(
     shared: &Shared<S>,
     holdings: &Holdings,
     (hold, session): (&str, &str),
@@ -290,7 +290,7 @@ fn unread(hold: &str, why: &str) -> String {
 /// ([`reads::nodes_word`]), for a carry of its seat that a program
 /// on the machine that made this room asks
 /// ([`Shared::carry_asked`]): one looser than strict alone, as a
-/// seat that asks its own carry runs in ([`seated`]). What the
+/// seat that asks its own carry runs in ([`fence_proved`]). What the
 /// refusal of a strict hold gives: nothing has shown a seat arrive
 /// strict on the room beside, and a room's image starts none so, so
 /// no program moves one there on a guess.
@@ -347,7 +347,7 @@ fn asks_none(hold: &str, why: &str) -> String {
 /// session doesn't stand here alone by its address; where the node
 /// took that session's presence from no process in that hold, or
 /// says that hold strict, or can't read its word of it, once the
-/// carry's turn has come ([`seated`]); where the quest
+/// carry's turn has come ([`fence_proved`]); where the quest
 /// named isn't the one the node holds it in; where the machine that
 /// made this one didn't say the room named was given that quest, or
 /// that word can't be read, which the log says why; where the node
@@ -431,7 +431,7 @@ async fn judged<S: Store>(
              isn't carried"
         ));
     }
-    let started = seated(shared, holdings, (&hold, &listed.id))?;
+    let started = fence_proved(shared, holdings, (&hold, &listed.id))?;
     let carried = shared.own_carrys_quest(target, &address)?;
     if carried.1 != quest {
         return Err(format!(
@@ -533,15 +533,15 @@ fn given<S: Store>(
     }
 }
 
-/// [`seated`], for the tests of a seat's own carry: what the carry's
+/// [`fence_proved`], for the tests of a seat's own carry: what the carry's
 /// turn judges, asked with no socket and no wait before it.
 #[cfg(test)]
-pub(in crate::node) fn seated_at_its_turn<S>(
+pub(in crate::node) fn fence_proved_at_its_turn<S>(
     shared: &Shared<S>,
     holdings: &Holdings,
     session: (&str, &str),
 ) -> Result<Kind, String> {
-    seated(shared, holdings, session)
+    fence_proved(shared, holdings, session)
 }
 
 #[cfg(test)]

@@ -295,7 +295,7 @@ impl<'a> Page<'_, 'a> {
                 ],
             ),
         };
-        let queue = session::in_line(self.realm.known.jobs, session.id())
+        let queue = session::place_in_line(self.realm.known.jobs, session.id())
             .map(|place| (words.agents).fill("inLine", &[("place", &session::ordinal(place))]))
             .unwrap_or_default();
         let mut side = Vec::new();

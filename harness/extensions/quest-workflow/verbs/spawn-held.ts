@@ -209,7 +209,7 @@ export type StartOnNode = (
 	start: Parameters<typeof startAt>[1],
 ) => Promise<StartAnswer>;
 
-const askTheNode: StartOnNode = (start) => startAt(nodeSocket(), start);
+export const askTheNode: StartOnNode = (start) => startAt(nodeSocket(), start);
 
 /**
  * How long a start the node never answered is asked again under its

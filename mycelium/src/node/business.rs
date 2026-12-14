@@ -93,7 +93,7 @@ pub(super) fn of(
 /// parked ones alone, how many are no worker, and how many have none
 /// of what was weighed, which is not to say nothing at all.
 fn said(linked: &[Linked]) -> String {
-    let seated = linked.iter().filter_map(|one| one.sessions);
+    let living = linked.iter().filter_map(|one| one.sessions);
     let parked = linked
         .iter()
         .filter(|one| one.sessions.is_none() && one.parked.is_some());
@@ -106,8 +106,8 @@ fn said(linked: &[Linked]) -> String {
          with parked sessions alone: {}; no worker of its own: {}; with nothing weighed \
          here: {}",
         linked.len(),
-        seated.clone().count(),
-        seated.sum::<usize>(),
+        living.clone().count(),
+        living.sum::<usize>(),
         parked.count(),
         lasting.count(),
         empty.count(),

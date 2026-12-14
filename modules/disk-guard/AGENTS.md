@@ -605,7 +605,14 @@ or launchd, and [`home.nix`][2] the account's.
   of a disk still short tells a pass that gave way as one: short of
   nearly full the guard coming back after what it gave way to, and
   from nearly full taking the disk up at its next pass, since no
-  hold keeps a reach off there. It asks nothing short of
+  hold keeps a reach off there; by the disk as measured, and not
+  the band a forecast aimed the pass in. That is the worse of the
+  step's measure, which the status holds and a hold is judged by,
+  and the worst the pass's own measures found, which the status
+  keeps with its last pass (`measured`), since the step's is from
+  before the pass and a disk can fill under one. The notice's
+  summary and urgency go by the same band. It
+  asks nothing short of
   critically full and for help there, where «The guard stopped»
   sent its reader to the journal for as long as a hold kept the
   next pass off. The step after thaws first and passes on the disk worst off
@@ -1197,7 +1204,17 @@ or launchd, and [`home.nix`][2] the account's.
   at a mebibyte a second or more, with a file open on that disk: it and its
   descendants move into a scope of their own, which is frozen. The
   scope is described by the writer's name, quoted, since a process
-  names itself and `systemctl status` draws what it is told. A freeze
+  names itself and `systemctl status` draws what it is told. A
+  writer is one whatever bytes it names itself in: a name that isn't
+  UTF-8 is read with one U+FFFD for each character cut short, as a
+  name the kernel cut inside one ends, and for each byte that begins
+  none, where reading it as text left its process unseen, never named
+  and never frozen. One
+  whose control group isn't text is counted and named with its group
+  unknown, and so is never frozen. A step that can't read a stat that
+  is there takes nobody for gone, since its process may write still:
+  who was seen stands, none is frozen at that step, and the guard
+  says so once until a sample reads. A freeze
   systemd cancels is asked for again, as systemd may cancel one while a
   writer just moved in settles. A freeze given up on counts as frozen
   while systemd says the scope is freezing, as one slower than the guard
@@ -3058,7 +3075,13 @@ or launchd, and [`home.nix`][2] the account's.
   the single quotation mark that looks like it, an `&` that could
   begin an entity as `?`, and what the terminal kit keeps from a
   terminal (a control, a line separator, a mark that turns a run of
-  text about) as a space. In a name a bare address is broken, so
+  text about) as a space. A writer's name is said between quotation
+  marks, so its own words don't read on as the guard's, and a run of
+  marks in it that would close the quotation to the eye (the plain
+  one, the apostrophe, and the look-alikes `closes_a_quotation`
+  lists) as one apostrophe, since two apostrophes draw as the mark;
+  nothing in it is escaped, since a person reads it. In a name a bare
+  address is broken, so
   the desktop's own server, which links an address begun `http://`
   or `https://`, links none; a server that links a bare host is not
   stopped. A tool's last words keep their address, its query's `&`
@@ -3140,6 +3163,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/collected.rs`        | what a pass's Nix deletes came to, kept past the pass    |
 | `src/linux/pool.rs`       | the Btrfs pool and subvolume a file lies in              |
 | `src/linux/procs.rs`      | what `/proc` says of each process and what it holds      |
+| `src/proc_files.rs`       | one file of a process read as bytes, gone told from unread |
 | `src/procargs.rs`, `pmset.rs`, `memorystatus.rs` | what macOS says, parsed for Linux's tests |
 | `src/daemon.rs`, `serve.rs` | a daemon's step and its loop                           |
 | `src/daemon/asked.rs`     | the clears asked for, and the collects run for them      |
