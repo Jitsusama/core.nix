@@ -322,12 +322,15 @@ function leftTo(ended, tries) {
 // while 0) once the clock reads `now`, having last been read at
 // `last`: as it was, and where the clock reads behind that, as long
 // again from the new reading as its count of asks that failed
-// (`tries`) leaves it. Kept under the old reading, his keys asked
-// later by as far as the clock was set back, with no ceiling (a
-// council, 2026-12-14).
+// (`tries`) leaves it, where that is the sooner. Kept under the old
+// reading, his keys asked later by as far as the clock was set back,
+// with no ceiling (a council, 2026-12-14). Left anew whichever was
+// sooner, a clock stepped back two seconds a minute before an ask
+// was due left his keys the whole wait again, up to an hour (a
+// later council, that day): a set back never makes the ask later.
 function releft(again, tries, last, now) {
     const setBack = [last, now].every(Number.isFinite) && now < last;
-    return again > 0 && setBack ? leftTo(now, tries) : again;
+    return again > 0 && setBack ? Math.min(again, leftTo(now, tries)) : again;
 }
 
 // How many asks in a row ended so (`tries`) as his keys, back in use

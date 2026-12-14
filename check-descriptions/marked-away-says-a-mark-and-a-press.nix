@@ -57,7 +57,8 @@
   clock's minute where it is handled before it, a press the door answered is its word for
   his keys too and one that found no door, was asked wrongly or failed is none, the
   coming back a press answers for is the one that stands after the mark, and a clock read
-  behind leaves a coming back left to ask again as long again from its new reading; and
+  behind leaves a coming back left to ask again as long again from its new reading where
+  that is sooner and as it was where the clock went back by less than the time left; and
   what the journal
   says of that
   names his keys and never a press, and says that the ask was made bare where say-back's
