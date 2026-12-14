@@ -204,6 +204,9 @@
   the-disk-piece-says-a-writer-as-the-guard-does =
     let
       qt = pkgs.qt6.qtdeclarative;
+      # The guard's source the piece is held to: its lists, and its cases.
+      lists = ../../disk-guard/src/notices.rs;
+      cases = ../../disk-guard/tests/guard/notices_plain.rs;
     in
     pkgs.runCommandLocal "the-disk-piece-says-a-writer-as-the-guard-does" { } ''
       cp ${../tests/disk-words.qml} disk-words.qml
@@ -212,9 +215,7 @@
         "Reading.js"
         "pieces/DiskWords.js"
       ]}
-      ${lib.getExe pkgs.python3} ${../tests/guard-marks.py} \
-        ${../../disk-guard/src/notices.rs} \
-        ${../../disk-guard/tests/guard/notices_plain.rs} GuardMarks.js
+      ${lib.getExe pkgs.python3} ${../tests/guard-marks.py} ${lists} ${cases} GuardMarks.js
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
       export FONTCONFIG_FILE=${noFonts}
       ${shellFolderLint}
