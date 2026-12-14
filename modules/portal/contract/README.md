@@ -1,0 +1,177 @@
+# What an Ostiole Answers
+
+An ostiole window draws a session for Joel. Other programs of his account
+ask it two things: which windows are open and what each shows, and to show
+a cell in one he already has open, as his launcher does on his own Return.
+This page is what both sides hold to. The examples beside it
+(`asks.jsonl`) are each an ask and what it is answered, its values made
+up; a window's cases answer them and a client's stand-in answers from
+them, so neither side tests against its own reading of the other.
+
+A window speaks the house's daemon interface, version 1
+([`docs/daemons.md`][daemons]), through [daemon-serve][serve], so the
+shell's client, daemon-client and the sites' server ask it as they ask any
+daemon and nothing here is a dialect. What this page adds is one kind, one
+ask and its refusals.
+
+## What Stands
+
+Not all of this is served yet. Each head that serves a part takes its
+line off this list.
+
+- Served today: the line door (below), and the two files beside it.
+- Not served yet: a window's own socket, its record and `show` there.
+- Not served yet: the one address, `ostioles`.
+
+## A Window's Socket
+
+Each window that runs keeps a socket in the login's runtime folder,
+`portal/windows/PID`, the name its own process id. The folder is the
+account's alone (0700) and so is the socket (0600). What lay at the name,
+left by a process of that number that was killed, is taken away before it
+is made, and the socket goes as the window ends by itself.
+
+`hello` answers the domain `ostiole-window`. The domain holds one kind,
+`window`, and a window holds one record of it, its own:
+
+| Field      | What it says                                              |
+| ---------- | --------------------------------------------------------- |
+| `key`      | `window:PID`                                              |
+| `process`  | the window's process id, a number                         |
+| `terminal` | its terminal's process id as the terminal says it, a number; null where it says none |
+| `shows`    | the cell it shows: `address`, `session`, `name`, and `machine`, null where the window wasn't told one; the whole null while it shows none |
+| `opening`  | the address of a cell it is opening and doesn't show yet, else null |
+| `typing`   | `window` while his keys are the window's, `cell` while they go to the cell |
+| `focused`  | whether its terminal has the focus, as the terminal last said |
+| `touched`  | when a key, press or paste of his last came there, in milliseconds since 1970, floored to the second; when it began, until one does |
+| `buffers`  | the addresses in its buffer list, in the list's order      |
+| `since`    | when the window began, in milliseconds since 1970          |
+
+`buffers` is addresses alone. No field holds what a cell drew, what he
+typed or what a buffer keeps, and none is added that would: a watcher
+learns where a window is, never what is in it.
+
+`get`, `list` and `watch` answer that record as the interface says. A
+watch is told when a field moves, and `touched` moves at most once a
+second, so a window typed in tells a watcher one line a second and no
+more.
+
+## Show
+
+```json
+{"id": 7, "ask": "show", "address": "REEF02"}
+{"id": 7, "shown": {"window": "window:4242", "terminal": 4100,
+  "state": "shown"}}
+```
+
+The window does what `:e` of that address does and nothing more. It types
+nothing, answers nothing and starts nothing, opens no window and takes no
+focus: bringing its terminal forward is the caller's to do, by `terminal`.
+The keys are the window's once the cell shows, whoever had them, so no key
+he presses next goes to a cell a program chose. Its line says "asked from
+outside" as it opens and "shown from outside" once it shows, and its
+journal says which process asked.
+
+`state` is `shown` where the window shows the cell as it answers, which it
+may have done already, and `opening` where it has begun to and the join
+isn't made. An ask is answered within five seconds or refused as
+`too-slow`. A `show` may be the first line on its connection: no `hello`
+is owed before it.
+
+A refusal is the interface's error, a `code` and a `message`. Nothing is
+moved by an ask that is refused.
+
+| Code              | When                                                  |
+| ----------------- | ----------------------------------------------------- |
+| `bad-address`     | the ask names no one address of letters, figures, `-` and `_` |
+| `no-cell`         | the window's node holds no cell at the address         |
+| `node-silent`     | its node isn't answering, and the window holds no cell at the address |
+| `too-slow`        | the window said nothing in five seconds: no word on the cell, which may yet come up there |
+| `not-the-persons` | the ask isn't a press of his own (below)               |
+| `no-window`       | from the one address alone: no window is open, or the one named isn't |
+
+## Who May Ask
+
+Any program of his account that reaches the folder may read: `hello`,
+`get`, `list`, `watch` and `health`. The folder's mode is all that holds
+another account out. A command a fenced pi session runs is shown neither
+that folder nor the daemons'.
+
+`show` is his own press and nothing else's, since which cell a window of
+his shows is his to choose. The window reads who asked from the socket,
+never from the ask, and refuses `not-the-persons` where the asking
+process, or a process it descends from, carries `PI_BASH_CALL`,
+`SUBAGENT_SUPERVISOR` or `SUBAGENT_RUN_ID`, and where it can't read that.
+Nothing proves a caller that carries none is his launcher: a program of
+his account that he didn't run from a session can still move which cell a
+window shows, which is all it can do here.
+
+## The One Address
+
+A client that would rather not find each window asks one daemon,
+`ostioles`, at `daemons/ostioles.sock`, which keeps the six points
+[`docs/daemons.md`][daemons] asks of a daemon. It follows every window's
+socket and serves the same `window` records under the same keys, so a
+watch there is told as windows open, move and close. Its health names one
+source, `windows`.
+
+It takes `show` with one field more, `window`, a key:
+
+```json
+{"id": 9, "ask": "show", "address": "REEF02", "window": "window:4242"}
+```
+
+Named a window, it asks that one alone. Named none, it asks a window that
+shows the address or is opening it, else the one of greatest `touched`;
+where two tie, the one `focused`, then the one that began later. It asks
+the window `show` and the address on a connection of its own and says
+back what the window answered, whole, under the asker's `id`. A window
+it can't connect to is passed over for the next. One that takes the ask
+and says nothing for six seconds is `too-slow`, and no other is tried,
+since the cell may yet come up in that one.
+
+Three codes are the daemon's own to say: `no-window`, at once, where
+none is open or the one named isn't, and it opens none, opening a
+window being the caller's; `bad-address` where the ask says no address;
+and `too-slow`. It checks its own caller as a window does before it
+asks any.
+
+A window whose socket stands and hasn't answered a watch for thirty
+seconds is followed no longer, until its socket is made again or the
+daemon starts again: it is listed no more, and no show reaches it here.
+
+## The Line Door
+
+The door from before this interface stays, for callers built on it. It is
+a socket, `portal/door/PID`, in a folder beside the windows', the
+account's alone as theirs is. A caller says one line, `show ADDRESS`, and
+is answered one:
+
+- `shown`
+- `refused: ` and why, where the window wouldn't show the cell
+- `unanswered: ` and why, where the window said nothing in five seconds
+
+`ostiole --to PID ADDRESS` asks it and ends 0 where the window shows the
+cell or is opening it, 77 where it refused, 69 where no window answered at
+that door or it was too slow, and 64 where the line names no one address
+or a pi session's command ran it. A caller takes any word it doesn't know
+as no answer, never as a refusal, so a window that is busy is never taken
+for a cell that can't be shown.
+
+Beside the door, `portal/open/PID` says that a window runs, in which
+terminal and on which cell, and `portal/shows/NAME` which cell he is
+looking at, only while its terminal has the focus; `src/stands.rs` and
+`src/shows.rs` say each whole.
+
+## Left Out, and Why
+
+- Nothing here types to a cell, answers what one asks or steers one:
+  those are the node's, asked of the node.
+- Nothing here opens a window. A caller that finds none runs `ostiole`
+  with the address.
+- No ask puts a note on a window's line or a page in a window yet. Either
+  would be a second way for a program to draw where he reads, and waits
+  on a rule for who may.
+
+[daemons]: ../../../docs/daemons.md
+[serve]: ../../daemon-serve/src/lib.rs
