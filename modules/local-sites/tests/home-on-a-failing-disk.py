@@ -21,6 +21,7 @@ program as it would run alone. Its first word says what fails:
   whole path or only the file in a folder it holds open. FOLDER is the end
   of the path of a folder that, once open, answers as on another device
   than it is, as one a filesystem is mounted at does: `make=ENOSPC:8:wren`.
+  Where it ends `?`, that folder can't be asked what it is on at all.
 - `readonly`: the folder is on a read-only mount, as the system says it:
   nothing is the account's to write, the mount's flag says why, and every
   making, taking away and moving is refused before the system looks at what
@@ -137,12 +138,17 @@ class Disk:
         return file
 
     def fstat(self, file: int) -> os.stat_result | SimpleNamespace:
-        """Say what an open file is, the folder the word sets apart as on another device."""
+        """Say what an open file is, but of the folder the word sets apart.
+
+        That one answers as on another device, or fails the asking where the word says so.
+        """
         found = FSTAT(file)
         path, _ = self.files.get(file, ("", False))
-        if self.apart and path.endswith(self.apart):
-            return SimpleNamespace(st_dev=found.st_dev + 1, st_mode=found.st_mode)
-        return found
+        if not self.apart or not path.endswith(self.apart.removesuffix("?")):
+            return found
+        if self.apart.endswith("?"):
+            raise OSError(errno.EIO, os.strerror(errno.EIO), path)
+        return SimpleNamespace(st_dev=found.st_dev + 1, st_mode=found.st_mode)
 
     def found(self, path: Named, mode: int = 0o777) -> None:
         """Make a folder as the system does, on a disk that may fail that."""
