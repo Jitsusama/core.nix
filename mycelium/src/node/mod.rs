@@ -81,6 +81,7 @@ mod begins_again;
 mod begun_died;
 mod begun_memory;
 mod begun_paced;
+mod book_said;
 mod carried;
 mod cell;
 mod comes_back;
@@ -15471,25 +15472,17 @@ impl<S: Store> Shared<S> {
         machines.iter().map(seen).collect()
     }
 
-    /// The cell this node's book says started each session held here
-    /// under one of `held` ([`Request::StartedBy`]), shared starts
-    /// left to whoever claims them; a hold it says no starter of is
-    /// left out.
-    fn started_by(&self, held: Vec<String>) -> Response {
-        let sessions = self.lock().state.sessions();
-        let starters = self.starts.starters().but_shared(claims(&sessions));
-        let by = |held: String| {
-            let by = starters.of(&self.machine, &held)?.to_owned();
-            Some((held, by))
-        };
-        Response::StartedBy(held.into_iter().filter_map(by).collect())
-    }
-
     /// The realms this node's flows go to ([`Request::Flows`]).
     fn flows_told(&self) -> Response {
         Response::Flows {
             to: self.flows.to.iter().cloned().collect(),
         }
+    }
+
+    /// The latest `limit` messages to the groups `groups` hears
+    /// ([`Request::Messages`]).
+    fn messages_told(&self, groups: &Pattern, limit: usize) -> Response {
+        Response::Messages(self.lock().state.recent(groups, limit))
     }
 
     fn answer(&self, request: Request) -> Reply {
@@ -15516,9 +15509,7 @@ impl<S: Store> Shared<S> {
             Request::Place(_) | Request::PlaceToStart(_) => {
                 Err("a placement is answered by `place_asked`".to_owned())
             }
-            Request::Messages { groups, limit } => {
-                Ok(Response::Messages(self.lock().state.recent(&groups, limit)))
-            }
+            Request::Messages { groups, limit } => Ok(self.messages_told(&groups, limit)),
             Request::Send(draft) => self.send(&draft).map(|sent| Response::Sent(Box::new(sent))),
             Request::Flows => Ok(self.flows_told()),
             Request::Cross(_) => Err("a crossing is answered by `take`".to_owned()),
@@ -15545,6 +15536,7 @@ impl<S: Store> Shared<S> {
             Request::Hypha { .. } => Err("a quest's document is answered by `hypha`".to_owned()),
             Request::Keeps {} => self.keeps().map(|keeps| Response::Keeps(Box::new(keeps))),
             Request::Guarded {} => Ok(Response::Guarded(self.guarded.word().said().to_vec())),
+            Request::ReadsAsHere(asked) => Ok(self.reads_as_here(&asked)),
             Request::Run(_) | Request::Act(_) => Err("a run is answered by `run`".to_owned()),
             Request::Lend(_) | Request::LendBeside { .. } => {
                 Err("a lend is answered by `lend`".to_owned())
@@ -27900,6 +27892,8 @@ mod tests {
     mod business;
     // And which networks it says it was started to guard.
     mod guards;
+    // And whether it says a hold on another machine reads as here.
+    mod reads_as_here;
     // And which of those links it says it would let rest.
     mod rests;
     mod rests_asked;

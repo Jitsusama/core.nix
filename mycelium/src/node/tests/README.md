@@ -944,6 +944,16 @@ areas sharing one would hide one from a reader:
   with none; what it weighed; only machines a link of its own process
   carries, in the order of their names; and answered apart from the
   node's one thread.
+- `reads_as_here.rs`: whether a node says a session on another
+  machine reads a quest here as it would here, to a link's end
+  that asks of the hold it runs in and the session said to run
+  there. By the book of starts alone: a hold the book started on
+  that machine, or a session a start of the book brought in or
+  back wherever it landed; the strictest of the starts found, so
+  one started strict is refused in those words and one the book
+  started nothing as in its own; a start that began nothing names
+  no session; and an ask that says a word the node doesn't know
+  is refused whole, naming the word.
 - `guards.rs`: which networks a node says it was started to guard, to
   whoever asks at its socket. Those it was given, in the order given,
   one given twice once, and an empty list where it was given none.

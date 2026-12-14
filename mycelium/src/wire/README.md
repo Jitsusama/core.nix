@@ -6,10 +6,15 @@ What `../wire.rs` keeps apart from itself for its length:
   run is between nodes.
 - `agent_machines.rs`: the machines made for agents to share, as a
   socket is asked of them and answers by the word they are to have.
+- `hypha.rs`: a quest as the node that holds it answers an ask for
+  it, and who asked for it over a link.
 - `joined.rs`: what a join says of itself to its machine's node.
 - `none_joined.rs`: what a start says of the terminals that ever
   joined the session it brings in, and how that word is read.
 - `ran.rs`: what a run says as it goes.
+- `reads_as.rs`: whether a session on another machine reads a quest
+  here as it would here, as an end of a link asks its own node and
+  is answered.
 - `sprout.rs`: new work to start a session on, as a socket is asked
   for it.
 - `started.rs`: a program started held, as a node answers the start
