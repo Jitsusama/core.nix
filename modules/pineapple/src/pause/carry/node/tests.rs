@@ -251,17 +251,20 @@ fn a_refused_resume_or_end_names_the_drop_as_a_person_types_it_and_a_stop_names_
         (
             by_hand(&refused(), Gift::Resume, &odd, "stop-all-1"),
             by_hand(&refused(), Gift::Removal, &plain, "slack-C1-1.000000"),
+            by_hand(&refused(), Gift::Resume, &at("nothing", Some("all")), "3"),
             by_hand(&refused(), Gift::Stop, &plain, "stop-all-1"),
             by_hand(&unrefused, Gift::Resume, &plain, "stop-all-1"),
         ),
         (
             drop_by(" --realm 'my work' stops drop -- 'room one' stop-all-1"),
             drop_by(" stops drop -- room-1 slack-C1-1.000000"),
+            drop_by(" --realm 'all' stops drop -- 'nothing' '3'"),
             None,
             None,
         ),
         "a refused resume or end names the drop with its realm, machine and name, each \
-         as a shell takes it, and where it is typed; a refused stop, and a failure \
+         as a shell takes it, one that reads as no name in quotes as the line's head \
+         says it, and where it is typed; a refused stop, and a failure \
          that was no refusal, name none"
     );
     let unwhole = at("r\u{e9}sum\u{e9}", None);
